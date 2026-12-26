@@ -3,6 +3,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/BodyMotion.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
@@ -12,7 +13,9 @@
 #include "ColonySim/Solids.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
@@ -36,7 +39,9 @@ Entity moveSolidOwner(const Map& map, CellPos c) {
             return on;
         }
     }
-    return map.solids().plate(plates.front()).building;
+    // A city's shapes are all one owner's: going to a stall must not open every wall of the town.
+    const Entity owner = map.solids().plate(plates.front()).building;
+    return owner == kCitySolids ? kNoEntity : owner;
 }
 }  // namespace
 
@@ -52,6 +57,7 @@ constexpr float kMoveReachWaypoint = 0.2f;        // metres from a waypoint that
 constexpr float kMoveLookAhead = 1.5f;            // metres ahead on its line a pawn aims for
 constexpr float kMoveCornerSpeed = 0.35f;         // share of its speed kept through a right-angle turn
 constexpr int kMoveGiveUpAfter = 300;             // steps held up before the pawn drops its path
+constexpr float kMoveReachRiding = 0.8f;          // the same on a mount
 constexpr float kMoveReachGoal = 0.25f;           // the same for the last one
 constexpr int kMoveArrivedBlockedSteps = 10;      // held up this long inside the goal cell: arrived
 constexpr float kMoveHorizon = 30.0f;             // steps ahead a meeting is looked for
@@ -72,6 +78,7 @@ constexpr int kMoveGhostSteps = 30;               // and for how many steps, at 
 constexpr float kMoveGhostMetres = 1.0f;
 constexpr int kMoveGhostMost = 600;
 constexpr int kMoveStuckAfter = 300;              // steps (10 s at 1x) wanting to walk without getting a metre: stuck
+constexpr int kMovePinchedAfter = 60;             // the same with no step left to take between a tree's trunk and a wall: 2 s
 constexpr int kMovePhaseSteps = 90;               // then this many (3 s) walking straight through walls and pawns
 constexpr float kMoveStuckMetres = 1.0f;
 constexpr int kMoveWallCheckAfter = 10;           // steps held back before looking for a wall across the way
@@ -281,6 +288,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     heldUp_ = 0;
     agents_.clear();
     for (const auto [entity, pos, mover] : reg.view<const Position, const Mover>().each()) {
+        if (reg.all_of<Mount>(entity)) {
+            continue;  // under a rider, who is the one that moves (riding.md)
+        }
         Agent agent;
         agent.entity = entity;
         agent.x = pos.x;
@@ -339,9 +349,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             continue;
         }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
-        bool stays = mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
+        const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
+        const bool rides = ride >= 0.0f;
+        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
         float base = 0.0f;
-        if (!stays) {
+        if (rides) {
+            base = ride;
+            stays = stays || base <= 0.0f;
+            mover.pace = base;
+        } else if (!stays) {
             // Injuries slow a pawn down (its Moving capacity); a downed or dead one doesn't walk.
             const Health* health = reg.try_get<Health>(a.entity);
             const PawnGenes* genes = reg.try_get<PawnGenes>(a.entity);
@@ -350,8 +366,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float weatherFactor = weather_ != nullptr ? weather_->moveFactorAt(here) : 1.0f;
             const float geneSpeed = fx != nullptr ? fx->moveSpeed / static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
             const float traitSpeed = traits_ != nullptr ? traits_->of(a.entity).moveSpeedStep : 0.0f;
+            const Checked* checked = reg.try_get<Checked>(a.entity);  // it ran into someone (thrown-bodies.md)
             base = std::max(0.0f, mover.metresPerStep + geneSpeed + traitSpeed) * (health != nullptr ? health->movingFactor : 1.0f) *
-                   lightFactor * weatherFactor * (speedFactor_ ? speedFactor_(a.entity) : 1.0f) * (fx != nullptr ? fx->moveSpeedFactor : 1.0f);
+                   (checked != nullptr ? checked->keep : 1.0f) * lightFactor * weatherFactor * (speedFactor_ ? speedFactor_(a.entity) : 1.0f) * (fx != nullptr ? fx->moveSpeedFactor : 1.0f);
             mover.climbFactor = fx != nullptr ? fx->climbSpeed : 1.0f;
             stays = base <= 0.0f;
             mover.pace = base;
@@ -364,7 +381,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             mover.climbed = 0.0f;  // still in the cell in front of the climb: it starts again
             continue;
         }
-        const float accel = base * kMoveAccelFraction;
+        const float accel = rides ? std::max(rideAccel_, base * 0.04f) : base * kMoveAccelFraction;
         const float bodyHeight = bodyHeight_ ? bodyHeight_(a.entity) : kPersonHeightM;
 
         // In deep water off any path (let go by the player mid-swim): it swims for the nearest shore, carried by the
@@ -406,10 +423,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float dy = wpY - a.y;
             const float d2 = dx * dx + dy * dy;
             const bool last = mover.next + 1 == mover.path.size();
-            const float reachDist = last ? kMoveReachGoal : kMoveReachWaypoint;
+            const float reachDist = rides ? kMoveReachRiding : last ? kMoveReachGoal : kMoveReachWaypoint;
             // The goal is reached in its own cell (a walk point beside a trunk can lie near the cell's edge).
             bool reached = d2 <= reachDist * reachDist &&
-                           (!last || (static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y));
+                           (!last || rides || (static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y));
             if (last && !reached && mover.blockedSteps >= kMoveArrivedBlockedSteps) {
                 reached = static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y;
             }
@@ -1020,11 +1037,20 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         if (wantsToWalk && !(slowCrawler != nullptr && slowCrawler->downed && slowCrawler->crawls)) {
             const float sx = a.x - mover.stuckX;
             const float sy = a.y - mover.stuckY;
+            // Wedged between a trunk and a wall or rock: no way of its own out of there, so it isn't left standing the whole
+            // ten seconds (found by the raid soak: a colonist beside a rock face, in the middle of a raid).
+            bool pinched = false;
+            if (!roomy && bestVx == 0.0f && bestVy == 0.0f) {
+                for (int k = 0; k < trunkCount; ++k) {
+                    const float touch = kTrunkBodyRadius + trunks[k].radius + kTrunkMargin + kMoveSpace;
+                    pinched = pinched || trunks[k].px * trunks[k].px + trunks[k].py * trunks[k].py < touch * touch;
+                }
+            }
             if (mover.stuckSteps == 0 || sx * sx + sy * sy > kMoveStuckMetres * kMoveStuckMetres) {
                 mover.stuckX = a.x;
                 mover.stuckY = a.y;
                 mover.stuckSteps = 1;
-            } else if (++mover.stuckSteps >= kMoveStuckAfter) {
+            } else if (++mover.stuckSteps >= (pinched ? kMovePinchedAfter : kMoveStuckAfter)) {
                 mover.stuckSteps = 0;
                 mover.phaseSteps = kMovePhaseSteps;
                 ++phased_;

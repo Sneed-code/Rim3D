@@ -7,7 +7,9 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
 
 class UMaterialInstanceDynamic;
 
@@ -156,6 +158,14 @@ struct FSimWornPiece
 	float BackPropScale = 1.0f;
 	TArray<FString> BackPropFlames;
 
+	/** A whole suit made for a larger body (`visual.suit`, docs/design/suit-body.md): its skinned pieces, the garments whose
+	 *  skin cover it borrows to hide the body inside, what it does to that body, and how far it stands out behind the back
+	 *  (cm). Drawn in place of the cuts and the head model once all its pieces are imported. */
+	TArray<FString> SuitMeshes;
+	TArray<FString> SuitHides;
+	colony::SuitBody SuitBody;
+	float SuitBackCm = 0.0f;
+
 	/** Same item, def, stuff and meshes (what a rebuild of the components is for); wear and tint change in place. */
 	bool SameStructure(const FSimWornPiece& Other) const { return Item == Other.Item && Def == Other.Def && Stuff == Other.Stuff && Meshes == Other.Meshes && Cuts == Other.Cuts && HeadProp == Other.HeadProp && BackProp == Other.BackProp; }
 };
@@ -246,6 +256,10 @@ public:
 	float GetWalkLoopSpeed() const { return WalkLoopSpeed; }
 	float GetRunLoopSpeed() const { return RunLoopSpeed; }
 	UAnimSequence* GetActionAnimation(colony::PawnAction Action) const;
+	/** The everyday motions (data/defs/Motions, docs/design/mocap-clips.md "In the game"), read once from the defs. */
+	const colony::MotionBook& GetMotionBook();
+	/** One of the book's clips, loaded the first time it is asked for; null (told once) if it isn't on this machine. */
+	UAnimSequence* GetMotionClip(int32 Take);
 	UClass* GetMetaHumanClass() const { return MetaHumanClass; }
 
 	/** Looks assets from the PawnLooks commandlet (docs/design/looks.md); null if it hasn't been run. */
@@ -260,6 +274,8 @@ public:
 	USkeletalMesh* GetMakeHumanMesh(const FString& Name, class UIKRetargeter*& OutRetargeter);
 	/** A garment made for a MakeHuman creator base (MakeHumanArt.h names); null if not imported. Cached. */
 	USkeletalMesh* GetGarmentMesh(const FString& Base, const FString& Garment);
+	/** A worn suit's skinned piece (`visual.suit.meshes`), or null if it is not imported. */
+	USkeletalMesh* GetSuitMesh(const FString& Piece);
 	/** A skin material with the skin shine (data/look.json "skin": roughness and specular, docs/design/graphics-options.md) on a
 	 * dynamic instance shared by every pawn that uses it; the material itself when it isn't a skin with those parameters. */
 	UMaterialInterface* GetShinySkin(UMaterialInterface* Skin);
@@ -279,6 +295,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	colony::MotionBook MotionBook;
+	const colony::DefDatabase* MotionBookDefs = nullptr;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UAnimSequence>> MotionClips;  // by take; null: tried and missing
 	void LoadAssets();
 	void OnSimEvent(const colony::Event& Event);
 	void AssignDetail(const FVector& CameraLocation);

@@ -1,0 +1,9246 @@
+[
+ {
+  "defName": "InteriorRules",
+  "version": 1,
+  "grid": {
+   "cellSizeM": 1.0,
+   "storeyHeightM": 3.0,
+   "wallThicknessM": 0.25,
+   "roofSupportRadiusM": 6.9,
+   "columnSpacingCells": 6,
+   "doorClearanceCells": 1,
+   "maxWalkableStoreys": 4
+  },
+  "roomStats": {
+   "beautyFullSizeCells": 40,
+   "beautySmallBase": 20.0,
+   "beautySmallHalf": 0.5,
+   "spacePerCell": 1.4,
+   "spaceBlockerReduction": 0.9,
+   "wealthDivisor": 1500.0,
+   "beautyDivisor": 3.0,
+   "spaceDivisor": 125.0,
+   "cleanlinessBase": 1.0,
+   "cleanlinessDivisor": 2.5,
+   "averageWeight": 65.0,
+   "minWeight": 35.0,
+   "spaceCap": 500.0,
+   "spaceCapKeep": 0.25
+  },
+  "wealthTiers": {
+   "poor": {
+    "clutterChance": 0.45,
+    "stockFillRatio": 0.4,
+    "baseGrime": 0.58,
+    "qualityFactor": 0.75,
+    "substitutions": {
+     "DoubleBed": "Bed",
+     "RoyalBed": "DoubleBed",
+     "Bed": "CT_P_Mattress",
+     "DiningChair": "Stool",
+     "Armchair": "DiningChair",
+     "Chandelier": "CeilingLamp",
+     "FlatscreenTelevision": "TubeTelevision",
+     "ElectricStove": "FueledStove",
+     "HiTechResearchBench": "SimpleResearchBench",
+     "GrandThrone": "Throne"
+    },
+    "floorPoolOverrides": {
+     "floor_parquet": "floor_wood",
+     "floor_carpet": "floor_wood",
+     "floor_luxury": "floor_tile"
+    },
+    "wallPoolOverrides": {
+     "wall_clean": "wall_worn",
+     "wall_luxury": "wall_clean"
+    }
+   },
+   "middle": {
+    "clutterChance": 0.65,
+    "stockFillRatio": 0.75,
+    "baseGrime": 0.28,
+    "qualityFactor": 1.0,
+    "substitutions": {},
+    "floorPoolOverrides": {},
+    "wallPoolOverrides": {}
+   },
+   "rich": {
+    "clutterChance": 0.8,
+    "stockFillRatio": 0.95,
+    "baseGrime": 0.08,
+    "qualityFactor": 1.45,
+    "substitutions": {
+     "DoubleBed": "RoyalBed",
+     "Bed": "DoubleBed",
+     "Stool": "DiningChair",
+     "CeilingLamp": "Chandelier",
+     "RugWoven": "RugLarge",
+     "PaintingHangingC": "PaintingFancyA",
+     "SculptureSmall": "SculptureLarge",
+     "Throne": "GrandThrone"
+    },
+    "floorPoolOverrides": {
+     "floor_wood": "floor_parquet",
+     "floor_tile": "floor_luxury"
+    },
+    "wallPoolOverrides": {
+     "wall_worn": "wall_clean",
+     "wall_clean": "wall_luxury"
+    }
+   }
+  },
+  "eras": {
+   "Lattice": {
+    "grimeBias": 0.15,
+    "tintPalette": [
+     [
+      0.9,
+      0.87,
+      0.78
+     ],
+     [
+      0.84,
+      0.85,
+      0.82
+     ],
+     [
+      0.78,
+      0.82,
+      0.84
+     ]
+    ],
+    "preferAutodoor": true,
+    "wallFallback": "wall_clean"
+   },
+   "Fray": {
+    "grimeBias": 0.3,
+    "tintPalette": [
+     [
+      0.78,
+      0.7,
+      0.6
+     ],
+     [
+      0.68,
+      0.76,
+      0.74
+     ],
+     [
+      0.82,
+      0.76,
+      0.64
+     ],
+     [
+      0.72,
+      0.75,
+      0.68
+     ]
+    ],
+    "preferAutodoor": false,
+    "wallFallback": "wall_worn"
+   },
+   "Reach": {
+    "grimeBias": 0.12,
+    "tintPalette": [
+     [
+      0.86,
+      0.88,
+      0.84
+     ],
+     [
+      0.8,
+      0.84,
+      0.86
+     ],
+     [
+      0.88,
+      0.85,
+      0.78
+     ]
+    ],
+    "preferAutodoor": true,
+    "wallFallback": "wall_clean"
+   },
+   "Concord": {
+    "grimeBias": -0.15,
+    "tintPalette": [
+     [
+      0.96,
+      0.93,
+      0.85
+     ],
+     [
+      0.92,
+      0.9,
+      0.84
+     ],
+     [
+      0.95,
+      0.92,
+      0.8
+     ]
+    ],
+    "preferAutodoor": true,
+    "wallFallback": "wall_luxury"
+   }
+  },
+  "states": {
+   "tidy": {
+    "furnitureKeepChance": 1.0,
+    "yawJitterDeg": 0.0,
+    "damageMinFrac": 1.0,
+    "stockKeepMult": 1.0,
+    "filthPerRoom": 0,
+    "ruinDebrisPerRoom": 0,
+    "wearDecalsPerRoom": 1,
+    "missingDoorChance": 0.0,
+    "grimeAdd": -0.1,
+    "ransackChance": 0.0,
+    "toppleChance": 0.0,
+    "plantsPerRoom": 0,
+    "leavesPerRoom": 0,
+    "looseItemsPerRoom": 0,
+    "litChance": 1.0
+   },
+   "lived_in": {
+    "furnitureKeepChance": 1.0,
+    "yawJitterDeg": 4.0,
+    "damageMinFrac": 0.88,
+    "stockKeepMult": 0.85,
+    "filthPerRoom": 1,
+    "ruinDebrisPerRoom": 0,
+    "wearDecalsPerRoom": 2,
+    "missingDoorChance": 0.0,
+    "grimeAdd": 0.1,
+    "ransackChance": 0.0,
+    "toppleChance": 0.0,
+    "plantsPerRoom": 0,
+    "leavesPerRoom": 0,
+    "looseItemsPerRoom": 0,
+    "litChance": 1.0
+   },
+   "abandoned": {
+    "furnitureKeepChance": 0.75,
+    "yawJitterDeg": 16.0,
+    "damageMinFrac": 0.45,
+    "stockKeepMult": 0.25,
+    "filthPerRoom": 4,
+    "ruinDebrisPerRoom": 2,
+    "wearDecalsPerRoom": 4,
+    "missingDoorChance": 0.25,
+    "grimeAdd": 0.35,
+    "ransackChance": 0.12,
+    "toppleChance": 0.12,
+    "plantsPerRoom": 3,
+    "leavesPerRoom": 2,
+    "looseItemsPerRoom": 1,
+    "litChance": 0.0
+   },
+   "looted": {
+    "furnitureKeepChance": 0.58,
+    "yawJitterDeg": 28.0,
+    "damageMinFrac": 0.25,
+    "stockKeepMult": 0.08,
+    "filthPerRoom": 6,
+    "ruinDebrisPerRoom": 3,
+    "wearDecalsPerRoom": 5,
+    "missingDoorChance": 0.45,
+    "grimeAdd": 0.48,
+    "ransackChance": 0.75,
+    "toppleChance": 0.42,
+    "plantsPerRoom": 0,
+    "leavesPerRoom": 1,
+    "looseItemsPerRoom": 5,
+    "litChance": 0.15
+   }
+  },
+  "factions": {
+   "FrayCompact": {
+    "accentTint": [
+     0.46,
+     0.56,
+     0.48
+    ],
+    "bannerColor": [
+     0.36,
+     0.52,
+     0.42
+    ],
+    "substitutions": {}
+   },
+   "Concord": {
+    "accentTint": [
+     0.94,
+     0.88,
+     0.74
+    ],
+    "bannerColor": [
+     0.18,
+     0.3,
+     0.62
+    ],
+    "substitutions": {
+     "CeilingLamp": "Chandelier",
+     "Pew": "TC_BenchSeat"
+    }
+   },
+   "FreeHold": {
+    "accentTint": [
+     0.76,
+     0.66,
+     0.54
+    ],
+    "bannerColor": [
+     0.64,
+     0.38,
+     0.22
+    ],
+    "substitutions": {}
+   },
+   "Clan": {
+    "accentTint": [
+     0.68,
+     0.54,
+     0.38
+    ],
+    "bannerColor": [
+     0.58,
+     0.26,
+     0.18
+    ],
+    "substitutions": {
+     "CeilingLamp": "TorchLamp",
+     "ElectricStove": "FueledStove",
+     "Bed": "Bedroll",
+     "DoubleBed": "Bedroll"
+    }
+   },
+   "Pirate": {
+    "accentTint": [
+     0.52,
+     0.42,
+     0.4
+    ],
+    "bannerColor": [
+     0.52,
+     0.14,
+     0.16
+    ],
+    "substitutions": {
+     "DiningChair": "Stool",
+     "CeilingLamp": "WallLamp"
+    }
+   }
+  },
+  "thalassaPlotMapping": {
+   "Villa": {
+    "buildingType": "family_house",
+    "wealth": "rich",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 22,
+    "maxD": 18
+   },
+   "Hamlet": {
+    "buildingType": "family_house",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 14,
+    "maxD": 12
+   },
+   "Shack": {
+    "buildingType": "tenement_flat",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FreeHold",
+    "maxW": 10,
+    "maxD": 8
+   },
+   "Stilt": {
+    "buildingType": "family_house",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FreeHold",
+    "maxW": 12,
+    "maxD": 10
+   },
+   "Tenement": {
+    "buildingType": "tenement_flat",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 20,
+    "maxD": 14
+   },
+   "Apartments": {
+    "buildingType": "tenement_flat",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 20,
+    "maxD": 14
+   },
+   "Megablock": {
+    "buildingType": "tenement_flat",
+    "wealth": "poor",
+    "era": "Lattice",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "Arcology": {
+    "buildingType": "office",
+    "wealth": "middle",
+    "era": "Lattice",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "ShopRow": {
+    "buildingType": "shop_general",
+    "wealth": "middle",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 16,
+    "maxD": 14
+   },
+   "CornerShop": {
+    "buildingType": "shop_general",
+    "wealth": "middle",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 14,
+    "maxD": 12
+   },
+   "NightMarket": {
+    "buildingType": "bar_noodle",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 18,
+    "maxD": 14
+   },
+   "Bazaar": {
+    "buildingType": "market_hall",
+    "wealth": "middle",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 22,
+    "maxD": 16
+   },
+   "FishMarket": {
+    "buildingType": "market_hall",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 20,
+    "maxD": 14
+   },
+   "Warehouse": {
+    "buildingType": "warehouse",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 16
+   },
+   "ColdStore": {
+    "buildingType": "warehouse",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 18,
+    "maxD": 14
+   },
+   "Office": {
+    "buildingType": "office",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "HighRise": {
+    "buildingType": "office",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "SuperTower": {
+    "buildingType": "office",
+    "wealth": "rich",
+    "era": "Lattice",
+    "faction": "Concord",
+    "maxW": 26,
+    "maxD": 20
+   },
+   "Exchange": {
+    "buildingType": "office",
+    "wealth": "rich",
+    "era": "Lattice",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "Hospital": {
+    "buildingType": "clinic",
+    "wealth": "rich",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 24,
+    "maxD": 18
+   },
+   "Police": {
+    "buildingType": "police_post",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "Concord",
+    "maxW": 22,
+    "maxD": 16
+   },
+   "Checkpoint": {
+    "buildingType": "police_post",
+    "wealth": "middle",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 20,
+    "maxD": 14
+   },
+   "Garrison": {
+    "buildingType": "barracks",
+    "wealth": "middle",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 24,
+    "maxD": 16
+   },
+   "Factory": {
+    "buildingType": "factory_floor",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 26,
+    "maxD": 18
+   },
+   "Refinery": {
+    "buildingType": "factory_floor",
+    "wealth": "poor",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 22,
+    "maxD": 16
+   },
+   "PowerPlant": {
+    "buildingType": "factory_floor",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 24,
+    "maxD": 16
+   },
+   "Substation": {
+    "buildingType": "workshop",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 16,
+    "maxD": 12
+   },
+   "School": {
+    "buildingType": "school",
+    "wealth": "middle",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 20,
+    "maxD": 14
+   },
+   "Chapel": {
+    "buildingType": "temple",
+    "wealth": "rich",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 22,
+    "maxD": 16
+   },
+   "Shrine": {
+    "buildingType": "temple",
+    "wealth": "poor",
+    "era": "Fray",
+    "faction": "FrayCompact",
+    "maxW": 16,
+    "maxD": 12
+   },
+   "Palace": {
+    "buildingType": "palace_court",
+    "wealth": "rich",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 28,
+    "maxD": 20
+   },
+   "TitheCourt": {
+    "buildingType": "palace_court",
+    "wealth": "rich",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 26,
+    "maxD": 18
+   },
+   "Commons": {
+    "buildingType": "palace_court",
+    "wealth": "middle",
+    "era": "Reach",
+    "faction": "FrayCompact",
+    "maxW": 26,
+    "maxD": 18
+   },
+   "Embassy": {
+    "buildingType": "palace_court",
+    "wealth": "rich",
+    "era": "Concord",
+    "faction": "Concord",
+    "maxW": 22,
+    "maxD": 16
+   },
+   "Resort": {
+    "buildingType": "hotel",
+    "wealth": "middle",
+    "era": "Lattice",
+    "faction": "FrayCompact",
+    "maxW": 22,
+    "maxD": 16
+   }
+  },
+  "roomTypes": {
+   "entry": {
+    "rimworldRole": "None",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 12,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugRunner",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 16
+     },
+     {
+      "propId": "CT_P_FrontDesk",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "toward_front",
+      "wealthMin": "poor",
+      "perAreaCells": 24,
+      "tag": "reception"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "reception"
+     },
+     {
+      "propId": "Couch",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20,
+      "tag": "wait_sofa"
+     },
+     {
+      "propId": "EndTable",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 22,
+      "tag": "side"
+     },
+     {
+      "propId": "PlanterLong",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 24
+     },
+     {
+      "propId": "PottedPalm",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 16
+     },
+     {
+      "propId": "SculptureSmall",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "rich",
+      "perAreaCells": 22
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingHangingC",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_TeaSet",
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "corridor": {
+    "rimworldRole": "None",
+    "minW": 1,
+    "minD": 3,
+    "targetArea": 12,
+    "windowsAllowed": true,
+    "windowSpacing": 4,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugRunner",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "WallLamp",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12
+     },
+     {
+      "propId": "PaintingHangingC",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 16
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "living": {
+    "rimworldRole": "DiningRoom",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 24,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugWoven",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Couch",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "sofa"
+     },
+     {
+      "propId": "CoffeeTable",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "near_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "coffee_table",
+      "attachTo": "sofa"
+     },
+     {
+      "propId": "Armchair",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "near_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "coffee_table"
+     },
+     {
+      "propId": "FlatscreenTelevision",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Bookcase",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "SideTableRadio",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PottedMonstera",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingFancyA",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Curtains",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "StandingLamp",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_BooksStack",
+     "Clutter_TeaSet",
+     "Clutter_DishSet"
+    ],
+    "storedCategories": [
+     "valuable",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "kitchen": {
+    "rimworldRole": "Kitchen",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 14,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "ElectricStove",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true,
+      "tag": "stove"
+     },
+     {
+      "propId": "FT_P_Sink",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true
+     },
+     {
+      "propId": "FT_P_Fridge",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true
+     },
+     {
+      "propId": "KitchenCounter",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true,
+      "tag": "counter"
+     },
+     {
+      "propId": "KitchenWallCabinet",
+      "minCount": 2,
+      "maxCount": 3,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "above": "counter"
+     },
+     {
+      "propId": "ButcherTable",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 24
+     },
+     {
+      "propId": "ShelfSmall",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DishSet",
+     "Clutter_Bottles"
+    ],
+    "storedCategories": [
+     "food",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "dining": {
+    "rimworldRole": "DiningRoom",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 18,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugWoven",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Table2x2",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 22,
+      "tag": "dining_table"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 4,
+      "maxCount": 8,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "dining_table"
+     },
+     {
+      "propId": "Dresser",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "PottedPalm",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "PaintingHangingC",
+      "minCount": 2,
+      "maxCount": 3,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DishSet",
+     "Clutter_Bottles",
+     "Clutter_TeaSet"
+    ],
+    "storedCategories": [
+     "food",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "bedroom": {
+    "rimworldRole": "Bedroom",
+    "minW": 3,
+    "minD": 4,
+    "targetArea": 14,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugRound",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Bed",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "bed"
+     },
+     {
+      "propId": "EndTable",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bed"
+     },
+     {
+      "propId": "Dresser",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "DeskComputer",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "tag": "desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "attachTo": "desk"
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingHangingC",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Curtains",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DeskLamp",
+     "Clutter_BooksStack"
+    ],
+    "storedCategories": [
+     "apparel"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "master_bedroom": {
+    "rimworldRole": "Bedroom",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 20,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "Carpet",
+    "wallPool": "wall_luxury",
+    "floorPool": "floor_carpet",
+    "lightSpacingM": 9.0,
+    "lightKind": "Chandelier",
+    "furniture": [
+     {
+      "propId": "RugWoven",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "DoubleBed",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "bed"
+     },
+     {
+      "propId": "EndTable",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bed"
+     },
+     {
+      "propId": "Dresser",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Armchair",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PottedMonstera",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingFancyB",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Curtains",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DeskLamp",
+     "Clutter_TeaSet",
+     "Clutter_BooksStack"
+    ],
+    "storedCategories": [
+     "apparel",
+     "valuable"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "bathroom": {
+    "rimworldRole": "None",
+    "minW": 2,
+    "minD": 3,
+    "targetArea": 6,
+    "windowsAllowed": false,
+    "windowSpacing": 4,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "FT_P_Shower",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true
+     },
+     {
+      "propId": "FT_P_Basin",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "basin",
+      "run": true
+     },
+     {
+      "propId": "FT_P_Toilet",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "run": true
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "above": "basin"
+     },
+     {
+      "propId": "ShelfSmall",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "storage": {
+    "rimworldRole": "None",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 12,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 5.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "Shelf",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 6
+     },
+     {
+      "propId": "ShelfSmall",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Clutter_WoodenCrate",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 10
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [
+     "material",
+     "food",
+     "textile"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "bunk_hall": {
+    "rimworldRole": "Barracks",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 36,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "FT_P_Bunk",
+      "minCount": 3,
+      "maxCount": 10,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 7,
+      "tag": "bed"
+     },
+     {
+      "propId": "FT_P_Locker",
+      "minCount": 3,
+      "maxCount": 8,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 9
+     },
+     {
+      "propId": "Table1x2",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 28,
+      "tag": "mess_table"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "mess_table"
+     },
+     {
+      "propId": "Heater",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "TH_P_NoticeBoard",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DishSet",
+     "Clutter_Bottles"
+    ],
+    "storedCategories": [
+     "apparel",
+     "food"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "ward": {
+    "rimworldRole": "Barracks",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 32,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Autodoor",
+    "floorDef": "SterileTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "HospitalBed",
+      "minCount": 2,
+      "maxCount": 8,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 8,
+      "tag": "hbed"
+     },
+     {
+      "propId": "VitalsMonitor",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "hbed"
+     },
+     {
+      "propId": "EndTable",
+      "minCount": 1,
+      "maxCount": 4,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "hbed"
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_MedTray"
+    ],
+    "storedCategories": [
+     "medicine"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "exam_room": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 16,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Autodoor",
+    "floorDef": "SterileTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "TC_Exam",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18,
+      "tag": "exam"
+     },
+     {
+      "propId": "VitalsMonitor",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "exam"
+     },
+     {
+      "propId": "DeskComputer",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "doc_desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "doc_desk"
+     },
+     {
+      "propId": "FT_P_Basin",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "ShelfSmall",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_MedTray",
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [
+     "medicine"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "dispensary": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 3,
+    "targetArea": 14,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Autodoor",
+    "floorDef": "SterileTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "TC_Dispensary",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 7
+     },
+     {
+      "propId": "CT_P_ShopCounter",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "counter"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "counter"
+     },
+     {
+      "propId": "DrugLab",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 16
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_MedTray",
+     "Clutter_CashTill"
+    ],
+    "storedCategories": [
+     "medicine"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "workshop_bay": {
+    "rimworldRole": "None",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 36,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "MachiningTable",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 24,
+      "tag": "bench"
+     },
+     {
+      "propId": "ElectricSmithy",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "bench2"
+     },
+     {
+      "propId": "StonecutterTable",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 30
+     },
+     {
+      "propId": "FabricationBench",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 42
+     },
+     {
+      "propId": "ToolCabinet",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 22
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 16
+     },
+     {
+      "propId": "Stool",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bench"
+     },
+     {
+      "propId": "Clutter_WoodenCrate",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "Clutter_Barrel",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_ToolTray"
+    ],
+    "storedCategories": [
+     "material"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "sales_general": {
+    "rimworldRole": "None",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 30,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "GlassDoor",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_ShopCounter",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "counter"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "counter"
+     },
+     {
+      "propId": "CT_P_Gondola",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 9
+     },
+     {
+      "propId": "CT_P_DisplayFridge",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 14
+     },
+     {
+      "propId": "Clutter_PlasticCrate",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_CashTill",
+     "Clutter_Bottles"
+    ],
+    "storedCategories": [
+     "food",
+     "drink",
+     "material"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "sales_apothecary": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 24,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "GlassDoor",
+    "floorDef": "SterileTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_ShopCounter",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "counter"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "counter"
+     },
+     {
+      "propId": "TC_Dispensary",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 10
+     },
+     {
+      "propId": "DrugLab",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 14
+     },
+     {
+      "propId": "PottedMonstera",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_CashTill",
+     "Clutter_MedTray",
+     "Clutter_Bottles"
+    ],
+    "storedCategories": [
+     "medicine"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "sales_arms": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 24,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_ShopCounter",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "counter"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "counter"
+     },
+     {
+      "propId": "FT_P_GunRack",
+      "minCount": 2,
+      "maxCount": 5,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 8
+     },
+     {
+      "propId": "TC_ArmRack",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12
+     },
+     {
+      "propId": "ToolCabinet",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Clutter_WoodenCrate",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_CashTill",
+     "Clutter_ToolTray"
+    ],
+    "storedCategories": [
+     "weapon",
+     "material"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "sales_tailor": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 24,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "GlassDoor",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_parquet",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugWoven",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "CT_P_ShopCounter",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "counter"
+     },
+     {
+      "propId": "TailorBenchElectric",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "Dresser",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 10
+     },
+     {
+      "propId": "CT_P_Gondola",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 14
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PottedPalm",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_CashTill",
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [
+     "textile",
+     "apparel"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "bar_floor": {
+    "rimworldRole": "DiningRoom",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 32,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_worn",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "BarCounter",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 28,
+      "tag": "bar_counter"
+     },
+     {
+      "propId": "BarStool",
+      "minCount": 3,
+      "maxCount": 6,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bar_counter"
+     },
+     {
+      "propId": "CT_P_NoodleBar",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 26
+     },
+     {
+      "propId": "Table2x2",
+      "minCount": 2,
+      "maxCount": 5,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12,
+      "tag": "bar_table"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 4,
+      "maxCount": 12,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bar_table"
+     },
+     {
+      "propId": "FermentingBarrel",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PokerTable",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 30
+     },
+     {
+      "propId": "WallLamp",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_NoodleBowls",
+     "Clutter_Bottles",
+     "Clutter_DishSet"
+    ],
+    "storedCategories": [
+     "drink",
+     "food"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "warehouse_bay": {
+    "rimworldRole": "None",
+    "minW": 6,
+    "minD": 6,
+    "targetArea": 60,
+    "windowsAllowed": true,
+    "windowSpacing": 4,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 6.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "FT_P_PalletRack",
+      "minCount": 4,
+      "maxCount": 12,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 10
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "Clutter_WoodenCrate",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 16
+     },
+     {
+      "propId": "Clutter_Pallet",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "Clutter_Barrel",
+      "minCount": 1,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 24
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [
+     "material",
+     "food",
+     "textile",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "office_open": {
+    "rimworldRole": "None",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 36,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "GlassDoor",
+    "floorDef": "Carpet",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_carpet",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_Cubicle",
+      "minCount": 2,
+      "maxCount": 8,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12,
+      "tag": "cubicle"
+     },
+     {
+      "propId": "DeskComputer",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 16,
+      "tag": "desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "desk"
+     },
+     {
+      "propId": "TC_Archive",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "Bookcase",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PottedPalm",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles",
+     "Clutter_DeskLamp",
+     "Clutter_BooksStack"
+    ],
+    "storedCategories": [
+     "valuable"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "private_office": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 16,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_luxury",
+    "floorPool": "floor_parquet",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugRound",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "DeskComputer",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "exec_desk"
+     },
+     {
+      "propId": "Armchair",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "exec_desk"
+     },
+     {
+      "propId": "Bookcase",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "TC_Archive",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "PottedMonstera",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingFancyA",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles",
+     "Clutter_DeskLamp",
+     "Clutter_TeaSet"
+    ],
+    "storedCategories": [
+     "valuable"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "lab_room": {
+    "rimworldRole": "None",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 32,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Autodoor",
+    "floorDef": "SterileTile",
+    "wallPool": "wall_wet",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "HiTechResearchBench",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle",
+      "perAreaCells": 26,
+      "tag": "lab_bench"
+     },
+     {
+      "propId": "SimpleResearchBench",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 22,
+      "tag": "lab_bench2"
+     },
+     {
+      "propId": "MultiAnalyzer",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "DrugLab",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 28
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "lab_bench"
+     },
+     {
+      "propId": "Shelf",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 18
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_MedTray",
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [
+     "medicine",
+     "material"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "server_room": {
+    "rimworldRole": "None",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 12,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Autodoor",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "ServerRack",
+      "minCount": 2,
+      "maxCount": 6,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 4
+     },
+     {
+      "propId": "CommsConsole",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 14
+     },
+     {
+      "propId": "Heater",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "guard_room": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 20,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_FrontDesk",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "watch_desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "watch_desk"
+     },
+     {
+      "propId": "TC_ArmRack",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 14
+     },
+     {
+      "propId": "FT_P_Locker",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 10
+     },
+     {
+      "propId": "Table1x2",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "guard_table"
+     },
+     {
+      "propId": "Stool",
+      "minCount": 0,
+      "maxCount": 2,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "guard_table"
+     },
+     {
+      "propId": "TH_P_NoticeBoard",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles",
+     "Clutter_DishSet"
+    ],
+    "storedCategories": [
+     "weapon",
+     "apparel"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "holding_cell": {
+    "rimworldRole": "Barracks",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 9,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "Bed",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 8,
+      "tag": "bed"
+     },
+     {
+      "propId": "FT_P_Toilet",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "evidence_room": {
+    "rimworldRole": "None",
+    "minW": 3,
+    "minD": 3,
+    "targetArea": 12,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "TC_Evidence",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 6
+     },
+     {
+      "propId": "TC_ArmRack",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Table1x2",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "ev_table"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [
+     "weapon",
+     "valuable",
+     "medicine"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "nave": {
+    "rimworldRole": "None",
+    "minW": 6,
+    "minD": 6,
+    "targetArea": 54,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_luxury",
+    "floorPool": "floor_luxury",
+    "lightSpacingM": 5.5,
+    "lightKind": "Chandelier",
+    "furniture": [
+     {
+      "propId": "RugRunner",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "AltarSmall",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "altar"
+     },
+     {
+      "propId": "Lectern",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "near_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "altar"
+     },
+     {
+      "propId": "Pew",
+      "minCount": 4,
+      "maxCount": 8,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12
+     },
+     {
+      "propId": "Brazier",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "MeditationSpot",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "SculptureSmall",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "TH_P_Banner",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "classroom": {
+    "rimworldRole": "None",
+    "minW": 5,
+    "minD": 5,
+    "targetArea": 30,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "Chalkboard",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Lectern",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "front_counter",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "teacher"
+     },
+     {
+      "propId": "ClassroomDesk",
+      "minCount": 3,
+      "maxCount": 8,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 6,
+      "tag": "student_desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 3,
+      "maxCount": 8,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "student_desk"
+     },
+     {
+      "propId": "Bookcase",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "WallClock",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_BooksStack",
+     "Clutter_PaperFiles"
+    ],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "guest_room": {
+    "rimworldRole": "Bedroom",
+    "minW": 3,
+    "minD": 4,
+    "targetArea": 14,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "Carpet",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_carpet",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "Bed",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "bed"
+     },
+     {
+      "propId": "EndTable",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "beside_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "bed"
+     },
+     {
+      "propId": "Dresser",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Table1x2",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "gtable"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "gtable"
+     },
+     {
+      "propId": "WallMirror",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingHangingC",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DeskLamp",
+     "Clutter_TeaSet"
+    ],
+    "storedCategories": [
+     "apparel"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "market_hall": {
+    "rimworldRole": "None",
+    "minW": 6,
+    "minD": 6,
+    "targetArea": 56,
+    "windowsAllowed": true,
+    "windowSpacing": 2,
+    "doorStyle": "GlassDoor",
+    "floorDef": "Flagstone",
+    "wallPool": "wall_worn",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_MarketStall",
+      "minCount": 3,
+      "maxCount": 8,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12
+     },
+     {
+      "propId": "CT_P_Gondola",
+      "minCount": 1,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "Clutter_WoodenCrate",
+      "minCount": 2,
+      "maxCount": 5,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 16
+     },
+     {
+      "propId": "Clutter_PlasticCrate",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "TH_P_Banner",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_DishSet",
+     "Clutter_Bottles",
+     "Clutter_CashTill"
+    ],
+    "storedCategories": [
+     "food",
+     "textile",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "factory_floor": {
+    "rimworldRole": "None",
+    "minW": 7,
+    "minD": 6,
+    "targetArea": 64,
+    "windowsAllowed": true,
+    "windowSpacing": 4,
+    "doorStyle": "Door",
+    "floorDef": "SmoothedStone",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 6.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "CT_P_Press",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 28
+     },
+     {
+      "propId": "CT_P_CNC",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 20
+     },
+     {
+      "propId": "CT_P_Conveyor",
+      "minCount": 1,
+      "maxCount": 3,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 26
+     },
+     {
+      "propId": "ToolCabinet",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "FT_P_PalletRack",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 22
+     },
+     {
+      "propId": "Clutter_Barrel",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_ToolTray"
+    ],
+    "storedCategories": [
+     "material"
+    ],
+    "light": {
+     "kelvin": 5000,
+     "lumensPerM2": 320
+    }
+   },
+   "court_hall": {
+    "rimworldRole": "DiningRoom",
+    "minW": 7,
+    "minD": 6,
+    "targetArea": 54,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_luxury",
+    "floorPool": "floor_luxury",
+    "lightSpacingM": 5.5,
+    "lightKind": "Chandelier",
+    "furniture": [
+     {
+      "propId": "RugLarge",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "GrandThrone",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "toward_front",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "Lectern",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "TC_BenchSeat",
+      "minCount": 4,
+      "maxCount": 8,
+      "placement": "aisle_rows",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 12
+     },
+     {
+      "propId": "Brazier",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "SculptureLarge",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Drape",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "TH_P_Banner",
+      "minCount": 2,
+      "maxCount": 4,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles",
+     "Clutter_TeaSet"
+    ],
+    "storedCategories": [],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   },
+   "archive": {
+    "rimworldRole": "None",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 18,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_luxury",
+    "floorPool": "floor_tile",
+    "lightSpacingM": 4.5,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "TC_Archive",
+      "minCount": 3,
+      "maxCount": 6,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 6
+     },
+     {
+      "propId": "DeskComputer",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "arch_desk"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "arch_desk"
+     },
+     {
+      "propId": "GrandfatherClock",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "middle"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_PaperFiles",
+     "Clutter_BooksStack",
+     "Clutter_DeskLamp"
+    ],
+    "storedCategories": [
+     "valuable"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "vault": {
+    "rimworldRole": "None",
+    "minW": 3,
+    "minD": 4,
+    "targetArea": 14,
+    "windowsAllowed": false,
+    "windowSpacing": 0,
+    "doorStyle": "Door",
+    "floorDef": "StoneTile",
+    "wallPool": "wall_industrial",
+    "floorPool": "floor_concrete",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "TH_P_VaultShelf",
+      "minCount": 3,
+      "maxCount": 6,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "perAreaCells": 5
+     },
+     {
+      "propId": "SculptureSmall",
+      "minCount": 0,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "rich"
+     }
+    ],
+    "tabletopClutter": [],
+    "storedCategories": [
+     "valuable"
+    ],
+    "light": {
+     "kelvin": 3800,
+     "lumensPerM2": 200
+    }
+   },
+   "living_dining": {
+    "rimworldRole": "DiningRoom",
+    "minW": 4,
+    "minD": 4,
+    "targetArea": 30,
+    "windowsAllowed": true,
+    "windowSpacing": 3,
+    "doorStyle": "Door",
+    "floorDef": "WoodFloor",
+    "wallPool": "wall_clean",
+    "floorPool": "floor_wood",
+    "lightSpacingM": 5.0,
+    "lightKind": "CeilingLamp",
+    "furniture": [
+     {
+      "propId": "RugWoven",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "rug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Couch",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "sofa"
+     },
+     {
+      "propId": "CoffeeTable",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "near_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "coffee_table",
+      "attachTo": "sofa"
+     },
+     {
+      "propId": "Armchair",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "near_tag",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "coffee_table"
+     },
+     {
+      "propId": "FlatscreenTelevision",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Table1x2",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "center",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "tag": "dining_table"
+     },
+     {
+      "propId": "DiningChair",
+      "minCount": 4,
+      "maxCount": 4,
+      "placement": "around_table",
+      "facing": "inward",
+      "wealthMin": "poor",
+      "attachTo": "dining_table"
+     },
+     {
+      "propId": "Bookcase",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "wall_hug",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PottedMonstera",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     },
+     {
+      "propId": "PaintingFancyA",
+      "minCount": 2,
+      "maxCount": 3,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "Curtains",
+      "minCount": 1,
+      "maxCount": 2,
+      "placement": "wall_decor",
+      "facing": "inward",
+      "wealthMin": "middle"
+     },
+     {
+      "propId": "StandingLamp",
+      "minCount": 1,
+      "maxCount": 1,
+      "placement": "corner",
+      "facing": "inward",
+      "wealthMin": "poor"
+     }
+    ],
+    "tabletopClutter": [
+     "Clutter_BooksStack",
+     "Clutter_TeaSet",
+     "Clutter_DishSet"
+    ],
+    "storedCategories": [
+     "valuable",
+     "drink"
+    ],
+    "light": {
+     "kelvin": 2700,
+     "lumensPerM2": 110
+    }
+   }
+  },
+  "buildingTypes": {
+   "family_house": {
+    "label": "Family house",
+    "defaultW": 14,
+    "defaultD": 12,
+    "defaultStoreys": 1,
+    "minW": 9,
+    "minD": 8,
+    "layoutPattern": "residential_suite",
+    "frontWindows": true,
+    "groundRooms": [
+     "living",
+     "kitchen",
+     "dining",
+     "master_bedroom",
+     "bedroom",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "master_bedroom",
+     "bedroom",
+     "bedroom",
+     "bathroom",
+     "storage"
+    ]
+   },
+   "tenement_flat": {
+    "label": "Tenement flat",
+    "defaultW": 14,
+    "defaultD": 12,
+    "defaultStoreys": 2,
+    "minW": 8,
+    "minD": 8,
+    "layoutPattern": "double_loaded_corridor",
+    "frontWindows": true,
+    "groundRooms": [
+     "living",
+     "kitchen",
+     "bedroom",
+     "bedroom",
+     "bathroom",
+     "storage"
+    ],
+    "upperRooms": [
+     "living",
+     "bedroom",
+     "bedroom",
+     "kitchen",
+     "bathroom"
+    ]
+   },
+   "barracks": {
+    "label": "Barracks",
+    "defaultW": 16,
+    "defaultD": 10,
+    "defaultStoreys": 1,
+    "minW": 10,
+    "minD": 8,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "bunk_hall",
+     "bathroom",
+     "storage",
+     "guard_room"
+    ],
+    "upperRooms": [
+     "bunk_hall",
+     "bathroom",
+     "storage"
+    ]
+   },
+   "clinic": {
+    "label": "Clinic",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "civic_monumental",
+    "frontWindows": true,
+    "groundRooms": [
+     "entry",
+     "ward",
+     "exam_room",
+     "dispensary",
+     "private_office",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "ward",
+     "exam_room",
+     "bathroom",
+     "storage"
+    ]
+   },
+   "workshop": {
+    "label": "Workshop",
+    "defaultW": 16,
+    "defaultD": 12,
+    "defaultStoreys": 1,
+    "minW": 10,
+    "minD": 8,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "workshop_bay",
+     "storage",
+     "private_office",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "storage",
+     "private_office"
+    ]
+   },
+   "shop_general": {
+    "label": "General shop",
+    "defaultW": 12,
+    "defaultD": 12,
+    "defaultStoreys": 2,
+    "minW": 8,
+    "minD": 8,
+    "layoutPattern": "front_back_commercial",
+    "frontWindows": true,
+    "groundRooms": [
+     "sales_general",
+     "storage",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "living",
+     "bedroom",
+     "kitchen",
+     "bathroom"
+    ]
+   },
+   "shop_apothecary": {
+    "label": "Apothecary shop",
+    "defaultW": 12,
+    "defaultD": 10,
+    "defaultStoreys": 1,
+    "minW": 8,
+    "minD": 8,
+    "layoutPattern": "front_back_commercial",
+    "frontWindows": true,
+    "groundRooms": [
+     "sales_apothecary",
+     "dispensary",
+     "storage"
+    ],
+    "upperRooms": [
+     "living",
+     "bedroom",
+     "bathroom"
+    ]
+   },
+   "shop_arms": {
+    "label": "Arms & gear shop",
+    "defaultW": 12,
+    "defaultD": 10,
+    "defaultStoreys": 1,
+    "minW": 8,
+    "minD": 8,
+    "layoutPattern": "front_back_commercial",
+    "frontWindows": true,
+    "groundRooms": [
+     "sales_arms",
+     "workshop_bay",
+     "storage"
+    ],
+    "upperRooms": [
+     "living",
+     "bedroom",
+     "bathroom"
+    ]
+   },
+   "shop_tailor": {
+    "label": "Tailor & clothier",
+    "defaultW": 12,
+    "defaultD": 10,
+    "defaultStoreys": 1,
+    "minW": 8,
+    "minD": 8,
+    "layoutPattern": "front_back_commercial",
+    "frontWindows": true,
+    "groundRooms": [
+     "sales_tailor",
+     "storage",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "living",
+     "bedroom",
+     "bathroom"
+    ]
+   },
+   "bar_noodle": {
+    "label": "Bar & noodle stall",
+    "defaultW": 14,
+    "defaultD": 12,
+    "defaultStoreys": 1,
+    "minW": 9,
+    "minD": 8,
+    "layoutPattern": "front_back_commercial",
+    "frontWindows": true,
+    "groundRooms": [
+     "bar_floor",
+     "kitchen",
+     "storage",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "guest_room",
+     "guest_room",
+     "bathroom"
+    ]
+   },
+   "warehouse": {
+    "label": "Warehouse",
+    "defaultW": 20,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": false,
+    "groundRooms": [
+     "warehouse_bay",
+     "private_office",
+     "storage",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "storage",
+     "private_office"
+    ]
+   },
+   "office": {
+    "label": "Office",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 2,
+    "minW": 10,
+    "minD": 10,
+    "layoutPattern": "double_loaded_corridor",
+    "frontWindows": true,
+    "groundRooms": [
+     "entry",
+     "office_open",
+     "private_office",
+     "archive",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "office_open",
+     "private_office",
+     "private_office",
+     "archive",
+     "bathroom"
+    ]
+   },
+   "lab": {
+    "label": "Research lab",
+    "defaultW": 16,
+    "defaultD": 12,
+    "defaultStoreys": 1,
+    "minW": 10,
+    "minD": 9,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "lab_room",
+     "server_room",
+     "storage",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "lab_room",
+     "private_office",
+     "storage"
+    ]
+   },
+   "police_post": {
+    "label": "Watch post",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "civic_monumental",
+    "frontWindows": true,
+    "groundRooms": [
+     "guard_room",
+     "evidence_room",
+     "holding_cell",
+     "holding_cell",
+     "private_office",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "office_open",
+     "bunk_hall",
+     "private_office",
+     "bathroom"
+    ]
+   },
+   "temple": {
+    "label": "Temple / Chapel",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 10,
+    "minD": 10,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "nave",
+     "archive",
+     "bedroom",
+     "storage"
+    ],
+    "upperRooms": [
+     "bedroom",
+     "bedroom",
+     "archive"
+    ]
+   },
+   "school": {
+    "label": "School",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "double_loaded_corridor",
+    "frontWindows": true,
+    "groundRooms": [
+     "classroom",
+     "classroom",
+     "private_office",
+     "archive",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "classroom",
+     "classroom",
+     "archive",
+     "bathroom"
+    ]
+   },
+   "hotel": {
+    "label": "Hotel",
+    "defaultW": 18,
+    "defaultD": 14,
+    "defaultStoreys": 2,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "double_loaded_corridor",
+    "frontWindows": true,
+    "groundRooms": [
+     "entry",
+     "dining",
+     "kitchen",
+     "guest_room",
+     "guest_room",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "guest_room",
+     "guest_room",
+     "guest_room",
+     "guest_room",
+     "bathroom"
+    ]
+   },
+   "market_hall": {
+    "label": "Market hall",
+    "defaultW": 20,
+    "defaultD": 14,
+    "defaultStoreys": 1,
+    "minW": 12,
+    "minD": 10,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "market_hall",
+     "storage",
+     "private_office",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "storage",
+     "private_office"
+    ]
+   },
+   "factory_floor": {
+    "label": "Factory floor",
+    "defaultW": 22,
+    "defaultD": 16,
+    "defaultStoreys": 1,
+    "minW": 14,
+    "minD": 10,
+    "layoutPattern": "open_hall_with_ancillary",
+    "frontWindows": true,
+    "groundRooms": [
+     "factory_floor",
+     "storage",
+     "private_office",
+     "bathroom"
+    ],
+    "upperRooms": [
+     "private_office",
+     "office_open",
+     "bathroom"
+    ]
+   },
+   "palace_court": {
+    "label": "Palace / Tithe Court",
+    "defaultW": 22,
+    "defaultD": 16,
+    "defaultStoreys": 1,
+    "minW": 14,
+    "minD": 12,
+    "layoutPattern": "civic_monumental",
+    "frontWindows": true,
+    "groundRooms": [
+     "entry",
+     "court_hall",
+     "archive",
+     "vault",
+     "guard_room",
+     "private_office"
+    ],
+    "upperRooms": [
+     "master_bedroom",
+     "dining",
+     "private_office",
+     "archive",
+     "bathroom"
+    ]
+   }
+  }
+ },
+ {
+  "defName": "InteriorProps",
+  "version": 1,
+  "comment": "Interior furniture, fixture, clutter and stored-item catalogue for colony::interiors. Reuses exact existing game ThingDefs and FT/CT/TH kit pieces first, reserves TC_18 meshes by exact ID (pending TC_18), uses verified Megascans 3D models for crates/rubble/plants, and introduces only 4 new RimWorld-baseline furniture defs (see InteriorNewDefs.json) + 10 small cosmetic tabletop clutter pieces.",
+  "props": {
+   "Bed": {
+    "id": "Bed",
+    "label": "single bed",
+    "defName": "Bed",
+    "source": "reused_game_def",
+    "category": "bed",
+    "sizeCells": [
+     1,
+     2
+    ],
+    "sizeM": [
+     0.92,
+     1.84,
+     0.72
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 140,
+     "beauty": 1,
+     "marketValue": 75
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.35,
+      0.48,
+      0.62
+     ]
+    },
+    "interactionSpot": [
+     1,
+     0
+    ]
+   },
+   "DoubleBed": {
+    "id": "DoubleBed",
+    "label": "double bed",
+    "defName": "DoubleBed",
+    "source": "reused_game_def",
+    "category": "bed",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     0.75
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 2,
+     "marketValue": 160
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.52,
+      0.34,
+      0.38
+     ]
+    },
+    "interactionSpot": [
+     -1,
+     0
+    ]
+   },
+   "RoyalBed": {
+    "id": "RoyalBed",
+    "label": "royal bed",
+    "defName": "RoyalBed",
+    "source": "reused_game_def",
+    "category": "bed",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     1.15
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 75,
+     "marketValue": 950
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.68,
+      0.22,
+      0.28
+     ]
+    },
+    "interactionSpot": [
+     -1,
+     0
+    ]
+   },
+   "Bedroll": {
+    "id": "Bedroll",
+    "label": "bedroll",
+    "defName": "Bedroll",
+    "source": "reused_game_def",
+    "category": "bed",
+    "sizeCells": [
+     1,
+     2
+    ],
+    "sizeM": [
+     0.92,
+     1.84,
+     0.22
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 0,
+     "marketValue": 50
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.48,
+      0.44,
+      0.32
+     ]
+    },
+    "interactionSpot": [
+     1,
+     0
+    ]
+   },
+   "HospitalBed": {
+    "id": "HospitalBed",
+    "label": "hospital bed",
+    "defName": "HospitalBed",
+    "source": "reused_game_def",
+    "category": "medical",
+    "sizeCells": [
+     1,
+     2
+    ],
+    "sizeM": [
+     0.92,
+     1.84,
+     0.85
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 1,
+     "marketValue": 410
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.82,
+      0.88,
+      0.92
+     ]
+    },
+    "interactionSpot": [
+     1,
+     0
+    ]
+   },
+   "FT_P_Bunk": {
+    "id": "FT_P_Bunk",
+    "label": "bunk bed",
+    "defName": "Bed",
+    "source": "reused_preset_kit",
+    "category": "bed",
+    "sizeCells": [
+     1,
+     2
+    ],
+    "sizeM": [
+     0.92,
+     1.84,
+     1.85
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 140,
+     "beauty": 0,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "bunk",
+     "color": [
+      0.4,
+      0.46,
+      0.4
+     ]
+    },
+    "interactionSpot": [
+     1,
+     0
+    ]
+   },
+   "CT_P_Mattress": {
+    "id": "CT_P_Mattress",
+    "label": "pallet mattress",
+    "defName": "Bedroll",
+    "source": "reused_preset_kit",
+    "category": "bed",
+    "sizeCells": [
+     1,
+     2
+    ],
+    "sizeM": [
+     0.92,
+     1.84,
+     0.28
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": -1,
+     "marketValue": 20
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.56,
+      0.5,
+      0.42
+     ]
+    },
+    "interactionSpot": [
+     1,
+     0
+    ]
+   },
+   "TC_Exam": {
+    "id": "TC_Exam",
+    "label": "articulated exam couch",
+    "defName": "HospitalBed",
+    "source": "pending_TC_18",
+    "category": "medical",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.1
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 2,
+     "marketValue": 420
+    },
+    "preview": {
+     "shape": "bed",
+     "color": [
+      0.76,
+      0.86,
+      0.88
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "DiningChair": {
+    "id": "DiningChair",
+    "label": "dining chair",
+    "defName": "DiningChair",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.9
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 8,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "chair",
+     "color": [
+      0.56,
+      0.36,
+      0.22
+     ]
+    }
+   },
+   "Armchair": {
+    "id": "Armchair",
+    "label": "armchair",
+    "defName": "Armchair",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.92
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 4,
+     "marketValue": 210
+    },
+    "preview": {
+     "shape": "armchair",
+     "color": [
+      0.58,
+      0.3,
+      0.24
+     ]
+    }
+   },
+   "Stool": {
+    "id": "Stool",
+    "label": "stool",
+    "defName": "Stool",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.55
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 0,
+     "marketValue": 35
+    },
+    "preview": {
+     "shape": "stool",
+     "color": [
+      0.5,
+      0.38,
+      0.26
+     ]
+    }
+   },
+   "BarStool": {
+    "id": "BarStool",
+    "label": "bar stool",
+    "defName": "BarStool",
+    "source": "new_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.72
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 1,
+     "marketValue": 45
+    },
+    "preview": {
+     "shape": "stool",
+     "color": [
+      0.64,
+      0.26,
+      0.22
+     ]
+    }
+   },
+   "Couch": {
+    "id": "Couch",
+    "label": "couch",
+    "defName": "Couch",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.88
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 160,
+     "beauty": 6,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "sofa",
+     "color": [
+      0.36,
+      0.44,
+      0.52
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Ottoman": {
+    "id": "Ottoman",
+    "label": "ottoman",
+    "defName": "Ottoman",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.45
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 2,
+     "marketValue": 70
+    },
+    "preview": {
+     "shape": "box",
+     "color": [
+      0.45,
+      0.38,
+      0.48
+     ]
+    }
+   },
+   "Pew": {
+    "id": "Pew",
+    "label": "pew bench",
+    "defName": "Pew",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     0.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 10,
+     "marketValue": 140
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.46,
+      0.3,
+      0.18
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "TC_BenchSeat": {
+    "id": "TC_BenchSeat",
+    "label": "galleried court bench",
+    "defName": "Pew",
+    "source": "pending_TC_18",
+    "category": "seating",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 12,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.54,
+      0.36,
+      0.2
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "Throne": {
+    "id": "Throne",
+    "label": "throne",
+    "defName": "Throne",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.5
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 12,
+     "marketValue": 480
+    },
+    "preview": {
+     "shape": "armchair",
+     "color": [
+      0.76,
+      0.6,
+      0.22
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "GrandThrone": {
+    "id": "GrandThrone",
+    "label": "grand throne",
+    "defName": "GrandThrone",
+    "source": "reused_game_def",
+    "category": "seating",
+    "sizeCells": [
+     3,
+     2
+    ],
+    "sizeM": [
+     2.76,
+     1.84,
+     1.8
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 350,
+     "beauty": 30,
+     "marketValue": 1210
+    },
+    "preview": {
+     "shape": "armchair",
+     "color": [
+      0.82,
+      0.66,
+      0.24
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "TH_P_LeaderSeat": {
+    "id": "TH_P_LeaderSeat",
+    "label": "leader seat",
+    "defName": "Armchair",
+    "source": "reused_preset_kit",
+    "category": "seating",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.45
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 14,
+     "marketValue": 340
+    },
+    "preview": {
+     "shape": "armchair",
+     "color": [
+      0.66,
+      0.24,
+      0.22
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Table1x2": {
+    "id": "Table1x2",
+    "label": "table (1x2)",
+    "defName": "Table1x2",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.76
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.76,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 0.5,
+     "marketValue": 55
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.58,
+      0.4,
+      0.24
+     ]
+    }
+   },
+   "Table2x2": {
+    "id": "Table2x2",
+    "label": "table (2x2)",
+    "defName": "Table2x2",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     0.76
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.76,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 1,
+     "marketValue": 85
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.56,
+      0.38,
+      0.22
+     ]
+    }
+   },
+   "Table2x4": {
+    "id": "Table2x4",
+    "label": "table (2x4)",
+    "defName": "Table2x4",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     4,
+     2
+    ],
+    "sizeM": [
+     3.68,
+     1.84,
+     0.76
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.76,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": 2,
+     "marketValue": 165
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.52,
+      0.34,
+      0.2
+     ]
+    }
+   },
+   "CoffeeTable": {
+    "id": "CoffeeTable",
+    "label": "coffee table",
+    "defName": "CoffeeTable",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.46
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.46,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 90,
+     "beauty": 6,
+     "marketValue": 80
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.48,
+      0.32,
+      0.2
+     ]
+    }
+   },
+   "EndTable": {
+    "id": "EndTable",
+    "label": "end table",
+    "defName": "EndTable",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.58
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": true,
+    "clutterTopZ": 0.58,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 3,
+     "marketValue": 45
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.55,
+      0.38,
+      0.24
+     ]
+    }
+   },
+   "DeskComputer": {
+    "id": "DeskComputer",
+    "label": "computer desk",
+    "defName": "DeskComputer",
+    "source": "reused_game_def",
+    "category": "desk",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.78
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": true,
+    "clutterTopZ": 0.78,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": 5,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "desk",
+     "color": [
+      0.44,
+      0.46,
+      0.5
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "ClassroomDesk": {
+    "id": "ClassroomDesk",
+    "label": "classroom desk",
+    "defName": "ClassroomDesk",
+    "source": "new_def",
+    "category": "desk",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.74
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.74,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 1,
+     "marketValue": 60
+    },
+    "preview": {
+     "shape": "desk",
+     "color": [
+      0.64,
+      0.5,
+      0.32
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "CT_P_Cubicle": {
+    "id": "CT_P_Cubicle",
+    "label": "office cubicle",
+    "defName": "DeskComputer",
+    "source": "reused_preset_kit",
+    "category": "desk",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     1.38
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.76,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 2,
+     "marketValue": 180
+    },
+    "preview": {
+     "shape": "desk",
+     "color": [
+      0.48,
+      0.54,
+      0.58
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "CT_P_ShopCounter": {
+    "id": "CT_P_ShopCounter",
+    "label": "shop counter",
+    "defName": "Table1x2",
+    "source": "reused_preset_kit",
+    "category": "counter",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     0.98
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.98,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 2,
+     "marketValue": 140
+    },
+    "preview": {
+     "shape": "counter",
+     "color": [
+      0.58,
+      0.44,
+      0.28
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "CT_P_FrontDesk": {
+    "id": "CT_P_FrontDesk",
+    "label": "reception front desk",
+    "defName": "Table2x4",
+    "source": "reused_preset_kit",
+    "category": "counter",
+    "sizeCells": [
+     4,
+     1
+    ],
+    "sizeM": [
+     3.68,
+     0.92,
+     1.1
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 1.05,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": 4,
+     "marketValue": 210
+    },
+    "preview": {
+     "shape": "counter",
+     "color": [
+      0.46,
+      0.42,
+      0.38
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "BarCounter": {
+    "id": "BarCounter",
+    "label": "bar counter",
+    "defName": "BarCounter",
+    "source": "new_def",
+    "category": "counter",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     1.05
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 1.05,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 4,
+     "marketValue": 150
+    },
+    "preview": {
+     "shape": "counter",
+     "color": [
+      0.44,
+      0.24,
+      0.16
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "CT_P_NoodleBar": {
+    "id": "CT_P_NoodleBar",
+    "label": "noodle stall counter",
+    "defName": "ElectricStove",
+    "source": "reused_preset_kit",
+    "category": "counter",
+    "sizeCells": [
+     4,
+     2
+    ],
+    "sizeM": [
+     3.68,
+     1.84,
+     2.2
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.96,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 160,
+     "beauty": 3,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "counter",
+     "color": [
+      0.72,
+      0.34,
+      0.2
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "TH_P_CouncilTable": {
+    "id": "TH_P_CouncilTable",
+    "label": "council table",
+    "defName": "Table2x4",
+    "source": "reused_preset_kit",
+    "category": "table",
+    "sizeCells": [
+     6,
+     2
+    ],
+    "sizeM": [
+     5.52,
+     1.84,
+     0.78
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.78,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 220,
+     "beauty": 12,
+     "marketValue": 420
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.48,
+      0.28,
+      0.16
+     ]
+    }
+   },
+   "SideTableRadio": {
+    "id": "SideTableRadio",
+    "label": "radio side table",
+    "defName": "SideTableRadio",
+    "source": "reused_game_def",
+    "category": "table",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.72
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 70,
+     "beauty": 7,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.5,
+      0.35,
+      0.22
+     ]
+    }
+   },
+   "Shelf": {
+    "id": "Shelf",
+    "label": "storage shelf",
+    "defName": "Shelf",
+    "source": "reused_game_def",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.8
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 50
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.52,
+      0.44,
+      0.34
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "ShelfSmall": {
+    "id": "ShelfSmall",
+    "label": "small shelf",
+    "defName": "ShelfSmall",
+    "source": "reused_game_def",
+    "category": "storage",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.5
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 3,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": 0,
+     "marketValue": 28
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.54,
+      0.46,
+      0.36
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Dresser": {
+    "id": "Dresser",
+    "label": "dresser",
+    "defName": "Dresser",
+    "source": "reused_game_def",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.05
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": true,
+    "clutterTopZ": 1.05,
+    "storageSlots": 2,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 5,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.54,
+      0.36,
+      0.22
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Bookcase": {
+    "id": "Bookcase",
+    "label": "bookcase",
+    "defName": "Bookcase",
+    "source": "reused_game_def",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.0
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 4,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 4,
+     "marketValue": 130
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.44,
+      0.28,
+      0.18
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "ToolCabinet": {
+    "id": "ToolCabinet",
+    "label": "tool cabinet",
+    "defName": "ToolCabinet",
+    "source": "reused_game_def",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.4
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 2,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.68,
+      0.24,
+      0.2
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_Locker": {
+    "id": "FT_P_Locker",
+    "label": "steel locker",
+    "defName": "Dresser",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 2,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 0,
+     "marketValue": 90
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.38,
+      0.44,
+      0.46
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_PalletRack": {
+    "id": "FT_P_PalletRack",
+    "label": "pallet rack",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     2.4
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -1,
+     "marketValue": 160
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.32,
+      0.42,
+      0.56
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "CT_P_Gondola": {
+    "id": "CT_P_Gondola",
+    "label": "shop gondola",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.65
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 1,
+     "marketValue": 130
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.76,
+      0.74,
+      0.68
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "CT_P_DisplayFridge": {
+    "id": "CT_P_DisplayFridge",
+    "label": "display fridge",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 4,
+    "stats": {
+     "maxHitPoints": 140,
+     "beauty": 2,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.74,
+      0.86,
+      0.9
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "CT_P_MarketStall": {
+    "id": "CT_P_MarketStall",
+    "label": "market stall",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "counter",
+    "sizeCells": [
+     3,
+     2
+    ],
+    "sizeM": [
+     2.76,
+     1.84,
+     2.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": true,
+    "clutterTopZ": 0.88,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 110,
+     "beauty": 2,
+     "marketValue": 120
+    },
+    "preview": {
+     "shape": "counter",
+     "color": [
+      0.68,
+      0.46,
+      0.26
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "FT_P_Fridge": {
+    "id": "FT_P_Fridge",
+    "label": "refrigerator",
+    "defName": "ShelfSmall",
+    "source": "reused_preset_kit",
+    "category": "appliance",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.85
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 3,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 0,
+     "marketValue": 190
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.86,
+      0.88,
+      0.9
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_GunRack": {
+    "id": "FT_P_GunRack",
+    "label": "weapon rack",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.8
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 4,
+    "stats": {
+     "maxHitPoints": 140,
+     "beauty": 0,
+     "marketValue": 150
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.34,
+      0.36,
+      0.32
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "TH_P_VaultShelf": {
+    "id": "TH_P_VaultShelf",
+    "label": "vault strongroom shelf",
+    "defName": "Shelf",
+    "source": "reused_preset_kit",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.1
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 240,
+     "beauty": 2,
+     "marketValue": 320
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.46,
+      0.48,
+      0.52
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "TC_Evidence": {
+    "id": "TC_Evidence",
+    "label": "evidence mesh cabinet",
+    "defName": "Shelf",
+    "source": "pending_TC_18",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.2
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 0,
+     "marketValue": 280
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.42,
+      0.46,
+      0.44
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "TC_ArmRack": {
+    "id": "TC_ArmRack",
+    "label": "Watch arms rack",
+    "defName": "Shelf",
+    "source": "pending_TC_18",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.0
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 1,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "shelf",
+     "color": [
+      0.34,
+      0.38,
+      0.44
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "TC_Dispensary": {
+    "id": "TC_Dispensary",
+    "label": "lumen dispensary cabinet",
+    "defName": "Shelf",
+    "source": "pending_TC_18",
+    "category": "medical",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.35
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 6,
+     "marketValue": 480
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.72,
+      0.88,
+      0.92
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "TC_Archive": {
+    "id": "TC_Archive",
+    "label": "guild cartridge archive",
+    "defName": "Bookcase",
+    "source": "pending_TC_18",
+    "category": "storage",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.45
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 6,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 4,
+     "marketValue": 340
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.46,
+      0.42,
+      0.36
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ],
+    "pending": "pending TC_18"
+   },
+   "ElectricStove": {
+    "id": "ElectricStove",
+    "label": "electric stove",
+    "defName": "ElectricStove",
+    "source": "reused_game_def",
+    "category": "kitchen",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     0.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 0,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.74,
+      0.76,
+      0.78
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "FueledStove": {
+    "id": "FueledStove",
+    "label": "fueled stove",
+    "defName": "FueledStove",
+    "source": "reused_game_def",
+    "category": "kitchen",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     0.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -1,
+     "marketValue": 160
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.36,
+      0.34,
+      0.34
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "ButcherTable": {
+    "id": "ButcherTable",
+    "label": "butcher table",
+    "defName": "ButcherTable",
+    "source": "reused_game_def",
+    "category": "kitchen",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.92
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -2,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.66,
+      0.52,
+      0.4
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_Sink": {
+    "id": "FT_P_Sink",
+    "label": "kitchen sink",
+    "defName": "Table1x2",
+    "source": "reused_preset_kit",
+    "category": "kitchen",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.92
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.78,
+      0.8,
+      0.82
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_Toilet": {
+    "id": "FT_P_Toilet",
+    "label": "toilet",
+    "defName": "Stool",
+    "source": "reused_preset_kit",
+    "category": "bath",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.78
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 80,
+     "beauty": 0,
+     "marketValue": 65
+    },
+    "preview": {
+     "shape": "toilet",
+     "color": [
+      0.9,
+      0.92,
+      0.94
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_Basin": {
+    "id": "FT_P_Basin",
+    "label": "wash basin",
+    "defName": "EndTable",
+    "source": "reused_preset_kit",
+    "category": "bath",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.88
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 75,
+     "beauty": 1,
+     "marketValue": 60
+    },
+    "preview": {
+     "shape": "basin",
+     "color": [
+      0.88,
+      0.9,
+      0.92
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "FT_P_Shower": {
+    "id": "FT_P_Shower",
+    "label": "shower stall",
+    "defName": "EndTable",
+    "source": "reused_preset_kit",
+    "category": "bath",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     2.15
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 1,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "shower",
+     "color": [
+      0.78,
+      0.86,
+      0.9
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "MachiningTable": {
+    "id": "MachiningTable",
+    "label": "machining table",
+    "defName": "MachiningTable",
+    "source": "reused_game_def",
+    "category": "workshop",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     1.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -2,
+     "marketValue": 340
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.44,
+      0.5,
+      0.54
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "ElectricSmithy": {
+    "id": "ElectricSmithy",
+    "label": "electric smithy",
+    "defName": "ElectricSmithy",
+    "source": "reused_game_def",
+    "category": "workshop",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     1.1
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -2,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.48,
+      0.4,
+      0.36
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "TailorBenchElectric": {
+    "id": "TailorBenchElectric",
+    "label": "electric tailor bench",
+    "defName": "TailorBenchElectric",
+    "source": "reused_game_def",
+    "category": "workshop",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     0.98
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 0,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.56,
+      0.44,
+      0.32
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "StonecutterTable": {
+    "id": "StonecutterTable",
+    "label": "stonecutter bench",
+    "defName": "StonecutterTable",
+    "source": "reused_game_def",
+    "category": "workshop",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     1.0
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": -3,
+     "marketValue": 160
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.52,
+      0.5,
+      0.48
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "FabricationBench": {
+    "id": "FabricationBench",
+    "label": "fabrication bench",
+    "defName": "FabricationBench",
+    "source": "reused_game_def",
+    "category": "workshop",
+    "sizeCells": [
+     5,
+     2
+    ],
+    "sizeM": [
+     4.6,
+     1.84,
+     1.4
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 300,
+     "beauty": -1,
+     "marketValue": 780
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.36,
+      0.48,
+      0.58
+     ]
+    },
+    "interactionSpot": [
+     2,
+     -1
+    ]
+   },
+   "SimpleResearchBench": {
+    "id": "SimpleResearchBench",
+    "label": "simple research bench",
+    "defName": "SimpleResearchBench",
+    "source": "reused_game_def",
+    "category": "lab",
+    "sizeCells": [
+     3,
+     2
+    ],
+    "sizeM": [
+     2.76,
+     1.84,
+     1.05
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": true,
+    "clutterTopZ": 0.9,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 0,
+     "marketValue": 180
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.66,
+      0.64,
+      0.58
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "HiTechResearchBench": {
+    "id": "HiTechResearchBench",
+    "label": "hi-tech research bench",
+    "defName": "HiTechResearchBench",
+    "source": "reused_game_def",
+    "category": "lab",
+    "sizeCells": [
+     5,
+     2
+    ],
+    "sizeM": [
+     4.6,
+     1.84,
+     1.45
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 2,
+     "marketValue": 620
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.74,
+      0.8,
+      0.86
+     ]
+    },
+    "interactionSpot": [
+     2,
+     -1
+    ]
+   },
+   "MultiAnalyzer": {
+    "id": "MultiAnalyzer",
+    "label": "multi-analyzer",
+    "defName": "MultiAnalyzer",
+    "source": "reused_game_def",
+    "category": "lab",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     1.65
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": -4,
+     "marketValue": 720
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.42,
+      0.58,
+      0.72
+     ]
+    }
+   },
+   "DrugLab": {
+    "id": "DrugLab",
+    "label": "drug lab",
+    "defName": "DrugLab",
+    "source": "reused_game_def",
+    "category": "lab",
+    "sizeCells": [
+     3,
+     1
+    ],
+    "sizeM": [
+     2.76,
+     0.92,
+     1.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 120,
+     "beauty": 0,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.76,
+      0.82,
+      0.84
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "FermentingBarrel": {
+    "id": "FermentingBarrel",
+    "label": "fermenting barrel",
+    "defName": "FermentingBarrel",
+    "source": "reused_game_def",
+    "category": "bar",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.05
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 65
+    },
+    "preview": {
+     "shape": "cylinder",
+     "color": [
+      0.54,
+      0.34,
+      0.18
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "VitalsMonitor": {
+    "id": "VitalsMonitor",
+    "label": "vitals monitor",
+    "defName": "VitalsMonitor",
+    "source": "reused_game_def",
+    "category": "medical",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.4
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.76,
+      0.84,
+      0.86
+     ]
+    }
+   },
+   "CommsConsole": {
+    "id": "CommsConsole",
+    "label": "comms console",
+    "defName": "CommsConsole",
+    "source": "reused_game_def",
+    "category": "office",
+    "sizeCells": [
+     3,
+     2
+    ],
+    "sizeM": [
+     2.76,
+     1.84,
+     1.55
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 0,
+     "marketValue": 520
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.36,
+      0.42,
+      0.48
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "ServerRack": {
+    "id": "ServerRack",
+    "label": "server rack",
+    "defName": "ServerRack",
+    "source": "reused_game_def",
+    "category": "lab",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     2.1
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 3,
+     "marketValue": 380
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.24,
+      0.28,
+      0.34
+     ]
+    }
+   },
+   "CT_P_Press": {
+    "id": "CT_P_Press",
+    "label": "stamping press",
+    "defName": "MachiningTable",
+    "source": "reused_preset_kit",
+    "category": "factory",
+    "sizeCells": [
+     3,
+     3
+    ],
+    "sizeM": [
+     2.76,
+     2.76,
+     2.6
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 320,
+     "beauty": -4,
+     "marketValue": 650
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.76,
+      0.62,
+      0.18
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "CT_P_CNC": {
+    "id": "CT_P_CNC",
+    "label": "CNC machine",
+    "defName": "FabricationBench",
+    "source": "reused_preset_kit",
+    "category": "factory",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     2.0
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 260,
+     "beauty": -2,
+     "marketValue": 540
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.44,
+      0.56,
+      0.62
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "CT_P_Conveyor": {
+    "id": "CT_P_Conveyor",
+    "label": "roller conveyor",
+    "defName": "Table1x2",
+    "source": "reused_preset_kit",
+    "category": "factory",
+    "sizeCells": [
+     1,
+     4
+    ],
+    "sizeM": [
+     0.92,
+     3.68,
+     0.9
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": -2,
+     "marketValue": 180
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.48,
+      0.52,
+      0.54
+     ]
+    }
+   },
+   "FlatscreenTelevision": {
+    "id": "FlatscreenTelevision",
+    "label": "flatscreen TV",
+    "defName": "FlatscreenTelevision",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.35
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 2,
+     "marketValue": 460
+    },
+    "preview": {
+     "shape": "tv",
+     "color": [
+      0.18,
+      0.2,
+      0.24
+     ]
+    }
+   },
+   "TubeTelevision": {
+    "id": "TubeTelevision",
+    "label": "tube TV",
+    "defName": "TubeTelevision",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.05
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "tv",
+     "color": [
+      0.28,
+      0.28,
+      0.3
+     ]
+    }
+   },
+   "ChessTable": {
+    "id": "ChessTable",
+    "label": "chess table",
+    "defName": "ChessTable",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.78
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 0.5,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.5,
+      0.34,
+      0.22
+     ]
+    }
+   },
+   "BilliardsTable": {
+    "id": "BilliardsTable",
+    "label": "billiards table",
+    "defName": "BilliardsTable",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     4,
+     2
+    ],
+    "sizeM": [
+     3.68,
+     1.84,
+     0.84
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": 2,
+     "marketValue": 280
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.16,
+      0.46,
+      0.24
+     ]
+    }
+   },
+   "PokerTable": {
+    "id": "PokerTable",
+    "label": "poker table",
+    "defName": "PokerTable",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.84,
+     1.84,
+     0.8
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 0,
+     "marketValue": 220
+    },
+    "preview": {
+     "shape": "table",
+     "color": [
+      0.18,
+      0.42,
+      0.26
+     ]
+    }
+   },
+   "Piano": {
+    "id": "Piano",
+    "label": "grand piano",
+    "defName": "Piano",
+    "source": "reused_game_def",
+    "category": "joy",
+    "sizeCells": [
+     3,
+     3
+    ],
+    "sizeM": [
+     2.76,
+     2.76,
+     1.35
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 180,
+     "beauty": 18,
+     "marketValue": 670
+    },
+    "preview": {
+     "shape": "machine",
+     "color": [
+      0.16,
+      0.14,
+      0.14
+     ]
+    },
+    "interactionSpot": [
+     1,
+     -1
+    ]
+   },
+   "Lectern": {
+    "id": "Lectern",
+    "label": "lectern",
+    "defName": "Lectern",
+    "source": "reused_game_def",
+    "category": "temple",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.25
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 10,
+     "marketValue": 120
+    },
+    "preview": {
+     "shape": "podium",
+     "color": [
+      0.54,
+      0.36,
+      0.2
+     ]
+    },
+    "interactionSpot": [
+     0,
+     1
+    ]
+   },
+   "AltarSmall": {
+    "id": "AltarSmall",
+    "label": "altar",
+    "defName": "AltarSmall",
+    "source": "reused_game_def",
+    "category": "temple",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 10,
+     "marketValue": 180
+    },
+    "preview": {
+     "shape": "podium",
+     "color": [
+      0.82,
+      0.78,
+      0.66
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Reliquary": {
+    "id": "Reliquary",
+    "label": "reliquary",
+    "defName": "Reliquary",
+    "source": "reused_game_def",
+    "category": "temple",
+    "sizeCells": [
+     3,
+     2
+    ],
+    "sizeM": [
+     2.76,
+     1.84,
+     1.6
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 350,
+     "beauty": 18,
+     "marketValue": 520
+    },
+    "preview": {
+     "shape": "podium",
+     "color": [
+      0.78,
+      0.66,
+      0.32
+     ]
+    }
+   },
+   "MeditationSpot": {
+    "id": "MeditationSpot",
+    "label": "meditation mat",
+    "defName": "MeditationSpot",
+    "source": "reused_game_def",
+    "category": "temple",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.04
+    ],
+    "mount": "rug",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": 1,
+     "marketValue": 15
+    },
+    "preview": {
+     "shape": "rug",
+     "color": [
+      0.3,
+      0.42,
+      0.64
+     ]
+    }
+   },
+   "Brazier": {
+    "id": "Brazier",
+    "label": "brazier",
+    "defName": "Brazier",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.1
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 80,
+     "beauty": 2,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "lamp",
+     "color": [
+      0.64,
+      0.42,
+      0.18
+     ]
+    },
+    "light": {
+     "radiusM": 7.17,
+     "kelvin": 2200
+    }
+   },
+   "Drape": {
+    "id": "Drape",
+    "label": "tall drape",
+    "defName": "Drape",
+    "source": "reused_game_def",
+    "category": "decor",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     2.4
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 7.5,
+     "marketValue": 245
+    },
+    "preview": {
+     "shape": "banner",
+     "color": [
+      0.58,
+      0.18,
+      0.22
+     ]
+    }
+   },
+   "Column": {
+    "id": "Column",
+    "label": "structural column",
+    "defName": "Column",
+    "source": "reused_game_def",
+    "category": "structure",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     3.0
+    ],
+    "mount": "floor",
+    "passability": "Impassable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 1,
+     "marketValue": 60
+    },
+    "preview": {
+     "shape": "cylinder",
+     "color": [
+      0.76,
+      0.74,
+      0.7
+     ]
+    }
+   },
+   "SculptureSmall": {
+    "id": "SculptureSmall",
+    "label": "small sculpture",
+    "defName": "SculptureSmall",
+    "source": "reused_game_def",
+    "category": "decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.35
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 150,
+     "beauty": 50,
+     "marketValue": 260
+    },
+    "preview": {
+     "shape": "sculpture",
+     "color": [
+      0.82,
+      0.76,
+      0.62
+     ]
+    }
+   },
+   "SculptureLarge": {
+    "id": "SculptureLarge",
+    "label": "large sculpture",
+    "defName": "SculptureLarge",
+    "source": "reused_game_def",
+    "category": "decor",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     1.85
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 250,
+     "beauty": 100,
+     "marketValue": 540
+    },
+    "preview": {
+     "shape": "sculpture",
+     "color": [
+      0.86,
+      0.78,
+      0.56
+     ]
+    }
+   },
+   "GrandfatherClock": {
+    "id": "GrandfatherClock",
+    "label": "grandfather clock",
+    "defName": "GrandfatherClock",
+    "source": "reused_game_def",
+    "category": "decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     2.15
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": 10,
+     "marketValue": 210
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.42,
+      0.24,
+      0.14
+     ]
+    }
+   },
+   "PottedPalm": {
+    "id": "PottedPalm",
+    "label": "potted palm",
+    "defName": "PottedPalm",
+    "source": "reused_game_def",
+    "category": "plant",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.65
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 8,
+     "marketValue": 55
+    },
+    "preview": {
+     "shape": "plant",
+     "color": [
+      0.2,
+      0.52,
+      0.22
+     ]
+    },
+    "megascansId": "ukgkcilia"
+   },
+   "PottedMonstera": {
+    "id": "PottedMonstera",
+    "label": "potted monstera",
+    "defName": "PottedMonstera",
+    "source": "reused_game_def",
+    "category": "plant",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.1
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": 7,
+     "marketValue": 45
+    },
+    "preview": {
+     "shape": "plant",
+     "color": [
+      0.18,
+      0.48,
+      0.24
+     ]
+    },
+    "megascansId": "ubxlafeja"
+   },
+   "PlanterLong": {
+    "id": "PlanterLong",
+    "label": "long planter",
+    "defName": "PlanterLong",
+    "source": "reused_game_def",
+    "category": "plant",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.84,
+     0.92,
+     0.85
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 90,
+     "beauty": 12,
+     "marketValue": 85
+    },
+    "preview": {
+     "shape": "plant",
+     "color": [
+      0.22,
+      0.5,
+      0.24
+     ]
+    },
+    "megascansId": "shqke"
+   },
+   "FloorVase": {
+    "id": "FloorVase",
+    "label": "floor vase",
+    "defName": "FloorVase",
+    "source": "reused_game_def",
+    "category": "decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.95
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": 6,
+     "marketValue": 65
+    },
+    "preview": {
+     "shape": "cylinder",
+     "color": [
+      0.72,
+      0.56,
+      0.42
+     ]
+    }
+   },
+   "CeilingLamp": {
+    "id": "CeilingLamp",
+    "label": "ceiling lamp",
+    "defName": "CeilingLamp",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.22
+    ],
+    "mount": "ceiling",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 35,
+     "beauty": 1,
+     "marketValue": 35
+    },
+    "preview": {
+     "shape": "ceiling_lamp",
+     "color": [
+      0.98,
+      0.94,
+      0.82
+     ]
+    },
+    "light": {
+     "radiusM": 6.0,
+     "kelvin": 3800
+    }
+   },
+   "Chandelier": {
+    "id": "Chandelier",
+    "label": "chandelier",
+    "defName": "Chandelier",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.65
+    ],
+    "mount": "ceiling",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": 12,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "ceiling_lamp",
+     "color": [
+      0.92,
+      0.78,
+      0.4
+     ]
+    },
+    "light": {
+     "radiusM": 8.0,
+     "kelvin": 2900
+    }
+   },
+   "WallLamp": {
+    "id": "WallLamp",
+    "label": "wall lamp",
+    "defName": "WallLamp",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.3
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 35,
+     "beauty": 1,
+     "marketValue": 30
+    },
+    "preview": {
+     "shape": "wall_lamp",
+     "color": [
+      0.95,
+      0.86,
+      0.65
+     ]
+    },
+    "light": {
+     "radiusM": 5.0,
+     "kelvin": 3200
+    }
+   },
+   "StandingLamp": {
+    "id": "StandingLamp",
+    "label": "standing lamp",
+    "defName": "StandingLamp",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.7
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": 1,
+     "marketValue": 40
+    },
+    "preview": {
+     "shape": "lamp",
+     "color": [
+      0.92,
+      0.84,
+      0.64
+     ]
+    },
+    "light": {
+     "radiusM": 6.0,
+     "kelvin": 3000
+    }
+   },
+   "TorchLamp": {
+    "id": "TorchLamp",
+    "label": "torch lamp",
+    "defName": "TorchLamp",
+    "source": "reused_game_def",
+    "category": "lighting",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     1.35
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": 0,
+     "marketValue": 15
+    },
+    "preview": {
+     "shape": "lamp",
+     "color": [
+      0.88,
+      0.52,
+      0.22
+     ]
+    },
+    "light": {
+     "radiusM": 5.5,
+     "kelvin": 2100
+    }
+   },
+   "Heater": {
+    "id": "Heater",
+    "label": "room heater",
+    "defName": "Heater",
+    "source": "reused_game_def",
+    "category": "climate",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.65
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 100,
+     "beauty": -1,
+     "marketValue": 110
+    },
+    "preview": {
+     "shape": "box",
+     "color": [
+      0.68,
+      0.68,
+      0.7
+     ]
+    }
+   },
+   "RugWoven": {
+    "id": "RugWoven",
+    "label": "woven rug",
+    "defName": "RugWoven",
+    "source": "reused_game_def",
+    "category": "rug",
+    "sizeCells": [
+     2,
+     3
+    ],
+    "sizeM": [
+     1.7,
+     2.55,
+     0.025
+    ],
+    "mount": "rug",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 15,
+     "marketValue": 140
+    },
+    "preview": {
+     "shape": "rug",
+     "color": [
+      0.62,
+      0.28,
+      0.24
+     ]
+    }
+   },
+   "RugRound": {
+    "id": "RugRound",
+    "label": "round rug",
+    "defName": "RugRound",
+    "source": "reused_game_def",
+    "category": "rug",
+    "sizeCells": [
+     2,
+     2
+    ],
+    "sizeM": [
+     1.7,
+     1.7,
+     0.025
+    ],
+    "mount": "rug",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 10,
+     "marketValue": 100
+    },
+    "preview": {
+     "shape": "rug_round",
+     "color": [
+      0.34,
+      0.44,
+      0.54
+     ]
+    }
+   },
+   "RugRunner": {
+    "id": "RugRunner",
+    "label": "runner rug",
+    "defName": "RugRunner",
+    "source": "reused_game_def",
+    "category": "rug",
+    "sizeCells": [
+     1,
+     3
+    ],
+    "sizeM": [
+     0.85,
+     2.55,
+     0.025
+    ],
+    "mount": "rug",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 6,
+     "marketValue": 80
+    },
+    "preview": {
+     "shape": "rug",
+     "color": [
+      0.56,
+      0.24,
+      0.22
+     ]
+    }
+   },
+   "RugLarge": {
+    "id": "RugLarge",
+    "label": "large ornate rug",
+    "defName": "RugLarge",
+    "source": "reused_game_def",
+    "category": "rug",
+    "sizeCells": [
+     3,
+     4
+    ],
+    "sizeM": [
+     2.55,
+     3.4,
+     0.025
+    ],
+    "mount": "rug",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 30,
+     "marketValue": 290
+    },
+    "preview": {
+     "shape": "rug",
+     "color": [
+      0.66,
+      0.2,
+      0.24
+     ]
+    }
+   },
+   "PaintingHangingC": {
+    "id": "PaintingHangingC",
+    "label": "framed painting",
+    "defName": "PaintingHangingC",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.78
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 25,
+     "marketValue": 180
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.64,
+      0.48,
+      0.3
+     ]
+    }
+   },
+   "PaintingFancyA": {
+    "id": "PaintingFancyA",
+    "label": "ornate painting A",
+    "defName": "PaintingFancyA",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.86
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 25,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.74,
+      0.56,
+      0.28
+     ]
+    }
+   },
+   "PaintingFancyB": {
+    "id": "PaintingFancyB",
+    "label": "ornate painting B",
+    "defName": "PaintingFancyB",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.86
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 25,
+     "marketValue": 240
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.46,
+      0.56,
+      0.64
+     ]
+    }
+   },
+   "WallClock": {
+    "id": "WallClock",
+    "label": "wall clock",
+    "defName": "WallClock",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.42
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 30,
+     "beauty": 3,
+     "marketValue": 45
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.82,
+      0.78,
+      0.7
+     ]
+    }
+   },
+   "WallMirror": {
+    "id": "WallMirror",
+    "label": "wall mirror",
+    "defName": "WallMirror",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.9
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 30,
+     "beauty": 8,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.76,
+      0.86,
+      0.92
+     ]
+    }
+   },
+   "Curtains": {
+    "id": "Curtains",
+    "label": "window curtains",
+    "defName": "Curtains",
+    "source": "reused_game_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     1.55
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": 5,
+     "marketValue": 55
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.64,
+      0.42,
+      0.36
+     ]
+    }
+   },
+   "Chalkboard": {
+    "id": "Chalkboard",
+    "label": "classroom chalkboard",
+    "defName": "Chalkboard",
+    "source": "new_def",
+    "category": "wall_decor",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.7,
+     0.85,
+     1.15
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 2,
+     "marketValue": 65
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.18,
+      0.3,
+      0.22
+     ]
+    }
+   },
+   "TH_P_Banner": {
+    "id": "TH_P_Banner",
+    "label": "faction banner",
+    "defName": "Drape",
+    "source": "reused_preset_kit",
+    "category": "wall_decor",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     2.0
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 8,
+     "marketValue": 90
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.2,
+      0.34,
+      0.62
+     ]
+    }
+   },
+   "TH_P_NoticeBoard": {
+    "id": "TH_P_NoticeBoard",
+    "label": "notice board",
+    "defName": "PaintingHangingC",
+    "source": "reused_preset_kit",
+    "category": "wall_decor",
+    "sizeCells": [
+     2,
+     1
+    ],
+    "sizeM": [
+     1.7,
+     0.85,
+     1.1
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": 2,
+     "marketValue": 55
+    },
+    "preview": {
+     "shape": "wall_frame",
+     "color": [
+      0.64,
+      0.5,
+      0.34
+     ]
+    }
+   },
+   "Stairs": {
+    "id": "Stairs",
+    "label": "interior stairs",
+    "defName": "Stairs",
+    "source": "reused_game_def",
+    "category": "access",
+    "sizeCells": [
+     1,
+     3
+    ],
+    "sizeM": [
+     0.92,
+     2.76,
+     3.0
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 200,
+     "beauty": 0,
+     "marketValue": 120
+    },
+    "preview": {
+     "shape": "stairs",
+     "color": [
+      0.56,
+      0.54,
+      0.5
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "Clutter_WoodenCrate": {
+    "id": "Clutter_WoodenCrate",
+    "label": "wooden crate",
+    "defName": "ShelfSmall",
+    "source": "megascans_model",
+    "category": "clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.68
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 60,
+     "beauty": -1,
+     "marketValue": 15
+    },
+    "preview": {
+     "shape": "box",
+     "color": [
+      0.56,
+      0.42,
+      0.26
+     ]
+    },
+    "megascansId": "ydxseav"
+   },
+   "Clutter_PlasticCrate": {
+    "id": "Clutter_PlasticCrate",
+    "label": "plastic crate",
+    "defName": "ShelfSmall",
+    "source": "megascans_model",
+    "category": "clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.48
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -1,
+     "marketValue": 10
+    },
+    "preview": {
+     "shape": "box",
+     "color": [
+      0.24,
+      0.48,
+      0.66
+     ]
+    },
+    "megascansId": "vifpccsaw"
+   },
+   "Clutter_Pallet": {
+    "id": "Clutter_Pallet",
+    "label": "wooden pallet",
+    "defName": "ShelfSmall",
+    "source": "megascans_model",
+    "category": "clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.18
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 50,
+     "beauty": -1,
+     "marketValue": 8
+    },
+    "preview": {
+     "shape": "box",
+     "color": [
+      0.6,
+      0.46,
+      0.3
+     ]
+    },
+    "megascansId": "vh1icei"
+   },
+   "Clutter_Barrel": {
+    "id": "Clutter_Barrel",
+    "label": "metal drum",
+    "defName": "FermentingBarrel",
+    "source": "megascans_model",
+    "category": "clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.9
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 90,
+     "beauty": -2,
+     "marketValue": 20
+    },
+    "preview": {
+     "shape": "cylinder",
+     "color": [
+      0.46,
+      0.38,
+      0.34
+     ]
+    },
+    "megascansId": "ui1maewga"
+   },
+   "Clutter_TrashBag": {
+    "id": "Clutter_TrashBag",
+    "label": "trash bags",
+    "defName": "Clutter_TrashBag",
+    "source": "megascans_model",
+    "category": "ruin_clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.45
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 20,
+     "beauty": -4,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.22,
+      0.24,
+      0.26
+     ]
+    },
+    "megascansId": "ve2hddjga"
+   },
+   "Clutter_Rubble": {
+    "id": "Clutter_Rubble",
+    "label": "concrete rubble pile",
+    "defName": "Clutter_Rubble",
+    "source": "megascans_model",
+    "category": "ruin_clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.35
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -5,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.54,
+      0.52,
+      0.48
+     ]
+    },
+    "megascansId": "tfxteboda"
+   },
+   "Clutter_BrokenTiles": {
+    "id": "Clutter_BrokenTiles",
+    "label": "broken tile debris",
+    "defName": "Clutter_BrokenTiles",
+    "source": "megascans_model",
+    "category": "ruin_clutter",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.92,
+     0.14
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 20,
+     "beauty": -4,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.64,
+      0.6,
+      0.54
+     ]
+    },
+    "megascansId": "uczkfjdva"
+   },
+   "Clutter_DishSet": {
+    "id": "Clutter_DishSet",
+    "label": "plates and cups",
+    "defName": "Clutter_DishSet",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.14
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 15,
+     "beauty": 1,
+     "marketValue": 8
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.88,
+      0.86,
+      0.8
+     ]
+    }
+   },
+   "Clutter_NoodleBowls": {
+    "id": "Clutter_NoodleBowls",
+    "label": "noodle bowls & chopsticks",
+    "defName": "Clutter_NoodleBowls",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.16
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 15,
+     "beauty": 1,
+     "marketValue": 6
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.82,
+      0.28,
+      0.22
+     ]
+    }
+   },
+   "Clutter_Bottles": {
+    "id": "Clutter_Bottles",
+    "label": "glass bottles",
+    "defName": "Clutter_Bottles",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.26
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 15,
+     "beauty": 0,
+     "marketValue": 10
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.22,
+      0.56,
+      0.3
+     ]
+    }
+   },
+   "Clutter_BooksStack": {
+    "id": "Clutter_BooksStack",
+    "label": "stack of books",
+    "defName": "Clutter_BooksStack",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.18
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 20,
+     "beauty": 2,
+     "marketValue": 15
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.48,
+      0.24,
+      0.22
+     ]
+    }
+   },
+   "Clutter_PaperFiles": {
+    "id": "Clutter_PaperFiles",
+    "label": "paper folders & ledger",
+    "defName": "Clutter_PaperFiles",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.12
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 15,
+     "beauty": 0,
+     "marketValue": 8
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.88,
+      0.84,
+      0.72
+     ]
+    }
+   },
+   "Clutter_ToolTray": {
+    "id": "Clutter_ToolTray",
+    "label": "hand tools tray",
+    "defName": "Clutter_ToolTray",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.14
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 30,
+     "beauty": 0,
+     "marketValue": 18
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.5,
+      0.52,
+      0.56
+     ]
+    }
+   },
+   "Clutter_MedTray": {
+    "id": "Clutter_MedTray",
+    "label": "sterile instrument tray",
+    "defName": "Clutter_MedTray",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.14
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 25,
+     "beauty": 1,
+     "marketValue": 25
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.78,
+      0.88,
+      0.92
+     ]
+    }
+   },
+   "Clutter_CashTill": {
+    "id": "Clutter_CashTill",
+    "label": "cash register terminal",
+    "defName": "Clutter_CashTill",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.28
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": 0,
+     "marketValue": 45
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.32,
+      0.36,
+      0.4
+     ]
+    }
+   },
+   "Clutter_TeaSet": {
+    "id": "Clutter_TeaSet",
+    "label": "tea service",
+    "defName": "Clutter_TeaSet",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.2
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 20,
+     "beauty": 3,
+     "marketValue": 30
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.84,
+      0.74,
+      0.46
+     ]
+    }
+   },
+   "Clutter_DeskLamp": {
+    "id": "Clutter_DeskLamp",
+    "label": "desk lamp",
+    "defName": "Clutter_DeskLamp",
+    "source": "new_clutter",
+    "category": "tabletop",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.85,
+     0.85,
+     0.38
+    ],
+    "mount": "tabletop",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 25,
+     "beauty": 2,
+     "marketValue": 22
+    },
+    "preview": {
+     "shape": "clutter_small",
+     "color": [
+      0.84,
+      0.7,
+      0.34
+     ]
+    },
+    "light": {
+     "radiusM": 2.5,
+     "kelvin": 2800
+    }
+   },
+   "KitchenCounter": {
+    "id": "KitchenCounter",
+    "label": "kitchen counter",
+    "defName": "KitchenCounter",
+    "source": "new_def",
+    "category": "kitchen",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.92,
+     0.66,
+     0.92
+    ],
+    "mount": "floor",
+    "passability": "PassThroughOnly",
+    "wallHug": true,
+    "supportsClutter": true,
+    "clutterTopZ": 0.92,
+    "storageSlots": 1,
+    "stats": {
+     "maxHitPoints": 90,
+     "beauty": 1,
+     "marketValue": 55
+    },
+    "preview": {
+     "shape": "bench",
+     "color": [
+      0.72,
+      0.7,
+      0.66
+     ]
+    },
+    "interactionSpot": [
+     0,
+     -1
+    ]
+   },
+   "KitchenWallCabinet": {
+    "id": "KitchenWallCabinet",
+    "label": "wall cabinet",
+    "defName": "KitchenWallCabinet",
+    "source": "new_def",
+    "category": "wall_storage",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.9,
+     0.36,
+     0.72
+    ],
+    "mount": "wall",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 30,
+     "beauty": 8,
+     "marketValue": 95
+    },
+    "preview": {
+     "shape": "cabinet",
+     "color": [
+      0.72,
+      0.7,
+      0.66
+     ]
+    }
+   },
+   "Clutter_CreepingVine": {
+    "id": "Clutter_CreepingVine",
+    "label": "creeping vine",
+    "defName": "Clutter_CreepingVine",
+    "source": "megascans_model",
+    "category": "overgrowth",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.9,
+     0.9,
+     0.5
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -5,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.2,
+      0.3,
+      0.12
+     ]
+    },
+    "megascansId": "uchmfdyia"
+   },
+   "Clutter_FernSprout": {
+    "id": "Clutter_FernSprout",
+    "label": "fern in a crack",
+    "defName": "Clutter_FernSprout",
+    "source": "megascans_model",
+    "category": "overgrowth",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.7,
+     0.7,
+     0.45
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -5,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.2,
+      0.3,
+      0.12
+     ]
+    },
+    "megascansId": "vmkpdbeia"
+   },
+   "Clutter_IvyMat": {
+    "id": "Clutter_IvyMat",
+    "label": "ivy creeping in",
+    "defName": "Clutter_IvyMat",
+    "source": "megascans_model",
+    "category": "overgrowth",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.95,
+     0.95,
+     0.15
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -5,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.2,
+      0.3,
+      0.12
+     ]
+    },
+    "megascansId": "xfcnebhqx"
+   },
+   "Clutter_LeafDrift": {
+    "id": "Clutter_LeafDrift",
+    "label": "drift of dead leaves",
+    "defName": "Clutter_LeafDrift",
+    "source": "megascans_model",
+    "category": "overgrowth",
+    "sizeCells": [
+     1,
+     1
+    ],
+    "sizeM": [
+     0.95,
+     0.95,
+     0.08
+    ],
+    "mount": "floor",
+    "passability": "Standable",
+    "wallHug": false,
+    "supportsClutter": false,
+    "clutterTopZ": 0.0,
+    "storageSlots": 0,
+    "stats": {
+     "maxHitPoints": 40,
+     "beauty": -5,
+     "marketValue": 0
+    },
+    "preview": {
+     "shape": "debris",
+     "color": [
+      0.2,
+      0.3,
+      0.12
+     ]
+    },
+    "megascansId": "rbtnz"
+   }
+  },
+  "storedItems": {
+   "MealSimple": {
+    "defName": "MealSimple",
+    "label": "simple meal",
+    "category": "food",
+    "marketValue": 15,
+    "maxStack": 10
+   },
+   "MealFine": {
+    "defName": "MealFine",
+    "label": "fine meal",
+    "category": "food",
+    "marketValue": 20,
+    "maxStack": 10
+   },
+   "MealSurvivalPack": {
+    "defName": "MealSurvivalPack",
+    "label": "ration pack",
+    "category": "food",
+    "marketValue": 24,
+    "maxStack": 10
+   },
+   "RawRice": {
+    "defName": "RawRice",
+    "label": "raw rice",
+    "category": "food",
+    "marketValue": 1.1,
+    "maxStack": 75
+   },
+   "Beer": {
+    "defName": "Beer",
+    "label": "beer",
+    "category": "drink",
+    "marketValue": 12,
+    "maxStack": 25
+   },
+   "PsychiteTea": {
+    "defName": "PsychiteTea",
+    "label": "hazeroot tea",
+    "category": "drink",
+    "marketValue": 10,
+    "maxStack": 25
+   },
+   "MedicineHerbal": {
+    "defName": "MedicineHerbal",
+    "label": "herbal medicine",
+    "category": "medicine",
+    "marketValue": 10,
+    "maxStack": 25
+   },
+   "MedicineIndustrial": {
+    "defName": "MedicineIndustrial",
+    "label": "medicine",
+    "category": "medicine",
+    "marketValue": 18,
+    "maxStack": 25
+   },
+   "MedicineLumen": {
+    "defName": "MedicineLumen",
+    "label": "lumen medicine",
+    "category": "medicine",
+    "marketValue": 50,
+    "maxStack": 25
+   },
+   "Steel": {
+    "defName": "Steel",
+    "label": "steel",
+    "category": "material",
+    "marketValue": 1.9,
+    "maxStack": 75
+   },
+   "WoodLog": {
+    "defName": "WoodLog",
+    "label": "wood",
+    "category": "material",
+    "marketValue": 1.2,
+    "maxStack": 75
+   },
+   "ComponentIndustrial": {
+    "defName": "ComponentIndustrial",
+    "label": "component",
+    "category": "material",
+    "marketValue": 32,
+    "maxStack": 50
+   },
+   "Cloth": {
+    "defName": "Cloth",
+    "label": "cloth",
+    "category": "textile",
+    "marketValue": 1.5,
+    "maxStack": 75
+   },
+   "DevilstrandCloth": {
+    "defName": "DevilstrandCloth",
+    "label": "ironsilk cloth",
+    "category": "textile",
+    "marketValue": 5.5,
+    "maxStack": 75
+   },
+   "Synthread": {
+    "defName": "Synthread",
+    "label": "synthread",
+    "category": "textile",
+    "marketValue": 4.0,
+    "maxStack": 75
+   },
+   "Silver": {
+    "defName": "Silver",
+    "label": "silver",
+    "category": "valuable",
+    "marketValue": 1.0,
+    "maxStack": 500
+   },
+   "Jade": {
+    "defName": "Jade",
+    "label": "jade",
+    "category": "valuable",
+    "marketValue": 5.0,
+    "maxStack": 75
+   },
+   "Apparel_TShirt": {
+    "defName": "Apparel_TShirt",
+    "label": "t-shirt",
+    "category": "apparel",
+    "marketValue": 45,
+    "maxStack": 1
+   },
+   "Apparel_Jacket": {
+    "defName": "Apparel_Jacket",
+    "label": "jacket",
+    "category": "apparel",
+    "marketValue": 110,
+    "maxStack": 1
+   },
+   "Apparel_Duster": {
+    "defName": "Apparel_Duster",
+    "label": "duster",
+    "category": "apparel",
+    "marketValue": 140,
+    "maxStack": 1
+   },
+   "Gun_Revolver": {
+    "defName": "Gun_Revolver",
+    "label": "revolver",
+    "category": "weapon",
+    "marketValue": 135,
+    "maxStack": 1
+   },
+   "Gun_Autopistol": {
+    "defName": "Gun_Autopistol",
+    "label": "autopistol",
+    "category": "weapon",
+    "marketValue": 140,
+    "maxStack": 1
+   },
+   "Gun_PumpShotgun": {
+    "defName": "Gun_PumpShotgun",
+    "label": "pump shotgun",
+    "category": "weapon",
+    "marketValue": 215,
+    "maxStack": 1
+   },
+   "Gun_AssaultRifle": {
+    "defName": "Gun_AssaultRifle",
+    "label": "assault rifle",
+    "category": "weapon",
+    "marketValue": 380,
+    "maxStack": 1
+   }
+  }
+ }
+]

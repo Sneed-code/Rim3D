@@ -3,17 +3,26 @@
 // on. Nothing here depends on the frame rate.
 #include "SmokeTest.h"
 
+#include "ArenaShowSubsystem.h"
 #include "ColonyHudSubsystem.h"
+#include "DistrictSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 
+#include "GameFramework/PlayerController.h"
+
+#include "ColonySim/Arena.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -26,6 +35,7 @@ namespace
 	{
 		int32 Friend = -1;
 		int32 Enemy = -1;
+		int32 City = -1;
 	};
 
 	int32 DevTravelSmokeTown(const colony::Sim& Sim, bool bHostile)
@@ -167,6 +177,96 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 	AddPhase(TEXT("devtravel_enemy"), [=]() { GoTo(TEXT("devtravel_enemy"), State->Enemy); }, 8.0f, 2.0f,
 		[=]() { CheckTown(TEXT("devtravel_enemy"), State->Enemy); });
 
+	// Thalassa: the district drawn over its map, seen by the main character on the square.
+	AddPhase(TEXT("devtravel_city"), [=, this]()
+	{
+		const colony::Sim* const Colony = Bridge()->GetColonySim();
+		State->City = colony::cityTile(*Colony->world(), Colony->defs());
+		GoTo(TEXT("devtravel_city"), State->City);
+	}, 15.0f, 4.0f, [=, this]()
+	{
+		CheckTown(TEXT("devtravel_city"), State->City);
+		const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+		if (!Bridge()->GetSim()->city() || !District || District->GetStats().Instances < 1000)
+		{
+			Fail(TEXT("devtravel_city: the city isn't drawn on its map"));
+			return;
+		}
+		const FDistrictStats& S = District->GetStats();
+		Notes.Add(FString::Printf(TEXT("devtravel_city: %d pieces, rules %.0f ms, drawing %.0f ms, %d models missing"), S.Instances, S.RulesMs, S.DrawMs, S.Missing.Num()));
+	});
+
+	// The stadium (docs/design/arena.md): from a seat low in the stands, pit fighters on the sand, the screens on their match and
+	// the neighbours in their seats as real people.
+	const TSharedRef<TWeakObjectPtr<AActor>> Before = MakeShared<TWeakObjectPtr<AActor>>();
+	const TSharedRef<int32> SheetsBefore = MakeShared<int32>(0);
+	AddPhase(TEXT("devtravel_arena"), [=, this]()
+	{
+		const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+		const UArenaShowSubsystem* const Show = GetWorld()->GetSubsystem<UArenaShowSubsystem>();
+		const colony::ArenaView& Arena = Bridge()->GetCurrentSnapshot().arena;
+		if (!Arena.open || !District || !Show || District->GetSeats().IsEmpty() || District->GetScreens().IsEmpty())
+		{
+			Fail(TEXT("devtravel_arena: no match, no spectators or no screens in the stadium"));
+			return;
+		}
+		const FVector Pit = Bridge()->SimToWorld(Arena.x, Arena.y, 0);
+		const FDistrictSeat* Seat = nullptr;
+		for (const FDistrictSeat& Other : District->GetSeats())
+		{
+			// The fourth row or so: the nearest one 3 to 5 m over the sand.
+			const double Up = Other.At.Z - Pit.Z;
+			if (Up > 300.0 && Up < 500.0 && (!Seat || FVector::DistSquared2D(Other.At, Pit) < FVector::DistSquared2D(Seat->At, Pit)))
+			{
+				Seat = &Other;
+			}
+		}
+		Seat = Seat ? Seat : &District->GetSeats()[0];
+		if (const APlayerController* const Player = GetWorld()->GetFirstPlayerController())
+		{
+			*Before = Player->GetViewTarget();
+		}
+		*SheetsBefore = Show->GetStats().Sheets;
+		// Behind that spectator, looking down on the sand, with the screens over it.
+		const FVector Back = (Seat->At - Pit).GetSafeNormal2D();
+		const FVector Eye = Seat->At + Back * 130.0 + FVector(0.0, 0.0, 235.0);
+		ViewFrom(Eye, (Pit + FVector(0.0, 0.0, 350.0) - Eye).Rotation());
+	}, 20.0f, 6.0f, [=, this]()
+	{
+		const UArenaShowSubsystem* const Show = GetWorld()->GetSubsystem<UArenaShowSubsystem>();
+		const FArenaShowStats& S = Show->GetStats();
+		const colony::ArenaView& Arena = Bridge()->GetCurrentSnapshot().arena;
+		const USkySubsystem* const Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+		const bool bHigher = Sky && Sky->GetQualityLevel() > 0;
+		if (!Arena.open || Arena.fighters[0].name.empty() || Arena.fighters[1].name.empty())
+		{
+			Fail(TEXT("devtravel_arena: the match has no two fighters"));
+		}
+		if (!Show->IsScreenInSight() || S.Sheets <= *SheetsBefore)
+		{
+			Fail(TEXT("devtravel_arena: the screens don't follow the match"));
+		}
+		if (bHigher && S.PitShots == 0)
+		{
+			Fail(TEXT("devtravel_arena: the pit's camera took no picture"));
+		}
+		if (bHigher && S.NearFans == 0)
+		{
+			Fail(TEXT("devtravel_arena: no spectator close by is a real person"));
+		}
+		PhaseNumbers.Add(TEXT("sheets"), S.Sheets);
+		PhaseNumbers.Add(TEXT("sheetMs"), S.SheetMs);
+		PhaseNumbers.Add(TEXT("pitShots"), S.PitShots);
+		PhaseNumbers.Add(TEXT("portraits"), S.Portraits);
+		PhaseNumbers.Add(TEXT("nearFans"), S.NearFans);
+		Notes.Add(FString::Printf(TEXT("devtravel_arena: bout %d, round %d, %d to %d points; %d sheets (%.2f ms), %d pit pictures, %d cuts, %d faces, %d real spectators"), Arena.bout + 1,
+			Arena.round, Arena.fighters[0].points, Arena.fighters[1].points, S.Sheets, S.SheetMs, S.PitShots, S.Cuts, S.Portraits, S.NearFans));
+		if (APlayerController* const Player = GetWorld()->GetFirstPlayerController(); Player && Before->IsValid())
+		{
+			Player->SetViewTarget(Before->Get());
+		}
+	});
+
 	// The travel page itself, for the picture.
 	AddPhase(TEXT("devtravel_menu"), [=]()
 	{
@@ -182,6 +282,13 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		Hud()->SetGameMenuOpen(false);
 	});
 
-	AddPhase(TEXT("devtravel_home"), [=]() { GoTo(TEXT("devtravel_home"), -1); }, 5.0f, 1.5f,
-		[=]() { CheckWalking(TEXT("devtravel_home"), -1); });
+	AddPhase(TEXT("devtravel_home"), [=]() { GoTo(TEXT("devtravel_home"), -1); }, 5.0f, 1.5f, [=, this]()
+	{
+		CheckWalking(TEXT("devtravel_home"), -1);
+		const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+		if (District && District->GetStats().Instances > 0)
+		{
+			Fail(TEXT("devtravel_home: the city is still drawn at home"));
+		}
+	});
 }

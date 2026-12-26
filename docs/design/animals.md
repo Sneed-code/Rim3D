@@ -27,6 +27,8 @@ Every animal is a `Things` def (`category: "Pawn"`) inheriting `AnimalBase`.
 | `lifeStages` | baby, juvenile, adult: `minAgeYears`, `bodySizeFactor`, `healthScaleFactor`, `foodFactor` (ours) |
 | `milk`, `wool`, `eggs` | `thing`, `intervalDays`, `amount`; eggs have `unfertilizedThing`, `fertilizedThing`, `intervalDays`, `count`; the fertilized egg's `hatches` says what it becomes and when |
 | `wildBiomes` | biome def name to commonality (ours). N1 reads a biome's own `animals` list first (RimWorld's numbers) and uses this only for a biome with no list ([animal-life.md](animal-life.md)). Cow, chicken, husky and cat are domestic (`domestic: true`) and never live wild |
+| `look`, `activity` | natural variety and waking hours, all ours ([animal-ways.md](animal-ways.md)) |
+| `riding` (on the def, not `race`) | it can be ridden: `seatHeight`, `reach` ([riding.md](riding.md)) |
 | `predator`, `manhunterOnDamage`, `rare` | behaviour flags N1 and the incident tasks read |
 
 `tools` are the melee attacks (`power`, `cooldownTime` in game seconds, like the human's fists). The

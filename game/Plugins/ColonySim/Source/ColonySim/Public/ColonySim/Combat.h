@@ -75,6 +75,13 @@ struct EquippedBy {
     Entity pawn = kNoEntity;
 };
 
+// On an owner-locked weapon (RimWorld's biocoding, docs/design/biocode.md): the only pawn that can hold it. A weapon
+// whose def says `biocoded` locks to the first pawn that takes it in hand, for good. When the owner is gone altogether
+// (no body left), `owner` is kNoEntity or a stale entity and nobody can use it again.
+struct Biocode {
+    Entity owner = kNoEntity;
+};
+
 // A pawn's trigger: a shot it was ordered to fire, then the gun's cooldown. Added the first time
 // a pawn shoots and kept.
 enum class ShotPhase : uint8_t {
@@ -227,6 +234,16 @@ struct Stunned {
 
 // An explosion (CombatSystem::explode): a blast of `damage` that falls off to `edgeFactor` of it at
 // `radius`, is stopped by walls and cover, and reaches pawns as 2 to 4 fragments each.
+// A shot that met a flying machine (setAirTargets): where, which way it flew, and whether it bursts there.
+struct AirHit {
+    uint32_t id = 0;
+    float amount = 0.0f;
+    Entity by = kNoEntity;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+    bool blast = false;
+};
+
 struct Explosion {
     float x = 0.0f;  // metres; z above sea level
     float y = 0.0f;
@@ -378,6 +395,7 @@ public:
     const Plants* plants() const { return plants_; }
     // The protagonist's talents make the spread of its shots smaller (docs/design/talents.md).
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     // A shooting frenzy narrows the spread and shortens the cooldown (docs/design/inspirations.md).
     void setInspirations(const InspirationSystem* inspirations) { inspirations_ = inspirations; }
     // Careful shooters aim better and slower, trigger-happy ones the opposite (docs/design/traits.md).
@@ -434,6 +452,8 @@ public:
     // The item may be on the map (it is picked up) or not. False, changing nothing, if the pawn
     // has no body, is dead, or the item is neither a gun nor apparel, or is someone else's.
     bool equip(Entity pawn, Entity item, std::string* why = nullptr);
+    // Whether the pawn may hold the weapon: anyone, unless it is locked to someone else (docs/design/biocode.md).
+    bool biocodeAllows(Entity pawn, Entity item) const;
     // Takes one worn piece (or a carried weapon) off and puts it on the ground where the pawn stands.
     // False if the pawn doesn't have it.
     bool unequip(Entity pawn, Entity item);
@@ -566,7 +586,7 @@ public:
         fieldDeflect_ = std::move(deflect);
     }
     void setAirTargets(std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> test,
-                       std::function<void(uint32_t, float, Entity)> hit) {
+                       std::function<void(const AirHit&)> hit) {
         airTest_ = std::move(test);
         airHit_ = std::move(hit);
     }
@@ -771,6 +791,7 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
@@ -788,7 +809,7 @@ private:
     std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
-    std::function<void(uint32_t, float, Entity)> airHit_;
+    std::function<void(const AirHit&)> airHit_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;
@@ -798,7 +819,6 @@ private:
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
     const TraitBook* traits_ = nullptr;
-    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
     std::function<void(Entity)> beforeDestroy_;

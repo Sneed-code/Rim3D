@@ -172,7 +172,7 @@ void Sim::addAssaultDefenders(const std::vector<Entity>& pawns) {
 
 const Visit* Sim::assaultSettlement() const {
     for (const Visit& v : trade_->state().visits) {
-        if (v.kind == VisitKind::Settlement) {
+        if (v.kind == VisitKind::Settlement && v.range > 0) {  // not its market (range 0, SlaveMarket.cpp)
             return &v;
         }
     }
@@ -586,7 +586,7 @@ void Sim::stepAssault() {
         if (came) {
             const Squad& s = raids_->state().squads.back();
             assault_.squads.insert(std::upper_bound(assault_.squads.begin(), assault_.squads.end(), s.id), s.id);
-            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()), (a.ally ? "allies: " : "reinforcements: ") + a.faction);
+            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()) + s.aboard, (a.ally ? "allies: " : "reinforcements: ") + a.faction);
         }
     }
 
@@ -700,7 +700,8 @@ void Sim::stepAssault() {
     }
     const size_t used = assault_.line == kAssaultLines - 1
                             ? pts.size()
-                            : std::min(pts.size(), std::max<size_t>(2, (able.size() + 1) / 2));
+                            : std::min(std::max<size_t>(2, pts.size() - pts.size() / 4),  // however many they are, not the far side
+                                       std::max<size_t>(2, (able.size() + 1) / 2));
     pts.resize(used);
     std::vector<int> load(assault_.points.size(), 0);
     std::vector<AssaultPost> posts;

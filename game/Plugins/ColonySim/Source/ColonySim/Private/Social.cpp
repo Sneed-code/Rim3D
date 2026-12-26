@@ -197,6 +197,7 @@ SocialRules SocialRules::read(const DefDatabase& defs) {
         i.opinionDays = socFloat(def, "recipientOpinion.days", 0.0f);
         i.stackLimit = static_cast<int>(def.integer("recipientOpinion.stackLimit", 0));
         i.xp = socFloat(def, "socialXp", 0.0f);
+        i.showSeconds = std::max(0.0f, socFloat(def, "showSeconds", 0.0f));
         i.initiatorTrigger = socTrigger(defs, def.text("initiatorThought"));
         i.recipientTrigger = socTrigger(defs, def.text("recipientThought"));
         i.hasMinOpinion = def.has("minOpinion");
@@ -380,6 +381,15 @@ Entity SocialSystem::partner(Entity pawn) const {
         }
     }
     return lover;
+}
+
+float SocialRules::showSeconds(DefId interaction) const {
+    for (const SocialInteraction& i : interactions) {
+        if (i.def == interaction && i.showSeconds > 0.0f) {
+            return i.showSeconds;
+        }
+    }
+    return talkShowSeconds;
 }
 
 const Talking* SocialSystem::talking(Entity pawn) const {
@@ -689,7 +699,7 @@ void SocialSystem::perform(Entity initiator, Entity recipient, const SocialInter
     if (name == rules_.kissInteraction) {
         startKiss(initiator, recipient, interaction);  // the kiss shows once they are close (stepKisses)
     } else {
-        const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.talkShowSeconds)));
+        const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.showSeconds(interaction.def))));
         entt::registry& reg = things_.registry();
         reg.emplace_or_replace<Talking>(initiator, Talking{interaction.def, recipient, until, true, ok});
         reg.emplace_or_replace<Talking>(recipient, Talking{interaction.def, initiator, until, false, ok});

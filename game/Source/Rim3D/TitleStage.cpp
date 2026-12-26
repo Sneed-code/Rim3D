@@ -604,6 +604,17 @@ void ATitleStage::Build()
 		HasInterior() ? 1 : 0, Wrecks.Num(), bPlanetMap ? 1 : 0, bPlanetDetail ? 1 : 0, bGalaxyMap ? 1 : 0, bSkyView ? 1 : 0, *LookSource);
 }
 
+void ATitleStage::BuildOutside()
+{
+	bOnlyOutside = true;
+	UMaterialInterface* const Pbr = LoadObject<UMaterialInterface>(nullptr, TsPbrPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* const Plain = LoadObject<UMaterialInterface>(nullptr, TsPlainPath);
+	BuildPlanet(Pbr, Plain, LoadObject<UMaterialInterface>(nullptr, TsGlowPath, nullptr, LOAD_NoWarn | LOAD_Quiet));
+	BuildGalaxy(Pbr, Plain);
+	BuildPlanetSun();
+	BuildExposure();
+}
+
 bool ATitleStage::BuildInterior()
 {
 	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TsLoungeMeshPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -985,18 +996,7 @@ void ATitleStage::BuildLights()
 	Sun->SetupAttachment(Root);
 	Sun->RegisterComponent();
 	Sun->SetRelativeRotation(TsSunTravel.Rotation());
-	// The planet's and the wreckage's own sun (their light channel 1): the room's sun above lights only the room and her.
-	PlanetSun = NewObject<UDirectionalLightComponent>(this, TEXT("PlanetSun"));
-	PlanetSun->SetMobility(EComponentMobility::Movable);
-	PlanetSun->SetIntensity(TsSunLux);
-	PlanetSun->SetLightColor(TsSunColour);
-	PlanetSun->SetCastShadows(true);
-	PlanetSun->SetAtmosphereSunLight(false);
-	PlanetSun->SetLightingChannels(false, true, false);
-	PlanetSun->ForwardShadingPriority = 0;
-	PlanetSun->SetupAttachment(Root);
-	PlanetSun->RegisterComponent();
-	PlanetSun->SetRelativeRotation((HasInterior() ? TsLoungePlanetSunTravel : TsSunTravel).Rotation());
+	BuildPlanetSun();
 
 	// Lamps (local cm, candelas, colour, reach): a soft key up and left of the camera for her face, a cool glow from
 	// the sill behind her, a warm light over her head for her hair.
@@ -1037,7 +1037,27 @@ void ATitleStage::BuildLights()
 		Lamp->RegisterComponent();
 		Lamps.Add(Lamp);
 	}
+	BuildExposure();
+}
 
+void ATitleStage::BuildPlanetSun()
+{
+	// The planet's and the wreckage's own sun (their light channel 1): the room's sun above lights only the room and her.
+	PlanetSun = NewObject<UDirectionalLightComponent>(this, TEXT("PlanetSun"));
+	PlanetSun->SetMobility(EComponentMobility::Movable);
+	PlanetSun->SetIntensity(TsSunLux);
+	PlanetSun->SetLightColor(TsSunColour);
+	PlanetSun->SetCastShadows(true);
+	PlanetSun->SetAtmosphereSunLight(false);
+	PlanetSun->SetLightingChannels(false, true, false);
+	PlanetSun->ForwardShadingPriority = 0;
+	PlanetSun->SetupAttachment(Root);
+	PlanetSun->RegisterComponent();
+	PlanetSun->SetRelativeRotation((HasInterior() ? TsLoungePlanetSunTravel : TsSunTravel).Rotation());
+}
+
+void ATitleStage::BuildExposure()
+{
 	// A held exposure (the sky's auto exposure is off while the stage stands), soft bloom and vignette.
 	Exposure = NewObject<UPostProcessComponent>(this, TEXT("Exposure"));
 	Exposure->bUnbound = true;
@@ -1188,6 +1208,10 @@ void ATitleStage::Tick(float DeltaSeconds)
 	if (Planet)
 	{
 		Planet->AddLocalRotation(FRotator(0.0, TsPlanetDegreesPerSecond * Delta, 0.0));
+	}
+	if (bOnlyOutside)
+	{
+		return;
 	}
 	for (int32 I = 0; I < Wrecks.Num(); ++I)
 	{

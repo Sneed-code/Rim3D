@@ -1,0 +1,93 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace colony {
+
+class Floors;
+class Map;
+class Plants;
+
+// One piece the map generators put on the land for looks: a liana, a fallen log, rubble, a wreck's hull, a stalactite
+// (docs/design/procgen.md). The frame is the map's: metres, z up. Turned about its own X (lean), then its own Y (roll),
+// then Z (yaw).
+struct ProcPiece {
+    // What keeps the piece there.
+    enum class Hold : uint8_t {
+        Ground,    // lies in the open: gone while a building or floor is on its cell
+        Tree,      // grows on or hangs from the tree in cell `holder`: gone with it
+        Building,  // sits on the building in cell `holder` (rebar on a broken wall): gone with it
+        Fixed,     // a solid wreck or cave column: gone only while a building is on its cell
+    };
+    uint16_t kind = 0;
+    Hold hold = Hold::Ground;
+    uint8_t flags = 0;    // bit 0: mirrored in its own X
+    uint8_t moss = 0;     // these four go to the material, 0 to 255
+    uint8_t wet = 0;
+    uint8_t weather = 0;  // rust, soot or wear
+    uint8_t tint = 128;
+    int32_t holder = -1;  // cell index, for Tree and Building
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float yawDeg = 0.0f;
+    float leanDeg = 0.0f;
+    float rollDeg = 0.0f;
+    float sx = 1.0f;
+    float sy = 1.0f;
+    float sz = 1.0f;
+    bool operator==(const ProcPiece&) const = default;
+};
+
+// The cosmetic pieces of a generated map in chunks of 32 m, as TerrainDress keeps the rock kit's. Made again from the seed
+// when a save is loaded, never saved and never in the state hash. Each step looks over some of the chunks, so a felled
+// tree's vines and a torn-down wall's rubble go within a second or two.
+class COLONY_API ProcDress {
+public:
+    static constexpr int kChunk = 32;
+
+    void start(int width, int height);
+    // A kind by name; the same name gives the same kind. `meshPath` is an Unreal object path.
+    uint16_t kind(const std::string& name, const std::string& meshPath);
+    void add(const ProcPiece& piece);  // pieces off the map are dropped
+
+    // Works out which pieces show in every chunk, or in the next `chunks` chunks.
+    void refreshAll(const Map& map, const Plants& plants, const Floors& floors);
+    void refreshSome(const Map& map, const Plants& plants, const Floors& floors, int chunks);
+
+    int chunksX() const { return nx_; }
+    int chunksY() const { return ny_; }
+    const std::vector<ProcPiece>& chunk(int cx, int cy) const { return chunks_[slot(cx, cy)].shown; }
+    uint32_t chunkVersion(int cx, int cy) const { return chunks_[slot(cx, cy)].version; }
+    const std::vector<std::string>& kindNames() const { return names_; }
+    const std::vector<std::string>& meshPaths() const { return paths_; }
+    size_t pieceCount() const;  // all of them, shown or not
+    size_t shownCount() const;
+
+private:
+    struct Chunk {
+        std::vector<ProcPiece> all;
+        std::vector<uint8_t> hidden;  // one a piece, as last worked out
+        std::vector<ProcPiece> shown;
+        uint32_t version = 0;
+    };
+    size_t slot(int cx, int cy) const { return static_cast<size_t>(cy * nx_ + cx); }
+    void refresh(Chunk& chunk, const Map& map, const Plants& plants, const Floors& floors);
+
+    int width_ = 0;
+    int height_ = 0;
+    int nx_ = 0;
+    int ny_ = 0;
+    size_t next_ = 0;
+    std::vector<Chunk> chunks_;
+    std::vector<std::string> names_;
+    std::vector<std::string> paths_;
+};
+
+}  // namespace colony

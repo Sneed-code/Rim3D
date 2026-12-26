@@ -17,6 +17,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
@@ -192,6 +193,13 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 			}
 		}
 		ColonyHud::Tip(TEXT("Click a tile there, then \"Go there now\" on the right"));
+		// The Concord cruiser over Thalassa has no town's name to click: a button of its own.
+		const int32 ShipTile = colony::shipDeckTile(*World, Colony->defs());
+		if (ShipTile >= 0 && ShipTile != Now && DevRow(TEXT("Go aboard the Concord cruiser"), Width))
+		{
+			GoTo = ShipTile;
+			bGo = true;
+		}
 		if (!DevTravelWhyNot.IsEmpty())
 		{
 			ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Width);
@@ -210,7 +218,7 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 			FDevTravelTown Town;
 			Town.Tile = S.tile;
 			Town.Tiles = DevTravelTiles(*World, From, S.tile);
-			Town.Name = UTF8_TO_TCHAR(S.name.c_str());
+			Town.Name = UTF8_TO_TCHAR(Colony->placeName(S.tile).c_str());
 			const colony::Def* Faction = Colony->defs().find("Factions", S.faction);
 			Town.About = FString::Printf(TEXT("%s, %s, %d tiles away"),
 				Faction ? *FString(UTF8_TO_TCHAR(Faction->label().c_str())) : *FString(UTF8_TO_TCHAR(S.faction.c_str())),

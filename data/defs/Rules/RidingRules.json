@@ -1,0 +1,19 @@
+[
+  {
+    "defName": "RidingRules",
+    "source": "sneed 2026-12-22 (horses to ride, pawns on motorcycles and vehicles by themselves, shooting from them, no melee from them yet). RimWorld rides only in caravans (the riding speed factors on the animals are its), so everything here is ours: docs/design/riding.md. Distances are metres, speeds metres a real second at 1x, times real seconds unless the name says steps (30 a second) or game seconds.",
+    "hipHeight": 0.95,
+    "everyday": 1.0, "run": 1.4, "gallop": 2.1,
+    "accel": 5.0, "brake": 8.0, "turnDegrees": 170,
+    "gallopSeconds": 25, "windBackSeconds": 40,
+    "aimWalk": 0.95, "aimRun": 0.8, "aimGallop": 0.6, "aimWalkBelow": 2.5, "aimGallopAbove": 9.0,
+    "aimDriver": 0.75, "aimDriverTwoHands": 0.55, "aimPassenger": 0.95,
+    "arcMounted": 150, "arcDriver": 80, "arcPassenger": 150,
+    "hurtSpeed": 4.0,
+    "circleShare": 0.55, "circleMin": 10, "circleMax": 26, "circleStride": 12, "approachShare": 0.85, "breakAway": 24, "meleeOff": 9,
+    "bodyRadius": 0.55, "craftRadius": 1.1,
+    "trips": true, "tripMin": 90, "tripNear": 14, "tripOff": 4, "tripEvery": 45, "tripWaitSeconds": 1800, "idleSteps": 90,
+    "craftOnSteps": 75, "craftOffSteps": 63, "offSpeed": 2.0,
+    "ours": ["everything"]
+  }
+]

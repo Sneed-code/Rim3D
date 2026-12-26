@@ -25,7 +25,10 @@
 //                                     24 game hours plays along and must stay the same game; docs/design/colony-scenario.md)
 //   simrun --scenario house [--seed 42] [--days 3] [--png house.png] [--verbose]   (the two-storey house, M4: builds, sleeps and hauls
 //                                     across two levels, writes house-level0.png and house-level1.png; docs/design/house-scenario.md)
-//   simrun --world world.png [--seed 42] [--world-size 120x60] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
+//   simrun --shopfronts out.json [--shopfronts-in frontages.json | --shopfronts-street HA[:40]] [--seed 42] [--hour 20]
+//          (signs, shop fronts and graffiti for a street's frontages as JSON; docs/design/shop-fronts.md)
+//   simrun --shoprow row.json [--seed 42] [--shoprow-lots 5]   (a shop row from the Shop Row kit as JSON; docs/design/shop-row.md)
+//   simrun --world world.png [--seed 42] [--world-size 120x60] [--world-scale 40] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
 //                                     the start tile's biome, climate and map seed; prints the tile; docs/design/world-map.md)
 //   simrun --seed 42 --on-world --start Crashlanded --caravan --days 8 --check   (a caravan, W4: two colonists take the
@@ -49,6 +52,7 @@
 #include "ColonyScenario.h"
 #include "CrowdScenario.h"
 #include "BattleScenario.h"
+#include "MountedBattle.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
@@ -83,10 +87,13 @@
 #include "ColonySim/Replay.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShopFronts.h"
+#include "ColonySim/ShopRow.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Temperature.h"
+#include "ColonySim/TerrainDress.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
@@ -100,21 +107,28 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
 namespace {
 
 struct Options {
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();  // --coast DEG[,SHARE]: force a sea coast that way
+    float coastShare = 0.25f;
     uint64_t seed = 42;
     int size = 1024;
     bool sizeGiven = false;
@@ -133,15 +147,24 @@ struct Options {
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
+    int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
     double budget = 0.0;   // --budget MS: --perf fails if the average step costs more
+    std::string shopRow;   // --shoprow FILE: lay a shop row from --seed and write it as JSON (docs/design/shop-row.md)
+    int shopRowLots = 5;   // --shoprow-lots N
+    std::string shopFronts;        // --shopfronts FILE: dress frontages with shop fronts, signs and graffiti, write JSON
+    std::string shopFrontsIn;      // --shopfronts-in FILE: the frontages (else a test street)
+    std::string shopFrontsStreet = "HA:30";  // --shopfronts-street DISTRICT[:COUNT]
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
+    int worldScale = 16;   // --world-scale N: pixels a tile in --world's picture (the game's own has 40)
     bool onWorld = false;  // --on-world: play on a world (SimSettings::world); --world-tile N picks its start tile
     int worldTile = -1;
     bool caravan = false;  // --caravan: two colonists go to the nearest settlement and back (W4)
     bool visit = false;    // --visit: with --caravan, they walk onto the settlement's map and leave from it (W5)
     std::string visitPng;  // --visit-png: the visited map, drawn at the end
+    std::vector<std::string> dig;  // --dig X,Y,W,H: rock dug out of the --dress-json export, for previews of tunnels
+    std::string visitDress;  // --visit-dress: the visited map as --dress-json writes it (crops, fences too)
     bool check = false;  // exit 1 if a job or a path search failed
     bool weather = false;  // print a line a day of the weather (E1)
     int gather = 0;      // mark rock to mine and plants to harvest this many cells round the middle
@@ -163,6 +186,7 @@ struct Options {
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
     std::string narrator;    // --narrator NAME: a SetNarratorCommand at the first step (T1)
     std::string difficulty;  // --difficulty NAME: with it
+    std::string dressJson, region;
     std::string png;
     std::string regionsPng;
     std::string replay;
@@ -211,12 +235,26 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.scenario = argv[++i];
         } else if (std::strcmp(arg, "--perf") == 0) {
             out.perf = true;
+        } else if (std::strcmp(arg, "--mounted-battle") == 0 && hasValue) {
+            out.mountedBattle = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--budget") == 0 && hasValue) {
             out.budget = std::atof(argv[++i]);
+        } else if (std::strcmp(arg, "--shoprow") == 0 && hasValue) {
+            out.shopRow = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts") == 0 && hasValue) {
+            out.shopFronts = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts-in") == 0 && hasValue) {
+            out.shopFrontsIn = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts-street") == 0 && hasValue) {
+            out.shopFrontsStreet = argv[++i];
+        } else if (std::strcmp(arg, "--shoprow-lots") == 0 && hasValue) {
+            out.shopRowLots = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--world") == 0 && hasValue) {
             out.worldPng = argv[++i];
         } else if (std::strcmp(arg, "--world-size") == 0 && hasValue) {
             std::sscanf(argv[++i], "%dx%d", &out.worldWidth, &out.worldHeight);
+        } else if (std::strcmp(arg, "--world-scale") == 0 && hasValue) {
+            out.worldScale = std::clamp(std::atoi(argv[++i]), 4, 64);
         } else if (std::strcmp(arg, "--on-world") == 0) {
             out.onWorld = true;
         } else if (std::strcmp(arg, "--world-tile") == 0 && hasValue) {
@@ -226,6 +264,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.caravan = true;
         } else if (std::strcmp(arg, "--visit") == 0) {
             out.visit = true;
+        } else if (std::strcmp(arg, "--visit-dress") == 0 && i + 1 < argc) {
+            out.visitDress = argv[++i];
         } else if (std::strcmp(arg, "--visit-png") == 0 && i + 1 < argc) {
             out.visitPng = argv[++i];
         } else if (std::strcmp(arg, "--power") == 0) {
@@ -295,6 +335,18 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.check = true;
         } else if (std::strcmp(arg, "--weather") == 0) {
             out.weather = true;
+        } else if (std::strcmp(arg, "--coast") == 0 && hasValue) {
+            const char* text = argv[++i];
+            out.coastDeg = static_cast<float>(std::atof(text));
+            if (const char* comma = std::strchr(text, ',')) {
+                out.coastShare = static_cast<float>(std::atof(comma + 1));
+            }
+        } else if (std::strcmp(arg, "--dig") == 0 && hasValue) {
+            out.dig.emplace_back(argv[++i]);
+        } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
+            out.dressJson = argv[++i];
+        } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
+            out.region = argv[++i];
         } else if (std::strcmp(arg, "--png") == 0 && hasValue) {
             out.png = argv[++i];
         } else if (std::strcmp(arg, "--regions") == 0 && hasValue) {
@@ -325,13 +377,139 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--world FILE [--world-size WxH] [--world-scale N]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
     }
     return out.size > 0 && out.size <= 4096 && out.days >= 0.0 && out.pawns >= 0 && out.items >= 0 && out.pathBudget > 0 && out.animals >= 0 && out.farm >= 0;
+}
+
+// Row-major cells [ground, top, terrain, bare, scree, moss, fern, grass, wet].
+// Piece positions are world metres, including when the export starts away from the origin.
+bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::string& region) {
+    const auto& map = sim.map();
+    colony::TerrainDress dress = sim.terrainDress();
+    dress.refresh(map);
+    int x0 = 0, y0 = 0, w = map.width(), h = map.height();
+    if (!region.empty()) {
+        std::istringstream input(region);
+        char a, b, c;
+        if (!(input >> x0 >> a >> y0 >> b >> w >> c >> h) || a != ',' || b != ',' || c != ',' ||
+            input.peek() != std::char_traits<char>::eof() || x0 < 0 || y0 < 0 || w <= 0 || h <= 0 ||
+            w > map.width() - x0 || h > map.height() - y0) {
+            return false;
+        }
+    }
+    std::ofstream out(path);
+    if (!out) return false;
+    out << std::setprecision(9) << "{\"x\":" << x0 << ",\"y\":" << y0 << ",\"w\":" << w << ",\"h\":" << h
+        << ",\"table\":" << (std::isfinite(map.waterTable()) ? map.waterTable() : 0) << ",\"names\":[";
+    bool first = true;
+    for (const auto& name : dress.pieceNames()) {
+        if (!first) out << ',';
+        first = false;
+        out << std::quoted(name);
+    }
+    // The rock's drawn surface, corner by corner ((w + 1) x (h + 1), null where there is none), and the map's rock.
+    out << "],\"rock\":" << std::quoted(dress.rockName()) << ",\"skin\":[";
+    for (int y = y0; dress.naturalCliffs() && y <= y0 + h; ++y) {
+        for (int x = x0; x <= x0 + w; ++x) {
+            if (x > x0 || y > y0) out << ',';
+            const float z = dress.rockSkin(x, y);
+            if (std::isnan(z)) out << "null"; else out << z;
+        }
+    }
+    out << "],\"cells\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x,y};
+            const float z = map.groundHeight(c);
+            const auto t = map.terrain(c);
+            const auto v = dress.cover(c);
+            if (!first) out << ',';
+            first = false;
+            out << "\n[" << z << ',' << (t == colony::Terrain::Rock ? z + map.rockHeight(c) : z) << ',' << static_cast<int>(t)
+                << ',' << +v.bareRock << ',' << +v.scree << ',' << +v.moss << ',' << +v.fern << ',' << +v.grass << ',' << +v.wet << ']';
+        }
+    }
+    out << "],\"pieces\":[";
+    first = true;
+    for (int cy = 0; cy < dress.chunksY(); ++cy) {
+        for (int cx = 0; cx < dress.chunksX(); ++cx) {
+            for (const auto& p : dress.chunk(cx, cy)) {
+                if (p.x < static_cast<float>(x0) || p.x >= static_cast<float>(x0 + w) ||
+                    p.y < static_cast<float>(y0) || p.y >= static_cast<float>(y0 + h)) continue;
+                if (!first) out << ',';
+                first = false;
+                out << "\n[" << p.kind << ',' << +p.flags << ',' << +p.moss << ',' << +p.wet << ',' << +p.weather << ',' << +p.tint
+                    << ',' << p.x << ',' << p.y << ',' << p.z << ',' << p.yawDeg << ',' << p.sx << ',' << p.sy << ',' << p.sz << ',' << p.leanDeg << ']';
+            }
+        }
+    }
+    // Crops and fences, for farm previews (docs/design/coast-farms.md).
+    out << "],\"crops\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x, y};
+            if (!sim.plants().has(c) || !sim.defs().get(sim.plants().defAt(c)).flag("plant.isCrop")) continue;
+            if (!first) out << ',';
+            first = false;
+            out << "\n[" << std::quoted(sim.defs().get(sim.plants().defAt(c)).defName()) << ',' << x << ',' << y << ',' << sim.plants().growth(c) << ']';
+        }
+    }
+    // Wild plants (trees, bushes, grass), for textured previews.
+    out << "],\"plants\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x, y};
+            if (!sim.plants().has(c) || sim.defs().get(sim.plants().defAt(c)).flag("plant.isCrop")) continue;
+            if (!first) out << ',';
+            first = false;
+            out << "\n[" << std::quoted(sim.defs().get(sim.plants().defAt(c)).defName()) << ',' << x << ',' << y << ',' << sim.plants().growth(c) << ']';
+        }
+    }
+    out << "],\"fences\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::Entity b = map.buildingAt(colony::CellPos{x, y});
+            if (b == colony::kNoEntity || !sim.things().registry().all_of<colony::Thing>(b)) continue;
+            const std::string& name = sim.defs().get(sim.things().registry().get<colony::Thing>(b).def).defName();
+            if (name != "Fence" && name != "FenceGate" && name != "Wall" && name != "Door") continue;
+            if (!first) out << ',';
+            first = false;
+            out << "\n[" << std::quoted(name) << ',' << x << ',' << y << ']';
+        }
+    }
+    // Cells dug out under the mountain.
+    out << "],\"hollow\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x, y};
+            if (map.terrain(c) == colony::Terrain::Rock || map.roof(c) != colony::Roof::Thick) continue;
+            if (!first) out << ',';
+            first = false;
+            out << '[' << x << ',' << y << ']';
+        }
+    }
+    out << "],\"falls\":[";
+    first = true;
+    for (const auto& f : map.waterfalls()) {
+        if (f.x < static_cast<float>(x0) || f.x >= static_cast<float>(x0 + w) ||
+            f.y < static_cast<float>(y0) || f.y >= static_cast<float>(y0 + h)) continue;
+        if (!first) out << ',';
+        first = false;
+        out << '[' << f.x << ',' << f.y << ',' << f.nx << ',' << f.ny << ',' << f.topM << ',' << f.bottomM << ',' << f.widthM << ']';
+    }
+    out << "]}\n";
+    out.close();
+    return out.good();
 }
 
 bool writeMapPng(const colony::Sim& sim, const std::string& path) {
@@ -394,6 +572,12 @@ bool writeMapPng(const colony::Sim& sim, const std::string& path) {
                 r = 90; g = 100; b = 30;
             } else if (name == "Plant_Dandelion") {
                 r = 235; g = 230; b = 150;
+            } else if (sim.defs().get(plants.defAt(c)).flag("plant.isCrop")) {
+                // Crops in rows: rice light green, corn gold, the rest a warm green (docs/design/coast-farms.md).
+                const bool row = (x + y / 3) % 2 == 0;
+                r = name == "Plant_Corn" ? 200.0f : name == "Plant_Rice" ? 150.0f : 120.0f;
+                g = name == "Plant_Corn" ? 170.0f : 190.0f;
+                b = row ? 40.0f : 70.0f;
             }
             const float grown = 0.5f + 0.5f * plants.growth(c);
             const size_t i = static_cast<size_t>(map.index(c)) * 3;
@@ -664,6 +848,55 @@ bool writeSightPng(colony::Sim& sim, const std::string& path, uint64_t seed) {
 // lamp and a campfire outside (one of them behind a wall) on the nearest open ground to the middle,
 // runs the game to `hour` of the day and draws the light of every cell, six pixels a cell. Cells under
 // a roof get a blue tint, lamps are red dots.
+// --shopfronts: dress frontages (from --shopfronts-in, or a test street) and write the result as JSON.
+int runShopFronts(const Options& options, const colony::DefDatabase* defs) {
+    if (!defs) {
+        std::fprintf(stderr, "--shopfronts needs the data folder (--data)\n");
+        return 1;
+    }
+    colony::shopfronts::Rules rules;
+    if (!rules.load(*defs)) {
+        for (const std::string& e : rules.errors) {
+            std::fprintf(stderr, "%s\n", e.c_str());
+        }
+        return 1;
+    }
+    std::vector<colony::shopfronts::Frontage> frontages;
+    if (!options.shopFrontsIn.empty()) {
+        std::ifstream in(options.shopFrontsIn, std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (!in || !colony::shopfronts::frontagesFromJson(text.str(), frontages)) {
+            std::fprintf(stderr, "cannot read frontages from %s\n", options.shopFrontsIn.c_str());
+            return 1;
+        }
+    } else {
+        const std::string& spec = options.shopFrontsStreet;
+        const size_t colon = spec.find(':');
+        const std::string district = spec.substr(0, colon);
+        const int count = colon == std::string::npos ? 30 : std::atoi(spec.c_str() + colon + 1);
+        frontages = colony::shopfronts::testStreet(district, count > 0 ? count : 30, options.seed);
+    }
+    const int hour = static_cast<int>(options.lightHour);
+    const auto fronts = colony::shopfronts::dress(frontages, rules, options.seed, hour);
+    const std::string json = colony::shopfronts::toJson(frontages, fronts, options.seed, hour);
+    std::FILE* f = std::fopen(options.shopFronts.c_str(), "wb");
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", options.shopFronts.c_str());
+        return 1;
+    }
+    std::fwrite(json.data(), 1, json.size(), f);
+    std::fclose(f);
+    size_t signs = 0;
+    size_t paint = 0;
+    for (const auto& s : fronts) {
+        signs += s.signs.size();
+        paint += s.paint.size();
+    }
+    std::printf("{\"frontages\":%zu,\"signs\":%zu,\"paint\":%zu}\n", fronts.size(), signs, paint);
+    return 0;
+}
+
 bool writeLightPng(colony::Sim& sim, const std::string& path, double hour) {
     const colony::Map& map = sim.map();
     const int w = map.width();
@@ -758,6 +991,21 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+    // A shop row of the Shop Row kit as JSON (tools/shoprow/preview.py draws it): no map, no defs.
+    if (!options.shopRow.empty()) {
+        colony::shoprow::RowSpec spec;
+        spec.lots = options.shopRowLots;
+        const std::string json = colony::shoprow::toJson(colony::shoprow::generateRow(spec, options.seed));
+        std::FILE* f = std::fopen(options.shopRow.c_str(), "wb");
+        if (!f) {
+            std::fprintf(stderr, "cannot write %s\n", options.shopRow.c_str());
+            return 1;
+        }
+        std::fwrite(json.data(), 1, json.size(), f);
+        std::fclose(f);
+        return 0;
+    }
+
     using Clock = std::chrono::steady_clock;
     const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
 
@@ -776,9 +1024,14 @@ int main(int argc, char** argv) {
         defs = std::move(loaded);
     }
 
+    // Shop fronts, signs and graffiti for a street (tools/signs/preview.py draws it).
+    if (!options.shopFronts.empty()) {
+        return runShopFronts(options, defs.get());
+    }
+
     // The world map: its own thing, no colony map.
     if (!options.worldPng.empty()) {
-        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.check, defs);
+        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.worldScale, options.check, defs);
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.
@@ -789,6 +1042,15 @@ int main(int argc, char** argv) {
     // The raid soak (F7): firefights and raids over many seeds, from --seed on.
     if (options.raidSoak > 0) {
         return raidsoak::run(options.seed, options.raidSoak, defs, options.verbose);
+    }
+
+    // Large battles on horses and wheels (riding.md).
+    if (options.mountedBattle > 0) {
+        if (!defs) {
+            std::fprintf(stderr, "--mounted-battle needs the game's defs\n");
+            return 2;
+        }
+        return mountedbattle::run(options.seed, options.sizeGiven ? options.size : 256, options.mountedBattle, 1500, defs);
     }
 
     // The sim cost check (S9): 1 km, one game day, unless the options say.
@@ -835,6 +1097,8 @@ int main(int argc, char** argv) {
     // A replay brings its own settings and commands; otherwise they come from the options.
     colony::Replay replay;
     colony::SimSettings settings{options.seed, options.size, options.pawns, options.items};
+    settings.coastDeg = options.coastDeg;
+    settings.coastShare = options.coastShare;
     settings.pathBudget = options.pathBudget;
     settings.scenario = options.start;
     settings.wildAnimals = options.animals;
@@ -1184,6 +1448,9 @@ int main(int argc, char** argv) {
                 std::sort(leave.pawns.begin(), leave.pawns.end());
                 trip.visitors = static_cast<int>(leave.pawns.size());
                 sim.submit(leave);
+                if (!options.visitDress.empty() && !writeDressJson(*there, options.visitDress, std::string())) {
+                    std::fprintf(stderr, "could not write %s\n", options.visitDress.c_str());
+                }
                 if (!options.visitPng.empty() && !writeMapPng(*there, options.visitPng)) {
                     std::fprintf(stderr, "could not write %s\n", options.visitPng.c_str());
                 }
@@ -1863,6 +2130,25 @@ int main(int argc, char** argv) {
     }
     if (!options.lightPng.empty() && !writeLightPng(sim, options.lightPng, options.lightHour)) {
         std::fprintf(stderr, "could not write %s\n", options.lightPng.c_str());
+        return 1;
+    }
+    for (const std::string& hole : options.dig) {
+        auto& map = const_cast<colony::Map&>(sim.map());  // a picture's sake: nothing runs after this
+        int hx = 0, hy = 0, hw = 0, hh = 0;
+        if (std::sscanf(hole.c_str(), "%d,%d,%d,%d", &hx, &hy, &hw, &hh) != 4) {
+            std::fprintf(stderr, "--dig wants X,Y,W,H\n");
+            return 2;
+        }
+        for (int y = hy; y < hy + hh; ++y) {
+            for (int x = hx; x < hx + hw; ++x) {
+                if (map.onGround({x, y}) && map.terrain(colony::CellPos{x, y}) == colony::Terrain::Rock) {
+                    map.setTerrain(colony::CellPos{x, y}, colony::Terrain::RoughStone);
+                }
+            }
+        }
+    }
+    if (!options.dressJson.empty() && !writeDressJson(sim, options.dressJson, options.region)) {
+        std::fprintf(stderr, "invalid region or could not write %s\n", options.dressJson.c_str());
         return 1;
     }
     if (!options.png.empty() && !writeMapPng(sim, options.png)) {

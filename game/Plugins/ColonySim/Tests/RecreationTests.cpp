@@ -83,6 +83,19 @@ bool recRunUntil(Sim& sim, int limit, F done) {
     return done();
 }
 
+// Equal pastimes are picked by fancy: lets it choose again until it takes this one.
+bool recTakes(Sim& sim, Entity pawn, const std::string& name) {
+    for (int i = 0; i < 60; ++i) {
+        if (recRunUntil(sim, 200, [&] { return recJob(sim, pawn).type == JobType::Recreate; }) && recActivity(sim, pawn) == name) {
+            return true;
+        }
+        sim.things().registry().get<Worker>(pawn).job = Job{};
+        recJoy(sim, pawn).level = 0.2f;
+        sim.stepMany(7);
+    }
+    return false;
+}
+
 int recDistance(CellPos a, CellPos b) { return std::abs(a.x - b.x) + std::abs(a.y - b.y); }
 
 bool recThoughtHas(Sim& sim, Entity pawn, const std::string& def, const std::string& label, float offset) {
@@ -241,7 +254,7 @@ TEST_CASE("Recreation: in an Anything hour a colonist with nothing to do plays o
     CHECK(recJob(sim, pawn).type == JobType::Wait);
     recJoy(sim, pawn).level = 0.2f;
     REC_REQUIRE(recRunUntil(sim, 200, [&] { return recJob(sim, pawn).type == JobType::Recreate; }));
-    CHECK((recActivity(sim, pawn) == "WalkNearby" || recActivity(sim, pawn) == "Skygaze"));  // no buildings: a stroll or the stars
+    CHECK(recJob(sim, pawn).thing == kNoEntity);  // no buildings: a stroll, the stars, a workout
 
     // With hauling to do, the same bored colonist hauls.
     Sim busy = recSim();
@@ -257,11 +270,7 @@ TEST_CASE("Recreation: a stroll goes from place to place outdoors and stops afte
     Sim sim = recSim();
     const Entity pawn = recPawn(sim, CellPos{20, 20, 0}, ScheduleKind::Joy);
     recJoy(sim, pawn).level = 0.2f;
-    REC_REQUIRE(recRunUntil(sim, 200, [&] { return recJob(sim, pawn).type == JobType::Recreate; }));
-    REC_REQUIRE(recActivity(sim, pawn) == "WalkNearby" || recActivity(sim, pawn) == "Skygaze");
-    if (recActivity(sim, pawn) != "WalkNearby") {
-        return;  // under the stars it lies still
-    }
+    REC_REQUIRE(recTakes(sim, pawn, "WalkNearby"));
     CHECK(recJob(sim, pawn).count == 1);  // it walks about
     const CellPos start = recCell(sim, pawn);
     int farthest = 0;
@@ -288,8 +297,7 @@ TEST_CASE("Recreation: the clouds are watched by day only, and a Work hour ends 
         sim.submit(SetScheduleCommand{pawn, h, ScheduleKind::Joy});
     }
     recJoy(sim, pawn).level = 0.2f;
-    REC_REQUIRE(recRunUntil(sim, 200, [&] { return recJob(sim, pawn).type == JobType::Recreate; }));
-    CHECK(recActivity(sim, pawn) == "WatchClouds");  // under the open sky, nearest, and it is day
+    REC_REQUIRE(recTakes(sim, pawn, "WatchClouds"));  // under the open sky, and it is day
     CHECK(recJob(sim, pawn).count == 0);
 
     // The hour turns to Work: the pawn goes back to work.
@@ -309,7 +317,7 @@ TEST_CASE("Recreation: the clouds are watched by day only, and a Work hour ends 
     const Entity walker = recPawn(night, CellPos{20, 20, 0}, ScheduleKind::Joy);
     recJoy(night, walker).level = 0.2f;
     REC_REQUIRE(recRunUntil(night, 200, [&] { return recJob(night, walker).type == JobType::Recreate; }));
-    CHECK(recActivity(night, walker) == "Skygaze");  // hour 0: the stars, not the clouds
+    CHECK(recActivity(night, walker) != "WatchClouds");  // hour 0
 }
 
 TEST_CASE("Recreation: two colonists chat at a table, sitting in its chairs, and the chairs' comfort lifts the need") {
@@ -645,7 +653,7 @@ TEST_CASE("Recreation: gazing at the stars is for the night, watching clouds for
     CHECK(sky->kind == recFind(night, "WatchClouds")->kind);
     REC_REQUIRE(recRunUntil(night, 600, [&] { return recJob(night, pawn).type == JobType::Recreate; }));
     const std::string chosen = recActivity(night, pawn);
-    CHECK((chosen == "Skygaze" || chosen == "WalkNearby"));
+    CHECK((chosen == "Skygaze" || chosen == "WalkNearby" || chosen == "Exercise"));
     CHECK(chosen != "WatchClouds");
 
     Sim day = recSim();
@@ -691,4 +699,75 @@ TEST_CASE("Recreation: tolerance and boredom are saved and loaded") {
     const auto& tolerance = loaded.things().registry().get<Joy>(loaded.things().registry().view<Joy>().front()).tolerance;
     REC_REQUIRE(tolerance.size() == 1);
     CHECK(tolerance[0].bored);
+}
+
+TEST_CASE("Recreation: a workout wants a whole body, fishing wants water near by, and neither adds a kind") {
+    Sim sim = recSim();
+    sim.stepMany(10 * 3600);  // by day
+    const Entity pawn = recPawn(sim, CellPos{10, 10, 0}, ScheduleKind::Joy);
+    const int kind = recFind(sim, "WalkNearby")->kind;
+    for (const char* name : {"Exercise", "Fishing", "Ukulele"}) {
+        const RecreationActivity* a = recFind(sim, name);
+        REC_REQUIRE(a != nullptr);
+        CHECK(a->kind == kind);
+    }
+    // Over many goes everything on offer gets its turn; without water nobody fishes.
+    const auto seen = [&](Sim& s, Entity p, int goes) {
+        std::vector<std::string> out;
+        for (int i = 0; i < goes; ++i) {
+            recJoy(s, p).level = 0.2f;
+            recJoy(s, p).tolerance.clear();
+            recJoy(s, p).addTolerance("Social", 0.2f, 1.0f);  // it has just sat with the others
+            s.things().registry().get<Worker>(p).job = Job{};
+            s.step();
+            out.push_back(recActivity(s, p));
+            s.stepMany(20);
+        }
+        return out;
+    };
+    const auto has = [](const std::vector<std::string>& list, const char* name) { return std::find(list.begin(), list.end(), name) != list.end(); };
+    const std::vector<std::string> dry = seen(sim, pawn, 60);
+    CHECK(has(dry, "Exercise"));
+    CHECK(has(dry, "WalkNearby"));
+    CHECK_FALSE(has(dry, "Fishing"));
+    CHECK_FALSE(has(dry, "Ukulele"));
+
+    Sim shore = recSim();
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 18; x < 26; ++x) {
+            const_cast<Map&>(shore.map()).setTerrain(CellPos{x, y, 0}, Terrain::Water);
+        }
+    }
+    shore.things().spawn("Stool", CellPos{8, 8, 0});
+    const Entity angler = recPawn(shore, CellPos{10, 10, 0}, ScheduleKind::Joy);
+    const std::vector<std::string> wet = seen(shore, angler, 60);
+    CHECK(has(wet, "Fishing"));
+    CHECK(has(wet, "Ukulele"));
+    REC_REQUIRE(shore.health().addInjury(angler, 0, shore.defs().idOf("Hediffs", "Cut"), 4.0f));
+    CHECK_FALSE(has(seen(shore, angler, 40), "Exercise"));  // it is hurt
+}
+
+TEST_CASE("Recreation: television is watched from the sofa in front of it, two side by side") {
+    Sim sim = recSim();
+    const Entity tv = sim.things().spawn("TubeTelevision", CellPos{20, 23, 0}, 1, Rot4::South);
+    const Entity couch = sim.things().spawn("Couch", CellPos{20, 20, 0}, 1, Rot4::North);  // looks at +y
+    const Entity away = sim.things().spawn("Couch", CellPos{20, 25, 0}, 1, Rot4::North);   // its back to the set
+    REC_REQUIRE(tv != kNoEntity && couch != kNoEntity && away != kNoEntity);
+    testFueled(sim, sim.things().spawn("WoodFiredGenerator", CellPos{24, 23, 0}));
+    for (int x = 21; x <= 23; ++x) {
+        sim.things().spawn("PowerConduit", CellPos{x, 23, 0});
+    }
+    sim.stepMany(5);
+    REC_REQUIRE(sim.power().running(tv));
+    std::vector<CellPos> seats;
+    for (int i = 0; i < 2; ++i) {
+        const Entity p = recPlayer(sim, CellPos{20 + i, 28, 0}, 0.2f);
+        recJoy(sim, p).addTolerance("Meditative", 0.9f, 1.0f);
+        recJoy(sim, p).addTolerance("Social", 0.9f, 1.0f);
+        REC_REQUIRE(recRunUntil(sim, 3000, [&] { return recJob(sim, p).type == JobType::Recreate; }));
+        CHECK(recActivity(sim, p) == "WatchTelevision");
+        CHECK(recJob(sim, p).chair == couch);
+        seats.push_back(recJob(sim, p).cell);
+    }
+    CHECK(recDistance(seats[0], seats[1]) == 1);
 }

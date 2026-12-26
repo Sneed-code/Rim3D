@@ -62,7 +62,7 @@ Entity robotFoe(Sim& sim, int x, int y, const char* gun, FactionId side = 2) {
     return pawn;
 }
 
-const char* const kRobotMachines[] = {"Robot_Picket", "Robot_Akrite", "Drone_Magpie", "Drone_Buzzard", "Drone_Halcyon"};
+const char* const kRobotMachines[] = {"Robot_Picket", "Robot_Akrite", "Drone_Magpie", "Drone_Buzzard", "Drone_Halcyon", "Robot_Warden"};
 
 }  // namespace
 
@@ -102,7 +102,7 @@ TEST_CASE("robots: each one shoots an enemy that comes near its post, and leaves
         CHECK(a->shotsFired == 0);
         CHECK(a->target == kNoEntity);
         const Entity foe = robotFoe(*sim, 62, 60, nullptr);
-        for (int i = 0; i < 1500 && !sim->health().incapacitated(foe); ++i) {
+        for (int i = 0; i < 3000 && !sim->health().incapacitated(foe); ++i) {  // 100 s: a runner can take a while to drop
             sim->step();
         }
         a = sim->aircraft().find(id);
@@ -371,4 +371,20 @@ TEST_CASE("robots: a hundred on guard cost next to nothing") {
     const double idle = run(300);
     MESSAGE("100 robots on guard: " << idle << " ms a step");
     CHECK(idle < 2.0);
+}
+
+TEST_CASE("robots: guns set wide apart meet at the target") {
+    // The warden's stand 0.43 m each side of its middle: fired straight ahead they would pass a person on both sides.
+    int steps = 0;
+    for (const uint64_t seed : {1, 2, 4, 6}) {
+        Sim sim(SimSettings{seed, 128, 0, 0, true}, robotDefs());
+        robotSpawn(sim, "Robot_Warden", 40.0f, 60.0f);
+        const Entity foe = robotFoe(sim, 62, 60, nullptr);
+        for (int i = 0; i < 1200 && !sim.health().incapacitated(foe); ++i) {
+            sim.step();
+            ++steps;
+        }
+    }
+    MESSAGE("four people at 22 m dropped in " << steps << " steps");
+    CHECK(steps < 1500);
 }

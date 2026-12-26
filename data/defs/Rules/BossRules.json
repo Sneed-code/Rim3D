@@ -1,0 +1,33 @@
+[
+ {"defName": "BossRules", "source": "RimWorld wiki", "label": "commander calls",
+  "note": "Remnant commanders a binder can call down (docs/design/mech-moves.md). Wiki-checked 2026-12-23: the eight waves of each. After the eighth the last wave repeats. A commander can be called once the one named in `after` has fallen.",
+  "bosses": [
+   {"boss": "Mech_Furnace", "after": "", "waves": [
+    {"Mech_Furnace": 1, "Mech_Militor": 3},
+    {"Mech_Furnace": 1, "Mech_Militor": 4, "Mech_Pikeman": 2},
+    {"Mech_Furnace": 1, "Mech_Militor": 7, "Mech_Pikeman": 2, "Mech_Searer": 1},
+    {"Mech_Furnace": 2, "Mech_Militor": 10, "Mech_Legionary": 3, "Mech_Centurion": 1},
+    {"Mech_Furnace": 2, "Mech_Militor": 10, "Mech_Scyther": 5, "Mech_Centipede": 3},
+    {"Mech_Furnace": 2, "Mech_Militor": 15, "Mech_Pikeman": 8, "Mech_Centipede": 4, "Mech_Centurion": 1},
+    {"Mech_Furnace": 2, "Mech_Militor": 15, "Mech_Lancer": 10, "Mech_Centipede": 5},
+    {"Mech_Furnace": 3, "Mech_Militor": 15, "Mech_Searer": 10, "Mech_Centipede": 6, "Mech_Centurion": 1}]},
+   {"boss": "Mech_Matriarch", "after": "Mech_Furnace", "waves": [
+    {"Mech_Matriarch": 1, "Mech_Pikeman": 5, "Mech_Scyther": 2},
+    {"Mech_Matriarch": 1, "Mech_Militor": 7, "Mech_Centipede": 2},
+    {"Mech_Matriarch": 1, "Mech_Pikeman": 5, "Mech_Searer": 2, "Mech_Tunneler": 3},
+    {"Mech_Matriarch": 1, "Mech_Militor": 8, "Mech_Lancer": 4, "Mech_Centipede": 2},
+    {"Mech_Matriarch": 1, "Mech_Pikeman": 5, "Mech_Lancer": 5, "Mech_Legionary": 3, "Mech_Centipede": 3},
+    {"Mech_Matriarch": 1, "Mech_Scyther": 14, "Mech_Centipede": 4, "Mech_Centurion": 1},
+    {"Mech_Matriarch": 1, "Mech_Centipede": 8, "Mech_Scorcher": 18},
+    {"Mech_Matriarch": 1, "Mech_Scyther": 6, "Mech_Lancer": 6, "Mech_Legionary": 3, "Mech_Centipede": 8, "Mech_Centurion": 1}]},
+   {"boss": "Mech_Regent", "after": "Mech_Matriarch", "waves": [
+    {"Mech_Regent": 1, "Mech_Militor": 6, "Mech_Scyther": 5},
+    {"Mech_Regent": 1, "Mech_Militor": 6, "Mech_Scyther": 4, "Mech_Searer": 4},
+    {"Mech_Regent": 1, "Mech_Militor": 10, "Mech_Scyther": 6, "Mech_Furnace": 1},
+    {"Mech_Regent": 1, "Mech_Militor": 10, "Mech_Tunneler": 2, "Mech_Furnace": 2},
+    {"Mech_Regent": 1, "Mech_Militor": 10, "Mech_Tunneler": 1, "Mech_Centipede": 2, "Mech_Furnace": 2, "Mech_Centurion": 1},
+    {"Mech_Regent": 1, "Mech_Militor": 10, "Mech_Scyther": 5, "Mech_Centipede": 2, "Mech_Furnace": 3, "Mech_Centurion": 1},
+    {"Mech_Regent": 1, "Mech_Militor": 12, "Mech_Lancer": 10, "Mech_Tunneler": 5, "Mech_Centipede": 4, "Mech_Matriarch": 1},
+    {"Mech_Regent": 1, "Mech_Militor": 15, "Mech_Scyther": 10, "Mech_Centipede": 8, "Mech_Furnace": 2, "Mech_Matriarch": 1}]}],
+  "ours": ["they fall out of the sky like every other Remnant force (RimWorld's walk in or drop in pods)", "the powers panel calls them (RimWorld: comms console, mechband antenna and dish)", "after: the order they open in"]}
+]

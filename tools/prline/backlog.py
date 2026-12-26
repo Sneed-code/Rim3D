@@ -12,6 +12,7 @@ Runs from C:\\Dev\\Rim3D-backlog; the repo's tools/prline is the source. A highe
   backlog.py one <pr>       one PR (started by the scheduler)
 """
 import datetime
+import fnmatch
 import json
 import os
 import re
@@ -35,7 +36,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 9  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 12  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -53,6 +54,15 @@ SMOKE_RAM_GB = 14  # what a test game takes at its peak (12.4 GB, 2026-12-24) an
 # Programs only our own jobs leave behind. (Never waited for longer than a few minutes, and never closed.)
 OURS = {"unrealeditor.exe", "unrealeditor-cmd.exe", "shadercompileworker.exe", "crashreportclienteditor.exe",
         "crashreportclient.exe", "unrealbuildtool.exe", "cl.exe", "link.exe", "blender.exe"}
+# Changes no smoke can notice: the game and its art come out the same.
+NO_EFFECT = ("*.md", "docs/*", ".github/*", "tools/tests/*", "tools/prline/*", "tools/pcqueue/*", "tools/check_*.py", "tools/uecheck*",
+             "tools/pack_*.py", "tools/known_includes.txt", "assets/pc_files.txt", "game/Plugins/ColonySim/Tests/*",
+             "game/Plugins/ColonySim/Tools/*")
+GAME_CODE = "game/Source/Rim3D/"
+SHARED_BY = 40  # a header this many files of the game include is everybody's: its change reruns every smoke
+AFTER_SOMETIMES = 3  # passes in a row a smoke needs that failed only now and then
+ART_LOOK_S = 20  # how often the art steps' log is looked at for a failed one
+EARLY_LEFT = 3  # more smokes than this still to run: the first fail is told at once
 ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
 
@@ -417,6 +427,22 @@ def comment(pr, cfg, note, extra, hint=None):
         log(f"could not comment on PR {pr}: {ex}")
 
 
+def earlyComment(pr, cfg, sha, note, log_file, then):
+    """The first fail is told while the test goes on, so its fix is ready when the last smoke is done."""
+    lines = []
+    try:
+        text = Path(log_file).read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = [ln[:300] for ln in text if "ERROR" in ln or "CRASH" in ln or "FAILED" in ln][:12]
+    except OSError:
+        pass
+    body = (f"**PC test, first fail** ({sha[:8]}): {note}\n\n```\n" + "\n".join(lines) + "\n```\n"
+            + then)
+    try:
+        prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg, {"body": body})
+    except Exception as ex:  # noqa: BLE001
+        log(f"could not comment on PR {pr}: {ex}")
+
+
 def requeueChanged():
     """Failed PRs whose branch has a new commit go back in line; ones merged or closed elsewhere are marked so."""
     cfg = prtest.warmCfg(QUEUE)
@@ -464,6 +490,49 @@ def runUpd(root, args, logf):
     with open(logf, "w", encoding="utf-8", errors="replace") as f:
         return subprocess.run([sys.executable, str(HOME / "upd.py"), str(root)] + args, cwd=str(root), stdout=f,
                               stderr=subprocess.STDOUT, creationflags=NOWIN).returncode
+
+
+def tryFailedStepsAgain(copy):
+    """update.py leaves a step alone that failed on the same inputs, and still ends well. After a fix that isn't among the step's
+    inputs (730, 2026-12-26: only the order of the steps), or a test picked up again, the failed step would be passed over in silence
+    and the smokes would judge a game without its art."""
+    f = copy / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    names = sorted(n for n, st in stamps.items() if "failed" in st)
+    if names:
+        for n in names:
+            del stamps[n]["failed"]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that failed before are tried again: {', '.join(names)}")
+    return names
+
+
+def runArt(root, logf, tell):
+    """The art steps. tell() is called at the first failed step, while the others go on: they can take two hours more, and the fix can
+    be written meanwhile. Returns (exit code, told)."""
+    done, told = threading.Event(), []
+
+    def look():
+        while not done.wait(ART_LOOK_S):
+            try:
+                text = Path(logf).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if re.search(r"^\[update\] +[\w-]+ FAILED, log:", text, re.M):
+                told.append(True)
+                tell()
+                return
+    watcher = threading.Thread(target=look, daemon=True)
+    watcher.start()
+    try:
+        code = runUpd(root, ["--no-pull", "--no-build"], logf)
+    finally:
+        done.set()
+        watcher.join(60)
+    return code, bool(told)
 
 
 def repoFile(rel):
@@ -583,29 +652,154 @@ def stepOutputs(warm, rev):
     return {st["name"]: sorted(st.get("makes", [])) for st in steps}
 
 
+def stepsBefore(warm, rev):
+    """{art step: the steps it comes after, of those that stand before it in the list} of a commit."""
+    out, seen = {}, set()
+    for st in json.loads(prtest.gitOut(warm.w, "show", f"{rev}:tools/art_steps.json"))["steps"]:
+        out[st["name"]] = {a for a in st.get("after", []) if a in seen}
+        seen.add(st["name"])
+    return out
+
+
+def redoMovedSteps(warm, before):
+    """In a kept copy an art step that now comes after more steps than before runs again: it was made without what they make. update.py
+    can't know, all of them are done (730, 2026-12-26: solid-shapes ran before the ships it measures)."""
+    f = warm.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    was = stepsBefore(warm, before)
+    names = [n for n, first in stepsBefore(warm, "HEAD").items() if n in stamps and first - was.get(n, set())]
+    if names:
+        for n in names:
+            del stamps[n]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that now come after others are made again: {', '.join(names)}")
+    return names
+
+
 def keepCopy(warm, old, sha, branch):
     """A PR tested again after a fix keeps its own copy: only what the fix changed is compiled and only art whose inputs
     changed is remade (PR 727, 2026-12-24: each new copy compiled for 13 min and made the same 32 art steps for 53 min
     again). Only if the files come out exactly as in a new copy; else False, and a new copy is made as before."""
     def git(*a):
         return prtest.git(warm.w, *a, check=False)
+
+    def no(why):
+        log(f"the copy of the last test can't be kept: {why}")
+        return False
     if not old or old == sha or not (warm.w / ".git").exists():
         return False
     warm.clean()
     if git("fetch", "--quiet", "origin", branch).returncode != 0:
-        return False
-    if git("merge-base", "--is-ancestor", old, sha).returncode != 0 or not onNewestMain(warm, old):
-        return False
+        return no("GitHub not reachable")
+    if any(git("merge-base", "--is-ancestor", old, x).returncode != 0 for x in (sha, "HEAD")):
+        return no("the branch's history was rewritten, or the copy holds another commit")
+    before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
+    # The fix first, main after it: a fix that already solved a clash with main brings the solution along. Main first ran into the
+    # solved clash again, and 730's retest of 12-26 made a new copy: 4 to 5 hours instead of about half an hour.
     r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
             "--quiet", sha)
     if r.returncode != 0:
         git("merge", "--abort")
-        return False
+        return no("the fix doesn't merge into it")
+    if not onNewestMain(warm, sha):
+        return no("main clashes with the branch")
     fresh = git("merge-tree", "--write-tree", "origin/main", sha)
     if fresh.returncode != 0 or fresh.stdout.strip() != prtest.gitOut(warm.w, "rev-parse", "HEAD^{tree}"):
-        return False
+        return no("its files would differ from a new copy's")
     was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
-    return all(now.get(n) == makes for n, makes in was.items())  # a dropped output would stay behind and hide a gap
+    gone = [n for n, makes in was.items() if now.get(n) != makes]  # a dropped output would stay behind and hide a gap
+    if gone:
+        return no("art steps make other files now: " + ", ".join(gone[:8]))
+    redoMovedSteps(warm, before)
+    return True
+
+
+def smokeFiles(hub, sources):
+    """{SmokeTest*.cpp: the smokes built in it}, from SmokeTest.cpp's list of names (hub) and every source's text."""
+    out = {}
+    for name, build in re.findall(r'TestName == TEXT\("(\w+)"\)\)\s*\{\s*(\w+)\(', hub):
+        for f, text in sources.items():
+            if f.endswith(".cpp") and f"USmokeTestSubsystem::{build}(" in text:
+                out.setdefault(f, set()).add(name)
+    return out
+
+
+def touchedSmokes(changed, root, smap):
+    """The smokes a change can show in, or None for all of them. A file of the game touches the smokes that look at it: those
+    whose test includes its header (directly or through other headers) and those smoke_map.json names. Everything else touches all: the
+    sim, data, art, tools, a header SHARED_BY files use, a file nobody claims."""
+    folder = Path(root) / "game" / "Source" / "Rim3D"
+    src = None
+    out = set()
+    for f in changed:
+        if any(fnmatch.fnmatch(f, g) for g in NO_EFFECT):
+            continue
+        name = f.rsplit("/", 1)[-1]
+        if not f.startswith(GAME_CODE) or not name.endswith((".cpp", ".h")):
+            return None
+        if src is None:
+            src = {p.name: p.read_text(encoding="utf-8", errors="replace") for p in folder.glob("*") if p.suffix in (".cpp", ".h")}
+            includes = {n: {i.rsplit("/", 1)[-1] for i in re.findall(r'#include "([^"]+)"', t)} for n, t in src.items()}
+            tests = smokeFiles(src.get("SmokeTest.cpp", ""), src)
+            sees = {}
+            for t in tests:
+                seen, todo = set(), set(includes[t])
+                while todo:
+                    h = todo.pop()
+                    seen.add(h)
+                    todo |= includes.get(h, set()) - seen
+                sees[t] = seen
+        if name.startswith("SmokeTest"):
+            if name == "SmokeTest.cpp" or name not in tests:
+                return None
+            out |= tests[name]
+            continue
+        header = name.rsplit(".", 1)[0] + ".h"
+        if header not in src or sum(header in i for i in includes.values()) >= SHARED_BY:
+            return None
+        hit = {prtest.ptSmokeName(s) for s in prtest.ptSmokesFor([f], smap)} - {"load"}
+        for t, seen in sees.items():
+            if header in seen:
+                hit |= tests[t]
+        if not hit:
+            return None
+        out |= hit
+    return out
+
+
+def keptPasses(warm, e, names, smap):
+    """{smoke: why it needn't run again}: it passed in this copy, and nothing it looks at changed since. A retest after a fix ran all
+    38 smokes again (100 min), and with some fault anywhere in 1 of 33 runs even a perfect pack got through only 1 time in 3
+    (730, 2026-12-25: five rounds). `load` and what failed last time always run."""
+    out, touched = {}, {}
+    for spec, name in names.items():
+        p = (e.get("passes") or {}).get(name)
+        if not p or name == "load" or name in (e.get("failedSmokes") or []) or p.get("spec") not in (None, spec):
+            continue
+        head = p.get("head", "")
+        if head not in touched:
+            r = prtest.git(warm.w, "diff", "--name-only", "--no-renames", head, "HEAD", check=False)
+            touched[head] = touchedSmokes(r.stdout.split("\n")[:-1], warm.w, smap) if head and r.returncode == 0 else None
+            log(f"changed since {head[:8]}: touches {'every smoke' if touched[head] is None else sorted(touched[head]) or 'no smoke'}")
+        if touched[head] is not None and name not in touched[head]:
+            out[name] = f"passed at {head[:8]}"
+    return out
+
+
+def passesFromLog(pr, sha, head):
+    """The passes of a last test done by a version before 11, which only logged them: {smoke: pass}."""
+    try:
+        text = (HOME / "logs" / f"pr{pr}.log").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    at = text.rfind(f" {sha[:8]} in ")
+    if at < 0:
+        return {}
+    last = dict(re.findall(r"smoke (\w+): (pass|FAIL)", text[at:]))
+    return {n: dict(head=head) for n, how in last.items() if how == "pass"}
 
 
 def provenSmokes():
@@ -672,6 +866,18 @@ def missingFiles(sha, branch, root, tag):
     return news[:40] + ([f"MISSING: {len(news) - 40} more files"] if len(news) > 40 else [])
 
 
+def smokeHub(sha):
+    """The commit's SmokeTest.cpp, which knows every smoke's name; "" when it can't be read."""
+    r = prtest.git(GAME, "show", f"{sha}:game/Source/Rim3D/SmokeTest.cpp", check=False)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def badSmokes(specs, sha):
+    """Wrong names in a smoke list. prtest.py is installed by the PC queue, maybe later than this file: then nothing is said."""
+    look = getattr(prtest, "ptBadSmokes", None)
+    return look(specs, smokeHub(sha)) if look else []
+
+
 def one(pr):
     pr = int(pr)
     e = next(x for x in readTodo() if x["pr"] == pr)
@@ -697,7 +903,7 @@ def one(pr):
             return 1
         editTodo(pr, failedSha=extra.get("sha", ""))
         if extra.get("logs"):  # a compile or GitHub fail in between keeps the list
-            editTodo(pr, failedSmokes=sorted(extra["logs"]))
+            editTodo(pr, failedSmokes=sorted(extra["logs"]), failKinds=extra.pop("kinds", {}))
         comment(pr, cfg, note, extra)
         (RESULTS / f"{tag}.json").write_text(json.dumps(dict(pr=pr, status="failed", note=note, **extra), indent=1))
         setStatus(pr, "failed", note)
@@ -737,6 +943,12 @@ def one(pr):
     missing = missingFiles(sha, branch, copy if setup.exists() else artSource(), tag)
     if missing:
         return fail("files missing on the PC, nothing was built", sha=sha, errors=missing)
+    wrong = badSmokes(e.get("smokes") or [], sha)
+    if wrong:
+        return fail("the smoke list is wrong, nothing was built: `backlog.py add` it again with the right names", sha=sha, errors=wrong)
+    if "passes" not in e and e.get("failedSmokes") and setup.exists():
+        last = setup.read_text().strip()
+        editTodo(pr, passes=passesFromLog(pr, last, prtest.gitOut(warm.w, "rev-parse", "HEAD")))
     if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
         before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         if onNewestMain(warm, sha):
@@ -773,6 +985,7 @@ def one(pr):
     else:
         marker.unlink(missing_ok=True)
         setup.unlink(missing_ok=True)
+        editTodo(pr, passes={})  # another copy, maybe with other art
         src = artSource()
         if src != copy:
             cfg["game"], warm.game = str(src), src
@@ -799,24 +1012,75 @@ def one(pr):
     if prtest.ciState(sha, cfg) == "red":
         return fail(CHECKS_FAILED, sha=sha)
 
+    def artFailed(note):
+        earlyComment(pr, cfg, sha, note, alog, "The other art steps and the smokes run all the same, to show what else is wrong (some may only "
+                     "miss that art), but no pass of this test is kept. Push the fix as soon as it is ready, don't wait for the end: the next "
+                     "smoke isn't started then and the new test begins.")
+
     with ArtSlot():
         waitDay("art steps")
         waitQueue("art steps")
         waitRam(6, "art steps")
         alog = RESULTS / f"{tag}-art.log"
-        code = runUpd(warm.w, ["--no-pull", "--no-build"], alog)
+        tryFailedStepsAgain(copy)
+        # In a kept copy a fail only means a new copy, so nothing is told yet.
+        code, told = runArt(warm.w, alog, lambda: None if kept else artFailed("an art step failed, others still run"))
     if code != 0 and kept:
         log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
         setup.unlink(missing_ok=True)
         return one(pr)
     if code != 0:
-        return fail(f"an art step failed (exit {code})", sha=sha, log=str(alog))
+        # The smokes still run: 730's first test told of three art steps only, and its seven failing smokes came a round later.
+        note = f"an art step failed (exit {code})"
+        if not told:
+            artFailed(note)
+        return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, lambda n, **kw: fail(
+            f"{note}; {n}" if kw.get("logs") or n == CHECKS_FAILED else note, **{"sha": sha, "log": str(alog), **kw, "slow": False}), badArt=True)
+    made = re.findall(r"^\[update\] \+ ([\w-]+):", alog.read_text(encoding="utf-8", errors="replace"), re.M)
+    if made:
+        log(f"art was made again ({', '.join(made[:12])}): every smoke runs")
+        editTodo(pr, passes={})
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(sha)
     return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail)
 
 
-def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
+def timedOut(slog):
+    try:
+        text = Path(slog).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return "Timed out" in text or "did not quit in time" in text
+
+
+def runSmoke(warm, spec, tag, copy, spoilt):
+    """One smoke with its verdict: (passed, its log, "every time" or "sometimes" for a fail). A fail the PC caused (frozen, out of
+    memory, out of time) is run again and the second run counts, as since version 9. Any other fail stays a fail; it is run again only to
+    say how it fails, because a fault that comes and goes is looked for, and proven fixed, in another way."""
+    name = prtest.ptSmokeName(spec)
+    run = spec if "-TimeoutSeconds" in spec else spec + " -TimeoutSeconds 600"  # two other copies build beside it
+    good, slog, why = smokeOnce(warm, spec, run, tag, copy)
+    if good:
+        return True, slog, ""
+    text = slog.read_text(encoding="utf-8", errors="replace")
+    if timedOut(slog):
+        why = why or "timed out"
+    elif "CRASH" in text and "Ran out of memory" not in text:
+        why = ""  # a crash is the game's own fault, however busy the PC is
+    first = slog.with_name(slog.stem + "-first" + slog.suffix)
+    shutil.copy2(slog, first)
+    waitDay("smoke " + spec)
+    if why:
+        log(f"smoke {spec} failed, but {why}: once more")
+        spoilt.append(f"{name} ({why})")
+        good, slog, _ = smokeOnce(warm, spec, run, tag, copy)
+        return good, slog, "" if good else "every time"
+    log(f"smoke {spec} failed: once more, only to see whether it fails every time")
+    again, _, _ = smokeOnce(warm, spec, run, tag, copy)
+    return False, first, "sometimes" if again else "every time"
+
+
+def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail, badArt=False):
     """Smokes, merge, game update."""
     changed = warm.changed(base, sha)
     smap = prtest.ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json")
@@ -824,51 +1088,79 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
     for t in prtest.ptSmokesFor(changed, smap) if e.get("mapSmokes", True) is not False else []:
         if prtest.ptSmokeName(t) not in [prtest.ptSmokeName(s) for s in specs]:
             specs.append(t)
-    # What failed last time runs first, and if it fails again the PR goes back at once: a fix that didn't work shows in
-    # minutes, not after the whole pass (sneed 2026-12-24).
-    # Then load (nothing works if it doesn't), then those no merged PR ever passed: the likeliest to fail.
-    again, proven = set(e.get("failedSmokes") or []), provenSmokes()
+    e = next((x for x in readTodo() if x["pr"] == pr), e)  # what this test wrote since it began
     names = {s: prtest.ptSmokeName(s) for s in specs}
+    kept = {} if badArt else keptPasses(warm, e, names, smap)
+    # What failed last time runs first: a fix that didn't work shows in minutes (sneed 2026-12-24).
+    # Then load (nothing works if it doesn't), then those no merged PR ever passed: the likeliest to fail.
+    again, proven, kinds = set(e.get("failedSmokes") or []), provenSmokes(), e.get("failKinds") or {}
+    specs = [s for s in specs if names[s] not in kept]
     specs.sort(key=lambda s: (names[s] not in again, names[s] != "load", names[s] in proven))
-    log(f"{len(changed)} files changed; smokes: {specs}")
+    log(f"{len(changed)} files changed; smokes: {specs}; passes kept: {sorted(kept) or 'none'}")
 
-    outcome, spoilt = {}, []
-    for spec in specs:
-        if again and prtest.ptSmokeName(spec) not in again:
-            if any(not g for g, _ in outcome.values()):
-                log("what failed last time failed again: the rest waits for the next fix")
+    head = prtest.gitOut(warm.w, "rev-parse", "HEAD")
+    passes = {n: p for n, p in (e.get("passes") or {}).items() if n in kept}
+    outcome, spoilt, how = {}, [], {}
+    # A fail of this very commit stands, also when the PC went off before the test's end: only a new commit (or `add`) clears it.
+    fails = dict((e.get("roundFails") or {}).get(sha) or {})
+    for n, (kind, slog) in fails.items():
+        if n in names.values() and not badArt:
+            outcome[n], how[n] = (False, slog), kind
+    specs = [s for s in specs if names[s] not in outcome]
+    for at, spec in enumerate(specs):
+        name = names[spec]
+        if badArt and headMoved(pr, cfg, sha):
+            log("the fix of the art step is there: this test ends here")
+            break
+        # A fault that came and went is not proven gone by one pass.
+        runs = AFTER_SOMETIMES if name in again and kinds.get(name, "sometimes") == "sometimes" else 1
+        for n in range(runs):
+            waitDay("smoke " + spec)
+            if prtest.ciState(sha, cfg) == "red":
+                return fail(CHECKS_FAILED, sha=sha)
+            with Lock("smoke"):
+                waitQueue("smoke")
+                good, slog, kind = runSmoke(warm, spec, tag, copy, spoilt)
+            if not good:
                 break
-            again = set()
-        waitDay("smoke " + spec)
-        if prtest.ciState(sha, cfg) == "red":
-            return fail(CHECKS_FAILED, sha=sha)
-        with Lock("smoke"):
-            waitQueue("smoke")
-            run = spec if "-TimeoutSeconds" in spec else spec + " -TimeoutSeconds 600"  # two other copies build beside it
-            good, slog, why = smokeOnce(warm, spec, run, tag, copy)
-            text = slog.read_text(encoding="utf-8", errors="replace")
-            if not good and ("Timed out" in text or "did not quit in time" in text):
-                why = why or "timed out"
-            elif not good and "CRASH" in text and "Ran out of memory" not in text:
-                why = ""  # a crash is the game's own fault, however busy the PC is
-            if not good and why:
-                log(f"smoke {spec} failed, but {why}: once more")
-                spoilt.append(f"{prtest.ptSmokeName(spec)} ({why})")
-                shutil.copy2(slog, slog.with_name(slog.stem + "-first" + slog.suffix))
-                good, slog, _ = smokeOnce(warm, spec, run, tag, copy)
-        outcome[prtest.ptSmokeName(spec)] = (good, str(slog))
+        if not good and n:
+            kind = "sometimes"
+        outcome[name] = (good, str(slog))
+        if good:
+            if not badArt:  # kept at once: the PC going off in the middle of a test costs one smoke, not all
+                passes[name] = dict(head=head, spec=spec)
+                editTodo(pr, passes=passes)
+            continue
+        how[name] = kind
+        if not badArt and not timedOut(slog):
+            fails[name] = [kind, str(slog)]
+            editTodo(pr, roundFails={sha: fails})
+        left = len(specs) - at - 1
+        if len(how) == 1 and left > EARLY_LEFT and not badArt and not timedOut(slog):
+            earlyComment(pr, cfg, sha, f"smoke failed: {name} ({kind})", slog,
+                         f"The test goes on, {left} smokes are left. Start on the cause now; a second comment lists every fail when the "
+                         "test ends: push ONE fix for all of them after it.")
     bad = [n for n, (g, _) in outcome.items() if not g]
     if bad:
-        def timedOut(n):
-            t = Path(outcome[n][1]).read_text(encoding="utf-8", errors="replace")
-            return "Timed out" in t or "did not quit in time" in t
-        return fail("smoke failed: " + ", ".join(bad), slow=all(timedOut(n) for n in bad), sha=sha, logs={n: l for n, (g, l) in outcome.items() if not g})
+        return fail("smoke failed: " + ", ".join(f"{n} ({how[n]})" for n in bad), slow=all(timedOut(outcome[n][1]) for n in bad), sha=sha,
+                    logs={n: l for n, (g, l) in outcome.items() if not g}, kinds=how)
+    if badArt:
+        return fail("no smoke failed", sha=sha)
 
-    note = ", ".join(outcome) or "compile only"
+    note = ", ".join(list(outcome) + sorted(kept)) or "compile only"
+    if kept:
+        note += "; passes kept from the last test: " + ", ".join(sorted(kept))
     if spoilt:
         note += "; ran twice: " + ", ".join(spoilt)
-    editTodo(pr, passedSha=sha, passedNote=note, failedSmokes=[])
+    editTodo(pr, passedSha=sha, passedNote=note, failedSmokes=[], failKinds={})
     return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note)
+
+
+def headMoved(pr, cfg, sha):
+    try:
+        return prtest.ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)["head"]["sha"] != sha
+    except Exception:  # noqa: BLE001 - GitHub away: go on
+        return False
 
 
 def mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note):
@@ -1053,6 +1345,12 @@ def add(pr, smokes):
     if p.get("state") != "open":
         print(f"PR {pr} is not open: not added")
         return 1
+    if smokes:
+        prtest.git(GAME, "fetch", "--quiet", "origin", p["head"]["ref"], check=False)
+        wrong = badSmokes(smokes, p["head"]["sha"])
+        if wrong:
+            print(f"PR {pr} not added: " + "; ".join(wrong))
+            return 1
     with Lock("todo"):
         todo = readTodo()
         e = next((x for x in todo if x["pr"] == pr), None)
@@ -1060,7 +1358,7 @@ def add(pr, smokes):
             e = dict(pr=pr, branch=p["head"]["ref"], smokes=[], mapSmokes=True, require=None, status="todo", note="")
             todo.append(e)
         elif e["status"] not in ("todo", "running"):
-            e.update(status="todo", note="", failedSha="", slowRetries=0, crashes=0, mergeTries=0)
+            e.update(status="todo", note="", failedSha="", slowRetries=0, crashes=0, mergeTries=0, roundFails={})
         if smokes:
             e["smokes"] = list(smokes)
         writeTodo(todo)

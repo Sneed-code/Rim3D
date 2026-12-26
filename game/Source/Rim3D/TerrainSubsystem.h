@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/PlantLibrary.h"
 
 #include "TerrainSubsystem.generated.h"
 
@@ -172,7 +173,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; TArray<UMaterialInterface*> Materials; };
+	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; };
 	/** The cosmetic ground cover (data/look.json "groundCover", L2): kinds at the end of PlantVisuals, never sim plants. */
 	struct FGroundCover
 	{
@@ -208,8 +209,12 @@ private:
 	void Teardown();
 	/** Which of a def's meshes a cell draws (by its index), its growth stage, and its transform relative to the terrain actor. */
 	int32 PlantVariant(int32 Kind, uint32 DefValue, int32 Index) const;
+	/** The kind a plant is drawn as: from the plant library by its spot, age and health (docs/design/plant-library.md), else one of its def's own meshes. */
+	int32 PlantKind(const colony::Map& Map, const colony::Plants& Plants, int32 Kind, uint32 DefValue, colony::CellPos Cell) const;
+	int32 LibraryKind(const colony::Plants& Plants, uint32 DefValue, colony::CellPos Cell, int32 Index, colony::PlantAge Age) const;
+	void LoadPlantLibrary(const colony::Sim& Sim);
 	static int32 PlantStage(uint32 GrowthPpm);
-	FTransform PlantTransform(const colony::Map& Map, int32 Kind, colony::CellPos Cell, int32 Stage) const;
+	FTransform PlantTransform(const colony::Map& Map, int32 Kind, uint32 DefValue, colony::CellPos Cell, int32 Stage) const;
 	void LoadPlantVisuals(const colony::Sim& Sim);
 	void ReadThinRoof(bool& bOutChanged);
 	void CreateChunk(int32 ChunkX, int32 ChunkY);
@@ -262,6 +267,20 @@ private:
 	 *  (visual.meshes) has that many kinds in a row from there, VariantsOfDef of them, one picked by the cell's hash. */
 	TArray<int32> VisualOfDef;
 	TArray<uint8> VariantsOfDef;
+	/** The plant library: its models sit in PlantVisuals from LibraryFirst, LibraryKinds of them; KindOfModel by the library's model index, -1 if not loaded. */
+	colony::PlantLibrary PlantLib;
+	colony::PlantSites PlantLibSites;
+	uint64 PlantLibSeed = 0;
+	int32 LibraryFirst = 0;
+	int32 LibraryKinds = 0;
+	TArray<int32> KindOfModel;
+	/** By DefId value: what the def draws from the library (-1: nothing) and how tall it stands full grown (0: as the model is). */
+	TArray<int32> DrawOfDef;
+	TArray<float> FitHeightOfDef;
+	/** By cell: what the plant there was last drawn as, and for which def and age (def value times 8 plus age, plus 1). Each
+	 *  chunk's job writes only its own cells. A felled tree's copy reads it after the sim's plant is gone. */
+	mutable TArray<int32> LibraryCellKind;
+	mutable TArray<uint32> LibraryCellKey;
 	FGroundCover Cover;
 	void LoadGroundCover(const FString& LookPath);
 	/** Cosmetic boulders and mossy rocks on open ground next to rock (data/look.json "rockScatter", L6): kinds after the cover. */
@@ -282,6 +301,9 @@ private:
 	int64 LevelledSeen = 0;
 	void ReadLevelledCorners(const colony::Map& Map);
 	const colony::Sim* BuiltSim = nullptr;
+	/** Whether what BuiltSim points at is still the map the game shows: another part of the game may ask before this one's
+	 *  own tick has seen that the sim was replaced, and then BuiltSim is freed memory. */
+	bool BuiltSimIsShown() const;
 	FVector BuiltOrigin = FVector::ZeroVector;
 	int32 ScanCursor = 0;
 	bool bBuilt = false;

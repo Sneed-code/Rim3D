@@ -122,6 +122,33 @@
     "CowlL",
     "CowlR"
    ]
+  },
+  "Robot_Warden": {
+   "kind": "building",
+   "keepOrigin": true,
+   "copyFiles": [
+    "T_*_Damaged.png",
+    "T_*_Burnt.png"
+   ],
+   "parts": [
+    "LegFL",
+    "WheelFL",
+    "LegFR",
+    "WheelFR",
+    "LegBL",
+    "WheelBL",
+    "LegBR",
+    "WheelBR",
+    "Turret",
+    "PlateL",
+    "PlateR",
+    "Head",
+    "Gun",
+    "BarrelL",
+    "BarrelR",
+    "BannerBack",
+    "BannerFront"
+   ]
   }
  },
  "buildings": [
@@ -304,6 +331,45 @@
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_Normal_Damaged.png",
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_BaseColor_Burnt.png",
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Robot_Warden",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Robot_Warden",
+    "fbx": "assets/raw/codex/Robot_Warden/Robot_Warden_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Robot_Warden",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
+    "partFbx": [
+     "assets/raw/codex/Robot_Warden/Robot_Warden_LegFL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_WheelFL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_LegFR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_WheelFR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_LegBL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_WheelBL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_LegBR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_WheelBR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_Turret_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_PlateL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_PlateR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_Head_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_Gun_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_BarrelL_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_BarrelR_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_BannerBack_Game.fbx",
+     "assets/raw/codex/Robot_Warden/Robot_Warden_BannerFront_Game.fbx"
+    ],
+    "extraTextures": [
+     "assets/raw/codex/Robot_Warden/T_Robot_Warden_BaseColor_Damaged.png",
+     "assets/raw/codex/Robot_Warden/T_Robot_Warden_ORM_Damaged.png",
+     "assets/raw/codex/Robot_Warden/T_Robot_Warden_Normal_Damaged.png",
+     "assets/raw/codex/Robot_Warden/T_Robot_Warden_BaseColor_Burnt.png",
+     "assets/raw/codex/Robot_Warden/T_Robot_Warden_ORM_Burnt.png"
     ]
    }
   }

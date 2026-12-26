@@ -10,6 +10,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -25,6 +26,7 @@ constexpr int64_t kAnimalSecondsPerYear = kDaysPerYear * kSecondsPerDay;
 constexpr int kAnimalWalkCheck = 5;        // seconds between looks at an animal that is walking
 constexpr int kAnimalSleepCheck = 120;     // and at one that is asleep
 constexpr int kAnimalDownedCheck = 10;
+constexpr int kAnimalNoticeEvery = 15;     // seconds between looks round for predators and people
 constexpr int kAnimalTries = 6;            // spots tried for one walk
 constexpr int kAnimalWayOut = 6;           // cells round it looked at for a way out of a building it ended up in
 constexpr uint16_t kAnimalWayOutSteps = 300;  // and the steps it may walk through its walls (10 s at 1x)
@@ -146,9 +148,56 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         rules_.gorgeSteps = static_cast<int>(r->number("gorgeSteps", rules_.gorgeSteps));
         rules_.seizedSteps = static_cast<int>(r->number("seizedSteps", rules_.seizedSteps));
         rules_.meatNutrition = static_cast<float>(r->number("meatNutrition", static_cast<double>(rules_.meatNutrition)));
+        const auto share = [r](const char* name, float& value) { value = static_cast<float>(r->number(name, static_cast<double>(value))); };
+        const auto whole = [r](const char* name, int& value) { value = static_cast<int>(r->number(name, value)); };
+        share("strollPace", rules_.strollPace);
+        share("trotBeyond", rules_.trotBeyond);
+        share("starvingBelow", rules_.starvingBelow);
+        share("youngShare", rules_.youngShare);
+        share("restChance", rules_.restChance);
+        share("noticePredator", rules_.noticePredator);
+        share("noticeStalker", rules_.noticeStalker);
+        share("noticeChase", rules_.noticeChase);
+        share("noticePerson", rules_.noticePerson);
+        share("noticeAsleep", rules_.noticeAsleep);
+        share("bolderAt", rules_.bolderAt);
+        share("shyDistance", rules_.shyDistance);
+        share("shySpeed", rules_.shySpeed);
+        share("hearShot", rules_.hearShot);
+        share("blastScare", rules_.blastScare);
+        share("quietScare", rules_.quietScare);
+        share("fireRadius", rules_.fireRadius);
+        share("pounceRange", rules_.pounceRange);
+        share("roarBeyond", rules_.roarBeyond);
+        share("stalkSpeed", rules_.stalkSpeed);
+        share("packRange", rules_.packRange);
+        share("packPrey", rules_.packPrey);
+        whole("nuzzleRange", rules_.nuzzleRange);
+        whole("nuzzleWalkSeconds", rules_.nuzzleWalkSeconds);
+        whole("pettedSeconds", rules_.pettedSeconds);
+        whole("drinkEvery", rules_.drinkEvery);
+        whole("drinkSeconds", rules_.drinkSeconds);
+        whole("drinkRadius", rules_.drinkRadius);
+        whole("drinkRetry", rules_.drinkRetry);
+        whole("restMin", rules_.restMin);
+        whole("restMax", rules_.restMax);
+        whole("restStartHour", rules_.restStartHour);
+        whole("restEndHour", rules_.restEndHour);
+        whole("duskNightStart", rules_.duskNightStart);
+        whole("duskNightEnd", rules_.duskNightEnd);
+        whole("duskDayStart", rules_.duskDayStart);
+        whole("duskDayEnd", rules_.duskDayEnd);
+        whole("alertSeconds", rules_.alertSeconds);
+        whole("alertCooldown", rules_.alertCooldown);
+        whole("stalkSteps", rules_.stalkSteps);
+        whole("sprintSteps", rules_.sprintSteps);
     }
     rules_.idleMin = std::max(1, rules_.idleMin);
     rules_.idleMax = std::max(rules_.idleMin, rules_.idleMax);
+    rules_.restMin = std::max(1, rules_.restMin);
+    rules_.restMax = std::max(rules_.restMin, rules_.restMax);
+    rules_.drinkEvery = std::max(1, rules_.drinkEvery);
+    rules_.drinkRadius = std::clamp(rules_.drinkRadius, 1, 100);
 
     // What animals eat: any plant that is not a tree, has nutrition, and isn't picked by hand (berry
     // bushes and crops are the colony's).
@@ -158,6 +207,11 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         if (def.text("category") == "Plant" && !def.flag("plant.isTree") && !def.has("plant.harvestedThingDef")) {
             nutrition_[id.value] = static_cast<float>(def.number("stats.nutrition", 0.0));
         }
+    }
+
+    noise_.assign(defs.size(), 0.0f);
+    for (const DefId id : defs.idsOfKind("Things")) {
+        noise_[id.value] = static_cast<float>(defs.get(id).number("noiseRadius", 0.0));
     }
 
     const Def* biomeDef = defs.find("Biomes", biome);
@@ -177,10 +231,17 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.foodPerDay = static_cast<float>(def.number("race.foodPerDay", 1.6 * static_cast<double>(k.bodySize)));
         const std::string diet = def.text("race.diet");
         k.grazer = diet == "Herbivore" || diet == "Omnivore";
-        k.nocturnal = std::find(rules_.nocturnal.begin(), rules_.nocturnal.end(), def.defName()) != rules_.nocturnal.end();
+        const std::string hours = def.text("race.activity");
+        const bool byNight = std::find(rules_.nocturnal.begin(), rules_.nocturnal.end(), def.defName()) != rules_.nocturnal.end();
+        k.hours = byNight || hours == "Night" ? AnimalHours::Night : (hours == "Dusk" ? AnimalHours::Dusk : AnimalHours::Day);
+        k.wildness = std::clamp(static_cast<float>(def.number("race.wildness", 0.5)), 0.0f, 1.0f);
+        k.look = readAnimalLook(def);
         k.domestic = def.flag("race.domestic");
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
+        k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
+        k.pounces = def.has("pounce");
+        k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
         if (def.has("burrow")) {
             k.burrower = true;
             k.diveSteps = std::max(1, static_cast<int>(def.number("burrow.diveSteps", k.diveSteps)));
@@ -391,6 +452,14 @@ void AnimalSystem::hashState(StateHasher& h) const {
         h.add(s.meals);
         h.add(s.scares);
     }
+    if (s.drinks != 0 || s.alerts != 0 || s.shied != 0 || s.stalks != 0 || s.packHunts != 0 || s.fireFlights != 0) {
+        h.add(s.drinks);
+        h.add(s.alerts);
+        h.add(s.shied);
+        h.add(s.stalks);
+        h.add(s.packHunts);
+        h.add(s.fireFlights);
+    }
 }
 
 void AnimalSystem::hashThing(Entity e, StateHasher& h) const {
@@ -426,6 +495,13 @@ void AnimalSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(a->burrowX);
         h.add(a->burrowY);
         h.add(a->burrowAfter);
+    }
+    if (a->drinkAt != 0 || a->alertAfter != 0 || a->fleeLegs != 0) {
+        h.add(a->drinkAt);
+        h.add(a->alertAfter);
+        h.add(a->fleeX);
+        h.add(a->fleeY);
+        h.add(static_cast<int>(a->fleeLegs));
     }
 }
 
@@ -533,7 +609,10 @@ float AnimalSystem::placeGroup(int kindIndex, CellPos centre, Rng& rng, bool adu
             used.push_back(c);
             Animal& a = reg.get<Animal>(e);
             a.herd = herd;
-            const double ageYears = adultsOnly ? adultYears + static_cast<double>(rng.unit()) * (oldest - adultYears) : 0.0;
+            double ageYears = adultsOnly ? adultYears + static_cast<double>(rng.unit()) * (oldest - adultYears) : 0.0;
+            if (adultsOnly && countOverride == 0 && i >= 2 && rng.unit() < rules_.youngShare) {
+                ageYears = static_cast<double>(rng.unit()) * adultYears;  // a herd has its young with it
+            }
             a.bornAt = now - animalYearsToSeconds(ageYears);
             a.staysUntil = entering ? now + (stayFor >= 0 ? stayFor : kAnimalEntryGrace) : 0;
             if (placed != nullptr) {
@@ -639,15 +718,17 @@ void AnimalSystem::step() {
         due_.clear();
     }
     for (const auto [e, a, mover] : reg.view<Animal, Mover>().each()) {
-        if (a.burrow != BurrowPhase::None) {
-            continue;
+        if (a.burrow != BurrowPhase::None || reg.all_of<Mount>(e)) {
+            continue;  // (one under a rider goes where the rider goes: riding.md)
         }
         if (fire_ != nullptr && reg.all_of<Burning>(e)) {
             burning_.push_back(e);  // also one that is held for somebody
             continue;
         }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
-                     a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized;
+                     a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||
+                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar ||
+                     (a.mode == AnimalMode::Chase && fighters_ != nullptr && fighters_->pouncing(e));
         if (husbandry_ != nullptr) {
             const AnimalCare* care = reg.try_get<AnimalCare>(e);
             mover.hold = mover.hold || (care != nullptr && care->heldUntil > now);
@@ -671,6 +752,9 @@ void AnimalSystem::step() {
         for (const Entity e : due_) {
             think(e);
         }
+    }
+    if (now % kAnimalNoticeEvery == 0) {
+        notice();
     }
     if (saved_.populated && now > 0 && now % kSecondsPerHour == 0) {
         hourly(now);
@@ -755,15 +839,21 @@ void AnimalSystem::hourly(int64_t now) {
 
 bool AnimalSystem::sleepNow(const Kind& kind, const Animal& a, int64_t now) const {
     const int hour = static_cast<int>((now % kSecondsPerDay) / kSecondsPerHour);
-    const int start = ((kind.nocturnal ? rules_.nocturnalStartHour : rules_.sleepStartHour) + a.sleepShift) % 24;
-    const int end = ((kind.nocturnal ? rules_.nocturnalEndHour : rules_.sleepEndHour) + a.sleepShift) % 24;
-    return start < end ? (hour >= start && hour < end) : (hour >= start || hour < end);
+    const auto within = [&](int from, int to) {
+        const int start = (from + a.sleepShift) % 24;
+        const int end = (to + a.sleepShift) % 24;
+        return start < end ? (hour >= start && hour < end) : (hour >= start || hour < end);
+    };
+    switch (kind.hours) {
+        case AnimalHours::Night: return within(rules_.nocturnalStartHour, rules_.nocturnalEndHour);
+        case AnimalHours::Dusk: return within(rules_.duskNightStart, rules_.duskNightEnd) || within(rules_.duskDayStart, rules_.duskDayEnd);
+        default: return within(rules_.sleepStartHour, rules_.sleepEndHour);
+    }
 }
 
 int64_t AnimalSystem::sleepEnd(const Kind& kind, const Animal& a, int64_t now) const {
-    const int end = ((kind.nocturnal ? rules_.nocturnalEndHour : rules_.sleepEndHour) + a.sleepShift) % 24;
     int64_t t = now - now % kSecondsPerHour + kSecondsPerHour;
-    while ((t / kSecondsPerHour) % 24 != end) {
+    for (int hours = 0; hours < 24 && sleepNow(kind, a, t); ++hours) {
         t += kSecondsPerHour;
     }
     return t;
@@ -776,10 +866,12 @@ void AnimalSystem::begin(Entity e, Animal& a, const Kind& kind) {
     a.sleepShift = static_cast<uint8_t>(rng.below(3));
     a.food = capacity(kind, now - a.bornAt) * (0.6f + 0.4f * rng.unit());
     a.foodAt = now;
+    a.drinkAt = now + static_cast<int64_t>(rng.below(static_cast<uint32_t>(rules_.drinkEvery)));
     if (Health* body = things_.registry().try_get<Health>(e)) {
         const float share = kind.stages[static_cast<size_t>(stageAt(kind, now - a.bornAt))].healthFactor;
         if (body->stageHp != share) {
             body->stageHp = share;
+            a.bodyShare = share;
             body->dirty = true;
         }
     }
@@ -815,7 +907,7 @@ bool AnimalSystem::walkTo(Entity e, Animal& a, const Kind& kind, float x, float 
         return false;
     }
     Mover& mover = reg.get<Mover>(e);
-    mover.metresPerStep = kind.topSpeed * rules_.wanderSpeed;
+    mover.metresPerStep = walkPace(kind, a, std::sqrt(animalDist2(pos.x, pos.y, cx, cy)), a.food, capacity(kind, time_.seconds - a.bornAt));
     mover.walkTo(pos.x, pos.y, std::vector<CellPos>{cell});
     a.goal = cell;
     a.mode = mode;
@@ -845,7 +937,7 @@ bool AnimalSystem::walkOutOfSolid(Entity e, Animal& a, const Kind& kind) {
         return false;
     }
     Mover& mover = reg.get<Mover>(e);
-    mover.metresPerStep = kind.topSpeed * rules_.wanderSpeed;
+    mover.metresPerStep = walkPace(kind, a, std::sqrt(best), a.food, capacity(kind, time_.seconds - a.bornAt));
     mover.walkTo(pos.x, pos.y, std::vector<CellPos>{out});
     mover.phaseSteps = kAnimalWayOutSteps;
     a.goal = out;
@@ -932,7 +1024,7 @@ bool AnimalSystem::tryLeave(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     return walkTo(e, a, kind, tx, ty, AnimalMode::Leave);
 }
 
-void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
+void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool strolled) {
     if (walkOutOfSolid(e, a, kind)) {
         a.nextThink = time_.seconds + kAnimalWalkCheck;
         return;
@@ -974,6 +1066,18 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
         return;
     }
 
+    // Thirsty: a leader or a loner looks for water and its herd goes with it; one that is parched goes by itself.
+    const auto lead = a.herd != 0 ? leaders_.find(a.herd) : leaders_.end();
+    const Animal* leader = lead != leaders_.end() && lead->second != e && reg.valid(lead->second) ? reg.try_get<Animal>(lead->second) : nullptr;
+    const bool herdDrinks = leader != nullptr && (leader->mode == AnimalMode::GoToWater || leader->mode == AnimalMode::Drink);
+    const int64_t patience = leader == nullptr ? 0 : (herdDrinks ? -rules_.drinkEvery / 2 : rules_.drinkEvery / 2);
+    if (a.wild && now >= a.drinkAt + patience && startDrink(e, a, kind, rng)) {
+        if (leader == nullptr) {
+            callHerd(e, a);
+        }
+        return;
+    }
+
     // A herd follower keeps near its leader.
     bool followed = false;
     if (a.herd != 0) {
@@ -982,11 +1086,17 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
             const Position& lp = reg.get<Position>(it->second);
             const Animal& la = reg.get<Animal>(it->second);
             const bool leaderWalking = !reg.get<Mover>(it->second).arrived() &&
-                                       (la.mode == AnimalMode::Wander || la.mode == AnimalMode::GoToFood || la.mode == AnimalMode::Leave);
+                                       (la.mode == AnimalMode::Wander || la.mode == AnimalMode::GoToFood || la.mode == AnimalMode::Leave ||
+                                        la.mode == AnimalMode::GoToWater);
             const float ax = leaderWalking ? static_cast<float>(la.goal.x) + 0.5f : lp.x;
             const float ay = leaderWalking ? static_cast<float>(la.goal.y) + 0.5f : lp.y;
             if (animalDist2(pos.x, pos.y, ax, ay) > rules_.herdRadius * rules_.herdRadius ||
                 animalDist2(pos.x, pos.y, lp.x, lp.y) > rules_.herdPull * rules_.herdPull) {
+                // Its own place in the herd (the young in the middle), else anywhere near.
+                float placeX = 0.0f;
+                float placeY = 0.0f;
+                herdPlace(e, kind, a, placeX, placeY);
+                followed = walkTo(e, a, kind, ax + placeX, ay + placeY, AnimalMode::Wander);
                 for (int tries = 0; tries < kAnimalTries && !followed; ++tries) {
                     const float tx = ax + rng.range(-rules_.herdRadius, rules_.herdRadius) * 0.8f;
                     const float ty = ay + rng.range(-rules_.herdRadius, rules_.herdRadius) * 0.8f;
@@ -1012,7 +1122,7 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
 
     // A leader or a loner wanders now and then; a follower only shuffles a little.
     const float reachMax = followed ? 2.0f * rules_.wanderMin : (a.feeding ? 2.0f * rules_.wanderMax : rules_.wanderMax);
-    if (rng.unit() < (followed ? rules_.wanderChance * 0.5f : rules_.wanderChance)) {
+    if (!(strolled && a.wild) && rng.unit() < (followed ? rules_.wanderChance * 0.5f : rules_.wanderChance)) {
         for (int tries = 0; tries < kAnimalTries; ++tries) {
             const float dx = rng.range(-reachMax, reachMax);
             const float dy = rng.range(-reachMax, reachMax);
@@ -1022,9 +1132,21 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
             }
             if (walkTo(e, a, kind, pos.x + dx, pos.y + dy, AnimalMode::Wander)) {
                 a.nextThink = now + kAnimalWalkCheck;
+                if (!followed && a.herd != 0) {
+                    callHerd(e, a);
+                }
                 return;
             }
         }
+    }
+    // Fed and at ease: the midday rest, and a predator most of the time it isn't hungry.
+    const int hour = static_cast<int>((now % kSecondsPerDay) / kSecondsPerHour);
+    const bool midday = kind.hours == AnimalHours::Day && hour >= rules_.restStartHour && hour < rules_.restEndHour;
+    if (a.wild && a.temper == AnimalTemper::Calm && !a.feeding && (midday || (kind.predator && a.food > 0.6f * cap)) && rng.unit() < rules_.restChance) {
+        a.mode = AnimalMode::Rest;
+        a.until = now + rules_.restMin + static_cast<int64_t>(rng.below(static_cast<uint32_t>(rules_.restMax - rules_.restMin + 1)));
+        a.nextThink = a.until;
+        return;
     }
     a.mode = AnimalMode::Idle;
     a.until = now + rules_.idleMin + static_cast<int64_t>(rng.below(static_cast<uint32_t>(rules_.idleMax - rules_.idleMin + 1)));
@@ -1041,6 +1163,7 @@ void AnimalSystem::think(Entity e) {
     }
     const Kind& kind = *kindPtr;
     const int64_t now = time_.seconds;
+    const bool strolled = a.mode == AnimalMode::Wander;
     if (!a.started) {
         begin(e, a, kind);
         return;
@@ -1080,6 +1203,7 @@ void AnimalSystem::think(Entity e) {
         const float share = kind.stages[static_cast<size_t>(stageAt(kind, age))].healthFactor;
         if (body->stageHp != share) {
             body->stageHp = share;
+            a.bodyShare = share;
             body->dirty = true;
         }
     }
@@ -1131,7 +1255,8 @@ void AnimalSystem::think(Entity e) {
         a.mode = AnimalMode::Idle;
     }
     const bool goingRound = a.temper == AnimalTemper::Manhunter && now < a.huntAfter;  // on its way to an enemy (goRound)
-    const bool sleepy = sleepNow(kind, a, now) && a.mode != AnimalMode::Eat && !goingRound;
+    const bool sleepy = sleepNow(kind, a, now) && a.mode != AnimalMode::Eat && a.mode != AnimalMode::Drink &&
+                        a.mode != AnimalMode::Alert && !goingRound;
     if ((sleepy && !hurt) || (hurt && tame)) {
         if (tame && !inBed && walkToBed(e, a, kind, now)) {
             return;
@@ -1159,6 +1284,17 @@ void AnimalSystem::think(Entity e) {
         }
         finishEating(e, a, kind);
     }
+    if (a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert) {
+        if (now < a.until) {
+            a.nextThink = a.until;
+            return;
+        }
+        if (a.mode == AnimalMode::Drink) {
+            ++saved_.stats.drinks;
+            a.drinkAt = now + rules_.drinkEvery * 4 / 5 + static_cast<int64_t>(animalRngFor(seed_, e, a.until).below(static_cast<uint32_t>(rules_.drinkEvery * 2 / 5 + 1)));
+        }
+        a.mode = AnimalMode::Idle;
+    }
     if (a.mode == AnimalMode::EatItem) {
         if (now < a.until) {
             a.nextThink = a.until;
@@ -1175,7 +1311,7 @@ void AnimalSystem::think(Entity e) {
         }
     }
     if (a.mode == AnimalMode::Wander || a.mode == AnimalMode::GoToFood || a.mode == AnimalMode::Leave ||
-        a.mode == AnimalMode::GoToItem) {
+        a.mode == AnimalMode::GoToItem || a.mode == AnimalMode::GoToWater) {
         if (!mover.arrived() && !mover.gaveUp) {
             a.nextThink = now + kAnimalWalkCheck;
             return;
@@ -1188,6 +1324,19 @@ void AnimalSystem::think(Entity e) {
             a.mode = AnimalMode::Eat;
             a.until = now + rules_.eatSeconds;
             a.nextThink = a.until;
+            return;
+        }
+        if (!gaveUp && a.mode == AnimalMode::GoToWater && cellOf(reg.get<Position>(e)) == a.goal && bankCell(a.goal)) {
+            a.mode = AnimalMode::Drink;
+            a.until = now + rules_.drinkSeconds;
+            a.nextThink = a.until;
+            for (const auto& [ox, oy] : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                const CellPos n{a.goal.x + ox, a.goal.y + oy, 0};
+                if (map_.inBounds(n) && (map_.terrain(n) == Terrain::Water || map_.terrain(n) == Terrain::ShallowWater)) {
+                    faceToward(e, static_cast<float>(n.x) + 0.5f, static_cast<float>(n.y) + 0.5f);
+                    break;
+                }
+            }
             return;
         }
         if (!gaveUp && a.mode == AnimalMode::GoToItem && cellOf(reg.get<Position>(e)) == a.goal &&
@@ -1210,7 +1359,7 @@ void AnimalSystem::think(Entity e) {
         a.mode = AnimalMode::Idle;
     }
     Rng rng = animalRngFor(seed_, e, now);
-    decide(e, a, kind, rng);
+    decide(e, a, kind, rng, strolled);
     if (a.temper == AnimalTemper::Manhunter) {
         a.nextThink = std::min(a.nextThink, now + kAnimalWalkCheck);  // keeps looking for someone to hunt
     }

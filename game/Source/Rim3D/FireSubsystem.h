@@ -134,6 +134,8 @@ private:
 		float RadiusCm = 1000.0f;
 		float Glow = 1.0f;
 		bool bFlicker = false;
+		/** An electric lamp under the open sky: its light comes on at dusk with its glass (ULampSubsystem). */
+		bool bDuskOnly = false;
 		float FlameLiftCm = 0.0f;
 		float FlameSize = 0.0f;
 		float FlameScale = 1.0f;

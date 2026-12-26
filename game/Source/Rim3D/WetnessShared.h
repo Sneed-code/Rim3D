@@ -47,6 +47,8 @@ namespace WetnessShared
 	/** x how strong the wear is drawn (0 none), y cells between the storeys' parts of the textures (0: ground level only),
 	 * z how much surface detail new builds have (0 none, 0.6 low, 1 high). */
 	inline const FName WearMapParam(TEXT("WearMap"));
+	/** How strong the close-up grain of models is drawn (docs/design/micro-surfaces.md): 0 none, 1 full, from Gfx.SurfaceDetail. */
+	inline const FName MicroParam(TEXT("MicroDetail"));
 	/** Custom primitive data slot that says "a piece of a base, draw its wear": materials are shared with guns and animals. */
 	constexpr int32 BasePieceDataIndex = 35;
 	inline void MarkBasePiece(UPrimitiveComponent* Component)

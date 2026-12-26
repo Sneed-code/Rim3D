@@ -1,4 +1,5 @@
 #include "FireSubsystem.h"
+#include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
 #include "LiveFireSubsystem.h"
@@ -382,6 +383,7 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 			}
 		}
 		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f + static_cast<float>(BackCells.X), Light.cell.y + 0.5f + static_cast<float>(BackCells.Y), Light.cell.level);
+		Lamp.bDuskOnly = !Lamp.bFlicker && Sim.map().inBounds(Light.cell) && Sim.map().roof(Light.cell) == colony::Roof::None;
 		Lamp.Position = Ground + FVector(0.0, 0.0, LiftM * 100.0);
 		Lamp.FlamePosition = Ground + FVector(0.0, 0.0, Lamp.FlameLiftCm);
 		Lamps.Add(Lamp);
@@ -811,15 +813,22 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 	APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector Camera = CameraManager ? CameraManager->GetCameraLocation() : FVector::ZeroVector;
 
+	const ULampSubsystem* LampSystem = GetWorld()->GetSubsystem<ULampSubsystem>();
+	const float Dusk = LampSystem ? LampSystem->GetNight() : 1.0f;
 	for (const FLamp& Lamp : Lamps)
 	{
+		const float Burns = Lamp.bDuskOnly ? Dusk : 1.0f;
+		if (Burns < 0.02f)
+		{
+			continue;  // by day it would only light what the sun lights
+		}
 		FCandidate Candidate;
 		Candidate.Key = Lamp.Key;
 		Candidate.Slot.Kind = EFireLightKind::Lamp;
 		Candidate.Slot.Position = Lamp.Position;
 		Candidate.Slot.Color = Lamp.Color;
 		Candidate.Slot.RadiusCm = Lamp.RadiusCm;
-		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
+		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
 		Candidate.Distance = FVector::Dist(Lamp.Position, Camera);
 		Candidates.Add(Candidate);
 	}

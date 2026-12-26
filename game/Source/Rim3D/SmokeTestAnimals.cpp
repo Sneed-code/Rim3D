@@ -33,9 +33,10 @@ namespace
 
 	// The 2026-11-22 batch that replaced the husky stand-in (phase animals_new): big ones in the back row, small ones in front.
 	const TCHAR* const AnimalSmokeNewBigDefs[] = {TEXT("GrizzlyBear"), TEXT("PolarBear"), TEXT("Caribou"), TEXT("Muskox"), TEXT("Yak"), TEXT("Dromedary"),
-		TEXT("Gazelle"), TEXT("Goat"), TEXT("Sheep"), TEXT("Megaspider"), TEXT("Spelopede"), TEXT("Boomalope"), TEXT("Panther"), TEXT("Cassowary")};
+		TEXT("Gazelle"), TEXT("Goat"), TEXT("Sheep"), TEXT("Megaspider"), TEXT("Spelopede"), TEXT("Boomalope"), TEXT("Panther"), TEXT("Cassowary"), TEXT("Alligator"), TEXT("Warthog"), TEXT("Anteater"), TEXT("Tortoise")};
 	const TCHAR* const AnimalSmokeNewSmallDefs[] = {TEXT("Capybara"), TEXT("Iguana"), TEXT("Chicken"), TEXT("Duck"), TEXT("Goose"), TEXT("Turkey"),
-		TEXT("ArcticFox"), TEXT("ArcticWolf"), TEXT("Ostrich"), TEXT("Megascarab"), TEXT("Cobra"), TEXT("Boomrat")};
+		TEXT("ArcticFox"), TEXT("ArcticWolf"), TEXT("Ostrich"), TEXT("Megascarab"), TEXT("Cobra"), TEXT("Boomrat"), TEXT("HoneyBadger"), TEXT("Pheasant"), TEXT("Hare"),
+		TEXT("Husky"), TEXT("LabradorRetriever"), TEXT("GermanShepherd"), TEXT("ShibaInu"), TEXT("Cat")};
 
 	// The remnant war machines on their own models (phase remnants, docs/design/codex-models.md): drawn by the animal
 	// subsystem, not as people.
@@ -343,15 +344,17 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 		AnimalSmokeSetDistance(TEXT("Sky.Hour"), 12.0f);
 		AnimalSmokeSetDistance(TEXT("Sky.DayOfYear"), 22.5f);
 		const colony::CellPos M = Middle();
+		// Three metres apart, about the middle: the whole row stays on the 96 m map (PR 730 had its last ones past the edge).
+		static_assert(UE_ARRAY_COUNT(AnimalSmokeNewBigDefs) <= 24 && UE_ARRAY_COUNT(AnimalSmokeNewSmallDefs) <= 24);
 		int32 I = 0;
 		for (const TCHAR* Def : AnimalSmokeNewBigDefs)
 		{
-			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 26, M.y - 20 + I++ * 4, 0}});
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 26, M.y - 27 + I++ * 3, 0}});
 		}
 		I = 0;
 		for (const TCHAR* Def : AnimalSmokeNewSmallDefs)
 		{
-			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 31, M.y - 18 + I++ * 4, 0}});
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 31, M.y - 30 + I++ * 3, 0}});
 		}
 		B->StepOnce();
 		B->SetSpeed(0);

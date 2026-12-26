@@ -32,6 +32,7 @@ namespace firesim
 	{
 		Flame,     // a steady fire burning off a patch of fuel: licking tongues breaking off into soot (loops of 64 frames)
 		Fireball,  // a burst of fuel vapour going up: a churning ball of flame rolling up into a dark cloud
+		Jet,       // a ship engine's exhaust, nozzle at the bottom edge: a white-hot core, ragged edges tearing off (loops)
 	};
 
 	struct Settings
@@ -52,6 +53,8 @@ namespace firesim
 		float SootFade = 0.996f;        // soot left after a step
 		uint32_t Seed = 1;
 		bool bBurst = false;            // the fireball's burst instead of a steady flame
+		float JetSpeed = 0.0f;          // cells a step out of the nozzle; above 0 it is an engine, not a fire
+		float JetRadius = 0.0f;         // of the nozzle, in cells
 	};
 
 	inline Settings DefaultsFor(Scene What)
@@ -72,6 +75,21 @@ namespace firesim
 			S.SootFade = 0.990f;
 			S.Seed = 7;
 			S.bBurst = true;
+		}
+		if (What == Scene::Jet)
+		{
+			S.NX = 72;
+			S.NY = 208;
+			S.NZ = 72;
+			S.Warmup = 170;
+			S.StepsPerFrame = 1;
+			S.PressureIters = 24;
+			S.Buoyancy = 0.0f;
+			S.Vorticity = 1.0f;
+			S.Cooling = 0.021f;
+			S.Seed = 11;
+			S.JetSpeed = 4.6f;
+			S.JetRadius = 11.0f;
 		}
 		return S;
 	}
@@ -158,7 +176,33 @@ namespace firesim
 		{
 			const float CX = (S.NX - 1) * 0.5f, CZ = (S.NZ - 1) * 0.5f;
 			const float Time = static_cast<float>(StepCount);
-			if (!S.bBurst)
+			if (S.JetSpeed > 0.0f)
+			{
+				// The nozzle: a hot disc of gas at full speed, pushed about a little so its edge rolls up into eddies.
+				for (int Z = 0; Z < S.NZ; ++Z)
+				{
+					for (int X = 0; X < S.NX; ++X)
+					{
+						const float Dx = X - CX, Dz = Z - CZ;
+						const float R = std::sqrt(Dx * Dx + Dz * Dz) / S.JetRadius;
+						if (R > 1.0f)
+						{
+							continue;
+						}
+						const float Rough = blastfx::GNoise3({Dx * 0.25f, Dz * 0.25f, Time * 0.35f}, S.Seed);
+						const float Side = blastfx::GNoise3({Dx * 0.2f + 40.0f, Dz * 0.2f, Time * 0.3f}, S.Seed + 3u);
+						for (int Y = 0; Y <= 4; ++Y)
+						{
+							const size_t I = Idx(X, Y, Z);
+							T[I] = 2.0f * (1.0f - 0.35f * R * R);
+							V[I] = S.JetSpeed * (1.0f - 0.45f * R * R) * (1.0f + 0.3f * Rough);
+							U[I] = S.JetSpeed * 0.10f * Side;
+							W[I] = S.JetSpeed * 0.10f * Rough;
+						}
+					}
+				}
+			}
+			else if (!S.bBurst)
 			{
 				// The flame: fuel boils off a patch of ground, unevenly and flickering, already alight.
 				const float Radius = S.NX * 0.24f;
@@ -484,9 +528,91 @@ namespace firesim
 		});
 	}
 
+	/**
+	 * Draws a jet: glowing gas only, seen through. The frame shows the whole grid, stretched to a square cell (the engine
+	 * draws it on a long card). Heat is how much light comes from that line of sight, Opacity the same without the core's
+	 * extra, Light how much of it is cooler gas at the rim (the material tints it), Depth unused.
+	 */
+	inline void RenderJet(const Grid& G, std::vector<Pixel>& Out, int Cell)
+	{
+		const Settings& S = G.S;
+		Grid::ForSlices(Cell, [&](int Py) {
+			for (int Px = 0; Px < Cell; ++Px)
+			{
+				const float FX = (Px + 0.5f) / Cell * (S.NX - 1);
+				const float FY = (1.0f - (Py + 0.5f) / Cell) * (S.NY - 1);
+				float Hot = 0.0f, Cool = 0.0f;
+				for (float Z = 0.25f; Z < S.NZ - 1; Z += 0.5f)
+				{
+					const float Temp = G.Sample(G.T, FX, FY, Z);
+					const float Bright = SmoothStep(0.55f, 1.75f, Temp);
+					Hot += Bright * Bright;
+					const float Rim = SmoothStep(0.24f, 0.95f, Temp);
+					Cool += Rim * Rim * (1.0f - Bright);
+				}
+				const float Across = 0.5f / S.JetRadius;  // light per cell, so a finer grid looks the same
+				const float Ex = std::abs((Px + 0.5f) / Cell * 2.0f - 1.0f);
+				const float Up = 1.0f - (Py + 0.5f) / Cell;
+				const float Edge = (1.0f - SmoothStep(0.8f, 1.0f, Ex)) * (1.0f - SmoothStep(0.72f, 0.98f, Up));
+				Pixel& P = Out[static_cast<size_t>(Py) * Cell + Px];
+				P.Heat = (1.0f - std::exp(-Hot * Across * 1.5f)) * Edge;
+				P.Light = (1.0f - std::exp(-Cool * Across * 0.55f)) * Edge;
+				P.Opacity = Clamp01(P.Heat + P.Light * 0.6f);
+				P.Depth = 0.0f;
+			}
+		});
+	}
+
+	/** The jet's flipbook. Its last frames melt into the ones before the first, so it loops without a jump. */
+	inline Image MakeJetFlipbook(int Size, const std::function<void(int)>& Progress = nullptr)
+	{
+		constexpr int Frames = blastfx::kFrames * blastfx::kFrames;
+		constexpr int Melt = 12;
+		const int Cell = Size / blastfx::kFrames;
+		Grid G(DefaultsFor(Scene::Jet));
+		for (int I = 0; I < G.S.Warmup; ++I)
+		{
+			G.Step();
+		}
+		Image Out;
+		Out.Size = Size;
+		Out.Pixels.assign(static_cast<size_t>(Size) * Size, Pixel{});
+		std::vector<Pixel> One(static_cast<size_t>(Cell) * Cell);
+		for (int K = 0; K < Frames + Melt; ++K)
+		{
+			RenderJet(G, One, Cell);
+			// The first Melt drawings fade in over the end of the loop, so frame 0 follows on from the last one.
+			const int F = (K + Frames - Melt) % Frames;
+			const float New = K < Melt ? 1.0f : (K >= Frames ? 1.0f - static_cast<float>(K - Frames + 1) / (Melt + 1) : 1.0f);
+			for (int Py = 0; Py < Cell; ++Py)
+			{
+				for (int Px = 0; Px < Cell; ++Px)
+				{
+					const Pixel& A = One[static_cast<size_t>(Py) * Cell + Px];
+					Pixel& B = Out.At((F % blastfx::kFrames) * Cell + Px, (F / blastfx::kFrames) * Cell + Py);
+					const float Old = 1.0f - New;
+					B = {A.Heat * New + B.Heat * Old, A.Light * New + B.Light * Old, 0.0f, A.Opacity * New + B.Opacity * Old};
+				}
+			}
+			if (Progress && K < Frames)
+			{
+				Progress(K);
+			}
+			for (int I = 0; I < G.S.StepsPerFrame; ++I)
+			{
+				G.Step();
+			}
+		}
+		return Out;
+	}
+
 	/** The whole 8 x 8 flipbook of a scene, `Size` px square. `Progress` (may be null) is told each frame done. */
 	inline Image MakeFlipbook(int Size, Scene What, const std::function<void(int)>& Progress = nullptr)
 	{
+		if (What == Scene::Jet)
+		{
+			return MakeJetFlipbook(Size, Progress);
+		}
 		Grid G(DefaultsFor(What));
 		for (int I = 0; I < G.S.Warmup; ++I)
 		{

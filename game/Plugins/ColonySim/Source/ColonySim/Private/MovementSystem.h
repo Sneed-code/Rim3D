@@ -48,6 +48,12 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // A pawn on a mount goes at the mount's pace (Riding.h movePace: metres a step, 0 stays, below 0 on foot), and gathers
+    // and loses speed no faster than `accel` metres a step, each step; none rides if not set.
+    void setRiding(std::function<float(Entity)> pace, float accel) {
+        ridePace_ = std::move(pace);
+        rideAccel_ = accel;
+    }
     void step(entt::registry& registry, Map& map);
 
     // Pawns whose walk was held up by other pawns this step, for the stats simrun prints.
@@ -91,6 +97,8 @@ private:
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
     std::function<float(Entity)> solidBody_;
+    std::function<float(Entity)> ridePace_;
+    float rideAccel_ = 0.02f;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
 };
 

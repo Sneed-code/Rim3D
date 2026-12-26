@@ -165,6 +165,7 @@
       "sleepThroughNight": false,
       "wakeAt": 1.0,
       "wakeOutsideSleepAt": 0.5,
+      "riseSeconds": 150,
       "napBelow": 0.1,
       "napBelowWork": 0.001,
       "exhaustedPerformance": 0.75,
@@ -351,7 +352,7 @@
     "heightMale": [0.95, 1.05],
     "heightFemale": [0.88, 0.97],
     "hulkHeightBonus": 0.04,
-    "gearSizeFollow": 0.5,
+    "gearSizeFollow": 0.5, "suitTallest": 2.16, "suitLongest": 2.05,
     "melaninRange": [0.0, 1.0],
     "skinColors": [
       [0.0, 0.62, 0.48, 0.41], [0.25, 0.52, 0.38, 0.31], [0.5, 0.42, 0.29, 0.22],

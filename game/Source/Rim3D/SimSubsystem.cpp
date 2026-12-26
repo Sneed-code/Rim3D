@@ -19,8 +19,10 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "DebugScenes.h"
+#include "ImperialDeckSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "TalentMovesSubsystem.h"
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
@@ -383,6 +385,7 @@ void USimSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
+	Retired.clear();
 	Sim.reset();
 	Defs.reset();
 	Super::Deinitialize();
@@ -433,7 +436,9 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.world.width = Options.WorldWidth;
 	Settings.world.height = Options.WorldHeight;
 	Settings.world.startTile = Options.WorldStartTile;
+	Settings.world.generator = Options.WorldGenerator;
 	Settings.dayMinutes = FMath::Clamp(Options.DayMinutes, colony::kBaseDayMinutes, colony::kMaxDayMinutes);
+	RetireSim();
 	Sim = Defs ? std::make_unique<colony::Sim>(Settings, Defs) : std::make_unique<colony::Sim>(Settings);
 	for (const std::string& Problem : Sim->setupErrors())
 	{
@@ -445,6 +450,14 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	UE_LOG(LogColonySim, Log, TEXT("Colony sim started: seed %llu, %d m map, %d defs from %s"),
 		static_cast<unsigned long long>(Settings.seed), Settings.mapSize, GetDefCount(), *DataRoot);
 	return bDefsOk;
+}
+
+void USimSubsystem::RetireSim()
+{
+	if (Sim)
+	{
+		Retired.push_back(FRetiredSim{std::move(Sim), GFrameCounter});
+	}
 }
 
 const colony::Sim* USimSubsystem::ViewedSim() const
@@ -473,6 +486,10 @@ bool USimSubsystem::ViewMap(int32 Tile)
 	if (Tile == ViewedTile)
 	{
 		return true;
+	}
+	if (UImperialDeckSubsystem* const Deck = Tile >= 0 && GetWorld() ? GetWorld()->GetSubsystem<UImperialDeckSubsystem>() : nullptr)
+	{
+		Deck->RememberOutside(*Sim->otherMap(Tile));  // while what stands round the ship is still drawn
 	}
 	ViewedTile = Tile;
 	++SimGeneration;
@@ -568,6 +585,7 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 		return;
 	}
 	AdvancedFrame = GFrameCounter;
+	std::erase_if(Retired, [](const FRetiredSim& Old) { return GFrameCounter >= Old.Frame + 2; });
 	if (Speed > 0)
 	{
 		// The autosave clock is real time (not the sped-up or slowed sim): unpaused play of a normal game only.
@@ -659,6 +677,7 @@ void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
 	if (ViewedSim() != Sim.get())
 	{
 		Sim->writeQuests(Out);  // the quests and the story are the colony's, wherever you are
+		Sim->writeStarship(Out.starship);
 	}
 }
 
@@ -977,6 +996,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 
 	// The old sim goes only after the new one exists. The new one lives at another address, which
 	// is how the pawn actors notice the sim changed and rebuild themselves from the snapshot.
+	RetireSim();
 	Sim = std::move(Result.sim);
 	const colony::SimSettings& Settings = Sim->settings();
 	StartOptions.Seed = Settings.seed;
@@ -989,6 +1009,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.WorldWidth = Settings.world.width;
 	StartOptions.WorldHeight = Settings.world.height;
 	StartOptions.WorldStartTile = Settings.world.startTile;
+	StartOptions.WorldGenerator = Settings.world.generator;
 	StartOptions.DayMinutes = Sim->dayMinutes();  // the save's day length
 	StartOptions.Scenario = UTF8_TO_TCHAR(Settings.scenario.c_str());
 	StartOptions.bTitle = false;  // a loaded game is a game, not the title's backdrop
@@ -1126,6 +1147,12 @@ static bool SimBridgeWallStoreys(UWorld* World, int32 Storeys)
 
 bool USimSubsystem::HandleKey(const FKey& Key)
 {
+	// On foot a learned talent move has its number key (talents.md); without one the key sets the speed as ever.
+	const UTalentMovesSubsystem* Moves = GetWorld() ? GetWorld()->GetSubsystem<UTalentMovesSubsystem>() : nullptr;
+	if (Moves && Moves->TakesKey(Key))
+	{
+		return false;
+	}
 	// F2 pauses everywhere; Space pauses in the overseer view, but in direct control it is the body's jump (ProtagonistPawn).
 	if (Key == EKeys::F2)
 	{
@@ -1221,10 +1248,28 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::CancelSkipCommand>(Command) || std::holds_alternative<colony::SetDayLengthCommand>(Command) ||
 		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
-		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
+		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::TradePersonCommand>(Command) ||
+		std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
+		std::holds_alternative<colony::StarshipCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
+	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
+	if (ViewedTile >= 0 && ViewedSim() != Sim.get())
+	{
+		if (colony::TradeCommand* Deal = std::get_if<colony::TradeCommand>(&Command); Deal && Deal->map < 0)
+		{
+			Deal->map = ViewedTile;
+		}
+		if (colony::GiftCommand* Present = std::get_if<colony::GiftCommand>(&Command); Present && Present->map < 0)
+		{
+			Present->map = ViewedTile;
+		}
+		if (colony::TradePersonCommand* Person = std::get_if<colony::TradePersonCommand>(&Command); Person && Person->map < 0)
+		{
+			Person->map = ViewedTile;
+		}
+	}
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
 		Air && Air->action == colony::AircraftAction::Travel)
@@ -1268,7 +1313,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	// A thing that appeared this step has no earlier position to blend from.
 	const colony::ThingView* Older = Previous.find(Thing);
 	// A parkour move or a perch on a top surface (docs/design/parkour.md) has heights of its own: drawn from the sim's.
-	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.riding != 0; };
+	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.riding != 0 || V.mount != colony::kNoEntity; };
 	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f || Parkour(*Older) || Parkour(*Newest)))
 	{
 		// On stairs or a ladder, or just off them: between the two places drawn.
@@ -1286,12 +1331,17 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	{
 		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
 	}
+	// In a beast's jaws or flung through the air (thrown-bodies.md): the middle of the body, that high over the ground.
+	if (Newest->thrownLift > 0.0f || (Older && Older->thrownLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->thrownLift, Newest->thrownLift, BlendAlpha) : Newest->thrownLift) * 100.0f;
+	}
 	return true;
 }
 
 FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 {
-	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.riding != 0) && Sim)
+	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.riding != 0 || View.mount != colony::kNoEntity) && Sim)
 	{
 		// Riding a drone (its seat, aircraft.md), mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
 		// under it, though its level is the top's): the sim's own height for the feet,

@@ -33,7 +33,10 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TerrainDress.h"
+#include "ColonySim/World.h"
 
+#include <array>
 #include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimTerrain, Log, All);
@@ -42,6 +45,10 @@ namespace
 {
 	TAutoConsoleVariable<int32> GTerrainEnable(
 		TEXT("Terrain.Enable"), 1, TEXT("1 draws the sim's ground and plants, 0 draws nothing."), ECVF_Default);
+	constexpr double TerrDugRecessCm = 35.0;  // a tunnel's plain wall goes back this far behind its scanned rock
+
+	TAutoConsoleVariable<float> GTerrRockRecessCm(
+		TEXT("Terrain.RockFaceRecessCm"), 85.0f, TEXT("How far a rock face the rock kit covers is set back into the rock, so the kit's relief stands in front of it (0: on the edge)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainRoofs(
 		TEXT("Terrain.Roofs"), -1, TEXT("Roofs: -1 hidden in the overseer view and shown otherwise, 0 hidden, 1 shown."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainPlantScan(
@@ -62,6 +69,9 @@ namespace
 	}
 	TAutoConsoleVariable<float> GTerrainWindDistance(
 		TEXT("Terrain.WindDistance"), 1.0f, TEXT("Times each plant kind's wind distance (visual.windDistance): past it the leaves stop moving. 0 turns plant wind off. Read when the terrain is built."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GTerrainPlantLibrary(
+		TEXT("Terrain.PlantLibrary"), 1, TEXT("1 draws plants from the plant library by climate, soil and wetness (docs/design/plant-library.md), 0 each def's own few meshes. Read when the terrain is built."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GTerrainTextured(
 		TEXT("Terrain.Textured"), 1, TEXT("1 draws the ground with the terrain textures (made by the TerrainMaterials commandlet), 0 with flat vertex colours. Read when the terrain is built."), ECVF_Default);
@@ -190,7 +200,30 @@ namespace
 	};
 
 	/** How a cell's ground looks with the terrain material. Soil follows the fertility the plants use: dry and gravelly, soil, rich and dark. */
-	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y)
+	/**
+	 * The terrain rules' ground cover (docs/design/terrain-rules.md, colony::CellCover) on a natural cell's look: bare rock
+	 * and scree show the rock and gravel layers, moss and ferns darken and green the tint, wet ground darkens it. A map
+	 * with no cover (small and test maps) gives zeros, which leave the look as it was.
+	 */
+	FTerrLook TerrCovered(FTerrLook Look, const colony::TerrainDress* Dress, const colony::CellPos& Cell)
+	{
+		if (!Dress || Look.bSolid)
+		{
+			return Look;
+		}
+		const colony::CellCover C = Dress->cover(Cell);
+		const float Bare = static_cast<float>(C.bareRock) / 255.0f;
+		const float Scree = static_cast<float>(C.scree) / 255.0f;
+		const float Green = FMath::Max(static_cast<float>(C.moss), static_cast<float>(C.fern)) / 255.0f;
+		const float Wet = static_cast<float>(C.wet) / 255.0f;
+		Look.Rock = FMath::Clamp(Look.Rock + Bare, 0.0f, 1.0f);
+		Look.Gravel = FMath::Clamp(Look.Gravel + Scree * (1.0f - Look.Rock), 0.0f, 1.0f);
+		Look.Tint *= FMath::Lerp(FLinearColor::White, FLinearColor(0.72f, 0.84f, 0.6f), Green * 0.6f);
+		Look.Tint *= FMath::Lerp(1.0f, 0.75f, Wet);
+		return Look;
+	}
+
+	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y, const colony::TerrainDress* Dress)
 	{
 		const colony::CellPos Cell{X, Y, 0};
 		// Roads: packed dirt is the gravel and sand layers tinted brown, flagstone the rock layer, broken asphalt dark gravel.
@@ -208,8 +241,8 @@ namespace
 			case colony::Terrain::ShallowWater: return GTerrWaterBed ? FTerrLook(FLinearColor(0.72f, 0.65f, 0.52f), 0.75f, 0.0f, 0.25f, 0.0f) : FTerrLook(FLinearColor(1.1f, 1.1f, 1.1f), 0.5f, 0.0f, 0.0f, 0.7f);
 			case colony::Terrain::Marsh: return FTerrLook(FLinearColor(0.55f, 0.65f, 0.5f), 0.0f, 0.0f, 0.0f, 0.0f);
 			case colony::Terrain::Mud: return FTerrLook(FLinearColor(0.5f, 0.38f, 0.25f), 0.0f, 0.0f, 0.5f, 0.0f);
-			case colony::Terrain::Sand: return FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f);
-			case colony::Terrain::RoughStone: return FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f);
+			case colony::Terrain::Sand: return TerrCovered(FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f), Dress, Cell);
+			case colony::Terrain::RoughStone: return TerrCovered(FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f), Dress, Cell);
 			case colony::Terrain::Rock: return FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f);
 			case colony::Terrain::Soil:
 			case colony::Terrain::Air:  // upper levels only (levels.md); this is the ground
@@ -224,7 +257,7 @@ namespace
 		const FLinearColor Tint = Fertility < 1.0f
 			? FMath::Lerp(Dry, Soil, FMath::Clamp((Fertility - 0.7f) / 0.3f, 0.0f, 1.0f))
 			: FMath::Lerp(Soil, Rich, FMath::Clamp((Fertility - 1.0f) / 0.4f, 0.0f, 1.0f));
-		return FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f);
+		return TerrCovered(FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f), Dress, Cell);
 	}
 
 	/** Triangles with their own vertices (flat shaded), for a procedural mesh section. */
@@ -306,7 +339,7 @@ namespace
 
 	/** The ground of a chunk (section 0) and its roofs (section 1), as vertices in cm from the map's corner. */
 	void TerrBuildChunkMeshes(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, const TArray<uint8>& ThinRoof, bool bTextured,
-		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof)
+		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof, const colony::TerrainDress* Dress)
 	{
 		const int32 MapW = Map.width();
 		const int32 MapH = Map.height();
@@ -316,6 +349,9 @@ namespace
 		const int32 Y1 = FMath::Min(Y0 + TerrainDraw::ChunkCells, MapH);
 		const int32 Nx = X1 - X0;
 		const int32 Ny = Y1 - Y0;
+		// Faces the rock kit covers (UTerrainDressSubsystem) are drawn set back; maps with no dressing keep them on the edge.
+		const bool bDressed = Dress && Dress->dressed() && GTerrRockRecessCm.GetValueOnAnyThread() > 0.0f;
+		const double RecessCm = GTerrRockRecessCm.GetValueOnAnyThread();
 		const double RockCm = TerrainDraw::RockHeightM * 100.0;
 		const double RoofCm = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 
@@ -355,7 +391,7 @@ namespace
 						{
 							if (bTextured)
 							{
-								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY);
+								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY, Dress);
 								Tint += Look.Tint;
 								Sand += Look.Sand;
 								Rock += Look.Rock;
@@ -413,8 +449,21 @@ namespace
 			const colony::CellPos C{X, Y, 0};
 			return static_cast<double>(Map.groundHeight(C) + Map.rockHeight(C)) * 100.0;
 		};
+		// Natural cliffs (docs/design/natural-cliffs.md): the sim's rock skin climbs from each natural wall's foot as a steep
+		// slope, and the scanned cliffs stand in front of it (UTerrainDressSubsystem).
+		const bool bNatural = Dress && Dress->dressed() && Dress->naturalCliffs();
+		const std::array<float, 4> RockLook = bNatural ? Dress->rockLook() : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
+		const float WaterM = Map.waterTable();
 		const auto TopCorner = [&](int32 X, int32 Y)
 		{
+			if (bNatural)
+			{
+				const float Skin = Dress->rockSkin(X, Y);
+				if (FMath::IsFinite(Skin))
+				{
+					return FVector(X * 100.0, Y * 100.0, Skin * 100.0);
+				}
+			}
 			double Sum = 0.0;
 			int32 N = 0;
 			for (int32 DY = -1; DY <= 0; ++DY)
@@ -463,10 +512,28 @@ namespace
 				const FTerrLook SideColor = bTextured ? FTerrLook(FLinearColor(0.8f + Shade, 0.8f + Shade, 0.8f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockSideColor, Variation));
 				// The top: smooth normals, so a range's slopes read as one mountain. Over a tunnel it is part of the roof.
 				FTerrMesh& TopMesh = bRock ? Ground : Roof;
-				const int32 First = TopMesh.AddVertex(Top00, TopNormal(X, Y), TopLook);
-				TopMesh.AddVertex(Top01, TopNormal(X, Y + 1), TopLook);
-				TopMesh.AddVertex(Top10, TopNormal(X + 1, Y), TopLook);
-				TopMesh.AddVertex(Top11, TopNormal(X + 1, Y + 1), TopLook);
+				// On a natural range, rock that lies easy carries soil and litter, as on any hill; the steep parts are the map's
+				// one rock, in its colour. By the sea it stays bare.
+				const auto SkinLook = [&](const FVector& At, const FVector& Normal)
+				{
+					if (!bNatural || !bTextured)
+					{
+						return TopLook;
+					}
+					const float Salt = FMath::IsFinite(WaterM) ? FMath::Clamp((static_cast<float>(At.Z) * 0.01f - WaterM - 1.0f) / 3.0f, 0.0f, 1.0f) : 1.0f;
+					const float Easy = FMath::SmoothStep(0.68f, 0.86f, static_cast<float>(Normal.Z)) * Salt;
+					const auto Pulled = [&](int32 I) { return FMath::Clamp(FMath::Lerp(1.0f, RockLook[I] / 0.2f, RockLook[3]), 0.3f, 2.0f); };
+					const FLinearColor Stone(Pulled(0), Pulled(1), Pulled(2));
+					return FTerrLook(FMath::Lerp(Stone, FLinearColor(0.8f, 0.86f, 0.72f), Easy), 0.0f, 1.0f - Easy, 0.0f, 0.0f);
+				};
+				const FVector N00 = TopNormal(X, Y);
+				const FVector N01 = TopNormal(X, Y + 1);
+				const FVector N10 = TopNormal(X + 1, Y);
+				const FVector N11 = TopNormal(X + 1, Y + 1);
+				const int32 First = TopMesh.AddVertex(Top00, N00, SkinLook(Top00, N00));
+				TopMesh.AddVertex(Top01, N01, SkinLook(Top01, N01));
+				TopMesh.AddVertex(Top10, N10, SkinLook(Top10, N10));
+				TopMesh.AddVertex(Top11, N11, SkinLook(Top11, N11));
 				TopMesh.Triangles.Append({First, First + 1, First + 2, First + 2, First + 1, First + 3});
 				const FVector Ceiling(0.0, 0.0, RockCm);
 				const auto Face = [&](int32 NX, int32 NY, const FVector& LowA, const FVector& LowB, const FVector& TopB, const FVector& TopA, const FVector& Out)
@@ -476,9 +543,32 @@ namespace
 						return;
 					}
 					const bool bOpen = !IsMass(NX, NY);
-					if (bRock && bOpen)
+					if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
+					{
+						// The skin already comes down to the ground here (it may stand a hand over it).
+						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);
+					}
+					else if (bRock && bOpen && bDressed)
+					{
+						// The terrain rules lay the rock kit along this face (docs/design/terrain-rules.md "Drawing"); its relief
+						// reaches up to a metre into the rock, so the plain face goes back behind it, with a strip of top over the gap.
+						const FVector In = -Out * RecessCm;
+						Ground.AddFlatQuad(LowA + In, LowB + In, TopB + In, TopA + In, Out, SideColor);
+						Ground.AddFlatQuad(TopA, TopB, TopB + In, TopA + In, FVector::UpVector, TopLook);
+					}
+					else if (bRock && bOpen)
 					{
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);  // the rock's face, a cliff where it is tall
+					}
+					else if (bRock && !IsRock(NX, NY) && bNatural && bDressed)
+					{
+						// A tunnel's wall behind the scanned rock pressed against it (docs/design/natural-cliffs.md), with the floor
+						// and the ceiling carried on over the gap.
+						const FVector In = -Out * TerrDugRecessCm;
+						const FVector Up = Ceiling - FVector(0.0, 0.0, 4.0);
+						Ground.AddFlatQuad(LowA + In, LowB + In, LowB + In + Ceiling, LowA + In + Ceiling, Out, SideColor);
+						Ground.AddFlatQuad(LowA, LowB, LowB + In, LowA + In, FVector::UpVector, SideColor);
+						Ground.AddFlatQuad(LowA + Up, LowB + Up, LowB + In + Up, LowA + In + Up, -FVector::UpVector, SideColor);
 					}
 					else if (bRock && !IsRock(NX, NY))
 					{
@@ -559,6 +649,10 @@ void UTerrainSubsystem::Deinitialize()
 	// The world is going away and takes the actor and its components with it.
 	TerrainActor = nullptr;
 	Chunks.Reset();
+	// Whoever closes after this one (the fire's burnt trees) may still ask for a chunk: there are none.
+	bBuilt = false;
+	BuiltSim = nullptr;
+	SuppressedPlants.Reset();
 	Super::Deinitialize();
 }
 
@@ -668,9 +762,15 @@ void UTerrainSubsystem::MarkPlantDirty(colony::CellPos Cell)
 	}
 }
 
+bool UTerrainSubsystem::BuiltSimIsShown() const
+{
+	const USimSubsystem* const Now = Bridge.Get();
+	return BuiltSim && Now && Now->GetSim() == BuiltSim && Now->GetSimGeneration() == BuiltGeneration;
+}
+
 void UTerrainSubsystem::SetPlantSuppressed(colony::CellPos Cell, bool bSuppressed)
 {
-	if (!BuiltSim)
+	if (!BuiltSimIsShown())
 	{
 		return;
 	}
@@ -851,10 +951,182 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 		VisualOfDef[static_cast<int32>(Id.value)] = PlantVisuals.Add(Visual);
 		VariantsOfDef[static_cast<int32>(Id.value)] = 1;
 	}
+	LoadPlantLibrary(Sim);
 	const USimSubsystem* Source = Bridge.Get();
 	LoadGroundCover(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	LoadRockScatter(Source ? Source->GetDataRoot() / TEXT("look.json") : FString());
 	Stats.PlantKinds = PlantVisuals.Num();
+}
+
+void UTerrainSubsystem::LoadPlantLibrary(const colony::Sim& Sim)
+{
+	const double Start = FPlatformTime::Seconds();
+	const colony::DefDatabase& Defs = Sim.defs();
+	const colony::Map& Map = Sim.map();
+	const colony::Plants& Plants = Sim.plants();
+	LibraryFirst = PlantVisuals.Num();
+	LibraryKinds = 0;
+	KindOfModel.Reset();
+	LibraryCellKey.Reset();
+	LibraryCellKind.Reset();
+	DrawOfDef.Init(-1, static_cast<int32>(Defs.size()));
+	FitHeightOfDef.Init(0.0f, static_cast<int32>(Defs.size()));
+	PlantLib = colony::PlantLibrary();
+	PlantLibSites = colony::PlantSites();
+	if (GTerrainPlantLibrary.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	PlantLib = colony::PlantLibrary::from(Defs);
+	if (PlantLib.empty())
+	{
+		return;
+	}
+	// The land's own climate; a map without a world is the usual tropical one.
+	float TempC = 26.0f;
+	float RainMm = 2200.0f;
+	bool bCoast = false;
+	PlantLibSeed = 1;
+	if (const colony::WorldSite* Site = Sim.site())
+	{
+		TempC = Site->temperature;
+		RainMm = Site->rainfall;
+		PlantLibSeed = Site->mapSeed;
+		const colony::World* World = Sim.world();
+		for (int32 Dir = 0; World && Dir < 8; ++Dir)
+		{
+			const int Next = World->neighbour(Site->tile, Dir);
+			bCoast = bCoast || (Next >= 0 && World->tile(Next).water);
+		}
+	}
+	PlantLibSites = colony::PlantSites::from(Map, Plants, TempC, RainMm, bCoast);
+	for (const colony::DefId Id : Defs.idsOfKind("Things"))
+	{
+		const colony::Def& Def = Defs.get(Id);
+		if (Def.text("category") == "Plant")
+		{
+			DrawOfDef[static_cast<int32>(Id.value)] = PlantLib.drawIndex(Def.defName());
+			FitHeightOfDef[static_cast<int32>(Id.value)] = static_cast<float>(Def.number("visual.fitHeight", 0.0) * Def.number("visual.scale", 1.0) * 100.0);
+		}
+	}
+	const int32 Cells = Map.width() * Map.height();
+	KindOfModel.Init(-1, static_cast<int32>(PlantLib.models().size()));
+
+	// Which species this map grows, and one def that draws each (its view and wind distances serve for the model).
+	TArray<TArray<int32>> RowSpecies;
+	RowSpecies.SetNum(Map.height());
+	ParallelFor(Map.height(), [this, &Map, &Plants, &RowSpecies](int32 Y)
+	{
+		TArray<int32>& Row = RowSpecies[Y];
+		Row.Init(-1, static_cast<int32>(PlantLib.species().size()));
+		for (int32 X = 0; X < Map.width(); ++X)
+		{
+			const colony::CellPos Cell{X, Y, 0};
+			if (!Plants.has(Cell))
+			{
+				continue;
+			}
+			const uint32 DefValue = Plants.defAt(Cell).value;
+			const int32 Draw = DrawOfDef[static_cast<int32>(DefValue)];
+			if (Draw < 0)
+			{
+				continue;
+			}
+			const float PX = static_cast<float>(X) + 0.5f;
+			const float PY = static_cast<float>(Y) + 0.5f;
+			const colony::PlantPick Pick = PlantLib.pick(Draw, PlantLibSites.at(PX, PY, Plants.fertility(Cell)), PX, PY, colony::PlantAge::Grown, PlantLibSeed,
+				FitHeightOfDef[static_cast<int32>(DefValue)] * 0.01f);
+			if (Pick.valid())
+			{
+				Row[Pick.species] = static_cast<int32>(DefValue);
+			}
+		}
+	});
+	const float WindScale = FMath::Max(GTerrainWindDistance.GetValueOnGameThread(), 0.0f);
+	int32 Species = 0;
+	int32 Missing = 0;
+	for (int32 S = 0; S < static_cast<int32>(PlantLib.species().size()); ++S)
+	{
+		int32 DefValue = -1;
+		for (const TArray<int32>& Row : RowSpecies)
+		{
+			DefValue = FMath::Max(DefValue, Row[S]);
+		}
+		if (DefValue < 0)
+		{
+			continue;
+		}
+		++Species;
+		const colony::Def& Def = Defs.get(colony::DefId{static_cast<uint32>(DefValue)});
+		for (const std::vector<uint32_t>& Models : PlantLib.species()[static_cast<size_t>(S)].models)
+		{
+			for (const uint32_t Model : Models)
+			{
+				const FString Name = UTF8_TO_TCHAR(PlantLib.models()[Model].mesh.c_str());
+				UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (!Mesh)
+				{
+					++Missing;
+					continue;
+				}
+				FPlantVisual Visual;
+				Visual.DefValue = DefValue;
+				Visual.Mesh = Mesh;
+				Visual.HeightCm = FMath::Max(PlantLib.models()[Model].heightM * 100.0f, 2.0f);
+				Visual.CullDistanceCm = static_cast<float>(Def.number("visual.cullDistance", 0.0) * 100.0);
+				Visual.Jitter = static_cast<float>(Def.number("visual.jitter", 0.15));
+				Visual.WindOffCm = static_cast<float>(Def.number("visual.windDistance", 0.0) * 100.0) * WindScale;
+				Visual.bCastShadow = Visual.HeightCm >= 150.0f;
+				PlantMeshes.Add(Mesh);
+				KindOfModel[static_cast<int32>(Model)] = PlantVisuals.Add(Visual);
+			}
+		}
+	}
+	LibraryKinds = PlantVisuals.Num() - LibraryFirst;
+	if (LibraryKinds > 0)
+	{
+		LibraryCellKey.Init(0, Cells);
+		LibraryCellKind.Init(-1, Cells);
+	}
+	UE_LOG(LogSimTerrain, Display, TEXT("Plant library: %d kinds of plant suit this land (%.0f C, %.0f mm a year%s), %d models loaded, %d missing%s, %.0f ms"), Species, TempC, RainMm,
+		bCoast ? TEXT(", coast") : TEXT(""), LibraryKinds, Missing, Missing > 0 ? TEXT(" (run the PlantArt commandlet)") : TEXT(""), (FPlatformTime::Seconds() - Start) * 1000.0);
+}
+
+int32 UTerrainSubsystem::LibraryKind(const colony::Plants& Plants, uint32 DefValue, colony::CellPos Cell, int32 Index, colony::PlantAge Age) const
+{
+	// Some keep the look they had before the library: more variety, and nothing the game had is lost.
+	const float Roll = static_cast<float>(TerrHash(static_cast<uint64>(Index) * 13ULL + 0x3C6EF372ULL) & 0xFFFF) / 65536.0f;
+	if (Roll < PlantLib.keepOld())
+	{
+		return -1;
+	}
+	const float PX = static_cast<float>(Cell.x) + 0.5f;
+	const float PY = static_cast<float>(Cell.y) + 0.5f;
+	const colony::PlantPick Pick = PlantLib.pick(DrawOfDef[static_cast<int32>(DefValue)], PlantLibSites.at(PX, PY, Plants.fertility(Cell)), PX, PY, Age, PlantLibSeed,
+		FitHeightOfDef[static_cast<int32>(DefValue)] * 0.01f);
+	return Pick.valid() ? KindOfModel[Pick.model] : -1;
+}
+
+int32 UTerrainSubsystem::PlantKind(const colony::Map& Map, const colony::Plants& Plants, int32 Kind, uint32 DefValue, colony::CellPos Cell) const
+{
+	const int32 Index = Map.index(Cell);
+	if (LibraryKinds > 0 && DrawOfDef[static_cast<int32>(DefValue)] >= 0)
+	{
+		const float Life = static_cast<float>(Plants.ageHours(Cell)) / static_cast<float>(FMath::Max(Plants.lifespanHours(colony::DefId{DefValue}), 1u));
+		const float Health = static_cast<float>(Plants.hitPoints(Cell)) / static_cast<float>(FMath::Max(Plants.maxHitPoints(Cell), 1));
+		const colony::PlantAge Age = colony::plantAgeOf(Plants.growth(Cell), Life, Health, false);
+		const uint32 Key = DefValue * 8u + static_cast<uint32>(Age) + 1u;
+		if (LibraryCellKey[Index] != Key)
+		{
+			LibraryCellKind[Index] = LibraryKind(Plants, DefValue, Cell, Index, Age);
+			LibraryCellKey[Index] = Key;
+		}
+		if (LibraryCellKind[Index] >= 0)
+		{
+			return LibraryCellKind[Index];
+		}
+	}
+	return PlantVariant(Kind, DefValue, Index);
 }
 
 TArray<UMaterialInterface*> UTerrainSubsystem::FoliageFor(UStaticMesh* Mesh)
@@ -1176,7 +1448,7 @@ void UTerrainSubsystem::RebuildChunkGround(int32 ChunkX, int32 ChunkY)
 	FChunk& Chunk = Chunks[ChunkIndex(ChunkX, ChunkY)];
 	FTerrMesh Ground;
 	FTerrMesh Roof;
-	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof);
+	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof, &Sim.terrainDress());
 	Stats.GroundVertices += Ground.Num() - Chunk.GroundVertices;
 	Stats.RoofVertices += Roof.Num() - Chunk.RoofVertices;
 	Chunk.GroundVertices = Ground.Num();
@@ -1297,7 +1569,7 @@ uint64 UTerrainSubsystem::GatherChunkPlants(int32 ChunkX, int32 ChunkY, TArray<T
 			{
 				continue;
 			}
-			Kind = PlantVariant(Kind, DefValue, Map.index(Cell));
+			Kind = PlantKind(Map, Plants, Kind, DefValue, Cell);
 			if (!PlantClearings.IsEmpty())
 			{
 				float SX = 0.0f;
@@ -1322,12 +1594,12 @@ uint64 UTerrainSubsystem::GatherChunkPlants(int32 ChunkX, int32 ChunkY, TArray<T
 				Signature = (Signature ^ (static_cast<uint64>(Index) * 0x9E3779B97F4A7C15ULL)) * 1099511628211ULL;
 				continue;
 			}
-			Signature = (Signature ^ ((static_cast<uint64>(Index) << 12) | (static_cast<uint64>(Kind + 1) << 4) | static_cast<uint64>(Stage))) * 1099511628211ULL;
+			Signature = (Signature ^ ((static_cast<uint64>(Index) << 20) | (static_cast<uint64>(Kind + 1) << 4) | static_cast<uint64>(Stage))) * 1099511628211ULL;
 			if (!Out)
 			{
 				continue;
 			}
-			(*Out)[Kind].Add(PlantTransform(Map, Kind, Cell, Stage));
+			(*Out)[Kind].Add(PlantTransform(Map, Kind, DefValue, Cell, Stage));
 		}
 	}
 	return Signature;
@@ -1349,7 +1621,7 @@ int32 UTerrainSubsystem::PlantStage(uint32 GrowthPpm)
 		: static_cast<int32>(static_cast<uint64>(GrowthPpm) * TerrGrowthStages / colony::kPlantFullGrowth);
 }
 
-FTransform UTerrainSubsystem::PlantTransform(const colony::Map& Map, int32 Kind, colony::CellPos Cell, int32 Stage) const
+FTransform UTerrainSubsystem::PlantTransform(const colony::Map& Map, int32 Kind, uint32 DefValue, colony::CellPos Cell, int32 Stage) const
 {
 	// Where in the cell, which way round and how big: a look made from the cell, not from the sim.
 	const int32 Index = Map.index(Cell);
@@ -1362,13 +1634,22 @@ FTransform UTerrainSubsystem::PlantTransform(const colony::Map& Map, int32 Kind,
 	float PY = 0.0f;
 	colony::Plants::stemPoint(Index, Cell.x, Cell.y, PX, PY);
 	const float Grown = TerrSproutScale + (1.0f - TerrSproutScale) * static_cast<float>(Stage) / static_cast<float>(TerrGrowthStages);
-	const float Size = Visual.Scale * Grown * (1.0f + (R4 - 0.5f) * 2.0f * Visual.Jitter);
+	float Size = Visual.Scale * Grown * (1.0f + (R4 - 0.5f) * 2.0f * Visual.Jitter);
+	if (Kind >= LibraryFirst && Kind < LibraryFirst + LibraryKinds)
+	{
+		// A library model has its own natural size (a young palm is a small model): brought towards the def's height, not
+		// all the way, so a banana stays taller than a fern though both are "bush" to the sim.
+		const float FitCm = FitHeightOfDef[static_cast<int32>(DefValue)] * Grown;
+		const bool bTall = Visual.HeightCm > 400.0f;
+		const float Fit = FitCm > 0.0f ? FMath::Clamp(FitCm / Visual.HeightCm, bTall ? 0.6f : 0.75f, bTall ? 1.6f : 1.3f) : 1.0f;
+		Size = Fit * (1.0f + (R4 - 0.5f) * 2.0f * Visual.Jitter);
+	}
 	return FTransform(FRotator(0.0, R3 * 360.0f, 0.0), FVector(PX * 100.0f, PY * 100.0f, Map.heightAt(PX, PY) * 100.0f), FVector(Size));
 }
 
 bool UTerrainSubsystem::GetPlantLook(colony::CellPos Cell, colony::DefId Def, uint32 GrowthPpm, FTerrainPlantLook& Out) const
 {
-	if (!BuiltSim || !TerrainActor || !Def.valid() || Def.value >= static_cast<uint32>(VisualOfDef.Num()))
+	if (!BuiltSimIsShown() || !TerrainActor || !Def.valid() || Def.value >= static_cast<uint32>(VisualOfDef.Num()))
 	{
 		return false;
 	}
@@ -1382,7 +1663,10 @@ bool UTerrainSubsystem::GetPlantLook(colony::CellPos Cell, colony::DefId Def, ui
 	{
 		return false;
 	}
-	Kind = PlantVariant(Kind, Def.value, Map.index(Cell));
+	// What it was last drawn as; the sim's plant may be gone by now.
+	const int32 CellIndex = Map.index(Cell);
+	const bool bLibrary = LibraryCellKey.IsValidIndex(CellIndex) && LibraryCellKey[CellIndex] != 0 && (LibraryCellKey[CellIndex] - 1) / 8 == Def.value && LibraryCellKind[CellIndex] >= 0;
+	Kind = bLibrary ? LibraryCellKind[CellIndex] : PlantVariant(Kind, Def.value, CellIndex);
 	const FPlantVisual& Visual = PlantVisuals[Kind];
 	if (!Visual.Mesh)
 	{
@@ -1390,7 +1674,7 @@ bool UTerrainSubsystem::GetPlantLook(colony::CellPos Cell, colony::DefId Def, ui
 	}
 	Out.Mesh = Visual.Mesh;
 	Out.Materials = Visual.Materials;
-	Out.Transform = PlantTransform(Map, Kind, Cell, PlantStage(GrowthPpm)) * TerrainActor->GetActorTransform();
+	Out.Transform = PlantTransform(Map, Kind, Def.value, Cell, PlantStage(GrowthPpm)) * TerrainActor->GetActorTransform();
 	Out.bCastShadow = Visual.bCastShadow;
 	Out.WindOffCm = Visual.WindOffCm;
 	return true;
@@ -1533,7 +1817,16 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		return;
 	}
 	const float Rich = FMath::Clamp((Fertility - Cover.MinFertility) / FMath::Max(1.4f - Cover.MinFertility, 0.01f), 0.0f, 1.0f);
-	const float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	if (BuiltSim)
+	{
+		// The terrain rules' cover (docs/design/terrain-rules.md): thin on bare rock and scree, thick in ferny, mossy and
+		// grassy places. Zeros (no cover on this map) leave it as it was.
+		const colony::CellCover C = BuiltSim->terrainDress().cover(Cell);
+		const float Bare = FMath::Max(static_cast<float>(C.bareRock), static_cast<float>(C.scree)) / 255.0f;
+		const float Lush = FMath::Max(FMath::Max(static_cast<float>(C.fern), static_cast<float>(C.grass)), static_cast<float>(C.moss)) / 255.0f;
+		Chance = FMath::Clamp(Chance * FMath::Lerp(1.0f, 0.1f, Bare) * (1.0f + 0.8f * Lush), 0.0f, 1.0f);
+	}
 	for (int32 Try = 0; Try < Cover.PerCell; ++Try)
 	{
 		const uint64 H = TerrHash(static_cast<uint64>(Index) * 8ULL + static_cast<uint64>(Try) + 0x6C8E9CF5ULL);
@@ -1557,7 +1850,7 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 void UTerrainSubsystem::GetEdgeKinds(TArray<FTerrainEdgeKind>& Out) const
 {
 	Out.Reset();
-	if (!BuiltSim || PlantVisuals.IsEmpty())
+	if (!BuiltSimIsShown() || PlantVisuals.IsEmpty())
 	{
 		return;
 	}
@@ -1605,7 +1898,7 @@ void UTerrainSubsystem::GetEdgeKinds(TArray<FTerrainEdgeKind>& Out) const
 			{
 				continue;
 			}
-			Kind = PlantVariant(Kind, DefValue, Map.index(Cell));
+			Kind = PlantKind(Map, Plants, Kind, DefValue, Cell);
 			++Counts[Kind];
 			if (Plants.isTree(Cell))
 			{
@@ -1750,7 +2043,7 @@ void UTerrainSubsystem::RebuildAll()
 			const int32 CX = (First + I) % ChunksX;
 			const int32 CY = (First + I) / ChunksX;
 			FTerrChunkBuild& Build = Builds[I];
-			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof);
+			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof, &Core.terrainDress());
 			Build.Plants.SetNum(PlantVisuals.Num());
 			Build.PlantSignature = GatherChunkPlants(CX, CY, &Build.Plants);
 		});

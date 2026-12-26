@@ -7,15 +7,23 @@
 
 #include "ColonyHudStyle.h"
 
+#include "KeyBindings.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
+#include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/ShipGuns.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Starship.h"
 
 #include <string>
 
@@ -194,7 +202,22 @@ void UShipPanelSubsystem::OnSimEvent(const colony::Event& Event)
 		const int32 Escaped = FMath::RoundToInt(Event.amount);
 		EscapedNames = LastRiderNames.Num() == Escaped ? LastRiderNames : TArray<FString>();
 		bEndingShown = true;
+		bStarshipEnding = false;
 		bOpen = false;
+	}
+	else if (Event.type == colony::EventType::StarshipChanged)
+	{
+		if (Event.message == "in orbit")
+		{
+			bOpen = true;  // there is nothing else to steer it by up there
+			bAskJump = false;
+		}
+		else if (Event.message == "jumped")
+		{
+			bEndingShown = true;
+			bStarshipEnding = true;
+			bOpen = false;
+		}
 	}
 }
 
@@ -267,10 +290,28 @@ bool UShipPanelSubsystem::HasShip() const
 		return false;
 	}
 	const colony::ShipView& Ship = Bridge->GetCurrentSnapshot().ship;
-	return Ship.phase != ShipIdle || Ship.won || Ship.beams + Ship.caskets + Ship.reactors + Ship.engines + Ship.cores + Ship.sensors > 0;
+	return HasStarship() || Ship.phase != ShipIdle || Ship.won || Ship.beams + Ship.caskets + Ship.reactors + Ship.engines + Ship.cores + Ship.sensors > 0;
+}
+
+bool UShipPanelSubsystem::HasStarship() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	return Bridge && Bridge->GetSim() && Bridge->GetCurrentSnapshot().starship.stage != static_cast<uint8>(colony::StarshipStage::None);
 }
 
 // ---- What a click does -------------------------------------------------------------------------
+
+bool UShipPanelSubsystem::OrderStarship(const char* Action)
+{
+	if (!HasStarship())
+	{
+		return false;
+	}
+	colony::StarshipCommand Command;
+	Command.action = Action;
+	Submit(std::move(Command));
+	return true;
+}
 
 void UShipPanelSubsystem::SetOpen(bool bInOpen)
 {
@@ -339,7 +380,12 @@ void UShipPanelSubsystem::Tick(float DeltaTime)
 	{
 		LastRiderNames.Add(NameOf(Aboard.second));
 	}
-	if ((!bOpen && !bEndingShown) || !IsOverseerActive() || GShipShowUi.GetValueOnGameThread() == 0)
+	const bool bOrbit = Bridge->GetCurrentSnapshot().starship.orbit;
+	if (GShipShowUi.GetValueOnGameThread() != 0 && !IsOverseerActive())
+	{
+		DrawPilot(*Bridge);
+	}
+	if ((!bOpen && !bEndingShown) || (!IsOverseerActive() && !bOrbit && !(bEndingShown && bStarshipEnding)) || GShipShowUi.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
@@ -395,6 +441,17 @@ void UShipPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 			return;
 		}
 
+		if (HasStarship())
+		{
+			DrawStarship(Bridge);
+		}
+		// RimWorld's ship of parts: only where an older game has some of it standing.
+		if (Ship.phase == ShipIdle && !Ship.won && Ship.beams + Ship.caskets + Ship.reactors + Ship.engines + Ship.cores + Ship.sensors == 0)
+		{
+			ImGui::End();
+			return;
+		}
+
 		// What a launch needs.
 		ImGui::SeparatorText("Parts");
 		SpPartLine(TEXT("Reactor"), Ship.reactors, 1, Scale);
@@ -403,7 +460,6 @@ void UShipPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		SpPartLine(TEXT("Sensor cluster"), Ship.sensors, 1, Scale);
 		SpPartLine(TEXT("Structural beams"), Ship.beams, 1, Scale);
 		SpPartLine(TEXT("Cryptosleep caskets"), Ship.caskets, 1, Scale);
-		SpTextColored(SpGrey, TEXT("Parts are built from the Ship tab of the build menu once researched."));
 
 		// The reactor.
 		ImGui::SeparatorText("Reactor");
@@ -535,7 +591,7 @@ void UShipPanelSubsystem::DrawEnding(USimSubsystem& Bridge)
 	{
 		++Stats.EndingFrames;
 		ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.8f);
-		SpText(TEXT("The ship has launched"));
+		SpText(bStarshipEnding ? TEXT("Another star") : TEXT("The ship has launched"));
 		ImGui::PopFont();
 		ImGui::Spacing();
 		FString Who;
@@ -543,7 +599,12 @@ void UShipPanelSubsystem::DrawEnding(USimSubsystem& Bridge)
 		{
 			Who += (Who.IsEmpty() ? TEXT("") : TEXT(", ")) + Name;
 		}
-		if (Ship.escaped == 0)
+		if (bStarshipEnding)
+		{
+			const int32 Gone = Bridge.GetCurrentSnapshot().starship.escaped;
+			SpTextWrapped(ImVec4(0.9f, 0.9f, 0.9f, 1.0f), FString::Printf(TEXT("The Threshold drive takes hold and the ship is gone, %d aboard. The sky they wake under is another one."), Gone));
+		}
+		else if (Ship.escaped == 0)
 		{
 			SpTextWrapped(SpGrey, TEXT("It left with no one aboard."));
 		}
@@ -561,6 +622,216 @@ void UShipPanelSubsystem::DrawEnding(USimSubsystem& Bridge)
 		if (ImGui::Button("Keep playing"))
 		{
 			DismissEnding();
+		}
+	}
+	ImGui::End();
+}
+
+void UShipPanelSubsystem::DrawStarship(USimSubsystem& Bridge)
+{
+	const float Scale = FMath::Clamp(ImGui::GetMainViewport()->Size.y / 1080.0f, 1.0f, 2.0f);
+	const colony::Sim& Colony = *Bridge.GetColonySim();
+	const colony::StarshipView& Ship = Bridge.GetCurrentSnapshot().starship;
+	const colony::StarshipStage Stage = static_cast<colony::StarshipStage>(Ship.stage);
+	const colony::StarshipRules& Rules = Colony.starship().rules();
+	const colony::AircraftView* Craft = nullptr;
+	for (const colony::AircraftView& View : Bridge.GetCurrentSnapshot().aircraft)
+	{
+		Craft = UStarshipSubsystem::IsStarship(Bridge, View) ? &View : Craft;
+	}
+	Stats.SectionRows = 0;
+	ImGui::SeparatorText("Starship");
+	if (Stage == colony::StarshipStage::Building)
+	{
+		for (const colony::StarshipView::Section& Section : Ship.sections)
+		{
+			SpTextColored(Section.done >= Section.units ? SpGood : (Section.done > 0 ? SpWarm : SpGrey), SpCapital(Section.label));
+			ImGui::SameLine(280.0f * Scale * ColonyHud::TextGrow());
+			SpText(FString::Printf(TEXT("%d of %d"), Section.done, Section.units));
+			++Stats.SectionRows;
+		}
+		SpTextWrapped(SpGrey, TEXT("Each part is a bill at the dock crane. A finished section draws raiders."));
+		return;
+	}
+	if (Stage == colony::StarshipStage::Jumped)
+	{
+		SpText(FString::Printf(TEXT("Gone to another star with %d aboard."), Ship.escaped));
+		return;
+	}
+	if (Craft)
+	{
+		SpText(FString::Printf(TEXT("Hull %.0f%%"), Craft->health * 100.0f));
+	}
+	SpText(FString::Printf(TEXT("Fuel %.0f of %.0f"), Ship.fuel, Ship.fuelMax));
+	DrawParts(Colony, Ship);
+	DrawRamp(Bridge, Craft);
+	if (Stage == colony::StarshipStage::Cold)
+	{
+		SpTextWrapped(SpWarm, FString::Printf(TEXT("Its reactor is cold. Warming it up takes %.0f days, and raiders will come the whole time."), Rules.warmUpDays));
+		if (ImGui::Button("Start the reactor##Starship"))
+		{
+			OrderStarship("StartReactor");
+		}
+		return;
+	}
+	if (Stage == colony::StarshipStage::WarmingUp)
+	{
+		const double Total = Rules.warmUpDays * colony::kSecondsPerDay;
+		SpText(FString::Printf(TEXT("The reactor is warming up: %s to go."), *SpSpan(Ship.warmUpLeft)));
+		ImGui::ProgressBar(Total > 0.0 ? FMath::Clamp(static_cast<float>(1.0 - Ship.warmUpLeft / Total), 0.0f, 1.0f) : 1.0f, ImVec2(-1.0f, 0.0f));
+		SpTextColored(SpWarm, FString::Printf(TEXT("Raids so far: %d. Hold the dock."), Ship.waves));
+	}
+	bool bHold = Ship.holdFire;
+	if (ImGui::Checkbox("Its guns hold their fire", &bHold))
+	{
+		OrderStarship(bHold ? "HoldFire" : "FireAtWill");
+	}
+	if (Stage != colony::StarshipStage::Ready)
+	{
+		return;
+	}
+	if (Ship.orbit)
+	{
+		SpTextColored(SpGood, TEXT("In orbit."));
+		if (ImGui::Button("Land at home"))
+		{
+			OrderStarship("Land");
+		}
+		ImGui::SameLine();
+		if (ImGui::Button(bAskJump ? "Yes, leave this world" : "Leave for another star"))
+		{
+			if (bAskJump)
+			{
+				OrderStarship("Jump");
+			}
+			bAskJump = !bAskJump;
+		}
+		if (bAskJump)
+		{
+			SpTextWrapped(SpWarm, TEXT("Everyone aboard leaves for good. Those on the ground stay, and the colony goes on without them."));
+		}
+		return;
+	}
+	if (!Ship.problem.empty())
+	{
+		SpTextWrapped(SpBad, SpCapital(Ship.problem) + TEXT("."));
+	}
+	else if (!Craft || Craft->rider == colony::kNoEntity)
+	{
+		SpTextWrapped(SpGrey, TEXT("Ready. Get in at the ramp to fly it."));
+	}
+	else
+	{
+		const bool bUp = Craft->phase == static_cast<uint8>(colony::AircraftPhase::Flying) && Ship.fuel >= Rules.fuelOrbit;
+		ImGui::BeginDisabled(!bUp);
+		if (ImGui::Button("Up to orbit"))
+		{
+			OrderStarship("ToOrbit");
+		}
+		ImGui::EndDisabled();
+		SpTextColored(SpGrey, FString::Printf(TEXT("Takes %.0f fuel, from the air. The world map flies it to another place."), Rules.fuelOrbit));
+	}
+}
+
+void UShipPanelSubsystem::DrawParts(const colony::Sim& Colony, const colony::StarshipView& Ship)
+{
+	Stats.PartRows = 0;
+	const colony::ShipBattery& Battery = Colony.starship().battery();
+	for (int32 Index = 0; Index < static_cast<int32>(FMath::Min(Ship.parts.size(), Battery.partCount())); ++Index)
+	{
+		const float Whole = Ship.parts[Index];
+		if (Whole >= 1.0f)
+		{
+			continue;
+		}
+		const colony::ShipHullPart& Part = Battery.part(Index);
+		const TCHAR* const Side = Part.at.x > 0.5 ? TEXT("left") : Part.at.x < -0.5 ? TEXT("right") : TEXT("middle");
+		const TCHAR* const What = Part.gun ? TEXT("Gun") : Part.piece == "SS_Engine" ? TEXT("Engine") : TEXT("Sensor mast");
+		SpTextColored(Whole <= 0.0f ? SpBad : SpWarm, Whole <= 0.0f ? FString::Printf(TEXT("%s, %s: shot off"), What, Side)
+			: FString::Printf(TEXT("%s, %s: %.0f%%"), What, Side, Whole * 100.0f));
+		++Stats.PartRows;
+	}
+	if (Stats.PartRows > 0)
+	{
+		SpTextWrapped(SpGrey, TEXT("Mending it is a bill at the dock crane."));
+	}
+}
+
+void UShipPanelSubsystem::DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft)
+{
+	const UProtagonistSubsystem* const Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const colony::Entity Who = Me && Me->IsDirectMode() ? Me->GetControlled() : colony::kNoEntity;
+	if (Who == colony::kNoEntity || !Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::ShipDeck* const Deck = Bridge.GetSim()->shipDeck();
+	const bool bInside = Deck && Deck->rules == colony::kStarshipDeck;
+	if (!bInside && (!Craft || Craft->phase != static_cast<uint8>(colony::AircraftPhase::Parked)))
+	{
+		return;
+	}
+	if (ImGui::Button(bInside ? "Down the ramp and out" : "Go aboard and look round"))
+	{
+		colony::StarshipCommand Command;
+		Command.action = bInside ? "Leave" : "Board";
+		Command.pawn = Who;
+		Submit(std::move(Command));
+	}
+	if (ImGui::Button("Load what lies at the ramp"))
+	{
+		OrderStarship("LoadStores");
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Unload the hold"))
+	{
+		OrderStarship("UnloadStores");
+	}
+}
+
+void UShipPanelSubsystem::DrawPilot(USimSubsystem& Bridge)
+{
+	const UProtagonistSubsystem* Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const UStarshipSubsystem* Starship = GetWorld()->GetSubsystem<UStarshipSubsystem>();
+	FVector Middle;
+	if (!Me || !Me->IsDirectMode() || !Starship || !Starship->GetPilotView(Me->GetControlled(), Middle))
+	{
+		return;
+	}
+	const colony::StarshipView& Ship = Bridge.GetCurrentSnapshot().starship;
+	const colony::AircraftView* Craft = nullptr;
+	for (const colony::AircraftView& View : Bridge.GetCurrentSnapshot().aircraft)
+	{
+		Craft = View.rider == Me->GetControlled() ? &View : Craft;
+	}
+	const ImGui::FScopedContext ScopedContext;
+	if (!ScopedContext || !Craft)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
+	ColonyHud::ApplyFrameStyle(Scale);
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.965f), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+	if (ImGui::Begin("##StarshipPilot", nullptr, SpFlags() | ImGuiWindowFlags_NoInputs))
+	{
+		++Stats.PilotFrames;
+		SpTextColored(Craft->health < 0.25f ? SpBad : SpGood, FString::Printf(TEXT("Hull %.0f%%"), Craft->health * 100.0f));
+		ImGui::SameLine();
+		SpTextColored(Ship.fuel < Ship.fuelMax * 0.1f ? SpBad : SpGood, FString::Printf(TEXT("  Fuel %.0f"), Ship.fuel));
+		ImGui::SameLine();
+		SpText(FString::Printf(TEXT("  %.0f m up   %.0f km/h"), Craft->z - Craft->ground, FMath::Sqrt(Craft->vx * Craft->vx + Craft->vy * Craft->vy) * 3.6f));
+		if (!Ship.problem.empty() && Craft->phase == static_cast<uint8>(colony::AircraftPhase::Parked))
+		{
+			SpTextColored(SpBad, SpCapital(Ship.problem) + TEXT("."));
+		}
+		else
+		{
+			SpTextColored(SpGrey, FString::Printf(TEXT("Hold %s: up to orbit"), *Rim3DKeys::GetKeyLabel(ERim3DAction::ToOrbit)));
+		}
+		if (Starship->GetOrbitHeld() > 0.0f)
+		{
+			ImGui::ProgressBar(Starship->GetOrbitHeld(), ImVec2(-1.0f, 0.0f), "");
 		}
 	}
 	ImGui::End();

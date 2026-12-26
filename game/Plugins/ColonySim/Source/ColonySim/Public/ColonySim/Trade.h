@@ -20,6 +20,7 @@ class FighterSystem;
 class HealthSystem;
 class JobSystem;
 class LandingSystem;
+class PrisonerSystem;
 class Map;
 class RaidSystem;
 class Rng;
@@ -59,7 +60,13 @@ COLONY_API bool visitKindFromName(const std::string& name, VisitKind& out);
 COLONY_API const char* visitPhaseName(VisitPhase phase);
 
 // What a visiting pawn is.
-enum class VisitorRole : uint8_t { Visitor, Trader, Guard };
+enum class VisitorRole : uint8_t {
+    Visitor,
+    Trader,
+    Guard,
+    Slave,  // a person for sale (docs/design/slave-market.md): stands where the trader keeps it
+    Arena,  // a fighter of the city's pit (docs/design/arena.md): the arena says where it goes and whom it hits
+};
 
 // On every pawn of a visit. These pawns keep their faction but are nobody's enemy: fighters, turrets, the alarm and
 // wardens leave them alone. They walk as fighters in the Flee mode (so they never shoot), and the trade system gives their
@@ -189,6 +196,30 @@ struct COLONY_API TradeRules {
     static TradeRules read(const DefDatabase& defs);
 };
 
+// What a person is worth and how the slave market is run (SlaveMarketRules in data/defs/Rules, docs/design/slave-market.md).
+struct COLONY_API SlaveMarketRules {
+    bool present = false;
+    // RimWorld's market value of a person (wiki): the race's base value times these.
+    float healthFactorAtZero = 0.2f;   // health takes off up to 80%
+    float lostCapacityFactor = 0.6f;   // a capacity that is gone
+    float weakCapacityFactor = 0.5f;   // ...or nearly gone, up to 1 at full strength
+    std::vector<std::pair<float, float>> skillFactor{{0.0f, 0.2f}, {5.5f, 1.0f}, {20.0f, 3.0f}};  // by the average skill level
+    float beautyPerPoint = 0.2f;
+    float lowestFactor = 0.1f;
+    std::string slaveKind = "MarketSlave";     // PawnKinds: who is for sale
+    std::string marketTrader = "SlaveMarket";  // TraderKinds: the market's dealer
+    int broughtMin = 1;  // people a caravan or a base whose trader sells them has with it (ours)
+    int broughtMax = 3;
+    static SlaveMarketRules read(const DefDatabase& defs);
+};
+
+// Where a slave market's people stand (CityGround.h).
+struct SlaveMarketSpots {
+    CellPos dealer;
+    std::vector<CellPos> guards;
+    std::vector<CellPos> stalls;
+};
+
 class COLONY_API TradeSystem {
 public:
     TradeSystem(Things& things, Map& map, CombatSystem& combat, FighterSystem& fighters, HealthSystem& health, JobSystem& jobs, RaidSystem& raids,
@@ -247,6 +278,10 @@ public:
                     std::string& error);
     const Visit* find(uint32_t id) const;
     const TradeState& state() const { return state_; }
+    // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
+    // them again when it is made. Empty: a settlement's people walk about at random.
+    static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
+    void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
@@ -298,6 +333,36 @@ public:
     bool trade(uint32_t visit, Entity negotiator, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell,
                std::string& error);
 
+    // ---- The arena (docs/design/arena.md) ----
+    // The pit's fighters come to live there, one of each of `kinds` (PawnKinds) at `cells`, as a visit of the city's own faction that
+    // ends only when they are all gone. False, with the reason (empty: shut because that faction is the colony's enemy).
+    bool startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id, std::vector<Entity>& made,
+                    std::string& error);
+    // A new fighter of `kind` for one who died; kNoEntity with the reason when there can't be one.
+    Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error);
+
+    // ---- People (docs/design/slave-market.md) ----
+    const SlaveMarketRules& marketRules() const { return marketRules_; }
+    void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // Whether this visit's trader buys people from the colony (`colonySells`) or sells them. Never a ship.
+    bool dealsInPeople(const Visit& visit, bool colonySells) const;
+    // The people of the visit that are for sale, in id order.
+    std::vector<Entity> peopleForSale(const Visit& visit) const;
+    // RimWorld's market value of a person: health, capacities, skills, traits, beauty, plus its implants.
+    float personValue(Entity pawn) const;
+    // What the colony pays for it or gets for it, in whole silver.
+    int personPrice(Entity pawn, bool colonyBuys, const Visit& visit, Entity negotiator) const;
+    // Buys `pawn` from the trader (it becomes the colony's slave) or sells it one of the colony's prisoners or slaves. Paid in
+    // silver, as goods are. All or nothing.
+    bool tradePerson(uint32_t visit, Entity negotiator, Entity pawn, bool buy, std::string& error);
+    // Where the city's slave market keeps its people. Not saved: the Sim gives it again when it is made.
+    void setMarketSpots(SlaveMarketSpots spots) { market_ = std::move(spots); }
+    // Its dealer, guards and the people for sale: a visit of its own beside the town's, whose people stand where they are put.
+    // With a hostile faction the market is shut and `id` is 0.
+    bool startSlaveMarket(const std::string& faction, uint32_t& id, std::string& error);
+    // The market's visit on this map, 0 for none.
+    uint32_t marketVisit() const;
+
     // Visitors move about, groups leave when their time is up, pawns that reach the edge are gone, goodwill drifts. Runs once a step.
     // `events` are this step's: a released prisoner pleases its faction, a visitor's death angers it.
     void step(const std::vector<Event>& events);
@@ -323,6 +388,12 @@ private:
     };
 
     int64_t now() const;
+    // A stall of the market nobody stands in.
+    bool freeStall(const Visit& visit, CellPos& out) const;
+    // New people for the free stalls.
+    bool fillStalls(Visit& visit, std::string& error);
+    // The people a trader who sells them brings along.
+    void bringPeople(const std::string& traderKind, std::vector<std::pair<std::string, VisitorRole>>& bring);
     // After goodwill fell: a faction that is hostile now sends its visits away.
     void sendAwayIfHostile(const std::string& faction);
     float startGoodwill(const std::string& faction) const;
@@ -376,7 +447,11 @@ private:
     const GameTime& time_;
     Rng& rng_;
     uint64_t seed_;
+    std::vector<CellPos> crowdPlaces_;
     TradeRules rules_;
+    SlaveMarketRules marketRules_;
+    SlaveMarketSpots market_;
+    PrisonerSystem* prisoners_ = nullptr;
     TradeState state_;
     const TalentSystem* talents_ = nullptr;
     LandingSystem* landing_ = nullptr;

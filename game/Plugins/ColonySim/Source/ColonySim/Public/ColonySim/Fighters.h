@@ -32,6 +32,7 @@ class JobSystem;
 class Lights;
 class Map;
 class MeleeSystem;
+class RidingSystem;
 class StateHasher;
 class Things;
 class Weather;
@@ -353,6 +354,8 @@ public:
     FactionId avoidFor(Entity pawn) const;
     // Fog and the rest shorten how far a fighter under the open sky spots enemies (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
+    // Riding (docs/design/riding.md, FighterRiding.cpp): fighters on a mount or in a vehicle fight from it.
+    void setRiding(RidingSystem* riding) { riding_ = riding; }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -429,13 +432,19 @@ public:
     // Runs after the job system and before movement.
     void step();
 
+    // Springs at `target` if the pawn's def has `pounce`, the target is in its range on a clear straight line, and the last
+    // pounce was long enough ago. Fighters do it by themselves; an animal's chase asks (docs/design/animal-fights.md).
+    bool spring(Entity pawn, Entity target);
     // The pounces under way (struct Pounce): each springer moves along its line. Runs after movement.
     void pounceStep();
     // The suicide machines (struct Suicide): an armed one goes off when its fuse runs out, and one killed (a PawnDied in
     // `events` from `from` on, including deaths its own blast causes) goes off where it fell. Runs after pounceStep.
     void suicideStep(const std::vector<Event>& events, size_t from);
     // True while the pawn is in the air of a pounce.
+    // Or in one of its own moves (MechMoves.h): either way its plan and its ordinary blows wait.
     bool pouncing(Entity pawn) const;
+    // Drops its walk where it stands (a machine beginning a move).
+    void holdStill(Entity pawn);
 
     // Call before a thing is destroyed: drops its path request.
     void forget(Entity thing);
@@ -532,10 +541,19 @@ private:
     // stood while the next was found). True if it is running it down.
     bool runDown(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
+    void landPounce(Entity pawn, Entity target);
     bool startSuicide(Entity pawn, const Fighter& f);
     void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
+    // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
+    bool rideStep(Entity pawn, Fighter& f);
+    void ridePlan(Entity pawn, Fighter& f);
+    bool rideTo(Entity pawn, Fighter& f, CellPos goal, float near);  // by the pathfinder, straight if it can
+    void rideRoute(Entity pawn, Fighter& f);                         // the route asked for, once it is found
+    void rideCircle(Entity pawn, Fighter& f, float tx, float ty, float range);
+    bool rideAway(Entity pawn, Fighter& f);
+    void rideShoot(Entity pawn, Fighter& f);
     // Rescue mode (FighterRescue.cpp): lifts the patient once in reach, keeps it with the fighter, lays it down at
     // the end. `endRescue` lays it where the fighter stands (if lifted) and sends the fighter back to Fight.
     void rescueStep(Entity pawn, Fighter& f);
@@ -612,6 +630,7 @@ private:
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
+    RidingSystem* riding_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;
     std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild

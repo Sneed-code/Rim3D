@@ -9,14 +9,17 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <unordered_set>
 #include <vector>
 
 namespace colony {
 
+struct TerrainRules;
 class Cover;
 class Flood;
 class OuterLand;
@@ -68,6 +71,16 @@ inline float levelDistSq(float dx, float dy, int levels) {
     return dx * dx + dy * dy + up * up;
 }
 
+// The rivers a map takes from the world map (docs/design/mapgen.md "Rivers from the world"): how big (RiverSize as a
+// number, 0 none) over each of its eight sides (World::kNeighbourDx/Dy order; y 0 is the north side), where along the
+// side each crosses (0..1), and the side the water leaves by (-1: no river).
+struct MapWorldRiver {
+    bool on = false;  // the map has these rivers and no others; off: rivers from the map's own seed
+    std::array<uint8_t, 8> size{};
+    std::array<float, 8> cross{};
+    int out = -1;
+};
+
 struct MapSettings {
     int width = 512;   // cells, 1 m each
     int height = 512;  // cells, 1 m each
@@ -83,6 +96,15 @@ struct MapSettings {
     // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
+    const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
+    // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
+    // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
+    // Coral reefs and their lagoon only where the sea is warm (the tile's yearly mean); a cool coast gets a narrow
+    // wading shelf, then the slope down to the sea.
+    bool coastReefs = true;
+    MapWorldRiver worldRiver{};
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -103,6 +125,43 @@ struct Waterfall {
     float poolX = 0.0f, poolY = 0.0f, poolRadiusM = 0.0f;
     std::vector<std::array<float, 3>> path;  // the stream over the rock, source to lip (x, y, z in metres)
 };
+
+// A sea coast along one side of the map (docs/design/coast-farms.md): dunes, beach or rocky shore, a shallow lagoon,
+// a reef crest broken by passes, then the reef's fore slope down to deep sea. Plain numbers from TerrainRules "coast"
+// and the world tile, and analytic, so the land past the edge (MapGenField) goes on with the same shore.
+enum class CoastZone : uint8_t { Inland, Back, Dune, Beach, Wrack, Lagoon, ReefCrest, ForeReef, Deep };
+
+struct COLONY_API MapCoast {
+    bool on = false;
+    uint64_t seed = 0;
+    float dirX = 0.0f, dirY = 0.0f;  // unit vector from the map's middle toward the sea
+    float midX = 0.0f, midY = 0.0f;
+    float shoreAt = 0.0f;  // metres from the middle, along dir, to the mean shoreline
+    float waterTable = 0.0f;
+    // Shape, metres (TerrainRules "coast").
+    float bayM = 0.0f, baySpanM = 1.0f, coveM = 0.0f, coveSpanM = 1.0f;
+    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, foreshoreGrade = 0.06f, backM = 1.0f, backGrade = 0.0f;
+    float duneM = 0.0f, duneWidthM = 1.0f, duneSpanM = 1.0f;
+    float wrackM = 0.0f;
+    float lagoonMinM = 0.0f, lagoonMaxM = 0.0f, lagoonDepthMinM = 0.0f, lagoonDepthMaxM = 0.0f;
+    float reefMinM = 0.0f, reefMaxM = 0.0f, reefDepthM = 0.0f, reefPassSpanM = 1.0f, reefPassShare = 0.0f;
+    float foreGrade = 0.0f, seaDepthM = 0.0f, rockyShare = 0.0f, rockySpanM = 1.0f, widthSpanM = 1.0f;
+
+    struct Here {
+        float s = 0.0f;  // metres seaward of the shoreline (negative inland)
+        float beachW = 0.0f, lagoonW = 0.0f, reefW = 0.0f, lagoonDepth = 0.0f, dune = 0.0f;
+        bool reef = false;   // a reef crest here (false in a pass)
+        bool rocky = false;  // a rocky stretch of shore: narrow beach, rocks
+        float reefAmt = 0.0f, rockyAmt = 0.0f;  // 0..1, fading in and out along the shore
+        CoastZone zone = CoastZone::Inland;
+    };
+    Here at(float x, float y) const;
+    // The ground at a point with the coast laid on, given the land's own ground there.
+    float ground(const Here& h, float land) const;
+};
+// A map's coast from the rules' shape, the way to the sea (degrees, NaN for none) and the share of the map under sea.
+COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed,
+                                 bool reefs = true, float coolShelfShare = 0.3f);
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
@@ -140,6 +199,7 @@ private:
     float mtnAngle_ = 0.0f;
     float width_ = 0.0f;
     float height_ = 0.0f;
+    MapCoast coast_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -151,6 +211,21 @@ private:
 //
 // The map owns its regions and tells them when a cell's passage changes. It can't be copied or
 // moved, because its regions point back at it.
+// Where it burns on the ground, for finding a way round (fire.md "Going round a fire"). Kept by Fire, cell by cell.
+struct FireLayer {
+    static constexpr uint8_t kAlight = 0x80;
+    // RimWorld's path cost of a cell with a fire and of one beside a fire (each), 1000 and 150 ticks, over the 13 of a step.
+    static constexpr float kAlightCost = 1000.0f / 13.0f;
+    static constexpr float kBesideCost = 150.0f / 13.0f;
+    std::vector<uint8_t> cells;  // by cell index: kAlight, plus how many of its neighbours are alight
+    size_t alight = 0;
+    uint64_t changes = 0;
+    float cost(size_t index) const {
+        const uint8_t c = cells[index];
+        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
+    }
+};
+
 class COLONY_API Map {
 public:
     explicit Map(const MapSettings& settings);
@@ -165,6 +240,13 @@ public:
     // Side of an upper-level storage chunk, in cells; the same as a region block.
     static constexpr int kUpperChunk = 16;
 
+    uint64_t seed() const { return seed_; }
+    uint8_t runoff(CellPos c) const {
+        return runoff_.empty() || !onGround(c) ? 0 : runoff_[static_cast<size_t>(index(c))];
+    }
+    // One timestamp per 16 m ground block. Independent readers can catch up without consuming events.
+    uint64_t terrainRevision() const { return terrainRevision_; }
+    const std::vector<uint64_t>& terrainBlocks() const { return terrainBlocks_; }
     int width() const { return width_; }
     int height() const { return height_; }
     int levels() const { return kLevels; }
@@ -215,6 +297,9 @@ public:
     // A trunk stands at plantSpot(cell) with its radius in metres (0 clears the cell; kept to the centimetre).
     // True if the stored radius changed.
     bool setTrunk(CellPos c, float radius);
+    // A solid that is not a plant (a wreck, a cave column) standing where plants put trunks: the cell's trunk is never
+    // thinner than this. Set once when the map is made (Procgen::placeSolids).
+    void setStandingSolid(CellPos c, float radius);
     bool hasTrunk(CellPos c) const {
         return c.level == 0 && !trunk_.empty() && inBounds(c) && trunk_[static_cast<size_t>(index(c))] != 0;
     }
@@ -230,6 +315,10 @@ public:
     // Raw trunk layer of the ground (radius in cm, 0 none) for the pathfinder's inner loop; null while there are none.
     const uint8_t* groundTrunks() const { return trunk_.empty() ? nullptr : trunk_.data(); }
     size_t trunkCount() const { return trunkCount_; }
+    // The fires' layer, null while nothing is alight; and a number that goes up with every fire that starts or goes out.
+    void setFireLayer(const FireLayer* layer) { fireLayer_ = layer; }
+    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight > 0 ? fireLayer_ : nullptr; }
+    uint64_t fireChanges() const { return fireLayer_ != nullptr ? fireLayer_->changes : 0; }
     // Steps out of a ground cell too tight between trunks for a walker (Movement.h refreshTrunkSteps): bit d for the step
     // to the neighbour (kStepDx[d], kStepDy[d]). Null while there are none. The pathfinder makes them dear.
     static constexpr int kStepDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -376,8 +465,8 @@ public:
     // it again the same way after a load.
     void setGeyser(CellPos c, bool present);
     // Moving water (ground level): water cells of a river. A watermill is built on these and nowhere
-    // else, and a moisture pump leaves them alone. Like geysers, map generation (S8) places them and
-    // they are not saved.
+    // else, and a moisture pump leaves them alone. The world's river (carveWorldRiver) marks its cells; the older
+    // rivers (carveRivers) never did, so that a pump's work in an old save stays as it was. Not saved, like geysers.
     void setFlowing(CellPos c, bool present);
     bool flowing(CellPos c) const {
         return c.level == 0 && inBounds(c) && !flowing_.empty() && flowing_[static_cast<size_t>(index(c))] != 0 &&
@@ -523,6 +612,8 @@ public:
     // The generator's country, to sample past the edge (MapGenField). Invalid for maps under 192 m (the old generator).
     // Works out this map's hill, lake and rock thresholds again from the seed: a pass over the map (tens of ms).
     MapGenField genField() const;
+    // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
+    const MapCoast& coast() const { return coast_; }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -606,10 +697,18 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
-    void generate();
-    void generateFlatLand();
+    void generate(const TerrainRules* rules, const MapWorldRiver& river);
+    std::vector<float> generateFlatLand();
+    void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
+    void noteTerrain(CellPos c);
+    std::vector<uint8_t> runoff_;
+    std::map<int, uint8_t> standing_;  // cells with a standing solid, its radius in centimetres
+    std::vector<uint64_t> terrainBlocks_;
+    uint64_t terrainRevision_ = 0;
     void carveRivers();
+    void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();
+    void shapeCoast();
     void raiseMountains();
     void addWaterfalls();
 
@@ -682,6 +781,8 @@ private:
     std::vector<float> mountainDepth_;  // generation only (emptied after): 0..1 how far into a range, -1 off them
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
+    MapCoast coast_;
+    const FireLayer* fireLayer_ = nullptr;
 };
 
 }  // namespace colony

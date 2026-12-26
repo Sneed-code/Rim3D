@@ -12,7 +12,7 @@
 class ASimAnimalActor;
 class UAnimSequence;
 class USkeletalMesh;
-namespace colony { class Sim; }
+namespace colony { class Sim; struct ThingView; }
 
 /** How far an animal is from the camera decides how often it animates (as pawns do, docs/design/pawns.md). */
 enum class ESimAnimalDetail : uint8
@@ -92,6 +92,33 @@ struct FSimAnimalModel
 	/** How far the walk and gallop clips go per second at scale 1, in cm (`walkCm`, `gallopCm`). */
 	float WalkClipSpeed = 140.0f;
 	float GallopClipSpeed = 450.0f;
+	/** How its rider sits (`rider` in the art table's imports, docs/design/riding.md), in metres at the model's own size, x
+	 *  ahead, y right, z up from between its feet: the seat, a foot and a hand on the right side (the left mirrored), and
+	 *  the bone of its back the seat moves with. Unset: a seat at the def's `riding.seatHeight` that doesn't bob. */
+	bool bRideSeat = false;
+	/** Its head and lower jaw (`mouth` in the art table), for one that takes people in its jaws (docs/design/thrown-bodies.md
+	 *  "The grab"): the held body lies across them as they are drawn, and they open to its size. */
+	FName MouthHead;
+	FName MouthJaw;
+	/** How that head is turned in the model's rest pose, in degrees: to the right (`turn`) and up (`tip`). */
+	float MouthTurnDeg = 0.0f;
+	float MouthTipDeg = 0.0f;
+	/** Where the gap between its lips is (`lips`), in metres at the model's own size: how far to each side of the middle, and
+	 *  how far over the hinge of the jaw, by the head's own up. Zero: unknown. */
+	FVector2D MouthLipsM = FVector2D::ZeroVector;
+	FName RideBone;
+	FVector RideSeatM = FVector::ZeroVector;
+	FVector RideFootM = FVector::ZeroVector;
+	FVector RideHandM = FVector::ZeroVector;
+	/** Its saddle and harness (`tack` in the art table, tools/animals/tack.py), drawn on the body's pose: near, middling and
+	 *  far off, and the reins in the rider's hands or lying on the neck. Null for one without. */
+	TObjectPtr<USkeletalMesh> Tack[3];
+	TObjectPtr<USkeletalMesh> ReinsHeld;
+	TObjectPtr<USkeletalMesh> ReinsRest;
+	/** Speeds (cm/s) it breaks into a trot (a `Trot` clip, `trotFrom`, `trotCm`) and a gallop (`gallopFrom`). */
+	float TrotFrom = 0.0f;
+	float TrotClipSpeed = 300.0f;
+	float GallopFrom = 280.0f;
 	/** False when the model has no death clip: a dead one lies still on its side. */
 	bool bHasDeath = true;
 	/** A war machine's procedural rig (`rig` in the art table's imports; MachineRig.h), unset for the rest. */
@@ -110,6 +137,11 @@ struct FSimAnimalArt
 	FName Model;
 	float Scale = 1.0f;
 	bool bStandIn = false;
+	/** `femaleModel` and `femaleScale`: what its grown females are drawn with, none for the same as the males. */
+	FName FemaleModel;
+	float FemaleScale = 1.0f;
+	/** `variants`: more models of the same animal (other coats), one picked for each animal; Model is among the choices. */
+	TArray<FName> Variants;
 };
 
 /** Animals at each detail level this frame (USimAnimalSubsystem). */
@@ -147,6 +179,9 @@ public:
 
 	/** The model a def is drawn with, or null (the log says why once). Loads it on first use. */
 	const FSimAnimalModel* GetModelFor(FName DefName, FSimAnimalArt& OutArt);
+	/** The same for one animal: its sex and its own variant (docs/design/animal-ways.md "Looks"); its kind's model when
+	 *  that one isn't imported. */
+	const FSimAnimalModel* GetModelForAnimal(FName DefName, const colony::ThingView& View, FSimAnimalArt& OutArt);
 	/** True for a pawn that is no animal but has its own model in the art table's `defs` (the remnant war machines,
 	 *  docs/design/codex-models.md): this subsystem draws it, not USimPawnSubsystem. Loads the model on first use. */
 	bool DrawsMachine(FName DefName);
@@ -158,7 +193,11 @@ protected:
 
 private:
 	void LoadArtTable();
+	/** The model of that name, loaded on first use; null if it isn't imported (the log says so once). */
+	const FSimAnimalModel* LoadModel(FName ModelName);
 	void AssignDetail(const FVector& CameraLocation);
+	/** Its saddle, bridle and reins, and (for a model without `rider`) where the saddle says its rider sits. */
+	void LoadTack(const FString& Name, FSimAnimalModel& Model);
 
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimAnimalActor>> Animals;
@@ -171,6 +210,10 @@ private:
 	TSet<FName> FitFromPose;
 	/** Imports with `"recentre": true`. */
 	TSet<FName> Recentred;
+	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
+	TMap<FName, FSimAnimalModel> ImportRides;
+	/** Models with `tack`. */
+	TSet<FName> ImportTacks;
 	/** `sizeFix` by model. */
 	TMap<FName, float> SizeFixes;
 	/** Models already in Unreal's format (Fab packs): `assets` (mesh and clip object paths by role) and `parts`. */

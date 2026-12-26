@@ -263,10 +263,10 @@ TEST_CASE("outland: the player's colonist walks across the edge, and a save with
     // Find a walkable west edge cell with open land beyond it.
     const Map& map = sim.map();
     CellPos start{-1, -1, 0};
-    for (int y = map.height() / 2; y < map.height() - 5 && start.x < 0; ++y) {
+    for (int y = 5; y < map.height() - 5 && start.x < 0; ++y) {
         bool clear = map.walkable(CellPos{0, y, 0}) && map.walkable(CellPos{1, y, 0});
         for (int x = -12; x < 0 && clear; ++x) {
-            clear = map.outsideOpen(x, y) && map.outsideOpen(x, y - 1) && map.outsideOpen(x, y + 1);
+            clear = map.outsideOpen(x, y);  // the row it walks out along
         }
         if (clear) {
             start = CellPos{1, y, 0};

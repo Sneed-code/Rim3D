@@ -1,0 +1,2391 @@
+[
+ {
+  "defName": "CaveRules",
+  "source": "RimWorld GenStep_Caves baseline + tropical karst, rock-kit wall dressing & mines (CV Pass 2)",
+  "rimworldBaseline": {
+   "about": "Exact RimWorld GenStep_Caves & RoomRules constants. All distances in metres (1 cell = 1 m).",
+   "minRockClusterCells": 300,
+   "tunnelsPerRockCells": 3000.0,
+   "maxTunnelsPerCluster": 3,
+   "maxTotalTunnels": 6,
+   "maxBranchesPerTunnel": 3,
+   "maxBranchDepth": 3,
+   "branchChancePerStep": 0.1,
+   "minDistBeforeBranchM": 6.0,
+   "initialWidthMinM": 2.6,
+   "initialWidthMaxM": 4.0,
+   "branchWidthFactor": 0.78,
+   "minTunnelWidthM": 1.4,
+   "maxTunnelWidthM": 4.0,
+   "widthDecayPerStepM": 0.025,
+   "widthNoiseAmpM": 0.45,
+   "widthNoiseSpanM": 14.0,
+   "directionChangeSpeedRad": 0.08,
+   "directionNoiseSpanM": 22.0,
+   "stepLengthM": 1.0,
+   "maxTunnelSteps": 75,
+   "minTunnelSeparationM": 6.0,
+   "chamberChance": 0.35,
+   "chamberRadiusMinM": 3.0,
+   "chamberRadiusMaxM": 4.8,
+   "chamberMinDistFromEntranceM": 10.0,
+   "roofSupportRadiusM": 6.9,
+   "safeSpanMaxRadiusM": 5.2,
+   "ceilingHeightM": 4.0,
+   "riverBufferM": 4.0,
+   "waterfallBufferM": 10.0,
+   "mapEdgeMarginM": 4,
+   "naturalMinCliffHeightM": 5.5,
+   "entranceMaxGroundStepM": 2.2
+  },
+  "wallDressing": {
+   "about": "Rock-kit wall lining (assets/rock_kit.json) and organic wall noise rules that break voxel staircase tunnel walls.",
+   "wallNoiseSpanM": 5.5,
+   "wallNoiseJitterM": 0.24,
+   "wallYawJitterDeg": 11.0,
+   "wallLeanMaxDeg": 5.0,
+   "wallScaleMin": 0.88,
+   "wallScaleMax": 1.18,
+   "naturalWallCoverage": 0.94,
+   "mineWallCoverage": 0.6,
+   "cornerCoverage": 0.95,
+   "footChance": 0.58,
+   "lipChance": 0.78,
+   "wallFaces": [
+    "Cliff_Face_4m_A",
+    "Cliff_Face_4m_B",
+    "Cliff_Face_4m_C"
+   ],
+   "lowFaces": [
+    "Cliff_Face_1m_A",
+    "Cliff_Face_1m_B"
+   ],
+   "cornerOuter": "Cliff_Corner_Outer",
+   "cornerInner": "Cliff_Corner_Inner",
+   "footPieces": [
+    "Cliff_Foot_A",
+    "Cliff_Foot_B"
+   ],
+   "lipPieces": [
+    "Cliff_Lip_A",
+    "Cliff_Lip_B"
+   ]
+  },
+  "karst": {
+   "about": "Tropical karst features: sinkholes/cenotes with water, river caves, sea caves, collapsed entrances, skylights.",
+   "cenote": {
+    "maxCount": 2,
+    "minRockMarginM": 4.0,
+    "radiusMinM": 4.5,
+    "radiusMaxM": 7.5,
+    "shallowRimWidthM": 1.6,
+    "walkRimWidthM": 1.8,
+    "poolDepthBelowTableM": 2.2,
+    "connectTunnelChance": 0.85,
+    "floraDensity": 0.55
+   },
+   "riverCave": {
+    "maxCount": 2,
+    "minRockDepthM": 10.0,
+    "widthMinM": 2.4,
+    "widthMaxM": 3.6,
+    "lengthMinM": 16.0,
+    "lengthMaxM": 34.0,
+    "waterDepthM": 0.45,
+    "bankWidthM": 1.0,
+    "waterfallExclusionM": 14.0
+   },
+   "seaCave": {
+    "maxCount": 2,
+    "minCliffHeightM": 8.0,
+    "widthMinM": 3.0,
+    "widthMaxM": 5.2,
+    "depthMinM": 9.0,
+    "depthMaxM": 18.0,
+    "tidalWaterShare": 0.65
+   },
+   "collapsedEntrance": {
+    "chance": 0.3,
+    "rubbleCountMin": 3,
+    "rubbleCountMax": 6,
+    "keepPassableGapM": 1.5
+   },
+   "skylight": {
+    "maxCount": 4,
+    "maxRockHeightM": 14.0,
+    "minDistFromEntranceM": 7.0,
+    "minSeparationM": 12.0,
+    "radiusMinM": 1.4,
+    "radiusMaxM": 2.4,
+    "floraCountMin": 4,
+    "floraCountMax": 9,
+    "sunShaftRadiusM": 2.8,
+    "sunShaftIntensity": 3.4
+   }
+  },
+  "mines": {
+   "about": "Abandoned and working mines cut into cliffs, plus stepped open-cast quarry pits.",
+   "adit": {
+    "maxCount": 2,
+    "workingChance": 0.35,
+    "driftWidthM": 3.0,
+    "driftHeightM": 4.0,
+    "lengthMinM": 18.0,
+    "lengthMaxM": 42.0,
+    "crossCutChance": 0.65,
+    "crossCutLengthMinM": 8.0,
+    "crossCutLengthMaxM": 16.0,
+    "timberSpacingM": 1.5,
+    "railSpacingM": 1.5,
+    "lampSpacingWorkingM": 6.0,
+    "lampSpacingAbandonedM": 13.5,
+    "lampLitChanceWorking": 0.9,
+    "lampLitChanceAbandoned": 0.2,
+    "damagedTimberChanceWorking": 0.08,
+    "damagedTimberChanceAbandoned": 0.48,
+    "collapseChanceAbandoned": 0.7,
+    "collapseDistanceFromEndM": 5.0,
+    "cartChance": 0.85,
+    "derailedChanceAbandoned": 0.55,
+    "exteriorRailRunM": 7.5,
+    "spoilHeapOffsetM": 5.0,
+    "spoilChunkCountMin": 6,
+    "spoilChunkCountMax": 22,
+    "spoilSwellFactor": 1.35,
+    "spoilRetainedShare": 0.3,
+    "spoilSlopeAngleDeg": 32.0,
+    "spoilRadiusMinM": 2.2,
+    "spoilRadiusMaxM": 6.2,
+    "spoilChunksPer100M3": 5.0,
+    "collapseConeHeightMinM": 2.4,
+    "collapseConeHeightMaxM": 3.3,
+    "exteriorSpurChance": 0.85,
+    "exteriorSpurLengthMinM": 4.5,
+    "exteriorSpurLengthMaxM": 8.5,
+    "ventShaftChance": 0.85,
+    "ventShaftMinDriftLenM": 16.0,
+    "ventShaftRadiusM": 1.15,
+    "headframeChance": 0.55,
+    "headframeOffsetM": 6.5,
+    "minCliffHeightM": 6.0
+   },
+   "quarry": {
+    "maxCount": 1,
+    "radiusMinM": 10.0,
+    "radiusMaxM": 15.0,
+    "benchCountMin": 2,
+    "benchCountMax": 3,
+    "benchStepHeightM": 3.0,
+    "benchWidthM": 3.5,
+    "rampWidthM": 3.0,
+    "cliffPropSpacingM": 3.2,
+    "chunkCountMin": 8,
+    "chunkCountMax": 16
+   }
+  },
+  "dressing": {
+   "about": "Speleothems, wet walls, pools, guano, rubble, ore/crystal glints, and Chitinid brood mound spots.",
+   "stalactiteDensity": 0.24,
+   "stalactiteWallBias": 0.55,
+   "stalactiteClearanceFloorM": 1.85,
+   "stalagmiteDensity": 0.16,
+   "stalagmiteMinCorridorClearanceM": 1.4,
+   "flowstoneWallChance": 0.14,
+   "flowstoneColumnSpanThresholdM": 4.4,
+   "wetWallChance": 0.22,
+   "wetDecalChance": 0.18,
+   "poolChancePerChamber": 0.55,
+   "poolRadiusMinM": 1.2,
+   "poolRadiusMaxM": 2.4,
+   "guanoChancePerDarkChamber": 0.6,
+   "guanoMinEntranceDistM": 10.0,
+   "rubbleToeChance": 0.18,
+   "oreGlintChance": 0.55,
+   "crystalClusterChance": 0.06,
+   "hiveSpotChancePerDeepChamber": 0.5,
+   "hiveMinEntranceDistM": 12.0,
+   "hivePropsPerSpot": 4,
+   "hivePropRadiusM": 4.5,
+   "hiveMaxSpotsPerMap": 3,
+   "hivePropKinds": [
+    "HiveJellyComb",
+    "HiveEggCluster",
+    "HiveSpire",
+    "HiveGlowPodCluster",
+    "HiveResinArch",
+    "HiveNestPillar",
+    "HiveResinNode",
+    "HiveSporeVent"
+   ],
+   "playerMining": {
+    "oreGlintChance": 0.65,
+    "rubbleToeChance": 0.25,
+    "wetDecalChance": 0.15,
+    "timberHintSpacingM": 1.5
+   }
+  },
+  "lighting": {
+   "about": "Unreal Engine lighting & fog rules for caves and mines. Distances in metres, temperatures in Kelvin.",
+   "entranceDarknessFalloffM": 8.0,
+   "deepAmbientIntensity": 0.0,
+   "mineLampRadiusM": 8.5,
+   "mineLampIntensity": 2.6,
+   "mineLampColorRgb": [
+    1.0,
+    0.72,
+    0.34
+   ],
+   "mineLampTempK": 2400,
+   "torchRadiusM": 7.0,
+   "torchIntensity": 2.2,
+   "torchColorRgb": [
+    1.0,
+    0.54,
+    0.18
+   ],
+   "hiveGlowRadiusM": 5.5,
+   "hiveGlowIntensity": 1.35,
+   "hiveGlowColorRgb": [
+    0.42,
+    0.9,
+    0.36
+   ],
+   "crystalGlintRadiusM": 2.2,
+   "crystalGlintIntensity": 0.35,
+   "crystalGlintColorRgb": [
+    0.48,
+    0.82,
+    0.95
+   ],
+   "skylightRadiusM": 5.5,
+   "skylightIntensity": 3.4,
+   "skylightColorRgb": [
+    0.95,
+    0.98,
+    1.0
+   ],
+   "fog": {
+    "deepCaveDensity": 0.032,
+    "deepCaveColorRgb": [
+     0.03,
+     0.04,
+     0.05
+    ],
+    "wetMistDensity": 0.048,
+    "wetMistColorRgb": [
+     0.16,
+     0.22,
+     0.23
+    ],
+    "mineDustDensity": 0.026,
+    "mineDustColorRgb": [
+     0.18,
+     0.14,
+     0.1
+    ],
+    "cenoteMistDensity": 0.038,
+    "cenoteMistColorRgb": [
+     0.22,
+     0.32,
+     0.3
+    ]
+   }
+  },
+  "surfaces": {
+   "about": "Surface variant groups matching out/data/cave_textures.json. Blended smoothly by multi-scale noise + wetness + depth so no scan exceeds 25% of a large area.",
+   "blendSharpness": 4.2,
+   "wetWeight": 0.018,
+   "depthWeight": 0.018,
+   "groups": {
+    "cave_mud": {
+     "patchSpanM": 6.5,
+     "detailSpanM": 3.0,
+     "layers": [
+      "mud",
+      "mud_02",
+      "mud_03",
+      "cave_mud_04",
+      "cave_mud_05",
+      "cave_mud_06",
+      "cave_mud_07",
+      "cave_mud_08"
+     ]
+    },
+    "wet_limestone": {
+     "patchSpanM": 7.0,
+     "detailSpanM": 3.2,
+     "layers": [
+      "limestone",
+      "rock",
+      "cliff_rock_02",
+      "wet_limestone_04",
+      "wet_limestone_05",
+      "wet_limestone_06",
+      "wet_limestone_07",
+      "wet_limestone_08"
+     ]
+    },
+    "flowstone": {
+     "patchSpanM": 6.0,
+     "detailSpanM": 2.8,
+     "layers": [
+      "flowstone_01",
+      "flowstone_02",
+      "flowstone_03",
+      "flowstone_04",
+      "flowstone_05",
+      "flowstone_06",
+      "flowstone_07"
+     ]
+    },
+    "cave_basalt": {
+     "patchSpanM": 4.2,
+     "detailSpanM": 2.0,
+     "layers": [
+      "basalt",
+      "wet_rock_02",
+      "wet_rock_03",
+      "cave_basalt_04",
+      "cave_basalt_05",
+      "cave_basalt_06",
+      "cave_basalt_07"
+     ]
+    },
+    "guano": {
+     "patchSpanM": 5.5,
+     "detailSpanM": 2.6,
+     "layers": [
+      "guano_01",
+      "guano_02",
+      "guano_03",
+      "guano_04",
+      "guano_05",
+      "guano_06",
+      "dirt_02",
+      "guano_08"
+     ]
+    },
+    "mine_timber": {
+     "patchSpanM": 6.0,
+     "detailSpanM": 2.8,
+     "layers": [
+      "mine_timber_01",
+      "mine_timber_02",
+      "mine_timber_03",
+      "mine_timber_04",
+      "mine_timber_05",
+      "mine_timber_06",
+      "mine_timber_07"
+     ]
+    },
+    "rusty_rails": {
+     "patchSpanM": 6.0,
+     "detailSpanM": 2.8,
+     "layers": [
+      "rusty_rails_01",
+      "rusty_rails_02",
+      "rusty_rails_03",
+      "rusty_rails_04",
+      "rusty_rails_05",
+      "rusty_rails_06",
+      "rusty_rails_07"
+     ]
+    },
+    "cave_rubble": {
+     "patchSpanM": 6.5,
+     "detailSpanM": 3.0,
+     "layers": [
+      "scree",
+      "scree_02",
+      "scree_04",
+      "cave_rubble_04",
+      "cave_rubble_05",
+      "cave_rubble_06",
+      "cave_rubble_07",
+      "cave_rubble_08"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "defName": "CaveProps",
+  "note": "Cave and mine prop registry matching assets/terrain_props.json schema. Reuses 50 existing Rim3D meshes (rock_kit 19, terrain_props 11, Hives 9, codex_art 11), 15 locally downloaded Megascans 3D models, and 23 new bespoke cave/mine pieces listed in out/NEW_PIECES.md.",
+  "props": [
+   {
+    "kind": "Rock_Boulder_S",
+    "index": 0,
+    "group": "cave_rubble",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.85,
+     0.75,
+     0.55
+    ],
+    "shape": "boulder",
+    "color": [
+     0.4,
+     0.39,
+     0.36
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Boulder_S/SM_Rock_Boulder_S"
+   },
+   {
+    "kind": "Rock_Boulder_M",
+    "index": 1,
+    "group": "cave_rubble",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.45,
+     1.25,
+     0.9
+    ],
+    "shape": "boulder",
+    "color": [
+     0.38,
+     0.37,
+     0.35
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Boulder_M/SM_Rock_Boulder_M"
+   },
+   {
+    "kind": "Rock_Boulder_L",
+    "index": 2,
+    "group": "cave_rubble",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     2.2,
+     1.9,
+     1.35
+    ],
+    "shape": "boulder",
+    "color": [
+     0.36,
+     0.35,
+     0.33
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Boulder_L/SM_Rock_Boulder_L"
+   },
+   {
+    "kind": "Fall_Face_A",
+    "index": 3,
+    "group": "wet_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.2,
+     0.45,
+     4.0
+    ],
+    "shape": "box",
+    "color": [
+     0.24,
+     0.25,
+     0.26
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fall_Face_A/SM_Fall_Face_A"
+   },
+   {
+    "kind": "Fall_Face_B",
+    "index": 4,
+    "group": "wet_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.2,
+     0.45,
+     4.0
+    ],
+    "shape": "box",
+    "color": [
+     0.22,
+     0.24,
+     0.25
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Fall_Face_B/SM_Fall_Face_B"
+   },
+   {
+    "kind": "Pool_Rim_A",
+    "index": 5,
+    "group": "cenote_rim",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.6,
+     1.1,
+     0.55
+    ],
+    "shape": "boulder",
+    "color": [
+     0.32,
+     0.36,
+     0.28
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Pool_Rim_A/SM_Pool_Rim_A"
+   },
+   {
+    "kind": "Pool_Rim_B",
+    "index": 6,
+    "group": "cenote_rim",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.4,
+     1.0,
+     0.48
+    ],
+    "shape": "boulder",
+    "color": [
+     0.3,
+     0.35,
+     0.27
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Pool_Rim_B/SM_Pool_Rim_B"
+   },
+   {
+    "kind": "Pool_Bed",
+    "index": 7,
+    "group": "cave_pool",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.8,
+     1.8,
+     0.14
+    ],
+    "shape": "disc",
+    "color": [
+     0.18,
+     0.24,
+     0.22
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Pool_Bed/SM_Pool_Bed"
+   },
+   {
+    "kind": "Scree_Stone_A",
+    "index": 8,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:rock_09)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.145,
+     0.074,
+     0.033
+    ],
+    "shape": "boulder",
+    "color": [
+     0.42,
+     0.4,
+     0.37
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_A/SM_Scree_Stone_A"
+   },
+   {
+    "kind": "Scree_Stone_B",
+    "index": 9,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:stone_01)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.147,
+     0.089,
+     0.072
+    ],
+    "shape": "boulder",
+    "color": [
+     0.38,
+     0.37,
+     0.35
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_B/SM_Scree_Stone_B"
+   },
+   {
+    "kind": "Scree_Pile_A",
+    "index": 10,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:namaqualand_rocks_01)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.227,
+     0.217,
+     0.152
+    ],
+    "shape": "boulder",
+    "color": [
+     0.41,
+     0.39,
+     0.36
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Pile_A/SM_Scree_Pile_A"
+   },
+   {
+    "kind": "Scree_Pile_B",
+    "index": 11,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:moon_rock_02)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.246,
+     0.251,
+     0.202
+    ],
+    "shape": "boulder",
+    "color": [
+     0.37,
+     0.36,
+     0.34
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Pile_B/SM_Scree_Pile_B"
+   },
+   {
+    "kind": "Pebble_Cluster_A",
+    "index": 12,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:moon_rock_06)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.086,
+     0.092,
+     0.055
+    ],
+    "shape": "boulder",
+    "color": [
+     0.36,
+     0.35,
+     0.33
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_A/SM_Pebble_Cluster_A"
+   },
+   {
+    "kind": "Pebble_Cluster_B",
+    "index": 13,
+    "group": "cave_rubble",
+    "source": "existing:assets/terrain_props.json (polyhaven:moon_rock_07)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.097,
+     0.074,
+     0.06
+    ],
+    "shape": "boulder",
+    "color": [
+     0.34,
+     0.34,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_B/SM_Pebble_Cluster_B"
+   },
+   {
+    "kind": "SM_BostonFern_01",
+    "index": 14,
+    "group": "skylight_flora",
+    "source": "existing:assets/terrain_props.json (existing:game/Content/Megascans/3D_Plants/BostonFern)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.55,
+     0.38
+    ],
+    "shape": "fern",
+    "color": [
+     0.14,
+     0.38,
+     0.11
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01"
+   },
+   {
+    "kind": "SM_SilverLadyFern_01",
+    "index": 15,
+    "group": "skylight_flora",
+    "source": "existing:assets/terrain_props.json (existing:game/Content/Megascans/3D_Plants/SilverLadyFern)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.5,
+     0.5,
+     0.34
+    ],
+    "shape": "fern",
+    "color": [
+     0.18,
+     0.42,
+     0.14
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_01"
+   },
+   {
+    "kind": "SM_CustomMoss_01",
+    "index": 16,
+    "group": "skylight_flora",
+    "source": "existing:assets/terrain_props.json (existing:game/Content/Megascans/3D_Plants/CustomMoss)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.48,
+     0.44,
+     0.12
+    ],
+    "shape": "disc",
+    "color": [
+     0.16,
+     0.34,
+     0.1
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_01"
+   },
+   {
+    "kind": "SM_CustomMoss_02",
+    "index": 17,
+    "group": "skylight_flora",
+    "source": "existing:assets/terrain_props.json (existing:game/Content/Megascans/3D_Plants/CustomMoss)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.46,
+     0.42,
+     0.11
+    ],
+    "shape": "disc",
+    "color": [
+     0.14,
+     0.31,
+     0.09
+    ],
+    "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_02"
+   },
+   {
+    "kind": "Tree_Root_A",
+    "index": 18,
+    "group": "skylight_flora",
+    "source": "existing:assets/terrain_props.json (polyhaven:single_root)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.555,
+     1.836,
+     0.178
+    ],
+    "shape": "cylinder_x",
+    "color": [
+     0.3,
+     0.22,
+     0.14
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_A/SM_Tree_Root_A"
+   },
+   {
+    "kind": "Hive",
+    "index": 19,
+    "group": "hive_spot",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.9,
+     0.9,
+     0.8
+    ],
+    "shape": "cone",
+    "color": [
+     0.52,
+     0.42,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Hive/SM_Hive"
+   },
+   {
+    "kind": "HiveJellyComb",
+    "index": 20,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.65,
+     0.65,
+     0.45
+    ],
+    "shape": "boulder",
+    "color": [
+     0.76,
+     0.58,
+     0.16
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveJellyComb/SM_HiveJellyComb"
+   },
+   {
+    "kind": "HiveEggCluster",
+    "index": 21,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.55,
+     0.35
+    ],
+    "shape": "boulder",
+    "color": [
+     0.72,
+     0.64,
+     0.38
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveEggCluster/SM_HiveEggCluster"
+   },
+   {
+    "kind": "HiveSpire",
+    "index": 22,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.55,
+     1.45
+    ],
+    "shape": "cone",
+    "color": [
+     0.46,
+     0.36,
+     0.22
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveSpire/SM_HiveSpire"
+   },
+   {
+    "kind": "HiveGlowPodCluster",
+    "index": 23,
+    "group": "hive_light",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": true,
+    "sizeM": [
+     0.5,
+     0.5,
+     0.7
+    ],
+    "shape": "sphere",
+    "color": [
+     0.48,
+     0.92,
+     0.36
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveGlowPodCluster/SM_HiveGlowPodCluster"
+   },
+   {
+    "kind": "HiveResinArch",
+    "index": 24,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.4,
+     0.45,
+     2.2
+    ],
+    "shape": "arch",
+    "color": [
+     0.44,
+     0.34,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveResinArch/SM_HiveResinArch"
+   },
+   {
+    "kind": "HiveNestPillar",
+    "index": 25,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.65,
+     0.65,
+     3.6
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.42,
+     0.33,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveNestPillar/SM_HiveNestPillar"
+   },
+   {
+    "kind": "HiveResinNode",
+    "index": 26,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.45,
+     0.45,
+     0.35
+    ],
+    "shape": "boulder",
+    "color": [
+     0.56,
+     0.44,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveResinNode/SM_HiveResinNode"
+   },
+   {
+    "kind": "HiveSporeVent",
+    "index": 27,
+    "group": "hive_prop",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.48,
+     0.48,
+     0.52
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.4,
+     0.52,
+     0.26
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/HiveSporeVent/SM_HiveSporeVent"
+   },
+   {
+    "kind": "WallLamp",
+    "index": 28,
+    "group": "mine_lamp",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": true,
+    "sizeM": [
+     0.28,
+     0.34,
+     0.38
+    ],
+    "shape": "sphere",
+    "color": [
+     1.0,
+     0.76,
+     0.38
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/WallLamp/SM_WallLamp"
+   },
+   {
+    "kind": "CeilingLamp",
+    "index": 29,
+    "group": "mine_lamp",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": true,
+    "sizeM": [
+     0.36,
+     0.36,
+     0.48
+    ],
+    "shape": "sphere",
+    "color": [
+     1.0,
+     0.8,
+     0.45
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/CeilingLamp/SM_CeilingLamp"
+   },
+   {
+    "kind": "TorchLamp",
+    "index": 30,
+    "group": "mine_lamp",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": true,
+    "sizeM": [
+     0.24,
+     0.24,
+     1.15
+    ],
+    "shape": "cylinder",
+    "color": [
+     1.0,
+     0.56,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/TorchLamp/SM_TorchLamp"
+   },
+   {
+    "kind": "ChunkLimestone",
+    "index": 31,
+    "group": "spoil_chunk",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.48,
+     0.36
+    ],
+    "shape": "boulder",
+    "color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ChunkLimestone/SM_ChunkLimestone"
+   },
+   {
+    "kind": "ChunkGranite",
+    "index": 32,
+    "group": "spoil_chunk",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.58,
+     0.5,
+     0.38
+    ],
+    "shape": "boulder",
+    "color": [
+     0.42,
+     0.4,
+     0.41
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ChunkGranite/SM_ChunkGranite"
+   },
+   {
+    "kind": "ChunkSlate",
+    "index": 33,
+    "group": "spoil_chunk",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.54,
+     0.46,
+     0.34
+    ],
+    "shape": "boulder",
+    "color": [
+     0.28,
+     0.3,
+     0.33
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ChunkSlate/SM_ChunkSlate"
+   },
+   {
+    "kind": "ChunkSandstone",
+    "index": 34,
+    "group": "spoil_chunk",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.56,
+     0.48,
+     0.36
+    ],
+    "shape": "boulder",
+    "color": [
+     0.64,
+     0.52,
+     0.38
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ChunkSandstone/SM_ChunkSandstone"
+   },
+   {
+    "kind": "ChunkMarble",
+    "index": 35,
+    "group": "spoil_chunk",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.46,
+     0.36
+    ],
+    "shape": "boulder",
+    "color": [
+     0.76,
+     0.75,
+     0.72
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/ChunkMarble/SM_ChunkMarble"
+   },
+   {
+    "kind": "Mineaxe_Steel",
+    "index": 36,
+    "group": "mine_tool",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.68,
+     0.12,
+     0.34
+    ],
+    "shape": "box",
+    "color": [
+     0.5,
+     0.44,
+     0.36
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mineaxe_Steel/SM_Mineaxe_Steel"
+   },
+   {
+    "kind": "Tool_Shovel",
+    "index": 37,
+    "group": "mine_tool",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.1,
+     0.22,
+     0.12
+    ],
+    "shape": "box",
+    "color": [
+     0.48,
+     0.4,
+     0.3
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Tool_Shovel/SM_Tool_Shovel"
+   },
+   {
+    "kind": "Ladder",
+    "index": 38,
+    "group": "mine_structure",
+    "source": "existing:assets/codex_art.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     0.55,
+     0.14,
+     3.0
+    ],
+    "shape": "box",
+    "color": [
+     0.46,
+     0.34,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Ladder/SM_Ladder"
+   },
+   {
+    "kind": "MS_Limestone_Rubble_A",
+    "index": 39,
+    "group": "cave_rubble",
+    "source": "megascans:ubxbejwda (Limestone Rubble)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.89,
+     1.32,
+     0.22
+    ],
+    "shape": "boulder",
+    "color": [
+     0.56,
+     0.54,
+     0.48
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Limestone_Rubble_A/SM_MS_Limestone_Rubble_A",
+    "note": "Local Megascans path: Megascans/rock/limestone_rubble_ubxbejwda_high/"
+   },
+   {
+    "kind": "MS_Limestone_Rocks_A",
+    "index": 40,
+    "group": "cave_rubble",
+    "source": "megascans:ubqwdheda (Limestone Rocks)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.6,
+     0.65,
+     0.09
+    ],
+    "shape": "boulder",
+    "color": [
+     0.58,
+     0.55,
+     0.49
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Limestone_Rocks_A/SM_MS_Limestone_Rocks_A",
+    "note": "Local Megascans path: Megascans/rock/limestone_rocks_ubqwdheda_high/"
+   },
+   {
+    "kind": "MS_Quarry_Cliff_A",
+    "index": 41,
+    "group": "quarry_wall",
+    "source": "megascans:ub3sahcda (Quarry Cliff)",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.58,
+     0.89,
+     1.38
+    ],
+    "shape": "box",
+    "color": [
+     0.52,
+     0.5,
+     0.45
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Quarry_Cliff_A/SM_MS_Quarry_Cliff_A",
+    "note": "Local Megascans path: Megascans/rock/quarry_cliff_ub3sahcda_high/"
+   },
+   {
+    "kind": "MS_Quarry_Cliff_B",
+    "index": 42,
+    "group": "quarry_wall",
+    "source": "megascans:ubotbfjda (Quarry Cliff)",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.47,
+     0.95,
+     2.08
+    ],
+    "shape": "box",
+    "color": [
+     0.49,
+     0.47,
+     0.43
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Quarry_Cliff_B/SM_MS_Quarry_Cliff_B",
+    "note": "Local Megascans path: Megascans/rock/quarry_cliff_ubotbfjda_high/"
+   },
+   {
+    "kind": "MS_Quarry_Cliff_C",
+    "index": 43,
+    "group": "quarry_wall",
+    "source": "megascans:uboxeeada (Quarry Cliff)",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.12,
+     0.65,
+     1.45
+    ],
+    "shape": "box",
+    "color": [
+     0.54,
+     0.51,
+     0.46
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Quarry_Cliff_C/SM_MS_Quarry_Cliff_C",
+    "note": "Local Megascans path: Megascans/rock/quarry_cliff_uboxeeada_high/"
+   },
+   {
+    "kind": "MS_Rusty_Barrel_A",
+    "index": 44,
+    "group": "mine_prop",
+    "source": "megascans:ui1maewga (Rusty Metal Barrel)",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.58,
+     0.6,
+     0.88
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.48,
+     0.24,
+     0.14
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Rusty_Barrel_A/SM_MS_Rusty_Barrel_A",
+    "note": "Local Megascans path: Megascans/urban_prop/rusty_metal_barrel_ui1maewga_high/"
+   },
+   {
+    "kind": "MS_Rusty_Barrel_B",
+    "index": 45,
+    "group": "mine_prop",
+    "source": "megascans:vijnbjz (Rusty Metal Barrel)",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.59,
+     0.59,
+     0.85
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.44,
+     0.22,
+     0.13
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Rusty_Barrel_B/SM_MS_Rusty_Barrel_B",
+    "note": "Local Megascans path: Megascans/urban_prop/rusty_metal_barrel_vijnbjz_high/"
+   },
+   {
+    "kind": "MS_Wooden_Barrel_A",
+    "index": 46,
+    "group": "mine_prop",
+    "source": "megascans:tl3ifacfa (Wooden Barrel)",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.68,
+     0.69,
+     0.95
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.44,
+     0.3,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Wooden_Barrel_A/SM_MS_Wooden_Barrel_A",
+    "note": "Local Megascans path: Megascans/urban_prop/wooden_barrel_tl3ifacfa_high/"
+   },
+   {
+    "kind": "MS_Wooden_Crate_A",
+    "index": 47,
+    "group": "mine_prop",
+    "source": "megascans:wlkice0 (industrial_miscellaneous_military_crate_wood_old_03_wlkice0_high)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.49,
+     0.46,
+     0.21
+    ],
+    "shape": "box",
+    "color": [
+     0.48,
+     0.36,
+     0.22
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Wooden_Crate_A/SM_MS_Wooden_Crate_A",
+    "note": "Local Megascans path: Megascans/urban_prop/industrial_miscellaneous_military_crate_wood_old_03_wlkice0_high/"
+   },
+   {
+    "kind": "MS_Wooden_Crate_B",
+    "index": 48,
+    "group": "mine_prop",
+    "source": "megascans:ydxseav (military_trenches_storage_crate_wood_m_01_ydxseav_high)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.67,
+     0.23,
+     0.29
+    ],
+    "shape": "box",
+    "color": [
+     0.46,
+     0.34,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Wooden_Crate_B/SM_MS_Wooden_Crate_B",
+    "note": "Local Megascans path: Megascans/urban_prop/military_trenches_storage_crate_wood_m_01_ydxseav_high/"
+   },
+   {
+    "kind": "MS_Wooden_Pallet_A",
+    "index": 49,
+    "group": "mine_prop",
+    "source": "megascans:texcdfcda (Wooden Pallet)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.02,
+     0.71,
+     0.14
+    ],
+    "shape": "box",
+    "color": [
+     0.5,
+     0.38,
+     0.24
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Wooden_Pallet_A/SM_MS_Wooden_Pallet_A",
+    "note": "Local Megascans path: Megascans/urban_prop/wooden_pallet_texcdfcda_high/"
+   },
+   {
+    "kind": "MS_Cable_Reel_A",
+    "index": 50,
+    "group": "mine_prop",
+    "source": "megascans:uldhdhdva (Wooden Cable Reel)",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.64,
+     0.49,
+     0.64
+    ],
+    "shape": "cylinder_x",
+    "color": [
+     0.48,
+     0.36,
+     0.22
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Cable_Reel_A/SM_MS_Cable_Reel_A",
+    "note": "Local Megascans path: Megascans/urban_prop/wooden_cable_reel_uldhdhdva_high/"
+   },
+   {
+    "kind": "MS_Rubble_Pile_A",
+    "index": 51,
+    "group": "spoil_heap",
+    "source": "megascans:tfxteboda (Concrete Rubble Pile)",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.77,
+     3.53,
+     0.72
+    ],
+    "shape": "cone",
+    "color": [
+     0.42,
+     0.4,
+     0.38
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Rubble_Pile_A/SM_MS_Rubble_Pile_A",
+    "note": "Local Megascans path: Megascans/rock/concrete_rubble_pile_tfxteboda_high/"
+   },
+   {
+    "kind": "MS_Leakage_Decal_A",
+    "index": 52,
+    "group": "wet_decal",
+    "source": "megascans:tcumebvc (Leakage)",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.2,
+     0.08,
+     2.4
+    ],
+    "shape": "box",
+    "color": [
+     0.16,
+     0.18,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Leakage_Decal_A/SM_MS_Leakage_Decal_A",
+    "note": "Local Megascans path: Megascans/decal/leakage_tcumebvc_4k/ (clamped to 2.4 m wall height; catalogue metadata lists 20 m)"
+   },
+   {
+    "kind": "MS_Mud_Stain_A",
+    "index": 53,
+    "group": "wet_decal",
+    "source": "megascans:wbhtagkv (Mud Stain)",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.4,
+     1.4,
+     0.0
+    ],
+    "shape": "disc",
+    "color": [
+     0.22,
+     0.18,
+     0.13
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/MS_Mud_Stain_A/SM_MS_Mud_Stain_A",
+    "note": "Local Megascans path: Megascans/ground/mud_stain_wbhtagkv_4k/"
+   },
+   {
+    "kind": "Cave_Stalactite_S",
+    "index": 54,
+    "group": "stalactite",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.28,
+     0.28,
+     0.75
+    ],
+    "shape": "stalactite",
+    "color": [
+     0.68,
+     0.64,
+     0.56
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_S/SM_Cave_Stalactite_S",
+    "note": "Small tapering karst limestone ceiling icicle with wet calcite tip."
+   },
+   {
+    "kind": "Cave_Stalactite_M",
+    "index": 55,
+    "group": "stalactite",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.48,
+     0.48,
+     1.35
+    ],
+    "shape": "stalactite",
+    "color": [
+     0.66,
+     0.61,
+     0.53
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_M/SM_Cave_Stalactite_M",
+    "note": "Medium ribbed stalactite cluster hanging from thick mountain ceiling."
+   },
+   {
+    "kind": "Cave_Stalactite_L",
+    "index": 56,
+    "group": "stalactite",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.78,
+     0.78,
+     2.05
+    ],
+    "shape": "stalactite",
+    "color": [
+     0.63,
+     0.58,
+     0.5
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_L/SM_Cave_Stalactite_L",
+    "note": "Large fluted chandelier stalactite for wide cave chambers."
+   },
+   {
+    "kind": "Cave_Stalagmite_S",
+    "index": 57,
+    "group": "stalagmite",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.34,
+     0.34,
+     0.7
+    ],
+    "shape": "cone",
+    "color": [
+     0.66,
+     0.61,
+     0.52
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_S/SM_Cave_Stalagmite_S",
+    "note": "Small wet calcite stalagmite seated on damp cave floor along walls."
+   },
+   {
+    "kind": "Cave_Stalagmite_M",
+    "index": 58,
+    "group": "stalagmite",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.56,
+     0.56,
+     1.45
+    ],
+    "shape": "cone",
+    "color": [
+     0.64,
+     0.59,
+     0.5
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_M/SM_Cave_Stalagmite_M",
+    "note": "Medium tiered dripstone stalagmite with glossy wet mineral rings."
+   },
+   {
+    "kind": "Cave_Stalagmite_L",
+    "index": 59,
+    "group": "stalagmite",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.85,
+     0.85,
+     2.25
+    ],
+    "shape": "cone",
+    "color": [
+     0.61,
+     0.56,
+     0.48
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_L/SM_Cave_Stalagmite_L",
+    "note": "Tall bossed stalagmite turret for deep karst chambers."
+   },
+   {
+    "kind": "Cave_Flowstone_Column",
+    "index": 60,
+    "group": "flowstone",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.88,
+     0.88,
+     4.0
+    ],
+    "shape": "cylinder",
+    "color": [
+     0.7,
+     0.64,
+     0.54
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Flowstone_Column/SM_Cave_Flowstone_Column",
+    "note": "Floor-to-ceiling fused travertine column acting as natural chamber roof support."
+   },
+   {
+    "kind": "Cave_Flowstone_Drapery",
+    "index": 61,
+    "group": "flowstone",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.3,
+     0.42,
+     3.2
+    ],
+    "shape": "box",
+    "color": [
+     0.72,
+     0.66,
+     0.55
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Flowstone_Drapery/SM_Cave_Flowstone_Drapery",
+    "note": "Curtain of banded wet calcite flowstone clinging to a wet cave wall."
+   },
+   {
+    "kind": "Cave_Guano_Mound",
+    "index": 62,
+    "group": "guano",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.2,
+     1.1,
+     0.24
+    ],
+    "shape": "disc",
+    "color": [
+     0.24,
+     0.19,
+     0.15
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Guano_Mound/SM_Cave_Guano_Mound",
+    "note": "Low dark-brown organic guano mound beneath high dark chamber ceilings."
+   },
+   {
+    "kind": "Cave_Ore_Glint",
+    "index": 63,
+    "group": "ore_glint",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": false,
+    "sizeM": [
+     0.52,
+     0.16,
+     0.52
+    ],
+    "shape": "crystal",
+    "color": [
+     0.88,
+     0.72,
+     0.34
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Ore_Glint/SM_Cave_Ore_Glint",
+    "note": "Faceted metallic/mineral vein cluster embedded flush on exposed ore rock faces; tinted per ore def."
+   },
+   {
+    "kind": "Cave_Crystal_Cluster",
+    "index": 64,
+    "group": "crystal",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": false,
+    "sizeM": [
+     0.46,
+     0.46,
+     0.62
+    ],
+    "shape": "crystal",
+    "color": [
+     0.54,
+     0.84,
+     0.92
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Crystal_Cluster/SM_Cave_Crystal_Cluster",
+    "note": "Translucent quartz/calcite crystal cluster catching skylight or lamp bounce in deep pockets."
+   },
+   {
+    "kind": "Mine_TimberSet_Intact",
+    "index": 65,
+    "group": "mine_timber",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.8,
+     0.42,
+     3.6
+    ],
+    "shape": "timber_set",
+    "color": [
+     0.44,
+     0.31,
+     0.19
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_TimberSet_Intact/SM_Mine_TimberSet_Intact",
+    "note": "Full 3 m drift timber set: two stout posts, cap beam, knee braces and overhead lagging."
+   },
+   {
+    "kind": "Mine_TimberSet_Damaged",
+    "index": 66,
+    "group": "mine_timber",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.8,
+     0.52,
+     3.3
+    ],
+    "shape": "timber_set",
+    "color": [
+     0.36,
+     0.25,
+     0.16
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_TimberSet_Damaged/SM_Mine_TimberSet_Damaged",
+    "note": "Cracked leaning mine timber set with splintered cap beam for abandoned/collapsing drifts."
+   },
+   {
+    "kind": "Mine_Rail_Straight",
+    "index": 67,
+    "group": "mine_rail",
+    "source": "new_piece",
+    "anchor": "rail",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.1,
+     1.5,
+     0.12
+    ],
+    "shape": "rail",
+    "color": [
+     0.42,
+     0.28,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Straight/SM_Mine_Rail_Straight",
+    "note": "1.5 m narrow-gauge (600 mm) rusty steel rail section on rough timber sleepers."
+   },
+   {
+    "kind": "Mine_Rail_Curve",
+    "index": 68,
+    "group": "mine_rail",
+    "source": "new_piece",
+    "anchor": "rail",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.45,
+     1.45,
+     0.12
+    ],
+    "shape": "rail",
+    "color": [
+     0.42,
+     0.28,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Curve/SM_Mine_Rail_Curve",
+    "note": "90-degree narrow-gauge mine rail bend/switch section on timber sleepers."
+   },
+   {
+    "kind": "Mine_Rail_End",
+    "index": 69,
+    "group": "mine_rail",
+    "source": "new_piece",
+    "anchor": "rail",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.15,
+     0.65,
+     0.42
+    ],
+    "shape": "box",
+    "color": [
+     0.4,
+     0.26,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_End/SM_Mine_Rail_End",
+    "note": "Timber-and-iron buffer stop at the end of a mine drift track."
+   },
+   {
+    "kind": "Mine_Cart_Intact",
+    "index": 70,
+    "group": "mine_cart",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.95,
+     1.38,
+     1.05
+    ],
+    "shape": "cart",
+    "color": [
+     0.38,
+     0.26,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Cart_Intact/SM_Mine_Cart_Intact",
+    "note": "Riveted steel side-tipping ore cart seated on 600 mm rails, half-full of raw ore."
+   },
+   {
+    "kind": "Mine_Cart_Derailed",
+    "index": 71,
+    "group": "mine_cart",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.15,
+     1.42,
+     0.85
+    ],
+    "shape": "cart",
+    "color": [
+     0.35,
+     0.24,
+     0.18
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Cart_Derailed/SM_Mine_Cart_Derailed",
+    "note": "Tilted rusted ore cart off the rails beside spilled ore chunks in an abandoned adit."
+   },
+   {
+    "kind": "Mine_Headframe",
+    "index": 72,
+    "group": "mine_headframe",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     4.2,
+     4.2,
+     7.8
+    ],
+    "shape": "headframe",
+    "color": [
+     0.42,
+     0.3,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Headframe/SM_Mine_Headframe",
+    "note": "Timber A-frame shaft headframe with sheave wheel and collar cribbing over a deep vertical shaft."
+   },
+   {
+    "kind": "Mine_Lantern_Hanging",
+    "index": 73,
+    "group": "mine_lamp",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": true,
+    "reused": false,
+    "sizeM": [
+     0.24,
+     0.24,
+     0.42
+    ],
+    "shape": "sphere",
+    "color": [
+     1.0,
+     0.72,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Lantern_Hanging/SM_Mine_Lantern_Hanging",
+    "note": "Caged oil/electric miner's lantern suspended from a drift cap beam."
+   },
+   {
+    "kind": "Cliff_Face_4m_A",
+    "index": 74,
+    "group": "tunnel_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.25,
+     0.48,
+     4.0
+    ],
+    "shape": "cliff_face",
+    "color": [
+     0.44,
+     0.36,
+     0.28
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Face_4m_A/SM_Cliff_Face_4m_A"
+   },
+   {
+    "kind": "Cliff_Face_4m_B",
+    "index": 75,
+    "group": "tunnel_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.25,
+     0.52,
+     4.0
+    ],
+    "shape": "cliff_face",
+    "color": [
+     0.4,
+     0.34,
+     0.26
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Face_4m_B/SM_Cliff_Face_4m_B"
+   },
+   {
+    "kind": "Cliff_Face_4m_C",
+    "index": 76,
+    "group": "tunnel_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.25,
+     0.46,
+     4.0
+    ],
+    "shape": "cliff_face",
+    "color": [
+     0.46,
+     0.39,
+     0.31
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Face_4m_C/SM_Cliff_Face_4m_C"
+   },
+   {
+    "kind": "Cliff_Face_1m_A",
+    "index": 77,
+    "group": "tunnel_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.15,
+     0.42,
+     1.35
+    ],
+    "shape": "cliff_face",
+    "color": [
+     0.43,
+     0.36,
+     0.29
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Face_1m_A/SM_Cliff_Face_1m_A"
+   },
+   {
+    "kind": "Cliff_Face_1m_B",
+    "index": 78,
+    "group": "tunnel_wall",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.15,
+     0.45,
+     1.35
+    ],
+    "shape": "cliff_face",
+    "color": [
+     0.39,
+     0.33,
+     0.27
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Face_1m_B/SM_Cliff_Face_1m_B"
+   },
+   {
+    "kind": "Cliff_Corner_Outer",
+    "index": 79,
+    "group": "tunnel_corner",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.15,
+     1.15,
+     4.0
+    ],
+    "shape": "cliff_corner",
+    "color": [
+     0.42,
+     0.35,
+     0.28
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Corner_Outer/SM_Cliff_Corner_Outer"
+   },
+   {
+    "kind": "Cliff_Corner_Inner",
+    "index": 80,
+    "group": "tunnel_corner",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.15,
+     1.15,
+     4.0
+    ],
+    "shape": "cliff_corner",
+    "color": [
+     0.38,
+     0.32,
+     0.25
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Corner_Inner/SM_Cliff_Corner_Inner"
+   },
+   {
+    "kind": "Cliff_Foot_A",
+    "index": 81,
+    "group": "tunnel_foot",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.35,
+     0.65,
+     0.85
+    ],
+    "shape": "cliff_foot",
+    "color": [
+     0.36,
+     0.31,
+     0.25
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Foot_A/SM_Cliff_Foot_A"
+   },
+   {
+    "kind": "Cliff_Foot_B",
+    "index": 82,
+    "group": "tunnel_foot",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.25,
+     0.58,
+     0.78
+    ],
+    "shape": "cliff_foot",
+    "color": [
+     0.34,
+     0.3,
+     0.24
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Foot_B/SM_Cliff_Foot_B"
+   },
+   {
+    "kind": "Cliff_Lip_A",
+    "index": 83,
+    "group": "tunnel_lip",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.35,
+     0.65,
+     0.85
+    ],
+    "shape": "cliff_lip",
+    "color": [
+     0.41,
+     0.35,
+     0.28
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Lip_A/SM_Cliff_Lip_A"
+   },
+   {
+    "kind": "Cliff_Lip_B",
+    "index": 84,
+    "group": "tunnel_lip",
+    "source": "existing:assets/rock_kit.json",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": true,
+    "sizeM": [
+     1.35,
+     0.6,
+     0.8
+    ],
+    "shape": "cliff_lip",
+    "color": [
+     0.38,
+     0.33,
+     0.26
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cliff_Lip_B/SM_Cliff_Lip_B"
+   },
+   {
+    "kind": "Mine_Rail_Switch",
+    "index": 85,
+    "group": "mine_rail",
+    "source": "new_piece",
+    "anchor": "rail",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.65,
+     1.85,
+     0.14
+    ],
+    "shape": "rail_switch",
+    "color": [
+     0.5,
+     0.31,
+     0.16
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Switch/SM_Mine_Rail_Switch",
+    "note": "Narrow-gauge 600 mm mine turnout switch with frog, diverging rails, and iron throw lever for rail spurs."
+   },
+   {
+    "kind": "Mine_Collapse_RubbleCone",
+    "index": 86,
+    "group": "mine_collapse",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     2.4,
+     2.85
+    ],
+    "shape": "rubble_cone",
+    "color": [
+     0.4,
+     0.36,
+     0.31
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Collapse_RubbleCone/SM_Mine_Collapse_RubbleCone",
+    "note": "Steep conical roof-fall rubble mound with broken limestone slabs and jutting snapped mine timbers plugging a collapsed drift."
+   },
+   {
+    "kind": "Mine_VentShaft_Collar",
+    "index": 87,
+    "group": "mine_vent",
+    "source": "new_piece",
+    "anchor": "rock_top",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     2.4,
+     1.8
+    ],
+    "shape": "vent_collar",
+    "color": [
+     0.39,
+     0.29,
+     0.2
+    ],
+    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_VentShaft_Collar/SM_Mine_VentShaft_Collar",
+    "note": "Timber-cribbed surface ventilation shaft chimney with louvered iron grate seated over a deep mine air shaft on the mountain slope."
+   }
+  ]
+ }
+]

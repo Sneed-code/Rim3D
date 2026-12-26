@@ -435,5 +435,6 @@
     0.38
    ]
   }
- }
+ },
+  {"defName": "TW_FloorEarth", "visual": {"sound": {"step": "Step_Dirt"}, "floorSurface": "floor_town_earth", "color": [0.45, 0.34, 0.24]}, "parent": "FloorBase", "label": "beaten earth", "description": "Earth stamped flat by generations of bare feet.", "stats": {"beauty": 0, "cleanliness": -0.5}, "source": "ours (docs/design/faction-towns.md)", "ours": ["everything"], "note": "The floor of a clan's huts. No cost, so it is not on the Floors menu."}
 ]

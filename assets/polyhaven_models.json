@@ -1,49 +1,73 @@
 {
-  "comment": "Free photoreal (CC0) Poly Haven models used as finished game models (not stand-ins): tools/polyhaven_models.py downloads each one's 2k glTF on sneed's PC into <Rim3D_Codex>/<name>/src/ and writes <name>.glb there, so tools/codex_prep.py and the codex-art step treat it like a Codex model (assets/codex_art.json 'prep'). Batch 22 (2026-12-11): paintings, couch, ottoman, lamps, clocks, mirror.",
+  "comment": "Free photoreal (CC0) Poly Haven models used as finished game models (not stand-ins): tools/polyhaven_models.py downloads each one's 2k glTF on sneed's PC into <Rim3D_Codex>/<name>/src/ and writes <name>.glb there, so tools/codex_prep.py and the codex-art step treat it like a Codex model (assets/codex_art.json 'prep'). Batch 22 (2026-12-11): paintings, couch, ottoman, lamps, clocks, mirror. Terrain pass 3 (2026-12-21): Pass 1 (6 models) + Pass 2 (32 additional nature props for 67 total terrain prop kinds; see assets/terrain_props.json).",
   "models": [
+    {"name": "PaintingHangingC", "id": "hanging_picture_frame_03"},
+    {"name": "PaintingFancyA", "id": "fancy_picture_frame_01"},
+    {"name": "PaintingFancyB", "id": "fancy_picture_frame_02"},
+    {"name": "Couch", "id": "sofa_02"},
+    {"name": "Ottoman", "id": "Ottoman_01"},
+    {"name": "Chandelier", "id": "Chandelier_01"},
+    {"name": "CeilingLamp", "id": "hanging_industrial_lamp"},
+    {"name": "WallLamp", "id": "industrial_wall_lamp"},
+    {"name": "GrandfatherClock", "id": "vintage_grandfather_clock_01"},
+    {"name": "WallClock", "id": "wall_clock"},
+    {"name": "WallMirror", "id": "ornate_mirror_01"},
     {
-      "name": "PaintingHangingC",
-      "id": "hanging_picture_frame_03"
+      "name": "Tool_Broom",
+      "id": "wooden_broom",
+      "handle": {
+        "gripFromTop": 0.12,
+        "scale": 1.12
+      }
     },
     {
-      "name": "PaintingFancyA",
-      "id": "fancy_picture_frame_01"
+      "name": "Tool_Ukulele",
+      "id": "Ukulele_01",
+      "neck": {
+        "strumUp": 0.13,
+        "stringsOut": 0.024,
+        "scale": 1.7
+      }
     },
-    {
-      "name": "PaintingFancyB",
-      "id": "fancy_picture_frame_02"
-    },
-    {
-      "name": "Couch",
-      "id": "sofa_02"
-    },
-    {
-      "name": "Ottoman",
-      "id": "Ottoman_01"
-    },
-    {
-      "name": "Chandelier",
-      "id": "Chandelier_01"
-    },
-    {
-      "name": "CeilingLamp",
-      "id": "hanging_industrial_lamp"
-    },
-    {
-      "name": "WallLamp",
-      "id": "industrial_wall_lamp"
-    },
-    {
-      "name": "GrandfatherClock",
-      "id": "vintage_grandfather_clock_01"
-    },
-    {
-      "name": "WallClock",
-      "id": "wall_clock"
-    },
-    {
-      "name": "WallMirror",
-      "id": "ornate_mirror_01"
-    }
+    {"name": "Scree_Stone_A", "id": "rock_09"},
+    {"name": "Scree_Stone_B", "id": "stone_01"},
+    {"name": "Ridge_Rock_A", "id": "rock_07"},
+    {"name": "Tree_Root_A", "id": "single_root"},
+    {"name": "Fallen_Log_A", "id": "dead_tree_trunk"},
+    {"name": "Rock_Cluster_A", "id": "coast_rocks_05"},
+    {"name": "Boulder_Crag_A", "id": "namaqualand_boulder_02"},
+    {"name": "Boulder_Crag_B", "id": "namaqualand_boulder_03"},
+    {"name": "Boulder_Crag_C", "id": "namaqualand_boulder_04"},
+    {"name": "Boulder_Crag_D", "id": "namaqualand_boulder_05"},
+    {"name": "Boulder_Crag_E", "id": "namaqualand_boulder_06"},
+    {"name": "Rock_Cluster_B", "id": "rock_face_02"},
+    {"name": "Rock_Cluster_C", "id": "rock_face_01"},
+    {"name": "Flat_Slab_A", "id": "sand_rocks_small_01"},
+    {"name": "Flat_Slab_B", "id": "coast_land_rocks_04"},
+    {"name": "Flat_Slab_C", "id": "namaqualand_boulders_01", "submesh": "namaqualand_rocks_01_a"},
+    {"name": "Scree_Stone_C", "id": "moon_rock_03"},
+    {"name": "Scree_Stone_D", "id": "moon_rock_04"},
+    {"name": "Scree_Stone_E", "id": "moon_rock_05"},
+    {"name": "Scree_Pile_A", "id": "namaqualand_rocks_01", "submesh": "namaqualand_rocks_02_a"},
+    {"name": "Scree_Pile_B", "id": "moon_rock_02"},
+    {"name": "Pebble_Cluster_A", "id": "moon_rock_06"},
+    {"name": "Pebble_Cluster_B", "id": "moon_rock_07"},
+    {"name": "Pebble_Cluster_C", "id": "namaqualand_stones_01", "submesh": "namaqualand_stones_01_b"},
+    {"name": "Pebble_Cluster_D", "id": "moon_rock_01", "submesh": "moon_rock_01_LOD0"},
+    {"name": "Fallen_Log_B", "id": "dead_tree_trunk_02"},
+    {"name": "Tree_Stump_A", "id": "tree_stump_01"},
+    {"name": "Tree_Stump_B", "id": "tree_stump_02"},
+    {"name": "Tree_Root_B", "id": "pine_roots", "submesh": "pine_roots_a"},
+    {"name": "Tree_Root_C", "id": "root_cluster_02", "submesh": "root_cluster_02_f"},
+    {"name": "Fallen_Branch_A", "id": "dry_branches_medium_01", "submesh": "dry_branches_medium_01_b"},
+    {"name": "Fallen_Branch_B", "id": "bark_debris_01", "submesh": "bark_debris_01_c"},
+    {"name": "Dead_Tree_Snag_A", "id": "dead_quiver_trunk"},
+    {"name": "Dead_Tree_Snag_B", "id": "root_cluster_01"},
+    {"name": "Driftwood_A", "id": "dead_quiver_branch_01"},
+    {"name": "Driftwood_B", "id": "dead_quiver_branch_02"},
+    {"name": "Moss_Mound_A", "id": "moss_01", "submesh": "moss_01_c_LOD0"},
+    {"name": "Fern_Clump_A", "id": "fern_02", "submesh": "fern_02_a"},
+    {"name": "Grass_Clump_A", "id": "grass_medium_02", "submesh": "grass_medium_02_a"},
+    {"name": "Grass_Clump_B", "id": "grass_medium_01", "submesh": "grass_medium_01_small_a_LOD0"}
   ]
 }

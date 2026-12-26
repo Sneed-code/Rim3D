@@ -145,10 +145,13 @@ float walkLiftAt(const Map& map, const Things& things, const DefDatabase& defs, 
     const float height = static_cast<float>(def.numberAt("walkOn.floor", 0, 0.0));
     const float top = static_cast<float>(def.numberAt("walkOn.floor", 1, 0.0));
     const float foot = static_cast<float>(def.numberAt("walkOn.floor", 2, 0.0));
+    if (foot < top) {  // the ramp runs down towards the def's first rows (a lander's tail)
+        return ly >= top ? height : ly <= foot ? 0.0f : height * (ly - foot) / (top - foot);
+    }
     if (ly <= top) {
         return height;
     }
-    if (ly >= foot || foot <= top) {
+    if (ly >= foot || foot == top) {
         return 0.0f;
     }
     return height * (foot - ly) / (foot - top);

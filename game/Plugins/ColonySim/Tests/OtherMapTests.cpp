@@ -408,7 +408,13 @@ TEST_CASE("Other maps: saves during and after a visit load to the same game, and
     sim.submit(leave);
     OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::OtherMapLeft, kSecondsPerDay));
     fork("on the way home from it");
-    OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::CaravanEntered, 3 * kSecondsPerDay));
+    if (!sim.caravans().caravans().empty()) {  // a short way home: it may have come in during that hour
+        OTHERMAP_REQUIRE(otherMapStepUntil(sim, EventType::CaravanEntered, 3 * kSecondsPerDay));
+    }
+    for (const Entity pawn : pawns) {
+        CHECK(sim.things().registry().valid(pawn));
+        CHECK(sim.things().spawned(pawn));
+    }
     fork("home again");
     // Played again from its commands, the game is the same.
     Replay read;

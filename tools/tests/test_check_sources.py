@@ -52,7 +52,7 @@ class SourceTests(unittest.TestCase):
         kinds = self.without_stock("SleeperShard")
         self.assertEqual(self.named(kinds), set())
         kinds["Quests"] = {name: quest for name, quest in kinds["Quests"].items() if name != "SleeperShardCourier"}
-        self.assertLessEqual({"SleeperShard", "ShipComputerCore"}, self.named(kinds))
+        self.assertLessEqual({"SleeperShard", "Starship_Computer"}, self.named(kinds))
 
     def test_exceptions_must_be_needed(self):
         exceptions = {**check_sources.EXCEPTIONS, "Steel": "no", "Nonsense": "no"}

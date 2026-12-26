@@ -74,12 +74,15 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
     nutrition_.assign(defs_.size(), 0.0);
     rawMeat_.assign(defs_.size(), 0);
     std::vector<DefId> items;
+    std::vector<DefId> twins;
     for (uint32_t i = 0; i < defs_.size(); ++i) {
         const Def& def = defs_.get(DefId{i});
         if (def.kind() == "Things" && def.text("category") == "Item") {
             nutrition_[i] = def.number("stats.nutrition", 0.0);
             rawMeat_[i] = billsHasCategory(def, "MeatRaw") ? 1 : 0;
             items.push_back(def.id());
+        } else if (def.kind() == "Things" && def.has("benchLike")) {
+            twins.push_back(def.id());
         }
     }
 
@@ -93,6 +96,15 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
             const DefId user = defs_.idOf("Things", def.textAt("recipeUsers", i));
             if (user.valid()) {
                 recipe.users.push_back(user);
+            }
+        }
+        // A bench of another make that does the same work (`benchLike`: the starship's stove is an electric stove).
+        for (size_t i = 0, named = recipe.users.size(); i < named; ++i) {
+            const std::string like = defs_.get(recipe.users[i]).defName();
+            for (const DefId twin : twins) {
+                if (defs_.get(twin).text("benchLike") == like && std::find(recipe.users.begin(), recipe.users.end(), twin) == recipe.users.end()) {
+                    recipe.users.push_back(twin);
+                }
             }
         }
         recipe.work = static_cast<float>(def.number("workAmount", 0.0));
@@ -140,6 +152,9 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
         }
         recipe.growDays = static_cast<float>(def.number("growDays", 1.0));
         recipe.repairAircraft = static_cast<float>(def.number("repairAircraft", 0.0));
+        recipe.starshipSection = def.text("starshipSection");
+        recipe.starshipFuel = static_cast<float>(def.number("starshipFuel", 0.0));
+        recipe.starshipMend = static_cast<float>(def.number("starshipMend", 0.0));
         for (const std::string& name : def.keys("products")) {
             const DefId item = defs_.idOf("Things", name);
             if (item.valid()) {

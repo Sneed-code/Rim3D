@@ -44,6 +44,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| 1 2 3 4 | **talent moves**: Overclock, Adrenal Surge, Force Wave, Field Barrier, each once it is learned ([talents.md](talents.md)); until then 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
 | , | next resonance power |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |

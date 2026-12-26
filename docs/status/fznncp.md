@@ -51,23 +51,26 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    when one of the jobs on it ended, so a loaded game went another way. The bed is checked first, and a booking goes back to who is left.
 24. People went 140 m from home, one after another, to fetch bodies, bows and stone lying in front of a temple's guards, and were killed
    there. Work more than 60 m from home with an enemy or a brood mound within 40 m of it now waits; an order still works, and so does hunting.
-25. Everybody who joined after the start (wanderers, crash survivors, quest guests and refugees) came naked, and froze in the first cold night.
+25. The last raider of a beaten raid, cornered and with nobody left to fight, stood there for good and the alarm never ended. It goes home now.
+26. Everybody who joined after the start (wanderers, crash survivors, quest guests and refugees) came naked, and froze in the first cold night.
    They come in what the first colonists wear, with a warm hat in the cold. This one is in the game on `main` too.
-26. Beside a new or removed wall or shape, the spots people walk to and the steps too tight between trunks stayed as they were, but a
+27. Beside a new or removed wall or shape, the spots people walk to and the steps too tight between trunks stayed as they were, but a
    loaded game worked them out new: the two walked different ways days later. A save made in the moment a wall changed while a long
    route was being worked out could also refuse to load; the route now starts again.
-27. A load redid a half-done route search before mined rock, roads and fires were back, so the loaded game began it again
+28. A load redid a half-done route search before mined rock, roads and fires were back, so the loaded game began it again
    and drifted. It is redone last now (`Pathfinder::redoSearch`).
-28. Somebody climbing out of a stream against the current crept 4 cm a second, so a horse resting in the way held them for hours on the
+29. Somebody climbing out of a stream against the current crept 4 cm a second, so a horse resting in the way held them for hours on the
    way to dinner. Walking through the others now lasts long enough to get a metre on, and the current alone leaves 6% of the pace.
-29. A step that ended with toxic buildup or cold going up a stage walked one more step at the old pace, a loaded game did not: they
+30. A step that ended with toxic buildup or cold going up a stage walked one more step at the old pace, a loaded game did not: they
    drifted apart. Paces and senses are worked out at the step's end now (`HealthSystem::settlePending`); going down still waits.
-30. Somebody poisoned to the brink (consciousness under 0.3: RimWorld lays them down, here they stay up) went on working at a tenth of
+31. Somebody poisoned to the brink (consciousness under 0.3: RimWorld lays them down, here they stay up) went on working at a tenth of
    the speed; as a doctor they held their patient for three hours. They do nobody's work now (`JobSystem::fitToWork`).
-31. A patient on bed rest and somebody who is down only grew more tired: a prisoner healing in bed was at no rest at all for a day. They
+32. A patient on bed rest and somebody who is down only grew more tired: a prisoner healing in bed was at no rest at all for a day. They
    sleep where they lie now, as in RimWorld (`NeedsSystem::step`).
-32. An animal that stopped inside a building (walking through it after being stuck) never found a walk that started there and stood in
+33. An animal that stopped inside a building (walking through it after being stuck) never found a walk that started there and stood in
    it for days: a camel in a reliquary. It goes straight to the nearest free cell now (`AnimalSystem::walkOutOfSolid`).
+34. With a raider on the map out of sight and an angry animal coming in and out of it, the colony was called up and let go with every
+   glimpse, up to 170 times an hour. Whether only strays are about is judged by all enemies on the map now, seen or not (`Raids.cpp`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

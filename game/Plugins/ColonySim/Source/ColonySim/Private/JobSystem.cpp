@@ -64,6 +64,7 @@ enum class JobStepKind : uint8_t {
     WalkToSpot,
     Eat,
     Lie,
+    Rise,         // sit up in bed and get out of it (NeedJobs.cpp)
     GotoCell,     // walk to the job's cell
     Deliver,
     BuildWork,
@@ -137,7 +138,7 @@ constexpr JobStepKind kJobsHaulSteps[] = {JobStepKind::GotoThing, JobStepKind::P
                                           JobStepKind::Place};
 constexpr JobStepKind kJobsIngestSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::WalkToSpot,
                                             JobStepKind::Eat};
-constexpr JobStepKind kJobsLayDownSteps[] = {JobStepKind::WalkToSpot, JobStepKind::Lie};
+constexpr JobStepKind kJobsLayDownSteps[] = {JobStepKind::WalkToSpot, JobStepKind::Lie, JobStepKind::Rise};
 constexpr JobStepKind kJobsShelterSteps[] = {JobStepKind::GotoCell, JobStepKind::Wait};
 constexpr JobStepKind kJobsMineSteps[] = {JobStepKind::GotoTouch, JobStepKind::MineWork};
 constexpr JobStepKind kJobsPlantSteps[] = {JobStepKind::GotoTouch, JobStepKind::PlantWork};
@@ -348,6 +349,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::OperateWork:
         case JobStepKind::Eat:
         case JobStepKind::Lie:
+        case JobStepKind::Rise:
         case JobStepKind::BedRestLie:
         case JobStepKind::WarmWait:
         case JobStepKind::TendWork:
@@ -385,6 +387,17 @@ bool jobsCandidateAfter(const WorkCandidate& a, const WorkCandidate& b) {
 bool jobsPatientWork(const std::string& workType) { return workType == "Patient" || workType == "PatientBedRest"; }
 
 }  // namespace
+
+bool JobSystem::atItsPlace(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Worker* worker = reg.valid(pawn) ? reg.try_get<Worker>(pawn) : nullptr;
+    if (worker == nullptr || worker->job.walk == 1) {
+        return false;
+    }
+    const Job& job = worker->job;
+    const JobsSteps steps = jobsStepsOf(job.type);
+    return jobHoldsStill(job) || (job.step < steps.count && steps.steps[job.step] == JobStepKind::ExtinguishWork);
+}
 
 const char* jobTypeName(JobType type) {
     switch (type) {
@@ -2461,6 +2474,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return eat(pawn, job, why);
         case JobStepKind::Lie:
             return lie(pawn, job, why);
+        case JobStepKind::Rise:
+            return rise(pawn, job);
         case JobStepKind::GotoCell:
             return job.handsOn != 0 ? StepResult::Next : walkTo(pawn, job, job.cell, why);
         case JobStepKind::Deliver:
@@ -2608,6 +2623,12 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
             mover.next = 0;
             const bool found = pathfinder_.takePath(job.path, mover.path);
             job.path = PathTicket{};
+            if (!found && job.repaths < maxRepaths_ && canReach(cellOf(reg.get<Position>(pawn)), goal)) {
+                // The ground was being dug while the path was worked out, and there is a way again: asked once more.
+                ++job.repaths;
+                job.walk = 0;
+                return StepResult::Running;
+            }
             if (!found) {
                 why = "it found no way there";
                 return StepResult::Failed;

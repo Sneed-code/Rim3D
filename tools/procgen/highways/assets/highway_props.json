@@ -1,0 +1,2017 @@
+{
+  "schemaVersion": 2,
+  "note": "Thalassa highway & under-deck prop catalog: 67 reused pieces (CT_20, CT_21, TC_8, CT_25/26/28, TC_14, UR_*, PR 647 RD_S_*, Quixel Megascans 3D, Poly Haven) + 10 new highway-specific pieces (listed in out/NEW_PIECES.md).",
+  "props": {
+    "CT_X_Deck": {
+      "id": "CT_X_Deck",
+      "reused": true,
+      "isNew": false,
+      "category": "deck",
+      "structural": true,
+      "meshSource": "kit:CT_X_Deck",
+      "meshPath": "../CT_20/pieces/CT_X_Deck.glb",
+      "sizeM": [
+        8.0,
+        24.0,
+        9.86
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3900,
+        "lumens": 12000
+      }
+    },
+    "CT_X_Ramp": {
+      "id": "CT_X_Ramp",
+      "reused": true,
+      "isNew": false,
+      "category": "ramp",
+      "structural": true,
+      "meshSource": "kit:CT_X_Ramp",
+      "meshPath": "../CT_20/pieces/CT_X_Ramp.glb",
+      "sizeM": [
+        8.0,
+        12.0,
+        2.82
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_X_Pier": {
+      "id": "CT_X_Pier",
+      "reused": true,
+      "isNew": false,
+      "category": "pier",
+      "structural": true,
+      "meshSource": "kit:CT_X_Pier",
+      "meshPath": "../CT_20/pieces/CT_X_Pier.glb",
+      "sizeM": [
+        5.94,
+        2.93,
+        10.0
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_X_Joint": {
+      "id": "CT_X_Joint",
+      "reused": true,
+      "isNew": false,
+      "category": "joint",
+      "structural": true,
+      "meshSource": "kit:CT_X_Joint",
+      "meshPath": "../CT_20/pieces/CT_X_Joint.glb",
+      "sizeM": [
+        8.0,
+        24.0,
+        13.45
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_X_Gantry": {
+      "id": "CT_X_Gantry",
+      "reused": true,
+      "isNew": false,
+      "category": "gantry",
+      "structural": true,
+      "meshSource": "kit:CT_X_Gantry",
+      "meshPath": "../CT_20/pieces/CT_X_Gantry.glb",
+      "sizeM": [
+        1.81,
+        23.88,
+        8.21
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 4200,
+        "lumens": 2400
+      }
+    },
+    "CT_X_MagTrack": {
+      "id": "CT_X_MagTrack",
+      "reused": true,
+      "isNew": false,
+      "category": "maglev",
+      "structural": true,
+      "meshSource": "kit:CT_X_MagTrack",
+      "meshPath": "../CT_21/pieces/CT_X_MagTrack.glb",
+      "sizeM": [
+        8.0,
+        4.7,
+        1.52
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 6700,
+        "lumens": 2300
+      }
+    },
+    "CT_X_MagPier": {
+      "id": "CT_X_MagPier",
+      "reused": true,
+      "isNew": false,
+      "category": "maglev",
+      "structural": true,
+      "meshSource": "kit:CT_X_MagPier",
+      "meshPath": "../CT_21/pieces/CT_X_MagPier.glb",
+      "sizeM": [
+        2.27,
+        3.0,
+        12.0
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_X_MagPlatform": {
+      "id": "CT_X_MagPlatform",
+      "reused": true,
+      "isNew": false,
+      "category": "maglev",
+      "structural": true,
+      "meshSource": "kit:CT_X_MagPlatform",
+      "meshPath": "../CT_21/pieces/CT_X_MagPlatform.glb",
+      "sizeM": [
+        8.0,
+        6.0,
+        2.9
+      ],
+      "maxHp": 450,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 5200,
+        "lumens": 3200
+      }
+    },
+    "CT_X_MagCanopy": {
+      "id": "CT_X_MagCanopy",
+      "reused": true,
+      "isNew": false,
+      "category": "maglev",
+      "structural": true,
+      "meshSource": "kit:CT_X_MagCanopy",
+      "meshPath": "../CT_21/pieces/CT_X_MagCanopy.glb",
+      "sizeM": [
+        8.0,
+        8.0,
+        5.0
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_P_MagTrain": {
+      "id": "CT_P_MagTrain",
+      "reused": true,
+      "isNew": false,
+      "category": "maglev",
+      "structural": false,
+      "meshSource": "kit:CT_P_MagTrain",
+      "meshPath": "../CT_21/pieces/CT_P_MagTrain.glb",
+      "sizeM": [
+        23.89,
+        3.6,
+        3.85
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 5800,
+        "lumens": 4500
+      }
+    },
+    "TC_Bent": {
+      "id": "TC_Bent",
+      "reused": true,
+      "isNew": false,
+      "category": "pier",
+      "structural": true,
+      "meshSource": "kit:TC_Bent",
+      "meshPath": "../TC_8/pieces/TC_Bent.glb",
+      "sizeM": [
+        5.0,
+        12.0,
+        11.0
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Crosshead": {
+      "id": "TC_Crosshead",
+      "reused": true,
+      "isNew": false,
+      "category": "pier",
+      "structural": true,
+      "meshSource": "kit:TC_Crosshead",
+      "meshPath": "../TC_8/pieces/TC_Crosshead.glb",
+      "sizeM": [
+        4.0,
+        18.0,
+        3.0
+      ],
+      "maxHp": 600,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_UnderLight": {
+      "id": "TC_UnderLight",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:TC_UnderLight",
+      "meshPath": "../TC_8/pieces/TC_UnderLight.glb",
+      "sizeM": [
+        1.0,
+        0.6,
+        0.6
+      ],
+      "maxHp": 100,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2950,
+        "lumens": 3800
+      }
+    },
+    "CT_P_BoomBarrier": {
+      "id": "CT_P_BoomBarrier",
+      "reused": true,
+      "isNew": false,
+      "category": "checkpoint",
+      "structural": false,
+      "meshSource": "kit:CT_P_BoomBarrier",
+      "meshPath": "../CT_25/pieces/CT_P_BoomBarrier.glb",
+      "sizeM": [
+        5.83,
+        0.78,
+        1.5
+      ],
+      "maxHp": 200,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_P_GuardBooth": {
+      "id": "CT_P_GuardBooth",
+      "reused": true,
+      "isNew": false,
+      "category": "checkpoint",
+      "structural": false,
+      "meshSource": "kit:CT_P_GuardBooth",
+      "meshPath": "../CT_25/pieces/CT_P_GuardBooth.glb",
+      "sizeM": [
+        2.89,
+        2.89,
+        3.34
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3400,
+        "lumens": 1800
+      }
+    },
+    "CT_P_BlastBlock": {
+      "id": "CT_P_BlastBlock",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "kit:CT_P_BlastBlock",
+      "meshPath": "../CT_25/pieces/CT_P_BlastBlock.glb",
+      "sizeM": [
+        1.89,
+        0.68,
+        0.86
+      ],
+      "maxHp": 400,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_P_Floodlight": {
+      "id": "CT_P_Floodlight",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:CT_P_Floodlight",
+      "meshPath": "../CT_25/pieces/CT_P_Floodlight.glb",
+      "sizeM": [
+        0.9,
+        0.47,
+        6.0
+      ],
+      "maxHp": 150,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 4200,
+        "lumens": 9500
+      }
+    },
+    "CT_P_Pylon": {
+      "id": "CT_P_Pylon",
+      "reused": true,
+      "isNew": false,
+      "category": "utility",
+      "structural": false,
+      "meshSource": "kit:CT_P_Pylon",
+      "meshPath": "../CT_26/pieces/CT_P_Pylon.glb",
+      "sizeM": [
+        5.88,
+        5.86,
+        30.0
+      ],
+      "maxHp": 500,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_P_Transformer": {
+      "id": "CT_P_Transformer",
+      "reused": true,
+      "isNew": false,
+      "category": "utility",
+      "structural": false,
+      "meshSource": "kit:CT_P_Transformer",
+      "meshPath": "../CT_26/pieces/CT_P_Transformer.glb",
+      "sizeM": [
+        3.89,
+        2.89,
+        4.0
+      ],
+      "maxHp": 350,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "CT_P_FoodCart": {
+      "id": "CT_P_FoodCart",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:CT_P_FoodCart",
+      "meshPath": "../CT_28/pieces/CT_P_FoodCart.glb",
+      "sizeM": [
+        3.01,
+        1.66,
+        2.58
+      ],
+      "maxHp": 150,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2500,
+        "lumens": 1200
+      }
+    },
+    "CT_P_NoodleBar": {
+      "id": "CT_P_NoodleBar",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:CT_P_NoodleBar",
+      "meshPath": "../CT_28/pieces/CT_P_NoodleBar.glb",
+      "sizeM": [
+        3.96,
+        1.87,
+        2.67
+      ],
+      "maxHp": 200,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2450,
+        "lumens": 1600
+      }
+    },
+    "CT_P_LanternString": {
+      "id": "CT_P_LanternString",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:CT_P_LanternString",
+      "meshPath": "../CT_28/pieces/CT_P_LanternString.glb",
+      "sizeM": [
+        0.44,
+        8.0,
+        1.44
+      ],
+      "maxHp": 60,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2150,
+        "lumens": 1400
+      }
+    },
+    "CT_P_BladeSign": {
+      "id": "CT_P_BladeSign",
+      "reused": true,
+      "isNew": false,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "kit:CT_P_BladeSign",
+      "meshPath": "../CT_28/pieces/CT_P_BladeSign.glb",
+      "sizeM": [
+        0.34,
+        0.9,
+        3.0
+      ],
+      "maxHp": 100,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2300,
+        "lumens": 900
+      }
+    },
+    "CT_P_FishCrates": {
+      "id": "CT_P_FishCrates",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:CT_P_FishCrates",
+      "meshPath": "../CT_28/pieces/CT_P_FishCrates.glb",
+      "sizeM": [
+        1.69,
+        1.82,
+        1.09
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Awning": {
+      "id": "TC_Awning",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:TC_Awning",
+      "meshPath": "../TC_14/pieces/TC_Awning.glb",
+      "sizeM": [
+        4.0,
+        2.6,
+        0.65
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Stool": {
+      "id": "TC_Stool",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:TC_Stool",
+      "meshPath": "../TC_14/pieces/TC_Stool.glb",
+      "sizeM": [
+        0.42,
+        0.42,
+        0.71
+      ],
+      "maxHp": 50,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Stockpot": {
+      "id": "TC_Stockpot",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:TC_Stockpot",
+      "meshPath": "../TC_14/pieces/TC_Stockpot.glb",
+      "sizeM": [
+        0.55,
+        0.55,
+        0.48
+      ],
+      "maxHp": 60,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Produce": {
+      "id": "TC_Produce",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:TC_Produce",
+      "meshPath": "../TC_14/pieces/TC_Produce.glb",
+      "sizeM": [
+        0.72,
+        0.48,
+        0.33
+      ],
+      "maxHp": 50,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Catch": {
+      "id": "TC_Catch",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:TC_Catch",
+      "meshPath": "../TC_14/pieces/TC_Catch.glb",
+      "sizeM": [
+        1.2,
+        0.68,
+        0.23
+      ],
+      "maxHp": 50,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_Barrier_Jersey": {
+      "id": "RD_S_Barrier_Jersey",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "kit:RD_S_Barrier_Jersey",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_Barrier_Jersey/SM_RD_S_Barrier_Jersey.SM_RD_S_Barrier_Jersey",
+      "streetPropRef": "StreetBarrierJersey",
+      "sizeM": [
+        2.4,
+        0.6,
+        0.95
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_Sign_Overhead": {
+      "id": "RD_S_Sign_Overhead",
+      "reused": true,
+      "isNew": false,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "kit:RD_S_Sign_Overhead",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Overhead/SM_RD_S_Sign_Overhead.SM_RD_S_Sign_Overhead",
+      "streetPropRef": "StreetSignOverhead",
+      "sizeM": [
+        3.2,
+        0.25,
+        1.4
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 4500,
+        "lumens": 800
+      }
+    },
+    "RD_S_Sign_Speed": {
+      "id": "RD_S_Sign_Speed",
+      "reused": true,
+      "isNew": false,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "kit:RD_S_Sign_Speed",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Speed/SM_RD_S_Sign_Speed.SM_RD_S_Sign_Speed",
+      "streetPropRef": "StreetSignSpeed",
+      "sizeM": [
+        0.7,
+        0.15,
+        2.8
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_Sign_GiveWay": {
+      "id": "RD_S_Sign_GiveWay",
+      "reused": true,
+      "isNew": false,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "kit:RD_S_Sign_GiveWay",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_GiveWay/SM_RD_S_Sign_GiveWay.SM_RD_S_Sign_GiveWay",
+      "streetPropRef": "StreetSignGiveWay",
+      "sizeM": [
+        0.8,
+        0.15,
+        2.8
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_Sign_NoEntry": {
+      "id": "RD_S_Sign_NoEntry",
+      "reused": true,
+      "isNew": false,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "kit:RD_S_Sign_NoEntry",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_NoEntry/SM_RD_S_Sign_NoEntry.SM_RD_S_Sign_NoEntry",
+      "streetPropRef": "StreetSignNoEntry",
+      "sizeM": [
+        0.7,
+        0.15,
+        2.8
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_CCTV_Pole": {
+      "id": "RD_S_CCTV_Pole",
+      "reused": true,
+      "isNew": false,
+      "category": "security",
+      "structural": false,
+      "meshSource": "kit:RD_S_CCTV_Pole",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_CCTV_Pole/SM_RD_S_CCTV_Pole.SM_RD_S_CCTV_Pole",
+      "streetPropRef": "StreetCCTVPole",
+      "sizeM": [
+        0.5,
+        0.5,
+        5.2
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "RD_S_StreetLight_Double": {
+      "id": "RD_S_StreetLight_Double",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:RD_S_StreetLight_Double",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_StreetLight_Double/SM_RD_S_StreetLight_Double.SM_RD_S_StreetLight_Double",
+      "streetPropRef": "StreetStreetLightDouble",
+      "sizeM": [
+        1.8,
+        0.5,
+        6.2
+      ],
+      "maxHp": 150,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3900,
+        "lumens": 12000
+      }
+    },
+    "RD_S_StreetLight_Single": {
+      "id": "RD_S_StreetLight_Single",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:RD_S_StreetLight_Single",
+      "meshPath": "/Game/Rim3D/Generated/Buildings/RD_S_StreetLight_Single/SM_RD_S_StreetLight_Single.SM_RD_S_StreetLight_Single",
+      "streetPropRef": "StreetStreetLightSingle",
+      "sizeM": [
+        1.2,
+        0.4,
+        5.2
+      ],
+      "maxHp": 150,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3600,
+        "lumens": 6400
+      }
+    },
+    "UR_Counter": {
+      "id": "UR_Counter",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:UR_Counter",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Counter/SM_UR_Counter",
+      "streetPropRef": "ThalassaMarketCounter",
+      "sizeM": [
+        2.6,
+        1.2,
+        1.0
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "UR_Fly": {
+      "id": "UR_Fly",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:UR_Fly",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Fly/SM_UR_Fly",
+      "streetPropRef": "ThalassaMarketFlyAwning",
+      "sizeM": [
+        3.0,
+        2.2,
+        0.5
+      ],
+      "maxHp": 60,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "UR_Lantern": {
+      "id": "UR_Lantern",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "kit:UR_Lantern",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Lantern/SM_UR_Lantern",
+      "streetPropRef": "ThalassaHangingLantern",
+      "sizeM": [
+        0.4,
+        0.4,
+        0.6
+      ],
+      "maxHp": 40,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2150,
+        "lumens": 650
+      }
+    },
+    "UR_Crates": {
+      "id": "UR_Crates",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "kit:UR_Crates",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Crates/SM_UR_Crates",
+      "streetPropRef": "ThalassaMarketCratesUR",
+      "sizeM": [
+        1.2,
+        1.0,
+        0.9
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "UR_Bench": {
+      "id": "UR_Bench",
+      "reused": true,
+      "isNew": false,
+      "category": "seating",
+      "structural": false,
+      "meshSource": "kit:UR_Bench",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Bench/SM_UR_Bench",
+      "streetPropRef": "ThalassaTimberBench",
+      "sizeM": [
+        1.8,
+        0.65,
+        0.8
+      ],
+      "maxHp": 100,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "UR_Inlet": {
+      "id": "UR_Inlet",
+      "reused": true,
+      "isNew": false,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "kit:UR_Inlet",
+      "meshPath": "/Game/Rim3D/Generated/City/UR_Inlet/SM_UR_Inlet",
+      "streetPropRef": "ThalassaStormInlet",
+      "sizeM": [
+        0.7,
+        0.5,
+        0.35
+      ],
+      "maxHp": 200,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "TC_Shelter": {
+      "id": "TC_Shelter",
+      "reused": true,
+      "isNew": false,
+      "category": "transit",
+      "structural": false,
+      "meshSource": "kit:TC_Shelter",
+      "meshPath": "/Game/Rim3D/Generated/City/TC_Shelter/SM_TC_Shelter",
+      "streetPropRef": "ThalassaTransitShelter",
+      "sizeM": [
+        4.2,
+        1.8,
+        2.6
+      ],
+      "maxHp": 250,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3500,
+        "lumens": 1500
+      }
+    },
+    "TC_Kiosk": {
+      "id": "TC_Kiosk",
+      "reused": true,
+      "isNew": false,
+      "category": "commercial",
+      "structural": false,
+      "meshSource": "kit:TC_Kiosk",
+      "meshPath": "/Game/Rim3D/Generated/City/TC_Kiosk/SM_TC_Kiosk",
+      "streetPropRef": "ThalassaTransitKiosk",
+      "sizeM": [
+        2.6,
+        2.2,
+        2.7
+      ],
+      "maxHp": 250,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 3400,
+        "lumens": 1400
+      }
+    },
+    "TC_CallBox": {
+      "id": "TC_CallBox",
+      "reused": true,
+      "isNew": false,
+      "category": "security",
+      "structural": false,
+      "meshSource": "kit:TC_CallBox",
+      "meshPath": "/Game/Rim3D/Generated/City/TC_CallBox/SM_TC_CallBox",
+      "streetPropRef": "ThalassaCallBox",
+      "sizeM": [
+        0.8,
+        0.6,
+        2.2
+      ],
+      "maxHp": 150,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 4000,
+        "lumens": 450
+      }
+    },
+    "PH_BarrelBrazier": {
+      "id": "PH_BarrelBrazier",
+      "reused": true,
+      "isNew": false,
+      "category": "lighting",
+      "structural": false,
+      "meshSource": "polyhaven:barrel_stove",
+      "meshPath": "/Game/Rim3D/Generated/StreetProps/barrel_stove/SM_barrel_stove",
+      "streetPropRef": "PropBarrelBrazier",
+      "sizeM": [
+        0.7,
+        0.7,
+        1.0
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": true,
+        "kelvin": 2000,
+        "lumens": 1100
+      }
+    },
+    "PH_PortableGenerator": {
+      "id": "PH_PortableGenerator",
+      "reused": true,
+      "isNew": false,
+      "category": "industrial",
+      "structural": false,
+      "meshSource": "polyhaven:portable_generator",
+      "meshPath": "/Game/Rim3D/Generated/StreetProps/portable_generator/SM_portable_generator",
+      "streetPropRef": "PropPortableGenerator",
+      "sizeM": [
+        1.2,
+        0.8,
+        0.9
+      ],
+      "maxHp": 180,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "PH_CafeRoundTable": {
+      "id": "PH_CafeRoundTable",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "polyhaven:round_wooden_table_01",
+      "meshPath": "/Game/Rim3D/Generated/StreetProps/round_wooden_table_01/SM_round_wooden_table_01",
+      "streetPropRef": "PropCafeRoundTable",
+      "sizeM": [
+        1.0,
+        1.0,
+        0.78
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsConcreteBarrier": {
+      "id": "MsConcreteBarrier",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "megascans:sefw3",
+      "meshPath": "Megascans/urban_surface/concrete_barrier_sefw3_high/",
+      "megascansName": "Concrete Barrier",
+      "sizeM": [
+        2.4,
+        0.65,
+        0.95
+      ],
+      "maxHp": 350,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsConcreteBarrierTall": {
+      "id": "MsConcreteBarrierTall",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "megascans:tlirffpfa",
+      "meshPath": "Megascans/urban_surface/concrete_barrier_tlirffpfa_high/",
+      "megascansName": "Concrete Barrier",
+      "sizeM": [
+        2.4,
+        0.7,
+        1.15
+      ],
+      "maxHp": 400,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsBrokenBarrier": {
+      "id": "MsBrokenBarrier",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "megascans:tmgobaefa",
+      "meshPath": "Megascans/urban_surface/broken_concrete_barrier_tmgobaefa_high/",
+      "megascansName": "Broken Concrete Barrier",
+      "sizeM": [
+        2.2,
+        0.65,
+        0.9
+      ],
+      "maxHp": 200,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsModularGuardrail": {
+      "id": "MsModularGuardrail",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "megascans:uh1kaewga",
+      "meshPath": "Megascans/urban_prop/modular_metal_guardrail_uh1kaewga_high/",
+      "megascansName": "Modular Metal Guardrail",
+      "sizeM": [
+        3.0,
+        0.35,
+        0.85
+      ],
+      "maxHp": 250,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsConcretePipe": {
+      "id": "MsConcretePipe",
+      "reused": true,
+      "isNew": false,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "megascans:vilidaw",
+      "meshPath": "Megascans/urban_prop/concrete_pipe_vilidaw_high/",
+      "megascansName": "Concrete Pipe",
+      "sizeM": [
+        2.0,
+        0.8,
+        0.8
+      ],
+      "maxHp": 250,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsPaintedPipeStraight": {
+      "id": "MsPaintedPipeStraight",
+      "reused": true,
+      "isNew": false,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "megascans:tiwidimhx",
+      "meshPath": "Megascans/urban_prop/painted_pipe_straight_tiwidimhx_high/",
+      "megascansName": "Painted Pipe Straight",
+      "sizeM": [
+        2.5,
+        0.35,
+        0.35
+      ],
+      "maxHp": 180,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsPaintedPipeConnector": {
+      "id": "MsPaintedPipeConnector",
+      "reused": true,
+      "isNew": false,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "megascans:titreiwhx",
+      "meshPath": "Megascans/urban_prop/painted_pipe_connector_titreiwhx_high/",
+      "megascansName": "Painted Pipe Connector",
+      "sizeM": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "maxHp": 180,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsPowerCable": {
+      "id": "MsPowerCable",
+      "reused": true,
+      "isNew": false,
+      "category": "utility",
+      "structural": false,
+      "meshSource": "megascans:vgyiea1aw",
+      "meshPath": "Megascans/urban_prop/power_cable_vgyiea1aw_high/",
+      "megascansName": "Power Cable",
+      "sizeM": [
+        4.0,
+        0.25,
+        0.25
+      ],
+      "maxHp": 80,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsManholeMetal": {
+      "id": "MsManholeMetal",
+      "reused": true,
+      "isNew": false,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "megascans:wdlmdgebw",
+      "meshPath": "Megascans/urban_prop/metal_manhole_cover_wdlmdgebw_high/",
+      "megascansName": "Metal Manhole Cover",
+      "sizeM": [
+        0.9,
+        0.9,
+        0.12
+      ],
+      "maxHp": 300,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsTarpedPallet": {
+      "id": "MsTarpedPallet",
+      "reused": true,
+      "isNew": false,
+      "category": "cargo",
+      "structural": false,
+      "meshSource": "megascans:xiwcfassc",
+      "meshPath": "Megascans/urban_prop/industrial_junkyard_storage_pallet_wood_tarp_xiwcfassc_high/",
+      "megascansName": "Industrial Junkyard Storage Pallet Wood Tarp",
+      "sizeM": [
+        1.4,
+        1.2,
+        1.1
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsTarpedCrate": {
+      "id": "MsTarpedCrate",
+      "reused": true,
+      "isNew": false,
+      "category": "cargo",
+      "structural": false,
+      "meshSource": "megascans:vh3lbfy",
+      "meshPath": "Megascans/urban_prop/tarped_crate_vh3lbfy_high/",
+      "megascansName": "Tarped Crate",
+      "sizeM": [
+        1.3,
+        1.0,
+        1.0
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsPlasticCrateTeal": {
+      "id": "MsPlasticCrateTeal",
+      "reused": true,
+      "isNew": false,
+      "category": "market",
+      "structural": false,
+      "meshSource": "megascans:vifpccsaw",
+      "meshPath": "Megascans/urban_prop/plastic_crate_vifpccsaw_high/",
+      "megascansName": "Plastic Crate",
+      "sizeM": [
+        0.65,
+        0.5,
+        0.45
+      ],
+      "maxHp": 60,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsCableReel": {
+      "id": "MsCableReel",
+      "reused": true,
+      "isNew": false,
+      "category": "utility",
+      "structural": false,
+      "meshSource": "megascans:uldhdhdva",
+      "meshPath": "Megascans/urban_prop/wooden_cable_reel_uldhdhdva_high/",
+      "megascansName": "Wooden Cable Reel",
+      "sizeM": [
+        1.2,
+        1.2,
+        1.0
+      ],
+      "maxHp": 120,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsRustyBarrel": {
+      "id": "MsRustyBarrel",
+      "reused": true,
+      "isNew": false,
+      "category": "industrial",
+      "structural": false,
+      "meshSource": "megascans:ui1maewga",
+      "meshPath": "Megascans/urban_prop/rusty_metal_barrel_ui1maewga_high/",
+      "megascansName": "Rusty Metal Barrel",
+      "sizeM": [
+        0.65,
+        0.65,
+        0.95
+      ],
+      "maxHp": 100,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsSandbagBarrier": {
+      "id": "MsSandbagBarrier",
+      "reused": true,
+      "isNew": false,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "megascans:yd0laif",
+      "meshPath": "Megascans/urban_prop/military_trenches_barrier_sandbag_canvas_01_yd0laif_high/",
+      "megascansName": "military_trenches_barrier_sandbag_canvas_01_yd0laif_high",
+      "sizeM": [
+        1.8,
+        0.8,
+        0.85
+      ],
+      "maxHp": 220,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsHangingVine": {
+      "id": "MsHangingVine",
+      "reused": true,
+      "isNew": false,
+      "category": "overgrowth",
+      "structural": false,
+      "meshSource": "megascans:sfqns",
+      "meshPath": "Megascans/plant/mile___a___minute_vine_sfqns_high/",
+      "megascansName": "Mile - a - Minute Vine",
+      "sizeM": [
+        1.2,
+        0.6,
+        2.8
+      ],
+      "maxHp": 40,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsLeatherFern": {
+      "id": "MsLeatherFern",
+      "reused": true,
+      "isNew": false,
+      "category": "overgrowth",
+      "structural": false,
+      "meshSource": "megascans:tkytbjdia",
+      "meshPath": "Megascans/plant/leather_fern_tkytbjdia_high/",
+      "megascansName": "Leather Fern",
+      "sizeM": [
+        1.1,
+        1.1,
+        0.9
+      ],
+      "maxHp": 30,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "MsBroadleafPalm": {
+      "id": "MsBroadleafPalm",
+      "reused": true,
+      "isNew": false,
+      "category": "overgrowth",
+      "structural": false,
+      "meshSource": "megascans:shqke",
+      "meshPath": "Megascans/ground/broadleaf_lady_palm_shqke_high/",
+      "megascansName": "Broadleaf Lady Palm",
+      "sizeM": [
+        1.8,
+        1.8,
+        2.2
+      ],
+      "maxHp": 60,
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_PortalStraddle": {
+      "id": "HW_PortalStraddle",
+      "reused": false,
+      "isNew": true,
+      "category": "pier",
+      "structural": true,
+      "meshSource": "new:HW_PortalStraddle",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_PortalStraddle/SM_HW_PortalStraddle.SM_HW_PortalStraddle",
+      "sizeM": [
+        2.4,
+        22.0,
+        10.0
+      ],
+      "maxHp": 600,
+      "brief": "Two-column concrete portal frame straddling active ground streets with an overhead prestressed crossbeam carrying elevated highway bearings.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_HammerheadCap": {
+      "id": "HW_HammerheadCap",
+      "reused": false,
+      "isNew": true,
+      "category": "pier",
+      "structural": true,
+      "meshSource": "new:HW_HammerheadCap",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_HammerheadCap/SM_HW_HammerheadCap.SM_HW_HammerheadCap",
+      "sizeM": [
+        3.2,
+        14.0,
+        2.2
+      ],
+      "maxHp": 600,
+      "brief": "Flared prestressed concrete hammerhead pier capital with dual elastomeric bearing pedestals, mounted atop CT_X_Pier for 18-24 m wide decks.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_AbutmentWall": {
+      "id": "HW_AbutmentWall",
+      "reused": false,
+      "isNew": true,
+      "category": "abutment",
+      "structural": true,
+      "meshSource": "new:HW_AbutmentWall",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_AbutmentWall/SM_HW_AbutmentWall.SM_HW_AbutmentWall",
+      "sizeM": [
+        12.0,
+        12.0,
+        3.5
+      ],
+      "maxHp": 600,
+      "brief": "Reinforced concrete ramp touchdown abutment with splayed wing walls, expansion cheek wall, and flush transition approach slab.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_NoiseWallPanel": {
+      "id": "HW_NoiseWallPanel",
+      "reused": false,
+      "isNew": true,
+      "category": "noisewall",
+      "structural": true,
+      "meshSource": "new:HW_NoiseWallPanel",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_NoiseWallPanel/SM_HW_NoiseWallPanel.SM_HW_NoiseWallPanel",
+      "sizeM": [
+        8.0,
+        0.3,
+        3.2
+      ],
+      "maxHp": 250,
+      "brief": "8 m highway acoustic barrier panel with perforated weathered-steel/concrete lower baffles and translucent upper wind strip.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_GoreAttenuator": {
+      "id": "HW_GoreAttenuator",
+      "reused": false,
+      "isNew": true,
+      "category": "barrier",
+      "structural": false,
+      "meshSource": "new:HW_GoreAttenuator",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_GoreAttenuator/SM_HW_GoreAttenuator.SM_HW_GoreAttenuator",
+      "sizeM": [
+        4.5,
+        2.2,
+        1.1
+      ],
+      "maxHp": 250,
+      "brief": "Yellow/black chevron crash-cushion attenuator array mounted in ramp diverge/merge gore noses.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_DrainDownspout": {
+      "id": "HW_DrainDownspout",
+      "reused": false,
+      "isNew": true,
+      "category": "drainage",
+      "structural": false,
+      "meshSource": "new:HW_DrainDownspout",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_DrainDownspout/SM_HW_DrainDownspout.SM_HW_DrainDownspout",
+      "sizeM": [
+        0.45,
+        0.45,
+        10.0
+      ],
+      "maxHp": 150,
+      "brief": "Galvanized-and-rusted steel rainwater collector hopper and vertical pier-clamped storm downspout discharging into a ground catch basin.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_ClearanceSign": {
+      "id": "HW_ClearanceSign",
+      "reused": false,
+      "isNew": true,
+      "category": "sign",
+      "structural": false,
+      "meshSource": "new:HW_ClearanceSign",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_ClearanceSign/SM_HW_ClearanceSign.SM_HW_ClearanceSign",
+      "sizeM": [
+        3.6,
+        0.15,
+        0.9
+      ],
+      "maxHp": 100,
+      "brief": "Retroreflective low-clearance headroom sign (e.g. 5.5 m) and Thalassa district route plate bolted to elevated deck fascia over cross-streets.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_CableTray": {
+      "id": "HW_CableTray",
+      "reused": false,
+      "isNew": true,
+      "category": "utility",
+      "structural": false,
+      "meshSource": "new:HW_CableTray",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_CableTray/SM_HW_CableTray.SM_HW_CableTray",
+      "sizeM": [
+        8.0,
+        0.8,
+        0.45
+      ],
+      "maxHp": 150,
+      "brief": "Suspended galvanized steel conduit and municipal trunk-power cable tray hung along box-girder soffits.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_UnderDeckShelter": {
+      "id": "HW_UnderDeckShelter",
+      "reused": false,
+      "isNew": true,
+      "category": "shelter",
+      "structural": false,
+      "meshSource": "new:HW_UnderDeckShelter",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_UnderDeckShelter/SM_HW_UnderDeckShelter.SM_HW_UnderDeckShelter",
+      "sizeM": [
+        4.0,
+        3.0,
+        2.8
+      ],
+      "maxHp": 180,
+      "brief": "Informal corrugated-tin, bamboo-post, and tarpaulin monsoon shelter booth tucked beneath elevated highway bays.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    },
+    "HW_ExpansionPlate": {
+      "id": "HW_ExpansionPlate",
+      "reused": false,
+      "isNew": true,
+      "category": "joint",
+      "structural": true,
+      "meshSource": "new:HW_ExpansionPlate",
+      "meshPath": "/Game/Rim3D/Generated/Highways/HW_ExpansionPlate/SM_HW_ExpansionPlate.SM_HW_ExpansionPlate",
+      "sizeM": [
+        1.2,
+        24.0,
+        0.18
+      ],
+      "maxHp": 450,
+      "brief": "Flush toothed-steel modular bridge expansion joint plate spanning full carriageway width between girder segments.",
+      "light": {
+        "emitsLight": false,
+        "kelvin": 0,
+        "lumens": 0
+      }
+    }
+  },
+  "clusters": {
+    "underdeck_night_market": {
+      "anchor": "UR_Counter",
+      "minHeadroomM": 5.2,
+      "keepSpineWidthM": 3.4,
+      "districts": [
+        "HA",
+        "CC",
+        "ST",
+        "NA",
+        "DC"
+      ],
+      "members": [
+        {
+          "prop": "UR_Counter",
+          "offset": [
+            0.0,
+            -3.6,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 1.0
+        },
+        {
+          "prop": "TC_Awning",
+          "offset": [
+            0.0,
+            -3.6,
+            2.65
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.92
+        },
+        {
+          "prop": "TC_Produce",
+          "offset": [
+            0.4,
+            -3.6,
+            0.95
+          ],
+          "yawDeg": 8.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "MsPlasticCrateTeal",
+          "offset": [
+            -1.8,
+            -3.9,
+            0.0
+          ],
+          "yawDeg": 12.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "TC_Stool",
+          "offset": [
+            -0.8,
+            -2.5,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.8
+        },
+        {
+          "prop": "TC_Stool",
+          "offset": [
+            0.8,
+            -2.5,
+            0.0
+          ],
+          "yawDeg": 15.0,
+          "chance": 0.75
+        },
+        {
+          "prop": "CT_P_FoodCart",
+          "offset": [
+            0.0,
+            3.8,
+            0.0
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.8
+        },
+        {
+          "prop": "CT_P_FishCrates",
+          "offset": [
+            2.4,
+            4.1,
+            0.0
+          ],
+          "yawDeg": -10.0,
+          "chance": 0.7
+        },
+        {
+          "prop": "CT_P_LanternString",
+          "offset": [
+            0.0,
+            0.0,
+            4.4
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.95
+        },
+        {
+          "prop": "CT_P_BladeSign",
+          "offset": [
+            3.0,
+            -4.2,
+            1.8
+          ],
+          "yawDeg": 90.0,
+          "chance": 0.65
+        }
+      ]
+    },
+    "underdeck_noodle_bay": {
+      "anchor": "CT_P_NoodleBar",
+      "minHeadroomM": 5.2,
+      "keepSpineWidthM": 3.4,
+      "districts": [
+        "HA",
+        "CC",
+        "ST"
+      ],
+      "members": [
+        {
+          "prop": "CT_P_NoodleBar",
+          "offset": [
+            0.0,
+            -4.0,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 1.0
+        },
+        {
+          "prop": "TC_Stockpot",
+          "offset": [
+            0.6,
+            -3.9,
+            0.95
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.9
+        },
+        {
+          "prop": "PH_CafeRoundTable",
+          "offset": [
+            -2.2,
+            -2.4,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "TC_Stool",
+          "offset": [
+            -2.9,
+            -2.4,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "TC_Stool",
+          "offset": [
+            -1.5,
+            -2.4,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.8
+        },
+        {
+          "prop": "UR_Counter",
+          "offset": [
+            0.0,
+            3.8,
+            0.0
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "UR_Fly",
+          "offset": [
+            0.0,
+            3.8,
+            2.5
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "UR_Crates",
+          "offset": [
+            2.2,
+            4.1,
+            0.0
+          ],
+          "yawDeg": 15.0,
+          "chance": 0.75
+        },
+        {
+          "prop": "CT_P_LanternString",
+          "offset": [
+            0.0,
+            0.0,
+            4.4
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.95
+        }
+      ]
+    },
+    "underdeck_transit_shelter": {
+      "anchor": "TC_Shelter",
+      "minHeadroomM": 3.6,
+      "keepSpineWidthM": 3.4,
+      "districts": [
+        "CC",
+        "ST",
+        "HG",
+        "PA",
+        "HA",
+        "NA"
+      ],
+      "members": [
+        {
+          "prop": "TC_Shelter",
+          "offset": [
+            0.0,
+            -3.8,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 1.0
+        },
+        {
+          "prop": "UR_Bench",
+          "offset": [
+            0.0,
+            -3.5,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.9
+        },
+        {
+          "prop": "TC_Kiosk",
+          "offset": [
+            3.4,
+            3.8,
+            0.0
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.65
+        },
+        {
+          "prop": "TC_CallBox",
+          "offset": [
+            -3.2,
+            3.5,
+            0.0
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.75
+        },
+        {
+          "prop": "RD_S_Barrier_Jersey",
+          "offset": [
+            -4.5,
+            -4.6,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.7
+        }
+      ]
+    },
+    "underdeck_informal_shelter": {
+      "anchor": "HW_UnderDeckShelter",
+      "minHeadroomM": 3.4,
+      "keepSpineWidthM": 3.4,
+      "districts": [
+        "HA",
+        "DC",
+        "GB",
+        "ST",
+        "FU"
+      ],
+      "members": [
+        {
+          "prop": "HW_UnderDeckShelter",
+          "offset": [
+            0.0,
+            -3.8,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 1.0
+        },
+        {
+          "prop": "PH_BarrelBrazier",
+          "offset": [
+            2.6,
+            -2.8,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.8
+        },
+        {
+          "prop": "MsTarpedCrate",
+          "offset": [
+            -2.8,
+            -3.6,
+            0.0
+          ],
+          "yawDeg": 18.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "MsSandbagBarrier",
+          "offset": [
+            0.0,
+            4.0,
+            0.0
+          ],
+          "yawDeg": 180.0,
+          "chance": 0.6
+        },
+        {
+          "prop": "UR_Lantern",
+          "offset": [
+            0.0,
+            -3.2,
+            2.3
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.9
+        }
+      ]
+    },
+    "underdeck_maintenance_yard": {
+      "anchor": "MsTarpedPallet",
+      "minHeadroomM": 3.6,
+      "keepSpineWidthM": 3.4,
+      "districts": [
+        "NA",
+        "FU",
+        "ST",
+        "CC",
+        "HA",
+        "DC",
+        "GB"
+      ],
+      "members": [
+        {
+          "prop": "MsTarpedPallet",
+          "offset": [
+            -1.6,
+            -3.8,
+            0.0
+          ],
+          "yawDeg": 5.0,
+          "chance": 0.95
+        },
+        {
+          "prop": "MsConcretePipe",
+          "offset": [
+            1.8,
+            -3.9,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "MsCableReel",
+          "offset": [
+            -2.4,
+            3.8,
+            0.0
+          ],
+          "yawDeg": 20.0,
+          "chance": 0.8
+        },
+        {
+          "prop": "MsRustyBarrel",
+          "offset": [
+            1.4,
+            3.7,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.85
+        },
+        {
+          "prop": "PH_PortableGenerator",
+          "offset": [
+            3.0,
+            3.8,
+            0.0
+          ],
+          "yawDeg": 90.0,
+          "chance": 0.6
+        },
+        {
+          "prop": "MsConcreteBarrier",
+          "offset": [
+            0.0,
+            -5.0,
+            0.0
+          ],
+          "yawDeg": 0.0,
+          "chance": 0.75
+        }
+      ]
+    }
+  }
+}

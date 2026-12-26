@@ -11,6 +11,9 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Looks.h"
+#include "ColonySim/PairFit.h"
+#include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
 
@@ -24,7 +27,7 @@ class UDecalComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UTexture;
-namespace colony { struct ThingView; struct TraverseView; }
+namespace colony { class DefDatabase; struct ThingView; struct TraverseView; }
 
 /**
  * One sim pawn on screen. It has no movement component and no collision: USimPawnSubsystem puts
@@ -240,7 +243,11 @@ public:
 	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
 	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
 	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
-	bool IsPunted() const { return bPunt; }
+	bool IsPunted() const { return bPunt || bTossed; }
+	/** In a beast's jaws, flung through the air or lying where it landed (thrown-bodies.md): limp but alive, led by the sim. */
+	bool IsTossed() const { return bTossed; }
+	int32 GetTosses() const { return Tosses; }
+	int32 GetTossRecoveries() const { return TossRecoveries; }
 	/** A punted body the sim now has dead or out cold: stays limp as any other. */
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
@@ -334,6 +341,10 @@ public:
 	double DistanceToDrawnBodyCm(const FVector& Point) const;
 	/** The drawn head's middle this frame (world); false without the bones. For tests that aim at heads. */
 	bool GetDrawnHeadCentre(FVector& Out) const;
+	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
+	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The last pair fit (smoke tests, notes). */
+	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
 	 *  follows; no collision needed). False if it misses. */
 	bool TraceDrawnBody(const FVector& From, const FVector& To, FVector& OutHit);
@@ -382,10 +393,18 @@ public:
 	float GetStanceHeight() const { return StanceHeight; }
 	/** How tall the body is drawn, times the 1.80 m man (the looks' height; 1 before the looks arrive). Weapons and
 	 *  shields place themselves by it (docs/design/gear-size.md). */
-	float GetBodyScale() const { return bHasLooks ? Looks.Height : 1.0f; }
-	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	float GetBodyScale() const { return GetOwnScale() * SuitBody.scale; }
+	/** The same without a worn suit: the pawn's own height, which what it weighs goes by. */
+	float GetOwnScale() const { return bHasLooks ? Looks.Height : 1.0f; }
+	/** The body as the worn suit draws it now (docs/design/suit-body.md), easing on and off; default without one. */
+	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
+	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
+	bool IsSuitDrawn() const { return bSuitDrawn; }
+	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
+	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend; }
+	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -445,6 +464,11 @@ private:
 	void StyleWornMesh(UMeshComponent* Mesh, const FSimWornPiece& Piece);
 	/** ApplyApparel for a MakeHuman body: each piece's cut as garments that follow the body's pose and morphs. */
 	void ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted);
+	/** A worn piece's suit (`visual.suit`) as skinned pieces on the body's pose; false (and nothing made) if it has none or
+	 *  one is not imported. */
+	bool MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
+	/** The body grows into the drawn suit, or back to its own once it is off, over about half a second. */
+	void UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce);
 	/** A worn piece's rigid head model (`visual.headProp`) on the MakeHuman head bone, or null to draw its cuts. */
 	UStaticMeshComponent* MakeHeadProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
 	/** A worn piece's rigid back model (`visual.backProp`, the jump pack) on its spine bone, with its flames (hidden) added
@@ -549,6 +573,11 @@ private:
 	bool bHeadwearDrawn = false;
 	/** The worn garments' cover bits (their UGarmentCoverData), without the crotch bit. */
 	uint32 GarmentCoverBits = 0;
+	/** The worn suit's body (`visual.suit.body`): the one being worn, and what is drawn now on the way to it or back. */
+	colony::SuitBody SuitTarget;
+	colony::SuitBody SuitBody;
+	bool bSuitDrawn = false;
+	float SuitBackCm = 0.0f;
 	/** The cover bits last given to the body without the limbs' (SetMakeHumanCoverBits adds LimbCoverBits to them). */
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
@@ -628,6 +657,30 @@ private:
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
+	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
+	void EaseOutOfRagdoll(float Seconds);
+	float RecoverSeconds = 1.3f;
+	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
+	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
+	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld);
+	/** In the jaws its thighs leave the mouth sideways, never up into the head or down through the jaw (no-clipping.md). */
+	void KeepThighsInLane(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime);
+	bool bTossed = false;
+	bool bTossedInJaws = false;
+	float TossSeconds = 0.0f;
+	float TossSide = 1.0f;           // which way across the jaws its head hangs
+	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
+	 *  for a beast whose mouth isn't known. */
+	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
+	float TossSpin = 0.0f;           // radians a second it still has to be given
+	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
+	bool bGetUpFromFront = false;    // the get-up drawn after a throw: from its front, or its back
+	bool bGetUpPicked = false;
+	int32 Tosses = 0;
+	int32 TossRecoveries = 0;
 	bool bRagdollCarried = false;
 	bool bRagdollGlued = false;
 	float RagdollSeconds = 0.0f;
@@ -784,6 +837,11 @@ private:
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
+	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
+	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	colony::pairfit::Follow PairFollow;
+	bool bPairFitOn = false;
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -891,6 +949,34 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** Climbing onto a horse, a motorcycle or into a vehicle, and off again (riding.md "Getting on and off"): a mocap clip held
+	 *  at the sim's moment, its way from where the pawn stood to the seat (or back) stretched to fit. `SeatHip` is the saddle's
+	 *  top, the frame the mount's. Says where the body stands and how much of the seat's own pose it is in (0 to 1). False:
+	 *  no clip, or not climbing. */
+	bool UpdateRideClimb(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location,
+		const FTransform& SeatFrame, const FVector& SeatHip, const FVector& SeatFoot, FVector& OutAt, float& OutYaw, float& OutSeated);
+	void PlayRideClimbClip(UAnimSequence* Clip);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RideClimbClip;
+	TWeakObjectPtr<class UAnimMontage> RideClimbMontage;
+	FVector RideClimbHips = FVector::ZeroVector;  // cm, world: the clip's hips off its root as last drawn (they fade with it)
+	float RideClimbYaw = 0.0f;                    // the way it faced as it began
+	int8 RideClimbShown = 0;
+	int32 RideClimbsPlayed = 0;
+	/** The seat it last sat on: getting off starts from there. Hip, feet and hands as UAircraftSubsystem::FRiderSeat. */
+	struct FLastSeat
+	{
+		bool bSet = false;
+		FTransform Frame;
+		FVector Hip = FVector::ZeroVector;
+		FVector Foot[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		FVector Hand[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	};
+	FLastSeat LastSeat;
+public:
+	/** Climbs on and off drawn with their clips so far, for smoke tests. */
+	int32 GetRideClimbsPlayed() const { return RideClimbsPlayed; }
+private:
 	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
 	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
 	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
@@ -899,6 +985,16 @@ private:
 	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
 	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
 	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	/** The motion-capture clips of everyday life (docs/design/mocap-clips.md "In the game"): asks this pawn's MotionTrack which
+	 *  clip to show for the snapshot's motion, shows it at that moment and puts the body where the sim says (up to the
+	 *  bench, over the chair, along the bed). False when none is on: the older motions go on. */
+	bool UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
+	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	colony::MotionTrack MotionTrack;
+	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
+	uint32 MotionShown = 0;        // the track's serial the slot shows
+	float MoveLoopBlendOut = 0.25f;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> MoveLoopClip;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
@@ -919,6 +1015,8 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
+	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
@@ -987,6 +1085,8 @@ private:
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames
 	 *  starts and stops turning smoothly; and how fast it turns (degrees a second). */
 	float DrawnYaw = 0.0f;
+	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
+	float RideTwist = 0.0f;
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

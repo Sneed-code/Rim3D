@@ -3,9 +3,12 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/ShipGuns.h"
+
 #include "ShuttleSubsystem.generated.h"
 
 class AActor;
+class FJsonObject;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialParameterCollection;
@@ -51,6 +54,10 @@ struct FShuttlePose
  * box parts are drawn. The building the shuttle stands as is not drawn by the building subsystem (visual.drawnBy).
  * In the overseer view, with roofs hidden, a landed shuttle's roof is hidden too so its cabin shows.
  *
+ * A faction's own craft (the Concord's shuttles, docs/design/concord-shuttle.md) fly by the same rules but are put together from
+ * the pieces in data/ships/<ship>.json, made by the ImperialArt commandlet: `crafts` in assets/shuttle.json says which pieces
+ * stand for which shuttle def. Their engines burn with the ships' simulated fire (IS_JetCard).
+ *
  * Console: Shuttle.Enable (0 draws nothing), Shuttle.Dust (0 no dust), Shuttle.Debug (1 logs each shuttle's pose once a second).
  */
 UCLASS()
@@ -74,6 +81,12 @@ public:
 	/** Where a drawn shuttle's actor is (world cm); false if there is none. */
 	bool GetLocation(uint32 Id, FVector& Out) const;
 	bool HasArt() const { return bHasArt; }
+	/** How many pieces of a faction's craft are drawn (0: it stands in as boxes, or is the common shuttle), and how many are missing. */
+	int32 GetCraftPieces(uint32 Id, int32& OutMissing) const;
+	/** Whether it is drawn as a burnt-out wreck. */
+	bool IsWreck(uint32 Id) const;
+	/** Where its nose gun points now (degrees to port), for a craft that has one. */
+	float GetGunYaw(uint32 Id) const;
 	int32 GetFlamesDrawn() const { return FlamesDrawn; }
 	int32 GetDustDrawn() const { return Dust.Num(); }
 	/** The strongest grass push written this frame (0 to 1). */
@@ -93,8 +106,39 @@ private:
 		TObjectPtr<UStaticMeshComponent> Mesh = nullptr;
 	};
 
+	/** A piece of a faction's craft, in the models' frame (metres, front to -y); Moves says how it turns or slides, empty if it stands. */
+	struct FCraftPart
+	{
+		FString Model;
+		FString Moves;
+		colony::ShipPoint At;
+		bool bMirror = false;
+	};
+
+	struct FCraftFire
+	{
+		int32 On = INDEX_NONE;  // the part it hangs on (an engine), or none: straight down
+		colony::ShipPoint At;
+		double Radius = 0.3;
+	};
+
+	struct FCraft
+	{
+		FString Folder;
+		TArray<FCraftPart> Parts;
+		TArray<FCraftFire> Fires;
+		TArray<TOptional<colony::ShipFrame>> Wreck;  // where every part lies once it is shot down; unset: gone
+		double RampShut = 60.0;
+		double RampOpen = -20.0;
+		double LegUp = 0.6;
+	};
+
 	struct FShuttle
 	{
+		FString Craft;  // its shuttle def
+		TArray<TObjectPtr<UStaticMeshComponent>> Pieces;  // one per part of the craft, null where the model is missing
+		TArray<FTransform> PiecePlaces;                   // where each is now, in the model's frame
+		TObjectPtr<UPointLightComponent> HoldLight = nullptr;
 		TObjectPtr<AActor> Actor = nullptr;
 		TObjectPtr<USceneComponent> Model = nullptr;
 		TObjectPtr<UPointLightComponent> Light = nullptr;
@@ -104,6 +148,11 @@ private:
 		float HoverSeconds = 0.0f;
 		float FlickerSeed = 0.0f;
 		FShuttlePose Pose;
+		FShuttlePose HitPose;     // as it flew when it was shot down
+		float GunYaw = 0.0f;      // the nose gun (Snapshot), degrees
+		float GunPitch = 0.0f;
+		bool bGunBusy = false;
+		bool bBurnt = false;      // it lies there as a wreck
 		bool bSeen = false;
 	};
 
@@ -149,12 +198,18 @@ private:
 	void DestroyShuttle(FShuttle& S);
 	void ClearAll();
 	void PoseShuttle(FShuttle& S, const colony::ShuttleView& View, float Progress, const USimSubsystem& Bridge, float GameDelta, float RealTime);
+	void ReadCrafts(const FJsonObject& Shuttle);
+	bool MakeCraft(FShuttle& S);
+	void PoseCraft(FShuttle& S, bool bHideRoof);
+	void BurnCraft(FShuttle& S, const FCraft& Craft);
+	void DrawCraftFire(float RealTime);
 	void EmitDust(const FShuttle& S, const USimSubsystem& Bridge, float GameDelta, float Strength);
 	void DrawEffects(float GameDelta, float RealTime);
 	FVector PartPivot(const FShuttle& S, const TCHAR* Name) const;
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FConfig Config;
+	TMap<FString, FCraft> Crafts;  // by shuttle def
 	bool bConfigRead = false;
 	bool bHasArt = false;
 	int32 BuiltGeneration = -1;
@@ -166,6 +221,8 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> FlameCore;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> FlameOuter;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> CraftFire;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> DustMesh;
 	UPROPERTY(Transient)

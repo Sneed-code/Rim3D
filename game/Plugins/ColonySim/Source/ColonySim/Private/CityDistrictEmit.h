@@ -1,0 +1,92 @@
+// Internal: places kit pieces in a lot's or lane's local frame.
+#pragma once
+
+#include <algorithm>
+#include <string>
+
+#include "CityDistrictLots.h"
+
+namespace colony::district {
+
+class Emit {
+public:
+    Emit(Output& out, const Frame& frame) : out_(out), f_(frame) {}
+    Emit(const Emit& parent, const Frame& frame) : out_(parent.out_), f_(frame) {}
+
+    Instance& piece(const std::string& mesh, double lx, double ly, double z, double yaw = 0.0, double sx = 1.0,
+                    double sy = 1.0, double sz = 1.0) {
+        const Vec2 p = f_.at(lx, ly);
+        out_.pieces[mesh].push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
+                                     static_cast<float>(f_.yaw + yaw), 0.0f, 0.0f, static_cast<float>(sx),
+                                     static_cast<float>(sy), static_cast<float>(sz), 0.5f, 0.0f, 1.0f});  // lamps burn unless told not to
+        return out_.pieces[mesh].back();
+    }
+
+    Instance& piece(const std::string& mesh, double lx, double ly, double z, Rng& rng, double yaw = 0.0, double sx = 1.0,
+                    double sy = 1.0, double sz = 1.0) {
+        Instance& i = piece(mesh, lx, ly, z, yaw, sx, sy, sz);
+        i.seed = rng.unit();
+        return i;
+    }
+
+    void cable(double ax, double ay, double az, double bx, double by, double bz, double sag, double radius) {
+        const Vec2 a = f_.at(ax, ay);
+        const Vec2 b = f_.at(bx, by);
+        out_.cables.push_back({static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(az),
+                               static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(bz),
+                               static_cast<float>(sag), static_cast<float>(radius)});
+    }
+
+    void person(const std::string& action, double lx, double ly, double z, double yaw, Rng& rng) {
+        const Vec2 p = f_.at(lx, ly);
+        out_.people.push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
+                               static_cast<float>(f_.yaw + yaw), action, rng.next()});
+    }
+
+    void light(const std::string& kind, double lx, double ly, double z, double kelvin, double watts) {
+        const Vec2 p = f_.at(lx, ly);
+        out_.lights.push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
+                               static_cast<float>(kelvin), static_cast<float>(watts), kind});
+    }
+
+    const Frame& frame() const { return f_; }
+
+private:
+    Output& out_;
+    Frame f_;
+};
+
+inline bool chance(Rng& rng, double p) { return rng.unit() < static_cast<float>(p); }
+inline constexpr double kDeg = 180.0 / 3.14159265358979323846;  // degrees in a radian
+
+inline int pick(Rng& rng, int n) { return static_cast<int>(rng.below(static_cast<std::uint32_t>(n))); }
+
+// How lit a room is after dark. Most windows are just windows: about one room in five has somebody in with a lamp on, and that
+// is a soft light. By day nothing glows whatever this says (the game turns all of it down with the sun).
+inline float roomLight(Rng& rng) {
+    const float roll = rng.unit();
+    return roll < 0.2f ? 0.25f + 2.25f * roll : 0.0f;
+}
+
+// The far city (CityDistrictFar.cpp): a house for a lot, and slabs for a tall plot, out of whole models.
+void farLot(const Lot& lot, Emit& e, Rng& rng);
+void farPlot(const Plot& plot, int storeys, Output& out, std::uint64_t seed);
+void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
+void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
+                 std::uint64_t seed);
+// Everything of the slave market on its plot; its houses join the lots.
+void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
+void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
+void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
+void marketStall(Emit& e, double width, double depth, int index, Rng& rng);
+// A hanging or climbing plant from the jungle plant library (SM_*), `length` metres long.
+void hangingPlant(Emit& e, double x, double y, double z, double yaw, double length, Rng& rng);
+// The green of the streets (CityDistrictGreen.cpp). overgrowLots gives up a few old houses before the fronts are composed;
+// growGreen comes after the streets are dressed and plants round what stands there.
+void overgrowLots(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
+void dressGarden(const Lot& lot, Output& out, std::uint64_t seed);
+void growGreen(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out,
+                 std::uint64_t seed);
+
+}  // namespace colony::district

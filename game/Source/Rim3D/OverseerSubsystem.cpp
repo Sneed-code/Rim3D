@@ -1,4 +1,6 @@
 #include "OverseerSubsystem.h"
+
+#include "GameClock.h"
 #include "AnimalGizmos.h"
 #include "BuildIntoBar.h"
 
@@ -609,7 +611,7 @@ bool UOverseerSubsystem::EndSelectPress(const FVector2D& Screen, bool bAdd)
 	}
 	// A double click on a thing: every thing of its kind on screen (sneed 2026-12-05). The second click doesn't go round
 	// what is at the spot.
-	const double NowSeconds = FPlatformTime::Seconds();
+	const double NowSeconds = GameClock::Seconds();
 	// Presses in the same frame (scripted clicks going round a spot) are no double click: a real one spans frames.
 	const bool bDouble = LastPressSeconds >= 0.0 && NowSeconds - LastPressSeconds < 0.4 && GFrameCounter > LastPressFrame &&
 		FVector2D::Distance(Screen, LastPressScreen) < 10.0 && Selection.Kind == ESimPickKind::Thing;
@@ -1283,6 +1285,13 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						const FString Overlay = FString::Printf(TEXT("%d / %d"), View->hitPoints, View->maxHitPoints);
 						const FTCHARToUTF8 Utf8(*Overlay);
 						ImGui::ProgressBar(static_cast<float>(View->hitPoints) / static_cast<float>(View->maxHitPoints), ImVec2(-1.0f, 0.0f), Utf8.Get());
+					}
+					if (!View->clusterNote.empty() && !View->dead)
+					{
+						// What this piece of a Remnant cluster does to the colony, and whether it is awake.
+						ImGui::PushTextWrapPos(0.0f);
+						ColonyHud::TextColored(ColonyHud::TextDim(), FString(UTF8_TO_TCHAR(View->clusterNote.c_str())));
+						ImGui::PopTextWrapPos();
 					}
 					switch (View->category)
 					{

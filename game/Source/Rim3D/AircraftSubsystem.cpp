@@ -1,9 +1,11 @@
 #include "AircraftSubsystem.h"
+#include "LampShared.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -19,12 +21,15 @@
 
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -421,9 +426,11 @@ const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, c
 	{
 		return nullptr;
 	}
+	// A passenger's machine too (riding.md): its view names the machine.
+	const colony::ThingView* Aboard = Source->GetCurrentSnapshot().find(Rider);
 	for (const colony::AircraftView& View : Source->GetCurrentSnapshot().aircraft)
 	{
-		if (View.rider != Rider)
+		if (View.rider != Rider && !(Aboard && Aboard->riding != 0 && Aboard->riding == View.id))
 		{
 			continue;
 		}
@@ -461,7 +468,21 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 	FVector FootR;
 	FVector HandL;
 	FVector HandR;
-	if (C && C->bRider)
+	const colony::ThingView* Me = Source->GetCurrentSnapshot().find(Rider);
+	const colony::AircraftSpec* RideSpec = Source->GetSim()->aircraft().spec(View->def);
+	const int32 SeatAt = Me && Me->rideSeat > 0 ? (Me->rideSeat - 1) * 3 : -1;
+	if (RideSpec && SeatAt >= 0 && SeatAt + 2 < static_cast<int32>(RideSpec->seats.size()))
+	{
+		// Riding along: behind the rider of a motorcycle, astride, holding on to them; else in a seat, feet ahead.
+		const FVector Place(RideSpec->seats[SeatAt] * 100.0, -RideSpec->seats[SeatAt + 1] * 100.0, RideSpec->seats[SeatAt + 2] * 100.0);
+		const bool bAstride = RideSpec->lean;
+		Hip = Place;
+		FootL = Place + (bAstride ? FVector(14.0, -24.0, -52.0) : FVector(62.0, -14.0, -24.0));
+		FootR = Place + (bAstride ? FVector(14.0, 24.0, -52.0) : FVector(62.0, 14.0, -24.0));
+		HandL = Place + (bAstride ? FVector(36.0, -19.0, 14.0) : FVector(34.0, -20.0, 12.0));
+		HandR = Place + (bAstride ? FVector(36.0, 19.0, 14.0) : FVector(34.0, 20.0, 12.0));
+	}
+	else if (C && C->bRider)
 	{
 		Hip = C->RiderHip;
 		FootL = C->RiderFootL;
@@ -496,6 +517,11 @@ bool UAircraftSubsystem::GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVe
 	if (!Source || !View)
 	{
 		return false;
+	}
+	const colony::AircraftSpec* GunSpec = Source->GetSim() ? Source->GetSim()->aircraft().spec(View->def) : nullptr;
+	if (View->rider != Rider || !GunSpec || !GunSpec->gun.valid())
+	{
+		return false;  // it shoots its own gun, along the view (riding.md)
 	}
 	const float Alpha = Source->GetBlendAlpha();
 	const FTransform Frame = MachineFrame(*View, Before, Alpha, *Source);
@@ -598,6 +624,20 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		Part.Angle = Angle;
 		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
 	}
+	// Its lamps burn after dark while it is under way or somebody sits in it; a wreck's are broken (docs/design/lamps.md).
+	const colony::AircraftPhase Phase = static_cast<colony::AircraftPhase>(View.phase);
+	const bool bDead = Phase == colony::AircraftPhase::Wreck || Phase == colony::AircraftPhase::Crashing;
+	const bool bUsed = View.rider != colony::kNoEntity || (Phase != colony::AircraftPhase::Parked && Phase != colony::AircraftPhase::Overturned);
+	const float LampState = bDead ? LampShared::Broken : bUsed ? LampShared::Auto : LampShared::Off;
+	if (LampState != M.LampState)
+	{
+		M.LampState = LampState;
+		TInlineComponentArray<UPrimitiveComponent*> LampMeshes(M.Actor.Get());
+		for (UPrimitiveComponent* LampMesh : LampMeshes)
+		{
+			LampMesh->SetCustomPrimitiveDataFloat(LampShared::PrimitiveDataIndex, LampState);
+		}
+	}
 	if (M.GunLight)
 	{
 		const float Flash = View.firing ? (0.6f + 0.4f * FMath::Abs(FMath::Sin(M.Clock * 47.0f))) : 0.0f;
@@ -699,30 +739,63 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 		return;
 	}
 	uint32 Near = 0;
-	if (View->riding == 0)
+	int32 NearSeat = 0;  // over 0: someone drives it, a seat beside or behind them is free
+	colony::Entity NearBeast = colony::kNoEntity;
+	const bool bRides = RideDraw::Rides(*View);
+	if (!bRides)
 	{
 		float Best = 1e9f;
 		for (const colony::AircraftView& Air : Source.GetCurrentSnapshot().aircraft)
 		{
 			const colony::AircraftSpec* Spec = Sim->aircraft().spec(Air.def);
-			if (!Spec || !Spec->rideable || Air.rider != colony::kNoEntity || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
+			const bool bTaken = Air.rider != colony::kNoEntity;
+			if (!Spec || !Spec->rideable || (bTaken && (Spec->seats.empty() || Air.faction != 1)) || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
 				Air.phase == static_cast<uint8>(colony::AircraftPhase::Crashing))
 			{
 				continue;
 			}
-			const float D = FMath::Sqrt(FMath::Square(Air.x - View->x) + FMath::Square(Air.y - View->y));
+			// A big ship is boarded at its ramp, not under its middle (starship.md).
+			const float DoorX = Air.x + FMath::Cos(Air.yaw) * Spec->mountAt[0] - FMath::Sin(Air.yaw) * Spec->mountAt[1];
+			const float DoorY = Air.y + FMath::Sin(Air.yaw) * Spec->mountAt[0] + FMath::Cos(Air.yaw) * Spec->mountAt[1];
+			const float D = FMath::Sqrt(FMath::Square(DoorX - View->x) + FMath::Square(DoorY - View->y));
 			if (D <= Spec->mountReach && D < Best)
 			{
 				Best = D;
 				Near = Air.id;
+				NearSeat = bTaken ? 1 : 0;
+			}
+		}
+		// A tame horse, or another animal that carries people (its def's `riding`), nearer than any machine.
+		std::string Refused;
+		for (const colony::ThingView& Beast : Source.GetCurrentSnapshot().things)
+		{
+			const float D = FMath::Sqrt(FMath::Square(Beast.x - View->x) + FMath::Square(Beast.y - View->y));
+			const colony::RideSpec* Spec = Beast.lifeStage >= 0 && D < FMath::Min(Best, 6.0f) ? Sim->riding().spec(Beast.def) : nullptr;
+			if (Spec && D <= Spec->reach && Beast.level == View->level && Sim->riding().canRide(Pawn, Beast.id, false, Refused))
+			{
+				Best = D;
+				Near = 0;
+				NearBeast = Beast.id;
 			}
 		}
 	}
-	bWantsInteract = View->riding != 0 || Near != 0;
+	bWantsInteract = bRides || Near != 0 || NearBeast != colony::kNoEntity;
 	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
-	const bool bOff = View->riding != 0 && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
+	const bool bOff = bRides && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
 	if (!bWantsInteract || !(bOff || Rim3DKeys::WasPressed(PC, ERim3DAction::Interact)) || Source.GetSpeed() == 0)
 	{
+		return;
+	}
+	if (NearBeast != colony::kNoEntity || NearSeat > 0 || View->mount != colony::kNoEntity || (View->riding != 0 && View->rideSeat > 0))
+	{
+		// Horses and passenger seats (riding.md).
+		colony::RideCommand Ride;
+		Ride.action = bRides ? colony::RideAction::Dismount : colony::RideAction::Mount;
+		Ride.pawn = Pawn;
+		Ride.mount = NearBeast;
+		Ride.craft = Near;
+		const_cast<USimSubsystem&>(Source).Submit(Ride);
+		++MountsSent;
 		return;
 	}
 	colony::AircraftCommand Command;
@@ -804,6 +877,10 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 		if (const colony::AircraftSpec* Spec = Sim->aircraft().spec(View.def); Spec && Spec->robot)
 		{
 			continue;  // guard robots and gun drones are drawn many at a time (URobotSubsystem, robots.md)
+		}
+		if (UStarshipSubsystem::IsStarship(*Source, View))
+		{
+			continue;  // drawn piece by piece, with its guns (UStarshipSubsystem, starship.md)
 		}
 		const colony::AircraftView* Before = nullptr;
 		for (const colony::AircraftView& B : Previous.aircraft)

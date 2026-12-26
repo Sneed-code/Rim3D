@@ -19,6 +19,7 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimPicking.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
@@ -599,7 +600,7 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !(Air && Air->WantsInteract()));
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RidingMe->riding != 0))  // X flies a drone down
+	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
 	{
 		PutDown();
 	}

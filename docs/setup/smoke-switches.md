@@ -21,6 +21,8 @@ strict check. A run with any switch off says so in its notes ("Smoke switches of
 | `levelsMorning` | levels | the clock runs on to 10:00 in one frame | 30 ms of steps a frame for 8.5 s |
 | `battleFpsCompare` | battle | report-only fps compare (below) | nothing written or compared |
 
+One switch works the other way round: `steadyClock` is **off** unless set to `true` (`steady-clock.md`).
+
 To turn one off, paste this in PowerShell on the PC (change the name; add more lines inside the braces for more):
 
 ```

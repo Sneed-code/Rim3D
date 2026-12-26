@@ -148,7 +148,7 @@ python C:\Dev\Rim3D-backlog\backlog.py add 650 melee gunrange
 ```
 
 The smoke names are optional: those `tools/pcqueue/smoke_map.json` ties to the PR's changed files are always added. Quote a
-smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it.
+smoke that has options: `"newgame -TimeoutSeconds 600"`. Adding a PR twice doesn't repeat it.
 
 **Smoke map (trimmed 2026-12-19, sneed):** a rule only looks at the Unreal game code (`game/Source/Rim3D`), a few sim files with
 no other in-game check (parkour, solids), the defs the scripted smokes use and a few `assets/*.json`. Sim code, sim unit tests,
@@ -182,11 +182,25 @@ Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `t
 - A smoke that FAILS and in which the game froze for 5 s or more (Unreal's "very large delta" after the first phase), or that
   left under 1.5 GB free, runs once more; the second result counts. The first log is kept as `<name>-first.log`, and the merge note says
   "ran twice". A fail without a freeze, and a crash, stay fails. No check got looser.
-- After a fix, the smokes that failed last time run first; if one fails again the rest are skipped and the PR goes back.
+- After a fix, the smokes that failed last time run first.
 - Otherwise `load` runs first, then the smokes no merged PR ever passed, then the proven ones.
 - **A fix keeps the PR's copy.** The new commit is merged into the copy of the last test, so only changed code compiles and only art
   whose inputs changed is remade. A new copy is made as before when the files wouldn't come out exactly as in a new one, when an art
   step's outputs changed, or when an art step fails in the kept copy. (727, 12-24: compile 13 min and 32 art steps 53 min, the same each time.)
+
+**A round never costs more than it must (line version 11, sneed 2026-12-25: "this has to stop").** 45 PC tests failed in the seven days
+before it. One smoke in about 33 failed by a fault that comes and goes, and every retest ran all 38 smokes (100 min), so even a pack
+without a mistake got through 1 time in 3.
+- **A pass is kept.** A retest runs what failed, `load`, what never ran, and every smoke the fix can show in: those whose test includes
+  the changed file's header (also through other headers) plus those `smoke_map.json` names. Anything else changed (the sim, data, art,
+  tools, a header 40 or more files use, a file nobody claims), a new copy, or any art step that ran: every smoke runs again. What is kept
+  stands in the merge note, and the next PR's first test runs its whole list on top of it.
+- **A pass is written down at once**: the PC going off in the middle of a test costs one smoke.
+- **The first fail is told at once** ("PC test, first fail"), while the test goes on; the last comment lists all. Start on the cause at the
+  first, push ONE fix after the last.
+- **A round goes to its end**, also when an old fail comes back or an art step failed (then until its fix is pushed).
+- **"every time" or "sometimes"**: a failed smoke runs once more only to say which. It stays a fail. One that failed "sometimes" must pass
+  3 times in a row after its fix.
 
 **Before a branch with new models goes in the line**, run `python tools\pack_files.py --ref origin/<branch>` on the PC: it names every
 source file the branch's art steps need that isn't there. It only looks. The branch's own list is `assets/pc_files.txt` (bytes, place,

@@ -170,6 +170,7 @@ SimSettings colonistStartSettings(uint64_t seed) {
     settings.seed = seed;
     settings.mapSize = 256;
     settings.scenario = "Crashlanded";
+    settings.ruins = false;  // the starting items are counted: no loot in ruins
     return settings;
 }
 

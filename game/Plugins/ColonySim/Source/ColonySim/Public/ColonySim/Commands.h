@@ -413,8 +413,10 @@ struct StartRaidCommand {
 };
 
 // Chitinid and Remnant threats (docs/design/monsters.md). `kind` is "Infestation" (brood mounds grow
-// near the colony and their insects hunt) or "RemnantCluster" (mechanoids walk in at `edge`, as for
-// StartRaidCommand), worth `points` (0: what the colony is worth now).
+// near the colony and their insects hunt), "RemnantCluster" (a fortress falls out of the sky, MechClusters.h),
+// "RemnantRaid" (war machines walk in at `edge`, as for StartRaidCommand) or "RemnantSkyRaid" (they drop near the colony), worth `points` (0: what the colony is worth now).
+// "CallBoss:<def>" calls one of the Remnant's commanders down with its escort, as a binder does (fails with the reason when
+// it may not: ClusterSystem::canCallBoss); "Boss:<def>" does it without asking (dev).
 struct StartThreatCommand {
     std::string kind = "Infestation";
     float points = 0.0f;
@@ -639,6 +641,16 @@ struct TradeCommand {
     int map = -1;
 };
 
+// The colony buys a person from a visit's trader (`buy`; it becomes the colony's slave) or sells it one of its prisoners or slaves
+// (docs/design/slave-market.md). Prices, silver, `negotiator` and `map` as TradeCommand's. Fails with the reason in plain words.
+struct TradePersonCommand {
+    uint32_t visit = 0;
+    Entity negotiator = kNoEntity;
+    Entity pawn = kNoEntity;
+    bool buy = true;
+    int map = -1;
+};
+
 // The colony gives a visit's faction a gift: the `items` are taken from what lies on the map and the faction's goodwill rises by
 // their market value over `giftSilverPerPoint` (FactionRules). A caravan's trader or a ship adds the goods to its stock. Works on any
 // visit that is still here, hostile faction or not. Fails with the reason in plain words.
@@ -680,6 +692,18 @@ struct ContractDiseaseCommand {
 struct ShipCommand {
     std::string action;
     Entity thing = kNoEntity;
+    Entity pawn = kNoEntity;
+};
+
+// The colony's starship (docs/design/starship.md). `action` is "StartReactor", "HoldFire" or "FireAtWill" (its own guns),
+// "ToOrbit" (with somebody at the controls; the colonists near it get in), "Land" (from orbit, on world tile `tile`, -1 home),
+// "Jump" (from orbit to another star: those aboard are gone for good), "Board" (`pawn`, a colonist beside the standing ship, goes up
+// the ramp to walk about inside; the pawn is one of the map the ship stands on), "Leave" (`pawn`, one of the inside's map, comes down
+// the ramp again; only while it stands), "LoadStores" (what lies round the foot of the ramp goes into the hold, a stack a cell),
+// "UnloadStores" (what lies in the hold goes down again) or a dev action: "FinishWarmUp", "BreakPart" (part `tile` of its battery comes off).
+struct StarshipCommand {
+    std::string action;
+    int tile = -1;
     Entity pawn = kNoEntity;
 };
 
@@ -742,6 +766,12 @@ struct SpendTalentPointCommand {
     std::string talent;
 };
 
+// Uses a talent move (docs/design/talents.md): `talent` the Talents def of one of her trees' moves. Fails with the reason when
+// it isn't learned, isn't back yet, or she can't act.
+struct UseTalentMoveCommand {
+    Entity pawn = kNoEntity;
+    std::string talent;
+};
 // Dev command: adds talent XP to the protagonist.
 struct AddTalentXpCommand {
     Entity pawn = kNoEntity;
@@ -1277,6 +1307,21 @@ struct PilotCommand {
     float steerPitch = 0.0f;
 };
 
+// Riding (docs/design/riding.md). Mount: `pawn` gets on the animal `mount` (a grown tame one with a `riding` block) or into
+// the ground vehicle `craft` (seat 0 the wheel, 1 on the passenger seats, 255 the first free); the player's own pawn must
+// stand beside it, a drafted one walks there first. Dismount: it gets off. AutoTrips: whether colonists ride and drive to
+// far jobs by themselves (`on`). While on an animal the player steers with PilotCommand (fx, fy, boost) and shoots with
+// ShootCommand; so does anyone in an open vehicle whose wheel fires no gun of its own.
+enum class RideAction : uint8_t { Mount, Dismount, AutoTrips };
+struct RideCommand {
+    RideAction action = RideAction::Mount;
+    Entity pawn = kNoEntity;
+    Entity mount = kNoEntity;
+    uint32_t craft = 0;
+    int seat = 255;
+    bool on = true;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1585,7 +1630,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              StripCommand, SetWeatherCommand, MarkAnimalCommand, SetTrainingCommand,
                              MarkAnimalsInAreaCommand, SetAnimalNameCommand,
                              CreateAnimalZoneCommand, RemoveAnimalZoneCellsCommand, AssignAnimalZoneCommand, SetBreedingCommand,
-                             SpendTalentPointCommand, AddTalentXpCommand, RearmTrapCommand,
+                             SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
                              SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
@@ -1605,14 +1650,14 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
-                             JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
+                             JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

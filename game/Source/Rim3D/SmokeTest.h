@@ -7,6 +7,7 @@
 
 class ACameraActor;
 class ACharacter;
+class FJsonObject;
 class FJsonValue;
 namespace colony { class Map; }
 
@@ -43,13 +44,17 @@ namespace colony { class Map; }
  * perf (G3: the 1 km performance colony at 3x with rain, a fire and a 40-pirate raid; frame, GPU and sim cost).
  * sound (V20: the cues and their files, the voice budget, walls muffling, footsteps, loops, ambience, weather, music, the mixer).
  * aircraft (aircraft.md: the gunship lifting off, patrolling and landing, riding the skyrider, a jump pack burst with flames).
+ * riding (riding.md: galloping, shooting to the side from the saddle, getting off, horses and vehicles in a battle).
  * shuttle (the landing zone tool and overlay, a visitors' shuttle flying in, swinging its engines down, landing with flames, dust and leaning grass, door opening).
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
+ * district (one realistic city district from the concept art's viewpoint at Low, Medium, High and Ultra; pictures and frame times).
+ * suits (suit-body.md: the Concord's suits worn with their own weapons: size, hands on the grips, through a door, and back to normal when taken off; pictures).
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
+ * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
  * Run it with tools/smoke.ps1.
@@ -118,6 +123,7 @@ private:
 	void BuildTradePhases();        // SmokeTestTrade.cpp
 	void BuildShuttlePhases();      // SmokeTestShuttle.cpp
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
+	void BuildRidingPhases();       // SmokeTestRiding.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
 	void BuildBindersPhases();      // SmokeTestBinders.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
@@ -133,6 +139,7 @@ private:
 	void BuildSkyPhases();          // SmokeTestSky.cpp
 	void BuildMeleePhases();        // SmokeTestMelee.cpp
 	void BuildHolstersPhases();     // SmokeTestHolsters.cpp
+	void BuildSuitsPhases();        // SmokeTestSuits.cpp
 	void BuildFinishersPhases();    // SmokeTestFinishers.cpp
 	void BuildMotionPhases();       // SmokeTestMotion.cpp
 	void BuildIdlePhases();         // SmokeTestIdle.cpp
@@ -145,6 +152,7 @@ private:
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
+	void BuildImperialPhases();     // SmokeTestImperial.cpp (the imperial cruiser: looks, engines, guns, parts shot off, rooms)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
@@ -155,8 +163,12 @@ private:
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
+	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
+	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp
@@ -174,6 +186,7 @@ private:
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
+	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();
@@ -192,6 +205,15 @@ private:
 	 *  over ReferenceMs, at least 1. Timing checks of our own code (a chunk build, the horizon's first build) scale their
 	 *  limits by it, so a PC running other work at a third of the frame rate gets three times the time. */
 	float PhaseBusyFactor(float ReferenceMs) const;
+	/** The steady clock (docs/setup/steady-clock.md): no frame counts for more than a set step of game time, so a busy PC
+	 *  plays the test slower instead of in jumps. Off unless SmokeSwitches.json has "steadyClock": true or the command line
+	 *  has -SteadyClock (-NoSteadyClock beats both). */
+	void StartSteadyClock();
+	/** Every few seconds: loosens the step when the test would run into its time limit, and says so in the notes. */
+	void WatchSteadyClock();
+	/** Real length of the frame just counted (s): with the steady clock on, DeltaTime no longer tells it. */
+	float RealFrameSeconds(float DeltaTime);
+	void SteadyClockReport(FJsonObject& Root);
 	/** The battle smoke's frame rate against main's (SmokeTestBattle.cpp, switch battleFpsCompare): REPORT ONLY, never
 	 *  fails. Every run is written to %LOCALAPPDATA%\\Rim3D\\SmokeFps\\battle.jsonl; a run from a PR's copy on a PC with no
 	 *  builds, Blender or second Unreal running is compared with the newest such run of main, and a drop of over 10% is
@@ -231,6 +253,19 @@ private:
 	double PhaseFrameSum = 0.0;
 	float PhaseFrameMax = 0.0f;
 	int32 PhaseFrameCount = 0;
+	/** The steady clock's step in use (s); nought: real time. */
+	double SteadyStep = 0.0;
+	double SteadyStepAtStart = 0.0;
+	double SteadyNextLook = 0.0;
+	double SteadyLastTick = 0.0;
+	double SteadyGameSeconds = 0.0;
+	double SteadyRealSeconds = 0.0;
+	double SteadyLongestFrame = 0.0;
+	int32 SteadyFrames = 0;
+	int32 SteadyHeldFrames = 0;
+	int32 SteadyMissedFrames = 0;
+	/** The last real frame lengths (s), a ring. */
+	TArray<float> SteadyRecent;
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camera;

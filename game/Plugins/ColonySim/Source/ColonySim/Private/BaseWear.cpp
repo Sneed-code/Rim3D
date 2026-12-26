@@ -199,8 +199,9 @@ WearMarks* BaseWear::piece(CellPos c) {
     if (m.thing != id) {
         m = WearMarks{};
         m.thing = id;
-        // Ruins and wreckage were old before anyone came.
-        if (things_.registry().valid(there) && things_.registry().all_of<Unowned>(there)) {
+        // Ruins and wreckage were old before anyone came, and so were a faction's towns (`mapFeature`).
+        const Thing* what = things_.registry().valid(there) ? things_.registry().try_get<Thing>(there) : nullptr;
+        if (what != nullptr && (things_.registry().all_of<Unowned>(there) || defs_.get(what->def).flag("mapFeature"))) {
             const int key = keyOf(c);
             const WearStuff s = stuffOf(there);
             m.stain = std::clamp(numbers_.ruinStain * (0.6f + 0.6f * baseWearVary(seed_, key, 1)), 0.0f, 1.0f);

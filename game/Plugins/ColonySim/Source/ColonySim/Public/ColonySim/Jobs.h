@@ -189,7 +189,12 @@ inline constexpr uint8_t kIngestPickUpStep = 1;
 // food from the third step on.
 inline constexpr uint8_t kHandlePickUpStep = 1;
 inline bool jobIsLyingDown(const Job& job) {
-    return job.type == JobType::LayDown && job.step >= kLayDownLieStep;
+    return job.type == JobType::LayDown && job.step == kLayDownLieStep;
+}
+
+// Awake again and getting out of the bed (docs/design/mocap-clips.md "Getting up"): sitting up, a stretch, on its feet.
+inline bool jobIsRising(const Job& job) {
+    return job.type == JobType::LayDown && job.step > kLayDownLieStep;
 }
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
@@ -430,6 +435,8 @@ public:
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed
     // when there is a free slot in it, and two colonists who are not partners never share a bed (docs/design/lovin.md).
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }
+    // Whether the colony is in trouble now (the sim answers: a raid alarm, a fire at home): nobody lingers getting out of bed.
+    void setEmergency(std::function<bool()> emergency) { emergency_ = std::move(emergency); }
     // Harems (docs/design/lovin.md): called before a pawn finds its bed (the beds swap for tonight's turn), and which free
     // beds a pawn picks first whatever the distance (a harem woman: the beds in her man's room).
     void setBeforeFindBed(std::function<void(Entity)> before) { beforeFindBed_ = std::move(before); }
@@ -685,6 +692,9 @@ public:
     const WorkToolRules& workToolRules() const { return workTools_; }
     // Whether the pawn is on the working step of its job (at the rock, plant, frame or ground, not walking there).
     bool atWork(Entity pawn) const;
+    // On the working step of any job that keeps the pawn in its place (at a bench, a patient, a meal, a game), once it is
+    // there: what the everyday motions go by (WorkMotions.h).
+    bool atItsPlace(Entity pawn) const;
     // How fast it cuts and picks: 1 + 0.05 per Plants level (WorkRules), times Manipulation, at least 10%.
     // Plant work per second before the tuning's speed-ups (plantWorkFactor): Plants skill by the
     // skill curve, Manipulation, light, health, traits, genes.
@@ -847,9 +857,14 @@ public:
     // Returns true if it ate.
     bool autoEatFromBag(Entity pawn);
 private:
+    // Whether a nutrient paste dispenser makes meals of it.
+public:
+    bool pasteTakes(DefId item) const { return pasteRaw_[item.value] != 0; }
+private:
     // Nutrient paste (NutrientPaste.cpp, docs/design/nutrient-paste.md): the raw food in the hoppers beside a dispenser
     // (nutrition), and whether the dispenser could make a meal now (powered, with enough in its hoppers).
     float pasteStock(Entity dispenser) const;
+    std::vector<CellPos> pasteHopperCells(Entity dispenser) const;
     // The free cell beside the dispenser where `pawn` would stand: the nearest it can reach. False if there is none.
     bool pasteSpot(Entity dispenser, Entity pawn, CellPos& cell) const;
     // Takes one meal's raw food out of the hoppers and puts the meal on `cell`.
@@ -862,6 +877,7 @@ private:
     bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     StepResult eat(Entity pawn, Job& job, std::string& why);
     StepResult lie(Entity pawn, Job& job, std::string& why);
+    StepResult rise(Entity pawn, Job& job);
     bool failCheckIngest(Entity pawn, Job& job, std::string& why);
     bool failCheckLayDown(Entity pawn, Job& job, std::string& why);
     void wakeUp(Entity pawn, const Job& job);
@@ -872,6 +888,7 @@ private:
     bool makeRecreationJob(Entity pawn, Job& out, float playUntil);
     bool recreationSpot(Entity pawn, const RecreationActivity& activity, Job& out);
     bool strollCell(Entity pawn, CellPos& out, bool wander);
+    bool fishingCell(Entity pawn, CellPos& out);
     bool isOutdoorsCell(CellPos cell) const;
     int recreationUsers(Entity building, Entity except) const;
     bool failCheckRecreate(Entity pawn, Job& job, std::string& why);
@@ -1118,6 +1135,7 @@ private:
     std::function<bool(Entity)> animalGate_;
     std::function<bool(Entity)> pauseGate_;
     std::function<Entity(Entity)> partnerOf_;
+    std::function<bool()> emergency_;
     std::function<void(Entity)> beforeFindBed_;
     std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;

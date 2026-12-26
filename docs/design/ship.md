@@ -1,5 +1,8 @@
 # The spaceship ending
 
+**Old.** Since 2026-12-23 the way off world is one pre-made ship: [starship.md](starship.md). These parts are out of the
+build menu; defs and code stay for old saves, the research projects and the warm-up raids are used by the new ship.
+
 Code: `ColonySim/Ship.h`, `Private/Ship.cpp`. Tests: `Tests/ShipTests.cpp`. Data: `data/defs/Things/ShipParts.json`,
 `ShipItems.json`, `Research/ShipResearch.json`, `Rules/ShipRules.json`. On screen: the ship window and the
 ending screen (`ShipPanelSubsystem`, [panels.md](panels.md) "Ship"); the parts are in the build menu's Ship category.

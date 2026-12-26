@@ -285,6 +285,27 @@ int meleeWindup(int cooldown, int minWindup, float windupShare) {
 
 constexpr float kMotionStepSecondsMelee = 1.0f / 30.0f;  // a step's real seconds: Mover speeds are metres per step
 
+// Tells the health system for the length of one blow that it must not kill (a bout in the arena).
+class MeleePulledBlow {
+public:
+    MeleePulledBlow(HealthSystem& health, bool on) : health_(health), on_(on) {
+        if (on_) {
+            health_.pullBlows(true);
+        }
+    }
+    ~MeleePulledBlow() {
+        if (on_) {
+            health_.pullBlows(false);
+        }
+    }
+    MeleePulledBlow(const MeleePulledBlow&) = delete;
+    MeleePulledBlow& operator=(const MeleePulledBlow&) = delete;
+
+private:
+    HealthSystem& health_;
+    bool on_;
+};
+
 bool meleeAble(const entt::registry& reg, Entity pawn) {
     const Health* h = reg.try_get<Health>(pawn);
     // A stunned (X2) or knocked-down (poise, part C) pawn can't swing, block or dodge.
@@ -356,6 +377,8 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         if (!weapon && (def.text("race.intelligence") == "Animal" || def.text("race.intelligence") == "Mechanoid")) {
             set.reach = rules_.animalReachBase +
                         rules_.animalReachPerRoot * std::sqrt(static_cast<float>(std::max(0.1, def.number("race.baseBodySize", 1.0))));
+            // `race.reach` (ours): a long-necked biter's mouth is far ahead of its middle, further than its size alone says.
+            set.grownReach = std::max(0.0f, static_cast<float>(def.number("race.reach", 0.0)) - set.reach);
         }
         if (weapon) {
             set.reach = rules_.defaultWeaponReach;
@@ -577,7 +600,12 @@ float MeleeSystem::reach(Entity pawn, bool fists) const {
     // A taller person reaches further (their arm, not their weapon: reachHeightFollow).
     const PawnLooks* looks = things_.registry().try_get<PawnLooks>(pawn);
     const float height = looks != nullptr ? std::clamp(looks->height, 0.5f, 1.5f) : 1.0f;
-    return set->reach * (1.0f + (height - 1.0f) * rules_.reachHeightFollow);
+    float metres = set->reach;
+    if (set->grownReach > 0.0f) {
+        const Health* health = things_.registry().try_get<Health>(pawn);
+        metres += set->grownReach * std::clamp(health != nullptr ? health->stageHp : 1.0f, 0.0f, 1.0f);  // the young have shorter necks
+    }
+    return metres * (1.0f + (height - 1.0f) * rules_.reachHeightFollow);
 }
 
 float MeleeSystem::engageDistance(Entity pawn, Entity target, bool fists) const {
@@ -1860,7 +1888,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
     // An impale (sneed 2026-11-28) is the blow that kills: through the chest, its own share of the weapon's blow.
-    const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale
+    const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale &&
+                                              !(pulled_ && pulled_(pawn, m.target))
                                       ? &rules_.finishers[m.finisher - 1]
                                       : nullptr;
     if (impale != nullptr) {
@@ -2108,6 +2137,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     }
     if (hit.kind == ProjectileHitKind::Pawn) {
         const Entity victim = hit.thing;
+        const MeleePulledBlow pulled(health_, pulled_ && pulled_(pawn, victim));
         Melee* vm = reg.try_get<Melee>(victim);
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);

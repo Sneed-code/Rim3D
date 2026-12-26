@@ -1,0 +1,57 @@
+[
+ {
+  "defName": "CS_NoseGun",
+  "label": "lander's nose gun",
+  "source": "Rim3D",
+  "visual": {
+   "model": "CS_ChinPitch",
+   "sound": {
+    "shot": "Shot_Autocannon"
+   }
+  },
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Autocannon",
+  "bodyTimes": 1,
+  "box": [
+   -0.34,
+   -0.34,
+   -0.39,
+   0.34,
+   0.34,
+   0.06
+  ],
+  "turnSpeed": 120,
+  "tiltSpeed": 80,
+  "recoil": 0.12,
+  "range": 32.9,
+  "speedTimes": 1,
+  "yawPivot": [
+   0,
+   0,
+   0
+  ],
+  "pitchPivot": [
+   0,
+   0,
+   -0.26
+  ],
+  "muzzles": [
+   [
+    -0.085,
+    -1.54,
+    0
+   ],
+   [
+    0.085,
+    -1.54,
+    0
+   ]
+  ],
+  "ours": [
+   "turnSpeed",
+   "tiltSpeed",
+   "recoil",
+   "like: shell, warm-up, burst, cooldown and range are that RimWorld gun's; every barrel keeps its own cooldown"
+  ]
+ }
+]

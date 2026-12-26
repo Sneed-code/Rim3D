@@ -1017,6 +1017,243 @@
      "shed": 0.6
     }
    ]
+  },
+  "Robot_Warden": {
+   "art": "Robot_Warden",
+   "sizeM": 1.83,
+   "energy": true,
+   "wheelRadiusM": 0.191,
+   "muzzles": [
+    [
+     1.006,
+     0.43,
+     1.293
+    ],
+    [
+     1.006,
+     -0.43,
+     1.293
+    ]
+   ],
+   "smoke": [
+    [
+     -0.25,
+     0.08,
+     1.623
+    ]
+   ],
+   "spark": [
+    [
+     0.32,
+     0.3,
+     0.523
+    ],
+    [
+     -0.32,
+     -0.3,
+     0.523
+    ],
+    [
+     0,
+     0.1,
+     1.303
+    ]
+   ],
+   "fire": [
+    [
+     -0.25,
+     0,
+     1.403
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      0.003
+     ]
+    },
+    {
+     "name": "LegFL",
+     "role": "leg",
+     "pivot": [
+      0.32,
+      0.25,
+      0.523
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelFL",
+     "role": "wheel",
+     "parent": "LegFL",
+     "pivot": [
+      0.6,
+      0.47,
+      0.188
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegFR",
+     "role": "leg",
+     "pivot": [
+      0.32,
+      -0.25,
+      0.523
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelFR",
+     "role": "wheel",
+     "parent": "LegFR",
+     "pivot": [
+      0.6,
+      -0.47,
+      0.188
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegBL",
+     "role": "leg",
+     "pivot": [
+      -0.32,
+      0.25,
+      0.523
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelBL",
+     "role": "wheel",
+     "parent": "LegBL",
+     "pivot": [
+      -0.6,
+      0.47,
+      0.188
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegBR",
+     "role": "leg",
+     "pivot": [
+      -0.32,
+      -0.25,
+      0.523
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelBR",
+     "role": "wheel",
+     "parent": "LegBR",
+     "pivot": [
+      -0.6,
+      -0.47,
+      0.188
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      0.0,
+      0.0,
+      0.703
+     ]
+    },
+    {
+     "name": "PlateL",
+     "parent": "Turret",
+     "pivot": [
+      0.0,
+      0.4,
+      1.453
+     ],
+     "shed": 0.7
+    },
+    {
+     "name": "PlateR",
+     "parent": "Turret",
+     "pivot": [
+      0.0,
+      -0.4,
+      1.453
+     ],
+     "shed": 0.45
+    },
+    {
+     "name": "Head",
+     "role": "scan",
+     "parent": "Turret",
+     "pivot": [
+      0.0,
+      0.0,
+      1.623
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      0.0,
+      0.0,
+      1.403
+     ]
+    },
+    {
+     "name": "BarrelL",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.46,
+      0.43,
+      1.293
+     ],
+     "amount": 0.035
+    },
+    {
+     "name": "BarrelR",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.46,
+      -0.43,
+      1.293
+     ],
+     "amount": 0.035
+    },
+    {
+     "name": "BannerBack",
+     "role": "sway",
+     "parent": "Turret",
+     "pivot": [
+      -0.2,
+      0.0,
+      0.958
+     ],
+     "amount": 1
+    },
+    {
+     "name": "BannerFront",
+     "role": "sway",
+     "parent": "Turret",
+     "pivot": [
+      0.196,
+      0.0,
+      0.918
+     ],
+     "amount": 1
+    }
+   ]
   }
  }
 }

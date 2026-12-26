@@ -20,9 +20,11 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
+#include "ColonySim/Riding.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1015,7 +1017,7 @@ bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
     const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
     if (kind == nullptr) {
         x = pos.x;
         y = pos.y;
@@ -1062,13 +1064,13 @@ void CombatSystem::shotHeights(Entity pawn, Stance stance, float& muzzle, float&
     const entt::registry& reg = things_.registry();
     const CombatModel::Kind* kind = reg.valid(pawn) && reg.all_of<Thing>(pawn) ? model_->kind(reg.get<Thing>(pawn).def) : nullptr;
     if (kind == nullptr) {
-        muzzle = eyeHeight(stance) - 0.15f;  // as `fire` and `aimPoint` without hitboxes
-        aim = eyeHeight(stance) * 0.7f;
+        muzzle = rideLift(reg, pawn) + eyeHeight(stance) - 0.15f;  // as `fire` and `aimPoint` without hitboxes
+        aim = rideLift(reg, pawn) + eyeHeight(stance) * 0.7f;
         return;
     }
     const float k = hitboxScale(pawn);
-    muzzle = kind->poses[static_cast<int>(stance)].muzzle * k;
-    aim = kind->poses[static_cast<int>(stance)].aim[2] * k;
+    muzzle = kind->poses[static_cast<int>(stance)].muzzle * k + rideLift(reg, pawn);
+    aim = kind->poses[static_cast<int>(stance)].aim[2] * k + rideLift(reg, pawn);
 }
 
 bool CombatSystem::hitboxesOf(Entity pawn, std::vector<HitboxView>& out) const {
@@ -1084,7 +1086,7 @@ bool CombatSystem::hitboxesOf(Entity pawn, std::vector<HitboxView>& out) const {
     }
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
     const float fx = posture.facingX;
     const float fy = posture.facingY;
     const float k = hitboxScale(pawn);
@@ -1270,10 +1272,12 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     // registry's order can't matter.
     const entt::registry& reg = things_.registry();
     const float len2 = dx * dx + dy * dy;
+    const Rider* rides = reg.valid(skipPawn) ? reg.try_get<Rider>(skipPawn) : nullptr;
+    const Entity skipMount = rides != nullptr && rides->mount != kNoEntity ? rides->mount : skipPawn;  // nor the horse under it
     const float cullReach = traceReach();
     const float cullReach2 = cullReach * cullReach;
     const auto testPawn = [&](Entity pawn, const Thing& thing, const Position& pos, const Posture& posture) {
-        if (pawn == skipPawn || pos.level != level) {
+        if (pawn == skipPawn || pawn == skipMount || pos.level != level) {
             return;
         }
         // Crowd cull (2026-12-21): the same closest-approach test as below with the largest hitbox any body has
@@ -1298,7 +1302,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
         }
         const CombatModel::Pose& pose = kind->poses[static_cast<int>(combatStanceOf(reg, pawn))];
         const float k = hitboxScale(pawn);
-        const float ground = map_.heightAt(pos.x, pos.y);
+        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
         const float fx = posture.facingX;
         const float fy = posture.facingY;
         // A player's shot at a drawn body part (DrawnAim): passing near the spot the crosshair was on hits that part.
@@ -1411,14 +1415,23 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
         shooter->speedFactor = 1.0f;
     }
-    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
+    // The first shot from a full gun, for the talent about it (a gun without a store is always full).
+    float opening = talentFactor(pawn, "openingShot");
+    if (opening != 1.0f && shooter != nullptr && shooter->storeGun == weapon && shooter->stored >= 0) {
+        CombatModel::Gun moddedGun;
+        const CombatModel::Gun* gun = combatGunOf(*model_, reg, weapon, moddedGun);
+        if (gun != nullptr && gun->store && shooter->stored < gun->burst) {
+            opening = 1.0f;
+        }
+    }
+    const float damageFactor = opening * rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
         const float done = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
         pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
     }
-    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + muzzle, pos.level, cellOf(pos), x, y, z,
+    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
                   spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale, player);
 }
 
@@ -1912,7 +1925,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             const Position& tp = reg.get<Position>(s.drawn.pawn);
             s.aimX = tp.x + s.drawn.dx;
             s.aimY = tp.y + s.drawn.dy;
-            s.aimZ = map_.heightAt(tp.x, tp.y) + s.drawn.up;
+            s.aimZ = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.drawn.pawn) + s.drawn.up;
         }
     }
     // Cooldown bursts: a fighter's burst stops when a friend comes into the line, during the aim or between shots (bodies
@@ -1960,7 +1973,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             return hit.kind == ProjectileHitKind::Ground || hit.kind == ProjectileHitKind::Rock;
         };
         const Position& tp = reg.get<Position>(s.target);
-        const float top = map_.heightAt(tp.x, tp.y) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
+        const float top = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.target) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
         if (blocked(fz)) {
             for (float z = fz + kCombatAimRaiseStep; z <= top; z += kCombatAimRaiseStep) {
                 if (!blocked(z)) {
@@ -1991,7 +2004,9 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const WeaponMods* mods = reg.try_get<WeaponMods>(gear->weapon);
     const float partsAccuracy = mods != nullptr ? mods->accuracy : 1.0f;
     const float quality = rangedAccuracyFactor(gear->weapon);
-    const float tierHit = s.player || s.target == kNoEntity ? -1.0f : skillTierHit(pawn, skill);
+    const Rider* seat = reg.try_get<Rider>(pawn);  // from the saddle or a seat, on the move (riding.md)
+    const float seatAim = seat != nullptr ? std::clamp(seat->aim, 0.05f, 1.0f) : 1.0f;
+    const float tierHit = s.player || s.target == kNoEntity ? -1.0f : skillTierHit(pawn, skill) * seatAim;
     if (tierHit > 0.0f && rng.unit() >= tierHit) {
         // Skill tiers (sneed 2026-12-04): a miss is aimed off the man on purpose, past his side or over his shoulder
         // (never at his legs), so it flies by; it may still hit someone behind or the cover.
@@ -2036,7 +2051,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const float slope = tierHit > 0.0f
         ? 0.0f
         : (spread(weaponDef, skill, distance, s.player,
-                  accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
+                  accuracyFactor * seatAim * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
     const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
     if (s.throwStage == 1) {
@@ -2880,6 +2895,10 @@ bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
         why = "that is not a weapon lying on the map";
         return false;
     }
+    if (!biocodeAllows(pawn, item)) {
+        why = "it is locked to its owner: nobody else can use it";
+        return false;
+    }
     if (!oneHandMelee(reg.get<Thing>(item).def)) {
         why = "only a one-handed melee weapon goes in the off hand";
         return false;
@@ -2901,6 +2920,7 @@ bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
     after.inventory.push_back(item);
     reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
     after.offhand = item;
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -3114,6 +3134,9 @@ void CombatSystem::step(Rng& rng) {
     }
     std::sort(scratch_.begin(), scratch_.end());
     for (const Entity pawn : scratch_) {
+        if (reg.any_of<Held, Thrown>(pawn)) {
+            continue;  // in a beast's jaws or the air: ThrowSystem has it, and says when it lies still
+        }
         KnockedDown& k = reg.get<KnockedDown>(pawn);
         if (k.side < 0 && !k.gettingUp) {
             k.side = motion_->knockdownSide(pawn);
@@ -3256,7 +3279,7 @@ void CombatSystem::step(Rng& rng) {
                 const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
                 ++airHits_;
                 if (airHit_) {
-                    airHit_(airId, amount, p.launcher);
+                    airHit_(AirHit{airId, amount, p.launcher, air.x, air.y, air.z, p.vx, p.vy, p.vz, flying.blastRadius > 0.0f});
                 }
                 impact(shot, p, air);
                 reg.destroy(shot);
@@ -3563,7 +3586,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         const bool corpse = health != nullptr && health->dead;
         const Position pos = reg.get<Position>(pawn);
         const int stance = static_cast<int>(combatStanceOf(reg, pawn));
-        const float ground = map_.heightAt(pos.x, pos.y);
+        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
         float chest[3];
         if (!aimPoint(pawn, chest[0], chest[1], chest[2])) {
             continue;
@@ -4202,6 +4225,19 @@ void CombatSystem::dropGear(Entity pawn) {
     reg.remove<Gear>(pawn);
 }
 
+bool CombatSystem::biocodeAllows(Entity pawn, Entity item) const {
+    const entt::registry& reg = things_.registry();
+    const Biocode* lock = reg.valid(item) ? reg.try_get<Biocode>(item) : nullptr;
+    return lock == nullptr || lock->owner == pawn;
+}
+
+void CombatSystem::biocodeTo(Entity pawn, Entity item) {
+    entt::registry& reg = things_.registry();
+    if (!reg.all_of<Biocode>(item) && things_.defs().get(reg.get<Thing>(item).def).flag("biocoded")) {
+        reg.emplace<Biocode>(item, Biocode{pawn});
+    }
+}
+
 bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
@@ -4221,6 +4257,9 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
             return true;
         }
         return fail("someone else has that");
+    }
+    if (!biocodeAllows(pawn, item)) {
+        return fail("it is locked to its owner: nobody else can use it");
     }
     const DefId def = reg.get<Thing>(item).def;
     const CombatModel::Apparel* wear = model_->wear(def);
@@ -4283,6 +4322,7 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
         after.apparel.push_back(item);
     }
     reg.emplace<EquippedBy>(item, EquippedBy{pawn});
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -4313,6 +4353,9 @@ bool CombatSystem::carryWeapon(Entity pawn, Entity item, std::string* why) {
     if (const EquippedBy* by = reg.try_get<EquippedBy>(item)) {
         return by->pawn == pawn ? true : fail("someone else has that");
     }
+    if (!biocodeAllows(pawn, item)) {
+        return fail("it is locked to its owner: nobody else can use it");
+    }
     WeaponSlot slot = WeaponSlot::Primary;
     if (!weaponSlot(reg.get<Thing>(item).def, slot)) {
         return fail("that is not a weapon");
@@ -4340,6 +4383,7 @@ bool CombatSystem::carryWeapon(Entity pawn, Entity item, std::string* why) {
         after.stowed.push_back(item);
     }
     reg.emplace<EquippedBy>(item, EquippedBy{pawn});
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -4429,7 +4473,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     WeaponSwitch& change = reg.get_or_emplace<WeaponSwitch>(pawn);
     change.to = item;
-    change.stepsLeft = model_->switchSteps[static_cast<int>(slot)];
+    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime"))));
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::PawnAction;
@@ -4522,6 +4566,9 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     if (const WeaponSwitch* change = reg.try_get<WeaponSwitch>(e)) {
         h.add(entt::to_integral(change->to));
         h.add(change->stepsLeft);
+    }
+    if (const Biocode* lock = reg.try_get<Biocode>(e)) {  // only when there is one, so older replays keep their hashes
+        h.add(reg.valid(lock->owner) ? entt::to_integral(lock->owner) : entt::to_integral(kNoEntity));
     }
     if (const EquippedBy* by = reg.try_get<EquippedBy>(e)) {
         h.add(entt::to_integral(by->pawn));

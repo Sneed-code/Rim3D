@@ -8,6 +8,7 @@
 
 namespace colony {
 
+class Def;
 class DefDatabase;
 class Rng;
 
@@ -110,5 +111,36 @@ struct GearSize {
 // `height` is PawnLooks::height (times 1.80 m), clamped to 0.5 to 1.5 as the drawing does. Without LooksRules the
 // gear follows half way.
 COLONY_API GearSize gearSizeFor(const DefDatabase& defs, float height);
+
+// What a worn suit does to the body in it (docs/design/suit-body.md), from its def's `visual.suit.body`: a bulky powered
+// suit makes its wearer larger, stands them on thick soles, sets the arms and legs further apart and puts the elbows and
+// hands further out, so they show below the shoulder plates. Only the drawing reads it: speed, reach and damage don't.
+struct SuitBody {
+    float scale = 1.0f;    // the whole body, times its own size
+    float sole = 0.0f;     // metres under the feet
+    float arm = 0.0f;      // metres each shoulder joint goes outward
+    float leg = 0.0f;      // metres each hip joint goes outward
+    float hand = 1.0f;     // the hands' size
+    float armLength = 1.0f;
+    bool changes() const {
+        return scale != 1.0f || sole != 0.0f || arm != 0.0f || leg != 0.0f || hand != 1.0f || armLength != 1.0f;
+    }
+};
+
+// The def's `visual.suit.body`, each number held to a range that can't break a skeleton; a def without one changes nothing.
+COLONY_API SuitBody suitBodyOf(const Def& def);
+
+// `now` moved `share` (0 to 1) of the way to `target`, and exactly onto it once there is nothing left to see. The drawing
+// calls it every frame, so a body grows into a suit and back over a moment instead of in one step.
+COLONY_API SuitBody suitBodyToward(const SuitBody& now, const SuitBody& target, float share);
+
+// How the wearer is placed: on their feet (doors are 2.2 m high), lying (a bed is 2 m long), or astride a saddle or in a
+// cockpit made for a body its own size.
+enum class SuitPlace : uint8_t { Standing, Lying, Seated };
+
+// How much larger the suit draws a pawn of this height (PawnLooks::height, times 1.80 m) there, 1 to suit.scale: held back
+// so that sole, body and helmet stay under LooksRules `suitTallest` on its feet and `suitLongest` lying, and 1 when seated.
+// A pawn already taller than that without the suit keeps its own size.
+COLONY_API float suitScaleFor(const DefDatabase& defs, float height, const SuitBody& suit, SuitPlace place);
 
 }  // namespace colony

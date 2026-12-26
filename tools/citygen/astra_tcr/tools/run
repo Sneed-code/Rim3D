@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+mkdir -p "$(dirname "$5")"
+log=$5.log
+if [[ $5 == previews/* ]]; then
+ mkdir -p build/renderlogs
+ log=build/renderlogs/${5##*/}.log
+fi
+blender -b -t 4 --python-exit-code 1 -P tools/render.py -- "$@" >"$log" 2>&1
+test -s "$5.png" && grep -q 'Saved:' "$log" || { tail -20 "$log"; exit 1; }

@@ -1,0 +1,163 @@
+// Runs the city district rules (ColonySim/CityDistrict.h) on one or more layout tiles.
+// district --tile C4.json [--tile C3.json ...] [--highway hw.json] --focus X,Y [--radius 170] [--seed N] [--detail low|medium|high|ultra] --out placement.json
+//          [--fronts frontages.json]
+// district --walls SEED --out walls.json   rows of plain house walls for far_kit.py to photograph
+// district --scene data/city/scenes/harbourside.json --detail high --reach 272 --out placement.json   exactly what the game draws, highway and all
+// Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "ColonySim/CityDistrict.h"
+#include "nlohmann/json.hpp"
+
+using nlohmann::json;
+using namespace colony::district;
+
+namespace {
+
+bool load(const std::string& path, std::string& out) {
+    std::ifstream f(path, std::ios::binary);
+    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    if (out.empty()) {
+        std::fprintf(stderr, "cannot read %s\n", path.c_str());
+        return false;
+    }
+    return true;
+}
+
+double r3(double v) { return std::round(v * 1000.0) / 1000.0; }
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Input in;
+    Rules rules;
+    std::uint64_t seed = 6650;
+    Quality quality = Quality::Ultra;
+    std::string outPath;
+    std::string frontsPath;
+    std::string text;
+    std::string scene;
+    double reach = 0.0;
+    bool walls = false;
+    for (int i = 1; i + 1 < argc; i += 2) {
+        const std::string a = argv[i];
+        const char* const v = argv[i + 1];
+        if (a == "--tile") {
+            if (!load(v, text) || !readLayoutTile(text, in)) {
+                return 1;
+            }
+        } else if (a == "--highway") {
+            if (!load(v, text) || !readHighway(text, in)) {
+                return 1;
+            }
+        } else if (a == "--scene") {
+            if (!load(v, scene) || !readScene(scene, in, rules, seed)) {
+                return 1;
+            }
+        } else if (a == "--walls") {
+            walls = true;
+            seed = std::strtoull(v, nullptr, 10);
+        } else if (a == "--reach") {
+            reach = std::atof(v);
+        } else if (a == "--focus") {
+            const char* const comma = std::strchr(v, ',');
+            rules.focus = {std::atof(v), comma ? std::atof(comma + 1) : 0.0};
+        } else if (a == "--radius") {
+            rules.detailRadius = std::atof(v);
+        } else if (a == "--pack") {
+            rules.packRadius = std::atof(v);
+        } else if (a == "--seed") {
+            seed = std::strtoull(v, nullptr, 10);
+        } else if (a == "--detail") {
+            const char* const names[] = {"low", "medium", "high", "ultra"};
+            for (int k = 0; k < 4; ++k) {
+                if (std::strcmp(v, names[k]) == 0) {
+                    quality = static_cast<Quality>(k);
+                }
+            }
+        } else if (a == "--out") {
+            outPath = v;
+        } else if (a == "--fronts") {
+            frontsPath = v;
+        } else {
+            std::fprintf(stderr, "unknown option %s\n", a.c_str());
+            return 1;
+        }
+    }
+    if (outPath.empty() || (in.streets.empty() && !walls)) {
+        std::fprintf(stderr, "need --tile and --out\n");
+        return 1;
+    }
+    Output o = walls ? wallSheet(seed) : build(in, rules, seed);
+    if (!scene.empty()) {
+        placeHighway(scene, seed, o);
+    }
+    applyDetail(o, quality, rules.focus, reach);
+    json j;
+    j["seed"] = seed;
+    j["lamps"] = lightBudget(quality);
+    j["focus"] = {rules.focus.x, rules.focus.y};
+    std::size_t count = 0;
+    for (const auto& [mesh, list] : o.pieces) {
+        json& a = j["pieces"][mesh] = json::array();
+        j["see"][mesh] = viewDistance(mesh, quality);
+        for (const Instance& p : list) {
+            a.push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), r3(p.roll), r3(p.sx), r3(p.sy), r3(p.sz), r3(p.seed), p.style, r3(p.lit)});
+        }
+        count += list.size();
+    }
+    for (const Cable& c : o.cables) {
+        j["cables"].push_back({r3(c.ax), r3(c.ay), r3(c.az), r3(c.bx), r3(c.by), r3(c.bz), r3(c.sag), r3(c.radius)});
+    }
+    for (const Person& p : o.people) {
+        j["people"].push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), p.action, p.seed});
+    }
+    for (const Light& l : o.lights) {
+        j["lights"].push_back({r3(l.x), r3(l.y), r3(l.z), l.kelvin, l.watts, l.kind});
+    }
+    for (const Ribbon& r : o.ribbons) {
+        json pts = json::array();
+        for (const Vec2& p : r.points) {
+            pts.push_back({r3(p.x), r3(p.y)});
+        }
+        j["ribbons"].push_back({{"material", r.material}, {"width", r.width}, {"order", r.order}, {"points", pts}});
+    }
+    for (const auto& w : in.water) {
+        json pts = json::array();
+        for (const Vec2& p : w) {
+            pts.push_back({p.x, p.y});
+        }
+        j["water"].push_back(pts);
+    }
+    for (const Lot& l : o.lots) {
+        j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
+    }
+    j["closedRoutes"] = o.closedRoutes;
+    if (o.slaveMarket.built) {
+        const Lot& y = o.slaveMarket.lot;
+        j["slaveMarket"] = {{"x", y.x}, {"y", y.y}, {"yaw", y.yaw}, {"w", y.w}, {"d", y.d}, {"street", y.street}};
+    }
+    for (const Commons& c : o.commons) {
+        j["commons"].push_back({{"id", c.id}, {"x", c.x}, {"y", c.y}, {"yaw", c.yaw}, {"inner", c.inner}, {"ringway", c.ringway},
+                                {"hallAhead", c.hallAhead}, {"hallAside", c.hallAside}});
+    }
+    std::ofstream(outPath, std::ios::binary) << j.dump();
+    if (!frontsPath.empty()) {
+        json f = json::array();
+        for (const Frontage& q : o.frontages) {
+            f.push_back({{"id", q.id}, {"street", q.street}, {"district", q.district}, {"x", r3(q.x)}, {"y", r3(q.y)}, {"z", q.z},
+                         {"yawDeg", r3(q.yaw)}, {"widthM", q.width}, {"groundStoreyM", 3.6}, {"storeys", q.storeys}, {"order", q.order}});
+        }
+        std::ofstream(frontsPath, std::ios::binary) << f.dump();
+    }
+    std::printf("lots=%zu pieces=%zu cables=%zu people=%zu lights=%zu fronts=%zu\n", o.lots.size(), count, o.cables.size(), o.people.size(),
+                o.lights.size(), o.frontages.size());
+    return 0;
+}

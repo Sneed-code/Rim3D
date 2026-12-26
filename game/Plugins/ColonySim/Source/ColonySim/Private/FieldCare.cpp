@@ -9,6 +9,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Things.h"
@@ -93,7 +94,7 @@ void FieldCare::refreshHostiles() {
     for (const auto [pawn, faction, pos] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(pawn);
         if (faction.id == kPlayerFaction || (wild != nullptr && wild->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(pawn) ||
-            !things_.spawned(pawn) || health_.incapacitated(pawn)) {
+            !things_.spawned(pawn) || health_.incapacitated(pawn) || clusterAsleep(reg, pawn)) {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);

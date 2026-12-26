@@ -47,4 +47,7 @@ Scripts in `tools/worker_mechs/`: `kit.py` and `family.py` (parts all four share
 
 `rig.py` checks every clip: no limb past its length, feet that stand don't slide, loops close, nothing under the ground, rams inside their travel.
 
+`repaint.py` with `tunneler_paint.py` gives the breacher the Remnant's whitish paint inside its finished file (4K, 482 pixels a metre;
+shape, bones and clips stay as they were, and the script compares them afterwards). Another finished GLB needs only its own module like it.
+
 On the PC the finished files go in `Rim3D_Codex\_claude_workers`; the art step `worker-mechs` installs them.

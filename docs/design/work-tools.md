@@ -60,6 +60,11 @@ puts a tool in the right fist; the pawn's weapon goes to its holster and the han
 | Building low (a floor, furniture, a wall's first half, taking up a floor) | Mixamo One Hand Hack Low (Work.BuildLowClip 1: kneeling, hands at work) | a hammer |
 | Earthworks | Mixamo Plant Tree (digging) | nothing |
 
+**Since 2026-12-22** most of these have a motion capture clip that goes first (`Work.Mocap` 1, `data/defs/Motions`,
+[mocap-clips.md](mocap-clips.md) "In the game"): mining, felling, building high and low, taking down, roofs, digging
+with a shovel, sweeping with a broom. The table is what plays without the clip. The broom (`motionTools` in
+`WorkTools.json`) is held along both fists and tipped so its bristles meet the floor.
+
 `workHigh` is a tall building (`fillPercent` 0.75 or more: walls, doors) at 50% or more of its work. The new clip blends
 over the old one, so a builder stands up as the wall passes half. Pulling grass and bushes (Pull Plant), sowing and
 picking stay with the everyday motions ([pawns.md](pawns.md) "Everyday motions"). All clips are already in the game

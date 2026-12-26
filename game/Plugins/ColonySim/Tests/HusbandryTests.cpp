@@ -934,6 +934,58 @@ TEST_CASE("Husbandry: a tame animal finds the gate of its pen from any side, and
     }
 }
 
+TEST_CASE("Husbandry: a T-rex is won over meal by meal, by a good handler only") {
+    HusbFixture f;
+    const Entity handler = f.addColonist(CellPos{5, 5, 0}, 10);
+    std::string error;
+    const Entity first = f.animal("TRex", CellPos{40, 40, 0});
+    CHECK_FALSE(f.hu().tameDue(9, first));
+    CHECK(f.hu().tameDue(10, first));
+    CHECK(f.hu().tameChance(10, first) == doctest::Approx(0.15));  // the hardest tier's 10%, times 1.5 at Animals 10
+    // How many meals it takes, over a good many of them, and how often one turns on its handler.
+    int meals = 0;
+    int turned = 0;
+    int most = 0;
+    const int animals = 40;
+    for (int n = 0; n < animals; ++n) {
+        const Entity rex = f.animal("TRex", CellPos{20 + n % 30, 15 + n / 30 * 10, 0});
+        HUSB_REQUIRE(f.hu().markTame(rex, true, error));
+        int tries = 0;
+        while (!f.hu().isTame(rex) && tries < 60) {
+            ++tries;
+            if (!f.hu().finishTame(handler, rex, 10)) {
+                CHECK(f.hu().care(rex)->meals == tries);
+                CHECK(f.hu().tameChance(10, rex) == doctest::Approx(0.15 + 0.02 * tries));
+                CHECK_FALSE(f.hu().tameDue(10, rex));  // not again before a quarter of a day is over
+                Animal& a = f.reg().get<Animal>(rex);
+                turned += a.temper == AnimalTemper::Revenge ? 1 : 0;
+                a.temper = AnimalTemper::Calm;
+            }
+            f.sim.step();
+        }
+        HUSB_REQUIRE(f.hu().isTame(rex));
+        CHECK(f.hu().care(rex)->meals == 0);
+        meals += tries;
+        most = std::max(most, tries);
+        f.sim.things().destroy(rex);
+        f.sim.step();
+    }
+    MESSAGE("a T-rex takes " << static_cast<double>(meals) / animals << " meals on average, " << most << " at most, and turns on its handler "
+                             << static_cast<double>(turned) / animals << " times on the way");
+    CHECK(meals > 2 * animals);
+    CHECK(meals < 8 * animals);
+    CHECK(turned > 0);
+    // The meals are kept in the save, and other animals are tried as before.
+    f.hu().finishTame(handler, first, 10);
+    const int eaten = f.hu().isTame(first) ? 0 : f.hu().care(first)->meals;
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), husbDefs());
+    HUSB_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->husbandry().care(first)->meals == eaten);
+    CHECK(loaded.sim->stateHash() == f.sim.stateHash());
+    const Entity cow = f.animal("Cow", CellPos{40, 50, 0});
+    CHECK(f.hu().tameDue(0, cow));
+}
+
 TEST_CASE("Husbandry: a tame animal outside its fenced pen walks in through the gate and then stays in") {
     HusbFixture f;
     f.addColonist(CellPos{5, 5, 0}, 10);
