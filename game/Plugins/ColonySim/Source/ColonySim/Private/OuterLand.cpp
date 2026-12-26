@@ -416,7 +416,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
         }
         if (anySea && map.coast().on) {
             // A map with a shore: the sea out there is the map's own sea, at its level, whatever its edges' hills say.
-            plain_ = map.waterTable() + startElevation_ * settings_.reliefScale;
+            plain_ = static_cast<float>(map.waterTable() + startElevation_ * settings_.reliefScale);
         }
         if (anySea) {
             seaLevel_ = static_cast<float>(plain_ - startElevation_ * settings_.reliefScale);
