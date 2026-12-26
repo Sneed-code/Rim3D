@@ -83,17 +83,17 @@ def fallen():
 
 # shot: seconds, clips, camera from and to and lens, how it moves (seconds -> place, facing), which eyes look when, its size
 SHOTS = {
-    "hang": dict(seconds=4.0, does=[(0, "Idle")], eye=((2.0, -3.6, 1.55), (0.9, -3.9, 1.35)), to=(0.05, 0, 1.46), lens=33, cries=[(0.1, "Idle")]),
+    "hang": dict(seconds=4.0, does=[(-2.6, "Idle")], eye=((2.0, -3.6, 1.55), (0.9, -3.9, 1.35)), to=(0.05, 0, 1.46), lens=33, cries=[(0.1, "Idle")]),
     "come": dict(seconds=2.6, does=[(0, "Go"), (1.75, "Attack")], eye=((-2.5, -3.4, 1.2), (-2.5, -3.4, 1.2)), to=(0.2, -0.6, 1.35), lens=30, way=((5.2, 3.6), (0.2, -0.3), 1.75, -112), cries=[(1.72, "Effort"), (2.06, "Bite")]),
     "gaze": dict(seconds=3.3, does=[(0, "Idle"), (0.35, "Gaze")], eye=((-5.8, -5.5, 1.8), (-5.5, -5.6, 1.75)), to=(0.0, -2.95, 1.45), lens=26, target=True, dim=0.42,
                  looks=[(0.35, 1.15, 1.85, "StalkB", 0), (0.62, 1.42, 2.1, "StalkH", 1), (1.5, 2.2, 2.75, "StalkC", 3)], cries=[]),
-    "dies": dict(seconds=3.6, does=[(0, "Idle")], eye=((2.3, -3.9, 1.5), (1.9, -3.9, 1.3)), to=(0.0, -0.35, 0.95), lens=34, fall=0.45, cries=[(0.42, "Hurt"), (0.62, "Death")]),
+    "dies": dict(seconds=3.6, does=[(0, "Idle")], eye=((2.3, -3.9, 1.5), (1.9, -3.9, 1.3)), to=(0.0, -0.2, 1.42), follows=(0.95, 0.5, -0.55), lens=32, fall=0.45, cries=[(0.42, "Hurt"), (0.62, "Death")]),
     # single pictures: from close by, its eye, from afar, and its sizes and hides side by side
     "near": dict(still=True, seconds=4.0, does=[(0, "Gaze")], eye=((1.25, -2.35, 1.75),) * 2, to=(0.0, -0.35, 1.50), lens=32),
     "eye": dict(still=True, seconds=4.0, does=[(0, "Idle")], eye=((0.42, -1.75, 1.95),) * 2, to=(0.02, -0.55, 1.72), lens=60),
     "far": dict(still=True, seconds=4.0, does=[(0, "Idle")], eye=((5.0, -9.0, 1.7),) * 2, to=(0.0, 0.0, 1.35), lens=50),
-    "kinds": dict(still=True, seconds=4.0, does=[(0, "Idle")], eye=((-0.35, -12.6, 1.75),) * 2, to=(-0.35, 0.0, 1.65), lens=37, man=(-1.75, -0.7),
-                  others=[("bog", "young", -3.0, -0.6, -84), ("ash", "young", -4.75, -0.9, -72), ("rust", "young", -3.55, -3.3, -76), ("deep", "old", 3.45, 0.6, -98)]),
+    "kinds": dict(still=True, seconds=4.0, does=[(0, "Idle")], eye=((-0.75, -12.6, 1.75),) * 2, to=(-0.75, 0.0, 1.65), lens=35, man=(-1.75, -0.7),
+                  others=[("bog", "young", -3.0, -0.2, -84), ("rust", "young", -4.55, -0.4, -80), ("ash", "young", -6.1, -0.2, -74), ("deep", "old", 3.45, 0.6, -98)]),
 }
 
 
@@ -226,7 +226,7 @@ def picture(shot, times, out, size, samples):
         pose(o, G, J, size_)
         k = ease(t / s["seconds"])
         eye = Vector(np.array(s["eye"][0]) * (1 - k) + np.array(s["eye"][1]) * k)
-        show.camera(eye, s["to"], s["lens"])
+        show.camera(eye, tuple(np.array(s["to"]) + np.array(s.get("follows", (0, 0, 0))) * ease((t - s.get("fall", 0)) / 1.3)), s["lens"])
         rays = looks(shot, t, G, J)
         for q in lamps:
             q.hide_render = True
