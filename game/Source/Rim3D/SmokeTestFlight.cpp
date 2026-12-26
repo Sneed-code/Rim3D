@@ -14,6 +14,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Plants.h"
@@ -52,6 +53,15 @@ namespace
 		FVector LastApart = FVector::ZeroVector;
 		bool bLast = false;
 	};
+
+	/** Somebody put on the map as a bare thing has no looks: no body of its own is drawn, and it can't become another people. */
+	void FlightSmokeGiveLooks(colony::Sim& Sim, colony::Entity Who)
+	{
+		colony::PawnLooks Looks;
+		std::string Error;
+		colony::generateLooks(Sim.defs(), 7, false, "Baseline", Looks, Error);
+		Sim.things().registry().emplace_or_replace<colony::PawnLooks>(Who, std::move(Looks));
+	}
 }
 
 void USmokeTestSubsystem::BuildFlightPhases()
@@ -261,6 +271,8 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			Fail(TEXT("flight_arms: nobody to carry or be carried"));
 			return;
 		}
+		FlightSmokeGiveLooks(*Sim, Arms->Carrier);
+		FlightSmokeGiveLooks(*Sim, Arms->Prey);
 		B->Submit(colony::SetLineageCommand{Arms->Carrier, "Serpentrix"});
 	};
 	Carry.OnFrame = [=, this]()
@@ -429,6 +441,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		std::string Error;
 		for (const colony::Entity Who : {Front->Carrier, Front->Prey})
 		{
+			FlightSmokeGiveLooks(*Sim, Who);
 			Sim->fighters().setFaction(Who, colony::kPlayerFaction, Error);
 			Sim->jobs().addWorker(Who);
 		}

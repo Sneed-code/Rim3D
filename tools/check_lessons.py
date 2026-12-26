@@ -17,6 +17,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
+  bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
+                   fails and nothing flies (`flight`, found in the cloud 2026-12-26). Give it PawnLooks first.
   stale-sim        a remembered sim (BuiltSim, LastSim) only asked whether it is null. After a new game or a loaded save it is
                    freed memory until this part's own next tick: compare it with the bridge's GetSim() (BuiltSimIsShown).
   step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
@@ -263,6 +265,10 @@ class Lessons:
             for m in re.finditer(r'\bStartStrategyRaidCommand\{"\w+",[^,}]*,[^,}]*,\s*"(\w+)"', code):
                 if m.group(1) not in STRATEGIES:
                     self.report(path, lineOf(code, m.start()), "smoke-name", f"there is no raid strategy '{m.group(1)}'")
+            for m in re.finditer(r"\bSetLineageCommand\{\s*([\w>.-]+)\s*,", code):
+                if re.search(re.escape(m.group(1)) + r"\s*=[^;=]*\bspawn\(", code[:m.start()]) and "PawnLooks" not in code:
+                    self.report(path, lineOf(code, m.start()), "bare-pawn",
+                                "a pawn made with things().spawn has no looks, so it can't become another people: give it PawnLooks first")
             for m in re.finditer(r"void\s+USmokeTestSubsystem::(Build(\w+)Phases)\s*\(", code):
                 if len(re.findall(r"(?<!::)\b" + m.group(1) + r"\s*\(\s*\)\s*;", everything)) < 2:
                     self.report(path, lineOf(code, m.start()), "smoke-map", f"{m.group(1)} is declared but never called")
