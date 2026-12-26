@@ -29,3 +29,4 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   on foot held back too long now squeezes past a big body, and is never pushed into a wall by one. Keep it in `MovementSystem.cpp` in every later merge
   (test in `BigAnimalTests`).
 - **`rgz5pd` in later packs:** the mugshot code left `ColonyHudSubsystem.cpp`; in `world` take this side of `HudLookSignature` (it is gone), the Roofs button clashed before too.
+- **Icons:** 186 Build menu and item pictures of `kkk71h` 89d8c79f4 (`build_*`, `item_*`, pictures only; the game finds them by name and ignores ones it has no use for). The rest of that branch needs the spells: later pack.
