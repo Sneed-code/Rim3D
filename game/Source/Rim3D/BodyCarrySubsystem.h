@@ -129,6 +129,10 @@ private:
 		FTransform RelStart;
 		FTransform Rel;
 		FTransform RelTarget;
+		/** How far the limp back is curled to the one under it (degrees), now and wanted, and slid up along it so far (cm). */
+		float Curl = 0.0f;
+		float CurlTarget = 0.0f;
+		float Slide = 0.0f;
 		/** Its pose when the glue began (local, by bone index): the fingers and toes keep it. */
 		TArray<FTransform> PoseFrom;
 		/** The measuring: how many fits so far, the time to the next look, and the worn pack it was made for. */
@@ -154,15 +158,16 @@ private:
 	/** A first place for the body in the seat bone's space (before measuring): shoulders over the carrier's, back on its back. */
 	FTransform GuessRel(const FCarry& Carry, const ASimPawnActor& Carried, const FTransform& SeatWorld, const TArray<FTransform>& PoseCS) const;
 	/** The carried pose (local and component space, by bone index): arms to the given wrists over the given elbows
-	 *  (its mesh's space; 0 its left hand, 1 its right), legs hanging along Down. */
+	 *  (its mesh's space; 0 its left hand, 1 its right), legs hanging along Down; its back curled (degrees, forward positive). */
 	bool MakePose(const ASimPawnActor& Carried, const TArray<FTransform>& Base, const FVector Elbow[2], const FVector Wrist[2],
-		const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FCarryClear* Clear = nullptr) const;
+		const FVector& Down, const FVector& Sway, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS, const FCarryClear* Clear = nullptr, float Curl = 0.0f) const;
 	/** Where the arms go (its mesh's space, 0 its left hand): over the carrier's shoulders to the carrier's chest. */
 	/** Where the carried wrist on the carrier's side Side (0 left) is held, in the seat bone's space. */
 	static FVector WristOf(const FCarry& Carry, int32 Side);
 	void ArmTargets(const FCarry& Carry, const FTransform& Rel, FVector OutElbow[2], FVector OutWrist[2], int32 OutSide[2]) const;
-	/** Measures both backs as drawn and returns the move (in the seat bone's space) that lays one on the other. */
-	bool FitBacks(FCarry& Carry, FTransform& OutMove);
+	/** Measures both backs as drawn and returns the move of the carried chest (in the seat bone's space), the curl and the
+	 *  slide of its back that lay one on the other (colony::carrypose::fitBacks). */
+	bool FitBacks(FCarry& Carry, FTransform& OutMove, float& OutCurl, float& OutSlide);
 	/** The chest bone's world rotation that puts the carried body's front along Front and its head along Up. */
 	FQuat ChestRotation(const ASimPawnActor& Carried, const FVector& Front, const FVector& Up) const;
 	bool Begin(FCarry& Carry);
@@ -171,6 +176,8 @@ private:
 	void HoldGlued(FCarry& Carry, float DeltaTime, float RealDelta);
 	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta);
 	void SetHands(FCarry& Carry, float Alpha);
+	/** The carrier's elbows give way to the legs that hang on its back (colony::carrypose::armAside). */
+	void SetArmsAside(FCarry& Carry, float Alpha);
 	/** Each part's motion relative to the anchor eased away (Rate per second): it swings and settles, never flails. */
 	void Calm(FCarry& Carry, const FTransform& Want, float RealDelta, float Rate);
 	void SetGhost(FCarry& Carry, bool bGhost);

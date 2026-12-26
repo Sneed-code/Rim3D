@@ -44,16 +44,20 @@ legs and head can move a bit but not much under gravity." The lift and the lay s
 carried along an arc), but on the back the body is no ragdoll at all: its physics is switched off and the mannequin body
 is fastened to the carrier's `spine_05` (the shoulder blades) with `ASimPawnActor::GlueRagdoll`, drawn in a pose the
 carry gives through the animation's recover pose. So it moves with that bone exactly, never a frame behind, and its
-facing never changes. Its place: shoulders 27 cm above the carrier's, back to back, then **measured**: both pawns'
+facing never changes. While it is there the carrier's back holds still as one piece (`BodyLifePose::braced`,
+[body-life.md](body-life.md)): it had rounded, twisted and heaved under the other. Its place: shoulders 27 cm above the carrier's, back to back, then **measured**: both pawns'
 drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
-and across it (2 by 3 cm), and the carried body is moved (and tipped up to 18 degrees) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
+and across it (2 by 3 cm), and the carried body is moved (tipped up to 18 degrees, slid up to 4 cm up the spine, its own
+back curled up to 15 degrees either way) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
 deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper) and the mean gap down the middle
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
 its straps). Three fits while it settles (0.3 s apart), then it **holds still**: later measures only measure (a refit
 every few seconds had turned it 3 to 5 degrees each time); a pack put on or off settles it again. The pose: arms back
 over the carrier's shoulders, elbows on the shoulder tops, then the forearms hang down the carrier's front by gravity
 (sneed 2026-12-14: the carrier's arms bent up holding the wrists at the chest looked like chicken wings). **The carrier's
-arms are not posed at all**: they swing and work normally, as when hauling anything on the back. `Pawns.CarryHoldWrists 1`
+arms are not posed at all**: they swing and work normally, as when hauling anything on the back, except that an elbow
+swinging into a hanging leg gives way: the whole arm turns at the shoulder, outward and a little ahead, by just enough
+(at most 30 degrees; `FMakeHumanArmsAsideNode`, after the arm solver). `Pawns.CarryHoldWrists 1`
 brings back the old wrists-in-hands hold. Legs hang **by gravity, not by the torso**: thighs 46 degrees off straight down, out behind
 (level, away from the carrier and toward the feet, so it holds when a leaning carrier lays the body flat), shins
 hanging, knee folding toward the body's back (15 to 105 degrees); knees and feet are kept 11 and 9 cm off two walls,
@@ -63,6 +67,11 @@ forearms where they are drawn (a heel kicked up behind). Head a little forward a
 behind, off the carrier's face). Only legs and head sway: gravity as they feel it is a spring after the real pull less
 the carrier's speeding up (at most 12 degrees off). Slung weapons on either back are put out of sight while a body is
 carried. The carrier leans 20 degrees into the weight.
+**The rules are plain C++** (`ColonySim/CarryPose.h`: `fitBacks`, `armAside`; tests in `CarryPoseTests.cpp`), the same
+for every size, build and race; Unreal only reads the drawn backs and legs and lays the answer on. The curl is there
+because a limp back is not a board: a broad man's shoulder blades held the small of his stiff back 4 to 5 cm off, while
+a slim woman's lay flush. It is shared 35% waist, 35% loins (below the glued chest), 30% above it; a later fit changes
+curl or slide only for something clearly better.
 Smoke test `carry` checks it: glued every frame, chest drift on the bone under 0.5 cm and 0.5 degrees once settled,
 backs pressed on average under 2 cm (4 cm at the deepest) with a mean gap under 4.5 cm averaged over the phase (2 to 4.5 cm
 measured down the middle, spine groove and small of the back included, as the random bodies differ) (8 cm on a
