@@ -473,7 +473,8 @@ P("FT_W_Bunker", A, "wall", (1, 1), "Wall", "concrete", "bunker wall",
   "tie-rod holes with rust under them, pour lines, a drip groove under the top); inside face smoother, painted dull green to 1.2 m, a "
   "steel cable tray along z 2.5. May be 0.35 m thick (y -0.175..0.175).", char="M")
 P("FT_W_BunkerPier", A, "wall", (1, 1), "Wall", "concrete", "bunker pier",
-  "Corner, tee and end of the bunker wall: a 0.6 x 0.6 m cast pier, chamfered corners, good from all four sides.", auto=True)
+  "Corner, tee and end of the bunker wall: a massive cast pier that fills its cell, 1.0 x 1.0 m, with chamfered corners, "
+  "so a wall may join any side without a gap; good from all four sides.", auto=True)
 P("FT_W_Blast", A, "fence", (1, 1), "Barricade", "concrete", "blast wall",
   "Free-standing blast wall segment 1 m wide, 1.9 m high, 0.35 m thick on a spread foot, standing on the ground (z 0) in "
   "front of the door: precast concrete, lifting eyes, chipped edges, shrapnel pocks filled with mortar, a steel cap channel.",
@@ -481,7 +482,7 @@ P("FT_W_Blast", A, "fence", (1, 1), "Barricade", "concrete", "blast wall",
 P("FT_D_Blast", A, "door", (1, 1), "Door", "steel", "blast door",
   "1 m half of a double blast door in the bunker wall (neighbours make the pair): 60 mm deep green plate leaf with welded "
   "ribs, two heavy lever dogs, big strap hinges, a rubber seal, deep concrete reveal and steel lintel; a caged lamp over it.",
-  char="O", parts=["Leaf"], motion="slide")
+  char="O", parts=["Leaf"], motion="hinge")
 P("FT_D_Vault", A, "door", (1, 1), "Door", "steel", "vault door",
   "Round-cornered vault door filling a 1 m cell of bunker wall: machined steel leaf 0.9 x 2.1 m, 150 mm thick with a "
   "stepped edge, a five-spoke hand wheel, locking bolts round the rim, one massive crane hinge, worn bright where hands go.",
