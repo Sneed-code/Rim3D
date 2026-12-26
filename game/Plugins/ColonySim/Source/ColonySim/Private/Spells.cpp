@@ -480,12 +480,10 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
     float tz = az;
     float mx = 0.0f;
     float my = 0.0f;
+    float mz = 0.0f;
     if (lock != kNoEntity && lockAt(lock, tx, ty, tz)) {
         open = false;
-        if (const Mover* mover = reg.try_get<Mover>(lock)) {
-            mx = mover->vx * kSpellSteps;
-            my = mover->vy * kSpellSteps;
-        }
+        driftOf(lock, mx, my, mz);
     }
     float x = 0.0f, y = 0.0f, z = 0.0f;
     if (!hand(caster, open ? ax : tx - at.x, open ? ay : ty - at.y, true, x, y, z, thrust)) {
@@ -513,10 +511,11 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
                 const float d = std::max(0.05f, std::hypot(dx, dy));
                 const float dz = tz - z;
                 if (n.straight) {
-                    const float whole = std::max(0.05f, spellLen(dx, dy, dz));
+                    const float rise = dz + mz * time;
+                    const float whole = std::max(0.05f, spellLen(dx, dy, rise));
                     vx = dx / whole * n.speed;
                     vy = dy / whole * n.speed;
-                    vz = dz / whole * n.speed;
+                    vz = rise / whole * n.speed;
                     reaches = whole <= n.range;
                     time = whole / n.speed;
                     continue;
@@ -831,7 +830,7 @@ void SpellSystem::step(Rng& rng) {
                 }
                 const int thrust = 1 + c.shot % 2;
                 const ThrowPath p = path(caster, *n, 1.0f, c.aimX, c.aimY, c.aimZ, c.open && whom == kNoEntity, whom, thrust);
-                loose(c, *n, 1.0f, p, level);
+                loose(c, *n, 1.0f, p, level, whom);
                 if (!p.points.empty()) {
                     tell("pulse", caster, c.ability, p.points.front().x, p.points.front().y, p.points.front().z, level, static_cast<float>(c.shot));
                 }
@@ -892,6 +891,7 @@ void SpellSystem::step(Rng& rng) {
         SpellBall b = balls_[i];
         const SpellNumbers* n = numbers(b.ability);
         ++b.age;
+        bend(b);
         const float x0 = b.x, y0 = b.y, z0 = b.z;
         Entity struck = kNoEntity;
         bool pawn = false;
@@ -1090,6 +1090,9 @@ void SpellSystem::forget(Entity pawn) {
         if (b.caster == pawn) {
             b.caster = kNoEntity;
         }
+        if (b.lock == pawn) {
+            b.lock = kNoEntity;
+        }
     }
     for (DarkZone& zone : zones_) {
         if (zone.caster == pawn) {
@@ -1129,6 +1132,7 @@ void SpellSystem::hashState(StateHasher& h) const {
     for (const SpellBall& b : balls_) {
         h.add(b.id);
         h.add(static_cast<uint64_t>(entt::to_integral(b.caster)));
+        h.add(static_cast<uint64_t>(entt::to_integral(b.lock)));
         h.add(b.ability.data(), b.ability.size());
         h.add(b.level);
         h.add(b.age);

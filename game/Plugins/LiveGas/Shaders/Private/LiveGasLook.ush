@@ -232,6 +232,7 @@ float4 LiveInk(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
 	float left = 1.0;
 	float folds = 0.0;
+	float within = See * (1.0 - saturate(from / 2.0));
 	for (int i = 0; i < 200; ++i)
 	{
 		if (at >= to || left < 0.008) { break; }
@@ -271,7 +272,7 @@ float4 LiveInk(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 		float hair = 1.0 - abs(LgLump(r * 1.7 + float3(3.0, 9.0, 1.0)) * 2.0 - 1.0);
 		float thin = saturate(1.0 - ink * 1.3);
 		ink = max(0.0, ink - thin * 0.75 * (1.0 - fold * (0.4 + 0.6 * hair)));
-		ink = ink * lerp(1.0, lerp(0.10, 1.0, smoothstep(0.4, 6.0, here)), See);
+		ink = ink * lerp(1.0, lerp(0.20, 1.0, smoothstep(0.3, 3.5, here)), See);
 		frost = frost * lerp(1.0, smoothstep(0.3, 1.2, here), See);
 		// A crumb is a point: most of the room between them is empty.
 		float3 grid = p * 26.0 + push * 6.0 - float3(0.0, 0.0, T * 1.1);
@@ -283,16 +284,17 @@ float4 LiveInk(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wid
 		float lit = left * (1.0 - exp(-thick * pace));
 		left -= lit;
 		float skin = pow(max(g.z, 0.0001), 1.5);
-		float sheen = pow(fold, 3.0) * (0.75 + 0.25 * hair);
-		float3 own = float3(0.0025, 0.0025, 0.0035) + float3(0.019, 0.023, 0.044) * (sheen * lerp(skin, 0.18 + 0.5 * skin, See));
+		float sheen = pow(fold, 3.0 + 6.0 * within) * lerp(0.75 + 0.25 * hair, 0.15 + 0.85 * hair * hair, within);
+		float3 own = float3(0.0025, 0.0025, 0.0035) + float3(0.019, 0.023, 0.044) * (sheen * lerp(skin, 0.18 + 0.5 * skin, See) * (1.0 + 11.0 * within));
 		folds += lit * fold * fold;
 		light += own * (SunLight * (0.35 + 1.6 * m.y) + SkyLight * 1.6) * lit;
 		float isC = crumb * 5.0 / max(thick, 0.0001);
 		light += float3(0.62, 0.80, 0.96) * (SunLight * (0.10 + 0.9 * m.y) + SkyLight * (0.35 + 0.65 * g.z)) * (lit * isC * (0.4 + 0.6 * sin(T * 5.0 + LgHash(cell1) * 40.0)));
 	}
-	// Even its owner sees no more than shapes in it and close behind it. The bright sky far beyond would turn it grey: that stays out,
-	// unless they stand in it themselves and look out.
-	float far1 = smoothstep(3.0, 25.0, Stop - min(min(hi.x, hi.y), hi.z)) * saturate(from / 2.0);
-	float cover = (1.0 - left) * lerp(1.0, lerp(0.965 - 0.06 * saturate(folds * 1.6), 0.997, far1), See);
+	// Even its owner sees no more than shapes in it (M_MawOutline draws who they are), and those only between its folds, which drift past them.
+	// The bright sky far beyond would turn it grey: that stays out.
+	float far1 = smoothstep(3.0, 25.0, Stop - min(min(hi.x, hi.y), hi.z)) * lerp(1.0, 0.75, within);
+	float gap = 1.0 - smoothstep(0.22, 0.52, folds);
+	float cover = (1.0 - left) * lerp(1.0, lerp(0.990 - 0.035 * gap, 0.998, far1), See);
 	return float4(light.x, light.y, light.z, cover);
 }

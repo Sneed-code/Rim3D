@@ -20,6 +20,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SpellGasSubsystem.h"
+#include "SpellSightSubsystem.h"
 #include "SpellSubsystem.h"
 
 #include "ColonySim/Abilities.h"
@@ -520,7 +521,11 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			}
 		}
 		Spells()->CastForTest(10, FVector(State->TargetAt.X, State->TargetAt.Y, Me->z + 1.1));
-		Spells()->MarkForTest(State->Target);
+		// All three for one: each has to find them where the last one threw them.
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Spells()->MarkForTest(State->Target);
+		}
 	};
 	Knell.Ready = [=]() { return Arcane()->GetStats().Pulses >= State->ArcaneBefore.Pulses + 3; };
 	Knell.Verify = [=, this]()
@@ -541,6 +546,10 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		else if (Arcane()->GetStats().StreakFrames == State->ArcaneBefore.StreakFrames)
 		{
 			Fail(TEXT("spells_knell: the pulses left nothing in the air (M_SpellStreak, art step spell-art)"));
+		}
+		else if (Arcane()->GetStats().Bursts == State->ArcaneBefore.Bursts || Arcane()->GetStats().Gathers == State->ArcaneBefore.Gathers)
+		{
+			Fail(TEXT("spells_knell: no black smoke about the caster, or no burst where a pulse struck"));
 		}
 		else if (Whom && Moved < 0.5)
 		{
@@ -611,16 +620,24 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			Fail(TEXT("spells_maw: the protagonist is gone"));
 			return;
 		}
+		Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y) - 12, Me->level}, 1});
 		Spells()->CastForTest(12, FVector(Me->x, Me->y - 12.0, Me->z));
 	};
 	Maw.Ready = [=]() { return Arcane()->GetStats().Maws > State->ArcaneBefore.Maws; };
 	Maw.Verify = [=, this]()
 	{
 		PhaseNumbers.Add(TEXT("mawFrames"), Arcane()->GetStats().MawFrames - State->ArcaneBefore.MawFrames);
+		const USpellSightSubsystem* Sight = GetWorld()->GetSubsystem<USpellSightSubsystem>();
+		PhaseNumbers.Add(TEXT("mawPeople"), Sight ? Sight->GetPeople() : 0);
+		PhaseNumbers.Add(TEXT("mawBuilt"), Sight ? Sight->GetBuilt() : 0);
 		PhaseNumbers.Add(TEXT("mawLiveFrames"), Gas()->GetStats().MawFrames - State->MawBefore);
 		if (Arcane()->GetStats().Maws == State->ArcaneBefore.Maws)
 		{
 			Fail(TEXT("spells_maw: the dark never opened"));
+		}
+		else if (!Sight || Sight->GetPeople() == 0)
+		{
+			Fail(TEXT("spells_maw: nobody in the dark was outlined for its caster (M_MawOutline, art step mind-art)"));
 		}
 		else if (Gas()->GetStats().MawFrames == State->MawBefore)
 		{

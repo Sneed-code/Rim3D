@@ -13,6 +13,8 @@
 #include "BlastFxSubsystem.h"
 #include "FrostShard.h"
 #include "LiveGasPlan.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
@@ -36,6 +38,9 @@ namespace
 	constexpr float ArcaneKnell = 0.0f;   // SpellStreak.ush: Kind
 	constexpr float ArcaneFrost = 1.0f;
 	constexpr float ArcaneBlink = 2.0f;
+	constexpr float ArcaneGather = 3.0f;
+	constexpr float ArcaneBurst = 4.0f;
+	const FLinearColor ArcaneSea(0.10f, 1.0f, 0.46f);  // a knell's light, as Baldur's Gate 3's eldritch blast (sneed 2026-12-26)
 	constexpr float ArcaneBlinkPace = 90.0f;     // metres a second its light runs
 	constexpr uint32 ArcaneFlying = 0x80000000u;  // a splinter in the air, not in a hand
 
@@ -176,39 +181,60 @@ float UArcaneFxSubsystem::Daylight() const
 
 bool UArcaneFxSubsystem::IsOwn(const USimSubsystem& Source, colony::Entity Caster) const
 {
-	return Source.GetSim()->fighters().factionOf(Caster) == colony::kPlayerFaction;
+	return Source.GetSim()->fighters().sideOf(Caster) == colony::kPlayerFaction;
 }
 
-void UArcaneFxSubsystem::Glint(const FVector& At, const FLinearColor& Color, float Candela, float Seconds)
+UPointLightComponent* UArcaneFxSubsystem::MakeLight() const
+{
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->SetIntensityUnits(ELightUnits::Candelas);
+	Light->SetIntensity(0.0f);
+	Light->SetSourceRadius(12.0f);
+	Light->SetCastShadows(false);
+	Light->SetupAttachment(Holder->GetRootComponent());
+	Light->RegisterComponent();
+	return Light;
+}
+
+UArcaneFxSubsystem::FGlint* UArcaneFxSubsystem::Glint(const FVector& At, const FLinearColor& Color, float Candela, float Seconds, float Reach, bool bShadows)
 {
 	if (!EnsureScene())
 	{
-		return;
+		return nullptr;
 	}
 	FGlint* Free = Glints.FindByPredicate([](const FGlint& One) { return One.Left <= 0.0f && One.Light.IsValid(); });
 	if (!Free)
 	{
-		if (Glints.Num() >= 8)
+		if (Glints.Num() >= 14)
 		{
-			return;
+			return nullptr;
 		}
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
-		Light->SetMobility(EComponentMobility::Movable);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetIntensity(0.0f);
-		Light->SetAttenuationRadius(1100.0f);
-		Light->SetSourceRadius(12.0f);
-		Light->SetCastShadows(false);
-		Light->SetupAttachment(Holder->GetRootComponent());
-		Light->RegisterComponent();
 		Free = &Glints.AddDefaulted_GetRef();
-		Free->Light = Light;
+		Free->Light = MakeLight();
 	}
+	Free->Round = colony::kNoEntity;
+	Free->Light->SetAttenuationRadius(Reach);
+	Free->Light->SetCastShadows(bShadows);
 	Free->Left = Free->Lasts = Seconds;
 	Free->Candela = Candela;
 	Free->Light->SetWorldLocation(At);
 	Free->Light->SetLightColor(Color);
 	Free->Light->SetVisibility(true);
+	return Free;
+}
+
+void UArcaneFxSubsystem::DropStreak(int32 Index)
+{
+	if (UStaticMeshComponent* Mesh = Streaks[Index].Mesh.Get())
+	{
+		Mesh->DestroyComponent();
+	}
+	if (UPointLightComponent* Light = Streaks[Index].Light.Get())
+	{
+		Light->DestroyComponent();
+	}
+	Streaks.RemoveAt(Index);
 }
 
 UArcaneFxSubsystem::FStreak* UArcaneFxSubsystem::AddStreak(const FVector& From, const FVector& To, float Pace, float Room, float Kind, float Lasts)
@@ -219,11 +245,7 @@ UArcaneFxSubsystem::FStreak* UArcaneFxSubsystem::AddStreak(const FVector& From, 
 	}
 	if (Streaks.Num() >= ArcaneMostStreaks)
 	{
-		if (UStaticMeshComponent* Oldest = Streaks[0].Mesh.Get())
-		{
-			Oldest->DestroyComponent();
-		}
-		Streaks.RemoveAt(0);
+		DropStreak(0);
 	}
 	UMaterialInstanceDynamic* Own = nullptr;
 	FStreak& Streak = Streaks.AddDefaulted_GetRef();
@@ -242,9 +264,23 @@ UArcaneFxSubsystem::FStreak* UArcaneFxSubsystem::AddStreak(const FVector& From, 
 void UArcaneFxSubsystem::DrawStreaks(float Delta)
 {
 	const USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>();
+	const USimSubsystem* Source = Bridge.Get();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	// Where they are drawn, else where the sim has them.
+	const auto FeetOf = [Pawns](const USimSubsystem& From, const colony::ThingView& View)
+	{
+		const AActor* Actor = Pawns ? Pawns->FindPawn(View.id) : nullptr;
+		return Actor ? FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, From.GetWorldOrigin().Z + 100.0 * static_cast<double>(View.z)) : From.GetWorldOrigin() + FVector(View.x, View.y, View.z) * 100.0;
+	};
 	for (int32 I = Streaks.Num() - 1; I >= 0; --I)
 	{
 		FStreak& Streak = Streaks[I];
+		if (const colony::ThingView* Round = Streak.Round != colony::kNoEntity && Source ? Source->GetCurrentSnapshot().find(Streak.Round) : nullptr)
+		{
+			const FVector High = Streak.To - Streak.From;
+			Streak.From = FeetOf(*Source, *Round);
+			Streak.To = Streak.From + High;
+		}
 		const FVector On = (Streak.To - Streak.From) * 0.01;
 		const float Long = static_cast<float>(On.Size());
 		if (Streak.Tail >= 0.0f)
@@ -263,12 +299,15 @@ void UArcaneFxSubsystem::DrawStreaks(float Delta)
 		UMaterialInstanceDynamic* Own = Streak.Material.Get();
 		if (Streak.Tail > Streak.Lasts || !Mesh || !Own)
 		{
-			if (Mesh)
-			{
-				Mesh->DestroyComponent();
-			}
-			Streaks.RemoveAt(I);
+			DropStreak(I);
 			continue;
+		}
+		if (UPointLightComponent* Light = Streak.Light.Get())
+		{
+			// It flies with the head and goes out where that struck.
+			const FVector Ahead = (Streak.To - Streak.From).GetSafeNormal();
+			Light->SetWorldLocation(Streak.To - Ahead * 45.0);
+			Light->SetIntensity(34.0f * Daylight() * FMath::Exp(-16.0f * FMath::Max(Streak.Tail, 0.0f)));
 		}
 		if (Streak.Head <= 0.0f || Long < 0.05f)
 		{
@@ -426,6 +465,14 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 			}
 			Streak->Ball = View.id;
 			++(bKnell ? Stats.Pulses : Stats.Bolts);
+			if (bKnell)
+			{
+				UPointLightComponent* Light = MakeLight();
+				Light->SetLightColor(ArcaneSea);
+				Light->SetAttenuationRadius(1300.0f);
+				Light->SetWorldLocation(World);
+				Streak->Light = Light;
+			}
 		}
 		if (Streak->Tail >= 0.0f)
 		{
@@ -470,6 +517,17 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 		if (UPointLightComponent* Light = One.Light.Get(); Light && One.Left > 0.0f)
 		{
 			One.Left -= FMath::Max(Delta, 0.001f);
+			if (One.Round != colony::kNoEntity)
+			{
+				// Between the hands, wherever they have got to; it swells while the spell is drawn.
+				for (const colony::SpellCastView& Cast : Now.spellCasts)
+				{
+					if (Cast.caster == One.Round)
+					{
+						Light->SetWorldLocation(Source.GetWorldOrigin() + FVector(Cast.x, Cast.y, Cast.z) * 100.0);
+					}
+				}
+			}
 			Light->SetIntensity(One.Candela * Daylight() * FMath::Square(FMath::Max(One.Left, 0.0f) / One.Lasts));
 			Light->SetVisibility(One.Left > 0.0f);
 		}
@@ -663,7 +721,25 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 		{
 			Blast->AddHazeRing(At, 6.0f, 85.0f, 0.16f, 0.9f);
 		}
-		Glint(At, FLinearColor(1.0f, 0.66f, 0.30f), 16.0f, 0.10f);
+		Glint(At, ArcaneSea, 48.0f, 0.16f, 1500.0f, true);
+		return;
+	}
+	if (bKnell && What == TEXT("charge"))
+	{
+		// Black smoke climbs out of the ground about them and the light of it is on everything near.
+		const colony::ThingView* Whom = Source->GetCurrentSnapshot().find(Event.thing);
+		const FVector Feet = Whom ? Source->GetWorldOrigin() + FVector(Whom->x, Whom->y, Whom->z) * 100.0 : At - FVector(0.0, 0.0, 110.0);
+		if (FStreak* About = AddStreak(Feet, Feet + FVector(0.0, 0.0, 230.0), 60.0f, 0.9f, ArcaneGather, 1.0f))
+		{
+			About->Head = 2.3f;
+			About->Tail = 0.0f;
+			About->Round = Event.thing;
+			++Stats.Gathers;
+		}
+		if (FGlint* Hands = Glint(At, ArcaneSea, 30.0f, 0.75f, 1300.0f, true))
+		{
+			Hands->Round = Event.thing;
+		}
 		return;
 	}
 	const bool bLands = What == TEXT("knock") || What == TEXT("spent") || What == TEXT("shatter");
@@ -687,6 +763,16 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 			return;
 		}
 		const bool bPerson = Event.amount > 0.5f;
+		if (bKnell)
+		{
+			// Splinters of light, sparks and sea-green vapour, its middle where the pulse struck.
+			if (FStreak* Burst = AddStreak(At - Way * 130.0, At + Way * 130.0, 60.0f, 1.2f, ArcaneBurst, 0.95f))
+			{
+				Burst->Head = 2.6f;
+				Burst->Tail = 0.0f;
+				++Stats.Bursts;
+			}
+		}
 		if (Blast)
 		{
 			Blast->AddHazeRing(At, 10.0f, bKnell ? 210.0f : 110.0f, bKnell ? 0.24f : 0.20f, bKnell ? 1.0f : 0.5f);
@@ -704,7 +790,14 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 				}
 			}
 		}
-		Glint(At, bKnell ? FLinearColor(1.0f, 0.66f, 0.30f) : FLinearColor(0.42f, 0.74f, 1.0f), bKnell ? 20.0f : 14.0f, 0.14f);
+		if (bKnell)
+		{
+			Glint(At - Way * 35.0, ArcaneSea, 95.0f, 0.30f, 1800.0f, true);
+		}
+		else
+		{
+			Glint(At, FLinearColor(0.42f, 0.74f, 1.0f), 14.0f, 0.14f);
+		}
 		if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
 		{
 			Wind->Blow(At, bKnell ? 1.6f : 0.9f, false);

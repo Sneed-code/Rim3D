@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
@@ -188,6 +189,40 @@ TEST_CASE("Knell: three pulses in half a second, nearly at once, that throw a pe
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
 }
 
+TEST_CASE("Knell: all three on one target; each finds them where the last one threw them and shoves them on") {
+    for (const float far : {5.0f, 9.0f, 16.0f, 24.0f}) {
+        CAPTURE(far);
+        MoreScene s;
+        const Entity foe = s.stand(40.5f + far, 40.5f);
+        s.order(AbilityAction::Cast, "Knell", 40.5f + far, 40.5f);
+        for (int i = 0; i < 3; ++i) {
+            s.order(AbilityAction::Mark, "Knell", 0, 0, 0.0f, foe);
+        }
+        const auto pace = [&]() {
+            const Thrown* t = s.reg().try_get<Thrown>(foe);
+            return t == nullptr ? 0.0f : t->vx * 30.0f;
+        };
+        int hits = 0;
+        float before = 0.0f;
+        for (int i = 0; i < 60; ++i) {
+            s.sim->step();
+            for (const Event& e : s.sim->events()) {
+                if (e.type == EventType::Spell && e.message == "knock") {
+                    CHECK(e.amount == doctest::Approx(1.0f));  // a person, not the ground behind them
+                    ++hits;
+                    CHECK(pace() > before + 1.5f);  // a new shove on top of what is left of the last
+                }
+            }
+            before = pace();
+            if (i == 12) {
+                CHECK(s.sameAfterSave(0));
+            }
+        }
+        CHECK(hits == 3);
+        CHECK(s.at(foe).x > 40.5f + far + 3.0f);
+    }
+}
+
 TEST_CASE("Knell: weight decides how far they go") {
     bool flew[2] = {false, false};
     float went = 0.0f;
@@ -335,6 +370,8 @@ TEST_CASE("Frostbolt: spent at the end of its reach; a wall takes it") {
 TEST_CASE("Starless maw: blinds everyone but the caster's side, bites with cold, drags at the legs, and is gone after a while") {
     MoreScene s;
     const Entity in = s.stand(52.5f, 40.5f);
+    const Entity foe = s.spawn("Human", 53.5f, 41.5f);
+    s.reg().emplace_or_replace<Faction>(foe, Faction{2});
     const Entity out = s.stand(52.5f, 50.5f);
     s.order(AbilityAction::Cast, "StarlessMaw", 52.5f, 40.5f);
     const int open = s.until("open", 60);
@@ -358,7 +395,9 @@ TEST_CASE("Starless maw: blinds everyone but the caster's side, bites with cold,
     const float whole = s.sim->spells().moveFactor(out);
     CHECK(whole == doctest::Approx(1.0f));
     s.put(in, 52.5f, 40.5f);
-    CHECK(s.sim->spells().moveFactor(in) == doctest::Approx(0.5f));
+    s.put(foe, 53.5f, 41.5f);
+    CHECK(s.sim->spells().moveFactor(in) == doctest::Approx(1.0f));   // the caster's own walk on
+    CHECK(s.sim->spells().moveFactor(foe) == doctest::Approx(0.4f));  // 60% slower (sneed)
     for (int i = 0; i < 100; ++i) {
         s.put(in, 52.5f, 40.5f);
         s.sim->step();
@@ -366,7 +405,9 @@ TEST_CASE("Starless maw: blinds everyone but the caster's side, bites with cold,
     CHECK(s.hurt(in, "Frostbite") > 3.0f);
     CHECK(s.hurt(out) == doctest::Approx(0.0f));
     CHECK(s.sameAfterSave(40));
-    s.steps(450);
+    s.steps(200);
+    CHECK(s.sim->spells().zones().size() == 1);  // twelve seconds, and 172 steps of them are gone
+    s.steps(40);
     CHECK(s.sim->spells().zones().empty());
     CHECK(sees(42.5f, 40.5f, 64.5f, 40.5f, 2));
 }

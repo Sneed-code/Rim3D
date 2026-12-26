@@ -2271,6 +2271,11 @@ void Sim::wireFacilities() {
     wires_->setLinks(std::move(wiring));
     jobs_->setLiveWire([this](const Position& at) { return wires_->dangerAt(at.x, at.y, at.level); });
     combat_->setAloft([this](Entity pawn) {
+        // Flung through the air: hit where it is, not on the ground under it (a knell's second pulse, a shot at somebody who flies).
+        if (const Thrown* flung = things_->registry().try_get<Thrown>(pawn)) {
+            const Position& at = things_->registry().get<Position>(pawn);
+            return std::max(0.0f, flung->z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - thrown_->rules().bodyRadius);
+        }
         const OffPole* off = things_->registry().try_get<OffPole>(pawn);
         return off != nullptr ? off->lift : jobs_->wirePose(pawn).lift;
     });

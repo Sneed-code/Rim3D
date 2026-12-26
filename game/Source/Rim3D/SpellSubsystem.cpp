@@ -1,5 +1,7 @@
 #include "SpellSubsystem.h"
 
+#include "Algo/Count.h"
+
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -1002,14 +1004,18 @@ void USpellSubsystem::DrawReadout()
 		// How much of the slow time is left, and how many pulses still want a target.
 		const float Left = FMath::Clamp(1.0f - (HeldFor - SpellTapSeconds) / (SpellSlowSeconds - SpellTapSeconds), 0.001f, 1.0f);
 		Draw->PathArcTo(Middle, 27.0f * Scale, -UE_HALF_PI, -UE_HALF_PI + UE_TWO_PI * Left, 48);
-		Draw->PathStroke(IM_COL32(255, 196, 108, 230), 0, 2.4f * Scale);
+		Draw->PathStroke(IM_COL32(96, 240, 164, 230), 0, 2.4f * Scale);
 		for (int32 I = 0; I < 3; ++I)
 		{
 			const ImVec2 Pip(Middle.x + (static_cast<float>(I) - 1.0f) * 13.0f * Scale, Middle.y + 40.0f * Scale);
 			Draw->AddCircleFilled(Pip, 4.4f * Scale, IM_COL32(0, 0, 0, 130));
-			I < Marks.Num() ? Draw->AddCircle(Pip, 3.4f * Scale, IM_COL32(255, 196, 108, 150), 0, 1.4f * Scale) : Draw->AddCircleFilled(Pip, 3.4f * Scale, IM_COL32(255, 206, 128, 245));
+			I < Marks.Num() ? Draw->AddCircle(Pip, 3.4f * Scale, IM_COL32(96, 240, 164, 150), 0, 1.4f * Scale) : Draw->AddCircleFilled(Pip, 3.4f * Scale, IM_COL32(150, 255, 200, 245));
 		}
-		SpellText(Draw, FString::Printf(TEXT("left button: this pulse is for them    let go of %s: send    right button: never mind"), *Key), 14.0f * Scale, Foot, Dim);
+		if (const int32 Theirs = Lock != colony::kNoEntity ? Algo::Count(Marks, Lock) : 0; Theirs > 0)
+		{
+			SpellText(Draw, FString::Printf(TEXT("%d of 3 for them"), Theirs), 14.0f * Scale, ImVec2(Middle.x, Middle.y + 56.0f * Scale), Dim);
+		}
+		SpellText(Draw, FString::Printf(TEXT("left button: this pulse is for them (the same one again if you like)    let go of %s: send    right button: never mind"), *Key), 14.0f * Scale, Foot, Dim);
 		return;
 	}
 	if (SpellTakesSpot(Def->kind))

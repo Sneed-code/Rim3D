@@ -47,8 +47,8 @@
   {
     "defName": "Knell",
     "label": "knell",
-    "description": "Three pulses of force, one after the other, off the palms of your hands. Each hits like a ram: it breaks bones and throws people off their feet, the lighter the farther. Hold the key to slow the world and mark whom each one is for.",
-    "source": "Baldur's Gate 3's Eldritch Blast at its third beam (1d10 force a beam plus the caster's own, 18 m, each beam at its own target, Repelling Blast's push) as sneed asked for it 2026-12-26: 10 mana, nearly instant, three rapid pulses, blunt, a powerful knockback that minds weight, slowed time to give each pulse its own target. Range over a gunfight's distance, wait and weight of a pulse are ours.",
+    "description": "Three beams of cold green force, one after the other, off the palms of your hands. Each hits like a ram and shoves whoever it hits, the lighter the farther, and the next one shoves them on. Hold the key to slow the world and mark whom each one is for: the same one three times, if you like.",
+    "source": "Baldur's Gate 3's Eldritch Blast at its third beam (1d10 force a beam plus the caster's own, 18 m, each beam at its own target, Repelling Blast's push) as sneed asked for it 2026-12-26: 10 mana, nearly instant, three rapid pulses, blunt, a powerful knockback that minds weight, slowed time to give each pulse its own target, the same one more than once too. Its look is that game's as well (sneed 2026-12-26). Range over a gunfight's distance, wait and weight of a pulse are ours.",
     "kind": "Knell", "slot": 10, "icon": "item_knell",
     "mana": 10, "cooldown": 4, "range": 30, "breakBlow": 12,
     "spell": {"charge": 0.2, "shots": 3, "gap": 0.17, "throwSteps": 7, "straight": true, "speed": 60, "kg": 6.0,
@@ -71,12 +71,12 @@
   {
     "defName": "StarlessMaw",
     "label": "starless maw",
-    "description": "Open a mouth of freezing black on the ground. Nobody inside it can see out, nobody outside can see in or past it, but you can. The cold in it bites everyone, you too, and drags at their legs. Machines hardly feel the cold, though they go just as blind.",
-    "source": "Baldur's Gate 3's Hunger of Hadar (18 m away, a 6 m ball, all inside blinded, hard going, 2d6 cold and 2d6 acid a turn) as sneed asked for it 2026-12-26: 20 mana, freezing and thermal, weak against mechs but it blinds them, inky black that you see through and enemies don't. A turn is six seconds; how long it stays, the wait and the bites are ours.",
+    "description": "Open a mouth of freezing black on the ground. Nobody inside it can see out, nobody outside can see in or past it, but you can. The cold in it bites everyone, you too, and your enemies wade through it at less than half their pace. Machines hardly feel the cold, though they go just as blind.",
+    "source": "Baldur's Gate 3's Hunger of Hadar (18 m away, a 6 m ball, all inside blinded, hard going, 2d6 cold and 2d6 acid a turn) as sneed asked for it 2026-12-26: 20 mana, freezing and thermal, weak against mechs but it blinds them, inky black that you see through and enemies don't. He set 12 seconds and enemies 60% slower the same day. The wait and the bites are ours.",
     "kind": "DarkZone", "slot": 12, "icon": "item_starlessmaw",
     "mana": 20, "cooldown": 25, "range": 18, "breakBlow": 12,
-    "spell": {"charge": 0.9, "throwSteps": 12, "radius": [6, 6], "life": 15, "every": 1.5, "damage": [4, 4], "damageDef": "Frostbite", "penetration": 0.3,
-              "machineShare": 0.2, "slow": 0.5},
+    "spell": {"charge": 0.9, "throwSteps": 12, "radius": [6, 6], "life": 12, "every": 1.5, "damage": [4, 4], "damageDef": "Frostbite", "penetration": 0.3,
+              "machineShare": 0.2, "slow": 0.4},
     "ours": ["everything"]
   },
   {
