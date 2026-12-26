@@ -3,7 +3,9 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTargetVolume.h"
@@ -15,6 +17,8 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -552,6 +556,54 @@ void USpellGasSubsystem::FillBox(FCloud& Cloud, const USimSubsystem& Source, int
 	Cloud.Live->SetCells(Stage, MoveTemp(Solid));
 }
 
+void USpellGasSubsystem::GatherClimbers(FCloud& Cloud, float Delta, TArray<TPair<float, FLiveGasBody>>& Near) const
+{
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	if (!Animals)
+	{
+		return;
+	}
+	TMap<uint32, FVector> Now;
+	for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals->GetAnimals())
+	{
+		const ASimAnimalActor* Animal = Pair.Value;
+		if (!Animal || Animal->IsHidden() || FVector::Dist(Animal->GetActorLocation(), Cloud.At) > 80.0 * Cloud.Live->GetBox().Wide())
+		{
+			continue;
+		}
+		const USceneComponent* Drawn = Animal->GetPosed();
+		if (!Drawn)
+		{
+			Drawn = Animal->GetBody();
+		}
+		if (!Drawn)
+		{
+			continue;
+		}
+		const FVector Middle = Drawn->Bounds.Origin;
+		const FVector Half = Drawn->Bounds.BoxExtent;
+		// Along its longest side: a beast lies along its back, one that rears up out of the ground stands. The box holds its
+		// legs and arms too, so the body is a good deal thinner than that.
+		const double Flat = FMath::Max(Half.X, Half.Y);
+		const bool bUpright = Half.Z > Flat;
+		const double Long = bUpright ? Half.Z : Flat;
+		const double Fat = FMath::Clamp(0.45 * FMath::Min3(Half.X, Half.Y, Half.Z), 8.0, 150.0);
+		const FVector Along = (bUpright ? FVector::UpVector : Animal->GetActorForwardVector()) * FMath::Max(Long - Fat, 0.0);
+		FLiveGasBody Beast;
+		Beast.A = FVector3f((Middle - Along - Cloud.At) * 0.01);
+		Beast.B = FVector3f((Middle + Along - Cloud.At) * 0.01);
+		Beast.Fat = static_cast<float>(Fat * 0.01);
+		if (const FVector* Then = Cloud.Beasts.Find(Pair.Key); Then && Delta > 0.001f)
+		{
+			// Not faster than anything runs, however long the last frame was.
+			Beast.Speed = FVector3f(((Middle - *Then) * 0.01 / static_cast<double>(Delta)).GetClampedToMaxSize(8.0));
+		}
+		Now.Add(Pair.Key, Middle);
+		Near.Emplace(static_cast<float>(FVector::Dist(Middle, Cloud.At)) * 0.01f, Beast);
+	}
+	Cloud.Beasts = MoveTemp(Now);
+}
+
 bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day)
 {
 	UStaticMeshComponent* Mesh = Cloud.Mesh.Get();
@@ -618,7 +670,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	}
 	if (Fire.IsMiasma())
 	{
-		GatherClimbers(Cloud, Source, Near);
+		GatherClimbers(Cloud, Delta, Near);
 		// Its box follows the ground: how high they are over theirs.
 		for (TPair<float, FLiveGasBody>& One : Near)
 		{

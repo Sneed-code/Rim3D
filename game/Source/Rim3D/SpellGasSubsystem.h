@@ -128,6 +128,7 @@ private:
 		float NextLook = 0.0f;              // its age when the solids are looked over again
 		int32 SolidsUpTo = 0;               // boxes that have theirs
 		std::vector<colony::FireBlock> Solids;  // metres, the sim's
+		TMap<uint32, FVector> Beasts;       // of a miasma: where the middle of each creature in it was, a frame ago
 	};
 
 	bool EnsureScene();
@@ -145,6 +146,8 @@ private:
 	bool StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	void GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const;
 	void FillBox(FCloud& Cloud, const USimSubsystem& Source, int32 Stage) const;
+	/** Animals and monsters in a miasma or on their way out of it, for the vapour to go round and be dragged along by. */
+	void GatherClimbers(FCloud& Cloud, float Delta, TArray<TPair<float, FLiveGasBody>>& Near) const;
 	/** One frame of it; false when it is over. */
 	bool TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day);
 	FVector ToSun() const;
