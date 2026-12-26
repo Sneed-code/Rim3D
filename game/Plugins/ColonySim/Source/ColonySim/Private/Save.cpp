@@ -6618,7 +6618,7 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("nextBlast", d.frost.nextBlast);
     });
-    ar.section("spells", 3, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+    ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
             ar.text("ability", c.ability);
@@ -6661,6 +6661,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("vz", b.vz);
             ar.value("level", b.level);
             ar.value("age", b.age);
+            if (ar.sectionVersion() >= 4) {
+                ar.value("lock", b.lock);
+            }
             ar.require(b.power >= 0.0f && b.power <= 1.0f && b.level >= 0 && b.level < Map::kAllLevels && std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz),
                        "the save file has a bad fireball");
         });

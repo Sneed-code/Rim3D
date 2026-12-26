@@ -55,7 +55,7 @@ void Sim::setUpSpells() {
     });
     spells_->setFrost(frost_.get());
     spells_->setFlung(flung_.get());
-    spells_->setSides([this](Entity pawn) { return fighters_->factionOf(pawn); });
+    spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
     spells_->setHeld([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
         return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || melee_->finisherOf(pawn) != nullptr || combat_->rollLocked(pawn) ||

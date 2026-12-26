@@ -138,7 +138,7 @@ and a frostbolt. "Knell" and "starless maw" are our own names for the first two.
 | Do | Knell `-` | Frostbolt `=` | Starless maw `[` | Blink `6` |
 |---|---|---|---|---|
 | Tap | Three pulses at the crosshair, a sixth of a second apart, the first after 0.2 s | A splinter of ice grows over the palm, 0.6 s | A ring on the ground shows where | At once as far ahead as could be walked, 18 m at most |
-| Hold | The world slows to a fifth for up to 3 s; left clicks mark whom each pulse is for; letting go sends them | (stays full for 2 s, then goes by itself) | | Shows where it would come out; letting go goes there |
+| Hold | The world slows to a fifth for up to 3 s; left clicks mark whom each pulse is for, the same one up to three times; letting go sends them | (stays full for 2 s, then goes by itself) | | Shows where it would come out; letting go goes there |
 | Left button | Marks, while held | Throws it, only when it is full grown | Opens it there | |
 | Key again, Escape | Nothing is spent | Nothing is spent | Nothing is spent | Nothing is spent |
 
@@ -146,17 +146,18 @@ All keys can be changed under Options.
 
 **Knell.** Each pulse: 60 m/s, 30 m, 10 blunt damage, and the push of 6 kg at that speed, 360 kg m/s, by the one rule for thrown bodies and things. So 52 kg fly
 seven metres, 150 kg not two, an elephant isn't moved. A pulse locked on to a big animal aims no higher than it can be hit (`SpellSystem::lockAt`). The aim guide is one straight
-line per pulse. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
+line per pulse. **All three may be for the same one** (sneed 2026-12-26): a locked pulse bends after its target in the air (`kKnellBend`), so the second and third find a body where
+the last one has thrown it, and each push comes on top of the last. A thrown body's hitboxes fly with it (`Sim::setAloft`), for shots too. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
 
 **Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
 the first blow breaks it, as with the cone. Waits 8 s.
 
-**Starless maw.** A ball of black reaching 6 m every way for 15 s, up to 18 m away, waits 25 s (`DarkZone`).
+**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away, waits 25 s (`DarkZone`).
 
-- Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side. So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
+- Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side, allies of the colony included (`sideOf`). So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
   shooting at them. Machines are blinded like everybody.
 - It fills the room it is opened in, goes out by open doors and round corners, never through a wall; looked at again every half second, so opening a door lets it out.
-- Every 1.5 s it bites everybody in it, own people too: 4 frostbite, a fifth of that to machines. Going through it is half as fast. It puts out fires.
+- Every 1.5 s it bites everybody in it, own people too: 4 frostbite, a fifth of that to machines. The other side walks 60% slower in it, the caster's own side at its usual pace. It puts out fires.
 - Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
 
 **Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
@@ -164,11 +165,14 @@ door or into a thing or person. It ends at the farthest free place of it. They a
 
 **On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
 
-- Streaks (`SpellStreak.ush`, `M_SpellStreak`): knell a hard white front with rings of air left behind, frostbolt a cold breath with frost in it, blink violet threads along the way they took. One box each,
+- Streaks (`SpellStreak.ush`, `M_SpellStreak`): knell as Baldur's Gate 3 has it (sneed 2026-12-26): two wound strands of sea-green light with
+  lightning and black rags about a white head, limbs of black smoke that curl up round the caster (`SsGather`) and a burst of splinters on the struck (`SsBurst`), with strong green lights at the hands, along the way and at the blow; frostbolt a cold breath with frost in it, blink violet threads along the way they took. One box each,
   marched in the shader, in metres.
 - The splinter: `FrostShard.h`, a real crystal with flat faces, in the cone's ice material. The ice on the struck is the cone's.
 - The maw: the live gas again (`KInk` in `LiveGasKernels.ush`): black ink that swells, folds and puts out tongues round people and walls. It takes one of the two live places; a third is a still
-  shape of the same look (`Still`). Own side sees through it dimly (`See` 1), everybody else's eyes get none of it.
+  shape of the same look (`Still`). Its own side sees the same black, thinner only within 3.5 m of the eye, with folds that drift past whoever stands inside (`See` 1).
+- Outlines: `USpellSightSubsystem` marks who and what stands in a maw of one's own side, and `M_MawOutline` (art step `mind-art`) draws them over the black: enemies red, own people and allies green, structures yellow,
+  calm animals pale. Everybody else's eyes get neither.
 - Air: haze rings on the knell's pulses and blows, and where a blink leaves and ends.
 - Bodies: `CastMotion` kinds `Knell` (right, left, right palm), `Bolt` (over the shoulder), `Maw` (both hands up and pulled apart downwards) and `Blink` (a duck and a lean, and the same coming out).
 - Aim guides: `Knell`, `Frost`, `Maw`, `Blink` in "The aim guide". Only while aiming, only the player.

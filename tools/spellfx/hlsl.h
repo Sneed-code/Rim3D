@@ -11,6 +11,9 @@ inline int3 operator+(int3 a, int3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}
 inline int3 operator-(int3 a, int3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 inline int3 operator*(int3 a, int k) { return {a.x * k, a.y * k, a.z * k}; }
 struct float2 { float x = 0, y = 0; float2() = default; float2(float a, float b) : x(a), y(b) {} };
+inline float2 operator+(float2 a, float2 b) { return {a.x + b.x, a.y + b.y}; }
+inline float2 operator-(float2 a, float2 b) { return {a.x - b.x, a.y - b.y}; }
+inline float2 operator*(float2 a, float k) { return {a.x * k, a.y * k}; }
 struct float3 { float x = 0, y = 0, z = 0; float3() = default; float3(float a, float b, float c) : x(a), y(b), z(c) {} };
 #define EACH3(op) \
     inline float3 operator op(float3 a, float3 b) { return {a.x op b.x, a.y op b.y, a.z op b.z}; } \

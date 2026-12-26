@@ -10,7 +10,7 @@ from cast import who
 WK, SPELL, W, H, SPP, WHICH = (a := sys.argv[sys.argv.index('--') + 1:])[0], a[1], int(a[2]), int(a[3]), int(a[4]), a[5]; O, P = WK + '/o/', WK + '/ph/'; J = json.load(open(O + SPELL + '.json')); Z = np.load(O + SPELL + '.npz')
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; R.sc = s; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.max_bounces = 5; s.cycles.diffuse_bounces = 2; s.cycles.glossy_bounces = 2; s.cycles.transmission_bounces = 5; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H
 if 'THREADS' in os.environ: r.threads_mode = 'FIXED'; r.threads = int(os.environ['THREADS'])
-w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(x for x in nt.nodes if x.type == 'BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(P + 'sky.hdr'); tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(100)); nt.links.new(tc.outputs['Generated'], mp.inputs[0]); nt.links.new(mp.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], bg.inputs[0])
+w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(x for x in nt.nodes if x.type == 'BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(P + 'sky.hdr'); tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(100)); nt.links.new(tc.outputs['Generated'], mp.inputs[0]); nt.links.new(mp.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = J.get('sky', 1.)
 
 
 def mat(n, sc, bump=.6):
@@ -26,7 +26,9 @@ if J['stairs']:
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, (y0 + y1) / 2, z / 2)); o = bpy.context.object; o.scale = (3.2, y1 - y0, z); bpy.ops.object.transform_apply(location=True, scale=True); o.data.materials.append(cm); q = o.modifiers.new('b', 'BEVEL'); q.width = .015; q.segments = 2
     for k in range(12): block(6 + .3 * k, 6.3 + .3 * k - .001, .17 * (k + 1))
     block(9.6, 22, 2.04)
-FIG = [(R.Fig(who(k[:-2])), Z[k], Z[k[:-2] + '_X']) for k in Z.files if k.endswith('_D')]
+FIG = [(R.Fig(who(k[:-2])), Z[k], Z[k[:-2] + '_X']) for k in Z.files if k.endswith('_D')]; MARKS = J.get('marks', {})
+for k, f in zip([k[:-2] for k in Z.files if k.endswith('_D')], FIG):
+    for o in f[0].o: o.pass_index = MARKS.get(k, 0)
 
 
 def load(n):
@@ -37,6 +39,7 @@ THINGS = []
 for t in J['things']:
     new = load(t['model']); q = [o.matrix_world @ Vector(c) for o in new for c in o.bound_box]; lo = [min(p[k] for p in q) for k in range(3)]; hi = [max(p[k] for p in q) for k in range(3)]; S = Matrix.Diagonal((*[t['size'][k] / (hi[k] - lo[k]) for k in range(3)], 1)) @ Matrix.Translation([-(lo[k] + hi[k]) / 2 for k in range(3)])
     THINGS.append((t, [(o, S @ o.matrix_world) for o in new]))
+    for o in new: o.pass_index = MARKS.get('thing', 0)
 
 
 def icemat():
@@ -60,7 +63,7 @@ class Ice:
 
 if J['shard']: IM = icemat(); SH, ON = Ice(O + 'shard.bin', False), Ice(O + 'ice.bin', True)
 LAMPS = []
-for k in range(5): la = bpy.data.lights.new('g', 'POINT'); la.shadow_soft_size = .12; o = bpy.data.objects.new('g', la); s.collection.objects.link(o); LAMPS.append(o)
+for k in range(8): la = bpy.data.lights.new('g', 'POINT'); la.shadow_soft_size = .12; o = bpy.data.objects.new('g', la); s.collection.objects.link(o); LAMPS.append(o)
 
 
 def stage(i):
@@ -79,7 +82,7 @@ def stage(i):
 
 
 s.camera = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(s.camera); s.camera.data.clip_start = .02; s.camera.data.clip_end = 600
-bpy.context.view_layer.use_pass_z = True; r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; out = f'{WK}/plates/{SPELL}'; os.makedirs(out, exist_ok=True)
+bpy.context.view_layer.use_pass_z = True; bpy.context.view_layer.use_pass_object_index = bool(MARKS); r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; out = f'{WK}/plates/{SPELL}'; os.makedirs(out, exist_ok=True)
 for i in range(J['frames']) if WHICH == 'all' else [int(x) for x in WHICH.split(',')]:
     if WHICH == 'all' and os.path.exists(f'{out}/{i:04d}.exr'): continue
     t0 = time.time(); stage(i); r.filepath = f'{out}/{i:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', i, round(time.time() - t0, 1), flush=True)

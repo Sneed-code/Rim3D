@@ -5,7 +5,20 @@ from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import map_coordinates, median_filter
 WK, SPELL, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); J = json.load(open(f'{WK}/o/{SPELL}.json')); ALL = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else range(J['frames'])
-SUN, SKY = '1.25 1.16 1.04', '.30 .38 .50'
+K0 = J.get('sky', 1.); SUN, SKY = (' '.join(f'{x * K0:.4f}' for x in q) for q in ((1.25, 1.16, 1.04), (.30, .38, .50)))
+TINT = np.array([[0, 0, 0], [1, .13, .08], [.20, 1, .34], [1, .80, .16]])
+
+
+def outlines(c, m):
+    """M_MawOutline (MindArtCommandlet.cpp), on the finished picture: a line round each, a glow, a breath of its colour."""
+    line, glow, mark = np.zeros(m.shape), np.zeros(m.shape), m.copy()
+    for ring, wide in enumerate((1., 2.6, 5.)):
+        for i in range(8):
+            a = 2 * math.pi * (i + .33 * ring) / 8; n = np.roll(m, (round(math.sin(a) * wide * 1.15), round(math.cos(a) * wide * 1.15)), (0, 1)); d = (n != m)
+            if ring == 0: line += .25 * d
+            else: glow += (.07 if ring == 1 else .03) * d
+            mark = np.where(m == 0, np.maximum(mark, n), mark)
+    k = np.clip(np.clip(line, 0, 1) * .95 + glow * .8 + .05 * (m > 0), 0, 1)[..., None] * (mark > 0)[..., None]; return c + (TINT[mark] - c) * k
 
 
 def frame(i):
@@ -26,8 +39,11 @@ def frame(i):
     S = sorted(J['streaks'][i], key=lambda q: -np.linalg.norm((np.array(q[:3]) + q[3:6]) / 2 - at))
     if S:
         open(t + '.txt', 'w').write(f'{v} {SUN} {SKY}\n' + '\n'.join(' '.join(f'{x:.5f}' for x in q) for q in S)); subprocess.run([WK + '/streak', t + '.txt', t + '.o', t + '.z'], check=True, env=env); c = over(c)
+    marks = next((v for n, v in ch.items() if 'IndexOB' in n or 'Object Index' in n), None)
     [os.remove(t + x) for x in ('.z', '.txt', '.o') if os.path.exists(t + x)]
-    c = c * float(os.environ.get('EXP', '1')); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{OUT}/{i:04d}.jpg', quality=94)
+    c = c * float(os.environ.get('EXP', '1')); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = np.clip(c, 0, 1) ** (1 / 2.2)
+    if marks is not None and J['see'][i] and i / J['fps'] > J['maw']['opens'] + .15: c = outlines(c, np.rint(marks if marks.ndim == 2 else marks[..., 0]).astype(int))
+    Image.fromarray((c * 255 + .5).astype('u1')).save(f'{OUT}/{i:04d}.jpg', quality=94)
 
 
 with ThreadPoolExecutor(int(os.environ.get('JOBS', '4'))) as t: list(t.map(frame, ALL))

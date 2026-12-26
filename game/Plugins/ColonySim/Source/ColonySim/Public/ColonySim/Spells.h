@@ -68,7 +68,7 @@ struct SpellNumbers {
     int gap = 5;               // ...and the steps between them
     int life = 0;              // steps the dark stays
     int every = 45;            // steps between its bites
-    float slow = 1.0f;         // of their pace is left to people in it
+    float slow = 1.0f;         // of their pace is left to whoever is in it and not of the caster's side
     float machineShare = 1.0f;  // of the damage a machine takes
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
@@ -111,6 +111,7 @@ struct SpellBall {
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     int level = 0;
     int age = 0;
+    Entity lock = kNoEntity;  // a knell's pulse bends after whom it is for, also when the one before has thrown them
 };
 
 // Freezing dark (docs/design/abilities.md "Starless maw"). Every field is saved.
@@ -174,7 +175,7 @@ public:
     const SpellCast* castOf(Entity caster) const;
     const std::vector<DarkZone>& zones() const { return zones_; }
     const std::vector<BlinkSeen>& blinks() const { return blinks_; }
-    // The share of their pace the dark leaves somebody.
+    // The share of their pace the dark leaves somebody; the caster's side walks on as ever.
     float moveFactor(Entity pawn) const;
     bool inDark(const DarkZone& zone, float x, float y, float z, int level) const;
 
@@ -224,7 +225,9 @@ public:
 private:
     // One step on. True: something stopped it, at (x, y, z).
     bool fly(SpellBall& ball, const SpellNumbers& n, Entity& struck, bool& pawn, float normal[3], TraceHit* met = nullptr) const;
-    void loose(const SpellCast& cast, const SpellNumbers& n, float power, const ThrowPath& path, int level);
+    void loose(const SpellCast& cast, const SpellNumbers& n, float power, const ThrowPath& path, int level, Entity lock = kNoEntity);
+    void bend(SpellBall& ball) const;  // a pulse after whom it is for
+    bool driftOf(Entity whom, float& vx, float& vy, float& vz) const;  // metres a second, on foot or thrown
     void knock(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);     // a pulse lands
     void shatter(const SpellBall& ball, const AbilityDef& a, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a frostbolt
     void blink(Entity caster, const AbilityDef& ability, const BlinkWay& way);

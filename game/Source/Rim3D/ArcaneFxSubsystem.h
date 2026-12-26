@@ -21,6 +21,8 @@ class UStaticMeshComponent;
 struct FArcaneStats
 {
 	int32 Pulses = 0;        // of knells
+	int32 Bursts = 0;        // where they struck
+	int32 Gathers = 0;       // black smoke about whoever drew one
 	int32 Bolts = 0;         // frostbolts in flight
 	int32 Blinks = 0;
 	int32 Maws = 0;          // starless maws seen
@@ -70,6 +72,8 @@ private:
 		float Seed = 0.0f;
 		float Lasts = 1.0f;
 		uint32 Ball = 0;                     // of the pulse or splinter that makes it; 0: it runs by itself
+		colony::Entity Round = colony::kNoEntity;  // it stands about somebody and goes with them
+		TWeakObjectPtr<UPointLightComponent> Light;  // that a knell's pulse carries with it
 	};
 	struct FShardLook
 	{
@@ -95,6 +99,7 @@ private:
 		float Left = 0.0f;
 		float Lasts = 0.1f;
 		float Candela = 0.0f;
+		colony::Entity Round = colony::kNoEntity;  // it goes with somebody's hands
 	};
 
 	void OnSimEvent(const colony::Event& Event);
@@ -106,7 +111,10 @@ private:
 	void DrawBolts(const USimSubsystem& Source, float DeltaTime, float Delta);
 	void DrawBlinks(const USimSubsystem& Source);
 	void DrawMaws(const USimSubsystem& Source, float Delta);
-	void Glint(const FVector& At, const FLinearColor& Color, float Candela, float Seconds);
+	void DropStreak(int32 Index);
+	/** `Reach` in cm; `bShadows`: whoever stands by throws a shadow in it. */
+	UPointLightComponent* MakeLight() const;
+	FGlint* Glint(const FVector& At, const FLinearColor& Color, float Candela, float Seconds, float Reach = 1100.0f, bool bShadows = false);
 	float Daylight() const;
 	bool IsOwn(const USimSubsystem& Source, colony::Entity Caster) const;
 

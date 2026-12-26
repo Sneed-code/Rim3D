@@ -11,7 +11,7 @@ import casting as C
 from cast import who
 from rule import Solid
 SPELL, OUT = sys.argv[1], sys.argv[2]; FPS = 24; BEGIN = .5  # seconds into the film the cast begins
-N = {'knell': 66, 'frostbolt': 84, 'maw': 100, 'blink': 60}[SPELL]
+N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60}[SPELL]
 ease = C.ease
 
 
@@ -46,8 +46,9 @@ def group(b):
     return 'larm' + s
 
 
-def thrown(k, D, X, kg, kgms, way, hit):
-    """From frame `hit` on: limp, after one push on the chest."""
+def thrown(k, D, X, kg, kgms, pushes):
+    """Limp from the first push on; `pushes`: (frame, way) each, on the chest."""
+    hit = pushes[0][0]; pushes = [(f, np.array(w, float) / np.linalg.norm(w)) for f, w in pushes]
     import mujoco
     D0, X0 = D[hit], X[hit]; J = lambda n: X0[I[n]]; side = J('thigh_l') - J('thigh_r'); side /= np.linalg.norm(side); v = lambda a: ' '.join(f'{q:.5f}' for q in a)
     def body(n, at, parent, ends, r, joint, kids=''):
@@ -66,13 +67,15 @@ def thrown(k, D, X, kg, kgms, way, hit):
     xml = f'''<mujoco><compiler angle="degree"/><option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/><default><geom friction="0.9 0.02 0.002" condim="4" solref="0.008 1"/></default><worldbody><geom type="plane" size="40 40 1"/>
     <body name="pelvis" pos="{v(P)}"><freejoint/><geom type="capsule" fromto="{v(-side * .06 * big)} {v(side * .06 * big)}" size="{.10 * big}" mass="{SHARE['pelvis'] * kg}"/>{spine}{low}</body></worldbody></mujoco>'''
     m = mujoco.MjModel.from_xml_string(xml); d = mujoco.MjData(m); ids = {n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in ('pelvis', 'spine', 'head', 'uarm_l', 'uarm_r', 'larm_l', 'larm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r')}
-    G = [group(b) for b in BONES]; b = who(k); push = np.array(way, float); push /= np.linalg.norm(push); D, X = D.copy(), X.copy(); each = round(1 / FPS / .002)
+    G = [group(b) for b in BONES]; b = who(k); D, X = D.copy(), X.copy(); each = round(1 / FPS / .002)
     for f in range(hit, N):
         if f > hit:
             for s in range(each):
-                t = (f - hit - 1) / FPS + s * .002; d.xfrc_applied[:] = 0
-                if t < .04:  # most of it on the chest, the rest goes through the hips
-                    F = push * kgms / .04; d.xfrc_applied[ids['spine'], :3] = F * .62; d.xfrc_applied[ids['pelvis'], :3] = F * .38
+                d.xfrc_applied[:] = 0
+                for h, push in pushes:
+                    if not 0 <= (f - h - 1) / FPS + s * .002 < .04: continue
+                    F = push * kgms / .04;  # most of it on the chest, the rest goes through the hips
+                    d.xfrc_applied[ids['spine'], :3] = F * .62; d.xfrc_applied[ids['pelvis'], :3] = F * .38
                 mujoco.mj_step(m, d)
         else: mujoco.mj_forward(m, d)
         R = {n: d.xmat[i].reshape(3, 3).copy() for n, i in ids.items()}; D[f] = [R[G[i]] @ D0[i] for i in range(len(BONES))]; X[f] = fk(b, D[f], d.xpos[ids['pelvis']].copy())
@@ -108,22 +111,28 @@ def streak(a, b, leaves, pace, room, kind, seed, lasts, i, long_=None, head=None
 
 
 if SPELL == 'knell':
-    D, X = hero('knell', 'stand'); foes = [('smallwoman', (-2.1, 9.2), 52), None, ('giantobese', (2.5, 8.6), 150)]; cr = (.35, 9.6)
+    # All three for one: each finds him where the last has thrown him, and shoves him on; as far as in the game (9 m in the smoke's sim half).
+    D, X = hero('knell', 'stand'); people['woman'] = D, X; SEA = (.10, 1., .46); foe = idle('man', (.5, 8.6), 2.); body = foe; pushes = []; info['sky'] = .13
     for k in range(3):
-        leaves = BEGIN + .2 + .17 * k + .085; f = int(math.ceil(leaves * FPS)); a = palm(D[f], X[f], 'l' if k == 1 else 'r')
-        if k == 1: b = np.array([cr[0], cr[1] - .40, .62])
-        else: P = idle(foes[k][0], foes[k][1], k * 2.); b = P[1][f][I['spine_03']] + [0, -.16, .04]
-        L = float(np.linalg.norm(b - a)); hits = leaves + L / 60; hf = int(round(hits * FPS)); w = (b - a) / L
+        leaves = BEGIN + .2 + .17 * k + .085; f = int(math.ceil(leaves * FPS)); a = palm(D[f], X[f], 'l' if k == 1 else 'r'); at = lambda t: body[1][min(N - 1, int(round(t * FPS)))][I['spine_03']] + [0, -.14, .02]
+        hits = leaves + .13
+        for _ in range(4): b = at(hits); hits = leaves + float(np.linalg.norm(b - a)) / 60
+        L = float(np.linalg.norm(b - a)); w = (b - a) / L; pushes.append((int(round(hits * FPS)), w + [0, 0, .22])); body = thrown('man', *foe, 78, 245, pushes)
         for i in range(N):
             streak(a, b, leaves, 60, .62, 0, 3. + 7 * k, .8, i); t = i / FPS
-            if 0 <= t - leaves < .10: info['glints'][i].append([*map(float, a), 1., .66, .30, 16 * (1 - (t - leaves) / .10) ** 2])
-            if 0 <= t - hits < .14: info['glints'][i].append([*map(float, b - w * .15), 1., .66, .30, 20 * (1 - (t - hits) / .14) ** 2])
+            streak(b - w * 1.3, b + w * 1.3, 0, 60, 1.2, 4, 2. + 5 * k, .95, i, head=2.6, tail=t - hits) if t >= hits else None
+            if 0 <= t - leaves < .16: info['glints'][i].append([*map(float, a), *SEA, 48 * (1 - (t - leaves) / .16) ** 2])
+            if leaves <= t < hits + .2: info['glints'][i].append([*map(float, a + w * max(0, min(L, (t - leaves) * 60) - .45)), *SEA, 34 * math.exp(-16 * max(0, t - hits))])
+            if 0 <= t - hits < .30: info['glints'][i].append([*map(float, b - w * .35), *SEA, 95 * (1 - (t - hits) / .30) ** 2])
             for t0, p, r0, r1, s, st in ((leaves, a, .06, .85, .16, .9), (hits, b, .10, 2.1, .24, 1.)):
                 u = (t - t0) / s
                 if 0 <= u < 1: info['rings'][i].append([*map(float, p), r0 + (r1 - r0) * u, st * (1 - u)])
-        if k == 1: info['things'].append(dict(model='wooden_crate_02', size=[.8, .8, .8], at=crate(cr, (.8, .8, .8), 45, 360, w + [0, 0, .25], hf, .2)))
-        else: people[foes[k][0]] = thrown(foes[k][0], P[0], P[1], foes[k][2], 360, w + [0, 0, .22], hf)
-    people['woman'] = D, X; cams((5.5, -3.5, 1.8), (-.4, 4.6, 1.15), 29)
+    people['man'] = body
+    for i in range(N):
+        t = i / FPS - BEGIN; feet = X[i][I['pelvis']] * [1, 1, 0]
+        if t >= 0: streak(feet, feet + [0, 0, 2.3], 0, 60, .9, 3, 4., 1., i, head=2.3, tail=t)
+        if 0 <= t < .75: info['glints'][i].append([*map(float, (palm(D[i], X[i], 'l') + palm(D[i], X[i], 'r')) / 2), *SEA, 30 * (1 - t / .75) ** 2])
+    info['things'].append(dict(model='wooden_crate_02', size=[.8, .8, .8], at=[[-1.7, 7.6, .4, .97, 0, 0, .24]] * N)); info['cam'] = [[(5.4, -2.6, 1.75), (-.55 + .5 * u, 5.6 + 4.4 * u, 1.05), 27 + 6 * u] for u in (float(ease(min(1, max(0, (i / FPS - .95) / 1.1)))) for i in range(N))]
 elif SPELL == 'frostbolt':
     D, X = hero('frost', 'stand'); at = (-.4, 10.); P = idle('man', at, 1.); leaves = BEGIN + 1.0 + .13; f = int(round(leaves * FPS)); a = palm(D[f], X[f], 'r') + [0, .05, .05]; b = P[1][f][I['spine_03']] + [.03, -.15, .02]; w = b - a; L = float(np.linalg.norm(w)); w /= L; hits = leaves + L / 45; hf = int(round(hits * FPS)); sh = []
     for i in range(N):
@@ -145,8 +154,12 @@ elif SPELL == 'frostbolt':
         q = p['f']; t = np.concatenate([q[:, :3], q[:, [0, 2, 3]]]); A, B, C_ = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; n = R.poisson(np.linalg.norm(np.cross(B - A, C_ - A), axis=1) / 2 / .011 ** 2); k = np.repeat(np.arange(len(t)), n); u, z = R.random(len(k)), R.random(len(k)); o = u + z > 1; u[o] = 1 - u[o]; z[o] = 1 - z[o]; pts.append(A[k] + (B[k] - A[k]) * u[:, None] + (C_[k] - A[k]) * z[:, None])
     pts = np.concatenate(pts); pts = pts[np.unique(np.round(pts / .012).astype(int), axis=0, return_index=True)[1]]; np.savetxt(OUT + '/skin.txt', pts, fmt='%.4f', header=' '.join(map(str, info['struck'] + info['way'])), comments='')
 elif SPELL == 'maw':
-    D, X = hero('maw', 'stand'); people['woman'] = D, X; people['man'] = idle('man', (-1.6, 10.2), 1.); people['bigwoman'] = idle('bigwoman', (2.2, 12.6), 3.); info['maw'] = dict(at=[0, 11., 0], opens=BEGIN + .9 + .2, reach=6)
-    a = ((6., -5., 1.9), (1.3, 3.8, 2.15), 26); b = ((-10.5, 13.5, 1.7), (0, 9.6, 2.), 22); info['cam'] = [a if i < 72 else b for i in range(N)]; info['see'] = [1 if i < 72 else 0 for i in range(N)]
+    # From the caster's side, then inside with the outlines of whoever is in it, then as the others see it.
+    D, X = hero('maw', 'stand'); people['woman'] = D, X; people['man'] = idle('man', (-1.6, 10.2), 1.); people['bigwoman'] = idle('bigwoman', (2.2, 12.6), 3.); people['smallwoman'] = idle('smallwoman', (1.3, 9.), 2.); info['maw'] = dict(at=[0, 11., 0], opens=BEGIN + .9 + .2, reach=6)
+    info['marks'] = dict(man=1, bigwoman=1, smallwoman=2, thing=3); info['things'].append(dict(model='wooden_crate_02', size=[1.7, .7, 1.05], at=[[-2.75, 12.25, .525, 1, 0, 0, 0]] * N))
+    a = ((4.2, -4.2, 1.9), (.7, 5.5, 1.75), 26); c = ((-10.5, 13.5, 1.7), (0, 9.6, 2.), 22)
+    def inside(i): u = (i - 78) / 40; return ((.9 - .5 * u, 5.0 + 1.2 * u, 1.7), (-.1, 11.2, 1.05), 21)
+    info['cam'] = [a if i < 78 else inside(i) if i < 118 else c for i in range(N)]; info['see'] = [1 if i < 118 else 0 for i in range(N)]
 else:
     V = 3.3; D, X = hero('blink', 'run', 1.22); g = np.array([-V * BEGIN + V * i / FPS for i in range(N)]); bf = int(round(BEGIN * FPS)); goes = 14.
     way = [np.array(p, float) for p in ((0, 0, 1), (0, 5.8, 1), (0, 9.4, 3.04), (0, 14., 3.04))]; hz = np.zeros(N); g[bf:] += goes; hz[bf:] = 2.04

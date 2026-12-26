@@ -350,7 +350,7 @@
     },
     {
       "name": "mind-art",
-      "what": "Telekinesis: bent air, outlines and the aim's flight path",
+      "what": "Telekinesis: bent air, outlines (also those in a starless maw) and the aim's flight path",
       "inputs": ["game/Source/Rim3D/MindArtData.h", "game/Source/Rim3DEditor/SpellGuideShader.h"],
       "makes": ["game/Content/Rim3D/Generated/Mind"],
       "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]

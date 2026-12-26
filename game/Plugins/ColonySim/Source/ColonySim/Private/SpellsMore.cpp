@@ -12,6 +12,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +24,7 @@ namespace colony {
 namespace {
 
 constexpr float kMoreSteps = 30.0f;
+constexpr float kKnellBend = 0.20f;  // radians a pulse may turn in a step
 constexpr int kDarkOpens = 10;      // steps until the dark is full grown
 constexpr int kDarkSpreads = 15;    // steps between looks at which doors stand open
 constexpr float kDarkDouse = 0.12f;  // of a fire's size each look takes
@@ -56,7 +58,7 @@ int SpellSystem::floorNear(float x, float y, float z, int level) const {
     return best;
 }
 
-void SpellSystem::loose(const SpellCast& c, const SpellNumbers&, float power, const ThrowPath& p, int level) {
+void SpellSystem::loose(const SpellCast& c, const SpellNumbers&, float power, const ThrowPath& p, int level, Entity lock) {
     if (p.points.empty()) {
         return;
     }
@@ -72,10 +74,61 @@ void SpellSystem::loose(const SpellCast& c, const SpellNumbers&, float power, co
     b.vy = p.vy;
     b.vz = p.vz;
     b.level = level;
+    b.lock = lock;
     balls_.push_back(b);
 }
 
+bool SpellSystem::driftOf(Entity whom, float& vx, float& vy, float& vz) const {
+    const entt::registry& reg = things_.registry();
+    if (const Thrown* t = reg.valid(whom) ? reg.try_get<Thrown>(whom) : nullptr) {
+        vx = t->vx * kMoreSteps;
+        vy = t->vy * kMoreSteps;
+        vz = t->vz * kMoreSteps;
+        return true;
+    }
+    if (const Mover* mover = reg.valid(whom) ? reg.try_get<Mover>(whom) : nullptr) {
+        vx = mover->vx * kMoreSteps;
+        vy = mover->vy * kMoreSteps;
+        vz = 0.0f;
+        return true;
+    }
+    return false;
+}
+
 // ---- Knell ----------------------------------------------------------------------------------------------------------
+
+// Each pulse goes on after whoever it is for, a little every step, so the second and the third find somebody the first has already
+// thrown, and shove them on (sneed 2026-12-26). One that got by them flies straight on.
+void SpellSystem::bend(SpellBall& b) const {
+    float tx = 0.0f, ty = 0.0f, tz = 0.0f;
+    if (b.lock == kNoEntity || !things_.registry().valid(b.lock) || !things_.spawned(b.lock) || !lockAt(b.lock, tx, ty, tz)) {
+        return;
+    }
+    const float speed = std::max(0.1f, std::sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz));
+    float mx = 0.0f, my = 0.0f, mz = 0.0f;
+    driftOf(b.lock, mx, my, mz);
+    float dx = tx - b.x, dy = ty - b.y, dz = tz - b.z;
+    const float time = std::sqrt(dx * dx + dy * dy + dz * dz) / speed;
+    dx += mx * time;
+    dy += my * time;
+    dz += mz * time;
+    const float far = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (far < 0.05f) {
+        return;
+    }
+    const float ux = b.vx / speed, uy = b.vy / speed, uz = b.vz / speed;
+    const float cosine = std::clamp((dx * ux + dy * uy + dz * uz) / far, -1.0f, 1.0f);
+    const float angle = std::acos(cosine);
+    if (cosine <= 0.2f || angle < 1.0e-4f) {
+        return;
+    }
+    const float t = std::min(1.0f, kKnellBend / angle);
+    float nx = ux + (dx / far - ux) * t, ny = uy + (dy / far - uy) * t, nz = uz + (dz / far - uz) * t;
+    const float n = std::max(1.0e-3f, std::sqrt(nx * nx + ny * ny + nz * nz));
+    b.vx = nx / n * speed;
+    b.vy = ny / n * speed;
+    b.vz = nz / n * speed;
+}
 
 bool SpellSystem::mark(Entity caster, Entity target, std::string& why) {
     const entt::registry& reg = things_.registry();
@@ -276,7 +329,11 @@ float SpellSystem::moveFactor(Entity pawn) const {
     }
     const Position& at = reg.get<Position>(pawn);
     float slow = 1.0f;
+    const uint32_t side = sides_ ? sides_(pawn) : 0;
     for (const DarkZone& zone : zones_) {
+        if (zone.side != 0 && zone.side == side) {
+            continue;  // it knows its own
+        }
         const SpellNumbers* n = numbers(zone.ability);
         if (n != nullptr && inDark(zone, at.x, at.y, map_.heightAt(at.x, at.y, Map::footLevel(at.level)), at.level)) {
             slow = std::min(slow, n->slow);

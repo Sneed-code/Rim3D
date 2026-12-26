@@ -2231,7 +2231,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         // steep slope can hide what the middle sees, and the plan and this check then disagreed for good: a colonist
         // 6 m from a raider uphill held its fire for ten minutes with a shot planned at every plan (the year run, C25).
         Viewpoint eye = Viewpoint::at(here, f.fireStance);
-        eye.side = factionOf(pawn);
+        eye.side = sideOf(pawn);
         const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
         const bool sees = map_.cover().lineOfSight(eye, targetEye);
         // Hidden only by smoke (sneed 2026-12-10: "pawns cannot see through it so they have to guess to shoot"): it fires
@@ -2293,7 +2293,7 @@ bool FighterSystem::backpedal(Entity pawn, Fighter& f) {
     if (combat_.shotReadyIn(pawn) <= 0 && now() >= f.reactUntil) {
         combat_.setStance(pawn, Stance::Standing);
         const Position& pos = things_.registry().get<Position>(pawn);
-        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, factionOf(pawn)};
+        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, sideOf(pawn)};
         if (map_.cover().lineOfSight(eye, Viewpoint{rusher->x, rusher->y, rusher->level, rusher->stance, rusher->lift}) &&
             !friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, *rusher) && fireAt(pawn, *rusher)) {
             return true;
@@ -2352,7 +2352,7 @@ bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
         return false;
     }
     ++sightChecks_;
-    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, factionOf(pawn)},
+    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, sideOf(pawn)},
                                                            Viewpoint{machine.x, machine.y, 0, Stance::Standing})) {
         return false;
     }

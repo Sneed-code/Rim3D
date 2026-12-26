@@ -3096,7 +3096,7 @@ bool RaidSystem::canSee(Entity watcher, Entity pawn) const {
     }
     const Posture* posture = reg.try_get<Posture>(pawn);
     const Stance stance = posture != nullptr ? posture->stance : Stance::Standing;
-    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing, rideLift(reg, watcher), fighters_.factionOf(watcher)}, Viewpoint{b.x, b.y, b.level, stance, rideLift(reg, pawn)});
+    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing, rideLift(reg, watcher), fighters_.sideOf(watcher)}, Viewpoint{b.x, b.y, b.level, stance, rideLift(reg, pawn)});
 }
 
 bool RaidSystem::colonyMiddle(float& x, float& y) const {
