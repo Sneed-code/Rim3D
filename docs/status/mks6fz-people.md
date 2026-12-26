@@ -14,7 +14,9 @@ Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the com
 ## Before its PC test
 - Files into the repo root: `ia71q7/ammo_crates.zip`, `9qjkqq/clothes-pack.tar.gz`.
 - Art steps, once each: `codex-models`, `codex-art`, `spell-art`, `cyclone-art`, `foliage-materials`, `creator-bodies`, `garments-fit`, `makehuman-bodies`, `makehuman-garments`, `scan-skin-export`, `scan-skin-bake`, `skin-rules`, `hair-grow`, `hair-life`, `hair-grooms`, `wet-look`.
-- Smokes by hand: `"gunrange -GunRangeScript" inventory profile orders hud spells animals devevents clothes load newgame cyclone look`.
+- **Smokes to add by hand:** `"gunrange -GunRangeScript" profile orders hud spells animals devevents load newgame cyclone`.
+- `clothes` comes by itself (its files changed) and has no pass since 12-18: it needs a run on main in a gap before this pack.
+- Not on the pack, once alone in a gap: `inventory` (last pass 12-03) and `look` (never one noted; the tone curves' pictures come from it).
 - Look at: Saved/Smoke/look/tone_*.png side by side to sneed; pictures newgame_lifelike_*, fireball, cone of cold and maw (their live gas code changed), the climbs of OnlookerYoung and PartyGuess, plants round a storm.
 - Compile: watch SkinRulesCommandlet.cpp, SmokeTestCreator.cpp.
 

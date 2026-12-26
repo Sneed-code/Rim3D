@@ -1,0 +1,12 @@
+{
+ "both-sides": {
+  "digest": "0ebbdba907",
+  "answer": "Read 12-26 by thread 90pglz: the merged functions of both sides against arcana and every change of the game side. Commands, replay, save sections and hash each carry rift, storm, outfit look and ammo; the pace counts rift and storm together; a climber and the Onlooker's drool stand beside each other in AnimalActor. Nothing is lost.",
+  "proof": "commit:b5c3389d5"
+ },
+ "lost-lines": {
+  "digest": "be3d813976",
+  "answer": "Looked at 12-26 by thread 90pglz: the three lines are older forms. The pace's line now holds rift and storm in one, and the command list ends with SetOutfitLookCommand, CycloneCommand, so both branches' entries are there.",
+  "proof": "commit:b5c3389d5"
+ }
+}

@@ -76,6 +76,7 @@ namespace
 		colony::Entity Climber = colony::kNoEntity;
 		FVector ClimberAt = FVector::ZeroVector;
 		int64 ClimberStep = -1;
+		int64 ClimberSpan = 0;      // the sim's steps between the last two looks at it
 		float ClimberFrom = 0.0f;   // cm over the edge of the hole where it was first and last seen
 		float ClimberTo = 0.0f;
 		float ClimberJump = 0.0f;   // cm in one step of the sim, at worst
@@ -755,7 +756,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			for (const colony::ThingView& View : Now.things)
 			{
-				if (View.rising.share >= 0.0f && View.rising.share < 0.5f && !View.rising.falls)
+				if (View.rising.share >= 0.0f && View.rising.share < 0.5f && !View.rising.falls && !View.dead)
 				{
 					State->Climber = View.id;
 					break;
@@ -765,7 +766,15 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		const colony::ThingView* View = State->Climber != colony::kNoEntity ? Now.find(State->Climber) : nullptr;
 		const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 		const ASimAnimalActor* Body = View && Animals ? Animals->FindAnimal(State->Climber) : nullptr;
-		if (!View || !Body || State->bClimberOut || (View->dead && !View->rising.falls))
+		if (!State->bClimberOut && State->Climber != colony::kNoEntity && (!View || View->dead))
+		{
+			// Killed on its way (a stray flame, a colonist's shot): the next one that climbs out is watched instead.
+			State->Climber = colony::kNoEntity;
+			State->ClimberStep = -1;
+			State->ClimberSpan = 0;
+			return;
+		}
+		if (!View || !Body || State->bClimberOut)
 		{
 			return;
 		}
@@ -777,8 +786,11 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		else
 		{
-			// By the sim's steps, whatever the frame rate; the blend may be one step ahead of them.
-			State->ClimberJump = FMath::Max(State->ClimberJump, static_cast<float>(FVector::Dist(At, State->ClimberAt)) / static_cast<float>(Steps - State->ClimberStep + 1));
+			// By the sim's steps, whatever the frame rate; the blend may be one step ahead of them. The body stands where the frame
+			// before drew it, so after a long frame its way belongs to that frame's steps: the longer of the two counts.
+			const int64 Span = Steps - State->ClimberStep;
+			State->ClimberJump = FMath::Max(State->ClimberJump, static_cast<float>(FVector::Dist(At, State->ClimberAt)) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));
+			State->ClimberSpan = Span;
 		}
 		State->ClimberAt = At;
 		State->ClimberStep = Steps;
