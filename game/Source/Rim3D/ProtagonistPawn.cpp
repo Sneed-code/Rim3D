@@ -138,6 +138,7 @@ namespace
 	constexpr double ProtagonistFollowTeleport = 500.0;
 	// The engine's default vignette, which the pulses add to.
 	constexpr float ProtagonistBaseVignette = 0.4f;
+	constexpr int32 ProtagonistBlurFps = 60;
 	// Walking through one of its own sword swings the feet only shuffle (not a glide).
 	constexpr float ProtagonistSwingShuffleSpeed = 0.9f;  // m/s: the feet through a sword attack (60% of the old 1.5 m/s walk)
 	// Elden Ring's fight camera (sneed 2026-11-29: "the camera as I fight feels wrong, it's not like Elden Ring"), with
@@ -1325,6 +1326,9 @@ void AProtagonistPawn::UpdateCamera()
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
 			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
+			// Unreal blurs as if a frame lasted 1/30 s, whatever the real frame rate; this is half of that.
+			PostProcess.bOverride_MotionBlurTargetFPS = true;
+			PostProcess.MotionBlurTargetFPS = ProtagonistBlurFps;
 			PostProcess.bOverride_VignetteIntensity = true;
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;

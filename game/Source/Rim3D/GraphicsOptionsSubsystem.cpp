@@ -11,6 +11,7 @@
 #include "HarpyArt.h"
 #include "LifelikePeople.h"
 #include "SkinDetailSubsystem.h"
+#include "ToneLook.h"
 
 #include <imgui.h>
 
@@ -65,9 +66,21 @@ namespace
 		{"Mist and haze", TEXT("Sky.Mist"), "morning mist and steam after rain; almost free"},
 	};
 
+	struct FGfxPictureSlider
+	{
+		const char* Label;
+		const TCHAR* Variable;
+	};
+	const FGfxPictureSlider GfxPictureSliders[] = {
+		{"Brightness##Gfx", TEXT("Look.Brightness")},
+		{"Contrast##Gfx", TEXT("Look.Contrast")},
+		{"Colour strength##Gfx", TEXT("Look.Colour")},
+	};
+
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
+		ToneLook::Variable, ToneLook::BrightnessVariable, ToneLook::ContrastVariable, ToneLook::ColourVariable,
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
@@ -283,6 +296,42 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Look.Quality"), Quality);
 		bChanged = true;
+	}
+
+	// The picture: the tone curve (docs/design/look.md "Tone curves") and three sliders over it; all of it at once, no restart.
+	{
+		int32 Tone = FMath::Clamp(GfxGetInt(ToneLook::Variable, ToneLook::Default), 0, 2);
+		ImGui::TextUnformatted("Picture");
+		ImGui::SameLine(110.0f * Scale * ColonyHud::TextGrow());
+		bool bTone = GfxRadio("Natural##GfxTone", Tone, 1);
+		ImGui::SameLine();
+		bTone |= GfxRadio("Film-like##GfxTone", Tone, 2);
+		ImGui::SameLine();
+		bTone |= GfxRadio("Unreal's look##GfxTone", Tone, 0);
+		if (bTone)
+		{
+			GfxSetInt(ToneLook::Variable, Tone);
+			bChanged = true;
+		}
+		for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+		{
+			int32 Amount = FMath::Clamp(GfxGetInt(Slider.Variable, 0), -ToneLook::SliderRange, ToneLook::SliderRange);
+			ImGui::SetNextItemWidth(260.0f * Scale);
+			if (ImGui::SliderInt(Slider.Label, &Amount, -ToneLook::SliderRange, ToneLook::SliderRange))
+			{
+				GfxSetInt(Slider.Variable, Amount);
+			}
+			bChanged |= ImGui::IsItemDeactivatedAfterEdit();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Reset sliders##GfxTone"))
+		{
+			for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+			{
+				GfxSetInt(Slider.Variable, 0);
+			}
+			bChanged = true;
+		}
 	}
 
 	// Ray tracing.
@@ -526,6 +575,11 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			GfxSetInt(Part.Variable, Part.Default);
 		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
+		GfxSetInt(ToneLook::Variable, ToneLook::Default);
+		for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+		{
+			GfxSetInt(Slider.Variable, 0);
+		}
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxBouncedLight.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);

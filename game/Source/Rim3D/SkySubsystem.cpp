@@ -15,6 +15,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -160,6 +161,22 @@ namespace
 		}
 	}
 
+	void LookFilm(const TSharedPtr<FJsonObject>& Parent, FToneFilm& Out)
+	{
+		LookNumber(Parent, TEXT("slope"), Out.Slope);
+		LookNumber(Parent, TEXT("toe"), Out.Toe);
+		LookNumber(Parent, TEXT("shoulder"), Out.Shoulder);
+		LookNumber(Parent, TEXT("blackClip"), Out.BlackClip);
+		LookNumber(Parent, TEXT("whiteClip"), Out.WhiteClip);
+	}
+
+	void LookGrade(const TSharedPtr<FJsonObject>& Parent, FToneGrade& Out)
+	{
+		LookNumber(Parent, TEXT("saturation"), Out.Saturation);
+		LookNumber(Parent, TEXT("contrast"), Out.Contrast);
+		LookColor(Parent, TEXT("gain"), Out.Gain);
+	}
+
 	const TCHAR* const LookSeasonNames[4] = {TEXT("spring"), TEXT("summer"), TEXT("autumn"), TEXT("winter")};
 }
 
@@ -273,11 +290,11 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(StarsJson, TEXT("cloudCut"), StarCloudCut);
 
 	const TSharedPtr<FJsonObject> FilmJson = LookObject(Root, TEXT("film"));
-	LookNumber(FilmJson, TEXT("slope"), FilmSlope);
-	LookNumber(FilmJson, TEXT("toe"), FilmToe);
-	LookNumber(FilmJson, TEXT("shoulder"), FilmShoulder);
-	LookNumber(FilmJson, TEXT("blackClip"), FilmBlackClip);
-	LookNumber(FilmJson, TEXT("whiteClip"), FilmWhiteClip);
+	LookFilm(FilmJson, Film);
+	const TSharedPtr<FJsonObject> ToneJson = LookObject(Root, TEXT("toneCurves"));
+	LookFilm(LookObject(ToneJson, TEXT("shaper")), ToneShaper);
+	LookGrade(LookObject(ToneJson, TEXT("dusk")), ToneDusk);
+	LookGrade(LookObject(ToneJson, TEXT("night")), ToneNight);
 	LookNumber(FilmJson, TEXT("bloom"), Bloom);
 	LookNumber(FilmJson, TEXT("vignette"), Vignette);
 	LookNumber(FilmJson, TEXT("ambientOcclusion"), AmbientOcclusion);
@@ -497,8 +514,33 @@ const FPostProcessSettings* USkySubsystem::GetPostProcess() const
 	return Exposure ? &Exposure->Settings : nullptr;
 }
 
+void USkySubsystem::ApplyTone()
+{
+	const EToneLook Wanted = ToneLook::Wanted();
+	if (!Exposure || (bToneApplied && Wanted == AppliedTone))
+	{
+		return;
+	}
+	AppliedTone = Wanted;
+	bToneApplied = true;
+	ToneTable = nullptr;
+	const USimSubsystem* Source = Bridge.Get();
+	if (const TCHAR* Name = ToneLook::FileName(Wanted); Name && Source)
+	{
+		FString Error;
+		ToneTable = ToneLook::LoadTable(Source->GetDataRoot() / TEXT("looks") / FString(Name) + TEXT(".cube"), Error);
+		if (!ToneTable)
+		{
+			UE_LOG(LogSky, Error, TEXT("Sky: no tone curve: %s; Unreal's own is used"), *Error);
+		}
+	}
+	ToneLook::ApplyCurve(Exposure->Settings, Look.Film, Look.ToneShaper, ToneTable);
+	UE_LOG(LogSky, Display, TEXT("Sky: tone curve %d (%s)"), static_cast<int32>(Wanted), ToneTable ? TEXT("our table") : TEXT("Unreal's own"));
+}
+
 void USkySubsystem::LoadLook()
 {
+	bToneApplied = false;
 	USimSubsystem* Source = Bridge.Get();
 	const FString Path = Source ? Source->GetDataRoot() / TEXT("look.json") : FString();
 	FLookConfig Fresh;
@@ -886,16 +928,6 @@ void USkySubsystem::BuildScene()
 		P.AutoExposureSpeedUp = Look.SpeedUp;
 		P.bOverride_AutoExposureSpeedDown = true;
 		P.AutoExposureSpeedDown = Look.SpeedDown;
-		P.bOverride_FilmSlope = true;
-		P.FilmSlope = Look.FilmSlope;
-		P.bOverride_FilmToe = true;
-		P.FilmToe = Look.FilmToe;
-		P.bOverride_FilmShoulder = true;
-		P.FilmShoulder = Look.FilmShoulder;
-		P.bOverride_FilmBlackClip = true;
-		P.FilmBlackClip = Look.FilmBlackClip;
-		P.bOverride_FilmWhiteClip = true;
-		P.FilmWhiteClip = Look.FilmWhiteClip;
 		P.bOverride_BloomIntensity = true;
 		P.BloomIntensity = Look.Bloom;
 		P.bOverride_VignetteIntensity = true;
@@ -922,6 +954,7 @@ void USkySubsystem::BuildScene()
 	Exposure->SetupAttachment(Root);
 	Exposure->RegisterComponent();
 	LastExposureEV = -100.0f;
+	bToneApplied = false;
 
 	// Clouds from the engine's simple volumetric cloud material (its coverage is driven by the weather).
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, SkyCloudMaterialPath))
@@ -1180,10 +1213,17 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 		P.LumenSkylightLeaking = FMath::Lerp(Look.SkylightLeaking, FMath::Max(Look.SkylightLeaking, SkyIndoorLeaking), Lift);
 		P.LocalExposureShadowContrastScale = FMath::Lerp(Look.LocalExposureShadows, FMath::Min(Look.LocalExposureShadows, SkyIndoorShadows), Lift);
 		const FLookSeason Grade = Look.GradeFor(State.DayOfYear);
+		// Our own curve (Settings > Graphics "Picture") also has a grade for dusk and night; Unreal's look stays as it was.
+		ApplyTone();
+		const FToneGrade HourTone = ToneTable ? ToneLook::HourGrade(Look.ToneDusk, Look.ToneNight, State.SunElevation) : FToneGrade();
+		const FToneGrade PlayerTone = ToneLook::PlayerGrade();
+		const float Saturation = Grade.Saturation * HourTone.Saturation * PlayerTone.Saturation;
+		const float Contrast = Grade.Contrast * HourTone.Contrast * PlayerTone.Contrast;
+		const FLinearColor Gain = Grade.Gain * HourTone.Gain * PlayerTone.Gain;
 		P.WhiteTemp = Grade.White;
-		P.ColorSaturation = FVector4(Grade.Saturation, Grade.Saturation, Grade.Saturation, 1.0);
-		P.ColorContrast = FVector4(Grade.Contrast, Grade.Contrast, Grade.Contrast, 1.0);
-		P.ColorGain = FVector4(Grade.Gain.R, Grade.Gain.G, Grade.Gain.B, 1.0);
+		P.ColorSaturation = FVector4(Saturation, Saturation, Saturation, 1.0);
+		P.ColorContrast = FVector4(Contrast, Contrast, Contrast, 1.0);
+		P.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.0);
 		if (LastExposureEV < -50.0f || FMath::Abs(State.ExposureEV - LastExposureEV) > SkyExposureJumpEV)
 		{
 			if (APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))

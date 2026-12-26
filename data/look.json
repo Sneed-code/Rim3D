@@ -143,6 +143,13 @@
     "_skylightLeaking": "Lumen skylight leaking: lifts shade a little under hardware ray tracing, which leaks less light than software Lumen (0 = engine default, 0.06 since 2026-11-16)."
   },
 
+  "toneCurves": {
+    "_about": "Our own tone curves (Settings > Graphics > Picture; docs/design/look.md 'Tone curves'), instead of Unreal's film curve. The curves are data/looks/*.cube, made by tools/look/make_curves.py; shaper is the film setting they are made for, so change both together. dusk (sun under 16 degrees, full under 4) and night (from -3, full at -10 degrees) are grades over the season's, used with our curves only.",
+    "shaper": {"slope": 0.54, "toe": 0.4, "shoulder": 0.4, "blackClip": 0.0, "whiteClip": 0.04},
+    "dusk": {"saturation": 1.04, "contrast": 1.0, "gain": [1.02, 1.0, 0.98]},
+    "night": {"saturation": 0.86, "contrast": 1.04, "gain": [0.95, 0.99, 1.06]}
+  },
+
   "skin": {
     "_about": "Every pawn's skin (face, hands and the bare skin under clothes) on the subsurface skin material: lower roughness is shinier, specular 0.5 is the engine's default. The generated material's own values were roughness 0.55, specular 0.35 (matte). 2026-11-16, toward the cinematic look.",
     "roughness": 0.42,

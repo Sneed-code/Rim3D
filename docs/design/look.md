@@ -79,6 +79,31 @@ The engine's filmic tone curve at its neutral numbers (slope 0.88, toe 0.55, sho
 | Autumn | 6900 K (warmer) | 1.00 | 1.04 | orange |
 | Winter | 6350 K (a little colder) | 0.90 | 1.00 | blue |
 
+## Tone curves
+
+Settings > Graphics > Picture (`Look.Tone`, `ToneLook.h`), live, no restart: **Natural** (default), **Film-like**, **Unreal's look** (the film
+curve above, exactly as it was). Below it three sliders from -50 to 50 with a reset: brightness (one stop either way at the ends), contrast, colour
+strength; they work on every look.
+
+Why: Unreal's curve keeps about 30% of the light of a thing three stops under mid grey and under 20% at four, so shade goes black, and it pulls
+bright orange to yellow. Mid grey is the same in all three, so exposure stays as tuned.
+
+| Stops from mid grey | -4 | -3 | -2 | 0 | +2 | +4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Unreal (screen value) | 0.03 | 0.08 | 0.16 | 0.46 | 0.82 | 0.96 |
+| Natural | 0.08 | 0.14 | 0.21 | 0.46 | 0.83 | 0.98 |
+| Film-like | 0.05 | 0.12 | 0.21 | 0.46 | 0.73 | 0.93 |
+
+How, with no engine change and no extra pass: Unreal lays its film curve on first and a colour table (LUT) after it, both inside one table it makes
+anyway. For our looks the film settings are `toneCurves.shaper` in look.json, which only squeeze the light into the table's range; the table
+(`data/looks/*.cube`) undoes that and lays our curve on. So bloom, local exposure, the seasons, dark sight and the slow-time grey all still work.
+`python3 tools/look/make_curves.py` makes the tables (the curves are the functions `natural` and `filmic`; `--check` is a test),
+`python3 tools/look/preview.py out.jpg shot.png` lays them on a screenshot.
+
+With our looks a small grade follows the sun too: a little warmer while it is low, paler and cooler at night (`toneCurves.dusk`, `.night`).
+
+Motion blur in third person is reckoned for 60 frames a second, not Unreal's 30: half as long, and the same at any frame rate.
+
 ## Look.Quality
 
 | Step | Engine scalability | Ours |

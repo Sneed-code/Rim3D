@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ToneLook.h"
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -165,11 +166,11 @@ struct FLookConfig
 	float ShaftSky = 0.35f;
 
 	// Film and lens.
-	float FilmSlope = 0.88f;
-	float FilmToe = 0.55f;
-	float FilmShoulder = 0.26f;
-	float FilmBlackClip = 0.0f;
-	float FilmWhiteClip = 0.04f;
+	FToneFilm Film;
+	/** Our own tone curves ("toneCurves", ToneLook.h): the film settings they run on, and the grades for a low sun and the night. */
+	FToneFilm ToneShaper = {0.54f, 0.4f, 0.4f, 0.0f, 0.04f};
+	FToneGrade ToneDusk;
+	FToneGrade ToneNight;
 	float Bloom = 0.35f;
 	float Vignette = 0.2f;
 	float AmbientOcclusion = 0.55f;
@@ -349,6 +350,8 @@ public:
 	FString GetQualityName() const;
 	/** The post-process settings the sky drives (exposure, film, grade); null before the scene is built. */
 	const FPostProcessSettings* GetPostProcess() const;
+	/** The tone curve drawn now: Unreal's when the wanted one's table is missing. */
+	EToneLook GetToneLook() const { return ToneTable ? AppliedTone : EToneLook::Unreal; }
 	/** Holds the sky at this hour of the day whatever the sim's clock says (the new game's character screen); < 0 lets go. */
 	void SetHourOverride(float Hour) { HourOverride = Hour; }
 	float GetHourOverride() const { return HourOverride; }
@@ -393,6 +396,8 @@ private:
 	void ShowLevelParts();
 	void ApplyState(const FSkyState& NewState);
 	void LoadLook();
+	/** Lays the wanted tone curve on the camera; does nothing while it is the one in use. */
+	void ApplyTone();
 	void ApplyQuality(int32 Level);
 	void ApplyWetness(const colony::Sim& Sim, float GameSeconds, float RealDelta);
 	void UpdateLightning(const colony::Sim& Sim, float RealDelta);
@@ -439,6 +444,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> StormLowMaterial;
 	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> Exposure;
+	/** The tone curve in use (Look.Tone) and its colour table; no table is Unreal's own look. */
+	UPROPERTY()
+	TObjectPtr<UTexture2D> ToneTable;
+	EToneLook AppliedTone = EToneLook::Unreal;
+	bool bToneApplied = false;
 	/** The star dome: a huge sphere round the camera with the star map (made by the SkyArt commandlet; none without it). */
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> StarDome;
