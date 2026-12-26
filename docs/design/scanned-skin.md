@@ -120,6 +120,10 @@ roughness), so at the seam the MakeHuman skin shows through untouched. About 8% 
   borrow the detail of the nearest clear texel a few texels away (colour, normal, cavity, roughness), and the local
   tone average skips the padding.
 
+## Other people's skins (2026-12-26)
+
+`skins` in `assets/scan_skin.json`, five more per body: see `photoreal-people.md` "Real skins".
+
 ## MetaHuman mesh (sneed 2026-12-16)
 
 **Not shown any more (2026-12-25):** the box now keeps the person's own face and skin (`makehuman.md`), so the game no

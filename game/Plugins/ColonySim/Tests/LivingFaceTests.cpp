@@ -1,4 +1,5 @@
 #include "ColonySim/Defs.h"
+#include "ColonySim/FaceLooks.h"
 #include "ColonySim/LivingFace.h"
 #include "ColonySim/RealFaces.h"
 
@@ -158,4 +159,51 @@ TEST_CASE("No bare scalp: roots under every hairstyle but those meant to show sk
     CHECK(scalpUnderHair(*defs, "Buzz cut") == doctest::Approx(0.5f));
     CHECK(realFaceSlider(*defs, false, "faceJaw") > 0.0f);
     CHECK(realFaceSlider(*defs, true, "faceEarsOut") == 0.0f);
+}
+
+TEST_CASE("Face looks: makeup is a person's own, some of the women's and hardly a man's, and never chalk on deep skin") {
+    const FaceLookRules rules = FaceLookRules::read(*faceTestDefs());
+    CHECK(rules.looks.size() >= 5);
+    CHECK(rules.looks[0].name == "None");
+    int worn[2] = {0, 0};
+    for (uint32_t seed = 0; seed < 2000; ++seed) {
+        CHECK(ownMakeup(rules, true, seed) == ownMakeup(rules, true, seed));
+        worn[0] += ownMakeup(rules, true, seed) > 0 ? 1 : 0;
+        worn[1] += ownMakeup(rules, false, seed) > 0 ? 1 : 0;
+    }
+    CHECK(worn[0] > 1000);
+    CHECK(worn[0] < 1600);
+    CHECK(worn[1] < 160);
+    const std::array<float, 3> pale = {0.70f, 0.50f, 0.40f};
+    const std::array<float, 3> deep = {0.09f, 0.045f, 0.025f};
+    const auto light = [](const std::array<float, 4>& c) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; };
+    for (int i = 0; i < static_cast<int>(rules.looks.size()); ++i) {
+        const FaceMakeup onDeep = makeupOn(rules, i, 1.0f, true, deep);
+        CHECK(light(onDeep.shadow) <= 0.3f * deep[0] + 0.59f * deep[1] + 0.11f * deep[2]);
+        CHECK(light(onDeep.lip) <= 0.3f * deep[0] + 0.59f * deep[1] + 0.11f * deep[2]);
+        // None of it leaves only the lips' own shine.
+        const FaceMakeup off = makeupOn(rules, i, 0.0f, true, pale);
+        CHECK(off.shadow[3] == 0.0f);
+        CHECK(off.lip[3] == 0.0f);
+        CHECK(off.liner == 0.0f);
+        CHECK(off.gloss == doctest::Approx(rules.gloss[0]));
+    }
+    CHECK(makeupOn(rules, 99, 1.0f, true, pale).lip[3] == 0.0f);
+}
+
+TEST_CASE("Face looks: people wear the scans of people about as light as they are") {
+    const FaceLookRules rules = FaceLookRules::read(*faceTestDefs());
+    for (const bool female : {true, false}) {
+        const std::vector<ScannedSkin>& skins = rules.skins[female ? 0 : 1];
+        CHECK(skins.size() >= 4);
+        std::vector<bool> seen(skins.size(), false);
+        for (uint32_t seed = 0; seed < 300; ++seed) {
+            const int deep = ownSkin(rules, female, 0.25f, seed);
+            const int pale = ownSkin(rules, female, 0.80f, seed);
+            CHECK(skins[static_cast<size_t>(deep)].light < 0.70f);
+            CHECK(skins[static_cast<size_t>(pale)].light > 0.55f);
+            seen[static_cast<size_t>(deep)] = seen[static_cast<size_t>(pale)] = true;
+        }
+        CHECK(std::count(seen.begin(), seen.end(), true) >= 5);
+    }
 }

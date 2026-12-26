@@ -16,6 +16,7 @@
 #include "PhysicsEngine/SphereElem.h"
 #include "PhysicsEngine/SphylElem.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#include "LifelikePeople.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
 #include "ColonySim/Health.h"
@@ -336,7 +337,9 @@ namespace
 	{
 		static TMap<FString, TWeakObjectPtr<UGroomAsset>> Known;
 		static TSet<FString> Missing;
-		const FString Name = Groom.GetName() + TEXT("Under");
+		FString Name = Groom.GetName();
+		Name.RemoveFromEnd(LifelikeHairSuffix, ESearchCase::CaseSensitive);  // the same style's, loosened
+		Name += TEXT("Under");
 		if (Missing.Contains(Name))
 		{
 			return nullptr;
@@ -1246,6 +1249,22 @@ UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyl
 			return Pressed;
 		}
 		// No under-a-hat version (Buzz needs none): the plain one.
+	}
+	// Lifelike people: the same style with the lift, locks and loose hairs of a real head (tools/makehuman/hair_life.py), once
+	// the PC has made it.
+	if (IsLifelikeOn())
+	{
+		const FString LooseName = StrandHairGrownName(Base, *Style + LifelikeHairSuffix);
+		static TSet<FString> NoLoose;
+		if (!NoLoose.Contains(LooseName))
+		{
+			if (UGroomAsset* Loose = LoadObject<UGroomAsset>(nullptr, *(FString(StrandHairGrownFolder) / LooseName + TEXT(".") + LooseName), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				StrandHairHold(Loose);
+				return Loose;
+			}
+			NoLoose.Add(LooseName);
+		}
 	}
 	const FString Name = StrandHairGrownName(Base, *Style);
 	const FString Path = FString(StrandHairGrownFolder) / Name + TEXT(".") + Name;
