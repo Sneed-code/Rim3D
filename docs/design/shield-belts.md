@@ -22,7 +22,8 @@ Tests: `ShieldBeltTests.cpp`, `BeltWearTests.cpp`. Saved in section `shieldBelts
 - **Who wears one**: colonists with a gun leave them lying, the others take the strongest. Raiders with a melee weapon, of industrial
   factions or better and power 65 or more: 30%, with a hand shield 12%.
 - **Research, recipes, traders and loot**: in the data beside the ordinary one.
-- `BeltBlocked`, `BeltBroken`, `BeltRaised`; their sounds are the belt's `visual.sound` slots `fieldHit`, `fieldDown`, `fieldUp` (for now the Centurion's).
+- `BeltBlocked`, `BeltBroken`, `BeltRaised`; their sounds are the belt's `visual.sound` slots `fieldHit`, `fieldDown`, `fieldUp`
+  (Astra's, `SoundCues/ShieldBelts.json`), and `fieldHum` while it is up, within 12 m (`UWornBeltSubsystem`).
 
 ## Drawing
 

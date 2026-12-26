@@ -23,12 +23,15 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
+#include "SoundSubsystem.h"
 #include "WornBeltShared.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogWornBelt, Log, All);
 
@@ -40,6 +43,8 @@ static TAutoConsoleVariable<float> GWornBeltFar(TEXT("Belts.Far"), 70.0f, TEXT("
 
 namespace
 {
+	constexpr double WornBeltHumCm = 1200.0;
+
 	/** The wearer at rest, in Lead's reference pose: x forward, y left, z up from the belt's middle, metres. */
 	struct FWornBeltFrame
 	{
@@ -507,6 +512,9 @@ void UWornBeltSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsyste
 	{
 		return;
 	}
+	const APlayerCameraManager* const Listener = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	USoundSubsystem* const Sounds = Listener && Source.GetSpeed() != 0 ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr;
+	const FVector Ear = Listener ? Listener->GetCameraLocation() : FVector::ZeroVector;
 	for (const colony::ThingView& View : Snapshot.things)
 	{
 		if (View.apparelCount == 0 || (View.category != colony::ThingCategory::Pawn && View.category != colony::ThingCategory::Corpse) || View.hideGear || View.swimwear)
@@ -532,6 +540,16 @@ void UWornBeltSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsyste
 		if (FVector Feet; Bubbles && View.beltRadius > 0.0f && !Actor->IsHidden() && Source.GetBlendedLocation(View.id, Feet))
 		{
 			Bubbles->Hold(View.id, Feet + FVector(0.0, 0.0, View.beltMiddle * 100.0), View.beltRadius, View.beltUp, View.beltFill, FieldBubbleShared::Blue);
+			// Its hum, heard only close by.
+			if (Sounds && View.beltUp && FVector::DistSquared(Ear, Feet) < FMath::Square(WornBeltHumCm))
+			{
+				const std::string Hum = Sim->defs().get(Def).text("visual.sound.fieldHum");
+				if (!Hum.empty())
+				{
+					Sounds->HoldLoop(UTF8_TO_TCHAR(Hum.c_str()), (0x5Bull << 48) | static_cast<uint64>(entt::to_integral(View.id)),
+						Feet + FVector(0.0, 0.0, View.beltMiddle * 100.0));
+				}
+			}
 		}
 		Update(*Actor, Belt, DeltaTime);
 	}

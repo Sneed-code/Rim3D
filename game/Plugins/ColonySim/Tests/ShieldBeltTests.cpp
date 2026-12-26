@@ -103,9 +103,9 @@ TEST_CASE("Shield belts: RimWorld's charge for the ordinary one, sizes and quali
         CHECK(belts.stats(id).rechargeSteps == 5 * 60 * 30);  // five real minutes at 1x
     }
     CHECK_FALSE(belts.isBelt(sim->defs().idOf("Things", "Apparel_SmokepopPack")));
-    // Each has a sound for a hit, for breaking and for coming back.
+    // Each has a sound for a hit, for breaking, for coming back and while it is up.
     for (const DefId id : {ordinary, light, heavy}) {
-        for (const char* const slot : {"fieldHit", "fieldDown", "fieldUp"}) {
+        for (const char* const slot : {"fieldHit", "fieldDown", "fieldUp", "fieldHum"}) {
             CHECK(sim->defs().find("SoundCues", sim->defs().get(id).text((std::string("visual.sound.") + slot).c_str())) != nullptr);
         }
     }
