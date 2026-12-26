@@ -476,6 +476,34 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
 };
 
+/** Something beside a body its swinging arms keep out of: a line in a bone's space and how near an arm's own line may come. */
+struct FMakeHumanArmBar
+{
+	FVector A = FVector::ZeroVector;
+	FVector B = FVector::ZeroVector;
+	double Room = 0.0;
+};
+
+/**
+ * Arms that give way to what rides on the back (docs/design/pawn-carry.md, colony::carrypose::armAside): the arms swing as
+ * their clip has them, and where an elbow would go through a carried body's leg the whole arm turns at the shoulder, outward
+ * and a little ahead, by just enough. After the arm solver. Off without bars.
+ */
+USTRUCT()
+struct FMakeHumanArmsAsideNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Upper[2], Lower[2], Hand[2];  // 0 left, 1 right
+	FBoneReference Rider;                        // the bone the bars are held on
+	TArray<FMakeHumanArmBar> Bars;               // in its space
+	FVector Ahead = FVector::ForwardVector;      // the chest's front, in its space
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
 /**
  * Sitting astride a seat (sneed 2026-12-03, docs/design/aircraft.md "The seat"): a drone's saddle, a bike's, anything a
  * rider straddles. The pelvis comes to the hip spot over the saddle (the thighs' middle `HipAboveCm` over it, from this
@@ -558,6 +586,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	FPawnCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
+	FMakeHumanArmsAsideNode ArmsAside;  // elbows out of the legs of somebody carried on the back
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
 
@@ -725,6 +754,12 @@ public:
 	TArray<FMakeHumanArmsNode::FBodyProp> BodyProps;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
 	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
+	/** What the swinging arms keep out of and the chest's front, both held on the upper chest bone (spine_05, else spine_03, in
+	 *  its space); Alpha 0 lets the arms swing freely again (FMakeHumanArmsAsideNode). */
+	void SetArmsAside(float Alpha, const FVector& Ahead = FVector::ForwardVector, const TArray<FMakeHumanArmBar>& Bars = TArray<FMakeHumanArmBar>());
+	float ArmsAsideAlpha = 0.0f;
+	FVector ArmsAsideAhead = FVector::ForwardVector;
+	TArray<FMakeHumanArmBar> ArmsAsideBars;
 	/** The worn suit's body (FMakeHumanSuitNode), from the next animation update on; a default SuitBody is no suit. */
 	void SetSuitBody(const colony::SuitBody& InSuit) { SuitBody = InSuit; }
 	const colony::SuitBody& GetSuitBody() const { return SuitBody; }

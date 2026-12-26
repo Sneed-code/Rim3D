@@ -13,6 +13,11 @@
 #include "HAL/IConsoleManager.h"
 #include "Retargeter/IKRetargeter.h"
 
+#include "ColonySim/ArmPose.h"
+#include "ColonySim/CarryPose.h"
+
+#include <vector>
+
 namespace
 {
 	TAutoConsoleVariable<int32> GMakeHumanPhysics(TEXT("Pawns.MakeHumanPhysics"), 1,
@@ -1114,6 +1119,77 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			}
 		}
 		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
+void FMakeHumanArmsAsideNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	Rider.Initialize(RequiredBones);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Upper[Side].Initialize(RequiredBones);
+		Lower[Side].Initialize(RequiredBones);
+		Hand[Side].Initialize(RequiredBones);
+	}
+}
+
+bool FMakeHumanArmsAsideNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	if (Bars.Num() == 0 || !Rider.IsValidToEvaluate(RequiredBones))
+	{
+		return false;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!Upper[Side].IsValidToEvaluate(RequiredBones) || !Lower[Side].IsValidToEvaluate(RequiredBones) || !Hand[Side].IsValidToEvaluate(RequiredBones))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+void FMakeHumanArmsAsideNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const auto Pose = [&Output, &Container](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Container)); };
+	const auto ToPlain = [](const FVector& V) { return colony::arm::V3{V.X, V.Y, V.Z}; };
+	const auto FromPlain = [](const colony::arm::V3& V) { return FVector(V.x, V.y, V.z); };
+	const FTransform Chest = Pose(Rider);
+	std::vector<colony::carrypose::Limb> Limbs;
+	Limbs.reserve(static_cast<size_t>(Bars.Num()));
+	for (const FMakeHumanArmBar& Bar : Bars)
+	{
+		Limbs.push_back({ToPlain(Chest.TransformPosition(Bar.A)), ToPlain(Chest.TransformPosition(Bar.B)), Bar.Room});
+	}
+	const FTransform UpperNow[2] = {Pose(Upper[0]), Pose(Upper[1])};
+	const FVector Across = (UpperNow[0].GetLocation() - UpperNow[1].GetLocation()).GetSafeNormal();
+	const FVector Front = Chest.TransformVectorNoScale(Ahead).GetSafeNormal();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FTransform LowerNow = Pose(Lower[Side]);
+		const FTransform HandNow = Pose(Hand[Side]);
+		const FVector Shoulder = UpperNow[Side].GetLocation();
+		const FVector Aside = (Across * (Side == 0 ? 1.0 : -1.0) + Front * 0.6).GetSafeNormal();
+		const colony::carrypose::ArmAside Moved = colony::carrypose::armAside(ToPlain(Shoulder), ToPlain(LowerNow.GetLocation()), ToPlain(HandNow.GetLocation()),
+			ToPlain(Aside), Limbs);
+		if (Moved.degrees < 0.01)
+		{
+			continue;
+		}
+		// The whole arm as one piece about the shoulder.
+		const FQuat Turn = FQuat::FindBetweenNormals((LowerNow.GetLocation() - Shoulder).GetSafeNormal(), (FromPlain(Moved.elbow) - Shoulder).GetSafeNormal());
+		const auto Turned = [&Turn, &Shoulder](const FTransform& Was)
+		{
+			FTransform Now = Was;
+			Now.SetLocation(Shoulder + Turn.RotateVector(Was.GetLocation() - Shoulder));
+			Now.SetRotation((Turn * Was.GetRotation()).GetNormalized());
+			return Now;
+		};
+		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), Turned(UpperNow[Side])));
+		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), Turned(LowerNow)));
+		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), Turned(HandNow)));
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
@@ -2671,6 +2747,13 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
+void UMakeHumanAnimInstance::SetArmsAside(float Alpha, const FVector& Ahead, const TArray<FMakeHumanArmBar>& Bars)
+{
+	ArmsAsideAlpha = FMath::Clamp(Alpha, 0.0f, 1.0f);
+	ArmsAsideAhead = Ahead;
+	ArmsAsideBars = Bars;
+}
+
 void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow, bool bFlatHand)
 {
 	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
@@ -2904,6 +2987,21 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		Suit.SetRest(Asset->GetRefSkeleton());
 		Suit.Alpha = 1.0f;
 	}
+	// Elbows out of the legs of somebody on the back (FMakeHumanArmsAsideNode): off until somebody is carried.
+	const bool bAsideBones = bSuitBones && Asset->GetRefSkeleton().FindBoneIndex(TEXT("hand_l")) != INDEX_NONE &&
+		(Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_05")) != INDEX_NONE || Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_03")) != INDEX_NONE);
+	if (bAsideBones)
+	{
+		ArmsAside.Rider.BoneName = Asset->GetRefSkeleton().FindBoneIndex(TEXT("spine_05")) != INDEX_NONE ? FName(TEXT("spine_05")) : FName(TEXT("spine_03"));
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
+			ArmsAside.Upper[Side].BoneName = FName(*FString::Printf(TEXT("upperarm_%s"), S));
+			ArmsAside.Lower[Side].BoneName = FName(*FString::Printf(TEXT("lowerarm_%s"), S));
+			ArmsAside.Hand[Side].BoneName = FName(*FString::Printf(TEXT("hand_%s"), S));
+		}
+		ArmsAside.Alpha = 1.0f;
+	}
 	// Twist bones (mh_common.add_twist_bones; bodies exported before them have none and skip the node).
 	if (Asset)
 	{
@@ -2999,6 +3097,11 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			ArmsIK.ComponentPose.SetLinkNode(Previous);
 			Previous = &ArmsIK;
 		}
+		if (bAsideBones)
+		{
+			ArmsAside.ComponentPose.SetLinkNode(Previous);
+			Previous = &ArmsAside;
+		}
 		if (Asset && Casting.Setup(Asset->GetRefSkeleton()))
 		{
 			Casting.Alpha = 1.0f;
@@ -3083,6 +3186,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		Suit.bHarpyFeet = MakeHuman->bHarpyFeet;
 		Suit.ToesForwardCm = MakeHuman->ToesForwardCm;
 		Suit.ClawBehindCm = MakeHuman->ClawBehindCm;
+		ArmsAside.Alpha = MakeHuman->ArmsAsideAlpha;
+		ArmsAside.Ahead = MakeHuman->ArmsAsideAhead;
+		ArmsAside.Bars = MakeHuman->ArmsAsideAlpha > 0.0f ? MakeHuman->ArmsAsideBars : TArray<FMakeHumanArmBar>();
 		Seat.SoleCm = 100.0f * Suit.Suit.sole;
 		ArmsIK.SolvedAlpha[0] = ArmsIK.SolvedAlpha[1] = 0.0f;  // the node isn't run at all without a goal
 		ArmsIK.GripDelta = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
