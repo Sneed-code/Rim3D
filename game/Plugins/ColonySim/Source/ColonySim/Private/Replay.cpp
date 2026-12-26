@@ -3217,7 +3217,7 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
             return false;
         }
         if (!worldSettingsValid(s.world)) {
-            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 3, startTile -1 or a tile of the world");
+            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 4, startTile -1 or a tile of the world");
         }
     }
 
