@@ -11,5 +11,8 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
 - **Art steps:** `creator-bodies` (24 new face shapes per body), then `makehuman-bodies`, then `skin-rules` (scalp and brow sheets).
 - **Smoke:** `newgame`, new pictures `newgame_lifelike_*_old` and `_new`.
 
+**Checked in the cloud:** all sim tests, uecheck, the tool tests, and a shortened `creator-bodies` run for both sexes (all 24 shapes on
+skin, brows, lashes, eyes and teeth; eyes stay round). `creator-bodies` gets 48 more Blender builds of a few seconds; clothes need none.
+
 **Never seen in Unreal.** The Unreal code and the skin material have not been compiled there; pictures so far are cloud drawings
 with the game's bodies, hairstyles and skin code.
