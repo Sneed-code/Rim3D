@@ -397,7 +397,7 @@ bool RiftSystem::sendOne(Rift& rift, const RiftSpec& s) {
         c.dy = dy;
         c.away = away;
         const float tall = std::max(0.4f, combat_.standsTall(made));
-        c.way = who->floats ? away : away - std::max(0.0f, rift.hole - 0.5f * tall - 0.10f);
+        c.way = who->floats ? away : away - std::max(0.0f, rift.hole - 0.5f * tall);
         c.depth = 1.5f * tall + 0.2f;
         reg.emplace_or_replace<RiftClimber>(made, c);
         reg.emplace_or_replace<Faction>(made, Faction{rift.side});

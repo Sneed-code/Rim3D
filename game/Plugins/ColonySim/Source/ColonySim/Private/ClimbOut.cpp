@@ -15,9 +15,9 @@ struct ClimbKey {
 
 // It comes to rest at every key: that is what makes pulls of it. Between them it moves as fast as it can.
 constexpr ClimbKey kClimbKeys[] = {
-    {0.00f, -1.00f, -1.00f, 60.0f, 0.0f},  {0.15f, -1.00f, -0.78f, 58.0f, 9.0f},  {0.24f, -0.98f, -0.68f, 58.0f, -8.0f},
-    {0.38f, -0.84f, -0.36f, 46.0f, 5.0f},  {0.45f, -0.86f, -0.41f, 50.0f, 7.0f},  {0.59f, -0.46f, -0.08f, 22.0f, -6.0f},
-    {0.65f, -0.45f, -0.12f, 24.0f, -3.0f}, {0.82f, 0.02f, 0.05f, -8.0f, 3.0f},    {0.92f, 0.01f, -0.01f, 2.5f, -1.0f},
+    {0.00f, -1.00f, -1.00f, 60.0f, 0.0f},  {0.15f, -1.00f, -0.74f, 58.0f, 9.0f},  {0.24f, -0.98f, -0.68f, 58.0f, -8.0f},
+    {0.38f, -0.84f, -0.36f, 46.0f, 5.0f},  {0.45f, -0.86f, -0.41f, 50.0f, 7.0f},  {0.59f, -0.50f, -0.08f, 22.0f, -6.0f},
+    {0.65f, -0.49f, -0.12f, 24.0f, -3.0f}, {0.82f, 0.02f, 0.05f, -8.0f, 3.0f},    {0.92f, 0.01f, -0.01f, 2.5f, -1.0f},
     {1.00f, 0.00f, 0.00f, 0.0f, 0.0f},
 };
 
@@ -50,12 +50,12 @@ float turnAt(float u) { return -140.0f * (1.0f - climbEase(std::clamp((u - 0.10f
 
 Leg legAt(float u, float row, bool right) {
     row = std::clamp(row, 0.0f, 1.0f);
-    const float late = right ? 0.07f : 0.0f;
+    const float late = right ? 0.05f : 0.0f;
     // The front pair catches the edge at once; the rest come over it as the body does, front to back.
-    const float catches = row < 0.01f ? 0.13f + late : 0.38f + 0.26f * row + late;
+    const float catches = row < 0.01f ? 0.17f + late : 0.38f + 0.26f * row + late;
     const float reach = 0.12f;
-    const float stands = 0.72f + 0.11f * row + late;
-    const float stride = 0.11f;
+    const float stands = 0.76f + 0.08f * row + late;
+    const float stride = 0.13f;
     if (u < catches - reach) {
         return {};
     }

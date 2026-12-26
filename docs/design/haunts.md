@@ -25,6 +25,8 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 
+They also come up out of the ground: [void-rift.md](void-rift.md).
+
 ## Lying in wait (`race.ambush`)
 
 `{"where": "trees" or "open", "range": 4.2, "seconds": 0.5, "room": 2, "nearest": 22, "furthest": 70, "days": 3}`

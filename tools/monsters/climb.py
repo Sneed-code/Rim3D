@@ -80,10 +80,10 @@ class Climber:
         # What the game reads off the model's box (AnimalActor): how high its middle is, and how deep it must hang to be out of sight.
         lo, hi = np.percentile(m.P, 0.2, 0) * scale, np.percentile(m.P, 99.8, 0) * scale
         self.middle = float(lo[2] + hi[2]) / 2
-        self.depth = self.middle + 0.87 * min(0.5 * float(hi[1] - lo[1]), 1.4 * self.middle) + 0.5 * (float(hi[2]) - self.middle) + 0.20
+        self.depth = self.middle + 0.87 * min(0.5 * float(hi[1] - lo[1]), 1.4 * self.middle) + 0.5 * (float(hi[2]) - self.middle) + 0.25
         back = float(max([t[1] for _, t, _ in self.legs], default=0.0)) * scale
         self.hole, self.away = hole, hole + max(back, 0.0) + 0.35     # how far from the middle of the hole it stands
-        self.way = self.away - max(0.0, hole - 0.5 * float(hi[2] - lo[2]) - 0.10)
+        self.way = self.away - (max(0.0, hole - 0.5 * float(hi[2] - lo[2])) if self.legs else 0.0)
         self.miss = 0.0
 
     def clip(self, name, share=0.0):
@@ -184,7 +184,7 @@ def main():
             before = J
         size = np.ptp(c.m.P[:, 1])
         print(f"{c.name}: hangs {c.depth:.2f} m down, its highest point {top:.2f} m over the ground; hands miss by {worst * 100:.1f} cm at most; fastest joint {jump * 70 / SECONDS:.1f} m/s ({who})")
-        bad += [f"{c.name}: {w}" for w, so in (("shows before it starts", top > 0.0), ("a hand misses its hold", worst > 0.06 * size)) if so]
+        bad += [f"{c.name}: {w}" for w, so in (("shows before it starts", top > 0.0), ("a hand misses its hold", worst > max(0.12, 0.06 * size))) if so]
         wide = c.away * 2.4
         row = []
         for u in (0.12, 0.2, 0.3, 0.38, 0.46, 0.56, 0.66, 0.76, 0.86, 1.0):

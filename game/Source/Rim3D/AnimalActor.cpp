@@ -457,7 +457,7 @@ bool ASimAnimalActor::PlaceRising(const USimSubsystem& Bridge, const colony::Thi
 	const float Middle = FMath::Max(10.0f, static_cast<float>(Box.Min.Z + Box.Max.Z) * 0.5f);
 	const float Half = static_cast<float>(Box.Max.X - Box.Min.X) * 0.5f;
 	Climb.MiddleCm = Middle;
-	Climb.DepthCm = Middle + 0.87f * FMath::Min(Half, 1.4f * Middle) + 0.5f * FMath::Max(0.0f, static_cast<float>(Box.Max.Z) - Middle) + 20.0f;
+	Climb.DepthCm = Middle + 0.87f * FMath::Min(Half, 1.4f * Middle) + 0.5f * FMath::Max(0.0f, static_cast<float>(Box.Max.Z) - Middle) + 25.0f;
 	// The body as a whole: what has legs that are placed one by one gets this from LegGait::climb instead.
 	const colony::climb::Body Hangs = colony::climb::bodyAt(Climb.Share, Rising.floats);
 	Yaw = static_cast<float>(Way.Rotation().Yaw) + (Rising.floats ? colony::climb::turnAt(Climb.Share) : 0.0f);

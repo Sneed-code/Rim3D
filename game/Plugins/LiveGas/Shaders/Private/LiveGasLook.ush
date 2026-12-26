@@ -375,7 +375,7 @@ float4 LiveMiasma(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float 
 		// Thin parts are torn into wisps; what is thick stays whole.
 		float thin = saturate(1.35 - 1.5 * fog);
 		fog = max(0.0, fog * (0.75 + 0.6 * curl) - thin * 0.42 * (1.0 - smoothstep(0.30, 0.68, curl)));
-		float thick = fog * 4.6;
+		float thick = fog * 3.4;
 		float lit = left * (1.0 - exp(-thick * pace));
 		left -= lit;
 		float deep = max(0.75 * m.y, 0.42 * pow(max(m.y, 0.0001), 0.35));
