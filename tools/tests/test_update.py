@@ -219,6 +219,45 @@ class Fingerprints(unittest.TestCase):
         (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
         self.assertNotEqual(before, update.fingerprint(step, repo))
 
+    def test_raw_named_in_sees_only_the_folders_its_list_names(self):
+        repo, _, _ = self._codex()
+        for d in ("Mine", "Other"):
+            (repo / "assets" / "raw" / "codex" / d).mkdir(parents=True)
+        (repo / "assets" / "raw" / "own").mkdir()
+        (repo / "assets" / "animals.json").write_text('{"file": "assets/raw/codex/Mine/Mine.glb"}', encoding="utf-8")
+        step = {"name": "a", "raw": ["assets/raw/codex", "assets/raw/own"], "rawNamedIn": {"assets/raw/codex": "assets/animals.json"}, "run": []}
+        before = update.fingerprint(step, repo)
+        (repo / "assets" / "raw" / "codex" / "Other" / "a.fbx").write_bytes(b"x")
+        self.assertEqual(before, update.fingerprint(step, repo))
+        (repo / "assets" / "raw" / "codex" / "Mine" / "Mine.glb").write_bytes(b"x")
+        mine = update.fingerprint(step, repo)
+        self.assertNotEqual(before, mine)
+        (repo / "assets" / "raw" / "own" / "sub").mkdir()
+        (repo / "assets" / "raw" / "own" / "sub" / "b.fbx").write_bytes(b"x")  # the step's other folders are listed whole
+        self.assertNotEqual(mine, update.fingerprint(step, repo))
+        (repo / "assets" / "animals.json").unlink()
+        gone = update.fingerprint(step, repo)
+        (repo / "assets" / "raw" / "codex" / "Other" / "c.fbx").write_bytes(b"x")
+        self.assertNotEqual(gone, update.fingerprint(step, repo))  # can't tell what it reads: rerun, never skip
+
+    def test_nobody_lists_a_shared_folder_whole(self):
+        """assets/raw/codex and {codex} hold everybody's models: a step that lists one whole runs again after any other step (or a
+        new pack's files) wrote there. And what a step says it reads must hold every folder its own list names."""
+        import json
+        import re
+        root = Path(__file__).resolve().parents[2]
+        steps = json.loads((root / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+        for step in steps:
+            for folder in ("assets/raw/codex", "{codex}"):
+                if folder not in step.get("raw", []):
+                    continue
+                names = update.raw_named(step, folder, root) or update.raw_subdirs(step, root)
+                self.assertTrue(names, f"{step['name']} lists all of {folder}: say what it reads (rawSubdirsFrom or rawNamedIn)")
+                if folder != "{codex}" and "rawSubdirsFrom" in step:
+                    text = (root / step["rawSubdirsFrom"]["file"]).read_text(encoding="utf-8")
+                    named = {n for n in re.findall(r'assets/raw/codex/([^/"]+)/', text) if not n.startswith("<")}
+                    self.assertEqual(set(), named - names, step["name"])
+
     def test_cache_skip_from_a_list_that_cannot_be_read_keeps_nothing(self):
         repo, _, _ = self._codex()
         step = {"name": "a", "cacheDirs": ["out"], "cacheSkipFrom": ["assets/art.json"]}
