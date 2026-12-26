@@ -17,3 +17,9 @@ Made to fit here:
 - Art steps: `district-art` once, `codex-models` and `codex-art` for the three pieces of quest three.
 - Smokes by hand: `worldmap devtravel railway joinedwalk quests scenes profile load handson`.
 - Look at: `worldmap` (borders, road plates, names), tile 77,28 (a highway), a tile of each district, frame time on Low in Crown Centre and the Stacks, `scenes_held`, `quests_call`.
+
+## Gate (2026-12-26, only what this pack changes)
+- 1, 2: every PC check it touches was played through on the game's rules in the cloud: `quests` (the call comes after 10 steps, with and without a world), `devtravel` (friendly town, enemy town, Thalassa with an open
+  match), `railway` (port and city station), `joinedwalk` (walks out, boards, crosses the line). All eight other districts can be travelled to on the home world. No changed number that a check names.
+- 3, 4, 5, 13: no new clock; `scenes_held` waits for the scene to play. 7: Longnoon's three models are listed; the districts' files too. 8: no new commandlet. 9: uecheck clean, sim compiles as one file. 18: no new smoke.
+- 10, 11, 12, 14, 20 to 26: don't apply.
