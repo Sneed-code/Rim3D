@@ -443,6 +443,23 @@ class PrLineTest(unittest.TestCase):
         self.assertFalse(self.keep(warm, old, put("z.txt", "elsewhere\n", "main")))  # old commit isn't in it
         self.assertFalse(self.keep(warm, old, put("tools/art_steps.json", '{"steps": []}')))
 
+    def test_a_step_that_now_comes_after_another_is_made_again(self):
+        """730, 12-26: the ships' step moved before the two that read its models; in the kept copy all three counted as done."""
+        def steps(*rows):
+            return json.dumps(dict(steps=[dict(name=n, after=a, makes=[n]) for n, a in rows]))
+        put, warm, old = self.repoPair(steps(("base", []), ("solids", ["base"]), ("other", ["base", "ships"]), ("ships", [])))
+        f = warm.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        f.parent.mkdir(parents=True)
+        (warm.w / ".git" / "info" / "exclude").write_text("game/Saved/\n")  # as the repo's .gitignore does
+        done = {n: dict(done="x") for n in ("base", "solids", "other", "ships")}
+        f.write_text(json.dumps(done))
+        same = put("b.txt", "2\n")
+        self.assertTrue(self.keep(warm, old, same))
+        self.assertEqual(json.loads(f.read_text()), done)
+        moved = put("tools/art_steps.json", steps(("ships", []), ("base", []), ("solids", ["base", "ships"]), ("other", ["base", "ships"])))
+        self.assertTrue(self.keep(warm, same, moved))
+        self.assertEqual(sorted(json.loads(f.read_text())), ["base", "ships"])  # "other" named it before, but it came too late
+
     def test_a_fix_that_solved_a_clash_with_main_keeps_its_copy(self):
         """730, 12-26: main and the tested commit had changed the same file, the new commit had main merged in and the clash solved."""
         put, warm, _ = self.repoPair()

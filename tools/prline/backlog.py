@@ -652,6 +652,33 @@ def stepOutputs(warm, rev):
     return {st["name"]: sorted(st.get("makes", [])) for st in steps}
 
 
+def stepsBefore(warm, rev):
+    """{art step: the steps it comes after, of those that stand before it in the list} of a commit."""
+    out, seen = {}, set()
+    for st in json.loads(prtest.gitOut(warm.w, "show", f"{rev}:tools/art_steps.json"))["steps"]:
+        out[st["name"]] = {a for a in st.get("after", []) if a in seen}
+        seen.add(st["name"])
+    return out
+
+
+def redoMovedSteps(warm, before):
+    """In a kept copy an art step that now comes after more steps than before runs again: it was made without what they make. update.py
+    can't know, all of them are done (730, 2026-12-26: solid-shapes ran before the ships it measures)."""
+    f = warm.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+    try:
+        stamps = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    was = stepsBefore(warm, before)
+    names = [n for n, first in stepsBefore(warm, "HEAD").items() if n in stamps and first - was.get(n, set())]
+    if names:
+        for n in names:
+            del stamps[n]
+        f.write_text(json.dumps(stamps, indent=2, sort_keys=True), encoding="utf-8")
+        log(f"art steps that now come after others are made again: {', '.join(names)}")
+    return names
+
+
 def keepCopy(warm, old, sha, branch):
     """A PR tested again after a fix keeps its own copy: only what the fix changed is compiled and only art whose inputs
     changed is remade (PR 727, 2026-12-24: each new copy compiled for 13 min and made the same 32 art steps for 53 min
@@ -669,6 +696,7 @@ def keepCopy(warm, old, sha, branch):
         return no("GitHub not reachable")
     if any(git("merge-base", "--is-ancestor", old, x).returncode != 0 for x in (sha, "HEAD")):
         return no("the branch's history was rewritten, or the copy holds another commit")
+    before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
     # The fix first, main after it: a fix that already solved a clash with main brings the solution along. Main first ran into the
     # solved clash again, and 730's retest of 12-26 made a new copy: 4 to 5 hours instead of about half an hour.
     r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
@@ -683,7 +711,10 @@ def keepCopy(warm, old, sha, branch):
         return no("its files would differ from a new copy's")
     was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
     gone = [n for n, makes in was.items() if now.get(n) != makes]  # a dropped output would stay behind and hide a gap
-    return not gone or no("art steps make other files now: " + ", ".join(gone[:8]))
+    if gone:
+        return no("art steps make other files now: " + ", ".join(gone[:8]))
+    redoMovedSteps(warm, before)
+    return True
 
 
 def smokeFiles(hub, sources):
