@@ -37,8 +37,15 @@ It never passed on main. What failed on the PC (733's first test), and what hold
 None of it has run on the PC yet, so this says what should hold it, not that it does.
 
 **The smoke itself was older than the rule** in one place: it kept judging the spot where a foot stood before a blow while the
-blow stepped. Now, under a blow, each foot must stay put from the moment it is down until it is lifted (its stillest end, as a
-foot rolls over its ball or turns on its heel), with the same 3 cm. No limit was changed.
+blow stepped. Now, under a blow, each foot must stay put from the moment it is down until it is lifted, with the same 3 cm. No
+limit was changed and no phase left out. The foot that is DRAWN is judged (`colony::FootSlide`, `ColonySim/FootSlide.h`, tests in
+`FootPlantTests.cpp`): heel or ball within 1.5 cm of its standing height is on the ground, whatever the foot rule reports, so a
+foot reported as lifted that slides along the ground fails. **Where it is more lenient than before, and why:**
+- A foot in the air is not judged for sliding: a blow's clip steps on purpose. (The jump check still sees it.)
+- The end of the foot that moves least counts: feet roll over the ball and turn on the heel.
+- In a frame over 0.05 s a whole step can pass unseen, so there only a foot reported down is judged. The result counts such
+  frames (`blowFootFramesTooLongToJudge`); many of them mean the run proves little.
+Real steps of 0.24 to 0.9 m by the foot rule measure at most 1.3 cm by it, at 20 to 120 frames a second.
 `PawnAnimInstance.cpp` also had `FootPlant.h` included for the editor only; a packaged game would not have built.
 
 Smoke for this part: `idle`, in one PC run with a run on main at the same frame rate (the pop measure grows with it).

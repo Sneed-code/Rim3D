@@ -7,7 +7,9 @@
 // - a sliding foot while standing: the feet must stay where they were planted through the standing idle, through a
 //   drift from one standing idle to another, and through a small standing turn (the upper body twists over them);
 //   under a whole-body blow the feet step, so there each foot must stay put from the moment it is down until it is
-//   lifted (docs/design/melee-feet.md), the same few cm;
+//   lifted, the same few cm. Down is what is DRAWN: heel or ball at its standing height, whatever the foot rule reports
+//   (colony::FootSlide). More lenient than for a standing pawn in this: a foot in the air is not judged, the end of the
+//   foot that moves least counts (feet roll and turn), and a frame over 0.05 s counts only for a foot reported down;
 // - a standing pawn not on one of the standing idles, or no drift to another idle in 50 s of standing;
 // - planted feet sliding while walking and stopping: a foot on the ground moving faster than it should (the numbers are
 //   reported for tuning as well).
@@ -29,6 +31,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/FootSlide.h"
 #include "ColonySim/Sim.h"
 
 namespace
@@ -104,8 +107,11 @@ namespace
 		FVector Planted[IdleSmokeFeetCount];
 		double MaxStandDrift = 0.0;
 		FString MaxStandDriftAt;
-		FIdleSmokeSample FightLast;  // the last sample under a blow, and how far each foot has slid since it came down
-		double FightSlide[2] = {0.0, 0.0};
+		// Feet under a blow, left and right, and where the feet stood before it (their heights are the ground's).
+		colony::FootSlide FightSlide[2];
+		bool bStoodKnown = false;
+		FVector Stood[IdleSmokeFeetCount];
+		int32 FightFrames = 0;
 		int32 Frames = 0;
 		int32 StandingFrames = 0;
 		int32 OffIdleFrames = 0;  // standing idle, but not one of the standing idles
@@ -267,32 +273,42 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			State->MaxTwist = FMath::Max(State->MaxTwist, FMath::Abs(Now.TwistDegrees));
 		}
 		// Under a blow the feet step where it takes them, so where they stood before counts no more; but a foot that is
-		// down stays down. It may roll over its ball or turn on its heel: its stillest end is what has to stand.
+		// drawn on the ground stays put until it is lifted.
 		if (Now.bFightFeet)
 		{
+			++State->FightFrames;
+			if (!State->bStoodKnown)
+			{
+				Fail(FString::Printf(TEXT("%s: a blow before the pawn ever stood: its feet can't be judged"), *PhaseName()));
+				State->bStoodKnown = true;  // said once
+			}
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
-				const int32 Bit = 1 << Side;
-				if (!State->FightLast.bValid || (Now.FightHeldMask & State->FightLast.FightHeldMask & Bit) == 0)
+				const int32 Heel = Side;
+				const int32 Toes = Side + 2;
+				// From where the foot stood, in cm: world places are too far out for floats.
+				const auto From = [&](int32 Foot)
 				{
-					State->FightSlide[Side] = 0.0;
-					continue;
-				}
-				const int32 Ankle = IdleSmokeFeetFirst + Side;
-				const int32 Toes = Ankle + 2;
-				State->FightSlide[Side] += FMath::Min(FVector::Dist2D(Now.World[Ankle], State->FightLast.World[Ankle]), FVector::Dist2D(Now.World[Toes], State->FightLast.World[Toes]));
-				if (State->FightSlide[Side] > State->MaxStandDrift)
+					const FVector Off = Now.World[IdleSmokeFeetFirst + Foot] - State->Stood[Heel];
+					return colony::LegVec{static_cast<float>(Off.X), static_cast<float>(Off.Y), static_cast<float>(Off.Z)};
+				};
+				colony::FootSlide& Slide = State->FightSlide[Side];
+				Slide.ankleStands = 0.0f;
+				Slide.ballStands = static_cast<float>(State->Stood[Toes].Z - State->Stood[Heel].Z);
+				const double Slid = Slide.step(From(Heel), From(Toes), (Now.FightHeldMask & (1 << Side)) != 0, GetWorld()->GetDeltaSeconds());
+				if (Slid > State->MaxStandDrift)
 				{
-					State->MaxStandDrift = State->FightSlide[Side];
-					State->MaxStandDriftAt = FString::Printf(TEXT("%s, down under a blow, in phase %s at %.2f s"), IdleSmokeBones[Ankle].Name, *PhaseName(), PhaseTime);
+					State->MaxStandDrift = Slid;
+					State->MaxStandDriftAt = FString::Printf(TEXT("%s, on the ground under a blow (reported %s), in phase %s at %.2f s"), IdleSmokeBones[IdleSmokeFeetFirst + Heel].Name,
+						(Now.FightHeldMask & (1 << Side)) != 0 ? TEXT("down") : TEXT("lifted"), *PhaseName(), PhaseTime);
 				}
 			}
-			State->FightLast = Now;
 			State->bPlanted = false;
 			State->PlantedFor = 0.0;
 			return;
 		}
-		State->FightLast.bValid = false;
+		State->FightSlide[0].lift();
+		State->FightSlide[1].lift();
 		if (!Now.bStandingIdle || bPivotLimit)
 		{
 			State->bPlanted = false;
@@ -309,8 +325,10 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			for (int32 i = 0; i < IdleSmokeFeetCount; ++i)
 			{
 				State->Planted[i] = Now.World[IdleSmokeFeetFirst + i];
+				State->Stood[i] = State->Planted[i];
 			}
 			State->bPlanted = true;
+			State->bStoodKnown = true;
 			return;
 		}
 		for (int32 i = 0; i < IdleSmokeFeetCount; ++i)
@@ -357,6 +375,10 @@ void USmokeTestSubsystem::BuildIdlePhases()
 	{
 		PhaseNumbers.Add(TEXT("maxStandFootDriftCm"), State->MaxStandDrift);
 		PhaseNumbers.Add(TEXT("standingFrames"), State->StandingFrames);
+		PhaseNumbers.Add(TEXT("blowFrames"), State->FightFrames);
+		PhaseNumbers.Add(TEXT("blowFootFramesTooLongToJudge"), State->FightSlide[0].unseen + State->FightSlide[1].unseen);
+		State->FightFrames = 0;
+		State->FightSlide[0].unseen = State->FightSlide[1].unseen = 0;
 		PhaseNumbers.Add(TEXT("maxTwistDegrees"), State->MaxTwist);
 		if (State->MaxStandDrift > IdleSmokeStandDrift)
 		{
