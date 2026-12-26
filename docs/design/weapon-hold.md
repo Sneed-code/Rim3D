@@ -74,7 +74,7 @@ body (third person, the first-person arms):
 
 - the hand's frame from its bones (`BladeFrame` a fist round a hilt, `PoleFrame` a shaft from the holding fist through
   the other one (spears: whatever the arms do, the shaft lies along both hands, point ahead of the front hand), `GunFrame` a pistol grip raked back,
-  `ShieldFrame` the left forearm's strap);
+  `ShieldFrame` the left fist and the way the forearm faces);
 - the weapon placed so its `main` point sits in that frame (`WeaponWorld`, sized by gear size, [gear-size.md](gear-size.md));
 - the other hand pulled onto `off` by the MakeHuman body's two-bone IK (`SetOffHand`);
 - the style's clips (`StyleClip`).
@@ -95,10 +95,11 @@ every frame:
 
 - **Back**: rifles, launchers, bows and anything held in two hands (the style's `hands` 2) or longer than 125 cm, slung
   diagonally (28 degrees off upright) with the muzzle (a gun), the point (a pole of 150 cm or more) or the hilt (a blade)
-  over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A slung shield lies under
-  them. The lower end never hangs more than 22 cm below the pelvis.
+  over the right shoulder. A second long weapon crosses it over the left shoulder, further out. A shield on the back lies under
+  them (rare: [shields.md](shields.md), Where it is drawn). The lower end never hangs more than 22 cm below the pelvis.
 - **Hips**: pistols and one-handers. The first on the right hip (a gun muzzle down with its grip to the back, a blade hilt
   up leaning forward so the blade runs down behind the leg), a second (dual wielding) on the left hip the same way.
+- **Not shown** (sneed 2026-12-25): weapons on the back while carrying somebody or being carried; every put-away weapon of winged people.
 - **Off the body**: the chest and hips' frames come from the spine, the upper arms and the thighs. The surface is the
   ragdoll's capsules (`PA_UEFN_Mannequin`) on those bones, grown for a heavy build (5 cm back, 4 cm hips at weight 1), for
   coats and vests (2 to 2.5 cm) and for plate or power armour (7 cm on the torso, 4 cm on the legs); the weapon's thinnest
@@ -109,7 +110,7 @@ every frame:
   own physics asset first (a MakeHuman body's is fitted to its own skin at import, so a slim woman's back is where her skin
   is; the mannequin's capsules are a big man's), the mannequin's only without one (`Weapons.HolsterOwnBody 0` forces it).
   Bare skin adds nothing; a shirt or trousers half a centimetre, then coats and armour as above. A worn back pack
-  (`visual.backProp`: the jump pack) counts like a slung shield: long weapons go over its model's box.
+  (`visual.backProp`: the jump pack) counts like a shield on the back: long weapons go over its model's box.
 - **Hidden** (sneed 2026-12-08): never on the character screen's people (a portrait: their guns are in the bags), and in
   play when Settings > Controls says so: "Hide your own holstered weapons" and "Hide everyone else's holstered weapons",
   both off by default (saved in the user settings, `Rim3D.Keys` `HideOwnHolstered` / `HideOthersHolstered`).

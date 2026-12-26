@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 
+#include "ColonySim/GearShown.h"
 #include "ColonySim/Hold.h"
 
 class USkeletalMeshComponent;
@@ -60,6 +61,17 @@ namespace WeaponHolster
 	 * (the old fixed holsters are used then).
 	 */
 	bool MeasureBody(const USkeletalMeshComponent& Mesh, const FVector& ActorForward, float Weight, float TorsoBulkCm, float HipBulkCm, FBody& Out);
+
+	/** How far the body's skin on one bone reaches along a direction (world cm, a dot product with it): its own physics
+	 *  asset, else the ragdoll's. False without a shape on that bone. */
+	bool ReachOf(const USkeletalMeshComponent& Mesh, const TCHAR* Bone, const FVector& Direction, double& OutReach);
+
+	/** A shield flat on the back (world, scale `Size`): the plate against the body's surface, its straps behind it out of
+	 *  sight, upright along the spine. */
+	FTransform PlaceShield(const FBody& Body, const colony::ShieldFit& Fit, float Size);
+
+	/** How far a shield on the back stands out from the body's surface (cm): a long weapon goes over it. */
+	float ShieldOut(const colony::ShieldFit& Fit, float Size);
 
 	/** Two-handed (rifles, two-handed blades, spears, launchers), a bow, or a one-handed pole over 1.25 m: on the back;
 	 *  every other one-handed weapon on a hip. */

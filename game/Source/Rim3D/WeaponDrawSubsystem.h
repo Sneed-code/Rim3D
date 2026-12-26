@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GearShown.h"
 #include "ColonySim/GunRecoil.h"
 #include "ColonySim/Hold.h"
 #include "ColonySim/Looks.h"
@@ -15,6 +16,7 @@
 
 #include "GunReloads.h"
 #include "HoldDraw.h"
+#include "WeaponHolster.h"
 
 #include "WeaponDrawSubsystem.generated.h"
 
@@ -49,8 +51,8 @@ inline constexpr int32 GWeaponDisplaySlots = 4;
  * - The player's keys in direct mode: the left mouse button swings a melee weapon (or fists) at the pawn in
  *   front or straight ahead, the right mouse button holds the weapon up to block (or, with a shield on the arm,
  *   holds the shield up facing the camera), Q brings up the next carried weapon.
- * - A worn shield (docs/design/shields.md) hangs on the left arm, comes up in front while `shieldUp`, rides on
- *   the back while `shieldSlung`; a hit it takes (ShieldBlocked) throws sparks off it.
+ * - A worn shield (docs/design/shields.md) is held on the left arm, comes up in front while `shieldUp`, isn't
+ *   shown while `shieldSlung` (colony::shieldPlaceFor); a hit it takes (ShieldBlocked) throws sparks off it.
  *
  * Console: Weapons.Draw (0 draws no weapons).
  */
@@ -315,6 +317,9 @@ private:
 		uint64 ShieldKey = 0;
 		float ShieldRaise = 0.0f;
 		float ShieldSlung = 0.0f;
+		/** The frame that put the shield on the arm, and its size: set on the final pose too (OnHandsFinal). */
+		uint64 FinalShieldFrame = 0;
+		float FinalShieldSize = 1.0f;
 		/** What the drawing did with this pawn's weapon last frame (smoke tests, DescribePawn). */
 		struct FNotes
 		{
@@ -472,8 +477,12 @@ private:
 	void OnMeleeHit(const colony::Event& Event);
 	void OnPawnAction(const colony::Event& Event);
 	void OnShieldBlocked(const colony::Event& Event);
-	void UpdateShield(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Height,
-					  const colony::GearSize& Gear);
+	void UpdateShield(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, bool bShow, float Size,
+					  const colony::GearUse& Use, const WeaponHolster::FBody* Body);
+	/** Whether a lineage has wings (colony::lineageHasWings), kept per lineage. */
+	bool HasWings(const colony::DefDatabase& Defs, colony::DefId Lineage);
+	/** OnHandsFinal is called for this pawn once each pose of its mesh is final. */
+	void HookFinalBones(USkeletalMeshComponent* Mesh, colony::Entity Pawn);
 	UStaticMesh* ShieldMesh(colony::DefId Shield, colony::DefId Stuff);
 	bool LoadSolidMaterial();
 	void UpdatePawn(ASimPawnActor& Actor, const colony::ThingView& View);
@@ -489,7 +498,7 @@ private:
 	/** A thrown weapon (the pila): the stock on the back, the hand one hidden once thrown and till the next is taken off
 	 *  the back, turned to the aim through the wind-up and brought from the back to the hand (WeaponDrawPila.cpp). May
 	 *  change World (the hand one's place) and sets bOutHideHand. */
-	void UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow, bool bInHands,
+	void UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow, bool bBackShown, bool bInHands,
 					bool bControlled, float Size, float PilaDelta, FTransform& World, bool& bOutHideHand);
 	/** Sets a displayed weapon up as a thrown one if its def has a `throw` block (MakeDisplayed). */
 	void SetUpPila(ASimPawnActor& Actor, FDisplayed& Shown);
@@ -591,6 +600,7 @@ private:
 		bool bArmour = false;
 	};
 	TMap<uint32, FWornBulk> WornBulks;
+	TMap<uint32, bool> WingedLineages;
 	FWornBulk BulkOf(const colony::DefDatabase& Defs, colony::DefId Worn);
 	void HolsterBulk(const colony::DefDatabase& Defs, const colony::Snapshot& Snapshot, const colony::ThingView& View, float& OutTorso, float& OutHip);
 	int32 BowsMade = 0;

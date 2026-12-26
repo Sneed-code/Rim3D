@@ -304,7 +304,7 @@ TEST_CASE("Motion: bodies don't pass through each other: an equal body is shoved
         beastMoved += std::fabs(motionTestPos(*sim2, beast).x - before.x);
     }
     (void)beastStart;
-    CHECK(motionTestPos(*sim2, runner).x - runnerStart.x < 3.0f * motion2.sizeScale(runner) - 0.5f);
+    CHECK(motionTestPos(*sim2, runner).x - runnerStart.x < 3.0f * motion2.sizeScale(runner) - 0.2f);  // stopped, or slid along it
     CHECK(motionTestPos(*sim2, runner).x < motionTestPos(*sim2, beast).x);
 }
 

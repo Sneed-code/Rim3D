@@ -12,6 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "CrashIntroSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -1307,6 +1308,7 @@ void UHorizonSubsystem::DropLeftBehind(const FVector& Camera)
 
 void UHorizonSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("horizon");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;

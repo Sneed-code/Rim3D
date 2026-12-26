@@ -121,6 +121,9 @@ public:
     // A cell whose fertility is not the ground's: a plant pot or hydroponics basin gives its own. The function
     // takes the cell's index and returns the fertility, or a negative number for none. Not saved.
     void setFertilityOverride(std::function<float(size_t)> override) { fertilityOverride_ = std::move(override); }
+    // Whether a floor is laid on a cell: nothing grows up through one indoors (a plant standing there from before goes with
+    // the hour; ruins under the open sky keep their weeds, and a basin on a floor is a building).
+    void setFloored(std::function<bool(size_t)> floored) { floored_ = std::move(floored); }
 
     // Wild plants come back (docs/design/plants.md "Growing back"): in every hour of growing light, a cell the biome would
     // have a plant in and that has none may sprout one. `allow` says what may come up in a cell (by its index): Nothing,
@@ -284,6 +287,7 @@ private:
     double regrowHours_ = 24.0;    // PlantRules `regrowHours`: how long a bare cell waits for grass, on average
     double shortestLife_ = 0.0;    // hours the shortest-lived wild kind lives
     mutable std::vector<double> sproutWeight_;
+    std::function<bool(size_t)> floored_;
 };
 
 }  // namespace colony

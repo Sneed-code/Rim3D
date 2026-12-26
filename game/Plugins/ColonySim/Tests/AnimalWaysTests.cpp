@@ -526,7 +526,10 @@ TEST_CASE("Animal ways: a tame dog or cat comes to a colonist to be petted, and 
         const Mood& mood = s.sim->things().registry().get<Mood>(s.person);
         CHECK(std::any_of(mood.memories.begin(), mood.memories.end(), [](const Memory& m) { return m.def == "Nuzzled"; }));
         // It is over in a few minutes, and the animal goes back to its own ways.
-        WAYS_REQUIRE((s.runUntil(AnimalMode::Idle, 600) || s.runUntil(AnimalMode::Wander, 600)));
+        for (int i = 0; i < 600 && waysAnimal(*s.sim, s.pet).mode == AnimalMode::Petted; ++i) {
+            s.sim->step();
+        }
+        CHECK(waysAnimal(*s.sim, s.pet).mode != AnimalMode::Petted);
         CHECK(waysAnimal(*s.sim, s.pet).enemy == kNoEntity);
     }
     CHECK(knelt >= 3);

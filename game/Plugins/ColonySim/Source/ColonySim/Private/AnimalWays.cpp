@@ -94,14 +94,7 @@ AnimalLook AnimalSystem::look(Entity animal, bool female) const {
 
 // ---- Walking about -------------------------------------------------------------------------------
 
-float AnimalSystem::walkPace(const Kind& kind, const Animal& a, float distance, float food, float cap) const {
-    const float trot = kind.topSpeed * rules_.wanderSpeed;
-    if (!a.wild || distance > rules_.trotBeyond || food < rules_.starvingBelow * cap) {
-        return trot;
-    }
-    // Big animals take longer steps.
-    return std::min(trot, rules_.strollPace * std::clamp(std::pow(kind.bodySize, 0.2f), 0.75f, 1.3f));
-}
+// walkPace and the herd's places: AnimalBodies.cpp.
 
 bool AnimalSystem::searchNear(Entity e, int radius, const std::function<bool(CellPos)>& want, std::vector<CellPos>& route) const {
     route.clear();
@@ -238,18 +231,6 @@ void AnimalSystem::callHerd(Entity leader, const Animal& a) {
         m.nextThink = std::min(m.nextThink, soon);
         m.until = std::min(m.until, soon);
     }
-}
-
-void AnimalSystem::herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const {
-    const uint64_t h = splitMix64(static_cast<uint64_t>(entt::to_integral(e)) * 0x9E3779B97F4A7C15ULL ^ seed_);
-    const float angle = static_cast<float>(h & 0xFFFFu) / 65536.0f * 6.2831853f;
-    const float far = std::sqrt(static_cast<float>((h >> 16) & 0xFFFFu) / 65536.0f);
-    // Bigger animals and bigger herds stand wider; the young keep to the middle.
-    const float wide = std::clamp(0.6f + 0.02f * static_cast<float>(kind.herdMax) + 0.15f * kind.bodySize, 0.7f, 1.6f);
-    const bool young = kind.adultAgeSeconds > time_.seconds - a.bornAt;
-    const float r = rules_.herdRadius * wide * (young ? 0.45f * far : 0.35f + 0.65f * far);
-    dx = std::cos(angle) * r;
-    dy = std::sin(angle) * r;
 }
 
 // ---- Being petted --------------------------------------------------------------------------------

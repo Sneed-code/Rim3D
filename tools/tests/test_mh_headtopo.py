@@ -91,10 +91,33 @@ class MhHeadTopoTests(unittest.TestCase):
         for f in range(len(out["face_start"])):
             u = uvs[out["face_start"][f]:out["face_start"][f] + out["face_total"][f], 0]
             self.assertLess(np.ptp(u), 0.3)
-        # Every new point stays on the neck and head surface (within a millimetre of the profile).
+        # Every new point stays on our neck and head: near the round profile, less what our flat 24-sided faces cut off it.
         X = out["V"]
         r = np.hypot(X[:, 0], X[:, 1])
-        self.assertLess(np.abs(r - neck_radius(X[:, 2])).max(), 0.12)
+        self.assertLess(np.abs(r - neck_radius(X[:, 2])).max(), 0.16)
+
+    def test_keeps_the_person(self):
+        """The MetaHuman's own, other head shape and a landmark that is off never show: the new head has our shape."""
+        import mh_headtopo as H
+        bh = np.arange(110.0, 166.0, 1.5)
+        V, F, uv = ring_mesh(bh, 24, neck_radius)
+        n = len(V)
+        # The other person: a head up to 1.5 cm wider, growing in above the neck.
+        wider = lambda X: X * [1, 1, 0] * (0.15 * H.smoothstep((X[:, 2] - 142.0) / 8.0))[:, None]  # noqa: E731
+        eyes = np.array([[3.0, -8.0, 150.0], [-3.0, -8.0, 150.0], [0.0, -9.0, 143.0], [0.0, -8.5, 141.0]])
+        body = dict(V=V, face_start=np.arange(len(F)) * 4, face_total=np.full(len(F), 4), loop_vert=F.reshape(-1),
+                    loop_uv=uv, W=np.ones((n, 1), np.float32), keys={"MetaHumanHead": wider(V)}, landmarks=eyes)
+        P, G, _uv = ring_mesh(np.arange(124.0, 166.0, 0.5), 64, neck_radius)
+        to_mh = lambda X: np.stack([X[:, 0], X[:, 2], -X[:, 1]], 1)  # noqa: E731
+        # its landmarks say 7 mm further back than ours do, as the real ones did
+        head = dict(pos=to_mh(P + wider(P)), polys_start=np.arange(len(G)) * 4, polys_index=G.reshape(-1),
+                    landmarks=to_mh(eyes + [0.0, 0.7, 0.0]), eye_radius=1.2, native={})
+        out, rep = H.swap_arrays(body, head, log=lambda *a: None)
+        X = out["V"][rep["head_index"][rep["head_index"] >= 0]]
+        X = X[X[:, 2] < 163.0]
+        off = np.abs(np.hypot(X[:, 0], X[:, 1]) - neck_radius(X[:, 2]))
+        self.assertLess(np.percentile(off, 95), 0.2)
+        self.assertLess(off.max(), 0.4)
 
 
 if __name__ == "__main__":

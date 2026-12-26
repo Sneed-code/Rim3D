@@ -1,4 +1,5 @@
 #include "InventoryPanelSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Components/PointLightComponent.h"
@@ -550,6 +551,7 @@ void UInventoryPanelSubsystem::UpdateCursor(bool bWant)
 
 void UInventoryPanelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("inventory panel");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim() || GInventoryShowUi.GetValueOnGameThread() == 0)
