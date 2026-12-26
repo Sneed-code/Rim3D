@@ -26,6 +26,7 @@ namespace WeaponHolster { struct FDrawPath; }
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class USimPawnSubsystem;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;

@@ -517,7 +517,7 @@ void UWornBeltSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsyste
 	const FVector Ear = Listener ? Listener->GetCameraLocation() : FVector::ZeroVector;
 	for (const colony::ThingView& View : Snapshot.things)
 	{
-		if (View.apparelCount == 0 || (View.category != colony::ThingCategory::Pawn && View.category != colony::ThingCategory::Corpse) || View.hideGear || View.swimwear)
+		if (View.apparelCount == 0 || View.category != colony::ThingCategory::Pawn || View.hideGear || View.swimwear)
 		{
 			continue;
 		}
