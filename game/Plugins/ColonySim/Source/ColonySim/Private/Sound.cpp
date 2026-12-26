@@ -819,6 +819,20 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
+        // A shield belt's bubble (shield-belts.md): the belt's own slots.
+        case EventType::BeltBlocked:
+        case EventType::BeltBroken:
+        case EventType::BeltRaised: {
+            const char* slot = e.type == EventType::BeltBlocked ? "fieldHit" : e.type == EventType::BeltBroken ? "fieldDown" : "fieldUp";
+            const std::string cue = soundSlotOr(soundDef(db, e.def), slot, "");
+            if (cue.empty()) break;
+            if (e.type == EventType::BeltBlocked) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            } else {
+                out.push_back(soundOn(cue, e.thing));
+            }
+            break;
+        }
         case EventType::PawnAction:
             soundPawnAction(db, e, defOf, out);
             soundActionVoice(db, e, genderOf, personOf, out);

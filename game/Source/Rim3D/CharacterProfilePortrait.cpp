@@ -21,6 +21,7 @@
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
+#include "WornBeltSubsystem.h"
 
 #include "ColonySim/Snapshot.h"
 
@@ -199,6 +200,10 @@ void UCharacterProfileSubsystem::UpdatePortrait(USimSubsystem& Bridge, float Del
 	if (bBody && Source->HasApparel() && (!Double.HasApparel() || Double.GetApparelKey() != Source->GetApparelKey()))
 	{
 		Double.ApplyApparel(*Pawns, Source->GetApparel(), Source->GetApparelKey());
+	}
+	if (UWornBeltSubsystem* const Belts = World->GetSubsystem<UWornBeltSubsystem>())
+	{
+		Belts->ShowOn(Double, Belts->DrawnOn(*Source));
 	}
 	Double.SyncGarmentMorphs();
 	Double.UpdateGarmentBends();

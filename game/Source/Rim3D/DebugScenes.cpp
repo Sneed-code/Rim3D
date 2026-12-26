@@ -103,6 +103,8 @@ namespace
 			TEXT("Mining, chopping (a tree falls), hauling and building by hand."), TEXT("-SmokeTest=handson -SmokeTimeout=1800")},
 		{TEXT("district"), TEXT("City district"), TEXT("Watch"),
 			TEXT("The Harbourside square under the highway in Thalassa, at dusk, on Low, Medium, High and Ultra."), TEXT("-SmokeTest=district -SmokeTimeout=1800")},
+		{TEXT("belts"), TEXT("Shield belts"), TEXT("Watch"),
+			TEXT("The three shield belts worn, shot at and broken, and a Centurion's dome."), TEXT("-SmokeTest=belts -SmokeTimeout=1800")},
 		{TEXT("wires"), TEXT("Power poles and wires"), TEXT("Watch"),
 			TEXT("A line over a post, poles and a pylon: in a storm, close up, being strung by a builder, and torn with a live end."), TEXT("-SmokeTest=wires -SmokeTimeout=1800")},
 		{TEXT("sky"), TEXT("Sky and weather"), TEXT("Watch"),

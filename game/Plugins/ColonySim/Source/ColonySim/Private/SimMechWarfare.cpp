@@ -41,10 +41,12 @@ FactionId mechWarFactionOf(const entt::registry& reg, Entity e) {
 }  // namespace
 
 bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
-                      float& t, bool shell) {
+                      float& t, FieldFlyer flyer) {
     entt::registry& reg = things_->registry();
+    const bool shell = flyer == FieldFlyer::Shell;
     const auto domes = reg.view<EnergyShield, Position, Thing>();
-    if (domes.begin() == domes.end()) {
+    const bool belts = !beltWearers_.empty() && (flyer == FieldFlyer::Shot || flyer == FieldFlyer::Burst);
+    if (domes.begin() == domes.end() && !belts) {
         return false;
     }
     // A beam goes through (`projectile.passesDomes`: the searer's and the gazer's).
@@ -113,6 +115,18 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
         bestX = x0 + dx * enter;
         bestY = y0 + dy * enter;
         bestZ = hz;
+    }
+    // A shield belt's bubble before any dome.
+    float beltT = bestT;
+    if (const Entity wearer = belts ? beltAcross(x0, y0, z0, x1, y1, z1, launcher, bestT, beltT) : kNoEntity; wearer != kNoEntity) {
+        const BeltHit hit{wearer, std::max(0.1f, damage), x0 + dx * beltT, y0 + dy * beltT, z0 + dz * beltT, false};
+        if (flyer == FieldFlyer::Burst) {
+            beltEvent(EventType::BeltBlocked, wearer, beltWorn(wearer), hit.x, hit.y, hit.z, 0.0f);
+        } else if (beltStops(hit) == BeltResult::None) {
+            return false;
+        }
+        t = beltT;
+        return true;
     }
     if (best == kNoEntity) {
         return false;

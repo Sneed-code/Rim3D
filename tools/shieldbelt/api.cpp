@@ -1,49 +1,47 @@
-// The game's own belt rule (ColonySim/BeltFit.h) for the test bodies in fit.py: g++ -O2 -shared -fPIC -std=c++20
-#include "ColonySim/BeltFit.h"
+// The game's own belt (ColonySim/BeltWear.h) for the test bodies in fit.py: g++ -O2 -shared -fPIC -std=c++20
+#include "ColonySim/BeltWear.h"
+
+#include <cstring>
 
 using namespace colony::beltfit;
 
 extern "C" {
-// points: n * 3. spots: count * 4 out. Returns the strap's length, 0 if there is none.
-double belt_strap(const double* points, int n, double halfHeight, double gap, int count, double* spots) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(points), reinterpret_cast<const P3*>(points) + n);
-    const Loop loop = fitStrap(p, halfHeight, gap, count);
-    for (size_t i = 0; i < loop.spots.size(); ++i) {
-        reinterpret_cast<Spot*>(spots)[i] = loop.spots[i];
+// at: n * 3, bone: n * 4, share: n * 4, thigh: n.
+void* belt_wear(const double* at, const int* bone, const float* share, const float* thigh, int n, int size, double scale) {
+    std::vector<BodyPoint> p(static_cast<size_t>(n));
+    for (size_t i = 0; i < p.size(); ++i) {
+        p[i].at = P3{at[i * 3], at[i * 3 + 1], at[i * 3 + 2]};
+        std::memcpy(p[i].bone.data(), bone + i * 4, 4 * sizeof(int));
+        std::memcpy(p[i].share.data(), share + i * 4, 4 * sizeof(float));
+        p[i].thigh = thigh[i];
     }
-    return loop.valid() ? loop.length : 0.0;
+    return new Worn(wear(p, size, scale));
 }
-// seat: at, out, left, up.
-void belt_box(const double* points, int n, const double* spots, int count, double length, double s, double width, double height, double gap, double strapHalf, double* seat) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(points), reinterpret_cast<const P3*>(points) + n);
-    Loop loop;
-    loop.length = length;
-    loop.spots.assign(reinterpret_cast<const Spot*>(spots), reinterpret_cast<const Spot*>(spots) + count);
-    *reinterpret_cast<Seat*>(seat) = fitBox(p, loop, s, width, height, gap, strapHalf);
+// counts: bones, live points, legs' points, units.
+double belt_facts(const void* worn, int* counts, int* bones) {
+    const Worn& w = *static_cast<const Worn*>(worn);
+    counts[0] = static_cast<int>(w.bones.size());
+    counts[1] = static_cast<int>(w.live.size());
+    counts[2] = static_cast<int>(w.legs.size());
+    counts[3] = static_cast<int>(w.units.size());
+    std::copy(w.bones.begin(), w.bones.end(), bones);
+    return w.valid() ? w.length : 0.0;
 }
-double belt_lift(const double* tail, int n, double halfHeight, double most) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(tail), reinterpret_cast<const P3*>(tail) + n);
-    return liftOver(p, halfHeight, most);
+// moves: one 3 x 4 a bone. spots: 72 * (at, out, up). units: each at, out, left, up. cables: 3 * 13 points.
+void belt_pose(const void* worn, const double* moves, int giving, double* spots, double* units, double* cables) {
+    const Worn& w = *static_cast<const Worn*>(worn);
+    std::vector<Move3> m(w.bones.size());
+    for (size_t i = 0; i < m.size(); ++i) {
+        std::copy_n(moves + i * 12, 12, m[i].m);
+    }
+    Posed out;
+    pose(w, m, giving != 0, out);
+    std::memcpy(spots, out.spots.data(), out.spots.size() * sizeof(Frame3));
+    std::memcpy(units, out.units.data(), out.units.size() * sizeof(Seat));
+    for (const std::vector<P3>& line : cableLines(w, out)) {
+        std::memcpy(cables, line.data(), line.size() * sizeof(P3));
+        cables += line.size() * 3;
+    }
 }
-double belt_give_box(const double* points, int n, const double* seat, double width, double height, double depth, double gap, double most) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(points), reinterpret_cast<const P3*>(points) + n);
-    return giveBox(p, *reinterpret_cast<const Seat*>(seat), width, height, depth, gap, most);
-}
-double belt_lift_box(const double* thighs, int n, const double* seat, double width, double height, double depth, double gap, double most) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(thighs), reinterpret_cast<const P3*>(thighs) + n);
-    return liftBox(p, *reinterpret_cast<const Seat*>(seat), width, height, depth, gap, most);
-}
-void belt_give_strap(const double* points, const int* spotOf, int n, const double* spots, int count, double high, double gap, double most, double* out) {
-    const std::vector<P3> p(reinterpret_cast<const P3*>(points), reinterpret_cast<const P3*>(points) + n);
-    const std::vector<int> of(spotOf, spotOf + n);
-    const std::vector<Frame3> f(reinterpret_cast<const Frame3*>(spots), reinterpret_cast<const Frame3*>(spots) + count);
-    std::vector<double> give;
-    giveStrap(p, of, f, high, gap, most, give);
-    std::copy(give.begin(), give.end(), out);
-}
-int belt_sample(const double* points, int n, double halfHeight, double cell, int* out) {
-    const std::vector<int> keep = looseSample(std::vector<P3>(reinterpret_cast<const P3*>(points), reinterpret_cast<const P3*>(points) + n), halfHeight, cell);
-    std::copy(keep.begin(), keep.end(), out);
-    return static_cast<int>(keep.size());
-}
+void belt_free(void* worn) { delete static_cast<Worn*>(worn); }
 }

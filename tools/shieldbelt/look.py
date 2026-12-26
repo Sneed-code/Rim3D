@@ -14,7 +14,6 @@ A = sys.argv[sys.argv.index("--") + 1:]
 MODELS, SCANS, OUT = A[:3]
 W, H, SAMPLES = map(int, A[3:6])
 CZ, DIST, LENS, YAW, SPREAD = map(float, A[6:11])
-FIELD = os.environ.get("FIELD")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 col = sc.collection
@@ -87,35 +86,6 @@ skin_m = mat("skin", (0.46, 0.27, 0.19), 0.5, sss=0.15)
 cab = mat("cable", (0.02, 0.02, 0.021), 0.6)
 
 
-def shell(z, T, eye, m):
-    """The field's shell round the body (as WornBelt.cpp sizes it), coloured by the game's own shader."""
-    import ctypes, re, subprocess, tempfile
-    here = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(here, "..", "..", "game", "Source", "Rim3DEditor", "BeltFieldShader.hlsl"); tmp = tempfile.mkdtemp()
-    code = re.sub(r"//.*", "", open(src).read()); code = re.sub(r"(?<![\w.])(\d+\.\d+)(?!\w)", r"\1f", code).replace("float(x), float(y), float(z)", "float(x), float(y), float(z)")
-    open(os.path.join(tmp, "field_shader.inc"), "w").write(code)
-    subprocess.run(["g++", "-O2", "-shared", "-fPIC", "-std=c++20", "-I", tmp, os.path.join(here, "field.cpp"), "-o", os.path.join(tmp, "f.so")], check=True)
-    f = ctypes.CDLL(os.path.join(tmp, "f.so")).belt_field
-    tall = z["p"][:13380, 2].max(); mid = z["spots"].mean(0); wide = np.abs(z["spots"] - mid)[:, :2].max(0)
-    R = np.array([max(0.50, wide[0] + 0.30), max(0.46, wide[1] + 0.30)]) * (0.85 + 0.15 * float(z["k"])); half = tall / 2 + 0.10
-    n, k = 900, 700
-    a = np.arange(n) / n * 2 * np.pi; b = np.linspace(-np.pi / 2, np.pi / 2, k)
-    A_, B_ = np.meshgrid(a, b); e = 0.72  # a rounded column rather than an egg
-    cb, sb = np.cos(B_) ** e, np.sign(np.sin(B_)) * np.abs(np.sin(B_)) ** e
-    v = np.stack([R[0] * cb * np.cos(A_), R[1] * cb * np.sin(A_), half * sb], -1).reshape(-1, 3); q = np.stack([v[:, 0] / R[0] ** 2, v[:, 1] / R[1] ** 2, np.sign(v[:, 2]) * (np.abs(v[:, 2]) / half) ** 2 / half], -1); q /= np.linalg.norm(q, axis=1, keepdims=True)
-    c = np.array([mid[0], mid[1], half - 0.08]); J = __import__("json").loads(FIELD)
-    eye = np.array(T.inverted() @ Vector(eye)) - c; w = eye - v; w /= np.linalg.norm(w, axis=1, keepdims=True)
-    hits = []
-    for h in (J.get("hits", []) + [[0, 0, 9], [0, 0, 9]])[:2]:  # [turn from the front, height, age]
-        t = np.radians(h[0] - 90); zz = h[1] - c[2]; cc = (1 - min(1, abs(zz) / half) ** (2 / e)) ** (e / 2); hits += [R[0] * cc * np.cos(t), R[1] * cc * np.sin(t), zz, h[2]]
-    P_ = ctypes.POINTER(ctypes.c_float); F = lambda x: np.ascontiguousarray(x, np.float32); X = [F(v), F(q), F(w)]; out = np.zeros((len(v), 3), np.float32); H_, L_ = F(hits), F([J.get("up", 9), J.get("broke", 9), J.get("fill", 1), 3.7])
-    g = lambda x: x.ctypes.data_as(P_)
-    f(g(X[0]), g(X[1]), g(X[2]), len(v), ctypes.c_float(1.3), g(H_), g(L_), ctypes.c_float(mid[2] - c[2]), ctypes.c_float(J.get("gain", 1)), g(out))
-    i_, j_ = np.meshgrid(np.arange(n), np.arange(k - 1)); i_, j_ = i_.ravel(), j_.ravel()
-    me = bpy.data.meshes.new("shell"); me.from_pydata((v + c).tolist(), [], np.stack([j_ * n + i_, j_ * n + (i_ + 1) % n, (j_ + 1) * n + (i_ + 1) % n, (j_ + 1) * n + i_], -1).tolist()); me.materials.append(m)
-    l = me.attributes.new("glow", "FLOAT_COLOR", "POINT"); l.data.foreach_set("color", np.c_[out, np.ones(len(out))].astype(np.float32).ravel())
-    o = bpy.data.objects.new("shell", me); col.objects.link(o); o.matrix_world = T; o.visible_shadow = False
-
-
 files = A[11:]
 for i, fn in enumerate(files):
     z = np.load(fn, allow_pickle=False)
@@ -134,10 +104,6 @@ for i, fn in enumerate(files):
         at, out, left, up = [Vector(map(float, r)) for r in q]
         R = Matrix((left, -out, up)).transposed().to_4x4()
         o.matrix_world = T @ Matrix.Translation(at) @ R @ Matrix.Scale(k, 4)
-    if FIELD:
-        m = bpy.data.materials.new("glow"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); o = nt.nodes.new("ShaderNodeOutputMaterial"); add = nt.nodes.new("ShaderNodeAddShader"); tr = nt.nodes.new("ShaderNodeBsdfTransparent"); em = nt.nodes.new("ShaderNodeEmission"); at = nt.nodes.new("ShaderNodeAttribute"); at.attribute_name = "glow"
-        nt.links.new(at.outputs[0], em.inputs[0]); nt.links.new(tr.outputs[0], add.inputs[0]); nt.links.new(em.outputs[0], add.inputs[1]); nt.links.new(add.outputs[0], o.inputs[0])
-        shell(z, T, (0, -DIST, CZ + float(os.environ.get("RISE", "0"))), m)
 bpy.ops.mesh.primitive_plane_add(size=60); bpy.context.object.data.materials.append(mat("ground", (.26, .25, .235), .92))
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.50, .58, .70, 1); bg.inputs[1].default_value = .75
 s = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); col.objects.link(s); s.data.energy = 3.4; s.data.angle = .03; s.data.color = (1, .95, .87); s.rotation_euler = (math.radians(48), 0, math.radians(-38))
@@ -146,3 +112,12 @@ cam.location = (0, -DIST, CZ + float(os.environ.get("RISE", "0"))); cam.rotation
 sc.render.engine = "CYCLES"; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = W, H
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
+if os.environ.get("SCENE"):  # for tools/fieldbubble/film.py: the picture, how deep it is, and the camera
+    from PIL import Image
+    dg = bpy.context.evaluated_depsgraph_get(); turn = np.array(cam.matrix_world.to_3x3()); lens = 18.0 / LENS; depth = np.full((H, W), 1e9, np.float32); eye = cam.location.copy()
+    for y in range(0, H, 2):
+        for x in range(0, W, 2):
+            d = Vector(turn @ np.array([((x + 1) / W * 2 - 1) * lens, (1 - (y + 1) / H * 2) * H / W * lens, -1.0])).normalized(); ok, at, *_ = sc.ray_cast(dg, eye, d)
+            if ok:
+                depth[y:y + 2, x:x + 2] = (at - eye).length
+    np.savez(os.environ["SCENE"], picture=np.array(Image.open(OUT).convert("RGB")), depth=depth, eye=np.array(eye), turn=turn, lens=lens)

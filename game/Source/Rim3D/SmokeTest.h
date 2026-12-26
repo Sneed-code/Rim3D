@@ -197,6 +197,7 @@ private:
 	void BuildWaterPhases();        // SmokeTestWater.cpp
 	void BuildFloodPhases();        // SmokeTestFlood.cpp (moving water: a pool, a burst tank, a river let in)
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildBeltsPhases();        // SmokeTestBelts.cpp (shield belts and force field bubbles, docs/design/field-bubble.md)
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp
 	void BuildPoolPhases();         // SmokeTestPool.cpp

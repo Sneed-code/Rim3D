@@ -5,6 +5,8 @@
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "EntryFxSubsystem.h"
+#include "FieldBubbleShared.h"
+#include "FieldBubbleSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -320,7 +322,7 @@ void USkyFallSubsystem::DrawClusters(USimSubsystem& Bridge, const colony::Snapsh
 	UBlastFxSubsystem* Fx = World ? World->GetSubsystem<UBlastFxSubsystem>() : nullptr;
 	const APlayerCameraManager* Camera = World ? UGameplayStatics::GetPlayerCameraManager(World, 0) : nullptr;
 	const std::shared_ptr<const colony::DefDatabase> Defs = Bridge.GetDefs();
-	if (Now.clusters.empty() || !Fx || !Camera || !Defs || DeltaTime <= 0.0f || Bridge.GetSpeed() <= 0)
+	if (Now.clusters.empty() || !Fx || !Camera || !Defs)
 	{
 		if (Now.clusters.empty())
 		{
@@ -329,6 +331,7 @@ void USkyFallSubsystem::DrawClusters(USimSubsystem& Bridge, const colony::Snapsh
 		return;
 	}
 	const FVector Eye = Camera->GetCameraLocation();
+	const bool bRuns = DeltaTime > 0.0f && Bridge.GetSpeed() > 0;
 	for (const colony::ThingView& View : Now.things)
 	{
 		if (!View.clusterPart || View.category != colony::ThingCategory::Building)
@@ -340,12 +343,16 @@ void USkyFallSubsystem::DrawClusters(USimSubsystem& Bridge, const colony::Snapsh
 		{
 			continue;
 		}
-		FGlow& Glow = Glows.FindOrAdd(static_cast<uint32>(View.id));
-		if (View.domeUp && View.domeRadius > 0.0f)
+		if (UFieldBubbleSubsystem* Bubbles = GetWorld()->GetSubsystem<UFieldBubbleSubsystem>(); Bubbles && View.domeRadius > 0.0f)
 		{
-			Fx->AddFieldBubble(Base + FVector(0.0, 0.0, 100.0), View.domeRadius * 100.0f, DeltaTime, Glow.DomeDebt);
-			++DomesDrawn;
+			Bubbles->Hold(View.id, Base, View.domeRadius, View.domeUp, View.domeFill, FieldBubbleShared::Blue);
+			DomesDrawn += View.domeUp ? 1 : 0;
 		}
+		if (!bRuns)
+		{
+			continue;  // the game is paused
+		}
+		FGlow& Glow = Glows.FindOrAdd(static_cast<uint32>(View.id));
 		const colony::Def& Def = Defs->get(View.def);
 		if (!Def.has("warCluster.fx") || (!View.clusterWorking && !Def.flag("warCluster.fx.always")))
 		{

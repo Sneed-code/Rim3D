@@ -4,6 +4,8 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sim.h"
@@ -114,15 +116,86 @@ BeltResult Sim::beltStops(const BeltHit& hit) {
     BeltCharge& charge = reg.get<BeltCharge>(belt);
     const float holds = std::max(0.1f, belts().holds(reg.get<Thing>(belt).def, combat_->apparelStats().qualityOf(reg, belt)));
     const float left = charge.fill * holds;
+    // It is stopped on the bubble, wherever on the body it was going.
+    const BeltBubble ball = beltBubble(hit.pawn);
+    float at[3] = {hit.x - ball.x, hit.y - ball.y, hit.z - ball.z};
+    const float away = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+    const float out = away > 1e-3f ? ball.radius / away : 0.0f;
+    at[0] = ball.x + at[0] * out;
+    at[1] = ball.y + at[1] * out;
+    at[2] = ball.z + at[2] * out;
     if (!hit.shock && hit.damage < left) {
         charge.fill = (left - hit.damage) / holds;
-        beltEvent(EventType::BeltBlocked, hit.pawn, belt, hit.x, hit.y, hit.z, hit.damage);
+        beltEvent(EventType::BeltBlocked, hit.pawn, belt, at[0], at[1], at[2], hit.damage);
         events_.back().count = static_cast<int>(std::lround(charge.fill * 100.0f));
         return BeltResult::Stopped;
     }
-    beltEvent(EventType::BeltBlocked, hit.pawn, belt, hit.x, hit.y, hit.z, left);
-    breakBelt(hit.pawn, hit.x, hit.y, hit.z);
+    beltEvent(EventType::BeltBlocked, hit.pawn, belt, at[0], at[1], at[2], left);
+    breakBelt(hit.pawn, at[0], at[1], at[2]);
     return BeltResult::Broke;
+}
+
+BeltBubble Sim::beltBubble(Entity pawn) const {
+    BeltBubble ball;
+    const entt::registry& reg = things_->registry();
+    const Entity belt = beltWorn(pawn);
+    const Position* at = belt != kNoEntity ? reg.try_get<Position>(pawn) : nullptr;
+    if (at == nullptr) {
+        return ball;
+    }
+    // Head and feet with a hand's breadth to spare, more round wings.
+    constexpr float kSpare = 0.18f;
+    constexpr float kWings = 0.20f;
+    const float tall = combat_->standsTall(pawn);
+    const bool wings = flight_ != nullptr && flight_->canFly(pawn);
+    ball.radius = std::max(0.75f, 0.5f * tall + kSpare + (wings ? kWings : 0.0f)) * belts().stats(reg.get<Thing>(belt).def).size;
+    ball.x = at->x;
+    ball.y = at->y;
+    ball.z = map_.heightAt(at->x, at->y, Map::footLevel(at->level)) + combat_->carriedHigh(pawn) + 0.5f * tall + 0.02f;
+    return ball;
+}
+
+Entity Sim::beltAcross(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const {
+    const entt::registry& reg = things_->registry();
+    const float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const float a = dx * dx + dy * dy + dz * dz;
+    Entity best = kNoEntity;
+    if (a <= 1e-8f) {
+        return best;
+    }
+    const bool sided = by != kNoEntity && reg.valid(by);
+    const FactionId side = sided ? fighters_->factionOf(by) : kPlayerFaction;
+    float bestT = maxT;
+    for (const Entity pawn : beltWearers_) {
+        const Position* at = reg.valid(pawn) ? reg.try_get<Position>(pawn) : nullptr;
+        if (at == nullptr || pawn == by) {
+            continue;
+        }
+        // Far from the line: nothing more to work out (no bubble is wider than 2.5 m).
+        const float along = std::clamp(((at->x - x0) * dx + (at->y - y0) * dy) / std::max(1e-8f, dx * dx + dy * dy), 0.0f, 1.0f);
+        const float sx = x0 + dx * along - at->x, sy = y0 + dy * along - at->y;
+        if (sx * sx + sy * sy > 6.25f || !beltUp(pawn)) {
+            continue;
+        }
+        if (sided && fighters_->factionOf(pawn) == side) {
+            continue;
+        }
+        const BeltBubble ball = beltBubble(pawn);
+        const float ox = x0 - ball.x, oy = y0 - ball.y, oz = z0 - ball.z;
+        const float c = ox * ox + oy * oy + oz * oz - ball.radius * ball.radius;
+        const float b = 2.0f * (ox * dx + oy * dy + oz * dz);
+        const float disc = b * b - 4.0f * a * c;
+        if (c <= 0.0f || disc < 0.0f) {
+            continue;  // from inside, or past it
+        }
+        const float enter = (-b - std::sqrt(disc)) / (2.0f * a);
+        if (enter >= 0.0f && enter < bestT) {
+            best = pawn;
+            bestT = enter;
+        }
+    }
+    t = bestT;
+    return best;
 }
 
 bool Sim::breakBelt(Entity pawn, float x, float y, float z) {
@@ -144,16 +217,20 @@ bool Sim::breakBelt(Entity pawn, float x, float y, float z) {
     return true;
 }
 
-void Sim::shieldBeltStep() {
-    entt::registry& reg = things_->registry();
-    beltScratch_.clear();
-    for (const auto [pawn, gear] : reg.view<const Gear>().each()) {
+void Sim::gatherBelts() {
+    beltWearers_.clear();
+    for (const auto [pawn, gear] : things_->registry().view<const Gear>().each()) {
         if (!gear.apparel.empty() && beltWorn(pawn) != kNoEntity) {
-            beltScratch_.push_back(pawn);
+            beltWearers_.push_back(pawn);
         }
     }
-    std::sort(beltScratch_.begin(), beltScratch_.end());
-    for (const Entity pawn : beltScratch_) {
+    std::sort(beltWearers_.begin(), beltWearers_.end());
+}
+
+void Sim::shieldBeltStep() {
+    entt::registry& reg = things_->registry();
+    gatherBelts();
+    for (const Entity pawn : beltWearers_) {
         const Entity belt = beltWorn(pawn);
         const BeltStats& stats = belts().stats(reg.get<Thing>(belt).def);
         BeltCharge& charge = reg.get_or_emplace<BeltCharge>(belt);
@@ -184,6 +261,10 @@ void Sim::shieldBeltView(Entity pawn, ThingView& view) const {
     const BeltStats& stats = belts().stats(def);
     const BeltCharge* charge = reg.try_get<BeltCharge>(belt);
     view.belt = def;
+    const BeltBubble ball = beltBubble(pawn);
+    const Position& at = reg.get<Position>(pawn);
+    view.beltRadius = ball.radius;
+    view.beltMiddle = ball.z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - combat_->carriedHigh(pawn);
     view.beltSize = stats.size;
     view.beltFill = charge != nullptr ? charge->fill : 1.0f;
     view.beltHolds = belts().holds(def, combat_->apparelStats().qualityOf(reg, belt));

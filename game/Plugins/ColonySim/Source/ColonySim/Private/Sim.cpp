@@ -1989,11 +1989,16 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     combat_->setBeltTest([this](const BeltHit& hit) { return beltStops(hit); });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
-                                  float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+                                  float damage, bool bursts, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t, bursts ? FieldFlyer::Burst : FieldFlyer::Shot);
+    });
+    combat_->setBubbleTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) {
+        return beltAcross(x0, y0, z0, x1, y1, z1, by, maxT, t);
+    });
     artillery_->setSkyShield([this](const std::array<float, 3>& a, const std::array<float, 3>& b, Entity launcher, DefId shell, float& t) {
         const bool emp = defs_->get(shell).flag("explosion.emp");
         const size_t before = events_.size();
-        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, true)) {
+        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, FieldFlyer::Shell)) {
             return false;
         }
         if (emp && before < events_.size()) {

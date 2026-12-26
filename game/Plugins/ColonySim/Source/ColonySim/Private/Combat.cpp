@@ -1083,6 +1083,12 @@ float CombatSystem::liftOf(Entity pawn) const {
     return rideLift(things_.registry(), pawn) + (aloft_ ? aloft_(pawn) : 0.0f);
 }
 
+float CombatSystem::standsTall(Entity pawn) const {
+    const Thing* thing = things_.registry().try_get<Thing>(pawn);
+    const CombatModel::Kind* kind = thing != nullptr ? model_->kind(thing->def) : nullptr;
+    return kind != nullptr ? kind->poses[static_cast<int>(Stance::Standing)].top * hitboxScale(pawn) : 1.8f;
+}
+
 bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Posture>(pawn)) {
@@ -3715,12 +3721,12 @@ void CombatSystem::step(Rng& rng) {
             overEdge_(over);
             continue;
         }
-        // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
+        // An energy dome or a shield belt's bubble in the way (MechWarfare.h, ShieldBelt.h): the shot stops on it (a rocket bursts there).
         if (shieldTest_) {
             const float maxT = hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t;
             const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
             float shieldT = 1.0f;
-            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, shieldT)) {
+            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, flying.blastRadius > 0.0f, shieldT)) {
                 TraceHit dome;
                 dome.kind = ProjectileHitKind::Gone;
                 dome.t = shieldT;
@@ -4074,13 +4080,13 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         if (amount < 1.0f) {
             continue;
         }
-        // A shield belt (ShieldBelt.h) takes a blast's shock and splinters, all of it at once; fire, cold and gas go
+        // A shield belt (ShieldBelt.h) takes a blast's shock and splinters, all of it at once; what is at least half fire or cold, and gas, go
         // through. One that breaks under it leaves its wearer whole but no longer on its feet.
         BeltResult belt = BeltResult::None;
         if (!corpse && ex.damageType.valid() && ex.damageType.value < model_->blastMix.size()) {
             const DamageMix& mix = model_->blastMix[ex.damageType.value];
             const bool shock = mix.sub == DamageSub::Electric && mix.share[2] > 0.0f;
-            if (shock || mix.share[2] <= 0.5f * mix.total()) {
+            if (shock || mix.share[2] < 0.5f * mix.total()) {
                 belt = beltStops(BeltHit{pawn, amount, bx, by, bz, shock});
                 if (belt == BeltResult::Stopped) {
                     continue;

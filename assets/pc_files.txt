@@ -3577,3 +3577,12 @@
 4672442	{codex}/TN_Textures/T_TN_Zinc_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 5563686	{codex}/TN_Textures/T_TN_Zinc_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 -	assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb	ud3xgp (raw model, downloaded on the PC)
+12709536	{codex}/Apparel_ShieldBeltHeavy/Apparel_ShieldBeltHeavy.glb	pw44lf/shield-belts.tar.gz
+3011024	{codex}/ShieldBeltPod/ShieldBeltPod.glb	pw44lf/shield-belts.tar.gz
+1361235	{codex}/ShieldBeltWeb/T_ShieldBeltWeb_BaseColor.png	pw44lf/shield-belts.tar.gz
+1924563	{codex}/ShieldBeltWeb/T_ShieldBeltWeb_ORM.png	pw44lf/shield-belts.tar.gz
+3580333	{codex}/ShieldBeltWeb/T_ShieldBeltWeb_Normal.png	pw44lf/shield-belts.tar.gz
+8356284	{codex}/Apparel_ShieldBeltLight/Apparel_ShieldBeltLight.glb	pw44lf/shield-belts.tar.gz
+11121908	{codex}/ShieldBeltGen/ShieldBeltGen.glb	pw44lf/shield-belts.tar.gz
+11437680	{codex}/ShieldBeltGenHeavy/ShieldBeltGenHeavy.glb	pw44lf/shield-belts.tar.gz
+10652268	{codex}/ShieldBeltGenLight/ShieldBeltGenLight.glb	pw44lf/shield-belts.tar.gz

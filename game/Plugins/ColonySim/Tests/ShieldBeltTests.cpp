@@ -5,6 +5,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Flung.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/ItemInfo.h"
 #include "ColonySim/Raids.h"
@@ -17,6 +18,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -101,6 +103,12 @@ TEST_CASE("Shield belts: RimWorld's charge for the ordinary one, sizes and quali
         CHECK(belts.stats(id).rechargeSteps == 5 * 60 * 30);  // five real minutes at 1x
     }
     CHECK_FALSE(belts.isBelt(sim->defs().idOf("Things", "Apparel_SmokepopPack")));
+    // Each has a sound for a hit, for breaking and for coming back.
+    for (const DefId id : {ordinary, light, heavy}) {
+        for (const char* const slot : {"fieldHit", "fieldDown", "fieldUp"}) {
+            CHECK(sim->defs().find("SoundCues", sim->defs().get(id).text((std::string("visual.sound.") + slot).c_str())) != nullptr);
+        }
+    }
 }
 
 TEST_CASE("Shield belts: the field is up with a blade or bare hands, never with a gun in hand") {
@@ -201,6 +209,93 @@ TEST_CASE("Shield belts: bullets, a rocket's blast and flung things stop; blows,
     CHECK_FALSE(sim->beltUp(pawn));
 }
 
+TEST_CASE("Shield belts: the field is a ball round the whole person, and an enemy's shots stop on it") {
+    auto sim = beltSim();
+    entt::registry& reg = sim->things().registry();
+    const Entity pawn = beltPawn(*sim, 20, 20, "Apparel_ShieldBeltHeavy", "Melee_Longsword", 6);
+    const Entity foe = beltPawn(*sim, 30, 20, nullptr, "Gun_AssaultRifle");
+    const Entity friendly = beltPawn(*sim, 30, 24, nullptr, "Gun_AssaultRifle");
+    reg.emplace_or_replace<Faction>(foe, Faction{3});
+    for (const Entity e : {pawn, foe, friendly}) {
+        reg.emplace_or_replace<Stunned>(e, Stunned{100000});
+    }
+    beltRun(*sim, 40);
+    const Position at = reg.get<Position>(pawn);
+    const float ground = sim->map().heightAt(at.x, at.y);
+    const BeltBubble ball = sim->beltBubble(pawn);
+    CHECK(ball.x == at.x);
+    CHECK(ball.z - ground > 0.6f);
+    CHECK(ball.z + ball.radius > ground + sim->combat().standsTall(pawn) + 0.05f);  // the head is in it
+    CHECK(ball.z - ball.radius < ground);                                           // and the feet
+    CHECK(ball.radius < 1.6f);
+    // Across the middle: in at the surface. From inside, past it, and from a friend: not.
+    float t = 0.0f;
+    CHECK(sim->beltAcross(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, foe, 1.0f, t) == pawn);
+    CHECK(5.0f * (1.0f - t) == doctest::Approx(ball.radius).epsilon(0.01));
+    CHECK(sim->beltAcross(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, foe, 0.3f, t) == kNoEntity);
+    CHECK(sim->beltAcross(ball.x + 0.5f, ball.y, ball.z, ball.x + 5.0f, ball.y, ball.z, foe, 1.0f, t) == kNoEntity);
+    CHECK(sim->beltAcross(ball.x + 5.0f, ball.y + ball.radius + 0.05f, ball.z, ball.x - 5.0f, ball.y + ball.radius + 0.05f, ball.z, foe, 1.0f, t) == kNoEntity);
+    CHECK(sim->beltAcross(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, friendly, 1.0f, t) == kNoEntity);
+    CHECK(sim->beltAcross(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, pawn, 1.0f, t) == kNoEntity);
+    // Real shots: one at the chest and one that would only go past the shoulder, both stopped on the surface.
+    Rng rng(3);
+    for (const float aside : {0.0f, 0.75f}) {
+        const float before = beltCharge(*sim, pawn).fill;
+        CHECK(sim->combat().fire(foe, ball.x, ball.y + aside, ball.z, 0.0f, rng) != kNoEntity);
+        int stopped = 0;
+        for (int i = 0; i < 20; ++i) {
+            sim->step();
+            for (const Event& e : sim->events()) {
+                if (e.type == EventType::BeltBlocked && e.thing == pawn) {
+                    ++stopped;
+                    const float dx = e.x - ball.x, dy = e.y - ball.y, dz = e.z - ball.z;
+                    CHECK(std::sqrt(dx * dx + dy * dy + dz * dz) == doctest::Approx(ball.radius).epsilon(0.02));
+                    CHECK(dx > 0.5f);
+                }
+            }
+        }
+        CHECK(stopped == 1);
+        CHECK(beltCharge(*sim, pawn).fill < before);
+    }
+    CHECK(beltInjuries(*sim, pawn) == 0);
+    // Cold air and shells from the sky go by; a rocket's body stops there and costs nothing, its blast will.
+    const float charge = beltCharge(*sim, pawn).fill;
+    CHECK_FALSE(sim->shieldStops(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, foe, 1.0f, 0.0f, t, FieldFlyer::Parcel));
+    CHECK_FALSE(sim->shieldStops(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, foe, 1.0f, 0.0f, t, FieldFlyer::Shell));
+    CHECK(sim->shieldStops(ball.x + 5.0f, ball.y, ball.z, ball.x, ball.y, ball.z, foe, 1.0f, 50.0f, t, FieldFlyer::Burst));
+    CHECK(beltCharge(*sim, pawn).fill == charge);
+}
+
+TEST_CASE("Shield belts: something heavy hurled by an enemy drops at the field") {
+    auto sim = beltSim();
+    entt::registry& reg = sim->things().registry();
+    const Entity pawn = beltPawn(*sim, 20, 20, "Apparel_ShieldBeltHeavy", "Melee_Longsword", 6);
+    const Entity foe = beltPawn(*sim, 30, 20, nullptr, nullptr);
+    reg.emplace_or_replace<Faction>(foe, Faction{3});
+    reg.emplace_or_replace<Stunned>(pawn, Stunned{100000});
+    reg.emplace_or_replace<Stunned>(foe, Stunned{100000});
+    beltRun(*sim, 40);
+    const BeltBubble ball = sim->beltBubble(pawn);
+    const Entity club = sim->things().spawn("Melee_Mace", CellPos{23, 20, 0});
+    CHECK(sim->flung().fling(club, -14.0f, 0.0f, 3.0f, foe));
+    int stopped = 0;
+    float nearest = 100.0f;
+    for (int i = 0; i < 60; ++i) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            stopped += e.type == EventType::BeltBlocked && e.thing == pawn ? 1 : 0;
+        }
+        if (reg.valid(club)) {
+            if (const Position* p = reg.try_get<Position>(club)) {
+                nearest = std::min(nearest, std::abs(p->x - ball.x));
+            }
+        }
+    }
+    CHECK(stopped == 1);
+    CHECK(nearest > 0.6f * ball.radius);
+    CHECK(beltInjuries(*sim, pawn) == 0);
+}
+
 TEST_CASE("Shield belts: an EMP bursts it") {
     auto sim = beltSim();
     const Entity near = beltPawn(*sim, 20, 20, "Apparel_ShieldBelt", "Melee_Longsword");
@@ -227,6 +322,8 @@ TEST_CASE("Shield belts: the view, the tooltip and a save know its charge") {
         if (view.id == pawn) {
             seen = true;
             CHECK(view.beltUp);
+            CHECK(view.beltRadius == doctest::Approx(sim->beltBubble(pawn).radius));
+            CHECK(view.beltMiddle > 0.6f);
             CHECK_FALSE(view.beltBroken);
             CHECK(view.beltFill == doctest::Approx(0.5f).epsilon(0.02));
             CHECK(view.beltHolds == doctest::Approx(20.0f).epsilon(0.01));

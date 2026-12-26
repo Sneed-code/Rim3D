@@ -784,6 +784,25 @@ void FlungSystem::fly(FlungBody b, Rng& rng) {
                 }
             }
         }
+        // Hurled at a shield belt's bubble (ShieldBelt.h) it stops dead there and drops.
+        if (speed >= kBeltStopsSpeed && !b.held) {
+            float at = 1.0f;
+            const Entity wearer = combat_.bubbleAhead(b.x, b.y, az, b.x + ux * (go + reach), b.y + uy * (go + reach), ez, b.by, hit.kind == ProjectileHitKind::None ? 1.0f : hit.t, at);
+            const float d = at * (go + reach);
+            if (wearer != kNoEntity && combat_.beltStops(BeltHit{wearer, damageOn(b.kg, speed, hardnessOf(b.stuff), pawnKg(wearer)), b.x + ux * d, b.y + uy * d, b.z + uz * d,
+                                                                 false}) != BeltResult::None) {
+                const float back = std::max(0.0f, d - reach);
+                b.x += ux * back;
+                b.y += uy * back;
+                b.z += uz * back;
+                b.vx *= -0.06f;
+                b.vy *= -0.06f;
+                b.vz = std::min(0.0f, b.vz * 0.2f);
+                b.last = wearer;
+                hit = TraceHit{};
+                stopped = true;
+            }
+        }
         if (hit.glass != kNoEntity && hit.glassT <= hit.t) {
             combat_.breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, b.by);
         }

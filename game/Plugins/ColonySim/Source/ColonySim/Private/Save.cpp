@@ -10770,6 +10770,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         sim.procgen_->dress().refreshAll(sim.map_, *sim.plants_, *sim.floors_);
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
+    sim.gatherBelts();
     sim.wires_->afterLoad();  // the power is known by now: which torn ends are live, and where people keep clear of them
     sim.refreshAllies();  // not saved: without it allies who came in the first second were taken for raiders
     sim.pathfinder_.redoSearch();  // last: mined rock, roads and fires are all part of what a path pays for

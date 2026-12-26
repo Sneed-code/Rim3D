@@ -443,6 +443,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildRailwayPhases();
 	}
+	else if (TestName == TEXT("belts"))
+	{
+		BuildBeltsPhases();
+	}
 	else if (TestName == TEXT("wires"))
 	{
 		BuildWiresPhases();

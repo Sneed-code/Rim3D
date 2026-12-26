@@ -1015,17 +1015,23 @@ public:
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
     const SiteSystem& sites() const { return *sites_; }
-    // Energy domes (MechWarfare.h): whether one stops a shot (`shell`: one coming down from the sky) on its way between two points
-    // before `maxT` of it, and where. And an EMP pulse: every machine, turret and dome in `radius` (not `sourceFaction`'s, unless
+    // Energy domes (MechWarfare.h) and shield belts' bubbles: whether one stops something on its way between two points before
+    // `maxT` of it, and where (`t`). `flyer`: see FieldFlyer. And an EMP pulse: every machine, turret and dome in `radius` (not `sourceFaction`'s, unless
     // `source` is none); returns how many.
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
-                     float& t, bool shell = false);
+                     float& t, FieldFlyer flyer = FieldFlyer::Shot);
     int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
     // Shield belts (ShieldBelt.h, SimShieldBelts.cpp): the belt a pawn wears (kNoEntity none), whether its field is up,
     // whether it stops something (CombatSystem::beltStops asks this), and one burst at once by an EMP (false: none to burst).
     Entity beltWorn(Entity pawn) const;
     bool beltUp(Entity pawn) const;
     BeltResult beltStops(const BeltHit& hit);
+    // The round field of a pawn's belt, up or not: its middle and radius (metres). It holds the whole body standing upright.
+    BeltBubble beltBubble(Entity pawn) const;
+    void gatherBelts();  // who wears one, for beltAcross: each step, and after a load
+    // The first belt's bubble a stretch goes into from outside, before `maxT` of it (kNoEntity none), and where. Not that of
+    // `by`, nor of one on the same side as it: friends' shots go through, unless they strike the wearer.
+    Entity beltAcross(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const;
     bool breakBelt(Entity pawn, float x, float y, float z);
     const BeltModel& belts() const;
     ClusterSystem& clusters() { return *clusters_; }
@@ -1480,7 +1486,7 @@ private:
     std::unique_ptr<TalentSystem> talents_;
     std::unique_ptr<TraitBook> traits_;
     std::unique_ptr<CombatSystem> combat_;
-    std::vector<Entity> beltScratch_;
+    std::vector<Entity> beltWearers_;  // who wears a belt, from the last step
     std::unique_ptr<ExplosiveSystem> explosives_;  // after combat_ and health_
     std::unique_ptr<ApparelSystem> apparel_;  // after combat, which it uses
     std::unique_ptr<CraftingSystem> crafting_;  // after apparel_ and zones_

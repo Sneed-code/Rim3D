@@ -30,6 +30,8 @@
 #include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "FieldBubbleShared.h"
+#include "FieldBubbleSubsystem.h"
 #include "FightSubsystem.h"
 #include "FrostSubsystem.h"
 #include "LooseSubsystem.h"
@@ -529,13 +531,13 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		TintCoat(Now.animalLook);
 	}
 	// The remnant seraph's magnetic field while the sim says it is up (docs/design/monsters.md "Seraph"): a shimmering
-	// bubble round its middle (the Codex field effect; nothing without its art).
+	// bubble round its middle (docs/design/field-bubble.md).
 	if (Now.magField && Bridge.GetDefs() && Now.def.valid())
 	{
-		if (UBlastFxSubsystem* FieldFx = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		if (UFieldBubbleSubsystem* Bubbles = GetWorld()->GetSubsystem<UFieldBubbleSubsystem>())
 		{
-			const float RadiusCm = static_cast<float>(Bridge.GetDefs()->get(Now.def).number("magField.radius", 2.0)) * 100.0f;
-			FieldFx->AddFieldBubble(Location + FVector(0.0, 0.0, 70.0), RadiusCm, DeltaTime, FieldDebt);
+			const float RadiusM = static_cast<float>(Bridge.GetDefs()->get(Now.def).number("magField.radius", 2.0));
+			Bubbles->Hold(Now.id, Location + FVector(0.0, 0.0, 70.0), RadiusM, true, 1.0f, FLinearColor(0.42f, 0.50f, 1.0f, 1.0f));
 		}
 	}
 	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
@@ -3082,10 +3084,10 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 	{
 		return;
 	}
-	// The energy dome while it is up: the shimmering bubble round the machine, as big as the sim's.
-	if (Fx && Now.domeUp && Now.domeRadius > 0.0f)
+	// The energy dome round the machine, where and as big as the sim's.
+	if (UFieldBubbleSubsystem* Bubbles = GetWorld()->GetSubsystem<UFieldBubbleSubsystem>(); Bubbles && Now.domeRadius > 0.0f)
 	{
-		Fx->AddFieldBubble(Location + FVector(0.0, 0.0, 40.0), Now.domeRadius * 100.0f, DeltaTime, DomeDebt);
+		Bubbles->Hold(Now.id, Location, Now.domeRadius, Now.domeUp, Now.domeFill, FieldBubbleShared::Blue);
 	}
 	// The hack beam while it holds its target: arcs strung from the dish to it, renewed several times a second.
 	if (Fx && Now.hackTarget != colony::kNoEntity)

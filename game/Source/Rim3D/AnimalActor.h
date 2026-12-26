@@ -271,7 +271,6 @@ private:
 	TMap<const UAnimSequence*, FName> RoleOfClip;
 	const UAnimSequence* SoundClip = nullptr;
 	float SoundClipTime = 0.0f;
-	float DomeDebt = 0.0f;
 	float HackFxIn = 0.0f;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
@@ -371,9 +370,8 @@ private:
 	 *  and wings in yellow ichor (the wreck path without sparks), and its chitin is tinted its hive's colour once. */
 	int8 InsectState = -1;
 	bool bChitinTinted = false;
-	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
+	/** The hive colour its chitin slots were given (for the smoke test). */
 	FLinearColor ChitinColour = FLinearColor::White;
-	float FieldDebt = 0.0f;
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
