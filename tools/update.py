@@ -473,7 +473,9 @@ def command_line(command, engine, blender):
     if "python" in command:
         return [consolePython()] + [expand(a) for a in command["python"]]
     if "blender" in command:
-        return [blender] + [expand(a) for a in command["blender"]]
+        # Without this Blender ends "well" when its script crashed, and the step after it fails instead (PR 730, 2026-12-25).
+        stop = [] if "--python-exit-code" in command["blender"] else ["--python-exit-code", "1"]
+        return [blender] + stop + [expand(a) for a in command["blender"]]
     editor_cmd = Path(engine) / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
     return [editor_cmd, PROJECT, f"-run={command['commandlet']}", "-unattended", "-nosplash"] + [expand(a) for a in command.get("args", [])]
 

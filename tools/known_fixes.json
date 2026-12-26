@@ -1,0 +1,12 @@
+[
+  {"lesson": 4, "what": "a frozen frame used up a whole phase of a PC test", "file": "game/Source/Rim3D/SmokeTest.h", "has": "float MaxPhaseStep = RimPhysics::MaxFrameSeconds;"},
+  {"lesson": 8, "what": "a Blender step ended well after its script had crashed", "file": "tools/update.py", "has": "--python-exit-code"},
+  {"lesson": 27, "what": "the old map was read after a new game (fire)", "file": "tools/check_lessons.py", "has": "stale-sim"},
+  {"lesson": 28, "what": "a blow that began in a slow frame got no clip (mechs)", "file": "tools/check_lessons.py", "has": "step-edge"},
+  {"lesson": 29, "what": "Unreal's own crash in Nanite's editor lists (levels, buildings)", "file": "game/Config/DefaultEngine.ini", "has": "r.Nanite.Editor.DrawLists.AsyncUpdates=0"},
+  {"lesson": 30, "what": "the roads crash: a def that isn't there", "file": "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/Defs.h", "has": "id.value < defs_.size() ?"},
+  {"lesson": 31, "what": "white tree trunks", "file": "game/Source/Rim3D/TerrainSubsystem.cpp", "has": "if (Visual.bShapes)"},
+  {"lesson": 33, "what": "everything fell in slow motion on a slow PC (mechs still standing)", "file": "game/Config/DefaultEngine.ini", "has": "MaxPhysicsDeltaTime=0.100000"},
+  {"lesson": 37, "what": "an art step ran before the models it reads were made", "file": "tools/tests/test_update.py", "has": "test_steps_that_read_every_building_come_after_all_who_make_one"},
+  {"lesson": 39, "what": "cars stopped at the edge of a joined map", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/Sim.cpp", "if": "settings_.world.joined && map_.outerLand()", "has": "open land on the next tile (joined-world.md)"}
+]

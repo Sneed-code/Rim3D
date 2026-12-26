@@ -173,6 +173,8 @@ public:
 
     // Every squad looks at itself when due and sets its members' fighter fields. Before the fighters' step.
     void step();
+    // At the end of every step: whoever is gone from the world is out of its squad, so a game saved now loads.
+    void dropGone();
 
     // Formation offsets (metres; x to the right, y forward) for `count` members. Public for tests.
     static void offsets(const SquadRules& rules, Formation formation, float spacing, int count, std::vector<float>& xy);

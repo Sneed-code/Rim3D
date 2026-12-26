@@ -526,7 +526,7 @@ int64_t MeleeSystem::now() const {
 const MeleeSystem::ToolSet* MeleeSystem::toolsOf(Entity pawn, bool& weapon, bool fists) const {
     const entt::registry& reg = things_.registry();
     weapon = false;
-    if (const Gear* gear = reg.try_get<Gear>(pawn); !fists && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {
+    if (const Gear* gear = reg.try_get<Gear>(pawn); !fists && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && reg.all_of<Thing>(gear->weapon)) {
         const DefId def = reg.get<Thing>(gear->weapon).def;
         if (def.value < tools_.size() && !tools_[def.value].tools.empty()) {
             weapon = true;
@@ -534,6 +534,9 @@ const MeleeSystem::ToolSet* MeleeSystem::toolsOf(Entity pawn, bool& weapon, bool
         }
     }
     // A gun or nothing in hand: fists (or teeth and claws).
+    if (!reg.all_of<Thing>(pawn)) {
+        return nullptr;  // it left the map a moment ago (its id lives on, empty)
+    }
     const DefId def = reg.get<Thing>(pawn).def;
     if (def.value < tools_.size() && !tools_[def.value].tools.empty()) {
         return &tools_[def.value];
