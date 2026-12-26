@@ -9667,13 +9667,6 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.oil = sim.oil_->saved();
     d.fishing = sim.fishing_->saved();
     d.boats = sim.boats_->saved();
-    for (int y = 0; y < sim.map_.height(); ++y) {
-        for (int x = 0; x < sim.map_.width(); ++x) {
-            if (sim.map_.geyser(CellPos{x, y, 0})) {
-                d.geyserCells.push_back(CellPos{x, y, 0});
-            }
-        }
-    }
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
