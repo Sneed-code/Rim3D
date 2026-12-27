@@ -1,5 +1,7 @@
 #include "ColonySim/WorkFlights.h"
 
+#include "ColonySim/AirTraffic.h"
+
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
@@ -159,11 +161,9 @@ bool WorkFlights::padFits(CellPos c, int radius, uint32_t self, bool stood) cons
             return false;  // another rock over it, or ground laid by hand it would sink into
         }
     }
-    for (const Aircraft& a : aircraft_.all()) {
-        if (a.id != self && a.phase != AircraftPhase::Flying && craftLen(a.x - x, a.y - y) < static_cast<float>(radius + radiusOf(a)) &&
-            std::fabs(a.z - map_.heightAt(x, y, c.level)) < 10.0f) {
-            return false;
-        }
+    const float across = 2.0f * static_cast<float>(radius);
+    if (traffic_ != nullptr && traffic_->occupied(CraftBox{x, y, 0.0f, across, across}, c.level, self)) {
+        return false;
     }
     for (const WorkFlight& f : saved_.flights) {
         if (f.craft != self && f.pad.level == c.level && craftLen(static_cast<float>(f.pad.x - c.x), static_cast<float>(f.pad.y - c.y)) < static_cast<float>(2 * radius + 2)) {
@@ -822,6 +822,7 @@ void WorkFlights::step() {
             if (f.stage == WorkFlightStage::Flying) {
                 const std::array<float, 3>& next = f.way[static_cast<size_t>(f.next)];
                 aircraft_.ferryTo(f.craft, next[0], next[1], next[2]);
+                aircraft_.keepPlace(f.craft, static_cast<float>(f.pad.x) + 0.5f, static_cast<float>(f.pad.y) + 0.5f, f.yaw, f.pad.level);
             }
         }
         ++i;
@@ -840,7 +841,8 @@ void WorkFlights::sync() {
         if (pos == nullptr) {
             continue;
         }
-        const bool down = a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Spooling;
+        const bool down = a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Spooling ||
+                          a->phase == AircraftPhase::Taxiing;
         pos->x = a->x;
         pos->y = a->y;
         pos->level = down ? levelOf(*a) : 0;

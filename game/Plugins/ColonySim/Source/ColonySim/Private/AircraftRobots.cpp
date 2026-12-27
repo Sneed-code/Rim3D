@@ -436,12 +436,19 @@ void AircraftSystem::droneFly(Aircraft& a, const AircraftSpec& s) {
         wantYaw = std::atan2(vy, vx);
     } else {
         // Home to its post, and down.
+        const bool waits = traffic_ != nullptr && !a.cleared;
+        float waitZ = 0.0f;
+        if (waits) {
+            holdAt(a, s, goX, goY, waitZ, wantYaw);  // somebody stands on its post
+        }
         const float gx = goX - a.x;
         const float gy = goY - a.y;
         const float gd = std::sqrt(gx * gx + gy * gy);
         const float fast = std::sqrt(a.vx * a.vx + a.vy * a.vy);
         wantZ = std::max(ground, groundAt(goX, goY)) + std::min(s.cruiseHeight, std::max(s.liftHeight, gd * 0.35f));
-        if (gd < 0.8f && fast < 1.2f) {
+        if (waits) {
+            wantZ = waitZ;
+        } else if (gd < 0.8f && fast < 1.2f) {
             a.phase = AircraftPhase::Landing;
             a.phaseStep = now_;
             return;
@@ -467,6 +474,10 @@ void AircraftSystem::droneFly(Aircraft& a, const AircraftSpec& s) {
             vx += ox / d * (room - d) * 2.0f;
             vy += oy / d * (room - d) * 2.0f;
         }
+    }
+    if (traffic_ != nullptr) {
+        float speed = most;
+        keepApart(a, s, vx, vy, wantZ, speed);
     }
     // Something tall ahead: up in time.
     const float soon = groundAt(a.x + a.vx * 0.9f, a.y + a.vy * 0.9f);
