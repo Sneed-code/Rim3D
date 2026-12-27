@@ -99,7 +99,7 @@ jobs:
       - name: Build
         run: |
           ccache --max-size=1G
-          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER="$PWD/tools/ci/ccache_one_big.sh"
           cmake --build build --config Release --parallel 4 --target colonysim_tests simrun
           ccache -s
       - name: Tests that name what changed
@@ -130,7 +130,7 @@ jobs:
       - name: Configure
         run: |
           ccache --max-size=1G
-          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER="$PWD/tools/ci/ccache_one_big.sh"
       # Four jobs at a time: with a bare --parallel make starts one compiler per source file, the 16 GB runner
       # runs out of memory and GitHub kills it ("the runner has received a shutdown signal").
       # The unit shards only need the unit test binary; "rest" needs simrun too.
