@@ -72,6 +72,12 @@ void economyReplace(std::string& text, const std::string& slot, const std::strin
     }
 }
 
+bool economyOneLine(const World& world, int a, int b) {
+    return std::any_of(world.railLines().begin(), world.railLines().end(), [&](const std::vector<int>& line) {
+        return std::find(line.begin(), line.end(), a) != line.end() && std::find(line.begin(), line.end(), b) != line.end();
+    });
+}
+
 }  // namespace
 
 std::vector<std::string> tradeWords(const Def& def) {
@@ -316,7 +322,8 @@ Economy::Economy(const World& world, const DefDatabase& defs, uint64_t seed, int
             if (j == i) {
                 continue;
             }
-            if (rail && economyHas(towns_[j].tags, "rail")) {
+            // Trains don't change lines: towns on two branches trade by road, or through the city.
+            if (rail && economyHas(towns_[j].tags, "rail") && economyOneLine(world_, towns_[i].tile, towns_[j].tile)) {
                 towns_[i].partners.push_back(Partner{static_cast<int>(j), rules_.trainDays, true});
             } else {
                 near.emplace_back(distance(towns_[i].tile, towns_[j].tile), static_cast<int>(j));
