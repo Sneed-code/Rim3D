@@ -397,7 +397,7 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		}
 		if (!State->bMeasured)
 		{
-			Notes.Add(FString::Printf(TEXT("%s: the backs could not be measured (no mesh data to read)"), *Name));
+			Fail(FString::Printf(TEXT("%s: the backs were never measured with the body held (it never came to rest, or no mesh data to read)"), *Name));
 		}
 		else if (State->Overlap > 2.0f || State->Deepest > 4.0f || State->MeanGap > (State->Pack > 0.0f ? 8.0f : 4.5f))
 		{
@@ -608,6 +608,15 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		Phase.WarmupSeconds = 0.1f;
 		Phase.MeasureSeconds = 5.0f;
 		const FCarryKind K = Kind;
+		if (K.Forward == 0.0 && K.Right == 0.0)
+		{
+			// Standing, the body is fitted first (again once the pack is on): what counts is how it lies once it is held.
+			Phase.Ready = [=, this]()
+			{
+				UBodyCarrySubsystem::FGlueStats Stats;
+				return Carry() && Carry()->GetGlueStats(entt::to_integral(State->Friend), Stats) && Stats.bGlued && Stats.bSettled && (!K.bPack || Stats.PackDepth > 0.0f);
+			};
+		}
 		Phase.Setup = [=, this]()
 		{
 			State->ResetPhase();
