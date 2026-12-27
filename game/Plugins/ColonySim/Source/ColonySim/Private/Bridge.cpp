@@ -61,6 +61,8 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
         return "Cyclone";
+    } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
+        return "MountCall";
     } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
@@ -630,6 +632,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
         case EventType::TravelPointFound: return "TravelPointFound";
+        case EventType::MountCall: return "MountCall";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";

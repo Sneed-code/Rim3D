@@ -16,6 +16,7 @@
 #include "ColonySim/Flight.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Parkour.h"
@@ -265,7 +266,7 @@ bool RidingSystem::canRide(Entity pawn, Entity animal, bool any, std::string& er
         error = "it is too young to ride";
         return false;
     }
-    if (reg.all_of<Mount>(animal)) {
+    if (reg.all_of<Mount>(animal) && !reg.all_of<Called>(animal)) {
         error = "someone is on it already";
         return false;
     }
@@ -337,6 +338,7 @@ bool RidingSystem::mount(Entity pawn, Entity animal, bool near, std::string& err
         startOn(pawn, r, stoodX, stoodY);
     }
     animals_.wake(animal);
+    reg.remove<Called>(animal);
     reg.emplace_or_replace<Saddled>(animal);
     Mover& beast = reg.get<Mover>(animal);
     rideClearRoute(beast, at);
@@ -929,7 +931,7 @@ void RidingSystem::lookForTrips() {
         if (!gathered) {
             gathered = true;
             for (const auto [e, a, thing, at] : reg.view<const Animal, const Thing, const Position>().each()) {
-                if (!a.wild && spec(thing.def) != nullptr && at.level == 0 && !animals_.asleep(e) && canRide(pawn, e, false, ignored)) {
+                if (!a.wild && !reg.all_of<OwnMount>(e) && spec(thing.def) != nullptr && at.level == 0 && !animals_.asleep(e) && canRide(pawn, e, false, ignored)) {
                     offers.push_back(Offer{e, 0, at.x, at.y});
                 }
             }
@@ -937,7 +939,7 @@ void RidingSystem::lookForTrips() {
             for (const Aircraft& a : aircraft_.all()) {
                 const AircraftSpec* s = aircraft_.spec(a.def);
                 if (s != nullptr && s->ground && !s->boat && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
-                    a.faction == kPlayerFaction && a.id != saved_.playersCraft && a.hp > 0.4f * s->maxHp) {
+                    a.faction == kPlayerFaction && a.id != saved_.playersCraft && a.own.kind < 0 && a.hp > 0.4f * s->maxHp) {
                     offers.push_back(Offer{kNoEntity, a.id, a.x, a.y});
                 }
             }
@@ -1018,7 +1020,7 @@ void RidingSystem::prepare() {
         lookForTrips();
     }
     order_.clear();
-    for (const auto [e, m] : reg.view<const Mount>(entt::exclude<Led>).each()) {
+    for (const auto [e, m] : reg.view<const Mount>(entt::exclude<Led, Called>).each()) {
         const Rider* up = of(m.rider);
         if (up == nullptr || up->mount != e) {
             order_.push_back(e);  // its rider is gone from the game (destroyed, not killed)

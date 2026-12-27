@@ -514,6 +514,13 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::TravelPointFound:
 			AddAlert(TEXT("Fast travel"), TEXT("TravelPointFound"), FString::Printf(TEXT("%s: you can fast travel here from the world map now."), *PCapital(Event.message)), 3);
 			break;
+		case colony::EventType::MountCall:
+			// The rest of it is only on the screen (UMountCallSubsystem): that one is lost, and how long until another comes, is kept.
+			if (Event.part == 5)
+			{
+				AddAlert(TEXT("Your mount is lost"), TEXT("MountLost"), PCapital(Event.message) + TEXT("."), 1);
+			}
+			break;
 		case colony::EventType::SiteClaimed:
 		{
 			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.
