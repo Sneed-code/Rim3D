@@ -24,6 +24,7 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 | the Widow Fig | 14 | 420 | 18 | any, lies in wait among trees |
 
 Spiders, mimics, slimes and mindleeches: [dungeon-monsters.md](dungeon-monsters.md).
+Trolls: [troll.md](troll.md). The lich, the wraith and the walking dead, and how one monster calls up others (`race.raises`): [undead.md](undead.md).
 
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 

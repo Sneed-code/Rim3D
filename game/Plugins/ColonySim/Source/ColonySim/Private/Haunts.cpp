@@ -20,6 +20,7 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
