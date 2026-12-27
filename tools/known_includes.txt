@@ -82,6 +82,7 @@ Dom/JsonObject.h
 Dom/JsonValue.h
 DrawDebugHelpers.h
 DynamicMesh/DynamicMesh3.h
+DynamicRHI.h
 Engine/AssetUserData.h
 Engine/BlueprintGeneratedClass.h
 Engine/Canvas.h
@@ -326,6 +327,7 @@ ProceduralMeshComponent.h
 ProfilingDebugging/CpuProfilerTrace.h
 ProfilingDebugging/CsvProfiler.h
 RHI.h
+RHIStats.h
 ReferenceSkeleton.h
 RenderCore.h
 RenderUtils.h

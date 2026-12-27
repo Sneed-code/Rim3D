@@ -25,6 +25,7 @@
 #include "ToneLook.h"
 #include "WindowLightSubsystem.h"
 #include "SnowSubsystem.h"
+#include "TextureReport.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
@@ -755,6 +756,38 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Sunbeams));
+
+	// 8c2. Shade: the room's dark corner by day, with Unreal's own bounced light at High and then with ours. Pictures to compare, no verdict.
+	for (const bool bOurs : {false, true})
+	{
+		FPhase Shade;
+		Shade.Name = bOurs ? TEXT("shade_ours") : TEXT("shade_unreal");
+		Shade.WarmupSeconds = 4.0f;
+		Shade.MeasureSeconds = 2.0f;
+		Shade.Setup = [=, this]()
+		{
+			SetClock(8.5f, LookSmokeMidsummer);
+			// 2: ours in a test too (a test keeps Unreal's lighter numbers otherwise).
+			LookSmokeSet(TEXT("Look.FineLight"), bOurs ? 2.0f : 0.0f);
+			const FVector To = CellWorld(static_cast<float>(State->Room.x) + 5.0f, static_cast<float>(State->Room.y) + 0.8f, 60.0);
+			const FVector From = CellWorld(static_cast<float>(State->Room.x) + 2.2f, static_cast<float>(State->Room.y) + 3.4f, 170.0);
+			ViewFrom(From, (To - From).Rotation());
+		};
+		const FString ShadeName = Shade.Name;
+		Shade.Verify = [=, this]()
+		{
+			NoteShot(*ShadeName);
+			if (bOurs)
+			{
+				// Told, not judged: how much the textures of this map want, and whether the pool holds them.
+				const TextureReport::FFigures T = TextureReport::Measure(40);
+				Notes.Add(FString::Printf(TEXT("textures: %d, %.0f MB loaded (%.0f MB fixed), pool %.0f MB, wanted at most %.0f MB: %s"), T.Textures, T.LoadedMB, T.FixedMB, T.PoolMB,
+					T.MostWantedMB, T.Fits() ? TEXT("fits") : TEXT("TOO SMALL")));
+				LookSmokeSet(TEXT("Look.FineLight"), 1.0f);
+			}
+		};
+		Phases.Add(MoveTemp(Shade));
+	}
 
 	// 8d, 8e. The same view with thinner and thicker dust (tests for tuning indoorDust.extinction).
 	for (const float Times : {4.0f, 30.0f})

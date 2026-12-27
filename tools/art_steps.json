@@ -21,7 +21,7 @@
     {
       "name": "terrain-textures",
       "what": "Download the ground and rock textures",
-      "inputs": ["tools/terrain_textures.py", "assets/terrain_textures.json"],
+      "inputs": ["tools/terrain_textures.py", "assets/terrain_textures.json", "tools/reflectance.py", "assets/reflectance.json"],
       "needs": ["internet"],
       "run": [{"python": ["tools/terrain_textures.py"]}]
     },

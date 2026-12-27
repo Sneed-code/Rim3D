@@ -73,6 +73,14 @@ class Models(unittest.TestCase):
         patches = np.kron(np.random.default_rng(2).normal(0, 12, (64, 64)), np.ones((16, 16)))[..., None]
         self.assertEqual(self.fails(1.0, [png(110 + patches + 5 * self.noise), png(np.array([128, 128, 255]) + 8 * self.noise), self.flat]), [])
 
+    def test_blacker_than_soot_is_caught(self):
+        patches = np.kron(np.random.default_rng(2).normal(0, 4, (64, 64)), np.ones((16, 16)))[..., None]
+        bumps = png(np.array([128, 128, 255]) + 8 * self.noise)
+        paint = png(np.full((1024, 1024, 3), (255.0, 128.0, 0.0)))
+        metal = png(np.full((1024, 1024, 3), (255.0, 128.0, 255.0)))
+        self.assertEqual(self.fails(1.0, [png(18 + patches.repeat(3, 2)), bumps, paint]), ["dark"])
+        self.assertEqual(self.fails(1.0, [png(18 + patches.repeat(3, 2)), bumps, metal]), [])  # bare metal throws light on by its shine
+
     def test_missing_bumps_and_too_few_pixels_are_caught(self):
         self.assertEqual(self.fails(20.0, [png(110 + 30 * self.noise)]), ["nomap", "blurred"])
 
