@@ -226,6 +226,18 @@ with the list of what is missing, before anything is built (what main lacks too 
 `pcqueue.py test` now only passes the PR on to this line. Don't write `prtest` job files by hand: they would run in the old
 shared copy beside the line. The nightly check of main (`daily`) is switched off in the PC's `settings.json`.
 
+### No push while the PC tests
+
+A push to a PR on test throws the test away (733 passed on 2026-12-26 and couldn't merge). From version 13 the line sets the commit status
+`pc-test` to pending when a test starts, and takes it off at the verdict, or as soon as an art step fails (that fix shouldn't wait). `python3 tools/push_guard.py install`, once in a cloud clone,
+makes git refuse a push to that branch meanwhile; after a fail it goes through again. It doesn't hold in a clone where nobody ran the
+install, for `git push --no-verify`, for commits made on GitHub's site or through its API, or in the seconds before a starting test is told.
+
+### A PR gets GitHub's machines first
+
+Start full online runs of a branch without a PR only with `python3 tools/online_run.py start <branch>`: it refuses while an open PR has
+checks to go, or while two such runs are going. Before opening or pushing a PR for the line: `python3 tools/online_run.py clear`.
+
 ## Build speed settings (all copies)
 
 - **Shared DDC and shaders**: Unreal 5.8 keeps its derived data in the per-user Zen store

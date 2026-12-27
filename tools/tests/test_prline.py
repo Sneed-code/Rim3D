@@ -559,15 +559,62 @@ class PrLineTest(unittest.TestCase):
             ghPost=lambda url, _cfg, body: posted.append((url, body)))
         return posted
 
+    def told(self, entry, oneRound):
+        """The states of `pc-test` GitHub is told in one round."""
+        posted = self.gh()
+        self.addCleanup(setattr, backlog, "oneRound", backlog.oneRound)
+        backlog.oneRound = oneRound
+        backlog.writeTodo([dict(dict(pr=1, status="running", sha="abc", told="abc"), **entry)])
+        with redirect_stdout(io.StringIO()):
+            try:
+                backlog.one(1)
+            except RuntimeError:
+                pass
+        return [b["state"] for u, b in posted if u.endswith("/statuses/abc") and b["context"] == "pc-test"]
+
+    def test_github_is_told_when_the_branch_is_free(self):
+        def broken(_pr):
+            raise RuntimeError("worker broke")
+        self.assertEqual(self.told({}, lambda pr: backlog.setStatus(pr, "merged")), ["success"])
+        self.assertEqual(self.told({}, lambda pr: backlog.setStatus(pr, "failed")), ["failure"])
+        self.assertEqual(self.told({}, broken), ["success"])
+        self.assertEqual(self.told({}, lambda pr: backlog.editTodo(pr, status="todo", passedSha="abc")), [])  # waits for its merge: stays shut
+        self.assertEqual(self.told(dict(told=""), lambda pr: backlog.setStatus(pr, "merged")), [])  # a fast lane or an art fail: it was open already
+
+    def test_an_art_fail_lets_the_fix_through_at_once(self):
+        """Its comment asks for the fix during the test, so the push block has to open then, not at the end."""
+        import inspect
+        body = inspect.getsource(backlog.oneRound)
+        early = body[body.index("def artFailed"):body.index("with ArtSlot()")]
+        self.assertIn('"failure"', early)
+        self.assertIn('told=""', early)
+        self.assertLess(body.index("if fastLane(pr)"), body.index('"pending", "the PC tests'))  # looks at GitHub every minute
+        self.assertLess(body.index("return mergeAndUpdate"), body.index('"pending", "the PC tests'))
+
+    def test_a_status_github_refuses_becomes_a_comment(self):
+        posted = self.gh()
+
+        def post(url, _cfg, body):
+            if "/statuses/" in url:
+                raise OSError("403")
+            posted.append((url, body))
+        backlog.prtest.ghPost = post
+        with redirect_stdout(io.StringIO()):
+            backlog.tellTest(dict(repo="r"), 1, "abc", "pending", "the PC tests this commit")
+            backlog.tellTest(dict(repo="r"), 1, "abc", "failure", "failed")
+        self.assertEqual(len(posted), 1)
+        self.assertIn("Don't push", posted[0][1]["body"])
+
     def test_third_crash_comments_and_a_new_commit_requeues(self):
         posted = self.gh(sha="new")
-        backlog.writeTodo([dict(pr=1, status="running", sha="old", crashes=2)])
+        backlog.writeTodo([dict(pr=1, status="running", sha="old", told="old", crashes=2)])
         with redirect_stdout(io.StringIO()):
             backlog.crashed(1, "worker ended")
         e = backlog.readTodo()[0]
         self.assertEqual((e["status"], e["failedSha"]), ("failed", "old"))  # the commit that was under test
-        self.assertEqual(len(posted), 1)
+        self.assertEqual(len(posted), 2)
         self.assertIn("crashed 3 times", posted[0][1]["body"])
+        self.assertEqual((posted[1][0].rsplit("/", 1)[-1], posted[1][1]["state"]), ("old", "failure"))  # the branch is free again
         with redirect_stdout(io.StringIO()):
             REAL_REQUEUE()  # the real one (setUp fakes it for the scheduler)
         e = backlog.readTodo()[0]
