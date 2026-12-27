@@ -4245,3 +4245,10 @@
 5657823	assets/raw/clothes/SunDress_Normal.png	9qjkqq/clothes-pack.tar.gz
 238958	assets/raw/clothes/WrapDress_BaseColor.jpg	9qjkqq/clothes-pack.tar.gz
 4068839	assets/raw/clothes/WrapDress_Normal.png	9qjkqq/clothes-pack.tar.gz
+-	{codex}/_presets/FT_Shell/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Base/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Living/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Care/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Work/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Social/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Shell/*textures/T_FT_*_BaseColor.png	on the PC since 12-15 (Astra, ro6qp7)
