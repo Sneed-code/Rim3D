@@ -350,7 +350,7 @@
  },
  {
   "defName": "PsychicDroner",
-  "visual": {"sound": {"life": "Mach_MindMachine"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/PsychicDroner__Frame_Game.PsychicDroner__Frame_Game", "sound": {"life": "Mach_MindMachine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/SM_PsychicDroner.SM_PsychicDroner", "moving": {"anims": "PsychicDroner", "parts": [{"part": "Rings", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner_Rings/SM_PsychicDroner_Rings.SM_PsychicDroner_Rings"}], "play": [{"clip": "Resonator Rotation - 24s", "when": "always", "loop": true}]},
    "scale": 2.5
   },
@@ -378,7 +378,7 @@
  },
  {
   "defName": "WeatherController",
-  "visual": {"sound": {"life": "Mach_StormEngine"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/WeatherController/WeatherController__Frame_Game.WeatherController__Frame_Game", "sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/WeatherController/SM_WeatherController.SM_WeatherController",
    "scale": 2.5
   },
@@ -406,7 +406,7 @@
  },
  {
   "defName": "SmokeSpewer",
-  "visual": {"sound": {"life": "Smoke_Vent"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/SmokeSpewer/SmokeSpewer__Frame_Game.SmokeSpewer__Frame_Game", "sound": {"life": "Smoke_Vent"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SmokeSpewer/SM_SmokeSpewer.SM_SmokeSpewer",
    "scale": 2.5
   },
@@ -434,7 +434,7 @@
  },
  {
   "defName": "SunBlocker",
-  "visual": {"sound": {"life": "Mach_StormEngine"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/SunBlocker/SunBlocker__Frame_Game.SunBlocker__Frame_Game", "sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SunBlocker/SM_SunBlocker.SM_SunBlocker",
    "scale": 2.5
   },
@@ -462,7 +462,7 @@
  },
  {
   "defName": "EMIDynamo",
-  "visual": {"sound": {"life": "Mach_StormEngine"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/EMIDynamo/EMIDynamo__Frame_Game.EMIDynamo__Frame_Game", "sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/EMIDynamo/SM_EMIDynamo.SM_EMIDynamo",
    "scale": 2.5
   },
@@ -490,7 +490,7 @@
  },
  {
   "defName": "MechAssembler",
-  "visual": {"sound": {"life": "Mach_Printer"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/MechAssembler/MechAssembler__Frame_Game.MechAssembler__Frame_Game", "sound": {"life": "Mach_Printer"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/MechAssembler/SM_MechAssembler.SM_MechAssembler"
   },
   "parent": "BuildingBase",
@@ -562,7 +562,7 @@
  },
  {
   "defName": "Turret_ChargeBlaster",
-  "visual": {"sound": {"turn": "Turret_Turn", "lock": "Turret_Lock", "wake": "Turret_Wake"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Turret_ChargeBlaster/Turret_ChargeBlaster__Frame_Game.Turret_ChargeBlaster__Frame_Game", "sound": {"turn": "Turret_Turn", "lock": "Turret_Lock", "wake": "Turret_Wake"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Turret_ChargeBlaster/SM_Turret_ChargeBlaster.SM_Turret_ChargeBlaster"
   },
   "parent": "BuildingBase",
@@ -638,7 +638,7 @@
  },
  {
   "defName": "InfiniteChemreactor",
-  "visual": {"sound": {"loop": "Mach_Refinery"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/InfiniteChemreactor__Frame_Game.InfiniteChemreactor__Frame_Game", "sound": {"loop": "Mach_Refinery"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor", "moving": {"anims": "InfiniteChemreactor", "parts": [{"part": "Fluid", "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor_Fluid/SM_InfiniteChemreactor_Fluid.SM_InfiniteChemreactor_Fluid"}], "play": [{"clip": "Chemfuel Rotation", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",
@@ -673,7 +673,7 @@
  },
  {
   "defName": "Lightball",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Lightball/Lightball__Frame_Game.Lightball__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/Lightball/SM_Lightball.SM_Lightball"
   },
   "parent": "BuildingBase",
@@ -724,7 +724,7 @@
  },
  {
   "defName": "Loudspeaker",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/Loudspeaker__Frame_Game.Loudspeaker__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/SM_Loudspeaker.SM_Loudspeaker",
    "moving": {
     "anims": "Loudspeaker",
@@ -781,7 +781,7 @@
  },
  {
   "defName": "Burnbong",
-  "visual": {"sound": {"play": "Drug_Smoke"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Burnbong/Burnbong__Frame_Game.Burnbong__Frame_Game", "sound": {"play": "Drug_Smoke"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Burnbong/SM_Burnbong.SM_Burnbong"
   },
   "parent": "BuildingBase",
@@ -829,7 +829,7 @@
  },
  {
   "defName": "Autobong",
-  "visual": {"sound": {"play": "Drug_Smoke"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Autobong/Autobong__Frame_Game.Autobong__Frame_Game", "sound": {"play": "Drug_Smoke"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Autobong/SM_Autobong.SM_Autobong"
   },
   "parent": "BuildingBase",
@@ -888,7 +888,7 @@
  },
  {
   "defName": "Reliquary",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Reliquary/Reliquary__Frame_Game.Reliquary__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/Reliquary/SM_Reliquary.SM_Reliquary"
   },
   "parent": "BuildingBase",
@@ -936,7 +936,7 @@
  },
  {
   "defName": "SlabBed",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/SlabBed/SlabBed__Frame_Game.SlabBed__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/SlabBed/SM_SlabBed.SM_SlabBed"
   },
   "parent": "BuildingBase",
@@ -978,7 +978,7 @@
  },
  {
   "defName": "PsychicEmanator",
-  "visual": {"sound": {"loop": "Mach_MindMachine"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/PsychicEmanator__Frame_Game.PsychicEmanator__Frame_Game", "sound": {"loop": "Mach_MindMachine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator", "moving": {"anims": "PsychicEmanator", "parts": [{"part": "Orb", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator_Orb/SM_PsychicEmanator_Orb.SM_PsychicEmanator_Orb"}], "play": [{"clip": "Orb_SlowSpin", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",

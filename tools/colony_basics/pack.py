@@ -22,15 +22,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lamps"))
 import fit  # noqa: E402
 
-SKIP = {"Vent"}  # made for a hole in thin air; the game's vent goes right through a 0.25 m wall and stays as it is
-LAMPS = {"FloodLight", "SunLamp", "OrbitalTradeBeacon", "BandNode", "ToxifierGenerator", "StandingLamp"}
-BULB = {"StandingLamp": "FT_N_FrostedGlass"}  # a bulb modelled in plain milky glass: the lamp finder knows it by this slot
+# Vent: made for a hole in thin air; the game's vent goes right through a 0.25 m wall and stays as it is. ServerRack: the ruined racks of old
+# sites (SX_RackOpen, SX_RackGutted) draw with the older model's pictures, so that one stays.
+SKIP = {"Vent", "ServerRack"}
+LAMPS = {"FloodLight", "SunLamp", "OrbitalTradeBeacon", "BandNode", "ToxifierGenerator", "StandingLamp", "ShipLandingBeacon"}
+BULB = {"StandingLamp": "FT_N_FrostedGlass", "ShipLandingBeacon": "FT_N_ShipLandingBeacon_Bulb"}  # a bulb modelled in plain milky glass: the lamp finder knows it by this slot
 # Modelled with the barrel to +X; the game's turrets look north at rest, Blender's -Y, like every other building's front.
 TURN = {"Turret_Mini", "Turret_Autocannon", "Turret_UraniumSlug", "Turret_RocketswarmLauncher", "Turret_Mortar", "FoamTurret"}
 SHARED = "CB_Textures"
 # See-through materials become shared ones with their opacity in the picture, as codex_prep.py wants a shared kit's: (slot, opacity, tint).
 CLEAR = {"FT_N_Glass": [("FT_N_ClearGlass", 0.09, (1, 1, 1))],
-         "FT_N_Fluid": [("FT_N_ClearFluid", 0.48, (1, 1, 1)), ("FT_N_ThinFluid", 0.19, (1, 1, 1)), ("FT_N_RedFluid", 0.48, (1, 0.39, 0.24))],
+         "FT_N_Fluid": [("FT_N_ClearFluid", 0.48, (1, 1, 1)), ("FT_N_ThinFluid", 0.19, (1, 1, 1)), ("FT_N_RedFluid", 0.48, (1, 0.39, 0.24)),
+                        ("FT_N_AmberFluid", 0.74, (1, 0.36, 0.23)), ("FT_N_DarkRedFluid", 0.69, (0.62, 0.045, 0.12))],
          "FT_N_AmberVessel": [("FT_N_ClearAmber", 0.35, (1, 1, 1))],
          "FT_N_FrostedGlass": [("FT_N_ClearFrosted", 0.35, (1, 1, 1))]}
 # Of two reports with the same piece the later job counts: the remade guns and the finishing round.

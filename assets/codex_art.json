@@ -31,15 +31,6 @@
     1.6
    ]
   },
-  "ShipCryptosleepCasket": {
-   "kind": "building",
-   "def": "ShipCryptosleepCasket",
-   "size": [
-    1,
-    2,
-    1.1
-   ]
-  },
   "Shell_HighExplosive": {
    "kind": "item",
    "def": "Shell_HighExplosive",
@@ -66,24 +57,6 @@
   },
   "Melee_BreachAxe": {
    "kind": "gun"
-  },
-  "ShipEngine": {
-   "kind": "building",
-   "def": "ShipEngine",
-   "size": [
-    3,
-    4,
-    3.2
-   ]
-  },
-  "ShipReactor": {
-   "kind": "building",
-   "def": "ShipReactor",
-   "size": [
-    6,
-    7,
-    4.0
-   ]
   },
   "Grenade_EMP": {
    "kind": "item",
@@ -198,34 +171,6 @@
     0.8,
     0.5,
     0.6
-   ]
-  },
-  "ShipSensorCluster": {
-   "kind": "building",
-   "def": "ShipSensorCluster",
-   "size": [
-    1.72,
-    1.72,
-    2.15
-   ],
-   "parts": [
-    "Dish",
-    "BeaconLens"
-   ]
-  },
-  "ShipComputerCore": {
-   "kind": "building",
-   "def": "ShipComputerCore",
-   "size": [
-    1.98,
-    1.91,
-    2.23
-   ],
-   "parts": [
-    "CoreCrystal",
-    "FanL",
-    "FanR",
-    "StatusLights"
    ]
   },
   "Hatchery": {
@@ -417,19 +362,6 @@
     "Water",
     "Bubbles",
     "Throat"
-   ]
-  },
-  "ShipStructuralBeam": {
-   "kind": "building",
-   "def": "ShipStructuralBeam",
-   "size": [
-    1.9,
-    5.9,
-    1.4
-   ],
-   "parts": [
-    "StatusLights",
-    "JackFeet"
    ]
   },
   "Gun_DoomsdayLauncher": {
@@ -1082,16 +1014,6 @@
    "kind": "gun",
    "def": "Mineaxe_Plasteel"
   },
-  "ShipLandingBeacon": {
-   "kind": "building",
-   "file": "ShipLandingBeacon_NoStripes.glb",
-   "def": "ShipLandingBeacon",
-   "size": [
-    0.4,
-    0.4,
-    1.0
-   ]
-  },
   "RawAgave": {
    "kind": "item",
    "def": "RawAgave",
@@ -1234,21 +1156,6 @@
     2.0,
     2.0,
     1.3
-   ]
-  },
-  "BiosculpterPod": {
-   "kind": "building",
-   "file": "BiosculpterPod_NoStripes.glb",
-   "def": "BiosculpterPod",
-   "size": [
-    1.9,
-    2.9,
-    1.5
-   ],
-   "parts": [
-    "Canopy",
-    "Glow",
-    "Panel"
    ]
   },
   "Mech_Reaper": {
@@ -1445,95 +1352,6 @@
     "Fluid"
    ]
   },
-  "GeneAssembler": {
-   "kind": "building",
-   "file": "GeneAssembler_NoStripes.glb",
-   "def": "GeneAssembler",
-   "size": [
-    2,
-    3,
-    1.8
-   ],
-   "parts": [
-    "Arms"
-   ]
-  },
-  "GeneExtractor": {
-   "kind": "building",
-   "file": "GeneExtractor_NoStripes.glb",
-   "def": "GeneExtractor",
-   "size": [
-    2,
-    2,
-    1.9
-   ],
-   "parts": [
-    "Canopy"
-   ]
-  },
-  "DeathrestCasket": {
-   "kind": "building",
-   "def": "DeathrestCasket",
-   "size": [
-    1,
-    2,
-    0.9
-   ],
-   "parts": [
-    "Lid"
-   ]
-  },
-  "SubcoreSoftscanner": {
-   "kind": "building",
-   "file": "SubcoreSoftscanner_NoStripes.glb",
-   "def": "SubcoreSoftscanner",
-   "size": [
-    2,
-    3,
-    2.0
-   ],
-   "parts": [
-    "ScanRing"
-   ]
-  },
-  "SubcoreRipscanner": {
-   "kind": "building",
-   "file": "SubcoreRipscanner_NoStripes.glb",
-   "def": "SubcoreRipscanner",
-   "size": [
-    3,
-    2,
-    2.0
-   ],
-   "parts": [
-    "NeedleArm"
-   ]
-  },
-  "VanometricPowerCell": {
-   "kind": "building",
-   "def": "VanometricPowerCell",
-   "size": [
-    1,
-    2,
-    1.2
-   ],
-   "parts": [
-    "Sphere"
-   ]
-  },
-  "MechBooster": {
-   "kind": "building",
-   "file": "MechBooster_NoStripes.glb",
-   "def": "MechBooster",
-   "size": [
-    2,
-    2,
-    2.2
-   ],
-   "parts": [
-    "Dish"
-   ]
-  },
   "Skullspike": {
    "kind": "building",
    "def": "Skullspike",
@@ -1694,64 +1512,6 @@
     "ShockB"
    ]
   },
-  "Lightball": {
-   "kind": "building",
-   "def": "Lightball",
-   "size": [
-    1,
-    1,
-    1.4
-   ]
-  },
-  "Loudspeaker": {
-   "kind": "building",
-   "def": "Loudspeaker",
-   "size": [
-    1,
-    1,
-    1.5
-   ],
-   "parts": [
-    "Cone"
-   ]
-  },
-  "Burnbong": {
-   "kind": "building",
-   "def": "Burnbong",
-   "size": [
-    1,
-    1,
-    1.0
-   ]
-  },
-  "Autobong": {
-   "kind": "building",
-   "file": "Autobong_NoStripes.glb",
-   "def": "Autobong",
-   "size": [
-    1,
-    1,
-    1.2
-   ]
-  },
-  "Reliquary": {
-   "kind": "building",
-   "def": "Reliquary",
-   "size": [
-    2,
-    1,
-    1.6
-   ]
-  },
-  "SlabBed": {
-   "kind": "building",
-   "def": "SlabBed",
-   "size": [
-    1,
-    2,
-    0.45
-   ]
-  },
   "Mech_Seraph": {
    "kind": "creature"
   },
@@ -1776,84 +1536,6 @@
   "FX_PsychicDistortion": {
    "kind": "fx"
   },
-  "PsychicDroner": {
-   "kind": "building",
-   "def": "PsychicDroner",
-   "size": [
-    2,
-    2,
-    2.4
-   ],
-   "parts": [
-    "Rings"
-   ]
-  },
-  "WeatherController": {
-   "kind": "building",
-   "def": "WeatherController",
-   "size": [
-    2,
-    2,
-    2.6
-   ]
-  },
-  "SmokeSpewer": {
-   "kind": "building",
-   "def": "SmokeSpewer",
-   "size": [
-    2,
-    2,
-    1.8
-   ]
-  },
-  "SunBlocker": {
-   "kind": "building",
-   "def": "SunBlocker",
-   "size": [
-    2,
-    2,
-    2.8
-   ]
-  },
-  "EMIDynamo": {
-   "kind": "building",
-   "def": "EMIDynamo",
-   "size": [
-    2,
-    2,
-    2.0
-   ]
-  },
-  "MechAssembler": {
-   "kind": "building",
-   "def": "MechAssembler",
-   "size": [
-    3,
-    3,
-    2.6
-   ]
-  },
-  "Turret_ChargeBlaster": {
-   "kind": "building",
-   "def": "Turret_ChargeBlaster",
-   "size": [
-    2,
-    2,
-    1.9
-   ]
-  },
-  "InfiniteChemreactor": {
-   "kind": "building",
-   "def": "InfiniteChemreactor",
-   "size": [
-    1,
-    1,
-    1.4
-   ],
-   "parts": [
-    "Fluid"
-   ]
-  },
   "PsychicAnimalPulser": {
    "kind": "item",
    "def": "PsychicAnimalPulser",
@@ -1861,18 +1543,6 @@
     0.28,
     0.09,
     0.13
-   ]
-  },
-  "PsychicEmanator": {
-   "kind": "building",
-   "def": "PsychicEmanator",
-   "size": [
-    1,
-    1,
-    1.1
-   ],
-   "parts": [
-    "Orb"
    ]
   },
   "HiveJellyComb": {
@@ -2443,42 +2113,6 @@
     ]
    }
   },
-  "RugWoven": {
-   "kind": "building",
-   "def": "RugWoven",
-   "size": [
-    1.9,
-    2.9,
-    0.03
-   ]
-  },
-  "RugRound": {
-   "kind": "building",
-   "def": "RugRound",
-   "size": [
-    1.9,
-    1.9,
-    0.03
-   ]
-  },
-  "RugRunner": {
-   "kind": "building",
-   "def": "RugRunner",
-   "size": [
-    0.9,
-    2.9,
-    0.03
-   ]
-  },
-  "RugLarge": {
-   "kind": "building",
-   "def": "RugLarge",
-   "size": [
-    2.9,
-    3.9,
-    0.03
-   ]
-  },
   "WallTorchLamp": {
    "kind": "building",
    "def": "WallTorchLamp",
@@ -2496,42 +2130,6 @@
     "backY": 0.75,
     "keepZ": true
    }
-  },
-  "PilotConsole": {
-   "kind": "building",
-   "def": "PilotConsole",
-   "size": [
-    2,
-    3,
-    1.4
-   ]
-  },
-  "ChemfuelTankSmall": {
-   "kind": "building",
-   "def": "ChemfuelTankSmall",
-   "size": [
-    2,
-    2,
-    1.9
-   ]
-  },
-  "ChemfuelTankLarge": {
-   "kind": "building",
-   "def": "ChemfuelTankLarge",
-   "size": [
-    3,
-    3,
-    2.8
-   ]
-  },
-  "ThrusterSmall": {
-   "kind": "building",
-   "def": "ThrusterSmall",
-   "size": [
-    1,
-    2,
-    1.3
-   ]
   },
   "VacBarrier": {
    "kind": "building",
@@ -2555,43 +2153,6 @@
     "backY": 0.75,
     "keepZ": true
    }
-  },
-  "LiftFieldExtender": {
-   "kind": "building",
-   "def": "LiftFieldExtender",
-   "size": [
-    1,
-    1,
-    2.0
-   ]
-  },
-  "SignalJammer": {
-   "kind": "building",
-   "def": "SignalJammer",
-   "size": [
-    2,
-    2,
-    2.4
-   ]
-  },
-  "LiftAnchor": {
-   "kind": "building",
-   "def": "LiftAnchor",
-   "size": [
-    4,
-    4,
-    2.6
-   ]
-  },
-  "OrbitalScanner": {
-   "kind": "building",
-   "file": "OrbitalScanner_NoStripes.glb",
-   "def": "OrbitalScanner",
-   "size": [
-    2,
-    2,
-    3.2
-   ]
   },
   "LiftPanel": {
    "kind": "item",
@@ -2719,15 +2280,6 @@
     "bottomZ": 1.2
    }
   },
-  "Couch": {
-   "kind": "building",
-   "def": "Couch",
-   "size": [
-    1.81,
-    0.82,
-    0.71
-   ]
-  },
   "AmmoCrateShells": {
    "kind": "item",
    "def": "Ammo_FragShell",
@@ -2744,15 +2296,6 @@
     1.06,
     0.44,
     0.4
-   ]
-  },
-  "Ottoman": {
-   "kind": "building",
-   "def": "Ottoman",
-   "size": [
-    0.89,
-    0.62,
-    0.62
    ]
   },
   "Chandelier": {
@@ -2780,15 +2323,6 @@
     "backY": 0.75,
     "bottomZ": 1.75
    }
-  },
-  "GrandfatherClock": {
-   "kind": "building",
-   "def": "GrandfatherClock",
-   "size": [
-    0.63,
-    0.43,
-    2.19
-   ]
   },
   "WallClock": {
    "kind": "building",
@@ -2864,15 +2398,6 @@
     0.62,
     0.95,
     2.05
-   ]
-  },
-  "SideTableRadio": {
-   "kind": "building",
-   "def": "SideTableRadio",
-   "size": [
-    0.55,
-    0.45,
-    1.1
    ]
   },
   "WS_D_Office": {
@@ -17350,18 +16875,6 @@
    }
   },
   {
-   "def": "ShipCryptosleepCasket",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ShipCryptosleepCasket",
-    "fbx": "assets/raw/codex/ShipCryptosleepCasket/ShipCryptosleepCasket_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipCryptosleepCasket",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
-   }
-  },
-  {
    "def": "Shell_HighExplosive",
    "credit": "Codex (our own model)",
    "art": {
@@ -17370,30 +16883,6 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Shell_HighExplosive",
     "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipEngine",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ShipEngine",
-    "fbx": "assets/raw/codex/ShipEngine/ShipEngine_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipEngine",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
-   }
-  },
-  {
-   "def": "ShipReactor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ShipReactor",
-    "fbx": "assets/raw/codex/ShipReactor/ShipReactor_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipReactor",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
    }
   },
   {
@@ -17406,94 +16895,6 @@
     "slotTextureDir": "assets/raw/codex/Grenade_EMP",
     "normalOpenGL": true,
     "emissiveStrength": 3.0
-   }
-  },
-  {
-   "def": "ShipSensorCluster",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipSensorCluster",
-    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipSensorCluster",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipSensorCluster_Dish",
-    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_Dish_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipSensorCluster",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipSensorCluster_BeaconLens",
-    "fbx": "assets/raw/codex/ShipSensorCluster/ShipSensorCluster_BeaconLens_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipSensorCluster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipComputerCore",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipComputerCore",
-    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipComputerCore",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipComputerCore_CoreCrystal",
-    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_CoreCrystal_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipComputerCore",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipComputerCore_FanL",
-    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_FanL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipComputerCore",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipComputerCore_FanR",
-    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_FanR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipComputerCore",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipComputerCore_StatusLights",
-    "fbx": "assets/raw/codex/ShipComputerCore/ShipComputerCore_StatusLights_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipComputerCore",
-    "normalOpenGL": true
    }
   },
   {
@@ -17659,40 +17060,6 @@
     "fbx": "assets/raw/codex/SteamGeyser/SteamGeyser_Throat_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/SteamGeyser",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipStructuralBeam",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipStructuralBeam",
-    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
-   }
-  },
-  {
-   "def": "ShipStructuralBeam",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipStructuralBeam_StatusLights",
-    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_StatusLights_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipStructuralBeam",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "ShipStructuralBeam_JackFeet",
-    "fbx": "assets/raw/codex/ShipStructuralBeam/ShipStructuralBeam_JackFeet_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipStructuralBeam",
     "normalOpenGL": true
    }
   },
@@ -18533,17 +17900,6 @@
    }
   },
   {
-   "def": "ShipLandingBeacon",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ShipLandingBeacon",
-    "fbx": "assets/raw/codex/ShipLandingBeacon/ShipLandingBeacon_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipLandingBeacon",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "RawAgave",
    "credit": "Codex (our own model)",
    "art": {
@@ -18716,50 +18072,6 @@
     "fbx": "assets/raw/codex/ShipChunk/ShipChunk_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/ShipChunk",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "BiosculpterPod",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "BiosculpterPod",
-    "fbx": "assets/raw/codex/BiosculpterPod/BiosculpterPod_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BiosculpterPod",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "BiosculpterPod",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "BiosculpterPod_Canopy",
-    "fbx": "assets/raw/codex/BiosculpterPod/BiosculpterPod_Canopy_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BiosculpterPod",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "BiosculpterPod",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "BiosculpterPod_Glow",
-    "fbx": "assets/raw/codex/BiosculpterPod/BiosculpterPod_Glow_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BiosculpterPod",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "BiosculpterPod",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "BiosculpterPod_Panel",
-    "fbx": "assets/raw/codex/BiosculpterPod/BiosculpterPod_Panel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/BiosculpterPod",
     "normalOpenGL": true
    }
   },
@@ -19004,160 +18316,6 @@
     "fbx": "assets/raw/codex/GrowthVat/GrowthVat_Fluid_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/GrowthVat",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GeneAssembler",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GeneAssembler",
-    "fbx": "assets/raw/codex/GeneAssembler/GeneAssembler_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GeneAssembler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GeneAssembler",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GeneAssembler_Arms",
-    "fbx": "assets/raw/codex/GeneAssembler/GeneAssembler_Arms_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GeneAssembler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GeneExtractor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GeneExtractor",
-    "fbx": "assets/raw/codex/GeneExtractor/GeneExtractor_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GeneExtractor",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GeneExtractor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GeneExtractor_Canopy",
-    "fbx": "assets/raw/codex/GeneExtractor/GeneExtractor_Canopy_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GeneExtractor",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "DeathrestCasket",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "DeathrestCasket",
-    "fbx": "assets/raw/codex/DeathrestCasket/DeathrestCasket_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/DeathrestCasket",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "DeathrestCasket",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "DeathrestCasket_Lid",
-    "fbx": "assets/raw/codex/DeathrestCasket/DeathrestCasket_Lid_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/DeathrestCasket",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SubcoreSoftscanner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SubcoreSoftscanner",
-    "fbx": "assets/raw/codex/SubcoreSoftscanner/SubcoreSoftscanner_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SubcoreSoftscanner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SubcoreSoftscanner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SubcoreSoftscanner_ScanRing",
-    "fbx": "assets/raw/codex/SubcoreSoftscanner/SubcoreSoftscanner_ScanRing_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SubcoreSoftscanner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SubcoreRipscanner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SubcoreRipscanner",
-    "fbx": "assets/raw/codex/SubcoreRipscanner/SubcoreRipscanner_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SubcoreRipscanner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SubcoreRipscanner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SubcoreRipscanner_NeedleArm",
-    "fbx": "assets/raw/codex/SubcoreRipscanner/SubcoreRipscanner_NeedleArm_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SubcoreRipscanner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "VanometricPowerCell",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "VanometricPowerCell",
-    "fbx": "assets/raw/codex/VanometricPowerCell/VanometricPowerCell_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/VanometricPowerCell",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "VanometricPowerCell",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "VanometricPowerCell_Sphere",
-    "fbx": "assets/raw/codex/VanometricPowerCell/VanometricPowerCell_Sphere_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/VanometricPowerCell",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MechBooster",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MechBooster",
-    "fbx": "assets/raw/codex/MechBooster/MechBooster_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MechBooster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MechBooster",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MechBooster_Dish",
-    "fbx": "assets/raw/codex/MechBooster/MechBooster_Dish_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MechBooster",
     "normalOpenGL": true
    }
   },
@@ -19676,193 +18834,6 @@
    }
   },
   {
-   "def": "Lightball",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Lightball",
-    "fbx": "assets/raw/codex/Lightball/Lightball_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Lightball",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Loudspeaker",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Loudspeaker",
-    "fbx": "assets/raw/codex/Loudspeaker/Loudspeaker_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Loudspeaker",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Loudspeaker",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Loudspeaker_Cone",
-    "fbx": "assets/raw/codex/Loudspeaker/Loudspeaker_Cone_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Loudspeaker",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Burnbong",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Burnbong",
-    "fbx": "assets/raw/codex/Burnbong/Burnbong_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Burnbong",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Autobong",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Autobong",
-    "fbx": "assets/raw/codex/Autobong/Autobong_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Autobong",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Reliquary",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Reliquary",
-    "fbx": "assets/raw/codex/Reliquary/Reliquary_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Reliquary",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SlabBed",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SlabBed",
-    "fbx": "assets/raw/codex/SlabBed/SlabBed_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SlabBed",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "PsychicDroner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PsychicDroner",
-    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PsychicDroner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "PsychicDroner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PsychicDroner_Rings",
-    "fbx": "assets/raw/codex/PsychicDroner/PsychicDroner_Rings_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PsychicDroner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "WeatherController",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "WeatherController",
-    "fbx": "assets/raw/codex/WeatherController/WeatherController_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/WeatherController",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SmokeSpewer",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SmokeSpewer",
-    "fbx": "assets/raw/codex/SmokeSpewer/SmokeSpewer_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SmokeSpewer",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SunBlocker",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SunBlocker",
-    "fbx": "assets/raw/codex/SunBlocker/SunBlocker_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SunBlocker",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "EMIDynamo",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "EMIDynamo",
-    "fbx": "assets/raw/codex/EMIDynamo/EMIDynamo_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/EMIDynamo",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MechAssembler",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MechAssembler",
-    "fbx": "assets/raw/codex/MechAssembler/MechAssembler_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MechAssembler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Turret_ChargeBlaster",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Turret_ChargeBlaster",
-    "fbx": "assets/raw/codex/Turret_ChargeBlaster/Turret_ChargeBlaster_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Turret_ChargeBlaster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "InfiniteChemreactor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "InfiniteChemreactor",
-    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "InfiniteChemreactor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "InfiniteChemreactor_Fluid",
-    "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Fluid_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "PsychicAnimalPulser",
    "credit": "Codex (our own model)",
    "art": {
@@ -19870,28 +18841,6 @@
     "fbx": "assets/raw/codex/PsychicAnimalPulser/PsychicAnimalPulser_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/PsychicAnimalPulser",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "PsychicEmanator",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PsychicEmanator",
-    "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PsychicEmanator",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "PsychicEmanator",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PsychicEmanator_Orb",
-    "fbx": "assets/raw/codex/PsychicEmanator/PsychicEmanator_Orb_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PsychicEmanator",
     "normalOpenGL": true
    }
   },
@@ -21363,50 +20312,6 @@
    }
   },
   {
-   "def": "RugWoven",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RugWoven",
-    "fbx": "assets/raw/codex/RugWoven/RugWoven_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RugWoven",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "RugRound",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RugRound",
-    "fbx": "assets/raw/codex/RugRound/RugRound_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RugRound",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "RugRunner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RugRunner",
-    "fbx": "assets/raw/codex/RugRunner/RugRunner_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RugRunner",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "RugLarge",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RugLarge",
-    "fbx": "assets/raw/codex/RugLarge/RugLarge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RugLarge",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "WallTorchLamp",
    "credit": "Codex (our own model)",
    "art": {
@@ -21429,50 +20334,6 @@
    }
   },
   {
-   "def": "PilotConsole",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PilotConsole",
-    "fbx": "assets/raw/codex/PilotConsole/PilotConsole_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PilotConsole",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ChemfuelTankSmall",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ChemfuelTankSmall",
-    "fbx": "assets/raw/codex/ChemfuelTankSmall/ChemfuelTankSmall_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ChemfuelTankSmall",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ChemfuelTankLarge",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ChemfuelTankLarge",
-    "fbx": "assets/raw/codex/ChemfuelTankLarge/ChemfuelTankLarge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ChemfuelTankLarge",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ThrusterSmall",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ThrusterSmall",
-    "fbx": "assets/raw/codex/ThrusterSmall/ThrusterSmall_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ThrusterSmall",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "VacBarrier",
    "credit": "Codex (our own model)",
    "art": {
@@ -21491,50 +20352,6 @@
     "fbx": "assets/raw/codex/OxygenPump/OxygenPump_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/OxygenPump",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "LiftFieldExtender",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "LiftFieldExtender",
-    "fbx": "assets/raw/codex/LiftFieldExtender/LiftFieldExtender_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/LiftFieldExtender",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SignalJammer",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SignalJammer",
-    "fbx": "assets/raw/codex/SignalJammer/SignalJammer_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SignalJammer",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "LiftAnchor",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "LiftAnchor",
-    "fbx": "assets/raw/codex/LiftAnchor/LiftAnchor_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/LiftAnchor",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "OrbitalScanner",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "OrbitalScanner",
-    "fbx": "assets/raw/codex/OrbitalScanner/OrbitalScanner_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OrbitalScanner",
     "normalOpenGL": true
    }
   },
@@ -22089,17 +20906,6 @@
    }
   },
   {
-   "def": "Couch",
-   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
-   "art": {
-    "name": "Couch",
-    "fbx": "assets/raw/codex/Couch/Couch_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Couch",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Ammo_FragShell",
    "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
    "art": {
@@ -22118,17 +20924,6 @@
     "fbx": "assets/raw/codex/AmmoCrateRockets/AmmoCrateRockets_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/AmmoCrateRockets",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Ottoman",
-   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
-   "art": {
-    "name": "Ottoman",
-    "fbx": "assets/raw/codex/Ottoman/Ottoman_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Ottoman",
     "normalOpenGL": true
    }
   },
@@ -22162,17 +20957,6 @@
     "fbx": "assets/raw/codex/WallLamp/WallLamp_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WallLamp",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GrandfatherClock",
-   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
-   "art": {
-    "name": "GrandfatherClock",
-    "fbx": "assets/raw/codex/GrandfatherClock/GrandfatherClock_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GrandfatherClock",
     "normalOpenGL": true
    }
   },
@@ -22283,17 +21067,6 @@
     "fbx": "assets/raw/codex/ServerRack/ServerRack_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/ServerRack",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SideTableRadio",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "SideTableRadio",
-    "fbx": "assets/raw/codex/SideTableRadio/SideTableRadio_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SideTableRadio",
     "normalOpenGL": true
    }
   },
