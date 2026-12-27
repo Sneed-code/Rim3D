@@ -3,7 +3,7 @@
 
     python3 tools/presets/collect_pieces.py BRIEFS_DIR tools/presets/pieces/buildings_22_23.json "note"
 
-BRIEFS_DIR holds pieces_<job>.json and pieces/<Piece>.glb. A piece named in several lists counts from the newest (the FIX job's) one.
+BRIEFS_DIR holds pieces_<job>.json and pieces/<Piece>.glb. A piece named in several lists counts from the newest one (outside.py's, then the FIX job's).
 """
 import glob
 import json
@@ -22,7 +22,7 @@ def see_through(path):
 def main():
     src, out, note = sys.argv[1:4]
     pieces = {}
-    for path in sorted(glob.glob(os.path.join(src, "pieces_*.json")), key=lambda p: (p.endswith("FIX.json"), p)):
+    for path in sorted(glob.glob(os.path.join(src, "pieces_*.json")), key=lambda p: (p.endswith("FIX.json") + 2 * p.endswith("OUTSIDE.json"), p)):
         with open(path) as f:
             doc = json.load(f)
         entries = doc if isinstance(doc, list) else doc.get("pieces", [])
