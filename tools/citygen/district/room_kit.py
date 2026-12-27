@@ -161,9 +161,25 @@ def carton(m, r, x, y, z, w, d, h):
         painted(m, r.choice(DYE), lambda: m.box(x + w * .2, x + w * .62, y - d - .0025, y - d - .001, a + h * .08, a + h * .17, "VN_PAPER", skip="+y"))
 
 
+def curved_label(m, r, x, y, s, z0, z1, ink):
+    """A printed label on the front of something round: paper, a frame, a mark and lines of print."""
+    def patch(a, b, c, d, out, col):
+        painted(m, col, lambda: m.grid(lambda u, v: (x + (s + out) * math.sin(a + (b - a) * u), y - (s + out) * math.cos(a + (b - a) * u), c + (d - c) * v), 5, 1, "VN_PAPER"))
+    turn, h = r.uniform(-.5, .5), z1 - z0
+    patch(turn - .75, turn + .75, z0, z1, .0008, (.62, .56, .43))
+    patch(turn - .68, turn + .68, z1 - h * .3, z1 - h * .07, .0014, ink)
+    patch(turn - .2, turn + .2, z0 + h * .34, z1 - h * .38, .0014, ink)
+    for k, wide in enumerate((.5, .36)):
+        patch(turn - wide, turn + wide, z0 + h * (.18 - .1 * k), z0 + h * (.23 - .1 * k), .0014, (.12, .1, .08))
+
+
 def jar(m, r, x, y, z, s, h):
     """A pot with a cloth or tin lid."""
-    painted(m, r.choice(DYE + CARD), lambda: detail.turned(m, x, y, z, [(s * .7, 0), (s * .95, h * .12), (s, h * .45), (s * .9, h * .7), (s * .6, h * .82)], "VN_ENAMEL", 14))
+    col = [.62 * c for c in r.choice(DYE + CARD)]
+    painted(m, col, lambda: detail.turned(m, x, y, z, [(s * .7, 0), (s * .95, h * .12), (s, h * .45), (s * .9, h * .7), (s * .6, h * .82)], "VN_ENAMEL", 14))
+    if detail.LOD == 0:  # glaze that ran thicker at the shoulder, the bare clay foot
+        painted(m, [.5 * c for c in col], lambda: detail.turned(m, x, y, z, [(s * 1.012, h * .5), (s * .912, h * .7), (s * .612, h * .81)], "VN_ENAMEL", 14))
+        painted(m, (.32, .2, .12), lambda: detail.turned(m, x, y, z, [(s * .715, .0), (s * .87, h * .07)], "RM_PLASTER", 14))
     detail.turned(m, x, y, z + h * .8, [(s * .68, 0), (s * .7, h * .04), (s * .66, h * .16), (0, h * .19)], "VN_STEEL" if r.random() < .5 else "RAILBRASS", 14)
 
 
@@ -228,8 +244,10 @@ def shelves(seed):
                             if kind == "jar":
                                 jar(m, r, x + s, y, z, s, h)
                             else:
-                                c = r.choice(DYE)
+                                c = [.55 * q for q in r.choice(DYE)]
                                 painted(m, c, lambda: detail.turned(m, x + s, y, z, [(s, .012), (s, h - .012)], "VN_PAPER", 14))
+                                if detail.LOD == 0:
+                                    curved_label(m, r, x + s, y, s, z + h * .14, z + h * .86, [.55 * q for q in r.choice(DYE)])
                                 for q in (0, h - .012):  # the tin itself shows at both rims and on top
                                     detail.turned(m, x + s, y, z + q, [(s * .99, 0), (s * 1.03, .003), (s * 1.03, .009), (s * .97, .012), (s * .95, .008), (0, .008)], "RM_STEEL", 14)
                     x += s * 2.15 * step

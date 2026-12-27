@@ -1417,14 +1417,14 @@
   "name": "RM_PAINT",
   "palette": null,
   "rough": 0.75,
-  "sid": "grey_plaster_03",
+  "sid": "painted_plaster_wall",
   "spec": 0.4,
   "strength": 0.4,
-  "tile": 1.8,
+  "tile": 1.9,
   "tint": [
-   2.1,
-   2.0,
-   1.8
+   1.34,
+   1.42,
+   1.34
   ],
   "worn": 0.5
  },
