@@ -1702,11 +1702,11 @@
       "source": "project files Mocap/clean/SwimTread/SwimTread.fbx"
     },
     {
-      "name": "SwimFloat",
-      "fbx": "game/Saved/Mocap/SwimFloat/SwimFloat.fbx",
+      "name": "SwimBackFloat",
+      "fbx": "game/Saved/Mocap/SwimBackFloat/SwimBackFloat.fbx",
       "loop": true,
-      "comment": "Floating on the back, from the backstroke with most of its movement taken out. Recorded swimmer, Carnegie Mellon capture 126_01 (5.867 s from 11.2 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
-      "source": "project files Mocap/clean/SwimFloat/SwimFloat.fbx"
+      "comment": "Floating on the back, the hands sculling beside the body. Our own recording FloatOnBack (omni_88_float_on_back), turned and lifted by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimBackFloat/SwimBackFloat.fbx"
     },
     {
       "name": "PoolSitIn",

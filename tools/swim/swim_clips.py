@@ -24,15 +24,17 @@ for side, s in (("Left", "l"), ("Right", "r")):
 LIMBS = ("Arm", "ForeArm", "UpLeg", "Leg")
 # take: the recording. pitch: the trunk's slope in degrees, head up. about: seconds one stroke may take. strokes: how many in the loop.
 # legs: how much of the hanging of the legs is taken out (the swimmers lay on a bench, so their legs hung or were propped up).
-# elbow: how much of the elbow's bend stays. still: only this much of the movement stays, and the arms rest out to the sides.
+# elbow: how much of the elbow's bend stays.
 TAKES = {
     "SwimCrawl": dict(take="125_06", pitch=3, about=(1.0, 3.2), strokes=2, legs=0.9, elbow=1.0),
     "SwimBreast": dict(take="126_03", pitch=8, about=(1.0, 3.2), strokes=2, legs=0.9, elbow=0.6),
     "SwimBack": dict(take="126_01", pitch=6, about=(1.0, 3.2), strokes=2, legs=0.9, elbow=0.9),
     "SwimButterfly": dict(take="126_06", pitch=4, about=(1.0, 3.2), strokes=2, legs=0.9, elbow=0.7),
     "SwimTread": dict(take="126_03", pitch=80, about=(1.0, 3.2), strokes=2, legs=0.75, elbow=0.8, arms=55),
-    "SwimFloat": dict(take="126_01", pitch=4, about=(1.0, 3.2), strokes=2, legs=0.95, elbow=0.5, still=0.12),
 }
+# Recorded for the game (docs/design/mocap-clips.md), from the folder of cleaned clips that the body comes from.
+# tip: degrees the head goes down, so that the water comes to the ears (it was recorded lying on a floor).
+OURS = {"SwimBackFloat": dict(clip="FloatOnBack", tip=6)}
 
 
 def short(name):
@@ -111,7 +113,7 @@ def part(r, k):
 
 
 def fit(turns, dirs, spec):
-    """Legs brought into the body's line, elbows straightened, and for floating most of the movement taken out."""
+    """Legs brought into the body's line, elbows straightened."""
     out = dict(turns)
     n = len(turns["hip"])
     line = -(turns["chest"][:, :, 2] + turns["abdomen"][:, :, 2] + turns["hip"][:, :, 2]).mean(0)
@@ -136,18 +138,6 @@ def fit(turns, dirs, spec):
     for s in "lr":
         for bone in ("Shldr", "ForeArm", "Hand"):
             out[s + bone] = about_x(spec.get("arms", 0)) @ out[s + bone]
-    if "still" in spec:
-        for bone, t in out.items():
-            mean = tidy(t.mean(0))
-            out[bone] = np.array([mean @ part(mean.T @ m, spec["still"]) for m in t])
-        # The recording stands in a T: arms that turn with the chest point out to the sides. Lowered towards the hips and a little
-        # under the water, sculling once in the loop.
-        for s, sign in (("l", 1), ("r", -1)):
-            for i in range(n):
-                scull = 5 * np.sin(2 * np.pi * i / (n - 1))
-                down = np.array(Matrix.Rotation(np.radians((38 + scull) * sign), 3, "Y")) @ np.array(Matrix.Rotation(np.radians(14 * sign), 3, "Z"))
-                for bone in ("Shldr", "ForeArm", "Hand"):
-                    out[s + bone][i] = out["chest"][i] @ down
     return out
 
 
@@ -199,6 +189,16 @@ def smooth(t, width=1.0):
     k /= k.sum()
     pad = np.concatenate([t[:1]] * 3 + [t] + [t[-1:]] * 3)
     return np.array([tidy(np.tensordot(k, pad[i:i + 7], axes=(0, 0))) for i in range(len(t))])
+
+
+def export(name, out):
+    os.makedirs(os.path.join(out, name), exist_ok=True)
+    path = os.path.join(out, name, name + ".fbx")
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False,
+                             bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0, path_mode="STRIP")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name, name + ".blend"))
+    return path
 
 
 def write(name, body, turns, dirs, bob, out):
@@ -253,19 +253,48 @@ def write(name, body, turns, dirs, bob, out):
                 pose.location = b.matrix_local.inverted() @ local
                 pose.keyframe_insert("location", frame=f)
     scene.frame_start, scene.frame_end = 0, n - 1
-    os.makedirs(os.path.join(out, name), exist_ok=True)
-    path = os.path.join(out, name, name + ".fbx")
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False,
-                             bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0, path_mode="STRIP")
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name, name + ".blend"))
-    return path, scale
+    return export(name, out), scale
+
+
+def laid(name, path, tip, out):
+    """A cleaned clip of our own that already lies in the water (head towards +Y, low over the floor), turned and lifted to where
+    the strokes lie."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    arm = next(o for o in load(path) if o.type == "ARMATURE")
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    first, last = (int(round(x)) for x in arm.animation_data.action.frame_range)
+    hips = next(b for b in arm.pose.bones if short(b.name) == "Hips")
+    hips.rotation_mode = "QUATERNION"
+    was = []
+    for f in range(first, last + 1):
+        scene.frame_set(f)
+        was.append(arm.matrix_world @ hips.matrix)
+    mid = sum((m.translation for m in was), Vector()) / len(was)
+    lift = Matrix.Translation((0, 0, HIP)) @ Matrix.Rotation(np.radians(tip), 4, "X") @ Matrix.Rotation(np.pi, 4, "Z") @ Matrix.Translation(-mid)
+    before = None
+    for f, m in enumerate(was, first):
+        scene.frame_set(f)
+        hips.matrix = arm.matrix_world.inverted() @ lift @ m
+        if before and hips.rotation_quaternion.dot(before) < 0:
+            hips.rotation_quaternion.negate()
+        before = hips.rotation_quaternion.copy()
+        hips.keyframe_insert("rotation_quaternion", frame=f)
+        hips.keyframe_insert("location", frame=f)
+    scene.frame_start, scene.frame_end = first, last
+    export(name, out)
+    return dict(seconds=round((last - first) / FPS, 3), take=os.path.basename(path))
 
 
 def main():
     folder, body, out = sys.argv[1:4]
     report = {}
-    for name in sys.argv[4:] or TAKES:
+    for name in sys.argv[4:] or [*TAKES, *OURS]:
+        if name in OURS:
+            clip, clean = OURS[name]["clip"], os.path.dirname(os.path.dirname(os.path.abspath(body)))
+            report[name] = laid(name, os.path.join(clean, clip, clip + ".fbx"), OURS[name]["tip"], out)
+            print(name, report[name], flush=True)
+            continue
         spec = TAKES[name]
         bpy.ops.wm.read_factory_settings(use_empty=True)
         turns, hips, dirs = capture(os.path.join(folder, spec["take"] + ".fbx"))

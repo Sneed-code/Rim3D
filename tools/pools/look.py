@@ -379,7 +379,7 @@ def movers(work):
         D, X, _, _ = moves.pose(b, Retarget(b, Clip(clip)), moves.MOVES[clip], round(second * 30))
         fig = rend.Fig(b)
         fig.set(*place(D, X, (*at, .018), math.radians(yaw)))
-    stand(swimmer("ben", work), "SwimTread", 30, (9.4, -2.6, WATER - .62), -60, rend)
+    stand(swimmer("ben", work), "SwimBackFloat", 60, (9.2, -2.3, WATER - .13), 60, rend)
 
 
 VIEWS = {"moves": ((6.6, -3.9, 1.25), (10.0, -.75, .1), 27), "climb": ((9.7, -4.1, .95), (11.95, -2.4, .1), 34), "far": ((-4.6, -10.6, 3.1), (6.2, -2.2, -.5), 27), "mid": ((13.6, 3.6, 1.75), (5.2, -2.9, -.4), 28), "steps": ((-1.45, -.9, 1.35), (.7, -2.6, -.30), 30),

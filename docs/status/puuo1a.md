@@ -5,6 +5,7 @@ On top of `mks6fz-sky`. Built and tested in the cloud, **never compiled in Unrea
 
 - Done: dug pools of any size with a shallow and a deep end, filling by pipe or by hand, swimming for fun in pools and calm natural
   water, six recorded strokes, swimwear by rule, all drawing code, smoke test `pool`.
+- 12-25: floating on the back is a real recording now, `SwimBackFloat` (it replaces `SwimFloat`, which nothing uses any more).
 - Getting in and out: sit on the edge and slip in, pull oneself out, ladder down and up (`PoolSitIn`, `PoolPullOut`, `PoolLadderIn`,
   `PoolLadderOut`, made from the recordings of branch `58ea81`), hands and feet on the edge and ladder by rule, checked on seven bodies.
   The steps, lakes and pools that stand on the ground are still waded.
