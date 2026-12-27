@@ -639,6 +639,7 @@ P("Jetty", "external", "prop", (1, 1), "Jetty", "timber", "jetty", "The boats jo
 # ================================================================ sneed 2026-12-27: the big hospital (22) and the aircraft hangar (23)
 # Both stand on the natural ground without a plinth, so a stretcher, a car or an aircraft gets in without a step, and both
 # use only their own walls, floors and roofs. "extra" is merged into the def as it is.
+# The descriptions say what Astra was asked for; outside.py lays the outside sneed wanted over it (brick, bands, hoods, pale sheet, slate trim).
 H = "FT_Hospital"
 _LAMP = {"glower": {"radius": 7.5, "color": [1.0, 0.95, 0.86]}}
 _DAY = {"building": {"daylight": 0.8}}
@@ -647,11 +648,17 @@ P("FT_H_Base_A", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
   "edge; splash marks and a little moss at the foot. Inside face: smooth cream washable panel with a joint, a rounded hardwood bumper rail at z 0.9 and a coved skirting.")
 P("FT_H_Base_B", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
   "FT_H_Base_A with other boards and stains, a downpipe in a recess outside and a socket plate inside; used on every other cell.")
+P("FT_H_Base_C", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
+  "FT_H_Base_A with the other half of the 2 m brick pattern outside (outside.py).")
+P("FT_H_Base_D", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
+  "FT_H_Base_C with a meter cabinet, conduits and a tap outside (outside.py).")
 P("FT_H_Wall_A", H, "wall", (1, 1), "Wall", "block", "hospital wall",
   "Upper floor outside wall: off-white lime render with a hand-floated grain, a shadow joint at the floor line and a fine drip profile at z 0.1; "
   "faint rain streaks under the joint only. Inside face as FT_H_Base_A.")
 P("FT_H_Wall_B", H, "wall", (1, 1), "Wall", "block", "hospital wall",
   "FT_H_Wall_A with other grain and streaks and a small louvred air brick; used on every other cell.")
+P("FT_H_Wall_C", H, "wall", (1, 1), "Wall", "block", "hospital wall",
+  "FT_H_Wall_A with the other half of the 2 m render pattern outside (outside.py).")
 P("FT_H_Window", H, "wall", (1, 1), "Wall", "glass", "hospital window",
   "Outside wall with a tall window (z 0.7 to 2.6) from cell edge to cell edge, so a row reads as one ribbon: slim dull green steel frame, a small tilting "
   "pane at the top, a sill with a drip, a linen roller blind half down inside, at a slightly uneven height. Glass a separate object. The wall under and over it as FT_H_Wall_A.",
@@ -659,6 +666,8 @@ P("FT_H_Window", H, "wall", (1, 1), "Wall", "glass", "hospital window",
 P("FT_H_WindowFin", H, "wall", (1, 1), "Wall", "glass", "shaded hospital window",
   "FT_H_Window with a teak sun screen outside: three upright oiled hardwood fins 0.22 m deep between two steel channels, reaching from z 0.3 to 2.85, silvered at the ends "
   "where rain hits. No blind.", parts=["Glass"], extra=_DAY)
+P("FT_H_WindowFin_C", H, "wall", (1, 1), "Wall", "glass", "shaded hospital window",
+  "FT_H_WindowFin with a roller blind instead of the curtain, and the other half of the brick pattern (outside.py).", parts=["Glass"], extra=_DAY)
 P("FT_H_Corner", H, "wall", (1, 1), "Wall", "concrete", "hospital corner",
   "Outside corner of the outer walls: a board-marked concrete pier 0.5 x 0.5 m with chamfered edges in the middle of the cell and two wall arms 0.25 m thick, one to the +X edge and one to the +Y edge "
   "(so -X and -Y are outside). The arms continue FT_H_Wall_A outside and the cream panel inside. Used on every storey.", auto=True)
@@ -760,10 +769,14 @@ P("FT_A_Wall_A", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall",
   "scrapes near the ground. Joins the next cell and the piece above without a gap.", extra=_REACH)
 P("FT_A_Wall_B", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall with a post",
   "FT_A_Wall_A with a riveted steel portal post (0.3 m H section) on the inside face, base plate and bolts, a cable tray and a hose hook; used on every fourth cell, the post runs to z 3.0 to meet FT_A_Top_B.", extra=_REACH)
+P("FT_A_Wall_C", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall",
+  "FT_A_Wall_A with the other half of the 2 m paint pattern (outside.py).", extra=_REACH)
 P("FT_A_Top_A", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar wall",
   "Upper hangar wall (stands on FT_A_Wall_A): the same corrugated steel, rails inside, a gutter bracket line and flashing at z 2.9.", extra=_REACH)
 P("FT_A_Top_B", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar wall with a post",
   "FT_A_Top_A with the portal post going on, thickening at the top into a riveted knee bracket that takes the roof truss.", extra=_REACH)
+P("FT_A_Top_C", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar wall",
+  "FT_A_Top_A with the other half of the 2 m paint pattern (outside.py).", extra=_REACH)
 P("FT_A_TopLight", A2_, "wall", (1, 1), "Wall", "glass", "hangar skylight wall",
   "Upper hangar wall with a band of ribbed wired glass from z 0.9 to 2.5 in steel glazing bars (<Piece>_Glass), a few panes replaced by newer ones, dust in the corners.", parts=["Glass"],
   extra={"building": {"ceilingReach": 10, "daylight": 0.8}})
@@ -844,6 +857,12 @@ P("FT_A_JibHoist", F_, "prop", (1, 1), None, "steel", "jib hoist",
 P("FT_A_Windsock", F_, "prop", (1, 1), None, "steel", "wind sock",
   "Wind sock on a 5 m steel mast with a hinged foot: faded undyed and dull red cloth in real folds, half filled, on a turning ring; a small lamp on top.")
 # The game's own things these two buildings use as they are.
+P("FT_A_Number1", F_, "prop", (1, 1), None, "steel", "bay number",
+  "The figure 1, 2.2 m high, painted in slate on the folds of the upper hangar wall behind it (outside.py).", wall=True, backY=0.951,
+  extra={"passability": "Standable", "fillPercent": 0.0, "costs": {"Steel": 1}, "building": {"solid": False}})   # only paint, high up
+P("FT_A_Number2", F_, "prop", (1, 1), None, "steel", "bay number",
+  "The figure 2, 2.2 m high, painted in slate on the folds of the upper hangar wall behind it (outside.py).", wall=True, backY=0.951,
+  extra={"passability": "Standable", "fillPercent": 0.0, "costs": {"Steel": 1}, "building": {"solid": False}})   # only paint, high up
 P("WS_F_WallBase", "external", "upper", (1, 1), "UpperFloor", "steel", "wall base plate", "The vehicle workshop's, never drawn: what an upstairs wall stands on.", external=True)
 for _n, _s, _b, _l in (("HospitalBed", (1, 2), "steel", "hospital bed"), ("VitalsMonitor", (1, 1), "electronics", "vitals monitor"), ("PlantPot", (1, 1), "ceramic", "plant pot"),
                        ("DeskComputer", (2, 1), "electronics", "computer desk"), ("EndTable", (1, 1), "timber", "end table"), ("Shelf", (2, 1), "steel", "shelf"),
@@ -903,12 +922,16 @@ TELL = {
     "FT_B_DryingRack": "Rods and hooks where fish hangs to dry.",
     "FT_B_CrabPots": "A stack of crab pots, none of them the same.",
     "FT_B_MooringPost": "A post deep enough to hold a boat in a storm.",
-    "FT_H_Base_A": "Board-marked concrete. The ground floor takes the knocks.",
-    "FT_H_Base_B": "Board-marked concrete. The ground floor takes the knocks.",
+    "FT_H_Base_A": "Brick on a concrete foot. The ground floor takes the knocks.",
+    "FT_H_Base_B": "Brick on a concrete foot, with a downpipe.",
+    "FT_H_Base_C": "Brick on a concrete foot. The ground floor takes the knocks.",
+    "FT_H_Base_D": "Brick on a concrete foot, with the meters and a tap.",
     "FT_H_Wall_A": "White render outside, washable inside.",
-    "FT_H_Wall_B": "White render outside, washable inside.",
+    "FT_H_Wall_B": "White render outside, washable inside, with a downpipe.",
+    "FT_H_Wall_C": "White render outside, washable inside.",
     "FT_H_Window": "Daylight for people who can't go out for it.",
-    "FT_H_WindowFin": "Teak fins keep the noon sun off the beds.",
+    "FT_H_WindowFin": "A hood keeps the noon sun off the beds.",
+    "FT_H_WindowFin_C": "A hood keeps the noon sun off the beds.",
     "FT_H_Corner": "Ties the hospital's outer walls together.",
     "FT_H_Tee": "Ties the hospital's outer walls together.",
     "FT_H_WindowBase": "Daylight and a view of who is being carried in.",
@@ -946,6 +969,10 @@ TELL = {
     "FT_H_Gurney": "From the door to the table in under a minute.",
     "FT_A_Wall_A": "Corrugated steel on rails. Loud in the rain.",
     "FT_A_Wall_B": "A hangar wall with one of the posts that carry the roof.",
+    "FT_A_Wall_C": "Corrugated steel on rails. Loud in the rain.",
+    "FT_A_Top_C": "The upper half of a hangar wall.",
+    "FT_A_Number1": "So a pilot knows which door is meant.",
+    "FT_A_Number2": "So a pilot knows which door is meant.",
     "FT_A_Top_A": "The upper half of a hangar wall.",
     "FT_A_Top_B": "The upper half of a hangar wall, where a truss rests.",
     "FT_A_TopLight": "Wired glass, high up, for daylight in the hall.",

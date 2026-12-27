@@ -909,6 +909,7 @@ def hospital_upper(back, corridor_n, corridor_s, wells):
 
 
 BACK = "##gg###gg##gg###gg##gg###gg#gg##"
+PIPES = {(20, 4), (30, 4), (0, 6), (0, 16), (31, 9), (31, 21), (4, 22), (10, 22), (18, 22), (24, 22)}   # plain wall on every storey, so the rain gets down
 WELL_W, WELL_E = {(1, 17), (1, 18), (1, 19)}, {(3, 17), (3, 18), (3, 19)}
 
 
@@ -924,10 +925,11 @@ def beds(spots, level):
 
 plan("22_hospital", "Hospital", "32 x 19 m, three storeys, 9 m to the roof deck, with a 16 x 16 m landing pad on it",
      "Emergency hall behind a lifting glass door, three operating rooms, body scanner, pharmacy, cybernetics ward, intensive care, two floors of beds, a pad on the roof.",
-     own={"walls": {("#", 0): ("FT_H_Base_A", "FT_H_Base_B"), "#": ("FT_H_Wall_A", "FT_H_Wall_B"), ("g", 0): "FT_H_WindowBase", "g": "FT_H_Window", "w": "FT_H_WindowFin",
+     own={"walls": {("#", 0): ("FT_H_Base_A", "FT_H_Base_B", "FT_H_Base_C", "FT_H_Base_D"), "#": ("FT_H_Wall_A", "FT_H_Wall_B", "FT_H_Wall_C"), ("g", 0): "FT_H_WindowBase", "g": "FT_H_Window",
+                    "w": ("FT_H_WindowFin", "FT_H_WindowFin", "FT_H_WindowFin_C"),
                     "i": "FT_H_Inner", "j": "FT_H_InnerGlass", "D": "FT_H_DoorGlass", "R": "FT_H_DoorBay", "d": "FT_H_DoorIn"},
           "corner": ("FT_H_CornerBase", "FT_H_Corner"), "tee": ("FT_H_TeeBase", "FT_H_Tee"), "innerTee": ("FT_H_InnerTee", "FT_H_InnerTee"),
-          "second": lambda i, j, along: (i + j) % 6 == 4,                # a downpipe or an air brick now and then
+          "second": lambda i, j, along: 1 if (i, j) in PIPES else 3 if (i, j) in ((19, 4), (13, 22)) else (i + j) % 2 * 2,   # the two halves of the 2 m pattern in turn; a downpipe; the meters
           "floors": {"T": "SterileTile", "o": "WoodFloor", "_": "Concrete"}, "lampGap": 5,
           "upper": lambda i, j, lv, lamp: ("FT_H_Roof" if lv >= 3 else "FT_H_Floor") + ("Lamp" if lamp else "")},
      levels={0: [BACK]
@@ -946,7 +948,7 @@ plan("22_hospital", "Hospital", "32 x 19 m, three storeys, 9 m to the roof deck,
             "Trauma surgery": (26, 17, 0), "Corridor": (15, 13, 0), "Intensive care": (5, 9, 1), "Cybernetics ward": (15, 9, 1), "After surgery": (26, 9, 1),
             "Operating theatre A": (10, 16, 1), "Operating theatre B": (19, 16, 1), "Recovery": (27, 17, 1), "West ward": (5, 8, 2), "Middle ward": (15, 9, 2),
             "East ward": (26, 8, 2), "Private rooms": (8, 17, 2), "Staff room": (18, 17, 2), "Back ward": (27, 17, 2), "Roof": (20, 4, 3)},
-     props=[("FT_H_Canopy", 14, 0, "S"), ("FT_H_Canopy", 22, 0, "S"), ("FT_H_Canopy", 26, 0, "S"), ("FT_H_Sign", 18, 3, "S"), ("PlantPot", 13, 3, "S"),
+     props=[("FT_H_Canopy", 14, 0, "S"), ("FT_H_Canopy", 22, 0, "S"), ("FT_H_Canopy", 26, 0, "S"), ("FT_H_Sign", 20, 3, "S"), ("PlantPot", 13, 3, "S"),
             ("FT_H_Stair", 1, 17, "N"), ("FT_H_Stair", 3, 17, "N", 1), ("FT_H_Stair", 1, 17, "N", 2)]
      + beds([(1, 5, "N"), (4, 5, "N"), (7, 5, "N")], 0)
      + [("FT_H_ScrubSink", 1, 10, "S"), ("FT_H_MedStore", 3, 10, "S"), ("DeskComputer", 7, 10, "S"), ("FT_H_InstrumentCart", 9, 9, "W"),
@@ -1012,9 +1014,9 @@ def hangar_roof(i, j, lv, lamp):
 _door = "R" * 14
 plan("23_hangar", "Aircraft hangar", "44 x 20 m, 6 m clear, two doors 14 m wide, 44 x 37 m with the two landing pads",
      "Two bays for the biggest craft the colony flies, each with its own door and landing pad on one straight line, a bench that mends what is parked, a workshop, a parts store and offices upstairs.",
-     own={"walls": {("#", 0): ("FT_A_Wall_A", "FT_A_Wall_B"), ("#", 1): ("FT_A_Top_A", "FT_A_Top_B"), "g": "FT_A_TopLight", "i": "FT_A_Partition", "j": "FT_A_PartitionGlass",
+     own={"walls": {("#", 0): ("FT_A_Wall_A", "FT_A_Wall_B", "FT_A_Wall_C"), ("#", 1): ("FT_A_Top_A", "FT_A_Top_B", "FT_A_Top_C"), "g": "FT_A_TopLight", "i": "FT_A_Partition", "j": "FT_A_PartitionGlass",
                     ("R", 0): "FT_A_BigDoor", ("R", 1): "FT_A_BigDoorHead", "X": "FT_A_Door", "d": "FT_H_DoorIn"},
-          "corner": ("FT_A_Corner", "FT_A_CornerTop"), "tee": ("FT_A_Tee", "FT_A_TeeTop"), "innerTee": ("FT_A_Tee", "FT_A_TeeTop"), "second": lambda i, j, along: i in TRUSS if along else j % 4 == 2,
+          "corner": ("FT_A_Corner", "FT_A_CornerTop"), "tee": ("FT_A_Tee", "FT_A_TeeTop"), "innerTee": ("FT_A_Tee", "FT_A_TeeTop"), "second": lambda i, j, along: 1 if (i in TRUSS if along else j % 4 == 2) else 2 * ((i + j) % 2),
           "floors": {".": "Concrete", "_": "Concrete"}, "lampGap": 6, "reach": 10, "upper": hangar_roof},
      levels={0: ["#" * 44]
              + [("X" if j == 33 else "#") + "." * 33 + ("d" if j in (21, 30) else "j" if j in (19, 32, 33) else "i") + ("iiiiidii" if j == 26 else "." * 8) + "#"
@@ -1037,5 +1039,5 @@ plan("23_hangar", "Aircraft hangar", "44 x 20 m, 6 m clear, two doors 14 m wide,
         ("DeskComputer", 35, 20, "E", 1), ("DeskComputer", 35, 22, "E", 1), ("Shelf", 36, 25, "S", 1), ("PlantPot", 35, 18, "S", 1), ("PlantPot", 40, 25, "S", 1),
         ("Armchair", 35, 29, "E", 1), ("EndTable", 35, 30, "E", 1), ("Armchair", 35, 31, "E", 1), ("Shelf", 38, 35, "S", 1), ("PlantPot", 42, 35, "S", 1),
         ("Armchair", 41, 28, "W", 1), ("Armchair", 41, 30, "W", 1),
-        ("FloodLight", 17, 16, "S"), ("FloodLight", 0, 16, "S"), ("FloodLight", 34, 16, "S"), ("FT_A_Windsock", 39, 8, "S"),
+        ("FloodLight", 16, 16, "S"), ("FloodLight", 0, 16, "S"), ("FloodLight", 35, 16, "S"), ("FT_A_Number1", 17, 16, "S"), ("FT_A_Number2", 34, 16, "S"), ("FT_A_Windsock", 39, 8, "S"),
         ("RF_P_Solar", 36, 20, "S", 2), ("RF_P_Solar", 39, 20, "S", 2), ("RF_P_Solar", 36, 24, "S", 2), ("RF_P_Solar", 39, 24, "S", 2)])

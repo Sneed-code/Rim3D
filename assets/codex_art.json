@@ -14257,6 +14257,32 @@
    ],
    "tinted": true
   },
+  "FT_A_Number1": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Number1__Frame"
+   ],
+   "tinted": true,
+   "mount": {
+    "backY": 0.951,
+    "keepZ": true
+   }
+  },
+  "FT_A_Number2": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Number2__Frame"
+   ],
+   "tinted": true,
+   "mount": {
+    "backY": 0.951,
+    "keepZ": true
+   }
+  },
   "FT_A_PadCorner": {
    "kind": "building",
    "keepOrigin": true,
@@ -14439,6 +14465,15 @@
    ],
    "tinted": true
   },
+  "FT_A_Top_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Top_C__Frame"
+   ],
+   "tinted": true
+  },
   "FT_A_Tug": {
    "kind": "building",
    "keepOrigin": true,
@@ -14463,6 +14498,15 @@
    "sharedSlots": "FT_Textures",
    "parts": [
     "FT_A_Wall_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Wall_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Wall_C__Frame"
    ],
    "tinted": true
   },
@@ -14499,6 +14543,24 @@
    "sharedSlots": "FT_Textures",
    "parts": [
     "FT_H_Base_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Base_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Base_C__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Base_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Base_D__Frame"
    ],
    "tinted": true
   },
@@ -14827,6 +14889,15 @@
    ],
    "tinted": true
   },
+  "FT_H_Wall_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Wall_C__Frame"
+   ],
+   "tinted": true
+  },
   "FT_H_Window": {
    "kind": "building",
    "keepOrigin": true,
@@ -14854,6 +14925,16 @@
    "parts": [
     "FT_H_WindowFin_Glass",
     "FT_H_WindowFin__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_WindowFin_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_WindowFin_C_Glass",
+    "FT_H_WindowFin_C__Frame"
    ],
    "tinted": true
   }
@@ -43570,6 +43651,42 @@
    }
   },
   {
+   "def": "FT_A_Number1",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Number1",
+    "fbx": "assets/raw/codex/FT_A_Number1/FT_A_Number1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Number1/FT_A_Number1__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Number2",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Number2",
+    "fbx": "assets/raw/codex/FT_A_Number2/FT_A_Number2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Number2/FT_A_Number2__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "FT_A_PadCorner",
    "credit": "Codex Astra 6.3 (our own model)",
    "art": {
@@ -43974,6 +44091,24 @@
    }
   },
   {
+   "def": "FT_A_Top_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Top_C",
+    "fbx": "assets/raw/codex/FT_A_Top_C/FT_A_Top_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Top_C/FT_A_Top_C__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "FT_A_Tug",
    "credit": "Codex Astra 6.3 (our own model)",
    "art": {
@@ -44029,6 +44164,24 @@
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Wall_B/FT_A_Wall_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Wall_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Wall_C",
+    "fbx": "assets/raw/codex/FT_A_Wall_C/FT_A_Wall_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Wall_C/FT_A_Wall_C__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -44113,6 +44266,42 @@
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Base_B/FT_H_Base_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Base_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Base_C",
+    "fbx": "assets/raw/codex/FT_H_Base_C/FT_H_Base_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Base_C/FT_H_Base_C__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Base_D",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Base_D",
+    "fbx": "assets/raw/codex/FT_H_Base_D/FT_H_Base_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Base_D/FT_H_Base_D__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -44703,13 +44892,7 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": false,
-    "kit": true,
-    "lods": [
-     0.45,
-     0.18,
-     0.06
-    ],
+    "nanite": true,
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Sign/FT_H_Sign__Frame_Game.fbx"
@@ -44850,6 +45033,24 @@
    }
   },
   {
+   "def": "FT_H_Wall_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Wall_C",
+    "fbx": "assets/raw/codex/FT_H_Wall_C/FT_H_Wall_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Wall_C/FT_H_Wall_C__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "FT_H_Window",
    "credit": "Codex Astra 6.3 (our own model)",
    "art": {
@@ -44920,6 +45121,31 @@
     "partFbx": [
      "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin_Glass_Game.fbx",
      "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_WindowFin_C",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_WindowFin_C",
+    "fbx": "assets/raw/codex/FT_H_WindowFin_C/FT_H_WindowFin_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_WindowFin_C/FT_H_WindowFin_C_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_WindowFin_C/FT_H_WindowFin_C__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }

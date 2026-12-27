@@ -265,7 +265,7 @@ Player texts for these pieces are in `TELL` (kit.py). `solid`: full cover and im
 
 ## Hospital and aircraft hangar (sneed 2026-12-27)
 
-Plans `22_hospital` and `23_hangar`, 76 new pieces: `FT_H_*` (hospital), `FT_A_*` (aircraft), in the batches FT_Hospital, FT_Ward, FT_Hangar and
+Plans `22_hospital` and `23_hangar`, 84 new pieces: `FT_H_*` (hospital), `FT_A_*` (aircraft), in the batches FT_Hospital, FT_Ward, FT_Hangar and
 FT_Flight of `kit.py`. Briefs: `python3 tools/presets/big_briefs.py OUT_DIR` (ten jobs, H1 and A1 first, FIX last). Models, sheets, reports:
 `/mnt/project-files/8xpyfd/hh-briefs/`. The front of both plans is south in `plans.py`, north in the blueprint.
 
@@ -274,6 +274,12 @@ FT_Flight of `kit.py`. Briefs: `python3 tools/presets/big_briefs.py OUT_DIR` (te
 | Hospital | 32 x 23 cells with the drive, three storeys, roof deck | ground: lobby, emergency hall behind a lifting glass door, scanner, pharmacy, one operating room; first: two operating rooms, cybernetics ward, intensive care; second: wards; roof: 16 x 16 m landing pad |
 | Hangar | 44 x 37 cells with the pads, 6 m clear | two bays with a 14 x 6 m door, stand and 16 x 16 m pad each on one straight line; workshop, parts store, offices upstairs |
 
+- **Outside (sneed 12-27: no bars on the windows, no bland walls, no all-green hangar).** `tools/presets/outside.py` lays it over Astra's pieces without
+  Blender; what shows inside stays. Hospital: brick on a concrete foot, render with shadow joints and a concrete band at every floor, brick under the
+  windows, plain panes with curtains or blinds, hoods on the sunny side, downpipes where the wall is plain on every storey (`PIPES`). Hangar: pale sheet on
+  a dark concrete base, slate blue trim and door foot, milky upper door, bay numbers painted on the folds. Stains are vertex colour and start at a band, a sill or
+  the ground. Walls come as halves of a 2 m pattern (`_A`, `_C`), so nothing repeats every metre. Materials: `outside_textures.py`. Start again from Astra's
+  own files (`hh-briefs/astra-outside/` over `pieces/`), run `mend_doubles.py` on the results, then `collect_pieces.py` and `make_preset.py --big`.
 - **Own walls.** `plan(own={...})`: the outer and inner walls are the building's own pieces on the bare ground (no plinth, no foot band). A wall sign may
   name a piece per storey (`("#", 0)`), corners and tees are (ground, upper) pairs. A thin `WS_F_WallBase` goes under each upstairs wall.
 - **Wide roof.** `building.ceilingReach` on the hangar's walls: [structure-support.md](structure-support.md).

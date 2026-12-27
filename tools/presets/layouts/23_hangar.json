@@ -3920,6 +3920,8 @@
 "FT_A_FuelCart",
 "FT_A_JibHoist",
 "FT_A_MendBench",
+"FT_A_Number1",
+"FT_A_Number2",
 "FT_A_PadCorner",
 "FT_A_PadIn",
 "FT_A_PadSide",
@@ -3940,9 +3942,11 @@
 "FT_A_TopLight",
 "FT_A_Top_A",
 "FT_A_Top_B",
+"FT_A_Top_C",
 "FT_A_Tug",
 "FT_A_Wall_A",
 "FT_A_Wall_B",
+"FT_A_Wall_C",
 "FT_A_Windsock",
 "FT_H_DoorIn",
 "FT_H_Stair",
@@ -3953,7 +3957,7 @@
 "ToolCabinet",
 "WS_F_WallBase"
 ],
-"count": 1536,
+"count": 1538,
 "instances": [
 {
 "piece": "FT_A_Corner",
@@ -3992,7 +3996,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 19,
 "level": 0,
@@ -4028,7 +4032,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 21,
 "level": 0,
@@ -4064,7 +4068,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 23,
 "level": 0,
@@ -4100,7 +4104,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 25,
 "level": 0,
@@ -4136,7 +4140,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 27,
 "level": 0,
@@ -4172,7 +4176,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 29,
 "level": 0,
@@ -4208,7 +4212,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 31,
 "level": 0,
@@ -4280,7 +4284,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 0,
 "j": 35,
 "level": 0,
@@ -4406,7 +4410,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 3,
 "j": 36,
 "level": 0,
@@ -4550,7 +4554,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 7,
 "j": 36,
 "level": 0,
@@ -4694,7 +4698,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 11,
 "j": 36,
 "level": 0,
@@ -4838,7 +4842,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 15,
 "j": 36,
 "level": 0,
@@ -4856,7 +4860,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 16,
 "j": 17,
 "level": 0,
@@ -4928,7 +4932,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 18,
 "j": 17,
 "level": 0,
@@ -4982,7 +4986,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 19,
 "j": 36,
 "level": 0,
@@ -5126,7 +5130,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 23,
 "j": 36,
 "level": 0,
@@ -5270,7 +5274,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 27,
 "j": 36,
 "level": 0,
@@ -5414,7 +5418,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 31,
 "j": 36,
 "level": 0,
@@ -5900,7 +5904,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 35,
 "j": 36,
 "level": 0,
@@ -5918,7 +5922,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 36,
 "j": 17,
 "level": 0,
@@ -6008,7 +6012,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 37,
 "j": 36,
 "level": 0,
@@ -6116,7 +6120,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 39,
 "j": 36,
 "level": 0,
@@ -6134,7 +6138,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 40,
 "j": 17,
 "level": 0,
@@ -6224,7 +6228,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 41,
 "j": 36,
 "level": 0,
@@ -6242,7 +6246,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 42,
 "j": 17,
 "level": 0,
@@ -6350,7 +6354,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 43,
 "j": 20,
 "level": 0,
@@ -6422,7 +6426,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 43,
 "j": 24,
 "level": 0,
@@ -6494,7 +6498,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 43,
 "j": 28,
 "level": 0,
@@ -6566,7 +6570,7 @@
 }
 },
 {
-"piece": "FT_A_Wall_A",
+"piece": "FT_A_Wall_C",
 "i": 43,
 "j": 32,
 "level": 0,
@@ -6728,7 +6732,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 0,
 "j": 19,
 "level": 1,
@@ -6800,7 +6804,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 0,
 "j": 21,
 "level": 1,
@@ -7304,7 +7308,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 0,
 "j": 35,
 "level": 1,
@@ -8456,7 +8460,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 16,
 "j": 17,
 "level": 1,
@@ -8600,7 +8604,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 18,
 "j": 17,
 "level": 1,
@@ -10850,7 +10854,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 35,
 "j": 36,
 "level": 1,
@@ -11714,7 +11718,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 38,
 "j": 17,
 "level": 1,
@@ -12506,7 +12510,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 39,
 "j": 36,
 "level": 1,
@@ -13370,7 +13374,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 42,
 "j": 17,
 "level": 1,
@@ -13838,7 +13842,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 43,
 "j": 20,
 "level": 1,
@@ -13982,7 +13986,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 43,
 "j": 24,
 "level": 1,
@@ -14126,7 +14130,7 @@
 }
 },
 {
-"piece": "FT_A_Top_A",
+"piece": "FT_A_Top_C",
 "i": 43,
 "j": 28,
 "level": 1,
@@ -31461,7 +31465,7 @@
 },
 {
 "piece": "FloodLight",
-"i": 17,
+"i": 16,
 "j": 16,
 "level": 0,
 "face": "S",
@@ -31471,7 +31475,7 @@
 1
 ],
 "blender": {
-"x": -4.5,
+"x": -5.5,
 "y": -2.0,
 "z": 0.0,
 "rotZ": 0
@@ -31497,6 +31501,42 @@
 },
 {
 "piece": "FloodLight",
+"i": 35,
+"j": 16,
+"level": 0,
+"face": "S",
+"kind": "prop",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 13.5,
+"y": -2.0,
+"z": 0.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_A_Number1",
+"i": 17,
+"j": 16,
+"level": 0,
+"face": "S",
+"kind": "prop",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -4.5,
+"y": -2.0,
+"z": 0.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_A_Number2",
 "i": 34,
 "j": 16,
 "level": 0,
