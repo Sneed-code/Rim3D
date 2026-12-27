@@ -25,11 +25,12 @@ Natural; night 95, 68, 39; jungle by day 49, 29, 16.
 The rest of the video: grainy shade, blurry textures. What was measured and the rules: `docs/design/clean-shade.md`.
 
 - Quality High takes the bounced-light settings of Epic, 3000 MB for textures instead of 800 (never over a quarter of the card), sharper slants (`data/look.json`).
+- Both can be switched off live: Settings > Graphics "Clean shade and sharp textures" (`Look.FineLight`). Smoke tests keep the old, lighter numbers.
 - Nothing gives back less light than soot: four wall and floor tints put right, two dark ground photos (wet rock, basalt) brightened at download, a soft floor in the
   grain shader, `film.bounceBoost`. Checks: `tools/reflectance.py` (new, in CI), `check_surfaces.py` mark `dark`.
 - The ground within a few metres shows its own picture again, much finer.
 - Art steps that run again by themselves because their inputs changed: terrain textures, the terrain material, the surface materials.
 - **Not compiled or seen in Unreal.** To look at on the PC: `shade_unreal` against `shade_ours` (grain in the shade, frame rate), the texture line in the smoke's
-  log (does it all fit), the ground at one's feet. Every number is in `data/look.json`; `bounceBoost` 1 and removing a level's `settings` is as before.
+  log (does it all fit), the ground at one's feet. Every number is in `data/look.json`; `bounceBoost` 1 and `Look.FineLight 0` is as before.
 
 The two new phases of smoke `look` only take pictures and write numbers down; they can't fail a test.

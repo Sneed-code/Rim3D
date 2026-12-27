@@ -23,6 +23,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Scalability.h"
@@ -76,6 +77,10 @@ namespace
 		TEXT("Sky.Precipitation"), 1, TEXT("1 draws rain and snow in the air, 0 draws none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GLookQuality(
 		TEXT("Look.Quality"), 2, TEXT("How the world is drawn: 0 Low, 1 Medium, 2 High (Lumen light and reflections, volumetric fog), 3 Epic (data/look.json \"quality\")."), ECVF_Default);
+	TAutoConsoleVariable<int32> GLookFineLight(
+		TEXT("Look.FineLight"), 1,
+		TEXT("1 finer bounced light (less grain in the shade) and more room for textures (data/look.json \"settings\"), 0 as Unreal has them. Smoke tests stay at Unreal's unless it is 2."),
+		ECVF_Default);
 	TAutoConsoleVariable<float> GLookExposure(
 		TEXT("Look.Exposure"), -99.0f, TEXT("An exposure (EV100) to hold the camera at instead of the one that follows the light; below -50 follows the light."), ECVF_Default);
 	TAutoConsoleVariable<float> GLookIndoorDust(
@@ -358,14 +363,17 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 			Level->TryGetBoolField(TEXT("contactShadows"), Q.bContactShadows);
 			Level->TryGetBoolField(TEXT("clouds"), Q.bClouds);
 			Level->TryGetNumberField(TEXT("fogGridPixels"), Q.FogGridPixels);
-			if (const TSharedPtr<FJsonObject> Own = LookObject(Level, TEXT("settings")); Own.IsValid())
+			for (const bool bOurs : {true, false})
 			{
-				for (const auto& Pair : Own->Values)
+				if (const TSharedPtr<FJsonObject> Own = LookObject(Level, bOurs ? TEXT("settings") : TEXT("unreal")); Own.IsValid())
 				{
-					double Number = 0.0;
-					if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Number))
+					for (const auto& Pair : Own->Values)
 					{
-						Q.Settings.Emplace(FString(*Pair.Key), static_cast<float>(Number));
+						double Number = 0.0;
+						if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Number))
+						{
+							(bOurs ? Q.Settings : Q.Unreal).Emplace(FString(*Pair.Key), static_cast<float>(Number));
+						}
 					}
 				}
 			}
@@ -571,6 +579,13 @@ void USkySubsystem::LoadLook()
 	AppliedQuality = -1;
 }
 
+bool USkySubsystem::WantsFineLight()
+{
+	// The PC tests run at 8 to 15 frames a second with little memory to spare: they keep Unreal's lighter numbers, whatever the player saved.
+	static const bool bInTest = FString(FCommandLine::Get()).Contains(TEXT("-SmokeTest="));
+	return GLookFineLight.GetValueOnGameThread() >= (bInTest ? 2 : 1);
+}
+
 void USkySubsystem::ApplyQuality(int32 Level)
 {
 	if (Look.Quality.IsEmpty())
@@ -589,7 +604,8 @@ void USkySubsystem::ApplyQuality(int32 Level)
 	{
 		Grid->Set(Q.FogGridPixels, ECVF_SetByCode);
 	}
-	for (const TPair<FString, float>& Setting : Q.Settings)
+	const bool bFine = WantsFineLight();
+	for (const TPair<FString, float>& Setting : bFine ? Q.Settings : Q.Unreal)
 	{
 		IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Setting.Key);
 		if (!Var)
@@ -605,7 +621,8 @@ void USkySubsystem::ApplyQuality(int32 Level)
 		Var->Set(*FString::SanitizeFloat(Value, 0), ECVF_SetByCode);
 	}
 	AppliedQuality = Level;
-	UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, Q.Scalability,
+	bAppliedFineLight = bFine;
+	UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): fine light %d, scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, bFine ? 1 : 0, Q.Scalability,
 		Q.bVolumetricFog ? 1 : 0, Q.bContactShadows ? 1 : 0, Q.bClouds ? 1 : 0);
 }
 
@@ -1662,7 +1679,7 @@ void USkySubsystem::Tick(float DeltaTime)
 		}
 		LoadLook();
 	}
-	if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted)
+	if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted || bAppliedFineLight != WantsFineLight())
 	{
 		ApplyQuality(Wanted);
 	}

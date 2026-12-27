@@ -58,6 +58,10 @@ class Look(unittest.TestCase):
         # What one step sets by hand stays set: the other must say its own number.
         self.assertEqual(set(self.levels["High"]["settings"]), set(self.levels["Epic"]["settings"]))
 
+    def test_switching_back_puts_every_setting_back(self):
+        for name, q in self.levels.items():
+            self.assertEqual(set(q["settings"]), set(q["unreal"]), name)
+
     def test_the_grain_shader_lifts_only_black(self):
         text = (ROOT / "game" / "Source" / "Rim3DEditor" / "MicroSurfaceShader.hlsl").read_text(encoding="utf-8")
         toe = float(re.search(r"microDark \* microDark \+ ([\d.]+) \* \1", text).group(1))

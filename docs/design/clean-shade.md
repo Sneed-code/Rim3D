@@ -3,6 +3,10 @@
 sneed, 2026-12-26, from the same video as the tone curves: noisy shadows and blurry textures are the other half of "the Unreal look". What follows
 is what was measured in our own game, and the rules that keep it right.
 
+**The switch:** Settings > Graphics "Clean shade and sharp textures" (`Look.FineLight`, on) turns the finer bounced light and the bigger room for textures off while you
+play; `data/look.json` holds both sets, `settings` ours and `unreal` Unreal's. The smoke tests always run with Unreal's lighter ones, whatever is saved; only
+`Look.FineLight 2` turns ours on in a test (smoke `look`, `shade_ours`).
+
 ## Why shade was grainy
 
 1. **The game ran on Unreal's "High" step**, which works out bounced light on a grid four times coarser than "Epic" (a probe every 32 pixels instead

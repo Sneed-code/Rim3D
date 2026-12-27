@@ -49,6 +49,8 @@ struct FLookQuality
 	int32 FogGridPixels = 12;
 	/** Unreal's own settings this step changes (data/look.json "settings"): how finely bounced light is worked out, room for textures. */
 	TArray<TPair<FString, float>> Settings;
+	/** The same settings as Unreal has them at this step ("unreal"), for Look.FineLight 0 and the smoke tests. */
+	TArray<TPair<FString, float>> Unreal;
 };
 
 /** How the world is lit and graded (data/look.json, docs/design/look.md). The numbers here are the defaults the file overrides. */
@@ -404,6 +406,8 @@ private:
 	/** Lays the wanted tone curve on the camera; does nothing while it is the one in use. */
 	void ApplyTone();
 	void ApplyQuality(int32 Level);
+	/** Whether the finer bounced light and the bigger room for textures are on (Look.FineLight; off in smoke tests unless it is 2). */
+	static bool WantsFineLight();
 	void ApplyWetness(const colony::Sim& Sim, float GameSeconds, float RealDelta);
 	void UpdateLightning(const colony::Sim& Sim, float RealDelta);
 	// SkySubsystemStorms.cpp.
@@ -488,6 +492,7 @@ private:
 	void FindMistBase(const colony::Sim& Sim, const USimSubsystem& Source);
 	bool bLookLoaded = false;
 	int32 AppliedQuality = -1;
+	bool bAppliedFineLight = false;
 	int32 ExposureCuts = 0;
 	TSharedPtr<FSkyExposureWatch, ESPMode::ThreadSafe> ExposureWatch;
 	float MeasuredExposureEV = -99.0f;

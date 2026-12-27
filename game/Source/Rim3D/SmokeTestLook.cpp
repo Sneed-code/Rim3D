@@ -57,12 +57,6 @@ namespace
 	// south end (its west side faces the noon sun).
 	constexpr int32 LookSampleX = -4;
 	constexpr int32 LookSampleY = -4;
-	/** Unreal's own numbers at quality High, for the picture before (docs/design/clean-shade.md); the other picture takes data/look.json's. */
-	const TPair<const TCHAR*, float> LookShadeBefore[] = {
-		{TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), 32.0f}, {TEXT("r.Lumen.ScreenProbeGather.StochasticInterpolation"), 1.0f},
-		{TEXT("r.Lumen.ScreenProbeGather.IrradianceFormat"), 1.0f}, {TEXT("r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse"), 0.0f},
-		{TEXT("r.LumenScene.Radiosity.ProbeSpacing"), 8.0f}, {TEXT("r.LumenScene.Radiosity.HemisphereProbeResolution"), 3.0f},
-	};
 	const char* const LookSampleStuffs[] = {"BlocksGranite", "BlocksLimestone", "BlocksSandstone", "BlocksSlate", "BlocksMarble", "Steel", "Plasteel"};
 
 	struct FLookSmokeState
@@ -773,18 +767,8 @@ void USmokeTestSubsystem::BuildLookPhases()
 		Shade.Setup = [=, this]()
 		{
 			SetClock(8.5f, LookSmokeMidsummer);
-			for (const TPair<const TCHAR*, float>& Before : LookShadeBefore)
-			{
-				float Value = Before.Value;
-				if (const USkySubsystem* S = Sky(); bOurs && S && S->GetLook().Quality.IsValidIndex(S->GetQualityLevel()))
-				{
-					for (const TPair<FString, float>& Setting : S->GetLook().Quality[S->GetQualityLevel()].Settings)
-					{
-						Value = Setting.Key == Before.Key ? Setting.Value : Value;
-					}
-				}
-				LookSmokeSet(Before.Key, Value);
-			}
+			// 2: ours in a test too (a test keeps Unreal's lighter numbers otherwise).
+			LookSmokeSet(TEXT("Look.FineLight"), bOurs ? 2.0f : 0.0f);
 			const FVector To = CellWorld(static_cast<float>(State->Room.x) + 5.0f, static_cast<float>(State->Room.y) + 0.8f, 60.0);
 			const FVector From = CellWorld(static_cast<float>(State->Room.x) + 2.2f, static_cast<float>(State->Room.y) + 3.4f, 170.0);
 			ViewFrom(From, (To - From).Rotation());
@@ -799,6 +783,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 				const TextureReport::FFigures T = TextureReport::Measure(40);
 				Notes.Add(FString::Printf(TEXT("textures: %d, %.0f MB loaded (%.0f MB fixed), pool %.0f MB, wanted at most %.0f MB: %s"), T.Textures, T.LoadedMB, T.FixedMB, T.PoolMB,
 					T.MostWantedMB, T.Fits() ? TEXT("fits") : TEXT("TOO SMALL")));
+				LookSmokeSet(TEXT("Look.FineLight"), 1.0f);
 			}
 		};
 		Phases.Add(MoveTemp(Shade));
