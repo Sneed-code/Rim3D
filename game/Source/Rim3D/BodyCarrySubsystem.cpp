@@ -867,12 +867,13 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 	++Carry.Stats.Measures;
 	Carry.Stats.MeanGap = Fit.gapNow;
 	Carry.Stats.Cells = Fit.cells;
-	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm"),
+	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm; deepest at %.0f up, %.0f right, on the %s"),
 		Carry.Fits, Fit.pressNow, Fit.deepestNow, Fit.gapNow, Fit.gap, Fit.cells, Fit.tilt, OutSlide,
-		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm);
+		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm,
+		Fit.deepUp, Fit.deepRight, Fit.deepOnPack ? TEXT("pack") : TEXT("body"));
 	// The shapes themselves, a few times a carry: once it lies still, and again where it is drawn much worse than it could lie.
 	const bool bFirstHeld = Carry.bFitDone && Carry.BacksWritten == 0;
-	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && Fit.gapNow - Fit.gap > 2.0f))
+	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && (Fit.gapNow - Fit.gap > 2.0f || Fit.deepestNow > 4.0f)))
 	{
 		++Carry.BacksWritten;
 		for (const std::string& Line : colony::carrypose::backsText(In))
