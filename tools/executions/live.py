@@ -47,9 +47,9 @@ def lacks(m, R, want):
     k = m.i["Spine2"]; C = R[:, k] @ m.R0[k].T; mean = even(C, SLOW); have = np.array([vec(c @ ortho(q).T) for c, q in zip(C, mean)]); top, low = even((have * want).sum(1), .5), even((want * want).sum(1), .5) + 1e-4; return np.clip(1 - top / low, 0, 1)
 
 
-def loosen(m, P, R, strikes=("Right",), blows=(), locks={}, on=None, knee=None, ride=None, wind=None, breath=(1., 2.5), seed=1):
+def loosen(m, P, R, strikes=("Right",), blows=(), locks={}, on=None, knee=None, ride=None, stand=None, wind=None, plead=None, breath=(1., 2.5), seed=1, again=1):
     """The rule. strikes: the hands that swing; blows: (second, how hard); locks: hand -> how firmly it stays where the clip has it, moment by moment; on: how much of the rule counts;
-    knee: (side, weight) kneeling on something; wind: how far the striking arm is drawn back (0 to 1), where the clip has only the arm do it; ride: how what they kneel or stand on moves (m)."""
+    knee: (side, weight) kneeling on something; wind: how far the striking arm is drawn back (0 to 1), where the clip has only the arm do it; plead: how much they beg: rock, sob, shake the head; ride: how what they kneel or stand on moves (m); stand: (side, weight) a foot on it."""
     P, R = np.array(P, float), np.array(R, float); n = len(P); T = np.arange(n) / FPS; on = np.ones(n) if on is None else np.asarray(on); blows = list(blows); rng = np.random.default_rng(seed); ride = np.zeros((n, 3)) if ride is None else ride
     hips, back, go = np.zeros((n, 3)), np.zeros((n, 3)), ride.copy()
     for S in strikes:
@@ -60,14 +60,15 @@ def loosen(m, P, R, strikes=("Right",), blows=(), locks={}, on=None, knee=None, 
     work = even(sum((np.exp(-np.clip(T - b, 0, None) / 4.) * (T > b) * w for b, w in blows), np.zeros(n)), .3); rate = .32 + .22 * np.clip(work / 2, 0, 1); phase = np.cumsum(rate) / FPS * 2 * np.pi; air = np.sin(phase) * (breath[0] + breath[1] * np.clip(work / 2, 0, 1))
     wave = lambda a: sum(a / (i + 1) * np.sin(2 * np.pi * f * T + rng.uniform(0, 6.3)) for i, f in enumerate((.23, .41, .73))); sway = np.array([wave(1.) for _ in range(6)]).T
     go += sway[:, :3] * [.010, .010, .004]; hips += np.radians(sway[:, 3:] * 1.2)
-    go[:, 2] -= SINK * ring(T, blows); jolt, nod = BOW * ring(T, blows, .02), NOD * ring(T, blows, .07); lag = even(sooner(back, -.07), .05); out, gone = [], []
+    go[:, 2] -= SINK * ring(T, blows); jolt, nod = BOW * ring(T, blows, .02), NOD * ring(T, blows, .07); lag = even(sooner(back, -.07), .05); out, gone, far = [], [], np.zeros(n)
     drawn = [even(sooner(wind[:, None], l), .035)[:, 0] if wind is not None else np.zeros(n) for l in (LEAD['hips'], LEAD['back'])]; way = -1. if strikes[0] == 'Right' else 1.
-    feet = {S: P[:, m.i[S + "Foot"]] for S in ("Left", "Right")}
+    plead = np.zeros(n) if plead is None else plead; rock = plead * (5. * np.sin(2 * np.pi * .52 * T) + 2.5 * np.sin(2 * np.pi * .87 * T + 1)); sob = plead * 2.2 * np.clip(np.sin(2 * np.pi * 1.7 * T), 0, 1) ** 2 * (.6 + .4 * np.sin(1.9 * T)); shake = plead * 11. * np.sin(2 * np.pi * .9 * T + .5 * np.sin(1.3 * T)); turn_ = plead * 5. * np.sin(2 * np.pi * .37 * T + 2)
+    feet = {S: P[:, m.i[S + "Foot"]] + (ride * stand[1][:, None] if stand and stand[0] == S else 0.) for S in ("Left", "Right")}
     for f in range(n):
         r = R[f].copy(); X = P[f]; w = on[f]; side = unit(X[m.i["LeftArm"]] - X[m.i["RightArm"]]); up = unit(X[m.i["Neck"]] - X[m.i["Hips"]]); fore = np.cross(side, up); side = unit(np.cross(up, fore)) * np.sign(1.)
         hip = X[m.i["Hips"]] + go[f] * w; m.turn(r, "Hips", about(up, WIND["turn"] * .33 * way * drawn[0][f] * w) @ about(side, -WIND["lift"] * .33 * drawn[0][f] * w) @ by(hips[f] * w))
-        for b, u in BACK: m.turn(r, b, about(up, WIND["turn"] * .67 * way * drawn[1][f] * u * w) @ about(side, -WIND["lift"] * .67 * drawn[1][f] * u * w) @ by(back[f] * u * w) @ about(side, (jolt[f] - air[f] * .8) * u * w))
-        m.turn(r, "Neck", about(up, -WIND["turn"] * .5 * way * drawn[1][f] * w) @ about(side, WIND["lift"] * .35 * drawn[1][f] * w) @ by(-lag[f] * STEADY * w * .5) @ about(side, (nod[f] * .5 + air[f] * .3) * w)); m.turn(r, "Head", by(-lag[f] * STEADY * w * .5) @ about(side, nod[f] * .5 * w))
+        for b, u in BACK: m.turn(r, b, about(up, WIND["turn"] * .67 * way * drawn[1][f] * u * w) @ about(side, -WIND["lift"] * .67 * drawn[1][f] * u * w) @ by(back[f] * u * w) @ about(side, (jolt[f] - air[f] * .8 + rock[f] - sob[f]) * u * w) @ about(up, turn_[f] * u * w))
+        m.turn(r, "Neck", about(up, -WIND["turn"] * .5 * way * drawn[1][f] * w) @ about(side, WIND["lift"] * .35 * drawn[1][f] * w) @ by(-lag[f] * STEADY * w * .5) @ about(side, (nod[f] * .5 + air[f] * .3) * w)); m.turn(r, "Head", about(up, shake[f] * w) @ about(side, sob[f] * 1.5 * w) @ by(-lag[f] * STEADY * w * .5) @ about(side, nod[f] * .5 * w))
         for _ in range(3):      # hips no further from a foot than the leg is long, and as far from the knee they rest on as the thigh is
             Y = m.fk(r, hip)
             if knee is not None and knee[1][f] > .01: S = knee[0]; at = X[m.i[S + "Leg"]] + ride[f]; v = Y[m.i[S + "UpLeg"]] - at; hip = hip + v * (np.linalg.norm(m.H0[m.i[S + "Leg"]] - m.H0[m.i[S + "UpLeg"]]) / np.linalg.norm(v) - 1) * knee[1][f]; Y = m.fk(r, hip)
@@ -78,8 +79,11 @@ def loosen(m, P, R, strikes=("Right",), blows=(), locks={}, on=None, knee=None, 
             Y = m.fk(r, hip); kneels = knee is not None and knee[0] == S; w_ = knee[1][f] if kneels else 0.; own = X[m.i[S + "Leg"]] + ride[f] * w_ - (Y[m.i[S + "UpLeg"]] + X[m.i[S + "Foot"]]) / 2; m.limb(r, Y, (S + "UpLeg", S + "Leg", S + "Foot"), feet[S][f] + ride[f] * w_, pole=unit(own))
         for S in ("Left", "Right"):
             Y = m.fk(r, hip); a, b, c = (m.i[S + k] for k in ("Arm", "ForeArm", "Hand")); lock = float(np.clip(locks[S][f], 0, 1)) if S in locks else 0.; to = X[c] * lock + Y[c] * (1 - lock); own = Y[b] - (Y[a] + Y[c]) / 2
-            if lock > .001: turn = r[c] @ R[f][c].T; m.limb(r, Y, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=unit(own)); q = halfway(r[c], R[f][c], lock) @ r[c].T; [r.__setitem__(k, q @ r[k]) for k in m.kids[c]]
+            if lock > .5: long = np.linalg.norm(m.H0[b] - m.H0[a]) + np.linalg.norm(m.H0[c] - m.H0[b]); far[f] = max(far[f], np.linalg.norm(to - Y[a]) / long - max(1.02, np.linalg.norm(X[c] - X[a]) / long + .02))
+            if lock > .001: m.limb(r, Y, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=unit(own)); q = halfway(r[c], R[f][c], lock) @ r[c].T; [r.__setitem__(k, q @ r[k]) for k in m.kids[c]]
         out.append(m.fk(r, hip)); gone.append(r)
+    if wind is not None and again and far.max() > .01:      # a hand that holds on lets the trunk rear up only as far as its arm is long
+        far = even(np.array([far[max(0, f - 5):f + 6].max() for f in range(n)]), .1); return loosen(m, P, R, strikes, blows, locks, on, knee, ride, stand, wind * np.clip(1 - 4. * far, .75, 1), plead, breath, seed, again - 1)
     return np.array(out), np.array(gone)
 
 

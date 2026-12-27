@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from drive import grip, palms
 from spear import fist, fists
+import live
 
 Z = lambda deg: about((0, 0, 1), deg)
 SIDE = dict(left=0., right=180.)             # on which side of the one on the ground the killer stands: which way they face (they face -y as recorded)
@@ -200,6 +201,10 @@ def build(name, made_k=None, made_v=None):
         for f in range(e): arm = K.P[f, K.i["LeftArm"]] - K.P[f, K.i["Spine"]]; bend[f] += np.cross(arm, step[f]) / (arm @ arm) * .6
     q = [r.copy() for r in K.R[:e]]; C = calm(K, K.P[:e], q); w = np.clip((e - 1 - np.arange(e)) / 6, 0, 1)
     for f in range(e): K.R[f] = np.array([halfway(x, y, w[f]) for x, y in zip(K.R[f], q[f])]) if w[f] < 1 else q[f]; K.P[f] = K.fk(K.R[f], K.P[f, K.i["Hips"]])
+    # Nothing rigid (live.py): both hands go with the trunk but where they pull or land; the one on the knees breathes, trembles and sways.
+    T = np.arange(n) / FPS; hit = more["hit"]; firm = np.array([max(float(ease(hit - .25, hit - .08, t)) * (1 - float(ease(hit + .10, hit + .35, t))), 1 - float(ease(0, .3, t))) for t in T]); hold = np.array([float(ease(GRAB - .40, GRAB - .02, t)) * (1 - float(ease(held, held + .35, t))) for t in T])
+    K.P, K.R = live.loosen(K, K.P, K.R, ("Right",), [(hit, 1.2)], dict(Right=firm, Left=np.maximum(firm, hold))); tv = np.arange(len(vP)) / FPS
+    vP, vR = live.loosen(V, vP, vR, ("Left", "Right"), [(GRAB + .15, .7)], {}, np.array([float(ease(0, .5, t)) for t in tv]), breath=(3.2, 0.), seed=2, plead=np.array([float(ease(1.7, 2.4, t)) * (1. if a["victim"] == "knees" else .7) for t in tv]))
     r = [x.copy() for x in K.R]; K.P = np.array(calm(K, K.P, r, 1.4)); K.R = np.array(r)      # the recorded swing flicks an elbow over
     return (K, K.P, K.R), (V, vP, vR), more | dict(slid=slid * 120, hand=off * 120, gap=gap, act=a)
 

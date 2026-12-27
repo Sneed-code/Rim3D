@@ -100,11 +100,11 @@ def faced(P, Rs, by=GUARD):
 def build():
     """The killer's part. Where the front hand would fall short of the shaft he leans in from the back, and the same is tried again."""
     lean = None
-    for _ in range(6): *out, short = built(lean); lean = short if lean is None else lean + short
+    for k in range(6): *out, short = built(lean, k == 5); lean = short if lean is None else lean + short
     return out
 
 
-def built(lean):
+def built(lean, lively=False):
     import victim
     made = smooth(Man(MADE), 1.5); m, R0, P0 = guard(); closed = fists(); vm, vP, *_ = victim.build(); n = int(round(END * FPS)) + 1; Z = about((0, 0, 1), -GUARD); H = about((0, 0, 1), HEAD)
     ride = {b: (lambda q: (q[0], q[1] @ H.T))(victim.moved(vP, vm, b)) for b in ("Spine2", "Spine")}; rides = lambda t, b: np.array([np.interp(t, ride[b][0], c, 0., 0.) for c in ride[b][1].T])
@@ -128,7 +128,11 @@ def built(lean):
         if on > .98: said["right"] = max(said["right"], np.linalg.norm(a - p)); said["left"] = max(said["left"], np.linalg.norm(b - q))
         look(m, R, hip, SPOT + rides(t, "Spine"))
         grip(m, R, hip, {"Right": a, "Left": b}, w, closed, {S: unit(out[S] * (1 - on) + unit(POLE[S]) * on) for S in POLE}); X = m.fk(R, hip); short[f] = np.linalg.norm(b - palms(m, X, "Left")); P.append(X); Rs.append(R); depth.append(100 * curve(GRIP, t) - 120 * np.linalg.norm(SPOT + rides(t, "Spine") - palms(m, X, "Right")))
-    P = calm(m, P, Rs); P, Rs = faced(P, Rs); print("front hand short by at most %.0f cm" % (short.max() * 120)); return m, P, Rs, said, np.array(depth), short
+    P = calm(m, P, Rs)
+    if lively:      # live.py: he works at it with his weight and breath; both fists stay on the shaft, the shaft on its line
+        import live
+        firm = np.ones(n); T = np.arange(n) / FPS; ends = np.array([min(float(ease(.1, .6, t)), 1 - float(ease(END - .6, END - .1, t))) for t in T]); P, Rs = live.loosen(m, P, Rs, ("Right", "Left"), [(SET, .8), (IN, .6), (5.9, .5), (OUT + .15, -.5)], dict(Left=firm, Right=firm), ends, wind=np.array([.55 * float(ease(2.6, 3.4, t)) * (1 - float(ease(3.5, 3.95, t))) + .35 * float(ease(5.1, 5.6, t)) * (1 - float(ease(5.65, 5.95, t))) + .6 * float(ease(OUT, FREE, t)) * (1 - float(ease(FREE + .1, FREE + .7, t))) for t in T]), breath=(1.8, 2.)); Rs = list(Rs); P = calm(m, P, Rs, 1.5)
+    P, Rs = faced(P, Rs); print("front hand short by at most %.0f cm" % (short.max() * 120)); return m, P, Rs, said, np.array(depth), short
 
 
 def place(out, before, lies, skin=.2):
