@@ -7,9 +7,9 @@ each game, raided like a dungeon, for a main quest, with a spacer room at the en
   `Sites`: gates with keys or a guardian, guards who only exist once the gate before them is open (`sites` save section 5), event `SiteGateOpened`.
 - **Story:** `Story_OpenEye`, chapter 6, after the ship's rear half. Five records written with Neon, lines for Tamsin.
 - **Unreal:** `UGreatTempleSubsystem` (pieces, lamps, gates that go up or swing); `UImperialDeckSubsystem` leaves temple maps alone; the bowls burn
-  through `UFireSubsystem::GatherEmitters`. **If this meets the live fire kit (nki6e7), its GameFireSubsystem needs the same bowls
-  (`GetFlames`).** Developer travel has the row "Go into the great temple". New smoke `temple`, with its rule in `smoke_map.json`.
-- **Art:** 90 pieces by rule, art steps `temple-kit-models` and `temple-kit-art`. **Before the PC: unzip project file `fkwbfi/temple_raw.zip` into
+  through `UFireSubsystem::GatherEmitters`. The live fire kit
+  (nki6e7) is merged in: every bowl is a flame of the kit under a number of its own (`FTempleFlame::Bowl`). Developer travel has the row "Go into the great temple". New smoke `temple`, with its rule in `smoke_map.json`.
+- **Art:** 92 pieces by rule, art steps `temple-kit-models` and `temple-kit-art`. **Before the PC: unzip project file `fkwbfi/temple_raw.zip` into
   `assets/raw`** (158 MB, makes `assets/raw/temple`; every file is in `assets/pc_files.txt`).
 
 Tested in the cloud: see the end of this note. **Never compiled in Unreal, never seen in the game.** `simcheck` on every changed file and `uecheck` pass.
@@ -27,3 +27,11 @@ Tests in the cloud (2026-12-27): unit suite 3777 of 3777 (`LooseJointTests.cpp:4
 time and passed in the quieter one); all 50 other ctest runs; `templeplan` 1500 plans finishable; `check_defs`, `uecheck`, `simcheck` on the changed
 files; `check_surfaces` 0 too plain. After the unit suite only the gates' facing and the lamps' brightness changed; the temple and ship tests ran again.
 Not run: the online check (Windows), because two other runs were going: `python3 tools/online_run.py start claude/project-thread-fkwbfi`.
+
+**Second pass on the white room (2026-12-27), and the live fire kit merged in.** New: sharp white stone and its own dust (`sheets.py worn`), one
+lamp in the well over a nearly shut eye, a low lamp in each niche, `WhiteCradle` with its lid, `GT_WhiteWall_B`, `GT_WhiteWay2` (the stone's broken
+passage no longer sticks into the room). `temple_raw.zip` was replaced: unzip it again. To look at on the PC: whether the shaft of light has a hard edge
+(that lamp always throws a shadow, on every quality) and how bright its pool is.
+Checks: 0 doubled faces, 0 too plain on the ten pieces; 50 of 50 longer ctest runs; `uecheck`, `simcheck`, `check_defs`, tools tests.
+
+Unit suite after the second pass and the merge: 3777 of 3777. Still no online (Windows) run: two others were going.

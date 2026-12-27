@@ -4482,7 +4482,10 @@
 1302386	assets/raw/temple/sheets/GT_Green_n.jpg	fkwbfi/temple_raw.zip
 2110087	assets/raw/temple/sheets/GT_Rough_d.jpg	fkwbfi/temple_raw.zip
 1418258	assets/raw/temple/sheets/GT_Red_n.jpg	fkwbfi/temple_raw.zip
-890165	assets/raw/temple/sheets/GT_White_d.jpg	fkwbfi/temple_raw.zip
+1260491	assets/raw/temple/sheets/GT_White_d.jpg	fkwbfi/temple_raw.zip
+1431071	assets/raw/temple/sheets/GT_WhiteDust_d.jpg	fkwbfi/temple_raw.zip
+10341826	assets/raw/temple/sheets/GT_WhiteDust_n.jpg	fkwbfi/temple_raw.zip
+1248306	assets/raw/temple/sheets/GT_WhiteDust_r.jpg	fkwbfi/temple_raw.zip
 3486332	assets/raw/temple/sheets/GT_Rough_n.jpg	fkwbfi/temple_raw.zip
 2164253	assets/raw/temple/sheets/GT_Dirt_d.jpg	fkwbfi/temple_raw.zip
 1685990	assets/raw/temple/sheets/GT_Bronze_d.jpg	fkwbfi/temple_raw.zip
@@ -4503,12 +4506,12 @@
 10341826	assets/raw/temple/sheets/GT_Dirt_n.jpg	fkwbfi/temple_raw.zip
 1563007	assets/raw/temple/sheets/GT_Rough_r.jpg	fkwbfi/temple_raw.zip
 1531585	assets/raw/temple/sheets/GT_Graphite_r.jpg	fkwbfi/temple_raw.zip
-1987782	assets/raw/temple/sheets/GT_White_r.jpg	fkwbfi/temple_raw.zip
+1590654	assets/raw/temple/sheets/GT_White_r.jpg	fkwbfi/temple_raw.zip
 1448279	assets/raw/temple/sheets/GT_Dark_r.jpg	fkwbfi/temple_raw.zip
 3486332	assets/raw/temple/sheets/GT_Bone_n.jpg	fkwbfi/temple_raw.zip
 1563007	assets/raw/temple/sheets/GT_Plaster_r.jpg	fkwbfi/temple_raw.zip
 1853921	assets/raw/temple/sheets/GT_Bone_r.jpg	fkwbfi/temple_raw.zip
-8390187	assets/raw/temple/sheets/GT_White_n.jpg	fkwbfi/temple_raw.zip
+457074	assets/raw/temple/sheets/GT_White_n.jpg	fkwbfi/temple_raw.zip
 409581	assets/raw/temple/sheets/GT_Blocks_n.jpg	fkwbfi/temple_raw.zip
 3486332	assets/raw/temple/sheets/GT_Root_n.jpg	fkwbfi/temple_raw.zip
 1312696	assets/raw/temple/sheets/GT_Pale_n.jpg	fkwbfi/temple_raw.zip

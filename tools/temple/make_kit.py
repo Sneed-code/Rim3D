@@ -31,7 +31,6 @@ PLAIN = {  # small things that need no scan: colour from and to, roughness, ligh
     "GT_Flame": ((.9, .5, .2), (1.0, .7, .3), .8, (1.0, .42, .10)),
     "GT_WhiteGlow": ((.78, .80, .82), (.84, .86, .88), .4, (.30, .34, .36)),
     "GT_WhiteEye": ((.78, .80, .82), (.84, .86, .88), .4, (.80, .93, 1.0)),
-    "GT_WhiteDim": ((.70, .72, .74), (.80, .82, .84), .4, (.040, .046, .050)),
 }
 
 
@@ -86,7 +85,7 @@ def pictures(raw, out):
         metal = np.full(r.shape, METAL.get(slot, 0.0), np.float32)
         # What the scan alone doesn't have: slow changes of shade, and dust or green that has settled in patches.
         size = r.shape[0]
-        d *= (.90 + .18 * cloud(size, 3, 1.7))[..., None]
+        d *= (.97 + .05 * cloud(size, 3, 1.7) if slot.startswith("GT_White") else .90 + .18 * cloud(size, 3, 1.7))[..., None]
         patch = np.clip((cloud(size, 8, 1.25) - .52) / .3, 0, 1)
         if slot == "GT_Bronze":
             d = d * (1 - patch[..., None]) + stored(np.array((.10, .19, .15), np.float32)) * patch[..., None] * (.8 + .4 * cloud(size, 5, .8)[..., None])

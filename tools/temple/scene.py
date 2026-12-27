@@ -23,7 +23,7 @@ import statues  # noqa: E402
 import white  # noqa: E402
 
 MAKERS = {**order.PIECES, **small.PIECES, **halls.PIECES, **relics.PIECES, **white.PIECES, **statues.PIECES}
-GLOW = {"GT_WhiteGlow": 7.0, "GT_WhiteEye": 24.0, "GT_WhiteDim": .8}
+GLOW = {"GT_WhiteGlow": 5.0, "GT_WhiteEye": 24.0}
 METAL = {"GT_Bronze", "GT_Gold"}
 
 
@@ -78,10 +78,11 @@ def stone(m, sheets):
         if k != "d":
             e.image.colorspace_settings.name = "Non-Color"
         im[k] = e
+    clean = name.startswith("GT_White")  # no water and no soot ever came here, its dust is a sheet of its own
     geo = t.nodes.new("ShaderNodeNewGeometry")
     slow = node(t, "ShaderNodeTexNoise", Scale=.33, Detail=5, Roughness=.6)
     L(geo.outputs["Position"], slow.inputs[0])
-    shade = node(t, "ShaderNodeMapRange", **{"From Min": .3, "From Max": .7, "To Min": .74, "To Max": 1.14})
+    shade = node(t, "ShaderNodeMapRange", **{"From Min": .3, "From Max": .7, "To Min": .95 if clean else .74, "To Max": 1.03 if clean else 1.14})
     L(slow.outputs[0], shade.inputs[0])
     each = t.nodes.new("ShaderNodeObjectInfo")
     er = node(t, "ShaderNodeMapRange", **{"To Min": .90, "To Max": 1.06})
@@ -94,7 +95,7 @@ def stone(m, sheets):
     L(im["d"].outputs[0], tone.inputs[0]), L(mul.outputs[0], tone.inputs["Scale"])
     up = t.nodes.new("ShaderNodeSeparateXYZ")
     L(geo.outputs["Normal"], up.inputs[0])
-    lie = node(t, "ShaderNodeMapRange", **{"From Min": .55, "From Max": .98, "To Min": 0, "To Max": .55})
+    lie = node(t, "ShaderNodeMapRange", **{"From Min": .55, "From Max": .98, "To Min": 0, "To Max": .0 if clean else .55})
     L(up.outputs[2], lie.inputs[0])
     fine = node(t, "ShaderNodeTexNoise", Scale=2.3, Detail=6, Roughness=.65)
     L(geo.outputs["Position"], fine.inputs[0])
@@ -220,12 +221,12 @@ def things(plan, sheets, seen, deep):
 def lamps(plan, seen, power, deep=False):
     for q in plan["lamps"]:
         x, y, z = q["at"]
-        if math.dist((x, y), seen[:2]) > 70 or (z < -3) != deep or q["kind"] == "sky":
+        if math.dist((x, y), seen[:2]) > 70 or (z < -3 or q["kind"] == "white") != deep or q["kind"] == "sky":
             continue
         fire = q["kind"] == "fire"
         if q["kind"] == "white":
             d = bpy.data.lights.new("l", "POINT")
-            d.energy, d.color, d.shadow_soft_size = q["watts"] * power * 1.4, (.86, .95, 1), 1.2
+            d.energy, d.color, d.shadow_soft_size = q["watts"] * power * 1.4, (.86, .95, 1), .35 if q["watts"] > 100 else .12
             o = bpy.data.objects.new("l", d)
             o.location = x, y, z
             bpy.context.scene.collection.objects.link(o)

@@ -189,7 +189,7 @@ private:
             const double t = (i + 0.5) / steps;
             const double z = za + (zb - za) * t;
             std::string name = std::string(style) + std::to_string(static_cast<int>(std::lround(width)));
-            if (style != std::string("GT_Way")) {  // rough ways: three of each, either way round
+            if (style != std::string("GT_Way") && style != std::string("GT_WhiteWay")) {  // rough ways: three of each, either way round
                 static const char* const kStates[] = {"", "_B", "_C"};
                 name += kStates[pick(3)];
             }
@@ -576,12 +576,12 @@ void TempleDrawing::whiteRoom(TempleRoom& r) {
     const double cx = r.midX();
     const double cy = r.midY();
     const double R = kTempleWhiteRound;
-    for (int k = 0; k < 24; ++k) {  // the round hall again, in another material and three and a half times older
+    for (int k = 0; k < 24; ++k) {  // what the round hall was copied from
         const double way = -90.0 + 15.0 * k;
         const double c = std::cos(way * kTemplePi / 180.0);
         const double s = std::sin(way * kTemplePi / 180.0);
         const bool door = k == 12 || k == 18;
-        piece(door ? "GT_WhiteDoor" : k % 3 == 0 ? "GT_WhiteRack" : "GT_WhiteWall", cx + R * c, cy + R * s, r.z, way - 90.0);
+        piece(door ? "GT_WhiteDoor" : k % 3 == 0 ? "GT_WhiteRack" : k == 5 || k == 14 || k == 19 ? "GT_WhiteWall_B" : "GT_WhiteWall", cx + R * c, cy + R * s, r.z, way - 90.0);
         piece("GT_WhiteDome", cx, cy, r.z, way - 90.0, "over");
         piece("GT_WhiteFloor", cx, cy, r.z, way - 90.0);
         if (!door) {
@@ -596,10 +596,13 @@ void TempleDrawing::whiteRoom(TempleRoom& r) {
         }
     }
     piece("GT_WhiteRing", cx, cy, r.z, 0, "over");
-    lamp("white", cx, cy, r.z + 11.0, 1100.0, 26.0);
-    for (int k = 0; k < 6; ++k) {
-        const double way = (30.0 + 60.0 * k) * kTemplePi / 180.0;
-        lamp("white", cx + 10.5 * std::cos(way), cy + 10.5 * std::sin(way), r.z + 4.2, 140.0, 9.0);
+    // One light, up in the well over the dome's eye, all but shut: it falls on the middle of the room only. And a low one in each niche.
+    lamp("white", cx, cy, r.z + 14.9, 11500.0, 30.0);
+    for (int k = 0; k < 24; k += 3) {
+        if (k != 12 && k != 18) {
+            const double way = (-90.0 + 15.0 * k) * kTemplePi / 180.0;
+            lamp("white", cx + (R + 0.3) * std::cos(way), cy + (R + 0.3) * std::sin(way), r.z + 0.95, 30.0, 6.0);
+        }
     }
 }
 
@@ -848,7 +851,10 @@ TempleJson TempleDrawing::draw() {
 
     // ---- Where the stone ends, and the white room ----------------------------------------------------------------------------------------------
     const double whiteTop = hallTop - 42 - 12;
-    passage(gx - 1, whiteTop - 1, gx + 1, hallTop - 42, false, kTempleWhite, kTemplePit, "GT_Break");
+    // The stone's last steps, then two level metres of what lies behind it; the room's own floor reaches in through the wall.
+    passage(gx - 1, whiteTop + 2, gx + 1, hallTop - 42, false, kTempleWhite, kTemplePit, "GT_Break");
+    passage(gx - 1, whiteTop, gx + 1, whiteTop + 2, false, kTempleWhite, kTempleWhite, "GT_WhiteWay");
+    floor(gx - 1, whiteTop - 1, gx + 1, whiteTop);
     gate("white", "GreatGateWhite", gx, hallTop - 42 - 9.0, true, 2, kTempleWhite, {}, true, "North");
     const double wy = whiteTop - kTempleWhiteRound;
     const size_t white = rooms_.size();
@@ -894,7 +900,8 @@ TempleJson TempleDrawing::draw() {
         for (double y = lo + 0.5; y < hi; y += 1.0) {
             piece("GT_Break2", turn + 1.0, y, kTempleWhite, 0);
         }
-        passage(turn + 2, wy - 1, x1, wy + 1, true, kTempleWhite, kTempleWhite, "GT_Break");
+        passage(turn + 2, wy - 1, x1 - 1, wy + 1, true, kTempleWhite, kTempleWhite, "GT_WhiteWay");
+        floor(x1 - 1, wy - 1, x1, wy + 1);
         gate("back", "GreatGateHidden", x0 + 1.0, sy, false, 2, 0, {"way_out"}, false, "West");
     }
 

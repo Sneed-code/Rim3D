@@ -514,6 +514,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		for (const FTempleFlame& Flame : Temple->GetFlames())
 		{
 			FEmitter Emitter;
+			Emitter.FlameKey = (1LL << 61) + Flame.Bowl;
 			Emitter.Position = Flame.Position;
 			Emitter.Size = Flame.Size;
 			Emitter.Scale = 0.8f;
