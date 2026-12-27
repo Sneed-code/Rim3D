@@ -21,6 +21,12 @@ START = 0.03    # of its peak: where a sound starts
 
 
 def trimmed(x):
+    """Starts at once and ends in silence: a tick cut off while it still sounds would click twice."""
+    tail = int(min(0.012 * RATE, len(x) * 0.3))
+    if np.abs(x[-tail:].astype(np.float32)).max() > np.abs(x.astype(np.float32)).max() * 0.02:
+        x = x.astype(np.float32)
+        x[-tail:] *= np.linspace(1.0, 0.0, tail)
+        x = x.astype(np.int16)
     loud = np.abs(x.astype(np.float32))
     first = int(np.argmax(loud > loud.max() * START))
     cut = max(0, first - int(LATEST * RATE))
