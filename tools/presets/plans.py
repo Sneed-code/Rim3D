@@ -881,6 +881,7 @@ plan("21_armoury", "Colony armoury", "20 x 13 m concrete bunker in earth banks, 
 
 # 22 and 23 (sneed 2026-12-27) have walls, floors and roofs of their own ("own") and stand on the natural ground:
 #   walls   character (or (character, level)) -> piece, or a pair of which "second" picks one by cell
+#   corner, tee, innerTee   the piece on the ground and the one on every storey over it
 #   upper   what lies on an upper floor or roof cell ('u'), by cell, level and whether the room below wants a lamp there
 #   lampGap metres between ceiling lamps, reach how far a ceiling may lie from a wall (building.ceilingReach)
 def landing_pad(i, j, level=0):
@@ -925,7 +926,8 @@ plan("22_hospital", "Hospital", "32 x 19 m, three storeys, 9 m to the roof deck,
      "Emergency hall behind a lifting glass door, three operating rooms, body scanner, pharmacy, cybernetics ward, intensive care, two floors of beds, a pad on the roof.",
      own={"walls": {("#", 0): ("FT_H_Base_A", "FT_H_Base_B"), "#": ("FT_H_Wall_A", "FT_H_Wall_B"), "g": "FT_H_Window", "w": "FT_H_WindowFin",
                     "i": "FT_H_Inner", "j": "FT_H_InnerGlass", "D": "FT_H_DoorGlass", "R": "FT_H_DoorBay", "d": "FT_H_DoorIn"},
-          "corner": "FT_H_Corner", "tee": "FT_H_Tee", "innerTee": "FT_H_InnerTee", "second": lambda i, j, along: (i + j) % 2 == 1,
+          "corner": ("FT_H_CornerBase", "FT_H_Corner"), "tee": ("FT_H_TeeBase", "FT_H_Tee"), "innerTee": ("FT_H_InnerTee", "FT_H_InnerTee"),
+          "second": lambda i, j, along: (i + j) % 6 == 4,                # a downpipe or an air brick now and then
           "floors": {"T": "SterileTile", "o": "WoodFloor", "_": "Concrete"}, "lampGap": 5,
           "upper": lambda i, j, lv, lamp: ("FT_H_Roof" if lv >= 3 else "FT_H_Floor") + ("Lamp" if lamp else "")},
      levels={0: [BACK]
@@ -939,8 +941,7 @@ plan("22_hospital", "Hospital", "32 x 19 m, three storeys, 9 m to the roof deck,
              1: hospital_upper(BACK, "#iidi" "i" "ijjddjji" "i" "ijjddjji" "i" "ijjdjji" "#", "#" "ijjidijji" "i" "ijjjddjjji" "i" "ijjidijji" "#", WELL_W),
              2: hospital_upper(BACK, "#iidi" "i" "ijdiidji" "i" "ijjdijji" "i" "ijjdjji" "#", "#" "ijjidijji" "i" "ijjjddjjji" "i" "ijjidijji" "#", WELL_E),
              3: ["######" + "u" * 26] + ["#" + ("u" if j in (20, 21, 16) else " ") + "uuu#" + "u" * 26 for j in range(21, 15, -1)]
-             + ["##D###" + "u" * 26] + ["u" * 32] * 11 + [" " * 32] * 4,
-             4: ["uuuuuu" + " " * 26] * 8 + [" " * 32] * 15},
+             + ["##D###" + "u" * 26] + ["u" * 32] * 11 + [" " * 32] * 4},   # the map ends here: the stair cabin gets the colony's own roof
      rooms={"Examination": (5, 8, 0), "Lobby": (15, 8, 0), "Emergency hall": (26, 7, 0), "Stairs": (3, 16, 0), "Scanner": (8, 17, 0), "Pharmacy": (17, 17, 0),
             "Trauma surgery": (26, 17, 0), "Corridor": (15, 13, 0), "Intensive care": (5, 9, 1), "Cybernetics ward": (15, 9, 1), "After surgery": (26, 9, 1),
             "Operating theatre A": (10, 16, 1), "Operating theatre B": (19, 16, 1), "Recovery": (27, 17, 1), "West ward": (5, 8, 2), "Middle ward": (15, 9, 2),
@@ -1013,7 +1014,7 @@ plan("23_hangar", "Aircraft hangar", "44 x 20 m, 6 m clear, two doors 14 m wide,
      "Two bays for the biggest craft the colony flies, each with its own door and landing pad on one straight line, a bench that mends what is parked, a workshop, a parts store and offices upstairs.",
      own={"walls": {("#", 0): ("FT_A_Wall_A", "FT_A_Wall_B"), ("#", 1): ("FT_A_Top_A", "FT_A_Top_B"), "g": "FT_A_TopLight", "i": "FT_A_Partition", "j": "FT_A_PartitionGlass",
                     ("R", 0): "FT_A_BigDoor", ("R", 1): "FT_A_BigDoorHead", "X": "FT_A_Door", "d": "FT_H_DoorIn"},
-          "corner": "FT_A_Corner", "tee": "FT_A_Tee", "innerTee": "FT_A_Tee", "second": lambda i, j, along: i in TRUSS if along else j % 4 == 2,
+          "corner": ("FT_A_Corner", "FT_A_CornerTop"), "tee": ("FT_A_Tee", "FT_A_TeeTop"), "innerTee": ("FT_A_Tee", "FT_A_TeeTop"), "second": lambda i, j, along: i in TRUSS if along else j % 4 == 2,
           "floors": {".": "Concrete", "_": "Concrete"}, "lampGap": 6, "reach": 10, "upper": hangar_roof},
      levels={0: ["#" * 44]
              + [("X" if j == 33 else "#") + "." * 33 + ("d" if j in (21, 30) else "j" if j in (19, 32, 33) else "i") + ("iiiiidii" if j == 26 else "." * 8) + "#"

@@ -129,11 +129,11 @@ def own_wall(own, g, out, i, j, lv):
     if len(linked) == 4:
         raise PlanError(f"level {lv} cell {i},{j}: four walls meet, the kit has no piece for that")
     if len(linked) == 3:
-        return own["tee" if outer else "innerTee"], next(d for d in "SENW" if d not in linked)
+        return own["tee" if outer else "innerTee"][min(lv, 1)], next(d for d in "SENW" if d not in linked)
     if len(linked) == 2 and linked not in ({"N", "S"}, {"E", "W"}):
         if not outer:
             raise PlanError(f"level {lv} cell {i},{j}: an inner corner, the kit has no piece for that")
-        return own["corner"], {"NE": "S", "NW": "E", "SW": "N", "ES": "W"}["".join(sorted(linked, key="NESW".index))]
+        return own["corner"][min(lv, 1)], {"NE": "S", "NW": "E", "SW": "N", "ES": "W"}["".join(sorted(linked, key="NESW".index))]
     along_x = linked & {"E", "W"}
     sides = ("S", "N") if along_x else ("W", "E")
     face = next((d for d in sides if d in is_out), sides[0])
@@ -192,10 +192,9 @@ def footprint(piece, i, j, face):
     return [(i + a, j + b) for a in range(sx) for b in range(sy)], sx, sy
 
 
-def blender_of(i, j, sx, sy, level, face, W, D, climbs=False):
-    """climbs: a stair's face is the way it climbs (its own +Y), not where its front looks."""
+def blender_of(i, j, sx, sy, level, face, W, D):
     cx, cy = i + sx / 2.0, j + sy / 2.0
-    return {"x": round(cx - W / 2.0, 3), "y": round(cy - D / 2.0, 3), "z": 3.0 * level, "rotZ": ROT[OPP[face]] if climbs else ROT[face]}
+    return {"x": round(cx - W / 2.0, 3), "y": round(cy - D / 2.0, 3), "z": 3.0 * level, "rotZ": ROT[face]}
 
 
 def ramps_of(g, pid):
@@ -261,6 +260,8 @@ def build(p):
                 except PlanError as e:
                     raise PlanError(f"{pid} {e}")
                 inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": face, "kind": "door" if ch in DOORS else "wall"})
+                if lv:
+                    inst.append({"piece": "WS_F_WallBase", "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
             elif own and ch in UPPER and lv:
                 piece = own["upper"](i, j, lv, (i, j) in lamps)
                 piece, face = piece if isinstance(piece, tuple) else (piece, "S")
@@ -425,8 +426,7 @@ def build(p):
     for e in inst:
         cells, sx, sy = footprint(e["piece"], e["i"], e["j"], e["face"])
         e["size"] = KIT[e["piece"]]["size"]
-        e["blender"] = blender_of(e["i"], e["j"], sx, sy, e["level"], e["face"], W, D,
-                                  e["piece"] == "FT_H_Stair")
+        e["blender"] = blender_of(e["i"], e["j"], sx, sy, e["level"], e["face"], W, D)
     # Ramps' and steps' plinth side is reachable; every room must be reachable from outside (ground or steps).
     reach_check(p, levels, inst, W, D, rooms_out)
     pieces = sorted({e["piece"] for e in inst})

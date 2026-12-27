@@ -664,6 +664,10 @@ P("FT_H_Corner", H, "wall", (1, 1), "Wall", "concrete", "hospital corner",
   "(so -X and -Y are outside). The arms continue FT_H_Wall_A outside and the cream panel inside. Used on every storey.", auto=True)
 P("FT_H_Tee", H, "wall", (1, 1), "Wall", "concrete", "hospital pier",
   "Where a partition meets the outer wall: outer wall along X (outside at -Y) with a concrete pier 0.5 m wide standing 0.12 m proud outside, and a partition arm 0.2 m thick to the +Y edge.", auto=True)
+P("FT_H_CornerBase", H, "wall", (1, 1), "Wall", "concrete", "hospital base corner",
+  "FT_H_Corner for the ground floor: the arms are FT_H_Base_A's board-marked concrete with its string course and drip edge at the same height going round the pier, and its splash and moss at the foot; inside as FT_H_Corner.", auto=True)
+P("FT_H_TeeBase", H, "wall", (1, 1), "Wall", "concrete", "hospital base pier",
+  "FT_H_Tee for the ground floor: the outer wall is FT_H_Base_A's concrete with its string course round the pier, splash and moss at the foot; the partition arm as FT_H_Tee.", auto=True)
 P("FT_H_InnerTee", H, "wall", (1, 1), "Wall", "block", "inner hospital pier",
   "Where three partitions meet: partition along X and an arm to the +Y edge, 0.2 m thick, steel corner guards to z 1.5, otherwise as FT_H_Inner.", auto=True)
 P("FT_H_Inner", H, "wall", (1, 1), "Wall", "block", "hospital partition",
@@ -691,8 +695,9 @@ P("FT_H_Roof", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital roof",
 P("FT_H_RoofLamp", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital roof with a lamp",
   "FT_H_Roof with other tiles and the recessed lamp of FT_H_FloorLamp underneath.", auto=True, extra=_LAMP)
 P("FT_H_Stair", H, "access", (1, 3), "Stairs", "concrete", "hospital stair",
-  "Straight stair 1 x 3 m climbing exactly 3.0 m towards +Y (foot at the front): precast concrete flight with 16 steps, brass-coloured worn nosings, steel handrail with upright bars on "
-  "both sides, soffit visible from below. The top step ends level with z 3.0 at the back edge.")
+  "Straight stair 1 x 3 m climbing exactly 3.0 m towards -Y, its front: the BOTTOM step at the +Y end, the TOP at the -Y end: precast concrete flight with 16 steps, brass-coloured worn nosings, steel handrail with upright bars on "
+  "both sides, soffit visible from below. The top step ends level with z 3.0 at the front edge.",
+  extra={"visual": {"turnEastWest": True}})
 P("FT_H_Parapet", H, "prop", (1, 1), "Barricade", "concrete", "roof parapet",
   "Roof edge 1 m long along the front (-Y) edge of its cell: concrete upstand from z -0.25 (it hides the slab's end) to 0.5 m with a folded metal coping, then steel posts and three tension wires to 1.1 m. Joins at both sides.")
 P("FT_H_ParapetCorner", H, "prop", (1, 1), "Barricade", "concrete", "roof parapet corner",
@@ -745,6 +750,7 @@ P("FT_H_Gurney", W_, "prop", (1, 2), None, "steel", "stretcher trolley",
   "Ambulance stretcher on big rubber wheels, 0.6 x 1.9 m along Y: thin pad with a crumpled sheet, fold-down rails, straps, oxygen bottle in the under tray, a red-brown stain washed pale.")
 
 A2_ = "FT_Hangar"
+_PAD = {"costs": {"Steel": 16}, "stats": {"maxHitPoints": 4000, "workToBuild": 2304.0}, "building": {"landingPad": True, "groundFit": "Level", "solid": False}}   # the star port's pad, a cell
 _REACH = {"building": {"ceilingReach": 10}}
 P("FT_A_Wall_A", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall",
   "Lower hangar wall: concrete kerb to z 0.6, above it dull green painted corrugated steel (real folds, 60 mm deep) on two horizontal rails that show inside; screws in rows, overlapping sheet edge, touched-up patches, "
@@ -763,6 +769,10 @@ P("FT_A_Corner", A2_, "wall", (1, 1), "Wall", "steel", "hangar corner",
   "to the +Y edge (-X and -Y are outside), a folded steel corner flashing outside. Stacks on itself.", auto=True, extra=_REACH)
 P("FT_A_Tee", A2_, "wall", (1, 1), "Wall", "steel", "hangar tee",
   "Where a partition meets another wall: hangar wall along X (outside at -Y) with a portal post inside and a painted block arm 0.2 m thick to the +Y edge. Stacks on itself.", auto=True, extra=_REACH)
+P("FT_A_CornerTop", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar corner",
+  "FT_A_Corner for the upper storey: no concrete kerb, the sheets run from z 0 to 3.0 like FT_A_Top_A's with its flashing and gutter brackets at the top; the lattice column goes on.", auto=True, extra=_REACH)
+P("FT_A_TeeTop", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar tee",
+  "FT_A_Tee for the upper storey: no concrete kerb, sheets, flashing and brackets as FT_A_Top_A; the block arm is dusty cream from top to bottom.", auto=True, extra=_REACH)
 P("FT_A_Partition", A2_, "wall", (1, 1), "Wall", "block", "workshop partition",
   "Inside wall between hall and workshops: painted block, dull green to z 1.2 and dusty cream above, with real joints, a steel edge, black hand marks near doors.", extra=_REACH)
 P("FT_A_PartitionGlass", A2_, "wall", (1, 1), "Wall", "glass", "workshop window wall",
@@ -772,12 +782,12 @@ P("FT_A_Door", A2_, "door", (1, 1), "Door", "steel", "hangar side door",
 P("FT_A_BigDoor", A2_, "door", (1, 1), "Door", "fabric", "hangar door",
   "One metre of a 14 m wide, 6 m high hangar door of heavy coated cloth that folds upwards; this is the lower 3 m. Static part: only a steel sill channel at z 0 to 0.03. Moving part <Piece>_Leaf: two layers of dull "
   "green-grey coated canvas with real weave, welded seams and patches, stiffened by three horizontal aluminium beams, a thick rubber skirt at the foot; cloth slightly slack between the beams. "
-  "Both cell edges must match so fourteen in a row read as one sheet.", parts=["Leaf"], motion="lift", distance=5.6,
-  extra={"door": {"motor": True, "openSpeedFactor": 0.4, "closeDelayTicks": 400}, "building": {"ceilingReach": 10}})
-P("FT_A_BigDoorHead", A2_, "door", (1, 1), "Door", "fabric", "hangar door, upper half",
+  "Both cell edges must match so fourteen in a row read as one sheet.", parts=["Leaf"], motion="lift", distance=5.4,
+  extra={"door": {"motor": True, "openSpeedFactor": 0.4, "closeDelayTicks": 400}, "building": {"ceilingReach": 10}, "visual": {"doorLeaf": {"gatherZ": 5.9}}})
+P("FT_A_BigDoorHead", A2_, "wall", (1, 1), "Wall", "fabric", "hangar door, upper half",
   "The upper 3 m of the same door. Static part: a steel hood box 0.35 m high at z 2.6 to 2.95 with pulleys, straps and a motor housing on every piece. Moving part <Piece>_Leaf: the cloth from z 0 to 2.7, meeting "
   "FT_A_BigDoor's below without a line.", parts=["Leaf"], motion="lift", distance=2.6,
-  extra={"door": {"motor": True, "openSpeedFactor": 0.4, "closeDelayTicks": 400, "head": True}, "building": {"ceilingReach": 10}})
+  extra={"building": {"ceilingReach": 10, "doorHead": True}, "visual": {"doorLeaf": {"gatherZ": 2.9}}})
 P("FT_A_Roof", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof",
   "Hangar roof cell: corrugated galvanised sheet on top (folds along Y, screws, light rust at the screws), underneath two steel purlins along X and foil-faced insulation with wire. Joins on all sides.", auto=True)
 P("FT_A_RoofEdge", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof edge",
@@ -800,14 +810,14 @@ F_ = "FT_Flight"
 P("FT_A_PadIn", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
   "Landing pad slab 4 x 4 m, 3 cm high, one of the four round the middle of a 16 x 16 m pad; the pad's middle is at its +X +Y corner. Cast concrete in four bays with sealed joints, tyre and scorch marks fanning from the pad's middle, flush "
   "tie-down rings, and in worn dull white paint (real chips, brush edges) its quarter of a large ring of 3.2 m radius and of a broad cross. Four of them turned by 90 degrees make the whole mark.",
-  walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+  walk=True, extra=_PAD)
 P("FT_A_PadSide", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
   "Outer slab of the pad on its -Y side, left of the middle: same concrete, a thin broken white edge line 0.4 m from the -Y edge, a slot drain, a flush lamp with thick glass that looks real when off.",
-  walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+  walk=True, extra=_PAD)
 P("FT_A_PadSideB", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
-  "FT_A_PadSide with other stains, a repaired square of newer concrete and an earthing point.", walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+  "FT_A_PadSide with other stains, a repaired square of newer concrete and an earthing point.", walk=True, extra=_PAD)
 P("FT_A_PadCorner", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
-  "Corner slab at the pad's -X -Y corner: the edge line turns there, a low steel-guarded corner lamp 0.15 m high.", walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+  "Corner slab at the pad's -X -Y corner: the edge line turns there, a low steel-guarded corner lamp 0.15 m high.", walk=True, extra=_PAD)
 P("FT_A_Stand", F_, "prop", (4, 4), None, "steel", "aircraft stand",
   "Middle of a parking stand inside the hangar, 4 x 4 m, 3 cm high: steel floor plates with worn tread round a grated drain, six flush tie-down rings, a hatch with fuel, air and power sockets under a lifting lid, oil, "
   "tyre marks along Y, a thin worn white nose line.", walk=True,
@@ -831,6 +841,7 @@ P("FT_A_JibHoist", F_, "prop", (1, 1), None, "steel", "jib hoist",
 P("FT_A_Windsock", F_, "prop", (1, 1), None, "steel", "wind sock",
   "Wind sock on a 5 m steel mast with a hinged foot: faded undyed and dull red cloth in real folds, half filled, on a turning ring; a small lamp on top.")
 # The game's own things these two buildings use as they are.
+P("WS_F_WallBase", "external", "upper", (1, 1), "UpperFloor", "steel", "wall base plate", "The vehicle workshop's, never drawn: what an upstairs wall stands on.", external=True)
 for _n, _s, _b, _l in (("HospitalBed", (1, 2), "steel", "hospital bed"), ("VitalsMonitor", (1, 1), "electronics", "vitals monitor"), ("PlantPot", (1, 1), "ceramic", "plant pot"),
                        ("DeskComputer", (2, 1), "electronics", "computer desk"), ("EndTable", (1, 1), "timber", "end table"), ("Shelf", (2, 1), "steel", "shelf"),
                        ("ToolCabinet", (2, 1), "steel", "tool cabinet"), ("BiosculpterPod", (2, 3), "electronics", "biosculpter pod"), ("DrugLab", (3, 1), "steel", "drug lab"),
@@ -897,6 +908,8 @@ TELL = {
     "FT_H_WindowFin": "Teak fins keep the noon sun off the beds.",
     "FT_H_Corner": "Ties the hospital's outer walls together.",
     "FT_H_Tee": "Ties the hospital's outer walls together.",
+    "FT_H_CornerBase": "Ties the hospital's outer walls together.",
+    "FT_H_TeeBase": "Ties the hospital's outer walls together.",
     "FT_H_InnerTee": "Ties the partitions together.",
     "FT_H_Inner": "Washes clean. It has to.",
     "FT_H_InnerGlass": "Lets a nurse see the bed without opening the door.",
@@ -933,6 +946,8 @@ TELL = {
     "FT_A_Top_B": "The upper half of a hangar wall, where a truss rests.",
     "FT_A_TopLight": "Wired glass, high up, for daylight in the hall.",
     "FT_A_Tee": "A post where two hangar walls meet.",
+    "FT_A_CornerTop": "A lattice column, carried up to the roof.",
+    "FT_A_TeeTop": "A post where two hangar walls meet.",
     "FT_A_RoofEdge": "The gutter side of a hangar roof.",
     "FT_A_RoofCorner": "The corner of a hangar roof.",
     "FT_A_Floor": "Plywood on steel decking.",

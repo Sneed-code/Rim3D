@@ -35,6 +35,8 @@ def load(path, keep=lambda name: True):
     bpy.context.view_layer.update()
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [(o.data, o.matrix_world.copy()) for o in new if o.type == "MESH" and keep(o)]
+    for data, _ in meshes:
+        tint(data)
     for o in new:
         bpy.data.objects.remove(o)
     return meshes
@@ -46,6 +48,52 @@ def frame_of(o):
             return True
         o = o.parent
     return False
+
+
+def leaf_of(o):
+    while o:
+        if "_Leaf" in o.name:
+            return True
+        o = o.parent
+    return False
+
+
+def tint(mesh, done={}):
+    """The pieces carry moss, rain and paint tone as vertex colour: the picture multiplies it in, as the game does."""
+    if not mesh.color_attributes:
+        return
+    layer = mesh.color_attributes[0].name
+    for k, mat in enumerate(mesh.materials):
+        if mat is None:
+            continue
+        if (mat.name, layer) not in done:
+            m = mat.copy()
+            nodes, links = m.node_tree.nodes, m.node_tree.links
+            if not any(n.type == "VERTEX_COLOR" for n in nodes):
+                into = next(n for n in nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+                mix, col = nodes.new("ShaderNodeMix"), nodes.new("ShaderNodeVertexColor")
+                mix.data_type, mix.blend_type, col.layer_name = "RGBA", "MULTIPLY", layer
+                mix.inputs[0].default_value = 1.0
+                if into.links:
+                    links.new(into.links[0].from_socket, mix.inputs[6])
+                else:
+                    mix.inputs[6].default_value = into.default_value
+                links.new(col.outputs[0], mix.inputs[7]), links.new(mix.outputs[2], into)
+            done[(mat.name, layer)] = m
+        mesh.materials[k] = done[(mat.name, layer)]
+
+
+def figure(x, y, z):
+    """A plain grey person of 1.8 m, for size only."""
+    mat = bpy.data.materials.new("Figure")
+    mat.use_nodes = True
+    mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.12, 0.14, 0.17, 1)
+    for px, pz, sx, sy, sz in ((0, 1.68, 0.09, 0.1, 0.12), (0, 1.27, 0.19, 0.12, 0.3), (0, 0.98, 0.16, 0.12, 0.14), (-0.1, 0.5, 0.08, 0.09, 0.48),
+                               (0.1, 0.5, 0.08, 0.09, 0.48), (-0.25, 1.13, 0.05, 0.06, 0.36), (0.25, 1.13, 0.05, 0.06, 0.36), (-0.1, 0.04, 0.05, 0.13, 0.04), (0.1, 0.04, 0.05, 0.13, 0.04)):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=(x + px, y, z + pz))
+        bpy.context.object.scale = (sx, sy, sz)
+        bpy.context.object.data.materials.append(mat)
+        bpy.ops.object.shade_smooth()
 
 
 def box_of(meshes):
@@ -78,6 +126,7 @@ def main():
     ap.add_argument("--size", default="1600x900"), ap.add_argument("--samples", type=int, default=48)
     ap.add_argument("--hide", default=""), ap.add_argument("--no-level", type=int, default=99)
     ap.add_argument("--cut", default=""), ap.add_argument("--store", default=""), ap.add_argument("--share", type=float, default=0.6)
+    ap.add_argument("--person", action="append", default=[], help="x,y,z of a grey 1.8 m figure"), ap.add_argument("--open", default="", help="doors whose leaf is left out")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -99,7 +148,21 @@ def main():
         stock[name] = [(m, *box_of(m)) for m in sets]
     models, missing = {}, {}
 
-    def put(meshes, place):
+    groups = {}
+
+    def put(meshes, place, key=None):
+        """One collection per piece, stood wherever the plan has it: thousands of pieces stay quick."""
+        if key is not None:
+            if key not in groups:
+                groups[key] = bpy.data.collections.new(key)
+                for data, m in meshes:
+                    o = bpy.data.objects.new("p", data)
+                    o.matrix_world = m
+                    groups[key].objects.link(o)
+            o = bpy.data.objects.new(key, None)
+            o.instance_type, o.instance_collection, o.matrix_world = "COLLECTION", groups[key], place
+            scene.collection.objects.link(o)
+            return
         for data, m in meshes:
             o = bpy.data.objects.new("p", data)
             o.matrix_world = place @ m
@@ -113,7 +176,8 @@ def main():
             continue
         path = os.path.join(a.pieces, n + ".glb")
         if n not in models:
-            models[n] = load(path, lambda o: not frame_of(o)) if os.path.exists(path) else None
+            leaf = n in a.open.split(",")
+            models[n] = load(path, lambda o: not frame_of(o) and not (leaf and leaf_of(o))) if os.path.exists(path) else None
         if models[n] is None:
             missing[n] = missing.get(n, 0) + 1
             continue
@@ -121,7 +185,7 @@ def main():
         place = Matrix.Translation((b["x"], b["y"], b["z"] + ground)) @ Matrix.Rotation(math.radians(b["rotZ"]), 4, "Z")
         if KIT[n].get("wall"):
             place = place @ Matrix.Translation((0, KIT[n].get("backY", 0.875) - box_of(models[n])[1][1], 0))
-        put(models[n], place)
+        put(models[n], place, n)
         st = KIT[n].get("storage") or {}
         have = [x for g in st.get("stores", []) for x in stock.get(g, [])]
         for s in sockets.get(n, []) if have and st.get("pose") else []:
@@ -156,10 +220,26 @@ def main():
         o.data.materials.append(mat)
     w, d = layout["cellsX"], layout["cellsY"]
     cells = layout["plinth"]
-    if cells:
+    own = layout.get("own")   # walls of its own on the bare ground: floors are laid on the terrain, nothing stands on a plinth
+    if own:
+        cells = layout["terrain"]
+        rows = {}
+        for c in cells:
+            rows.setdefault((c["j"], c["floor"]), []).append(c["i"])
+        tone = {"SterileTile": (0.5, 0.52, 0.5), "WoodFloor": (0.2, 0.12, 0.07)}
+        for (j, floor), xs in sorted(rows.items()):
+            xs.sort()
+            start = 0
+            for k in range(1, len(xs) + 1):
+                if k == len(xs) or xs[k] != xs[k - 1] + 1:
+                    slab("Floor" if floor not in tone else floor, tone.get(floor, (0.3, 0.3, 0.3)), xs[start] - w / 2, j - d / 2, xs[k - 1] + 1 - w / 2, j + 1 - d / 2, 0.004)
+                    start = k
+    elif cells:
         xs, ys = [c["i"] for c in cells], [c["j"] for c in cells]
         slab("Floor", (0.3, 0.3, 0.3), min(xs) - w / 2, min(ys) - d / 2, max(xs) + 1 - w / 2, max(ys) + 1 - d / 2, 0.002)
-    slab("Ground", (0.16, 0.15, 0.14), -200, -200, 200, 200, -0.5)
+    slab("Ground", (0.16, 0.15, 0.14), -200, -200, 200, 200, 0.0 if own else -0.5)
+    for p in a.person:
+        figure(*vec(p))
     world = bpy.data.worlds.new("Sky")
     scene.world = world
     world.use_nodes = True

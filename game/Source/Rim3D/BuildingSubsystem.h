@@ -351,6 +351,10 @@ private:
 		 *  same frame, which lifts SlideCm straight up (a roller door, motion "lift"), slides or swings on HingeCm. */
 		UStaticMesh* LeafMesh = nullptr;
 		bool bLiftDoor = false;
+		/** The upper storey of a tall door (building.doorHead, docs/design/doors.md): a wall whose leaf moves with the door under it. */
+		bool bDoorHead = false;
+		/** Where a tall door's leaves draw together as it opens (visual.doorLeaf.gatherZ, cm over this piece's floor). */
+		float GatherCm = 0.0f;
 		/** A kit piece's half-built look (visual.frameMesh, docs/design/star-port.md): its bare frame, drawn whole while it is a
 		 *  frame, with the finished model rising round it as the work goes on. */
 		UStaticMesh* FrameMesh = nullptr;
@@ -479,6 +483,8 @@ private:
 		bool bLift = false;
 		bool bRolls = false;
 		float TopCm = 0.0f;
+		/** A tall door's cloth or sections, on every storey: the height over the piece's own floor they gather at (0: none). */
+		float GatherCm = 0.0f;
 		colony::CellPos Cell;
 	};
 

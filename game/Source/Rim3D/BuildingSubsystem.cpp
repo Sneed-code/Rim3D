@@ -1309,7 +1309,8 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		}
 		// A door model in two: the frame (visual.mesh) and its leaf (visual.doorLeaf, docs/design/vehicle-workshop.md).
 		const std::string LeafPath = Def.text("visual.doorLeaf.mesh");
-		if (Look.bDoor && Look.ArtMesh && !LeafPath.empty())
+		Look.bDoorHead = Def.flag("building.doorHead");
+		if ((Look.bDoor || Look.bDoorHead) && Look.ArtMesh && !LeafPath.empty())
 		{
 			Look.LeafMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(LeafPath.c_str()));
 			if (Look.LeafMesh)
@@ -1317,6 +1318,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				KeepMeshes.Add(Look.LeafMesh);
 				const std::string Motion = Def.text("visual.doorLeaf.motion");
 				Look.bLiftDoor = Motion == "lift";
+				Look.GatherCm = static_cast<float>(Def.number("visual.doorLeaf.gatherZ", 0.0)) * 100.0f;
 				Look.bHingedDoor = Motion == "hinge";
 				// Up and in under the roof like a garage door (the robotics facility's 6 m opening).
 				Look.TiltCm = Motion == "tilt" ? static_cast<float>(Def.number("visual.doorLeaf.hingeZ", 2.8)) * 100.0f : 0.0f;
@@ -2151,6 +2153,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		float HingeYCm = 0.0f;
 		float TiltCm = 0.0f;
 		bool bLift = false;
+		float GatherCm = 0.0f;
 		colony::CellPos Cell;
 	};
 	TArray<FPendingDoor> Pending;
@@ -2495,7 +2498,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					Batches.FindOrAdd(LookId * BldVariants + BldSliding).Override = Look.SlidingMaterial;
 					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed,
 						DefLook->bLiftDoor ? FVector::UpVector : FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
-						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm, DefLook->TiltCm, DefLook->bLiftDoor,
+						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm, DefLook->TiltCm, DefLook->bLiftDoor, DefLook->GatherCm,
 						colony::CellPos{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), View.level}});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
@@ -2737,6 +2740,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.HingeYCm = Door.HingeYCm;
 		Slot.TiltCm = Door.TiltCm;
 		Slot.bLift = Door.bLift;
+		Slot.GatherCm = Door.GatherCm;
 		Slot.Cell = Door.Cell;
 		if (Slot.Component && Slot.Component->GetStaticMesh())
 		{
@@ -2825,7 +2829,10 @@ void UBuildingSubsystem::AnimateDoors()
 		const colony::ThingView* Before = Previous.find(Id);
 		const float Open = FMath::Clamp(Before ? FMath::Lerp(Before->doorOpen, Now->doorOpen, Alpha) : Now->doorOpen, 0.0f, 1.0f);
 		// A shutter goes up behind the wall of the storey over it while that is drawn; else it rolls up under its own top edge.
-		const bool bRolls = Slot.bLift && Slot.TopCm > 1.0f && (Slot.Cell.level + 1 > ShownTop || !BldWallOver(Sim->GetSim()->map(), Slot.Cell));
+		// A tall door always draws together under the top of its uppermost storey, or its own top while the storeys over it are cut away.
+		const bool bCut = Slot.Cell.level + 1 > ShownTop;
+		const float GatherCm = Slot.GatherCm > 0.0f && !bCut ? Slot.GatherCm : Slot.TopCm;
+		const bool bRolls = Slot.bLift && Slot.TopCm > 1.0f && (Slot.GatherCm > 0.0f || Slot.Cell.level + 1 > ShownTop || !BldWallOver(Sim->GetSim()->map(), Slot.Cell));
 		if (FMath::Abs(Open - Slot.Shown) < 0.002f && (bRolls == Slot.bRolls || Open < 0.002f))
 		{
 			continue;
@@ -2854,7 +2861,7 @@ void UBuildingSubsystem::AnimateDoors()
 			// Going up it would stand out over a one-storey hangar's roof, or in the air where the storey over it is cut away.
 			// The slats draw together towards the box until only the roll is left.
 			const double Left = FMath::Lerp(1.0, 0.08, static_cast<double>(Open));
-			Moved = FTransform(FQuat::Identity, FVector(0.0, 0.0, Slot.TopCm * (1.0 - Left)), FVector(1.0, 1.0, Left)) * Slot.Base;
+			Moved = FTransform(FQuat::Identity, FVector(0.0, 0.0, GatherCm * (1.0 - Left)), FVector(1.0, 1.0, Left)) * Slot.Base;
 		}
 		else
 		{

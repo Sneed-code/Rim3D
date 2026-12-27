@@ -918,18 +918,18 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return why;
                 }
                 // A ceiling goes on walls (sneed 2026-12-07): a wall, column or door, built or planned, within reach below.
-                const std::function<bool(CellPos)> planned = [this](CellPos n) {
+                const std::function<DefId(CellPos)> planned = [this](CellPos n) -> DefId {
                     const Entity site = siteAt(n);
                     if (site != kNoEntity && !things_.registry().get<ConstructionSite>(site).floor.valid() &&
                         defs_.get(things_.registry().get<Thing>(site).def).flag("building.holdsRoof")) {
-                        return true;
+                        return things_.registry().get<Thing>(site).def;
                     }
                     for (const DeferredPlan& plan : deferred_) {
                         if (plan.cell == n && defs_.get(plan.def).flag("building.holdsRoof")) {
-                            return true;  // waiting for its floor (a pre-made blueprint's upstairs wall)
+                            return plan.def;  // waiting for its floor (a pre-made blueprint's upstairs wall)
                         }
                     }
-                    return false;
+                    return DefId{};
                 };
                 if (!upperFloors_->supportedOrPlanned(c, planned)) {
                     return upperFloors_->supportText();

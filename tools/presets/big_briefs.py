@@ -34,7 +34,28 @@ JOBS = {   # job: (idea picture, new shared materials it may add, pieces); H1 an
     "A4_gear": (HALL, "none beyond the library unless a piece needs it",
                 ["FT_A_MendBench", "FT_A_ServiceStair", "FT_A_EngineStand", "FT_A_Tug", "FT_A_FuelCart", "FT_A_PartsRack"]),
     "H5_outside": (CLINIC, "none beyond the library unless a piece needs it", ["FT_H_Parapet", "FT_H_ParapetCorner", "FT_H_Canopy", "FT_H_Sign", "FT_H_RoofPlant"]),
+    "FIX": (CLINIC, "none", ["FT_H_CornerBase", "FT_H_TeeBase", "FT_A_CornerTop", "FT_A_TeeTop"]),
 }
+# The last job also corrects finished pieces: open pieces/<Piece>.glb, change only what is said, export it again.
+FIXES = """
+## Finished pieces to correct
+Open the finished `pieces/<Piece>.glb` (or your own source of it), change ONLY what is said here, keep name, size, parts and materials, export it again
+and list it in this job's `pieces_FIX.json` too. No new textures.
+- `FT_H_Wall_A`, `FT_H_Wall_B`: thirty stand side by side, and the vertical joint at every cell edge draws a grid. Take the vertical joints away: the render
+  runs on unbroken from cell to cell. One joint stays, along X at the floor line.
+- `FT_H_Corner`, `FT_H_Tee`: these stand upstairs. No moss or splash at the foot; it now belongs to the new Base ones.
+- `FT_A_TopLight`: the glazing band reaches both cell edges, so ten in a row are one long window with a slim bar at each edge, half of it in each cell.
+- `FT_A_BigDoor`, `FT_A_BigDoorHead`: fourteen stand side by side. Take the patch off the lower one, and leave the motor housing out of the upper one:
+  only straps and pulleys repeat. No mark that stands out in either.
+- `FT_A_RoofSky`: the sheet is a 3 mm skin, not a slab: thin edge, light comes through (its own object `FT_A_RoofSky_Glass` in FT_N_Glass's settings with the milky
+  texture), a third of the leaf litter, small and scattered.
+- `FT_H_DoorIn`: the leaf looks like old barn wood. Smooth sealed light oak veneer, fine straight grain up and down, satin; use FT_N_Hardwood at half
+  scale with the relief at a fifth, tinted light.
+- `FT_A_Floor`, `FT_A_FloorLamp`: the plywood is too orange and coarse. Greyer, trodden, grain at real size.
+- `FT_A_Stand`: take the round rust blotches away, they have no cause. Rust only round the tie-down rings and along the drain, oil under the middle.
+- `FT_A_Windsock`: no red and white. Undyed canvas in two worn tones, one darker green band at the mouth.
+Any other finished piece whose weak spots are listed at the end of its job's critique_*.md: leave it.
+"""
 HEROES = {"FT_H_SurgeryTable", "FT_H_ImplantTable", "FT_H_Scanner", "FT_H_LimbPrinter", "FT_A_EngineStand", "FT_A_Tug"}
 TRIS = {n: "4k" for n in ("FT_H_Floor", "FT_H_Roof", "FT_A_Floor")}          # a building holds hundreds of these
 TRIS.update({n: "10k" for n in ("FT_H_FloorLamp", "FT_H_RoofLamp", "FT_A_Roof", "FT_A_RoofEdge", "FT_A_RoofSky", "FT_A_FloorLamp", "FT_H_Parapet")})
@@ -80,7 +101,7 @@ def main():
             desc = e["desc"] if "Hero piece" in e["desc"] or n not in HEROES else "Hero piece. " + e["desc"]
             rows.append(f"| `{n}` | {e['size'][0]} x {e['size'][1]} | {tris} | {parts} | {slots} | {desc} |")
         with open(os.path.join(out, f"BRIEF_{job}.md"), "w") as f:
-            f.write(f"# Rim3D hospital and hangar, job {job}: {', '.join(pieces)}\n{rules.format(ref=ref, lib=lib, rows=chr(10).join(rows), job=job)}")
+            f.write(f"# Rim3D hospital and hangar, job {job}: {', '.join(pieces)}\n{rules.format(ref=ref, lib=lib, rows=chr(10).join(rows), job=job)}{FIXES if job == 'FIX' else ''}")
     made = [n for _, _, p in JOBS.values() for n in p]
     left = [n for n, e in KIT.items() if e["batch"] in ("FT_Hospital", "FT_Ward", "FT_Hangar", "FT_Flight") and made.count(n) != 1]
     print(f"{len(JOBS)} briefs, {len(made)} pieces")

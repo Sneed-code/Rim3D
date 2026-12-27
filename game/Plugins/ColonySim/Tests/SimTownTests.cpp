@@ -283,7 +283,8 @@ TEST_CASE("town people do real jobs inside their town: cook, farm, haul, sleep i
         for (const Entity e : workers) {
             if (!reg.valid(e) || !sim->things().spawned(e)) continue;
             ++samples;
-            inside += around.contains(cellOf(reg.get<Position>(e))) ? 1 : 0;
+            const CellPos stands = cellOf(reg.get<Position>(e));  // the hospital has storeys
+            inside += around.contains(CellPos{stands.x, stands.y, 0}) ? 1 : 0;
             seen.insert(reg.get<Worker>(e).job.type);
         }
     }
