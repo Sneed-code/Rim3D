@@ -104,6 +104,9 @@ struct OuterLandPoint {
     float rock = 0.0f;
     float gravel = 0.0f;
     float snow = 0.0f;
+    // The volcano's own rock (volcano.md): how much of it, over 1 stained with sulphur; and obsidian (1) or cinder (-1) instead of lava rock.
+    float lavaRock = 0.0f;
+    float glass = 0.0f;
     // Soil richness as Plants::fertility (1 plain soil), for the tint.
     float fertility = 1.0f;
     // How wooded it is: the share of cells with a tree, as the map's edge has it (far land scaled from the edge's mean).

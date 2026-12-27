@@ -1,7 +1,9 @@
 #include "SpellArtCommandlet.h"
 
 #include "AssetToolsModule.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
 #include "Engine/VolumeTexture.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "HAL/FileManager.h"
@@ -32,11 +34,13 @@
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
+#include "MeshDescription.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "ShaderCompiler.h"
+#include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
@@ -46,6 +50,8 @@
 #include "SpellFxShader.h"
 #include "SpellGas.h"
 #include "SpellGasShape.h"
+
+#include "ColonySim/VolcanoShards.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSpellArt, Log, All);
 
@@ -694,6 +700,138 @@ namespace
 		SpellArtInput(Custom, Name, Node);
 	}
 
+	/** One of the volcano's own models (ColonySim/VolcanoShards.h), as it is: Nanite, no solid shape (the sim has that). */
+	bool SpellArtShards(const FString& Name, const colony::shards::Mesh& Shape, UMaterialInterface* Material)
+	{
+		UPackage* const Package = CreatePackage(*FString::Printf(TEXT("%s/%s"), LavaFxData::Folder, *Name));
+		UStaticMesh* const Mesh = NewObject<UStaticMesh>(Package, *Name, RF_Public | RF_Standalone);
+		Mesh->InitResources();
+		Mesh->SetLightingGuid();
+		Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Rock"), TEXT("Rock")));
+		Mesh->SetNumSourceModels(1);
+		FStaticMeshSourceModel& Model = Mesh->GetSourceModel(0);
+		Model.BuildSettings.bRecomputeNormals = false;
+		Model.BuildSettings.bRecomputeTangents = false;
+		Model.BuildSettings.bGenerateLightmapUVs = false;
+		Model.BuildSettings.bRemoveDegenerates = true;
+		FMeshDescription& Out = *Mesh->CreateMeshDescription(0);
+		FStaticMeshAttributes Attributes(Out);
+		Attributes.Register();
+		const FPolygonGroupID Group = Out.CreatePolygonGroup();
+		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("Rock");
+		TMap<FIntVector, FVertexID> Welded;
+		for (size_t I = 0; I + 2 < Shape.size(); I += 3)
+		{
+			TArray<FVertexInstanceID> Corners;
+			TArray<FVertexID> Used;
+			for (const size_t J : {I, I + 2, I + 1})  // Unreal's front is clockwise seen from outside
+			{
+				const colony::shards::Corner& From = Shape[J];
+				const FVector3f At = FVector3f(From.at.x, From.at.y, From.at.z) * 100.0f;
+				const FVector3f Normal(From.normal.x, From.normal.y, From.normal.z);
+				const FIntVector Key(FMath::RoundToInt32(At.X * 200.0f), FMath::RoundToInt32(At.Y * 200.0f), FMath::RoundToInt32(At.Z * 200.0f));
+				const FVertexID* Known = Welded.Find(Key);
+				FVertexID Vertex;
+				if (Known)
+				{
+					Vertex = *Known;
+				}
+				else
+				{
+					Vertex = Out.CreateVertex();
+					Attributes.GetVertexPositions()[Vertex] = At;
+					Welded.Add(Key, Vertex);
+				}
+				Used.AddUnique(Vertex);
+				const FVertexInstanceID Corner = Out.CreateVertexInstance(Vertex);
+				Attributes.GetVertexInstanceNormals()[Corner] = Normal;
+				Attributes.GetVertexInstanceTangents()[Corner] = FVector3f::CrossProduct(Normal, FMath::Abs(Normal.Z) < 0.9f ? FVector3f::UpVector : FVector3f::ForwardVector).GetSafeNormal();
+				Attributes.GetVertexInstanceBinormalSigns()[Corner] = 1.0f;
+				Attributes.GetVertexInstanceColors()[Corner] = FVector4f(1.0f, 1.0f, 1.0f, 1.0f);
+				Attributes.GetVertexInstanceUVs().Set(Corner, 0, FVector2f(From.at.x, From.at.y));
+				Corners.Add(Corner);
+			}
+			if (Used.Num() == 3)
+			{
+				Out.CreateTriangle(Group, Corners);
+			}
+		}
+		Mesh->CommitMeshDescription(0);
+		FMeshNaniteSettings Nanite = Mesh->GetNaniteSettings();
+		Nanite.bEnabled = true;
+		Mesh->SetNaniteSettings(Nanite);
+		Mesh->Build(true);
+		Mesh->PostEditChange();
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Mesh, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+		UE_LOG(LogSpellArt, Display, TEXT("%s %s, %d triangles"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *Name, static_cast<int32>(Shape.size() / 3));
+		return bSaved;
+	}
+
+	/** Obsidian, lava rock and cinder on what stands and lies on a volcano (VolcanoRock.ush), and its models. */
+	bool SpellArtVolcanoRock()
+	{
+		UTexture2DArray* Scan = LoadObject<UTexture2DArray>(nullptr, *FString::Printf(TEXT("%s.%s"), LavaFxData::RockScan, *FPackageName::GetShortName(FString(LavaFxData::RockScan))));
+		if (!Scan)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("No %s: the art step terrain-materials makes it"), LavaFxData::RockScan);
+			return false;
+		}
+		UMaterial* Material = SpellArtNew(TEXT("M_VolcanoRock"), BLEND_Opaque, LavaFxData::Folder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bTangentSpaceNormal = false;
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_InstancedStaticMeshes, bRecompile);
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_Nanite, bRecompile);
+		UMaterialExpression* const Place = SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0);
+		UMaterialExpression* const Facing = SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1200, 100);
+		auto* Glass = SpellArtNode<UMaterialExpressionPerInstanceCustomData>(Material, -1200, 200);
+		Glass->DataIndex = 0;
+		Glass->ConstDefaultValue = 1.0f;  // a stack of obsidian says nothing
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+		{
+			const FString Code = FString(TEXT(
+				"#if PIXELSHADER\n"
+				"float3 rockX = ddx(Place) / 100.0; float3 rockY = ddy(Place) / 100.0;\n"
+				"#else\n"
+				"float3 rockX = 0.0; float3 rockY = 0.0;\n"
+				"#endif\n"
+				"float3 facing = normalize(Facing);\n"
+				"VrRock rock = VolcanoRock(Scan, ScanSampler, Place / 100.0, facing, rockX, rockY, Glass, 0.0);\n")) + Give;
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/VolcanoRock.ush"), *Code, Type, Y);
+			SpellArtTexture(Material, Custom, TEXT("Scan"), Scan);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Facing"), Facing);
+			SpellArtInput(Custom, TEXT("Glass"), Glass);
+			return Custom;
+		};
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RockHue"), TEXT("return rock.Hue;\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RockRough"), TEXT("return rock.Rough;\n"), CMOT_Float1, 200), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RockShine"), TEXT("return rock.Shine * (1.0 - 0.7 * rock.Hollow);\n"), CMOT_Float1, 400), TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RockBump"), TEXT("return normalize(facing + rock.Bump);\n"), CMOT_Float3, 600), TEXT(""), MP_Normal);
+		bool bDone = SpellArtFinish(Material);
+		for (int32 I = 0; I < colony::shards::kObsidianModels; ++I)
+		{
+			bDone = SpellArtShards(FString::Printf(TEXT("%s_%d"), LavaFxData::ObsidianModel, I), colony::shards::obsidian(I), Material) && bDone;
+		}
+		for (int32 I = 0; I < colony::shards::kBoulderModels; ++I)
+		{
+			bDone = SpellArtShards(FString::Printf(TEXT("%s_%d"), LavaFxData::BoulderModel, I), colony::shards::boulder(I), Material) && bDone;
+		}
+		for (int32 I = 0; I < colony::shards::kSplinterModels; ++I)
+		{
+			bDone = SpellArtShards(FString::Printf(TEXT("%s_%d"), LavaFxData::SplinterModel, I), colony::shards::splinters(I), Material) && bDone;
+		}
+		return SpellArtShards(LavaFxData::HeapModel, colony::shards::heap(), Material) && bDone;
+	}
+
 	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
 	bool SpellArtLava()
 	{
@@ -1030,7 +1168,8 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	{
 		// The art step lava-art, likewise.
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(LavaFxData::Folder), false, true);
-		const bool bMade = SpellArtLava();
+		const bool bLavaMade = SpellArtLava();
+		const bool bMade = SpellArtVolcanoRock() && bLavaMade;
 		UE_LOG(LogSpellArt, Display, TEXT("Lava art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}

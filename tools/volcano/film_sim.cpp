@@ -1,6 +1,7 @@
 // Runs the game's own volcano on its own tile and writes what is to be seen of it (tools/volcano/look.cpp draws it):
 //   film_sim <data> <out folder> <power> <steps before the first frame> <frames> <steps a frame>
-// ground.bin: size, water table, then ground height (float) and kind (byte: Terrain, +128 a tree) of every cell. NNNN.bin: the state, bombs, vents
+// ground.bin: size, water table, then ground height (float) and kind (byte: Terrain, +128 a tree), then four bytes (how much is the volcano's own rock, 127 obsidian .. -127
+// cinder, sulphur, what stands there) of every cell. NNNN.bin: the state, bombs, vents
 // and every cell with lava on it.
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -47,6 +48,15 @@ int main(int argc, char** argv) {
         for (int i = 0; i < n * n; ++i) {
             const CellPos c = map.cellAt(i);
             std::fputc(static_cast<int>(map.terrain(c)) | (there->plants().isTree(c) ? 128 : 0), f);
+        }
+        for (int i = 0; i < n * n; ++i) {
+            const CellPos c = map.cellAt(i);
+            const VolcanoShape::Here here = shape.at(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
+            const bool rock = map.terrain(c) == Terrain::RoughStone;
+            std::fputc(rock ? static_cast<int>(here.own * std::max(here.bare, here.flow) * 255.0f) : 0, f);
+            std::fputc(static_cast<int>((here.glass - here.cinder) * 127.0f) & 255, f);
+            std::fputc(static_cast<int>(here.stain * 255.0f), f);
+            std::fputc(rock ? shape.stands(c.x, c.y) : 0, f);
         }
         std::fclose(f);
     };

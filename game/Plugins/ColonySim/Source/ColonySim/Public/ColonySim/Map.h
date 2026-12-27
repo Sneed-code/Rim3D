@@ -296,6 +296,8 @@ public:
     int levels() const { return levels_; }
     // The floating rocks: empty() on a map without them.
     const SkyRocks& skyRocks() const { return *sky_; }
+    // The volcano this land was made with, in this map's metres (volcano.md); its middle may lie far off the map.
+    const VolcanoShape& volcano() const { return volcano_; }
     bool hasSkyLevel() const { return !skyTerrain_.empty(); }
     // The insect lair: empty() on a map without one.
     const InsectLair& lair() const { return *lair_; }
@@ -909,6 +911,7 @@ private:
     uint64_t terrainRevision_ = 0;
     void carveRivers();
     void raiseVolcano(const VolcanoShape& shape);  // JoinedGround.cpp
+    VolcanoShape volcano_;
     void cutFromLand(const OuterLand& land, int landX, int landY);  // JoinedGround.cpp
     void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();

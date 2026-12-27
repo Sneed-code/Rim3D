@@ -13,6 +13,7 @@
 namespace colony {
 
 void Map::raiseVolcano(const VolcanoShape& shape) {
+    volcano_ = shape;
     if (!shape.on) {
         return;
     }
@@ -40,6 +41,9 @@ void Map::raiseVolcano(const VolcanoShape& shape) {
 void Map::cutFromLand(const OuterLand& land, int landX, int landY) {
     constexpr float kTable = 13.2f;  // the generator's water table (kWaterBelow of kMapGenMaxHeight)
     worldGenerated_ = true;
+    volcano_ = land.settings().volcano;
+    volcano_.x -= static_cast<float>(landX);
+    volcano_.y -= static_cast<float>(landY);
     // This tile's own water table: its lowest water (the sea's, on the coast), or just under its lowest dry ground.
     float lowestWater = std::numeric_limits<float>::max();
     float lowestGround = std::numeric_limits<float>::max();

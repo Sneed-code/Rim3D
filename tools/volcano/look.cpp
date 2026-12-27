@@ -4,9 +4,11 @@
 //   ./look sim/ textures/ view.txt out/ first last      out/NNNN.ppm
 // view: w h | eye x y up | look x y up | lens | sun x y z | sunlight r g b | skylight r g b | exposure | wind x y | ash | haze
 // `up` is over the ground at the eye. textures/*.f32: 512 x 512 x 4 floats (colour, height): soil, bare, rock; rope (assets/textures/lava_skin.png).
+// textures/rock_<0..2>.raw: assets/textures/volcano_rock_<n>.png as 1024 x 1024 x 4 bytes. What stands and lies about: ColonySim/VolcanoShards.h.
 #include "../spellfx/hlsl.h"
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h"
 #include "ColonySim/VolcanoFountain.h"
+#include "ColonySim/VolcanoShards.h"
 
 #include <cstdio>
 #include <cstring>
@@ -66,6 +68,52 @@ static float3 ropeAt(float2 uv, float wide) { const float4 t = Rope.at(uv.x, uv.
 #define VO_ROPE(uv) ropeAt((uv), Wide)
 #include "../../game/Plugins/LiveGas/Shaders/Private/VolcanoLook.ush"
 
+// The three scans of the volcano's rock, with their smaller sizes.
+struct Scan {
+    std::vector<std::vector<float4>> mip;
+    bool load(const std::string& name) {
+        constexpr int N = 1024;
+        std::vector<uint8_t> raw(size_t(N) * N * 4);
+        FILE* f = fopen(name.c_str(), "rb");
+        if (!f || fread(raw.data(), 1, raw.size(), f) != raw.size()) return false;
+        fclose(f);
+        std::vector<float4> a(size_t(N) * N);
+        for (size_t i = 0; i < a.size(); ++i) a[i] = float4(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]) * (1.0f / 255.0f);
+        mip.push_back(a);
+        for (int n = N / 2; n >= 1; n /= 2) {
+            std::vector<float4> b(size_t(n) * n);
+            const auto& m = mip.back();
+            for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) b[size_t(y * n + x)] = (m[size_t(2 * y * 2 * n + 2 * x)] + m[size_t(2 * y * 2 * n + 2 * x + 1)] + m[size_t((2 * y + 1) * 2 * n + 2 * x)] + m[size_t((2 * y + 1) * 2 * n + 2 * x + 1)]) * 0.25f;
+            mip.push_back(b);
+        }
+        return true;
+    }
+    float4 one(float u, float v, int m) const {
+        const int n = 1024 >> m;
+        const float x = frac(u) * float(n), y = frac(v) * float(n);
+        const int i = int(x) % n, j = int(y) % n, i2 = (i + 1) % n, j2 = (j + 1) % n; const float a = x - floor(x), b = y - floor(y);
+        const auto& s = mip[size_t(m)];
+        return (s[size_t(j * n + i)] * (1 - a) + s[size_t(j * n + i2)] * a) * (1 - b) + (s[size_t(j2 * n + i)] * (1 - a) + s[size_t(j2 * n + i2)] * a) * b;
+    }
+    float4 at(float2 uv, float2 dx, float2 dy) const {
+        // Seen at a slant: several looks along the way it is stretched, as the graphics card does.
+        const float2 far = length(dx) > length(dy) ? dx : dy; const float narrow = max(min(length(dx), length(dy)), length(far) / 8);
+        const float m = clamp(std::log2(max(narrow * 1024.0f, 1.0f)), 0.0f, 9.0f); const int k = int(m), taps = clamp(int(length(far) / max(narrow, 1e-9f) + 0.5f), 1, 8);
+        float4 sum;
+        for (int i = 0; i < taps; ++i) {
+            const float2 q = uv + far * ((float(i) + 0.5f) / float(taps) - 0.5f);
+            sum = sum + one(q.x, q.y, k) * (1 - (m - float(k))) + one(q.x, q.y, k + 1) * (m - float(k));
+        }
+        return sum / float(taps);
+    }
+};
+static Scan Scans[3];
+#define VR_ARGS
+#define VR_PASS
+#define VR_SCAN(uv, layer, dx, dy) Scans[int(layer)].at((uv), (dx), (dy))
+#define VR_OUT(type) type&
+#include "../../game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush"
+
 static int S = 0;
 static std::vector<float> Z, Crown;       // the ground, and the tops of the trees over it (half metres)
 static std::vector<uint8_t> Kind;
@@ -97,6 +145,63 @@ static Seen lavaAt(float x, float y) {
     s.on = sum;
     return s;
 }
+// The volcano's own ground, a cell each: how much of it is that, 1 obsidian .. -1 cinder, sulphur; and what stands there (VolcanoShape::stands).
+struct Rocky { float on = 0, glass = 0, stain = 0; int stands = 0; };
+static std::vector<Rocky> Rough;
+static Rocky rockAt(float x, float y) {
+    Rocky o;
+    const float fx = x - 0.5f, fy = y - 0.5f;
+    const int i = int(floor(fx)), j = int(floor(fy)); const float a = fx - floor(fx), b = fy - floor(fy);
+    for (int e = 0; e < 4; ++e) {
+        const float w = (e & 1 ? a : 1 - a) * (e & 2 ? b : 1 - b);
+        const Rocky& r = Rough[size_t(clamp(j + (e >> 1), 0, S - 1) * S + clamp(i + (e & 1), 0, S - 1))];
+        o.on += w * r.on; o.glass += w * r.glass; o.stain += w * r.stain;
+    }
+    return o;
+}
+// What stands and lies about, as the game places it.
+struct Model { colony::shards::Mesh mesh; float reach = 0; };
+struct Stone { const Model* model; float3 at; float turn, size, glass; };
+static std::vector<Stone> Stones;
+static std::vector<std::vector<int>> Near;  // by cell
+struct Struck { float t = -1; float3 n; float glass = 0; };
+static Struck stoneHit(float3 from, float3 way, float far) {
+    Struck o;
+    const float flat = max(sqrt(way.x * way.x + way.y * way.y), 1e-5f);
+    int cx = int(floor(from.x)), cy = int(floor(from.y));
+    const int sx = way.x > 0 ? 1 : -1, sy = way.y > 0 ? 1 : -1;
+    const float ix = 1 / max(abs(way.x), 1e-6f), iy = 1 / max(abs(way.y), 1e-6f);
+    float tx = (way.x > 0 ? float(cx + 1) - from.x : from.x - float(cx)) * ix, ty = (way.y > 0 ? float(cy + 1) - from.y : from.y - float(cy)) * iy, t = 0;
+    (void)flat;
+    while (t < far && (o.t < 0 || t < o.t)) {
+        if (cx >= 0 && cy >= 0 && cx < S && cy < S) for (const int id : Near[size_t(cy * S + cx)]) {
+            const Stone& k = Stones[size_t(id)];
+            const float3 d = from - k.at; const float b = dot(d, way), reach = k.model->reach * k.size;
+            const float q = b * b - dot(d, d) + reach * reach;
+            if (q < 0 || -b + sqrt(q) < 0) continue;
+            const float c = cos(k.turn), s = sin(k.turn);
+            const auto turned = [&](float3 v) { return float3(c * v.x + s * v.y, c * v.y - s * v.x, v.z); };
+            const float3 p = turned(d) / k.size, w = turned(way) / k.size;
+            for (size_t i = 0; i + 2 < k.model->mesh.size(); i += 3) {
+                const auto* v = &k.model->mesh[i];
+                const float3 A(v[0].at.x, v[0].at.y, v[0].at.z), e1 = float3(v[1].at.x, v[1].at.y, v[1].at.z) - A, e2 = float3(v[2].at.x, v[2].at.y, v[2].at.z) - A;
+                const float3 h = cross(w, e2); const float det = dot(e1, h);
+                if (det < 1e-9f) continue;
+                const float3 g = p - A; const float u = dot(g, h) / det; if (u < 0 || u > 1) continue;
+                const float3 m = cross(g, e1); const float y = dot(w, m) / det; if (y < 0 || u + y > 1) continue;
+                const float at = dot(e2, m) / det;
+                if (at > 0.0005f && at < far && (o.t < 0 || at < o.t)) {
+                    o.t = at;
+                    const auto n = [&](int j) { return float3(v[j].normal.x, v[j].normal.y, v[j].normal.z); };
+                    const float3 l = normalize(n(0) * (1 - u - y) + n(1) * u + n(2) * y);
+                    o.n = float3(c * l.x - s * l.y, s * l.x + c * l.y, l.z); o.glass = k.glass;
+                }
+            }
+        }
+        if (tx < ty) { t = tx; tx += ix; cx += sx; } else { t = ty; ty += iy; cy += sy; }
+    }
+    return o;
+}
 struct Lamp { float3 at, light; };
 
 int main(int argc, char** argv) {
@@ -107,13 +212,18 @@ int main(int argc, char** argv) {
     fclose(f);
     for (const uint8_t b : CycloneNoise::Make()) Grain.push_back(float(b) / 255.0f);
     if (!Soil.load(tex + "/soil.f32") || !Bare.load(tex + "/bare.f32") || !Rock.load(tex + "/rock.f32") || !Rope.load(tex + "/rope.f32")) return 1;
+    for (int i = 0; i < 3; ++i) if (!Scans[i].load(tex + "/rock_" + char('0' + i) + ".raw")) return 1;
     f = fopen((sim + "/ground.bin").c_str(), "rb"); if (!f) return 1;
     float head[7];
     if (fread(&S, 4, 1, f) != 1 || fread(head, 4, 7, f) != 7) return 1;
     const float water = head[0]; const float3 vent(head[1], head[2], head[6] + head[4] * (1 - 22.0f / 160.0f) + 2);
     Z.resize(size_t(S) * S); Kind.resize(Z.size());
     if (fread(Z.data(), 4, Z.size(), f) != Z.size() || fread(Kind.data(), 1, Kind.size(), f) != Kind.size()) return 1;
+    std::vector<uint8_t> rough(Kind.size() * 4);
+    if (fread(rough.data(), 1, rough.size(), f) != rough.size()) return 1;
     fclose(f);
+    Rough.resize(Kind.size());
+    for (size_t i = 0; i < Rough.size(); ++i) Rough[i] = {float(rough[4 * i]) / 255, float(int8_t(rough[4 * i + 1])) / 127, float(rough[4 * i + 2]) / 255, rough[4 * i + 3]};
     const auto rnd = [](int x, int y, int k) { return CycloneNoise::Hash(x, y, k, 5); };
     Crown.assign(size_t(4 * S) * S, 0.0f);
     for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x) if ((Kind[size_t(y * S + x)] & 128) && std::hypot(float(x) - v[2], float(y) - v[3]) > 9.0f) {
@@ -129,6 +239,24 @@ int main(int argc, char** argv) {
     const float3 eye(v[2], v[3], ground(v[2], v[3]) + v[4]), to(v[5], v[6], ground(v[2], v[3]) + v[7]);
     const float3 F = normalize(to - eye), R = normalize(float3(-F.y, F.x, 0)), U = cross(F, R) * (cross(F, R).z > 0 ? 1.0f : -1.0f); const float lens = 18.0f / v[8];
     const float3 Sun = normalize(float3(v[9], v[10], v[11])), SunLight(v[12], v[13], v[14]), SkyLight(v[15], v[16], v[17]);
+    // Blades, boulders and what lies about: loose pieces only near the eye, as in the game.
+    std::vector<Model> glassModels, boulders, splinters;
+    const auto model = [](colony::shards::Mesh m) { Model o{std::move(m), 0}; for (const auto& c : o.mesh) o.reach = max(o.reach, sqrt(c.at.x * c.at.x + c.at.y * c.at.y + c.at.z * c.at.z)); return o; };
+    for (int i = 0; i < colony::shards::kObsidianModels; ++i) glassModels.push_back(model(colony::shards::obsidian(i)));
+    for (int i = 0; i < colony::shards::kBoulderModels; ++i) boulders.push_back(model(colony::shards::boulder(i)));
+    for (int i = 0; i < colony::shards::kSplinterModels; ++i) splinters.push_back(model(colony::shards::splinters(i)));
+    Near.resize(Z.size());
+    const auto stand = [&](const colony::shards::Lying& l, const Model& m, float glass) {
+        const float r = m.reach * l.size, sink = 0.04f * l.size;
+        for (int y = int(l.y - r); y <= int(l.y + r); ++y) for (int x = int(l.x - r); x <= int(l.x + r); ++x) if (x >= 0 && y >= 0 && x < S && y < S) Near[size_t(y * S + x)].push_back(int(Stones.size()));
+        Stones.push_back({&m, float3(l.x, l.y, ground(l.x, l.y) - sink), l.turn, l.size, glass});
+    };
+    for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x) {
+        const Rocky& r = Rough[size_t(y * S + x)];
+        if (r.stands > 0) { const auto l = colony::shards::standing(x, y, r.stands == 2); stand(l, (r.stands == 2 ? glassModels : boulders)[size_t(l.model)], r.stands == 2 ? 1.0f : 0.0f); }
+        else if (std::hypot(float(x) - eye.x, float(y) - eye.y) < 60) { std::vector<colony::shards::Lying> some; colony::shards::lying(some, x, y, r.on, r.glass); for (const auto& l : some) { const bool chips = l.what == colony::shards::Lying::What::Splinters; stand(l, (chips ? splinters : boulders)[size_t(l.model)], chips ? 1.0f : r.glass > 0.4f ? 1.0f : min(r.glass, 0.0f)); } }
+    }
+    fprintf(stderr, "%zu stones\n", Stones.size());
     const float expose = v[18], ash = v[21], haze = v[22]; const float2 wind(v[19], v[20]);
     for (int frame = atoi(argv[5]); frame <= atoi(argv[6]); ++frame) {
         char name[32]; snprintf(name, sizeof name, "/%04d", frame);
@@ -160,6 +288,13 @@ int main(int argc, char** argv) {
             if (p.z > ground(p.x, p.y) - 1) clots.push_back({p, p - float3(c.vx, c.vy, c.vz) * 0.045f, c.size, c.heat});
         }
         for (int i = 0; i < nb; ++i) { const float* b = &bombs[size_t(i) * 7]; const float3 p(b[0], b[1], b[2]); clots.push_back({p, p - float3(b[3], b[4], b[5]) * 0.045f, b[6] * 0.8f, 0.72f}); }
+        const auto sky = [&](float3 way) {
+            const float up = saturate(way.z);
+            float3 c = lerp(SkyLight * 1.25f + SunLight * 0.05f, SkyLight * 0.55f, pow(up, 0.5f));
+            c += SunLight * (0.10f * pow(saturate(dot(way, Sun)), 6.0f));
+            const float2 n = noiseAt(float3(way.x / (up + 0.25f) * 0.35f, way.y / (up + 0.25f) * 0.35f, 0.2f)), m = noiseAt(float3(way.x / (up + 0.25f) * 1.3f, way.y / (up + 0.25f) * 1.3f, 0.6f));
+            return lerp(c, SkyLight * 0.9f + SunLight * 0.16f, 0.6f * smoothstep(0.52f, 0.78f, 0.65f * n.x + 0.35f * m.y));
+        };
         std::vector<float3> pix(size_t(w) * h);
         std::vector<float> depth(pix.size());
 #pragma omp parallel for schedule(dynamic, 4)
@@ -167,11 +302,7 @@ int main(int argc, char** argv) {
             const float a = ((float(px) + 0.5f) / float(w) * 2 - 1) * lens, b = (1 - (float(py) + 0.5f) / float(h) * 2) * lens * float(h) / float(w);
             const float3 way = normalize(F + R * a + U * b);
             const float cone = 2 * lens / float(w);
-            // Sky.
-            const float up = saturate(way.z);
-            float3 c = lerp(SkyLight * 1.25f + SunLight * 0.05f, SkyLight * 0.55f, pow(up, 0.5f));
-            c += SunLight * (0.10f * pow(saturate(dot(way, Sun)), 6.0f));
-            { const float2 n = noiseAt(float3(way.x / (up + 0.25f) * 0.35f, way.y / (up + 0.25f) * 0.35f, 0.2f)), m = noiseAt(float3(way.x / (up + 0.25f) * 1.3f, way.y / (up + 0.25f) * 1.3f, 0.6f)); c = lerp(c, SkyLight * 0.9f + SunLight * 0.16f, 0.6f * smoothstep(0.52f, 0.78f, 0.65f * n.x + 0.35f * m.y)); }
+            float3 c = sky(way);
             float t = 0.3f, hit = -1;
             for (int k = 0; k < 900 && t < 1800; ++k) {
                 const float3 p = eye + way * t;
@@ -180,20 +311,32 @@ int main(int argc, char** argv) {
                 if (gap < 0.0015f * t) { hit = t; break; }
                 t += max(0.12f + 0.0012f * t, gap * 0.42f);
             }
+            const Struck stone = stoneHit(eye, way, hit > 0 ? min(hit + 0.2f, 260.0f) : 260.0f);
             if (hit > 0) {
                 float lo = max(0.0f, hit - 1.0f - 0.004f * hit), hi = hit;
                 for (int k = 0; k < 9; ++k) { const float m = 0.5f * (lo + hi); const float3 p = eye + way * m; (p.z < top(p.x, p.y) ? hi : lo) = m; }
                 hit = hi;
+            }
+            const bool onStone = stone.t > 0 && (hit < 0 || stone.t < hit);
+            if (onStone) hit = stone.t;
+            if (hit > 0) {
                 float3 p = eye + way * hit;
                 Wide = hit * cone / max(0.25f, 1.0f);
-                const float tree = crown(p.x, p.y), e = max(0.5f, Wide);
+                const float tree = onStone ? 0.0f : crown(p.x, p.y), e = max(1.0f, 1.5f * Wide);
                 const Seen l = lavaAt(p.x, p.y);
                 const float2 wob = noiseAt(float3(p.x / 7, p.y / 7, 0.5f));
                 const bool on = l.on > 0.40f + 0.25f * (wob.y - 0.5f) + 0.1f;
                 float3 n = normalize(float3(top(p.x - e, p.y) - top(p.x + e, p.y), top(p.x, p.y - e) - top(p.x, p.y + e), 2 * e));
-                float3 hue, own(0, 0, 0);
+                const float3 face = onStone ? stone.n : n;
+                float3 hue, own(0, 0, 0); float gloss = 0.9f, shine = 0.0f, hollow = 0.0f;
+                const Rocky here = rockAt(p.x, p.y);
+                const float3 across = normalize(cross(face, way)), along = cross(face, across);
+                const auto rocky = [&](float glass, float stain) { return VolcanoRock(p, face, across * (hit * cone), along * (hit * cone / max(0.12f, -dot(face, way))), glass, stain); };
                 const int cx = clamp(int(p.x), 0, S - 1), cy = clamp(int(p.y), 0, S - 1), kind = Kind[size_t(cy * S + cx)] & 127;
-                if (on) {
+                if (onStone) {
+                    const VrRock k = rocky(stone.glass, 0.35f * here.stain);
+                    n = normalize(face + k.Bump); hue = k.Hue; gloss = k.Rough; shine = k.Shine; hollow = k.Hollow;
+                } else if (on) {
                     const auto skin = [&](float x, float y) { const Seen s = lavaAt(x, y); return LavaSkin(float2(x, y), float2(s.vx, s.vy), s.heat, s.crust, s.melt > 0.02f ? 1.0f : 0.0f, clock); };
                     const VoSkin k = skin(p.x, p.y);
                     const float d = max(0.08f, 0.7f * Wide);
@@ -207,28 +350,55 @@ int main(int argc, char** argv) {
                 } else {
                     const auto tile = [&](const Tex& T, float m) { const float4 x = T.at(p.x / m, p.y / m, Wide / m), y = T.at((p.x * 0.8f - p.y * 0.6f) / (m * 2.7f), (p.x * 0.6f + p.y * 0.8f) / (m * 2.7f), Wide / m / 2.7f); return x * 0.6f + y * 0.4f; };
                     const float2 big = noiseAt(float3(p.x / 90, p.y / 90, 0.3f));
-                    float bare = kind == 4 || kind == 3 ? 1.0f : 0.0f;
+                    float bare = (kind == 4 || kind == 3) && here.on < 0.01f ? 1.0f : 0.0f;
                     if (kind == 1) bare = 0.0f;
                     const float4 g = tile(Soil, 5), s = tile(Bare, 4), r = tile(Rock, 9);
                     const float steep = smoothstep(0.80f, 0.62f, n.z);
                     const float4 b4 = lerp(s * (0.55f + 0.5f * big.y), r * 0.55f, steep);
                     const float4 m = lerp(g, b4, bare);
-                    hue = float3(m.x, m.y, m.z) * (0.75f + 0.5f * big.x);
+                    hue = float3(m.x, m.y, m.z) * (0.40f + 0.3f * big.x);
                     const float dd = max(0.1f, Wide); const Tex& T = bare > 0.5f ? Bare : Soil;
                     const float hh = T.at(p.x / 4, p.y / 4, Wide / 4).w;
                     n = normalize(n + float3(hh - T.at((p.x + dd) / 4, p.y / 4, Wide / 4).w, hh - T.at(p.x / 4, (p.y + dd) / 4, Wide / 4).w, 0) * (0.28f / dd));
+                    // The game's ground: the volcano's rock over whatever else is there, its edge as broken as the rock is.
+                    const float take = smoothstep(0.30f, 0.45f, here.on + (wob.y - 0.5f) * 0.4f);
+                    if (take > 0.01f) {
+                        const VrRock k = rocky(here.glass, here.stain);
+                        n = normalize(lerp(n, face + k.Bump, take)); hue = lerp(hue, k.Hue, take); gloss = lerp(0.9f, k.Rough, take); shine = k.Shine * take; hollow = k.Hollow * take;
+                    }
                     if (p.z < water + 0.05f && kind == 1) hue = float3(0.02f, 0.05f, 0.06f);
                 }
                 // The sun, past hills, trees and smoke.
-                float sun = saturate(dot(n, Sun));
+                float sun = max(saturate(dot(n, Sun)), shine > 0 && dot(face, Sun) > -0.2f ? 1e-3f : 0.0f), clear = 1;
+                const float lean = sun;
+                if (sun > 0 && hit < 260 && stoneHit(p + face * 0.004f, Sun, 9).t > 0) sun = 0;
                 if (sun > 0) for (float g = 1.0f; g < 260; g *= 1.35f) { const float3 q = p + float3(0, 0, 0.3f) + Sun * g; const float gap = q.z - top(q.x, q.y); if (gap < 0) { sun *= saturate(1 + gap / (0.03f * g + 0.3f)); if (sun < 0.01f) break; } }
-                float open = 0.5f + 0.5f * n.z;
+                clear = lean > 0 ? sun / lean : 0.0f;
+                float open = (0.5f + 0.5f * n.z) * (1 - 0.7f * hollow);
                 if (tree > 0.4f) open *= 0.45f + 0.55f * saturate(tree / 9);
                 else open *= 1 - 0.55f * saturate(0.25f * (top(p.x + 3, p.y) + top(p.x - 3, p.y) + top(p.x, p.y + 3) + top(p.x, p.y - 3)) - p.z) / 1.0f * 0.8f;
                 float3 lit = SunLight * sun + SkyLight * max(open, 0.12f);
                 for (const Lamp& q : lamps) { const float3 d = q.at - p; const float dd = dot(d, d) + 60; lit += q.light * (saturate(dot(n, d) / sqrt(dd) * 0.8f + 0.2f) / dd); }
                 { const float3 d = vent + float3(0, 0, 45) - p; const float dd = dot(d, d) + 900; lit += float3(1, 0.3f, 0.06f) * (9000 * st[2] / dd * saturate(dot(n, d) / sqrt(dd) * 0.8f + 0.2f)) * 0.12f; }
                 c = hue * lit + own;
+                if (shine > 0) {
+                    // What it mirrors: the sun as a small bright spot, the sky, or the dark rock next to it.
+                    if (dot(n, way) > -0.05f) n = normalize(n - way * (dot(n, way) + 0.05f));
+                    const float a2 = pow(max(gloss, 0.05f), 4.0f), nv = saturate(-dot(n, way)), nl = saturate(dot(n, Sun));
+                    const float3 half = normalize(Sun - way); const float nh = saturate(dot(n, half)), d = nh * nh * (a2 - 1) + 1;
+                    const float fr = 0.08f * shine + (1 - 0.08f * shine) * pow(1 - saturate(-dot(way, half)), 5.0f);
+                    const float k = gloss * gloss * 0.5f, vis = 1 / (4 * (nl * (1 - k) + k) * (nv * (1 - k) + k) + 1e-3f);
+                    c += SunLight * (min(a2 / (3.1416f * d * d), 400.0f) * fr * vis * nl * clear);
+                    const float3 back = way - n * (2 * dot(way, n));
+                    float seen = smoothstep(-0.10f, 0.25f, back.z);
+                    if (gloss < 0.5f && hit < 60 && stoneHit(p + face * 0.004f, back, 4).t > 0) seen *= 0.15f;
+                    for (float g = 1.5f; g < 60 && seen > 0.05f && gloss < 0.5f; g *= 1.7f) { const float3 q = p + back * g; if (q.z < top(q.x, q.y)) seen *= 0.3f; }
+                    const float env = (0.08f * shine + (max(1 - gloss, 0.08f * shine) - 0.08f * shine) * pow(1 - nv, 5.0f)) * (1 - 0.5f * gloss) * (1 - hollow);
+                    float3 mirror = lerp(SkyLight * 0.10f, sky(normalize(back + float3(0, 0, 0.3f * gloss))), seen);
+                    const float3 v2 = vent + float3(0, 0, 20) - p; const float dv = length(v2);
+                    mirror += float3(1, 0.3f, 0.06f) * (st[2] * 0.5f * smoothstep(0.90f - 0.1f * gloss, 1.0f, dot(back, v2) / dv) * seen);
+                    c += mirror * env;
+                }
                 const float air = 1 - exp(-hit * haze);
                 c = lerp(c, SkyLight * 1.1f + SunLight * 0.06f + float3(1, 0.3f, 0.07f) * (0.03f * st[2]), air);
                 depth[size_t(py * w + px)] = hit;

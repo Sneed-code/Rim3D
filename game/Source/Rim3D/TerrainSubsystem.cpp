@@ -213,6 +213,8 @@ namespace
 		float Rock = 0.0f;
 		float Gravel = 0.0f;
 		float Water = 0.0f;
+		float Lava = 0.0f;   // the volcano's own rock (VolcanoRock.ush) over all that; over 1: with sulphur
+		float Glass = 0.0f;  // what kind: 1 obsidian, 0 rough lava rock, -1 cinder
 		bool bSolid = true;
 
 		FTerrLook(const FColor& InSolid) : Solid(InSolid) {}
@@ -263,7 +265,21 @@ namespace
 			case colony::Terrain::Marsh: return FTerrLook(FLinearColor(0.55f, 0.65f, 0.5f), 0.0f, 0.0f, 0.0f, 0.0f);
 			case colony::Terrain::Mud: return FTerrLook(FLinearColor(0.5f, 0.38f, 0.25f), 0.0f, 0.0f, 0.5f, 0.0f);
 			case colony::Terrain::Sand: return TerrCovered(FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f), Dress, Cell);
-			case colony::Terrain::RoughStone: return TerrCovered(FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f), Dress, Cell);
+			case colony::Terrain::RoughStone:
+			{
+				FTerrLook Look = TerrCovered(FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f), Dress, Cell);
+				if (Map.volcano().on)
+				{
+					// Stone within the volcano's reach is the volcano's.
+					const colony::VolcanoShape::Here Here = Map.volcano().at(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f);
+					if (Here.own > 0.05f)
+					{
+						Look.Lava = 1.0f + Here.stain;
+						Look.Glass = Here.glass - Here.cinder * (1.0f - Here.glass);
+					}
+				}
+				return Look;
+			}
 			case colony::Terrain::Rock: return FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f);
 			case colony::Terrain::Soil:
 			case colony::Terrain::Air:  // upper levels only (levels.md); this is the ground
@@ -289,6 +305,7 @@ namespace
 		TArray<FVector2D> UVs;
 		TArray<FVector2D> Weights1;
 		TArray<FVector2D> Weights2;
+		TArray<FVector2D> Weights3;  // the volcano's rock: how much, what kind
 		TArray<FColor> Colors;
 		TArray<int32> Triangles;
 
@@ -304,6 +321,7 @@ namespace
 				Colors.Add(FLinearColor::FromSRGBColor(Look.Solid).ToFColor(false));
 				Weights1.Add(FVector2D::ZeroVector);
 				Weights2.Add(FVector2D::ZeroVector);
+				Weights3.Add(FVector2D::ZeroVector);
 			}
 			else
 			{
@@ -313,6 +331,7 @@ namespace
 				Colors.Add(Tint);
 				Weights1.Add(FVector2D(Look.Sand, Look.Rock));
 				Weights2.Add(FVector2D(Look.Gravel, Look.Water));
+				Weights3.Add(FVector2D(Look.Lava, Look.Glass));
 			}
 			return Positions.Add(Position);
 		}
@@ -370,8 +389,11 @@ namespace
 			const auto Mix = [&](uint8 P, uint8 Q, uint8 R, uint8 S) { return static_cast<uint8>(FMath::RoundToInt32(P * WA + Q * WB + R * WC + S * WD)); };
 			return FTerrLook(FColor(Mix(A.Solid.R, B.Solid.R, C.Solid.R, D.Solid.R), Mix(A.Solid.G, B.Solid.G, C.Solid.G, D.Solid.G), Mix(A.Solid.B, B.Solid.B, C.Solid.B, D.Solid.B)));
 		}
-		return FTerrLook(A.Tint * WA + B.Tint * WB + C.Tint * WC + D.Tint * WD, A.Sand * WA + B.Sand * WB + C.Sand * WC + D.Sand * WD, A.Rock * WA + B.Rock * WB + C.Rock * WC + D.Rock * WD,
+		FTerrLook Mixed(A.Tint * WA + B.Tint * WB + C.Tint * WC + D.Tint * WD, A.Sand * WA + B.Sand * WB + C.Sand * WC + D.Sand * WD, A.Rock * WA + B.Rock * WB + C.Rock * WC + D.Rock * WD,
 			A.Gravel * WA + B.Gravel * WB + C.Gravel * WC + D.Gravel * WD, A.Water * WA + B.Water * WB + C.Water * WC + D.Water * WD);
+		Mixed.Lava = A.Lava * WA + B.Lava * WB + C.Lava * WC + D.Lava * WD;
+		Mixed.Glass = A.Glass * WA + B.Glass * WB + C.Glass * WC + D.Glass * WD;
+		return Mixed;
 	}
 
 	/** How finely a chunk's ground has to be split near the camera so that its curve shows: 1 (it is as good as flat between
@@ -441,7 +463,7 @@ namespace
 				const int32 MY = Y0 + VY;
 				int32 R = 0, G = 0, B = 0, Count = 0;
 				FLinearColor Tint(0.0f, 0.0f, 0.0f);
-				float Sand = 0.0f, Rock = 0.0f, Gravel = 0.0f, Water = 0.0f;
+				float Sand = 0.0f, Rock = 0.0f, Gravel = 0.0f, Water = 0.0f, Lava = 0.0f, Glass = 0.0f;
 				for (int32 DY = -1; DY <= 0; ++DY)
 				{
 					for (int32 DX = -1; DX <= 0; ++DX)
@@ -458,6 +480,8 @@ namespace
 								Rock += Look.Rock;
 								Gravel += Look.Gravel;
 								Water += Look.Water;
+								Lava += Look.Lava;
+								Glass += Look.Glass;
 							}
 							else
 							{
@@ -475,6 +499,8 @@ namespace
 					const float Scale = Count ? 1.0f / Count : 0.0f;
 					Looks.Add(Count ? FTerrLook(FLinearColor(Tint.R * Scale, Tint.G * Scale, Tint.B * Scale), Sand * Scale, Rock * Scale, Gravel * Scale, Water * Scale)
 						: FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f));
+					Looks.Last().Lava = Lava * Scale;
+					Looks.Last().Glass = Glass * Scale;
 				}
 				else
 				{
@@ -544,6 +570,7 @@ namespace
 				const FVector2D UV = Ground.UVs[I];
 				const FVector2D W1 = Ground.Weights1[I];
 				const FVector2D W2 = Ground.Weights2[I];
+				const FVector2D W3 = Ground.Weights3[I];
 				const FColor Tint = Ground.Colors[I];
 				for (const double Down : {0.0, TerrSkirtCm})
 				{
@@ -552,6 +579,7 @@ namespace
 					Ground.UVs.Add(UV);
 					Ground.Weights1.Add(W1);
 					Ground.Weights2.Add(W2);
+					Ground.Weights3.Add(W3);
 					Ground.Colors.Add(Tint);
 				}
 			}
@@ -1857,7 +1885,7 @@ namespace
 			Mesh->ClearMeshSection(Section);
 			return;
 		}
-		Mesh->CreateMeshSection(Section, Data.Positions, Data.Triangles, Data.Normals, Data.UVs, Data.Weights1, Data.Weights2, TArray<FVector2D>(), Data.Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection(Section, Data.Positions, Data.Triangles, Data.Normals, Data.UVs, Data.Weights1, Data.Weights2, Data.Weights3, Data.Colors, TArray<FProcMeshTangent>(), false);
 		if (Material)
 		{
 			Mesh->SetMaterial(Section, Material);

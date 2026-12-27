@@ -12,6 +12,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/LavaField.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mineables.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
@@ -22,6 +23,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/VolcanoFountain.h"
+#include "ColonySim/VolcanoShards.h"
 #include "ColonySim/World.h"
 
 #include <doctest.h>
@@ -334,6 +336,83 @@ TEST_CASE("volcano: its commands go through a replay") {
     CHECK(read->lava == doctest::Approx(2.5f));
     CHECK(read->length == doctest::Approx(6.0f));
     CHECK(read->power == doctest::Approx(-1.0f));
+}
+
+TEST_CASE("volcano: obsidian and boulders stand on it, block the way, can be mined, and what is gone stays gone through a save") {
+    VolcanoScene s(true);
+    const Sim& sim = *s.sim;
+    const DefId glass = sim.defs().idOf("Things", "Ore_Obsidian"), boulder = sim.defs().idOf("Things", "Rock_LavaBoulder");
+    const size_t many = sim.mineables().countOf(glass);
+    CHECK(many > 5);
+    CHECK(sim.mineables().countOf(boulder) > 5);
+    CellPos at{-1, -1, 0};
+    for (int y = 0; y < sim.map().height(); ++y) {
+        for (int x = 0; x < sim.map().width(); ++x) {
+            const CellPos c{x, y, 0};
+            const DefId def = sim.mineables().defAt(c);
+            if (def == glass || def == boulder) {
+                CHECK(sim.mineables().isStanding(def));
+                CHECK(sim.map().hasStandingSolid(c));
+                CHECK(sim.map().terrain(c) == Terrain::RoughStone);
+                at = def == glass ? c : at;
+            }
+        }
+    }
+    CHECK(at.x >= 0);
+    if (at.x < 0) {
+        return;
+    }
+    const MineDrop drop = sim.mineables().dropOf(at);
+    CHECK(drop.def == sim.defs().idOf("Things", "Obsidian"));
+    CHECK(drop.count == 40);
+    CHECK(s.sim->mineables().hit(at, 1200));
+    CHECK_FALSE(sim.map().hasStandingSolid(at));
+    CHECK(sim.map().walkable(at));
+    const SaveLoadResult loaded = loadSim(saveSim(sim), volcanoDefs());
+    CHECK(loaded.error == "");
+    if (loaded.sim != nullptr) {
+        CHECK(loaded.sim->mineables().countOf(glass) == many - 1);
+        CHECK_FALSE(loaded.sim->map().hasStandingSolid(at));
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+}
+
+TEST_CASE("volcano: its models are closed enough, sharp, no bigger than what one bumps into, and never the same twice") {
+    const auto wide = [](const shards::Mesh& m, float low, float high) {
+        float most = 0.0f;
+        for (const shards::Corner& c : m) {
+            most = c.at.z >= low && c.at.z <= high ? std::max(most, std::hypot(c.at.x, c.at.y)) : most;
+        }
+        return most;
+    };
+    const auto sound = [](const shards::Mesh& m) {
+        bool ok = m.size() > 90 && m.size() % 3 == 0;
+        for (size_t i = 0; i + 2 < m.size(); i += 3) {
+            const shards::Vec n = shards::cross(m[i + 1].at - m[i].at, m[i + 2].at - m[i].at);
+            ok = ok && std::isfinite(n.x + n.y + n.z) && std::fabs(shards::dot(m[i].normal, m[i].normal) - 1.0f) < 0.01f;
+        }
+        return ok;
+    };
+    for (int i = 0; i < shards::kObsidianModels; ++i) {
+        const shards::Mesh m = shards::obsidian(i);
+        CHECK(sound(m));
+        CHECK(wide(m, 0.7f, 3.0f) < 0.95f);  // what leans out past the solid part
+        CHECK(m.size() != shards::obsidian(i + 1).size());
+    }
+    for (int i = 0; i < shards::kBoulderModels; ++i) {
+        const shards::Mesh m = shards::boulder(i);
+        CHECK(sound(m));
+        CHECK(wide(m, 0.0f, 3.0f) < Mineables::kBoulderRadius + 0.35f);
+    }
+    for (int i = 0; i < shards::kSplinterModels; ++i) {
+        const shards::Mesh m = shards::splinters(i);
+        CHECK(sound(m));
+        float high = 0.0f;
+        for (const shards::Corner& c : m) {
+            high = std::max(high, c.at.z);
+        }
+        CHECK(high * 1.4f < 0.45f);  // under the knee
+    }
 }
 
 TEST_CASE("volcano: in the joined home world it stands on the next tile, the same from afar and up close, and off the start map") {

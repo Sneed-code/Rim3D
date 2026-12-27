@@ -124,6 +124,7 @@ private:
 	TMap<uint64, FChunk> Chunks;
 	FPlume Column;
 	TArray<FPlume> SteamPlumes;
+	TArray<FPlume> HolePlumes;  // over the holes that always steam, the nearest
 	TArray<FSteam> Steams;
 	TArray<FLamp> Lamps;
 	std::vector<colony::fountain::Clot> Made;

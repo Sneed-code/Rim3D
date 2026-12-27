@@ -62,6 +62,7 @@ public:
     bool place(CellPos c, DefId def);
     // The rare ores on the floating rocks (docs/design/sky-rocks.md), once the map is made.
     void placeSkyOres(const DefDatabase& defs);
+    void placeVolcano(const DefDatabase& defs);
     // The walls of the insect lair and what the hive put in it (docs/design/insect-lair.md "Everything breaks"), once the
     // map is made. What stands on the floor or hangs over it (`mineable.standing`) is in the cell with the open ground round
     // it: broken, the cell is free, and its terrain never was rock.
@@ -69,6 +70,9 @@ public:
     // A column of dripstone standing in a cave.
     void placeColumn(CellPos c, const DefDatabase& defs);
     bool isStanding(DefId def) const;
+    // How far what stands on a volcano reaches from the middle of its cell, metres.
+    static constexpr float kObsidianRadius = 0.42f;
+    static constexpr float kBoulderRadius = 0.45f;
 
     // Deals damage. When the hit points reach 0 the cell is mined: the layer forgets it and the
     // terrain becomes RoughStone (regions and cover are told). Returns true if it was mined.

@@ -49,6 +49,8 @@ namespace
 	constexpr float LavaFarLift = 0.5f;      // over the coarse land of another tile
 	constexpr int32 LavaLamps = 6;           // the first is the crater's
 	constexpr int32 LavaSteamMost = 4;
+	constexpr int32 LavaHolesMost = 5;       // of the holes that always steam, drawn at once
+	constexpr double LavaHoleSeen = 320.0;   // metres
 	constexpr int32 LavaFlakes = 900;
 	constexpr double LavaFlakeWide = 26.0;   // metres: the block of falling ash round the eye
 	constexpr double LavaFlakeTall = 14.0;
@@ -127,6 +129,11 @@ void ULavaSubsystem::Forget()
 		Drop(Plume);
 	}
 	SteamPlumes.Reset();
+	for (FPlume& Plume : HolePlumes)
+	{
+		Drop(Plume);
+	}
+	HolePlumes.Reset();
 	Steams.Reset();
 	for (FLamp& Lamp : Lamps)
 	{
@@ -875,7 +882,8 @@ void ULavaSubsystem::Tick(float DeltaTime)
 	const bool bAwake = Now.volcanoShape.on && (Now.volcano.smoke > 0.01f || Now.volcano.fire > 0.01f || Now.volcano.phase != colony::VolcanoPhase::Quiet);
 	const bool bAsh = Source->GetSim()->disasters().felt(colony::DisasterKind::VolcanicAsh);
 	const bool bLeft = !Chunks.IsEmpty() || !Steams.IsEmpty() || AshFall > 0.0f || Column.Mesh.IsValid() || (Clots && Clots->GetInstanceCount() > 0);
-	if (Fields.IsEmpty() && Now.lavaBombs.empty() && !bAwake && !bAsh && !bLeft)
+	const bool bHoles = Now.volcanoShape.on && Source->GetSim()->volcano().here();
+	if (Fields.IsEmpty() && !bHoles && Now.lavaBombs.empty() && !bAwake && !bAsh && !bLeft)
 	{
 		return;
 	}
@@ -940,6 +948,41 @@ void ULavaSubsystem::Tick(float DeltaTime)
 		else if (UStaticMeshComponent* Mesh = SteamPlumes[I].Mesh.Get())
 		{
 			Mesh->SetVisibility(false);
+		}
+	}
+	if (bHoles)
+	{
+		// It steams from its holes whether it sleeps or not (VolcanoShape::steam), a little more when it wakes.
+		TArray<TPair<double, int32>> Holes;
+		for (int32 I = 0; I < colony::VolcanoShape::kSteams; ++I)
+		{
+			const colony::VolcanoShape::Steam Hole = Shape.steam(I);
+			const FVector At = Source->GetWorldOrigin() + FVector(Hole.x, Hole.y, 0.0) * 100.0;
+			const double Far = FVector::Dist2D(At, Eye) * 0.01;
+			if (Far < LavaHoleSeen && Sim.map().inBounds(colony::CellPos{FMath::FloorToInt32(Hole.x), FMath::FloorToInt32(Hole.y), 0}))
+			{
+				Holes.Add({Far, I});
+			}
+		}
+		Holes.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
+		// Each hole keeps its own plume, or they would jump as the eye moves past.
+		HolePlumes.SetNum(colony::VolcanoShape::kSteams);
+		for (int32 I = 0; I < HolePlumes.Num(); ++I)
+		{
+			const int32 Rank = Holes.IndexOfByPredicate([I](const TPair<double, int32>& H) { return H.Value == I; });
+			if (Rank == INDEX_NONE || Rank >= LavaHolesMost)
+			{
+				if (UStaticMeshComponent* Mesh = HolePlumes[I].Mesh.Get())
+				{
+					Mesh->SetVisibility(false);
+				}
+				continue;
+			}
+			const colony::VolcanoShape::Steam Hole = Shape.steam(I);
+			const float Strong = FMath::Lerp(0.26f, 0.46f, LavaUnit(I, 91u)) + 0.25f * Now.volcano.smoke;
+			const float Fade = 1.0f - FMath::SmoothStep(0.75f, 1.0f, static_cast<float>(Holes[Rank].Key / LavaHoleSeen));
+			DrawPlume(HolePlumes[I], Source->GetWorldOrigin() + FVector(Hole.x, Hole.y, SurfaceAt(Sim, Hole.x, Hole.y)) * 100.0, 0.035f * FMath::Clamp(Hole.size * 0.12f, 0.7f, 1.6f), 2.0f, 1.0f, Strong * Fade, 0.0f, 0.0f,
+				LavaUnit(I, 17u), 0.4f * GLavaSteps.GetValueOnGameThread(), Delta);
 		}
 	}
 	DrawClots(*Source, Delta);

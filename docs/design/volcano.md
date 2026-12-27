@@ -11,6 +11,26 @@ edge of the start map (`OuterLand`) and the horizon ask the same formula, so it 
 crater's rim is broken on one side (`breach`): that is where most of the lava leaves. `SimSettings::volcano` puts one in the middle
 of any map (test scenes); it shrinks to fit a small map.
 
+Its flank is cut by gullies and rills with sharp ribs between them; nine old flows lie on it, five of them obsidian (thick, broken into
+blocks, bowed ridges across), the others rough lava with banks along their sides; five walls of obsidian stand out of it, five cinder
+cones sit on it, the crater's wall goes down in ledges, and 14 holes steam with sulphur round them (`VolcanoShape::steam`).
+
+## Obsidian
+
+sneed, 2026-12-27: "volcano needs more proc gen detail etc and its obsidian".
+
+- `VolcanoShape::at` says for every place how much is obsidian (`glass`), loose cinder (`cinder`), sulphur (`stain`); the rest is rough lava rock.
+- `VolcanoShape::stands` says what stands on a cell: `Ore_Obsidian` in veins on the obsidian (about 1,000 cells on the 1 km tile, 40 obsidian
+  each, 1200 hit points: RimWorld's) and `Rock_LavaBoulder`. They are ordinary standing mineables (`Mineables::placeVolcano`): one bumps
+  into them, mines or blows them up, and they stay gone. None stand in the crater or where the lava comes down.
+- Obsidian is an item and a material (RimWorld Odyssey's numbers): sharp blades, brittle, poor armour.
+- `UVolcanoRockSubsystem` draws them, and round the eye loose splinters and stones that are only to be looked at (none higher than the knee,
+  none under buildings or lava). The models are made by rules in `VolcanoShards.h`: glass is cut by planes, so its edges are truly sharp.
+- One rock for all of it, `VolcanoRock.ush`: scanned stone (`assets/textures/volcano_rock_<n>.png`) and, on obsidian, curved broken faces at
+  three sizes with ripples, nearly black, mirror-smooth where it is steep and clean, ash where it is flat. The ground (`M_Terrain`) takes
+  it through its 4th UV channel: how much (over 1: with sulphur), and what kind (1 obsidian, 0 lava rock, -1 cinder). The horizon does the same.
+- Console: `Lava.Rocks`.
+
 ## Lava (`LavaField.h`)
 
 - Cells of 1 m in blocks of 16 m, made only where there is lava. Each cell: melt (metres deep), heat, crust, rock laid here.
@@ -66,4 +86,4 @@ erupts; "Lava from the ground" opens a crack where you look; "Turn all lava here
 ## Not done
 
 Lava doesn't fall down cliffs as a curtain, doesn't run into basements or caves, and doesn't cast the light of a whole flow at night, only
-of its hottest places. Boats don't mind it. Basalt could be mined as a stone of its own.
+of its hottest places. Boats don't mind it. Basalt could be mined as a stone of its own. Lava that covers obsidian leaves it standing.

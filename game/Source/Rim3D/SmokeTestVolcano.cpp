@@ -1,17 +1,20 @@
 // Smoke test `volcano` (docs/design/volcano.md): a mountain with a crater erupts: its smoke, fountain, glowing rocks and light are
-// drawn; lava fills the crater and runs out; a crack opened in the ground is drawn from close by; the menu's sliders are there; at the
+// drawn; obsidian and boulders stand on it; lava fills the crater and runs out; a crack opened in the ground is drawn from close by; the menu's sliders are there; at the
 // end all lava turns to rock and the ground is higher. Judged by the sim's steps, never by seconds, so a slow PC passes too.
 #include "SmokeTest.h"
 
 #include "ColonyHudSubsystem.h"
 #include "LavaSubsystem.h"
 #include "SimSubsystem.h"
+#include "VolcanoRockSubsystem.h"
 
 #include "Engine/World.h"
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/LavaField.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mineables.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Volcano.h"
 
@@ -30,6 +33,7 @@ namespace
 		int64 From = 0;  // the sim step this phase began at
 		float Ground = 0.0f;
 		FLavaStats Before;
+		FIntPoint Glass = FIntPoint(-1, -1);  // the obsidian looked at
 	};
 
 	int32 VolcanoSmokeHot(const colony::Sim& Sim, int32 X, int32 Y, int32 Reach)
@@ -103,6 +107,73 @@ void USmokeTestSubsystem::BuildVolcanoPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Setup));
+
+	// Obsidian from as close as one stands to mine it.
+	FPhase Glass;
+	Glass.Name = TEXT("volcano_obsidian");
+	Glass.WarmupSeconds = 2.0f;
+	Glass.MeasureSeconds = 0.5f;
+	Glass.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::Sim& Sim = *B->GetSim();
+		const colony::DefId Def = Sim.defs().idOf("Things", "Ore_Obsidian");
+		int32 Most = 0;
+		for (int32 I = 0; I < VolcanoSmokeSize * VolcanoSmokeSize; ++I)
+		{
+			const colony::CellPos Cell{I % VolcanoSmokeSize, I / VolcanoSmokeSize, 0};
+			if (Sim.mineables().defAt(Cell) != Def)
+			{
+				continue;
+			}
+			// Where most of it stands together.
+			int32 Near = 0;
+			for (int32 J = 0; J < 49; ++J)
+			{
+				Near += Sim.mineables().defAt(colony::CellPos{Cell.x + J % 7 - 3, Cell.y + J / 7 - 3, 0}) == Def ? 1 : 0;
+			}
+			if (Near > Most)
+			{
+				Most = Near;
+				State->Glass = FIntPoint(Cell.x, Cell.y);
+			}
+		}
+		if (Most == 0)
+		{
+			Fail(TEXT("volcano_obsidian: there is no obsidian on the mountain"));
+			return;
+		}
+		const colony::VolcanoShape Shape = Sim.volcano().shape();
+		const FVector At = B->SimToWorld(State->Glass.X + 0.5f, State->Glass.Y + 0.5f, 0);
+		const FVector Down = FVector(State->Glass.X - Shape.x, State->Glass.Y - Shape.y, 0.0).GetSafeNormal();
+		const FVector Stand = At + Down * 350.0;
+		const FVector Foot = B->SimToWorld(static_cast<float>((Stand.X - VolcanoSmokeOrigin.X) / 100.0), static_cast<float>((Stand.Y - VolcanoSmokeOrigin.Y) / 100.0), 0);
+		const FVector Eye = Foot + FVector(0.0, 0.0, 170.0);
+		ViewFrom(Eye, (At + FVector(0.0, 0.0, 50.0) - Eye).Rotation());
+	};
+	Glass.Verify = [=, this]()
+	{
+		UVolcanoRockSubsystem* Rocks = GetWorld()->GetSubsystem<UVolcanoRockSubsystem>();
+		if (!Rocks || !Rocks->IsReady())
+		{
+			Fail(TEXT("volcano_obsidian: a model of the volcano's rock is missing (art step lava-art)"));
+			return;
+		}
+		const FVolcanoRockStats& Now = Rocks->GetStats();
+		PhaseNumbers.Add(TEXT("obsidian"), Now.Obsidian);
+		PhaseNumbers.Add(TEXT("boulders"), Now.Boulders);
+		PhaseNumbers.Add(TEXT("loose"), Now.Loose);
+		PhaseNumbers.Add(TEXT("worstMs"), Now.WorstMs);
+		if (Now.Obsidian == 0 || Now.Boulders == 0)
+		{
+			Fail(FString::Printf(TEXT("volcano_obsidian: %d obsidian and %d boulders are drawn"), Now.Obsidian, Now.Boulders));
+		}
+		if (Now.Loose == 0)
+		{
+			Fail(TEXT("volcano_obsidian: no loose stones lie about"));
+		}
+	};
+	Phases.Add(MoveTemp(Glass));
 
 	FPhase Erupts;
 	Erupts.Name = TEXT("volcano_erupts");

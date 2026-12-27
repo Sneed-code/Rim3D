@@ -1,5 +1,5 @@
 """Do the live gas's and the ice's shader files compile? Without Unreal: VK_DRIVER_FILES=/opt/lavapipe/lvp_icd.json python3 tools/spellfx/shaders.py
-Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, VolcanoLook.ush)."""
+Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, VolcanoLook.ush, VolcanoRock.ush)."""
 import os, re, sys
 import slangpy as spy
 D = os.path.dirname(os.path.abspath(__file__)) + '/../../game/Plugins/LiveGas/Shaders/Private/'
@@ -50,5 +50,12 @@ RWTexture2D<float4> Out; Texture3D A; Texture2D B; SamplerState S; float4 P; flo
 	VoSkin k = LavaSkin(A, S, B, S, v.xy, Q.xy, P.x, P.y, P.z, P.w);
 	Out[id.xy] = float4(k.Hue + k.Glow + k.Height, k.Rough + k.Open) + float4(ClotGlow(A, S, v.xy, P.x), 1.0)
 		+ VolcanoPlume(A, S, v, normalize(v), 900.0, P.x, P.y, P.z, 1.0, P.w, Q.xy, Q.z, 0.3, 0.0, 64.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz);
+}''')
+build('volcano rock', read('VolcanoRock.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; Texture2DArray A; SamplerState S; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	VrRock k = VolcanoRock(A, S, float3(id) * 0.01 + P.xyz, normalize(Q.xyz), P.xyz * 0.001, Q.xyz * 0.001, P.w, Q.w);
+	Out[id.xy] = float4(k.Hue + k.Bump, k.Rough + k.Shine + k.Hollow);
 }''')
 sys.exit(bad > 0)

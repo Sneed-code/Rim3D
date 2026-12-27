@@ -709,6 +709,8 @@ void OuterLand::volcanoOn(double x, double y, OuterLandPoint& p) const {
     p.sand *= 1.0f - own;
     p.snow *= 1.0f - own;
     p.gravel = std::max(p.gravel, h.bare * in);
+    p.lavaRock = std::max(p.lavaRock, h.bare * in * (1.0f + h.stain));
+    p.glass = h.glass - h.cinder * (1.0f - h.glass);
     p.trees *= 1.0f - h.bare * in;
     if (p.hasWater() && p.waterLevel < p.ground + 0.02f) {
         p.waterLevel = kOuterNaN;

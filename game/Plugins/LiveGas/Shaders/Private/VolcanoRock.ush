@@ -1,0 +1,215 @@
+#pragma once
+
+// The rock a volcano is made of (docs/design/volcano.md "Obsidian"): rough dark lava rock, black glass that breaks in curved, sharp-edged
+// faces, loose cinder, and sulphur round the holes that steam. One text for the ground (M_Terrain), for what stands and lies on it
+// (M_VolcanoRock) and for the previews (tools/volcano/look.cpp). Metres, z up; bumps are added to the surface's own normal in world space.
+//
+// VR_SCAN(uv, layer, dx, dy): assets/textures/volcano_rock_<layer>.png (tools/volcano/textures.py): the bump's x and y, height, how light.
+
+#ifndef VR_ARGS
+#define VR_ARGS Texture2DArray VrScan, SamplerState VrScanSampler,
+#define VR_PASS VrScan, VrScanSampler,
+#define VR_SCAN(uv, layer, dx, dy) VrScan.SampleGrad(VrScanSampler, float3(uv, layer), dx, dy)
+#endif
+#ifndef VR_OUT
+#define VR_OUT(type) out type
+#endif
+
+struct VrRock
+{
+	float3 Hue;
+	float3 Bump;
+	float Rough;
+	float Shine;   // the material's Specular: 0.5 ordinary stone
+	float Hollow;  // 0..1: how much of the sky a crack or a hollow doesn't see
+};
+
+float3 VrHash(float3 p)
+{
+	float3 q = frac(p * float3(0.1031, 0.1030, 0.0973));
+	q = q + dot(q, float3(q.y, q.x, q.z) + 33.33);
+	return frac((float3(q.x, q.x, q.y) + float3(q.y, q.x, q.x)) * float3(q.z, q.y, q.x));
+}
+
+float VrNoise(float3 p)
+{
+	float3 i = floor(p);
+	float3 f = frac(p);
+	f = f * f * (float3(3.0, 3.0, 3.0) - 2.0 * f);
+	float a = lerp(lerp(VrHash(i).x, VrHash(i + float3(1, 0, 0)).x, f.x), lerp(VrHash(i + float3(0, 1, 0)).x, VrHash(i + float3(1, 1, 0)).x, f.x), f.y);
+	float b = lerp(lerp(VrHash(i + float3(0, 0, 1)).x, VrHash(i + float3(1, 0, 1)).x, f.x), lerp(VrHash(i + float3(0, 1, 1)).x, VrHash(i + float3(1, 1, 1)).x, f.x), f.y);
+	return lerp(a, b, f.z);
+}
+
+// One size of broken faces: xyz how the face leans from the surface, w 1 in the edge between two of them.
+// A face is a shallow shell round the place it was struck, with ripples round that place, as glass breaks.
+float4 VrFaces(float3 P, float Size, float Wide)
+{
+	float3 p = P / Size;
+	float3 base = floor(p - float3(0.5, 0.5, 0.5));
+	float near1 = 9.0;
+	float near2 = 9.0;
+	float3 to = float3(0, 0, 0);
+	float3 who = float3(0, 0, 0);
+	for (int k = 0; k < 8; ++k)
+	{
+		float3 cell = base + float3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+		float3 h = VrHash(cell);
+		float3 d = p - (cell + float3(0.2, 0.2, 0.2) + h * 0.6);
+		// Every stroke spreads its own way, so faces differ in size and meet in curves.
+		float3 own = frac(h * 7.31 + float3(0.17, 0.53, 0.71)) * 1.5 + float3(0.45, 0.45, 0.45);
+		float far = dot(d * own, d * own);
+		if (far < near1)
+		{
+			near2 = near1;
+			near1 = far;
+			to = d;
+			who = h;
+		}
+		else if (far < near2)
+		{
+			near2 = far;
+		}
+	}
+	float3 lean = (who - float3(0.5, 0.5, 0.5)) * 1.9;
+	float3 struck = to - lean * 0.55;
+	float r = length(struck) + 0.001;
+	float ripple = sin(r * r * (30.0 + 40.0 * who.y)) * 0.07 * smoothstep(1.1, 0.2, r) * saturate(1.5 - 40.0 * Wide / Size);
+	float edge = 1.0 - smoothstep(0.0, (0.004 + 1.6 * Wide) / Size + 0.004, sqrt(near2) - sqrt(near1));
+	float seen = saturate(1.6 - 3.0 * Wide / Size);
+	float3 bump = (lean - to * 0.75 + struck * (ripple / r)) * seen;
+	return float4(bump.x, bump.y, bump.z, edge * seen);
+}
+
+// A scan laid on from three sides: xyz the bump in world space, w its height; Light how light it is there.
+float4 VrLaid(VR_ARGS float3 P, float3 Side, float3 DX, float3 DY, float Tile, float Layer, VR_OUT(float) Light)
+{
+	float4 x = float4(0.5, 0.5, 0.5, 0.5);
+	float4 y = x;
+	float4 z = x;
+	float k = 1.0 / Tile;
+	if (Side.x > 0.02) { x = VR_SCAN(float2(P.y, P.z) * k, Layer, float2(DX.y, DX.z) * k, float2(DY.y, DY.z) * k); }
+	if (Side.y > 0.02) { y = VR_SCAN(float2(P.x, P.z) * k, Layer, float2(DX.x, DX.z) * k, float2(DY.x, DY.z) * k); }
+	if (Side.z > 0.02) { z = VR_SCAN(float2(P.x, P.y) * k, Layer, float2(DX.x, DX.y) * k, float2(DY.x, DY.y) * k); }
+	Light = Side.x * x.w + Side.y * y.w + Side.z * z.w;
+	float3 bump = Side.x * float3(0.0, x.x * 2.0 - 1.0, x.y * 2.0 - 1.0) + Side.y * float3(y.x * 2.0 - 1.0, 0.0, y.y * 2.0 - 1.0) + Side.z * float3(z.x * 2.0 - 1.0, z.y * 2.0 - 1.0, 0.0);
+	return float4(bump.x, bump.y, bump.z, Side.x * x.z + Side.y * y.z + Side.z * z.z);
+}
+
+// P where, N which way the surface looks, DX and DY how P changes from one pixel to the next (0 where nobody knows).
+// Glass: 1 obsidian, 0 lava rock, -1 loose cinder. Stain: 0..1 sulphur.
+VrRock VolcanoRock(VR_ARGS float3 P, float3 N, float3 DX, float3 DY, float Glass, float Stain)
+{
+	VrRock o;
+	float wide = sqrt(length(DX) * length(DY));  // of a pixel; a slant widens it one way only
+	float3 side = float3(pow(abs(N.x), 4.0), pow(abs(N.y), 4.0), pow(abs(N.z), 4.0));
+	side = side / (side.x + side.y + side.z);
+	float big = VrNoise(P / 14.0);
+	float mid = VrNoise(P / 2.3 + float3(7.1, 3.3, 1.7));
+	float fine = VrNoise(P / 0.45);
+
+	// Where glass gives way to rock follows the rock: tongues and islands, never a soft fade.
+	float glass = smoothstep(0.34, 0.50, Glass + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.30 + (big - 0.5) * 0.35);
+	float cinder = smoothstep(0.38, 0.62, -Glass + (mid - 0.5) * 0.5 + (fine - 0.5) * 0.3);
+
+	// Rough lava rock: burnt, full of holes, from near black to grey-brown, rust where air got at the iron.
+	float light1 = 0.5;
+	float light2 = 0.5;
+	float4 a = VrLaid(VR_PASS P, side, DX, DY, 3.1, 0.0, light1);
+	float4 b = VrLaid(VR_PASS P + float3(1.7, 0.9, 2.3), side, DX, DY, 0.83, 0.0, light2);
+	// The same stone seen from afar: the scan five and thirteen times as big, turned, so no repeat of the small one shows on a whole slope.
+	float3 across = float3(0.80 * P.x - 0.60 * P.y, 0.60 * P.x + 0.80 * P.y, P.z);
+	float3 acrossX = float3(0.80 * DX.x - 0.60 * DX.y, 0.60 * DX.x + 0.80 * DX.y, DX.z);
+	float3 acrossY = float3(0.80 * DY.x - 0.60 * DY.y, 0.60 * DY.x + 0.80 * DY.y, DY.z);
+	float light4 = 0.5;
+	float light5 = 0.5;
+	float4 e = VrLaid(VR_PASS across, side, acrossX, acrossY, 15.7, 0.0, light4);
+	float4 h = VrLaid(VR_PASS across + float3(11.0, 5.0, 3.0), side, acrossX, acrossY, 41.0, 0.0, light5);
+	float3 great = float3(0.80 * e.x + 0.60 * e.y, 0.80 * e.y - 0.60 * e.x, e.z);
+	float close = saturate(1.35 - 11.0 * wide);
+	// Clinker: broken lumps from a head down to a fist, each leaning its own way and its own shade, and the grit between them.
+	float4 c1 = VrFaces(P + (float3(fine, mid, 1.0 - fine) - float3(0.5, 0.5, 0.5)) * 0.30, 0.37, wide);
+	float4 c2 = VrFaces(P + (float3(fine, 1.0 - fine, mid) - float3(0.5, 0.5, 0.5)) * 0.16 + float3(5.5, 1.1, 8.3), 0.12, wide);
+	float lumpy = smoothstep(0.30, 0.62, 0.6 * mid + 0.4 * big);
+	float light3 = 0.5;
+	float4 g = VrLaid(VR_PASS P + float3(0.3, 1.9, 0.7), side, DX, DY, 0.29, 2.0, light3);
+	float gap = 0.35 * saturate(c1.w * lumpy) * smoothstep(0.55, 0.40, a.w);
+	float high = saturate(0.45 * a.w + 0.33 * b.w + 0.22 * g.w - 0.35 * gap);
+	float light = saturate(0.45 * light1 + 0.30 * light2 + 0.25 * light3 + 0.14 * (0.4 * c1.x + c2.y) * lumpy);
+	light = lerp(0.62 * light4 + 0.38 * light5, light, 0.20 + 0.72 * close);
+	high = lerp(0.6 * e.w + 0.4 * h.w, high, 0.2 + 0.75 * close);
+	float3 hue = lerp(float3(0.010, 0.0095, 0.010), float3(0.054, 0.0525, 0.0530), saturate((light - 0.5) * 1.9 + 0.34 + (high - 0.5) * 1.5 + (big - 0.5) * 0.4));
+	float rust = smoothstep(0.56, 0.80, 0.55 * big + 0.45 * mid) * smoothstep(0.35, 0.75, light);
+	hue = lerp(hue, float3(0.066, 0.036, 0.025) * (0.4 + light), 0.55 * rust);
+	float3 bump = great * (0.9 - 0.65 * close) + float3(a.x, a.y, a.z) * (2.1 * close) + float3(b.x, b.y, b.z) * 2.0 + float3(g.x, g.y, g.z) * 1.4 + (float3(c1.x, c1.y, c1.z) * 0.12 + float3(c2.x, c2.y, c2.z) * 0.40) * (0.35 + 0.65 * lumpy);
+	float rough = 0.93 - 0.10 * light;
+	float hollow = saturate((0.46 - high) * 2.6 + 0.8 * gap);
+	float shine = 0.4;
+
+	if (cinder > 0.01)
+	{
+		// Loose pieces as big as a fist and down to grit: black, and brick red where they lay hot in the air.
+		float l1 = 0.5;
+		float l2 = 0.5;
+		float4 c = VrLaid(VR_PASS P, side, DX, DY, 1.9, 2.0, l1);
+		float4 d = VrLaid(VR_PASS P + float3(0.4, 2.9, 1.1), side, DX, DY, 0.61, 2.0, l2);
+		float l = 0.55 * l1 + 0.45 * l2;
+		float red = smoothstep(0.36, 0.66, 0.6 * big + 0.4 * VrNoise(P / 5.1));
+		float3 loose = lerp(float3(0.050, 0.045, 0.045), float3(0.052, 0.030, 0.026), red) * (0.35 + 1.3 * lerp(0.5 * (light4 + light5), l, 0.3 + 0.5 * close));
+		hue = lerp(hue, loose, cinder);
+		bump = lerp(bump, great * 0.3 + float3(c.x, c.y, c.z) * (1.7 * close) + float3(d.x, d.y, d.z) * (1.6 * close) + float3(c2.x, c2.y, c2.z) * 0.35, cinder);
+		hollow = lerp(hollow, saturate((0.45 - 0.5 * c.w - 0.5 * d.w) * 2.4), cinder);
+		rough = lerp(rough, 0.95, cinder);
+	}
+
+	if (glass > 0.01)
+	{
+		// Three sizes of broken faces, each leaning its own way; then the scan's own scratches and chips.
+		float3 bent = P + (float3(mid, VrNoise(P / 1.9 + float3(2.2, 9.1, 4.4)), big) - float3(0.5, 0.5, 0.5)) * 0.8 + float3(fine, 1.0 - fine, 0.5) * 0.05;
+		float4 f1 = VrFaces(bent, 1.7, wide);
+		float4 f2 = VrFaces(bent + float3(3.1, 7.7, 1.3), 0.47, wide);
+		float4 f3 = VrFaces(bent + float3(9.4, 2.6, 5.9), 0.13, wide);
+		float l1 = 0.5;
+		float4 s = VrLaid(VR_PASS P, side, DX, DY, 1.3, 1.0, l1);
+		float chipped = smoothstep(0.45, 0.75, mid);  // some faces are whole, some are splintered
+		float3 broken = float3(f1.x, f1.y, f1.z) * 0.42 + float3(f2.x, f2.y, f2.z) * (0.20 + 0.25 * chipped) + float3(f3.x, f3.y, f3.z) * (0.03 + 0.20 * chipped) + float3(s.x, s.y, s.z) * 0.30;
+		// Bands from how it once flowed: a little browner, greyer or greener, nearly lost in the black.
+		float band = VrNoise(float3(P.x * 0.35 + mid * 1.6, P.y * 0.35, P.z * 9.0 + mid * 5.0));
+		float3 black = lerp(float3(0.0045, 0.0045, 0.0055), float3(0.0135, 0.0105, 0.0090), band * band);
+		black = lerp(black, float3(0.012, 0.016, 0.013), smoothstep(0.62, 0.80, big));
+		// Thin edges let light through, so they show grey-brown; a few stones are full of pale grey flakes.
+		float edge = saturate(0.8 * f1.w + 0.6 * f2.w + 0.5 * f3.w * chipped);
+		black = lerp(black, float3(0.075, 0.066, 0.058), 0.45 * edge * smoothstep(0.52, 0.72, fine) * (0.25 + 0.75 * chipped));
+		float flake = smoothstep(0.74, 0.86, VrNoise(P / 0.021)) * smoothstep(0.68, 0.80, VrNoise(P / 3.7 + float3(4, 4, 4))) * saturate(1.5 - 60.0 * wide);
+		black = lerp(black, float3(0.085, 0.085, 0.092), 0.7 * flake);
+		// Ash and grit lie where it is flat and low; what is steep is clean.
+		float3 up = normalize(N + broken);
+		float dust = 0.75 * smoothstep(0.80, 0.98, up.z) * smoothstep(0.40, 0.72, 0.5 * light + 0.3 * mid + 0.35 * (1.0 - s.w));
+		float smooth1 = lerp(0.09, 0.30, saturate(0.55 * l1 + 0.6 * chipped * fine)) + 0.18 * edge + 0.25 * flake;
+		smooth1 = max(smooth1, 0.30 * saturate(2.0 * wide));  // far off a pixel holds many faces
+		hue = lerp(hue, lerp(black, hue * 0.55 + float3(0.006, 0.006, 0.006), dust), glass);
+		bump = lerp(bump, lerp(broken, bump * 0.7 + broken * 0.35, dust), glass);
+		rough = lerp(rough, lerp(smooth1, 0.88, dust), glass);
+		hollow = lerp(hollow, max(0.5 * edge, 0.35 * hollow * dust), glass);
+		shine = lerp(shine, lerp(0.7, 0.4, dust), glass);
+	}
+
+	if (Stain > 0.01)
+	{
+		// Sulphur: needles and crusts, white at the hole's lip, then lemon, then a dull orange film.
+		float crust = saturate(Stain * 1.25 + (fine - 0.5) * 0.6 + (mid - 0.5) * 0.9 + (light - 0.5) * 0.7 - 0.38);
+		float3 yellow = lerp(float3(0.21, 0.12, 0.040), float3(0.36, 0.31, 0.11), smoothstep(0.25, 0.7, crust));
+		yellow = lerp(yellow, float3(0.58, 0.55, 0.42), smoothstep(0.80, 1.0, crust * (0.7 + 0.5 * fine)));
+		float on = smoothstep(0.10, 0.55, crust);
+		hue = lerp(hue, yellow * (0.55 + 0.7 * light), 0.8 * on);
+		rough = lerp(rough, 0.86, on);
+		bump = lerp(bump, bump * 0.7, on);
+	}
+
+	o.Hue = hue * (1.0 - 0.45 * hollow);
+	o.Bump = bump;
+	o.Rough = saturate(rough);
+	o.Shine = shine;
+	o.Hollow = hollow;
+	return o;
+}
