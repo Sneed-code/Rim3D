@@ -31,6 +31,17 @@ trunk). The first that fits counts. `limp.py <film_sim> <work> <out.jpg> <model.
 code: it fails if the body stays up, never lies still or sinks in, and draws one grey sheet. A second or two a monster, no scene and no Blender. A limb that
 stands up in the end wants a freer joint.
 
+Joints of note: `slack` (a spider's leg folds up under it, or it stands on its legs dead), `drape` (worn cloth: [loose-things.md](loose-things.md) "Cloth on the dead").
+`carry.melts`: it never falls limp, its own `Death` clip runs it out flat (the slimes).
+
+## Things learnt on the den ([dungeon-monsters.md](dungeon-monsters.md))
+
+- Every finger and toe ends above the ground as the body is made. `body.py` presses what is lower flat on the ground (`stood`), and nails are gone.
+- An eye's lid needs flesh behind both corners. Look at the clay from 35 cm, from ahead and from 35 degrees, before any baking (`clay.py ... x,y,z,0.35,0 x,y,z,0.35,35`).
+- Small hard things beside a big one keep their shape (`body.py` leaves each kind 7000 triangles).
+- Coats are baked one at a time: with them `body.py` takes up to 8.6 GB.
+- `film_den.py look` shows any body from any side in half a minute; `dribble.py` finds where a mouth without lips drools from. Threads on feelers look like bones: leave them dry.
+
 ## A glow
 
 White on a `_Glow` picture shines 4 times (`look.GLOW`, `KHR_materials_emissive_strength`). `lamp` in the art entry ({bone, colour, candela, reachM}) hangs a real
