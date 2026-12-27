@@ -20,4 +20,4 @@ Weak: the rust roof is rather red; the floors' shine is guessed until the real p
 only the lamps' own.
 Clashes with 8xpyfd (hospital) in `make_preset.py`, `layout.py`, `codex_art.json`, `Research.json`: keep both sides' code, then run
 `python3 tools/presets/make_preset.py`, which writes the last two again.
-Smokes: `buildings`, `walls`, `roofs`.
+Smokes: `buildings`, `levels`, `walls`.
