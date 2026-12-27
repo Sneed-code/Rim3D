@@ -50,6 +50,9 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 | `points.G_x` | the same for every point the reload's off hand goes to (`assets/gun_reloads.json`); `G_BoltHandle` is the right hand's when the step says "grip" |
 | `pouch` | where the off hand gets the next magazine, in the VIEW; below the picture |
 | `foreEnd` (off) | true: the front hand is placed by the grip rule (below); `[from, to]`: only between these x (a pump's sliding part) |
+| `bar`, `point` | `[axis]`: the hand makes a fist round a handle that runs along this axis through `point` (a carry handle, a rotary gun's grips); the axis' sign says which way the thumb's end of the fist looks |
+| `sides`, `along` | only with `bar`: from which angles round the handle the palm may come (degrees, default `[0, 90]`), and how many cm along the handle the fist is moved |
+| `slide` | false: the trigger hand stays where `at` says instead of being moved along its grip to the trigger |
 | `close`, `reach`, `press`, `lay`, `fit` | how the fingers close: how far where they find nothing (0 to 1), a point the index finger goes to, a point the thumb goes to, `lay` false: the palm stays exactly at `at`, `fit` false: the shape as it is |
 | `reload.tactical/empty/cycle` | the gun's own movement in a reload: rows of 7 numbers: step (2.5 = half way through the third step, counted from 0), x y z, pitch yaw roll, added to the hip. Smooth between rows. First and last row all zero |
 | `steps`, `marks` | only for a gun with no moving parts: its reload's `hands` and `seconds`, and the points they go to |

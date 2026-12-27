@@ -8,6 +8,10 @@ does not share, aiming down the sights, new reloads and small natural recoil. De
   on it; sway, steps, breath, landing, sprint, walls, recoil, reload.
 - **Data** `data/defs/FirstPerson/`, one per gun and one per reload family (a new gun works without one). MADE by
   `tools/first_person/make.py` from `tools/first_person/holds/*.json` (posed by Astra); never edit the made files.
+- **One grip rule for every gun and hand size** (sneed: "a universal rule to fit all shapes and sizes"): the front hand is placed
+  just ahead of the magazine housing on the gun's real shape and closed finger by finger until it touches, for five hand sizes;
+  the game takes the shape for the body's own hand. "The grip rule" in the design file.
+- **Sights** close to the eye with the dot on the point of aim; magnified scopes narrow the view.
 - **Game**: `WeaponDrawFirstPerson.cpp`, `FMakeHumanViewNode`, `ProtagonistPawn` (camera, switch, two settings sliders).
 - **Powers and machines moved from Caps Lock to Insert** (a saved Caps Lock moves too).
 - Checked in the cloud: every gun drawn from the eye by the same rule and measured (`tools/first_person/check.py --deep`).

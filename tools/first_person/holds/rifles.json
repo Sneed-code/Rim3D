@@ -77,7 +77,8 @@
   "Gun_BoltActionRifle": {
     "like": "Rifle",
     "hip": {"at": [27, 16, -14], "turn": [1, -6, 0]},
-    "aim": {"eyeBack": 18},
+    "aim": {"eyeBack": 14},
+    "sight": [5, 0, 6.1],
     "weight": 0.98,
     "recoil": {"rise": 2.48, "back": 2.28, "aside": 0.48, "shake": 0.6, "aimed": 0.54},
     "off": {"foreEnd": true, "at": [-1, -1, -1.8], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -136,7 +137,7 @@
   "Gun_HellcatRifle": {
     "like": "Rifle",
     "hip": {"at": [35, 16, -20], "turn": [2, -7, 0]},
-    "aim": {"eyeBack": 29},
+    "aim": {"eyeBack": 17, "scopeFov": 36},
     "weight": 1.05,
     "recoil": {"rise": 1.56, "back": 1.6, "aside": 0.4, "shake": 0.87, "aimed": 0.42},
     "off": {"foreEnd": true, "at": [0, -1.4, -2.2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -174,12 +175,12 @@
       ]
     },
     "sprint": {"at": [-1, -3, 0], "turn": [-6, -35, -16]},
-    "sight": [-3, 0, 20.15]
+    "sight": [-7.54, 0, 16.5]
   },
   "Gun_SniperRifle": {
     "like": "Rifle",
     "hip": {"at": [25, 20, -25], "turn": [1, -6, 0]},
-    "aim": {"eyeBack": 18},
+    "aim": {"eyeBack": 17},
     "weight": 1.48,
     "recoil": {"rise": 3.16, "back": 2.95, "aside": 0.55, "shake": 0.68, "aimed": 0.56},
     "off": {"foreEnd": true, "at": [-12, -1.8, -2.3], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -231,12 +232,13 @@
     },
     "main": {"at": [-2.6, 1.9, -1.25], "fingers": [0.96, -0.19, -0.24]},
     "sprint": {"at": [-1, -3, 1], "turn": [-6, -31, -16]},
-    "sight": [-18.1, 0, 25.35]
+    "sight": [-15.96, 0, 19.7]
   },
   "Gun_HeavySMG": {
     "like": "Rifle",
     "hip": {"at": [31, 15, -18], "turn": [1, -6, 0]},
-    "aim": {"eyeBack": 26},
+    "aim": {"eyeBack": 14},
+    "sight": [-9.5, 0, 15.21],
     "weight": 0.81,
     "recoil": {"rise": 1.12, "back": 1.19, "aside": 0.36, "shake": 0.83, "aimed": 0.41},
     "off": {
@@ -288,7 +290,8 @@
   "Gun_ChargeRifle": {
     "like": "Rifle",
     "hip": {"at": [27, 18, -18], "turn": [2, -7, 0]},
-    "aim": {"eyeBack": 24},
+    "aim": {"eyeBack": 17, "dot": [0.04, 0.9, 1]},
+    "sight": [2.91, 0, 15.2],
     "weight": 1.07,
     "recoil": {"rise": 1.29, "back": 1.38, "aside": 0.29, "shake": 0.72, "aimed": 0.39},
     "off": {"foreEnd": true, "at": [-1, -1.6, -2.2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -330,7 +333,8 @@
   "Gun_ChargeLance": {
     "like": "Rifle",
     "hip": {"at": [31, 22, -29], "turn": [0, -7, 0]},
-    "aim": {"eyeBack": 29},
+    "aim": {"eyeBack": 17, "dot": [0.04, 0.9, 1]},
+    "sight": [-4.1, 0, 26.6],
     "weight": 1.53,
     "recoil": {"rise": 2.67, "back": 2.6, "aside": 0.46, "shake": 0.58, "aimed": 0.51},
     "off": {"foreEnd": true, "at": [-7, -1.6, -2.6], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -375,7 +379,8 @@
   "Gun_NeedleGun": {
     "like": "Rifle",
     "hip": {"at": [26, 17, -16], "turn": [2, -6, 0]},
-    "aim": {"eyeBack": 23},
+    "aim": {"eyeBack": 17, "dot": [1, 0.43, 0.05]},
+    "sight": [-10.1, 0, 12.66],
     "weight": 0.95,
     "recoil": {"rise": 0.91, "back": 1, "aside": 0.26, "shake": 0.58, "aimed": 0.38},
     "off": {"foreEnd": true, "at": [-1, -1.2, -2.5], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -416,7 +421,8 @@
   "Gun_PulseLaser": {
     "like": "Rifle",
     "hip": {"at": [26, 18, -18], "turn": [1, -7, 0]},
-    "aim": {"eyeBack": 24},
+    "aim": {"eyeBack": 17, "dot": [0.13, 1, 0.72]},
+    "sight": [-0.65, 0, 15.2],
     "weight": 1.1,
     "recoil": {"rise": 0.85, "back": 0.92, "aside": 0.19, "shake": 0.48, "aimed": 0.35},
     "off": {"foreEnd": true, "at": [-2, -1.6, -2.2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -462,7 +468,7 @@
   "Gun_ConcordCarbine": {
     "like": "Rifle",
     "hip": {"at": [29, 18, -23], "turn": [2, -7, 0]},
-    "aim": {"eyeBack": 23},
+    "aim": {"eyeBack": 17, "scopeFov": 34},
     "weight": 0.96,
     "recoil": {"rise": 1.22, "back": 1.34, "aside": 0.32, "shake": 0.69, "aimed": 0.42},
     "off": {"foreEnd": true, "at": [-1, -2, -2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -536,12 +542,12 @@
       ]
     },
     "sprint": {"at": [-1, -3, 0], "turn": [-6, -35, -16]},
-    "sight": [-3, 0, 21.25]
+    "sight": [-0.1, 0, 17.6]
   },
   "Gun_ConcordCoilRifle": {
     "like": "Rifle",
     "hip": {"at": [25, 21, -28], "turn": [2, -5, 0]},
-    "aim": {"eyeBack": 26},
+    "aim": {"eyeBack": 17},
     "weight": 1.47,
     "recoil": {"rise": 2.2, "back": 2.25, "aside": 0.42, "shake": 0.61, "aimed": 0.5},
     "off": {"foreEnd": true, "at": [-5, -2, -2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -615,12 +621,12 @@
       ]
     },
     "sprint": {"at": [-1, -3, 1], "turn": [-6, -31, -16]},
-    "sight": [-3, 0, 28.35]
+    "sight": [-4.3, 0, 23.2]
   },
   "Gun_ConcordPlasmaGun": {
     "like": "Rifle",
     "hip": {"at": [28, 21, -26], "turn": [1, -7, 0]},
-    "aim": {"eyeBack": 25},
+    "aim": {"eyeBack": 15},
     "weight": 1.28,
     "recoil": {"rise": 1.68, "back": 1.73, "aside": 0.35, "shake": 0.65, "aimed": 0.46},
     "off": {"foreEnd": true, "at": [-3, -2, -2], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
@@ -680,6 +686,6 @@
       ]
     },
     "sprint": {"at": [-1, -3, 1], "turn": [-6, -31, -16]},
-    "sight": [-3, 0, 25.95]
+    "sight": [0, 0, 25.74]
   }
 }
