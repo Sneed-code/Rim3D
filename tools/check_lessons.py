@@ -32,6 +32,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    things run in slow motion while our clocks run on (dead machines "still standing").
   lost-include     a file works with an engine class (Into->DrawLine) whose header neither it nor a header of ours includes: it
                    compiles beside a neighbour that does and fails alone (OrdersSubsystem.cpp, ULineBatchComponent, 2026-12-27).
+  clip-rate        a clip's frame rate set from a number worked out: the engine takes only a multiple or a factor of the rate the
+                   clip has (43 a second was refused, art step heavy-walk, 2026-12-27). Keep its rate, set RateScale.
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -100,6 +102,7 @@ class Lessons:
         self.worldSubsystem()
         self.newInclude()
         self.lostInclude()
+        self.clipRate()
         self.noApi()
         self.slowPhysics()
         self.smokes()
@@ -185,6 +188,11 @@ class Lessons:
                     m = m or re.search(rf"\b{v.group(1)}\s*->", code[v.end():]) and v
                 if m:
                     self.report(path, lineOf(code, m.start()), "lost-include", f'it needs #include "{engine[name]}"')
+
+    def clipRate(self):
+        for path, code in self.code.items():
+            for m in re.finditer(r"(?:\.|->)SetFrameRate\(\s*FFrameRate\(\s*(?!\d)", code):
+                self.report(path, lineOf(code, m.start()), "clip-rate", "the engine takes only a multiple or a factor of the clip's own rate: keep that, set RateScale")
 
     def noApi(self):
         """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,
