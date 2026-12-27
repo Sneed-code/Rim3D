@@ -34,10 +34,11 @@ def brazier():
     for i in range(3):
         leg = Kit("leg", i)
         pts, rad = [], []
-        for t in np.linspace(0, 1, 22):
-            pts.append((0, -(.40 - .13 * math.sin(t * math.pi) + .06 * t + .05 * math.sin(2 * math.pi * t)), .22 + .72 * t))
-            rad.append(.034 + .024 * (1 - t) ** 3 + .018 * math.exp(-((t - .72) / .1) ** 2))
-        leg.tube(pts, rad, "GT_Bronze", 10)
+        for t in np.linspace(0, 1, 44):  # out of the paw, in at the shin, out over a thick thigh and against the bowl under its rim
+            pts.append((0, -(.42 - .15 * math.sin(t * math.pi) ** 1.3 + .055 * t ** 2 + .045 * math.sin(2 * math.pi * t)), .24 + .86 * t))
+            rad.append(.030 + .022 * (1 - t) ** 4 + .030 * math.exp(-((t - .70) / .17) ** 2) - .012 * max(0, t - .9) * 10)
+        leg.tube(pts, rad, "GT_Bronze", 16)
+        leg.lathe([(.001, 0), (.05, .004), (.055, .016), (.036, .03), (.030, .045), (.001, .05)], "GT_Gold", 16, at=(0, -.468, 1.045))
         leg.box(-.065, -.52, .22, .065, -.33, .29, "GT_Bronze", .025, "b")
         for j in (-1, 0, 1):
             leg.box(j * .042 - .016, -.555, .22, j * .042 + .016, -.50, .262, "GT_Bronze", .012, "b")
@@ -55,8 +56,8 @@ def brazier():
         s.lathe([(.022, 0), (.02, .012), (.001, .018)], "GT_Gold", 10)
         k.join(s, turn(math.degrees(a) + 90) @ np.array([[1, 0, 0, 0], [0, 0, -1, -.535], [0, 1, 0, 1.165], [0, 0, 0, 1]], float))
     for i in range(46):  # half burnt logs and coal
-        a, r = k.rng.uniform(0, 6.28), .42 * math.sqrt(k.rng.random())
-        q, z = k.rng.uniform(.03, .075), 1.17 + .11 * (1 - r / .42) + k.rng.uniform(-.02, .03)
+        a, r = k.rng.uniform(0, 6.28), .33 * math.sqrt(k.rng.random())
+        q, z = k.rng.uniform(.03, .075), 1.17 + .11 * (1 - r / .33) + k.rng.uniform(-.02, .03)
         c = Kit("coal", i)
         c.box(-q, -q * .8, -q * .7, q * k.rng.uniform(1, 2.6), q * .8, q * .7, "GT_Coal", q * .3)
         k.join(c, turn(k.rng.uniform(0, 360), r * math.cos(a), r * math.sin(a), z))

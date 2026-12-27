@@ -138,7 +138,10 @@ class Kit:
         for i, p in enumerate(path):
             t = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]
             t /= np.linalg.norm(t) + 1e-9
-            s = np.cross(t, up if abs(t[2]) < .95 else np.array([1., 0, 0]))
+            if i == 0:
+                s = np.cross(t, up if abs(t[2]) < .95 else np.array([1., 0, 0]))
+            else:
+                s = s - t * s.dot(t)  # carried along from ring to ring, so that the skin never twists
             s /= np.linalg.norm(s) + 1e-9
             u = np.cross(s, t)
             rad = r[i] if hasattr(r, "__len__") else r
