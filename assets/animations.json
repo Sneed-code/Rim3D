@@ -1658,6 +1658,20 @@
       "loop": false,
       "comment": "Video mocap (grok_155_bag_staff, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/BagStaff/BagStaff.fbx"
+    },
+    {
+      "name": "ThrowBucket",
+      "fbx": "game/Saved/Mocap/ThrowBucket/ThrowBucket.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_115_bucket, 8.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ThrowBucket/ThrowBucket.fbx"
+    },
+    {
+      "name": "WoundedCrawl",
+      "fbx": "game/Saved/Mocap/WoundedCrawl/WoundedCrawl.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_133_wounded_crawl, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WoundedCrawl/WoundedCrawl.fbx"
     }
   ],
   "sets": [
