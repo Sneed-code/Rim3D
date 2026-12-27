@@ -46,6 +46,10 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/D.cpp", "void F(ULineBatchComponent* Into)\n{\n\tG(Into);\n}\n")  # passed on only
         self.assertEqual(self.codes(), [("A.cpp", 2, "lost-include")])
 
+    def test_clip_rate(self):
+        self.write("game/Source/Rim3DEditor/A.cpp", "Controller.SetFrameRate(FFrameRate(30, 1), false);\nController.SetFrameRate(FFrameRate(PerSecond, 1), false);\n")
+        self.assertEqual(self.codes(), [("A.cpp", 2, "clip-rate")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
