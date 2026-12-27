@@ -33,5 +33,10 @@
   "digest": "ffdb187859",
   "proof": "log:docs/gate/logs/playtest-files.txt",
   "answer": "pack_files.py on the PC on 12-27: 0 missing."
+ },
+ "compiled": {
+  "digest": "a160baef67",
+  "proof": "log:docs/gate/logs/playtest-compiled.txt",
+  "answer": "Built in Unreal on the PC on 12-27 with this code, 0 errors."
  }
 }

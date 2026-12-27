@@ -10,5 +10,6 @@
   {"lesson": 37, "what": "an art step ran before the models it reads were made", "file": "tools/tests/test_update.py", "has": "test_steps_that_read_every_building_come_after_all_who_make_one"},
   {"lesson": 39, "what": "cars stopped at the edge of a joined map", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/Sim.cpp", "if": "settings_.world.joined && map_.outerLand()", "has": "open land on the next tile (joined-world.md)"},
   {"lesson": 41, "what": "a game update went on with the old update.py after pulling a newer one (four art steps failed)", "file": "tools/update.py", "has": "def newer_self():"},
-  {"lesson": 42, "what": "art steps that failed on the old updater's fault were never tried again, and the update said ok", "file": "tools/update.py", "has": "failedBy=OWN_TAG"}
+  {"lesson": 42, "what": "art steps that failed on the old updater's fault were never tried again, and the update said ok", "file": "tools/update.py", "has": "failedBy=OWN_TAG"},
+  {"lesson": 58, "what": "art step heavy-walk: the engine refused a clip rate of 43 a second", "file": "game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "has": "GetFrameRate().AsDecimal()"}
 ]
