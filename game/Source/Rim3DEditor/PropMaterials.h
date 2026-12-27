@@ -13,6 +13,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionVertexTangentWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
@@ -113,7 +114,7 @@ namespace PropMaterials
 		"float film = saturate(w.b * 0.7 + g.a * 0.25 - 0.14);\n"
 		"float drip = g.b;\n"
 		"float dirt = saturate((smear * 0.3 + w.r * 0.4) * Amount * 1.6 + (film + drip) * 0.4 * Dirt * 1.6);\n"
-		"float o = saturate(max(Alpha * 0.45, 0.05) + dirt * 0.55 + rim * 0.45);\n"
+		"float o = saturate(max(Alpha * lerp(0.45, 1.0, Tinted), 0.05) + dirt * 0.55 + rim * 0.45);\n"
 		"float r = saturate(0.04 + (smear * 0.3 + w.r * 0.2) * saturate(Amount * 1.3) + (film * 0.35 - drip * 0.03) * saturate(Dirt * 1.3));\n"
 		"float3 c = lerp(Base, float3(0.42, 0.43, 0.39), dirt);\n");
 
@@ -124,7 +125,7 @@ namespace PropMaterials
 		"float cloud = Wear.SampleGrad(WearSampler, far, mx * 0.45, my * 0.45).b * 0.6 + w.b * 0.4;\n"
 		"float motes = smoothstep(0.82, 0.97, Grain.SampleGrad(GrainSampler, m / 0.5 - float2(0.0, View.GameTime * 0.012), mx / 0.5, my / 0.5).a);\n"
 		"float thick = lerp(0.35, 0.93, through * (0.72 + 0.28 * cloud));\n"
-		"float o = thick;\n"
+		"float o = thick * lerp(1.0, Alpha, Tinted);\n"
 		"float r = 0.06;\n"
 		"float3 c = Base * lerp(0.55, 1.25, cloud) + motes * 0.12;\n"
 		"float3 e = Glow * (0.25 + 0.75 * cloud) * (0.4 + 0.6 * through);\n");
@@ -134,6 +135,12 @@ namespace PropMaterials
 	{
 		return Cast<T>(UMaterialEditingLibrary::CreateMaterialExpression(Material, T::StaticClass(), X, Y));
 	}
+
+	// See-through things only: with VertexTint 1 (codex_art.json "vertexTint") the model's vertex colours are multiplied in, their
+	// alpha into the opacity, and the opacity the model's maker gave is used as it is.
+	inline const TCHAR* const TintCode = TEXT(
+		"float3 Base = BaseIn * lerp(float3(1.0, 1.0, 1.0), Vtx, Tinted);\n"
+		"float Alpha = AlphaIn * lerp(1.0, VtxAlpha, Tinted);\n");
 
 	inline void Input(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From, int32 Output = 0)
 	{
@@ -233,7 +240,9 @@ namespace PropMaterials
 		auto* OldRust = bSolid ? Number(TEXT("OldRust"), 1.0f, 1475) : nullptr;
 		UMaterialExpression* Tangent = bSolid ? static_cast<UMaterialExpression*>(Node<UMaterialExpressionVertexTangentWS>(Material, -1100, 1500))
 			: static_cast<UMaterialExpression*>(Node<UMaterialExpressionCameraPositionWS>(Material, -1100, 1500));
-		const FString Body = FString(PlaceCode) + (bSolid ? SolidCode : Look == ELook::Glass ? GlassCode : FluidCode);
+		auto* Tinted = bSolid ? nullptr : Number(TEXT("VertexTint"), 0.0f, 1600);
+		auto* Vertex = bSolid ? nullptr : Node<UMaterialExpressionVertexColor>(Material, -1100, 1700);
+		const FString Body = FString(bSolid ? TEXT("") : TintCode) + PlaceCode + (bSolid ? SolidCode : Look == ELook::Glass ? GlassCode : FluidCode);
 		int32 AtY = 0;
 		const auto Out = [&](const TCHAR* Result, ECustomMaterialOutputType Type, EMaterialProperty Property)
 		{
@@ -247,7 +256,7 @@ namespace PropMaterials
 			Input(Custom, TEXT("N"), Facing);
 			Input(Custom, TEXT("Wear"), Wear);
 			Input(Custom, TEXT("Grain"), Grain);
-			Input(Custom, TEXT("Base"), Base);
+			Input(Custom, bSolid ? TEXT("Base") : TEXT("BaseIn"), Base);
 			Input(Custom, TEXT("Amount"), Amount);
 			Input(Custom, TEXT("Dirt"), Dirt);
 			Input(Custom, bSolid ? TEXT("T") : TEXT("Eye"), Tangent);
@@ -259,13 +268,16 @@ namespace PropMaterials
 				Input(Custom, TEXT("Rough"), Orm, 2);
 				Input(Custom, TEXT("Metal"), Orm, 3);
 			}
-			else if (Look == ELook::Glass)
-			{
-				Input(Custom, TEXT("Alpha"), Base, 4);
-			}
 			else
 			{
-				Input(Custom, TEXT("Glow"), Glow);
+				Input(Custom, TEXT("AlphaIn"), Base, 4);
+				Input(Custom, TEXT("Tinted"), Tinted);
+				Input(Custom, TEXT("Vtx"), Vertex);
+				Input(Custom, TEXT("VtxAlpha"), Vertex, 4);
+				if (Look == ELook::Fluid)
+				{
+					Input(Custom, TEXT("Glow"), Glow);
+				}
 			}
 			UMaterialEditingLibrary::ConnectMaterialProperty(Custom, TEXT(""), Property);
 		};

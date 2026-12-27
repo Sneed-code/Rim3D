@@ -16,7 +16,8 @@ COL = {
     "FT_U_Floor": (200, 175, 135), "FT_U_Gallery": (150, 155, 160), "ground": (120, 150, 90),
     "access": (240, 210, 60), "prop": (110, 140, 175), "storage": (90, 170, 120), "auto": (250, 240, 170),
 }
-WALL_KIND = {"FT_W_Glass": "glass", "FT_W_GlassInner": "glass", "FT_W_Mesh": "mesh", "FT_W_Cage": "mesh",
+WALL_KIND = {"FT_H_Window": "glass", "FT_H_WindowFin": "glass", "FT_H_InnerGlass": "glass", "FT_A_TopLight": "glass", "FT_A_PartitionGlass": "glass",
+             "FT_W_Glass": "glass", "FT_W_GlassInner": "glass", "FT_W_Mesh": "mesh", "FT_W_Cage": "mesh",
              "FT_W_Rail": "rail", "FT_W_Lattice": "rail", "FT_W_CabinWall": "rail"}
 
 
@@ -39,7 +40,7 @@ def draw(doc):
     f9, f11, f15 = font(9), font(11), font(15)
     for n, lv in enumerate(levels):
         ox, oy = n * pw + pad, pad + head
-        d.text((ox, pad), f"{doc['name']}  level {lv}" + ("  (ground, plinth +0.5 m)" if lv == 0 else f"  (+{3 * lv} m)"),
+        d.text((ox, pad), f"{doc['name']}  level {lv}" + (("  (ground)" if doc.get("own") else "  (ground, plinth +0.5 m)") if lv == 0 else f"  (+{3 * lv} m)"),
                fill=(20, 20, 20), font=f15)
 
         def box(i, j, sx=1, sy=1, fill=(0, 0, 0), outline=None, inset=0):
@@ -51,7 +52,7 @@ def draw(doc):
                 box(i, j, fill=COL["ground"] if lv == 0 else (235, 235, 235))
         if lv == 0:
             for t in doc["terrain"]:
-                box(t["i"], t["j"], fill=COL[t["floor"]])
+                box(t["i"], t["j"], fill=COL.get(t["floor"], (205, 203, 196)))
         for e in doc["instances"]:
             if e["level"] != lv:
                 continue

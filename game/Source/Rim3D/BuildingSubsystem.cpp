@@ -38,12 +38,14 @@
 #include "ColonySim/RestPose.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Solids.h"
+#include "ColonySim/StorePose.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 
 #include "WetnessShared.h"
 
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1302,6 +1304,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				{
 					KeepMeshes.Add(Look.GlassPartMesh);
 				}
+				Look.bOwnGlass = Def.flag("visual.glassOwn");
 			}
 		}
 		// A door model in two: the frame (visual.mesh) and its leaf (visual.doorLeaf, docs/design/vehicle-workshop.md).
@@ -1375,6 +1378,26 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Rule.bLoop = Def.flag((Base + ".loop").c_str());
 				Rule.bHold = Def.flag((Base + ".hold").c_str());
 				Look.MoveRules.Add(Rule);
+			}
+		}
+		// A preset kit piece's loose parts (visual.kitParts: a rack's bar, a vat's liquid, a fan): drawn where they rest.
+		// Nothing moves them yet (docs/design/preset-buildings.md).
+		if (Look.ArtMesh && Look.MovingParts.IsEmpty() && !Look.bDoor)
+		{
+			const size_t KitCount = Def.count("visual.kitParts");
+			for (size_t P = 0; P < KitCount && Look.MovingParts.Num() < BldMaxMovingParts; ++P)
+			{
+				const std::string Base = "visual.kitParts." + std::to_string(P);
+				FMovingPart Part;
+				Part.Part = UTF8_TO_TCHAR(Def.text((Base + ".part").c_str()).c_str());
+				Part.Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Def.text((Base + ".mesh").c_str()).c_str()));
+				if (!Part.Mesh)
+				{
+					UE_LOG(LogSimBuildings, Warning, TEXT("%s: kit part %s has no mesh (the codex-art step makes it); not drawn"), UTF8_TO_TCHAR(Def.defName().c_str()), *Part.Part);
+					continue;
+				}
+				KeepMeshes.Add(Part.Mesh);
+				Look.MovingParts.Add(Part);
 			}
 		}
 	}
@@ -2207,6 +2230,22 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 						StoreDef->number((SlotPath + ".at.2").c_str(), 0.0) * 100.0);
 					const FVector Box(StoreDef->number((SlotPath + ".size.0").c_str(), 0.4) * 100.0, StoreDef->number((SlotPath + ".size.1").c_str(), 0.4) * 100.0,
 						StoreDef->number((SlotPath + ".size.2").c_str(), 0.4) * 100.0);
+					// A slot with a pose (racks) turns the thing by its own box: rifles stand, blades hang.
+					const colony::StorePose Pose = colony::storePoseOf(StoreDef->text((SlotPath + ".pose").c_str()));
+					if (Pose != colony::StorePose::None)
+					{
+						const FBox MeshBox = Mesh->GetBoundingBox();
+						const colony::StorePlace Held = colony::storePlace(Pose,
+							{static_cast<float>(MeshBox.Min.X), static_cast<float>(MeshBox.Min.Y), static_cast<float>(MeshBox.Min.Z)},
+							{static_cast<float>(MeshBox.Max.X), static_cast<float>(MeshBox.Max.Y), static_cast<float>(MeshBox.Max.Z)},
+							{static_cast<float>(Box.X), static_cast<float>(Box.Y), static_cast<float>(Box.Z)});
+						const auto AxisOf = [](const std::array<float, 3>& A) { return FVector(A[0], A[1], A[2]); };
+						const FMatrix Turn(AxisOf(Held.axes[0]), AxisOf(Held.axes[1]), AxisOf(Held.axes[2]), FVector::ZeroVector);
+						const FTransform InStore(Turn.ToQuat(), At + AxisOf(Held.at), FVector(Held.scale));
+						const FTransform StoreTurn(FRotator(0.0, BldYawOf(Store->rotation), 0.0), FVector(Store->x * 100.0f, Store->y * 100.0f, Store->z * 100.0f));
+						Add(ItemLook, BldFixed, Mesh, false, true, false, InStore * StoreTurn);
+						continue;
+					}
 					const FVector MeshSize = Mesh->GetBoundingBox().GetSize();
 					float Fit = 1.0f;
 					for (int32 Axis = 0; Axis < 3; ++Axis)
@@ -2422,11 +2461,15 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					// No shadow, so the sun comes in through it.
 					Add(LookId, BldGlass, Look.Glass, false, false, false, Placed);
 				}
-				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && GlassMaterial)
+				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && (GlassMaterial || DefLook->bOwnGlass))
 				{
-					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass.
+					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass unless it brings its own
+					// (visual.glassOwn: a vat's, stained by what is in it).
 					Add(LookId, BldGlass, DefLook->GlassPartMesh, false, false, false, ArtPlaced);
-					Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+					if (!DefLook->bOwnGlass)
+					{
+						Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+					}
 				}
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
 				{
