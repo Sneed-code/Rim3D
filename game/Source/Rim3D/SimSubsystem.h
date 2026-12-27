@@ -356,6 +356,9 @@ public:
 	const FSimTimings& GetTimings() const { return Timings; }
 	int64 GetEventCount() const { return EventCount; }
 
+	/** Test input: "Move while attacking" as given (0 off, 1 slow, 2 free) instead of the player's own setting; -1 gives it back. */
+	void ScriptSwingMove(int32 Mode) { ScriptedSwingMove = Mode; }
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -375,6 +378,7 @@ private:
 	void WriteViewedSnapshot(colony::Snapshot& Out) const;
 	/** Which maps are seen over the line now. */
 	void ChooseBeyond();
+	int32 ScriptedSwingMove = -1;
 	void WriteBeyond(bool bSwap, bool bCurrent);
 	void SwapLook();
 	/** Tells of the pawns that went over a line in the step just run; `bFollowed`: the view went too, and OnCrossed told of those. */

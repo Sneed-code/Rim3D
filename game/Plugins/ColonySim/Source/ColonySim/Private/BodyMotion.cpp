@@ -639,6 +639,10 @@ void BodyMotionSystem::step() {
             wantF = m.pushMetres * motionEase(static_cast<float>(now - m.pushFrom) / static_cast<float>(span));
             done = now >= m.pushSteps;
         }
+        const float walkX = m.walkX;
+        const float walkY = m.walkY;
+        m.walkX = 0.0f;
+        m.walkY = 0.0f;
         if (m.freeFeet) {
             // The player's own feet: the clip plays on the upper body and the walking keys move the body.
             m.doneF = wantF;
@@ -663,6 +667,17 @@ void BodyMotionSystem::step() {
             const float got = sweep(pawn, wx, wy);
             m.lost += std::max(0.0f, want - got);
         }
+        // Walked under it: with the clip's own step that way, never faster than the pace asked for.
+        float ownX = walkX;
+        float ownY = walkY;
+        if (const float along = want > 1e-6f ? (walkX * wx + walkY * wy) / want : 0.0f; along > 0.0f) {
+            const float less = std::clamp(along + want - m.walkMost, 0.0f, along) / want;
+            ownX -= wx * less;
+            ownY -= wy * less;
+        }
+        if (ownX != 0.0f || ownY != 0.0f) {
+            sweep(pawn, ownX, ownY);
+        }
         if (m.turnBody && c != nullptr && wantYaw != m.doneYaw) {
             if (Posture* posture = reg.try_get<Posture>(pawn)) {
                 float s = 0.0f;
@@ -675,8 +690,8 @@ void BodyMotionSystem::step() {
         }
         m.doneYaw = wantYaw;
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
-            mover->vx = wx;
-            mover->vy = wy;
+            mover->vx = wx + ownX;
+            mover->vy = wy + ownY;
         }
         if (done) {
             if (Mover* mover = reg.try_get<Mover>(pawn)) {

@@ -246,6 +246,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&logged.command)) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
+        if (options->swingMove != SwingMove::Off) {
+            j["swingMove"] = static_cast<int>(options->swingMove);
+        }
         return j;
     }
     if (const auto* department = std::get_if<DepartmentCommand>(&logged.command)) {
@@ -800,6 +803,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 }
                 if (c.thrust) {
                     j["thrust"] = true;
+                }
+                if (c.aimX != 0.0f || c.aimY != 0.0f) {
+                    j["aimX"] = static_cast<double>(c.aimX);
+                    j["aimY"] = static_cast<double>(c.aimY);
                 }
             } else if constexpr (std::is_same_v<Type, DodgeRollCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
@@ -2273,7 +2280,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             return r.fail(where + ".mode must be Attack, Block or Release");
         }
         if (!r.flag(j, "heavy", c.heavy, where) || !r.flag(j, "running", c.running, where) || !r.flag(j, "jumping", c.jumping, where) ||
-            !r.flag(j, "hold", c.hold, where) || !r.flag(j, "thrust", c.thrust, where)) {
+            !r.flag(j, "hold", c.hold, where) || !r.flag(j, "thrust", c.thrust, where) || !r.number(j, "aimX", c.aimX, where) ||
+            !r.number(j, "aimY", c.aimY, where)) {
             return false;
         }
         c.pawn = static_cast<Entity>(pawn);
@@ -3316,9 +3324,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         if (type == "SetCombatOptions") {
             SetCombatOptionsCommand c;
-            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where)) {
+            int swingMove = 0;
+            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where)) {
                 return false;
             }
+            if (swingMove < 0 || swingMove > static_cast<int>(SwingMove::Free)) {
+                return r.fail(where + ".swingMove must be 0 (off), 1 (slow) or 2 (free)");
+            }
+            c.swingMove = static_cast<SwingMove>(swingMove);
             out.command = std::move(c);
             return true;
         }

@@ -121,6 +121,14 @@ namespace Rim3DKeys
 	 *  2026-11-27; saved, on by default). */
 	RIM3D_API bool IsAutoFocusAttackerEnabled();
 	RIM3D_API void SetAutoFocusAttackerEnabled(bool bEnabled);
+	/** Melee without a lock (sneed 2026-12-27; saved, off by default): a swing goes where you click (the crosshair, or the
+	 *  mouse pointer when it shows), the body turning to it; off, the way the body faces (docs/design/lock-on.md). */
+	RIM3D_API bool IsSwingWhereClickedEnabled();
+	RIM3D_API void SetSwingWhereClickedEnabled(bool bEnabled);
+	/** Moving while attacking with a melee weapon (sneed 2026-12-27; saved, off by default): 0 off, 1 slow, 2 free
+	 *  (colony::SwingMove). USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
+	RIM3D_API int32 GetSwingMove();
+	RIM3D_API void SetSwingMove(int32 Mode);
 	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
 	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API bool IsRecoveryTurnLockEnabled();

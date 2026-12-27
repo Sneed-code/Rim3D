@@ -15,6 +15,8 @@ list when it is a real check again. Whoever adds a rule that only records adds i
 | No freeze on an ordinary hit, swing plays to its end | melee | 12-19, never seen on the PC | `ASTRA CHECK (advisory)` | One round without the note: `Fail` in `SmokeTestMelee.cpp` |
 | The picture stands still for over 400 ms at the line between two tiles | joinedwalk (comes with the world pack) | 12-26, new, nobody has measured it yet | `NO-POP CHECK` in the notes, `longest frame at the line` | One PC round with every crossing under 400 ms: same switch |
 | Chain lightning leaps on to three; flight lifts, steers and sets down (phases spells_chain, spells_flight, spells_flight_land) | spells | 12-27, new, never run on the PC | `CHAIN CHECK`, `FLIGHT CHECK` in the notes; `chainHops`, `floatHighest`, `floatTilt`, `floatBehind` | One PC round without a note: `Notes.Add` to `Fail` in `SmokeTestSpells.cpp` |
+| Swinging where you click turns the body to the view by the blow (phase swing_click) | melee | 12-27, new, never run on the PC | `CLICK CHECK (advisory)` in the notes | One PC round with a swing, under 35 degrees off and no turn over 60 in one frame: `Notes.Add` to `Fail` in `SmokeTestMelee.cpp` |
+| Walking slowly under a swing, planted for the blow (phase swing_walk) | melee | 12-27, new, never run on the PC | `WALK CHECK (advisory)` in the notes | One PC round with 2 swings, over 0.2 m winding up and no frame over 0.4 m: `Notes.Add` to `Fail` in `SmokeTestMelee.cpp` |
 | Battle frame rate against the last run | battle | 12-19, sneed uses the PC during tests | `FPS WARNING (report only...)` | Stays a report: the frame rate depends on what else runs |
 
 After every PC round the thread that owns the PR reads these numbers and updates or removes the lines.

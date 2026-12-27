@@ -3652,6 +3652,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
+        combat_->setSwingMove(options->swingMove);
         return;
     }
     if (const auto* day = std::get_if<SetDayLengthCommand>(&command)) {
@@ -4180,7 +4181,18 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                                                                    move->y - reg.get<Position>(move->pawn).y)))) {
             // Rolling (P2), stunned, winding up a power (X2) or carried by a clip (a stagger): the player's position is
             // ignored, without a failure because Unreal sends one every step. The player's own swings leave the feet
-            // free (BodyMotion::freeFeet): walking goes on while the arms swing.
+            // free (BodyMotion::freeFeet): walking goes on while the arms swing. Through its weapon attacks it walks as
+            // far as "Move while attacking" lets it (MeleeSystem::swingWalk, sneed 2026-12-27).
+            if (!combat_->rollLocked(move->pawn) && !reg.any_of<Stunned, Casting>(move->pawn)) {
+                const Position& from = reg.get<Position>(move->pawn);
+                float walkX = move->x - from.x;
+                float walkY = move->y - from.y;
+                if (const float far = std::hypot(walkX, walkY); far > kDirectMaxStep) {
+                    walkX *= kDirectMaxStep / far;
+                    walkY *= kDirectMaxStep / far;
+                }
+                melee_->swingWalk(move->pawn, walkX, walkY);
+            }
         } else if (melee_->finisherOf(move->pawn) != nullptr) {
             // Through a finisher (sneed 2026-11-20) the body stays at its place beside the body on the ground; no failure.
         } else if (pawnCarrier_->busy(move->pawn)) {
@@ -4580,8 +4592,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* melee = std::get_if<MeleeCommand>(&command)) {
         const bool player = things_->registry().valid(melee->pawn) && things_->registry().all_of<PlayerControl>(melee->pawn);
         // The player's swing with no target goes at its focus, or down at a body before it (docs/design/focus.md).
-        const Entity target = melee->target == kNoEntity && player ? melee_->playerTarget(melee->pawn) : melee->target;
+        // Where the player clicked (sneed 2026-12-27); locked on, the lock has the say.
         SoulsPress press;
+        const float aimLen = std::hypot(melee->aimX, melee->aimY);
+        if (player && std::isfinite(aimLen) && aimLen > 1e-4f && melee_->focusOf(melee->pawn) == kNoEntity) {
+            press.aimX = melee->aimX / aimLen;
+            press.aimY = melee->aimY / aimLen;
+        }
+        const Entity target = melee->target == kNoEntity && player ? melee_->playerTarget(melee->pawn, press.aimX, press.aimY) : melee->target;
         press.heavy = melee->heavy;
         press.running = melee->running;
         press.jumping = melee->jumping;
@@ -4590,7 +4608,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         const bool done = melee->mode == MeleeMode::Block     ? melee_->block(melee->pawn, &error)
                           : melee->mode == MeleeMode::Release ? melee_->soulsRelease(melee->pawn) || true
                           : melee_->soulsOn()                 ? melee_->soulsAttack(melee->pawn, target, player, press, &error)
-                                                              : melee_->attack(melee->pawn, target, player, &error);
+                                                              : melee_->attack(melee->pawn, target, player, &error, false, press.aimX, press.aimY);
         if (!done) {
             commandFailed(id, error);
         }
@@ -7493,6 +7511,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.meleePhase = melee->phase;
             view.meleeStepsLeft = melee->stepsLeft;
             view.meleeTarget = melee->phase == MeleePhase::Windup ? melee->target : kNoEntity;
+            view.meleeAimed = melee->phase != MeleePhase::Ready && melee->aimed();
+            view.meleeWalks = melee_->swingWalks(entity);
             view.blocking = melee_->blocking(entity);
             view.meleeTool = melee->tool;
             view.meleeStrong = melee_->strongSwing(entity);

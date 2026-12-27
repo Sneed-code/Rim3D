@@ -99,6 +99,11 @@ public:
 	bool SwitchTo(int32 Slot);
 	/** The pawn the swing would go at now: the nearest enemy in reach in front of the colonist, else none. */
 	colony::Entity FindSwingTarget() const;
+	/** Settings > Controls "Swing where you click": the way from the colonist to the crosshair, or to the spot under the
+	 *  mouse pointer when it shows (unit, the sim's x and y). False with the setting off or while locked on. */
+	bool GetClickWay(FVector2D& OutWay) const;
+	/** Tests: as if "Swing where you click" were on, without touching the player's settings. */
+	void ScriptSwingWhereClicked(bool bOn) { bScriptedClickWay = bOn; }
 
 	// --- What is on screen ---
 
@@ -635,6 +640,7 @@ private:
 	float FrameDelta = 0.0f;
 	/** The right-mouse shield: whether the player wants it up, for which pawn, the way it was last sent and when (real seconds). */
 	bool bShieldWanted = false;
+	bool bScriptedClickWay = false;
 	bool bScriptedRight = false;
 	bool bScriptRightHeld = false;
 	colony::Entity ShieldPawn = colony::kNoEntity;

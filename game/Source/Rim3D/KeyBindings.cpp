@@ -449,6 +449,44 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsSwingWhereClickedEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("SwingWhereClicked"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetSwingWhereClickedEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("SwingWhereClicked"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	int32 GetSwingMove()
+	{
+		int32 Mode = 0;
+		if (GConfig)
+		{
+			GConfig->GetInt(KeyBindSection, TEXT("MoveWhileAttacking"), Mode, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Mode, 0, 2);
+	}
+
+	void SetSwingMove(int32 Mode)
+	{
+		if (GConfig)
+		{
+			GConfig->SetInt(KeyBindSection, TEXT("MoveWhileAttacking"), FMath::Clamp(Mode, 0, 2), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsRecoveryTurnLockEnabled()
 	{
 		bool bEnabled = true;
@@ -598,9 +636,32 @@ namespace Rim3DKeys
 			SetLockOnFocusEnabled(bLockOn);
 		}
 		bool bAutoFocus = IsAutoFocusAttackerEnabled();
-		if (ImGui::Checkbox("Auto focus: lock on to a melee enemy who locks on to you nearby (melee in hand), or swings at you", &bAutoFocus))
+		if (ImGui::Checkbox("Automatic lock-on: the camera grabs an enemy who comes at you in melee (off: you only lock on with the key)", &bAutoFocus))
 		{
 			SetAutoFocusAttackerEnabled(bAutoFocus);
+		}
+		bool bSwingClick = IsSwingWhereClickedEnabled();
+		if (ImGui::Checkbox("Swing where you click: melee goes to the crosshair, even while you run another way (off: the way you face)", &bSwingClick))
+		{
+			SetSwingWhereClickedEnabled(bSwingClick);
+		}
+		const int32 SwingMove = GetSwingMove();
+		ImGui::TextUnformatted("Move while attacking (melee weapons):");
+		const char* const MoveNames[] = {"Off", "Slow", "Free"};
+		const char* const MoveTips[] = {"The attack's own steps carry you, the keys wait.",
+			"Slow steps while you wind up, feet planted for the blow, then slowly out of it. Light weapons more, heavy ones hardly.",
+			"Your full pace right through the attack."};
+		for (int32 Mode = 0; Mode < 3; ++Mode)
+		{
+			ImGui::SameLine();
+			if (ImGui::RadioButton(MoveNames[Mode], SwingMove == Mode) && SwingMove != Mode)
+			{
+				SetSwingMove(Mode);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("%s", MoveTips[Mode]);
+			}
 		}
 		bool bTurnLock = IsRecoveryTurnLockEnabled();
 		if (ImGui::Checkbox("Commit to attacks: locked on, no turning from the hit until the attack's recovery ends (you and enemies)", &bTurnLock))

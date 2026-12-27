@@ -5,6 +5,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
@@ -150,6 +151,8 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     whole("focusRoundSteps", r.focusRoundSteps);
     num("flickMaxDegrees", r.flickMaxDegrees);
     num("assistCos", r.assistCos);
+    num("aimTurnDegrees", r.aimTurnDegrees);
+    num("aimAssistCos", r.aimAssistCos);
     num("playerReachSlack", r.playerReachSlack);
     num("corpseReachExtra", r.corpseReachExtra);
     num("strikeTrackDegrees", r.strikeTrackDegrees);
@@ -274,6 +277,7 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     r.playerFistChainSteps = std::max(0, r.playerFistChainSteps);
     r.lowTimeFactor = std::max(0.05f, r.lowTimeFactor);
     r.commitSteps = std::max(0, r.commitSteps);
+    r.aimTurnDegrees = std::max(30.0f, r.aimTurnDegrees);
     r.guardBlocks = std::max(1, r.guardBlocks);
     for (float& f : r.skillSpeed) {
         f = std::max(0.05f, f);
@@ -963,7 +967,8 @@ bool MeleeSystem::blocking(Entity pawn) const {
 
 // ---- Orders ----------------------------------------------------------------------------------
 
-bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* why, bool fists) {
+bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* why, bool fists, float aimX,
+                         float aimY) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
         if (why != nullptr) {
@@ -973,8 +978,11 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     };
     // Elden Ring style (souls-combat.md): a pawn with a moveset swings a light attack of its combo; a blow at a body on
     // the ground keeps its low blow or finisher below.
-    if (souls_.enabled && !fists && hasMoveset(pawn) && !soulsLowTarget(pawn, target, player)) {
-        return soulsAttack(pawn, target, player, SoulsPress{}, why);
+    if (souls_.enabled && !fists && hasMoveset(pawn) && !soulsLowTarget(pawn, target, player, aimX, aimY)) {
+        SoulsPress press;
+        press.aimX = aimX;
+        press.aimY = aimY;
+        return soulsAttack(pawn, target, player, press, why);
     }
     if (!things_.spawned(pawn) || !reg.all_of<Posture, Mover>(pawn)) {
         return fail("that is not a pawn on the map");
@@ -1064,7 +1072,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     // downward poke, smash or hack (docs/design/focus.md).
     // The player's swing at nobody, with nobody living to take it, goes down at a corpse lying before it (sneed,
     // 2026-11-22): the downward clip now, the corpse its target when the line is fixed (commit).
-    const Entity corpse = player && target == kNoEntity && playerTarget(pawn) == kNoEntity ? corpseAhead(pawn) : kNoEntity;
+    const Entity corpse = player && target == kNoEntity && playerTarget(pawn, aimX, aimY) == kNoEntity ? corpseAhead(pawn, aimX, aimY) : kNoEntity;
     m.low = (target != kNoEntity && (health_.incapacitated(target) || reg.get<Posture>(target).stance == Stance::Prone)) ||
             corpse != kNoEntity;
     if (corpse != kNoEntity) {
@@ -1177,6 +1185,14 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
             combat_.motion().push(pawn, metres > 0.0f ? -dx : dx, metres > 0.0f ? -dy : dy, std::fabs(metres), std::min(steps, windup));
         }
     }
+    // Where the player clicked (sneed 2026-12-27): turned to through the wind-up. A blow at a body on the ground keeps its
+    // own place and way.
+    const bool aimed = player && (aimX != 0.0f || aimY != 0.0f) && m.focus == kNoEntity && !m.low;
+    if (aimed) {
+        windup = std::max(windup, aimedWindup(pawn, target, aimX, aimY));
+    }
+    m.turnX = aimed ? aimX : 0.0f;
+    m.turnY = aimed ? aimY : 0.0f;
     m.stepsLeft = windup;
     if (target != kNoEntity) {
         m.engagedAt = now();
@@ -1189,7 +1205,9 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     ++swings_;
     if (target != kNoEntity) {
         const Position to = finisherRule != nullptr ? finisherAim(target, *finisherRule) : reg.get<Position>(target);
-        face(pawn, to.x, to.y);
+        if (!aimed) {
+            face(pawn, to.x, to.y);
+        }
         prepareDefense(target, pawn, windup, m.seed);
     }
     if (placed) {
@@ -1744,6 +1762,51 @@ void MeleeSystem::face(Entity pawn, float x, float y) {
     }
 }
 
+float MeleeSystem::aimedTurnLeft(Entity pawn, Entity target, float aimX, float aimY) const {
+    const entt::registry& reg = things_.registry();
+    const Posture* posture = reg.try_get<Posture>(pawn);
+    const Position* pos = reg.try_get<Position>(pawn);
+    if (posture == nullptr || pos == nullptr) {
+        return 0.0f;
+    }
+    if (target != kNoEntity && reg.valid(target) && things_.spawned(target) && reg.all_of<Position>(target)) {
+        const Position& to = reg.get<Position>(target);
+        if (std::hypot(to.x - pos->x, to.y - pos->y) > 0.01f) {
+            aimX = to.x - pos->x;
+            aimY = to.y - pos->y;
+        }
+    }
+    const float across = posture->facingX * aimY - posture->facingY * aimX;
+    const float along = posture->facingX * aimX + posture->facingY * aimY;
+    return std::atan2(across, along) * 180.0f / 3.14159265f;
+}
+
+int MeleeSystem::aimedWindup(Entity pawn, Entity target, float aimX, float aimY) const {
+    const float perStep = rules_.aimTurnDegrees / 30.0f;
+    return rules_.commitSteps + static_cast<int>(std::ceil(std::fabs(aimedTurnLeft(pawn, target, aimX, aimY)) / perStep));
+}
+
+void MeleeSystem::turnToAim(Entity pawn, const Melee& m) {
+    Posture* posture = things_.registry().try_get<Posture>(pawn);
+    if (posture == nullptr) {
+        return;
+    }
+    const float left = aimedTurnLeft(pawn, m.target, m.turnX, m.turnY);
+    // At its pace, or faster if it must be round by the step the line is fixed (its target has moved).
+    const int steps = std::max(1, m.stepsLeft - rules_.commitSteps);
+    const float most = std::max(rules_.aimTurnDegrees / 30.0f, std::fabs(left) / static_cast<float>(steps));
+    const float turn = std::clamp(left, -most, most) * 3.14159265f / 180.0f;
+    const float c = std::cos(turn);
+    const float s = std::sin(turn);
+    const float x = posture->facingX * c - posture->facingY * s;
+    const float y = posture->facingX * s + posture->facingY * c;
+    const float len = std::sqrt(x * x + y * y);
+    if (len > 1e-4f) {
+        posture->facingX = x / len;
+        posture->facingY = y / len;
+    }
+}
+
 bool MeleeSystem::shoulder(Entity pawn, float& x, float& y, float& z) const {
     const entt::registry& reg = things_.registry();
     const Position* pos = reg.try_get<Position>(pawn);
@@ -1765,10 +1828,10 @@ void MeleeSystem::commit(Entity pawn, Melee& m) {
     m.committed = true;
     if (m.player && m.target == kNoEntity) {
         // Swung at nobody (no lock in reach when the key went down): whoever walked into it since.
-        const Entity late = playerTarget(pawn);
+        const Entity late = playerTarget(pawn, m.turnX, m.turnY);
         if (late != kNoEntity && inPlayerReach(pawn, late)) {
             m.target = late;
-        } else if (const Entity corpse = corpseAhead(pawn); corpse != kNoEntity) {
+        } else if (const Entity corpse = corpseAhead(pawn, m.turnX, m.turnY); corpse != kNoEntity) {
             m.target = corpse;  // a body lying before it takes the blow (sneed, 2026-11-22)
         }
     }
@@ -2412,7 +2475,9 @@ void MeleeSystem::step() {
                     m.stepsLeft = 0;
                     break;
                 }
-                if (!m.committed && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target)) {
+                if (!m.committed && m.aimed() && m.focus == kNoEntity) {
+                    turnToAim(pawn, m);  // round to where the player clicked, quickly, not at a snap
+                } else if (!m.committed && m.target != kNoEntity && reg.valid(m.target) && things_.spawned(m.target)) {
                     const Position& to = reg.get<Position>(m.target);
                     face(pawn, to.x, to.y);  // follows the target until the line is fixed
                 }
@@ -2422,6 +2487,10 @@ void MeleeSystem::step() {
                 --m.stepsLeft;
                 if (!m.committed && m.stepsLeft <= rules_.commitSteps) {
                     commit(pawn, m);
+                    // Walked under so far (swingWalk): from here the feet plant and the whole body strikes.
+                    if (combat_.swingMove() == SwingMove::Slow && swingWalks(pawn)) {
+                        combat_.motion().setLayers(pawn, false, false);
+                    }
                 }
                 if (m.stepsLeft <= 0) {
                     strike(pawn, m);
@@ -2542,6 +2611,15 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(m->lightCombo);
     h.add(m->offhandBlow);
     h.add(m->lightAt);
+    if (m->aimed() || m->bufferedTurnX != 0.0f || m->bufferedTurnY != 0.0f) {
+        h.add(m->turnX);
+        h.add(m->turnY);
+        h.add(m->bufferedTurnX);
+        h.add(m->bufferedTurnY);
+    }
+    if (m->leadUsed != 0.0f) {
+        h.add(m->leadUsed);
+    }
 }
 
 // ---- Fight response, focus and footwork (docs/design/focus.md) ----------------------------------
@@ -2981,7 +3059,7 @@ void MeleeSystem::orbitMove(Entity pawn, float& dx, float& dy) const {
     dy = t.y + ny * (r / n) - p.y;
 }
 
-Entity MeleeSystem::playerTarget(Entity pawn) const {
+Entity MeleeSystem::playerTarget(Entity pawn, float aimX, float aimY) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn)) {
         return kNoEntity;
@@ -2996,6 +3074,9 @@ Entity MeleeSystem::playerTarget(Entity pawn) const {
     // nearest first (sneed 2026-11-19: swings that land; 2026-11-20: neutrals too).
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
+    const bool aimed = aimX != 0.0f || aimY != 0.0f;
+    const float wayX = aimed ? aimX : posture.facingX;
+    const float wayY = aimed ? aimY : posture.facingY;
     Entity best = kNoEntity;
     float bestD = 0.0f;
     bool bestDown = false;
@@ -3010,7 +3091,7 @@ Entity MeleeSystem::playerTarget(Entity pawn) const {
         const float dx = p.x - pos.x;
         const float dy = p.y - pos.y;
         const float d = std::sqrt(dx * dx + dy * dy);
-        if (d > 0.01f && (dx * posture.facingX + dy * posture.facingY) / d < (down ? 0.5f : rules_.assistCos)) {
+        if (d > 0.01f && (dx * wayX + dy * wayY) / d < (aimed ? rules_.aimAssistCos : down ? 0.5f : rules_.assistCos)) {
             continue;
         }
         if (down && !inReach(pawn, e)) {
@@ -3025,13 +3106,16 @@ Entity MeleeSystem::playerTarget(Entity pawn) const {
     return best;
 }
 
-Entity MeleeSystem::corpseAhead(Entity pawn) const {
+Entity MeleeSystem::corpseAhead(Entity pawn, float aimX, float aimY) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position, Posture>(pawn)) {
         return kNoEntity;
     }
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
+    const bool aimed = aimX != 0.0f || aimY != 0.0f;
+    const float wayX = aimed ? aimX : posture.facingX;
+    const float wayY = aimed ? aimY : posture.facingY;
     Entity best = kNoEntity;
     float bestD = 0.0f;
     for (const auto [e, thing, p, h] : reg.view<const Thing, const Position, const Health>().each()) {
@@ -3043,7 +3127,7 @@ Entity MeleeSystem::corpseAhead(Entity pawn) const {
         const float dy = p.y - pos.y;
         const float d = std::sqrt(dx * dx + dy * dy);
         const float r = engageDistance(pawn, e) + rules_.reachSlack + rules_.playerReachSlack + rules_.corpseReachExtra;
-        if (d > r || (d > 0.01f && (dx * posture.facingX + dy * posture.facingY) / d < 0.5f)) {
+        if (d > r || (d > 0.01f && (dx * wayX + dy * wayY) / d < 0.5f)) {
             continue;
         }
         if (best == kNoEntity || d < bestD) {

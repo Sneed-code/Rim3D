@@ -308,3 +308,48 @@ It is a tick box in Settings > Controls, "Commit to attacks", on by default (sav
 `Rim3DKeys::IsRecoveryTurnLockEnabled`). Unreal sends it to the sim as `SetCombatOptionsCommand` whenever the sim's
 `CombatSystem::recoveryTurnLock` differs (so replays keep it, and a loaded save gets it again at once).
 Test: LockOnTests "from the hit to the end of the recovery the attacker doesn't turn" (on and off).
+
+## Free-aim melee: three settings (sneed, 2026-12-27)
+
+All in Settings > Controls, saved in the game's user settings, taken up at once.
+
+- **Automatic lock-on** (`AutoFocusAttacker`, on by default). Off, nothing locks on by itself; the lock-on keys work as
+  ever. Turning it off lets go of a lock the game had set by itself, not of one the player set.
+- **Swing where you click** (`SwingWhereClicked`, off by default). Without a lock, a melee swing goes to the crosshair, or to
+  the spot on the ground under the mouse pointer when it shows, whatever way the body faces or runs. Off, it goes the way the
+  body faces (or at an enemy near the middle of the view), as before. Locked on, the lock has the say.
+- **Move while attacking** (`MoveWhileAttacking`, off, slow or free; off by default). See "Moving while attacking" below.
+
+How swinging where you click goes: `UWeaponDrawSubsystem::GetClickWay` sends the way with the press (`MeleeCommand::aimX`, `aimY`). The sim turns
+the body to it through the wind-up (`MeleeSystem::turnToAim`, `aimTurnDegrees` 900 a second), fixes it with the strike's line
+(`commitSteps` before the blow) and holds it to the end of the recovery. A quick blow turned right round gets the few steps
+more of wind-up it needs. The clip's step and a running lunge curve round with the body, and planted feet step after it
+(melee-feet.md). A press kept for the combo brings its own way; one under way doesn't follow the mouse. An enemy within
+`aimAssistCos` (about 26 degrees) of the click and in reach is struck at; one further off to the side is left alone. Blows at
+a body on the ground, backstabs, ripostes and executions keep their own places. Tests: `AimedSwingTests.cpp`; smoke `melee`,
+phase `swing_click` (only writes its numbers down so far).
+
+### Moving while attacking
+
+The player's own light and strong attacks with a weapon or bare fists; running, jumping and thrust attacks carry the body
+themselves. Enemies and other colonists fight as before. `SetCombatOptionsCommand::swingMove`, `CombatSystem::swingMove`.
+
+- **Off**: the attack's own steps carry the body, the keys wait.
+- **Slow** (Elden Ring's shape). Wind-up: walking at `moveWindup` (40%) of the pace asked for; a swing at nobody can still be
+  turned the way you walk (`moveTurnDegrees`). From `commitSteps` (0.2 s) before the blow to the hit: planted, the way fixed,
+  only the attack's own step forward. Recovery: from `moveRecoveryFrom` (10%) up to `moveRecoveryTo` (50%), and after
+  `moveCancelShare` (55%, against `cancelShare` 75%) of it a walk, a roll or a guard ends it. A strong attack allows
+  `moveHeavy` (half) of all this, and each kind of weapon its `moveShare`: one hand and fists 1, two weapons 0.9, spear 0.8,
+  two-handers 0.5, the zeushammer 0.2.
+- **Free**: the full running pace all the way through, for every weapon. The blow's way is still fixed at the commit.
+
+**Aiming ahead** (slow and free, `MeleeSystem::soulsLead`): in the wind-up the step goes at where a walking target will be
+when the blow lands, up to 35 degrees off the line, and is up to `leadMost` (0.8 m, less for heavy weapons) longer if the
+blow would fall short; to one walking off she may come `leadCloser` nearer than the attack's usual room. Nothing is corrected after the commit, and never for a roll or a stagger, so a dodge in time gets
+away. Backing off with the keys turns it off for that swing.
+
+The walk is laid under the attack's clip (`BodyMotion::walkX`), stops at walls, trunks, bodies and the attack's own room
+before its target; together with the clip's own step it is never faster than the pace asked for. Over 0.9 m/s the legs walk under the swing (the
+clip on the upper body); at the commit the whole body takes it back and the feet plant. Unreal lets the sim move the body
+through such an attack (`ThingView::meleeWalks`) and only sends the way the keys point. All numbers but the 40% are ours
+(SoulsRules). Tests: `SwingMoveTests.cpp`; smoke `melee`, phase `swing_walk` (only writes its numbers down so far).

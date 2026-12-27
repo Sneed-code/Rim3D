@@ -121,6 +121,8 @@ public:
 	 *  an upper floor's edge), sim metres from its position; taken once by the subsystem, which sends the sim the place
 	 *  pushed for so the sim sees the push and starts a climb, a mantle or a drop. Zero if it walked freely. */
 	FVector2D TakePushIntent();
+	/** The walk the keys ask for in one sim step (metres), whoever moves the body. */
+	FVector2D GetWantedStep() const { return WantedStep; }
 	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
 	bool TakeJumpRequest();
 	/** True once after the jump key was held and let go with the high jump talent: how full the charge was (0 to 1), the way
@@ -221,6 +223,7 @@ private:
 	void StopJetAim();
 	bool bJetAiming = false;
 	FVector2D PushIntent = FVector2D::ZeroVector;
+	FVector2D WantedStep = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */
 	float ClimbWait = 0.0f;

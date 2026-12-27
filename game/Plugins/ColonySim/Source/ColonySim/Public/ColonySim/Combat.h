@@ -19,6 +19,8 @@
 
 namespace colony {
 
+enum class SwingMove : uint8_t;  // Commands.h
+
 class ApparelStats;
 class BodyMotionSystem;
 class HealthSystem;
@@ -760,6 +762,9 @@ public:
     // with melee stops turning at its swing's hit and stays as it struck through the recovery. On by default.
     bool recoveryTurnLock() const { return recoveryTurnLock_; }
     void setRecoveryTurnLock(bool on) { recoveryTurnLock_ = on; }
+    // Moving while attacking (sneed 2026-12-27, SetCombatOptionsCommand): the player's grounded attacks only. Off by default.
+    SwingMove swingMove() const { return swingMove_; }
+    void setSwingMove(SwingMove mode) { swingMove_ = mode; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -927,6 +932,7 @@ private:
                      const DrawnAim* drawn, bool trees, const std::vector<Entity>* only, bool world) const;
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
+    SwingMove swingMove_{};         // the same (Off)
     bool dualWieldAllowed_ = false;
     Things& things_;
     Map& map_;
