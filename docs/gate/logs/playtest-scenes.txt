@@ -1,5 +1,6 @@
 commit a9bd3e83b4199a29b1ea1883548ed831a4c6959e
 Sim halves of playtest's new and changed PC tests, played in the cloud on this commit's sim and data (the carry fix and PR 733 in), 2026-12-27 1:35am QLD; the results are the same as on 6facda7e7.
+The same sim, data and test scenes stand in commit 50c41432fe934d85aa3630fd7b0639bce6730584: since then the tests only got an include (Carry) and count the same things in another way (ColonyView).
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp
 
 == anim
