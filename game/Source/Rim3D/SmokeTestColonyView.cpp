@@ -228,7 +228,7 @@ void USmokeTestSubsystem::BuildColonyViewPhases()
 			Fail(FString::Printf(TEXT("colonyview: could not read %s (%s)"), *Path, UTF8_TO_TCHAR(Error.c_str())));
 			return;
 		}
-		const int64 Before = static_cast<int64>(Sim->things().count());
+		const int64 Before = static_cast<int64>(Sim->things().registry().view<const colony::Thing>().size());
 		colony::GodModeCommand On;
 		On.action = colony::GodModeAction::On;
 		B->Submit(On);
@@ -238,7 +238,7 @@ void USmokeTestSubsystem::BuildColonyViewPhases()
 		}
 		Sim->stepMany(300);
 		B->StepOnce();
-		const int64 Added = static_cast<int64>(Sim->things().count()) - Before;
+		const int64 Added = static_cast<int64>(Sim->things().registry().view<const colony::Thing>().size()) - Before;
 		Notes.Add(FString::Printf(TEXT("colonyview: the workshop of %d parts added %lld things"), static_cast<int32>(State->Kit.parts.size()), static_cast<long long>(Added)));
 		if (Added < 200)
 		{
