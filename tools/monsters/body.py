@@ -4,6 +4,7 @@ hard parts, its skeleton and skin weights.
   python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake] [--coats bog,ash]
 
 --coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs. --only-coats: the first pictures are there already.
+--slot skin|hard: only that one's sheets.
 
 Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
 One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
@@ -26,7 +27,7 @@ import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--slot", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
@@ -395,8 +396,11 @@ def paint(coat, only=()):
             o.data.materials[0] = PIECE(k, coat)
     tag = coat + "_" if coat else ""
     kit.hide_render = True
-    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
-    skin.hide_render = True
+    if A.slot != "hard":
+        bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
+    if A.slot == "skin":
+        return
+    skin.hide_render, kit.hide_render = True, False
     bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0006, only)
 
 

@@ -44,6 +44,16 @@ def shell(kind):
     base = n.mix(n.math("MULTIPLY", n.attr("M_jaw"), 0.75), base, n.mix(mid, dim(dark, 0.6), n.mix(0.25, light, mark)))
     base = n.mix(n.ramp(n.attr("M_joint"), (0.35, 0.0), (0.85, 0.90)), base, n.mix(small, dim(joint, 0.45), joint))
     base = n.mix(n.math("MULTIPLY", n.attr("M_lung"), 0.6), base, dim(joint, 0.8))
+    fuzz = None
+    if kind not in LACQUER and kind != "pale":                                                                # short hair lies down along its legs and all over it, in tufts
+        lies = n.noise(95, 5, 0.75, (1.0, 1.0, 0.16))
+        tufts = n.math("ADD", n.math("MULTIPLY", lies, 0.75), n.math("MULTIPLY", n.noise(210, 4, 0.8, (1.0, 1.0, 0.30)), 0.40))
+        fuzz = n.ramp(tufts, (0.40, 0.0), (0.72, 1.0))
+        base = n.mix(n.ramp(tufts, (0.40, 0.80), (0.56, 0.0)), base, dim(dark, 0.45))
+        base = n.mix(n.ramp(tufts, (0.60, 0.0), (0.74, 0.70)), base, dim(light, 1.55))
+        rings = n.math("MULTIPLY", n.math("MULTIPLY", n.attr("M_leg"), n.ramp(n.math("ADD", band, n.math("MULTIPLY", small, 0.35)), (0.55, 0.0), (0.80, 1.0))), 0.72)
+        base = n.mix(rings, base, n.mix(fuzz, dim(dark, 0.30), dim(dark, 1.1)))
+        base = n.mix(n.math("MULTIPLY", n.attr("M_jaw"), n.ramp(n.noise(12, 6, 0.75, (1.0, 1.0, 0.35)), (0.44, 0.0), (0.60, 0.75))), base, dim(dark, 0.35))
     if kind == "pale":                                                                                        # its insides show through
         vein = n.ramp(n.cells(16), (0.0, 0.75), (0.05, 0.0))
         base = n.mix(n.math("MULTIPLY", vein, n.math("ADD", 0.3, n.math("MULTIPLY", n.attr("M_belly"), 0.6))), base, dim(mark, 0.8))
@@ -55,6 +65,8 @@ def shell(kind):
     fine = n.bump(n.cells(310), 0.0010, 0.45 * lac)
     fine = n.bump(n.noise(150, 5, 0.7), 0.0016, 0.5 * lac, fine)
     fine = n.bump(n.noise(48, 5, 0.65), 0.0035, 0.35 * lac, fine)
+    if fuzz is not None:
+        fine = n.bump(fuzz, 0.0030, 0.75, fine)
     rough = n.math("ADD", gloss, n.math("MULTIPLY", n.math("ADD", small, mid), 0.17))
     rough = n.math("ADD", rough, n.math("ADD", n.math("MULTIPLY", dust, 0.35), n.math("MULTIPLY", n.attr("M_belly"), 0.05 if kind in LACQUER else 0.12)))
     n.p.subsurface_method = "RANDOM_WALK"
