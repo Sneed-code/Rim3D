@@ -1672,6 +1672,20 @@
       "loop": false,
       "comment": "Video mocap (grok_133_wounded_crawl, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/WoundedCrawl/WoundedCrawl.fbx"
+    },
+    {
+      "name": "LoadLauncher",
+      "fbx": "game/Saved/Mocap/LoadLauncher/LoadLauncher.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_117_load_launcher, 6.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LoadLauncher/LoadLauncher.fbx"
+    },
+    {
+      "name": "RideGallop",
+      "fbx": "game/Saved/Mocap/RideGallop/RideGallop.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_120_gallop_seat, 2.57 s, 0.63-3.2 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RideGallop/RideGallop.fbx"
     }
   ],
   "sets": [
