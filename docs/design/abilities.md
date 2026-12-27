@@ -276,6 +276,29 @@ meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDr
 
 Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
 
+## Chain lightning
+
+sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`, waits 12 s.
+
+- **Whom** (`SpellsChain.cpp`): whoever they are locked on to, else whoever the crosshair meets, else the enemy nearest to the way they aim, within 25 m. Then the nearest
+  enemy that can be seen from the last one struck. Nobody twice, never own people. People don't stop it; walls, rock and the ground do. A force field takes it and ends it.
+- **How hard**: 45 electric, then 38, 33, 28, 23; stuns (0.8 s, machines 1.5 s and half as much damage again). All of it in one step of the sim.
+- **On screen** (`ULightningBoltSubsystem`, `lightningLeap`, `leapBeat`, `leapArcs` in `Lightning.h`): each leap strikes several times in half a second, never the same way twice.
+  The first is the thickest and brightest; the later ones are thinner and straighter, so who struck whom can be followed. The light stands up to 1.15 m off the body, on the side
+  the bolt came from: a light inside or against a body burns it out to a flat white shape. Then arcs crawl over the limbs, smoke, burnt cloth.
+
+## Flight
+
+sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours), waits 40 s. The key again: down now.
+
+- **Rules** (`Levitate.h`): up 1.3 m by itself, then where they like: 8 m/s, 14 with sprint, up with the dive or jump key, down with crouch, up to 40 m over the ground. Walls, roofs
+  and trunks stop them, doors open. Hands are free: casting and shooting work. Three seconds before the end it falters; then it sets them down gently from any height. Knocked senseless, they drop.
+- **The body** (`FloatMotion.h`, laid over the animation in `PawnCastNode`): hangs upright, legs loose, leans into the way it goes, never quite still. No flapping, no swimming.
+- **Round them** (`ULevitateSubsystem`): dust and leaves pressed away as they rise and land, grit and leaves that come up under them and hang there (`LiftedGrit`), slow rings in the
+  air, and a faint shimmer close round them. Nothing glows.
+
+Nobody but the player casts these two: no AI casts any spell of this list yet.
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and

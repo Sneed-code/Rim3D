@@ -323,7 +323,8 @@ enum class EventType : uint8_t {
                      // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
                      // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
                      // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
-                     // `target` and `def` what is in the ice
+                     // `target` and `def` what is in the ice. Chain lightning: "chain" (from the hand), "shock" (each it runs through), "ground" (nobody
+                     // there). Flight (Levitate.h): "rises", "warns", "sinks", "lands" and "falls" (knocked senseless in the air)
     EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
     // Shield belts (docs/design/shield-belts.md): `thing` the wearer, `target` the belt, `def` its def.
     BeltBlocked,  // the field stopped something at (x, y, z): `amount` the damage, `count` the % of charge left
