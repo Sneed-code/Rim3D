@@ -19,7 +19,8 @@ def slagheart():
     sp = bend([(0, 0.05, 0.85), (0.03, 0.07, 1.25), (-0.02, 0.02, 1.70), (0, -0.10, 2.12)], 6)
     K.bone("Body", "", sp[0], sp[6], 0.2, 0.26), K.bone("Belly", "Body", sp[6], sp[12], 0.26, 0.36), K.bone("Chest", "Belly", sp[12], sp[-1], 0.38, 0.40), K.bone("Head", "Chest", (0, -0.20, 2.24), (0, -0.40, 2.46), 0.16, 0.15)
     def plate(c, out, w, h, bone_, seed, thick=0.05, up=(0, 0, 1)):
-        rock("slag", c, (w, h, thick), bone_, seed, K.turn_to(out, up), planes=14, n=22, rough=0.075, keep=0.55, round_=0.03)
+        way = K.turn_to(out, up)                                                # its inner side is the one in the fire
+        rock("slag", c, (w, h, thick), bone_, seed, way, planes=14, n=22, rough=0.075, keep=0.55, round_=0.03, marks={"hot": np.clip(0.5 - 1.4 * ball_mesh(22)[0][:, 2], 0, 1)})
     n = 0
     for ring_, z, r, count, w, h, b in ((0, 2.08, 0.33, 7, 0.17, 0.15, "Chest"), (1, 1.84, 0.39, 9, 0.18, 0.18, "Chest"), (2, 1.55, 0.31, 7, 0.16, 0.16, "Belly"), (3, 1.28, 0.22, 6, 0.12, 0.14, "Belly"), (4, 1.02, 0.15, 4, 0.10, 0.13, "Body")):
         c = V([np.interp(z, sp[:, 2], sp[:, k]) for k in range(3)])
