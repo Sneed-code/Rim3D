@@ -88,7 +88,7 @@ float2 WfStock(WF_ONE_ARGS float kind, float3 o, float back, float Moment)
 }
 
 // Every clump of flames that reaches there (high: the highest flame about there). Each kind stands on a net of its own, as wide as it is big, a little out of line.
-float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float Windy, float high, float T)
+float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float Windy, float high, float T, float2 NearLow, float NearOn)
 {
 	float2 sum = float2(0.0, 0.0);
 	for (int kind = 0; kind < 4; ++kind)
@@ -115,11 +115,15 @@ float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float
 				len = max(len, 0.9 * high * smoothstep(0.35, 0.55, by / high));
 			}
 			if (len < 0.05) { continue; }
+			// What stands in the near box is worked out there, all of it: else the top of a clump that leans out of the box would hang in the air.
+			float2 foot = float2((at.x - NearLow.x) / WF_NEAR.x, (at.y - NearLow.y) / WF_NEAR.y);
+			float ours = 1.0 - NearOn * smoothstep(0.02, 0.10, min(min(foot.x, 1.0 - foot.x), min(foot.y, 1.0 - foot.y)));
+			if (ours <= 0.0) { continue; }
 			// Which kind a fire that high is made of: the nearest one, and some of the next.
 			float ratio = len / tall;
 			float off = log2(max(ratio, 0.02));
 			off = (kind == 0 && off < 0.0) || (kind == 3 && off > 0.0) ? 0.0 : abs(off);
-			float there = saturate((1.12 - off - h3) * 7.0);
+			float there = ours * saturate((1.12 - off - h3) * 7.0);
 			if (there <= 0.0) { continue; }
 			float grow = clamp(ratio, 0.35, 1.7) * (0.75 + 0.5 * h1);
 			float turn = 6.2832 * h2 * (1.0 - Windy);
@@ -235,7 +239,7 @@ float4 WildFire(WF_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 H
 			}
 			if (mine < 1.0)
 			{
-				float2 c = WfClumps(WF_PASS r, o, MapLow, Moment, Windy, reach.x, T);
+				float2 c = WfClumps(WF_PASS r, o, MapLow, Moment, Windy, reach.x, T, NearLow, NearOn);
 				heat = max(heat, c.x * saturate(2.0 - 2.0 * mine));
 				soot += c.y * (1.0 - mine);
 				lamp = lerp(0.8 * exp(-over / max(reach.x, 0.1)), lamp, soot > 0.0001 ? saturate(1.0 - c.y * (1.0 - mine) / soot) : 0.0);
