@@ -47,11 +47,12 @@ carry gives through the animation's recover pose. So it moves with that bone exa
 facing never changes. While it is there the carrier's back holds still as one piece (`BodyLifePose::braced`,
 [body-life.md](body-life.md)): it had rounded, twisted and heaved under the other. Its place: shoulders 27 cm above the carrier's, back to back, then **measured**: both pawns'
 drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
-and across it (2 by 3 cm), and the carried body is moved (tipped up to 18 degrees, slid up to 4 cm up the spine, its own
-back curled up to 15 degrees either way) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
-deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper) and the mean gap down the middle
+and across it (2 by 3 cm), and the carried body is moved as one piece (tipped up to 20 degrees a fit, slid up to 4 cm
+up the spine in all) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
+deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper, but no spot more than 3 cm) and the mean gap down the middle
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
-its straps). Three fits while it settles (0.3 s apart), then it **holds still**: later measures only measure (a refit
+its straps). Fits follow each other while it settles (0.3 s apart, 3 to 8 of them) until another would hardly
+better it, then it **holds still**: later measures only measure (a refit
 every few seconds had turned it 3 to 5 degrees each time); a pack put on or off settles it again. The pose: arms back
 over the carrier's shoulders, elbows on the shoulder tops, then the forearms hang down the carrier's front by gravity
 (sneed 2026-12-14: the carrier's arms bent up holding the wrists at the chest looked like chicken wings). **The carrier's
@@ -68,10 +69,12 @@ behind, off the carrier's face). Only legs and head sway: gravity as they feel i
 the carrier's speeding up (at most 12 degrees off). Slung weapons on either back are put out of sight while a body is
 carried. The carrier leans 20 degrees into the weight.
 **The rules are plain C++** (`ColonySim/CarryPose.h`: `fitBacks`, `armAside`; tests in `CarryPoseTests.cpp`), the same
-for every size, build and race; Unreal only reads the drawn backs and legs and lays the answer on. The curl is there
-because a limp back is not a board: a broad man's shoulder blades held the small of his stiff back 4 to 5 cm off, while
-a slim woman's lay flush. It is shared 35% waist, 35% loins (below the glued chest), 30% above it; a later fit changes
-curl or slide only for something clearly better.
+for every size, build and race; Unreal only reads the drawn backs and legs and lays the answer on. The carried
+back is not curled to the one under it: tried on 2026-12-26, it closed 0.2 cm more on average over 36 pairs of bodies, but
+what was drawn after it differed from what was worked out by 1 to 3 cm, and the three fits allowed then froze some pairs
+half way (4.5 to 6.4 cm apart while running). A body moved as one piece is drawn as worked out.
+In the log, "BodyCarry fit" is each measure ("moves", "lies well", "held"), and "BodyCarry backs" the two shapes in mm
+(`backsText`), once when it lies still and at most twice more where it is drawn 2 cm worse than it could lie.
 Smoke test `carry` checks it: glued every frame, chest drift on the bone under 0.5 cm and 0.5 degrees once settled,
 backs pressed on average under 2 cm (4 cm at the deepest) with a mean gap under 4.5 cm averaged over the phase (2 to 4.5 cm
 measured down the middle, spine groove and small of the back included, as the random bodies differ) (8 cm on a

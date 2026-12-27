@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 using namespace colony;
@@ -50,10 +51,21 @@ BackFitInput carryPair(const CarryBack& mine, const CarryBack& theirs, float off
     in.carrier = carryMine(mine);
     in.carried = carryTheirs(theirs, off);
     in.chest = {-8.0f, 0.0f, 24.0f + off};
-    in.waist = {-42.0f * theirs.size, 0.0f, 21.0f + off};
-    in.loins = {-34.0f * theirs.size, 0.0f, 21.0f + off};
-    in.shoulders = {-8.0f, 0.0f, 24.0f + off};
     return in;
+}
+
+// The move a fit asks for, made: tipped at the chest, then up and out (degrees, cm).
+void carryMove(BackFitInput& in, float tilt, float slide, float push) {
+    const float c = std::cos(tilt * 0.01745329252f);
+    const float s = std::sin(tilt * 0.01745329252f);
+    for (BackPoint& p : in.carried) {
+        const float up = p.up - in.chest.up;
+        const float back = p.back - in.chest.back;
+        p.up = in.chest.up + up * c + back * s + slide;
+        p.back = in.chest.back + back * c - up * s + push;
+    }
+    in.chest.up += slide;
+    in.chest.back += push;
 }
 
 const CarryBack kCarrySlim{0.8f, 1.5f, 14.0f, 0.95f};
@@ -86,7 +98,6 @@ TEST_CASE("CarryPose: any back lies flush on any other, however far off or deep 
                 CHECK(fit.ok);
                 CHECK(fit.gap < 3.5f);
                 CHECK(std::fabs(fit.tilt) <= kTiltMost + 2.01f);
-                CHECK(std::fabs(fit.curl) <= kCurlMost + 0.01f);
                 CHECK(fit.slide >= -0.01f);
                 CHECK(fit.slide <= kSlideMost + 0.01f);
             }
@@ -104,25 +115,68 @@ TEST_CASE("CarryPose: the push takes up exactly what the start was off") {
     CHECK(out.push == doctest::Approx(in.push - 5.0f).epsilon(0.1));
 }
 
-TEST_CASE("CarryPose: a back that already lies well keeps its curl and slide") {
+TEST_CASE("CarryPose: a back that already lies well keeps its place") {
     BackFitInput pair = carryPair(kCarrySlim, kCarrySlim, 0.0f);
     const BackFit fit = fitBacks(pair);
     CHECK(fit.ok);
-    CHECK(fit.curl == 0.0f);
     CHECK(fit.slide == 0.0f);
 }
 
-TEST_CASE("CarryPose: the curl never runs past its range over many fits") {
-    BackFitInput pair = carryPair(kCarryBroad, kCarryBroad, 2.0f);
-    for (const float already : {-kCurlMost, 0.0f, kCurlMost}) {
-        pair.curl = already;
-        pair.slide = kSlideMost;
-        const BackFit fit = fitBacks(pair);
-        CHECK(fit.ok);
-        CHECK(std::fabs(already + fit.curl) <= kCurlMost + 0.01f);
-        CHECK(kSlideMost + fit.slide >= -0.01f);
-        CHECK(kSlideMost + fit.slide <= kSlideMost + 0.01f);
+TEST_CASE("CarryPose: fit after fit it comes to lie well and stays, and slides no further than it may") {
+    const CarryBack backs[] = {kCarrySlim, kCarryBroad, kCarryHuge, kCarrySmall, CarryBack{}};
+    for (const CarryBack& mine : backs) {
+        for (const CarryBack& theirs : backs) {
+            for (const float tipped : {-35.0f, 0.0f, 35.0f}) {
+                CAPTURE(mine.half);
+                CAPTURE(theirs.half);
+                CAPTURE(tipped);
+                BackFitInput pair = carryPair(mine, theirs, 6.0f);
+                carryMove(pair, tipped, 0.0f, 0.0f);
+                BackFit fit;
+                int fits = 0;
+                for (; fits < 8; ++fits) {
+                    fit = fitBacks(pair);
+                    CHECK(fit.ok);
+                    if (!fit.ok || fit.lies) break;
+                    carryMove(pair, fit.tilt, fit.slide, fit.push);
+                    pair.slide += fit.slide;
+                    // What was worked out is what then is there.
+                    CHECK(fitBacks(pair).gapNow == doctest::Approx(fit.gap).epsilon(0.05));
+                }
+                CHECK(fit.lies);
+                CHECK(fit.gapNow < 3.9f);
+                CHECK(fit.pressNow < 2.1f);
+                CHECK(fit.deepestNow < 3.5f);
+                CHECK(pair.slide >= -0.01f);
+                CHECK(pair.slide <= kSlideMost + 0.01f);
+            }
+        }
     }
+}
+
+TEST_CASE("CarryPose: one spot that stands out never goes deep, on a back or a pack") {
+    BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 0.0f);
+    for (float up = -22.0f; up <= -19.0f; up += 0.5f) {
+        for (float right = -2.0f; right <= 2.0f; right += 0.5f) pair.carrier.push_back({up, right, 17.0f});
+    }
+    const BackFit fit = fitBacks(pair);
+    CHECK(fit.ok);
+    CHECK(fit.deepestNow > 3.5f);
+    carryMove(pair, fit.tilt, fit.slide, fit.push);
+    CHECK(fitBacks(pair).deepestNow < 3.1f);
+}
+
+TEST_CASE("CarryPose: both backs as short lines for the log") {
+    BackFitInput pair;
+    pair.carrier = {{1.0f, 0.0f, 12.34f}, {1.0f, -16.0f, 5.0f}};
+    pair.carried = {{1.5f, 0.0f, 14.0f}, {-10.0f, 4.0f, -2.0f}};
+    const std::vector<std::string> lines = backsText(pair);
+    CHECK(lines.size() == 2);
+    if (lines.size() == 2) {
+        CHECK(lines[0] == "2: 50 . . . 123 . . . . | . . . . 140 . . . .");
+        CHECK(lines[1] == "-10: . . . . . . . . . | . . . . . -20 . . .");
+    }
+    CHECK(backsText(BackFitInput{}).empty());
 }
 
 TEST_CASE("CarryPose: on a pack the body rests on the pack's face, pressing it less") {

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <string>
 
 namespace colony::carrypose {
 
@@ -28,18 +29,19 @@ constexpr float kCarryNone = 1.0e8f;
 constexpr float kCarryPress = 1.6f;
 constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.4 cm into it (PC runs 15, 16)
 constexpr float kCarryDeepShare = 0.05f;
+// And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
+constexpr float kCarryDeepest = 3.0f;
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
 constexpr float kCarryPackProud = 3.0f;  // a pack counts where it stands this far off the back (not its straps)
 constexpr size_t kCarryFewestCells = 12;
 constexpr int kCarryFewestGapCells = 6;
-// What a degree of tilt, a degree of curl and a cm of slide must win in gap (cm) to be worth it.
+// What a degree of tilt and a cm of slide must win in gap (cm) to be worth it.
 constexpr float kCarryTiltCost = 0.03f;
-constexpr float kCarryCurlCost = 0.02f;
 constexpr float kCarrySlideCost = 0.05f;
 constexpr float kCarryStayWorth = 0.25f;
-constexpr size_t kCarryLookTwice = 6;
+// It lies well once a fit would move it out or in, or close its gap, by no more than this (cm).
+constexpr float kCarryGoodEnough = 0.4f;
 constexpr int kArmAsideSteps = 15;
-constexpr float kCarryBlend = 6.0f;  // a joint's bend spreads this far either way along the back (cm)
 
 int carryCell(float up, float right) {
     const int row = static_cast<int>(std::floor((up - kCarryLowUp) / 2.0f));
@@ -59,30 +61,6 @@ struct CarryTurn {
         back = about.back + b * c - u * s;
     }
 };
-
-// The back curled `degrees` further forward, its chest held where it is.
-void carryCurl(std::vector<BackPoint>& points, const BackFitInput& in, float degrees) {
-    if (degrees == 0.0f) return;
-    const CarryTurn top(-degrees * kCurlShoulders);
-    const CarryTurn loins(degrees * kCurlLoins);
-    const CarryTurn waist(degrees * kCurlWaist);
-    BackPoint waistAt = in.waist;
-    loins.apply(waistAt.up, waistAt.back, in.loins);
-    const auto ease = [](BackPoint& p, const CarryTurn& turn, const BackPoint& about, float share) {
-        if (share <= 0.0f) return;
-        float up = p.up;
-        float back = p.back;
-        turn.apply(up, back, about);
-        p.up += (up - p.up) * share;
-        p.back += (back - p.back) * share;
-    };
-    for (BackPoint& p : points) {
-        const float rest = p.up;
-        ease(p, top, in.shoulders, std::clamp((rest - in.shoulders.up + kCarryBlend) / (2.0f * kCarryBlend), 0.0f, 1.0f));
-        ease(p, loins, in.loins, std::clamp((in.loins.up - rest + kCarryBlend) / (2.0f * kCarryBlend), 0.0f, 1.0f));
-        ease(p, waist, waistAt, std::clamp((in.waist.up - rest + kCarryBlend) / (2.0f * kCarryBlend), 0.0f, 1.0f));
-    }
-}
 
 struct CarryLie {
     bool ok = false;
@@ -132,7 +110,7 @@ public:
         std::nth_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip), depths_.end(), std::greater<float>());
         out.press = depths_[skip];
         out.deepest = *std::max_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip) + 1);
-        out.push = out.press - (onPack_ ? kCarryPressPack : kCarryPress);
+        out.push = std::max(out.press - (onPack_ ? kCarryPressPack : kCarryPress), out.deepest - kCarryDeepest);
         out.cells = static_cast<int>(depths_.size());
         // Over the pack; down the middle of the back without one, or if the pack and the back hardly meet.
         float sum = 0.0f;
@@ -204,62 +182,84 @@ BackFit fitBacks(const BackFitInput& in) {
     struct Try {
         float score = std::numeric_limits<float>::max();
         float tilt = 0.0f;
-        float curl = 0.0f;
         float slide = 0.0f;
     };
-    const auto cost = [&](const CarryLie& lie, float tilt, float curl, float slide) {
-        return lie.gap + kCarryTiltCost * std::fabs(tilt) + kCarryCurlCost * std::fabs(in.curl + curl) + kCarrySlideCost * std::fabs(in.slide + slide);
+    // (Staying where it is along the spine is only given up for something clearly better.)
+    const auto cost = [&](const CarryLie& lie, float tilt, float slide) {
+        return lie.gap + kCarryTiltCost * std::fabs(tilt) + kCarrySlideCost * std::fabs(in.slide + slide) - (std::fabs(slide) < 0.01f ? kCarryStayWorth : 0.0f);
     };
-    // First roughly: every curl and slide, each with its best tilt.
+    // First roughly: every slide with its best tilt.
     const std::vector<BackPoint> thin = carryThin(in.carried);
-    std::vector<BackPoint> curled;
     std::vector<Try> tries;
-    for (int c = -3; c <= 3; ++c) {
-        const float curl = static_cast<float>(c) * (kCurlMost / 3.0f) - in.curl;
-        curled = thin;
-        carryCurl(curled, in, curl);
-        for (int k = 0; k <= 2; ++k) {
-            Try best;
-            best.curl = curl;
-            best.slide = static_cast<float>(k) * (kSlideMost * 0.5f) - in.slide;
-            for (float tilt = -kTiltMost; tilt <= kTiltMost + 0.01f; tilt += 3.0f) {
-                const CarryLie lie = measure.lie(curled, in.chest, tilt, best.slide);
-                if (!lie.ok) continue;
-                const float score = cost(lie, tilt, curl, best.slide);
-                if (score < best.score) {
-                    best.score = score;
-                    best.tilt = tilt;
-                }
+    for (int k = 0; k <= 2; ++k) {
+        Try best;
+        best.slide = static_cast<float>(k) * (kSlideMost * 0.5f) - in.slide;
+        for (float tilt = -kTiltMost; tilt <= kTiltMost + 0.01f; tilt += 3.0f) {
+            const CarryLie lie = measure.lie(thin, in.chest, tilt, best.slide);
+            if (!lie.ok) continue;
+            const float score = cost(lie, tilt, best.slide);
+            if (score < best.score) {
+                best.score = score;
+                best.tilt = tilt;
             }
-            if (best.score < std::numeric_limits<float>::max()) tries.push_back(best);
         }
+        if (best.score < std::numeric_limits<float>::max()) tries.push_back(best);
     }
-    std::sort(tries.begin(), tries.end(), [](const Try& l, const Try& r) { return l.score < r.score; });
-    if (tries.size() > kCarryLookTwice) tries.resize(kCarryLookTwice);
-    // Then exactly, with every point: the likeliest, and staying curled as it is, which only something clearly better beats
-    // (or it would shift about from fit to fit).
-    Try stay;
-    tries.push_back(stay);
+    // Then exactly, with every point.
     float best = std::numeric_limits<float>::max();
     for (const Try& t : tries) {
-        const bool stays = std::fabs(t.curl) < 0.01f && std::fabs(t.slide) < 0.01f;
-        curled = in.carried;
-        carryCurl(curled, in, t.curl);
         for (int step = -2; step <= 2; ++step) {
             const float tilt = t.tilt + static_cast<float>(step);
-            const CarryLie lie = measure.lie(curled, in.chest, tilt, t.slide);
+            const CarryLie lie = measure.lie(in.carried, in.chest, tilt, t.slide);
             if (!lie.ok) continue;
-            const float score = cost(lie, tilt, t.curl, t.slide) - (stays ? kCarryStayWorth : 0.0f);
+            const float score = cost(lie, tilt, t.slide);
             if (score >= best) continue;
             best = score;
             out.ok = true;
             out.tilt = tilt;
-            out.curl = t.curl;
             out.slide = t.slide;
             out.push = lie.push;
             out.gap = lie.gap;
             out.cells = lie.cells;
         }
+    }
+    out.lies = out.ok && std::fabs(now.push) <= kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
+    return out;
+}
+
+std::vector<std::string> backsText(const BackFitInput& in) {
+    constexpr int cols = 9;
+    constexpr float high = 4.0f;  // cm
+    constexpr float wide = 4.0f;
+    constexpr int rows = 30;
+    constexpr float low = -80.0f;
+    std::vector<float> mine(static_cast<size_t>(rows * cols), -kCarryNone);
+    std::vector<float> theirs(static_cast<size_t>(rows * cols), kCarryNone);
+    const auto cellOf = [&](const BackPoint& p) {
+        const int row = static_cast<int>(std::floor((p.up - low) / high));
+        const int col = static_cast<int>(std::floor(p.right / wide + static_cast<float>(cols) * 0.5f));
+        return row < 0 || row >= rows || col < 0 || col >= cols ? -1 : row * cols + col;
+    };
+    for (const BackPoint& p : in.carrier) {
+        if (const int cell = cellOf(p); cell >= 0) mine[static_cast<size_t>(cell)] = std::max(mine[static_cast<size_t>(cell)], p.back);
+    }
+    for (const BackPoint& p : in.carried) {
+        if (const int cell = cellOf(p); cell >= 0) theirs[static_cast<size_t>(cell)] = std::min(theirs[static_cast<size_t>(cell)], p.back);
+    }
+    std::vector<std::string> out;
+    for (int row = rows - 1; row >= 0; --row) {
+        std::string line = std::to_string(static_cast<int>(low + (static_cast<float>(row) + 0.5f) * high)) + ":";
+        bool any = false;
+        for (const std::vector<float>* side : {&mine, &theirs}) {
+            if (side == &theirs) line += " |";
+            for (int col = 0; col < cols; ++col) {
+                const float at = (*side)[static_cast<size_t>(row * cols + col)];
+                const bool seen = std::fabs(at) < kCarryNone;
+                any = any || seen;
+                line += seen ? " " + std::to_string(static_cast<int>(std::lround(at * 10.0f))) : std::string(" .");
+            }
+        }
+        if (any) out.push_back(line);
     }
     return out;
 }
