@@ -29,6 +29,8 @@ constexpr float kMindChest = 1.25f;     // metres: where a person's reach is mea
 constexpr float kMindEyes = 1.6f;
 constexpr float kMindRate = 7.0f;       // how briskly it follows the aim (radians a second of a spring)...
 constexpr float kMindDamp = 0.8f;       // ...that just doesn't swing past
+constexpr float kMindLed = 7.0f;        // dragged: how briskly it takes up the hand's speed
+constexpr float kMindClose = 1.1f;      // ...and how near its rim may come to whoever holds it, metres
 constexpr float kMindCeiling = 2.9f;
 constexpr int kMindPathSteps = 400;
 constexpr float kMindLower = 1.5f;      // metres a second it is set down at
@@ -67,6 +69,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         num("farthest", a.farthest);
         num("force", a.force);
         num("carrySpeed", a.carrySpeed);
+        num("dragKgSpeed", a.dragKgSpeed);
+        num("dragTop", a.dragTop);
         num("breakBlow", a.breakBlow);
         a.strainLight = std::max(1, static_cast<int>(def.number("strainLight", a.strainLight)));
         a.strainHeavy = std::max(1, static_cast<int>(def.number("strainHeavy", a.strainHeavy)));
@@ -203,6 +207,8 @@ float AbilitySystem::throwSpeedOf(const AbilityDef& a, float kg) const {
     // The same push for everything: 1/2 m v^2 is the same, so light flies fast and heavy is heaved.
     return std::min(a.topSpeed, a.throwSpeed * std::sqrt(a.lightKg / std::max(0.05f, kg)));
 }
+
+float AbilitySystem::dragSpeedOf(const AbilityDef& a, float kg) const { return std::min(a.dragTop, a.dragKgSpeed / std::max(1.0f, kg)); }
 
 float AbilitySystem::hitPoints(Entity pawn) const {
     const size_t parts = health_.bodyParts(things_.registry().get<Thing>(pawn).def).size();
@@ -372,7 +378,7 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         float dy = wy - at.y;
         float dz = wz - cz;
         const float d = mindLen(dx, dy, dz);
-        if (a != nullptr && d > 1.0e-3f) {
+        if (a != nullptr && d > 1.0e-3f && !g.drag && !g.placed) {
             const float to = std::clamp(d, a->nearest, a->farthest);
             g.wantX = at.x + dx / d * to;
             g.wantY = at.y + dy / d * to;
@@ -383,6 +389,25 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         g.aimZ = az;
         g.open = open;
         g.lock = lock != g.what && lock != caster ? lock : kNoEntity;
+    }
+}
+
+void AbilitySystem::drag(Entity caster, bool on, float dx, float dy, float dz) {
+    for (MindGrip& g : grips_) {
+        if (g.caster != caster || g.phase == GripPhase::Lower || g.phase == GripPhase::Wind || !std::isfinite(dx + dy + dz)) {
+            continue;
+        }
+        const float over = std::max(1.0f, mindLen(dx, dy, dz));
+        if (g.drag != on) {
+            tell(g, on ? "drag" : "place", 0.0f);
+        }
+        if (!on && g.drag) {
+            g.placed = true;
+        }
+        g.drag = on;
+        g.dragX = on ? dx / over : 0.0f;
+        g.dragY = on ? dy / over : 0.0f;
+        g.dragZ = on ? dz / over : 0.0f;
     }
 }
 
@@ -415,6 +440,7 @@ void AbilitySystem::setDown(Entity caster) {
             return;
         }
         g.phase = GripPhase::Lower;
+        g.drag = false;
         g.step = 0;
         g.wantX = g.x;
         g.wantY = g.y;
@@ -505,9 +531,13 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
     if (const FlungBody* b = flung_.find(g.what)) {
         half = std::max(b->hz, 0.5f * std::max(b->hx, b->hy));
     }
+    const float most = std::clamp(a.force / std::max(1.0f, g.kg), 12.0f, 70.0f);
+    const bool dragged = g.drag && g.phase == GripPhase::Hold;
+    const bool led = dragged && mindLen(g.dragX, g.dragY, g.dragZ) > 0.01f;
+    const float top = dragSpeedOf(a, g.kg);
     // It breathes: a slow small sway, so nothing hangs there like a picture.
     const float t = static_cast<float>(time_.steps % 100000) * kMindDt + 0.7f * static_cast<float>(entt::to_integral(g.what) % 9u);
-    if (g.phase == GripPhase::Hold) {
+    if (g.phase == GripPhase::Hold && !led) {
         wz += 0.05f * std::sin(1.9f * t);
         wx += 0.03f * std::sin(1.3f * t);
         wy += 0.03f * std::cos(1.1f * t);
@@ -521,10 +551,42 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
         wz = g.z - p.vz / std::max(0.1f, p.speed) * back;
     }
     wz = std::max(wz, map_.heightAt(wx, wy, level) + half + (g.phase == GripPhase::Lower ? 0.0f : 0.15f));
-    const float most = std::clamp(a.force / std::max(1.0f, g.kg), 12.0f, 70.0f);
     float ax = kMindRate * kMindRate * (wx - g.x) - 2.0f * kMindDamp * kMindRate * g.vx;
     float ay = kMindRate * kMindRate * (wy - g.y) - 2.0f * kMindDamp * kMindRate * g.vy;
     float az = kMindRate * kMindRate * (wz - g.z) - 2.0f * kMindDamp * kMindRate * g.vz;
+    if (led) {
+        // Led by the hand: that way at that speed, but not out of reach, nor into whoever holds it, nor through the floor.
+        float gx = g.dragX * top;
+        float gy = g.dragY * top;
+        float gz = g.dragZ * top;
+        // All three go by where it would come to rest, so that a fast one slows down in time.
+        const float ox = g.x + g.vx / kMindLed - c.x;
+        const float oy = g.y + g.vy / kMindLed - c.y;
+        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - kMindChest;
+        const float off = std::max(0.01f, mindLen(ox, oy, oz));
+        const float out = (gx * ox + gy * oy + gz * oz) / off;
+        const float near = kMindClose + half;
+        float turned = out;
+        if (off > a.farthest) {
+            turned = std::min(out, kMindLed * (a.farthest - off));
+        } else if (off < near) {
+            turned = std::max(out, kMindLed * (near - off));
+        }
+        gx += (turned - out) * ox / off;
+        gy += (turned - out) * oy / off;
+        gz += (turned - out) * oz / off;
+        const float over = g.z + g.vz / kMindLed - map_.heightAt(g.x, g.y, level) - half - 0.15f;
+        if (over < 0.0f) {
+            gz = std::max(gz, -4.0f * over);
+        }
+        ax = kMindLed * (gx - g.vx);
+        ay = kMindLed * (gy - g.vy);
+        az = kMindLed * (gz - g.vz);
+        // Where it comes to rest when the hand stops.
+        g.wantX = g.x + g.vx / kMindLed;
+        g.wantY = g.y + g.vy / kMindLed;
+        g.wantZ = g.z + g.vz / kMindLed;
+    }
     const float pull = mindLen(ax, ay, az);
     if (pull > most) {
         ax *= most / pull;
@@ -534,7 +596,8 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
     g.vx += ax * kMindDt;
     g.vy += ay * kMindDt;
     g.vz += az * kMindDt;
-    const float cap = a.carrySpeed * std::clamp(std::sqrt(a.lightKg / std::max(1.0f, g.kg)), 0.45f, 1.0f);
+    const float carried = a.carrySpeed * std::clamp(std::sqrt(a.lightKg / std::max(1.0f, g.kg)), 0.45f, 1.0f);
+    const float cap = dragged ? std::min(carried, std::max(top, 1.0f)) : carried;
     const float speed = mindLen(g.vx, g.vy, g.vz);
     if (speed > cap) {
         g.vx *= cap / speed;
@@ -995,7 +1058,9 @@ void AbilitySystem::hashState(StateHasher& h) const {
         h.add(g.step);
         h.add(g.holdLeft);
         h.add(g.open);
-        for (const float v : {g.kg, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.wantX, g.wantY, g.wantZ, g.aimX, g.aimY, g.aimZ, g.health}) {
+        h.add(g.drag);
+        h.add(g.placed);
+        for (const float v : {g.kg, g.x, g.y, g.z, g.vx, g.vy, g.vz, g.wantX, g.wantY, g.wantZ, g.aimX, g.aimY, g.aimZ, g.health, g.dragX, g.dragY, g.dragZ}) {
             h.add(v);
         }
     }

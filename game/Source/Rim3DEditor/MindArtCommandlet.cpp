@@ -8,11 +8,15 @@
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
-#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionSceneTexture.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
@@ -24,6 +28,7 @@
 #include "UObject/UnrealType.h"
 
 #include "MindArtData.h"
+#include "SpellGuideShader.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMindArt, Log, All);
 
@@ -227,31 +232,63 @@ namespace
 		return MindArtFinish(Material);
 	}
 
-	bool MindArtDot()
+	// Drawn over everything and then left out where something stands in front, measured here: the seal lies on ground that is never
+	// quite where the sim has it, so it may be a little under it (Slack) and still show; the stream fades softly into what it meets.
+	const TCHAR* const MindArtGuideCode = TEXT(
+		"Guide.Px = Guide.Grain(Part, Place);\n"
+		"float under = Depth - Behind;\n"
+		"float seen = 1.0 - smoothstep(Part > 0.5 && Part < 1.5 ? Slack * 0.6 : -Slack, Slack, under);\n"
+		"if (seen <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		// Never a sheet of light over the whole screen when the eye is in the middle of it.
+		"seen *= smoothstep(20.0, 90.0, Depth);\n"
+		"return Guide.Draw(Part, Look, Place, Share.x, Clock, Charge, Reach, Fade * seen);\n");
+
+	bool MindArtGuide()
 	{
-		UMaterial* Material = MindArtNew(TEXT("M_MindDot"));
+		UMaterial* Material = MindArtNew(TEXT("M_SpellGuide"));
 		if (!Material)
 		{
 			return false;
 		}
 		Material->MaterialDomain = MD_Surface;
-		Material->BlendMode = BLEND_Translucent;
+		Material->BlendMode = BLEND_AlphaComposite;
 		Material->SetShadingModel(MSM_Unlit);
-		bool bNeedsRecompile = false;
-		Material->SetMaterialUsage(bNeedsRecompile, MATUSAGE_InstancedStaticMeshes);
-		const auto Data = [Material](int32 Index, float Default, int32 Y)
+		Material->TwoSided = true;
+		Material->bDisableDepthTest = true;
+		const FString Code = FString(TEXT("struct FSpellGuide\n{\n")) + SpellGuideFunctions + TEXT("};\nFSpellGuide Guide;\n") + MindArtGuideCode;
+		UMaterialExpressionCustom* Custom = MindArtCustom(Material, TEXT("SpellGuide"), CMOT_Float4, *Code);
+		auto* Place = MindArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -400);
+		auto* Share = MindArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -320);
+		Share->CoordinateIndex = 1;
+		MindArtInput(Custom, TEXT("Place"), Place);
+		MindArtInput(Custom, TEXT("Share"), Share);
+		MindArtInput(Custom, TEXT("Depth"), MindArtNode<UMaterialExpressionPixelDepth>(Material, -900, -240));
+		MindArtInput(Custom, TEXT("Behind"), MindArtNode<UMaterialExpressionSceneDepth>(Material, -900, -160));
+		MindArtInput(Custom, TEXT("Part"), MindArtScalar(Material, TEXT("Part"), 0.0f, -80));
+		MindArtInput(Custom, TEXT("Look"), MindArtScalar(Material, TEXT("Look"), 0.0f, 0));
+		MindArtInput(Custom, TEXT("Clock"), MindArtScalar(Material, TEXT("Clock"), 0.0f, 80));
+		MindArtInput(Custom, TEXT("Charge"), MindArtScalar(Material, TEXT("Charge"), 1.0f, 160));
+		MindArtInput(Custom, TEXT("Reach"), MindArtScalar(Material, TEXT("Reach"), 1.0f, 240));
+		MindArtInput(Custom, TEXT("Fade"), MindArtScalar(Material, TEXT("Fade"), 0.0f, 320));
+		MindArtInput(Custom, TEXT("Slack"), MindArtScalar(Material, TEXT("Slack"), 5.0f, 400));
+		const auto Mask = [Material, Custom](bool bColor, int32 Y)
 		{
-			auto* Node = MindArtNode<UMaterialExpressionPerInstanceCustomData>(Material, -900, Y);
-			Node->DataIndex = static_cast<uint32>(Index);
-			Node->ConstDefaultValue = Default;
+			auto* Node = MindArtNode<UMaterialExpressionComponentMask>(Material, -200, Y);
+			Node->Input.Connect(0, Custom);
+			Node->R = Node->G = Node->B = bColor ? 1 : 0;
+			Node->A = bColor ? 0 : 1;
 			return Node;
 		};
-		UMaterialExpressionCustom* Glow = MindArtCustom(Material, TEXT("MindDot"), CMOT_Float3, TEXT("return float3(R, G, B);\n"));
-		MindArtInput(Glow, TEXT("R"), Data(0, 0.8f, 0));
-		MindArtInput(Glow, TEXT("G"), Data(1, 0.86f, 100));
-		MindArtInput(Glow, TEXT("B"), Data(2, 1.0f, 200));
-		UMaterialEditingLibrary::ConnectMaterialProperty(Glow, TEXT(""), MP_EmissiveColor);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Data(3, 1.0f, 300), TEXT(""), MP_Opacity);
+		// Through the inverse of the camera's exposure, or it can't be seen at noon (as BlastArtUnexposedEmissive).
+		auto* Unexposed = MindArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, 0, 0);
+		UMaterialExpression* Glow = Mask(true, 0);
+		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(Glow, TEXT(""), Unexposed, TEXT("LightValue")) &&
+			!UMaterialEditingLibrary::ConnectMaterialExpressions(Glow, TEXT(""), Unexposed, TEXT("LightValueInput")))
+		{
+			Unexposed->LightValueInput.Connect(0, Glow);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Unexposed, TEXT(""), MP_EmissiveColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Mask(false, 200), TEXT(""), MP_Opacity);
 		return MindArtFinish(Material);
 	}
 }
@@ -270,7 +307,7 @@ int32 UMindArtCommandlet::Main(const FString& Params)
 	int32 Failures = 0;
 	Failures += MindArtOutline() ? 0 : 1;
 	Failures += MindArtField() ? 0 : 1;
-	Failures += MindArtDot() ? 0 : 1;
+	Failures += MindArtGuide() ? 0 : 1;
 	UE_LOG(LogMindArt, Display, TEXT("Mind art done, %d failures"), Failures);
 	return Failures == 0 ? 0 : 1;
 }

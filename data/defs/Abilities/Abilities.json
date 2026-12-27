@@ -3,10 +3,10 @@
     "defName": "Telekinesis",
     "label": "telekinesis",
     "description": "Lift a loose thing or a person with your mind, hold them in the air, then hurl them any way you like or set them down. Being hit hard, stunned or knocked over breaks your hold.",
-    "source": "sneed 2026-12-24: 20 psy, up to 300 kg, within 20 m, held 5 s and 3 s for the heaviest, 15 s before the next, broken by any stun or knockdown.",
+    "source": "sneed 2026-12-24: 20 psy, up to 300 kg, within 20 m, held 5 s and 3 s for the heaviest, 15 s before the next, broken by any stun or knockdown; dragged at 1.33 m/s for 300 kg, 100 kg at 4 m/s.",
     "slot": 0, "icon": "item_sleepershard",
     "psy": 20, "cooldown": 15, "range": 20, "maxKg": 300, "lightKg": 75, "holdLight": 5, "holdHeavy": 3,
-    "throwSpeed": 25, "topSpeed": 39, "nearest": 2.0, "farthest": 20, "force": 4500, "carrySpeed": 11,
+    "throwSpeed": 25, "topSpeed": 39, "nearest": 2.0, "farthest": 20, "force": 4500, "carrySpeed": 11, "dragKgSpeed": 400, "dragTop": 8,
     "strainLight": 8, "strainHeavy": 20, "windUp": 4, "breakBlow": 12,
     "ours": ["everything"]
   }

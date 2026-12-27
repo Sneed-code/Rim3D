@@ -88,6 +88,16 @@ struct MindScene {
         c.open = open;
         sim->submit(c);
     }
+    void drag(bool on, float dx = 0.0f, float dy = 0.0f, float dz = 0.0f) {
+        AbilityCommand c;
+        c.action = AbilityAction::Drag;
+        c.pawn = caster;
+        c.open = on;
+        c.x = dx;
+        c.y = dy;
+        c.z = dz;
+        sim->submit(c);
+    }
     const MindGrip* grip() const { return sim->abilities().gripOf(caster); }
     int steps(int n) {
         for (int i = 0; i < n; ++i) {
@@ -492,8 +502,83 @@ TEST_CASE("The developer's ticks give any ability, talent or power and take back
     CHECK(s.sim->abilities().noWait);
 }
 
+TEST_CASE("Dragged through the air: any way, as fast as its weight allows, and then it stays there") {
+    MindScene s = mindTestScene();
+    const AbilityDef a = *s.sim->abilities().find("Telekinesis");
+    CHECK(s.sim->abilities().dragSpeedOf(a, 300.0f) == doctest::Approx(1.333f).epsilon(0.01));
+    CHECK(s.sim->abilities().dragSpeedOf(a, 100.0f) == doctest::Approx(4.0f));
+    CHECK(s.sim->abilities().dragSpeedOf(a, 1.0f) == doctest::Approx(a.dragTop));
+    for (const char* def : {"ChunkGranite", "Human"}) {
+        CAPTURE(def);
+        s = mindTestScene();
+        s.sim->submit(AbilityCommand{AbilityAction::Options, kNoEntity, "", kNoEntity, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false});
+        const Entity what = s.spawn(def, 46.0f, 40.0f);
+        s.sim->step();
+        MIND_REQUIRE(s.lift(what, 46.0f, 40.0f, 2.5f));
+        const float top = s.sim->abilities().dragSpeedOf(a, s.grip()->kg);
+        const struct {
+            float x, y, z;
+        } ways[] = {{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, -1.0f, 0.0f}};
+        for (const auto& way : ways) {
+            s.drag(true, way.x, way.y, way.z);
+            s.steps(18);
+            MIND_REQUIRE(s.grip() != nullptr);
+            const MindGrip before = *s.grip();
+            CHECK(before.vx * way.x + before.vy * way.y + before.vz * way.z == doctest::Approx(top).epsilon(0.08));
+            s.steps(6);
+            MIND_REQUIRE(s.grip() != nullptr);
+            const float went = (s.grip()->x - before.x) * way.x + (s.grip()->y - before.y) * way.y + (s.grip()->z - before.z) * way.z;
+            CHECK(went == doctest::Approx(top * 0.2f).epsilon(0.1));
+        }
+        // Let go of the drag: it comes to rest there, whatever the aim does, and can still be thrown.
+        s.drag(false);
+        s.steps(12);
+        MIND_REQUIRE(s.grip() != nullptr);
+        const MindGrip rests = *s.grip();
+        CHECK(rests.placed);
+        s.aimAt(AbilityAction::Aim, 40.0f, 46.0f, 3.0f, 60.0f, 40.0f, s.ground(60.0f, 40.0f));
+        s.steps(12);
+        MIND_REQUIRE(s.grip() != nullptr);
+        CHECK(std::hypot(s.grip()->x - rests.x, s.grip()->y - rests.y) < 0.35f);
+        CHECK(std::abs(s.grip()->z - rests.z) < 0.35f);
+        CHECK(s.grip()->aimX == doctest::Approx(60.0f));
+        s.aimAt(AbilityAction::Throw, 40.0f, 46.0f, 3.0f, 60.0f, 40.0f, s.ground(60.0f, 40.0f));
+        s.steps(60);
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        MIND_REQUIRE(s.sim->abilities().middleOf(what, x, y, z));
+        CHECK(x > rests.x + 5.0f);
+    }
+}
+
+TEST_CASE("Dragged no farther than the mind reaches, not into the ground and not into its holder") {
+    const struct {
+        float x, z;
+    } ways[] = {{1.0f, 0.0f}, {0.0f, -1.0f}, {-1.0f, 0.0f}};
+    for (const auto& way : ways) {
+        CAPTURE(way.x);
+        CAPTURE(way.z);
+        MindScene s = mindTestScene();
+        const Entity what = s.spawn("ChunkGranite", way.x > 0.0f ? 58.0f : 43.0f, 40.0f);
+        s.sim->step();
+        MIND_REQUIRE(s.lift(what, way.x > 0.0f ? 58.0f : 43.0f, 40.0f, 1.3f));
+        s.drag(true, way.x, 0.0f, way.z);
+        for (int i = 0; i < 80 && s.grip() != nullptr; ++i) {
+            s.sim->step();
+            if (s.grip() == nullptr) {
+                break;
+            }
+            const float off = s.grip()->x - 40.0f;
+            CHECK(off < 20.6f);
+            // It may slide past over their head, never through them.
+            CHECK(std::hypot(off, s.grip()->y - 40.0f, s.grip()->z - s.ground(40.0f, 40.0f) - 1.25f) > 0.8f);
+            CHECK(s.grip()->z > s.ground(s.grip()->x, 40.0f) + 0.1f);
+        }
+        CHECK(mindTestTold(*s.sim, EventType::Mind, "broken") == 0);
+    }
+}
+
 TEST_CASE("Saved with a person hanging and a stone in the air, it goes on the same") {
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < 3; ++k) {
         CAPTURE(k);
         MindScene s = mindTestScene();
         const Entity what = k == 0 ? s.spawn("Human", 45.5f, 40.5f) : s.spawn("ChunkGranite", 45.5f, 40.5f);
@@ -503,6 +588,11 @@ TEST_CASE("Saved with a person hanging and a stone in the air, it goes on the sa
             s.aimAt(AbilityAction::Throw, 45.0f, 40.0f, 2.5f, 1.0f, 0.3f, 0.6f, true);
             s.steps(12);
             MIND_REQUIRE(s.sim->flung().find(what) != nullptr);
+        }
+        if (k == 2) {
+            s.drag(true, 0.0f, 0.8f, 0.4f);
+            s.steps(12);
+            MIND_REQUIRE(s.grip() != nullptr && s.grip()->drag);
         }
         SaveLoadResult loaded = loadSim(saveSim(*s.sim), mindTestDefs());
         CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);

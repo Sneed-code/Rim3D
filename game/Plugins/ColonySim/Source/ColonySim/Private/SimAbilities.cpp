@@ -221,6 +221,9 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::Drop:
             abilities_->letGo(c.pawn, "drop");
             break;
+        case AbilityAction::Drag:
+            abilities_->drag(c.pawn, c.open, c.x, c.y, c.z);
+            break;
     }
     if (!ok) {
         commandFailed(id, why);
@@ -325,6 +328,9 @@ void Sim::writeAbilities(Snapshot& out) const {
         view.vx = g.vx;
         view.vy = g.vy;
         view.vz = g.vz;
+        view.drag = g.drag;
+        view.placed = g.placed;
+        view.dragSpeed = abilities_->dragSpeedOf(*a, g.kg);
         view.throwSpeed = abilities_->throwSpeedOf(*a, g.kg);
         out.grips.push_back(view);
     }
