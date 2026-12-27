@@ -205,6 +205,14 @@ def build(name, made_k=None, made_v=None):
     T = np.arange(n) / FPS; hit = more["hit"]; firm = np.array([max(float(ease(hit - .25, hit - .08, t)) * (1 - float(ease(hit + .10, hit + .35, t))), 1 - float(ease(0, .3, t))) for t in T]); hold = np.array([float(ease(GRAB - .40, GRAB - .02, t)) * (1 - float(ease(held, held + .35, t))) for t in T])
     K.P, K.R = live.loosen(K, K.P, K.R, ("Right",), [(hit, 1.2)], dict(Right=firm, Left=np.maximum(firm, hold))); tv = np.arange(len(vP)) / FPS
     vP, vR = live.loosen(V, vP, vR, ("Left", "Right"), [(GRAB + .15, .7)], {}, np.array([float(ease(0, .5, t)) for t in tv]), breath=(3.2, 0.), seed=2, plead=np.array([float(ease(1.7, 2.4, t)) * (1. if a["victim"] == "knees" else .7) for t in tv]))
+    if a["swing"] == "HammerSledgeSlam":      # on its way up the recorded hammer passes so close that the left forearm goes through the chest: both hands go round it
+        for f in range(n):
+            by = float(ease(b + .02, b + .17, f / FPS)) * (1 - float(ease(b + .32, b + .52, f / FPS)))
+            if by > .01:
+                X = K.P[f]; left, tall = unit(X[K.i["LeftArm"]] - X[K.i["RightArm"]]), unit(X[K.i["Neck"]] - X[K.i["Hips"]]); front = unit(np.cross(left, tall)); hip = X[K.i["Hips"]].copy()
+                for S, out in (("Left", left), ("Right", -left)):      # the elbow outside, not through the ribs
+                    X = K.fk(K.R[f], hip); own = unit(X[K.i[S + "ForeArm"]] - (X[K.i[S + "Arm"]] + X[K.i[S + "Hand"]]) / 2); K.limb(K.R[f], X, (S + "Arm", S + "ForeArm", S + "Hand"), X[K.i[S + "Hand"]] + front * .13 * by, pole=own * (1 - by) + unit(out + front * .5 - tall * .4) * by)
+                K.P[f] = K.fk(K.R[f], hip)
     r = [x.copy() for x in K.R]; K.P = np.array(calm(K, K.P, r, 1.4)); K.R = np.array(r)      # the recorded swing flicks an elbow over
     return (K, K.P, K.R), (V, vP, vR), more | dict(slid=slid * 120, hand=off * 120, gap=gap, act=a)
 

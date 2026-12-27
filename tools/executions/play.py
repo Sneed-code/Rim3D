@@ -154,10 +154,10 @@ class Kneel(Act):
         w = kneel.striking(s.name, t)[2] if s.name == "slash1" else s.on(t)
         if w > .01: D, X = arm_to(D, X, "r", s.fix * w)
         end = s.a["hit"] if s.name == "slash1" else s.held; hold = float(ease(s.a["grab"] - .35, s.a["grab"] - .02, t)) * (1 - float(ease(end, end + .35, t)))
-        if s.name == "fists": hold *= 1 - float(ease(1.1, 1.35, t)) * (1 - float(ease(2.2, 2.6, t)))
+        if s.name == "fists": hold *= 1 - float(ease(.92, 1.17, t)) * (1 - float(ease(2.2, 2.6, t)))
         if hold > .01:
             E, Y = s.lies(min(t, s.hit - 1 / FPS), True); to = s.marks(E, Y)[0]
-            if s.name == "fists": u = float(ease(1.6, 2.2, t)); to = (Y[I["upperarm_r"]] + np.array([-.17, 0, .08]) * s.size[1]) * (1 - u) + to * u
+            if s.name == "fists": u = float(ease(1.6, 2.2, t)); to = (Y[I["upperarm_r"]] + np.array([-.17, 0, .12]) * s.size[1]) * (1 - u) + to * u
             D, X = arm_to(D, X, "l", (to - palm(X, "l")) * hold)
         return D, X
 

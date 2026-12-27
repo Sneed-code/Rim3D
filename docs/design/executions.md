@@ -40,6 +40,10 @@ of a second as the two come together (sneed: the killer's place is safe, bring t
 **Swapping a clip:** put the finished pair in the clips folder, run `python3 tools/executions/togame.py [names]`, then `tofbx.py` for those names, copy the
 FBX to the project files (`Mocap/clean`) and correct their sizes in `assets/pc_files.txt`. No code names a clip.
 
+**Do they go into each other?** `python3 tools/executions/clear.py <name> [killer,victim ...]` runs both through the game's own no-clipping rule as partners:
+how deep before, what is left after it, and how far it had to push a limb. One-handed sword, axe and club: under 1 cm left; the two-handed ones 3 to 4 cm for a moment, a hand on a collar. Fists: 2 cm (6 cm for a slight killer on a
+huge body, 3 % of the frames). A push over about 20 cm shows in the game, so mend the clip then: that is why the fists' victim draws the near arm in.
+
 Why not the older ways: two motions cut together with hands and feet bent to meet looked "janky and awful" (first film); a limp body under one
 recorded blow had nobody playing the victim. A clipping check says nothing about whether a move looks human.
 

@@ -131,6 +131,10 @@ def supine_(a, t, living=True):
     kick = live.heave(t)[0] * alive * (1 - .6 * weak); X = m.fk(R, hip); flat = float(ease(1.5, 2.3, t))
     if flat > 0:      # the legs stretch out and push at the ground
         for S, y, x in (("Left", -1, -.66 + .07 * (1 - weak) * np.sin(3.1 * t)), ("Right", 1, -.70 + .04 * (1 - weak) * np.sin(2.3 * t + 1))): f = X[m.i[S + "Foot"]]; own = unit(X[m.i[S + "Leg"]] - (X[m.i[S + "UpLeg"]] + f) / 2); m.limb(R, X, (S + "UpLeg", S + "Leg", S + "Foot"), f * (1 - flat) + (np.array([x, .13 * y, .06]) + np.array([.13, 0, .10]) * kick * max(0., np.sin(6.2 * t + (y > 0) * np.pi))) * flat, pole=own * (1 - flat) + unit(np.array([-.1, .25 * y, 1.])) * flat); X = m.fk(R, hip)
+    tuck = float(ease(.55, .95, t)) * (1 - on)
+    if tuck > 0:      # the arm on the side they kneel on is drawn in over the belly as the body comes round, or it would sweep through the knees
+        side = X[m.i["LeftArm"]] - X[m.i["RightArm"]]; front = unit(np.cross(side, X[m.i["Neck"]] - X[m.i["Hips"]])); h, e, s = (X[m.i["Left" + b]] for b in ("Hand", "ForeArm", "Arm")); own = unit(e - (s + h) / 2)
+        m.limb(R, X, ("LeftArm", "LeftForeArm", "LeftHand"), h * (1 - tuck) + (X[m.i["Spine1"]] + front * .17 + unit(side) * .02) * tuck, pole=own * (1 - tuck) + unit(unit(side) * .5 - front * .2 + unit(X[m.i["Hips"]] - X[m.i["Neck"]])) * tuck); X = m.fk(R, hip)
     if on > 0:
         at = X[m.i["Spine2"]] + np.array([.10, 0, .20])
         for S, y in (("Left", -1), ("Right", 1)):
@@ -304,7 +308,7 @@ PUNCH = [(.35, 0.), (.62, .22), (.95, .52), (1.45, .62), (2.0, .60), (2.62, 1.0)
 RISE = [(7.15, 8.2), (8.4, 9.75)]      # BagClub: up again
 
 
-AWAY, UPRIGHT = np.array([0, -.19, 0]), 16.      # a body is thicker than the sandbag was: they kneel further off and bend less low
+AWAY, UPRIGHT = np.array([0, -.25, 0]), 16.      # a body is thicker than the sandbag was: they kneel further off and bend less low
 
 
 def by_fists():
@@ -323,7 +327,7 @@ def by_fists():
     m.P = m.P + miss.mean(0) * flat + AWAY; m = smooth(m, 1.); planted(m); P = []
     near = held_first(a)
     for f, t in enumerate(T):
-        r, h = m.R[f].copy(), m.P[f, m.i["Hips"]].copy(); hold = float(ease(.5, .83, t)) * (1 - float(ease(1.1, 1.35, t)) * (1 - float(ease(2.2, 2.6, t)))) * (1 - float(ease(a["held"], a["held"] + .4, t)))
+        r, h = m.R[f].copy(), m.P[f, m.i["Hips"]].copy(); hold = float(ease(.5, .83, t)) * (1 - float(ease(.92, 1.17, t)) * (1 - float(ease(2.2, 2.6, t)))) * (1 - float(ease(a["held"], a["held"] + .4, t)))
         for S in ("Left", "Right"): fist(m, r, S, closed)
         less = UPRIGHT * float(ease(.4, .9, t)) * (1 - float(ease(7.0, 7.7, t))) + 22. * float(ease(5.95, 6.4, t)) * (1 - float(ease(6.5, 7.1, t))) - 30. * float(ease(.6, 1.05, t)) * (1 - float(ease(1.15, 1.75, t)))      # off the dead one sooner; the back behind the push that rolls them over
         for b, u in (("Spine", .4), ("Spine1", .35), ("Spine2", .25)): m.turn(r, b, about((1, 0, 0), less * u))
@@ -333,7 +337,7 @@ def by_fists():
         if land > 0: m.limb(r, X, ("RightArm", "RightForeArm", "RightHand"), to)
         push = float(ease(.45, .83, t)) * (1 - float(ease(1.15, 1.5, t)))
         if push > .01: X = m.fk(r, h); m.limb(r, X, ("RightArm", "RightForeArm", "RightHand"), X[m.i["RightHand"]] + (near + [.03, -.02, .03] - palms(m, X, "Right")) * push)
-        if hold > .01: u = float(ease(1.6, 2.2, t)); at = (near + [-.17, 0, .03]) * (1 - u) + marks("fists", min(t, a["die"]))[0] * u; X = m.fk(r, h); m.limb(r, X, ("LeftArm", "LeftForeArm", "LeftHand"), X[m.i["LeftHand"]] + (at - palms(m, X, "Left")) * hold)
+        if hold > .01: u = float(ease(1.6, 2.2, t)); at = (near + [-.17, 0, .07]) * (1 - u) + marks("fists", min(t, a["die"]))[0] * u; X = m.fk(r, h); m.limb(r, X, ("LeftArm", "LeftForeArm", "LeftHand"), X[m.i["LeftHand"]] + (at - palms(m, X, "Left")) * hold)
         m.R[f] = r; P.append(m.fk(r, h))
     Rs = list(m.R); return m, np.array(calm(m, np.array(P), Rs, 1.6)), np.array(Rs)
 
