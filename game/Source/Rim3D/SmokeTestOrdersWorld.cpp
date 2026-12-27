@@ -45,6 +45,9 @@
 namespace
 {
 	constexpr int32 OwLineLength = 6;
+	/** The view looks at a point this many cells short of the row (X is up the screen): the Build menu and the wall's own bar over it
+	 *  take the lower half, and the press of 2026-12-27 landed on a tile there instead of on the ground. */
+	constexpr float OwAboveMenuCells = 5.0f;
 
 	struct FOwState
 	{
@@ -70,6 +73,7 @@ namespace
 		FVector2D LastAbs = FVector2D::ZeroVector;
 		bool bHeld = false;
 		bool bOverUiBefore = false;
+		bool bPressedOverUi = false;
 		int32 PreFrames = 0;
 		TArray<FString> Log;
 		// Selection kept through a zone drag, selected thing's hotkey, saved blueprints (sneed 2026-12-05).
@@ -308,7 +312,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		{
 			Pawn->ResetView();
 			Pawn->Zoom(2.0f);
-			Pawn->FocusOn(Bridge->SimToWorld(State->Site.x + OwLineLength * 0.5f, State->Site.y + 1.5f, 0));
+			Pawn->FocusOn(Bridge->SimToWorld(State->Site.x + OwLineLength * 0.5f - OwAboveMenuCells, State->Site.y + 1.5f, 0));
 			Pawn->SnapCamera();
 		}
 	};
@@ -317,6 +321,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		UOrdersSubsystem* O = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 		State->bOverUiBefore = O->IsMouseOverUi();
 		FBox2D Unused;
+		State->bPressedOverUi = Kind == EOwPointer::Down ? State->bOverUiBefore : State->bPressedOverUi;
 		const FString Result = OwSendPointer(*State, Kind, Abs);
 		Note(FString::Printf(TEXT("%s (tool %s, Wall button %s)"), *Result, O->GetTool() == EOrderTool::Build ? *O->GetBuildSummary() : TEXT("none"),
 			O->GetButtonRect(TEXT("Wall"), Unused) ? TEXT("shown") : TEXT("hidden")));
@@ -425,7 +430,8 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		}
 		if (!O->IsDragging())
 		{
-			Fail(FString::Printf(TEXT("%s: a real left press on the ground started no drag (see LogOverseerInput / LogOrders lines)"), *PhaseName));
+			Fail(FString::Printf(TEXT("%s: a real left press on the ground started no drag%s (see LogOverseerInput / LogOrders lines)"), *PhaseName,
+				State->bPressedOverUi ? TEXT(": a panel of the interface lay there") : TEXT("")));
 		}
 		else if (State->GhostValidDragging != OwLineLength)
 		{
@@ -587,7 +593,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 	OffGround.Setup = [this, State, Orders]()
 	{
 		State->Frame = 0;
-		// Look at the map's south-west corner: the lower left of the screen is off the map.
+		// Look at the map's south-west corner: all left of the middle is off the map. The click goes above the Build menu.
 		AOverseerPawn* Pawn = GetWorld()->GetSubsystem<UOverseerSubsystem>()->GetOverseerPawn();
 		USimSubsystem* Bridge = OwBridge(GetWorld());
 		if (State->bReady && Pawn && Bridge)
@@ -602,7 +608,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		const int32 F = ++State->Frame;
 		const FIntPoint Size = GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint(0, 0);
 		FVector2D Abs;
-		if (!State->bReady || Size.X <= 0 || !OwPixelToAbs(FVector2D(Size.X * 0.3, Size.Y * 0.62), Abs))
+		if (!State->bReady || Size.X <= 0 || !OwPixelToAbs(FVector2D(Size.X * 0.35, Size.Y * 0.38), Abs))
 		{
 			return;
 		}
