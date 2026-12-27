@@ -61,6 +61,7 @@ namespace
 	// shifts on the back). One fit tips it 20 degrees at most, and some pairs need twice that.
 	constexpr int32 BodyCarryFitSettle = 12;
 	constexpr int32 BodyCarryLiesInRow = 3;
+	constexpr int32 BodyCarryLiesInRowPack = 2;  // it sways more there, and three in a row hardly ever came
 	// Held, it gives way outward if the back under it presses this much too deep: 2 mm a look, 4 mm in all (never seen).
 	constexpr float BodyCarryHeldTooDeep = 0.4f;
 	constexpr float BodyCarryHeldStep = 0.2f;
@@ -1358,7 +1359,7 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 				if (bLies)
 				{
 					++Carry.LiesInRow;
-					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= BodyCarryLiesInRow;
+					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= (Carry.PackDepth > 0.0f ? BodyCarryLiesInRowPack : BodyCarryLiesInRow);
 				}
 				else
 				{

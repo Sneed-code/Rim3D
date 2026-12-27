@@ -93,4 +93,4 @@ a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: 
 No proper back-carry mocap clip; the bend, the hands' reach and the glued pose stand in. Long strand hair between the backs is not kept out. Carrying up stairs or ladders works as
 walking does (the body follows); climbing is refused while carrying.
 
-**How it is held (12-27).** One look can catch the carrier between two breaths, so the body is held only after it lay well three looks in a row (at most 12). Held, it gives way outward by 2 mm a look, 4 mm in all, if the back under it presses more than 4 mm too deep; it never comes back in or turns.
+**How it is held (12-27).** One look can catch the carrier between two breaths, so the body is held only after it lay well three looks in a row (at most 12). Held, it gives way outward by 2 mm a look, 4 mm in all, if the back under it presses more than 4 mm too deep; it never comes back in or turns. Over a pack the whole tip (up to 54 degrees) is searched at once, two looks in a row are enough, and the deepest spot is laid 1 cm in: running drives it up to 2.6 cm deeper.
