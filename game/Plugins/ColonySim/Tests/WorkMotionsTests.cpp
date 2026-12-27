@@ -649,3 +649,37 @@ TEST_CASE("Everyday motions: a chat at a table has the hands on it, elsewhere in
     MOTION_REQUIRE(surgery != nullptr);
     CHECK(surgery->touches.size() == 2);
 }
+
+TEST_CASE("Everyday motions: on the massage table they lie down once, turn over onto the front, and turn back to get up") {
+    const MotionBook& book = motionTestBook();
+    const WorkMotion* waits = book.find(motionDefs()->idOf("Motions", "LieAndWait"));
+    const WorkMotion* rub = book.find(motionDefs()->idOf("Motions", "BackRubTable"));
+    CHECK(waits != nullptr);
+    CHECK(rub != nullptr);
+    if (waits == nullptr || rub == nullptr) {
+        return;
+    }
+    MotionTrack track;
+    track.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    track.step(book, waits, MotionSide::Solo, 0.1f, false);
+    MotionTrack::Frame f = track.step(book, waits, MotionSide::Solo, 1.0f, false);
+    CHECK(f.part == MotionTrack::Part::Enter);
+    const uint32_t down = f.serial;
+    f = track.step(book, rub, MotionSide::Partner, 0.1f, false, 0.0f);  // the other begins while they are still lying down
+    CHECK(f.part == MotionTrack::Part::Enter);
+    CHECK(f.serial == down);
+    for (int i = 0; i < 100 && f.part == MotionTrack::Part::Enter; ++i) {
+        f = track.step(book, rub, MotionSide::Partner, 0.1f, false, 0.1f * static_cast<float>(i));
+    }
+    CHECK(f.part == MotionTrack::Part::Main);
+    CHECK(f.take == rub->partner);
+    CHECK(f.fade == doctest::Approx(1.2f));
+    f = track.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    CHECK(f.part == MotionTrack::Part::Exit);
+    CHECK(f.fade == doctest::Approx(1.2f));
+    // The one who gives it stands, and lies down for nothing.
+    MotionTrack gives;
+    gives.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    CHECK(gives.step(book, rub, MotionSide::Lead, 0.1f, false, 0.0f).part == MotionTrack::Part::Main);
+    CHECK(gives.anchor() == MotionAnchor::Feet);
+}

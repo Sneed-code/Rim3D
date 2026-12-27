@@ -161,7 +161,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         for (const auto [slave, s, pos] : reg.view<const Slave, const Position>().each()) {
             (void)s;
-            if (pos.level == at.level && prisoners->suppressDue(slave)) {
+            if (prisoners->suppressDue(slave)) {
                 out.push_back(WorkCandidate{JobTarget{slave, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }

@@ -215,6 +215,10 @@ void USimAnimalSubsystem::LoadArtTable()
 				}
 				ImportRides.Add(ModelName, Ride);
 			}
+			if (Entry->HasField(TEXT("packs")))
+			{
+				ImportPacks.Add(ModelName);
+			}
 			if (const TSharedPtr<FJsonObject>* Heavy = nullptr; Entry->TryGetObjectField(TEXT("heavyWalk"), Heavy))
 			{
 				double MadeCm = 125.0;

@@ -158,12 +158,14 @@ public:
         int64_t checked = -1000;
         bool blocked = false;
         std::vector<int> told;
+        std::vector<std::pair<float, float>> blocks;  // by route: the first and the last thing on it
     };
-    Saved save() const { return Saved{lookedAt_, checked_, blocked_, told_}; }
+    Saved save() const;
     void restore(const Saved& saved);
 
 private:
     void look(int64_t steps);
+    void due(std::vector<TrainPass>& out, int64_t steps) const;
     void lineClear();
     void solids();
     float sideOf(const RailRoute& route, float s, bool outward) const;

@@ -1528,6 +1528,7 @@ void SiteSystem::step() {
         if (site.stocked) {
             watchItems(site);
         }
+        watchUses(site);
         if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt && !sim_.placesWait()) {
             site.returnAt = 0;  // whoever held it wants it back, but not on top of another attack
             std::string ignored;

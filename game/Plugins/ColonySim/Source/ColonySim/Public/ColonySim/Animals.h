@@ -424,7 +424,6 @@ public:
     // map is topped up from nowhere, as before.
     void setWildlife(WildlifeSystem* wildlife);
     // Whether an animal is a female (Breeding::female). Without it no wild young are born.
-    void setFemale(std::function<bool(Entity)> female) { female_ = std::move(female); }
     // The colony's fields. Without them no crops are eaten.
     void setFields(const Farming* fields) { fields_ = fields; }
     // Fish-eaters (`race.fisher`) feed from the water at a bank cell: `take` is asked for that much nutrition and says how
@@ -739,7 +738,6 @@ private:
     mutable std::vector<int> searchQueue_;
     std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
-    std::function<bool(Entity)> female_;
     mutable std::unordered_map<uint32_t, float> scales_;  // this hour's drawn sizes
     mutable int64_t scalesHour_ = -1;
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed

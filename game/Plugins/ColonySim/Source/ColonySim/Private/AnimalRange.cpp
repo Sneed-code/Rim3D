@@ -12,6 +12,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Wildlife.h"
 
 #include <algorithm>
@@ -95,7 +96,7 @@ void AnimalSystem::rangeHour(int64_t now) {
     }
     std::vector<int> onMap(wildlife_->kinds().size(), 0);
     for (const auto [e, a] : reg.view<const Animal>().each()) {
-        const Kind* kind = a.wild && !rangeDead(reg, e) ? kindOf(e) : nullptr;
+        const Kind* kind = a.wild && !reg.all_of<TownOwned>(e) && !rangeDead(reg, e) ? kindOf(e) : nullptr;
         if (kind != nullptr && kind->range >= 0) {
             ++onMap[static_cast<size_t>(kind->range)];
         }
@@ -134,7 +135,7 @@ void AnimalSystem::rangeGroups(int64_t now, int season, const std::vector<int>& 
         }
     }
     for (const auto [e, a] : reg.view<const Animal>().each()) {
-        if (!a.wild || !a.started || !rangeAble(reg, e)) {
+        if (!a.wild || !a.started || reg.all_of<TownOwned>(e) || !rangeAble(reg, e)) {
             continue;
         }
         const AnimalCare* care = reg.try_get<AnimalCare>(e);
@@ -224,7 +225,7 @@ void AnimalSystem::rangeBirths(int64_t now, int season) {
     std::vector<Entity> mothers;
     for (const auto [e, a] : reg.view<const Animal>().each()) {
         if (a.wild && a.started && a.temper == AnimalTemper::Calm && a.trek != TrekWhy::Leave && a.burrow == BurrowPhase::None && a.mode != AnimalMode::Flee &&
-            a.mode != AnimalMode::Seized && rangeAble(reg, e) && isAdult(e) && female_(e)) {
+            a.mode != AnimalMode::Seized && rangeAble(reg, e) && isAdult(e) && !reg.all_of<TownOwned>(e) && female_(e)) {
             mothers.push_back(e);
         }
     }
@@ -280,7 +281,7 @@ void AnimalSystem::thinToWildlife() {
     entt::registry& reg = things_.registry();
     std::map<std::pair<uint32_t, Entity>, std::vector<Entity>> groups;
     for (const auto [e, a] : reg.view<const Animal>().each()) {
-        const Kind* kind = a.wild && !a.started ? kindOf(e) : nullptr;
+        const Kind* kind = a.wild && !a.started && !reg.all_of<TownOwned>(e) ? kindOf(e) : nullptr;
         if (kind != nullptr && kind->range >= 0) {
             groups[{a.herd, a.herd == 0 ? e : kNoEntity}].push_back(e);
         }
