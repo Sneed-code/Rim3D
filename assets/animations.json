@@ -1707,6 +1707,13 @@
       "loop": false,
       "comment": "Video mocap (grok_116_clap_cheer, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ClapCheer/ClapCheer.fbx"
+    },
+    {
+      "name": "ChokeSmoke",
+      "fbx": "game/Saved/Mocap/ChokeSmoke/ChokeSmoke.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_136_choke_smoke, 9.3 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ChokeSmoke/ChokeSmoke.fbx"
     }
   ],
   "sets": [
