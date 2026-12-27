@@ -182,6 +182,9 @@ void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, cons
 }
 
 void ProcDress::refreshAll(const Map& map, const Plants& plants, const Floors& floors) {
+    for (Chunk& chunk : chunks_) {
+        chunk.dugAt = ~uint64_t{0};  // the rock of a loaded map came without a new revision
+    }
     refreshSome(map, plants, floors, static_cast<int>(chunks_.size()));
 }
 

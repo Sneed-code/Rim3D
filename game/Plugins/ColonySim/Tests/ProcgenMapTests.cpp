@@ -220,7 +220,7 @@ TEST_CASE("Procgen: a loaded game has the same land, ruins and pieces and plays 
 TEST_CASE("Procgen: a loaded game has the same rock over a tunnel dug before it was saved") {
     Sim sim(procgenTestSettings(512, 777), procgenTestDefs());
     PROCGEN_REQUIRE(sim.procgen() != nullptr);
-    auto& map = const_cast<Map&>(sim.map());
+    const Map& map = sim.map();
     int dug = 0;
     for (int y = 0; y < 512 && dug == 0; ++y) {
         for (int x = 2; x + 14 < 512 && dug == 0; ++x) {
@@ -229,20 +229,20 @@ TEST_CASE("Procgen: a loaded game has the same rock over a tunnel dug before it 
                 whole = map.terrain(CellPos{x + i, y}) == Terrain::Rock;
             }
             for (int i = 0; i < 12 && whole; ++i, ++dug) {
-                map.setTerrain(CellPos{x + i, y}, Terrain::RoughStone);
+                CHECK(sim.mineables().hit(CellPos{x + i, y}, 1000000));
             }
         }
     }
     PROCGEN_REQUIRE(dug == 12);
+    const size_t bare = sim.procgen()->dress().pieceCount();
+    for (int i = 0; i < 12; ++i) {
+        sim.step();  // some of the map's chunks each
+    }
+    CHECK(sim.procgen()->dress().pieceCount() > bare);
     const auto restored = loadSim(saveSim(sim), procgenTestDefs());
     INFO(restored.error);
     PROCGEN_REQUIRE(restored.sim != nullptr);
-    ProcDress before = sim.procgen()->dress(), after = restored.sim->procgen()->dress();
-    const size_t bare = before.pieceCount();
-    before.refreshAll(sim.map(), sim.plants(), sim.floors());
-    after.refreshAll(restored.sim->map(), restored.sim->plants(), restored.sim->floors());
-    CHECK(before.pieceCount() > bare);
-    CHECK(procgenTestSameDress(before, after));
+    CHECK(procgenTestSameDress(sim.procgen()->dress(), restored.sim->procgen()->dress()));
 }
 
 TEST_CASE("Procgen: caves can be walked into and their roofs stay up") {
