@@ -209,6 +209,8 @@ public:
     AnimalCare* careFor(Entity animal);
     // A wild animal walks into the colony and is tame at once (T2's animal joins); nothing to roll. False if it is not a living wild animal.
     bool joinColony(Entity animal);
+    // The player's own mount as it comes back to a map: tame, named, at home where it stands (mount-calls.md). Tells nobody.
+    void settleOwn(Entity animal, const std::string& name);
     bool isTame(Entity animal) const;  // a living or dead animal that is not wild
     // Trainability of the animal's def: 0 None, 1 Simple, 2 Intermediate, 3 Advanced.
     int trainability(Entity animal) const;

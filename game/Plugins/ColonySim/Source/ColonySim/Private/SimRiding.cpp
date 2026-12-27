@@ -39,6 +39,7 @@ namespace colony {
 
 void Sim::setUpRiding() {
     riding_ = std::make_unique<RidingSystem>(*things_, map_, *combat_, *health_, *fighters_, *animals_, *aircraft_, *defs_, time_);
+    mountCalls_ = std::make_unique<MountCallSystem>(*things_, map_, *health_, *animals_, *aircraft_, *riding_, *defs_, time_);
     if (settings_.world.joined) {
         riding_->setOutside([this](float x, float y, float radius) {
             return outerLand_ != nullptr && swimmerFitsAt(map_, x, y, radius, 0) && !map_.solids().hits(x, y, radius, 0);

@@ -1,0 +1,14 @@
+[
+  {
+    "defName": "MountCallRules",
+    "source": "sneed 2026-12-27 (call your own horse, raptor or motorcycle; dead or wrecked, another after 10 minutes; send it away or just leave it). RimWorld has nothing like it, so everything here is ours: docs/design/mount-calls.md. Metres, metres a real second at 1x, and real seconds at 1x unless the name says game seconds.",
+    "respawnSeconds": 600,
+    "nearM": 90, "comeFrom": 50, "comeMin": 18, "comeMax": 80, "openMin": 42,
+    "stopAt": 3.0, "besideM": 7,
+    "goneM": 28, "goneSeconds": 20,
+    "giveUpSeconds": 60, "again": 6,
+    "bikeSpeed": 13,
+    "restBelow": 0.9,
+    "waitGameSeconds": 5400
+  }
+]

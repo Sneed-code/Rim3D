@@ -1,6 +1,7 @@
 // Breeding and animal products (task N4, docs/design/breeding.md).
 #include "ColonySim/Breeding.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -135,6 +136,9 @@ const Breeding::Kind* Breeding::kindOf(Entity animal) const {
 }
 
 AnimalSex Breeding::sexOf(Entity animal) const {
+    if (const OwnMount* own = things_.registry().try_get<OwnMount>(animal); own != nullptr && own->look != 0) {
+        return own->female ? AnimalSex::Female : AnimalSex::Male;  // the same horse again (mount-calls.md)
+    }
     const uint64_t h = splitMix64(seed_ ^ (static_cast<uint64_t>(entt::to_integral(animal)) * 0x9E3779B97F4A7C15ULL));
     return ((h >> 20) & 1U) != 0 ? AnimalSex::Female : AnimalSex::Male;
 }
@@ -170,7 +174,7 @@ bool Breeding::laysEggs(Entity animal) const {
 
 bool Breeding::gives(Entity animal, AnimalProduct what) const {
     const Kind* kind = kindOf(animal);
-    if (kind == nullptr) {
+    if (kind == nullptr || things_.registry().all_of<OwnMount>(animal)) {
         return false;
     }
     if (what == AnimalProduct::Milk) {
@@ -463,6 +467,9 @@ bool Breeding::fertileNow(Entity animal, const AnimalBreed& b, int64_t now) cons
 }
 
 bool Breeding::breedingAllowed(Entity animal) const {
+    if (things_.registry().all_of<OwnMount>(animal)) {
+        return false;  // it can be had again and again, so nothing is bred, milked or shorn from it (mount-calls.md)
+    }
     const AnimalBreed* b = breed(animal);
     if (b != nullptr && b->breedingOff) {
         return false;

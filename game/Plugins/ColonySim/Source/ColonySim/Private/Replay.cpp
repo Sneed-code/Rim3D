@@ -159,6 +159,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* call = std::get_if<MountCallCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(call->action);
+        j["kind"] = call->kind;
+        j["viewX"] = call->viewX;
+        j["viewY"] = call->viewY;
+        return j;
+    }
     if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
         j["point"] = travel->point;
         return j;
@@ -1050,7 +1057,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, MountCallCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2801,6 +2808,20 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.pawn = static_cast<Entity>(pawn);
             c.building = static_cast<Entity>(building);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "MountCall") {
+            MountCallCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "kind", c.kind, where) || !r.number(j, "viewX", c.viewX, where) ||
+                !r.number(j, "viewY", c.viewY, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(MountCallAction::SendAway)) {
+                return r.fail(where + ".action must be 0 (call) or 1 (send away)");
+            }
+            c.action = static_cast<MountCallAction>(action);
+            out.command = c;
             return true;
         }
         if (type == "Cyclone") {

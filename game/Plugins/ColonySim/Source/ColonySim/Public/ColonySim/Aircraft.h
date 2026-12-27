@@ -214,6 +214,15 @@ struct AircraftSpec {
     static AircraftSpec read(const Def& def, const DefDatabase& defs);
 };
 
+// On an animal that is or was the player's own (MountCalls.h; a machine has it in Aircraft::own). Saved, and it goes over to other maps.
+struct OwnMount {
+    int8_t kind = -1;      // a CallKind (MountCalls.h); -1 nobody's
+    bool former = false;   // dead, or another took its place: it no longer comes, and still nothing is got out of it
+    uint32_t serial = 0;   // which body of that mount it is: an older one that turns up on a map that woke again is put away
+    uint64_t look = 0;     // an animal's looks (AnimalSystem::look) as the first body had them, 0: its own
+    bool female = false;   // with `look`
+};
+
 struct Aircraft {
     uint32_t id = 0;
     DefId def;
@@ -263,6 +272,8 @@ struct Aircraft {
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
     AircraftInput input;
     float fuel = -1.0f;      // chemfuel in the tank; below 0 it was never filled: full
+    OwnMount own;            // the player's own to call (MountCalls.h)
+    bool alone = false;      // called: it drives itself by `input`, nobody on it
 };
 
 struct AircraftSaved {
@@ -370,6 +381,11 @@ public:
     bool dismount(Entity pawn, std::string& error);
     // The rider's hands this step.
     bool pilot(Entity pawn, const AircraftInput& input, std::string& error);
+    // A called machine's way this step, with nobody on it (MountCalls.h); `on` false: it stops and stands there.
+    void driveAlone(uint32_t id, const AircraftInput& input, bool on);
+    // Puts a ground vehicle down there on its wheels, standing still.
+    void place(uint32_t id, float x, float y, float yaw);
+    void setOwn(uint32_t id, const OwnMount& own, uint32_t faction);
     bool remove(uint32_t id);
     // Takes a machine away with its rider still aboard (off on a trip; the rider is the caller's to move).
     bool takeAway(uint32_t id);
