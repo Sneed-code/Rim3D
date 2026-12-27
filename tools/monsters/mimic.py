@@ -409,8 +409,8 @@ for sx, a in ((1, "L"), (-1, "R")):
         bone(f"{n}_1", "Root", hip, knee, 0.06, 0.045, 0.02)
         bone(f"{n}_2", f"{n}_1", knee, wrist, 0.045, 0.03, 0.02)
         bone(f"{n}_Hand", f"{n}_2", wrist, wrist + V((sx * 0.05, sy * 0.05, -0.05)), 0.03, 0.03, 0.015)
-        way = unit(V((sx * 0.75, sy * 0.45, -0.48)))
-        sculpt.digits(n, wrist, way, unit(V((sx * 0.3, sy * 0.2, 1.0))), [(-0.8, -0.42, 1.15), (0.0, 0.0, 1.32), (0.8, 0.42, 1.15)], 0.95, (0.12, 0.35, 0.40), 2.4, 5 + sx + sy, wide=0.034, knuckles=0.055, thick=0.0165, thumb=(-sx * sy, 1.9, 0.5))
+        way = unit(V((sx * 0.75, sy * 0.45, -0.05)))
+        sculpt.digits(n, wrist, way, unit(V((sx * 0.3, sy * 0.2, 1.0))), [(-0.8, -0.42, 1.15), (0.0, 0.0, 1.32), (0.8, 0.42, 1.15)], 0.95, (0.10, 0.12, 0.16), 2.4, 5 + sx + sy, wide=0.034, knuckles=0.055, thick=0.0165, thumb=(-sx * sy, 1.9, 0.5))
 
 
 def fine(P, N_, M):

@@ -119,7 +119,7 @@ for k, o in zip(KINDS, hards):
     if most and len(f) > most or not most and A.hard_tris and len(f) > 3000:                       # small things there are thousands of
         all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS)
         fewer = o.modifiers.new("less", "DECIMATE")
-        fewer.ratio, fewer.use_collapse_triangulate = most / len(f) if most else min(1.0, A.hard_tris / all_), True
+        fewer.ratio, fewer.use_collapse_triangulate = most / len(f) if most else min(1.0, max(A.hard_tris / all_, 7000 / len(f))), True        # (a coin or a helmet keeps its shape beside a whole skeleton)
         q, f = arrays(o)
         o.modifiers.remove(fewer)
         near = cKDTree(p).query(q)[1]
