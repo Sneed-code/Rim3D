@@ -1651,6 +1651,13 @@
       "loop": false,
       "comment": "Video mocap (grok_121_blast_brace, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/BlastBrace/BlastBrace.fbx"
+    },
+    {
+      "name": "BagStaff",
+      "fbx": "game/Saved/Mocap/BagStaff/BagStaff.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_155_bag_staff, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagStaff/BagStaff.fbx"
     }
   ],
   "sets": [
