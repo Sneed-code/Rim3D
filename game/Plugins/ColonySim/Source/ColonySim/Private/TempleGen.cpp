@@ -597,11 +597,11 @@ void TempleDrawing::whiteRoom(TempleRoom& r) {
     }
     piece("GT_WhiteRing", cx, cy, r.z, 0, "over");
     // One light, up in the well over the dome's eye, all but shut: it falls on the middle of the room only. And a low one in each niche.
-    lamp("white", cx, cy, r.z + 14.9, 26000.0, 30.0);
+    lamp("white", cx, cy, r.z + 14.9, 11500.0, 30.0);
     for (int k = 0; k < 24; k += 3) {
         if (k != 12 && k != 18) {
             const double way = (-90.0 + 15.0 * k) * kTemplePi / 180.0;
-            lamp("white", cx + (R + 0.3) * std::cos(way), cy + (R + 0.3) * std::sin(way), r.z + 0.95, 16.0, 5.0);
+            lamp("white", cx + (R + 0.3) * std::cos(way), cy + (R + 0.3) * std::sin(way), r.z + 0.95, 30.0, 6.0);
         }
     }
 }

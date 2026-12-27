@@ -42,7 +42,7 @@ def drift(k, x):
     X = np.linspace(-x, x, 41)
     wave = sum(k.rng.uniform(.3, 1) / n * np.sin(2 * math.pi * n * X / (2 * x) + k.rng.uniform(0, 6)) for n in (1, 2, 3, 5, 8))
     end = np.clip((x - abs(X)) / .5, 0, 1)
-    wide, tall = .34 + .17 * wave * end, .085 + .035 * wave * end
+    wide, tall = .42 + .24 * wave * end, .075 + .035 * wave * end
     T = np.linspace(0, 1, 9)
     k.grid([[(q, -(.02 + .10 * (1 - t) + w * t), .002 + h * (1 - t) ** 2.2) for q, w, h in zip(X, wide, tall)] for t in T[::-1]], "GT_WhiteDust")
 
@@ -93,7 +93,7 @@ def staves(k, broken=False):
     for i in range(n):
         c, h = -x + (i + .5) * w, w / 2 - .007
         A = np.linspace(-1, 1, 13)
-        face = lambda t: -.085 * math.sqrt(max(0, 1 - (.93 * t) ** 2)) + .035 + off[i]  # noqa: E731
+        face = lambda t: -.125 * math.sqrt(max(0, 1 - (.95 * t) ** 2)) + .05 + off[i]  # noqa: E731
         ring = [(c + h * t, face(t)) for t in A]
         side = [(c - h, .16), *ring, (c + h, .16)]
         s = k.shift()
@@ -122,7 +122,7 @@ def staves(k, broken=False):
                 nr = np.array([d, -1, 0]) / math.hypot(d, 1)
                 return (c + u, face(t), v), nr
             z = k.rng.uniform(2.9, 3.7)
-            signs(k, lambda u, v: at(u, v + z), k.rng.randint(28, 58), 11, .029, .036)
+            signs(k, lambda u, v: at(u, v + z), k.rng.randint(18, 38), 7, .046, .058)
     if broken:  # what came off lies at the foot
         for q, (px, py, yaw, l, h) in enumerate(((.42, -.62, 24, .62, .17), (.86, -.34, -50, .36, .15), (.10, -.42, 71, .20, .11), (.60, -1.05, 8, .12, .07), (.98, -.86, 40, .08, .05))):
             c_ = Kit("bit", q)
@@ -169,7 +169,7 @@ def rack():
             k.tube([(.46 * math.cos(t), .30 + .30 * math.sin(t), z) for t in np.linspace(-.35, math.pi + .35, 24)], [.012 + .018 * math.sin(math.pi * i / 23) for i in range(24)], "GT_Graphite", 10)
             k.tube([(0, .60, z), (0, .74, z)], .04, "GT_White", 12)
         for sx in (-1, 1):
-            signs(k, lambda u, v, sx=sx: ((sx * 1.38 + u, 0, 3.4 + v), np.array([0., -1, 0])), 64, 13, .029, .036)
+            signs(k, lambda u, v, sx=sx: ((sx * 1.38 + u, 0, 3.4 + v), np.array([0., -1, 0])), 40, 8, .046, .058)
     return wall_body(k, inner)
 
 
@@ -207,7 +207,7 @@ def way():
 def door_foot_cut(k):
     """Neither cove nor dust crosses a doorway."""
     foot = [k.slots.index(n) for n in ("GT_White", "GT_WhiteDust")]
-    keep = [i for i, f in enumerate(k.f) if not (k.slot[i] in foot and i < k.foot and all(abs(k.v[a][0]) < 1.56 and k.v[a][2] < .36 and k.v[a][1] < .06 for a in f))]
+    keep = [i for i, f in enumerate(k.f) if not (k.slot[i] in foot and i < k.foot and all(abs(k.v[a][0]) < 1.56 and k.v[a][2] < .51 and k.v[a][1] < .06 for a in f))]
     k.f, k.uv, k.slot = [k.f[i] for i in keep], [k.uv[i] for i in keep], [k.slot[i] for i in keep]
     return k
 
@@ -355,7 +355,7 @@ def cradle():
     for j, y in enumerate(Y):
         for i, x in enumerate(X):
             d = hollow(x, y)
-            Z[j, i] = H - .115 * (1 - math.exp(-max(0, -d + .012) / .045)) - .004 * math.exp(-((d - .03) / .012) ** 2)
+            Z[j, i] = H - .165 * (1 - math.exp(-max(0, -d + .012) / .045)) - .004 * math.exp(-((d - .03) / .012) ** 2)
     ed = [(X[i], Y[0]) for i in range(len(X))] + [(X[-1], Y[j]) for j in range(1, len(Y))] + [(X[i], Y[-1]) for i in range(len(X) - 2, -1, -1)] + [(X[0], Y[j]) for j in range(len(Y) - 2, 0, -1)]
     k.grid([[(x, y, Z[j, i]) for i, x in enumerate(X)] for j, y in enumerate(Y)], "GT_White", shift=s)
     outer = []

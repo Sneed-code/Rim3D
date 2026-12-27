@@ -13,9 +13,10 @@ and stands in a building that is far too big for it. Its layout is drawn from th
 4. **The descent**, 7 m down, and the **tombs**: eleven to thirteen vaulted rooms joined differently each time, with traps. The third
    seal is here; it opens the **bronze gate**.
 5. **The hall of the open eye**, 10 m down. The guardian is the old Onlooker. The white door opens when it is dead.
-6. A passage whose stone skin has come off, and behind it something smooth that glows. Then the **white room**: the round hall over again,
-   at a smaller size, seamless and lit from its own joints. The hard change of style is the point: this is what the temple was built over.
-   In the middle the **cradle** (the chapter's last step). A latch opens the short way back to the great hall.
+6. A passage whose stone skin has come off, then two metres of smooth white ribs and the **white room**: what the round hall was copied
+   from. One shaft of light falls through a nearly shut eye in its dome, the niches glow low down, the rest is dark. Its walls are tall
+   staves covered in signs. In the middle the **cradle**, both halves of a mould for one person (the chapter's last step). A latch opens the
+   short way back to the great hall. It must stay older and stranger than the temple: no gold, no colour, no lamps, nothing broken by hand.
 
 Which rooms there are, what is in them, where seals, traps, loot and records lie, the shape of the tombs and which side things are on: by
 the seed. `templeplan <seed> [--json | --count n]` draws a plan or proves n of them finishable (walks each one, opening only what its keys
@@ -37,9 +38,9 @@ A gate's def says how it moves: `gate.seconds`, `gate.sound`, `gate.swing` (degr
 into the wall). Seen from above, roofs and vaults (`kind: over` in the plan) aren't drawn but keep the sun out.
 
 ## The models
-90 pieces made by rule, no model bought or drawn by hand: `order.py` (the round hall, columns, beams, dome), `halls.py` (chapels, tombs,
+92 pieces made by rule, no model bought or drawn by hand: `order.py` (the round hall, columns, beams, dome), `halls.py` (chapels, tombs,
 stairs, passages), `relics.py` (coffins, jars, basin, gates, seals), `white.py`, `small.py`, `statues.py` (figures and ferns are Poly Haven
-scans, CC0). They share 32 sheets of 4 x 4 m at 512 pixels a metre from ambientCG and Poly Haven scans (`sheets.py` tones them into one
+scans, CC0). They share 33 sheets of 4 x 4 m at 512 pixels a metre from ambientCG and Poly Haven scans (`sheets.py` tones them into one
 family of stone). `make_kit.py` makes everything on the PC in Blender from `assets/raw/temple` (project files `fkwbfi/temple_raw.zip`).
 
 - **Mirror.** Unreal's import turns Blender's -Y into +Y. The `GT_` pieces stand where the plan says in the map's metres, so `make_kit.py`

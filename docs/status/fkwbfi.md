@@ -7,9 +7,9 @@ each game, raided like a dungeon, for a main quest, with a spacer room at the en
   `Sites`: gates with keys or a guardian, guards who only exist once the gate before them is open (`sites` save section 5), event `SiteGateOpened`.
 - **Story:** `Story_OpenEye`, chapter 6, after the ship's rear half. Five records written with Neon, lines for Tamsin.
 - **Unreal:** `UGreatTempleSubsystem` (pieces, lamps, gates that go up or swing); `UImperialDeckSubsystem` leaves temple maps alone; the bowls burn
-  through `UFireSubsystem::GatherEmitters`. **If this meets the live fire kit (nki6e7), its GameFireSubsystem needs the same bowls
-  (`GetFlames`).** Developer travel has the row "Go into the great temple". New smoke `temple`, with its rule in `smoke_map.json`.
-- **Art:** 90 pieces by rule, art steps `temple-kit-models` and `temple-kit-art`. **Before the PC: unzip project file `fkwbfi/temple_raw.zip` into
+  through `UFireSubsystem::GatherEmitters`. The live fire kit
+  (nki6e7) is merged in: every bowl is a flame of the kit under a number of its own (`FTempleFlame::Bowl`). Developer travel has the row "Go into the great temple". New smoke `temple`, with its rule in `smoke_map.json`.
+- **Art:** 92 pieces by rule, art steps `temple-kit-models` and `temple-kit-art`. **Before the PC: unzip project file `fkwbfi/temple_raw.zip` into
   `assets/raw`** (158 MB, makes `assets/raw/temple`; every file is in `assets/pc_files.txt`).
 
 Tested in the cloud: see the end of this note. **Never compiled in Unreal, never seen in the game.** `simcheck` on every changed file and `uecheck` pass.
