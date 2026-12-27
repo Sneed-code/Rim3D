@@ -87,6 +87,7 @@
     "mind": "sim half ran in the cloud: mks6fz-more.md, again on mks6fz-arcana.md",
     "joinedwalk": "sim half ran in the cloud: mks6fz-world.md; to run again on the start by the shore",
     "belts": "sim half ran in the cloud: mks6fz-arcana.md",
-    "cyclone": "sim half ran in the cloud: mks6fz-people.md"
+    "cyclone": "sim half ran in the cloud: mks6fz-people.md",
+    "carry": "passed on the PC in playtest's trial, 12-27, with one written-down fault; the depth is now compared at the same places (CarryPose.cpp, docs/status/mks6fz-progress.md) and the fault's branch is gone, so it needs one run on this pack's build; its rules run in the cloud (CarryPoseTests)"
   }
 }
