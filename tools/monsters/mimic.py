@@ -1,7 +1,7 @@
 """The mimic (docs/design/dungeon-monsters.md): shut, it is a chest or a crate and nothing else. Open, its rims are splinters that turn into teeth,
 its lining is a mouth, and four legs that lay folded under its floor stand it up. Its shell is real boards and iron; only what is inside is flesh.
 
-  python3 tools/monsters/mimic.py <chest|crate> <out.npz> [step] [--rough] [--shut]"""
+  python3 tools/monsters/mimic.py <chest|crate> <out.npz> [step] [--rough] [--game]"""
 import math
 import random
 import sys
@@ -15,6 +15,7 @@ from sculpt import V, ball, begin, bend, bone, chain, cone, cut, frame, hard, li
 KIND, OUT = sys.argv[1:3]
 R = random.Random(12)
 Q = np.random.RandomState(12)
+GAME = "--game" in sys.argv
 LX, LY = 0.62, 0.36                                                       # half its width and depth
 RISE = 0.40                                                               # its legs hold it so far off the ground
 Z0, Z1 = RISE, RISE + 0.46                                                # floor and rim of the box
@@ -274,6 +275,11 @@ def fang(p, way, out, size, bone_, kind="fang"):
     TOOTH_T.append(np.repeat((0, 0, 0.3, 0.6, 0.85, 1.0), 12))
 
 
+def gum(name, on, a, b):
+    """What a row of teeth stands on: it lays them back into the mouth as that shuts (acts_den.py `shut`)."""
+    bone(name, on, a, b, 0.004, 0.004, 0.002)
+
+
 def row(n, place, up, out, big, bone_, inner=False):
     for i in range(n):
         q = (i + 0.5) / n
@@ -284,13 +290,21 @@ def row(n, place, up, out, big, bone_, inner=False):
 
 
 UPZ = lift_dir(-Z)
-row(17, lambda q: V((-0.545 + 1.09 * q, -LY + 0.066, top + 0.024)), Z, lambda q: -Y, 0.165, "Root")
-row(13, lambda q: V((-0.46 + 0.92 * q, -LY + 0.122, top + 0.004)), Z, lambda q: -Y, 0.115, "Root", True)
-row(16, lambda q: lift((-0.545 + 1.09 * q, -LY + 0.040, Z1 + 0.012)), UPZ, lambda q: lift_dir(-Y), 0.185, "Lid")
-row(12, lambda q: lift((-0.45 + 0.90 * q, -LY + 0.095, Z1 + 0.022)), UPZ, lambda q: lift_dir(-Y), 0.120, "Lid", True)
+row(17, lambda q: V((-0.545 + 1.09 * q, -LY + 0.066, top + 0.024)), Z, lambda q: -Y, 0.165, "TeethDF")
+row(13, lambda q: V((-0.46 + 0.92 * q, -LY + 0.122, top + 0.004)), Z, lambda q: -Y, 0.115, "TeethDI", True)
+row(16, lambda q: lift((-0.545 + 1.09 * q, -LY + 0.040, Z1 + 0.012)), UPZ, lambda q: lift_dir(-Y), 0.185, "TeethUF")
+row(12, lambda q: lift((-0.45 + 0.90 * q, -LY + 0.095, Z1 + 0.022)), UPZ, lambda q: lift_dir(-Y), 0.120, "TeethUI", True)
 for s in (-1, 1):
-    row(7, lambda q: V((s * (LX - 0.066), -LY + 0.09 + 0.47 * q, top + 0.022)), Z, lambda q: X * s, 0.090, "Root")
-    row(7, lambda q: lift((s * (LX - 0.045), -LY + 0.09 + 0.45 * q, Z1 + 0.012)), UPZ, lambda q: X * s, 0.090, "Lid")
+    row(7, lambda q: V((s * (LX - 0.066), -LY + 0.09 + 0.47 * q, top + 0.022)), Z, lambda q: X * s, 0.090, "TeethD" + "RL"[s > 0])
+    row(7, lambda q: lift((s * (LX - 0.045), -LY + 0.09 + 0.45 * q, Z1 + 0.012)), UPZ, lambda q: X * s, 0.090, "TeethU" + "RL"[s > 0])
+
+for u, on, z in (("D", "Root", top + 0.02), ("U", "Lid", Z1 + 0.012)):
+    go = (lambda p: V(p, float)) if u == "D" else lift
+    gum(f"Teeth{u}F", on, go((-0.5, -LY + 0.055, z)), go((0.5, -LY + 0.055, z)))
+    gum(f"Teeth{u}I", on, go((-0.5, -LY + 0.110, z)), go((0.5, -LY + 0.110, z)))
+    gum(f"Splint{u}", on, go((-0.5, -LY + 0.010, z)), go((0.5, -LY + 0.010, z)))
+    for s, n in ((1, "L"), (-1, "R")):
+        gum(f"Teeth{u}{n}", on, go((s * (LX - 0.055), -LY + 0.09, z)), go((s * (LX - 0.055), LY - 0.08, z)))
 
 # its rims splinter: thin slivers of its own wood or steel bent up between the teeth
 for i in range(44):
@@ -303,7 +317,7 @@ for i in range(44):
     o = np.cross(w, s_)
     wd = R.uniform(0.005, 0.013)
     pts = [b + s_ * a * wd + o * c * 0.0045 - w * 0.02 for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [b + s_ * a * wd * 0.6 + o * c * 0.0035 + w * h * 0.55 for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [b + w * h + s_ * wd * R.uniform(-0.6, 0.6)]
-    hard("splinter", pts, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 8), (5, 6, 8), (6, 7, 8), (7, 4, 8)], "Lid" if lidside else "Root")
+    hard("splinter", pts, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 8), (5, 6, 8), (6, 7, 8), (7, 4, 8)], "SplintU" if lidside else "SplintD")
     TONE.setdefault("splinter", []).append(np.full(len(pts), Q.uniform(0, 1)))
     UV.setdefault("splinter", []).append(np.stack([V(pts) @ w, V(pts) @ s_], 1) + Q.uniform(0, 4, 2))
 
@@ -315,6 +329,12 @@ for a, b, r0, r1 in zip(TONGUE[:-1], TONGUE[1:], rt[:-1], rt[1:]):
     flat = unit(np.cross(d, X)) if abs(d[0]) < 0.9 else Z
     cone(a, b, r0, r1, 0.008, (flat, 0.56))
     mark("tongue", (a + b) / 2, r0 * 1.25)
+TN = 11                                                                   # its tongue: enough links to coil up inside
+at = np.r_[0, np.cumsum(np.linalg.norm(np.diff(TONGUE, axis=0), axis=1))]
+JOINTS = np.stack([np.interp(np.linspace(0, at[-1], TN + 1), at, TONGUE[:, k]) for k in range(3)], 1)
+for i in range(TN):
+    q = [float(np.interp(t, np.linspace(0, 1, len(rt)), rt)) for t in (i / TN, (i + 1) / TN)]
+    bone(f"Tongue{i + 1}", f"Tongue{i}" if i else "Root", JOINTS[i], JOINTS[i + 1], q[0], q[1], 0.06)
 for i in range(3, len(TONGUE) - 6, 1):
     d = unit(TONGUE[i + 1] - TONGUE[i - 1])
     up = unit(np.cross(d, X)) if abs(d[0]) < 0.9 else Z
@@ -325,12 +345,34 @@ for i in range(3, len(TONGUE) - 6, 1):
         ball(c, (0.0125 * rt[i] / 0.06,) * 3, 0.004)
         ball(c + up * 0.010 * rt[i] / 0.06, (0.0075 * rt[i] / 0.06,) * 3, 0.002, op=cut)
 
+# ---- none of it may show through the boards when the lid is shut ----
+def kept_in(kind_):
+    f, n = sculpt.F, sculpt.F.shape
+    x, y = (sculpt.LO[k] + np.arange(n[k]) * sculpt.STEP for k in (0, 1))
+    z = sculpt.LO[2] + np.arange(n[2]) * sculpt.STEP
+    Y_, Z_ = np.meshgrid(y, z, indexing="ij")
+    q = lift(np.stack([0 * Y_, Y_, Z_], -1), -OPEN)
+    qy, qz = q[..., 1], q[..., 2]
+    ang = np.arctan2(Z_ - HINGE[2] + 0.02, HINGE[1] - Y_)
+    if kind_ == "chest":
+        roof_ = (np.sqrt((qy / LIDR) ** 2 + (np.maximum(qz - Z1 - 0.062, 0) / (LIDR * LID_H)) ** 2) - 1) * LIDR * LID_H + 0.030
+    else:
+        roof_ = qz - Z1 - LID_IN + 0.016
+    lid_ = (ang > OPEN / 2) & (qz > Z1 - 0.01) & (qz < Z1 + 0.45) & (np.abs(qy) < LY + 0.12)
+    box_ = (Z_ > Z0 + 0.02) & (Z_ < Z1) & (np.abs(Y_) < LY + 0.02)
+    side = np.where(lid_, np.maximum(np.abs(qy) - (LY - 0.022), roof_), np.where(box_, np.abs(Y_) - (LY - 0.026), -9.0))
+    on = lid_ | box_
+    for i, x_ in enumerate(x):
+        if abs(x_) < LX + 0.05:
+            f[i] = np.where(on, np.maximum(f[i], np.maximum(side, abs(x_) - (LX - 0.028))), f[i])
+
+
 # ---- eyes, sunk in the roof of its mouth and one in the cheek ----
 LOCAL, EYES = [], []
 for x, t, r in ((-0.250, 0.40, 0.066), (0.175, 0.46, 0.088), (0.40, 0.34, 0.044), (-0.43, 0.56, 0.036), (-0.020, 0.64, 0.034), (0.42, 0.62, 0.026)):
-    c = roof(x, t, 0.085)
+    c = roof(x, t, 0.035 + 1.5 * r)                                        # deep enough that the lid hides its back
     way = unit(V((0.05 + x * 0.3, -2.4, 0.95)) - c)
-    ball(c - way * r * 0.5, (r * 1.5,) * 3, 0.028)
+    ball(c - way * r * 0.3, (r * 1.25,) * 3, 0.028)
     for g in np.linspace(0, 2 * math.pi, 13):                             # a lid all round, thick
         T_ = frame(way, Z)
         q = c + T_ @ V((math.cos(g) * r * 0.98, math.sin(g) * r * 0.66, r * 0.62))
@@ -338,7 +380,7 @@ for x, t, r in ((-0.250, 0.40, 0.066), (0.175, 0.46, 0.088), (0.40, 0.34, 0.044)
         mark("lids", q, r * 0.42)
     ball(c, (r * 1.02,) * 3, 0.003, op=cut)
     EYES.append((c, way, r))
-    T_, pts, n, m = frame(way, Z), [], 40, 28
+    T_, pts, n, m = frame(way, Z), [], *((20, 14) if GAME else (40, 28))
     for j in range(m):
         a = math.pi * (j / (m - 1)) ** 1.25 if j else 0.0
         for k in range(n):
@@ -346,18 +388,24 @@ for x, t, r in ((-0.250, 0.40, 0.066), (0.175, 0.46, 0.088), (0.40, 0.34, 0.044)
             q = V((math.sin(a) * math.cos(g), math.sin(a) * math.sin(g), math.cos(a)))
             LOCAL.append(q)
             pts.append(c + T_ @ q * r * (1 + 0.085 * max(0.0, 1 - (a / 0.70) ** 2) ** 0.9))
-    hard("eye", pts, [(j * n + k, j * n + (k + 1) % n, j * n + n + (k + 1) % n, j * n + n + k) for j in range(m - 1) for k in range(n)], "Lid")
+    i = len(EYES) - 1
+    hard("eye", pts, [(j * n + k, j * n + (k + 1) % n, j * n + n + (k + 1) % n, j * n + n + k) for j in range(m - 1) for k in range(n)], f"Eye{i}")
+    bone(f"Eye{i}", "Lid", c, c + way * r, 0.002, 0.002, 0.001)
+    for q in "UD":
+        bone(f"Eye{i}_Lid{q}", "Lid", c, c + way * r * 1.05, 0.002, 0.002, 0.001)
+
+kept_in(KIND)
 
 # ---- legs that unfold from under its floor: arms, really ----
-bone("Root", "", (0, 0.2, Z0 + 0.1), (0, -0.2, Z0 + 0.1), 0.4, 0.4, 0.03)
-bone("Lid", "Root", HINGE, lift((0, -LY, Z1)), 0.3, 0.3, 0.03)
+bone("Root", "", (0, 0.2, Z0 + 0.1), (0, -0.2, Z0 + 0.1), 0.10, 0.10, 0.03)
+bone("Lid", "Root", HINGE, lift((0, -LY, Z1)), 0.05, 0.05, 0.03)
 for sx, a in ((1, "L"), (-1, "R")):
     for sy, b in ((-1, "F"), (1, "B")):
         hip = V((sx * (LX - 0.17), sy * (LY - 0.12), Z0 + 0.03))
         knee = hip + V((sx * 0.30, sy * 0.10, 0.10))
         wrist = V((sx * (LX + 0.20), sy * (LY + 0.12), 0.085))
         limb([hip - V((0, 0, -0.05)), hip + V((sx * 0.05, sy * 0.02, -0.075)), knee, wrist], [0.070, 0.062, 0.046, 0.032], 3 + sx + 2 * sy, 0.022, lean=1.25)
-        n = f"Leg{a}{b}"
+        n = f"Leg{b}{a}"
         bone(f"{n}_1", "Root", hip, knee, 0.06, 0.045, 0.02)
         bone(f"{n}_2", f"{n}_1", knee, wrist, 0.045, 0.03, 0.02)
         bone(f"{n}_Hand", f"{n}_2", wrist, wrist + V((sx * 0.05, sy * 0.05, -0.05)), 0.03, 0.03, 0.015)
@@ -385,7 +433,20 @@ def fine(P, N_, M):
     out = 0.0050 * noise(0.05, 11) + ins * (vein * 0.0030 + bump * 0.0045 * (1 - np.clip(M["tongue"] * 1.5, 0, 1)))
     out += np.clip(M["gum"], 0, 1) * (fold - 0.5) * 0.0055 + leg * 0.0030 * noise(0.014, 61)
     out[np.clip(M["lids"], 0, 1) > 0.4] *= 0.3
-    return out, {"in": ins, "vein": vein * ins, "bump": bump * ins}
+    # Whose it is: what lies along the box is the box's, along the lid the lid's, the skin between them shared by how far round it is.
+    d = P - HINGE
+    round_ = np.clip(np.arctan2(d[:, 2] + 0.02, np.maximum(-d[:, 1], 0.03)) / OPEN, 0, 1)
+    round_ = round_ * round_ * (3 - 2 * round_)
+    own = inside * (1 - np.clip(M["tongue"] * 2.2, 0, 1))
+    hold = {}
+    for i, (c, way, r) in enumerate(EYES):
+        q = (P - c) @ frame(way, Z)
+        near = np.clip((1.75 - np.linalg.norm(q, axis=1) / r) / 0.45, 0, 1) * (q[:, 2] > 0) * own
+        for n, s in (("U", 1), ("D", -1)):
+            hold[f"HOLD_Eye{i}_Lid{n}"] = near * np.clip(s * q[:, 1] / (r * 0.35), 0, 1)
+    lids = np.clip(sum(hold.values()), 0, 1)
+    hold["HOLD_Lid"], hold["HOLD_Root"] = own * round_ * (1 - lids), own * (1 - round_) * (1 - lids)
+    return out, {"in": ins, "vein": vein * ins, "bump": bump * ins, **hold}
 
 
 more = {}
@@ -397,5 +458,5 @@ for k in UV:
     if k in TONE:
         more[f"H_{k}_M_one"] = np.concatenate(TONE[k]).astype(np.float32)
 L = V(LOCAL, np.float32)
-save(OUT, ("gum", "throat", "tongue", "lids", "web", "red"), fine=fine, splits=0 if "--rough" in sys.argv else 1, eyes=[], H_fang_M_t=np.concatenate(TOOTH_T).astype(np.float32),
+save(OUT, ("gum", "throat", "tongue", "lids", "web", "red"), fine=fine, splits=0 if "--rough" in sys.argv else 1, eyes=[], legs=["LegFL", "LegFR", "LegBL", "LegBR"], H_fang_M_t=np.concatenate(TOOTH_T).astype(np.float32),
      H_eye_M_ex=L[:, 0], H_eye_M_ey=L[:, 1], H_eye_M_ez=L[:, 2], **more)

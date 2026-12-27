@@ -255,6 +255,9 @@ for q in np.unique(np.delete(hardN, HAIR) if len(HAIR) else hardN):             
         KW[at] = hardW[at]
         continue
     far, i = tree.query(hardP[at])
+    if A.who.startswith("Mimic") and "_F" not in NAME[b]:      # boards, iron, teeth: each on its own bone, whatever flesh is near
+        KW[at, b] = 1
+        continue
     bed = W[i[far.argmin()]]
     on = int(bed.argmax())
     if b < 0 or not STIFF and not NAME[b].startswith("Bell") and not NAME[b].endswith("Eye") and (on == b or PARENT[on] == b or PARENT[b] == on):

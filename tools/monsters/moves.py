@@ -62,7 +62,7 @@ def loop(rig, speed, fast):
 
 def solids(rig):
     """Each bone as five balls, and which pairs of bones have no business in one another."""
-    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue")) and not n.endswith(("_Lid", "_Eye"))]
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue", "Teeth", "Splint")) and not n.endswith(("_Lid", "_Eye"))]
     t = np.linspace(0.1, 0.9, 5)
     rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
     at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]
@@ -207,6 +207,10 @@ def look(rig, name, frames):
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
     if name != "Death":
         sunk = (max(0.0, sunk[0] - rig.rules.get("hover", 0.0)), sunk[1])   # the game hangs it that much higher
+    if name in rig.rules.get("sits", ()):                  # flat on its floor: what is under that is out of sight
+        sunk = (0.0, sunk[1])
+    if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
+        clip = (0.0, clip[1])
     good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
     return good

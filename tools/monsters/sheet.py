@@ -50,7 +50,7 @@ co = bpy.data.objects.new("c", cam)
 S.collection.objects.link(co)
 S.camera, cam.lens = co, 45
 S.render.engine, S.cycles.samples, S.cycles.use_denoising, S.cycles.max_bounces = "CYCLES", 4, True, 2
-S.render.resolution_x, S.render.resolution_y, S.render.image_settings.file_format = 330, 330, "JPEG"
+S.render.resolution_x, S.render.resolution_y, S.render.image_settings.file_format = 330, 300, "JPEG"
 S.render.use_persistent_data = False
 rows, a = [], sys.argv[4:]
 while a:
@@ -68,8 +68,8 @@ while a:
         bpy.ops.render.render(write_still=True)
         row.append(Image.open(S.render.filepath).copy())
     rows.append(row)
-im = Image.new("RGB", (330 * max(map(len, rows)), 330 * len(rows)))
+im = Image.new("RGB", (330 * max(map(len, rows)), 300 * len(rows)))
 for y, row in enumerate(rows):
     for x, k in enumerate(row):
-        im.paste(k, (330 * x, 330 * y))
+        im.paste(k, (330 * x, 300 * y))
 im.save(sys.argv[3], quality=88)

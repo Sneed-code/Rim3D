@@ -1,9 +1,9 @@
-"""What the dungeon monsters do with their bodies (docs/design/dungeon-monsters.md): the spiders. Said as in acts.py."""
+"""What the dungeon monsters do with their bodies (docs/design/dungeon-monsters.md): the spiders, then the mimic. Said as in acts.py."""
 import math
 
 import numpy as np
 
-from rig import Act, rot
+from rig import Act, between, rot
 
 key = jerk = None                                         # acts.py's own, handed over when it takes this in
 TAU = 2 * math.pi
@@ -201,6 +201,248 @@ def spider_die(rig, t):
     return a
 
 
+# ---------------------------------------------------------------- what bends along a line: tongue, feelers, whips
+def smooth(knots, n=8):
+    """A line through its knots, without corners."""
+    p = np.vstack([2 * knots[0] - knots[1], knots, 2 * knots[-1] - knots[-2]])
+    t = np.arange(n)[:, None] / n
+    out = [0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:])]
+    return np.vstack([*out, knots[-1:]])
+
+
+def follow(a, names, line, base=None):
+    """Lays a chain of bones along a line in the resting body's space. `base`: how what it hangs on is turned (its own turn, if it hangs on the root)."""
+    rig = a.rig
+    b = [rig.at[n] for n in names]
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.r_[0, np.cumsum([np.linalg.norm((rig.head[q] if q is not None else rig.tail[b[-1]]) - rig.head[p]) for p, q in zip(b, b[1:] + [None])])]
+    pts = np.stack([np.interp(at, far, line[:, k]) for k in range(3)], 1)
+    over = np.maximum(at - far[-1], 0)[:, None]           # a line too short goes on as it ended
+    pts += over * (line[-1] - line[-2]) / max(np.linalg.norm(line[-1] - line[-2]), 1e-9)
+    G = np.eye(3) if base is None else base
+    for k, i in enumerate(b):
+        rest = (rig.head[b[k + 1]] if k + 1 < len(b) else rig.tail[i]) - rig.head[i]
+        now = between(G @ rest, pts[k + 1] - pts[k]) @ G
+        a.R[i] = G.T @ now
+        G = now
+
+
+# ---------------------------------------------------------------- the mimic
+MIMIC_LEGS = ("LegFL", "LegFR", "LegBL", "LegBR")
+WIDE_OPEN = 62.0                                          # how far its lid stands open as it was sculpted
+BOX, RIM = 0.40, 0.86                                     # its floor and its rim, stood up
+LICK = [f"Tongue{i}" for i in range(1, 12)]
+LINES = {
+    # out over the lip and hunting along the ground; coiled up inside; tasting its own teeth; drawn back to strike; struck; round somebody; hauled in
+    "loll": [(0.02, 0.13, 0.62), (0.03, 0.0, 0.75), (0.05, -0.20, 0.925), (0.07, -0.43, 0.945), (0.13, -0.57, 0.85), (0.10, -0.67, 0.57), (-0.06, -0.72, 0.42), (-0.28, -0.77, 0.45), (-0.36, -0.78, 0.60), (-0.26, -0.77, 0.72)],
+    "coil": [(0.02, 0.13, 0.62), (0.22, 0.08, 0.66), (0.33, -0.06, 0.66), (0.14, -0.17, 0.66), (-0.18, -0.17, 0.66), (-0.36, -0.03, 0.66), (-0.22, 0.13, 0.67), (0.06, 0.10, 0.71), (0.18, -0.03, 0.72), (-0.02, -0.06, 0.72)],
+    "taste": [(0.02, 0.13, 0.62), (0.10, 0.03, 0.74), (0.20, -0.12, 0.93), (0.27, -0.27, 1.05), (0.14, -0.40, 1.08), (-0.08, -0.42, 1.05), (-0.28, -0.40, 1.02), (-0.42, -0.36, 1.05), (-0.48, -0.28, 1.14), (-0.42, -0.20, 1.18)],
+    "back": [(0.02, 0.13, 0.62), (0.03, 0.02, 0.78), (0.06, -0.10, 0.98), (0.12, -0.24, 1.16), (0.10, -0.38, 1.34), (-0.06, -0.40, 1.52), (-0.24, -0.28, 1.62), (-0.36, -0.10, 1.68), (-0.34, 0.12, 1.72), (-0.22, 0.28, 1.72)],
+    "strike": [(0.02, 0.13, 0.62), (0.02, 0.00, 0.78), (0.02, -0.20, 0.94), (0.01, -0.45, 1.02), (0.00, -0.70, 1.06), (0.00, -0.95, 1.07), (0.00, -1.20, 1.07), (0.00, -1.45, 1.06), (0.00, -1.70, 1.05), (0.00, -1.95, 1.03)],
+    "wrap": [(0.02, 0.13, 0.62), (0.03, -0.02, 0.80), (0.08, -0.24, 0.96), (0.20, -0.52, 1.05), (0.33, -0.86, 1.08), (0.27, -1.16, 1.09), (0.02, -1.29, 1.10), (-0.25, -1.13, 1.11), (-0.27, -0.88, 1.13), (-0.03, -0.76, 1.16)],
+    "haul": [(0.02, 0.13, 0.62), (0.10, 0.12, 0.76), (0.26, 0.06, 0.88), (0.34, -0.10, 0.96), (0.30, -0.30, 1.00), (0.10, -0.40, 1.02), (-0.14, -0.38, 1.03), (-0.30, -0.24, 1.04), (-0.27, -0.04, 1.06), (-0.10, 0.04, 1.08)],
+}
+LINES = {k: np.array(v, float) for k, v in LINES.items()}
+
+
+def tongue(a, t, *keys, wave=0.02, speed=1.0):
+    """Between lines it knows: (time, line). It is never still: a wave runs down it, wider towards its tip."""
+    line = key(t, *((at, LINES[name]) for at, name in keys)) if len(keys) > 1 else LINES[keys[0][1]]
+    line = np.array(line, float)
+    n = np.arange(len(line)) / (len(line) - 1)
+    w = TAU * speed * t
+    line = line + wave * n[:, None] * np.stack([np.sin(w - 5 * n), 0.5 * np.sin(2 * w - 4 * n + 1), 0.8 * np.sin(w * 1.0 - 6 * n + 2)], 1)
+    follow(a, LICK, smooth(line))
+
+
+def lid(a, open_, teeth=None):
+    """`open_`: degrees. As it shuts, its teeth lie down into its mouth and its slivers slide back into the boards: shut, it is a chest."""
+    a.turn("Lid", "X", WIDE_OPEN - open_)
+    down = np.clip(1 - open_ / 26.0, 0, 1) if teeth is None else 1 - teeth
+    down = down * down * (3 - 2 * down)
+    if down <= 0:
+        return
+    c, s = math.cos(math.radians(WIDE_OPEN)), math.sin(math.radians(WIDE_OPEN))
+    up, along = np.array((0, s, c)), np.array((0, c, -s))
+    for n in "FI":
+        a.turn(f"TeethD{n}", "X", -82 * down), a.turn(f"TeethU{n}", "X", 82 * down)
+    for n, k in (("L", 1), ("R", -1)):
+        a.turn(f"TeethD{n}", "Y", -k * 82 * down), a.turn(f"TeethU{n}", along, k * 82 * down)
+    a.T[a.rig.at["SplintD"]] += (0, 0.004 * down, -0.080 * down)
+    a.T[a.rig.at["SplintU"]] += up * 0.080 * down
+
+
+def eyes(a, t, to=(0.0, 0.0), blink=0.0, wide=0.0):
+    """Six eyes, each in its own time; `to`: where they all look, degrees left and up. `blink` 1: shut."""
+    for i in range(6):
+        d = a.rig.tail[a.rig.at[f"Eye{i}"]] - a.rig.head[a.rig.at[f"Eye{i}"]]
+        side = np.cross((0, 0, 1.0), d)
+        up = np.cross(d, side)
+        a.turn(f"Eye{i}", up, to[0] + 9 * jerk(t, 0.75, i + 0.3, 8)), a.turn(f"Eye{i}", side, -to[1] + 6 * jerk(t, 0.75, i + 5.1, 8))
+        own = max(0.0, 1 - abs(((t + i * 0.83) % 3.0) - 1.5) / 0.09)
+        s = max(blink, own) - 0.35 * wide
+        a.turn(f"Eye{i}_LidU", side, 40 * s), a.turn(f"Eye{i}_LidD", side, -26 * s)
+
+
+def tucked(a, down, legs=None):
+    """`down` 1: flat on its floor. `legs` 1: folded up inside it; on their way out they go down through that floor, never through its sides."""
+    legs = down if legs is None else legs
+    a.body(up=-0.398 * down)
+    if legs <= 0:
+        return
+    floor = BOX + a.extra[1][2]
+    for leg in MIMIC_LEGS:
+        kx, ky = (1 if leg[4] == "L" else -1), (-1 if leg[3] == "F" else 1)
+        a.turn(leg + "_1", "Z", kx * ky * 160 * key(legs, (0, 0), (0.45, 0.25), (1, 1)))
+        inside = np.array((kx * (-0.26 if ky < 0 else -0.20), ky * (0.04 if kx > 0 else -0.07), floor + 0.20 + (0.05 if kx > 0 else -0.03)))
+        below = np.array((kx * 0.40, ky * 0.22, max(0.09, floor - 0.24)))
+        spot = key(legs, (0, foot(a.rig, leg)), (0.40, below), (0.62, below), (1, inside))
+        a.own[leg] = (min(1.0, legs * 5), spot, rot("Z", kx * ky * 165 * key(legs, (0, 0), (0.6, 0), (1, 1))), 0.8 * min(1.0, legs * 2))
+
+
+def mimic_lurk(rig, t):
+    """A chest. That is all anybody sees."""
+    a = Act(rig)
+    lid(a, 0.0), tucked(a, 1.0), tongue(a, 0.0, (0, "coil"), wave=0), eyes(a, 0.0, blink=1.0)
+    return a
+
+
+def mimic_spring(rig, t):
+    """The lid flies up, and all at once it stands. 0.9 long."""
+    a = Act(rig)
+    lid(a, key(t, (0, 0), (0.06, 5), (0.20, 98), (0.34, 74), (0.60, 66), (0.9, WIDE_OPEN)))
+    a.body(up=key(t, (0, 0), (0.07, 0), (0.20, 0.36), (0.30, 0.26), (0.42, -0.07), (0.60, 0.02), (0.9, 0)), pitch=key(t, (0, 0), (0.12, 0), (0.25, 13), (0.45, -5), (0.9, 0)))
+    tucked(a, key(t, (0, 1), (0.08, 1), (0.24, 0), (0.9, 0)), key(t, (0, 1), (0.13, 1), (0.22, 0.5), (0.34, 0), (0.9, 0)))
+    tongue(a, t, (0, "coil"), (0.12, "coil"), (0.30, "back"), (0.52, "strike"), (0.9, "loll"), wave=0.05 * min(1.0, t * 3))
+    eyes(a, t, wide=1.0 if t > 0.1 else 0.0, blink=1.0 if t < 0.12 else 0.0)
+    return a
+
+
+def mimic_idle(rig, t):
+    """It breathes through its lid; the tongue hunts about, comes up, tastes its own teeth and goes down again."""
+    a = Act(rig)
+    lid(a, WIDE_OPEN - 9 + 5 * math.sin(TAU * t / 3) + 1.5 * math.sin(TAU * t / 1.5), 1.0)
+    tongue(a, t, (0, "loll"), (1.6, "loll"), (2.5, "taste"), (3.9, "taste"), (4.8, "loll"), (6.0, "loll"), wave=0.055, speed=1 / 2)
+    a.body(up=0.012 * math.sin(TAU * t / 3), roll=1.2 * math.sin(TAU * t / 6), pitch=1.0 * math.sin(TAU * t / 3 + 1))
+    eyes(a, t, (14 * math.sin(TAU * t / 6), 0))
+    return a
+
+
+def mimic_go(rig, u, fast):
+    """It lollops: a box thrown from its back legs to its front ones, lid clapping."""
+    a = Act(rig)
+    w = TAU * u
+    lid(a, 34 + 14 * math.sin(2 * w) - 6 * fast, 1.0)
+    a.body(up=0.02 + 0.035 * (1 + fast) * math.sin(2 * w), pitch=(3 + 4 * fast) * math.sin(2 * w + 1.2), roll=(4 - fast) * math.sin(w), yaw=3 * math.sin(w + 0.7))
+    line = LINES["loll"] * (1 - 0.4 * fast) + LINES["taste"] * 0.4 * fast
+    n = np.arange(len(line)) / (len(line) - 1)
+    line = line + 0.10 * n[:, None] * np.stack([np.sin(w - 4 * n), 0.4 * np.sin(2 * w - 4 * n), 0.7 * np.sin(2 * w - 3 * n + 1)], 1)
+    follow(a, LICK, smooth(line)), eyes(a, 0.0)
+    return a
+
+
+def mimic_chomp(rig, t):
+    """The whole box is thrown forward open and shuts on whoever is there. Lands at 0.22 s, 0.85 long."""
+    a = Act(rig)
+    lid(a, key(t, (0, WIDE_OPEN), (0.13, 96), (0.18, 92), (0.225, 15), (0.29, 30), (0.36, 13), (0.50, 30), (0.85, WIDE_OPEN)), 1.0)
+    a.body(ahead=key(t, (0, 0), (0.12, -0.16), (0.22, 0.27), (0.36, 0.22), (0.85, 0)), up=key(t, (0, 0), (0.12, 0.04), (0.22, 0.07), (0.36, 0.0), (0.85, 0)), pitch=key(t, (0, 0), (0.12, 15), (0.22, -15), (0.36, -8), (0.85, 0)))
+    tongue(a, t, (0, "loll"), (0.12, "taste"), (0.20, "coil"), (0.45, "coil"), (0.85, "loll"), wave=0.03)
+    eyes(a, t, wide=1.0)
+    return a
+
+
+def mimic_lash(rig, t):
+    """The tongue goes back over its lid and comes round like a whip. Lands at 0.26 s, 0.95 long."""
+    a = Act(rig)
+    swing = key(t, (0, 0), (0.15, 0.25), (0.26, 0.0), (0.42, -0.62), (0.95, 0))
+    lid(a, key(t, (0, WIDE_OPEN), (0.17, 88), (0.30, 70), (0.95, WIDE_OPEN)), 1.0)
+    line = np.array(key(t, (0, LINES["loll"]), (0.12, LINES["back"]), (0.27, LINES["strike"]), (0.36, LINES["strike"]), (0.62, LINES["loll"] * 0.5 + LINES["strike"] * 0.5), (0.95, LINES["loll"])), float)
+    n = np.arange(len(line)) / (len(line) - 1)
+    line[:, 0] += 1.15 * swing * n ** 1.6
+    line[:, 2] += 0.12 * np.sin(TAU * (t * 2.2 - n)) * n * key(t, (0, 0), (0.26, 1), (0.95, 0))
+    follow(a, LICK, smooth(line))
+    a.body(ahead=key(t, (0, 0), (0.16, -0.12), (0.27, 0.16), (0.95, 0)), yaw=10 * swing, pitch=key(t, (0, 0), (0.16, 8), (0.27, -6), (0.95, 0)), roll=-5 * swing)
+    eyes(a, t, (20 * swing, 0), wide=1.0)
+    return a
+
+
+def mimic_slam(rig, t):
+    """It jumps, shut, and comes down on them with all its boards and iron. Lands at 0.38 s, 1.1 long."""
+    a = Act(rig)
+    up = key(t, (0, 0), (0.15, -0.14), (0.28, 0.62), (0.39, 0.04), (0.47, -0.08), (0.62, 0.02), (1.1, 0))
+    ahead = key(t, (0, 0), (0.15, -0.12), (0.28, 0.16), (0.38, 0.28), (0.6, 0.22), (1.1, 0))
+    lid(a, key(t, (0, WIDE_OPEN), (0.13, 40), (0.20, 24), (0.40, 24), (0.50, 52), (0.62, 40), (1.1, WIDE_OPEN)), 1.0)
+    a.body(ahead=ahead, up=up, pitch=key(t, (0, 0), (0.15, -5), (0.27, 24), (0.38, -12), (0.55, 3), (1.1, 0)))
+    fly = key(t, (0, 0), (0.17, 0), (0.22, 1), (0.35, 1), (0.42, 0), (1.1, 0))
+    if fly > 0:
+        for leg in MIMIC_LEGS:
+            k = 1 if leg[4] == "L" else -1
+            h = foot(rig, leg)
+            a.own[leg] = (fly, h + (-0.05 * k, -0.6 * ahead, max(0.03, up + 0.10)), rot("X", 14 if leg[3] == "F" else -22), 0.4)
+    tongue(a, t, (0, "loll"), (0.14, "coil"), (0.55, "coil"), (0.80, "taste"), (1.1, "loll"), wave=0.03), eyes(a, t, wide=1.0)
+    return a
+
+
+def mimic_grab(rig, t):
+    """The tongue goes round somebody at 0.40 s and hauls them in; from 1.0 it chews, three times, and at 2.75 it spits out what is left."""
+    a = Act(rig)
+    bite = sum(max(0.0, 1 - abs(t - at) / 0.17) ** 1.5 for at in (1.22, 1.68, 2.14))
+    lid(a, key(t, (0, WIDE_OPEN), (0.22, 86), (0.9, 98), (1.05, 84), (2.4, 80), (2.62, 70), (2.76, 104), (3.4, WIDE_OPEN)) - 34 * bite, 1.0)
+    tongue(a, t, (0, "loll"), (0.18, "back"), (0.32, "strike"), (0.44, "wrap"), (0.62, "wrap"), (1.02, "haul"), (2.55, "haul"), (2.75, "strike"), (3.4, "loll"), wave=0.035)
+    a.body(ahead=key(t, (0, 0), (0.2, -0.12), (0.4, 0.14), (0.65, -0.05), (1.0, -0.17), (1.2, -0.06), (2.55, -0.12), (2.76, 0.16), (3.4, 0)), up=key(t, (0, 0), (0.6, -0.05), (1.0, 0.03), (3.4, 0)) - 0.05 * bite,
+           pitch=key(t, (0, 0), (0.4, -4), (0.7, 4), (1.0, 13), (2.5, 9), (2.76, -9), (3.4, 0)) - 9 * bite, yaw=6 * math.sin(max(0.0, t - 1.0) * TAU * 1.1) * key(t, (0, 0), (1.0, 0), (1.2, 1), (2.3, 1), (2.55, 0), (3.4, 0)))
+    eyes(a, t, blink=min(1.0, bite) * 0.9)
+    return a
+
+
+def mimic_hit(rig, t):
+    a = Act(rig)
+    k = key(t, (0, 0), (0.06, 1), (0.18, -0.3), (0.42, 0))
+    a.body(ahead=-0.13 * k, up=-0.05 * k, pitch=8 * k, roll=6 * k)
+    lid(a, WIDE_OPEN + key(t, (0, 0), (0.07, -34), (0.17, 16), (0.42, 0)), 1.0)
+    line = LINES["loll"] + np.linspace(0, 1, 10)[:, None] ** 1.3 * np.array((0.22, -0.10, 0.16)) * k
+    follow(a, LICK, smooth(line)), eyes(a, t, blink=max(0.0, k))
+    return a
+
+
+def mimic_roar(rig, t):
+    """Everything it has: lid right back, tongue straight up and shaking, all its eyes wide."""
+    a = Act(rig)
+    up = key(t, (0, 0), (0.34, 1.05), (0.48, 1), (1.6, 1), (2.2, 0))
+    shiver = math.sin(t * TAU * 12) * key(t, (0, 0), (0.42, 0), (0.55, 1), (1.45, 0.8), (1.65, 0), (2.2, 0))
+    lid(a, WIDE_OPEN + 44 * up + 2.0 * shiver, 1.0)
+    stand = LINES["back"] * 0.75 + LINES["strike"] * 0.25 + np.linspace(0, 1, 10)[:, None] * (0.25, -0.05, 0.10)
+    n = np.linspace(0, 1, 10)
+    line = LINES["loll"] * (1 - min(1, up)) + stand * min(1, up) + 0.09 * up * n[:, None] * np.stack([np.sin(TAU * (t * 2.4 - n)), 0 * n, 0.5 * np.sin(TAU * (t * 2.4 - n) + 1)], 1)
+    follow(a, LICK, smooth(line))
+    a.body(up=0.12 * up, pitch=11 * up + 0.8 * shiver, ahead=-0.08 * up, yaw=0.8 * shiver)
+    eyes(a, t, (0, -10 * up), wide=up)
+    return a
+
+
+def mimic_die(rig, t):
+    """Its legs go from under it one by one, the box drops on its corner and rocks flat, the lid falls back and the tongue runs out over the edge."""
+    a = Act(rig)
+    a.lies = True
+    s = key(t, (0, 0), (0.18, 0.05), (0.62, 1), (0.72, 0.93), (0.82, 1), (3.0, 1))
+    rock = key(t, (0, 0), (0.30, 1), (0.62, 0.55), (0.80, -0.22), (0.98, 0.10), (1.15, 0), (3.0, 0))
+    a.body(up=-0.392 * s + 0.09 * abs(rock) * s, roll=11 * rock, pitch=5 * rock, yaw=6 * s)
+    lid(a, key(t, (0, WIDE_OPEN), (0.2, 80), (0.62, 40), (0.85, 96), (1.05, 108), (1.2, 104), (3.0, 105)), 1.0)
+    for i, leg in enumerate(MIMIC_LEGS):
+        kx, ky = (1 if leg[4] == "L" else -1), (-1 if leg[3] == "F" else 1)
+        h, at = foot(rig, leg), (0.45, 0.70, 0.95, 0.60)[i]
+        m = key(t, (0, 0), (0.10, 0), (at, 1), (3.0, 1))
+        a.own[leg] = (m, h + (kx * 0.10 * m, ky * (0.10 + 0.05 * (i % 3)) * m, -0.015 * m), rot("Z", kx * ky * -24 * m), 0.35 * m)
+    out = np.array([(0.02, 0.13, 0.62), (0.03, 0.0, 0.75), (0.05, -0.20, 0.925), (0.07, -0.42, 0.945), (0.09, -0.53, 0.86), (0.10, -0.57, 0.66), (0.08, -0.64, 0.49), (0.0, -0.86, 0.445), (-0.14, -1.08, 0.44), (-0.32, -1.20, 0.44)])
+    m = key(t, (0, 0), (0.5, 0.2), (1.35, 1), (3.0, 1))
+    n = np.linspace(0, 1, 10)
+    follow(a, LICK, smooth(LINES["loll"] * (1 - m) + out * m + (1 - m) * 0.06 * n[:, None] * np.sin(TAU * (t * 2 - n))[:, None]))
+    eyes(a, 0.0, (0, -14 * m), blink=0.55 * m)
+    return a
+
+
+MIMIC = {"Idle": (mimic_idle, 6.0), "Lurk": (mimic_lurk, 0.5), "Spring": (mimic_spring, 0.9), "Attack": (mimic_chomp, 0.85, 0.22), "AttackL": (mimic_lash, 0.95, 0.26), "AttackBite": (mimic_slam, 1.1, 0.38), "AttackGrab": (mimic_grab, 3.4), "Hit": (mimic_hit, 0.42), "Roar": (mimic_roar, 2.2), "Death": (mimic_die, 3.0)}
+
 SPIDER = {"Idle": (spider_idle, 6.0), "Attack": (spider_bite, 0.75, 0.20), "AttackL": (spider_rake, 0.90, 0.26), "AttackBite": (spider_pounce, 1.05, 0.34), "AttackGrab": (spider_grab, 3.1), "Hit": (spider_hit, 0.40), "Roar": (spider_roar, 2.2), "Death": (spider_die, 3.0)}
-CLIPS = {k: SPIDER for k in KIND}
-GO = {k: spider_go for k in KIND}
+CLIPS = {**{k: SPIDER for k in KIND}, **{k: MIMIC for k in ("MimicChest", "MimicCrate")}}
+GO = {**{k: spider_go for k in KIND}, **{k: mimic_go for k in ("MimicChest", "MimicCrate")}}
