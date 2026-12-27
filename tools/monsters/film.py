@@ -16,7 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import acts  # noqa: E402
-from moves import FPS, give_way, look  # noqa: E402
+from moves import FPS, STIFF, give_way, look, off_the_ground  # noqa: E402
 from rig import Act, Rig, Runner, blend  # noqa: E402
 
 STOPS = {"PorchLight": (12, 30, 0.45, 18), "Cradle": (8, 14, 0.35, 12), "Undertow": (6, 14, 0.25, 8),
@@ -123,6 +123,8 @@ def plan(who, folder):
             if f >= 0:
                 frames.append((G, J, list(r.stands), 0.0, r.missed))
         frames = give_way(rig, frames, False)
+        if who in STIFF:
+            frames = off_the_ground(rig, frames)
         good &= look(rig, name, frames)
         out[name + "_G"], out[name + "_J"] = (np.array([q[n] for q in frames], np.float32) for n in (0, 1))
         out[name + "_S"] = np.array([q[2] for q in frames])

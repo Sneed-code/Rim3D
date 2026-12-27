@@ -3,6 +3,7 @@
   python3 tools/monsters/moves.py <PorchLight|Cradle|Undertow> <folder with Body.npz> [clip ...]     writes Moves.npz, exits 1 if a clip isn't clean
 
 Close by, the game plants the feet itself with the same solver (LegPlant), over whatever ground there is."""
+import math
 import os
 import sys
 
@@ -12,6 +13,7 @@ import acts
 from rig import Act, Rig, Runner, runner
 
 FPS = 60
+STIFF = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # golems.md and its kin
 
 
 AIR = ("Fly", "Glide", "Hover", "Dive")                    # flown: no ground under them (acts_wing.py)
@@ -154,6 +156,44 @@ def give_way(rig, frames, round_):
     return [(g[f], j[f], *frames[f][2:]) for f in range(count)]
 
 
+def off_the_ground(rig, frames):
+    """Those of stone and the like: an arm that would go into the ground lifts about its shoulder, and what is still under comes up as a whole."""
+    skin = np.arange(0, len(rig.P), 2)
+    own = rig.I[skin, 0]
+    arms = [rig.at[chain[0]] for name, chain in rig.limbs.items() if name not in rig.legs and name != "Neck"]
+    under = [[i] + rig.all_below(i) for i in arms]
+    G, J = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
+    count = len(frames)
+
+    def soft(x):                                            # early and late enough, and never less than it needs
+        w = np.max([np.pad(x, 5, "edge")[k:k + count] for k in range(11)], 0)
+        return np.convolve(np.pad(w, 5, "edge"), np.hanning(13)[1:-1] / 6.0, "valid")
+    low = np.array([[-np.min(rig.skin(G[f], J[f], skin[np.isin(own, u)])[:, 2], initial=1.0) for u in under] for f in range(count)]).reshape(count, len(under))
+    for k, u in enumerate(under):
+        if low[:, k].max() < 0.005:
+            continue
+        for _ in range(3):
+            by = np.zeros(count)
+            axes = np.zeros((count, 3))
+            for f in range(count):
+                p = rig.skin(G[f], J[f], skin[np.isin(own, u)])
+                q = p[p[:, 2].argmin()] - J[f, u[0]]
+                axes[f] = np.cross(q, (0, 0, 1))
+                flat = np.linalg.norm(axes[f])
+                by[f] = min(0.5, max(0.0, 0.002 - p[:, 2].min()) / max(flat, 0.15))
+                axes[f] /= max(flat, 1e-6)
+            by = soft(by)
+            for f in np.nonzero(by > 1e-5)[0]:
+                x, y, z = axes[f]
+                K = np.array(((0, -z, y), (z, 0, -x), (-y, x, 0)))
+                R = np.eye(3) + math.sin(by[f]) * K + (1 - math.cos(by[f])) * K @ K
+                J[f, u], G[f, u] = J[f, u[0]] + (J[f, u] - J[f, u[0]]) @ R.T, R @ G[f, u]
+    deep = np.array([-min(0.0, rig.skin(G[f], J[f], skin)[:, 2].min()) for f in range(count)])
+    if deep.max() > 0.012:
+        J[:, :, 2] += soft(np.maximum(0, deep - 0.003))[:, None]
+    return [(G[f], J[f], *frames[f][2:]) for f in range(count)]
+
+
 def fixed(rig):
     """Nails, claws and teeth: their points that sit in the skin at rest, and the skin each sits in."""
     from scipy.spatial import cKDTree
@@ -221,6 +261,8 @@ if __name__ == "__main__":
     RIG = Rig(sys.argv[2], sys.argv[1])
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
     ALL = {k: (give_way(RIG, act(RIG, v[0], v[1], k in AIR), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
+    if RIG.who in STIFF:
+        ALL = {k: (v if k in AIR else (off_the_ground(RIG, v[0]), v[1])) for k, v in ALL.items()}
     for k, pace, fast in (("Walk", RIG.rules["walk"], 0.0), ("Run", RIG.rules["run"], 1.0)):
         if not ONLY or k in ONLY:
             ALL[k] = give_way(RIG, loop(RIG, pace, fast), True), pace

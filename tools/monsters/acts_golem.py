@@ -388,7 +388,7 @@ def spread(rig, t, shake=11.0, tall=0.06):
     if rig.who == "OldGrowth":
         boughs(a, t, 1.0, 2.0, ahead=-5 * up + 5 * ring * s, left=6 * ring * math.sin(TAU * shake * 0.8 * t)), a.turn("Jaw", "X", 20 * m)
     if rig.who == "Slip":
-        a.turn("Jaw", "X", 34 * m)
+        a.turn("Jaw", "X", 31 * m)
     return a
 
 
@@ -425,4 +425,16 @@ CLIPS = {
     "Fulgurite": {"Idle": (bolt_idle, 6.0), "Attack": (stuttered(lambda r, t: spear(r, t, "R", 0.16, 0.6, 1.75), 0.16), 0.6, 0.16), "AttackL": (stuttered(lambda r, t: spear(r, t, "L", 0.16, 0.6, 1.75), 0.16), 0.6, 0.16), "AttackBite": (stuttered(lambda r, t: slam(r, t, 0.30, 1.0), 0.30), 1.0, 0.30),
                   "Hit": (lambda r, t: hit(r, t, 0.3, 1.2), 0.3), "Roar": (lambda r, t: spread(r, t, 17.0), 2.0), "Death": (fall, 2.0)},
 }
-GO = {w: go for w in CLIPS}
+SLACK = {"Tor": 0.15, "Slip": 0.19, "Firebox": 0.19, "Hogshead": 0.23, "OldGrowth": 0.26}
+
+
+def bent(fn):
+    """Legs that stand all but straight can't reach a foot left behind when it brakes: on its way it goes with its knees bent that much more (m)."""
+    def way(rig, u, fast):
+        a = fn(rig, u, fast)
+        a.extra = a.extra[0], a.extra[1] - np.array((0, 0, SLACK.get(rig.who, 0.0)))
+        return a
+    return way
+
+
+GO = {w: bent(go) for w in CLIPS}

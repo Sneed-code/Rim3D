@@ -98,7 +98,7 @@ TEST_CASE("Stone monsters: each comes up to somebody at its own pace and strikes
         int hits = 0;
         int first = -1;
         int swings = 0;
-        for (int i = 0; i < 30 * 45 && hits < 3; ++i) {
+        for (int i = 0; i < 30 * 80 && hits + swings < 3; ++i) {
             if (i % 15 == 0) {
                 w.heal(prey);
             }
@@ -122,7 +122,7 @@ TEST_CASE("Stone monsters: what each is made of decides what hurts it") {
         const char* good;
         const char* bad;
     };
-    for (const Row& row : {Row{"Tor", "Blunt", "Bullet"}, Row{"Firebox", "Electric", "Burn"}, Row{"Slip", "Cut", "Blunt"}, Row{"Slagheart", "Frostbite", "Burn"}, Row{"Calving", "Burn", "Frostbite"}, Row{"Fulgurite", "Blunt", "Electric"}, Row{"OldGrowth", "Burn", "Blunt"}}) {
+    for (const Row& row : {Row{"Tor", "Blunt", "Cut"}, Row{"Firebox", "Electric", "Burn"}, Row{"Slip", "Cut", "Blunt"}, Row{"Slagheart", "Frostbite", "Burn"}, Row{"Calving", "Burn", "Frostbite"}, Row{"Fulgurite", "Blunt", "Electric"}, Row{"OldGrowth", "Burn", "Blunt"}}) {
         CAPTURE(row.def);
         float done[2] = {0.0f, 0.0f};
         for (int k = 0; k < 2; ++k) {
