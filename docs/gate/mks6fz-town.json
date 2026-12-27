@@ -6,7 +6,7 @@
  },
  "old-rule": {
   "digest": "ee559272c5",
-  "answer": "Looked at each: Animals only shows the kinds side by side (race.fisher and race.monster change feeding and how a dead monster is torn, not the row); Aircraft shoots a dead or dying Ravager and Razorwing down and asks only that they fall; Flood asks the above-ground pool for 30 m3 and its water numbers are unchanged; HandsOn, Wires and Panels use the work types' defNames, only a title was added.",
+  "answer": "Looked at each: Animals only shows the kinds side by side (race.fisher and race.monster change feeding and how a dead monster is torn, not the row); Aircraft only counts the Ravager and the Razorwing standing there and their hive colour; Flood asks the above-ground pool for 30 m3 and its water numbers are unchanged; HandsOn, Wires and Panels use the work types' defNames, only a title was added.",
   "proof": "commit:355b0cb23"
  },
  "scene": {
