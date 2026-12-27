@@ -343,6 +343,7 @@ TEST_CASE("mount calls: the key on another horse makes that one the player's") {
     const Entity first = s.horse(1);
     const Entity second = s.horse(3);
     s.rideOnce(first);
+    s.reg().get<Position>(second) = s.at();  // it may have wandered off meanwhile
     s.rideOnce(second);
     CHECK(s.body(kHorse) == first);  // riding it alone doesn't
     std::string error;
@@ -472,6 +473,7 @@ TEST_CASE("mount calls: a motorcycle on its way survives a save") {
     s.sim->stepMany(40);
     CALL_REQUIRE(s.sim->mountCallSystem().run(kBike) != nullptr);
     SaveLoadResult loaded = loadSim(saveSim(*s.sim), callTestDefs());
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
     CALL_REQUIRE(loaded.sim != nullptr);
     bool same = loaded.sim->stateHash() == s.sim->stateHash();
     for (int i = 0; i < 400 && same; ++i) {

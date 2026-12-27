@@ -10978,13 +10978,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.facilities_->restoreMechOrder(d.mechOrder);
     sim.riding_->restore(d.riding);
-    if (!sim.mountCalls_->restore(std::move(d.mountCalls), error)) {
-        return false;
-    }
     sim.nests_->restore(d.nests);
     sim.customs_->restore(d.customs);
     sim.caller_->restore(d.caller);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
+        return false;
+    }
+    // After the machines and the entities it names.
+    if (!sim.mountCalls_->restore(std::move(d.mountCalls), error)) {
         return false;
     }
     sim.aircraft_->setClock(sim.time_.steps - 1);
