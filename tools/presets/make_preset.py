@@ -301,7 +301,7 @@ def cells_of(x):
     return [(x["i"] + a, x["j"] + b) for b in range(sy) for a in range(sx)]
 
 
-def ground_of(L):
+def ground_of(L, cables):
     """The earthworks: [(cells, metres over the plot's mean height)], in the order the game must dig them. The first to
     name a corner keeps it, so the plinth comes first, then each ramp from the plinth outwards, then the yard."""
     plinth = {(c["i"], c["j"]): c["lift"] for c in L["plinth"]}
@@ -320,6 +320,7 @@ def ground_of(L):
         else:
             yard.update({c: 0.0 for c in cells})
     yard.update({(t["i"], t["j"]): 0.0 for t in L["terrain"]})
+    yard.update({c: 0.0 for c in cables})
     ramps = {c for s in steps for c in s}
     yard = {c: 0.0 for c in yard if c not in plinth and c not in ramps}
     return [g for g in (plinth, *steps, yard) if g]
@@ -353,7 +354,7 @@ def conduits_of(L, defs):
         built |= set(cells_of(x))
         if merged(defs, x["piece"], "power", "wiring"):
             wired |= set(cells_of(x))
-    under = {c for x in L["instances"] if x["kind"] == "upper" for c in cells_of(x)}
+    under = {c for x in L["instances"] if x["kind"] == "upper" and x["level"] == 1 for c in cells_of(x)}
     made = []
     for x in sorted(level0, key=lambda x: (x["j"], x["i"], x["piece"])):
         mine = cells_of(x)
@@ -454,7 +455,7 @@ def blueprint_of(L, things, terrain):
     return {"format": "rim3d-blueprint", "version": 2, "name": L["name"], "sizeX": W, "sizeY": D, "research": "",
             "style": "FrontierTropical",
             "ground": [{"x": i, "y": D - j - d, "sizeX": w, "sizeY": d, "lift": lift}
-                       for g in ground_of(L) for i, j, w, d, lift in rects_of(g)],
+                       for g in ground_of(L, conduits_of(L, things)) for i, j, w, d, lift in rects_of(g)],
             "zones": [{"kind": z[0], "x": z[1], "y": D - 1 - z[4], "sizeX": z[3] - z[1] + 1, "sizeY": z[4] - z[2] + 1}
                       for z in L["zones"]],
             "parts": parts}

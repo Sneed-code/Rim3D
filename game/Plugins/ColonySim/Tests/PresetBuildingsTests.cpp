@@ -8,9 +8,11 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Power.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -184,6 +186,51 @@ int presetMissing(const Preset& p) {
                                           [&](const BlueprintPart& part) { return !blueprintPartStands(*p.sim, part, p.corner); }));
 }
 
+// Builds it and says what is wrong, if anything.
+void presetCheckWhole(Preset& p, const std::string& what) {
+    presetBuild(p);
+    const int missing = presetMissing(p);
+    CHECK_MESSAGE(missing == 0, what, ": ", missing, " of ", p.shape.parts.size(), " pieces missing, ", presetSites(*p.sim), " unfinished, ",
+                  p.sim->construction().deferredPlans().size(), " waiting", presetWhat(p));
+    CHECK_MESSAGE(p.refusals == 0, what, ": ", p.refusals, " refused", presetWhat(p));
+}
+
+// Full batteries beside the building's walls, as a colony's grid would feed it (few of them make their own power).
+void presetFeed(Preset& p) {
+    Sim& sim = *p.sim;
+    const DefId battery = sim.defs().idOf("Things", "Battery");
+    CHECK(battery.valid());
+    int placed = 0;
+    for (const BlueprintPart& part : p.shape.parts) {
+        if (placed == 6) {
+            break;
+        }
+        const DefId def = sim.defs().idOf("Things", part.def);
+        if (part.level != 0 || !def.valid() || !sim.defs().get(def).flag("power.wiring")) {
+            continue;
+        }
+        for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{-1, 0}, std::pair{1, 0}, std::pair{0, 1}}) {
+            const CellPos c{p.corner.x + part.x + dx, p.corner.y + part.y + dy, 0};
+            std::string why = sim.construction().whyNotBlueprint(battery, DefId(), c, Rot4::North);
+            if (why.empty() && sim.map().roof(c) == Roof::None) {
+                sim.submit(PlaceBlueprintCommand{"Battery", "", c, Rot4::North});
+                presetRun(p, 80);
+                ++placed;
+                break;
+            }
+        }
+    }
+    CHECK(placed > 0);
+    entt::registry& reg = sim.things().registry();
+    for (const auto [e, thing, power] : reg.view<const Thing, PowerPart>().each()) {
+        (void)e;
+        if (thing.def == battery) {
+            power.stored = 600.0;
+        }
+    }
+    presetRun(p, 3);
+}
+
 }  // namespace
 
 TEST_CASE("Preset buildings: all of them build up to the last piece on flat land") {
@@ -192,22 +239,153 @@ TEST_CASE("Preset buildings: all of them build up to the last piece on flat land
     for (const std::string& file : files) {
         Preset p = presetStart(file, 0, false);
         PRESET_REQUIRE(p.sim != nullptr);
-        presetBuild(p);
-        const int missing = presetMissing(p);
-        CHECK_MESSAGE(missing == 0, file, ": ", missing, " of ", p.shape.parts.size(), " pieces missing, ", presetSites(*p.sim), " unfinished, ",
-                      p.sim->construction().deferredPlans().size(), " waiting", presetWhat(p));
-        CHECK_MESSAGE(p.refusals == 0, file, ": ", p.refusals, " refused", presetWhat(p));
+        presetCheckWhole(p, file);
     }
 }
-TEST_CASE("Preset dbg") {
-    Preset p = presetStart("FT_Gatehouse.json", 0, false);
-    presetBuild(p);
-    for (int l = 0; l < 3; ++l) for (int y = 16; y < 24; ++y) {
-        std::string s;
-        for (int x = 33; x < 40; ++x) { CellPos c{x, y, l}; const Entity b = p.sim->map().buildingAt(c);
-            const int h = p.sim->rooms().holderSpan(c);
-            s += (b == kNoEntity ? std::string("-") : p.sim->defs().get(p.sim->things().registry().get<Thing>(b).def).defName().substr(3, 7)) + (p.sim->map().upperFloor(c) ? "/f" : "/") + std::to_string(h > 99 ? 99 : h) + "  ";
+
+TEST_CASE("Preset buildings: a quarter turn") {
+    for (const std::string& file : presetFiles()) {
+        Preset p = presetStart(file, 1, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetCheckWhole(p, file + " turned once");
+    }
+}
+
+TEST_CASE("Preset buildings: half and three quarter turns") {
+    int n = 0;
+    for (const std::string& file : presetFiles()) {
+        const int turns = 2 + n++ % 2;
+        Preset p = presetStart(file, turns, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetCheckWhole(p, file + " turned " + std::to_string(turns));
+    }
+}
+
+TEST_CASE("Preset buildings: on a slope") {
+    for (const std::string& file : presetFiles()) {
+        Preset p = presetStart(file, 0, true);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetCheckWhole(p, file + " on a slope");
+    }
+}
+
+TEST_CASE("Preset buildings: one wired net feeds everything, the lamps shine and people can walk everywhere") {
+    for (const std::string& file : presetFiles()) {
+        Preset p = presetStart(file, 0, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetBuild(p);
+        presetFeed(p);
+        Sim& sim = *p.sim;
+        entt::registry& reg = sim.things().registry();
+        std::set<uint32_t> nets;
+        std::map<std::string, int> dark;
+        for (const auto [e, thing, power, pos] : reg.view<const Thing, const PowerPart, const Position>().each()) {
+            (void)power;
+            const Def& d = sim.defs().get(thing.def);
+            if (d.number("power.consumption", 0.0) <= 0.0) {
+                continue;
+            }
+            nets.insert(sim.power().netOf(e));
+            if (sim.power().stateOf(e) != PowerState::Powered) {
+                ++dark["no power: " + d.defName()];
+            } else if (d.has("glower") && pos.level == 0 && sim.lights().lampLightAt(cellOf(pos)) < 0.3f) {
+                ++dark["no light: " + d.defName()];
+            }
         }
-        MESSAGE("l", l, " y", y, " ", s);
+        std::string said;
+        for (const auto& [what, n] : dark) {
+            said += "\n    " + std::to_string(n) + " x " + what;
+        }
+        CHECK_MESSAGE(dark.empty(), file, said);
+        CHECK_MESSAGE((nets.size() <= 1 && nets.count(0) == 0), file, ": ", nets.size(), " nets");
+        int shut = 0;
+        int decks = 0;
+        std::string first;
+        const CellPos outside{2, 2, 0};
+        for (const BlueprintPart& part : p.shape.parts) {
+            const DefId def = sim.defs().idOf("Things", part.def);
+            const CellPos c{p.corner.x + part.x, p.corner.y + part.y, part.level};
+            const bool floor = part.floor || (def.valid() && sim.construction().isUpperFloor(def));
+            if (floor && sim.map().walkable(c) && sim.map().buildingAt(c) == kNoEntity && !sim.regions().canWalk(outside, c)) {
+                if (part.level > 0 && part.def == "FT_U_Gallery") {
+                    ++decks;  // a strip of deck behind a stair or a ladder
+                    continue;
+                }
+                if (part.level > 0 && (sim.map().roof(c) == Roof::None && sim.pitchedRoofs().roofAt(c) == nullptr && part.def == "FT_U_Ceiling")) {
+                    continue;  // the top of a ceiling: nobody needs to stand there
+                }
+                first = first.empty() ? part.def + " at " + std::to_string(part.x) + ", " + std::to_string(part.y) + " level " + std::to_string(part.level) : first;
+                ++shut;
+            }
+        }
+        CHECK_MESSAGE(decks <= 4, file, ": ", decks, " cells of deck nobody can walk to");
+        CHECK_MESSAGE(shut == 0, file, ": ", shut, " cells nobody can walk to, first ", first);
+    }
+}
+
+TEST_CASE("Preset buildings: placed again over the damage, only what is gone is planned") {
+    for (const std::string& file : {std::string("FT_Cottage.json"), std::string("FT_Apartments.json"), std::string("FT_ColdStore.json")}) {
+        Preset p = presetStart(file, 0, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetBuild(p);
+        PRESET_REQUIRE(presetMissing(p) == 0);
+        Sim& sim = *p.sim;
+        int gone = 0;
+        for (const BlueprintPart& part : p.shape.parts) {  // a lamp, a wall, a door, a bed... one of every kind that nothing stands on
+            const DefId def = sim.defs().idOf("Things", part.def);
+            const CellPos c{p.corner.x + part.x, p.corner.y + part.y, part.level};
+            if (!def.valid() || sim.construction().isUpperFloor(def) || part.level > 0 || p.sent.count(1000000 + def.value) != 0) {
+                continue;
+            }
+            const Entity there = sim.map().buildingAt(c);
+            if (there != kNoEntity && sim.things().registry().get<Thing>(there).def == def && !sim.defs().get(def).flag("building.holdsRoof")) {
+                p.sent[1000000 + def.value] = part.def;
+                sim.things().destroy(there);
+                ++gone;
+            }
+        }
+        CHECK(gone > 3);
+        presetRun(p, 5);
+        CHECK(presetMissing(p) >= gone);
+        presetPlace(p);
+        presetCheckWhole(p, file + " mended");
+    }
+}
+
+TEST_CASE("Preset buildings: a save halfway keeps every plan that waits for its floor") {
+    Preset p = presetStart("FT_Apartments.json", 0, false);
+    PRESET_REQUIRE(p.sim != nullptr);
+    presetRun(p, 8);
+    const size_t waiting = p.sim->construction().deferredPlans().size();
+    CHECK(waiting > 0);
+    const std::vector<uint8_t> bytes = saveSim(*p.sim);
+    SaveLoadResult back = loadSim(bytes, presetDefs());
+    PRESET_REQUIRE(back.sim != nullptr);
+    CHECK(back.sim->construction().deferredPlans().size() == waiting);
+    p.sim = std::move(back.sim);
+    presetCheckWhole(p, "FT_Apartments.json loaded halfway");
+}
+
+TEST_CASE("Preset buildings: the cold rooms get cold") {
+    for (const std::string& file : {std::string("FT_ColdStore.json"), std::string("FT_MessHall.json")}) {
+        Preset p = presetStart(file, 0, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetBuild(p);
+        presetFeed(p);
+        Sim& sim = *p.sim;
+        sim.setOutdoorOverride(32.0f);
+        presetRun(p, 3 * 3600);
+        const DefId cooler = sim.defs().idOf("Things", "FT_W_Cooler");
+        const DefId rack = sim.defs().idOf("Things", "FT_P_ColdRack");
+        float coldest = 99.0f;
+        for (const auto [e, thing, foot] : sim.things().registry().view<const Thing, const Footprint>().each()) {
+            (void)e;
+            if (thing.def == cooler || thing.def == rack) {
+                for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{-1, 0}, std::pair{1, 0}, std::pair{0, 1}}) {
+                    coldest = std::min(coldest, sim.temperature().temperatureAt(CellPos{foot.origin.x + dx, foot.origin.y + dy, foot.origin.level}));
+                }
+            }
+        }
+        CHECK_MESSAGE(coldest < 12.0f, file, ": ", coldest, " inside, ", sim.outdoorTemperature(), " outside");
     }
 }

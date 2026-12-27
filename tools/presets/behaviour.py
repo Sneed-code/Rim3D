@@ -86,7 +86,7 @@ def upper(d, name, e):
     plain(d)
     d.update({"passability": "Standable", "fillPercent": 0, "costs": {"Steel": 4},
               "stats": {"workToBuild": 216.0, "flammability": 0.4 if e["mat"] == "timber" else 0.0},
-              "building": {"upperFloor": True, "dragShape": "Filled", "solid": False, "spansOpen": True},
+              "building": {"upperFloor": True, "floorStyle": True, "dragShape": "Filled", "solid": False, "spansOpen": True},
               "power": {"wiring": True}})
     d["notes"] = "The game's upper floor (4 stuff, 216 s); lamps on it and under it get their power through it."
     d["ours"] = ["visual", "designationCategory", "costs: steel for the whole kit", "power.wiring"]

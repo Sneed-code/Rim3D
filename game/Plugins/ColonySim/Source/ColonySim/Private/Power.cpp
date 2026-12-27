@@ -148,7 +148,10 @@ void PowerGrid::joinWiredFloors(std::vector<uint32_t>& parent, std::vector<uint8
             continue;
         }
         for (const CellPos c : m.cells) {
-            for (const CellPos start : {c, CellPos{c.x, c.y, c.level + 1}}) {
+            // On it, under it, and for a wall with wires in it also the sheet that ends against its side.
+            const CellPos starts[6] = {c, {c.x, c.y, c.level + 1}, {c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
+            for (int s = 0; s < (m.info->wiring ? 6 : 2); ++s) {
+                const CellPos start = starts[s];
                 if (!wired(start)) {
                     continue;
                 }
@@ -273,6 +276,9 @@ void PowerGrid::rebuild() {
             }
             for (const auto& side : kSides) {
                 tryJoin(CellPos{c.x + side[0], c.y + side[1], c.level});
+            }
+            if (m.info->wiring && c.level > 0) {
+                tryJoin(CellPos{c.x, c.y, c.level - 1});  // the wires go up from storey to storey in the wall
             }
         }
     }
