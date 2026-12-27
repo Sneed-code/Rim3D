@@ -887,7 +887,8 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		{
 			return;
 		}
-		State->RowOffset = 0;
+		// A plan of its own on the free row between the two: the first row may be built by now (2026-12-27, 32 seconds after its planning).
+		State->RowOffset = 1;
 		// The rows of wall plans the earlier phases drag out by real events (offscreen those don't land): planned directly
 		// here when missing, rows 0 and 2.
 		for (const int32 Offset : {0, 2})
@@ -901,6 +902,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 				}
 			}
 		}
+		Bridge->Submit(colony::PlaceBlueprintCommand{"Wall", "WoodLog", Row(0), colony::Rot4::North});
 		Bridge->StepOnce();
 		State->HotkeyPlan = Bridge->GetSim()->construction().siteAt(Row(0));
 		FSimPick Pick;
@@ -929,7 +931,7 @@ void USmokeTestSubsystem::BuildOrdersWorldPhases()
 		}
 		if (State->HotkeyPlan == colony::kNoEntity)
 		{
-			Fail(TEXT("ow_selected_hotkey: no wall plan on the first row to select"));
+			Fail(TEXT("ow_selected_hotkey: no wall plan between the rows to select"));
 			return;
 		}
 		if (!State->bClaimsRight)

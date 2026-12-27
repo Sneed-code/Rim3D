@@ -1,3 +1,3 @@
-commit 50c41432fe934d85aa3630fd7b0639bce6730584
-PC build of the playtest pack in C:\Dev\Rim3D-packcompile, ended 2026-12-27 12:32pm QLD, 0 errors
+commit ef398f8bb8dfe03b6a59ccab44ff062d4fc82b64
+PC build of the playtest pack in C:\Dev\Rim3D-packcompile, ended 2026-12-27 1:57pm QLD, 0 errors
 Result: Succeeded
