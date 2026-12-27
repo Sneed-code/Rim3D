@@ -20,6 +20,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
+import look_den  # noqa: E402
 import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
@@ -33,7 +34,7 @@ KINDS = [str(k) for k in G["kinds"]]
 MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
-MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else look.hard(k)
+MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else look_den.part(A.who, k) if A.who in look_den.WHO else look.hard(k)
 if "P" not in G:
     top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
     KINDS.remove(top)
@@ -42,7 +43,7 @@ if "P" not in G:
     G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
     SKIN = made_of.HARD[top]
 else:
-    SKIN = made_of.SKIN.get(A.who) or look.SKIN[A.who]
+    SKIN = made_of.SKIN.get(A.who) or (lambda coat="": look_den.part(A.who, "skin", coat)) if A.who in look_den.WHO else made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
@@ -140,7 +141,26 @@ def unwrap(p, f, size, pad):
 
 
 sm, sf, suv = unwrap(lowP, lowF, A.sheet, 6)
-km, kf, kuv = unwrap(hardP, hardF, HARD_SHEET, 3)
+# Hair: every one of them on the same strip down the side of the sheet (across: which hair, down: root to tip), and each held by the skin at its root.
+HAIR, hair_root = [], []
+n = 0
+for k, p in zip(KINDS, hp):
+    if k in ("bristle",):
+        HAIR.append(np.arange(n, n + len(p)))
+        hair_root.append(n + np.arange(len(p)) // 4 * 4)
+    n += len(p)
+if HAIR:
+    HAIR, hair_root = np.concatenate(HAIR), np.concatenate(hair_root)
+    of_hair = np.isin(hardF[:, 0], HAIR)
+    a, b, c = unwrap(hardP, hardF[~of_hair], HARD_SHEET, 3)
+    t, one = (np.concatenate([G[f"H_{k}_M_{m}"] for k in KINDS if k == "bristle"]) for m in ("t", "one"))
+    order = np.full(len(hardP), -1)
+    order[HAIR] = np.arange(len(HAIR)) + len(a)
+    side = (np.arange(len(HAIR)) % 4 - 1) * 0.0004
+    km, kf = np.r_[a, HAIR], np.concatenate([b, order[hardF[of_hair]].astype(np.int32)])
+    kuv = np.concatenate([c * 0.955, np.stack([0.962 + 0.034 * one + side * (t < 0.5), 0.02 + 0.96 * t], 1)])
+else:
+    km, kf, kuv = unwrap(hardP, hardF, HARD_SHEET, 3)
 
 
 # ---- weights: nearest bone, then let run over the skin as far as the joint there is soft ----
@@ -226,7 +246,9 @@ if holds:
 KW = np.zeros((len(hardP), len(NAME)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
-for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
+if len(HAIR):
+    KW[HAIR] = W[tree.query(hardP[hair_root])[1]]
+for q in np.unique(np.delete(hardN, HAIR) if len(HAIR) else hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
     at = np.nonzero(hardN == q)[0]
     b = int(hardB[at[0]])
     if hardW[at[0]].any():
@@ -323,9 +345,9 @@ kit, kit_node = flat("Low_Hard", hardP[km], kf, kuv)
 
 def paint(coat, only=()):
     if coat:
-        high.data.materials[0] = look.SKIN[A.who](coat)
+        high.data.materials[0] = SKIN(coat)
         for k, o in zip(KINDS, hards):
-            o.data.materials[0] = look.hard(k, coat)
+            o.data.materials[0] = look_den.part(A.who, k, coat) if A.who in look_den.WHO else look.hard(k, coat)
     tag = coat + "_" if coat else ""
     kit.hide_render = True
     bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)

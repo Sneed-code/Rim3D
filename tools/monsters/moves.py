@@ -212,19 +212,25 @@ def look(rig, name, frames):
     return good
 
 
+def one(k):
+    if k in ("Walk", "Run"):
+        pace, fast = RIG.rules[k.lower()], float(k == "Run")
+        v = give_way(RIG, loop(RIG, pace, fast), True)
+    else:
+        pace, v = 0.0, give_way(RIG, act(RIG, *acts.CLIPS[RIG.who][k][:2]), False)
+    return k, look(RIG, k, v), pace, np.array([f[0] for f in v], np.float32), np.array([f[1] for f in v], np.float32)
+
+
 if __name__ == "__main__":
+    from multiprocessing import get_context
     RIG = Rig(sys.argv[2], sys.argv[1])
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
-    ALL = {k: (give_way(RIG, act(RIG, v[0], v[1]), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
-    for k, pace, fast in (("Walk", RIG.rules["walk"], 0.0), ("Run", RIG.rules["run"], 1.0)):
-        if not ONLY or k in ONLY:
-            ALL[k] = give_way(RIG, loop(RIG, pace, fast), True), pace
-    GOOD = [look(RIG, k, v) for k, (v, _) in ALL.items()]
+    with get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool:
+        ALL = pool.map(one, [k for k in (*acts.CLIPS[RIG.who], "Walk", "Run") if not ONLY or k in ONLY], 1)
     HAD = dict(np.load(PATH)) if ONLY and os.path.exists(PATH) else {}
     PACES = dict(zip((str(n) for n in HAD.get("names", [])), HAD.get("paces", [])))
-    PACES.update({k: p for k, (_, p) in ALL.items()})
-    HAD.update({k + "_G": np.array([f[0] for f in v], np.float32) for k, (v, _) in ALL.items()})
-    HAD.update({k + "_J": np.array([f[1] for f in v], np.float32) for k, (v, _) in ALL.items()})
+    for k, _, pace, G_, J_ in ALL:
+        PACES[k], HAD[k + "_G"], HAD[k + "_J"] = pace, G_, J_
     HAD.update(names=list(PACES), paces=list(PACES.values()))
     np.savez(PATH, **HAD)
-    sys.exit(0 if all(GOOD) else 1)
+    sys.exit(0 if all(q[1] for q in ALL) else 1)

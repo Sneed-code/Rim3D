@@ -42,6 +42,10 @@ class Rig:
             tips = [i for i, n in enumerate(self.names) if n.startswith(name + "_F") and n[-1] == "b" and n[len(name) + 2].isdigit()]
             self.fingers[name] = []
             if not tips:
+                if name in self.legs:                     # a leg that ends in a point: it stands on that
+                    end = self.tail[self.at[chain[-1]]]
+                    way = (end - self.head[0]) * (1, 1, 0)
+                    self.tips[name], self.under[name] = np.array((end, end + way / np.linalg.norm(way) * 0.05)), np.array((end[0], end[1], 0.0))   # and its claws
                 continue
             c = self.tail[tips].mean(0) * 0.7 + self.head[self.at[chain[-1]]] * 0.3
             self.tips[name] = np.concatenate([self.tail[tips], self.head[tips]])

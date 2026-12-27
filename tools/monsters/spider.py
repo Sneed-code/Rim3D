@@ -1,7 +1,7 @@
 """Giant spiders (docs/design/dungeon-monsters.md): one body plan, real proportions, and a table of kinds. Nothing here copies a picture; the
 order of the joints, eyes, jaws and spinnerets is a living spider's.
 
-  python3 tools/monsters/spider.py <kind> <out.npz> [step] [--rough]"""
+  python3 tools/monsters/spider.py <kind> <out.npz> [step] [--rough] [--game]"""
 import math
 import random
 import sys
@@ -16,13 +16,14 @@ from sculpt import V, ball, begin, bend, bone, chain, cone, cut, frame, hard, ma
 KINDS = {
     # belly: half axes; head: half axes; thick: of the legs; reach: how far each pair stands out; knee: how high; hair: bristles, their length
     "widow": dict(belly=(0.40, 0.46, 0.43), lift=0.22, head=(0.205, 0.265, 0.140), thick=0.88, reach=(1.72, 1.32, 1.02, 1.58), knee=0.62, stand=0.66, hair=(5000, 0.030), jaw=0.86, seed=3),
-    "huntsman": dict(belly=(0.27, 0.44, 0.225), lift=0.02, head=(0.300, 0.330, 0.150), thick=1.38, reach=(1.55, 1.66, 1.40, 1.45), knee=0.40, stand=0.52, hair=(75000, 0.042), jaw=1.25, seed=5),
+    "huntsman": dict(belly=(0.27, 0.44, 0.225), lift=0.02, head=(0.300, 0.330, 0.150), thick=1.38, reach=(1.55, 1.66, 1.40, 1.45), knee=0.40, stand=0.52, hair=(75000, 0.042), jaw=1.12, seed=5),
     "pale": dict(belly=(0.215, 0.36, 0.235), lift=0.10, head=(0.185, 0.270, 0.125), thick=0.70, reach=(2.05, 1.62, 1.35, 1.85), knee=0.80, stand=0.80, hair=(3500, 0.085), jaw=0.95, seed=8),
 }
 NAME, OUT = sys.argv[1:3]
 K = KINDS[NAME]
 R = random.Random(K["seed"])
 Q = np.random.RandomState(K["seed"])
+GAME = "--game" in sys.argv                                               # as many hairs as the game can draw
 far = max(K["reach"]) + 0.12
 begin((-far, -far, -0.02), (far, far + 0.35, K["stand"] + K["knee"] + 0.35), float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3][0] != "-" else 0.0075)
 H = K["stand"]
@@ -106,14 +107,15 @@ for s in (-1, 1):
         EYES.append((c + way * r * 0.10, way, r))
 for c, way, r in EYES:
     T, pts = frame(way, (0, 0, 1)), []
-    for j in range(20):
-        a = math.pi * j / 19
-        for k in range(28):
-            g = 2 * math.pi * k / 28
+    m_, n_ = (11, 16) if GAME else (20, 28)
+    for j in range(m_):
+        a = math.pi * j / (m_ - 1)
+        for k in range(n_):
+            g = 2 * math.pi * k / n_
             q = V((math.sin(a) * math.cos(g), math.sin(a) * math.sin(g), math.cos(a)))
             LOCAL.append(q)
             pts.append(c + T @ q * r)
-    hard("bead", pts, [(j * 28 + k, j * 28 + (k + 1) % 28, j * 28 + 28 + (k + 1) % 28, j * 28 + 28 + k) for j in range(19) for k in range(28)], "Front")
+    hard("bead", pts, [(j * n_ + k, j * n_ + (k + 1) % n_, j * n_ + n_ + (k + 1) % n_, j * n_ + n_ + k) for j in range(m_ - 1) for k in range(n_)], "Front")
 
 # ---- jaws: two heavy columns, a fang folded under each ----
 bone("Front", "", C + V((0, hy * 0.7, 0)), C - V((0, hy * 0.7, 0)), hx * 0.9, hx * 0.7, 0.05)
@@ -167,7 +169,8 @@ def leg(name, root, joints, rads, claws=True):
         if i:
             ball(a, (r0 * 0.80,) * 3, 0.010)
             mark("joint", a, r0 * 1.02)
-        bone(f"{name}_{i}", f"{name}_{i - 1}" if i else "Front", a, b, max(r0, 0.012), max(r1, 0.010), 0.012)
+        end = f"{name}_Hand" if claws and i == len(P_) - 2 else f"{name}_{i}"     # the foot, that the game puts down
+        bone(end, f"{name}_{i - 1}" if i else "Front", a, b, max(r0, 0.012), max(r1, 0.010), 0.012)
     if claws:
         e, d = P_[-1], unit(P_[-1] - P_[-2])
         side = unit(np.cross(d, (0, 0, 1)))
@@ -175,7 +178,7 @@ def leg(name, root, joints, rads, claws=True):
         out = unit(d * (1, 1, 0))
         for s in (-1, 1):
             c = bend([e + side * s * 0.008, e + side * s * 0.016 + out * 0.028 + V((0, 0, 0.004)), e + side * s * 0.018 + out * 0.046 + V((0, 0, -0.020))], 4)
-            sculpt.tube("claw", c, 0.0075, 7, f"{name}_{i}", 0.15)
+            sculpt.tube("claw", c, 0.0075, 7, end, 0.15)
 
 
 for k, (az, r_, scale) in enumerate(zip((33, 68, 112, 152), K["reach"], (1.05, 0.98, 0.88, 1.0))):
@@ -193,7 +196,7 @@ for k, (az, r_, scale) in enumerate(zip((33, 68, 112, 152), K["reach"], (1.05, 0
         # a spider's leg is an arch: up steeply, over the knee piece, down in a long slant, the last joints nearly upright
         at = lambda f, z: V((coxa[0], coxa[1], 0)) + u * L_ * f + V((0, 0, z))
         w = W * scale
-        leg(f"Leg{n}{k + 1}", root, [coxa, at(0.30, peak * 0.93), at(0.43, peak), at(0.70, peak * 0.60), at(0.93, peak * 0.135), at(1.0, 0.016)],
+        leg(f"Leg{k + 1}{n}", root, [coxa, at(0.30, peak * 0.93), at(0.43, peak), at(0.70, peak * 0.60), at(0.93, peak * 0.135), at(1.0, 0.016)],
             [0.052 * w, 0.048 * w, 0.046 * w, 0.044 * w, 0.034 * w, 0.023 * w, 0.017 * w])
 for s, n in ((1, "L"), (-1, "R")):
     root = C + V((0.105 * s * J, -hy * 0.80, -hz * 0.45))
@@ -268,6 +271,14 @@ def bristles(count, long):
     x /= np.linalg.norm(x, axis=1, keepdims=True)
     y = np.cross(way, x)
     pts = []
+    if GAME:                                                              # one spike of three triangles, thicker for being fewer
+        th *= 2.1
+        for g in range(3):
+            pts.append(root - nn * 0.004 + (x * math.cos(g * 2.094) + y * math.sin(g * 2.094)) * th[:, None])
+        pts.append(root + way * ln[:, None] + lean * (ln * 0.30)[:, None])
+        base = np.arange(count)[:, None, None] * 4
+        hard("bristle", np.stack(pts, 1).reshape(-1, 3), (base + np.array([(0, 1, 3), (1, 2, 3), (2, 0, 3)])[None]).reshape(-1, 3).tolist(), "")
+        return np.tile(V((0, 0, 0, 1)), count), np.repeat(Q.uniform(0, 1, count), 4)
     for k in range(4):
         q = k / 3
         mid_ = root - nn * 0.003 + way * (ln * q)[:, None] + lean * (ln * 0.30 * q * q)[:, None]
@@ -280,7 +291,7 @@ def bristles(count, long):
     return np.tile(np.repeat(np.linspace(0, 1, 4), 3), count), np.repeat(Q.uniform(0, 1, count), 12)
 
 
-bt, bk = bristles(*K["hair"])
+bt, bk = bristles(min(K["hair"][0], 11000) if GAME else K["hair"][0], K["hair"][1])
 L = V(LOCAL, np.float32)
 save(OUT, ("joint", "jaw", "socket", "lung", "dimple", "spin"), fine=fine, splits=0 if "--rough" in sys.argv else 1, eyes=[],
-     H_bristle_M_t=bt.astype(np.float32), H_bristle_M_one=bk.astype(np.float32), H_fang_M_t=np.repeat(FANG_T, 10).astype(np.float32), belly_at=B.astype(np.float32))
+     legs=[f"Leg{k}{n}" for k in (1, 2, 3, 4) for n in "LR"], H_bristle_M_t=bt.astype(np.float32), H_bristle_M_one=bk.astype(np.float32), H_fang_M_t=np.repeat(FANG_T, 10).astype(np.float32), belly_at=B.astype(np.float32))

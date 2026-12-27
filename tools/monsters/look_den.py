@@ -8,6 +8,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(HERE, "../party_line"))
 from flesh import N  # noqa: E402
+import look  # noqa: E402
 
 SCANS = os.environ.get("SCANS", "/root/work/scans")
 
@@ -358,3 +359,15 @@ def mindleech_part(kind, part):
     if part == "eye":
         return look.eye(iris)
     return look.hard(part)
+
+
+# ---------------------------------------------------------------- for body.py: who is made of which of these
+WHO = {"Widow": ("spider", "widow"), "Huntsman": ("spider", "huntsman"), "Pale": ("spider", "pale")}
+SPIDER = {"skin": shell, "bristle": bristle, "bead": bead, "fang_long": fang_black, "claw": fang_black}
+
+
+def part(who, kind, coat=""):
+    what, sort = WHO[who]
+    if what == "spider":
+        return SPIDER.get(kind, lambda k: look.hard("fang"))(coat or sort)
+    return globals()[f"{what}_part"](coat or sort, kind)

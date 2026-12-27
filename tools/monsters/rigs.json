@@ -51,5 +51,20 @@
             "blendSeconds": 0.18, "turnDeg": 150, "flesh": [0.20, 0.10, 0.13]},
   "sever": {"head": ["Jaw"], "leftArm": ["StalkB_2", "StalkC_2"], "rightArm": ["StalkG_2", "StalkH_2"], "leftLeg": ["StalkD_2", "StalkE_2"], "rightLeg": ["StalkI_2", "StalkF_2"]},
   "neck": [], "walk": 1.4, "run": 5.4, "round": [6.0, 4.0], "middle": [0, 0, 1.13], "hover": 0.55, "caps": {}
+ },
+ "Huntsman": {
+  "gait": {"reachShare": 0.24, "reachFast": 0.36, "paceFast": 9.0, "restShare": 0.10, "liftShare": 0.16, "swayShare": 0.02, "dipShare": 0.02, "swingMost": 0.20, "swingLeast": 0.055, "swingOfCycle": 0.46, "overlapFrom": 0.7, "tiltRate": 10.0, "tiltMostDeg": 60, "crouchShare": 0.05, "footShare": 0.03, "holdShare": 0.12, "girthShare": 0.02, "flatFoot": 1, "stretchMost": 0.97, "roomShare": 0.1, "footTiltDeg": 30, "lookAhead": 0.10, "clearMost": 0.4, "surgeRate": 12.0, "surgeDamp": 0.9, "surgePitchDeg": 0.2, "leanDeg": 5.0},
+  "carry": {"limp": [["Belly", "helper"], ["Jaw", "helper"], ["Fang", "helper"], ["Palp", "arm"], ["_0", "upperarm"], ["_1", "elbow"], ["_2", "elbow"], ["_3", "elbow"], ["_4", "elbow"], ["_Hand", "hand"]], "bow": {"Belly": -0.35}, "throw": {"Belly": -4}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.07, "turnDeg": 620, "flesh": [0.42, 0.46, 0.30]},
+  "sever": {"head": ["JawL"], "leftArm": ["Leg1L_1"], "rightArm": ["Leg1R_1"], "leftLeg": ["Leg4L_1"], "rightLeg": ["Leg4R_1"]}, "neck": [], "walk": 1.8, "run": 8.0, "caps": {"Front": 0.24, "Belly": 0.2}
+ },
+ "Widow": {
+  "gait": {"reachShare": 0.22, "reachFast": 0.32, "paceFast": 6.0, "restShare": 0.10, "liftShare": 0.16, "swayShare": 0.02, "dipShare": 0.02, "swingMost": 0.20, "swingLeast": 0.055, "swingOfCycle": 0.46, "overlapFrom": 0.7, "tiltRate": 10.0, "tiltMostDeg": 60, "crouchShare": 0.05, "footShare": 0.03, "holdShare": 0.12, "girthShare": 0.02, "flatFoot": 1, "stretchMost": 0.97, "roomShare": 0.1, "footTiltDeg": 30, "lookAhead": 0.10, "clearMost": 0.4, "surgeRate": 12.0, "surgeDamp": 0.9, "surgePitchDeg": 0.2, "leanDeg": 5.0},
+  "carry": {"limp": [["Belly", "helper"], ["Jaw", "helper"], ["Fang", "helper"], ["Palp", "arm"], ["_0", "upperarm"], ["_1", "elbow"], ["_2", "elbow"], ["_3", "elbow"], ["_4", "elbow"], ["_Hand", "hand"]], "bow": {"Belly": -0.35}, "throw": {"Belly": -4}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.07, "turnDeg": 620, "flesh": [0.36, 0.40, 0.16]},
+  "sever": {"head": ["JawL"], "leftArm": ["Leg1L_1"], "rightArm": ["Leg1R_1"], "leftLeg": ["Leg4L_1"], "rightLeg": ["Leg4R_1"]}, "neck": [], "walk": 1.4, "run": 5.6, "caps": {"Front": 0.24, "Belly": 0.3}
+ },
+ "Pale": {
+  "gait": {"reachShare": 0.26, "reachFast": 0.38, "paceFast": 8.0, "restShare": 0.10, "liftShare": 0.16, "swayShare": 0.02, "dipShare": 0.02, "swingMost": 0.20, "swingLeast": 0.055, "swingOfCycle": 0.46, "overlapFrom": 0.7, "tiltRate": 10.0, "tiltMostDeg": 60, "crouchShare": 0.05, "footShare": 0.03, "holdShare": 0.12, "girthShare": 0.02, "flatFoot": 1, "stretchMost": 0.97, "roomShare": 0.1, "footTiltDeg": 30, "lookAhead": 0.10, "clearMost": 0.4, "surgeRate": 12.0, "surgeDamp": 0.9, "surgePitchDeg": 0.2, "leanDeg": 5.0},
+  "carry": {"limp": [["Belly", "helper"], ["Jaw", "helper"], ["Fang", "helper"], ["Palp", "arm"], ["_0", "upperarm"], ["_1", "elbow"], ["_2", "elbow"], ["_3", "elbow"], ["_4", "elbow"], ["_Hand", "hand"]], "bow": {"Belly": -0.35}, "throw": {"Belly": -4}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.07, "turnDeg": 620, "flesh": [0.55, 0.52, 0.42]},
+  "sever": {"head": ["JawL"], "leftArm": ["Leg1L_1"], "rightArm": ["Leg1R_1"], "leftLeg": ["Leg4L_1"], "rightLeg": ["Leg4R_1"]}, "neck": [], "walk": 1.7, "run": 7.2, "caps": {"Front": 0.24, "Belly": 0.17}
  }
 }
