@@ -3,6 +3,7 @@
 //          [--fronts frontages.json]
 // district --walls SEED --out walls.json   rows of plain house walls for far_kit.py to photograph
 // district --scene data/city/scenes/harbourside.json --detail high --reach 272 --out placement.json   exactly what the game draws, highway and all
+// district --scene ... --size 1000 --next 1000,0 --next 500,1000 --cut 1 --out placement.json   and the boulevards to the districts beside it
 // Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
 #include <cmath>
 #include <cstdio>
@@ -48,6 +49,7 @@ int main(int argc, char** argv) {
     LinkAsk ask;
     PieceBook book;
     bool walls = false;
+    bool cut = false;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         const char* const v = argv[i + 1];
@@ -87,6 +89,18 @@ int main(int argc, char** argv) {
             if (std::sscanf(v, "%d,%lf,%d,%lf", &l.from, &l.fromCross, &l.to, &l.toCross) == 4) {
                 ask.rails.push_back(l);
             }
+        } else if (a == "--size") {  // of the map, for the ones above and for --next
+            ask.size = std::atof(v);
+        } else if (a == "--lean") {  // 1: only the circle, the boulevards and the ways to them in full
+            ask.lean = std::atoi(v) != 0;
+        } else if (a == "--next") {  // x,y: the middle of a district on a tile beside this one, from the focus
+            LinkAsk::Next n;
+            if (std::sscanf(v, "%lf,%lf", &n.x, &n.y) == 2) {
+                n.tile = static_cast<int>(ask.next.size());
+                ask.next.push_back(n);
+            }
+        } else if (a == "--cut") {  // 1: without what lies on those tiles
+            cut = std::atoi(v) != 0;
         } else if (a == "--focus") {
             const char* const comma = std::strchr(v, ',');
             rules.focus = {std::atof(v), comma ? std::atof(comma + 1) : 0.0};
@@ -117,12 +131,17 @@ int main(int argc, char** argv) {
         return 1;
     }
     const Links links = planLinks(in, rules, ask, book);
-    addLinks(in, links);
+    addLinks(in, rules, links);
     Output o = walls ? wallSheet(seed) : build(in, rules, seed);
     if (!scene.empty()) {
         placeHighway(scene, seed, o);
     }
     applyDetail(o, quality, rules.focus, reach);
+    for (const LinkAsk::Next& n : links.next) {
+        if (cut) {
+            takeBeyond(o, links, n, rules.focus);
+        }
+    }
     json j;
     j["seed"] = seed;
     j["lamps"] = lightBudget(quality);

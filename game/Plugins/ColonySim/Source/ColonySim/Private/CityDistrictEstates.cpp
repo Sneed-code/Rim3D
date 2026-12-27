@@ -276,7 +276,7 @@ std::vector<Site> Packer::estates() {
     std::vector<Site> out;
     for (const Plot& p : in_.plots) {
         const auto named = rules_.character.plots.find(p.type);
-        if (named == rules_.character.plots.end() || std::hypot(p.x - rules_.focus.x, p.y - rules_.focus.y) > rules_.detailRadius * 1.35) {
+        if (named == rules_.character.plots.end() || detailAway(rules_, p.x, p.y) > rules_.detailRadius * 1.35) {
             continue;
         }
         const auto rule = rules_.buildings.find(named->second);

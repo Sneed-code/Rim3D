@@ -1,6 +1,14 @@
 {
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
  "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
+ "plainShore": [
+{"what": ["VN_PO_Quay"], "every": 8.0, "at": 0, "room": 0.1, "reach": 1.6},
+{"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 420, "every": 40, "at": 5.0, "room": 0.7},
+{"what": ["VN_PO_Boat"], "every": [18, 40], "at": -3, "room": 4.6, "on": "water", "size": [0.8, 1]},
+{"what": {"VN_PO_BoxesA": 2, "VN_PO_BoxesB": 2}, "every": [14, 34], "at": 8.0, "room": 3.6, "people": ["lean"]},
+{"what": ["DC_Nets"], "every": [22, 50], "at": 5, "room": 3},
+{"what": {"SM_CoconutPalm_grown_1": 3, "SM_SeaHibiscus_grown_0": 2}, "spin": true, "size": [0.8, 1.15], "every": [9, 20], "at": 9, "room": 2.4}
+],
  "underRail": [
   {"what": ["CC_Kiosk"], "every": [42, 80], "at": 10.2, "room": 2.4, "turn": 180, "people": ["vendor"], "on": "land"},
   {"what": {"ST_Stall0": 2, "ST_Stall1": 2, "ST_Stall2": 1}, "every": [5, 13], "at": 2.7, "room": 1.6, "share": 0.7, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor", "browse"], "on": "land"},

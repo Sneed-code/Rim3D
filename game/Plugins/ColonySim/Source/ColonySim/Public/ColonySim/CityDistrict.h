@@ -103,6 +103,7 @@ struct Input {
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
     std::vector<DeckSpan> tracks;  // the maglev's beam: houses keep clear of it, the road rules don't count it
+    std::vector<DeckSpan> deckEnds;  // where a raised road breaks off at the line to the next district: a wall goes across it here
     std::vector<Vec2> piers;
     std::vector<std::vector<Vec2>> water;
     PieceBook sizes;               // with a railway over the streets: every piece's box (no solids), so that none reaches into its way
@@ -222,9 +223,17 @@ struct FarLook {
 
 // ---- rules (defaults follow docs/design/city-district-rules.md) ----
 
+// A way people take through a district: everything within `reach` metres of it is built as fully as round the focus.
+struct DetailWay {
+    std::vector<Vec2> points;
+    double reach = 45.0;
+};
+
 struct Rules {
     Vec2 focus;                    // full facades near here, simple shells further out
     double detailRadius = 170.0;
+    double wholeTile = 0.0;        // half the side of a square round the focus that is built in full too; 0: only the circle
+    std::vector<DetailWay> ways;   // and these
     double packRadius = 900.0;     // no packed street walls beyond this
     double ringRadius = 1500.0;    // looser rows of houses out to here
     double pavement = 2.5;
@@ -353,10 +362,14 @@ COLONY_API bool readDistricts(const std::string& json, Rules& rules);
 
 COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
 
+// How far a point is from what is built in full, as if that were the circle round the focus: under `detailRadius` it is inside.
+COLONY_API double detailAway(const Rules& rules, double x, double y);
+
 // ---- the world's roads and railways at a district's edge (CityDistrictLinks.cpp) ----
 
 inline constexpr const char* kLinkRoadId = "world.road.";  // how the streets begin that a world road is laid as
 inline constexpr const char* kLinkRailId = "world.rail";    // the route of the world railway's beams (Links::beams)
+inline constexpr double kSeamWide = 14.0;  // the boulevard where two districts meet, half of it in each
 inline constexpr int kLinkPierEvery = 8;  // points of a line (2 m each) from one pier of the viaduct to the next
 
 struct LinkAsk {
@@ -371,13 +384,20 @@ struct LinkAsk {
         double fromCross = 0.5;
         double toCross = 0.5;
     };
+    struct Next {              // a district on the tile beside this one; both are whole tiles, `size` a side
+        int tile = -1;
+        double x = 0.0;        // its middle, from the focus: a whole tile east or west, or half a one over and a whole one up or down
+        double y = 0.0;
+    };
     double size = 384.0;       // the map's side, its middle at the rules' focus
+    bool lean = false;         // of the tile only the circle, the boulevards and the ways to them are built in full
     double railHigh = 9.0;     // the rails over the streets
     double railOver = 7.5;     // and over a raised road's surface
     double railSlope = 0.04;
     double railWidth = 10.0;
     std::vector<Road> roads;
     std::vector<Line> rails;
+    std::vector<Next> next;
 };
 
 struct Links {
@@ -394,9 +414,25 @@ struct Links {
     std::vector<DeckSpan> beams;   // the viaduct, for the houses
     std::vector<Vec2> piers;       // and its piers, for the traffic
     PieceBook sizes;               // Input::sizes
+    std::vector<LinkAsk::Next> next;
+    double size = 0.0;             // of the tiles, when there are any beside it or this one is walked from side to side
+    double wholeTile = 0.0;        // Rules::wholeTile and Rules::ways
+    std::vector<DetailWay> ways;
 };
 COLONY_API Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book);
-COLONY_API void addLinks(Input& in, const Links& links);  // before build
+COLONY_API void addLinks(Input& in, Rules& rules, const Links& links);  // before build
+
+struct GroundPatch {           // of the bare ground under everything, from the focus, metres
+    double x0 = 0.0;
+    double y0 = 0.0;
+    double x1 = 0.0;
+    double y1 = 0.0;
+    int next = -1;             // in Links::next when it lies on that tile
+};
+COLONY_API std::vector<GroundPatch> groundPatches(const Links& links);
+// What a district shows of the tiles beside it is only a backdrop: their own maps have the real thing. Takes out of `city` all that
+// lies in the square of `next` and returns it, so that it can be left out as soon as that map is there to be seen (after placeHighway).
+COLONY_API Output takeBeyond(Output& city, const Links& links, const LinkAsk::Next& next, Vec2 focus);
 
 // Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
 // per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and

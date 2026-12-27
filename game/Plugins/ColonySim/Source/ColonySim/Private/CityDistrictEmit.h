@@ -87,6 +87,11 @@ double spireScale(const Plot& plot, const Rules& rules);  // how wide a tower st
 bool underRailway(const Input& in, const Plot& plot);
 void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void clearRailway(const Input& in, Output& out);
+// The boulevards on the lines to the next districts, and what is built in full because of them (CityDistrictSeams.cpp).
+void planSeams(const Input& in, const Rules& rules, const LinkAsk& ask, Links& out);
+void clearSeams(Input& in, const Rules& rules, const Links& links);
+std::vector<LinkAsk::Next> lonelySeams(const Input& in, const Rules& rules, const LinkAsk& ask);  // no street comes to them
+void endDecks(Input& in, const Rules& rules, const Links& links);
 // A world highway through a district of boardwalks and paths (CityDistrictLinks.cpp): walls along it, lamps, lines and traffic.
 void dressCauseway(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);

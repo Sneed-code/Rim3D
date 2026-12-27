@@ -219,6 +219,9 @@ bool readDistricts(const std::string& text, Rules& rules) {
     }
     rules.buildings.clear();
     rules.underRail = readThings(j, "underRail");
+    if (rules.character.id.empty()) {
+        rules.character.shore = readThings(j, "plainShore");  // the packed houses have a river bank too
+    }
     for (const auto& [id, b] : j["buildings"].items()) {
         rules.buildings[id] = readBuilding(id, b);
     }

@@ -67,7 +67,7 @@ void dressThings(const Street& street, std::size_t k, const std::vector<Dressing
             const double y = side * (middle ? t.at : t.from == "wall" ? kerb + rules.pavement - t.at : kerb + t.at);
             for (double s = t.room + 1.0 + dressBetween(rng, 0.0, t.most); s < len - t.room - 1.0; s += dressBetween(rng, t.least, t.most)) {
                 const Vec2 p = e.frame().at(s, y);
-                if (std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) > rules.detailRadius * t.reach || !chance(rng, t.share)) {
+                if (detailAway(rules, p.x, p.y) > rules.detailRadius * t.reach || !chance(rng, t.share)) {
                     continue;
                 }
                 const Vec2 p0 = e.frame().at(s - t.room - 0.5, y);
@@ -119,7 +119,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
             return;
         }
         taken.push_back({x, y, t.room});
-        if (!t.lit || std::hypot(plot.x - rules.focus.x, plot.y - rules.focus.y) < rules.detailRadius * 1.5) {
+        if (!t.lit || detailAway(rules, plot.x, plot.y) < rules.detailRadius * 1.5) {
             dressPut(e, t, x, y, kDressGround, turn, rng);
         }
     };
@@ -210,7 +210,7 @@ void dressShore(const Input& in, const Rules& rules, const Packer& packer, Outpu
                 for (double s = t.room + dressBetween(rng, 0.0, t.most - t.least); s <= len - t.room + 0.01; s += dressBetween(rng, t.least, t.most)) {
                     const Vec2 p = e.frame().at(s, t.at);
                     const Vec2 foot = e.frame().at(s, std::max(t.at, 1.0));
-                    if (std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) > reach || !chance(rng, t.share) || !dressStands(t, packer, p) ||
+                    if (detailAway(rules, p.x, p.y) > reach || !chance(rng, t.share) || !dressStands(t, packer, p) ||
                         packer.blocked().covers(foot.x, foot.y, -1) || packer.streets().covers(foot.x, foot.y, -1) ||
                         (!under && std::any_of(taken.begin(), taken.end(), [&](const Taken& q) { return std::hypot(q.at.x - p.x, q.at.y - p.y) < q.room + t.room; }))) {
                         continue;
@@ -228,7 +228,7 @@ void dressShore(const Input& in, const Rules& rules, const Packer& packer, Outpu
 // The sea and the river as level strips, narrow ones where one stands beside them.
 void layWater(const Input& in, const Rules& rules, Output& out, int& order) {
     const double reach = 1300.0;
-    const double close = rules.detailRadius * 1.5;
+    const double close = std::max(rules.detailRadius * 1.5, rules.wholeTile + 20.0);
     bool any = false;
     for (double y = rules.focus.y - reach; y < rules.focus.y + reach;) {
         const double away = std::fabs(y - rules.focus.y);
