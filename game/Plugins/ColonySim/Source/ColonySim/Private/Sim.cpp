@@ -115,6 +115,7 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/LavaField.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
@@ -5305,6 +5306,20 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
         animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
+    }
+    if (const LavaField* lava = volcano_->field(); lava != nullptr && lava->anyAwake() && time_.steps % 30 == 7) {
+        // Lava as well (volcano.md): one glowing cell stands for each 4 m of it.
+        std::map<int, FireCell> glows;
+        for (const auto& [key, chunk] : lava->chunks()) {
+            constexpr int kC = LavaField::kChunk;
+            for (int i = 0; chunk->awake && i < kC * kC; i += i % kC == kC - 4 ? 3 * kC + 4 : 4) {
+                const CellPos cell{chunk->cx * kC + i % kC, chunk->cy * kC + i / kC, 0};
+                if (map_.inBounds(cell) && volcano_->hot(cell)) {
+                    glows.emplace(map_.index(cell), FireCell{});
+                }
+            }
+        }
+        animals_->fearFire(glows);
     }
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)

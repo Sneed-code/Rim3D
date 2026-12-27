@@ -286,6 +286,8 @@ EVENT_CUES = {
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
     "Spell_TwisterCall", "Spell_TwisterHold", "Cyclone_TouchDown", "Cyclone_Roar", "Cyclone_Howl",
+    # the volcano and lava (ULavaSubsystem, docs/design/volcano.md)
+    "Volcano_Rumble", "Volcano_Roar", "Volcano_Blast", "Volcano_Bomb", "Volcano_Crack", "Lava_Flow", "Lava_Steam",
     # looks that hurt (Sound.cpp, docs/design/onlooker.md)
     "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)

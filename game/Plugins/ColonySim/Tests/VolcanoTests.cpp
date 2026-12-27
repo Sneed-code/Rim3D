@@ -2,6 +2,7 @@
 // it back, the ground it leaves, and an eruption from the first rumble to the last.
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Disasters.h"
@@ -20,6 +21,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Volcano.h"
+#include "ColonySim/VolcanoFountain.h"
 #include "ColonySim/World.h"
 
 #include <doctest.h>
@@ -105,6 +107,7 @@ TEST_CASE("volcano: the mountain is a cone with a crater, and nothing of it lies
     CHECK(v.at(v.x + v.reach() + 1.0f, v.y).rise == 0.0f);
     CHECK(v.at(v.x + v.reach() + 1.0f, v.y).own == 0.0f);
     const float floor = v.at(v.x, v.y).rise;
+    CHECK(v.reach() > 200.0f);
     float rim = 0.0f, last = 1.0e9f;
     for (int r = 20; r < 90; ++r) {
         rim = std::max(rim, v.at(v.x - static_cast<float>(r) * std::cos(v.breach), v.y - static_cast<float>(r) * std::sin(v.breach)).rise);
@@ -112,7 +115,7 @@ TEST_CASE("volcano: the mountain is a cone with a crater, and nothing of it lies
     CHECK(floor == doctest::Approx(v.height - v.depth).epsilon(0.03));
     CHECK(rim > floor + 0.6f * v.depth);
     // Lower and lower outwards, taken round the whole mountain.
-    for (int r = 70; r <= 490; r += 60) {
+    for (int r = 70; static_cast<float>(r) < v.reach() - 40.0f; r += 60) {
         float sum = 0.0f;
         for (int k = 0; k < 64; ++k) {
             const float a = static_cast<float>(k) * 0.0981748f;
@@ -240,7 +243,9 @@ TEST_CASE("volcano: cold lava is new ground, higher and of stone, and stays so t
 TEST_CASE("volcano: people get out of lava's way, and whoever stands in it burns") {
     VolcanoScene s;
     const Entity one = s.sim->things().spawn("Human", CellPos{54, 48, 0});
-    s.sim->things().registry().get_or_emplace<Colonist>(one);
+    (void)s.sim->things().registry().get_or_emplace<Colonist>(one);
+    (void)s.sim->things().registry().get_or_emplace<Worker>(one);
+    const Entity goat = s.sim->things().spawn("Goat", CellPos{42, 48, 0});
     const Entity held = s.sim->things().spawn("Human", CellPos{48, 48, 0});
     s.crack(48.5f, 48.5f, 4.0f, 60.0f);
     entt::registry& reg = s.sim->things().registry();
@@ -255,7 +260,11 @@ TEST_CASE("volcano: people get out of lava's way, and whoever stands in it burns
     CHECK(burning > 0);
     CHECK((!reg.valid(held) || reg.get<Health>(held).dead || reg.get<Health>(held).injuries.size() > 2));
     CHECK_FALSE(reg.get<Health>(one).dead);
-    CHECK_FALSE(s.sim->volcano().hot(cellOf(reg.get<Position>(one))));
+    CHECK_FALSE(s.sim->volcano().threatens(cellOf(reg.get<Position>(one))));
+    CHECK((reg.valid(goat) && !reg.get<Health>(goat).dead));
+    if (reg.valid(goat)) {
+        CHECK_FALSE(s.sim->volcano().hot(cellOf(reg.get<Position>(goat))));
+    }
 }
 
 TEST_CASE("volcano: an eruption warns, throws bombs, fills the crater, rains ash, dies down, and is the same after a save") {
@@ -273,11 +282,11 @@ TEST_CASE("volcano: an eruption warns, throws bombs, fills the crater, rains ash
     s.run(60);
     CHECK(s.times("restless") == 1);
     CHECK(s.sim->volcano().state().phase == VolcanoPhase::Restless);
-    CHECK(s.sim->disasters()->isActive(DisasterKind::Eruption));
+    CHECK(s.sim->disasters().isActive(DisasterKind::Eruption));
     CHECK(s.hot() == 0);
     s.run(30 * 20);
     CHECK(s.times("erupts") == 1);
-    CHECK(s.sim->disasters()->isActive(DisasterKind::VolcanicAsh));
+    CHECK(s.sim->disasters().isActive(DisasterKind::VolcanicAsh));
     CHECK(s.hot() > 100);
     CHECK(s.sim->volcano().state().smoke > 0.4f);
     // Half way: saved, loaded, and on together.
@@ -295,7 +304,7 @@ TEST_CASE("volcano: an eruption warns, throws bombs, fills the crater, rains ash
     s.run(30 * 30);
     CHECK(s.times("bomb") > 3);
     CHECK(s.times("waning") == 1);
-    CHECK_FALSE(s.sim->disasters()->isActive(DisasterKind::Eruption));
+    CHECK_FALSE(s.sim->disasters().isActive(DisasterKind::Eruption));
     // It can be told to go again, and to stop.
     s.sim->submit(c);
     s.run(2);
@@ -348,6 +357,28 @@ TEST_CASE("volcano: in the joined home world it stands on the next tile, the sam
     CHECK((v.x < -v.reach() + 2.0f || v.y < -v.reach() + 2.0f || v.x > side + v.reach() - 2.0f || v.y > side + v.reach() - 2.0f));
     const float seen = sim.outerLand()->at(static_cast<double>(v.x) + 70.0, static_cast<double>(v.y)).ground;
     CHECK(seen > v.ground + 0.6f * v.height);
+    // Nobody has been there: it erupts all the same, and its lava runs over the land seen from home.
+    CHECK(sim.volcano().erupt(1.0f, 30, 9000, 4));
+    for (int i = 0; i < 600; ++i) {
+        sim.step();
+    }
+    CHECK(sim.volcano().state().phase == VolcanoPhase::Erupting);
+    const LavaField* far = sim.volcano().farField();
+    CHECK(far != nullptr);
+    if (far == nullptr) {
+        return;
+    }
+    CHECK(far->molten() > 500.0);
+    CHECK(sim.volcano().field() == nullptr);
+    {
+        const SaveLoadResult loaded = loadSim(saveSim(sim), volcanoDefs());
+        CHECK(loaded.error == "");
+        if (loaded.sim != nullptr) {
+            CHECK(loaded.sim->stateHash() == sim.stateHash());
+            CHECK(loaded.sim->volcano().farField() != nullptr);
+        }
+    }
+    const double lava = far->molten() + far->hard() + far->gone();
     const Sim* there = sim.holdJoinedMap(tile);
     CHECK(there != nullptr);
     if (there == nullptr) {
@@ -357,11 +388,35 @@ TEST_CASE("volcano: in the joined home world it stands on the next tile, the sam
     CHECK(there->volcano().here());
     CHECK(there->map().groundHeight(static_cast<int>(near.x) + 70, static_cast<int>(near.y)) == doctest::Approx(seen).epsilon(0.02));
     CHECK(there->map().terrain(CellPos{static_cast<int>(near.x), static_cast<int>(near.y), 0}) == Terrain::RoughStone);
-    // It is one volcano: woken at home, it erupts there.
-    CHECK(sim.volcano().erupt(1.0f, 30, 9000, 4));
+    // Whoever comes finds the lava that has run so far, and it goes on there.
+    CHECK(sim.volcano().farField() == nullptr);
+    const LavaField* near2 = there->volcano().field();
+    CHECK(near2 != nullptr);
+    if (near2 == nullptr) {
+        return;
+    }
+    CHECK(near2->molten() + near2->hard() + near2->gone() == doctest::Approx(lava).epsilon(0.001));
     for (int i = 0; i < 300; ++i) {
         sim.step();
     }
     CHECK(there->volcano().state().phase == VolcanoPhase::Erupting);
-    CHECK(there->volcano().field() != nullptr);
+    CHECK(near2->molten() + near2->hard() + near2->gone() > lava + 300.0);
+}
+
+TEST_CASE("volcano: the fountain's clots start at the vent, fly and fall, and look the same for the same moment") {
+    std::vector<fountain::Clot> one, two, none;
+    fountain::clots(one, 200, 1.0f, 40.0f, 20.0f, 0.0f, 0.0f, 12.5f, 3, -10.0f);
+    fountain::clots(two, 200, 1.0f, 40.0f, 20.0f, 0.0f, 0.0f, 12.5f, 3, -10.0f);
+    fountain::clots(none, 200, 0.0f, 40.0f, 20.0f, 0.0f, 0.0f, 12.5f, 3, -10.0f);
+    CHECK(none.empty());
+    CHECK(one.size() > 80);
+    CHECK(one.size() == two.size());
+    float top = 0.0f;
+    for (size_t i = 0; i < std::min(one.size(), two.size()); ++i) {
+        CHECK(one[i].z == two[i].z);
+        CHECK(one[i].z >= -10.0f);
+        top = std::max(top, one[i].z);
+    }
+    CHECK(top > 15.0f);
+    CHECK(top < 85.0f);
 }

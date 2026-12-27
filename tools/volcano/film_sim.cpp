@@ -1,4 +1,4 @@
-// Runs the game's own volcano on its own tile and writes what is to be seen of it (tools/volcano/film.py):
+// Runs the game's own volcano on its own tile and writes what is to be seen of it (tools/volcano/look.cpp draws it):
 //   film_sim <data> <out folder> <power> <steps before the first frame> <frames> <steps a frame>
 // ground.bin: size, water table, then ground height (float) and kind (byte: Terrain, +128 a tree) of every cell. NNNN.bin: the state, bombs, vents
 // and every cell with lava on it.

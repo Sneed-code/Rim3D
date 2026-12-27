@@ -684,6 +684,15 @@
       "installedTo": "assets/people_brows/ (in Git, 0.3 MB), widened by tools/makehuman/brow_card.py",
       "usedFor": "docs/design/photoreal-people.md: the surface the eyebrows are drawn on",
       "reinstall": "already in Git; to make them again: run tools/makehuman/brow_card.py"
+    },
+    {
+      "name": "Lava's crust, packed from ambientCG Lava005 and Poly Haven rock_face_03",
+      "source": "https://ambientcg.com/a/Lava005 (displacement), https://polyhaven.com/a/rock_face_03 (displacement)",
+      "licence": "CC0",
+      "version": "2026-12-26",
+      "installedTo": "assets/textures/lava_skin.png (in Git, 1.8 MB), packed by tools/volcano/textures.py",
+      "usedFor": "docs/design/volcano.md: the ropes, plates and grain of cooling lava",
+      "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
     }
   ]
 }
