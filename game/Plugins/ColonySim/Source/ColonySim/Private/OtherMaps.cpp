@@ -411,6 +411,7 @@ void Sim::stepOtherMaps() {
             takeCaravanFrom(m, id);
         }
     }
+    stepCityLines();
     if (otherMaps_.empty() || !time_.tick || time_.seconds % kSecondsPerHour != 0) {
         return;
     }

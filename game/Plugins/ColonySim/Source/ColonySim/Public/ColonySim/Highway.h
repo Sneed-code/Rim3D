@@ -27,6 +27,7 @@ struct WorldSite;
 struct HighwayRules {
     float widthM = 14.0f;      // the paving, as the road kind's
     float curveM = 110.0f;     // the tightest curve on a big map, metres of radius
+    float steepGrade = 0.06f;     // and in hills
     float grade = 0.05f;       // the steepest slope
     float shoulderM = 2.5f;    // level ground each side of the paving
     float clearM = 4.0f;       // no rock or tree nearer to the paving than this

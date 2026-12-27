@@ -38,7 +38,7 @@ struct CityRules {
     std::string name;     // what the town is called
     std::string faction;  // whose town it should be, if one of theirs fits
     std::vector<std::string> biomes;  // where it should stand
-    int mapSize = 384;
+    int mapSize = 384;    // a whole tile (WorldTravelRules tileMetres): the districts meet along their maps' sides
     std::vector<District> districts;
     float railHighM = 9.0f;    // a railway through the city runs on a viaduct this high over the streets,
     float railOverM = 7.5f;    // this high over a raised road's surface,
@@ -46,6 +46,8 @@ struct CityRules {
     float highwayM = 14.0f;    // how wide the world's highway comes in, and its other roads
     float roadM = 9.0f;
     int people = 60;      // living pawns; they go from one crowd place to the next
+    std::vector<std::string> workAt;    // pieces of a pre-made building somebody of the city works at, on the side one uses,
+    std::vector<std::string> workBehind;  // and those one stands behind: counters
     static CityRules read(const DefDatabase& defs);
 };
 
@@ -62,12 +64,26 @@ struct CityDistrictSpot {
 };
 COLONY_API CityDistrictSpot cityDistrictAt(const World& world, const DefDatabase& defs, int tile);
 
+// The other districts on the tiles beside this one, their middles as metres from its own (every other row of the world lies half a tile
+// over). None when this isn't the city.
+COLONY_API std::vector<district::LinkAsk::Next> cityNeighbours(const World& world, const DefDatabase& defs, int tile);
+
 struct CrowdPlace {
     CellPos cell;
     float x = 0.0f;  // map metres
     float y = 0.0f;
     float yaw = 0.0f;  // degrees
     std::string action;  // walk, browse, vendor, sit, chat, lean, stand
+};
+
+// A pre-made building of the game that stands in the city as a real one (Venue::preset): the Sim raises it (Sim::raiseCityPresets).
+struct CityPreset {
+    std::string id;
+    std::string blueprint;   // data/blueprints/<this>.json
+    CellPos corner;          // the lowest corner of its box
+    int turns = 0;           // quarter turns clockwise from the file's own way (its front to +y)
+    int sizeX = 0;           // as turned
+    int sizeY = 0;
 };
 
 struct CityGround {
@@ -79,6 +95,9 @@ struct CityGround {
     CellPos arrival;       // where the square opens, under the raised road
     float arrivalYaw = 0.0f;
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
+    std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<district::Room> rooms;  // in map metres; every one can be walked into
+    std::vector<CityPreset> presets;
     std::vector<CellPos> doors;      // open ground right outside house doors one can walk to (TownChildren.h)
     bool hasMarket = false;
     SlaveMarketSpots market;         // where the slave market's people stand (docs/design/slave-market.md)
@@ -87,10 +106,13 @@ struct CityGround {
     int shapes = 0;
 };
 
+// Adds the posts of those who work in the pre-made buildings (CityRules workAt, workBehind), read from their blueprints. stampCity does it.
+COLONY_API void cityPresetPosts(const DefDatabase& defs, const Map& map, CityGround& out);
+
 // Turns a flat map into the city's ground. False, with the reason, when the scene can't be read or doesn't fit. `scene` names
 // one of the other districts (CityDistrictSpot); empty: the city's own. With a `site` the roads and railways of its tile come in over
-// the map's sides.
+// the map's sides. With a `world` too the streets run on into the districts beside it.
 COLONY_API bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene = std::string(),
-                          const WorldSite* site = nullptr);
+                          const WorldSite* site = nullptr, const World* world = nullptr);
 
 }  // namespace colony

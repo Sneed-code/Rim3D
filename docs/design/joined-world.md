@@ -38,8 +38,8 @@ other games are as before. Code: `JoinedWorld.{h,cpp}`, `JoinedGround.cpp`; numb
 - The big city's paving is level, so the land is made level where it stands, and meets the country over 160 m
   (`OuterLandSettings::flat`, `Sim::layCityFlat`). Thalassa is a harbour in hilly country: land over the sea keeps only `cityLowShare` of its
   height there, all of it `cityLowReach` metres out, so the city stands about 25 m over the sea and the coast stays where it was. Its map calls that height 0 (`Sim::tileRise`).
-- Thalassa's map is smaller than its tile, so `Sim::joinRails` carries its line on past the map's edge, in a curve, to where the next tile's
-  begins. The track is drawn there and trains run along it.
+- Thalassa's map fills its tile. On an older save's smaller map `Sim::joinRails` carries the line on past the map's edge, in a curve, to where the next
+  tile's begins; the track is drawn there and trains run along it.
 - Neighbours drawn from afar show roads and tracks only near the line until their map is made.
 - In a connected world a tile's width is `tileMetres`, whatever `outlook.tileSpanM` says.
 - This holds with a home map as wide as a tile. With a smaller home map plain land lies between and the ends don't meet.
@@ -119,8 +119,8 @@ Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined
 - Colonists cross on foot by themselves; they don't ride or drive across unless the player does, and take no train by themselves.
 - Orders across several tiles go straight; a route by tile, then a path in each, is still to do.
 - The land follows the world map all the way round (tested on every seventh tile). A tile's own water table is its lowest water; rivers above it stand a fixed depth over their bed.
-- In hills the railway climbs steeper than its 2% where it must, so its two ends meet the neighbours' heights.
-- Thalassa's map is 384 m of its tile. The whole city needs about 7 tiles at 1 km.
+- Railways climb at most 4 % and highways 6 %; the land has a valley where they go through hills (`railway.md` "Slopes").
+- Thalassa's districts fill their whole tiles (1,000 m): two of them touch along the side, and a boulevard runs on the line (`city-seams.md`).
 - 500 m tiles need a 500 m home map, or a home that covers four tiles.
 
 ## Try it

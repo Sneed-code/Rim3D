@@ -332,6 +332,12 @@ public:
     // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
     // them again when it is made. Empty: a settlement's people walk about at random.
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
+    // Where some of them work: the first of its ordinary people stand there for good, facing `yaw` (degrees). From the Sim as well.
+    struct Post {
+        CellPos cell;
+        float yaw = 0.0f;
+    };
+    void setPosts(std::vector<Post> posts) { posts_ = std::move(posts); }
     void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
@@ -558,6 +564,8 @@ private:
     Rng& rng_;
     uint64_t seed_;
     std::vector<CellPos> crowdPlaces_;
+    std::vector<Post> posts_;
+    void keepPosts(const Visit& visit);  // who works there looks at whoever comes in
     TradeRules rules_;
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;

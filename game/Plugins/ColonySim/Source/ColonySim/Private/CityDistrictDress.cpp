@@ -342,7 +342,7 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
         const double kerb = street.width * 0.5;
         const auto near = [&](double s, double limit) {
             const Vec2 p = e.frame().at(s, 0.0);
-            return std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) < limit;
+            return detailAway(rules, p.x, p.y) < limit;
         };
         const auto open = [&](double s, double y) {
             const Vec2 p = e.frame().at(s, y);
@@ -360,9 +360,10 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                 }
             }
             for (double s = 6.0 + 6.0 * rng.unit(); s < len - 3.0; s += 22.0) {
-                if (near(s, rules.detailRadius * 1.5) && clear(s, side * (kerb + 0.6))) {
-                    e.piece("DX_StreetLamp", s, side * (kerb + 0.45), 0.12, rng, turn);
-                    e.light("lamp", s, side * (kerb - 1.3), 6.3, 2900, 260);
+                const double at = std::fabs(std::remainder(s - 3.0, 27.0)) < 1.4 ? s + 1.6 : s;  // beside a pole, not in it
+                if (near(at, rules.detailRadius * 1.5) && clear(at, side * (kerb + 0.6))) {
+                    e.piece("DX_StreetLamp", at, side * (kerb + 0.45), 0.12, rng, turn);
+                    e.light("lamp", at, side * (kerb - 1.3), 6.3, 2900, 260);
                 }
             }
             double previous = -100.0;

@@ -82,6 +82,8 @@ HighwayRules HighwayRules::read(const DefDatabase& defs) {
     num("widthM", r.widthM, 4.0f, 24.0f);
     num("curveM", r.curveM, 40.0f, 400.0f);
     num("grade", r.grade, 0.01f, 0.12f);
+    num("steepGrade", r.steepGrade, 0.01f, 0.15f);
+    r.steepGrade = std::max(r.steepGrade, r.grade);
     num("shoulderM", r.shoulderM, 0.5f, 8.0f);
     num("clearM", r.clearM, 1.0f, 12.0f);
     num("bridgeLiftM", r.bridgeLiftM, 0.3f, 4.0f);
@@ -95,6 +97,7 @@ RailRules HighwayRules::asLine() const {
     RailRules line;
     line.curveM = curveM;
     line.grade = grade;
+    line.steepGrade = steepGrade;
     line.bedHalfM = widthM * 0.5f;
     line.clearHalfM = widthM * 0.5f + clearM;
     line.bridgeLiftM = bridgeLiftM;

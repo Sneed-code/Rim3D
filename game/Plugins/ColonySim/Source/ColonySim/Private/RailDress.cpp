@@ -112,6 +112,21 @@ void railDressEnds(RailDresser& d, const RailLayout& layout) {
     }
 }
 
+// A wall with the line's way through it wherever it goes into a hill, looking out along the line.
+void railDressMouths(RailDresser& d, const RailLayout& layout) {
+    for (const RailRoute& r : layout.routes) {
+        for (int i = std::max(1, r.ownFrom); i < r.ownTo; ++i) {
+            const size_t k = static_cast<size_t>(i);
+            const bool in = r.deck[k] == kRailTunnel;
+            if (in == (r.deck[k - 1] == kRailTunnel)) {
+                continue;
+            }
+            const float s = static_cast<float>(in ? i - 1 : i) * kRailStepM + (in ? kRailMouthM : -kRailMouthM);
+            d.put("VN_RW_Portal", railFrameAt(r, s, 0.0f), 0.0f, 0.0f, 0.0f, in ? -90.0f : 90.0f);
+        }
+    }
+}
+
 void railDressHarbour(RailDresser& d, const RailHarbour& q) {
     if (!q.any()) {
         return;
@@ -160,9 +175,12 @@ district::Output railStands(const Map& map, const RailLayout& layout, const Rail
     RailDresser d{out, Rng(splitMix64(seed ^ 0x7261696C73746EULL))};
     railDressStop(d, layout, rules);
     railDressEnds(d, layout);
+    railDressMouths(d, layout);
     railDressHarbour(d, layout.harbour);
     return out;
 }
+
+constexpr float kRailGirderM = 2.8f;  // the girders of a span under the top of its rails
 
 // Where a viaduct's first panel begins, so that its piers stand where the city left room for them: at or before `from`, by whole
 // spans of two panels. `spans` is how many panels of the beat from pier to pier are over there already.
@@ -185,10 +203,11 @@ static float railDressViaductStart(const RailRoute& r, const RailLayout& layout,
     return before > 0.0f ? from + before - (spans > 0 ? beat * 0.5f : beat) : from;
 }
 
-district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors& floors, const RailLayout& layout, uint64_t seed, float beyondM) {
+// `floors` null: nobody asks where a road crosses.
+static district::Output railDressTrack(const Map& map, const DefDatabase& defs, const Floors* floors, const RailLayout& layout, uint64_t seed, float beyondM) {
     district::Output out;
-    if (!layout.any() || (layout.city && !layout.onward)) {
-        return out;  // the city's streets carry their own rails
+    if (!layout.any()) {
+        return out;
     }
     if (layout.onward) {
         beyondM = 0.0f;  // the next tile lays its own
@@ -202,26 +221,35 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
         const float from = static_cast<float>(r.ownFrom) * kRailStepM - (r.from >= 0 && r.ownFrom == 0 ? beyondM : 0.0f);
         const float to = static_cast<float>(r.ownTo - 1) * kRailStepM + (r.to >= 0 ? beyondM : 0.0f);
         int bridged = 0;
-        const float begin = layout.viaduct ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
+        const float begin = layout.viaduct || layout.city ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
         for (float s = begin + kPanel * 0.5f; s < to; s += kPanel) {
             const RailFrame f = railFrameAt(r, s, 0.0f);
             const RailPose pose = r.at(s);
             const float pitch = -std::atan(pose.slope) * kRailDressDeg;  // as in the city: turned from up towards ahead
             const CellPos c{static_cast<int>(std::floor(f.x)), static_cast<int>(std::floor(f.y)), 0};
             const bool inside = map.inBounds(c);
-            if (inside && layout.city) {
-                continue;
-            }
             const size_t i = static_cast<size_t>(std::clamp(s / kRailStepM, 0.0f, static_cast<float>(r.deck.size() - 1)));
-            if ((inside || layout.onward || layout.viaduct) && r.deck[i] != 0) {
+            if (layout.city && (r.to < 0 || !railCarried(r.deck[i]))) {
+                continue;  // the city's streets carry their own rails
+            }
+            if (r.deck[i] == kRailTunnel) {
+                bridged = 0;
+                if (i > 2 && i + 3 < r.deck.size() && r.deck[i - 3] == kRailTunnel && r.deck[i + 3] == kRailTunnel) {
+                    continue;  // nobody sees in so far
+                }
+            }
+            if ((inside || layout.onward || layout.viaduct) && railCarried(r.deck[i])) {
                 // Bridge spans are twice as long; a pier under every other one.
                 if (bridged % 2 == 0) {
                     const RailFrame b = railFrameAt(r, s + kPanel * 0.5f, 0.0f);
                     d.put("VN_RW_Bridge", b, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, pitch);
+                    if (const float up = b.z - map.heightAt(b.x, b.y); layout.city && up > kRailGirderM && up < static_cast<float>(district::kLinkRampM)) {
+                        d.put("VN_RW_Bridge", b, 0.0f, 0.0f, kRailGirderM - up, 0.0f, 1.0f, 1.0f, pitch);  // a ramp has walls down to the street
+                    }
                     if (bridged % 4 == 0) {
                         const CellPos under{std::clamp(static_cast<int>(b.x), 0, map.width() - 1), std::clamp(static_cast<int>(b.y), 0, map.height() - 1), 0};
                         const auto here = [&](const std::array<float, 2>& p) { return std::hypot(p[0] - (b.x - 4.0f * b.dirX), p[1] - (b.y - 4.0f * b.dirY)) < 3.0f; };
-                        if (layout.viaduct && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
+                        if ((layout.viaduct || layout.city) && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
                             ++bridged;  // a street or a raised road goes through there
                             continue;
                         }
@@ -242,7 +270,7 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
             bridged = 0;
             bool road = false;
             if (inside) {
-                const DefId floor = floors.at(c);
+                const DefId floor = floors != nullptr ? floors->at(c) : DefId{};
                 const std::string name = floor.valid() ? defs.get(floor).defName() : std::string();
                 road = name == "BrokenAsphalt" || name == "PackedDirt" || name == "Flagstone" || name == "RoadAsphalt";
             }
@@ -252,6 +280,22 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
                 d.put(d.rng.unit() < 0.06f ? "VN_RW_TrackB" : "VN_RW_TrackA", f, 0.0f, 0.0f, 0.0f, d.rng.unit() < 0.5f ? 0.0f : 180.0f, 1.0f, 1.0f, pitch);
             }
         }
+    }
+    return out;
+}
+
+district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors& floors, const RailLayout& layout, uint64_t seed, float beyondM) {
+    return railDressTrack(map, defs, &floors, layout, seed, beyondM);
+}
+
+district::Output railPiers(const Map& map, const DefDatabase& defs, const RailLayout& layout) {
+    district::Output out;
+    if (layout.viaduct || std::none_of(layout.routes.begin(), layout.routes.end(), [](const RailRoute& r) { return std::find(r.deck.begin(), r.deck.end(), kRailHigh) != r.deck.end(); })) {
+        return out;
+    }
+    district::Output track = railDressTrack(map, defs, nullptr, layout, 0, 0.0f);
+    if (const auto at = track.pieces.find("VN_RW_Pier"); at != track.pieces.end()) {
+        out.pieces[at->first] = std::move(at->second);
     }
     return out;
 }

@@ -25,7 +25,7 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
 
 ## Highways (`Highway.h`, `Rules/HighwayRules.json`)
 
-- The best kind of road, `RoadKind::Highway`. On a tile's map it is planned as the railway is (`railLineAcross` in `Railway.cpp`): curves of 110 m, at most 5 % steep, banks 1 in 2.5, bridges
+- The best kind of road, `RoadKind::Highway`. On a tile's map it is planned as the railway is (`railLineAcross` in `Railway.cpp`): curves of 110 m, 5 % steep, 6 % where hills ask for it (`railway.md` "Slopes"), banks 1 in 2.5, bridges
   1.5 m over the water, rock cut away. It is laid as a road of the kind `Highway` (`Roads.json`): 14 m, four lanes, lines, no kerbs, so Unreal draws it and lanes are data.
 - Two sides: right through. A third side ends on it as a junction. One side: it ends at the town. A town (map at least 512 m) stands beside it with a paved road in; on open land the map's
   small roads meet at it. It crosses the railway on the level.

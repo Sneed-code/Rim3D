@@ -266,6 +266,40 @@ def face_core(kind):
     return m
 
 
+def under_open(m):
+    """A shutter rolled up over the way in, a wired window beside it, the board and the rain sheet of its neighbours."""
+    m.box(-3, 3, .1, .52, -.02, .03, "CONC")
+    m.box(-2.6, -.1, .14, .17, .03, .036, "VN_STEEL", skip="-z")
+    for a, b in ((-2.65, -.05), (.1, 2.9)):
+        detail.bevel_box(m, a, b, .02, .34, 3.3, 3.75, "SHUTTERBOX", .03)
+        for q in (a, b - .06):
+            m.box(q, q + .06, .08, .22, 0, 3.3, "VN_STEEL")
+    for k in range((4, 3, 1, 1)[detail.LOD]):
+        z = 2.9 + .1 * k
+        m.box(-2.59, -.11, .12, .17, z, z + .085, "SHUTTER")
+    m.box(-2.59, -.11, .11, .18, 2.86, 2.9, "RUST")
+    m.box(-3, 3, .3, .5, 3.7, 4.7, "INTERIOR")
+    m.box(2.9, 3, .1, .5, 0, 4.7, "FINISH")
+    m.box(-.05, .1, .1, .5, 0, 3.75, "FINISH")
+    detail.bevel_box(m, .1, 2.9, .04, .48, 0, .8, "BRICK", .015)
+    detail.bevel_box(m, .06, 2.94, -.06, .5, .8, .86, "CONC", .012)
+    m.box(.1, 2.9, .2, .212, .86, 3.3, "VN_ROOFGLASS")
+    for x in (.1, 1.0, 1.95, 2.84):
+        m.box(x, x + .06, .16, .25, .86, 3.3, "VN_STEEL", skip="+z-z")
+    for z in (.86, 2.3, 3.24):
+        m.box(.1, 2.9, .17, .245, z, z + .05, "VN_STEEL")
+    panel(m, -2.65, 2.9, 3.8, 4.62, .02, "VN_COPPER", True)
+    n = 12 if detail.LOD < 2 else 3
+    for flip in (0, 1):
+        m.grid(lambda u, v: (-2.7 + 5.6 * (u if flip else 1 - u), .0 - 1.75 * v, 3.72 - .012 * flip - .75 * v - .07 * math.sin(math.pi * v) + .03 * math.sin(u * TAU * 5) * v), n, 4, "TARP")
+    for x in (-2.6, .05, 2.8):
+        m.bar((x, .0, 2.9), (x, -1.7, 2.96), .018, "VN_STEEL")
+    m.tube([(-2.7, -1.72, 2.97), (2.9, -1.72, 2.97)], .02, "VN_STEEL", 6)
+    box = lambda x0, x1, y0, y1, z1: [round(c, 2) for z in (0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for c in (x, y, z)]
+    m.hulls = [box(-3.35, -2.6, -.5, .5, 4.9), box(-.1, 3, -.06, .5, 4.7)]
+    return m
+
+
 def under(kind):
     """The ground floor, 6 m: a shop behind a roller shutter, a cook's counter, a workshop, a way in, a blind end with meters and vents."""
     r = random.Random(820 + kind)
@@ -291,6 +325,8 @@ def under(kind):
             m.tube([(.97 + .4 * k, .02, 3.4), (.97 + .4 * k, .02, 4.7)], .018, "CABLE", 5)
         m.hulls = [[round(c, 2) for z in (0, 5.9) for x, y in ((-3, -.2), (3, -.2), (3, .5), (-3, .5)) for c in (x, y, z)]]
         return m
+    if kind == 9:  # open: the room behind it is the rule's (docs/design/city-rooms.md)
+        return under_open(m)
     m.box(-3, 3, .3, deep, -.02, .03, "TILEFLOOR")
     for a, b in ((-3, -2.95), (2.95, 3)):
         m.box(a, b, .3, deep, 0, 4.7, "INTERIOR")

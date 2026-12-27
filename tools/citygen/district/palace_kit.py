@@ -71,7 +71,7 @@ def colonnade(kind):
     r = random.Random(1000 + kind)
     m = Mesh()
     back = 2.6
-    m.box(-3, 3, -.7, 6.0, -.02, .06, "VN_BONE")
+    m.box(-3, 3, -.7, 6.0 if kind != 9 else back + .3, -.02, .06, "VN_BONE")
     m.box(-3, 3, -.5, back, .055, .07, "VN_TREAD", skip="-z")
     for x, w in ((-3.0, .62), (0.0, .34)):
         if x == 0 and kind in (0, 3):
@@ -88,6 +88,25 @@ def colonnade(kind):
         x = -1.5 + 3 * i
         detail.turned(m, x, 1.4, 5.1, [(.3, 0), (.3, -.04), (.24, -.1), (0, -.13)], "LAMPGLASS", 20)
         detail.ring(m, x, 1.4, 5.06, .31, .03, "VN_GOLD", 24, 6)
+    if kind == 9:  # open: the room behind it is the rule's (docs/design/city-rooms.md)
+        for x0, x1 in ((-3, -2.7), (-.3, .3), (2.7, 3)):
+            detail.bevel_box(m, x0, x1, back - .1, back + .3, .06, 5.1, "FINISH", .02)
+        m.box(-3, 3, back - .05, back + .3, 4.1, 5.4, "FINISH")
+        detail.architrave(m, -2.7, -.3, .06, 4.1, back - .06, "VN_GOLD", .12)
+        m.box(-2.7, -.3, back, back + .28, .058, .066, "VN_GOLD", skip="-z")
+        for s in (-1, 1):  # two bronze leaves folded back into the wall's thickness
+            x = -1.5 + s * 1.17
+            detail.bevel_box(m, x - .025, x + .025, back - .5, back + .28, .08, 4.05, "BRONZE", .008)
+            for z0, z1 in ((.3, 1.3), (1.45, 2.8), (2.95, 3.9)):
+                m.box(x - s * .025 - .006, x - s * .025 + .006, back - .4, back + .18, z0, z1, "VN_GOLD", skip="+z-z")
+        detail.bevel_box(m, .3, 2.7, back - .08, back + .3, .06, .5, "VN_BONE", .02)
+        m.box(.3, 2.7, back + .1, back + .112, .5, 4.1, "VN_ROOFGLASS")
+        for x in (.3, 1.47, 2.64):
+            m.box(x, x + .06, back + .05, back + .16, .5, 4.1, "BRONZE", skip="+z-z")
+        for z in (.5, 2.9, 4.04):
+            m.box(.3, 2.7, back + .055, back + .155, z, z + .06, "BRONZE")
+        m.hulls = [box_hull(-3.6, -2.4, -.5, .6, 5.1), box_hull(-.4, .4, -.45, .55, 5.1), box_hull(-3, -2.64, back - .5, back + .3, 5.4), box_hull(-.36, 3, back - .1, back + .3, 5.4)]
+        return m
     if kind in (4, 5):  # the ends: plain stone, so that two porches may meet
         ashlar(m, -3, 3, .06, 5.1, back)
         m.box(-3, 3, back, back + .3, 0, 5.4, "FINISH")

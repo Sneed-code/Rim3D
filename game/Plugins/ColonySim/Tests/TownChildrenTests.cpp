@@ -194,8 +194,12 @@ TEST_CASE("Town children: home for the night, and indoors at once when something
         run(60 * 30);
         CHECK(outside() == 0);
     }
-    run(400 * 30);
-    CHECK(outside() > 0);  // quiet again
+    size_t out = 0;
+    for (int i = 0; i < 40 && out == 0; ++i) {  // each has its own time to come out, and goes in again between
+        run(10 * 30);
+        out = outside();
+    }
+    CHECK(out > 0);  // quiet again
 
     // Evening: everybody in, and nobody out before morning.
     time.seconds = 19 * kSecondsPerHour;
