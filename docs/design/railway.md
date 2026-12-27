@@ -50,7 +50,7 @@ One rule for every railway and highway, no place is set by hand (2026-12-27; bef
 | most | 4 % | 6 % |
 
 `RailRoute::deck` says how a point is carried (`RailWay`): ground, bridge, tunnel, high. A train that is not on the ground hits nobody and can't be boarded or
-ambushed there. Tunnel mouths are the piece `VN_RW_Portal`. Measured over all 147 lines of the home world: none over 4 % and 6 %; five tunnels.
+ambushed there. Tunnel mouths are the piece `VN_RW_Portal`. Measured over all 147 lines of the home world: none over 4 % and 6 %; tunnels on four tiles.
 Worlds that are not joined have no plan: there a tile's line follows its own map, by rule 3.
 
 ## Trains
