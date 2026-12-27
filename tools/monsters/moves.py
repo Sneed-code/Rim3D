@@ -27,20 +27,22 @@ def act(rig, fn, seconds):
 
 
 def loop(rig, speed, fast):
-    """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it."""
+    """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it.
+    One whose rules say `inStep` goes a third time, so that a round of its act begins as its first foot comes down."""
     if not rig.legs:
         n = round(rig.rules["round"][int(fast)] * FPS)
         r = runner(rig)
         return [(*r.step(1 / FPS, (0, 0, 0), 0.0, acts.GO[rig.who](rig, (f % n) / n, fast)), [], speed, 0.0) for f in range(n + 1)]
     fine, go = 4, acts.GO[rig.who]
-    n, count = 0, 0
-    for again in (False, True):
+    n, count, down = 0, 0, 0.0
+    for again in (False, True, True)[:3 if rig.rules.get("inStep") else 2]:
+        shift, rig.round = round(down * n), n / fine / FPS
         r = Runner(rig)
         seen, x = [], 0.0
-        whole, was, down = n if again else 1, True, 0.0
+        whole, was = n if again else 1, True
         for f in range(FPS * fine * 9):
             x += speed / FPS / fine
-            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, (f % whole) / whole, fast) if again else Act(rig))
+            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, ((f - shift) % whole) / whole, fast) if again else Act(rig))
             if again and r.stands and r.stands[0] and not was:
                 down = (f % whole) / whole
             was = not r.stands or r.stands[0]
@@ -162,6 +164,8 @@ def fixed(rig):
     far, at = cKDTree(rig.P[skin]).query(rig.P[hard])
     a, b = rig.I[hard, 0], rig.I[skin[at], 0]
     kin = (a == b) | (rig.parent[a] == b) | (rig.parent[b] == a)   # not a tooth beside an arm that lies there
+    kin &= (a == b) | (a != rig.at.get("Jaw", -1))              # nor a tusk's side that only touches a lip
+    kin &= (a != rig.at.get("Jaw", -1)) | (rig.W[skin[at], 0] > 0.95)
     held = np.nonzero((far < 0.004) & kin & np.isin(a, [i for i, n in enumerate(rig.names) if "_F" in n and "_Fore" not in n or n.startswith("Jaw")]))[0]
     return hard[held], skin[at[held]]
 
