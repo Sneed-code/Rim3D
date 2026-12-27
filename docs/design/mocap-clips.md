@@ -107,7 +107,7 @@ A clip in this table is ready only if it is also in `assets/animations.json`. Le
 | BagClub, BagFists, BagPinned, BagSaw, BagStaff, ShieldLying | blows on a padded sack lying on the floor, each with its own tool; the last lies behind a shield | the executions thread |
 | WoundedCrawl | drags itself on by the elbows, on the spot | badly hurt people |
 | ChokeSmoke | coughs, arm over the face, sinks down | smoke, toxic gas |
-| LadderClimb, ClimbWall, ForceDoor | rungs, over a wall, shoulder against a door | storeys, raids |
+| LadderClimb, ClimbWall, ForceDoor | two rungs up (0.23 m each) a leaning ladder; jumps, hangs and pulls up onto a wall 2 m high, ends sitting on it; shoulder against a door | storeys, raids |
 | PushCart, DragCrate, ShoulderSack, ThrowOverWall, ClearRubble | moving heavy things (PushCart: the feet skate 16 cm a second, so use its upper body over a slow walk) | hauling, clearing |
 | MarshalAircraft | two lit wands, waves an aircraft in | landing pads |
 

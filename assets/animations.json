@@ -1735,6 +1735,13 @@
       "loop": false,
       "comment": "Video mocap (grok_126_push_cart, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/PushCart/PushCart.fbx"
+    },
+    {
+      "name": "LadderClimb",
+      "fbx": "game/Saved/Mocap/LadderClimb/LadderClimb.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_122_ladder_climb, 4.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LadderClimb/LadderClimb.fbx"
     }
   ],
   "sets": [
