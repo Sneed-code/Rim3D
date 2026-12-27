@@ -38,5 +38,10 @@
   "digest": "0cc83c3c10",
   "proof": "log:docs/gate/logs/playtest-compiled.txt",
   "answer": "Built in Unreal on the PC on 12-27 with this code, 0 errors."
+ },
+ "art-run": {
+  "digest": "20989babbf",
+  "proof": "log:docs/gate/logs/playtest-art.txt",
+  "answer": "All twelve ran on the PC with its real files on 12-27, none failed: stuff-textures, creator-bodies, garments-fit, heavy-walk, animal-art, codex-art, rock-kit-models, rock-kit-art, cliff-scans-art, terrain-props-models, terrain-props-art, codex-fx."
  }
 }
