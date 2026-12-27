@@ -40,3 +40,9 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
 - Merging forward: `SmokeTest.h` keeps `MaxPhaseStep = RimPhysics::MaxFrameSeconds`; `WreckSubsystem.cpp` keeps both includes.
 
 **rgz5pd ba28d3a97** also brings: item names while Alt is held, right-click "Wear", damage on a building being taken down (save section `forcedWear`). Smokes `hud orders`. Close PR 619 once this pack has merged.
+
+**Known fault, open, for the pack progress (12-27; sneed chose to merge with it written down): a carried body on a jump pack.** The body lies over the pack as it should (five
+PC runs of d526269f0, pictures looked at), but in `pack_run` one look in five or six shows a single spot 4.3 to 4.9 cm deep (limit 4.0), in three of the five runs. In those looks the
+backs meet over 110 cells instead of 80, so probably the carrier's hips swing into the measured part; whether it touches for real isn't known. The test writes "KNOWN FAULT" there and
+does not fail; the limit is unchanged, press, mean gap, head and limbs with a pack still fail, and everything without a pack passed in all five runs. Next step: read the "deepest at"
+and "BodyCarry backs" lines, now written for every such look, mend it, and take the branch "KNOWN FAULT" out of SmokeTestCarry.cpp.
