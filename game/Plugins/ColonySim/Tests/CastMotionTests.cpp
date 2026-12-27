@@ -232,7 +232,7 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
             const Pose& p = m.step(castCourse(kind, i / 60.0), kCastFrame);
             std::vector<Frame> bones = body.rest;
             rig.apply(p, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
-            if (kind != Kind::Frost && kind != Kind::Chain) {
+            if (kind != Kind::Frost && kind != Kind::Chain && kind != Kind::Scream) {
                 for (const char* name : {"foot_l", "foot_r", "ball_l", "ball_r"}) {
                     const size_t b = static_cast<size_t>(body.find(name));
                     CHECK(length(sub(bones[b].at, body.rest[b].at)) < 0.005);

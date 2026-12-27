@@ -244,7 +244,7 @@ elif SPELL == 'scream':
             if 0 <= u < 1: info['rings'][i].append([*map(float, a), .1 + .65 * u, .8 * (1 - u)])
     for i in range(N):
         t = i / FPS; q = t - BEGIN; streak(head, head + way * REACH, goes, PACE, REACH * OPENS, 5, 3.3, .95, i); brow = X[i][I['head']] + [0, .13, .07]
-        if 0 <= q < .7: info['glints'][i].append([*map(float, brow + [0, .12, 0]), *DREAD, 16 * (1 - q / .7) ** 2])
+        if 0 <= q < 1.3: info['glints'][i].append([*map(float, brow + [0, .12, 0]), *DREAD, 22 * (1 - q / 1.3) ** 2])
         u = q / .5
         if 0 <= u < 1: info['rings'][i].append([*map(float, brow), .75 - .69 * u, .7 * (1 - u)])
         for far, c, lasts in ((.6, 45, .42), (.45 * REACH, 45, .55)):

@@ -168,7 +168,22 @@ TEST_CASE("Psychic scream: nothing beside the cone, behind them, out of reach or
         CHECK(s.sim->things().spawn("Wall", CellPos{45, y, 0}) != kNoEntity);
     }
     const Entity walled = s.foe(48.5f, 36.5f);
-    DREAD_REQUIRE(s.scream());
+    // They come at whoever casts it: each is held where it stands till the front is through.
+    const std::vector<Entity> all{in, beside, behind, beyond, walled};
+    std::vector<Position> stood;
+    for (const Entity e : all) {
+        stood.push_back(s.reg().get<Position>(e));
+    }
+    s.order(AbilityAction::Cast, 1.0f, 0.0f);
+    int out = 0;
+    for (int i = 0; i < 80 && out < 11; ++i) {
+        for (size_t k = 0; k < all.size(); ++k) {
+            s.put(all[k], stood[k].x, stood[k].y);
+        }
+        s.sim->step();
+        out += s.sim->dread().waves().empty() ? 0 : 1;
+    }
+    DREAD_REQUIRE(out > 0);
     CHECK(s.fear(in) != nullptr);
     CHECK(s.fear(beside) == nullptr);
     CHECK(s.fear(behind) == nullptr);

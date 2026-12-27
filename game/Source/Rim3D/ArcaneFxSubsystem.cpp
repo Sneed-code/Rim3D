@@ -810,8 +810,8 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	if (Kind == "PsychicScream" && What == TEXT("charge"))
 	{
-		// It swells behind the brow till it gets out.
-		if (FGlint* Brow = Glint(At, ArcaneDread, 16.0f, 0.70f, 700.0f))
+		// A light behind the brow till it gets out.
+		if (FGlint* Brow = Glint(At, ArcaneDread, 22.0f, 1.30f, 700.0f))
 		{
 			Brow->Round = Event.thing;
 		}
