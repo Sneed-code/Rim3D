@@ -120,6 +120,12 @@ A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer stri
   is hunched in the recording itself: 18 and 29 degrees up while standing, more in its swings. One-handed, axe, fists and the bow's dodges are fine or nearly. The same rule belongs in
   the live arm pass there (`MakeHumanAnimInstance`), once, for every clip. Worked out from the clips, not yet looked at in the running game.
 
+- **Nothing rigid** (sneed 2026-12-27: "executions better still rigid"). Measured against recorded blows (`python3 tools/executions/live.py CLIP ...`): where a killer kneels only the arm
+  swung, on a back that stayed bent and still (hips turning 27 degrees a second, recorded blows 70 to 130), and whoever lay underneath was dead still 53 to 64% of the time. `live.py` is one rule for
+  everybody: hips wind up first, then the back, then the arm; the hips sink into the blow and ride on the body under the knee; both bodies give and swing back, the head last; the held one heaves,
+  kicks and weakens with every blow; the kneeling one rocks, sobs and shakes the head; breath and sway never stop. It adds only what a clip lacks, so recorded swings stay as they are. Feet, knees
+  and whatever a hand holds or hits stay in place; a hand that holds on limits how far the trunk rears up. A new act gets it by calling `loosen` (and `straining` for someone on the ground).
+
 ## Weapons
 
 - **Two-handed swords** (`Motion_Exec_Sword`, made by `tools/executions/sword.py`): the first cut of the longsword's string. sneed found the
