@@ -16,12 +16,7 @@ now comes after more steps than before is made again too. A failed art step is t
 the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
 replaced by plain cubes without a word.
 
-**The compile check (12-26):** `tools/simcheck/simcheck.py` compiles the game's Unreal side against the real sim headers, with stand-ins for Unreal
-(docs/setup/simcheck.md). Main: nothing. Playtest pack: two lines that would have stopped the PC build and a missing include, all fixed here.
-
-**The gate (12-26):** sneed: "you have rules and keep forgetting them". Every pre-flight rule is now in one table, `tools/gate_rules.py`: 28 were held by a
-check already, 14 got one (main merged in, full online run green on this code, functions without a body, art steps nothing starts, panels no test draws,
-and so on), 15 can't be judged by a script and need a written answer with proof in `docs/gate/<pack>.json`. `tools/pack_gate.py` ends with it and one
-FAIL keeps the pack out. How: `docs/setup/pack-gate.md`.
-GitHub starts it by itself: job `gate` in `sim.yml`, for every PR that changes the game. It comes to main with the playtest pack, so nothing on main
-changes while another PR is on test, and the playtest PR is the first one it holds back.
+**Version 13 (12-27):** a push to a PR while the PC tests it is refused by git itself, in every clone that ran `python3 tools/push_guard.py install`
+once. The line tells GitHub when a test starts and ends (status `pc-test`), and opens the branch at once when an art step fails, since that fix
+shouldn't wait. A fast lane PR is never shut. After 12 hours without a verdict the block opens by itself. `tools/online_run.py` starts the packs'
+online runs only when no open PR waits for its checks. What the block can't catch: `docs/setup/pcqueue.md` ("No push while the PC tests").
