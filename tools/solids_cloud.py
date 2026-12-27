@@ -9,6 +9,7 @@ at most 16 convex pieces of at most 32 corners, and merges them into Solids.json
 which is the def's north; `<Piece>__Frame` (the half-built look) is left out. The PC's art step measures them again for Unreal's own collision.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -83,6 +84,17 @@ def one(path):
     return [[round(float(v), 2) + 0.0 for q in spread(np.clip(np.asarray(h[0]), low, high)) for v in q] for h in parts]
 
 
+def drawn_scale(names):
+    """How much larger than its file the game draws each model (visual.scale; the siege machines are 2.5). The shapes are in the game's size."""
+    out = {}
+    for path in glob.glob(os.path.join(ROOT, "data", "defs", "Things", "*.json")):
+        with open(path, encoding="utf-8") as f:
+            for d in json.load(f):
+                if d.get("defName") in names:
+                    out[d["defName"]] = d.get("visual", {}).get("scale", 1)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pieces"), ap.add_argument("names", nargs="*"), ap.add_argument("--jobs", type=int, default=3), ap.add_argument("--one", action="store_true")
@@ -95,6 +107,7 @@ def main():
         said = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_defs.py")], capture_output=True, text=True)
         names = sorted(set(re.findall(r"Things '(\w+)' has a model but no Solids def", said.stdout + said.stderr)))
     paths = {n: os.path.join(a.pieces, n + ".glb") for n in names}
+    scale = drawn_scale(set(names))
     lost = [n for n in names if not os.path.exists(paths[n])]
     have = {json.loads(t)["defName"]: t for t in (row.strip().rstrip(",") for row in open(SOLIDS, encoding="utf-8")) if t.startswith("{")}   # kept to the letter
 
@@ -106,6 +119,8 @@ def main():
         for n, hulls in pool.map(measure, [n for n in names if n not in lost]):
             print(n, "failed" if not hulls else f"{len(hulls)} pieces", flush=True)
             if hulls:
+                if scale.get(n, 1) != 1:
+                    hulls = [[round(v * scale[n], 2) for v in h] for h in hulls]
                 have[n] = json.dumps({"defName": n, "source": "mesh", "hulls": hulls}, separators=(",", ":"))
             else:
                 lost.append(n)
