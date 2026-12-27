@@ -231,7 +231,7 @@
     {
       "name": "preset-pieces",
       "what": "Put the pre-made buildings' models, pictures and sounds in place",
-      "inputs": ["tools/presets/install_pieces.py", "tools/presets/recolour.py", "tools/presets/finishes.py", "tools/presets/finishes.glb", "tools/presets/pieces/*", "data/defs/SoundCues/FrontierTropical.json"],
+      "inputs": ["tools/presets/install_pieces.py", "tools/presets/recolour.py", "tools/presets/finishes.py", "tools/presets/finishes.glb", "tools/mend_doubles.py", "tools/check_doubles.py", "tools/presets/pieces/*", "data/defs/SoundCues/FrontierTropical.json"],
       "raw": ["{codex}/_presets/FT_Shell", "{codex}/_presets/FT_Base", "{codex}/_presets/FT_Props_Living", "{codex}/_presets/FT_Props_Care",
               "{codex}/_presets/FT_Props_Work", "{codex}/_presets/FT_Props_Social", "{codex}/_presets/FT_Sounds"],
       "needs": ["codex", "internet"],

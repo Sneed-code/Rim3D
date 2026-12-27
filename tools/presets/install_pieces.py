@@ -26,6 +26,9 @@ import finishes  # noqa: E402
 import recolour  # noqa: E402
 from PIL import Image  # noqa: E402
 
+sys.path.insert(1, str(ROOT / "tools"))
+from mend_doubles import mend  # noqa: E402
+
 Image.MAX_IMAGE_PIXELS = None
 BIG = {"FT_Shell", "FT_Base"}  # walls, roofs, floors and the plinth: seen over metres
 RULES = 2                      # one more when what is done to a picture changes
@@ -92,7 +95,12 @@ def main():
         for n in names:
             glb = src / batch / "pieces" / f"{n}.glb"
             if glb.exists():
-                models += copy(glb, codex / n / f"{n}.glb")
+                there = codex / n / f"{n}.glb"
+                if copy(glb, there):
+                    mend(there)         # faces that lie in one another flicker
+                    stamped = glb.stat()
+                    os.utime(there, ns=(stamped.st_atime_ns, stamped.st_mtime_ns))      # or the next run would copy it again
+                    models += 1
             elif not (codex / n / f"{n}.glb").exists():
                 missing.append(f"{batch}/pieces/{n}.glb")
         for folder in ("shared_textures", "textures"):

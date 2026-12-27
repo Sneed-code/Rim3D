@@ -8,6 +8,7 @@ Says how many square centimetres of a model lie double. The town kit mends its o
 over 4 cm2 that shows is a fault.
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -73,6 +74,17 @@ def doubles(tris):
     return found
 
 
+def matrix_of(node):
+    if "matrix" in node:
+        return np.array(node["matrix"], float).reshape(4, 4).T
+    x, y, z, w = node.get("rotation", (0, 0, 0, 1))
+    m = np.eye(4)
+    m[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(node.get("scale", (1, 1, 1)))
+    m[:3, 3] = node.get("translation", (0, 0, 0))
+    return m
+
+
 def read(path):
     raw = path.read_bytes()
     size = struct.unpack("<I", raw[12:16])[0]
@@ -85,10 +97,21 @@ def read(path):
         width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
         return np.frombuffer(blob, kind, a["count"] * width, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, width)
     out = []
-    for m in j.get("meshes", []):
-        for p in m["primitives"]:
+
+    def walk(k, above):   # parts stand where their node puts them; the half-built look (`__Frame`) and the broken pieces (`__C01`) are never drawn with the rest
+        node = j["nodes"][k]
+        if re.search(r"__(Frame|C\d+)", node.get("name", "")):
+            return
+        here = above @ matrix_of(node)
+        for p in j["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:
             if "indices" in p:
-                out.append(get(p["attributes"]["POSITION"])[get(p["indices"]).reshape(-1)].reshape(-1, 3, 3).astype(np.float64))
+                at = get(p["attributes"]["POSITION"]) @ here[:3, :3].T + here[:3, 3]
+                out.append(at[get(p["indices"]).reshape(-1)].reshape(-1, 3, 3).astype(np.float64))
+        for c in node.get("children", []):
+            walk(c, here)
+
+    for k in j["scenes"][j.get("scene", 0)]["nodes"] if j.get("scenes") else range(len(j.get("nodes", []))):
+        walk(k, np.eye(4))
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
