@@ -304,7 +304,13 @@ def cells_of(x):
 def ground_of(L, cables):
     """The earthworks: [(cells, metres over the plot's mean height)], in the order the game must dig them. The first to
     name a corner keeps it, so the plinth comes first, then each ramp from the plinth outwards, then the yard."""
-    plinth = {(c["i"], c["j"]): c["lift"] for c in L["plinth"]}
+    # A storey stands 3 m over the ground under each cell, so everything under one roof stands on one height, or the floors
+    # upstairs and the roof would step with the ground: a stage or a covered yard goes with the plinth, and a gatehouse with a
+    # road through it has no plinth at all.
+    over = {c for x in L["instances"] if x["level"] for c in cells_of(x)}
+    flat = 0.0 if any(x["piece"] == "FT_D_Gate" and not x["level"] and set(cells_of(x)) & over for x in L["instances"]) else 0.5
+    plinth = {(c["i"], c["j"]): flat for c in L["plinth"]}
+    plinth.update({c: flat for c in over})
     steps = [{}, {}, {}]
     yard = {}
     for x in L["instances"]:

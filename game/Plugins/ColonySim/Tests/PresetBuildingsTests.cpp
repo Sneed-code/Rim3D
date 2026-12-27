@@ -194,13 +194,24 @@ void presetCheckWhole(Preset& p, const std::string& what) {
     CHECK_MESSAGE(missing == 0, what, ": ", missing, " of ", p.shape.parts.size(), " pieces missing, ", presetSites(*p.sim), " unfinished, ",
                   p.sim->construction().deferredPlans().size(), " waiting", presetWhat(p));
     CHECK_MESSAGE(p.refusals == 0, what, ": ", p.refusals, " refused", presetWhat(p));
+    // A storey stands 3 m over the ground under each cell: one height under one roof, or floors upstairs and the roof step.
+    float low = 1.0e9f;
+    float high = -1.0e9f;
+    for (const CellPos& c : p.sim->map().upperFloorCells()) {
+        const float ground = p.sim->map().groundHeight(c) - static_cast<float>(c.level) * Map::kLevelHeightM;
+        low = std::min(low, ground);
+        high = std::max(high, ground);
+    }
+    CHECK_MESSAGE(high - low < 0.02f, what, ": the ground under the storeys goes from ", low, " to ", high);
 }
 
 // Full batteries beside the building's walls, as a colony's grid would feed it (few of them make their own power).
 void presetFeed(Preset& p) {
     Sim& sim = *p.sim;
     const DefId battery = sim.defs().idOf("Things", "Battery");
+    const DefId cable = sim.defs().idOf("Things", "PowerConduit");
     CHECK(battery.valid());
+    CHECK(cable.valid());
     int placed = 0;
     for (const BlueprintPart& part : p.shape.parts) {
         if (placed == 6) {
@@ -210,11 +221,18 @@ void presetFeed(Preset& p) {
         if (part.level != 0 || !def.valid() || !sim.defs().get(def).flag("power.wiring")) {
             continue;
         }
+        // The ground falls away beside the raised building: the battery stands two cells out, a cable runs up to the wall.
         for (const auto& [dx, dy] : {std::pair{0, -1}, std::pair{-1, 0}, std::pair{1, 0}, std::pair{0, 1}}) {
-            const CellPos c{p.corner.x + part.x + dx, p.corner.y + part.y + dy, 0};
-            std::string why = sim.construction().whyNotBlueprint(battery, DefId(), c, Rot4::North);
-            if (why.empty() && sim.map().roof(c) == Roof::None) {
-                sim.submit(PlaceBlueprintCommand{"Battery", "", c, Rot4::North});
+            const CellPos wall{p.corner.x + part.x, p.corner.y + part.y, 0};
+            const CellPos near{wall.x + dx, wall.y + dy, 0};
+            const CellPos far{wall.x + 3 * dx, wall.y + 3 * dy, 0};
+            const CellPos mid{wall.x + 2 * dx, wall.y + 2 * dy, 0};
+            const Construction& can = sim.construction();
+            if (can.whyNotBlueprint(battery, DefId(), far, Rot4::North).empty() && can.whyNotBlueprint(cable, DefId(), near, Rot4::North).empty() &&
+                can.whyNotBlueprint(cable, DefId(), mid, Rot4::North).empty() && sim.map().roof(far) == Roof::None) {
+                sim.submit(PlaceBlueprintCommand{"PowerConduit", "", near, Rot4::North});
+                sim.submit(PlaceBlueprintCommand{"PowerConduit", "", mid, Rot4::North});
+                sim.submit(PlaceBlueprintCommand{"Battery", "", far, Rot4::North});
                 presetRun(p, 80);
                 ++placed;
                 break;

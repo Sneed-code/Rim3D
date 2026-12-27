@@ -2334,45 +2334,6 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		}
 		const FLook Look = Looks[LookId];
 		FTransform Placed(FRotator(0.0, Yaw, 0.0), Location);
-		if (DefLook->bCable && DefLook->CableArmMesh && !DefLook->ArtMesh && View.stage == colony::ConstructionStage::Built)
-		{
-			// The ribbed conduit (sneed 2026-12-15): a modelled run to each side it joins (both ways along x when it joins
-			// nothing), and the coupling in the middle. One look for every pattern, so a chunk keeps two batches.
-			const int32 ArtLook = GetLook(View.def, View.stuff, -1, 0);
-			const int32 Bits = Link > 0 ? (Link & 15) : (2 | 8);
-			const float Yaws[4] = {90.0f, 0.0f, -90.0f, 180.0f};  // bits 1 north (+y), 2 east (+x), 4 south, 8 west
-			for (int32 B = 0; B < 4 && ArtLook >= 0; ++B)
-			{
-				if (Bits & (1 << B))
-				{
-					Add(ArtLook, BldCableArm, DefLook->CableArmMesh, false, false, false, FTransform(FRotator(0.0, Yaws[B], 0.0), Location), BldDamageOf(View));
-				}
-			}
-			if (ArtLook >= 0)
-			{
-				Add(ArtLook, BldCableHub, DefLook->CableHubMesh, false, false, false, FTransform(FRotator(0.0, Yaw, 0.0), Location), BldDamageOf(View));
-			}
-			continue;
-		}
-		if (DefLook->bWallFitting && View.stage != colony::ConstructionStage::Blueprint)
-		{
-			// The wall through a cooler's or vent's cell, with the opening it fills (sneed 2026-12-15: "it should work like a
-			// window"), in the material of the wall beside it. Beaten to a hole, only the wall with its opening is left until a
-			// builder repairs it.
-			colony::DefId WallDef;
-			colony::DefId WallStuff;
-			FittingWallOf(Snapshot, View, WallDef, WallStuff);
-			const int32 WallLookId = KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id))) ? -1  // the wall kit lays it
-				: GetLook(WallDef, WallStuff, FMath::Max(ScanLink, 0), 3);
-			if (WallLookId >= 0 && Looks[WallLookId].Fixed)
-			{
-				Add(WallLookId, BldFixed, Looks[WallLookId].Fixed, false, false, true, FTransform(Location), BldDamageOf(View));
-			}
-			if (View.stage == colony::ConstructionStage::Built && View.hitPoints <= 0 && View.maxHitPoints > 0)
-			{
-				continue;
-			}
-		}
 		if (DefLook->bConform && (Level == 0 || Level == colony::Map::kSkyLevel))
 		{
 			// Sandbags and the like lean with the slope (docs/design/earthworks.md): the plane through the footprint's four
@@ -2394,6 +2355,47 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			const FVector Forward = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector);
 			Location.Z = (H00 + H10 + H01 + H11) * 25.0f;
 			Placed = FTransform(FRotationMatrix::MakeFromZX(Up, Forward).Rotator(), Location);
+		}
+		if (DefLook->bCable && DefLook->CableArmMesh && !DefLook->ArtMesh && View.stage == colony::ConstructionStage::Built)
+		{
+			// It lies on the ground, also where that falls away beside a raised building.
+			const FQuat Lie = Placed.GetRotation() * FRotator(0.0, Yaw, 0.0).Quaternion().Inverse();
+			// The ribbed conduit (sneed 2026-12-15): a modelled run to each side it joins (both ways along x when it joins
+			// nothing), and the coupling in the middle. One look for every pattern, so a chunk keeps two batches.
+			const int32 ArtLook = GetLook(View.def, View.stuff, -1, 0);
+			const int32 Bits = Link > 0 ? (Link & 15) : (2 | 8);
+			const float Yaws[4] = {90.0f, 0.0f, -90.0f, 180.0f};  // bits 1 north (+y), 2 east (+x), 4 south, 8 west
+			for (int32 B = 0; B < 4 && ArtLook >= 0; ++B)
+			{
+				if (Bits & (1 << B))
+				{
+					Add(ArtLook, BldCableArm, DefLook->CableArmMesh, false, false, false, FTransform(Lie * FRotator(0.0, Yaws[B], 0.0).Quaternion(), Location), BldDamageOf(View));
+				}
+			}
+			if (ArtLook >= 0)
+			{
+				Add(ArtLook, BldCableHub, DefLook->CableHubMesh, false, false, false, Placed, BldDamageOf(View));
+			}
+			continue;
+		}
+		if (DefLook->bWallFitting && View.stage != colony::ConstructionStage::Blueprint)
+		{
+			// The wall through a cooler's or vent's cell, with the opening it fills (sneed 2026-12-15: "it should work like a
+			// window"), in the material of the wall beside it. Beaten to a hole, only the wall with its opening is left until a
+			// builder repairs it.
+			colony::DefId WallDef;
+			colony::DefId WallStuff;
+			FittingWallOf(Snapshot, View, WallDef, WallStuff);
+			const int32 WallLookId = KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id))) ? -1  // the wall kit lays it
+				: GetLook(WallDef, WallStuff, FMath::Max(ScanLink, 0), 3);
+			if (WallLookId >= 0 && Looks[WallLookId].Fixed)
+			{
+				Add(WallLookId, BldFixed, Looks[WallLookId].Fixed, false, false, true, FTransform(Location), BldDamageOf(View));
+			}
+			if (View.stage == colony::ConstructionStage::Built && View.hitPoints <= 0 && View.maxHitPoints > 0)
+			{
+				continue;
+			}
 		}
 		if (DefLook->bRoofFitting)
 		{

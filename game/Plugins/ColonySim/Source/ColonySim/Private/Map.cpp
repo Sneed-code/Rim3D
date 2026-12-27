@@ -1109,7 +1109,17 @@ float Map::planGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    // Ground all planned to one height already (Level earth, a blueprint's own ground) keeps it: the earth isn't moved yet, so
+    // its lie says nothing, and a wall put on a raised plinth would take the plinth away again under it.
+    float base = levelBase(cells.front());
+    for (const CellPos& c : cells) {
+        if (levelBase(c) != base) {
+            base = std::nanf("");  // NaN (not planned) equals nothing either
+        }
+    }
+    if (std::isnan(base)) {
+        base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    }
     planCells(cells, base);
     return base;
 }
