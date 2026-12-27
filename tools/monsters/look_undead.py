@@ -132,7 +132,7 @@ def bone(age=0.6, tone="grave", light=None):
     if light:
         r = n.attr("M_rune")
         col = n.mix(r, col, dim(light, 0.12))
-        n.set(Emission_Color=light, Emission_Strength=m("MULTIPLY", m("MULTIPLY", r, r), m("MULTIPLY", 1.6, n.ramp(b, (0.35, 0.35), (0.6, 1.0)))))
+        n.set(Emission_Color=(*light, 1.0), Emission_Strength=m("MULTIPLY", m("MULTIPLY", r, r), m("MULTIPLY", 1.6, n.ramp(b, (0.35, 0.35), (0.6, 1.0)))))
     return n.set(Base_Color=col, Roughness=m("ADD", 0.42, m("MULTIPLY", b, 0.38)), Normal=n.bump(c, 0.0006, 0.6, n.bump(n.cells(300), 0.0003, 0.5, n.bump(b, 0.0016, 0.5))), Subsurface_Weight=0.08, Subsurface_Scale=0.004)
 
 
@@ -147,26 +147,26 @@ def teeth():
 DEAD = {"crypt": ("ivory", (0.10, 1.00, 0.62), ((0.010, 0.006, 0.014), (0.046, 0.020, 0.050), (0.150, 0.095, 0.130)), ((0.060, 0.008, 0.012), (0.190, 0.030, 0.034)), "gold"),
         "drowned": ("bog", (0.30, 0.95, 0.20), ((0.006, 0.010, 0.009), (0.022, 0.040, 0.034), (0.095, 0.120, 0.090)), ((0.030, 0.034, 0.014), (0.110, 0.105, 0.045)), "bronze"),
         "ember": ("ash", (1.00, 0.30, 0.04), ((0.007, 0.006, 0.006), (0.030, 0.024, 0.022), (0.120, 0.080, 0.060)), ((0.080, 0.012, 0.006), (0.260, 0.050, 0.020)), "iron"),
-        "frost": ("grave", (0.22, 0.62, 1.00), ((0.020, 0.024, 0.032), (0.082, 0.098, 0.125), (0.260, 0.290, 0.330)), ((0.014, 0.020, 0.050), (0.050, 0.080, 0.170)), "silver")}
+        "frost": ("ivory", (0.22, 0.62, 1.00), ((0.020, 0.024, 0.032), (0.082, 0.098, 0.125), (0.260, 0.290, 0.330)), ((0.014, 0.020, 0.050), (0.050, 0.080, 0.170)), "silver")}
 
 
 def cloth(coat="crypt", which=0, trim=True):
     """Rotten finery: a weave that shows, a pattern woven in that is nearly gone, gold thread along its borders, damp from the floor up, dust on the shoulders.
-    M_u, M_v: where on the cloth (round it, and down it); M_edge: where it is torn or ends."""
+    M_u, M_down: where on the cloth, in metres (round it, and down it); M_v: how far down, 0 to 1; M_edge: where it is torn or ends."""
     _, _, one, two, metal = DEAD[coat]
     deep, mid, worn = one if which == 0 else (dim(two[0], 0.5), two[0], two[1])
     n = N("cloth")
     m = n.math
-    u, v, edge = n.attr("M_u"), n.attr("M_v"), n.attr("M_edge")
-    at = lambda a, b: n.new("ShaderNodeCombineXYZ", X=m("MULTIPLY", u, a), Y=m("MULTIPLY", v, b), Z=n.attr("M_make")).outputs[0]
+    u, v, down, edge = n.attr("M_u"), n.attr("M_v"), n.attr("M_down"), n.attr("M_edge")
+    at = lambda a, b: n.new("ShaderNodeCombineXYZ", X=m("MULTIPLY", u, a), Y=m("MULTIPLY", down, b), Z=n.attr("M_make")).outputs[0]
     tex = lambda w, s, d=4, r=0.65: n.new("ShaderNodeTexNoise", Vector=w, Scale=s, Detail=d, Roughness=r).outputs[0]
-    warp, weft = m("SINE", m("MULTIPLY", u, 2600.0)), m("SINE", m("MULTIPLY", v, 1500.0))
+    warp, weft = m("SINE", m("MULTIPLY", u, 1500.0)), m("SINE", m("MULTIPLY", down, 1300.0))
     weave = m("MULTIPLY", m("ADD", warp, weft), 0.25)
     folds, fuzz = n.noise(5, 7, 0.72), n.noise(70, 5, 0.72)
-    streak = tex(at(60, 3), 1.0, 6, 0.7)                                                         # rain and years run down it
+    streak = tex(at(32, 2.4), 1.0, 6, 0.7)                                                         # rain and years run down it
     base = n.ramp(m("ADD", m("MULTIPLY", folds, 0.5), m("ADD", m("MULTIPLY", streak, 0.35), m("MULTIPLY", fuzz, 0.15))), (0.36, deep), (0.50, mid), (0.67, worn))
     # the woven pattern: a trellis with a flower in every field
-    a, b = m("MULTIPLY", u, 14.0), m("MULTIPLY", v, 11.0)
+    a, b = m("MULTIPLY", u, 12.5), m("MULTIPLY", down, 11.0)
     p, q = m("SUBTRACT", m("FRACT", m("ADD", a, b)), 0.5), m("SUBTRACT", m("FRACT", m("SUBTRACT", a, b)), 0.5)
     r = m("SQRT", m("ADD", m("MULTIPLY", p, p), m("MULTIPLY", q, q)))
     leaf = m("ADD", 0.17, m("MULTIPLY", 0.10, m("COSINE", m("MULTIPLY", m("ARCTAN2", q, p), 4.0))))
@@ -178,12 +178,15 @@ def cloth(coat="crypt", which=0, trim=True):
     base = n.mix(woven, base, n.mix(0.45, worn, thread))
     if trim:
         band = m("MULTIPLY", n.ramp(m("ABSOLUTE", m("SUBTRACT", v, 0.93)), (0.022, 1.0), (0.028, 0.0)), n.ramp(n.noise(6, 5, 0.7), (0.40, 0.0), (0.52, 1.0)))
-        key = n.ramp(m("ABSOLUTE", m("SUBTRACT", m("FRACT", m("MULTIPLY", u, 40.0)), 0.5)), (0.16, 1.0), (0.22, 0.35))
+        key = n.ramp(m("ABSOLUTE", m("SUBTRACT", m("FRACT", m("MULTIPLY", u, 24.0)), 0.5)), (0.16, 1.0), (0.22, 0.35))
         base = n.mix(m("MULTIPLY", band, key), base, thread)
         woven = m("MAXIMUM", woven, m("MULTIPLY", band, key))
     base = n.mix(m("MULTIPLY", n.ramp(m("ADD", v, m("MULTIPLY", m("SUBTRACT", n.noise(4, 6, 0.75), 0.5), 0.9)), (0.72, 0.0), (1.0, 0.75)), 1.0), base, n.mix(fuzz, (0.020, 0.016, 0.012), (0.085, 0.070, 0.052)))      # damp and dirt from the floor
     up = n.new("ShaderNodeSeparateXYZ", Vector=n.new("ShaderNodeNewGeometry").outputs["Normal"]).outputs[2]
     base = n.mix(m("MULTIPLY", n.ramp(up, (0.35, 0.0), (0.85, 0.55)), n.ramp(n.noise(20, 5, 0.7), (0.40, 0.2), (0.60, 1.0))), base, (0.255, 0.240, 0.215))      # dust
+    age = m("ADD", m("MULTIPLY", n.noise(1.7, 5, 0.7), 0.6), m("MULTIPLY", tex(at(5, 1.0), 1.0, 5, 0.7), 0.4))
+    base = n.mix(n.ramp(age, (0.40, 0.80), (0.56, 0.0)), base, dim(deep, 1.3))                    # great dark stains, and what the light bleached
+    base = n.mix(n.ramp(age, (0.55, 0.0), (0.68, 0.45)), base, worn)
     base = n.mix(m("MULTIPLY", edge, 0.6), base, dim(deep, 0.7))
     base = n.mix(n.ramp(n.noise(26, 6, 0.75), (0.63, 0.0), (0.70, 0.55)), base, n.mix(fuzz, (0.120, 0.125, 0.095), (0.230, 0.235, 0.190)))      # mould
     bump = n.bump(weave, 0.0006, 0.35, n.bump(fuzz, 0.0016, 0.6, n.bump(woven, 0.0012, 0.6, n.bump(n.noise(24, 5), 0.0050, 0.35))))
@@ -191,7 +194,7 @@ def cloth(coat="crypt", which=0, trim=True):
 
 
 #         tarnish, itself, where it is rubbed bright, how rough
-METAL = {"gold": ((0.055, 0.030, 0.010), (0.480, 0.270, 0.075), (0.930, 0.660, 0.270)), "bronze": ((0.040, 0.095, 0.070), (0.200, 0.120, 0.055), (0.560, 0.360, 0.180)),
+METAL = {"gold": ((0.042, 0.026, 0.012), (0.330, 0.185, 0.055), (0.820, 0.560, 0.220)), "bronze": ((0.040, 0.095, 0.070), (0.200, 0.120, 0.055), (0.560, 0.360, 0.180)),
          "silver": ((0.030, 0.030, 0.034), (0.300, 0.300, 0.310), (0.760, 0.770, 0.790)), "iron": ((0.080, 0.032, 0.014), (0.090, 0.085, 0.082), (0.360, 0.350, 0.340)), "steel": ((0.095, 0.045, 0.022), (0.205, 0.205, 0.210), (0.520, 0.525, 0.540))}
 
 
@@ -201,7 +204,7 @@ def metal(kind="gold"):
     n = N("metal")
     m = n.math
     a, b, c = n.noise(9, 7, 0.72), n.noise(55, 6, 0.72), n.noise(3, 4)
-    rust = n.ramp(m("ADD", m("MULTIPLY", a, 0.65), m("MULTIPLY", b, 0.35)), (0.46, 0.0), (0.58, 0.90))
+    rust = n.ramp(m("ADD", m("MULTIPLY", a, 0.65), m("MULTIPLY", b, 0.35)), (0.41, 0.0), (0.56, 0.90))
     ao = n.new("ShaderNodeAmbientOcclusion", Distance=0.02).outputs["AO"]
     rust = m("MAXIMUM", rust, n.ramp(ao, (0.40, 0.95), (0.85, 0.0)))
     point = n.new("ShaderNodeNewGeometry").outputs["Pointiness"]
@@ -228,13 +231,13 @@ def wood():
     return n.set(Base_Color=n.ramp(n.math("ADD", n.math("MULTIPLY", a, 0.7), n.math("MULTIPLY", b, 0.3)), (0.34, (0.010, 0.007, 0.006)), (0.52, (0.046, 0.030, 0.021)), (0.70, (0.130, 0.090, 0.062))), Roughness=0.62, Normal=n.bump(a, 0.0030, 0.8, n.bump(b, 0.0010, 0.6)))
 
 
-def ghost_light(colour, much=3.2):
+def ghost_light(colour, much=2.0):
     """What burns in it: white at the heart, its own colour outside."""
     n = N("glow")
     f = n.noise(30, 5, 0.7)
     face = n.new("ShaderNodeLayerWeight", Blend=0.35).outputs["Facing"]
-    c = n.mix(n.ramp(face, (0.1, 0.0), (0.7, 1.0)), tuple(0.45 + 0.55 * q for q in colour), colour)
-    n.set(Base_Color=dim(colour, 0.25), Roughness=0.15)
+    c = n.mix(n.ramp(face, (0.1, 0.0), (0.7, 1.0)), tuple(0.12 + 0.88 * q for q in colour), colour)
+    n.set(Base_Color=(*dim(colour, 0.25), 1.0), Roughness=0.15)
     return n.set(Emission_Color=c, Emission_Strength=n.math("MULTIPLY", much, n.ramp(f, (0.3, 0.55), (0.6, 1.0))))
 
 

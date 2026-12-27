@@ -255,10 +255,11 @@ class Dead:
         return self
 
     # ---- what cloth lies on ----
-    def solid(self, p, f):
+    def solid(self, p, f, sheet=False):
         o = world(f"solid{len(self.colliders)}", p, f)
         o.modifiers.new("c", "COLLISION")
         o.collision.thickness_outer, o.collision.cloth_friction = 0.006 * self.scale, 14
+        o.collision.use_culling = not sheet                    # a sheet stops what comes from either side
         self.colliders.append(o)
         return o
 
@@ -315,7 +316,13 @@ class Dead:
             gone |= ((jj - j) / 1.6) ** 2 + (((ii - i + na / 2) % na - na / 2)) ** 2 < r * r * (0.7 + 0.6 * q.random((nz, na)))
         cols = na if closed else na - 1
         quads = [(idx[j, i], idx[j, (i + 1) % na], idx[j + 1, (i + 1) % na], idx[j + 1, i]) for j in range(nz - 1) for i in range(cols) if not gone[j, i]]
-        used, inv = np.unique(np.array(quads), return_inverse=True)
+        quads = np.array(quads)                                # scraps that hang on nothing fall away
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        e = np.concatenate([quads[:, [0, 1]], quads[:, [1, 2]], quads[:, [2, 3]]])
+        _, isle = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (nz * na, nz * na)), False)
+        quads = quads[np.isin(isle[quads[:, 0]], isle[idx[0]])]
+        used, inv = np.unique(quads, return_inverse=True)
         quads = inv.reshape(-1, 4)
         P0 = rest.reshape(-1, 3)[used]
         mask = np.zeros((nz, na), bool)
@@ -351,7 +358,7 @@ class Dead:
             bpy.data.objects.remove(o)
             if wind:
                 bpy.data.objects.remove(e)
-            self.solid(X, quads.tolist())                      # the next one lies on it
+            self.solid(X, quads.tolist(), True)                      # the next one lies on it
         full = rest.copy().reshape(-1, 3)
         full[used] = X
         full = full.reshape(nz, na, 3)
@@ -374,6 +381,8 @@ class Dead:
                 self.rig.append([names[c][k], names[c][k - 1] if k else top, line[k], line[k + 1], 0.012 * self.scale])
         # finer, thick, its edge worn; and the light one
         J, I = np.divmod(used, na)
+        wide = float(np.linalg.norm(np.diff(rest, axis=1), axis=2).sum(1).mean())
+        tall = float(np.linalg.norm(np.diff(rest, axis=0), axis=2).sum(0).mean())
         about = dict(edge=np.clip((down.ravel()[used] - 0.90) / 0.1, 0, 1) if tail or torn else np.zeros(len(used)), u=I / na, v=down.ravel()[used], iu=I.astype(float), iv=J.astype(float))
         if closed:                                             # u runs round: as a circle, so it doesn't break where it closes
             about["us"], about["uc"] = np.sin(2 * math.pi * I / na), np.cos(2 * math.pi * I / na)
@@ -428,7 +437,7 @@ class Dead:
                         a = np.where((k == 0) & (u < 0.5), 1, np.where((k == links - 1) & (u > links - 0.5), 1, a))
                         W[names[c][k]] = m * a * free
             return W
-        self.piece(kind, p, f, None, (lp, lf, weigh(lp, lgot)), weigh(p, got), edge=got["edge"], u=got["iu"] / na, v=got["v"], make=np.full(len(p), float(seed)))
+        self.piece(kind, p, f, None, (lp, lf, weigh(lp, lgot)), weigh(p, got), edge=got["edge"], u=got["iu"] / na * wide, v=got["v"], down=got["v"] * tall, make=np.full(len(p), float(seed)))
         return full
 
     def _near(self, b, p):

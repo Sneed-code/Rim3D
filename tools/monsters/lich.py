@@ -21,7 +21,7 @@ BROW = ring(0, 1.657, 0.0105) + line((0, 1.680), (0, 1.634)) + line((-0.020, 1.6
 for k in (-1, 1):
     BROW += line((k * 0.026, 1.668), (k * 0.032, 1.655), (k * 0.026, 1.642)) + line((k * 0.036, 1.662), (k * 0.042, 1.648)) + line((k * 0.012, 1.683), (k * 0.020, 1.690), (k * 0.028, 1.683))
 CHEST = [q for z in (1.345, 1.318, 1.291, 1.264) for q in line((-0.010, z), (0, z + 0.010), (0.010, z), (0, z - 0.010), (-0.010, z))] + line((0, 1.355), (0, 1.254))
-b.bones(runes={"frontal": BROW, "body_of_sternum": CHEST}, big={"distal": 1.12})
+b.bones(fine=1 if "--draft" in sys.argv else 2, runes={"frontal": BROW, "body_of_sternum": CHEST}, big={"distal": 1.12})
 for k, s in SIDES:                                          # finger ends grown into claws
     for q in range(5):
         a, z = b.J[f"Arm{s}_F{q}b"], b.E[f"Arm{s}_F{q}b"]
@@ -29,11 +29,15 @@ for k, s in SIDES:                                          # finger ends grown 
         b.tube("bone", [z - d * 0.012, z + d * 0.004, z + d * 0.020 + (0, -0.002, -0.001), z + d * 0.036 + (0, -0.006, -0.004)], [0.0062, 0.0058, 0.0040, 0.0008], f"Arm{s}_F{q}b", 10, low=5)
 # ---- what looks out of it ----
 for k in (-1, 1):
-    b.lathe("glow", on("Head", (k * 0.0315, -0.036, 1.5925)), (0, -1, 0), [(0.0001, -0.0085), (0.006, -0.006), (0.0085, 0), (0.006, 0.006), (0.0001, 0.0085)], "Head", 16, 10)
+    b.lathe("glow", on("Head", (k * 0.0315, -0.036, 1.5925)), (0, -1, 0), [(0.0001, -0.0050), (0.0034, -0.0034), (0.0050, 0), (0.0034, 0.0036), (0.0001, 0.0060)], "Head", 14, 8)
 
 # ---------------------------------------------------------------- what its robes lie on
-b.lie_on(["rib_", "clavicle", "scapula", "hip_", "sacrum", "femur", "tibia", "humerus", "ulna", "radius", "body_of_sternum", "calcaneus", "patella"])
+b.lie_on(["rib_", "clavicle", "scapula", "hip_", "sacrum", "femur", "tibia", "body_of_sternum", "calcaneus", "patella"])
 b.capsule(on("Body", (0, 0.03, 0.95)), on("Chest", (0, 0.03, 1.30)), 0.075 * S, 0.095 * S)
+for _, s in SIDES:                                          # sleeves lie on its arms as if there were a little more to them
+    b.capsule(b.J[f"Arm{s}_Upper"], b.J[f"Arm{s}_Fore"], 0.036 * S, 0.034 * S)
+    b.capsule(b.J[f"Arm{s}_Fore"], b.J[f"Arm{s}_Hand"], 0.034 * S, 0.026 * S)
+    b.capsule(on("Chest", (0.05 if s == "L" else -0.05, 0.03, 1.40)), b.J[f"Arm{s}_Upper"], 0.030 * S, 0.044 * S)
 floor = b.solid(np.array([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)]) + (0, 0, b.floor), [(0, 1, 2, 3)])
 
 oval = lambda c, rx, ry, a: V(c, float) + (math.sin(a) * rx, -math.cos(a) * ry, 0)
@@ -48,28 +52,28 @@ def skirt():
         z = H[2] + 0.02 - t * (H[2] - b.floor - 0.012)
         rx, ry = (0.165 + 0.27 * t ** 0.85) * S, (0.135 + 0.27 * t ** 0.85) * S
         rows.append([oval((0, H[1] + 0.10 * t, z), rx * (1 + 0.05 * t * math.sin(11 * a)), ry * (1 + 0.05 * t * math.sin(11 * a + 1)), a) for a in A])
-    b.cloth("Robe", rows, 2, ["Body"], chains=9, links=4, hang=3, parent="Body", torn=15, holes=9, tail=0.45, seed=2, frames=55)
+    b.cloth("Robe", rows, 2, ["Body"], chains=9, links=4, hang=3, parent="Body", torn=26, holes=12, tail=0.75, seed=2, frames=55)
 
 
 def stole():
     """The long panel in front, and one behind, of the better cloth."""
-    for name, k, w, z0, z1, seed in (("Stole", -1, 0.085, 1.03, 0.16, 7),):
-        rows = [[on("Body", (x * w * (1 + 0.25 * t), 0.028 + k * (0.172 + 0.30 * t), z0 + (z1 - z0) * t)) for x in np.linspace(-1, 1, 15)] for t in np.linspace(0, 1, 40)]
-        b.cloth(name, rows, 2, ["Body"], chains=2, links=4, hang=2, parent="Body", closed=False, torn=5, holes=3, tail=0.5, kind="cloth2", seed=seed, frames=45)
+    for name, k, w, z0, z1, seed in (("Stole", -1, 0.085, 1.008, 0.10, 7),):
+        rows = [[on("Body", (x * w * (1 + 0.25 * t), 0.028 + k * (0.158 + 0.33 * t), z0 + (z1 - z0) * t)) for x in np.linspace(-1, 1, 15)] for t in np.linspace(0, 1, 40)]
+        b.cloth(name, rows, 2, ["Body"], chains=2, links=4, hang=2, parent="Body", closed=False, torn=8, holes=4, tail=0.7, kind="cloth2", seed=seed, frames=45)
 
 
 def cloak():
     """From its shoulders to the floor and along it; open in front, so that the ribs show."""
     n, m = 96, 56
-    A = np.linspace(0.30 * math.pi, 1.70 * math.pi, n)
+    A = np.linspace(0.22 * math.pi, 1.78 * math.pi, n)
     rows = []
     top = on("Chest", (0, 0.045, 1.425))
     for t in np.linspace(0, 1, m):
-        z = top[2] - 0.055 * min(1, t * 8) - max(0, t - 0.06) / 0.94 * (top[2] - b.floor - 0.04)
+        z = top[2] + 0.020 * S - 0.045 * S * min(1, t * 8) - max(0, t - 0.06) / 0.94 * (top[2] - b.floor - 0.04)
         k = min(1.0, t * 8)
-        rx, ry = (0.150 + 0.085 * k + 0.24 * t) * S, (0.090 + 0.040 * k + 0.30 * t) * S
+        rx, ry = (0.088 + 0.140 * k + 0.24 * t) * S, (0.070 + 0.060 * k + 0.30 * t) * S
         rows.append([oval((0, top[1] + 0.015 * k + 0.26 * t ** 1.6, z + (0.05 * (1 - k) * abs(math.sin(a)) * -0.5)), rx * (1 + 0.045 * t * math.sin(9 * a)), ry * (1 + 0.045 * t * math.sin(9 * a)), a) for a in A])
-    b.cloth("Cloak", rows, 5, ["Chest", "ShoulderL", "ShoulderR"], chains=8, links=5, hang=7, parent="Chest", closed=False, torn=14, holes=10, tail=0.5, seed=3, frames=60)
+    b.cloth("Cloak", rows, 3, ["Chest", "ShoulderL", "ShoulderR"], chains=8, links=5, hang=7, parent="Chest", closed=False, torn=24, holes=12, tail=0.7, seed=3, frames=60, stiff=1.7)
 
 
 def sleeves():
@@ -306,5 +310,7 @@ def staff():
 
 crown(), pauldrons(), collar(), amulet(), belt(), arms(), staff()
 if "--bare" not in sys.argv:
-    skirt(), stole(), sleeves(), cloak()
+    skirt(), stole(), sleeves()
+    b.capsule(on("Body", (-0.045, 0.028, 1.0)), on("Body", (0.045, 0.028, 1.0)), 0.135 * S, 0.135 * S)     # the cloak goes over its belt
+    cloak()
 b.save(sys.argv[1], legs=np.array(["L", "R"]), grip_at=b.J["Staff"].astype(np.float32))
