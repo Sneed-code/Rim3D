@@ -19,7 +19,7 @@ The fire, the sparks and the cold round them are the game's own live effects, ne
 Data only, in the monster's art entry (`assets/animal_art.json`, written by `pack.py`: `LIVE`, `LAMP`), so any creature can have them:
 
 - `live.burns`: limbs (`bone`, `to`, `fat` in metres) that feed the live fire kit as capsules, so flames lean and trail when it moves. The kit takes 14 burning shapes near the eye at most: the Slagheart uses 6.
-- `live.arcs` and `arcsASecond`: small bolts jump between these bones, more while it strikes.
+- `live.arcs` and `arcsASecond`: small bolts jump between these bones, more while it strikes. Only limbs and the head: an arc between two bones of the trunk runs inside it and is never seen.
 - `lamp` with `steady: true`: a light in the chest that stays on while it strikes and goes out when it dies.
 
 `ASimAnimalActor::FeedLive` does it; all three stop at death. Cold mist round the Calving isn't made yet.

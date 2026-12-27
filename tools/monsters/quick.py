@@ -195,10 +195,10 @@ def limply(b):
             rows.setdefault(int(w[1]), {})[int(w[0].split(".")[1]) if "." in w[0] else 0] = [float(q) for q in w[2:9]]
     import breakup
     out = []
-    for f in sorted(rows)[:round(3.6 * 24)]:
+    for f in sorted(rows)[:round(6 * 24)]:
         G = np.array([breakup.turn(rows[f][p][3:]) for p in part_of])
         J = np.array([G[i] @ b.rig.head[i] + rows[f][p][:3] for i, p in enumerate(part_of)])
-        out.append(b.posed(G, J, math.radians(90)).astype("f4"))
+        out.append(b.posed(G, J).astype("f4"))
     t = np.arange(round((len(out) - 1) * 2.5)) / 2.5
     return [out[int(q)] * (1 - q % 1) + out[int(q) + 1] * (q % 1) for q in t]
 
@@ -291,7 +291,7 @@ def film_of(who, folder, out, only=None):
     yaw, at = math.radians(-98), J[n].mean(0) * (1, 1, 0)
     root = placed(b.moves["Death_J"][0].astype(float), yaw).mean(0) * (1, 1, 0)
     at = at - root
-    after = 3.4
+    after = 3.4 if who in STUFF else 5.6
     if who in STUFF:
         _, fall, when, lumps = breakup.play(BREAKUP, who, folder, STUFF[who], after)
     else:
@@ -360,7 +360,7 @@ def film_of(who, folder, out, only=None):
         (flames if who in BURNS else lightning)(b, laid, out, eye, to, s.size, G, J, n, yaw, at, goes, round((dies + after) * FPS))
 
 
-ARCS = ("Head", "Chest", "Belly", "ArmL_Fore", "ArmR_Fore", "ArmL_Hand", "ArmR_Hand", "L_Fore", "R_Fore", "L_Hand", "R_Hand")
+LIVE = next(q["live"] for q in json.load(open(HERE + "/../../assets/animal_art.json"))["imports"] if q.get("model") == "Fulgurite")
 BURNS = {"Slagheart": (("Body", 0.17), ("Belly", 0.20), ("Chest", 0.24), ("Head", 0.11), ("ArmL_Upper", 0.08), ("ArmL_Fore", 0.09), ("ArmR_Upper", 0.08), ("ArmR_Fore", 0.09))}
 
 
@@ -378,12 +378,13 @@ def lightning(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):
         j = J[f] if f <= n else placed(b.moves["Death_J"][min(f - n, len(b.moves["Death_J"]) - 1)].astype(float), yaw, at)
         rows = []
         for way in range(ways if f - n < goes else 0):
-            q = t * 1.6 * 9 / ways + 0.29 * way
+            q = t * 1.6 * LIVE["arcsASecond"] / ways + 0.29 * way
             turn, age = int(q), (q % 1) / 0.55
             if age >= 1:
                 continue
-            i = int(chance(turn, way, 1) * len(ARCS))
-            a, c = j[rig.at[ARCS[i]]], j[rig.at[ARCS[(i + 1 + int(chance(turn, way, 2) * (len(ARCS) - 1))) % len(ARCS)]]]
+            arcs = LIVE["arcs"]
+            i = int(chance(turn, way, 1) * len(arcs))
+            a, c = j[rig.at[arcs[i]]], j[rig.at[arcs[(i + 1 + int(chance(turn, way, 2) * (len(arcs) - 1))) % len(arcs)]]]
             if chance(turn, way, 3) < 0.22:
                 x = chance(turn, way, 4) * 2 * math.pi
                 c = np.array((a[0] + 0.7 * math.cos(x), a[1] + 0.7 * math.sin(x), 0.0))
@@ -418,7 +419,7 @@ def flames(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):
             track += [*(j[i] + (0, 0, low)), *(j[i] + g[i] @ (rig.tail[i] - rig.head[i]) + (0, 0, low))]
     np.array(track, "f4").tofile(laid + "/track")
     spot = " ".join(f"{q:.4f}" for q in (*eye, *to))
-    rows = ["near 0 1.5", "wind 0.3 0.2", "warm 2.6", f"film {count / FPS - 0.01:.3f} {FPS}", "bright 2.2", "smooth 4", "day 0.2 0.18 0.16 0.05 0.06 0.08", f"track {laid}/track"]
+    rows = ["near 0 1.5", "wind 0.3 0.2", "warm 2.6", f"film {count / FPS - 0.01:.3f} {FPS}", "bright 2.2", "smooth 2", "day 0.2 0.18 0.16 0.05 0.06 0.08", f"track {laid}/track"]
     rows += [f"body {' '.join(f'{q:.4f}' for q in track[k * 6:k * 6 + 6])} {fat} 0 0 1 0" for k, (_, fat) in enumerate(BURNS[who])] + [f"eye {spot} 30 {size[0]} {size[1]} {laid}/%d.z"]
     open(laid + "/scene.txt", "w").write("\n".join(rows) + "\n")
     subprocess.run([os.environ.get("WILDFIRE", "/root/work/wildfire2"), laid + "/scene.txt", laid], check=True, stderr=open(laid + "/log", "w"))

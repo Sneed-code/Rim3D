@@ -200,12 +200,13 @@ int main(int argc, char** argv) {
             const V high{0.30f, 0.42f, 0.60f}, low{0.72f, 0.76f, 0.80f}, ground{0.20f, 0.185f, 0.165f};
             return h > 0 ? mix(low, high, std::pow(h, 0.45f)) : mix(low, ground, std::min(1.0f, -h * 6));
         };
+        const float dusk = std::min(1.0f, skylit / 0.85f);  // with little light from the sky, the sky itself is dark
         rows(SH, [&](int y) {
             for (int x = 0; x < SW; ++x) {
                 const size_t k = size_t(y) * SW + x;
                 const V ray = unit(ahead + side * ((x + 0.5f - SW * 0.5f) / zoom) - up * ((y + 0.5f - SH * 0.5f) / zoom));
                 if (!which[k]) {
-                    lit[k] = sky(ray) * 1.15f;
+                    lit[k] = sky(ray) * (1.15f * dusk);
                     continue;
                 }
                 const Tri& t = T[which[k] - 1];
@@ -259,7 +260,7 @@ int main(int argc, char** argv) {
                 const V fa = f0 + (V{std::max(1 - rough, f0.x), std::max(1 - rough, f0.y), std::max(1 - rough, f0.z)} - f0) * std::pow(1 - nv, 5.0f);
                 col = col + (base * (1 - metal) * around + fa * mix(sky(back), around, rough) * (1 - 0.45f * rough)) * (skylit * ao);
                 if (q.glow.there()) col = col + linear(q.glow.get(u, v, lod)) * 7.0f;
-                lit[k] = mix(col, sky({ray.x, ray.y, 0.02f}) * 1.05f, 1 - std::exp(-std::max(0.0f, depth[k] - 14) / 34));
+                lit[k] = mix(col, sky({ray.x, ray.y, 0.02f}) * (1.05f * dusk), 1 - std::exp(-std::max(0.0f, depth[k] - 14) / 34));
             }
         });
         // Flames and sparks.

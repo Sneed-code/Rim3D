@@ -30,7 +30,7 @@ MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
 # Fire along its limbs, lightning between them (game/Source/Rim3D/AnimalActorLive.cpp), and the light it throws.
 LIVE = {"Slagheart": {"burns": [{"bone": "Body", "to": "Chest", "fat": 0.20}, {"bone": "Chest", "to": "Head", "fat": 0.24},
                                 *({"bone": f"Arm{s}_{a}", "to": f"Arm{s}_{b}", "fat": 0.085} for s in "LR" for a, b in (("Upper", "Fore"), ("Fore", "Hand")))]},
-        "Fulgurite": {"arcs": ["Head", "Chest", "Belly", "ArmL_Fore", "ArmR_Fore", "ArmL_Hand", "ArmR_Hand", "L_Fore", "R_Fore", "L_Hand", "R_Hand"], "arcsASecond": 9}}
+        "Fulgurite": {"arcs": ["Head", "ArmL_Hand", "ArmR_Hand", "ArmL_Fore", "ArmR_Fore", "ArmL_Upper", "ArmR_Upper", "ArmL_F1b", "ArmR_F1b", "L_Hand", "R_Hand"], "arcsASecond": 14}}
 LAMP = {"Firebox": {"bone": "Chest", "colour": [1.0, 0.42, 0.12], "candela": 16, "reachM": 11, "steady": True}, "Slagheart": {"bone": "Belly", "colour": [1.0, 0.45, 0.13], "candela": 22, "reachM": 13, "steady": True},
         "Fulgurite": {"bone": "Chest", "colour": [0.55, 0.70, 1.0], "candela": 9, "reachM": 9, "steady": True}}
 COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Tor": ("basalt", "sandstone"), "Firebox": ("still", "wreck"), "Hogshead": ("hulk", "charred"), "Slip": ("terracotta", "kaolin"),
