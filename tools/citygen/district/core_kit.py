@@ -411,9 +411,40 @@ def arcade_turn(m, r, back, s):
     return m
 
 
+def arcade_open(m, back):
+    """A shop's front one can walk through: panes either side, two bronze leaves slid behind them, a sign board, a brass sill."""
+    for a, b in ((-3, -2.72), (2.72, 3)):
+        m.box(a, b, back - .06, back + .25, 0, 4.9, "FINISH")
+    panel(m, -2.72, 2.72, 4.1, 4.88, back - .06, "VN_NAVY", False, .0, .08)
+    m.box(-2.72, 2.72, back - .02, back + .22, 4.1, 4.9, "WOOD", (.45, .36, .32), skip="-y")
+    detail.sweep(m, [(-2.6, 4.2), (2.6, 4.2), (2.6, 4.78), (-2.6, 4.78)], [(0, 0), (.02, .03), (.05, .03), (.06, 0)], back - .14, "VN_GOLD")
+    n = 10 if detail.LOD < 2 else 2
+    for a, b in ((-2.72, -1.2), (1.2, 2.72)):
+        detail.bevel_box(m, a, b, back - .12, back + .2, 0, .55, "VN_BONE", .02)
+        m.grid(lambda u, v: (a + (b - a) * u, back - .02 - .03 * math.sin(math.pi * u), .57 + 3.5 * v), n, 1, "VN_ROOFGLASS")
+        for z in (.56, 3.1, 4.05):
+            m.box(a, b, back - .07, back + .03, z, z + .06, "BRONZE")
+        for x in (a, b - .06):
+            m.box(x, x + .06, back - .07, back + .03, .56, 4.1, "BRONZE", skip="+z-z")
+        s = -1 if a < 0 else 1  # the leaf, mostly behind its pane
+        p, q = sorted((s * 1.12, s * 2.3))
+        m.box(p, q, back + .1, back + .112, .6, 3.04, "VN_ROOFGLASS")
+        for x in (p, q - .06):
+            m.box(x, x + .06, back + .08, back + .13, .56, 3.1, "BRONZE", skip="+z-z")
+        x = s * 1.15
+        m.tube([(x, back + .08, .95), (x, back + .03, 1.0), (x, back + .03, 1.75), (x, back + .08, 1.8)], .016, "RAILBRASS", 8)
+    m.box(-1.2, 1.2, back - .04, back + .16, 3.1, 3.2, "BRONZE")
+    m.box(-1.2, 1.2, back, back + .02, 3.2, 4.1, "VN_ROOFGLASS")
+    m.box(-3, 3, back, back + .27, -.02, .022, "VN_BONE")
+    m.box(-1.2, 1.2, back - .02, back + .2, .02, .028, "RAILBRASS", skip="-z")
+    box = lambda x0, x1, y0, y1, z1: [round(c, 2) for z in (0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for c in (x, y, z)]
+    m.hulls = [box(-3.45, -2.55, .1, 1.0, 5.3), box(-3, -1.12, back - .12, back + .22, 5.9), box(1.12, 3, back - .12, back + .22, 5.9)]
+    return m
+
+
 def arcade(kind):
     """Six metres of covered walk with what lies behind it: a shop, a glazed lobby, a cafe, a counting house's blind wall."""
-    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2", "turn0", "turn1").index(kind))
+    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2", "turn0", "turn1", "open").index(kind))
     m = Mesh()
     column(m, -3.0, .55)
     # The front beam: two steps, a gold line, a rolled soffit edge; behind it a coffered ceiling with lamps.
@@ -436,6 +467,8 @@ def arcade(kind):
         return arcade_turn(m, r, back, -1 if kind == "turn0" else 1)
     m.hulls = arcade_hulls(back, -3, 3)
     m.box(-3, 3, back - .02, back + .2, 4.9, 5.7, "FINISH")
+    if kind == "open":  # the same front, its doors slid back; the room behind it is the rule's (docs/design/city-rooms.md)
+        return arcade_open(m, back)
     if kind in ("shop", "shop2", "cafe"):
         # Shopfront: stone stall-riser, bronze frame, big slightly bowed panes, door set back, sign board without letters.
         m.box(-3, -2.72, back - .06, back + .25, 0, 4.9, "FINISH")

@@ -96,6 +96,7 @@ private:
 		float Kelvin = 2700.0f;
 		float Lumens = 800.0f;
 		int32 Beyond = -1;  // in Beyonds, when it stands on a neighbour's tile
+		bool bIndoors = false;  // burns by day too: no sun gets to the back of a shop
 	};
 	/** What this district shows of the one on a tile beside it: a backdrop, away as soon as that tile's own map is drawn. */
 	struct FBeyond

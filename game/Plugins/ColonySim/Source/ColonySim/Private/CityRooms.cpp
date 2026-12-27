@@ -21,6 +21,8 @@ namespace {
 constexpr double kRoomWall = 0.14;      // between the room and the solid house round it
 constexpr double kRoomSide = 0.12;      // how far a house's own side walls reach in
 constexpr double kRoomDeepest = 9.6;
+constexpr double kRoomLong = 2.2;       // times its width: no shop is a tunnel
+constexpr double kRoomSquare = 250.0;   // a square farther than this from the district's middle isn't its middle
 constexpr double kRoomShrink = 0.5;     // a bay at the end of a house may lose this much to its side wall
 constexpr double kRoomShelf = 0.5;      // how deep what stands along a wall is
 
@@ -205,7 +207,7 @@ void roomFurnish(const Room& r, const RoomTrade& trade, Output& out, std::uint64
     }
     if (!trade.sign.empty()) {
         const double at = r.doorX + (r.doorX > 0.0 ? -1.0 : 1.0) * (r.halfDoor + 0.3);
-        e.piece(trade.sign, at, r.front > 1.0 ? -0.1 : -r.front - 0.02, std::min(3.0, r.h - 0.2), rng).lit = 2.0f;
+        e.piece(trade.sign, at, r.front > 1.0 ? -0.42 : -r.front - 0.02, std::min(3.0, r.h - 0.2), rng).lit = 1.0f;
     }
 
     // ---- Along the walls ----------------------------------------------------------------------------------------------------------
@@ -296,7 +298,9 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     Vec2 square = rules.focus;
     const Commons* at = nullptr;
     for (const Commons& c : squares) {
-        at = at == nullptr || (c.ringway && !at->ringway) ? &c : at;
+        if (std::hypot(c.x - rules.focus.x, c.y - rules.focus.y) < kRoomSquare) {
+            at = at == nullptr || (c.ringway && !at->ringway) ? &c : at;
+        }
     }
     if (at != nullptr) {
         square = {at->x, at->y};
@@ -376,7 +380,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         }
         const double a = std::max(x0 + 0.06, mid.x - halfW);
         const double b = std::min(x1 - 0.06, mid.x + halfW);
-        const double deep = std::min(kRoomDeepest, mid.y + halfD - from.front->back);
+        const double deep = std::min({kRoomDeepest, std::max(trade.deep, kRoomLong * (b - a)), mid.y + halfD - from.front->back});
         if (a - x0 > kRoomShrink || x1 - b > kRoomShrink || b - a < trade.wide || deep < trade.deep) {
             return false;
         }

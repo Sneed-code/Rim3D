@@ -128,7 +128,9 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
     rules.roomFronts.clear();
     rules.roomTrades.clear();
     rules.roomAsks.clear();
-    for (const auto& [name, q] : j.value("fronts", nlohmann::json::object()).items()) {
+    const nlohmann::json fronts = j.value("fronts", nlohmann::json::object());
+    const nlohmann::json trades = j.value("trades", nlohmann::json::object());
+    for (const auto& [name, q] : fronts.items()) {
         RoomFront f;
         f.open = q.value("open", "");
         f.style = q.value("style", "old");
@@ -141,7 +143,7 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
             rules.roomFronts[closed] = f;
         }
     }
-    for (const auto& [name, q] : j.value("trades", nlohmann::json::object()).items()) {
+    for (const auto& [name, q] : trades.items()) {
         RoomTrade t;
         t.wide = q.value("wide", t.wide);
         t.deep = q.value("deep", t.deep);

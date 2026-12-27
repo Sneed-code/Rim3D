@@ -1,6 +1,33 @@
 {
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
  "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
+ "rooms": {
+  "about": "Rooms one can go into (docs/design/city-rooms.md). fronts: which closed bays have an open twin, how thick it is and where its door is. trades: what stands inside. districts: how many of each, nearest the square first.",
+  "reach": 220, "apart": 14,
+  "fronts": {
+   "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"]},
+   "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"]},
+   "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"]},
+   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"]},
+   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"]}
+  },
+  "trades": {
+   "bar": {"wide": 5.2, "deep": 5.4, "back": ["RM_GoodsBar"], "side": {"RM_GoodsBench": 3, "": 1}, "counter": ["RM_CounterBar", "RM_CounterBar"], "counterOut": 1.65, "middle": {"RM_TableRound": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignBar"},
+   "cookshop": {"wide": 5.2, "deep": 5.2, "back": ["RM_GoodsCook"], "side": {"RM_GoodsCrates": 1, "RM_GoodsBench": 1, "": 1}, "counter": ["RM_CounterCook", "RM_CounterCook"], "counterOut": 1.7, "middle": {"RM_TableLong": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignCook"},
+   "shop": {"wide": 2.8, "deep": 4.4, "back": {"RM_GoodsShelf0": 1, "RM_GoodsShelf1": 1, "RM_GoodsShelf2": 1}, "side": {"RM_GoodsShelf0": 2, "RM_GoodsShelf1": 2, "RM_GoodsShelf2": 2, "RM_GoodsCrates": 2}, "counter": ["RM_CounterShop"], "counterOut": 1.55, "middle": ["RM_TableShow"], "step": 2.6, "guests": ["stand", "browse"], "staff": 1, "sign": "RM_SignShop"},
+   "clinic": {"wide": 5.2, "deep": 6.2, "back": ["RM_GoodsClinic"], "side": {"RM_GoodsClinic": 1, "RM_GoodsBench": 2}, "counter": ["RM_CounterClinic"], "counterOut": 1.7, "middle": ["RM_TableCouch"], "step": 3.4, "guests": ["stand"], "staff": 1, "sign": "RM_SignClinic"},
+   "tailor": {"wide": 2.8, "deep": 4.4, "back": ["RM_GoodsCloth"], "side": ["RM_GoodsCloth"], "counter": ["RM_CounterTailor"], "counterOut": 1.6, "middle": ["RM_TableDummy"], "step": 2.6, "guests": ["stand"], "staff": 1, "sign": "RM_SignTailor"}
+  },
+  "districts": {
+   "harbourside": {"shop": 5, "cookshop": 3, "bar": 3, "clinic": 1, "tailor": 1},
+   "crown_centre": {"shop": 3, "bar": 2, "tailor": 2, "cookshop": 1, "clinic": 1},
+   "stacks": {"shop": 4, "cookshop": 3, "bar": 2, "clinic": 1, "tailor": 1},
+   "palatine": {"tailor": 1, "clinic": 1, "bar": 1, "shop": 1},
+   "highgarden": {"shop": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
+   "furnace": {"cookshop": 2, "bar": 1, "shop": 1, "clinic": 1},
+   "docks": {"bar": 2, "cookshop": 2, "shop": 2, "clinic": 1}
+  }
+ },
  "plainShore": [
 {"what": ["VN_PO_Quay"], "every": 8.0, "at": 0, "room": 0.1, "reach": 1.6},
 {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 420, "every": 40, "at": 5.0, "room": 0.7},

@@ -130,7 +130,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "need --tile and --out\n");
         return 1;
     }
-    const Links links = planLinks(in, rules, ask, book);
+    Links links = planLinks(in, rules, ask, book);
+    for (const Venue& v : in.venues) {
+        links.presets.push_back(v.preset);  // here every pre-made building counts as there
+    }
     addLinks(in, rules, links);
     Output o = walls ? wallSheet(seed) : build(in, rules, seed);
     if (!scene.empty()) {
@@ -188,6 +191,9 @@ int main(int argc, char** argv) {
     }
     for (const Lot& l : o.lots) {
         j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
+    }
+    for (const Room& r : o.rooms) {
+        j["rooms"].push_back({{"trade", r.trade}, {"style", r.style}, {"house", r.house}, {"x", r3(r.x)}, {"y", r3(r.y)}, {"yaw", r3(r.yaw)}, {"w", r3(r.w)}, {"d", r3(r.d)}, {"h", r3(r.h)}, {"doorX", r3(r.doorX)}});
     }
     j["closedRoutes"] = o.closedRoutes;
     if (o.slaveMarket.built) {

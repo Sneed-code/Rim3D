@@ -23,6 +23,7 @@
 #include "Misc/Paths.h"
 
 #include "ColonySim/CityDistrict.h"
+#include "ColonySim/CityVenues.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Sim.h"
 
@@ -203,6 +204,10 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	if (Links)
 	{
 		district::addLinks(In, Rules, *Links);  // the world's roads and railways, as the sim laid them
+	}
+	else
+	{
+		district::keepPresets(In, {});  // their buildings are raised by the sim, on a map of its own
 	}
 	district::Output Out = district::build(In, Rules, Seed);
 	district::placeHighway(Json, Seed, Out);
@@ -462,6 +467,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		Lamp.At = Origin + FVector(L.x - Focus.x, L.y - Focus.y, L.z) * 100.0;
 		Lamp.Beyond = Beyond;
 		Lamp.Kelvin = L.kelvin;
+		Lamp.bIndoors = L.kind == "indoor";
 		Lamp.Lumens = L.watts * 60.0f;  // the rules give an old bulb's watts scaled up; to be tuned in the first picture
 	}
 	Stats.People += static_cast<int32>(Out.people.size());
@@ -513,7 +519,7 @@ void UDistrictSubsystem::Tick(float DeltaTime)
 	{
 		Lights[I]->SetWorldLocation(Lamps[I].At);
 		Lights[I]->SetTemperature(Lamps[I].Kelvin);
-		Lights[I]->SetIntensity(Lamps[I].Lumens * Night);
+		Lights[I]->SetIntensity(Lamps[I].Lumens * (Lamps[I].bIndoors ? 1.0f : Night));
 	}
 	Stats.LitLamps = Lights.Num();
 }
