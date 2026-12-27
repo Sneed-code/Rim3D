@@ -1721,6 +1721,13 @@
       "loop": false,
       "comment": "Video mocap (grok_137_shoulder_sack, 9.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ShoulderSack/ShoulderSack.fbx"
+    },
+    {
+      "name": "ThrowOverWall",
+      "fbx": "game/Saved/Mocap/ThrowOverWall/ThrowOverWall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_138_throw_over_wall, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ThrowOverWall/ThrowOverWall.fbx"
     }
   ],
   "sets": [
