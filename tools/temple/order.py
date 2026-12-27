@@ -169,11 +169,11 @@ def drum():
 # ---- the beam: three bands, a frieze, teeth, brackets, a crown -----------------------------------------------------------------------------
 def beam_face(k, x0, x1, o, seg=1, z=ORDER):
     """One face of the beam, o metres in front of the wall line."""
-    b = [(o, z), (o, z + .24), (o + .03, z + .25), (o + .03, z + .52), (o + .06, z + .53), (o + .06, z + .80), *cyma(o + .07, z + .82, o + .17, z + .95), (o + .17, z + .98), (o + .02, z + .98)]
+    b = [(-.02, z), (o, z), (o, z + .24), (o + .03, z + .25), (o + .03, z + .52), (o + .06, z + .53), (o + .06, z + .80), *cyma(o + .07, z + .82, o + .17, z + .95), (o + .17, z + .98), (o + .02, z + .98)]
     k.run(b, x0, x1, "GT_Pale", seg, False)
     k.run([(o + .02, z + .98), (o + .02, z + 1.52)], x0, x1, "GT_Red", seg, False)
     c = [(o + .02, z + 1.52), *cyma(o + .05, z + 1.55, o + .13, z + 1.66), (o + .14, z + 1.68), (o + .14, z + 1.86), (o + .17, z + 1.87), (o + .17, z + 2.10), (o + .62, z + 2.10), (o + .62, z + 2.30),
-         (o + .65, z + 2.32), *cyma(o + .66, z + 2.34, o + .82, z + 2.56), (o + .82, z + BEAM), (o - .2, z + BEAM)]
+         (o + .65, z + 2.32), *cyma(o + .66, z + 2.34, o + .82, z + 2.56), (o + .82, z + BEAM), (-.05, z + BEAM)]
     k.run(c, x0, x1, "GT_Pale", seg, False)
     n = int(round((x1 - x0) / .20))
     w = (x1 - x0) / n
@@ -322,7 +322,7 @@ def foot(k, x0, x1):
 def wall_plain(name="GT_WallT_Plain"):
     k = Kit(name)
     bay_frame(k)
-    foot(k, -2.05, 2.05)
+    foot(k, -2.17, 2.17)
     k.grid([[(x, 0, z) for x in np.linspace(-2.15, 2.15, 5)] for z in (.6, 2.44)], "GT_Pale")
     panel(k, -1.8, .82, 1.8, 2.28, "GT_Green")
     k.grid([[(x, 0, z) for x in np.linspace(-2.15, 2.15, 5)] for z in (2.7, 6, 9, 12, ORDER + .1)], "GT_Blocks")
@@ -360,7 +360,7 @@ def aedicule(k, w, z0, h, deep=.75):
 def wall_niche(name="GT_WallT_Niche"):
     k = Kit(name)
     bay_frame(k)
-    foot(k, -2.05, 2.05)
+    foot(k, -2.17, 2.17)
     hole = niche_hole(1.9, 1.5, 4.2)
     k.grid([[(x, 0, z) for x in np.linspace(-2.15, 2.15, 5)] for z in (.6, 1.5)], "GT_Pale")
     holed(k, -2.15, 1.5, 2.15, 9.0, hole, "GT_Blocks")
@@ -391,7 +391,7 @@ def portal(k, w, h, big=False):
 def wall_door(name="GT_WallT_Door"):
     k = Kit(name)
     bay_frame(k)
-    foot(k, -2.05, -1.42), foot(k, 1.42, 2.05)
+    foot(k, -2.17, -1.42), foot(k, 1.42, 2.17)
     portal(k, 2.0, 4.0)
     for x0, x1 in ((-2.15, -1.0), (1.0, 2.15)):
         k.grid([[(x, 0, z) for x in (x0, x1)] for z in (.6, 4.0)], "GT_Blocks")
@@ -404,6 +404,7 @@ def wall_door(name="GT_WallT_Door"):
 def big_arch(k, w, h):
     hole = niche_hole(w, 0, h, 32)
     sweep(k, hole, [(-.0, 0), (-.0, .10), (.06, .14), (.20, .14), (.24, .20), (.42, .20), (.48, .12), (.62, .12), (.66, 0)], "GT_Pale")
+    k.grid([[(x, -.0, z) for x, z in hole], [(x, .02, z) for x, z in hole]], "GT_Pale", flip=True)
     r = w / 2
     n = 15
     for i in range(n):  # the arch stones
@@ -444,7 +445,7 @@ def r_plain(k):
     x = W / 2
     pilaster(k, -x, -x + .85), pilaster(k, x - .85, x)
     beam_face(k, -x, x, .30, 8)
-    foot(k, -2.05, 2.05)
+    foot(k, -2.17, 2.17)
     X = np.linspace(-2.2, 2.2, 7)
     k.grid([[(q, 0, z) for q in X] for z in (.6, 2.44)], "GT_Pale")
     panel(k, -1.8, .82, 1.8, 2.28, "GT_Green")
@@ -459,7 +460,7 @@ def r_shrine(k):
     x = W / 2
     pilaster(k, -x, -x + .6), pilaster(k, x - .6, x)
     beam_face(k, -x, x, .30, 8)
-    foot(k, -2.35, 2.35)
+    foot(k, -2.45, 2.45)
     X = np.linspace(-2.45, 2.45, 7)
     hole = niche_hole(2.0, 1.75, 4.4)
     k.grid([[(q, 0, z) for q in X] for z in (.6, 1.75)], "GT_Pale")
@@ -489,7 +490,7 @@ def r_niche(k):
         foot(side, -d / 2, d / 2)
         side.grid([[(q, 0, z) for q in np.linspace(-d / 2, d / 2, 3)] for z in (.6, 4, 8, 12, ORDER)], "GT_Purple")
         panel(side, -1.4, .8, 1.4, 2.3, "GT_Green"), panel(side, -1.5, 3.1, 1.5, 9.6, "GT_Yellow", -.02), panel(side, -1.5, 10.0, 1.5, 13.6, "GT_Red", -.02)
-        k.join(side, turn(90 * s, s * w / 2, d / 2, 0))
+        k.join(side, turn(-90 * s, s * w / 2, d / 2, 0))
     k.box(-w / 2, -.35, 0, w / 2, d, .35, "GT_Pale", .02, "bk")
     k.box(-1.3, .8, .35, 1.3, 3.2, 1.2, "GT_Dark", .05, "b")
 
@@ -498,7 +499,7 @@ def r_door(k):
     x = W / 2
     pilaster(k, -x, -x + .85), pilaster(k, x - .85, x)
     beam_face(k, -x, x, .30, 8)
-    foot(k, -2.05, -1.42), foot(k, 1.42, 2.05)
+    foot(k, -2.17, -1.42), foot(k, 1.42, 2.17)
     portal(k, 2.0, 4.0)
     for x0, x1 in ((-2.2, -1.0), (1.0, 2.2)):
         k.grid([[(q, 0, z) for q in (x0, x1)] for z in (.6, 4.0)], "GT_Yellow")
@@ -759,6 +760,21 @@ def eye_pool():
     k.lathe([(4.40, 0), (4.40, .10), (4.30, .14), (4.28, .34), *torus(4.26, .36, .50, 5), (4.0, .52), (3.92, .50), (3.86, .40), (3.84, -.02), (3.6, -.10), (2.6, -.14), (.3, -.18), (.001, -.18)], "GT_Pale", 128,
             wobble=lambda t, z, r: r + (.02 * math.sin(5 * t) + .014 * math.sin(13 * t + 1)) * (z > .3))
     k.lathe([(3.86, .24), (.001, .24)], "GT_Water", 96)
+    k.poly([(-6, -6, -.02), (6, -6, -.02), (6, 6, -.02), (-6, 6, -.02)], "GT_Dirt", (0, 0, 1))
+
+    def edge(t):  # where a ray from the middle leaves the square of twelve metres
+        return 6 / max(abs(math.cos(t)), abs(math.sin(t)))
+    for i in range(24):  # stones laid like the rays of the eye
+        t0, t1 = 2 * math.pi * i / 24, 2 * math.pi * (i + 1) / 24
+        T = np.linspace(t0, t1, 5)
+        inner = [(4.36 * math.cos(t), 4.36 * math.sin(t)) for t in T]
+        mid = [(5.15 * math.cos(t), 5.15 * math.sin(t)) for t in T]
+        out = [(edge(t) * math.cos(t), edge(t) * math.sin(t)) for t in (t0, t1)]
+        q = math.pi / 4 + math.pi / 2 * round(((t0 + t1) / 2 - math.pi / 4) / (math.pi / 2))
+        if t0 + 1e-6 < q < t1 - 1e-6:
+            out.insert(1, (edge(q) * math.cos(q), edge(q) * math.sin(q)))
+        slab(k, inner[::-1] + mid[:1] + mid[1:], "GT_Pale" if i % 2 else "GT_Grey")
+        slab(k, mid[::-1] + out, "GT_Yellow" if i % 2 else "GT_Purple")
     return k
 
 
