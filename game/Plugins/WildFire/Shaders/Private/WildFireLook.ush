@@ -62,7 +62,7 @@ float WfScale(float kind)
 float WfEnd(float up, float3 w)
 {
 	float n = 0.65 * WfLump(w) + 0.35 * WfLump(w * 2.7 + float3(9.1, 9.1, 9.1));
-	return 3.2 * smoothstep(0.0, 0.42, up - 0.25 - 0.62 * n);
+	return 3.2 * max(smoothstep(0.0, 0.42, up - 0.25 - 0.62 * n), smoothstep(0.80, 0.98, up));
 }
 
 // One of the stock's fires: o metres from the middle of its foot. Back: how many moments ago; Moment: the newest. x heat, y soot.
