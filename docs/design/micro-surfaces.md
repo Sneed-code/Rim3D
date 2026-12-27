@@ -40,6 +40,7 @@ of a grid chose its own material. Never choose a material by the square: `K.grid
 `python3 tools/check_doubles.py <models>` finds a third: two faces lying in one another. They flicker in the game and come out black in
 pictures. The town kit mends its own on the way out (`apart` in `tools/towns/kit.py`): what was drawn twice goes, and a side that lies in
 another part's side comes out of it by a millimetre. Call it from any other kit too.
+`python3 tools/mend_doubles.py <models>` does the same to finished GLB files, whoever made them; run `check_doubles.py` again after it.
 
 ## Looking at it
 

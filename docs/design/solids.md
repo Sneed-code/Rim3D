@@ -39,6 +39,9 @@ Every building has a solid shape taken from its own model. Nothing is set per ob
   thread adding a model to measure it: `-run=SolidShapes -Only=<DefName> -Out=<repo>/data/defs/Solids/Solids.json`
   (merges into the file) on the PC, then commit the file. Until then the sim uses the parts or footprint box.
 
+In the cloud, `python3 tools/solids_cloud.py PIECES_DIR` measures new building models from their GLB files, without Unreal, and adds
+them to `Solids.json`. The PC's art step measures them again for Unreal's own collision.
+
 ## Weight
 
 `ToppleSystem::massKg`: the def's own `stats.mass` where it has one, else what it is made of: every `costList` material's
