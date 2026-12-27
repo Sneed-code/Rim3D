@@ -175,10 +175,10 @@ IRIS = {"plum": ((0.30, 0.075, 0.004), (0.90, 0.42, 0.030), (1.0, 0.72, 0.16)), 
         "rust": ((0.060, 0.100, 0.085), (0.26, 0.42, 0.33), (0.70, 0.80, 0.58)), "deep": ((0.050, 0.060, 0.110), (0.42, 0.50, 0.62), (0.90, 0.88, 0.70))}
 
 
-def eye(coat="plum"):
-    """Its paint goes by where on the ball a point lies (M_ex, M_ey, M_ez, in radii, ez ahead): a slit, fibres that run out from it,
+def eye(coat="plum", wide=0.118, tall=0.47):
+    """Its paint goes by where on the ball a point lies (M_ex, M_ey, M_ez, in radii, ez ahead): a slit (or a round hole: wide and tall alike), fibres that run out from it,
     a dark rim, a wet white with veins that come in from behind."""
-    deep, mid, light = IRIS[coat]
+    deep, mid, light = coat if isinstance(coat, tuple) else IRIS[coat]
     n = N("eye")
     x, y, z = n.attr("M_ex"), n.attr("M_ey"), n.attr("M_ez")
     m = n.math
@@ -187,7 +187,7 @@ def eye(coat="plum"):
     ring = lambda k: n.new("ShaderNodeCombineXYZ", X=m("MULTIPLY", m("COSINE", a), k), Y=m("MULTIPLY", m("SINE", a), k), Z=m("MULTIPLY", q, 0.16)).outputs[0]
     tex = lambda at, s, d, ro=0.6: n.new("ShaderNodeTexNoise", Vector=at, Scale=s, Detail=d, Roughness=ro).outputs[0]
     ball_ = n.new("ShaderNodeCombineXYZ", X=x, Y=y, Z=z).outputs[0]
-    slit = m("MULTIPLY", m("SQRT", m("MAXIMUM", 0.0, m("SUBTRACT", 1.0, m("POWER", m("ABSOLUTE", m("DIVIDE", y, 0.47)), 2.2)))), 0.118)
+    slit = m("MULTIPLY", m("SQRT", m("MAXIMUM", 0.0, m("SUBTRACT", 1.0, m("POWER", m("ABSOLUTE", m("DIVIDE", y, tall)), 2.2)))), wide)
     hole = m("SUBTRACT", m("ABSOLUTE", x), m("ADD", slit, m("MULTIPLY", m("SUBTRACT", tex(ball_, 22, 3), 0.5), 0.016)))        # under 0 inside the pupil
     pupil = n.ramp(m("ADD", 0.5, m("MULTIPLY", hole, 12.0)), (0.46, 1.0), (0.56, 0.0))
     fibre, coarse = tex(ring(1.0), 17, 6, 0.72), tex(ring(1.0), 5.0, 4)
