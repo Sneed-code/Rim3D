@@ -629,6 +629,17 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
             mainSwing += (spot.swing - mainSwing) * b;
         }
     }
+    // A reload that ends (or is broken off) with the hand still at work: it comes back to its grip, it doesn't jump there.
+    if (reloading) {
+        s.offLeft = inverse(gun) * offInView;
+        s.offLeftShape = offShape;
+        s.offBack = 1.0;
+    } else if (s.offBack > 0.0) {
+        s.offBack = std::max(0.0, s.offBack - dt / 0.28);
+        const double e = fpGlide(s.offBack);
+        offInView = blend(offInView, gun * s.offLeft, e);
+        offShape = fpMix(offShape, s.offLeftShape, e);
+    }
     // The off hand comes to the gun a little after the other on the way up.
     if (away > 0.0) {
         const double late = fpSmooth(1.35 * away);

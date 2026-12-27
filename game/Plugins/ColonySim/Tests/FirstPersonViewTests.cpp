@@ -252,3 +252,32 @@ TEST_CASE("First person: a reload never jumps, and ends as it began") {
     v.run(in, 1.0);
     CHECK(fpTestApart(v.now.gun.at, before) < 0.2);
 }
+
+TEST_CASE("First person: a reload that ends with the hand at work brings it back to the gun, without a jump") {
+    FpTestView v{fpTestHold("Gun_PumpShotgun")};
+    fp::Input in = fpTestRifle();
+    in.motion = 0.0;
+    in.offAt.x = 47.8;
+    v.run(in, 1.5);
+    const V3 before = v.now.arm[0].wrist;
+    const std::vector<fp::ReloadStep> steps = {{"G_LoadingGate", 0.7, true, 0, false}};
+    in.reload.plan = 0;
+    in.reload.steps = &steps;
+    in.reload.handAt = {10.0, 0.0, -2.0};
+    in.seconds = 1.0 / 60.0;
+    for (int i = 0; i < 42; ++i) {
+        in.reload.share = (i + 1) / 42.0;
+        fp::step(v.hold, v.rest, in, v.state, v.now);
+    }
+    in.reload = {};
+    V3 hand = v.now.arm[0].wrist;
+    double fastest = 0.0;
+    for (int i = 0; i < 60; ++i) {
+        fp::step(v.hold, v.rest, in, v.state, v.now);
+        fastest = std::max(fastest, fpTestApart(hand, v.now.arm[0].wrist) * 60.0);
+        hand = v.now.arm[0].wrist;
+    }
+    CHECK(fastest > 50.0);
+    CHECK(fastest < 430.0);
+    CHECK(fpTestApart(hand, before) < 0.5);
+}

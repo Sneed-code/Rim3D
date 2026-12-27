@@ -184,6 +184,10 @@ struct State {
     V3 keyAt, keyTurn;  // the reload's own movement, smoothed
     V3 keyAtSpeed, keyTurnSpeed;
     double swivel[2] = {0.0, 0.0};
+    // Where a reload left the off hand (gun frame) and how it was bent: from there it comes back to its grip (1 .. 0).
+    Place offLeft;
+    HandShape offLeftShape;
+    double offBack = 0.0;
     bool started = false;
 };
 

@@ -11,7 +11,7 @@ from mathutils import Matrix
 UP='/mnt/user-data/uploads/Rim3D_Codex/_backlog/'
 def glb(gun):
     k=gun.replace('Gun_','',1)
-    c=[f'{UP}../{gun}/{gun}.glb',f'{UP}{gun}/{gun}/{gun}.glb']+glob.glob(f'{UP}_claude_concord/models/*/{gun}.glb')+sorted(glob.glob(f'{UP}**/{gun}/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{k}.glb',recursive=True))
+    c=[f'{UP}../{gun}/{gun}.glb',f'{UP}{gun}/{gun}/{gun}.glb']+glob.glob(f'{UP}../_claude_concord/models/*/{gun}.glb')+sorted(glob.glob(f'{UP}**/{gun}/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{k}.glb',recursive=True))
     return next(p for p in c if os.path.exists(p))
 def bones_of(names,all_): return {b for b in all_ for n in names if b==n or (n.endswith('_') and b.startswith(n))}
 TOGUN=np.diag([100.,-100.,100.])
@@ -26,6 +26,9 @@ class Gun:
     """Astra's model cut into its moving parts, in the gun's own frame."""
     def __init__(s,gun,picture=2048):
         s.name=gun; s.rest_={}; before=set(bpy.data.objects); acts=set(bpy.data.actions); bpy.ops.import_scene.gltf(filepath=glb(gun)); new=[o for o in bpy.data.objects if o not in before]
+        if '/uploads/' in glb(gun) and '_claude_concord' in glb(gun):  # these lie along glTF's z; the game's import turns them along x
+            for o in [o for o in new if not o.parent]: o.matrix_world=Matrix.Rotation(math.pi/2,4,'Z')@o.matrix_world
+            bpy.context.view_layer.update()
         rig=next((o for o in new if o.type=='ARMATURE'),None); mesh=[o for o in new if o.type=='MESH' and 'Icosphere' not in o.name]
         main=[o for o in mesh if rig and any(m.type=='ARMATURE' for m in o.modifiers)] or [o for o in mesh if not any(o.name.endswith(x) for x in('_Casing','_Mag','_MagEmpty','_Round'))]
         R=RELOADS.get(gun,{}); P=R.get('parts',{}); s.parts={}; dg=None

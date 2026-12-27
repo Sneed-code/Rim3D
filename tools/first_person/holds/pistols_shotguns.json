@@ -10,7 +10,7 @@
     "recoil": {"rise": 1.55, "back": 1.5, "aside": 0.36, "shake": 0.52, "aimed": 0.48},
     "hands": {"Cradle": {"thumb": [-7, -12, 0, 0, 0, 0]}},
     "main": {"at": [-1.8, 2, -0.7], "fingers": [1, 0.04, 0.12], "palm": [0.2, -0.98, 0.1], "shape": "Grip", "close": 1, "reach": "G_TriggerFinger", "lay": false, "swing": 8, "press": [-1, -1.6, 0.9]},
-    "off": {"at": [2.3, -3.3, -0.9], "fingers": [0.9, 0.4, -0.28], "palm": [-0.42, 0.88, 0.2], "shape": "Cradle", "close": 0.77, "lay": false, "press": [6, -2.2, 1.3]},
+    "off": {"at": [2.3, -3.3, -0.9], "fingers": [0.9, 0.32, -0.08], "palm": [-0.32, 0.88, 0.22], "shape": "Cradle", "close": 0.77, "lay": false, "press": [5, -1.6, 0]},
     "pouch": {"at": [22, -13, -43], "shape": "G_MagGrab"},
     "points": {
       "G_MagGrab": {"at": [-1.5, -2, -5], "fingers": [0.7, 0.33, 0.59], "palm": [0.22, 0.94, -0.32], "shape": "Magazine", "close": 0.72, "lay": false},
