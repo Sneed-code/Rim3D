@@ -345,7 +345,7 @@ def bake(srcs, low, node, tag, size, far, only=()):
     bpy.context.view_layer.objects.active = low
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
+        if what == "Metal" and not any((lambda i: i.is_linked or i.default_value > 0)(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"]) for s in srcs) or what == "Glow" and not glows:
             continue
         if only and what not in only:
             continue

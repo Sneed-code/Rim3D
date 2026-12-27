@@ -164,7 +164,9 @@ for i, z in enumerate(Z):
     reach = ndimage.gaussian_filter1d(ndimage.maximum_filter1d(reach, 5, mode="wrap"), 3, mode="wrap")
     for j in range(m):
         a = TAU * j / m
-        wr = 0.0035 * math.sin(z * 150 + 5 * math.sin(a * 2 + z * 9) + a * 3) * math.exp(-((z - 1.17) / 0.09) ** 2) + 0.0022 * math.sin(a * 26 + 2 * math.sin(z * 14))
+        wr = 0.0038 * math.sin(z * 150 + 5 * math.sin(a * 2 + z * 9) + a * 3) * math.exp(-((z - 1.16) / 0.07) ** 2)      # drawn in by the belt
+        wr += 0.0030 * math.sin(a * 7 + 9 * math.sin(z * 6.5 + math.sin(a * 2)) + z * 22) * (0.4 + 0.6 * math.sin(a * 1.5 + z * 5) ** 2)      # and pulled across its ribs
+        wr -= 0.0040 * math.exp(-(min(a, TAU - a) / 0.030) ** 2)            # it opens down the front
         r_ = reach[j] + 0.013 + wr
         P[i, j] = (math.sin(a) * r_, MIDY - math.cos(a) * r_, z)
 idx = np.arange(n * m).reshape(n, m)
@@ -311,6 +313,17 @@ for drop, ln in ((0.055, 19), (0.100, 25)):
         d = unit(p(q + 0.01) - p(q - 0.01))
         x = unit(np.cross(d, (0, 1, 0))) if i % 2 else V((0, 1, 0))
         tube("gold", [p(q) + d * math.cos(a) * 0.0062 + x * math.sin(a) * 0.0036 for a in np.linspace(0, TAU, 13)], 0.00125, 6)
+
+for i in range(8):                                                         # toggles down the front of it, each in its loop of cord
+    z = 1.17 + 0.036 * i
+    near = PARTS["robe"][1][0]
+    ok = (np.abs(near[:, 0]) < 0.02) & (np.abs(near[:, 2] - z) < 0.012)
+    c = V((0, near[ok][:, 1].min() - 0.002, z + R.uniform(-0.0015, 0.0015)))
+    tilt = R.uniform(-0.12, 0.12)
+    d = V((math.cos(tilt), 0, math.sin(tilt)))
+    lathe("horn", c - d * 0.017, d, [(0.0004, 0.0), (0.0030, 0.002), (0.0046, 0.008), (0.0036, 0.0145), (0.0034, 0.0195), (0.0046, 0.026), (0.0030, 0.032), (0.0004, 0.034)], 12)
+    for s in (-1, 1):
+        tube("gold", bend([c + (0.030 * s, 0.006, 0.004), c + (0.016 * s, 0.000, 0.0035), c + (0.001 * s, -0.0050, 0.0), c + (0.016 * s, 0.000, -0.0035), c + (0.030 * s, 0.006, -0.004)], 5), 0.0011, 6)
 
 # belt: broad leather, a plate of the same metal, small dry things hanging from it
 belt = [V((math.sin(a) * 0.123, MIDY - math.cos(a) * 0.108, W0 + 0.004 * math.sin(2 * a))) for a in np.linspace(0, TAU, 80)]

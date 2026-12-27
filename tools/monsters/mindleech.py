@@ -135,6 +135,9 @@ for i in range(count):
     long = K["long"] * (1.0 if outer < 0.6 else 0.86) * R.uniform(0.95, 1.06)
     root = M0 + V((0.040 * q * (1.15 if count > 4 else 1.35), -0.020 + 0.022 * outer, 0.006 - 0.004 * outer))
     sway, curl = R.uniform(-0.03, 0.03), R.choice((-1, 1))
+    if REST:                                                              # hanging apart: feelers that touch as they are made grow together
+        sway, curl = 0.045 * q, s
+        root = root + V((0.006 * q, 0, 0))
     line = bend([root + V((0, 0.018, 0.012)), root, root + V((0.018 * q, -0.040, -0.075)) * (long / 0.44), root + V((0.055 * q + sway, -0.048 + 0.02 * outer, -0.190)) * (long / 0.44),
                  root + V((0.095 * q - sway, -0.062, -0.300)) * (long / 0.44), root + V((0.110 * q + 0.018 * curl, -0.100, -0.375)) * (long / 0.44), root + V((0.100 * q + 0.048 * curl, -0.128, -0.350)) * (long / 0.44), root + V((0.095 * q + 0.040 * curl, -0.120, -0.318)) * (long / 0.44)], 7)
     t = np.linspace(0, 1, len(line))
@@ -177,8 +180,8 @@ def fine(P, N, M):
     warp = noise(0.055, 3) * 0.040
     fold = 1 - np.abs(noise(0.030, 7, 1, (1, 0.62, 1)) + warp) / 0.16
     out = crown * np.clip(fold, -0.6, 1) * -0.0048
-    lines = ridge((np.abs(P[:, 0]) * 0.5 + P[:, 2] + 0.45 * P[:, 1] + warp * 0.25) / 0.0105)
-    out += head * (1 - crown) * (1 - feel) * (lines - 0.6) * 0.0020
+    lines = ridge((np.abs(P[:, 0]) * 0.18 + P[:, 2] + 0.45 * P[:, 1] + warp * 0.55 + 0.007 * noise(0.022, 51, 2)) / 0.0115)      # its brow, creased by one long thought
+    out += head * (1 - crown) * (1 - feel) * (lines - 0.6) * 0.0022 * (0.35 + 0.65 * st(noise(0.045, 61, 2), -0.25, 0.25))
     vein = np.clip(1 - np.abs(noise(0.060, 14, 2)) / 0.05, 0, 1) * (1 - feel)
     out += vein * 0.0011 * (0.4 + 0.6 * head)
     along = np.zeros(len(P))

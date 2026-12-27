@@ -18,6 +18,11 @@ SPIDERS = {
     "huntsman": ((0.045, 0.026, 0.015), (0.150, 0.092, 0.052), (0.070, 0.045, 0.028), (0.210, 0.150, 0.095), (0.020, 0.011, 0.007), (0.190, 0.120, 0.080), ((0.060, 0.036, 0.020), (0.380, 0.280, 0.180)), 0.46, (0.010, 0.006, 0.004)),
     "pale": ((0.300, 0.215, 0.150), (0.560, 0.450, 0.340), (0.330, 0.255, 0.215), (0.620, 0.540, 0.450), (0.270, 0.095, 0.085), (0.560, 0.300, 0.230), ((0.260, 0.180, 0.120), (0.700, 0.600, 0.480)), 0.24, (0.34, 0.30, 0.28)),
 }
+# The same bodies in other colours (`body.py --coats`): a grey one of old stone, one with hot-iron bands, and a black widow bleached like bone.
+SPIDERS["ash"] = ((0.030, 0.031, 0.034), (0.135, 0.135, 0.140), (0.055, 0.055, 0.060), (0.230, 0.225, 0.220), (0.012, 0.012, 0.014), (0.200, 0.150, 0.140), ((0.040, 0.040, 0.044), (0.420, 0.410, 0.400)), 0.48, (0.006, 0.006, 0.008))
+SPIDERS["ember"] = ((0.010, 0.007, 0.006), (0.050, 0.030, 0.022), (0.014, 0.009, 0.008), (0.060, 0.034, 0.024), (0.480, 0.120, 0.020), (0.520, 0.150, 0.030), ((0.014, 0.009, 0.008), (0.480, 0.170, 0.050)), 0.40, (0.010, 0.004, 0.003))
+SPIDERS["bone"] = ((0.200, 0.165, 0.120), (0.480, 0.420, 0.330), (0.230, 0.190, 0.145), (0.560, 0.500, 0.400), (0.200, 0.030, 0.016), (0.300, 0.190, 0.130), ((0.120, 0.080, 0.050), (0.520, 0.440, 0.330)), 0.20, (0.030, 0.006, 0.005))
+LACQUER = ("widow", "bone")
 
 
 def shell(kind):
@@ -28,11 +33,11 @@ def shell(kind):
     base = n.mix(n.ramp(mid, (0.34, 0.0), (0.68, 1.0)), dark, light)
     base = n.mix(n.ramp(big, (0.42, 0.0), (0.66, 0.65)), base, dim(light, 0.75))
     band = n.ramp(n.noise(7.5, 4, 0.6), (0.46, 0.0), (0.56, 1.0))                                             # legs are banded, not evenly
-    if kind != "widow":
+    if kind not in LACQUER:
         base = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", n.attr("M_leg"), band), 0.70), base, dim(dark, 0.5))
     belly = n.mix(n.ramp(mid, (0.36, 0.0), (0.66, 1.0)), bd, bl)
     belly = n.mix(n.ramp(n.noise(33, 5, 0.75), (0.52, 0.0), (0.62, 0.7)), belly, dim(bd, 0.5))
-    ragged = n.math("MULTIPLY", n.attr("M_stripe" if kind != "widow" else "M_under"), n.ramp(n.noise(15, 5, 0.7), (0.36, 0.25), (0.54, 1.0)))
+    ragged = n.math("MULTIPLY", n.attr("M_stripe" if kind not in LACQUER else "M_under"), n.ramp(n.noise(15, 5, 0.7), (0.36, 0.25), (0.54, 1.0)))
     belly = n.mix(n.ramp(ragged, (0.30, 0.0), (0.62, 0.92)), belly, n.mix(small, dim(mark, 0.6), dim(mark, 1.3)))
     base = n.mix(n.attr("M_belly"), base, belly)
     base = n.mix(n.math("MULTIPLY", n.attr("M_dimple"), 0.7), base, dim(bd, 0.4))
@@ -46,15 +51,15 @@ def shell(kind):
     z = n.new("ShaderNodeSeparateXYZ", Vector=n.at).outputs[2]
     dust = n.ramp(n.math("SUBTRACT", n.math("ADD", 0.35, n.math("MULTIPLY", n.noise(22, 6), 0.6)), n.math("MULTIPLY", z, 2.6)), (0.15, 0.0), (0.60, 0.75))
     base = n.mix(dust, base, (0.115, 0.088, 0.062))
-    lac = 0.35 if kind == "widow" else 1.0
+    lac = 0.35 if kind in LACQUER else 1.0
     fine = n.bump(n.cells(310), 0.0010, 0.45 * lac)
     fine = n.bump(n.noise(150, 5, 0.7), 0.0016, 0.5 * lac, fine)
     fine = n.bump(n.noise(48, 5, 0.65), 0.0035, 0.35 * lac, fine)
     rough = n.math("ADD", gloss, n.math("MULTIPLY", n.math("ADD", small, mid), 0.17))
-    rough = n.math("ADD", rough, n.math("ADD", n.math("MULTIPLY", dust, 0.35), n.math("MULTIPLY", n.attr("M_belly"), 0.05 if kind == "widow" else 0.12)))
+    rough = n.math("ADD", rough, n.math("ADD", n.math("MULTIPLY", dust, 0.35), n.math("MULTIPLY", n.attr("M_belly"), 0.05 if kind in LACQUER else 0.12)))
     n.p.subsurface_method = "RANDOM_WALK"
     return n.set(Base_Color=base, Roughness=rough, Normal=fine, Subsurface_Weight=0.45 if kind == "pale" else 0.08, Subsurface_Radius=(1.0, 0.45, 0.28), Subsurface_Scale=0.02 if kind == "pale" else 0.006,
-                 Coat_Weight=0.85 if kind == "widow" else 0.05, Coat_Roughness=0.07)
+                 Coat_Weight=0.85 if kind in LACQUER else 0.05, Coat_Roughness=0.07)
 
 
 def bristle(kind):
@@ -212,6 +217,10 @@ SLIMES = {
     "cube": ((0.50, 0.93, 0.58), 0.70, 0.06, 1.20),
     "ooze": ((0.86, 0.72, 0.16), 2.6, 0.35, 1.28),
     "tar": ((0.42, 0.16, 0.44), 3.6, 0.10, 1.34),
+    # other colours of the same bodies
+    "amber": ((0.96, 0.62, 0.20), 0.80, 0.08, 1.22),
+    "rose": ((0.92, 0.36, 0.42), 2.4, 0.35, 1.28),
+    "blue": ((0.24, 0.58, 0.92), 2.2, 0.30, 1.28),
 }
 
 
@@ -235,6 +244,20 @@ def jelly(kind):
     clear, path, pick = n.new("ShaderNodeBsdfTransparent", Color=(*[0.45 + 0.5 * x for x in tint], 1)), n.t.nodes.new("ShaderNodeLightPath"), n.t.nodes.new("ShaderNodeMixShader")
     n.t.links.new(path.outputs["Is Shadow Ray"], pick.inputs[0]), n.t.links.new(n.p.outputs[0], pick.inputs[1]), n.t.links.new(clear.outputs[0], pick.inputs[2]), n.t.links.new(pick.outputs[0], out.inputs["Surface"])
     return n.m
+
+
+def jelly_sheet(kind):
+    """The same for the game's sheets, where light can't be followed: its colour, and what sits on it. The game's own glass does the rest (`slot 0`)."""
+    tint = SLIMES[kind][0]
+    n = N("skin")
+    m = n.math
+    low = m("MULTIPLY", n.ramp(n.attr("M_low"), (0.45, 0.0), (1.0, 1.0)), n.ramp(n.noise(26, 6, 0.75), (0.52, 0.0), (0.70, 0.70)))
+    base = n.mix(n.ramp(n.noise(5, 5, 0.65), (0.34, 0.0), (0.66, 1.0)), tuple(x * 0.55 for x in tint), tint)
+    base = n.mix(n.ramp(n.cells(9), (0.0, 0.45), (0.10, 0.0)), base, tuple(min(1, x * 1.25 + 0.05) for x in tint))      # thicker threads in it
+    fine = n.bump(n.noise(9, 4, 0.55), 0.010, 0.30)
+    fine = n.bump(n.noise(48, 4, 0.6), 0.0016, 0.25, fine)
+    fine = n.bump(n.ramp(n.cells(34), (0.0, 1.0), (0.22, 0.0)), 0.0020, 0.35, fine)                    # blisters
+    return n.set(Base_Color=n.mix(low, base, (0.085, 0.066, 0.042)), Roughness=m("ADD", 0.05, m("ADD", m("MULTIPLY", low, 0.5), m("MULTIPLY", n.noise(14, 5), 0.07))), Normal=fine)
 
 
 def slime_part(kind, part):
@@ -267,6 +290,7 @@ LEECH = {
     "elder": ((0.150, 0.140, 0.120), (0.400, 0.370, 0.310), (0.070, 0.045, 0.040), (0.290, 0.190, 0.160), (0.090, 0.060, 0.045), (0.070, 0.008, 0.010), (0.022, 0.012, 0.012), (0.66, 0.50, 0.24), "deep"),
     "husk": ((0.060, 0.085, 0.080), (0.200, 0.255, 0.220), (0.030, 0.035, 0.040), (0.150, 0.150, 0.130), (0.030, 0.040, 0.035), (0.050, 0.040, 0.030), (0.030, 0.027, 0.022), (0.30, 0.24, 0.13), "bog"),
 }
+LEECH["ivory"] = ((0.290, 0.250, 0.220), (0.620, 0.560, 0.500), (0.110, 0.045, 0.045), (0.460, 0.270, 0.240), (0.160, 0.080, 0.070), (0.180, 0.165, 0.140), (0.090, 0.012, 0.014), (0.66, 0.50, 0.24), "plum")
 
 
 def leech_skin(kind):
@@ -308,6 +332,20 @@ def fabric(kind, dye, name, metres, sheen=0.35, thread=None, rough=0.75):
     fine = n.bump(t["disp"], 0.0012, 0.8)
     fine = n.bump(n.noise(60, 5, 0.65), 0.0018, 0.30, fine)
     metal = 0.0
+    if name in ("mantle", "robe"):                                         # woven into it, seen where the light lies along it: ropes of feelers, and eyes between them
+        u, v = n.attr("M_u"), n.attr("M_v")
+        wave = m("MULTIPLY", m("SINE", m("MULTIPLY", v, 46.0)), 0.022)
+        rope = m("ABSOLUTE", m("SINE", m("MULTIPLY", m("ADD", u, wave), 46.0)))
+        cross = m("ABSOLUTE", m("SINE", m("MULTIPLY", m("SUBTRACT", u, wave), 46.0)))
+        woven = m("MAXIMUM", n.ramp(rope, (0.10, 1.0), (0.20, 0.0)), n.ramp(cross, (0.10, 1.0), (0.20, 0.0)))
+        seed = m("MULTIPLY", m("ABSOLUTE", m("COSINE", m("MULTIPLY", u, 46.0))), m("ABSOLUTE", m("COSINE", m("MULTIPLY", v, 46.0))))
+        woven = m("MULTIPLY", m("MAXIMUM", woven, n.ramp(seed, (0.86, 0.0), (0.92, 1.0))), n.ramp(n.noise(9, 5, 0.7), (0.36, 0.15), (0.58, 1.0)))
+        base = n.mix(m("MULTIPLY", woven, 0.55 if name == "mantle" else 0.35), base, tuple(min(1, x * 3.2 + 0.010) for x in dye))
+        fine = n.bump(woven, 0.0007, 0.7, fine)
+        rough = m("SUBTRACT", rough, m("MULTIPLY", woven, 0.22))
+        seam = n.ramp(m("ABSOLUTE", m("SUBTRACT", m("FRACT", m("MULTIPLY", u, 2.35)), 0.5)), (0.004, 1.0), (0.012, 0.0))      # sewn together from widths of cloth
+        fine = n.bump(seam, 0.0025, 0.9, fine)
+        base = n.mix(m("MULTIPLY", seam, 0.7), base, tuple(x * 0.3 for x in dye))
     if thread:
         u, v = n.attr("M_u"), n.attr("M_v")
         edge = m("MAXIMUM", n.attr("M_hem"), n.attr("M_edge"))
@@ -372,4 +410,6 @@ def part(who, kind, coat=""):
     what, sort = WHO[who]
     if what == "spider":
         return SPIDER.get(kind, lambda k: look.hard("fang"))(coat or sort)
+    if what == "slime" and kind == "skin":
+        return jelly_sheet(coat or sort)
     return globals()[f"{what}_part"](coat or sort, kind)
