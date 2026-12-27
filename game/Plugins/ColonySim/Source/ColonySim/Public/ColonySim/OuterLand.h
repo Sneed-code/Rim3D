@@ -2,6 +2,7 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/VolcanoShape.h"
 
 #include <array>
 #include <cstdint>
@@ -85,6 +86,8 @@ struct OuterLandSettings {
         float lowShare = 1.0f;
         double lowReach = 0.0;
     } flat;
+    // A volcano stands in this land (docs/design/volcano.md), in the map's own metres: on the next tile, or drawn on the horizon.
+    VolcanoShape volcano;
 };
 
 // The settings for a map on a world tile: the defaults, but on the one start tile the world's own "outlook"
@@ -149,6 +152,7 @@ public:
     float seaLevel() const { return seaLevel_; }
     const OuterLandSettings& settings() const { return settings_; }
 
+    void setVolcano(const VolcanoShape& volcano) { settings_.volcano = volcano; }
     void setFlat(const OuterLandSettings::Flat& flat) { settings_.flat = flat; }
 
 private:
@@ -188,6 +192,7 @@ private:
     void copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell);
     OuterLandPoint landAt(double x, double y) const;  // without the railway
     void railOn(double x, double y, OuterLandPoint& p) const;
+    void volcanoOn(double x, double y, OuterLandPoint& p) const;
 
     std::vector<MapRailExit> railExits_;
 

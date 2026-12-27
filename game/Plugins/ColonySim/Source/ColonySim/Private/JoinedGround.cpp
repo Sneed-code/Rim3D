@@ -12,6 +12,31 @@
 
 namespace colony {
 
+void Map::raiseVolcano(const VolcanoShape& shape) {
+    if (!shape.on) {
+        return;
+    }
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const VolcanoShape::Here h = shape.at(static_cast<float>(x), static_cast<float>(y));
+            if (h.own <= 0.0f && h.rise <= 0.0f) {
+                continue;
+            }
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
+            groundHeight_[i] += (shape.ground - groundHeight_[i]) * h.own + h.rise;
+            const bool wet = terrain_[i] == Terrain::Water || terrain_[i] == Terrain::ShallowWater || terrain_[i] == Terrain::Marsh;
+            if (h.bare > 0.5f) {
+                terrain_[i] = Terrain::RoughStone;
+            } else if (h.own > 0.2f && (terrain_[i] == Terrain::Rock || wet || terrain_[i] == Terrain::Sand)) {
+                terrain_[i] = Terrain::Soil;
+            }
+            if (h.own > 0.2f) {
+                roof_[i] = Roof::None;
+            }
+        }
+    }
+}
+
 void Map::cutFromLand(const OuterLand& land, int landX, int landY) {
     constexpr float kTable = 13.2f;  // the generator's water table (kWaterBelow of kMapGenMaxHeight)
     worldGenerated_ = true;

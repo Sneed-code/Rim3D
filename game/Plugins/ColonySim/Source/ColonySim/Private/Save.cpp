@@ -127,6 +127,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -860,6 +861,7 @@ struct SaveData {
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
     CommanderState commander;          // section "commander" (docs/design/commander.md)
+    bool volcanoHere = false;         // section "volcano": SimSettings::volcano
     bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
     CellPos lairAt{-1, -1, 0};
     LairState lair;
@@ -929,6 +931,7 @@ struct SaveData {
     SpellSystem::Saved spells;        // section "spells"
     RiftSystem::Saved rifts;          // section "rifts"
     FrostSystem::Saved frost;         // section "frost"
+    VolcanoSystem::Saved volcano;     // section "volcano" (docs/design/volcano.md)
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
@@ -1862,7 +1865,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 }
 
 template <typename Type>
-inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
+inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, VolcanoCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
@@ -1912,6 +1915,20 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("seconds", c.seconds);
         ar.value("crosses", c.crosses);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(CycloneAction::End), "the save file has a bad storm command");
+    } else if constexpr (std::is_same_v<Type, VolcanoCommand>) {
+        ar.value("action", c.action);
+        ar.value("power", c.power);
+        ar.value("lava", c.lava);
+        ar.value("bombs", c.bombs);
+        ar.value("ash", c.ash);
+        ar.value("warn", c.warn);
+        ar.value("seconds", c.seconds);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("dirX", c.dirX);
+        ar.value("dirY", c.dirY);
+        ar.value("length", c.length);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(VolcanoAction::Freeze), "the save file has a bad volcano command");
     } else if constexpr (std::is_same_v<Type, StartVisitCommand>) {
         auto* visit = &c;
         ar.text("faction", visit->faction);
@@ -6660,6 +6677,72 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("nextBlast", d.frost.nextBlast);
     });
+    ar.section("volcano", 1, [&] {  // how the volcano stands, cracks, bombs in the air and every metre of lava (docs/design/volcano.md)
+        ar.value("mountain", d.volcanoHere);
+        VolcanoState& v = d.volcano.state;
+        ar.value("phase", v.phase);
+        ar.value("left", v.left);
+        ar.value("erupts", v.erupts);
+        ar.value("power", v.power);
+        ar.value("lava", v.lava);
+        ar.value("bombs", v.bombs);
+        ar.value("ash", v.ash);
+        ar.value("smoke", v.smoke);
+        ar.value("fire", v.fire);
+        ar.value("seed", v.seed);
+        ar.value("count", v.count);
+        ar.require(static_cast<int>(v.phase) <= static_cast<int>(VolcanoPhase::Waning) && std::isfinite(v.power + v.lava + v.bombs + v.ash + v.smoke + v.fire),
+                   "the save file has a bad volcano");
+        ar.list("vents", d.volcano.vents, [&](LavaVent& c) {
+            ar.value("id", c.id);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("dirX", c.dirX);
+            ar.value("dirY", c.dirY);
+            ar.value("length", c.length);
+            ar.value("rate", c.rate);
+            ar.value("left", c.left);
+            ar.value("age", c.age);
+            ar.require(std::isfinite(c.x + c.y + c.dirX + c.dirY + c.length + c.rate) && c.length <= 1000.0f, "the save file has a bad crack in the ground");
+        });
+        ar.list("thrown", d.volcano.bombs, [&](LavaBomb& b) {
+            ar.value("id", b.id);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("vx", b.vx);
+            ar.value("vy", b.vy);
+            ar.value("vz", b.vz);
+            ar.value("size", b.size);
+            ar.require(std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz + b.size), "the save file has a bad lava bomb");
+        });
+        ar.value("next", d.volcano.next);
+        const auto field = [&](VolcanoSystem::SavedField& f) {
+            ar.value("updates", f.updates);
+            ar.value("gone", f.gone);
+            ar.list("blocks", f.chunks, [&](VolcanoSystem::SavedChunk& c) {
+                ar.value("key", c.key);
+                ar.value("awake", c.awake);
+                ar.value("still", c.still);
+                ar.value("version", c.version);
+            });
+            ar.list("cells", f.cells, [&](VolcanoSystem::SavedCell& c) {
+                ar.value("cell", c.cell);
+                ar.value("melt", c.lava.melt);
+                ar.value("heat", c.lava.heat);
+                ar.value("crust", c.lava.crust);
+                ar.value("rock", c.lava.rock);
+                ar.value("laid", c.lava.laid);
+                ar.value("vx", c.lava.vx);
+                ar.value("vy", c.lava.vy);
+                ar.value("over", c.lava.over);
+                ar.require(std::isfinite(c.lava.melt + c.lava.heat + c.lava.crust + c.lava.rock + c.lava.laid + c.lava.vx + c.lava.vy) && c.lava.melt >= 0.0f,
+                           "the save file has bad lava");
+            });
+        };
+        field(d.volcano.lava);
+        field(d.volcano.far);  // on the tile next door, where nobody has been
+    });
     ar.section("cyclones", 1, [&] {  // twisters and cyclones on their way or over the map (docs/design/cyclone.md)
         ar.list("storms", d.cyclones.storms, [&](CycloneStorm& c) {
             ar.value("id", c.id);
@@ -7954,6 +8037,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
     SimSettings settings = data.settings;
     settings.wildAnimals = data.wildAnimals;  // saved in the animals section, not the sim section
     settings.insectLair = data.insectLair;
+    settings.volcano = data.volcanoHere;
     settings.lairAt = data.lairAt;
     settings.town = data.skyTown;
     settings.world = data.world;              // and the world in its own
@@ -10067,6 +10151,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.rifts = sim.rifts_->save();
     d.frost = sim.frost_->save();
     d.cyclones = sim.cyclones_->save();
+    d.volcano = sim.volcano_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10152,6 +10237,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.commander = sim.commander_->state();
     d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
+    d.volcanoHere = sim.settings_.volcano;
     d.lairAt = sim.settings_.lairAt;
     d.skyTown = sim.map_.skyRocks().townIsland() != nullptr ? sim.settings_.town : std::string();
     d.lair = sim.lair_->state();
@@ -10526,6 +10612,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.fire_->layerFrom(d.fire);  // the same for one that goes round a fire
+    if (!sim.volcano_->restore(d.volcano)) {  // or round lava
+        error = "the save file has lava off the map";
+        return false;
+    }
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
     }

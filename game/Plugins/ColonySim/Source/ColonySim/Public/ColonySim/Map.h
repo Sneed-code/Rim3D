@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/MapPlan.h"
+#include "ColonySim/VolcanoShape.h"
 
 #include <array>
 #include <algorithm>
@@ -133,6 +134,8 @@ struct MapSettings {
     const OuterLand* land = nullptr;
     int landX = 0;
     int landY = 0;
+    // A volcano stands on it (docs/design/volcano.md), over whatever the generator has made there. A joined tile's comes with `land`.
+    VolcanoShape volcano{};
     std::shared_ptr<const MapPlan> plan{};  // the hand-planned map, for the one start location; null on every other map
 };
 
@@ -244,15 +247,18 @@ private:
 // Where it burns on the ground, for finding a way round (fire.md "Going round a fire"). Kept by Fire, cell by cell.
 struct FireLayer {
     static constexpr uint8_t kAlight = 0x80;
+    static constexpr uint8_t kMolten = 0x40;  // lava, or rock still glowing (docs/design/volcano.md): nobody walks there if there is any other way
+    static constexpr float kMoltenCost = 4000.0f;
     // RimWorld's path cost of a cell with a fire and of one beside a fire (each), 1000 and 150 ticks, over the 13 of a step.
     static constexpr float kAlightCost = 1000.0f / 13.0f;
     static constexpr float kBesideCost = 150.0f / 13.0f;
     std::vector<uint8_t> cells;  // by cell index: kAlight, plus how many of its neighbours are alight
     size_t alight = 0;
+    size_t molten = 0;
     uint64_t changes = 0;
     float cost(size_t index) const {
         const uint8_t c = cells[index];
-        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
+        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + ((c & kMolten) != 0 ? kMoltenCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
     }
 };
 
@@ -437,7 +443,7 @@ public:
     size_t trunkCount() const { return trunkCount_; }
     // The fires' layer, null while nothing is alight; and a number that goes up with every fire that starts or goes out.
     void setFireLayer(const FireLayer* layer) { fireLayer_ = layer; }
-    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight > 0 ? fireLayer_ : nullptr; }
+    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight + fireLayer_->molten > 0 ? fireLayer_ : nullptr; }
     uint64_t fireChanges() const { return fireLayer_ != nullptr ? fireLayer_->changes : 0; }
     // Steps out of a ground cell too tight between trunks for a walker (Movement.h refreshTrunkSteps): bit d for the step
     // to the neighbour (kStepDx[d], kStepDy[d]). Null while there are none. The pathfinder makes them dear.
@@ -476,6 +482,9 @@ public:
     // that changes what can be walked or seen through. Does not touch the ground height. Ground
     // level only: upper floors are laid with setUpperFloor.
     void setTerrain(CellPos c, Terrain terrain);
+    // The ground's height at a cell's corner is another from now on, for good (lava that has gone hard: volcano.md). Saved, as
+    // whole centimetres, with the ground building has levelled.
+    void raiseGround(CellPos c, float metres);
     // Sets a ground cell's height in metres (tests that need a hill; the map generator makes the real ones). Cover is told.
     void setGroundHeight(CellPos c, float metres);
     // Height in metres at any point of a level: THE ground, the one everything stands on and the terrain mesh is drawn
@@ -899,6 +908,7 @@ private:
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;
     void carveRivers();
+    void raiseVolcano(const VolcanoShape& shape);  // JoinedGround.cpp
     void cutFromLand(const OuterLand& land, int landX, int landY);  // JoinedGround.cpp
     void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();

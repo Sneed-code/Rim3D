@@ -157,6 +157,7 @@ class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
 class CycloneSystem;
+class VolcanoSystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -272,6 +273,8 @@ struct SimSettings {
     // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
     // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
     bool insectLair = false;
+    // A volcano stands in the middle of the map (docs/design/volcano.md): the volcano's own tile, and test scenes.
+    bool volcano = false;
     CellPos lairAt{-1, -1, 0};
     // A joined tile's map (docs/design/joined-world.md): the colony's land it is cut out of, and where its corner lies on
     // that, in metres from the colony's corner. Set by the colony's sim, not saved (the tile says it).
@@ -869,6 +872,8 @@ public:
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
     const CycloneSystem& cyclones() const { return *cyclones_; }
+    VolcanoSystem& volcano() { return *volcano_; }
+    const VolcanoSystem& volcano() const { return *volcano_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1377,6 +1382,11 @@ private:
     void stepCyclones();
     void applyCycloneCommand(const CycloneCommand& command, uint64_t id);
     void writeCyclones(Snapshot& out) const;
+    void setUpVolcano(uint64_t seed);  // SimVolcano.cpp
+    void placeVolcano();
+    void stepVolcano();
+    void applyVolcanoCommand(const VolcanoCommand& command, uint64_t id);
+    void writeVolcano(Snapshot& out) const;
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
     bool fireDevEvent(const DevEventCommand& command, std::string& error);
@@ -1573,6 +1583,7 @@ private:
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
+    std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
