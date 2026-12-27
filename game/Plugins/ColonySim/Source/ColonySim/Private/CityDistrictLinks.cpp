@@ -29,6 +29,9 @@ constexpr double kLinkTrain = 6.0;        // and of train and wires over it
 constexpr double kLinkTooTight = 1.0e6;  // a metre of bend under the least: rather through anything
 constexpr double kLinkNoWay = 1.0e9;
 constexpr double kLinkNarrow = 7.5;       // a pier would close a street under this width
+constexpr double kLinkStationEnd = 80.0;  // from a station's middle to where its lines begin to climb
+constexpr double kLinkStationZ = 0.2;     // its rails over the street
+constexpr double kLinkLow = 1000.0;       // a metre too low over a raised road
 constexpr double kLinkBend = 70.0;        // the radius below which a bend costs
 constexpr const char* kLinkTall[] = {"_grown_", "Mangrove", "_Lamp", "StreetLamp", "_Mast", "Flag"};  // kinds of pieces that reach a viaduct
 
@@ -362,6 +365,71 @@ std::vector<double> linkHeights(const Input& in, const std::vector<Vec2>& p, con
     return z;
 }
 
+// How many metres of a line are too low over a raised road when it may only climb from `from` at its beginning and must be down at
+// the edge again.
+double linkTooLow(const Input& in, const std::vector<Vec2>& p, const LinkAsk& ask, double from) {
+    std::vector<double> at{0.0};
+    for (std::size_t i = 1; i < p.size(); ++i) {
+        at.push_back(at.back() + linkFar(p[i - 1], p[i]));
+    }
+    double low = 0.0;
+    for (std::size_t i = 1; i < p.size(); ++i) {
+        const double most = std::min(kLinkStationZ + ask.railSlope * (from + at[i]), ask.railHigh + ask.railSlope * (at.back() - at[i]));
+        for (const DeckSpan& d : in.decks) {
+            if (d.z + ask.railOver > most + 0.5 && Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + ask.railWidth * 0.5, d.width * 0.5 + ask.railWidth * 0.5).contains(p[i].x, p[i].y)) {
+                low += at[i] - at[i - 1];
+                break;
+            }
+        }
+    }
+    return low;
+}
+
+// From a station's rails in the street to a side of the map: first along that street, then off over the houses where that costs least.
+bool linkFromStation(const Input& in, const LinkCost& cost, const LinkAsk& ask, const LinkAsk::Line& want, Vec2 focus, const LinkSide& to, double halfWidth, Links::Line& line) {
+    double least = kLinkNoWay;
+    LinkBow best;
+    std::size_t along = 0;
+    for (const bool back : {false, true}) {
+        const double sign = back ? -1.0 : 1.0;
+        const Vec2 dir{std::cos(want.yaw / kLinkDeg) * sign, std::sin(want.yaw / kLinkDeg) * sign};
+        const auto at = [&](std::size_t i) {
+            const double s = kLinkStationEnd + static_cast<double>(i) * kLinkStep;
+            return Vec2{want.middle.x + dir.x * s, want.middle.y + dir.y * s};
+        };
+        for (std::size_t i = 0;; i += 10) {
+            const Vec2 a = at(i);
+            if (std::max(std::fabs(a.x - focus.x), std::fabs(a.y - focus.y)) > ask.size * 0.5 - 40.0) {
+                break;
+            }
+            LinkBow one = linkBestBow(cost, {a, dir}, to, halfWidth);
+            one.cost += static_cast<double>(i) * kLinkStep * 0.5;
+            if (one.points.size() > 1 && one.cost < least) {
+                one.cost += linkTooLow(in, one.points, ask, static_cast<double>(i) * kLinkStep) * kLinkLow;
+            }
+            if (one.points.size() > 1 && one.cost < least) {
+                least = one.cost;
+                best = std::move(one);
+                along = i;
+                line.back = back;
+            }
+        }
+    }
+    if (best.points.size() < 2) {
+        return false;
+    }
+    const double sign = line.back ? -1.0 : 1.0;
+    line.station = true;
+    line.out = kLinkStationEnd;
+    for (std::size_t i = 0; i < along; ++i) {
+        const double s = (kLinkStationEnd + static_cast<double>(i) * kLinkStep) * sign;
+        line.points.push_back({want.middle.x + std::cos(want.yaw / kLinkDeg) * s, want.middle.y + std::sin(want.yaw / kLinkDeg) * s});
+    }
+    const std::vector<Vec2> bow = linkEven(best.points);
+    line.points.insert(line.points.end(), bow.begin(), bow.end());
+    return true;
+}
+
 }  // namespace
 
 Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const PieceBook& book) {
@@ -379,19 +447,23 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
         }
     }
     for (const LinkAsk::Line& want : ask.rails) {
-        if (want.from < 0 || want.to < 0 || want.from == want.to) {
+        if ((want.from < 0 && !want.station) || want.to < 0 || want.from == want.to) {
             continue;  // no line ends in the open city: that takes a station (Venue "Station")
         }
         const double half = ask.railWidth * 0.5 + 2.0;
-        LinkSide from = linkSide(ask, rules.focus, want.from, want.fromCross);
+        const LinkSide from = linkSide(ask, rules.focus, std::max(want.from, 0), want.fromCross);
         const LinkSide to = linkSide(ask, rules.focus, want.to, want.toCross);
         Links::Line line;
         line.from = want.from;
         line.to = want.to;
-        const auto shared = std::find_if(out.lines.begin(), out.lines.end(), [&](const Links::Line& l) { return l.from == want.from; });
+        const auto shared = std::find_if(out.lines.begin(), out.lines.end(), [&](const Links::Line& l) { return l.from == want.from && !want.station; });
         LinkBow best;
         std::size_t cut = 0;
-        if (shared == out.lines.end()) {
+        if (want.station) {
+            if (!linkFromStation(in, cost, ask, want, rules.focus, to, half, line)) {
+                continue;
+            }
+        } else if (shared == out.lines.end()) {
             best = linkBestBow(cost, from, to, half);
         } else {  // the same way in, and off it at a switch
             for (const std::size_t at : {20u, 40u, 60u}) {
@@ -408,11 +480,26 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
                 }
             }
         }
-        if (best.points.size() < 2) {
-            continue;
+        if (!want.station) {
+            if (best.points.size() < 2) {
+                continue;
+            }
+            line.points = linkEven(best.points);
         }
-        line.points = linkEven(best.points);
         line.z = linkHeights(in, line.points, ask, cut > 0 ? shared->z[cut] : 0.0);
+        if (want.station) {
+            for (std::size_t i = 0; i < line.z.size(); ++i) {  // up from the street
+                line.z[i] = std::min({line.z[i], kLinkStationZ + ask.railSlope * kLinkStep * static_cast<double>(i),
+                                      ask.railHigh + ask.railSlope * kLinkStep * static_cast<double>(line.z.size() - 1 - i)});
+            }
+            for (const Links::Line& l : out.lines) {  // as long as it is another's way, that one lays it
+                std::size_t same = 0;
+                while (l.station && l.back == line.back && same < std::min(l.points.size(), line.points.size()) && linkFar(l.points[same], line.points[same]) < 0.05) {
+                    ++same;
+                }
+                line.ownFrom = std::max(line.ownFrom, static_cast<int>(same));
+            }
+        }
         if (cut > 0) {
             shared->z[cut] = line.z.front();  // the way in comes up to it
             linkEase(shared->z, ask);
@@ -431,11 +518,15 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
             out.beams.push_back({side.at.x - side.in.x * kLinkOutside * 0.5, side.at.y - side.in.y * kLinkOutside * 0.5, std::atan2(side.in.y, side.in.x) * kLinkDeg,
                                  kLinkOutside, ask.railWidth, z, kLinkRailId, false});
         };
-        if (cut == 0) {
+        if (cut == 0 && !want.station) {
             goesOn(from, line.z.front());
         }
         goesOn(to, line.z.back());
         line.piers = linkPiers(in, line.points, first);
+        std::erase_if(line.piers, [&](int i) { return line.z[static_cast<std::size_t>(i)] < kLinkRampM; });  // there it is a ramp
+        for (std::size_t i = first; i < line.points.size() && line.z[i] < kLinkRampM; ++i) {
+            out.ramp.push_back(line.points[i]);
+        }
         for (const int i : line.piers) {
             out.piers.push_back(line.points[static_cast<std::size_t>(i)]);
         }
@@ -493,6 +584,7 @@ void addLinks(Input& in, Rules& rules, const Links& links) {
     in.streets.insert(in.streets.end(), links.roads.begin(), links.roads.end());
     in.tracks.insert(in.tracks.end(), links.beams.begin(), links.beams.end());
     in.piers.insert(in.piers.end(), links.piers.begin(), links.piers.end());
+    in.piers.insert(in.piers.end(), links.ramp.begin(), links.ramp.end());
     in.sizes.insert(links.sizes.begin(), links.sizes.end());
 }
 
@@ -539,6 +631,11 @@ void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer
             double walked = 0.0;
             for (const DeckSpan& d : in.tracks) {
                 if (d.route != kLinkRailId) {
+                    continue;
+                }
+                if (d.z < kLinkRampM + 1.0) {
+                    walked += d.length;
+                    next = std::max(next, walked);
                     continue;
                 }
                 Emit e(out, Frame(d.x, d.y, d.yaw));

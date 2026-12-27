@@ -436,7 +436,8 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
     for (const size_t i : {size_t{0}, n - 1}) {
         const float inX = std::min(route.x[i], static_cast<float>(map.width()) - route.x[i]);
         const float inY = std::min(route.y[i], static_cast<float>(map.height()) - route.y[i]);
-        if (edge && std::min(inX, inY) < 2.0f) {
+        const bool goesOn = (i == 0 ? route.from : route.to) >= 0;  // a line that ends here is cut off before it gets there
+        if (edge && goesOn && std::min(inX, inY) < 2.0f) {
             // Right on the line both tiles share, so that both find the same height there.
             const auto onto = [](float v, float side) { return v < 2.0f ? 0.0f : v > side - 2.0f ? side : v; };
             const float shared = edge(onto(route.x[i], static_cast<float>(map.width())), onto(route.y[i], static_cast<float>(map.height())));
@@ -1468,9 +1469,9 @@ bool railLineAcross(const Map& map, const RailRules& rules, int fromSide, float 
         railMeet(line, goal);
         line.insert(line.begin(), in.at);
         line.push_back(far.at);
-        railFinish(map, rules, search.radius(), std::move(line), std::nanf(""), edgeZ, out);
         out.from = fromSide;
         out.to = toSide;
+        railFinish(map, rules, search.radius(), std::move(line), std::nanf(""), edgeZ, out);
         cost = spent;
         return true;
     }
@@ -1506,9 +1507,9 @@ bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float from
             railMeet(line, RailPoint{onto->x[met], onto->y[met]});
         }
         line.insert(line.begin(), in.at);
-        railFinish(map, rules, search.radius(), std::move(line), onto != nullptr ? onto->z[met] : std::nanf(""), edgeZ, out);
         out.from = fromSide;
         out.to = -1;
+        railFinish(map, rules, search.radius(), std::move(line), onto != nullptr ? onto->z[met] : std::nanf(""), edgeZ, out);
         return true;
     }
     return false;

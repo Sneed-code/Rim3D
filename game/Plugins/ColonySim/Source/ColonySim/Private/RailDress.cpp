@@ -180,6 +180,8 @@ district::Output railStands(const Map& map, const RailLayout& layout, const Rail
     return out;
 }
 
+constexpr float kRailGirderM = 2.8f;  // the girders of a span under the top of its rails
+
 // Where a viaduct's first panel begins, so that its piers stand where the city left room for them: at or before `from`, by whole
 // spans of two panels. `spans` is how many panels of the beat from pier to pier are over there already.
 static float railDressViaductStart(const RailRoute& r, const RailLayout& layout, float from, float panel, int& spans) {
@@ -204,8 +206,8 @@ static float railDressViaductStart(const RailRoute& r, const RailLayout& layout,
 // `floors` null: nobody asks where a road crosses.
 static district::Output railDressTrack(const Map& map, const DefDatabase& defs, const Floors* floors, const RailLayout& layout, uint64_t seed, float beyondM) {
     district::Output out;
-    if (!layout.any() || (layout.city && !layout.onward)) {
-        return out;  // the city's streets carry their own rails
+    if (!layout.any()) {
+        return out;
     }
     if (layout.onward) {
         beyondM = 0.0f;  // the next tile lays its own
@@ -219,17 +221,17 @@ static district::Output railDressTrack(const Map& map, const DefDatabase& defs, 
         const float from = static_cast<float>(r.ownFrom) * kRailStepM - (r.from >= 0 && r.ownFrom == 0 ? beyondM : 0.0f);
         const float to = static_cast<float>(r.ownTo - 1) * kRailStepM + (r.to >= 0 ? beyondM : 0.0f);
         int bridged = 0;
-        const float begin = layout.viaduct ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
+        const float begin = layout.viaduct || layout.city ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
         for (float s = begin + kPanel * 0.5f; s < to; s += kPanel) {
             const RailFrame f = railFrameAt(r, s, 0.0f);
             const RailPose pose = r.at(s);
             const float pitch = -std::atan(pose.slope) * kRailDressDeg;  // as in the city: turned from up towards ahead
             const CellPos c{static_cast<int>(std::floor(f.x)), static_cast<int>(std::floor(f.y)), 0};
             const bool inside = map.inBounds(c);
-            if (inside && layout.city) {
-                continue;
-            }
             const size_t i = static_cast<size_t>(std::clamp(s / kRailStepM, 0.0f, static_cast<float>(r.deck.size() - 1)));
+            if (layout.city && (r.to < 0 || !railCarried(r.deck[i]))) {
+                continue;  // the city's streets carry their own rails
+            }
             if (r.deck[i] == kRailTunnel) {
                 bridged = 0;
                 if (i > 2 && i + 3 < r.deck.size() && r.deck[i - 3] == kRailTunnel && r.deck[i + 3] == kRailTunnel) {
@@ -241,10 +243,13 @@ static district::Output railDressTrack(const Map& map, const DefDatabase& defs, 
                 if (bridged % 2 == 0) {
                     const RailFrame b = railFrameAt(r, s + kPanel * 0.5f, 0.0f);
                     d.put("VN_RW_Bridge", b, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, pitch);
+                    if (const float up = b.z - map.heightAt(b.x, b.y); layout.city && up > kRailGirderM && up < static_cast<float>(district::kLinkRampM)) {
+                        d.put("VN_RW_Bridge", b, 0.0f, 0.0f, kRailGirderM - up, 0.0f, 1.0f, 1.0f, pitch);  // a ramp has walls down to the street
+                    }
                     if (bridged % 4 == 0) {
                         const CellPos under{std::clamp(static_cast<int>(b.x), 0, map.width() - 1), std::clamp(static_cast<int>(b.y), 0, map.height() - 1), 0};
                         const auto here = [&](const std::array<float, 2>& p) { return std::hypot(p[0] - (b.x - 4.0f * b.dirX), p[1] - (b.y - 4.0f * b.dirY)) < 3.0f; };
-                        if (layout.viaduct && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
+                        if ((layout.viaduct || layout.city) && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
                             ++bridged;  // a street or a raised road goes through there
                             continue;
                         }

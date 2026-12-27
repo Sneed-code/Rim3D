@@ -101,6 +101,9 @@ static void gradePlan(std::vector<GradePoint>& points, const std::vector<GradeLi
     for (size_t i = 0; i < n; ++i) {
         points[i].z = points[i].pinned ? points[i].land : within(i, down[i] + lift * (up[i] - down[i]));
     }
+    if (lift <= 0.0f) {
+        return;  // never over its land
+    }
     // One peak should not lift the line for miles: each point goes back towards its own land as far as its neighbours let it.
     std::vector<std::vector<std::pair<size_t, float>>> beside(n);
     for (const GradeLink& l : links) {
@@ -190,8 +193,11 @@ void Sim::planGates() {
         GradePoint g;
         g.land = p.ground - p.rockTop * p.rock + (rails ? kRailOverBedM : 0.0f);
         if (p.hasWater() && p.waterLevel > p.ground) {
-            g.least = p.waterLevel + (rails ? rail.bridgeLiftM : highway.bridgeLiftM);
-            g.land = std::max(g.land, g.least);
+            const float over = p.waterLevel + (rails ? rail.bridgeLiftM : highway.bridgeLiftM);
+            g.land = std::max(g.land, over);
+            if (p.waterLevel <= outerLand_->seaLevel() + 0.01f) {
+                g.least = over;  // the sea stays where it is; a river comes down with its valley
+            }
         }
         return g;
     };
@@ -337,7 +343,7 @@ void Sim::planGates() {
             }
         }
     }
-    planGrades(points, links, 1.0f, 0.05f);  // through the hills rather than over them
+    planGrades(points, links, 1.0f, 0.0f);  // through the hills rather than over them
     for (RouteGate& g : gates) {
         g.z = points[g.point].z;
     }
@@ -355,7 +361,9 @@ void Sim::planGates() {
             v.y1 = static_cast<float>(b.y);
             v.z1 = points[b.point].z - over;
             v.floor = way.town ? 180.0f : v.floor;  // room for the town
-            v.reach = way.town ? 700.0f : v.reach;
+            // Through high mountains a wide valley, not a gorge.
+            const float deep = 0.5f * (points[a.point].land - points[a.point].z + points[b.point].land - points[b.point].z);
+            v.reach = std::clamp(1.6f * deep, way.town ? 700.0f : v.reach, 2000.0f);
             valleys.push_back(v);
         }
     }

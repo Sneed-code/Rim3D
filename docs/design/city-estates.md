@@ -35,7 +35,7 @@ A new district: a plan with `scene.py`, a character in the list, a line in CityR
   whichever rule put it there; houses past the map's edge keep clear for 40 m more. A tower goes too if the line leaves the map right at its foot, so keep crossings off towers.
 - Towers one can walk up to keep their foot on their own plot and are slimmer for it (`spireScale`); those seen only from afar stay broad.
 - Plots under it become open ground, trees and lamps that would reach it go, and `underRail` puts stalls, cafés, planters, benches and scooters under it.
-- Its piers are solid; nothing else of it is on the ground. `railTrack` lays bridge pieces on those same piers. The station in Harbourside keeps its own line.
+- Its piers are solid; nothing else of it is on the ground. `railTrack` lays bridge pieces on those same piers. From the station in Harbourside the lines climb on a ramp in their boulevard (`linkFromStation`, `kLinkRampM`: lower than that nobody goes under).
 - Unreal adds the very links the sim made (`CityGround::links`) before it builds the scene.
 - Numbers: `railHighM`, `railOverM`, `railSlope`, `highwayM`, `roadM` in CityRules.
 

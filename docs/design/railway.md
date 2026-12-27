@@ -28,6 +28,31 @@ Everything is a pure function of the tile's seed, so nothing of it is saved but 
 map and whether the line was whole (section "trains"): a train at a platform is in the way from the first step after loading. Numbers: `data/defs/Rules/RailRules.json`.
 Roads of a tile with a stop also go to the station and the quay (`MapRoadWays::places`).
 
+## Slopes
+
+One rule for every railway and highway, no place is set by hand (2026-12-27; before it a line climbed up to 40 % between two tiles).
+
+1. **One plan for the whole net** (joined world only). `Sim::planGates` (`RouteGates.cpp`) looks at the land every 50 m along every line on the world map and
+   works out a height for each point together with all the others (`planGrades`), so that no leg is too steep. Where a line goes over a tile's side its height
+   is kept as a `RouteGate` in the root's `OuterLand`: both tiles ask for the same one, so they always meet. Held: Thalassa's districts (their viaduct is
+   `railHighM` over the streets), the colony's own map, the sea.
+2. **Lines follow valleys and passes.** The plan never lies over its land, only in it, and the land itself comes down to it (`RouteValley`,
+   `OuterLand::valleyOn`): a floor 120 m wide, 360 m in a town, then slopes up to the old hills 600 m or more away, wider the deeper it is. Rivers come down with
+   it. Tile maps are cut out of that land, so the horizon, the next tile and the line all show the same valley.
+3. **On a tile's map** (`railHeights`, `highway`): as gentle as it may be (`grade`), up to `steepGrade` where that would take a great bank or cutting. What is left
+   over is a bank or a cutting; more than `viaductM` over the land it stands on piers, more than `tunnelM` under it goes through a tunnel (railway only).
+4. **Out of Thalassa's station** the lines climb on a ramp in their boulevard and leave on the viaduct (`linkFromStation`, `CityDistrictLinks.cpp`): of all places to
+   turn off, the one that takes the fewest houses and is high enough over the ring road.
+
+| | railway | highway |
+|---|---|---|
+| usual | 2 % | 5 % |
+| most | 4 % | 6 % |
+
+`RailRoute::deck` says how a point is carried (`RailWay`): ground, bridge, tunnel, high. A train that is not on the ground hits nobody and can't be boarded or
+ambushed there. Tunnel mouths are the piece `VN_RW_Portal`. Measured over all 147 lines of the home world: none over 4 % and 6 %; five tunnels.
+Worlds that are not joined have no plan: there a tile's line follows its own map, by rule 3.
+
 ## Trains
 
 `Trains.h`. The timetable is worked out from the world and the clock alone, so a train is where it should be whether anybody
@@ -44,7 +69,7 @@ on their way when it leaves jumps on), and get off with them. Free, no tickets.
 - A passenger is a `Rider` whose `craft` is the train (`kTrainCraft`, line and number), seat 1 up, 12 to a carriage. The timetable is the same on every
   tile, so the same seat is in the same place on both sides of a line.
 - The next tile is made while the train is within 700 m of its line. Each passenger goes over as their own seat passes it (`crossTrains`).
-- The line is level for 14 m on both sides of a tile's edge (`kRailLevelM`), so no carriage tips over it. In high hills it climbs up to 28 %.
+- The line is level for 14 m on both sides of a tile's edge (`kRailLevelM`), so no carriage tips over it. It is nowhere steeper than "Slopes" below allows.
 - If the line breaks over there, they get out where they are. Nobody shoots or gets hurt by riding.
 - On screen the camera stands outside, over the carriages: there is no inside to a carriage yet.
 

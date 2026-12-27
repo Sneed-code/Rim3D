@@ -440,6 +440,8 @@ inline constexpr const char* kLinkRailId = "world.rail";    // the route of the 
 inline constexpr double kSeamWide = 14.0;  // the boulevard where two districts meet, half of it in each
 inline constexpr int kLinkPierEvery = 8;  // points of a line (2 m each) from one pier of the viaduct to the next
 
+inline constexpr double kLinkRampM = 4.9; // rails lower than this over the street: nobody goes under them
+
 struct LinkAsk {
     struct Road {
         int dir = 0;           // the side, 0..7 as World::kNeighbourDx/Dy
@@ -451,6 +453,9 @@ struct LinkAsk {
         int to = -1;
         double fromCross = 0.5;
         double toCross = 0.5;
+        bool station = false;  // `from` is no side: it comes from the city's own station, whose rails lie in the street
+        Vec2 middle;           // of that station, and which way its rails go (degrees)
+        double yaw = 0.0;
     };
     struct Next {              // a district on the tile beside this one; both are whole tiles, `size` a side
         int tile = -1;
@@ -476,11 +481,15 @@ struct Links {
         std::vector<Vec2> points;  // every 2 m
         std::vector<double> z;     // the top of the rails, over the district's ground
         std::vector<int> piers;    // the points its own piers stand under, kLinkPierEvery apart or a multiple of it
+        bool station = false;      // begins on the station's rails, `out` metres from its middle, ahead or (`back`) behind
+        bool back = false;
+        double out = 0.0;
     };
     std::vector<Street> roads;
     std::vector<Line> lines;
     std::vector<DeckSpan> beams;   // the viaduct, for the houses
     std::vector<Vec2> piers;       // and its piers, for the traffic
+    std::vector<Vec2> ramp;        // where it is too low to go under
     PieceBook sizes;               // Input::sizes
     std::vector<LinkAsk::Next> next;
     double size = 0.0;             // of the tiles, when there are any beside it or this one is walked from side to side
