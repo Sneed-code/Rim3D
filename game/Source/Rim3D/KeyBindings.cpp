@@ -76,6 +76,7 @@ namespace
 			{ERim3DAction::ActionSlot14, TEXT("ActionSlot14"), TEXT("Action bar slot 14"), KeyBindBarGroup, EKeys::RightBracket},
 			{ERim3DAction::ActionSlot15, TEXT("ActionSlot15"), TEXT("Action bar slot 15"), KeyBindBarGroup, EKeys::Slash},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
+			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},

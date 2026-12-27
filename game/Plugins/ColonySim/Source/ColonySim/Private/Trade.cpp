@@ -1696,6 +1696,9 @@ std::string TradeSystem::orbitalBlocker(Entity negotiator) const {
 
 CellPos TradeSystem::dropSpot(const Visit& visit) const {
     if (visit.kind == VisitKind::Orbital) {
+        if (CellPos zone; landing_ != nullptr && landing_->goodsSpot(zone)) {
+            return zone;  // the player said where things come down (air-traffic.md)
+        }
         const std::vector<Entity> beacons = tradeBeacons();
         if (!beacons.empty()) {
             return things_.registry().get<Footprint>(beacons.front()).origin;

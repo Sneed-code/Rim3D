@@ -4956,7 +4956,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Fishing ground"), EOrderTool::FishingGround, TEXT("Drag over water: colonists with Fishing work fish it from the bank, from jetties and with your boats"));
 		AddTool(TEXT("Animal zone"), EOrderTool::AnimalZone, TEXT("Drag an animal zone; pick it for animals in the Animals tab. Ring it with fence and a gate to make a pen"));
 		AddTool(TEXT("Remove zone"), EOrderTool::RemoveZone, TEXT("Drag over zone cells to take them out of their zones"));
-		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where shuttles may set down"));
+		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where craft may set down and goods from orbit come down"));
 		AddTool(TEXT("Remove landing zone"), EOrderTool::RemoveLandingZone, TEXT("Drag over landing zone cells to take them out"));
 		AddTool(TEXT("Add roof area"), EOrderTool::RoofArea, TEXT("Drag a roof area: builders put a roof up where walls or columns hold it (closed rooms get one by themselves)"));
 		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
@@ -5519,7 +5519,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			else if (Tool == EOrderTool::LandingZone)
 			{
 				ColonyHud::Title(TEXT("Landing zone"));
-				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Drag rectangles on open ground. Shuttles set down inside it when a whole 6 x 12 shuttle fits."));
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Drag rectangles on open, level ground. Your own craft (when the pads are taken), visitors' shuttles and goods from orbit come down in it. A gunship needs 14 x 12 m, a shuttle 12 x 6."));
 			}
 			else if (Tool != EOrderTool::None)
 			{

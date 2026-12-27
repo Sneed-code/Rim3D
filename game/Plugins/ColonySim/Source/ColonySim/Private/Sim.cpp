@@ -87,6 +87,7 @@
 #include "ColonySim/Landing.h"
 #include "ColonySim/StarPorts.h"
 #include "ColonySim/Starship.h"
+#include "ColonySim/AirTraffic.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/JobTitles.h"
@@ -1246,6 +1247,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    airTraffic_ = std::make_unique<AirTraffic>(*things_, map_, *plants_, *defs_, *aircraft_, *landing_, *starPorts_);
+    aircraft_->setTraffic(airTraffic_.get());
+    landing_->setTaken([this](const CellRect& rect) { return !airTraffic_->freeForShuttle(rect); });
     starPorts_->setRoomAt([this](CellPos c) { return rooms_->roomAtLast(c); });  // a garage's bay is its room; the panel asks too, so nothing is updated here
     jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
@@ -1482,6 +1486,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     guardPawns();
     starship_->setEventLog(&events_);
     starPorts_->setTaken([this](float x, float y) { return starship_->holdsDock(x, y); });
+    airTraffic_->setTaken([this](float x, float y) { return starship_->holdsDock(x, y); });
     aircraft_->setRoomToLand([this](float x, float y, float yaw, float length, float width) { return roomToLand(x, y, yaw, length, width); });
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
     caravans_->setEventLog(&events_);
@@ -1490,6 +1495,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     pods_ = std::make_unique<TransportPodSystem>(*things_, map_, pathfinder_, *health_, jobs_->fuel(), *defs_, time_, world_.get());
     pods_->setEventLog(&events_);
     pods_->setJobs(jobs_.get());
+    pods_->setLandingSpot([this](CellPos& c) { return landing_->goodsSpot(c); });
     jobs_->setPods(pods_.get());
     // A caravan's pawns sleep on the ground while it rests for the night.
     needs_->setRestingElsewhere([this](Entity pawn) { return caravans_->resting(pawn); });
@@ -3517,6 +3523,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* call = std::get_if<MountCallCommand>(&command)) {
+        std::string why;
+        if (!callMount(*call, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* point = std::get_if<TravelToPointCommand>(&command)) {
         std::string why;
         if (!travelToPoint(point->point, why)) {
@@ -5260,6 +5273,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
+    { SimLap lap(profile_, "mountCalls"); mountCalls_->step(events_, mountsGone_); }  // the player's own on its way (mount-calls.md)
     { SimLap lap(profile_, "aircraft"); stepWaters(calendar); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); vehicleFuelStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     if (calendar) {
@@ -5426,6 +5440,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    stepMountCalls();  // the player's own mounts, on whatever map (mount-calls.md)
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     personaHears();
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
@@ -7757,6 +7772,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;
+        view.waiting = aircraft_->waiting(a);
         view.workUse = a.workUse;
         view.forWork = workFlights_->suits(a);
         out.aircraft.push_back(view);
@@ -8764,6 +8780,7 @@ uint64_t Sim::stateHash() const {
     glide_->hashState(h);  // nothing unless the developer settings changed a number
     workFlights_->hashState(h);
     riding_->hashState(h);
+    mountCalls_->hashState(h);
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay
     coverTaker_->hash(h);  // nothing while nobody is in cover

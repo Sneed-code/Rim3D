@@ -1037,8 +1037,8 @@ void UAircraftSubsystem::DrawShown(USimSubsystem& Shown, float Delta)
 		EmitDust(M, View, *Source, Delta);
 		if (GAircraftDebug.GetValueOnGameThread() != 0 && DebugClock <= 0.0f)
 		{
-			UE_LOG(LogAircraftDraw, Display, TEXT("Aircraft %u: phase %s, %.1f m up, tilt %.2f, gear %.2f, spin %.2f, pitch %.1f roll %.1f, art %d"),
-				View.id, UTF8_TO_TCHAR(colony::aircraftPhaseName(static_cast<colony::AircraftPhase>(View.phase))), View.z - View.ground, View.tilt, View.gear,
+			UE_LOG(LogAircraftDraw, Display, TEXT("Aircraft %u: phase %s%s, %.1f m up, tilt %.2f, gear %.2f, spin %.2f, pitch %.1f roll %.1f, art %d"),
+				View.id, UTF8_TO_TCHAR(colony::aircraftPhaseName(static_cast<colony::AircraftPhase>(View.phase))), View.waiting ? TEXT(" (waits for a place)") : TEXT(""), View.z - View.ground, View.tilt, View.gear,
 				View.spin, View.pitch, View.roll, M.bArt ? 1 : 0);
 		}
 	}

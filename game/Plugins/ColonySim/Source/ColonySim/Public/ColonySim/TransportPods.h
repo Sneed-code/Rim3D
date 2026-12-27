@@ -7,6 +7,7 @@
 #include "ColonySim/Pathfinder.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -107,6 +108,8 @@ public:
     const PodGroup* find(int id) const;
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     void setJobs(JobSystem* jobs) { jobs_ = jobs; }
+    // Where pods that weren't aimed at a cell come down (the landing zone); false: the map's middle.
+    void setLandingSpot(std::function<bool(CellPos&)> spot) { spot_ = std::move(spot); }
 
     // ---- Commands. False, with a reason in plain words, when they can't be done. ----
     // Starts loading: `pods` (finished transport pods, not in another group) take the item stacks lying
@@ -191,6 +194,7 @@ private:
     const GameTime& time_;
     const World* world_;
     JobSystem* jobs_ = nullptr;
+    std::function<bool(CellPos&)> spot_;
     TransportPodRules rules_;
     std::vector<PodGroup> groups_;
     std::vector<PodFlight> flights_;

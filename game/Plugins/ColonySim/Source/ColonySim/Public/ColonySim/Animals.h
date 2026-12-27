@@ -449,6 +449,7 @@ public:
     void fearFire(const std::map<int, FireCell>& fires);
     // How the animal looks: its own size, build and colours (cosmetic, from the game's seed and its id; AnimalLook.h).
     AnimalLook look(Entity animal, bool female) const;
+    uint64_t lookSalt(Entity animal) const;  // what its looks are drawn from
     // Makes the animal an enemy of `target` (and of every colonist if `temper` is Manhunter) at once;
     // the incident tasks use it. False if it is no living animal that could.
     bool enrage(Entity animal, AnimalTemper temper, Entity target);

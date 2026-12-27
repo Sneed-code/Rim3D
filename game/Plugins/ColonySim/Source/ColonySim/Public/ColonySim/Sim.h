@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -138,6 +139,7 @@ struct Town;
 struct TownLost;
 class ArenaSystem;
 class LandingSystem;
+class AirTraffic;
 class StarPortSystem;
 class OilSystem;
 class BoatSystem;
@@ -838,6 +840,7 @@ public:
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
+    AirTraffic& airTraffic() { return *airTraffic_; }
     Facilities& facilities() { return *facilities_; }
     BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
     const BinderSystem& binders() const { return *binders_; }
@@ -930,6 +933,9 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    // The player's own horse, raptor and motorcycle, on the colony's sim (docs/design/mount-calls.md).
+    std::array<CallView, kCallKinds> mountCalls() const;
+    const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
@@ -1411,6 +1417,26 @@ private:
     void putAt(Entity pawn, CellPos cell);
     bool travelToPoint(uint32_t point, std::string& error);
     void hashFastTravel(StateHasher& h) const;
+    // SimMountCalls.cpp (docs/design/mount-calls.md), on the colony's sim.
+    struct OwnBody {
+        Sim* on = nullptr;
+        int tile = -1;
+        Entity animal = kNoEntity;
+        uint32_t craft = 0;
+        bool dead = false;
+        bool ridden = false;
+        bool offMap = false;  // with a caravan, in a pod
+        float hp = 1.0f;
+    };
+    OwnBody ownBody(int kind);
+    Traveller mountCaller();  // whom the player controls, and where
+    bool callMount(const MountCallCommand& command, std::string& error);
+    int riddenKind(const Traveller& t) const;  // the CallKind it sits on, -1 none
+    void claimMount(const Traveller& t);       // what it rides is the player's own from now on
+    void mountGone(int kind, const OwnBody& body);  // dead or lost: another comes after a while
+    void putMountAway(int kind, const OwnBody& body);    // off its map, kept
+    bool bringMount(int kind, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
+    void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -1569,6 +1595,8 @@ private:
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
+    std::unique_ptr<MountCallSystem> mountCalls_;  // after riding_ (mount-calls.md)
+    std::vector<uint8_t> mountsGone_;              // this step: kinds to be put away
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
@@ -1585,6 +1613,7 @@ private:
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<CustomsSystem> customs_;     // customs.md
     std::unique_ptr<CallerSystem> caller_;       // party-line.md
+    std::unique_ptr<AirTraffic> airTraffic_;     // who sets down where (air-traffic.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
     std::unique_ptr<FishingSystem> fishing_;

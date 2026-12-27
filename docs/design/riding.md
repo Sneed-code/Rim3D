@@ -8,6 +8,8 @@ RimWorld rides only in caravans, so everything here is ours except the horse's o
 player's reins, getting on and off, trips), `FighterRiding.cpp` (fighting from the saddle or the wheel), `SimRiding.cpp`
 (commands, raids, snapshot). Tests: `Tests/RidingTests.cpp`.
 
+Calling your own horse, raptor or motorcycle: [mount-calls.md](mount-calls.md).
+
 ## What can be ridden
 
 - **Animals** with a `riding` block on their def: horse, dromedary, elephant, utahraptor, T-rex. `seatHeight` is where the rider's hips are,
