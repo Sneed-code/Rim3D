@@ -38,3 +38,9 @@ and the note `turn_and_shoot` go to that thread. Joined by hand: it stops after 
 
 **Added 12-27: 816wfz a76752e3**: by day under trees the camera may open up 3.5 stops (`canopyBrighterEV` in data/look.json); noon in a forest was nearly black in `gunflash`'s
 pictures. Look at `gunflash_noon` (readable?) and at a sunlit clearing seen from under trees (not burnt out; else lower the number). Smokes `gunflash look`.
+
+**Added 12-27: the known fault of `carry` (docs/status/mks6fz-playtest.md) at its likely cause.** The deepest spot was the furthest point of the one back against the nearest of the
+other anywhere in the same 2 by 3 cm cell. A body tipped 58 degrees over a jump pack's top edge falls about 3 cm within one cell, so a body just touching counted as up to 3 cm
+deep. Now both are compared at the same places (`depthIn` in CarryPose.cpp; tests with slopes up to 58 degrees and with a real 3 cm spot, which is still found). The limits are
+unchanged; the branch "KNOWN FAULT" is gone from the smoke. The fit uses the same measure, so on a pack the body should also lie closer. **Not run on the PC yet:** `carry` four
+times alone after this pack's build. If a spot over 4 cm still shows, it is real: read the "BodyCarry backs" lines.
