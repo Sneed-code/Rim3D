@@ -8,6 +8,8 @@ A name that begins with a star stands for how the name of a piece of cloth ends:
 
 hz, damp: its spring and how soon it is still (1: at once). most: degrees from where the body holds it. hang: how much of its weight pulls it straight down.
 sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much. `ground` (swung): how high the floor is, one height or one for each frame."""
+import re
+
 import numpy as np
 
 G0, SUB = np.array((0, 0, -9.81)), 6
@@ -30,6 +32,24 @@ def _rules(rig):
         if k:
             found[i] = own[k]
     return found
+
+
+def sheets(rig, ids):
+    """Cloth hangs on chains ("Cloth03_2", "ClothRobe03_2": the second bone of the third chain) and is a sheet between them, not strings: which bone lies
+    beside which, and which ring they make (-1: none, as a cape)."""
+    at, out = {}, []
+    for i in ids:
+        k = re.fullmatch(r"(Cloth[A-Za-z]*)(\d+)_(\d+)", rig.names[i])
+        if k:
+            at.setdefault(k[1], {})[int(k[2]), int(k[3])] = i
+    for ring, own in enumerate(at.values()):
+        wide, top = max(a for a, _ in own) + 1, min(b for _, b in own)
+        near = lambda a, b: np.linalg.norm(rig.head[own[a, top]] - rig.head[own[b, top]]) if (a, top) in own and (b, top) in own else 9.0
+        closed = wide > 5 and near(0, wide - 1) < 3 * near(0, 1)
+        gaps = [near(a, a + 1) for a in range(wide - 1)]
+        wide_ = 2.5 * float(np.median(gaps)) if gaps else 0.0   # a flap before and one behind are two
+        out += [(own[a, b], own[(a + 1) % wide, b], ring if closed else -1) for a, b in sorted(own) if (near(a, a + 1) < wide_ if a + 1 < wide else closed) and ((a + 1) % wide, b) in own]
+    return out
 
 
 def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
@@ -63,6 +83,25 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 r = rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t
                 far = np.linalg.norm(rig.tail[i] - rig.head[c] - long[c] * t)
                 offs.setdefault((lv, c), []).append((q, min(1.0, (far - 0.004) / (r + get(i, "room", 0.02)))))
+    beside = sheets(rig, ids)
+    webs = {}                                                  # and the cloth between two of its bones: at points across and along it
+    for lv, idx in enumerate(levels):
+        where = {i: q for q, i in enumerate(idx)}
+        own = [(where[a], where[b], u, t, k) for a, b, k in beside if a in where for u in (0.0, 0.25, 0.5, 0.75) for t in (0.4, 0.7, 1.0)]
+        if not own:
+            continue
+        qa, qb = (np.array([o[k] for o in own]) for k in (0, 1))
+        u, t = (np.array([o[k] for o in own]) for k in (2, 3))
+        ring = np.array([o[4] for o in own])
+        room = np.array([get(idx[o[0]], "room", 0.02) for o in own])
+        put = lambda e: (e(idx[qa], t) * (1 - u)[:, None] + e(idx[qb], t) * u[:, None])
+        lies = put(lambda i, w: rig.head[i] * (1 - w)[:, None] + rig.tail[i] * w[:, None])
+        for b in sorted({b for i in idx for b in rules[i].get("off", ())}):
+            c = rig.at[b]
+            k = np.clip((lies - rig.head[c]) @ long[c] / size[c] ** 2, 0, 1)
+            r = rig.size[c, 0] * (1 - k) + rig.size[c, 1] * k
+            far = np.linalg.norm(lies - rig.head[c] - long[c] * k[:, None], axis=1)
+            webs.setdefault(lv, []).append((c, qa, qb, u, t, np.minimum(1.0, (far - 0.004) / (r + room)), ring, room))
     state = [None] * len(levels)
     dt = 1 / fps / SUB
     out = []
@@ -97,7 +136,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 v *= np.minimum(1, 14 / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9))
                 new = at + v * dt
                 for (l2, c), who in offs.items():
-                    if l2 != lv or still > 0.3:
+                    if l2 != lv or still > 0.3 or lv in webs:
                         continue
                     q = np.array([a for a, _ in who])
                     a, ab = nowJ[c], nowG[c] @ long[c]
@@ -119,6 +158,38 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 k = np.sin(soft) / np.maximum(np.sin(ang), 1e-6)
                 side = way - want * cos[:, None]
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
+                if lv in webs and still <= 0.3:
+                    bare = new = root + way
+                    for turn_ in range(3):
+                        for c, qa, qb, u, t, share, ring, room in webs[lv]:
+                            spot = (root[qa] * (1 - t)[:, None] + new[qa] * t[:, None]) * (1 - u)[:, None] + (root[qb] * (1 - t)[:, None] + new[qb] * t[:, None]) * u[:, None]
+                            a, ab = nowJ[c], nowG[c] @ long[c]
+                            k = np.clip((spot - a) @ ab / (size[c] ** 2), 0, 1)
+                            d = spot - a - k[:, None] * ab
+                            r = (rig.size[c, 0] * (1 - k) + rig.size[c, 1] * k + room) * share
+                            m = np.linalg.norm(d, axis=1)
+                            hit = m < r
+                            if not hit.any():
+                                continue
+                            push = d * ((r - m) / np.maximum(m, 1e-6))[:, None]
+                            for one_ in np.unique(ring[ring >= 0]):   # a leg that has got its middle past a robe pushes it outward still, not in behind itself
+                                mine = ring == one_
+                                out_ = (spot - new[np.unique(qa[mine])].mean(0)) * (1, 1, 0)
+                                out_ /= np.maximum(np.linalg.norm(out_, axis=1, keepdims=True), 1e-6)
+                                past = mine & ((d * out_).sum(1) < 0)
+                                push[past] = (out_ * r[:, None] - d)[past]
+                            push *= np.minimum(1, 0.03 / np.maximum(np.linalg.norm(push, axis=1, keepdims=True), 1e-9))      # a kick, not a throw
+                            by = np.zeros_like(new)
+                            much = np.zeros(len(new))
+                            for q, w in ((qa, t * (1 - u)), (qb, t * u)):
+                                w = w / np.maximum((t * (1 - u)) ** 2 + (t * u) ** 2, 0.2) * hit
+                                np.add.at(by, q, push * (w * w)[:, None])
+                                np.add.at(much, q, w)
+                            new += by / np.maximum(much, 1e-6)[:, None]
+                        way = new - root                            # as long as it was
+                        new = root + way * (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
+                    way = new - root
+                    free = free + new - bare                # the leg does that, not the link above it
                 if low is not None:                        # what would be in the ground lies along it
                     z = np.clip(np.maximum(way[:, 2], low + 0.02 - root[:, 2]), -size[idx], size[idx] * 0.98)
                     sank = z > way[:, 2] + 1e-9
