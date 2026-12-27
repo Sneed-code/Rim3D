@@ -22,6 +22,10 @@ constexpr double kFurnBoards = 240.0;      // its signs over the road
 constexpr double kFurnWorks = 12.0;        // a hole in the road, from barrier to barrier
 constexpr double kFurnMeet = 8.0;          // a street this near the middle of a crossing is part of it
 constexpr double kFurnApart = 26.0;        // and two crossings nearer than this are one, or their lights would say different things
+constexpr float kFurnPaints = 7.0f;        // colours of cars and lorries (AV_PAINT, FU_PAINT)
+constexpr double kFurnZebra = 2.7;         // from the corner of the other street to the middle of the zebra crossing
+constexpr double kFurnBar = 1.08;          // from one of its bars to the next
+constexpr double kFurnStop = 2.9;          // from there back to the line one stops at
 constexpr double kFurnArm = 14.0;          // a street goes on past a crossing when this much of it is left
 
 bool furnStarts(const std::string& name, const char* with) { return name.rfind(with, 0) == 0; }
@@ -29,6 +33,8 @@ bool furnStarts(const std::string& name, const char* with) { return name.rfind(w
 bool furnCar(const std::string& name) {
     return furnStarts(name, "AV_Car") || furnStarts(name, "AV_Van") || furnStarts(name, "TR_") || furnStarts(name, "FU_Lorry") || furnStarts(name, "covered_car");
 }
+
+bool furnGives(const std::string& name) { return furnCar(name) || furnStarts(name, "AV_Median"); }  // to a crossing's paint
 
 bool furnLamp(const std::string& name) { return name.find("_Lamp") != std::string::npos || name.find("StreetLamp") != std::string::npos || name == "RD_StreetLight_Old"; }
 
@@ -58,7 +64,7 @@ public:
         if (i.z + box[2] * i.sz > kFurnHead || i.z + box[5] * i.sz < 0.2) {
             return;
         }
-        field_.add(boxOf(box, i), 0);
+        (furnGives(name) ? yields_ : field_).add(boxOf(box, i), 0);
     }
 
     static Box boxOf(const float (&box)[6], const Instance& i) {
@@ -66,12 +72,14 @@ public:
         return Box::fromCentre(mid.x, mid.y, i.yaw, (box[3] - box[0]) * 0.5 * std::fabs(i.sx), (box[4] - box[1]) * 0.5 * std::fabs(i.sy));
     }
 
-    bool free(const Box& b) const { return !field_.hits(b, -1, 0.0); }
+    bool free(const Box& b) const { return !field_.hits(b, -1, 0.0) && !yields_.hits(b, -1, 0.0); }
+    bool freeOfFixed(const Box& b) const { return !field_.hits(b, -1, 0.0); }  // but for what makes way
     void take(const Box& b) { field_.add(b, 0); }
 
 private:
     const PieceBook& sizes_;
     BoxField field_;
+    BoxField yields_;
 };
 
 // Old pieces give way to the better ones of the same kind, in the same place.
@@ -152,6 +160,13 @@ void furnTraffic(const Input& in, Output& out) {
             });
         }
     }
+    for (auto& [name, list] : out.pieces) {
+        if (furnStarts(name, "AV_") || furnStarts(name, "FU_Lorry")) {
+            for (Instance& i : list) {
+                i.style = furnCar(name) ? std::floor(std::fmod(i.seed * 97.0f, 1.0f) * kFurnPaints) : i.style;  // or all of them are of the first colour
+            }
+        }
+    }
     std::erase_if(out.pieces, [](const auto& one) { return one.second.empty(); });
 }
 
@@ -214,6 +229,9 @@ private:
         return true;
     }
     void meet(Vec2 at);
+    void paint(const FurnArm& arm, double edge, bool zebra, bool stop);
+    void clearMedian(const FurnArm& arm, const Box& from);
+    double offRoad(std::size_t street, Vec2 p) const;  // from its edge, less than 0 on it
     void clearCars(const Box& from);
 
     const Input& in_;
@@ -223,6 +241,7 @@ private:
     std::uint64_t seed_;
     FurnGround ground_;
     std::vector<Vec2> met_;
+    std::vector<Instance> bars_;  // the paint of the crossings
 };
 
 bool furnDrives(const Street& s) { return s.kind != "Expressway" && s.kind != "Edge" && s.kind != "Market"; }
@@ -378,6 +397,8 @@ void Furniture::meet(Vec2 at) {
         const Vec2 stop = from.at(-edge, 0.0);
         Emit e(out_, Frame(stop.x, stop.y, arm.yaw));  // +x is the way they drive; their right is -y
         const double kerb = arm.width * 0.5 + kFurnOff;
+        const bool gives = !lights && aside && wide[0] >= 8.0;
+        paint(arm, edge, lights || (!gives && arm.width >= 9.0), lights || (gives && wide[0] >= 12.0));
         if (lights) {
             // Lit twice over: they burn by day too.
             const char* const state = aside == greenAcross ? "_G" : "_R";
@@ -386,7 +407,7 @@ void Furniture::meet(Vec2 at) {
             } else if (stands(e, 0.0, -kerb, 0.25, 0.4, -90.0, arm.street, true)) {
                 put(e, std::string("RD_SignalPost") + state, 0.0, -kerb, kFurnTop, -90.0, rng).lit = 2.0f;
             }
-        } else if (aside && wide[0] >= 8.0) {
+        } else if (gives) {
             post(e, wide[0] >= 12.0 ? "RD_Sign_Stop" : "RD_Sign_GiveWay", 0.0, -kerb, -90.0, arm.street, rng, true);
         } else if (arm.width >= 9.0) {
             post(e, "RD_Sign_Crossing", -1.2, -kerb, -90.0, arm.street, rng, true);
@@ -436,6 +457,148 @@ void Furniture::crossings() {
             meet(at);
         }
     }
+    if (!bars_.empty()) {
+        std::vector<Instance>& all = out_.pieces["AV_Crossing"];
+        all.insert(all.end(), bars_.begin(), bars_.end());
+        bars_.clear();
+    }
+    std::erase_if(out_.pieces, [](const auto& one) { return one.second.empty(); });
+}
+
+double Furniture::offRoad(std::size_t street, Vec2 p) const {
+    const Street& s = in_.streets[street];
+    double best = 1.0e9;
+    for (std::size_t i = 1; i < s.points.size(); ++i) {
+        const Vec2 a = s.points[i - 1];
+        const Vec2 b = s.points[i];
+        const double len = std::max(furnFar(a, b), 1.0e-6);
+        const double on = std::clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len, 0.0, len) / len;
+        best = std::min(best, furnFar(p, {a.x + (b.x - a.x) * on, a.y + (b.y - a.y) * on}));
+    }
+    return best - s.width * 0.5;
+}
+
+// The planted bed ends before the crossing: what lies on it goes, and the next piece gets the round end.
+void Furniture::clearMedian(const FurnArm& arm, const Box& from) {
+    std::vector<Instance> gone;
+    for (const char* name : {"AV_Median", "AV_MedianEnd"}) {
+        if (const auto found = out_.pieces.find(name); found != out_.pieces.end()) {
+            std::erase_if(found->second, [&](const Instance& i) {
+                const bool lies = from.overlaps(Box::fromCentre(i.x, i.y, i.yaw, 3.0, 0.8), 0.0);
+                if (lies) {
+                    gone.push_back(i);
+                }
+                return lies;
+            });
+        }
+    }
+    const auto beds = out_.pieces.find("AV_Median");
+    if (gone.empty() || beds == out_.pieces.end()) {
+        return;
+    }
+    const Frame road(arm.at.x, arm.at.y, arm.yaw);
+    std::vector<Instance> ends;
+    std::erase_if(beds->second, [&](const Instance& i) {
+        const bool next = std::any_of(gone.begin(), gone.end(), [&](const Instance& g) {
+            return furnFar({g.x, g.y}, {i.x, i.y}) < 6.5 && (g.x - i.x) * road.c + (g.y - i.y) * road.s > 5.0;
+        });
+        if (next) {
+            ends.push_back(i);
+            ends.back().yaw = static_cast<float>(arm.yaw);
+        }
+        return next;
+    });
+    if (!ends.empty()) {
+        std::vector<Instance>& all = out_.pieces["AV_MedianEnd"];
+        all.insert(all.end(), ends.begin(), ends.end());
+    }
+}
+
+// What is painted on the road before a crossing: a zebra from kerb to kerb, and the line where one waits, on the side one drives on.
+void Furniture::paint(const FurnArm& arm, double edge, bool zebra, bool stop) {
+    if (rules_.character.street == "track" || (!zebra && !stop)) {
+        return;
+    }
+    const Frame road(arm.at.x, arm.at.y, arm.yaw);  // +x is the way they drive, towards the crossing
+    zebra = zebra && !furnStarts(in_.streets[arm.street].id, kLinkRoadId);  // the far half of a boulevard is the next district's
+    const int bars = std::max(1, static_cast<int>((arm.width - 1.4) / kFurnBar));
+    const auto across = [&](int i) { return (i - (bars - 1) * 0.5) * kFurnBar; };
+    const auto ours = [&](double s, double y) {  // on this road, and on no other one
+        const Vec2 p = road.at(s, y);
+        if (offRoad(arm.street, p) > -0.3 || packer_.onWater(p.x, p.y)) {
+            return false;
+        }
+        for (std::size_t n = 0; n < in_.streets.size(); ++n) {
+            if (n != arm.street && furnDrives(in_.streets[n]) && offRoad(n, p) < 0.3) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto free = [&](double s, double y, double halfX, double halfY) {
+        const Vec2 p = road.at(s, y);
+        return ground_.freeOfFixed(Box::fromCentre(p.x, p.y, arm.yaw, halfX, halfY));
+    };
+    // As near to the corner as it finds room from kerb to kerb: a slanting street or a pillar pushes it back.
+    double at = 0.0;
+    int most = -1;
+    for (double more = 0.0; more < 8.5 && most < bars; more += 1.0) {
+        const double s = -(edge - 1.3 + kFurnZebra + more);
+        int fit = 0;
+        bool whole = true;
+        for (int i = 0; i < bars && whole; ++i) {
+            whole = ours(s + 1.7, across(i)) && ours(s - 1.7, across(i));
+            fit += free(s, across(i), 1.9, 0.3) ? 1 : 0;
+        }
+        if (whole && fit > most) {
+            most = fit;
+            at = s;
+        }
+    }
+    if (most * 3 < bars * 2) {
+        return;  // no crossing with holes in it
+    }
+    const Vec2 middle = road.at(at - 1.4, 0.0);
+    const Box marked = Box::fromCentre(middle.x, middle.y, arm.yaw, 3.6, arm.width * 0.5);
+    clearCars(marked);
+    clearMedian(arm, marked);
+    if (const auto old = out_.pieces.find("AV_Crossing"); old != out_.pieces.end()) {  // the street's own one a little way on
+        const Vec2 mid = road.at(-(edge + 22.0) * 0.5, 0.0);
+        const Box before = Box::fromCentre(mid.x, mid.y, arm.yaw, (edge + 22.0) * 0.5, arm.width * 0.5 + 1.0);
+        std::erase_if(old->second, [&](const Instance& i) { return before.contains(i.x, i.y); });
+    }
+    const auto lay = [&](double s, double y, double yaw, double long_) {
+        const Vec2 p = road.at(s, y);
+        Instance i{};
+        i.x = static_cast<float>(p.x);
+        i.y = static_cast<float>(p.y);
+        i.z = 0.004f;
+        i.yaw = static_cast<float>(arm.yaw + yaw);
+        i.sx = static_cast<float>(long_);
+        i.sy = 1.0f;
+        i.sz = 1.0f;
+        i.lit = 1.0f;
+        i.seed = static_cast<float>(std::fmod(std::fabs(p.x * 0.37 + p.y * 0.61), 1.0));
+        bars_.push_back(i);
+    };
+    for (int i = 0; i < bars && zebra; ++i) {
+        if (free(at, across(i), 1.9, 0.3)) {
+            lay(at, across(i), 0.0, 1.0);
+        }
+    }
+    if (stop) {
+        const double wide = arm.width * 0.5 - 0.9;  // from beside the middle to beside the kerb
+        const int n = std::max(1, static_cast<int>(std::lround(wide / 3.8)));
+        const double each = wide / n;
+        const double s = zebra ? at - kFurnStop : at;
+        for (int i = 0; i < n; ++i) {
+            const double y = -(0.4 + (i + 0.5) * each);
+            if (ours(s, y) && free(s, y, 0.3, each * 0.5)) {
+                lay(s, y, 90.0, each / 3.8);
+            }
+        }
+    }
+    ground_.take(marked);
 }
 
 // No wheels in a market lane: posts across both its ends, and a sign.

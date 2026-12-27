@@ -9,6 +9,7 @@ import detail
 from core_kit import TAU, condenser, glazing, panel, rail, share, trail
 from kit import Mesh
 from stacks_kit import hoop
+from works_lorry import lorry
 
 PAINT = ((.42, .13, .08), (.13, .24, .33), (.55, .53, .47), (.2, .32, .25), (.6, .36, .12), (.33, .35, .36), (.46, .1, .1), (.12, .16, .22))  # boxes of eight shipping houses
 
@@ -739,44 +740,6 @@ def steel_heap(kind):
                     m.tube([(-2.6 + x, y, .25 + .2 * j), (2.6 + x, y, .25 + .2 * j)], .095, "IRON", 10)
         for x in (-1.4, 1.4):
             m.tube([(x, -.88, .15), (x, -.7, .95), (x, .2, .95), (x, .66, .15)], .012, "VN_STEEL", 4)
-    return m
-
-
-def lorry():
-    """A flat-nosed works lorry: cab, tank or bed, six wheels, mirrors, grime."""
-    m = Mesh()
-    r = random.Random(1041)
-    for x, w in ((-2.6, 1), (1.4, 1), (2.7, 1)):
-        for s in (-1, 1):
-            detail.turned(m, x, s * 1.05 + .17, .55, [(.0, .0), (.3, .02), (.34, .06), (.52, .04), (.55, .1), (.55, .28), (.52, .34), (.3, .3), (0, .3)], "AV_TYRE", 24, "y")
-            detail.turned(m, x, s * 1.05 + (.19 if s > 0 else -.12), .55, [(.3, -.03), (.3, .0), (.12, .02), (0, .03)] if s < 0 else [(0, -.02), (.12, -.01), (.3, .02)], "VN_STEEL", 16, "y")
-    m.box(-3.4, 3.6, -.5, .5, .72, .95, "VN_DARKM")
-    detail.bevel_box(m, -3.7, -1.9, -1.2, 1.2, .8, 1.75, "AV_PAINT", .09)
-    detail.bevel_box(m, -3.62, -1.95, -1.14, 1.14, 1.75, 2.85, "AV_PAINT", .12)
-    m.box(-3.67, -3.6, -.98, .98, 1.85, 2.62, "AV_GLASS")
-    for s in (-1, 1):
-        y = s * 1.16
-        m.box(-3.35, -2.2, min(y, y - s * .03), max(y, y - s * .03) + .002, 1.86, 2.6, "AV_GLASS")
-        m.bar((-3.5, s * 1.15, 2.3), (-3.75, s * 1.42, 2.35), .02, "VN_DARKM")
-        detail.bevel_box(m, -3.8, -3.72, s * 1.42 - .11, s * 1.42 + .11, 1.9, 2.35, "VN_DARKM", .02)
-        m.box(-3.74, -3.69, s * .85 - .16, s * .85 + .16, .98, 1.16, "HEADLAMP")
-        m.box(3.6, 3.64, s * .95 - .12, s * .95 + .12, .85, 1.0, "TAILLAMP")
-        m.box(-1.6, 3.6, min(s * 1.2, s * 1.23), max(s * 1.2, s * 1.23), 1.1, 1.75, "SHEETBOX", (.3, .31, .3))
-        for k in range(6):
-            q = -1.5 + k
-            m.box(q - .04, q + .04, min(s * 1.23, s * 1.27), max(s * 1.23, s * 1.27), 1.0, 1.78, "RUST")
-    for k in range(5):
-        m.box(-3.73, -3.7, -.6, .6, 1.02 + .09 * k, 1.06 + .09 * k, "VN_DARKM")
-    detail.bevel_box(m, -3.85, -3.7, -1.2, 1.2, .55, .8, "VN_DARKM", .03)
-    m.box(-1.7, 3.6, -1.2, 1.2, .95, 1.1, "PLANKS")
-    m.box(-1.75, -1.68, -1.2, 1.2, 1.1, 2.1, "RUST")
-    for k in range(9):
-        x, y = -1.1 + (k % 5) * 1.0, -.55 if k < 5 else .5
-        if k % 4 == 3:
-            detail.turned(m, x, y, 1.1, [(.29, 0), (.3, .02), (.29, .3), (.3, .32), (.29, .6), (.3, .87), (.0, .85)], "RUST", 16)
-        else:
-            detail.bevel_box(m, x - .42, x + .42, y - .42, y + .42, 1.1, 1.1 + r.uniform(.5, 1.1), r.choice(("PLANKS", "SHEETBOX", "VN_SACK")), .03, PAINT[k % 8])
-    detail.turned(m, -1.82, .9, 1.0, [(.06, 0), (.06, 2.1), (.05, 2.2)], "RUST", 10)
     return m
 
 

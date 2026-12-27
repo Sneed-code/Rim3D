@@ -12,6 +12,11 @@ or Nanite.
 ## Where streets meet
 
 - A crossing is every place two streets come together; what lies within 26 m is one crossing, or lights next to each other would say different things.
+- A crossing with lights has its paint (`Furniture::paint`): a zebra from kerb to kerb on every arm and a line to stop at on the side one drives on. A slanting street or a pillar pushes it back, up to 8 m; where
+  it fits nowhere there is none. The planted bed ends before it, vehicles keep off it, the street's own zebra a little way on goes. Across a boulevard on a line there is only our stop line: the far half is the next map's.
+- Cars and lorries get their colour from their seed (`furnTraffic`): 7 of them, `CARS` and `LORRIES` in `tools/citygen/district/materials.py`.
+- What drives through wet yards has mud on it, by rule: materials in `ROAD` (`weather.py`), more the lower down. The works lorry is `works_lorry.py`.
+- Raised roads stand on `CT_X_RoadPier`, put in the place of the highway kit's `CT_X_Pier` (its picture was laid over a few pixels, so its faces came out in flat patches). Both piers are cast by `cast_pier` (`core_kit.py`).
 - The second widest street there is 11 m or more: traffic lights at every arm, over the road where the arm is 14 m wide, on a post otherwise or under a raised road. One direction is green, the other red.
 - Narrower: who comes out of the lesser street has a stop sign (onto 12 m or more) or a give way sign.
 - One street name at a corner. They drive on the right: a sign stands on the right of those it is for and looks at them. A mast looks along its own +X, everything else along its own -Y.

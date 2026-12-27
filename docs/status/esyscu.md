@@ -16,9 +16,9 @@ Built in the cloud on mks6fz-people (which holds hdzu1q + fights), with the gent
   lights and signs at the crossings, double lamps on the boulevards, roadworks, posts at the market lanes, arms at the yards' gates, and benches, bins, meters, telephones and the like along the kerbs.
 - No vehicle is drawn standing in another one any more (docks and foundries).
 
-Files for the PC, not in Git: `esyscu/city-district-add/` (parts 23 and 25; part 24 is h2nkh6's), on top of le650g's, dhl24z's and the railway's; listed in `data/city/district_files.json`. Then the art step `district-art` once.
+Files for the PC, not in Git: `esyscu/city-district-add/` (parts 23, 25 and 26; part 24 is h2nkh6's), on top of le650g's, dhl24z's and the railway's; listed in `data/city/district_files.json`. Then the art step `district-art` once.
 
-Look at on the PC: `devtravel` to Thalassa, walk over a line between two districts (no hitch, no hole in the ground, no house drawn twice), into a bar and a clinic (brightness by day and at night), frame time at a line; a crossing by day and at night (the traffic lights burn by day too), the see-through prints on signs and shelters, a dug up lane.
+Look at on the PC: `devtravel` to Thalassa, walk over a line between two districts (no hitch, no hole in the ground, no house drawn twice), into a bar and a clinic (brightness by day and at night), frame time at a line; a crossing by day and at night (the traffic lights burn by day too), the see-through prints on signs and shelters, a dug up lane; zebra crossings and stop lines (no flicker on the road), lorries at the docks (seven colours, mud), the piers of the raised road.
 
 - **People in every district**: the docks had nobody at all (too few places near the square, and the error went unheard); the reach now grows until there are places enough. Test: "people live in every district".
 - **Hospital and hangar** (branch 8xpyfd) tried in their places with their real blueprints: everything stands, all ground floor rooms can be reached, the pads are clear, and people work there (`workAt`, `workBehind` in CityRules.json).

@@ -111,7 +111,7 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
-        if name.startswith(("CC_", "AV_", "CT_X_Mag", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront")):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront")):
             import mend
             mend.mend(self)
         me = bpy.data.meshes.new(name)
