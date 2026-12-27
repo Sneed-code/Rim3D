@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace bodyshards
@@ -38,7 +39,7 @@ namespace bodyshards
 		{"statue", FFall::EWhen::Struck, 0.0f, 0.0f, false, 30.0f, 44, 60.0f, 230.0f, 110.0f, 1.0f},
 		{"iron", FFall::EWhen::Struck, 0.0f, 0.12f, false, 60.0f, 26, 80.0f, 260.0f, 120.0f, 0.62f},
 		{"clay", FFall::EWhen::Loosens, 0.16f, 0.75f, false, 38.0f, 40, 8.0f, 55.0f, 0.0f, 1.0f},
-		{"ice", FFall::EWhen::Loosens, 0.09f, 0.05f, false, 30.0f, 56, 110.0f, 430.0f, 190.0f, 1.0f},
+		{"ice", FFall::EWhen::Loosens, 0.09f, 0.08f, false, 30.0f, 56, 110.0f, 430.0f, 190.0f, 1.0f},
 		{"glass", FFall::EWhen::Loosens, 0.16f, 0.10f, true, 26.0f, 52, 110.0f, 420.0f, 170.0f, 1.0f},
 		{"slag", FFall::EWhen::Loosens, 0.22f, 0.45f, true, 30.0f, 48, 6.0f, 60.0f, 0.0f, 1.0f},
 		{"cask", FFall::EWhen::Struck, 0.0f, 0.18f, false, 70.0f, 52, 130.0f, 400.0f, 210.0f, 1.0f},
@@ -112,7 +113,12 @@ namespace bodyshards
 	/** Points that lie on each other are one, whatever their normals and pictures: a number for each. */
 	inline std::vector<uint32_t> Weld(const std::vector<FPoint>& Places, float Near)
 	{
-		std::map<std::array<int64_t, 3>, uint32_t> Known;
+		struct FHash
+		{
+			size_t operator()(const std::array<int64_t, 3>& K) const { return static_cast<size_t>(K[0] * 73856093 ^ K[1] * 19349663 ^ K[2] * 83492791); }
+		};
+		std::unordered_map<std::array<int64_t, 3>, uint32_t, FHash> Known;
+		Known.reserve(Places.size());
 		std::vector<uint32_t> Out(Places.size());
 		for (size_t I = 0; I < Places.size(); ++I)
 		{

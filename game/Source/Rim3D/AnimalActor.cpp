@@ -41,6 +41,7 @@
 #include "GoreGibActor.h"
 #include "GoreCutShapes.h"
 #include "GoreStump.h"
+#include "BodyShards.h"
 #include "HardBreak.h"
 #include "ProceduralMeshComponent.h"
 #include "SimSubsystem.h"
@@ -1833,6 +1834,74 @@ bool ASimAnimalActor::BreakHardBone(FName Bone, const FVector& Velocity, int32 B
 	return true;
 }
 
+void ASimAnimalActor::BreakToLumps(const bodyshards::FFall& Fall, bool bBurst)
+{
+	const FReferenceSkeleton* Ref = Posed->GetSkinnedAsset() ? &Posed->GetSkinnedAsset()->GetRefSkeleton() : nullptr;
+	const int32 Bones = Posed->GetNumBones();
+	if (!Ref || Ref->GetNum() != Bones || Bones == 0)
+	{
+		HardStage = 3;
+		return;
+	}
+	const auto Highest = [&]()
+	{
+		double Top = -1.0e9;
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Top = FMath::Max(Top, Posed->GetBoneTransform(B).GetLocation().Z);
+		}
+		return static_cast<float>(Top - GetActorLocation().Z);
+	};
+	const bool bStruckOnly = Fall.When == bodyshards::FFall::EWhen::Struck;
+	if (HardStage == 0)
+	{
+		HardStage = 1;
+		HardStoodCm = Highest();
+		// What a blast or a giant's blow tore open goes at once, whatever it is made of.
+		HardFrom = bBurst ? 0.0f : bStruckOnly ? -1.0f : Fall.Wait;
+		std::vector<float> Heights;
+		std::vector<int> Parents;
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Heights.push_back(static_cast<float>(Posed->GetBoneTransform(B).GetLocation().Z));
+			Parents.push_back(Ref->GetParentIndex(B));
+		}
+		HardOrder.Reset();
+		for (const float When : bodyshards::Order(Heights, Parents, Fall.bUpward))
+		{
+			HardOrder.Add(When);
+		}
+	}
+	if (HardFrom < 0.0f && (bFallen ? HardAge > 3.0f || (HardAge > 0.2f && Highest() < 0.55f * HardStoodCm) : HardAge >= 1.15f))
+	{
+		HardFrom = HardAge;
+	}
+	if (HardFrom < 0.0f || HardAge < HardFrom)
+	{
+		return;
+	}
+	const float Due = Fall.Over > 0.0f ? (HardAge - HardFrom) / Fall.Over : 1.0f;
+	TArray<int32> Going;
+	for (int32 B = 0; B < Bones; ++B)
+	{
+		if (!Wreck.IsBoneGone(B) && HardOrder.IsValidIndex(B) && HardOrder[B] <= FMath::Min(Due, Fall.Trunk))
+		{
+			Going.Add(B);
+		}
+	}
+	const EHardStuff Stuff = Model.Rig.LegCarry.Stuff;
+	FVector At;
+	if (!Going.IsEmpty() && Wreck.Shatter(*GetWorld(), *Posed, Going, Fall, HardBreak::KindOf(Stuff), Posed->Bounds.Origin, At) > 0)
+	{
+		const float Share = static_cast<float>(Going.Num()) / static_cast<float>(Bones);
+		HardBreak::Burst(*GetWorld(), Stuff, At, FVector::UpVector, FMath::Clamp(FMath::RoundToInt(60.0f * Share), 3, 30), static_cast<float>(Posed->Bounds.SphereRadius / 90.0));
+	}
+	if (Due >= 1.0f)
+	{
+		HardStage = 3;
+	}
+}
+
 void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta)
 {
 	if (!Now.dead)
@@ -1847,7 +1916,11 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 		HardStage = bTeleported ? 3 : 0;  // found dead (a load): it lies as it came down
 	}
 	HardAge += GameDelta;
-	if (HardStage < 3 && (Wreck.IsReady() || Wreck.Init(*Posed)))
+	if (const bodyshards::FFall* Fall = HardStage < 3 ? HardBreak::FallOf(Stuff) : nullptr; Fall && (Wreck.IsReady() || Wreck.Init(*Posed)))
+	{
+		BreakToLumps(*Fall, (Now.severed & (colony::kSeveredTrunk | colony::kSeveredTorn)) != 0);
+	}
+	else if (HardStage < 3 && (Wreck.IsReady() || Wreck.Init(*Posed)))
 	{
 		const FVector Middle = Posed->Bounds.Origin;
 		const auto Away = [&](FName Bone, float Least, float Most)
@@ -1941,7 +2014,7 @@ bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Veloci
 		const TPair<FString, FString>* Known = Model.Rig.LegCarry.Limp.FindByPredicate([&Bone](const TPair<FString, FString>& One) { return Bone.Contains(One.Key, ESearchCase::CaseSensitive); });
 		Joints.Add(Known ? Known->Value : Bone);
 	}
-	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
+	const colony::loose::Kind Kind = HardBreak::KindOf(Model.Rig.LegCarry.Stuff);
 	LimpId = Loose->TakePosed(Posed, Skin, Joints, Kind, colony::bodyMassKg(Sim->defs().get(Now.def)), FVector2D(Now.x, Now.y), Velocity);
 	if (LimpId == 0)
 	{
@@ -1959,6 +2032,22 @@ void ASimAnimalActor::FallDead(const colony::ThingView& Now, const FVector& Away
 	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.Stuff == EHardStuff::China)
 	{
 		return;
+	}
+	if (const bodyshards::FFall* Fall = HardBreak::FallOf(Model.Rig.LegCarry.Stuff))
+	{
+		if (Fall->When == bodyshards::FFall::EWhen::Loosens && !bFoundDead)
+		{
+			return;  // it never lies down in one piece
+		}
+		if (HardStage == 3 && Fall->Trunk >= 1.0f && !bFoundDead)
+		{
+			if (LimpId != 0)
+			{
+				Loose->Release(LimpId);
+				LimpId = 0;
+			}
+			return;  // nothing of it is left to lie there
+		}
 	}
 	if (bFallen)
 	{

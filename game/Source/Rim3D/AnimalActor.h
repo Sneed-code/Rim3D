@@ -339,6 +339,11 @@ private:
 	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
 	float HardAge = -1.0f;  // game seconds since it died, -1 while it lives
 	int32 HardStage = 0;
+	float HardFrom = -1.0f;     // the HardAge its first piece goes at, -1 while it has not struck the ground yet
+	float HardStoodCm = 0.0f;   // how high its topmost bone stood
+	TArray<float> HardOrder;    // when each bone lets go, 0 to 1 (BodyShards.h)
+	/** Bodies that come apart in lumps of themselves (HardBreak::FallOf): one step of it. */
+	void BreakToLumps(const bodyshards::FFall& Fall, bool bBurst);
 	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
 	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
 	bool bOnWall = false;
