@@ -14,14 +14,17 @@ from rig import Act, Rig, Runner, runner
 FPS = 60
 
 
-def act(rig, fn, seconds):
+AIR = ("Fly", "Glide", "Hover", "Dive")                    # flown: no ground under them (acts_wing.py)
+
+
+def act(rig, fn, seconds, air=False):
     out = []
-    r = runner(rig)
+    r = runner(rig, lambda x, y: -9.0) if air else runner(rig)
     for f in range(-30, round(seconds * FPS) + 1):
         a = fn(rig, max(f, 0) / FPS)
         G, J = r.step(1 / FPS, (0, 0, 0), 0.0, a, hold=True)
         if f >= 0:
-            out.append((G, J, list(r.stands), 0.0, r.missed))
+            out.append((G, J + (0, 0, 9.0 * air), list(r.stands), 0.0, r.missed))
     return out
 
 
@@ -205,9 +208,11 @@ def look(rig, name, frames):
         w = np.unravel_index(deep.argmax(), deep.shape)
         if deep[w] > clip[0]:
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
+    if name in AIR:
+        slid = sunk = miss = (0.0, "")
     if name != "Death":
         sunk = (max(0.0, sunk[0] - rig.rules.get("hover", 0.0)), sunk[1])   # the game hangs it that much higher
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < rig.rules.get("fastest", 45) and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
     return good
 
@@ -215,7 +220,7 @@ def look(rig, name, frames):
 if __name__ == "__main__":
     RIG = Rig(sys.argv[2], sys.argv[1])
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
-    ALL = {k: (give_way(RIG, act(RIG, v[0], v[1]), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
+    ALL = {k: (give_way(RIG, act(RIG, v[0], v[1], k in AIR), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
     for k, pace, fast in (("Walk", RIG.rules["walk"], 0.0), ("Run", RIG.rules["run"], 1.0)):
         if not ONLY or k in ONLY:
             ALL[k] = give_way(RIG, loop(RIG, pace, fast), True), pace

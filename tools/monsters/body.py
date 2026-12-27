@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
 import made_of  # noqa: E402
+import stuff  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
@@ -33,16 +34,16 @@ KINDS = [str(k) for k in G["kinds"]]
 MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
-MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else look.hard(k)
+MADE = lambda k: stuff.made(A.who, k) if A.who in stuff.WHO else made_of.HARD[k]() if A.who in made_of.WHO else look.hard(k)
 if "P" not in G:
     top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
     KINDS.remove(top)
     G["P"], G["F"], MARKS = G[f"H_{top}_P"], G[f"H_{top}_F"], [k[len(f"H_{top}_"):] for k in G if k.startswith(f"H_{top}_M_")]
     G.update({k: G[f"H_{top}_{k}"] for k in MARKS})
     G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
-    SKIN = made_of.HARD[top]
+    SKIN = lambda: MADE(top)
 else:
-    SKIN = made_of.SKIN.get(A.who) or look.SKIN[A.who]
+    SKIN = stuff.SKIN.get(A.who) or made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
@@ -122,6 +123,8 @@ for k, o in zip(KINDS, hards):
     hp.append(p), hf.append(f + n), hb.append(b), hn.append(own + parts), hw.append(hold)
     n += len(p)
     parts += int(G[f"H_{k}_N"].max()) + 1
+if not hp:                                                 # nothing but its first piece: a grain in the middle of it, so there are always two sheets
+    hp, hf, hb, hn, hw = [HEAD[0] + 0.002 * np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)])], [np.array([(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])], [np.zeros(4, int)], [np.zeros(4, int)], [np.zeros((4, len(NAME)), np.float32)]
 hardP, hardF, hardB, hardN, hardW = (np.concatenate(q) for q in (hp, hf, hb, hn, hw))
 HARD_SHEET = A.hard_sheet or A.sheet // 2
 
