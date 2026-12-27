@@ -108,7 +108,7 @@ A clip in this table is ready only if it is also in `assets/animations.json`. Le
 | WoundedCrawl | drags itself on by the elbows, on the spot | badly hurt people |
 | ChokeSmoke | coughs, arm over the face, sinks down | smoke, toxic gas |
 | LadderClimb, ClimbWall, ForceDoor | rungs, over a wall, shoulder against a door | storeys, raids |
-| PushCart, DragCrate, ShoulderSack, ThrowOverWall, ClearRubble | moving heavy things | hauling, clearing |
+| PushCart, DragCrate, ShoulderSack, ThrowOverWall, ClearRubble | moving heavy things (PushCart: the feet skate 16 cm a second, so use its upper body over a slow walk) | hauling, clearing |
 | MarshalAircraft | two lit wands, waves an aircraft in | landing pads |
 
 ### From real recordings (2026-12-24)

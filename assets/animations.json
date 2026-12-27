@@ -1728,6 +1728,13 @@
       "loop": false,
       "comment": "Video mocap (grok_138_throw_over_wall, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ThrowOverWall/ThrowOverWall.fbx"
+    },
+    {
+      "name": "PushCart",
+      "fbx": "game/Saved/Mocap/PushCart/PushCart.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_126_push_cart, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PushCart/PushCart.fbx"
     }
   ],
   "sets": [
