@@ -212,6 +212,10 @@ float2 Burner(float3 m, int3 p)
 	}
 	float2 at = (float2(m.x, m.y) - MapLow) / MapTexel - float2(0.5, 0.5);
 	float len = TAP2(MapIn, at).x;
+	// Lower toward the rim of a clump, or its flames would stand there like a wall.
+	float off = 1.1 / MapTexel;
+	float about = 0.25 * (TAP2(MapIn, at + float2(off, 0.0)).x + TAP2(MapIn, at - float2(off, 0.0)).x + TAP2(MapIn, at + float2(0.0, off)).x + TAP2(MapIn, at - float2(0.0, off)).x);
+	len *= Mode == 0 ? smoothstep(0.25, 1.0, about / max(len, 0.01)) * 0.85 + 0.15 : 1.0;
 	if (len < 0.04) { return float2(0.0, 0.1); }
 	// Tufts: what burns stands in bunches a hand or two wide, and each flares and sinks by itself.
 	float tuft = Lumps(float3(m.x * 3.4, m.y * 3.4, 5.0), 31) * 0.65 + Lumps(float3(m.x * 7.9, m.y * 7.9, 2.0), 32) * 0.35;

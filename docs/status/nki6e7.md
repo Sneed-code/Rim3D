@@ -18,4 +18,6 @@ fail it yet). Then look at `fire_burning`, `fire_big`, `fire_day_grass` and `fir
 or mirrored; black ground under them; brightness by day; and the frame time of `fire_big_edge` against `Fire.Wild 0`. If it is too slow:
 `WildFire.Steps 80` first, then `WildFire.Near 0`.
 
+Smokes to add by hand: `none` (`fire` starts by itself).
+
 Not done: shimmering hot air; fires on two storeys above each other share one map; smoke isn't held in by a roof (its cells are 2.6 m).
