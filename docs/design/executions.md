@@ -94,7 +94,7 @@ cognisant of wings / tails", dead bodies "weighted ragdoll ... relaxed arms join
 | One-handed sword, knife | `slash1` | a knee on the back, the head pulled up by the hair, the blade to and fro; the head is held up and tossed |
 | One-handed axe | `axe1` | a foot on the back, three chops |
 | Club, mace | `blunt1` | a knee on the back, a hand on the neck, five blows on the side of the head |
-| Bare hands | `fists` | pushed over onto the back, kneeling beside them, pulled up by the collar, five punches |
+| Bare hands | `fists` | down on both knees beside them (on the side where the punching hand is by the head), pushed over onto the back, held down by the chest, four punches with the whole back |
 
 A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer strikes lightning and the body jolts as it dies.
 

@@ -142,7 +142,7 @@ class Kneel(Act):
         g = lambda b: Y[I[b]]; k = 1.2132 * s.size[1]; top, face = D[I["head"]] @ [0, 0, 1.], D[I["head"]] @ [0, -1., 0]
         if s.name == "slash1": return g("head") + (top * .12 - face * .075) * k, g("neck_01") * .5 + g("head") * .5 + face * .06 * k
         if s.name == "blunt1": return g("neck_01") * .5 + g("spine_03") * .5 + [0, .02, .15 * k], g("head") + top * .06 * k + [0, -.02, .085 * k]
-        if s.name == "fists": return g("spine_03") * .55 + g("neck_01") * .45 + [0, 0, .15 * k], g("head") + (top * .05 + face * .10) * k
+        if s.name == "fists": return g("spine_03") * .55 + g("neck_01") * .45 + [0, -.08 * k, .14 * k], g("head") + (top * .05 + face * .10) * k
         return None, g("neck_01") * .6 + g("head") * .4 + [0, 0, .05 * k]
 
     def reaching(s, t):
@@ -154,10 +154,10 @@ class Kneel(Act):
         w = kneel.striking(s.name, t)[2] if s.name == "slash1" else s.on(t)
         if w > .01: D, X = arm_to(D, X, "r", s.fix * w)
         end = s.a["hit"] if s.name == "slash1" else s.held; hold = float(ease(s.a["grab"] - .35, s.a["grab"] - .02, t)) * (1 - float(ease(end, end + .35, t)))
-        if s.name == "fists": hold *= 1 - float(ease(1.05, 1.30, t)) * (1 - float(ease(2.3, 2.7, t)))
+        if s.name == "fists": hold *= 1 - float(ease(1.1, 1.35, t)) * (1 - float(ease(2.2, 2.6, t)))
         if hold > .01:
             E, Y = s.lies(min(t, s.hit - 1 / FPS), True); to = s.marks(E, Y)[0]
-            if s.name == "fists": u = float(ease(1.9, 2.4, t)); to = (Y[I["upperarm_l"]] + [0, 0, .07 * s.size[1]]) * (1 - u) + to * u
+            if s.name == "fists": u = float(ease(1.6, 2.2, t)); to = (Y[I["upperarm_r"]] + np.array([-.17, 0, .08]) * s.size[1]) * (1 - u) + to * u
             D, X = arm_to(D, X, "l", (to - palm(X, "l")) * hold)
         return D, X
 
