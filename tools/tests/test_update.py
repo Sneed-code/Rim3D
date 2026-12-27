@@ -601,8 +601,8 @@ class SideBySide(unittest.TestCase):
         deps = update.step_deps(steps)
         self.assertIn("creator-bodies", deps["hair-grow"])
         self.assertIn("title-art", deps["title-planet"])
-        # only the quick installs first (machines, workers, guns, polished redos)
-        self.assertEqual(deps["codex-models"], {"astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
+        # only the quick installs first (machines, workers, guns, polished redos, pre-made buildings)
+        self.assertEqual(deps["codex-models"], {"preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
         self.assertEqual(deps["cobra-bake"], set())
         unreal = [s["name"] for s in steps if update.uses_unreal(s)]
         for before, after in zip(unreal, unreal[1:]):

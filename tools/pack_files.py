@@ -49,7 +49,10 @@ def scriptWords(root, ref, steps):
     with tarfile.open(fileobj=io.BytesIO(r.stdout)) as t:
         for m in t:
             if m.name in writers:
-                out[m.name] = set(re.findall(r"\w+", t.extractfile(m).read().decode("utf-8", errors="replace")))
+                out.setdefault(m.name, set()).update(re.findall(r"\w+", t.extractfile(m).read().decode("utf-8", errors="replace")))
+            for w in writers:  # the names a script reads from its own lists: <its folder>/pieces/*.json
+                if m.name.startswith(w.rsplit("/", 1)[0] + "/pieces/") and m.name.endswith(".json"):
+                    out.setdefault(w, set()).update(re.findall(r"\w+", t.extractfile(m).read().decode("utf-8", errors="replace")))
     return out
 
 

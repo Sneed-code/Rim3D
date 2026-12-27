@@ -56,7 +56,7 @@ class ModelsNamedTest(unittest.TestCase):
         lists = "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "assets").glob("*.json")))
         doors = [n for n in self.real if resolved(self.things, n, "thingClass") == "Building_Door" and n not in DRAWN_BY_CODE]
         self.assertGreater(len(doors), 10)
-        self.assertEqual([n for n in doors if f'"{n}"' not in lists], [], "doors without a model on an art list")
+        self.assertEqual([n for n in doors if f'"{(self.things[n].get("building") or {}).get("sameShapeAs", n)}"' not in lists], [], "doors without a model on an art list")
 
 
 if __name__ == "__main__":

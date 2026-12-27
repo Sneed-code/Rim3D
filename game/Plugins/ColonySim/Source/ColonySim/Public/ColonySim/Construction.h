@@ -166,6 +166,7 @@ public:
     // Plans upstairs waiting for their floor (the pre-made blueprints, docs/design/blueprints.md "Pre-made"): a building
     // planned on an upper cell with no floor yet but a ceiling planned there is kept here and planned for real once every
     // cell of it has its floor. Dropped when its ceiling plan goes, or it can't be planned when the floor is there.
+    // A lamp or fan that hangs from a ceiling only planned yet waits the same way, on any level.
     struct DeferredPlan {
         DefId def;
         DefId stuff;
@@ -173,6 +174,11 @@ public:
         Rot4 rot = Rot4::North;
     };
     const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    // One of them covers the cell.
+    bool deferredAt(CellPos c) const;
+    // whyNotBlueprint for a part of a pre-made blueprint that is pasted whole: the ceilings and walls it needs may be in the
+    // same paste, so what only waits for those is no reason against it.
+    std::string whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
     // Goes up whenever a plan is placed, moved on or goes.
     uint64_t siteChanges() const { return siteChanges_; }
     void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
@@ -413,7 +419,9 @@ private:
     UpperFloors* upperFloors_ = nullptr;
     std::vector<DeferredPlan> deferred_;
     uint64_t deferredStamp_ = ~uint64_t{0};
-    bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    mutable bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    mutable bool assumeAll_ = false;     // whyNotBlueprint: every wall and ceiling it needs is coming (whyNotInBlueprint)
+    CellRect deferredRect(const DeferredPlan& plan) const;
     bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
     const OilSystem* oil_ = nullptr;

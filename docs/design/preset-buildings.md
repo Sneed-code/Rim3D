@@ -222,6 +222,31 @@ piece to piece. `make_preset.py` marks them in `assets/codex_art.json`:
 - `visual.glassOwn`: the piece's `_Glass` part keeps its own glass instead of the windows'.
 The GLBs name their pictures as `../textures/...`: copy `textures/` to `Rim3D_Codex/textures/` beside the piece folders.
 
+## Finishes, roofs and windows (sneed 2026-12-27: too bland, no bars)
+One kit, many buildings: a **finish** is the same piece in other materials, by rule, no new model. All of it is in `tools/presets/finishes.py`.
+- `BUILDINGS` gives each building its wall and its roof: stores in sheet metal, homes in boards and plaster, what must hold in stone, the HQ in brick.
+  A new building: one line there, then `make_preset.py`.
+- `make_preset.py` writes a child def for each piece and finish in use (`FT_W_Pier_BrickDark`): `parent`, `building.sameShapeAs` (its solid shape) and
+  `visual.finish` {material slot: material}. `FinishShared.h` lays it on buildings, sites, upper floors and the pieces of a wreck.
+- The wall pictures are Poly Haven scans laid over 4 m as the kit's own render is (u = x / 4, v = height / 4 + 0.1), with streaks from under the
+  eaves. Steel and wood are the kit's own pictures in dark grey, oxide and weathered brown. The step `preset-pieces` makes them on the PC (4K,
+  needs internet). Their materials come from a sample board, `finishes.glb` (def `FT_X_Board`): a new finish needs its square on it.
+- Roofs: `visual.roofSheet` of the wall under a roof picks its sheet (`roof_sheet_worn`, `_rust`, `_dark` in `assets/stuff_textures.json`); the gable
+  is the wall's own material (`UPitchedRoofSubsystem::SideOf`).
+- Windows: plain glass everywhere; slats only in `LOUVRES`. Pieces with `FT_Glass` are `seeThrough`, so they aren't Nanite.
+- Verandas: a post at the ends and every third cell, the rail alone between (`FT_W_RailLow`, cut by `codex_prep.py` "cutAbove"). One ceiling
+  lamp in 16 cells is a lamp (`...Dark` has none).
+
+## Standing on the land
+- All ground under one roof has one height (0.5 m plinth; a gatehouse with a gate under it: 0), because a storey stands 3 m over the ground under each
+  cell. `make_preset.py` `ground_of`; `docs/design/earthworks.md`.
+- A wall's band under the floor is a part of its own (`visual.footMesh`), drawn on the ground storey only.
+- Cables under the buildings are planned with them (`conduits_of`); a power conduit lies on slopes.
+
+## Look at one without Unreal
+`tools/presets/look/built.cpp` lets the sim build a blueprint and writes where everything stands; `look/draw.py` renders that in Blender with the
+finishes, roofs and glass. How to build and run them is at the top of each file. It is not the game's light.
+
 ## Pipeline (the Astra build thread)
 1. **Run the batches** through pcqueue, one at a time:
    - `tools/presets/run_ft.ps1 -Batch FT_Shell`, then FT_Base, the four prop batches, FT_Sounds and FT_Assembly.
@@ -230,7 +255,7 @@ The GLBs name their pictures as `../textures/...`: copy `textures/` to `Rim3D_Co
    - The job folder is `Rim3D_Codex\_presets\<Batch>\` with the brief, `_ft_shared.md`, concepts and layouts.
 2. **After each model batch:**
    - copy its `pieces.json` to `tools/presets/pieces/<Batch>.json`;
-   - copy its GLBs to `Rim3D_Codex\<Piece>\<Piece>.glb`;
+   - its GLBs and pictures go to their places by the art step `preset-pieces` (`install_pieces.py`), without safety colours;
    - run `python3 tools/presets/make_preset.py`. This writes defs only for delivered pieces, and a blueprint only
      once all its pieces exist;
    - run the art steps codex-models and codex-art, then solid-shapes;

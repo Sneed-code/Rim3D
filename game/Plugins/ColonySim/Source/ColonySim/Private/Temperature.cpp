@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace colony {
 
@@ -77,6 +78,7 @@ TemperatureSystem::TemperatureSystem(Map& map, Things& things, Rooms& rooms, Hea
         s.isWall = d.flag("building.holdsRoof");
         s.isVent = d.flag("building.vent");
         s.inWall = d.flag("heatPusher.inWall");
+        s.exhaustFront = d.flag("heatPusher.exhaustFront");
         if (const std::string companion = d.text("building.companion"); !companion.empty()) {
             s.companion = defs.idOf("Things", companion);
         }
@@ -539,6 +541,9 @@ bool TemperatureSystem::sidesOf(Entity building, CellPos& cold, CellPos& hot) co
     }
     cold = CellPos{rect.minX + dx, rect.minY + dy, rect.level};
     hot = CellPos{rect.minX - dx, rect.minY - dy, rect.level};
+    if (sourceDefs_[thing->def.value].exhaustFront) {
+        std::swap(cold, hot);
+    }
     return true;
 }
 

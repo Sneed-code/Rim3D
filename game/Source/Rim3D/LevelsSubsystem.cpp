@@ -9,6 +9,7 @@
 #include "HAL/PlatformTime.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FinishShared.h"
 #include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "RoofLookSubsystem.h"
@@ -559,13 +560,13 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY)
 	const int32 Y1 = FMath::Min(Y0 + TerrainDraw::ChunkCells, Map.height());
 	int32 FloorCells = 0;
 	int32 RoofCells = 0;
-	for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
+	for (TPair<TPair<UStaticMesh*, uint32>, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
 	{
 		Pair.Value->ClearInstances();
 	}
-	const auto AddStyled = [this, &Chunk](UStaticMesh* Mesh, const FTransform& Where)
+	const auto AddStyled = [this, &Chunk](const FFloorStyle& Of, UStaticMesh* Mesh, const FTransform& Where)
 	{
-		UInstancedStaticMeshComponent*& Component = Chunk.Styled.FindOrAdd(Mesh);
+		UInstancedStaticMeshComponent*& Component = Chunk.Styled.FindOrAdd(TPair<UStaticMesh*, uint32>(Mesh, Of.DefValue));
 		if (!Component)
 		{
 			Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
@@ -575,6 +576,7 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY)
 			Component->SetCanEverAffectNavigation(false);
 			Component->SetMobility(EComponentMobility::Movable);
 			Component->SetupAttachment(DrawActor->GetRootComponent());
+			FinishShared::Lay(*Component, BuiltSim->defs().get(colony::DefId{Of.DefValue}));
 			Component->RegisterComponent();
 		}
 		Component->AddInstance(Where, false);
@@ -597,7 +599,7 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY)
 			const FVector At(X * 100.0 + 50.0, Y * 100.0 + 50.0, Foot * 100.0 + LvlFloorLiftCm);
 			if (Style->Tile)
 			{
-				AddStyled(Style->Tile, FTransform(At));
+				AddStyled(*Style, Style->Tile, FTransform(At));
 			}
 			if (Style->Rail)
 			{
@@ -608,10 +610,10 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY)
 					const colony::CellPos Next{NX, NY, Level};
 					return Map.inBounds(Next) && !Map.upperFloor(Next) && (MarkAt(FloorLayer, NX, NY) & LvlStairwell) == 0;
 				};
-				if (Open(X, Y - 1)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 0.0, 0.0), At + FVector(0.0, -50.0, 0.0))); }
-				if (Open(X, Y + 1)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 180.0, 0.0), At + FVector(0.0, 50.0, 0.0))); }
-				if (Open(X - 1, Y)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 90.0, 0.0), At + FVector(-50.0, 0.0, 0.0))); }
-				if (Open(X + 1, Y)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, -90.0, 0.0), At + FVector(50.0, 0.0, 0.0))); }
+				if (Open(X, Y - 1)) { AddStyled(*Style, Style->Rail, FTransform(FRotator(0.0, 0.0, 0.0), At + FVector(0.0, -50.0, 0.0))); }
+				if (Open(X, Y + 1)) { AddStyled(*Style, Style->Rail, FTransform(FRotator(0.0, 180.0, 0.0), At + FVector(0.0, 50.0, 0.0))); }
+				if (Open(X - 1, Y)) { AddStyled(*Style, Style->Rail, FTransform(FRotator(0.0, 90.0, 0.0), At + FVector(-50.0, 0.0, 0.0))); }
+				if (Open(X + 1, Y)) { AddStyled(*Style, Style->Rail, FTransform(FRotator(0.0, -90.0, 0.0), At + FVector(50.0, 0.0, 0.0))); }
 			}
 		}
 	}
@@ -653,7 +655,7 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
 			const FChunk& Chunk = Chunks[I];
-			for (const TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
+			for (const TPair<TPair<UStaticMesh*, uint32>, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
 			{
 				Pair.Value->SetVisibility(IsLevelUnderCut(Level, Top));
 			}
@@ -694,6 +696,7 @@ const ULevelsSubsystem::FFloorStyle* ULevelsSubsystem::StyleOf(uint32 DefValue)
 	FFloorStyle& Style = Styles.Add(DefValue);
 	const colony::Def& Def = BuiltSim->defs().get(colony::DefId{DefValue});
 	Style.bHidden = Def.flag("visual.hidden");
+	Style.DefValue = DefValue;
 	const auto Load = [this](const std::string& Path) -> UStaticMesh*
 	{
 		UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));

@@ -563,6 +563,8 @@ public:
     bool setUpperFloorStyle(CellPos c, DefId style);
     // Every upper floor, by level then row, and how many times one was laid or taken up.
     std::vector<CellPos> upperFloorCells() const;
+    // Every cell upstairs with a building in it, in the same order: a wall's upper storey has no floor under it.
+    std::vector<CellPos> upperBuildingCells() const;
     uint64_t upperFloorChanges() const { return upperFloorChanges_; }
     // Hash of the upper floors, for Sim::stateHash; cheap, it only visits chunks that exist.
     uint64_t upperFloorHash() const;

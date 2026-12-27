@@ -1412,7 +1412,7 @@
 "FT_W_Tile",
 "FT_W_Vent"
 ],
-"count": 707,
+"count": 716,
 "instances": [
 {
 "piece": "FT_W_Rail",
@@ -3217,6 +3217,60 @@
 {
 "piece": "FT_U_Gallery",
 "i": 1,
+"j": 2,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": -3.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": -2.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
+"j": 4,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": -1.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
 "j": 5,
 "level": 1,
 "face": "S",
@@ -3228,60 +3282,6 @@
 "blender": {
 "x": -7.5,
 "y": 0.0,
-"z": 3.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 1,
-"j": 6,
-"level": 1,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -7.5,
-"y": 1.0,
-"z": 3.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 1,
-"j": 7,
-"level": 1,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -7.5,
-"y": 2.0,
-"z": 3.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 1,
-"j": 8,
-"level": 1,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -7.5,
-"y": 3.0,
 "z": 3.0,
 "rotZ": 0
 }
@@ -6475,6 +6475,60 @@
 {
 "piece": "FT_U_Gallery",
 "i": 1,
+"j": 6,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": 1.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
+"j": 7,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": 2.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
+"j": 8,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": 3.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 1,
 "j": 9,
 "level": 2,
 "face": "S",
@@ -6558,60 +6612,6 @@
 "blender": {
 "x": -6.5,
 "y": -2.0,
-"z": 6.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 2,
-"j": 4,
-"level": 2,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -6.5,
-"y": -1.0,
-"z": 6.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 2,
-"j": 5,
-"level": 2,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -6.5,
-"y": 0.0,
-"z": 6.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_U_Gallery",
-"i": 2,
-"j": 6,
-"level": 2,
-"face": "S",
-"kind": "upper",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -6.5,
-"y": 1.0,
 "z": 6.0,
 "rotZ": 0
 }
@@ -13711,9 +13711,9 @@
 {
 "piece": "FT_Stair",
 "i": 1,
-"j": 2,
+"j": 6,
 "level": 0,
-"face": "N",
+"face": "S",
 "kind": "access",
 "size": [
 1,
@@ -13721,15 +13721,15 @@
 ],
 "blender": {
 "x": -7.5,
-"y": -2.0,
+"y": 2.0,
 "z": 0.0,
-"rotZ": 180
+"rotZ": 0
 }
 },
 {
 "piece": "FT_Stair",
-"i": 1,
-"j": 6,
+"i": 2,
+"j": 4,
 "level": 1,
 "face": "N",
 "kind": "access",
@@ -13738,8 +13738,8 @@
 3
 ],
 "blender": {
-"x": -7.5,
-"y": 2.0,
+"x": -6.5,
+"y": 0.0,
 "z": 3.0,
 "rotZ": 180
 }
@@ -13747,43 +13747,7 @@
 {
 "piece": "FT_P_Washer",
 "i": 1,
-"j": 9,
-"level": 0,
-"face": "S",
-"kind": "prop",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -7.5,
-"y": 4.0,
-"z": 0.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_P_Washer",
-"i": 2,
-"j": 9,
-"level": 0,
-"face": "S",
-"kind": "prop",
-"size": [
-1,
-1
-],
-"blender": {
-"x": -6.5,
-"y": 4.0,
-"z": 0.0,
-"rotZ": 0
-}
-},
-{
-"piece": "FT_P_Locker",
-"i": 1,
-"j": 6,
+"j": 2,
 "level": 0,
 "face": "E",
 "kind": "prop",
@@ -13793,7 +13757,25 @@
 ],
 "blender": {
 "x": -7.5,
-"y": 1.0,
+"y": -3.0,
+"z": 0.0,
+"rotZ": 90
+}
+},
+{
+"piece": "FT_P_Washer",
+"i": 1,
+"j": 3,
+"level": 0,
+"face": "E",
+"kind": "prop",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": -2.0,
 "z": 0.0,
 "rotZ": 90
 }
@@ -13801,7 +13783,7 @@
 {
 "piece": "FT_P_Locker",
 "i": 1,
-"j": 7,
+"j": 4,
 "level": 0,
 "face": "E",
 "kind": "prop",
@@ -13811,7 +13793,25 @@
 ],
 "blender": {
 "x": -7.5,
-"y": 2.0,
+"y": -1.0,
+"z": 0.0,
+"rotZ": 90
+}
+},
+{
+"piece": "FT_P_Locker",
+"i": 1,
+"j": 5,
+"level": 0,
+"face": "E",
+"kind": "prop",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.5,
+"y": 0.0,
 "z": 0.0,
 "rotZ": 90
 }
@@ -14151,6 +14151,168 @@
 "blender": {
 "x": 5.5,
 "y": 1.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 5,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -3.5,
+"y": -2.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 7,
+"j": 8,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -1.5,
+"y": 3.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Gallery",
+"i": 9,
+"j": 1,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 0.5,
+"y": -4.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 13,
+"j": 8,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 4.5,
+"y": 3.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 15,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 6.5,
+"y": -2.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 5,
+"j": 3,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -3.5,
+"y": -2.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 7,
+"j": 8,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -1.5,
+"y": 3.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 13,
+"j": 8,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 4.5,
+"y": 3.0,
+"z": 6.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 15,
+"j": 3,
+"level": 2,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 6.5,
+"y": -2.0,
 "z": 6.0,
 "rotZ": 0
 }
@@ -14174,24 +14336,24 @@
 "1": [
 "rrr#ww##l###l##ww#",
 "rUU#uuutuuiuutuuu#",
-"rUU#uuuduuiuuduuu#",
-"rUU#uuutttitttuuu#",
-"rUU#uuuuuuiuuuuuu#",
-"rUU#uuuuuuiuuuuuu#",
+"r U#uuuduuiuuduuu#",
+"r U#uuutttitttuuu#",
 "r U#uuuuuuiuuuuuu#",
-"r U##D#ww###ww#D##",
-"r UUUUUUUUUUUUUUUr",
+"rUU#uuuuuuiuuuuuu#",
+"rUU#uuuuuuiuuuuuu#",
+"rUU##D#ww###ww#D##",
+"rUUUUUUUUUUUUUUUUr",
 "rrrrrrrrrrrrrrrrrr",
 "                  "
 ],
 "2": [
 "rrr#ww##l###l##ww#",
 "rUU#uuutuuiuutuuu#",
-"r U#uuuduuiuuduuu#",
-"r U#uuutttitttuuu#",
-"r U#uuuuuuiuuuuuu#",
-"rUU#uuuuuuiuuuuuu#",
-"rUU#uuuuuuiuuuuuu#",
+"rUU#uuuduuiuuduuu#",
+"rUU#uuutttitttuuu#",
+"rU #uuuuuuiuuuuuu#",
+"rU #uuuuuuiuuuuuu#",
+"rU #uuuuuuiuuuuuu#",
 "rUU##D#ww###ww#D##",
 "rUUUUUUUUUUUUUUUUr",
 "rrrrrrrrrrrrrrrrrr",

@@ -8,6 +8,7 @@ Says how many square centimetres of a model lie double. The town kit mends its o
 over 4 cm2 that shows is a fault.
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -97,9 +98,9 @@ def read(path):
         return np.frombuffer(blob, kind, a["count"] * width, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, width)
     out = []
 
-    def walk(k, above):   # parts stand where their node puts them; the half-built look (`__Frame`) is never drawn with the rest
+    def walk(k, above):   # parts stand where their node puts them; the half-built look (`__Frame`) and the broken pieces (`__C01`) are never drawn with the rest
         node = j["nodes"][k]
-        if "__Frame" in node.get("name", ""):
+        if re.search(r"__(Frame|C\d+)", node.get("name", "")):
             return
         here = above @ matrix_of(node)
         for p in j["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:

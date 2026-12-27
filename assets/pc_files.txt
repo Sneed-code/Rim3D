@@ -4541,3 +4541,10 @@
 1921419	assets/raw/temple/sheets/GT_Plaster_d.jpg	fkwbfi/temple_raw.zip
 405598	assets/raw/temple/sheets/GT_Blocks_r.jpg	fkwbfi/temple_raw.zip
 1425106	assets/raw/temple/sheets/GT_Dirt_r.jpg	fkwbfi/temple_raw.zip
+-	{codex}/_presets/FT_Shell/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Base/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Living/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Care/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Work/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Props_Social/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_presets/FT_Shell/*textures/T_FT_*_BaseColor.png	on the PC since 12-15 (Astra, ro6qp7)

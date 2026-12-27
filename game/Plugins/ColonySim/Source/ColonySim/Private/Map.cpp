@@ -1116,7 +1116,17 @@ float Map::planGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    // Ground all planned to one height already (Level earth, a blueprint's own ground) keeps it: the earth isn't moved yet, so
+    // its lie says nothing, and a wall put on a raised plinth would take the plinth away again under it.
+    float base = levelBase(cells.front());
+    for (const CellPos& c : cells) {
+        if (levelBase(c) != base) {
+            base = std::nanf("");  // NaN (not planned) equals nothing either
+        }
+    }
+    if (std::isnan(base)) {
+        base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    }
     planCells(cells, base);
     return base;
 }
@@ -1874,6 +1884,29 @@ std::vector<CellPos> Map::upperFloorCells() const {
         const int y0 = static_cast<int>(k) % perLevel / chunksX_ * kUpperChunk;
         for (int i = 0; i < UpperChunk::kCells; ++i) {
             if (chunk->floor[static_cast<size_t>(i)] != 0) {
+                out.push_back(CellPos{x0 + i % kUpperChunk, y0 + i / kUpperChunk, level});
+            }
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const CellPos& a, const CellPos& b) {
+        return a.level != b.level ? a.level < b.level : (a.y != b.y ? a.y < b.y : a.x < b.x);
+    });
+    return out;
+}
+
+std::vector<CellPos> Map::upperBuildingCells() const {
+    std::vector<CellPos> out;
+    for (size_t k = 0; k < upper_.size(); ++k) {
+        const UpperChunk* chunk = upper_[k].get();
+        if (chunk == nullptr) {
+            continue;
+        }
+        const int perLevel = chunksX_ * chunksY_;
+        const int level = static_cast<int>(k) / perLevel + 1;
+        const int x0 = static_cast<int>(k) % perLevel % chunksX_ * kUpperChunk;
+        const int y0 = static_cast<int>(k) % perLevel / chunksX_ * kUpperChunk;
+        for (int i = 0; i < UpperChunk::kCells; ++i) {
+            if (chunk->building[static_cast<size_t>(i)] != kNoEntity) {
                 out.push_back(CellPos{x0 + i % kUpperChunk, y0 + i / kUpperChunk, level});
             }
         }

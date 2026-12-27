@@ -193,6 +193,18 @@ SavedBlueprint turnBlueprint(const SavedBlueprint& blueprint, int quarterTurns) 
         // One quarter turn clockwise: the +y way becomes the +x way. A cell (x, y) of a box W wide goes to (y, W - 1 - x),
         // so a footprint starting at (x, y), sx by sy, starts at (y, W - x - sx) and is sy by sx.
         const int width = out.sizeX;
+        const auto turnBox = [width](auto& box) {
+            const int newX = box.y;
+            box.y = width - box.x - box.sizeX;
+            box.x = newX;
+            std::swap(box.sizeX, box.sizeY);
+        };
+        for (BlueprintGround& ground : out.ground) {
+            turnBox(ground);
+        }
+        for (BlueprintZone& zone : out.zones) {
+            turnBox(zone);
+        }
         for (BlueprintPart& part : out.parts) {
             const int newX = part.y;
             const int newY = width - part.x - part.sizeX;
@@ -215,6 +227,48 @@ std::vector<PlaceBlueprintCommand> blueprintCommands(const SavedBlueprint& bluep
     for (const BlueprintPart& part : blueprint.parts) {
         out.push_back(PlaceBlueprintCommand{part.def, part.stuff, CellPos{corner.x + part.x, corner.y + part.y, corner.level + part.level},
                                             part.floor ? Rot4::North : part.rot});
+    }
+    return out;
+}
+
+std::vector<LevelEarthCommand> blueprintGroundCommands(const Sim& sim, const SavedBlueprint& blueprint, CellPos corner) {
+    std::vector<LevelEarthCommand> out;
+    if (corner.level != 0) {
+        return out;
+    }
+    // The lie of the land: the mean height of the ground under all of it, to the centimetre.
+    const Map& map = sim.map();
+    double sum = 0.0;
+    int count = 0;
+    for (const BlueprintGround& g : blueprint.ground) {
+        for (int y = corner.y + g.y; y < corner.y + g.y + g.sizeY; ++y) {
+            for (int x = corner.x + g.x; x < corner.x + g.x + g.sizeX; ++x) {
+                if (map.inBounds(CellPos{x, y, 0})) {
+                    sum += static_cast<double>(map.groundHeight(x, y));
+                    ++count;
+                }
+            }
+        }
+    }
+    if (count == 0) {
+        return out;
+    }
+    const double land = sum / count;
+    for (const BlueprintGround& g : blueprint.ground) {
+        const int baseCm = static_cast<int>(std::lround((land + static_cast<double>(g.lift)) * 100.0));
+        out.push_back(LevelEarthCommand{CellRect{corner.x + g.x, corner.y + g.y, g.sizeX, g.sizeY, 0}, baseCm});
+    }
+    return out;
+}
+
+std::vector<CreateStockpileCommand> blueprintZoneCommands(const SavedBlueprint& blueprint, CellPos corner) {
+    std::vector<CreateStockpileCommand> out;
+    for (const BlueprintZone& z : blueprint.zones) {
+        if (z.kind == "Stockpile") {
+            CreateStockpileCommand command;
+            command.area = CellRect{corner.x + z.x, corner.y + z.y, z.sizeX, z.sizeY, corner.level};
+            out.push_back(command);
+        }
     }
     return out;
 }
@@ -323,6 +377,32 @@ std::string blueprintToJson(const SavedBlueprint& blueprint) {
     if (!blueprint.research.empty()) {
         root["research"] = blueprint.research;
     }
+    const auto boxJson = [](const auto& box) {
+        BlueprintJson entry = BlueprintJson::object();
+        entry["x"] = box.x;
+        entry["y"] = box.y;
+        entry["sizeX"] = box.sizeX;
+        entry["sizeY"] = box.sizeY;
+        return entry;
+    };
+    if (!blueprint.ground.empty()) {
+        BlueprintJson list = BlueprintJson::array();
+        for (const BlueprintGround& ground : blueprint.ground) {
+            BlueprintJson entry = boxJson(ground);
+            entry["lift"] = ground.lift;
+            list.push_back(std::move(entry));
+        }
+        root["ground"] = std::move(list);
+    }
+    if (!blueprint.zones.empty()) {
+        BlueprintJson list = BlueprintJson::array();
+        for (const BlueprintZone& zone : blueprint.zones) {
+            BlueprintJson entry = boxJson(zone);
+            entry["kind"] = zone.kind;
+            list.push_back(std::move(entry));
+        }
+        root["zones"] = std::move(list);
+    }
     return root.dump(1) + "\n";
 }
 
@@ -389,6 +469,37 @@ bool blueprintFromJson(const std::string& text, SavedBlueprint& out, std::string
             return false;
         }
         read.parts.push_back(std::move(part));
+    }
+    const auto readBox = [&read](const BlueprintJson& entry, auto& box) {
+        return entry.is_object() && blueprintReadInt(entry, "x", 0, read.sizeX - 1, box.x) && blueprintReadInt(entry, "y", 0, read.sizeY - 1, box.y) &&
+               blueprintReadInt(entry, "sizeX", 1, 1000, box.sizeX) && blueprintReadInt(entry, "sizeY", 1, 1000, box.sizeY) &&
+               box.x + box.sizeX <= read.sizeX && box.y + box.sizeY <= read.sizeY;
+    };
+    for (const char* key : {"ground", "zones"}) {
+        const auto list = root.find(key);
+        if (list == root.end()) {
+            continue;
+        }
+        if (!list->is_array() || list->size() > kBlueprintMaxParts) {
+            error = "its ground or zones are broken";
+            return false;
+        }
+        for (const BlueprintJson& entry : *list) {
+            BlueprintGround ground;
+            BlueprintZone zone;
+            const bool earth = std::string(key) == "ground";
+            const auto lift = entry.is_object() ? entry.find("lift") : entry.end();
+            if (earth ? !readBox(entry, ground) || lift == entry.end() || !lift->is_number() : !readBox(entry, zone) || !blueprintReadText(entry, "kind", zone.kind)) {
+                error = "its ground or zones are broken";
+                return false;
+            }
+            if (earth) {
+                ground.lift = std::clamp(lift->get<float>(), -3.0f, 3.0f);
+                read.ground.push_back(ground);
+            } else {
+                read.zones.push_back(std::move(zone));
+            }
+        }
     }
     out = std::move(read);
     return true;

@@ -3206,7 +3206,7 @@
 "FT_W_Rail",
 "FT_W_Vent"
 ],
-"count": 609,
+"count": 615,
 "instances": [
 {
 "piece": "FT_W_Pier",
@@ -13740,20 +13740,20 @@
 },
 {
 "piece": "FT_P_WallLight",
-"i": 1,
-"j": 13,
+"i": 3,
+"j": 15,
 "level": 0,
-"face": "E",
+"face": "S",
 "kind": "prop",
 "size": [
 1,
 1
 ],
 "blender": {
-"x": -12.0,
-"y": 5.0,
+"x": -10.0,
+"y": 7.0,
 "z": 0.0,
-"rotZ": 90
+"rotZ": 0
 }
 },
 {
@@ -14174,6 +14174,114 @@
 "blender": {
 "x": -6.0,
 "y": 0.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 3,
+"j": 9,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -10.0,
+"y": 1.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 6,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": -7.0,
+"y": -5.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 17,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 4.0,
+"y": -5.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 18,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 5.0,
+"y": -5.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 19,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 6.0,
+"y": -5.0,
+"z": 3.0,
+"rotZ": 0
+}
+},
+{
+"piece": "FT_U_Floor",
+"i": 20,
+"j": 3,
+"level": 1,
+"face": "S",
+"kind": "upper",
+"size": [
+1,
+1
+],
+"blender": {
+"x": 7.0,
+"y": -5.0,
 "z": 3.0,
 "rotZ": 0
 }

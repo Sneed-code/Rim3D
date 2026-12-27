@@ -701,6 +701,9 @@ def check_build_menu(defs_by_kind, blueprints):
     for file in sorted(blueprints.glob("*.json")):
         for part in json.loads(file.read_text(encoding="utf-8")).get("parts", []):
             used_in.setdefault(part["def"], set()).add(file.name)
+            finish_of = (defs_by_kind.get("Things", {}).get(part["def"]) or (None, {}))[1]
+            if "finish" in finish_of.get("visual", {}):      # the same piece in other materials
+                used_in.setdefault(finish_of["parent"], set()).add(file.name)
     for kind in ("Things", "Terrain"):
         kind_defs = defs_by_kind.get(kind, {})
         by_file = {}
