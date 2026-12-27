@@ -66,6 +66,8 @@
   },
   "new": {
     "fights": "rewritten 12-27 (docs/status/mbb1ej.md), never run on the PC in this form; its scene ran in the cloud with four seeds: targets stand still, 5 of 5 aimed shots hit the head, nothing refused",
+    "colonyview": "passed on the PC in the pack's trial, 12-27; its sim half ran in the cloud (709 things of the workshop's 1,244 parts)",
+    "gunflash": "passed on the PC in the pack's trial, 12-27; its sim half ran in the cloud (three shots in 90 steps)",
     "oil": "sim half ran in the cloud: mks6fz-progress.md",
     "devevents": "sim half ran in the cloud: mks6fz-progress.md (no room for a lander, fixed)",
     "railway": "sim half ran in the cloud: mks6fz-progress.md",
