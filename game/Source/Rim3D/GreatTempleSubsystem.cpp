@@ -433,6 +433,7 @@ void UGreatTempleSubsystem::PickLamps(const FVector& Eye)
 		{
 			FTempleFlame Flame;
 			Flame.Position = Lamps[I].At - FVector(0.0, 0.0, 12.0);
+			Flame.Bowl = I;
 			Flames.Add(Flame);
 		}
 	}

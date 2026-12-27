@@ -258,6 +258,11 @@ def commandlet_sources(name, source_dirs=SOURCE_DIRS, root=ROOT):
     """The commandlet's own .cpp/.h and the project headers it includes (followed inside the editor module; a header
     of the game module is counted but not followed, so a commandlet does not depend on half the game)."""
     editor = source_dirs[0]
+    if not (editor / f"{name}Commandlet.cpp").exists():
+        # A plugin's own: its editor module, and the public headers beside it.
+        for path in sorted((root / "game" / "Plugins").glob(f"*/Source/*/Private/{name}Commandlet.cpp")):
+            editor = path.parent
+            source_dirs = [editor, *sorted(editor.parents[1].glob("*/Public"))]
     found = []
     todo = [editor / f"{name}Commandlet.cpp", editor / f"{name}Commandlet.h"]
     while todo:

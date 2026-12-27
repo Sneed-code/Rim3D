@@ -31,6 +31,8 @@ struct FTempleFlame
 	FVector Position = FVector::ZeroVector;
 	float Size = 0.6f;
 	float SpreadCm = 26.0f;
+	/** Which lamp of the plan it is: the same flame every frame, though the list is in order of nearness. */
+	int32 Bowl = 0;
 };
 
 /**
