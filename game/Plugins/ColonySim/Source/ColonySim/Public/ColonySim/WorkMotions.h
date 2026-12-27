@@ -83,6 +83,10 @@ struct WorkMotion {
     float sideways = 0.0f;          // the clip begins or ends standing this far beside a bed's middle, metres to the body's left
     int side = 0;                   // a pair on a bed or table: the lead stands on the side of its local +x (1) or -x (-1); 0 no matter
     float alongHead = 0.0f;         // and this many metres nearer the head end than the lying one's hips
+    // Where the lying one's hips are from the middle of the bed or table (metres at 1.80 m): nearer the lead, nearer the head end,
+    // and higher than somebody on their back (a belly is deeper than a seat).
+    float shift[3] = {0.0f, 0.0f, 0.0f};
+    float rollOver = 0.0f;          // seconds the partner takes to turn over into it from lying on the back, and back again after
     int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
     // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
     // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch), "petting"
@@ -194,6 +198,7 @@ private:
     Frame frame_;
     DefId def_;
     int exitTake_ = -1;
+    float exitFade_ = 0.25f;
     MotionAnchor anchor_ = MotionAnchor::Feet;
     bool drawnBefore_ = false;  // not the first frame it is asked: a pawn first seen at its work is simply at it
 };

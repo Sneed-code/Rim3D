@@ -628,9 +628,14 @@ TEST_CASE("Massage: whoever does it as their work does it better than a friend")
     CHECK(friendly->rest < work->rest);
     CHECK(friendly->workSpeed == work->workSpeed);
     CHECK(friendly->liftHours == 168.0f);
-    // Beds and the table wait for their clips.
+    // The table has its clip for lying on the front; beds wait for theirs.
     for (const AttendantService* s : {work, friendly}) {
-        CHECK(s->seats.size() == 2);
+        CHECK(s->seats.size() == 3);
+        for (const AttendantSeat& seat : s->seats) {
+            const bool table = seat.kind == concDefs()->idOf("Things", "MassageTable");
+            CHECK(seat.sides[1]);
+            CHECK(seat.sides[0] != table);
+        }
         CHECK(std::all_of(s->seats.begin(), s->seats.end(), [](const AttendantSeat& seat) { return seat.kind.valid(); }));
     }
 }
