@@ -188,6 +188,9 @@ TEST_CASE("CarryPose: one spot that stands out never goes deep, on a back or a p
     const BackFit fit = fitBacks(pair);
     CHECK(fit.ok);
     CHECK(fit.deepestNow > 3.5f);
+    CHECK(fit.deepUp == doctest::Approx(-20.5f).epsilon(0.15));
+    CHECK(std::fabs(fit.deepRight) < 3.1f);
+    CHECK_FALSE(fit.deepOnPack);
     carryMove(pair, fit.tilt, fit.slide, fit.push);
     CHECK(fitBacks(pair).deepestNow < 3.1f);
 }
