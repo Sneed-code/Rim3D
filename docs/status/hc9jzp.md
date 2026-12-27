@@ -22,4 +22,5 @@ Clashes with 8xpyfd (hospital) in `make_preset.py`, `layout.py`, `codex_art.json
 `python3 tools/presets/make_preset.py`, which writes the last two again.
 Models: 92 of the 198 parts had faces lying in one another (they would flicker); `preset-pieces` mends them while it copies (`tools/mend_doubles.py`, from
 8xpyfd, here it also leaves out the `__C01` pieces: keep this line when merging). Five keep under 90 cm2.
+Tests: all 379 test files pass here (12-27); the online run (Windows too) still has to be done, the machines were busy with PR 735.
 Smokes: `buildings`, `levels`, `walls`.
