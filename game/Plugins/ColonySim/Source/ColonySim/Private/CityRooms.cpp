@@ -191,7 +191,7 @@ void roomFurnish(const Room& r, const RoomTrade& trade, Output& out, std::uint64
             const bool lamp = (i + j) % 2 == 0;
             e.piece((lamp ? "RM_CeilLamp" : "RM_Ceil") + kind, x, y, r.h, rng, 0.0, sx, sy).lit = lamp ? 2.0f : 0.0f;  // 2: burns by day too
             if (lamp) {
-                e.light("indoor", x, y, r.h - 0.45, r.style == "fine" ? 2900 : 3600, 34);
+                e.light("indoor", x, y, r.h - 0.45, r.style == "fine" ? 3000 : 3600, 70);
             }
         }
     }

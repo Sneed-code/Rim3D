@@ -126,6 +126,8 @@ class Mesh:
         import weather
         # The venues (VN_*) bake their own weather into their colours, and the far city wears photographs of old walls; twice would be too much.
         aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith(("VN_", "DX_House", "DX_Slab")) else weather.kept(self, detail.wear)
+        if name.startswith("RM_"):  # indoors: edges get rubbed bare, but nothing drips on the walls
+            aged = [[w if w >= detail.WORN else detail.NOTHING for w in f] for f in aged]
         for f, c, u, w in zip(self.f, self.c, self.uv, aged):
             each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
