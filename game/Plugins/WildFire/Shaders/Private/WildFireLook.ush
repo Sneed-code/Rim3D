@@ -107,11 +107,11 @@ float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float
 			float h3 = WfHash(float3(c.x, c.y, float(kind) * 7.0 + 3.0));
 			float2 at = (c + float2(0.5 + 0.7 * (h1 - 0.5), 0.5 + 0.7 * (h2 - 0.5))) * net;
 			float len = MAP((at - MapLow) / WF_MAP).x;
-			if (kind > 1 && high > 2.9)
+			if (kind > 1 && high > 3.3)
 			{
 				// A burning wall is thinner than the net of the flames that are as high as it: they stand by it all the same.
 				float by = REACH((at - MapLow) / WF_MAP).w;
-				len = max(len, 0.9 * by * smoothstep(2.9, 3.7, by));
+				len = max(len, 0.9 * high * smoothstep(0.35, 0.55, by / high));
 			}
 			if (len < 0.05) { continue; }
 			// Which kind a fire that high is made of: the nearest one, and some of the next.

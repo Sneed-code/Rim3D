@@ -643,6 +643,7 @@ void KReach(int2 p)
 		sum += x;
 	}
 	// What burns as it stands or runs there is looked for as well, as high as it is.
+	float ground = high;
 	float wide = MapTexel * float(n);
 	float2 m = MapLow + (float2(float(p.x), float(p.y)) + float2(0.5, 0.5)) * wide;
 	for (int b = 0; b < Bodies; ++b)
@@ -654,11 +655,11 @@ void KReach(int2 p)
 			high = max(high, min(0.6 * (max(BodyA(b).z, BodyB(b).z) + BodyA(b).w), 2.4));
 		}
 	}
-	PUT2(OutMap, p, float4(high, sum / float(n * n), 0.0, 0.0));
+	PUT2(OutMap, p, float4(high, sum / float(n * n), ground, 0.0));
 }
 
 // Flames lean and spread: a place has as much above it as any fire near enough to reach over. z: the same far wider, for long strides.
-// w: the highest right there.
+// w: the highest that burns on the ground right there.
 void KReachOver(int2 p)
 {
 	float2 own = float2(GET2(ReachIn, p).x, GET2(ReachIn, p).y);
@@ -677,5 +678,5 @@ void KReachOver(int2 p)
 		wide = max(wide, x);
 		if (d < 1.0 + 1.3 * x) { high = max(high, x); }
 	}
-	PUT2(OutMap, p, float4(high, own.y, wide, own.x));
+	PUT2(OutMap, p, float4(high, own.y, wide, GET2(ReachIn, p).z));
 }
