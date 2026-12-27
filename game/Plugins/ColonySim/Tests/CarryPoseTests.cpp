@@ -257,6 +257,33 @@ TEST_CASE("CarryPose: a body tips far over a pack at once, where small steps wou
     CHECK(then.deepestNow < 1.1f);
 }
 
+TEST_CASE("CarryPose: two steep backs that only touch are not deep, and a real spot on them is") {
+    // A body tipped far over a pack: both surfaces fall away steeply, 3 cm and more within one cell of the grid.
+    for (const float slope : {0.0f, 0.8f, 1.6f, -1.6f}) {
+        for (const float deep : {0.0f, 3.0f}) {
+            CAPTURE(slope);
+            CAPTURE(deep);
+            BackFitInput pair;
+            pair.chest = {-8.0f, 0.0f, 24.0f};
+            for (float up = -40.0f; up <= -4.0f; up += 0.7f) {
+                for (float right = -14.0f; right <= 14.0f; right += 0.9f) {
+                    const bool spot = std::fabs(up + 20.0f) < 1.5f && std::fabs(right) < 2.0f;
+                    pair.carrier.push_back({up, right, 12.0f + up * slope + (spot ? deep : 0.0f)});
+                    pair.carried.push_back({up + 0.3f, right + 0.4f, 12.0f + (up + 0.3f) * slope});
+                }
+            }
+            const BackFit fit = fitBacks(pair);
+            CHECK(fit.ok);
+            CHECK(fit.deepestNow == doctest::Approx(deep).epsilon(0.02));
+            CHECK(std::fabs(fit.pressNow) < 0.05f);
+            if (deep > 0.0f) {
+                CHECK(std::fabs(fit.deepUp + 20.0f) < 2.1f);
+                CHECK(std::fabs(fit.deepRight) < 3.1f);
+            }
+        }
+    }
+}
+
 TEST_CASE("CarryPose: both backs as short lines for the log") {
     BackFitInput pair;
     pair.carrier = {{1.0f, 0.0f, 12.34f}, {1.0f, -16.0f, 5.0f}};

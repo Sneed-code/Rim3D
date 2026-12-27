@@ -58,8 +58,7 @@
     "suits": "2026-12-26 730",
     "walls": "2026-12-27 main",
     "water": "2026-12-23 665",
-    "workshop": "2026-12-26 main (730)",
-    "carry": "2026-12-27 playtest trial"
+    "workshop": "2026-12-26 main (730)"
   },
   "failed": {
     "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed"
@@ -87,6 +86,7 @@
     "mind": "sim half ran in the cloud: mks6fz-more.md, again on mks6fz-arcana.md",
     "joinedwalk": "sim half ran in the cloud: mks6fz-world.md; to run again on the start by the shore",
     "belts": "sim half ran in the cloud: mks6fz-arcana.md",
-    "cyclone": "sim half ran in the cloud: mks6fz-people.md"
+    "cyclone": "sim half ran in the cloud: mks6fz-people.md",
+    "carry": "passed on the PC in playtest's trial, 12-27, with one written-down fault; the depth is now compared at the same places (CarryPose.cpp, docs/status/mks6fz-progress.md) and the fault's branch is gone, so it needs one run on this pack's build; its rules run in the cloud (CarryPoseTests)"
   }
 }

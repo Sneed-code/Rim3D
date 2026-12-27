@@ -75,6 +75,8 @@ for every size, build and race; Unreal only reads the drawn backs and legs and l
 back is not curled to the one under it: tried on 2026-12-26, it closed 0.2 cm more on average over 36 pairs of bodies, but
 what was drawn after it differed from what was worked out by 1 to 3 cm, and the three fits allowed then froze some pairs
 half way (4.5 to 6.4 cm apart while running). A body moved as one piece is drawn as worked out.
+How deep the backs are in each other is compared at the same places, not cell against cell: where they are steep (over a
+pack's edge) a cell alone spans 3 cm of depth.
 In the log, "BodyCarry fit" is each measure ("moves", "lies well", "held"), and "BodyCarry backs" the two shapes in mm
 (`backsText`), once when it lies still and at most twice more where it is drawn 2 cm worse than it could lie.
 Smoke test `carry` checks it: glued every frame, chest drift on the bone under 0.5 cm and 0.5 degrees once settled,
