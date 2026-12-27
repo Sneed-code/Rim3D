@@ -160,6 +160,26 @@ TEST_CASE("CarryPose: fit after fit it comes to lie well and stays, and slides n
     }
 }
 
+TEST_CASE("CarryPose: a back that rises under a held body tells how far out it has to go") {
+    BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 0.0f);
+    BackFit fit;
+    for (int fits = 0; fits < 8; ++fits) {
+        fit = fitBacks(pair);
+        CHECK(fit.ok);
+        if (!fit.ok || fit.lies) break;
+        carryMove(pair, fit.tilt, fit.slide, fit.push);
+        pair.slide += fit.slide;
+    }
+    CHECK(fit.lies);
+    CHECK(fit.pushNow < 0.21f);
+    for (BackPoint& p : pair.carrier) p.back += 0.5f;
+    const BackFit risen = fitBacks(pair);
+    CHECK(risen.pushNow == doctest::Approx(fit.pushNow + 0.5f).epsilon(0.02));
+    CHECK_FALSE(risen.lies);
+    carryMove(pair, 0.0f, 0.0f, risen.pushNow);
+    CHECK(std::fabs(fitBacks(pair).pushNow) < 0.05f);
+}
+
 TEST_CASE("CarryPose: one spot that stands out never goes deep, on a back or a pack") {
     BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 0.0f);
     for (float up = -22.0f; up <= -19.0f; up += 0.5f) {
