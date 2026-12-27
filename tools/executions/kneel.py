@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from drive import grip, palms
 from spear import fist, fists
+import live
 from acts import Z, about, at_key, behind, blade, lying, man, pose, rolled
 
 KNEE, FOOT = np.array([.17, .03, .27]), np.array([.14, -.56, .05])      # the left knee on the back; where the right foot stands beside it
@@ -52,14 +53,17 @@ def struck(a, t):
     return sum(float(np.exp(-(t - b) / .13)) * min(1., (t - b) / .035) for b in a.get("blows", ()) if t > b)
 
 
-def victim(name, t):
+def hits(a): B = a.get("blows", ()); return [(b, 1.35 if i == len(B) - 1 else 1.) for i, b in enumerate(B)]
+
+
+def victim(name, t, living=True):
     """The one on the ground: the struggle of the long spear's victim, and what this one does to them."""
     a = ACTS[name]
     if a["victim"] == "back": m, R, hip = supine(a, t)
     else:
-        if name == "slash1": u = min(t * .55, 2.0) + .12 * np.sin(t * 2.1)
-        else: u = min(t * .5, 1.8) + .15 * np.sin(t * 2.3)
-        m, R, hip = lying(max(0., u)); X = m.fk(R, hip); hands = {S: X[m.i[S + "Hand"]].copy() for S in ("Left", "Right")}
+        m, R, hip = lying(max(0., min(t * .55, 2.0) + .12 * np.sin(t * 2.1) if name == "slash1" else min(t * .5, 1.8) + .15 * np.sin(t * 2.3))); R = R.copy()
+        if living: hip = live.straining(m, R, hip, t, hits(a), .55 if name == "slash1" else 1.)
+        X = m.fk(R, hip); hands = {S: X[m.i[S + "Hand"]].copy() for S in ("Left", "Right")}
         up = lift(t) if name == "slash1" else 0.; hurt = struck(a, t); back = np.array([0, -1., 0])
         if up > 0:
             for b, d in (("Spine", 7), ("Spine1", 9), ("Spine2", 11), ("Neck", 22), ("Head", 24)): m.turn(R, b, about(back, d * up))
@@ -233,10 +237,7 @@ def striking(name, t, shoulder=None):
     """(where the striking hand is, which way the weapon points, how much of this counts) at a moment: up slowly, down fast, a moment on what it hit."""
     a = ACTS[name]
     if name == "slash1": hold, to, way = marks(name, t); return to - way * saw(t) / 1.2, way, float(ease(1.95, 2.35, t)) * (1 - float(ease(4.75, 5.05, t)))
-    B = a["blows"]; i = int(np.searchsorted(B, t - .10)); w = float(ease(B[0] - .75, B[0] - .35, t)) * (1 - float(ease(B[-1] + .12, B[-1] + .5, t))); b = B[min(i, len(B) - 1)]; big = 1.22 if i >= len(B) - 1 else 1.; fall = (.30 if i < len(B) - 1 else .36)
-    if t >= b: u = 0.
-    elif t > b - fall: u = 1 - ((t - b + fall) / fall) ** 2.2
-    else: u = float(ease(B[i - 1] + .10 if i else b - 1.1, b - fall, t))
+    B = a["blows"]; i = int(np.searchsorted(B, t - .10)); w = float(ease(B[0] - .75, B[0] - .35, t)) * (1 - float(ease(B[-1] + .12, B[-1] + .5, t))); u, b, fall, big = drawn_back(a, t)
     h1, w1 = swung_at(name, min(t, b) if i < len(B) else b, 0.)[1:]; h2, w2 = swung_at(name, b, big)[1:]
     if shoulder is not None: h2 = shoulder + np.array([-.20, .25, .06])      # a fist is drawn back behind the shoulder, wherever that is
     bow = (np.array([-.20, .0, .0]) if name == 'fists' else np.array([-.05, -.10, .0])) * np.sin(np.pi * u); return h1 * (1 - u) + h2 * u + bow, unit(w1 * (1 - u) + w2 * u + 1e-6), w
@@ -247,6 +248,27 @@ def inside(p, q, thick, segs):
     k = np.linspace(0, 1, 7)[:, None]; A = p * (1 - k) + q * k; deep = 0.
     for a, b, r in segs: d = b - a; u = np.clip((A - a) @ d / (d @ d + 1e-9), 0, 1)[:, None]; deep = max(deep, thick + r - np.linalg.norm(A - a - u * d, axis=1).min())
     return deep
+
+
+def drawn_back(a, t):
+    """How far the striking arm is drawn back: up slowly, a moment at the top, down fast."""
+    B = a["blows"]; i = min(int(np.searchsorted(B, t - .10)), len(B) - 1); b = B[i]; big = 1.22 if i == len(B) - 1 else 1.; fall = .25 if i == len(B) - 1 else .21
+    if t >= b: return 0., b, fall, big
+    return (1 - ((t - b + fall) / fall) ** 2.2 if t > b - fall else float(ease(B[i - 1] + .10 if i else b - 1.1, b - fall - .05, t))), b, fall, big
+
+
+def ridden(name, T):
+    """How the back under the knee or foot heaves: whoever is on it goes with it."""
+    out = []
+    for t in np.minimum(T, ACTS[name]["die"]): (m, R, h), (_, Q, g) = victim(name, t), victim(name, t, False); X, Y = m.fk(R, h), m.fk(Q, g); out.append((X[m.i["Spine1"]] - Y[m.i["Spine1"]]) * .6 + (X[m.i["Hips"]] - Y[m.i["Hips"]]) * .4)
+    return live.even(np.array(out), .05)
+
+
+def enliven(name, m, P, Rs, T, locks, knee=None):
+    """live.py for these acts: the striking hand is held to its mark only while it lands."""
+    a = ACTS[name]; B = hits(a); near = np.array([max([float(ease(b - .16, b - .03, t)) * (1 - float(ease(b + .07, b + .25, t))) for b, _ in B] or [0.]) for t in T]); w = np.array([striking(name, t)[2] for t in T]) if name == "slash1" else near
+    ends = np.array([float(ease(0., .35, t)) for t in T]); hold = {S: np.maximum(q, 1 - ends) for S, q in {**locks, "Right": w}.items()}
+    return live.loosen(m, P, Rs, ("Right",), B, hold, ends, knee, ridden(name, T) * (knee[1][:, None] if knee else 1.), np.array([(lambda d: d[0] * d[3])(drawn_back(a, t)) for t in T]) if name in ("blunt1", "fists") else None)
 
 
 def build(name, made=None):
@@ -289,6 +311,7 @@ def build(name, made=None):
         clear, over = np.minimum(clear + wider(np.maximum(deep, 0)), .3), np.minimum(over + wider(np.maximum(high, 0)) * 1.1, .4)
         step = even(need)
         for f in range(n): arm = P[f][m.i["LeftArm"]] - P[f][m.i["Spine"]]; bend[f] += np.cross(arm, step[f]) / (arm @ arm) * .9
+    P, Rs = enliven(name, m, P, Rs, T, dict(Left=hold), (A, kneels)); Rs = list(Rs)
     if mirror: upright(m, P, Rs, T)
     P = np.array(calm(m, np.array(P), Rs, 1.6)); return (m, P, np.array(Rs)), (vm, vP, np.array(vR)), max(np.linalg.norm(need, axis=1)) * 120
 
