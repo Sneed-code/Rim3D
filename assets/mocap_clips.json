@@ -1661,7 +1661,8 @@
     {
      "name": "StormFall",
      "from": 0,
-     "to": 8.9
+     "to": 8.9,
+     "floor": true
     }
    ]
   },
@@ -1672,7 +1673,8 @@
     {
      "name": "PatOutFire",
      "from": 0,
-     "to": 6.9
+     "to": 6.9,
+     "floor": true
     }
    ]
   },
@@ -1682,19 +1684,27 @@
    "pieces": [
     {
      "name": "FallFromMount",
-     "from": 0,
+     "from": 1.0,
      "to": 8.4,
      "hipsHeight": [
       [
-       0,
+       -0.1,
        1.05
+      ],
+      [
+       1.5,
+       1.05
+      ],
+      [
+       2.05,
+       null
       ],
       [
        2.5,
-       1.05
+       null
       ],
       [
-       3.05,
+       3,
        null
       ],
       [
@@ -1730,18 +1740,11 @@
        null
       ],
       [
-       7.5,
-       null
-      ],
-      [
-       8,
-       null
-      ],
-      [
-       8.3,
+       7.3,
        null
       ]
-     ]
+     ],
+     "floor": true
     }
    ]
   },
@@ -1819,7 +1822,8 @@
     {
      "name": "TerrifiedFall",
      "from": 0,
-     "to": 7.9
+     "to": 7.9,
+     "floor": true
     }
    ]
   },
@@ -1842,7 +1846,202 @@
     {
      "name": "BlastBrace",
      "from": 0,
+     "to": 8.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_150_bag_club",
+   "name": "BagClub",
+   "pieces": [
+    {
+     "name": "BagClub",
+     "from": 0,
+     "to": 9.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_151_bag_pinned",
+   "name": "BagPinned",
+   "pieces": [
+    {
+     "name": "BagPinned",
+     "from": 0,
+     "to": 9.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_152_bag_fists",
+   "name": "BagFists",
+   "pieces": [
+    {
+     "name": "BagFists",
+     "from": 0,
+     "to": 9.2,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_153_bag_saw",
+   "name": "BagSaw",
+   "pieces": [
+    {
+     "name": "BagSaw",
+     "from": 0,
+     "to": 8.5,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_154_shield_lying",
+   "name": "ShieldLying",
+   "pieces": [
+    {
+     "name": "ShieldLying",
+     "from": 0,
+     "to": 9.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_155_bag_staff",
+   "name": "BagStaff",
+   "pieces": [
+    {
+     "name": "BagStaff",
+     "from": 0,
      "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "grok_133_wounded_crawl",
+   "name": "WoundedCrawl",
+   "pieces": [
+    {
+     "name": "WoundedCrawl",
+     "from": 0,
+     "to": 9.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_122_ladder_climb",
+   "name": "LadderClimb",
+   "pieces": [
+    {
+     "name": "LadderClimb",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_126_push_cart",
+   "name": "PushCart",
+   "pieces": [
+    {
+     "name": "PushCart",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_134_force_door",
+   "name": "ForceDoor",
+   "pieces": [
+    {
+     "name": "ForceDoor",
+     "from": 2.5,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_135_climb_wall",
+   "name": "ClimbWall",
+   "pieces": [
+    {
+     "name": "ClimbWall",
+     "from": 0.8,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_136_choke_smoke",
+   "name": "ChokeSmoke",
+   "pieces": [
+    {
+     "name": "ChokeSmoke",
+     "from": 0.6,
+     "to": 9.9,
+     "floor": true
+    }
+   ]
+  },
+  {
+   "video": "grok_137_shoulder_sack",
+   "name": "ShoulderSack",
+   "pieces": [
+    {
+     "name": "ShoulderSack",
+     "from": 0,
+     "to": 9.7
+    }
+   ]
+  },
+  {
+   "video": "grok_138_throw_over_wall",
+   "name": "ThrowOverWall",
+   "pieces": [
+    {
+     "name": "ThrowOverWall",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_127_clear_rubble",
+   "name": "ClearRubble",
+   "pieces": [
+    {
+     "name": "ClearRubble",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_125_drag_crate",
+   "name": "DragCrate",
+   "pieces": [
+    {
+     "name": "DragCrate",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_124_marshal_aircraft",
+   "name": "MarshalAircraft",
+   "pieces": [
+    {
+     "name": "MarshalAircraft",
+     "from": 0,
+     "to": 9.9
     }
    ]
   }

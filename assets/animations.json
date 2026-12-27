@@ -1553,6 +1553,55 @@
       "loop": false,
       "comment": "Video mocap (grok_104_cast_push, 9.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/CastPush/CastPush.fbx"
+    },
+    {
+      "name": "CastRaise",
+      "fbx": "game/Saved/Mocap/CastRaise/CastRaise.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_105_cast_raise, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastRaise/CastRaise.fbx"
+    },
+    {
+      "name": "StormWalk",
+      "fbx": "game/Saved/Mocap/StormWalk/StormWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_107_storm_walk, 3.17 s, 1.4-4.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StormWalk/StormWalk.fbx"
+    },
+    {
+      "name": "FlinchDuck",
+      "fbx": "game/Saved/Mocap/FlinchDuck/FlinchDuck.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_111_flinch, 7.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlinchDuck/FlinchDuck.fbx"
+    },
+    {
+      "name": "HeaveUpright",
+      "fbx": "game/Saved/Mocap/HeaveUpright/HeaveUpright.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_113_heave_upright, 9.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HeaveUpright/HeaveUpright.fbx"
+    },
+    {
+      "name": "CastSky",
+      "fbx": "game/Saved/Mocap/CastSky/CastSky.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_106_cast_sky, 9.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastSky/CastSky.fbx"
+    },
+    {
+      "name": "FallFromMount",
+      "fbx": "game/Saved/Mocap/FallFromMount/FallFromMount.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_110_fall_from_mount, 7.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FallFromMount/FallFromMount.fbx"
+    },
+    {
+      "name": "BagClub",
+      "fbx": "game/Saved/Mocap/BagClub/BagClub.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_150_bag_club, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagClub/BagClub.fbx"
     }
   ],
   "sets": [

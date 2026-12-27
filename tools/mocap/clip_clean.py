@@ -213,6 +213,29 @@ def mocapHold(arm, first, n, plan, hold):
     return moves
 
 
+# Half thickness (m) of the body round each joint, on the 1.5 m tracking figure: how high the joint lies when it rests on the floor.
+FLOOR_REST = {"Head": 0.09, "HeadTop_End": 0.03, "Spine": 0.09, "Spine1": 0.10, "Spine2": 0.10, "Hips": 0.09, "LeftArm": 0.06, "RightArm": 0.06,
+              "LeftForeArm": 0.04, "RightForeArm": 0.04, "LeftHand": 0.02, "RightHand": 0.02, "LeftUpLeg": 0.08, "RightUpLeg": 0.08,
+              "LeftLeg": 0.05, "RightLeg": 0.05, "LeftFoot": 0.04, "RightFoot": 0.04}
+
+
+def mocapFloorLift(arm, first, last, worlds, reverse):
+    """How far to lift the body on each frame so no part lies under the floor ("floor": true in assets/mocap_clips.json).
+    The solver keeps joints on the floor, not skin, so a body that falls or lies down would sink half into it."""
+    scene = bpy.context.scene
+    root = mocapRoot(arm)
+    bones = [(pb, r) for pb in arm.pose.bones if (r := FLOOR_REST.get(pb.name.split(":")[-1]))]
+    n = last - first + 1
+    lift = []
+    for i in range(n):
+        scene.frame_set(last - i if reverse else first + i)
+        to = worlds[i] @ mocapRootWorld(arm, root, root.location.copy(), root.rotation_quaternion.copy()).inverted() @ arm.matrix_world
+        lift.append(max(0.0, max(r - (to @ pb.head).z for pb, r in bones)))
+    # The highest need within a tenth of a second either way, then smoothed, so the lift never jumps.
+    top = [max(lift[max(0, i - 3):i + 4]) for i in range(n)]
+    return [sum(top[max(0, i - 3):i + 4]) / len(top[max(0, i - 3):i + 4]) for i in range(n)]
+
+
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
     if piece.get("reverse"):  # played backwards: climbing down off a ledge becomes climbing up it
@@ -240,6 +263,9 @@ def mocapProcess(arm, first, last, plan, piece):
             moves.reverse()
         for i, move in enumerate(moves):
             worlds[i] = Matrix.Translation(move) @ worlds[i]
+    if piece.get("floor"):
+        for i, up in enumerate(mocapFloorLift(arm, first, last, worlds, piece.get("reverse", False))):
+            worlds[i] = Matrix.Translation(Vector((0.0, 0.0, up))) @ worlds[i]
     if piece.get("loop") and piece.get("inPlace", True) and n > 2:
         # In place: the hips end where they began (a straight-line drift taken out over the clip).
         drift = worlds[-1].to_translation() - worlds[0].to_translation()
