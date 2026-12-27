@@ -1155,12 +1155,20 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         trade_->setEconomy(economy_.get(), world_->startTile());
     }
     if (city_) {  // its people keep to the crowd places round the square
+        // A quiet district (the docks) has few places that near: then further out, until there are enough for everybody who lives here.
+        const size_t enough = static_cast<size_t>(CityRules::read(*defs_).people) * 3;
         std::vector<CellPos> places;
-        for (const CrowdPlace& p : city_->places) {
-            const int dx = p.cell.x - city_->arrival.x;
-            const int dy = p.cell.y - city_->arrival.y;
-            if (dx * dx + dy * dy <= TradeSystem::kCrowdRangeM * TradeSystem::kCrowdRangeM) {
-                places.push_back(p.cell);
+        std::set<int> apart;
+        for (int range = TradeSystem::kCrowdRangeM; apart.size() < enough && range <= map_.width() + map_.height(); range += 40) {
+            places.clear();
+            apart.clear();
+            for (const CrowdPlace& p : city_->places) {
+                const int dx = p.cell.x - city_->arrival.x;
+                const int dy = p.cell.y - city_->arrival.y;
+                if (dx * dx + dy * dy <= range * range) {
+                    places.push_back(p.cell);
+                    apart.insert(map_.index(p.cell));
+                }
             }
         }
         trade_->setCrowdPlaces(std::move(places));

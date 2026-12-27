@@ -46,6 +46,8 @@ struct CityRules {
     float highwayM = 14.0f;    // how wide the world's highway comes in, and its other roads
     float roadM = 9.0f;
     int people = 60;      // living pawns; they go from one crowd place to the next
+    std::vector<std::string> workAt;    // pieces of a pre-made building somebody of the city works at, on the side one uses,
+    std::vector<std::string> workBehind;  // and those one stands behind: counters
     static CityRules read(const DefDatabase& defs);
 };
 
@@ -103,6 +105,9 @@ struct CityGround {
     int blockedCells = 0;
     int shapes = 0;
 };
+
+// Adds the posts of those who work in the pre-made buildings (CityRules workAt, workBehind), read from their blueprints. stampCity does it.
+COLONY_API void cityPresetPosts(const DefDatabase& defs, const Map& map, CityGround& out);
 
 // Turns a flat map into the city's ground. False, with the reason, when the scene can't be read or doesn't fit. `scene` names
 // one of the other districts (CityDistrictSpot); empty: the city's own. With a `site` the roads and railways of its tile come in over

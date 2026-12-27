@@ -20,6 +20,8 @@ struct VenueInfo {
     double halfGate = 0.0;    // the way in through the front; the street before it stays free this far either side
 };
 
+inline constexpr double kStationOwnM = 100.0;  // so far from its middle, either way, the big station's line is its own, level with the street
+
 // Every type there is, with the ground it needs. The front looks along local -Y, as everywhere in the city.
 COLONY_API const std::vector<VenueInfo>& venueTypes();
 // Null when there is no such type.

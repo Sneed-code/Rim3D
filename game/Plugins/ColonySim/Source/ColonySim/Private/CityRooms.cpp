@@ -21,6 +21,7 @@ namespace {
 constexpr double kRoomWall = 0.14;      // between the room and the solid house round it
 constexpr double kRoomSide = 0.12;      // how far a house's own side walls reach in
 constexpr double kRoomDeepest = 9.6;
+constexpr double kRoomToStreet = 18.0;  // no yard before a door is deeper
 constexpr double kRoomLong = 2.2;       // times its width: no shop is a tunnel
 constexpr double kRoomSquare = 250.0;   // a square farther than this from the district's middle isn't its middle
 constexpr double kRoomShrink = 0.5;     // a bay at the end of a house may lose this much to its side wall
@@ -158,13 +159,24 @@ void roomClearWay(const Room& r, const Rules& rules, Output& out) {
         const Vec2 p = roomInside(f, x, y);
         return std::fabs(p.x - r.doorX) < r.halfDoor + 0.75 && p.y > -r.front - 2.2 && p.y < -0.4;
     };
+    const auto within = [&](const Instance& i) {  // what stood in the house's yard or leant on its wall before the room was there
+        const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+        return std::fabs(p.x) < r.w * 0.5 - 0.2 && p.y > 0.2 && p.y < r.d - 0.2 && static_cast<double>(i.z) < r.h - 0.3;
+    };
+    const auto shuts = [&](const Instance& i) {  // a yard's fence before the door opens where one walks up to it
+        const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+        return std::fabs(p.x - r.doorX) < 2.4 && p.y > -r.front - 15.0 && p.y < -0.4 && i.z < 0.9f;
+    };
     for (auto& [mesh, list] : out.pieces) {
         const std::string base = roomBase(mesh);
+        if (base.find("_Fence") != std::string::npos) {
+            std::erase_if(list, shuts);
+        }
         const bool front = rules.roomFronts.count(base) > 0 || std::any_of(rules.roomFronts.begin(), rules.roomFronts.end(), [&](const auto& q) { return q.second.open == base; });
         if (front || roomOfTheStreet(base)) {
             continue;
         }
-        std::erase_if(list, [&](const Instance& i) { return i.z < 0.9f && inWay(static_cast<double>(i.x), static_cast<double>(i.y)); });
+        std::erase_if(list, [&](const Instance& i) { return (i.z < 0.9f && inWay(static_cast<double>(i.x), static_cast<double>(i.y))) || within(i); });
     }
     std::erase_if(out.people, [&](const Person& p) { return p.z < 0.9f && inWay(static_cast<double>(p.x), static_cast<double>(p.y)); });
 }
@@ -339,13 +351,35 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         return nullptr;
     };
 
+    // From its door one comes to a street: some houses of a works look on nothing but the back of the next.
+    const auto toStreet = [&](const RoomBay& b) {
+        const Frame f(b.x, b.y, b.yaw);
+        for (double far = 1.5; far <= kRoomToStreet; far += 1.5) {
+            const Vec2 p = f.at(0.0, -far);
+            for (const Ribbon& r : out.ribbons) {
+                for (std::size_t i = 1; i < r.points.size(); ++i) {
+                    const Vec2 a = r.points[i - 1];
+                    const Vec2 to{r.points[i].x - a.x, r.points[i].y - a.y};
+                    const double t = std::clamp(((p.x - a.x) * to.x + (p.y - a.y) * to.y) / std::max(1.0e-6, to.x * to.x + to.y * to.y), 0.0, 1.0);
+                    if (std::hypot(a.x + to.x * t - p.x, a.y + to.y * t - p.y) < static_cast<double>(r.width) * 0.5) {
+                        return true;
+                    }
+                }
+            }
+            if (far > 3.0 && houseOf(p) != nullptr) {
+                return false;
+            }
+        }
+        return false;
+    };
+
     // ---- One room after the other, the most important first ------------------------------------------------------------------------
     std::set<std::pair<std::string, std::size_t>> opened;
     const auto fit = [&](const RoomTrade& trade, std::size_t first, Room& room, std::vector<std::size_t>& taken) {
         const RoomBay& from = bays[first];
         const Frame f(from.x, from.y, from.yaw);
         const RoomHouse* const house = houseOf(f.at(0.0, from.front->back + 1.0));
-        if (house == nullptr) {
+        if (house == nullptr || !toStreet(from)) {
             return false;
         }
         const double turn = roomTurn(from.yaw - house->f.yaw);

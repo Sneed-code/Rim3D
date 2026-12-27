@@ -187,7 +187,7 @@ static float railDressViaductStart(const RailRoute& r, const RailLayout& layout,
 
 district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors& floors, const RailLayout& layout, uint64_t seed, float beyondM) {
     district::Output out;
-    if (!layout.any() || (layout.city && !layout.onward)) {
+    if (!layout.any() || (layout.city && !layout.onward && layout.routes.size() < 2)) {
         return out;  // the city's streets carry their own rails
     }
     if (layout.onward) {
@@ -202,18 +202,19 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
         const float from = static_cast<float>(r.ownFrom) * kRailStepM - (r.from >= 0 && r.ownFrom == 0 ? beyondM : 0.0f);
         const float to = static_cast<float>(r.ownTo - 1) * kRailStepM + (r.to >= 0 ? beyondM : 0.0f);
         int bridged = 0;
-        const float begin = layout.viaduct ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
+        const bool over = layout.viaduct || (layout.city && r.ownFrom > 0);  // from the big station up and over the streets
+        const float begin = over ? railDressViaductStart(r, layout, from, kPanel, bridged) : from;
         for (float s = begin + kPanel * 0.5f; s < to; s += kPanel) {
             const RailFrame f = railFrameAt(r, s, 0.0f);
             const RailPose pose = r.at(s);
             const float pitch = -std::atan(pose.slope) * kRailDressDeg;  // as in the city: turned from up towards ahead
             const CellPos c{static_cast<int>(std::floor(f.x)), static_cast<int>(std::floor(f.y)), 0};
             const bool inside = map.inBounds(c);
-            if (inside && layout.city) {
+            if (inside && layout.city && r.ownFrom == 0) {
                 continue;
             }
             const size_t i = static_cast<size_t>(std::clamp(s / kRailStepM, 0.0f, static_cast<float>(r.deck.size() - 1)));
-            if ((inside || layout.onward || layout.viaduct) && r.deck[i] != 0) {
+            if ((inside || layout.onward || over) && r.deck[i] != 0) {
                 // Bridge spans are twice as long; a pier under every other one.
                 if (bridged % 2 == 0) {
                     const RailFrame b = railFrameAt(r, s + kPanel * 0.5f, 0.0f);
@@ -221,7 +222,7 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
                     if (bridged % 4 == 0) {
                         const CellPos under{std::clamp(static_cast<int>(b.x), 0, map.width() - 1), std::clamp(static_cast<int>(b.y), 0, map.height() - 1), 0};
                         const auto here = [&](const std::array<float, 2>& p) { return std::hypot(p[0] - (b.x - 4.0f * b.dirX), p[1] - (b.y - 4.0f * b.dirY)) < 3.0f; };
-                        if (layout.viaduct && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
+                        if (over && inside && std::none_of(layout.piers.begin(), layout.piers.end(), here)) {
                             ++bridged;  // a street or a raised road goes through there
                             continue;
                         }

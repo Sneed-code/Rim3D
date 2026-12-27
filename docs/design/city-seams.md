@@ -16,6 +16,13 @@ Asked by sneed 2026-12-27. Code: `CityDistrictSeams.cpp` (the line), `CityGround
 - In a joined world the maps lie side by side and `crossTiles` does it, as between any two tiles.
 - Otherwise `Sim::stepCityLines`: whoever the player steers within 1.6 m of the line comes out at the same place of the same boulevard on the next map, 4 m in.
 
+## The railway
+
+- Through a district the line runs on a viaduct and crosses the line at `railHighM` (9 m), the same on every side. The tile
+  outside leaves its own side as high (`Sim::makeRailway`), so a train goes over the line without a jump.
+- From the big station in Harbourside (`linkFromHall`, CityDistrictLinks.cpp): its rails lie in the street for 100 m either way, then each line climbs at 4 %, passes under the North Bridge and over lower roads,
+  and is at 9 m at the side of the tile. The low part is solid, houses keep clear of all of it. Trains overhead run nobody down.
+
 ## Drawing
 
 - A district is built with 20 m of the far side of the boulevard and the simple city beyond. `takeBeyond` splits off what lies on each neighbour's tile: `UDistrictSubsystem` puts that

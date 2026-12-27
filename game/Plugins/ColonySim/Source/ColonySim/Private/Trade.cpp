@@ -1427,6 +1427,12 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         error = "no room in the settlement for its people";
         return false;
     }
+    for (size_t i = 0, post = 0; i < bring.size() && post < posts_.size(); ++i) {  // who works in a shop is there already (wander)
+        if (bring[i].second == VisitorRole::Visitor) {
+            const CellPos at = posts_[post++].cell;
+            cells[i] = map_.inBounds(at) && map_.walkable(at) ? at : cells[i];
+        }
+    }
     visit.id = state_.nextVisit;
     spawnGroup(visit, bring, infos, cells, defending);
     if (visit.members.empty() || (!visit.traderKind.empty() && visit.trader == kNoEntity)) {

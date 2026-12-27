@@ -37,3 +37,8 @@ had never been named**, so scenes may name one that is still being made: the hos
 
 - Buying at a shop's counter works through the town's trader, not per shop. Upstairs, homes, toilets: closed.
 - Shutters don't close at night.
+
+## People at work in pre-made buildings
+
+`CityRules.json` names the pieces somebody works at: `workAt` (on the side one uses) and `workBehind` (counters). `cityPresetPosts` (CityPresets.cpp) reads the building's
+plan and gives each such piece on the ground floor one post; two pieces that share a spot share the person.

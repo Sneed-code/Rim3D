@@ -26,6 +26,9 @@ constexpr float kTrainBogieM = 0.35f;    // of a car's length: how far from its 
 constexpr float kTrainCrossM = 60.0f;    // a crossover between the two tracks is this long
 constexpr float kTrainBrake = 1.1f;      // a driver who sees something on the line, metres a second a second
 constexpr float kTrainShortM = 22.0f;    // and stops so far short of it
+
+// Up on the viaduct behind the big station: whoever is on the ground there has the train over his head, not before him.
+bool trainOverhead(const RailLayout& layout, const Map& map, const RailPose& p) { return layout.city && p.z > map.groundHeight(0, 0) + 4.5f; }
 constexpr int64_t kTrainLookEvery = 300; // steps between two looks at whether the line is whole
 
 Entity trainSolid(int i) { return static_cast<Entity>(kTrainSolids - static_cast<uint32_t>(i)); }
@@ -563,6 +566,9 @@ float TrainSystem::comingTo(float x, float y, float within) const {
         const float to = v.outward ? nose + ahead : tail;
         for (float s = from; s <= to; s += 2.0f) {
             const RailPose p = route.at(s, sideOf(route, s, v.outward));
+            if (trainOverhead(layout_, map_, p)) {
+                continue;
+            }
             const float dx = x - p.x;
             const float dy = y - p.y;
             if (dx * dx + dy * dy < 2.6f * 2.6f) {
@@ -625,6 +631,9 @@ void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
         }
         const float way = v.outward ? 1.0f : -1.0f;
         for (const TrainCar& car : v.cars) {
+            if (trainOverhead(layout_, map_, car.pose)) {
+                continue;
+            }
             cars.push_back(ThrowSystem::TrainRam{car.pose.x, car.pose.y, car.pose.dirX * way, car.pose.dirY * way, v.speed, rules_.carM * 0.5f,
                                                  kTrainHalfWide, rules_.carTonnes * 1000.0f * static_cast<float>(rules_.cars)});
         }

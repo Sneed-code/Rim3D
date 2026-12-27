@@ -43,7 +43,10 @@ void dressStation(VenueSite& s) {
     for (int i = 0; i < kStationBays; ++i) {
         s.e.piece("VN_SN_Bed", -kStationHalf + kStationBay * (i + 0.5), 0.0, 0.0, hall);
     }
-    for (double x = kStationHalf + 0.5 * kStationBay; x < kStationRails; x += kStationBay) {
+    // Where the world's railway runs through the city it leaves the street behind the hall and climbs (CityDistrictLinks.cpp).
+    const bool climbs = std::any_of(s.in.tracks.begin(), s.in.tracks.end(), [](const DeckSpan& d) { return d.route == kLinkRailId; });
+    const double rails = climbs ? kStationOwnM : kStationRails;
+    for (double x = kStationHalf + 0.5 * kStationBay; x < rails; x += kStationBay) {
         for (const int side : {-1, 1}) {
             s.e.piece("VN_SN_StreetRails", side * x, 0.0, 0.0, hall, side < 0 ? 180.0 : 0.0);
         }

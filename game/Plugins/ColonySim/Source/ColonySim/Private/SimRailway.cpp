@@ -89,7 +89,21 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
         return nullptr;
     }
     const RailRules rules = RailRules::read(*defs_);
-    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), sharedEdge(rules.bridgeLiftM, kRailOverBedM)));
+    // The city hands its line over on the viaduct: beside one of its districts the rails leave this tile as high as they come out there.
+    std::function<float(float, float)> edge = sharedEdge(rules.bridgeLiftM, kRailOverBedM);
+    if (edge) {
+        const float high = CityRules::read(*defs_).railHighM;
+        edge = [this, own = std::move(edge), city = sharedEdge(high, high)](float x, float y) {
+            const float w = static_cast<float>(map_.width());
+            const float h = static_cast<float>(map_.height());
+            const bool aside = std::min(x, w - x) < std::min(y, h - y);
+            const bool even = (world_->tileY(site_->tile) & 1) == 0;  // the rows lie half a tile over
+            const int dir = aside ? (x < w * 0.5f ? 6 : 2) : y < h * 0.5f ? (x < w * 0.5f ? (even ? 7 : 0) : (even ? 0 : 1)) : (x < w * 0.5f ? (even ? 5 : 4) : (even ? 4 : 3));
+            const int next = world_->neighbour(site_->tile, dir);
+            return next >= 0 && cityDistrictAt(*world_, *defs_, next).any() ? city(x, y) : own(x, y);
+        };
+    }
+    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), edge));
     if (!layout->any()) {
         return nullptr;
     }

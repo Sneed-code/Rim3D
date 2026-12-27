@@ -38,8 +38,8 @@ other games are as before. Code: `JoinedWorld.{h,cpp}`, `JoinedGround.cpp`; numb
 - The big city's paving is level, so the land is made level where it stands, and meets the country over 160 m
   (`OuterLandSettings::flat`, `Sim::layCityFlat`). Thalassa is a harbour in hilly country: land over the sea keeps only `cityLowShare` of its
   height there, all of it `cityLowReach` metres out, so the city stands about 25 m over the sea and the coast stays where it was. Its map calls that height 0 (`Sim::tileRise`).
-- Thalassa's map is smaller than its tile, so `Sim::joinRails` carries its line on past the map's edge, in a curve, to where the next tile's
-  begins. The track is drawn there and trains run along it.
+- Thalassa's map fills its tile. On an older save's smaller map `Sim::joinRails` carries the line on past the map's edge, in a curve, to where the next
+  tile's begins; the track is drawn there and trains run along it.
 - Neighbours drawn from afar show roads and tracks only near the line until their map is made.
 - In a connected world a tile's width is `tileMetres`, whatever `outlook.tileSpanM` says.
 - This holds with a home map as wide as a tile. With a smaller home map plain land lies between and the ends don't meet.

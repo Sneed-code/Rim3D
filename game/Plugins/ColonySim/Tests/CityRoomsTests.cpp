@@ -107,7 +107,7 @@ colony::CellPos roomsCell(const Vec2& p) { return {static_cast<int>(std::floor(p
 
 TEST_CASE("the districts of the city know each other, from both sides") {
     const colony::DefDatabase& defs = roomsDefs();
-    const colony::World world = colony::World::generate(defs, 42);
+    const colony::World world = colony::World::generate(defs, 42, 0, 0, colony::World::kHomeGenerator);
     const int middle = colony::cityTile(world, defs);
     ROOMS_NEED(middle >= 0)
     const double size = colony::CityRules::read(defs).mapSize;
@@ -169,7 +169,18 @@ TEST_CASE("a boulevard runs along the line between two districts, and nobody bui
             }
             CHECK(road);
         }
-        CHECK(links.ways.size() >= 2);
+        int comers = 0;
+        for (const Ribbon& r : out.ribbons) {
+            if (r.points.size() < 2 || r.width < 3.0f) {
+                continue;
+            }
+            for (std::size_t i = 1; i < r.points.size(); ++i) {  // up to the road or over it, not along it
+                const double a = r.points[i - 1].x - focus.x - 492.0;
+                const double b = r.points[i].x - focus.x - 492.0;
+                comers += (a < 0.0) != (b < 0.0) && std::fabs(r.points[i].y - focus.y) < 480.0 && std::fabs(b - a) > 1.0 ? 1 : 0;
+            }
+        }
+        CHECK(comers >= 1);
     }
 }
 
@@ -253,12 +264,48 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
                     }
                 }
             }
-            CHECK(things > 4);
+            CHECK(things >= 3);  // the smallest: a shelf, a counter, what lies on the floor
         }
     }
     for (const char* const t : {"bar", "shop", "cookshop", "clinic", "tailor"}) {
         INFO(t);
         CHECK(trades[t] >= 3);
+    }
+}
+
+TEST_CASE("the railway climbs from the big station onto its viaduct and leaves the city at one height") {
+    PieceBook book;
+    ROOMS_NEED(readPieceBook(roomsText("/city/district_pieces.json"), book))
+    RoomsScene s = roomsRead("harbourside");
+    ROOMS_NEED(s.good)
+    LinkAsk ask;
+    ask.size = 1000.0;
+    ask.lean = true;
+    ask.next = {{1, 500.0, 1000.0}, {2, -500.0, 1000.0}};
+    ask.rails = {{-1, 4, 0.5, 0.35}, {-1, 3, 0.5, 0.85}};
+    const Links links = planLinks(s.in, s.rules, ask, book);
+    CHECK(links.lines.size() == 2);
+    addLinks(s.in, s.rules, links);
+    const Output out = build(s.in, s.rules, s.seed);
+    for (const Links::Line& l : links.lines) {
+        CAPTURE(l.to);
+        ROOMS_NEED(l.points.size() > 100 && l.z.size() == l.points.size())
+        CHECK(l.z.front() == doctest::Approx(0.2).epsilon(0.01));
+        CHECK(l.z.back() == doctest::Approx(ask.railHigh).epsilon(0.01));  // where the next district's begins
+        CHECK(std::fabs(l.points.back().y - s.rules.focus.y - 500.0) < 0.1);
+        for (std::size_t i = 1; i < l.points.size(); ++i) {
+            CHECK(std::fabs(l.z[i] - l.z[i - 1]) <= ask.railSlope * 2.1);
+        }
+        for (const Lot& lot : out.lots) {  // no house stands in its way
+            const double a = lot.yaw * 3.14159265358979 / 180.0;
+            for (std::size_t i = 0; i < l.points.size(); i += 2) {
+                const double dx = l.points[i].x - lot.x;
+                const double dy = l.points[i].y - lot.y;
+                const double x = dx * std::cos(a) + dy * std::sin(a);
+                const double y = -dx * std::sin(a) + dy * std::cos(a);
+                CHECK_FALSE((x > 0.0 && x < lot.w && y > 0.0 && y < lot.d));
+            }
+        }
     }
 }
 
@@ -344,6 +391,7 @@ TEST_CASE("whoever is steered over the line between two districts comes out on t
     settings.mapSize = 64;
     settings.scenario = "Crashlanded";
     settings.world.enabled = true;
+    settings.world.generator = colony::World::kHomeGenerator;
     colony::Sim sim(settings, defs);
     ROOMS_NEED(sim.world() != nullptr)
     const int tile = colony::cityTile(*sim.world(), *defs);
@@ -408,6 +456,46 @@ TEST_CASE("whoever is steered over the line between two districts comes out on t
     CHECK(heroOf(*sim.otherMap(next.tile)) == arrived);
 }
 
+TEST_CASE("people live in every district of the city, the quiet ones too") {
+    auto defs = std::make_shared<colony::DefDatabase>();
+    std::vector<std::string> errors;
+    colony::DefDatabase::loadDirectory(COLONY_DATA_DIR, *defs, errors);
+    colony::SimSettings settings;
+    settings.seed = 42;
+    settings.mapSize = 64;
+    settings.scenario = "Crashlanded";
+    settings.world.enabled = true;
+    settings.world.generator = colony::World::kHomeGenerator;
+    const colony::World world = colony::World::generate(*defs, settings.seed, 0, 0, colony::World::kHomeGenerator);
+    int districts = 0;
+    for (int tile = 0; tile < world.tileCount(); ++tile) {
+        if (!colony::cityDistrictAt(world, *defs, tile).any()) {
+            continue;
+        }
+        ++districts;
+        colony::Sim sim(settings, defs);
+        for (const auto& [action, text] : std::vector<std::pair<colony::GodModeAction, std::string>>{
+                 {colony::GodModeAction::SafeOn, ""}, {colony::GodModeAction::PeaceOn, ""}, {colony::GodModeAction::Travel, std::to_string(tile)}}) {
+            colony::GodModeCommand c;
+            c.action = action;
+            c.recipe = text;
+            sim.submit(c);
+            sim.step();
+        }
+        const colony::Sim* map = sim.otherMap(tile);
+        ROOMS_NEED(map != nullptr)
+        int people = 0;
+        for (const auto [e, v] : map->things().registry().view<const colony::Visitor>().each()) {
+            (void)e;
+            (void)v;
+            ++people;
+        }
+        INFO(colony::cityDistrictAt(world, *defs, tile).scene);
+        CHECK(people >= colony::CityRules::read(*defs).people / 2);
+    }
+    CHECK(districts == 9);
+}
+
 TEST_CASE("the city's pre-made building stands there as a real one, its shops have their keepers, and both are there after a save") {
     // The hospital's own blueprint comes with its models; any other that fits its ground does for the rule.
     namespace fs = std::filesystem;
@@ -416,7 +504,7 @@ TEST_CASE("the city's pre-made building stands there as a real one, its shops ha
     fs::remove_all(root, trouble);
     fs::copy(fs::path(COLONY_DATA_DIR), root, fs::copy_options::recursive, trouble);
     ROOMS_NEED(!trouble)
-    fs::copy_file(root / "blueprints" / "VehicleWorkshop.json", root / "blueprints" / "FT_Hospital.json", fs::copy_options::overwrite_existing, trouble);
+    fs::copy_file(root / "blueprints" / "VehicleWorkshop.json", root / "blueprints" / "FT_Hospital.json", fs::copy_options::skip_existing, trouble);
     ROOMS_NEED(!trouble)
     std::shared_ptr<const colony::DefDatabase> defs;
     {
@@ -425,11 +513,36 @@ TEST_CASE("the city's pre-made building stands there as a real one, its shops ha
         colony::DefDatabase::loadDirectory(root.string(), *d, errors);
         defs = d;
     }
+    {  // whoever works in such a building stands at the desk and looks at it, whichever way the building is turned
+        std::ofstream(root / "blueprints" / "PostTry.json") << R"({"format": "rim3d-blueprint", "version": 2, "name": "Post", "sizeX": 9, "sizeY": 7,
+            "research": "", "style": "", "plinth": [], "zones": [],
+            "parts": [{"def": "DeskComputer", "x": 3, "y": 2, "rot": "N", "sizeX": 2, "sizeY": 1}, {"def": "FT_H_NurseDesk", "x": 1, "y": 5, "rot": "N", "sizeX": 3, "sizeY": 1}]})";
+        colony::MapSettings flat;
+        flat.width = flat.height = 64;
+        flat.flat = true;
+        const colony::Map ground(flat);
+        for (int turns = 0; turns < 4; ++turns) {
+            colony::CityGround city;
+            city.presets.push_back({"try", "PostTry", colony::CellPos{20, 20, 0}, turns, turns % 2 == 0 ? 9 : 7, turns % 2 == 0 ? 7 : 9});
+            colony::cityPresetPosts(*defs, ground, city);
+            CAPTURE(turns);
+            ROOMS_NEED(city.posts.size() == 2)
+            if (turns == 0) {
+                CHECK(city.posts[0].cell == colony::CellPos{24, 23, 0});  // before the screen
+                CHECK(city.posts[1].cell == colony::CellPos{22, 24, 0});  // behind the counter
+            }
+            const float look = (city.posts[1].yaw - 90.0f) / 57.29578f;
+            const colony::CellPos seen{static_cast<int>(std::floor(city.posts[1].x + std::cos(look))), static_cast<int>(std::floor(city.posts[1].y + std::sin(look))), 0};
+            const int across = turns % 2 == 0 ? seen.y - city.posts[1].cell.y : seen.x - city.posts[1].cell.x;
+            CHECK(std::abs(across) == 1);
+        }
+    }
     colony::SimSettings settings;
     settings.seed = 42;
     settings.mapSize = 64;
     settings.scenario = "Crashlanded";
     settings.world.enabled = true;
+    settings.world.generator = colony::World::kHomeGenerator;
     colony::Sim sim(settings, defs);
     ROOMS_NEED(sim.world() != nullptr)
     int tile = -1;
