@@ -95,7 +95,7 @@ def victim(name, t, living=True):
     if a["victim"] == "back": m, R, hip = supine(a, t, living)
     else:
         m, R, hip = held_down(name, t, living) if name in HELD_DOWN else lying(max(0., min(t * .55, 2.0) + .12 * np.sin(t * 2.1) if name == "slash1" else min(t * .5, 1.8) + .15 * np.sin(t * 2.3))); R = R.copy()
-        if living: hip = live.straining(m, R, hip, t, hits(a), .55 if name == "slash1" else .7)
+        if living: hip = live.straining(m, R, hip, t, hits(a), .55 if name == "slash1" else .7 * (1 - float(ease(a["die"] - .6, a["die"] - .1, t))))      # the last kick is over before the last blow, or a shin stays up in the air
         X = m.fk(R, hip); hands = {S: X[m.i[S + "Hand"]].copy() for S in ("Left", "Right")}
         up = lift(t) if name == "slash1" else 0.; hurt = struck(a, t); back = np.array([0, -1., 0])
         if up > 0:
