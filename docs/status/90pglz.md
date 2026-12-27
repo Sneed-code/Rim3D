@@ -15,3 +15,8 @@ fix that only changed the steps' order (730, 12-26) would have been tested witho
 now comes after more steps than before is made again too. A failed art step is told at once, not after all
 the others. No pass is kept from a test with a failed art step: nothing records which art a smoke looks at, and a missing broken-building model is
 replaced by plain cubes without a word.
+
+**Version 13 (12-27):** a push to a PR while the PC tests it is refused by git itself, in every clone that ran `python3 tools/push_guard.py install`
+once. The line tells GitHub when a test starts and ends (status `pc-test`), and opens the branch at once when an art step fails, since that fix
+shouldn't wait. A fast lane PR is never shut. After 12 hours without a verdict the block opens by itself. `tools/online_run.py` starts the packs'
+online runs only when no open PR waits for its checks. What the block can't catch: `docs/setup/pcqueue.md` ("No push while the PC tests").
