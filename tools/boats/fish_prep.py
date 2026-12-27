@@ -141,7 +141,7 @@ def main():
         length, turn = FISH[name]
         hi = load(os.path.join(src, f"{name}.glb"))
         size = lay(hi, name, length, turn)
-        for m in hi.data.materials:                 # the scans' colours alone, however the file asks for them to be lit
+        for m in hi.data.materials:                 # the scans' colours alone, also of a scan saved as "unlit" (it would stand black); the fish gets a new, lit material below
             nt = m.node_tree
             pic = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
             end = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
