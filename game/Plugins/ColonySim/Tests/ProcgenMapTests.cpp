@@ -217,6 +217,34 @@ TEST_CASE("Procgen: a loaded game has the same land, ruins and pieces and plays 
     CHECK(restored.sim->stateHash() == sim.stateHash());
 }
 
+TEST_CASE("Procgen: a loaded game has the same rock over a tunnel dug before it was saved") {
+    Sim sim(procgenTestSettings(512, 777), procgenTestDefs());
+    PROCGEN_REQUIRE(sim.procgen() != nullptr);
+    const Map& map = sim.map();
+    int dug = 0;
+    for (int y = 0; y < 512 && dug == 0; ++y) {
+        for (int x = 2; x + 14 < 512 && dug == 0; ++x) {
+            bool whole = true;
+            for (int i = 0; i < 12 && whole; ++i) {
+                whole = map.terrain(CellPos{x + i, y}) == Terrain::Rock;
+            }
+            for (int i = 0; i < 12 && whole; ++i, ++dug) {
+                CHECK(sim.mineables().hit(CellPos{x + i, y}, 1000000));
+            }
+        }
+    }
+    PROCGEN_REQUIRE(dug == 12);
+    const size_t bare = sim.procgen()->dress().pieceCount();
+    for (int i = 0; i < 12; ++i) {
+        sim.step();  // some of the map's chunks each
+    }
+    CHECK(sim.procgen()->dress().pieceCount() > bare);
+    const auto restored = loadSim(saveSim(sim), procgenTestDefs());
+    INFO(restored.error);
+    PROCGEN_REQUIRE(restored.sim != nullptr);
+    CHECK(procgenTestSameDress(sim.procgen()->dress(), restored.sim->procgen()->dress()));
+}
+
 TEST_CASE("Procgen: caves can be walked into and their roofs stay up") {
     const ProcgenTestLand a(512, 11, 0.15f, "TropicalRainforest");
     const ProcgenCounts& n = a.procgen.counts();
@@ -266,7 +294,7 @@ TEST_CASE("Procgen: caves can be walked into and their roofs stay up") {
                     ++cavePieces;
                     CHECK(p.sx > 0.3f);  // a narrow rock face
                     CHECK(p.sx < 2.5f);
-                    CHECK(p.sz > 0.4f);
+                    CHECK(p.sz > (p.hold == ProcPiece::Hold::Ceiling ? 0.29f : 0.4f));  // ceilings lie flatter where the mountain is thin
                     CHECK(p.sz < 2.5f);
                 }
             }

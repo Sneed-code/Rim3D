@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/DugRock.h"
 #include "ColonySim/PlantLibrary.h"
 
 #include <array>
@@ -14,6 +15,7 @@ namespace colony {
 class Floors;
 class Map;
 class Plants;
+class TerrainDress;
 
 // One piece the map generators put on the land for looks: a liana, a fallen log, rubble, a wreck's hull, a stalactite
 // (docs/design/procgen.md). The frame is the map's: metres, z up. Turned about its own X (lean), then its own Y (roll),
@@ -28,6 +30,8 @@ struct ProcPiece {
         Column,    // dripstone standing in a cave: gone once it is broken (Map::hasStandingSolid)
         Cave,      // lies or hangs loose in a cave: gone with its roof, a building or floor on its cell, or a blast (Map::scar)
         Rock,      // the face of the rock in cell `holder`: gone with it
+        Ceiling,   // rock overhead: stays over a room built under it, gone with the mountain's roof or a blast
+        DugFloor,  // rough rock over several cells of a dug floor: gone where any of them gets a built floor
     };
     uint16_t kind = 0;
     Hold hold = Hold::Ground;
@@ -72,6 +76,9 @@ public:
     // A kind by name; the same name gives the same kind. `meshPath` is an Unreal object path.
     uint16_t kind(const std::string& name, const std::string& meshPath);
     void add(const ProcPiece& piece);  // pieces off the map are dropped
+    // Real rock over the ceilings and floors of what is dug out, kept up with the digging (DugRock.h). `has`: DugRockHas, one a
+    // ground cell. The terrain (null: none) must live as long as this.
+    void setDugRock(const DugRockRules& rules, std::vector<uint8_t> has, uint64_t seed, const TerrainDress* terrain);
 
     // Works out which pieces show in every chunk, or in the next `chunks` chunks.
     void refreshAll(const Map& map, const Plants& plants, const Floors& floors);
@@ -88,13 +95,16 @@ public:
 
 private:
     struct Chunk {
-        std::vector<ProcPiece> all;
+        std::vector<ProcPiece> all;   // the generators' own, then the dug-out cells' rock
+        size_t made = 0;              // how many are the generators'
+        uint64_t dugAt = ~uint64_t{0};  // the map's terrain revision the rock was laid for
         std::vector<uint8_t> hidden;  // one a piece, as last worked out
         std::vector<ProcPiece> shown;
         uint32_t version = 0;
     };
     size_t slot(int cx, int cy) const { return static_cast<size_t>(cy * nx_ + cx); }
     void refresh(Chunk& chunk, const Map& map, const Plants& plants, const Floors& floors);
+    bool dig(size_t slot, const Map& map);  // true when the chunk's dug rock changed
 
     int width_ = 0;
     int height_ = 0;
@@ -104,6 +114,11 @@ private:
     std::vector<Chunk> chunks_;
     std::vector<std::string> names_;
     std::vector<std::string> paths_;
+    DugRockRules dug_;
+    std::vector<uint8_t> dugHas_;
+    std::vector<uint16_t> dugKinds_;
+    uint64_t dugSeed_ = 0;
+    const TerrainDress* terrain_ = nullptr;
 };
 
 }  // namespace colony

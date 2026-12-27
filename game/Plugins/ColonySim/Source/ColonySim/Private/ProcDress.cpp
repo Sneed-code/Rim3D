@@ -5,10 +5,13 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/TerrainDress.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <utility>
 
 namespace colony {
 
@@ -52,6 +55,9 @@ void ProcDress::start(int width, int height) {
     chunks_.assign(static_cast<size_t>(nx_) * static_cast<size_t>(ny_), Chunk{});
     names_.clear();
     paths_.clear();
+    dug_ = {};
+    dugHas_.clear();
+    dugKinds_.clear();
 }
 
 uint16_t ProcDress::kind(const std::string& name, const std::string& meshPath) {
@@ -70,16 +76,67 @@ void ProcDress::add(const ProcPiece& piece) {
     if (x < 0 || y < 0 || x >= width_ || y >= height_) {
         return;
     }
-    chunks_[slot(x / kChunk, y / kChunk)].all.push_back(piece);
+    Chunk& chunk = chunks_[slot(x / kChunk, y / kChunk)];
+    chunk.all.insert(chunk.all.begin() + static_cast<std::ptrdiff_t>(chunk.made), piece);
+    ++chunk.made;
+}
+
+void ProcDress::setDugRock(const DugRockRules& rules, std::vector<uint8_t> has, uint64_t seed, const TerrainDress* terrain) {
+    dug_ = rules;
+    dugHas_ = std::move(has);
+    dugSeed_ = seed;
+    terrain_ = terrain;
+    dugKinds_.clear();
+    for (const auto* list : {&dug_.ceilings, &dug_.floors, &dug_.feet, &dug_.pebbles}) {
+        for (const auto& [name, mesh] : *list) {
+            dugKinds_.push_back(kind(name, mesh));
+        }
+    }
+}
+
+bool ProcDress::dig(size_t slot, const Map& map) {
+    if (!dug_.on()) {
+        return false;
+    }
+    Chunk& chunk = chunks_[slot];
+    if (chunk.dugAt == map.terrainRevision()) {
+        return false;
+    }
+    const int x0 = static_cast<int>(slot) % nx_ * kChunk, y0 = static_cast<int>(slot) / nx_ * kChunk;
+    // Did anything change on it or close by since?
+    constexpr int kBlock = Map::kUpperChunk;
+    const int pitch = (width_ + kBlock - 1) / kBlock;
+    const std::vector<uint64_t>& blocks = map.terrainBlocks();
+    bool stale = chunk.dugAt == ~uint64_t{0};
+    for (int by = std::max(0, y0 - kDugRockReach) / kBlock; by <= std::min(height_ - 1, y0 + kChunk - 1 + kDugRockReach) / kBlock && !stale; ++by) {
+        for (int bx = std::max(0, x0 - kDugRockReach) / kBlock; bx <= std::min(width_ - 1, x0 + kChunk - 1 + kDugRockReach) / kBlock && !stale; ++bx) {
+            stale = blocks[static_cast<size_t>(by * pitch + bx)] > chunk.dugAt;
+        }
+    }
+    chunk.dugAt = map.terrainRevision();
+    if (!stale) {
+        return false;
+    }
+    std::vector<ProcPiece> laid;
+    dugRock(map, terrain_, dug_, dugHas_, dugKinds_, dugSeed_, x0, y0, std::min(width_, x0 + kChunk), std::min(height_, y0 + kChunk), laid);
+    const auto old = chunk.all.begin() + static_cast<std::ptrdiff_t>(chunk.made);
+    if (std::equal(old, chunk.all.end(), laid.begin(), laid.end())) {
+        return false;
+    }
+    chunk.all.erase(old, chunk.all.end());
+    chunk.all.insert(chunk.all.end(), laid.begin(), laid.end());
+    chunk.hidden.resize(chunk.made);
+    return true;
 }
 
 void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, const Floors& floors) {
-    if (chunk.all.empty()) {
+    const bool dug = dig(static_cast<size_t>(&chunk - chunks_.data()), map);
+    if (chunk.all.empty() && !dug) {
         return;
     }
     const bool first = chunk.version == 0;
     chunk.hidden.resize(chunk.all.size(), 0);
-    bool changed = first;
+    bool changed = first || dug;
     for (size_t i = 0; i < chunk.all.size(); ++i) {
         const ProcPiece& p = chunk.all[i];
         const CellPos own{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
@@ -94,6 +151,18 @@ void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, cons
                 hide = map.buildingAt(own) != kNoEntity || floors.at(own).valid() || map.roof(own) == Roof::None || map.scar(own) >= Map::kScarLoose;
                 break;
             case ProcPiece::Hold::Rock: hide = map.terrain(map.cellAt(p.holder)) != Terrain::Rock; break;
+            case ProcPiece::Hold::Ceiling: hide = map.roof(own) != Roof::Thick || map.scar(own) >= Map::kScarLoose; break;
+            case ProcPiece::Hold::DugFloor: {
+                hide = map.buildingAt(own) != kNoEntity || map.scar(own) >= Map::kScarLoose;
+                const int reach = static_cast<int>(std::ceil(0.45f * dug_.floorM * p.sx - 0.5f));
+                for (int v = -reach; v <= reach && !hide; ++v) {
+                    for (int u = -reach; u <= reach && !hide; ++u) {
+                        const CellPos c{own.x + u, own.y + v, 0};
+                        hide = map.inBounds(c) && floors.at(c).valid();
+                    }
+                }
+                break;
+            }
         }
         if ((chunk.hidden[i] != 0) != hide) {
             chunk.hidden[i] = hide ? 1 : 0;
@@ -113,6 +182,9 @@ void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, cons
 }
 
 void ProcDress::refreshAll(const Map& map, const Plants& plants, const Floors& floors) {
+    for (Chunk& chunk : chunks_) {
+        chunk.dugAt = ~uint64_t{0};  // the rock of a loaded map came without a new revision
+    }
     refreshSome(map, plants, floors, static_cast<int>(chunks_.size()));
 }
 
