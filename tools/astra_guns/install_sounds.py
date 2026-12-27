@@ -18,8 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3"]
-OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3"}  # its folders are cue names as they stand; the others get "AG_"
+SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4"]
+OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4"}  # its folders are cue names as they stand; the others get "AG_"
 OUT = ROOT / "game/Content/ThirdParty/Sounds/astra"
 
 

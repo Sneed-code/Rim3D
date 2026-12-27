@@ -321,7 +321,7 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         blink(caster, *a, way);  // all of it, at once
         return true;
     }
-    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
         c.open = false;
         c.lock = kNoEntity;
         if (!canOpen(caster, *a, c.aimX, c.aimY, c.aimZ, c.level, why)) {
@@ -363,7 +363,7 @@ void SpellSystem::aim(Entity caster, float ax, float ay, float az, bool open, En
     }
     for (SpellCast& c : casts_) {
         const AbilityDef* a = c.caster == caster ? abilities_.find(c.ability) : nullptr;
-        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
+        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
             continue;  // the spot was fixed when the cast began
         }
         c.aimX = ax;
@@ -815,7 +815,7 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
                 if (c.step >= n->charge) {
@@ -823,6 +823,10 @@ void SpellSystem::step(Rng& rng) {
                     c.step = 0;
                     if (a->kind == AbilityKind::DarkZone) {
                         openDark(c, *a, *n);
+                    } else if (a->kind == AbilityKind::Singularity) {
+                        if (gravity_) {
+                            gravity_(c, *n);  // GravitySystem tells of it
+                        }
                     } else if (twister_) {
                         twister_(c, *n);
                         tell("open", caster, c.ability, c.aimX, c.aimY, c.aimZ, c.level, n->stormCore);
@@ -1055,7 +1059,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
             // The light goes out of the spot before it opens.
             d.x = c.aimX;
             d.y = c.aimY;

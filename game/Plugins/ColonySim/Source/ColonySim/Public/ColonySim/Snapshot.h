@@ -19,6 +19,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/OutfitLook.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/GravityWell.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
@@ -2016,6 +2017,7 @@ struct Snapshot {
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt
+    std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

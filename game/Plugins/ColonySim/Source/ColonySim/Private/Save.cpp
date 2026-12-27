@@ -128,6 +128,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -932,6 +933,7 @@ struct SaveData {
     RiftSystem::Saved rifts;          // section "rifts"
     FrostSystem::Saved frost;         // section "frost"
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
+    GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -6690,6 +6692,28 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.cyclones.next);
     });
+    ar.section("singularities", 1, [&] {  // docs/design/abilities.md "Singularity"
+        ar.list("wells", d.gravity.wells, [&](GravityWell& w) {
+            ar.value("id", w.id);
+            ar.value("caster", w.caster);
+            ar.value("x", w.x);
+            ar.value("y", w.y);
+            ar.value("z", w.z);
+            ar.value("floor", w.floor);
+            ar.value("level", w.level);
+            ar.value("reach", w.reach);
+            ar.value("peak", w.peak);
+            ar.value("core", w.core);
+            ar.value("spin", w.spin);
+            ar.value("age", w.age);
+            ar.value("life", w.life);
+            ar.value("seed", w.seed);
+            ar.require(w.level >= 0 && w.level < Map::kAllLevels && w.age >= 0 && w.life > 0 && w.reach > 0.0f && w.reach < 100.0f && w.core > 0.0f &&
+                           std::isfinite(w.x + w.y + w.z + w.floor + w.peak + w.spin),
+                       "the save file has a bad singularity");
+        });
+        ar.value("next", d.gravity.next);
+    });
     ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
@@ -10098,6 +10122,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.rifts = sim.rifts_->save();
     d.frost = sim.frost_->save();
     d.cyclones = sim.cyclones_->save();
+    d.gravity = sim.gravity_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10943,6 +10968,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.abilities_->restore(d.abilities);
     sim.frost_->restore(d.frost);
     sim.cyclones_->restore(d.cyclones);
+    sim.gravity_->restore(d.gravity);
     sim.spells_->restore(d.spells);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {

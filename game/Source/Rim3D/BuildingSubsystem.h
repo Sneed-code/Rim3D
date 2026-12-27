@@ -130,6 +130,20 @@ public:
 	 *  to shake; their places are in the draw actor's frame. Empty for what must not be moved by hand: joined and wall-mounted
 	 *  things, doors, bridges, floors, cables, what has moving parts, what is knocked over or not finished. */
 	void FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out);
+	/** What stands here and keeps its place, for whoever bends it for a while (FGravityFlex); doors and moving parts are left out. */
+	void GatherHeld(TArray<FIsmDiff::FHeld>& Out) const
+	{
+		for (const FChunk& Chunk : Chunks)
+		{
+			for (const TPair<int32, FIsmDiff>& Pair : Chunk.Diffs)
+			{
+				if (UInstancedStaticMeshComponent* Component = Chunk.Components.FindRef(Pair.Key))
+				{
+					Out.Add({Component, &Pair.Value});
+				}
+			}
+		}
+	}
 	/** Knocked-over buildings still falling (solids.md); 0 once they all lie still. */
 	int32 GetFalling() const { return FallSlots.Num(); }
 

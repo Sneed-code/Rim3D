@@ -35,8 +35,17 @@ public:
 	 *  Returns the triangles laid. */
 	int32 Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall);
 
+	/** Every roof and ceiling it laid, and how often: whoever bends them (FGravityFlex) sees when one was laid again. */
+	struct FMade
+	{
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+		uint32 Serial = 0;
+	};
+	const TArray<FMade>& GetMade() const { return Laid; }
+
 private:
 	void Load();
+	TArray<FMade> Laid;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInterface>> Materials;

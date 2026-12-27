@@ -77,6 +77,7 @@ constexpr double kMawAfter = 0.30;
 constexpr double kBlinkAfter = 0.16;
 constexpr double kChainAfter = 0.22;
 constexpr double kRiseAfter = 0.20;
+constexpr double kCrushAfter = 0.32;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -91,6 +92,7 @@ double followed(const Input& last) {
         case Kind::Blink: return kBlinkAfter;
         case Kind::Chain: return last.swing > 0.2f ? kChainAfter : 0.0;
         case Kind::Rise: return last.swing > 0.3f ? kRiseAfter : 0.0;
+        case Kind::Crush: return last.swing > 0.3f ? kCrushAfter : 0.0;
     }
     return 0.0;
 }
@@ -507,6 +509,44 @@ void Motion::rise(const Input& in) {
     trunk(go > 0.5 ? -7.0 : 5.0 * ground, 0.0, 0.0, go > 0.5 ? -8.0 : 6.0 * ground, 0.0, 4.0 * load, 4.0 * load, 0.070 * ground, 9.0);
 }
 
+// The singularity: something that won't be pressed together is pressed together. The hands close on it from both sides before the
+// breastbone, slower and slower, arms, shoulders and back all behind them and shaking; then it gives, and both go out after it toward
+// where it opens, fingers spread, held there a moment as if by a rope.
+void Motion::crush(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.25 - way.x), 0.0, 0.0}));
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double shut = 1.0 - (1.0 - p) * (1.0 - p);
+        const double strain = part(p, 0.25, 0.95);
+        const V3 shake = mul(noise(21.0, 1), 0.003 + 0.017 * strain);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            // The shoulders are 0.62 of an arm apart: at the end a fist's width is left between the palms.
+            const V3 hand = mix({0.50, own * 0.16, -0.16}, {0.44, -own * 0.19, -0.24}, shut);
+            aimArm(arm, add(hand, mul(shake, own)), {0.05, -own * 1.0, 0.0}, mix({0.80, own * 0.05, 0.60}, {0.60, own * 0.10, 0.80}, strain), {-0.15, own * 0.95, 0.05 - 0.25 * strain}, part(for_, 0.0, 0.26), 12.0 + 26.0 * strain, 12.0);
+        }
+        trunk(4.0 + 12.0 * strain, 0.4 * turned + 1.6 * sway(clock_ * 14.0, 3) * strain, 0.0, 10.0 * strain - 0.4 * raised, 0.7 * turned, 3.0 + 9.0 * strain, 3.0 + 9.0 * strain, (0.030 + 0.055 * strain) * calm, 9.0);
+        drive(-0.030 * strain * calm, 0.0, 12.0 * strain, 10.0);
+        return;
+    }
+    stepOut(still > 0.5 ? 0.30 : 0.0, 0.26);
+    const double held = in.on ? 1.0 : 1.0 - 0.55 * part(since_, 0.10, kCrushAfter);
+    const V3 shake = mul(noise(26.0, 2), 0.014 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 fingers = normal(add(V3{0.0, own * 0.55, 0.85}, mul(way, 0.45)));
+        aimArm(arm, add(add(mul(way, 0.92 * held), {0.0, -own * 0.06, 0.02}), shake), way, fingers, {-0.1, own * 0.8, -0.55}, 1.0, 12.0, 24.0);
+    }
+    trunk(15.0 * held, 0.35 * turned, 0.0, -0.7 * raised, 0.7 * turned, 5.0, 5.0, 0.045 * calm, 16.0);
+    drive(0.090 * held * calm, 14.0 * still * held, 12.0 * held, 14.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -545,6 +585,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Blink: blink(now); break;
                 case Kind::Chain: chain(now); break;
                 case Kind::Rise: rise(now); break;
+                case Kind::Crush: crush(now); break;
             }
         } else {
             rest(5.2);

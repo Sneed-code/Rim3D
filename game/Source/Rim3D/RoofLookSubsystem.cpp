@@ -124,6 +124,14 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 {
 	Load();
 	Mesh->ClearAllMeshSections();
+	FMade* Known = Laid.FindByPredicate([Mesh](const FMade& One) { return One.Mesh.Get() == Mesh; });
+	if (!Known)
+	{
+		Laid.RemoveAllSwap([](const FMade& One) { return !One.Mesh.IsValid(); });
+		Known = &Laid.AddDefaulted_GetRef();
+		Known->Mesh = Mesh;
+	}
+	++Known->Serial;
 	int32 Section = 0;
 	int32 Count = 0;
 	for (int32 S = 0; S < colony::kRoofSlots; ++S)

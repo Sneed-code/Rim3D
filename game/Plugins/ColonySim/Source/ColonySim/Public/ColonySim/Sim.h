@@ -158,6 +158,7 @@ class AbilitySystem;
 class SpellSystem;
 class LevitateSystem;
 class CycloneSystem;
+class GravitySystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -872,6 +873,8 @@ public:
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
     const CycloneSystem& cyclones() const { return *cyclones_; }
+    GravitySystem& gravity() { return *gravity_; }
+    const GravitySystem& gravity() const { return *gravity_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1577,6 +1580,7 @@ private:
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
+    std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

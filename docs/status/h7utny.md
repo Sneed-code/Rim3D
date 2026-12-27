@@ -1,0 +1,14 @@
+# Singularity, the gravity spell (branch h7utny, 2026-12-27)
+
+On top of amxbhh. sneed asked for it on 2026-12-27. How it works: [abilities.md](../design/abilities.md), "Singularity".
+
+- Done: rules, key (Delete, slot 18; the bar has 19 slots, End is kept for the psychic scream), developer tick box, body motion (`Crush`), look, leaning walls and roofs, debris, plants and wind, one smoke phase
+  (`spells_singularity`, it only records).
+- **Never compiled or seen in Unreal.** simcheck, uecheck and the shader compile check pass.
+- sneed's numbers: 30 mana, 8 seconds. All others are ours.
+- New: `Gravity`, `GravityWell.h`, `GravitySubsystem`, `GravityFlex`, `SingularityLook.ush`, `Rules/GravityRules.json`, tests `GravitySpellTests`, `tools/singularity`.
+- Shared files changed: `Abilities`, `Spells`, `SimSpells`, `SimCyclones`, `Sim`, `Save` (section "singularities"), `Snapshot` (`wells`), `CastMotion`, `CycloneDebris.h`, `CycloneSubsystem`, `WindSubsystem`, `LooseSubsystem`, `SpellSubsystem`,
+  `RoofLookSubsystem`, `WallKitSubsystem.h`, `BuildingSubsystem.h`, `IsmDiff.h`, `FoliageMaterialsCommandlet`, `SpellArtCommandlet`, `Cues.json`, `check_defs.py`, `install_sounds.py`.
+- On the PC: new art step `singularity-art`; `foliage-materials` and `cyclone-art` run again.
+- Look at first on the PC: the material (it reads the finished picture through `SceneColor` with its own coordinates; that was never tried), the cost of `FGravityFlex` in a big base (`wellWorstMs`), whether plants lean in,
+  how bright the ring is at noon.
