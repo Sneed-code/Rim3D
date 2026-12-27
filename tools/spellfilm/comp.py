@@ -31,6 +31,11 @@ def frame(i):
         o = np.array(q[:3]) - at; d = o @ F
         if d < .3: continue
         px, py = (o @ R / d / K + 1) * w / 2, (1 - o @ U / d / K * w / h) * h / 2; rad = q[3] / K / d * w / 2; Y, X = np.mgrid[0:h, 0:w].astype('f4'); dx, dy = X - px, Y - py; l = np.hypot(dx, dy) + 1e-3; band = np.exp(-((l - rad) / (rad * .22 + 1)) ** 2) * q[4] * (z > d - .6); b = band * .20 * min(rad, 60) / l; c = np.stack([map_coordinates(c[..., k], [Y - dy * b, X - dx * b], order=1, mode='nearest') for k in range(3)], -1) * (1 + .10 * band[..., None])
+    if J.get('air') and J['air'][i][4] > .02:
+        # Held up: what lies behind them wavers, most half way out, and nothing of it glows.
+        q = J['air'][i]; o = np.array(q[:3]) - at; d = o @ F; px, py, rad = (o @ R / d / K + 1) * w / 2, (1 - o @ U / d / K * w / h) * h / 2, q[3] / K / d * w / 2; Y, X = np.mgrid[0:h, 0:w].astype('f4'); u, e = (X - px) / rad, (Y - py) / rad; l = np.hypot(u, e); s = i / J['fps']
+        k = q[4] * np.clip(1 - l, 0, 1) ** .5 * np.clip(l * 1.6, 0, 1) * (z > d + .25) * rad * .022; to_ = [Y + k * (np.sin(u * 9 + s * 3.1) + np.sin(e * 13 - s * 4.3 + u * 4)), X + k * (np.sin(e * 11 - s * 3.7) + np.sin(u * 15 + s * 2.9 + e * 5))]
+        clear = map_coordinates((z < d + .25).astype('f4'), to_, order=1, mode='nearest') < .02; c = np.where(clear[..., None], np.stack([map_coordinates(c[..., n], to_, order=1, mode='nearest') for n in range(3)], -1), c)
     if 'maw' in J:
         m = J['maw']; age = i / J['fps'] - m['opens']
         g = f"{WK}/gas/{1000 + int(round(age * 24))}.liv"

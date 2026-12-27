@@ -19,7 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
-constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink};
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -56,6 +56,11 @@ Input castCourse(Kind kind, double t) {
     } else if (kind == Kind::Blink) {
         in.swing = static_cast<float>(t / 0.3);
         in.on = t < 0.3;
+    } else if (kind == Kind::Chain || kind == Kind::Rise) {
+        const double gathers = kind == Kind::Chain ? 0.4 : 0.5, goes = kind == Kind::Chain ? 0.4 : 0.33;
+        in.power = static_cast<float>(std::min(1.0, t / gathers));
+        in.swing = t > gathers ? static_cast<float>((t - gathers) / goes) : -1.0f;
+        in.on = t < gathers + goes;
     } else {
         in.power = static_cast<float>(std::min(1.0, 0.35 + t));
         in.heavy = 0.8f;
@@ -227,7 +232,7 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
             const Pose& p = m.step(castCourse(kind, i / 60.0), kCastFrame);
             std::vector<Frame> bones = body.rest;
             rig.apply(p, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
-            if (kind != Kind::Frost) {
+            if (kind != Kind::Frost && kind != Kind::Chain) {
                 for (const char* name : {"foot_l", "foot_r", "ball_l", "ball_r"}) {
                     const size_t b = static_cast<size_t>(body.find(name));
                     CHECK(length(sub(bones[b].at, body.rest[b].at)) < 0.005);

@@ -57,21 +57,21 @@ const FloatPose& FloatMotion::step(const FloatInput& in, float seconds) {
         const double hover = 1.0 - std::max(go, back);
         s_[Weight].toward(in.on ? 1.0 : 0.0, in.on ? 7.0 : 10.0, dt);
         const double tilt = (-4.0 * hover + 21.0 * go + 27.0 * race - 13.0 * back + 0.75 * ax) * loose + 5.0 * climb * go - 3.0 * fall;
-        s_[Tilt].toward(tilt + 1.6 * floatSway(clock_ * 0.9, 1) * loose, 5.5, dt);
-        s_[Roll].toward((14.0 * std::clamp(vy / 8.0, -1.0, 1.0) + 0.55 * ay) * loose + 1.5 * floatSway(clock_ * 0.7, 4) * loose, 5.5, dt);
-        s_[Bend].toward((4.0 * hover - 9.0 * go - 11.0 * race + 6.0 * back + 5.0 * fall) * loose, 5.0, dt);
+        s_[Tilt].toward(tilt + 3.4 * floatSway(clock_ * 0.9, 1) * loose, 5.5, dt);
+        s_[Roll].toward((14.0 * std::clamp(vy / 8.0, -1.0, 1.0) + 0.55 * ay) * loose + 3.0 * floatSway(clock_ * 0.7, 4) * loose, 5.5, dt);
+        s_[Bend].toward((4.0 * hover - 9.0 * go - 11.0 * race + 6.0 * back + 5.0 * fall + 2.6 * hover * floatSway(clock_ * 0.75, 11)) * loose, 5.0, dt);
         for (int side = 0; side < 2; ++side) {
             // The right knee hangs a little higher; both trail when it goes, and swing after it.
             const bool right = side == 1;
             const double drift = floatSway(clock_ * 1.05, 7 + 5 * side);
-            const double hip = floatMix(floatMix(right ? 17.0 : 3.0, right ? 4.0 : -8.0, go), right ? -2.0 : -6.0, race) + (right ? 10.0 : 7.0) * back + 9.0 * fall - 6.0 * climb - 0.95 * ax + 2.2 * drift;
-            const double knee = floatMix(floatMix(right ? 38.0 : 21.0, right ? 34.0 : 17.0, go), right ? 20.0 : 9.0, race) + 9.0 * fall - (right ? 16.0 : 9.0) * climb + 0.50 * ax + 3.0 * floatSway(clock_ * 0.95, 21 + 5 * side);
+            const double hip = floatMix(floatMix(right ? 17.0 : 3.0, right ? 4.0 : -8.0, go), right ? -2.0 : -6.0, race) + (right ? 10.0 : 7.0) * back + 9.0 * fall - 6.0 * climb - 0.95 * ax + 4.6 * drift;
+            const double knee = floatMix(floatMix(right ? 38.0 : 21.0, right ? 34.0 : 17.0, go), right ? 20.0 : 9.0, race) + 9.0 * fall - (right ? 16.0 : 9.0) * climb + 0.50 * ax + 6.5 * floatSway(clock_ * 0.95, 21 + 5 * side);
             s_[HipL + side].toward(floatMix(right ? 9.0 : 5.0, hip, loose), 5.0, dt);
             s_[KneeL + side].toward(std::clamp(floatMix(right ? 15.0 : 11.0, knee, loose), 2.0, 80.0), 4.6, dt);
-            s_[OutL + side].toward((3.5 + 0.6 * floatSway(clock_ * 0.8, 31 + side) + 2.0 * fall) + 0.45 * (right ? -ay : ay) * loose, 5.0, dt);
+            s_[OutL + side].toward((3.5 + 1.6 * floatSway(clock_ * 0.8, 31 + side) + 2.0 * fall) + 0.45 * (right ? -ay : ay) * loose, 5.0, dt);
             s_[ToeL + side].toward(floatMix(6.0, (right ? 34.0 : 27.0) + 12.0 * go + 6.0 * climb, loose), 6.0, dt);
         }
-        s_[Nod].toward(7.0 * hover * loose + 16.0 * fall - 14.0 * climb, 5.0, dt);
+        s_[Nod].toward(7.0 * hover * loose + 3.0 * hover * floatSway(clock_ * 0.6, 17) + 16.0 * fall - 14.0 * climb, 5.0, dt);
         // The arms hang off the shoulders, open, the palms to the ground; they trail as it goes and spread as it comes down.
         const double spread = std::max(fall, 0.85 * ground);
         s_[Arms].toward(in.on && !in.armed ? 0.92 : 0.0, 7.0, dt);
@@ -94,7 +94,7 @@ const FloatPose& FloatMotion::step(const FloatInput& in, float seconds) {
     pose_.roll = f(Roll);
     pose_.bend = f(Bend);
     const double still = 1.0 - 0.7 * floatPart(std::abs(s_[SpeedX].at) + std::abs(s_[SpeedY].at), 0.5, 7.0);
-    pose_.bob = static_cast<float>((0.036 * std::sin(clock_ * 1.75) + 0.016 * floatSway(clock_ * 1.2, 3)) * still * floatPart(in.room, 0.1, 0.6)) + f(Dip);
+    pose_.bob = static_cast<float>((0.050 * std::sin(clock_ * 1.75) + 0.024 * floatSway(clock_ * 1.2, 3)) * still * floatPart(in.room, 0.1, 0.6)) + f(Dip);
     pose_.nod = f(Nod);
     pose_.heed = 0.8f;
     for (int side = 0; side < 2; ++side) {
@@ -103,7 +103,7 @@ const FloatPose& FloatMotion::step(const FloatInput& in, float seconds) {
         pose_.out[side] = f(OutL + side);
         pose_.knee[side] = f(KneeL + side);
         pose_.toe[side] = f(ToeL + side);
-        const double x = 0.022 * floatSway(clock_ * 1.1, 41 + side), z = 0.020 * floatSway(clock_ * 0.9, 47 + side);
+        const double x = 0.055 * floatSway(clock_ * 1.0, 41 + side), z = 0.050 * floatSway(clock_ * 0.9, 47 + side);
         ArmPose& a = pose_.arm[side];
         a.weight = std::clamp(f(Arms) * pose_.weight, 0.0f, 1.0f);
         a.hand = {s_[HandX].at + x + 0.02 * own, own * (s_[HandY].at + 0.6 * z), s_[HandZ].at + 0.5 * z};
@@ -120,6 +120,43 @@ float LiftedGrit::next(float low, float high) {
     seed_ ^= seed_ >> 17;
     seed_ ^= seed_ << 5;
     return low + (high - low) * static_cast<float>(seed_ % 65536u) / 65535.0f;
+}
+
+void LiftedGrit::gust(float x, float y, float floor, float strong) {
+    // What already hangs there is swept outward, and more is pushed off the ground all round, low and fast.
+    const float full = std::clamp(strong, 0.0f, 1.0f);
+    for (LiftedBit& b : bits_) {
+        const float dx = b.x - x, dy = b.y - y, far = std::max(0.2f, std::sqrt(dx * dx + dy * dy));
+        const float push = 2.6f * full / (0.5f + far);
+        b.vx += dx / far * push;
+        b.vy += dy / far * push;
+        b.held = false;
+    }
+    const int more = std::min(static_cast<int>(18.0f * full), kMost + kGust - static_cast<int>(bits_.size()));
+    for (int i = 0; i < more; ++i) {
+        LiftedBit b;
+        const float turn = next(0.0f, 6.2831853f), out = next(0.15f, 0.60f), pace = next(1.1f, 3.6f) * full;
+        b.x = x + std::cos(turn) * out;
+        b.y = y + std::sin(turn) * out;
+        b.floor = floor;
+        b.z = floor + 0.02f;
+        b.vx = std::cos(turn) * pace;
+        b.vy = std::sin(turn) * pace;
+        b.vz = next(0.5f, 2.1f) * full;
+        b.kind = static_cast<uint32_t>(next(0.0f, 9.99f));
+        const float small = next(0.0f, 1.0f);
+        b.size = b.kind % 3u == 0u ? next(0.040f, 0.085f) : 0.010f + 0.030f * small * small;
+        b.ax = next(-1.0f, 1.0f);
+        b.ay = next(-1.0f, 1.0f);
+        b.az = 0.3f;
+        const float l = std::sqrt(b.ax * b.ax + b.ay * b.ay + b.az * b.az);
+        b.ax /= l;
+        b.ay /= l;
+        b.az /= l;
+        b.spin = next(4.0f, 13.0f);
+        b.held = false;
+        bits_.push_back(b);
+    }
 }
 
 void LiftedGrit::step(bool on, float x, float y, float floor, float room, float vx, float vy, float seconds) {

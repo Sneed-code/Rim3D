@@ -74,7 +74,10 @@ struct LiftedBit {
 class COLONY_API LiftedGrit {
 public:
     static constexpr int kMost = 34;
+    static constexpr int kGust = 20;  // and so many more for a moment, when they leave the ground and touch it
     void step(bool on, float x, float y, float floor, float room, float vx, float vy, float seconds);
+    // Pressed away from under them: as they leave the ground (1) and as they are set down (less).
+    void gust(float x, float y, float floor, float strong);
     const std::vector<LiftedBit>& bits() const { return bits_; }
 
 private:

@@ -15,7 +15,7 @@ SIM=REPO+'/game/Plugins/ColonySim/Source/ColonySim'; SO=WORK+'/cast.so'; SRC=[f'
 if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s in SRC+[f'{SIM}/Public/ColonySim/CastMotion.h',f'{SIM}/Public/ColonySim/FloatMotion.h']):
     subprocess.check_call(['g++','-std=c++20','-O2','-shared','-fPIC','-I'+SIM+'/Public',*SRC,'-o',SO])
 L=ctypes.CDLL(SO); D=np.ctypeslib.ndpointer('f8',flags='C'); N=np.ctypeslib.ndpointer('i4',flags='C'); V=ctypes.c_void_p; F=ctypes.c_double
-L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]; L.cast_float.argtypes=[V,D,F]; L.cast_grit.argtypes=[V,D,F,D]
+L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]; L.cast_float.argtypes=[V,D,F]; L.cast_grit.argtypes=[V,D,F,F,D]
 CLIPS=dict(stand='40_10',walk='35_01',run='09_01'); SPEED=dict(stand=0.,walk=1.3,run=4.2)
 AXES=np.array([0,-1,0, -1,0,0, 0,0,1.])  # the bodies look along -y; their right is -x
 class Cast:
@@ -24,7 +24,7 @@ class Cast:
     def step(s,dt,kind=0,on=0,power=0,swing=-1,ball=0,way=(1,0,0),go=(0,0,0),heavy=0,left=0,both=0,speed=0,more=0,armed=0):
         L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed,more,armed],'f8'),dt,s.out); return s.out
     def air(s,dt,on=0,sinking=0,armed=0,room=10,ahead=0,right=0,up=0,left=20): L.cast_float(s.p,np.array([on,sinking,armed,room,ahead,right,up,left],'f8'),dt)
-    def grit(s,dt,on,x,y,floor,room,vx,vy): o=np.zeros(34*9); n=L.cast_grit(s.p,np.array([on,x,y,floor,room,vx,vy],'f8'),dt,o); return o[:n*9].reshape(n,9).copy()
+    def grit(s,dt,on,x,y,floor,room,vx,vy,gust=0.): o=np.zeros(54*9); n=L.cast_grit(s.p,np.array([on,x,y,floor,room,vx,vy],'f8'),dt,gust,o); return o[:n*9].reshape(n,9).copy()
     def apply(s,D_,X):
         P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_apply(s.p,AXES,P,len(P)); return P
 ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))

@@ -9,6 +9,7 @@
 #include "ColonySim/Flight.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
@@ -65,6 +66,7 @@ struct AirScene {
         }
         caster = spawn("Human", x, y);
         (void)reg().get_or_emplace<Colonist>(caster);
+        (void)reg().get_or_emplace<Worker>(caster);  // or nobody can take control of them
         sim->step();
         sim->submit(ControlPawnCommand{caster});
         for (const char* key : {"ChainLightning", "Flight", "Blink", "Fireball"}) {

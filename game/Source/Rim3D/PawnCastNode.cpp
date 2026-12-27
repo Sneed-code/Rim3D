@@ -32,7 +32,7 @@ bool FPawnCastNode::Setup(const FReferenceSkeleton& Skeleton)
 
 bool FPawnCastNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	return Rig.ready() && Pose.any() && static_cast<int32>(Parent.size()) == RequiredBones.GetReferenceSkeleton().GetNum();
+	return Rig.ready() && (Pose.any() || Float.any()) && static_cast<int32>(Parent.size()) == RequiredBones.GetReferenceSkeleton().GetNum();
 }
 
 void FPawnCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
@@ -62,7 +62,17 @@ void FPawnCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext
 		Bones[At] = Frame{colony::unclip::toWorld(From, Local.at), Turned(Local.x), Turned(Local.y), Turned(Local.z)};
 	}
 	const std::vector<Frame> Was = Bones;
-	Rig.apply(Pose, BodyTubes::V(Forward), BodyTubes::V(Right), BodyTubes::V(Up), Bones);
+	const colony::arm::V3 Ahead = BodyTubes::V(Forward);
+	const colony::arm::V3 Aside = BodyTubes::V(Right);
+	const colony::arm::V3 Above = BodyTubes::V(Up);
+	if (Float.any())
+	{
+		Rig.hang(Float, Ahead, Aside, Above, Bones);
+	}
+	if (Pose.any())
+	{
+		Rig.apply(Pose, Ahead, Aside, Above, Bones);
+	}
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const FCompactPoseBoneIndex Compact = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));

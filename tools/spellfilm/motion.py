@@ -204,18 +204,18 @@ elif SPELL == 'chain':
         if t >= strikes:
             frm = X[i][I['middle_03_r']]
             for n, (k, *_ ) in enumerate(foes):
-                to = body(k, i); age = t - strikes - .02 * n; S_.append(['L', 4021 + 37 * n, age, *frm, *to, .085 * .94 ** n]); frm = to; lit = 0.
+                to = body(k, i); age = t - strikes - .03 * n; strong = .85 ** n; S_.append(['L', 4021 + 37 * n, age, *frm, *to, .12 * strong ** 1.6, strong]); back = frm; frm = to
                 if 0 <= age:
                     P = people[k][1][i]; limbs = [(*P[I[f'{a}_{s}']], *P[I[f'{b}_{s}']], r) for a, b, r in LIMBS for s in 'lr'] + [(*P[I['spine_01']], *P[I['neck_01']], .15), (*P[I['neck_01']], *(P[I['head']] + [0, 0, .12]), .10)]
                     S_.append(['B', 811 + n, age, .85 ** n, len(limbs), *[x for l in limbs for x in l]])
-                    beat = L_beat(4021 + 37 * n, age); c = P[I['spine_03']]; toward = X[i][I['spine_03']] - c; toward = toward / np.linalg.norm(toward) * .45
-                    info['glints'][i].append([*map(float, c + toward + [0, 0, .1]), *BLUE, 30 * .85 ** n * beat[1] + 5 * max(0, 1 - age / 1.4) ** 2 * (.6 + .4 * math.sin(t * 171 + n))])
+                    beat = L_beat(4021 + 37 * n, age); c = P[I['spine_03']]; toward = np.asarray(back) - c; far = np.linalg.norm(toward); toward = toward / far * min(1.15, .45 * far)
+                    info['glints'][i].append([*map(float, c + toward + [0, 0, .1]), *BLUE, 15 * strong * beat[1] + 1.5 * strong * max(0, 1 - age / 1.4) ** 2 * (.6 + .4 * math.sin(t * 171 + n))])
                     if n == 0: info['glints'][i].append([*map(float, frm * .4 + X[i][I['middle_03_r']] * .6 + [0, 0, .15]), *BLUE, 46 * beat[1]])
                     u = age / .22
                     if u < 1: info['rings'][i].append([*map(float, c), .1 + 1.0 * u, .55 * (1 - u)])
             a = t - strikes
             if a < .5: [S_.append(['A', int(np.random.default_rng(int(t * 17) * 31 + k).integers(1e9)), .8 * (1 - a / .5), .014, .3, *pr, *(pr + np.random.default_rng(int(t * 17) * 31 + k).normal(size=3) * .10)]) for k in range(4)]
-    cams((3.3, -3.0, 1.6), (.05, 7.5, 1.12), 24)
+    cams((3.0, -4.2, 4.1), (.5, 7.8, .85), 26)
 elif SPELL == 'flight':
     # LevitateSystem's own numbers: 16 m/s2, 8 m/s and 14 fast, up 1.3 m by itself, set down at the end.
     D, X = hero('flight', 'stand'); info['sky'] = .6; K = C.Cast(who('woman')); T = C.Take(who('woman'), 'stand'); from rule import Solid, person
@@ -225,7 +225,7 @@ elif SPELL == 'flight':
         if t < up0 + 3.0: return -.22, 1., .30
         if t < up0 + 3.9: return .75, .55, -.10
         return 0, 0, 0
-    track = []
+    track = []; was = False
     for j in range(int(N / FPS * fps) + 1):
         t = j / fps; dt = 1 / fps; on = t >= up0 and not (t > ends and p[2] <= .02); sinking = on and t > ends - 0.; q = t - up0; wx, wy, wz = want(t)
         if on:
@@ -235,10 +235,13 @@ elif SPELL == 'flight':
             d = aim - v; l = np.linalg.norm(d[:2]); v[:2] += d[:2] * min(1, 9 * dt / max(l, 1e-6)); v[2] += np.clip(d[2], -7 * dt, 7 * dt); p = p + v * dt; p[2] = max(p[2], 0)
         else: v = v * 0
         turn_to = math.atan2(-v[0], v[1]) if np.linalg.norm(v[:2]) > 1. else yaw; yaw += (turn_to - yaw) * (1 - math.exp(-3.5 * dt)); c, s_ = math.cos(yaw), math.sin(yaw)
-        K.step(dt, speed=0, **C.spell('rise', t + .6 - BEGIN)); K.air(dt, on=on, sinking=sinking, room=p[2], ahead=-s_ * v[0] + c * v[1], right=c * v[0] + s_ * v[1], up=v[2], left=max(0, ends - t)); g = K.grit(dt, on, p[0], p[1], 0, p[2], v[0], v[1])
+        K.step(dt, speed=0, **C.spell('rise', t + .6 - BEGIN)); K.air(dt, on=on, sinking=sinking, room=p[2], ahead=-s_ * v[0] + c * v[1], right=c * v[0] + s_ * v[1], up=v[2], left=max(0, ends - t)); g = K.grit(dt, on, p[0], p[1], 0, p[2], v[0], v[1], 1. if on and not was else .6 if was and not on else 0.); was = on
         if j % (fps // FPS) == 0 and len(A) < N:
             D_, X_ = T.at(t); P = body.step(K.apply(D_, X_), dt=1 / FPS)[0]; D_, X_ = Solid.back(P); D_, X_ = place(np.asarray(D_), np.asarray(X_), (0, 0, 0), math.pi + yaw); A.append(D_); B.append(X_ + p); info['bits'].append([[round(float(x), 4) for x in b] for b in g]); track.append(p.copy())
     people['woman'] = np.array(A), np.array(B); track = np.array(track)
+    # What holds them: the air round them wavers a little (DrawAir in LevitateSubsystem.cpp), in and out over half a second.
+    holds = 0.; info['air'] = []
+    for i in range(N): holds += ((1. if up0 <= i / FPS < ends + .3 else 0.) - holds) * (1 - math.exp(-6. / FPS)); info['air'].append([*map(float, track[i] + [0, 0, .84]), 1.25, holds])
     # A pulse under them now and then: the air they stand on.
     for i in range(N):
         t = i / FPS
@@ -246,7 +249,7 @@ elif SPELL == 'flight':
             u = (t - t0) / .75
             if 0 <= u < 1 and track[i][2] > .1: info['rings'][i].append([*map(float, track[i] + [0, 0, .12 - .35 * u]), .12 + .75 * u, .42 * (1 - u)])
     from scipy.ndimage import gaussian_filter1d as gf
-    look = gf(track, 9, axis=0, mode='nearest'); info['cam'] = [[(3.0 + .80 * float(q[0]), 2.5 + .86 * float(q[1]), 1.0 + .35 * float(q[2])), (float(q[0]) * .98, float(q[1]) * .98, float(q[2]) * .86 + .92), 29] for q in look]
+    look = gf(track, 9, axis=0, mode='nearest'); info['cam'] = [[(3.0 + .80 * float(q[0]), 2.5 + .86 * float(q[1]), 1.0 + .35 * float(q[2])), (float(q[0]) * .98, float(q[1]) * .98, float(q[2]) * .97 + .92), 27] for q in look]
 else:
     V = 3.3; D, X = hero('blink', 'run', 1.22); g = np.array([-V * BEGIN + V * i / FPS for i in range(N)]); bf = int(round(BEGIN * FPS)); goes = 14.
     way = [np.array(p, float) for p in ((0, 0, 1), (0, 5.8, 1), (0, 9.4, 3.04), (0, 14., 3.04))]; hz = np.zeros(N); g[bf:] += goes; hz[bf:] = 2.04

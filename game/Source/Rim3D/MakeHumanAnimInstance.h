@@ -723,6 +723,9 @@ public:
 	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
 	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
 	colony::cast::Pose CastPose;
+	/** How it hangs in the air while the flight spell holds it up (ULevitateSubsystem), under the casting; an empty pose lets it go. */
+	void SetFloatPose(const colony::cast::FloatPose& InPose) { FloatPose = InPose; }
+	colony::cast::FloatPose FloatPose;
 	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
 	const FUnclipInput& GetUnclip() const { return UnclipInput; }
 	/** Whether a body there is near enough to the camera for the rule. */

@@ -49,8 +49,9 @@ COLONY_API BoltStrand lightningArc(uint64_t seed, float x0, float y0, float z0, 
 // Lightning that leaps from one body to the next (chain lightning, docs/design/abilities.md): the channel, hair-thin ones that run
 // beside it, and side branches that die in the air. It strikes several times within half a second and never twice the same way: the
 // big bends stay about where they were, everything finer is new. Depth 0 the channel, 1 those beside it, 2 the branches. Strands
-// start at a; `at` runs 0 to 1 from a to b.
-COLONY_API std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz);
+// start at a; `at` runs 0 to 1 from a to b. `full` is how much of the current is left in it, 1 for the first leap: a weaker one runs
+// straighter and with less beside it, so that it can be told which way it went.
+COLONY_API std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz, float full = 1.0f);
 
 // How a leap burns `age` seconds after it began.
 struct LeapBeat {

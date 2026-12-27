@@ -81,9 +81,12 @@ void cast_float(Caster* c, const double* in, double seconds) {
     i.left = static_cast<float>(in[7]);
     c->air.step(i, static_cast<float>(seconds));
 }
-// in: on, x, y, floor, room, vx, vy. out: up to 34 rows of place x3, axis x3, turn, size (as it shows), kind; how many.
-int cast_grit(Caster* c, const double* in, double seconds, double* out) {
+// in: on, x, y, floor, room, vx, vy. strong: a push of the air as they leave the ground or touch it (0: none). out: up to 54 rows of place x3, axis x3, turn, size (as it shows), kind; how many.
+int cast_grit(Caster* c, const double* in, double seconds, double strong, double* out) {
     const auto f = [in](int k) { return static_cast<float>(in[k]); };
+    if (strong > 0.0) {
+        c->grit.gust(f(1), f(2), f(3), static_cast<float>(strong));
+    }
     c->grit.step(in[0] > 0.5, f(1), f(2), f(3), f(4), f(5), f(6), static_cast<float>(seconds));
     int n = 0;
     for (const LiftedBit& b : c->grit.bits()) {

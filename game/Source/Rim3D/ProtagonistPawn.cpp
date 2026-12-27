@@ -278,7 +278,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -464,7 +464,7 @@ void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
 		return;
 	}
 	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
-	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || bClimbing || bSimLed)
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || bClimbing || bSimLed)
 	{
 		return;
 	}

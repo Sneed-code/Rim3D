@@ -3,7 +3,7 @@
 //   python3 tools/spellfx/strips.py <where to> builds it (it takes the shader's text out of the header first)
 //   ./strips view.txt out.rgb depth.f32     out: w x h x 3 floats, to add; depth: metres along each ray, w x h floats
 // view: w h | eye x y z | look x y z | lens (mm, 36 wide) | clock, in one row; then rows of
-//   L seed age ax ay az bx by bz wide(m)           a leap that began `age` seconds ago
+//   L seed age ax ay az bx by bz wide(m) strong    a leap that began `age` seconds ago, 1 the first and weaker after it
 //   A seed bright wide(m) rough ax ay az bx by bz   a small arc
 //   B seed age strong limbs then for each ax ay az bx by bz radius    what crawls over somebody it ran through
 #include "hlsl.h"
@@ -58,10 +58,10 @@ int main(int argc, char** argv) {
     for (char what[4]; fscanf(f, "%3s", what) == 1;) {
         float q[10]; unsigned long long seed = 0; if (fscanf(f, "%llu", &seed) != 1) return 1;
         if (what[0] == 'L') {
-            for (int i = 0; i < 8; ++i) if (fscanf(f, "%f", q + i) != 1) return 1;
+            for (int i = 0; i < 9; ++i) if (fscanf(f, "%f", q + i) != 1) return 1;
             const colony::LeapBeat beat = colony::leapBeat(seed, q[0]); if (beat.stroke < 0) continue;
             const float hue = float(seed % 7) / 7.0f;
-            for (const colony::BoltStrand& s : colony::lightningLeap(seed, beat.stroke, q[1], q[2], q[3], q[4], q[5], q[6])) draw(s, q[7], 1.0f, beat.lit, beat.side, beat.cool, hue, s.depth == 2 ? 0.0f : 1.0f);
+            for (const colony::BoltStrand& s : colony::lightningLeap(seed, beat.stroke, q[1], q[2], q[3], q[4], q[5], q[6], q[8])) draw(s, q[7], 0.35f + 0.65f * q[8], beat.lit, beat.side, beat.cool, hue, s.depth == 2 ? 0.0f : 1.0f);
         } else if (what[0] == 'B') {
             for (int i = 0; i < 3; ++i) if (fscanf(f, "%f", q + i) != 1) return 1;
             std::vector<colony::LeapLimb> limbs(static_cast<size_t>(q[2])); for (colony::LeapLimb& l : limbs) if (fscanf(f, "%f %f %f %f %f %f %f", &l.ax, &l.ay, &l.az, &l.bx, &l.by, &l.bz, &l.radius) != 7) return 1;

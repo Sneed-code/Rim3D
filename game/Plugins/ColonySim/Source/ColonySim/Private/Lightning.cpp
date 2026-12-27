@@ -185,9 +185,11 @@ BoltStrand lightningArc(uint64_t seed, float x0, float y0, float z0, float x1, f
     return strand;
 }
 
-std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz) {
+std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz, float full) {
     std::vector<BoltStrand> out;
     const BoltVec a{ax, ay, az}, b{bx, by, bz};
+    const float left = std::clamp(full, 0.0f, 1.0f);
+    const float strays = 0.40f + 0.60f * left * left;
     const BoltVec way = b - a;
     const float length = boltLen(way);
     if (length < 0.05f) {
@@ -201,8 +203,8 @@ std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float
     const int count = length > 2.5f ? 4 : 3;
     for (int i = 1; i < count; ++i) {
         const float u = (static_cast<float>(i) + same.range(-0.22f, 0.22f)) / static_cast<float>(count);
-        const BoltVec big = boltAside(same, way) * (length * same.range(0.05f, 0.13f));
-        bends.push_back(a + way * u + big + boltAside(own, way) * (length * own.range(0.01f, 0.05f)));
+        const BoltVec big = boltAside(same, way) * (length * same.range(0.05f, 0.13f) * strays);
+        bends.push_back(a + way * u + big + boltAside(own, way) * (length * own.range(0.01f, 0.05f) * strays));
     }
     bends.push_back(b);
     const auto run = [&](Rng& rng, const std::vector<BoltVec>& through, float rough) {
@@ -233,7 +235,7 @@ std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float
     const float waver = own.range(0.0f, 6.28f);
     strand(channel, 0, [&](float u) { return 0.86f + 0.14f * std::sin(waver + u * 11.0f); }, 0.0f, 1.0f);
     // Beside it, parting from it and coming back: the other ways the air gave.
-    const int beside = 2 + (own.range(0.0f, 1.0f) < 0.5f ? 1 : 0);
+    const int beside = 1 + (left > 0.65f ? 1 : 0) + (own.range(0.0f, 1.0f) < 0.5f * left ? 1 : 0);
     for (int i = 0; i < beside; ++i) {
         const float leaves = i == 0 ? 0.0f : own.range(0.0f, 0.45f);
         const float back = i == 0 ? 1.0f : std::min(1.0f, leaves + own.range(0.35f, 0.7f));
@@ -241,19 +243,19 @@ std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float
         std::vector<BoltVec> through{on(leaves)};
         for (int k = 1; k <= 3; ++k) {
             const float u = leaves + (back - leaves) * 0.25f * static_cast<float>(k);
-            through.push_back(on(u) + boltAside(own, way) * (length * own.range(0.015f, 0.06f)));
+            through.push_back(on(u) + boltAside(own, way) * (length * own.range(0.015f, 0.06f) * strays));
         }
         through.push_back(on(back));
         const float thin = own.range(0.16f, 0.32f);
         strand(run(own, through, 0.20f), 1, [&](float) { return thin; }, leaves, back);
     }
     // Branches: on and outward, most of them short, each forked once or twice.
-    const int branches = std::clamp(static_cast<int>(2.5f + length * own.range(0.7f, 1.1f)), 3, 11);
+    const int branches = std::clamp(static_cast<int>((2.5f + length * own.range(0.7f, 1.1f)) * left * left), 2, 11);
     for (int i = 0; i < branches; ++i) {
         const float u = std::clamp((static_cast<float>(i) + own.range(0.1f, 0.9f)) / static_cast<float>(branches), 0.03f, 0.95f);
         const BoltVec root = channel[static_cast<size_t>(u * static_cast<float>(channel.size() - 1))];
         const float small = own.range(0.0f, 1.0f);
-        const float reach = std::min(1.9f, length * (0.07f + 0.27f * small * small));
+        const float reach = std::min(1.9f, length * (0.07f + 0.27f * small * small)) * strays;
         const BoltVec ahead = way * (1.0f / length);
         BoltVec to = ahead * own.range(0.35f, 1.0f) + boltAside(own, way) * own.range(0.45f, 1.0f);
         to = to * (reach / std::max(1.0e-4f, boltLen(to)));
