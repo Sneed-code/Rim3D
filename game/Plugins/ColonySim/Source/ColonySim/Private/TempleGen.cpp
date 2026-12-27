@@ -385,7 +385,7 @@ void TempleDrawing::roundHall(TempleRoom& r, double a, double cy) {
         } else if (k % 6 == 1 || k % 6 == 5) {
             statue(a + (R - 0.1) * c, cy + (R - 0.1) * s, 1.75, yaw, 0.8);
             piece("GT_Candles", a + (R - 1.3) * c, cy + (R - 1.3) * s, 0, yaw, "small");
-            lamp("candle", a + (R - 1.4) * c, cy + (R - 1.4) * s, 0.7, 60.0, 6.0);
+            lamp("candle", a + (R - 1.4) * c, cy + (R - 1.4) * s, 0.7, 36.0, 6.0);
         }
         // A ring of free columns a little way in front of the wall, open at the four ways.
         const double between = way + 7.5;
@@ -472,7 +472,7 @@ void TempleDrawing::lesser(TempleRoom& r) {
             piece("GT_Ossuary", x, y, r.z, pick(4) * 90.0);
             box(x - 0.9, y - 0.9, x + 0.9, y + 0.9, 1.6);
         });
-        lamp("candle", cx, cy, r.z + 0.7, 90.0, 9.0);
+        lamp("candle", cx, cy, r.z + 0.7, 60.0, 9.0);
         piece("GT_Candles", cx, cy, r.z, 0, "small");
     } else {  // stores: jars and chests
         corners(1.8, [&](double x, double y) {
@@ -523,7 +523,7 @@ void TempleDrawing::tomb(TempleRoom& r, bool seal) {
             const double x = cx + s * 1.1;
             const double y = cy + s * 2.9;
             piece("GT_Candles", x, y, r.z, some(0, 360), "small");
-            lamp("candle", x, y, r.z + 0.7, 110.0, 9.0);
+            lamp("candle", x, y, r.z + 0.7, 70.0, 9.0);
         }
     }
     rubble(r, 3);

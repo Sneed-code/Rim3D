@@ -22,3 +22,8 @@ Gate ticks (pr-lessons): 1 no number an older smoke expects was changed. 2 the s
 hero there, place entered). 3, 4 waits by `Ready`, `MaxPhaseStep` 0.1. 5, 13 gates move by the frame's own time, nothing is measured in cm.
 6 doesn't apply. 7 `pc_files.txt`. 8 the art steps ran in the cloud up to the FBX files, 90 of 90. 9 every engine header used is included.
 10 all components in UPROPERTY. 14 no new material. 27 compares map tile and sim generation. 37 `solid-shapes` and `breakables` come after `temple-kit-art`.
+
+Tests in the cloud (2026-12-27): unit suite 3777 of 3777 (`LooseJointTests.cpp:494`, a time limit, failed once while four suites ran at the same
+time and passed in the quieter one); all 50 other ctest runs; `templeplan` 1500 plans finishable; `check_defs`, `uecheck`, `simcheck` on the changed
+files; `check_surfaces` 0 too plain. After the unit suite only the gates' facing and the lamps' brightness changed; the temple and ship tests ran again.
+Not run: the online check (Windows), because two other runs were going: `python3 tools/online_run.py start claude/project-thread-fkwbfi`.
