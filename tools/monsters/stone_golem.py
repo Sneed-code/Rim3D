@@ -8,6 +8,7 @@ import numpy as np
 
 from stones import *  # noqa: F403
 
+import more_j4 as J
 R = random.Random(5)
 S = 0
 
@@ -15,7 +16,7 @@ S = 0
 def stone(c, r, b, turn=None, **k):
     global S
     S += 1
-    return rock("rock", c, r, b, 100 + S * 7, turn, **k)
+    return J.crag(c,r,b,turn,100+S*7, **k)
 
 
 K.bone("Body", "", (0, 0.05, 1.30), (0, 0.0, 1.72), 0.36, 0.42)
@@ -42,8 +43,8 @@ stone((0.01, -0.54, 2.40), (0.21, 0.21, 0.13), "Head", between((0, 0, 0), (0, 0.
 stone((0.0, -0.40, 2.53), (0.15, 0.15, 0.12), "Head", n=16)
 for s in (1, -1):
     stone((s * 0.165, -0.56, 2.525), (0.055, 0.12, 0.06), "Head", n=12)
-    P, F = ball_mesh(8)
-    K.put("eye", P * (0.026, 0.02, 0.022) + V((s * 0.075, -0.60, 2.535)), F, "Head", {})
+    J.lens(V((s*.075,-.589,2.533)),(0,-1,0),.017,"Head")
+J.lump("pitch",V((0,-.542,2.528)),(.164,.046,.065),"Head",7)
 # arms: the left ends in one huge boulder, the right in four stones it can close
 for s, n in ((1, "ArmL"), (-1, "ArmR")):
     a, b, c = V((s * 0.82, 0.0, 2.50)), V((s * 1.13, 0.06, 1.72)), V((s * 1.08, -0.34, 0.98))

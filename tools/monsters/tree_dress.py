@@ -45,10 +45,8 @@ def bracket(at, out, size, bone_, rng):
 
 def dress(path, ends, R, at, on_skin):
     rng = np.random.default_rng(5)
-    for p, d, b in ends:
-        for _ in range(3):
-            g = R.uniform(0, TAU)
-            leaf(p, unit(d * 0.6 + V((math.cos(g), math.sin(g), R.uniform(-0.6, 0.4)))), unit(V((R.gauss(0, 0.4), R.gauss(0, 0.4), 1))), R.uniform(0.12, 0.20), b, R.random(), 0.22)
+    import more_j4 as detail
+    detail.crown(ends)
     where = lambda z: "Body" if z < 2.45 else "Trunk1" if z < 3.25 else "Trunk2"
     for a0, z0, n in ((0.5, 2.5, 6), (2.6, 3.1, 5), (3.9, 2.2, 4), (5.6, 2.3, 4)):         # shelves, in families
         for i in range(n):
@@ -57,7 +55,7 @@ def dress(path, ends, R, at, on_skin):
             p = on_skin(at(z), o, 1.0, 0.0, True)
             if p is not None:
                 bracket(p, o, R.uniform(0.09, 0.19) * (1.1 - 0.1 * i), where(z), rng)
-    for _ in range(170):                                                     # moss and old man's beard from the mouth, the brow and the boughs
+    for _ in range(0 if detail.look=="burnt" else 22):                                                     # moss and old man's beard from the mouth, the brow and the boughs
         if R.random() < 0.30:
             s = R.choice((-1, 1))
             z = R.uniform(2.6, 3.3)
@@ -68,7 +66,7 @@ def dress(path, ends, R, at, on_skin):
         o = V((R.gauss(0, 0.05), R.gauss(-0.02, 0.05), 0))
         line = bend([p, p + o * 0.6 + V((0, -0.03 if b[0] == "T" else 0, -l * 0.4)), p + o + V((0, 0, -l))], 6)
         K.cord("beard", line, np.linspace(0.010, 0.003, len(line)) * R.uniform(0.6, 1.3), b, 4)
-    for _ in range(9):                                                       # a creeper that went up it when it stood still
+    for _ in range(0 if detail.look=="burnt" else 7): # a creeper that went up it when it stood still
         a, z = R.uniform(0, TAU), 1.9
         line, tw = [], R.uniform(-1, 1)
         while z < 4.1:
@@ -89,8 +87,6 @@ def dress(path, ends, R, at, on_skin):
                 for _ in range(3):
                     g = R.uniform(0, TAU)
                     leaf(p + o * 0.01, unit(V((-o[1] * math.cos(g), o[0] * math.cos(g), math.sin(g))) + o * 0.35), o, R.uniform(0.07, 0.13), where(zz), R.random() * 0.8, 0.36)
-    from stones import ball_mesh
-    P, F = ball_mesh(10)
-    for c, r in (((0.205, -0.475, 3.85), 0.034), ((-0.19, -0.485, 3.69), 0.030)):      # a drop of amber far down in each
-        K.put("resin", P * r + V(c), F, "Trunk2", {})
+    for c, r in (((0.226, -0.548, 3.886), 0.025), ((-0.232, -0.552, 3.727), 0.022)):      # a drop of amber far down in each
+        detail.lens(V(c), (0,-1,0),r,"Trunk2","resin")
     K.add_to(path)

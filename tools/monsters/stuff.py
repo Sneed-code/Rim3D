@@ -318,6 +318,7 @@ def made(who, kind):
 import paint_j1  # noqa: E402
 import paint_j2  # noqa: E402
 import paint_j3  # noqa: E402
+import paint_j4  # noqa: E402
 OWN = {}
-for paint, whose in ((paint_j1, ("Slip", "Calving")), (paint_j2, ("Gutterfiend", "Slagheart")), (paint_j3, ("Firebox", "Fulgurite"))):
+for paint, whose in ((paint_j1, ("Slip", "Calving")), (paint_j2, ("Gutterfiend", "Slagheart")), (paint_j3, ("Firebox", "Fulgurite")), (paint_j4, ("Tor", "Hogshead", "OldGrowth"))):
     SKIN.update(paint.SKIN), EYE.update(paint.EYE), OWN.update(dict.fromkeys(whose, paint.HARD))

@@ -10,6 +10,7 @@ import numpy as np
 import pieces as K
 from sculpt import V, ball, begin, bend, bone, chain, cone, cut, mark, on_skin, save, sheet, unit
 
+import more_j4 as detail
 R = random.Random(31)
 TAU = 2 * math.pi
 STEP = float(sys.argv[2]) if len(sys.argv) > 2 else 0.017
@@ -110,6 +111,7 @@ for s, n in ((1, "ArmL"), (-1, "ArmR")):
     a, b, c = V((s * 0.62, -0.06, 4.02)), V((s * 1.34, 0.02, 3.30)), V((s * 1.42, -0.62, 2.35))
     J = bend([at(3.95) + (s * 0.15, 0, 0), a, b, c], 7)
     chain(J, np.interp(np.linspace(0, 1, len(J)), (0, 0.33, 0.66, 1), (0.30, 0.27, 0.20, 0.17)), 0.09)
+    detail.arm(J,n)
     for i in range(5):
         g = TAU * i / 5
         o = V((0.3 * math.cos(g), math.sin(g), math.cos(g)))
@@ -120,6 +122,7 @@ for s, n in ((1, "ArmL"), (-1, "ArmR")):
         p = c + V((x * 0.7, y * 0.7, -0.10))
         m, e = c + V((x * 1.9, y * 2.0 - 0.02, -0.46 * l)), c + V((x * 1.75, y * 1.9 - 0.09, -0.98 * l))
         line = bend([p, m, e], 8) + V([(0.018 * math.sin(j * 1.4 + i), 0.018 * math.cos(j * 1.7 + i), 0) for j in range(17)])
+        detail.digit(line,n,i)
         chain(line, np.linspace(0.072, 0.019, 17), 0.03)
         ball(m, (0.066,) * 3, 0.02)
         for q in (5, 11, 13):
@@ -161,10 +164,14 @@ for i, (deg, up, long) in enumerate(((-150, 0.62, 1.55), (-60, 0.80, 1.15), (-15
             t = np.clip(bend([line[j], line[j] + d * l * 0.5 + V((0, 0, 0.05)), line[j] + d * l], 4), (-2.4, -2.2, 0), (2.4, 2.1, 6.0))
             chain(t, np.linspace(0.028, 0.017, len(t)), 0.018)
             ENDS += [(q, d, f"Bough{i}{'a' if j <= 9 else 'b'}") for q in t[2:]]
+detail.split_lip(M,W_)
 def bark(P, N, m):
     """Ridges that run with the wood, broken across, deepest on the trunk and gone on the twigs and in the hollows."""
     from stones import noise3
-    thick = np.clip((np.hypot(P[:, 0], P[:, 1]) < 0.95) * 1.0 + 0.35 * (P[:, 2] < 4.4), 0, 1) * np.clip((4.9 - P[:, 2]) / 0.8, 0.12, 1) * np.clip(P[:, 2] / 0.25, 0.25, 1)
+    thick = np.clip((np.hypot(P[:, 0], P[:, 1]) < 0.95) * 1.0 + 0.85 * (P[:, 2] < 4.4), 0, 1) * np.clip((4.9 - P[:, 2]) / 0.8, 0.12, 1) * np.clip(P[:, 2] / 0.25, 0.25, 1)
+    # Keep full relief above the wrist, easing off where the branches are thinner than a furrow.
+    fingers = np.clip((np.abs(P[:,0])-.93)*8, 0, 1)*np.clip((2.53-P[:,2])*2.4,0,1)
+    thick *= (1-.83*fingers)*np.clip((5.05-P[:,2])*1.5,.45,1)
     warp = 0.35 * noise3(P * 1.6, 3, 2)
     q = P * V((1, 1, 0.22))
     a = 1 - np.abs(noise3(q * 5.5 + warp[:, None] * 0.5, 7, 2)) * 1.6
@@ -175,7 +182,7 @@ def bark(P, N, m):
     return out * keep, {"deepbark": np.clip(a, 0, 1) ** 2 * keep}
 
 
-save(sys.argv[1], ("hollow", "torn"), legs=("L", "R"), blur=0.5, head_at=V((0, -0.6, 3.6)), fine=bark, splits=1)
+save(sys.argv[1], ("hollow", "torn"), legs=("L", "R"), blur=0.5, head_at=V((0, -0.6, 3.6)), fine=bark, splits=0)
 
 # ---- what grows on it ----
 import tree_dress  # noqa: E402

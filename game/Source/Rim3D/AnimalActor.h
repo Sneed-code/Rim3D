@@ -347,6 +347,13 @@ private:
 	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
 	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
 	bool bOnWall = false;
+	/** One that flies (a def's `flight` block) and has a Fly clip: placed and leaned as the sim flies it. False: on its feet. */
+	bool PlaceFlying(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	/** Which of Fly, Glide, Hover and Dive it is in, and where in it. */
+	void PoseFlying(const colony::ThingView& Now, float Alpha);
+	float FlyMiddleCm() const;
+	bool bFlies = false;
+	FVector2D FlyLean = FVector2D::ZeroVector;  // nose up and right wing down, degrees
 	bool bWallLeap = false;
 	FTransform WallPlace = FTransform::Identity;
 	/** The same place in a flat space of its own, where its feet are planted: as far on as it has run, turned as it has turned. */
