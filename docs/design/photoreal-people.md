@@ -138,6 +138,14 @@ are not elf ears"). Now:
 - MakeHuman's names mislead: `eye-corner1` is the OUTER corner, `corner2` the inner one; `eyebrows-angle-up` raises the INNER end (a sad look),
   `angle-down` gives the straight or fierce one.
 - Pushes on cheekbone and hollow add up with the real faces' own: under about 0.3 cm, or the cheek bulges in a three-quarter view.
+- **Measured, not set by eye** (sneed 12-27: "you make the cheeks too sunken in. eyes are off too, and lips"). A face landmark finder
+  (MediaPipe, free) reads the same 20 measures off sneed's pictures and off our bare head from the same angle; the head's MakeHuman sliders are
+  then solved for them, four rounds per head. Against the height from nose root to chin, women / men: eye width .23 / .23, between the eyes
+  .30 / .29, opening .33 / .29 of the eye's width, mouth width .41 / .46, upper lip .07 / .065, lower .10 / .085, nose width .32 / .34, face width 1.15 / 1.19,
+  jaw .90 / 1.0. The other faces are those numbers with a few percent changed on purpose, never one character's. The script: project files `47tlkc/fit/`.
+  The finder can't see depth: cheek fullness, chin and cheekbones are still judged by eye, from the side too.
+- **No dents in a cheek.** No push under the cheekbone, women get fuller cheeks, and `skin.py` paints no pale cheekbone or smile line that reads as one.
+- **Eyes:** `irisSize` (`RaceFaces.json`, 1.32) widens a Drow's iris so little white shows; it is a dusty, not a glowing, red.
 - Judge a head bare, without hair, from the front, three quarter and side at once before any full picture: ten seconds in Blender show what an
   hour of slider changes behind hair did not.
 

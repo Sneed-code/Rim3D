@@ -29,6 +29,7 @@ RaceFace raceFace(const DefDatabase& defs, const std::string& race) {
     out.browFullness = raceNumber(*def, race + ".browFullness", out.browFullness, 2.0f);
     out.browArch = std::clamp(static_cast<float>(def->number((race + ".browArch").c_str(), 0.0)), -1.0f, 1.0f);
     out.browShade = raceNumber(*def, race + ".browShade", out.browShade, 2.0f);
+    out.irisSize = std::max(0.7f, raceNumber(*def, race + ".irisSize", out.irisSize, 1.4f));
     for (size_t i = 0; i < 2 && def->count((race + ".skinShade").c_str()) == 2; ++i) out.skinShade[i] = std::clamp(static_cast<float>(def->numberAt((race + ".skinShade").c_str(), i, 1.0)), 0.3f, 1.5f);
     out.own = raceNumber(*def, race + ".own", out.own, 1.0f);
     for (size_t s = 0; s < 2; ++s) {

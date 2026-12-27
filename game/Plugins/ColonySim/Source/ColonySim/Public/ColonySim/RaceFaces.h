@@ -36,6 +36,7 @@ struct RaceFace {
     float browFullness = 1.0f;
     float browArch = 0.0f;
     float browShade = 1.0f;  // the brows' brightness, times that of the hair's: pale hair with dark brows
+    float irisSize = 1.0f;   // how wide the iris is, times a person's: over 1 less white shows and the eyes stare less
     float skinShade[2] = {1.0f, 1.0f};  // times as light as the race's usual skin, from its darkest people to its lightest
     float own = 1.0f;        // how much of a person's own face sliders and their people's shapes stay under the race's faces
     // The race's own faces, women's [0] and men's [1]: the ones to choose from, and every random one leans to one of them. Empty:

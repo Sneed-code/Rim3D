@@ -1712,6 +1712,7 @@ namespace
 			P.Kind == ECreatorKind::Drow ? P.Hair[1] : FMath::Lerp(0.030f, P.Hair[1], 0.18f),
 			P.Kind == ECreatorKind::Drow ? P.Hair[2] : FMath::Lerp(0.027f, P.Hair[2], 0.18f)};
 		const FLinearColor LashTint = Linear(LashColour);
+		const float RaceIris = IsLifelikeOn() ? LifelikePeople::Race(P.Race).irisSize : 1.0f;
 		const float BrowShade = IsLifelikeOn() ? LifelikePeople::Race(P.Race).browShade : 1.0f;  // Drow: dark brows under platinum hair
 		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
 		for (int32 i = 0; i < Slots.Num(); ++i)
@@ -1833,7 +1834,7 @@ namespace
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
-				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? 1.0f : Animal.bPersonFace ? 1.24f : 1.95f);
+				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? RaceIris : Animal.bPersonFace ? 1.24f : 1.95f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeBulge"), bKin ? 0.2f : 0.35f);
 				Dynamic->SetScalarParameterValue(TEXT("KinEyeWhite"), bKin && Animal.bPersonFace ? 1.0f : 0.0f);

@@ -282,18 +282,18 @@ def imp(s):
 def drow(s):
     fine, own = s.cells(0.0022, 31)
     # a smoke round the eyes, darker lips, dark fingertips and ear tips; the light catches bone
-    lid = bump(s.near([(1.5, 0.3, 0.3), (3.1, 0.1, 0.85), (4.8, 1.4, 0.9), (5.8, 2.6, 1.5)]), 0.38)
+    lid = bump(s.near([(1.5, 0.3, 0.15), (3.1, 0.1, 0.62), (4.8, 1.4, 0.68), (5.8, 2.6, 1.2)]), 0.33)
     under = bump(s.near([(1.7, 0.2, -0.7), (3.2, 0.0, -0.95), (4.6, 1.2, -0.4)]), 0.5)
     tips = s.ears * step(7.0, 15.0, np.abs(s.q[:, 0]) * 0.3 + s.q[:, 1] * 0.5 + s.q[:, 2] + 3)
     finger = step(1.35, 1.95, s.arm + 0.12 * noise(s.p, 0.014, 33, 2)) + step(0.55, 1.0, s.toes)
     vein = np.abs(noise(s.p + 0.006 * np.c_[noise(s.p, 0.02, 41), noise(s.p, 0.02, 42), noise(s.p, 0.02, 43)], 0.034, 34, 2, 0.45))
     vein = step(0.050, 0.0, vein) * step(-0.1, 0.5, noise(s.p, 0.07, 35))
-    dark = np.clip(0.50 * lid + 0.40 * under + 0.75 * tips + 0.70 * np.clip(finger, 0, 1) * (1 - 0.5 * s.palm) + 0.55 * s.lips + 0.18 * patchy(s, np.full(len(s.p), 0.42), 0.02, 36) + 0.16 * vein * (1 - s.on_head * 0.7), 0, 1)
+    dark = np.clip(0.68 * lid + 0.42 * under + 0.75 * tips + 0.70 * np.clip(finger, 0, 1) * (1 - 0.5 * s.palm) + 0.16 * s.lips + 0.18 * patchy(s, np.full(len(s.p), 0.42), 0.02, 36) + 0.16 * vein * (1 - s.on_head * 0.7), 0, 1)
     dark = dark + 0.30 * step(0.2, 0.9, -s.front) * (1 - s.on_head) * 0.5
     bone = bump(s.near([(4.3, 1.8, -1.9), (5.9, 3.6, -1.1)]), 0.8) + 0.8 * bump(s.near([(0, -1.6, -0.6), (0, -2.3, -2.8)]), 0.45) + 0.45 * bump(s.near([(0, -0.6, 3.2), (0, -0.3, 6.0)]), 1.8) + 0.6 * bump(s.near([(0, -0.6, -9.8), (0.6, -0.5, -9.9)]), 0.9)
-    pale = np.clip(0.55 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
-    blood = np.clip(0.85 * s.lips + 0.35 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.07 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.6) + 0.3 * under, 0, 1)
-    f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.28), (CROW, 0.18), (BAGS[:1], 0.25), (NECK, 0.25)), 0.12)
+    pale = np.clip(0.22 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
+    blood = np.clip(0.55 * s.lips + 0.35 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.07 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.6) + 0.3 * under, 0, 1)
+    f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.14), (CROW, 0.18), (BAGS[:1], 0.12), (NECK, 0.25)), 0.12)
     relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.022 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
     return dark, blood, pale, relief
 

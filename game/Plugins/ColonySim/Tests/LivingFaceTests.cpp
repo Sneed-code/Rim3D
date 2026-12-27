@@ -342,6 +342,9 @@ TEST_CASE("Race faces: the Drow have whole faces of their own, and random ones a
     const std::shared_ptr<const DefDatabase> defs = faceTestDefs();
     const RaceFace drow = raceFace(*defs, "Drow");
     CHECK(drow.browShade < 0.1f);  // dark brows under platinum hair
+    CHECK(drow.irisSize > 1.1f);   // wide irises: little white shows
+    CHECK(raceFace(*defs, "Orc").irisSize == doctest::Approx(1.0f));
+    CHECK(raceFace(*defs, "").irisSize == doctest::Approx(1.0f));
     CHECK(drow.own < 1.0f);
     float darkest = 2.0f;
     float lightest = 0.0f;

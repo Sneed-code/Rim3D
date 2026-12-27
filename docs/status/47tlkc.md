@@ -19,7 +19,7 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
   runs after `creator-bodies` by itself) and `race-art`.
 - **Drow faces (12-27, second round):** real elf ears (Impids too), four women's and four men's own head shapes (new morphs `RaceDrowFace0` to `3`),
   skin from grey-lilac to near black, muted red eyes, dark brows; random Drow are mostly one of the eight (`RaceFaces.json`, `RaceFaces.h`,
-  `ASimPawnActor::SetRace`). With the lifelike box off a Drow has the new race head without the eight faces.
+  `ASimPawnActor::SetRace`). Third round: heads fitted to measures taken off sneed's pictures, full cheeks, wider and paler irises (`irisSize`). With the lifelike box off a Drow has the new race head without the eight faces.
 - **Older fault fixed:** the slider "Eyes tilt down to up" worked the wrong way round for everybody, and the Impids' eyes drooped
   (`tools/makehuman/creator.json`, `mh_races.py`); the Impids' cheekbones also bulged and are half as strong now: `creator-bodies` and `race-art` must run again.
 - **Older fault fixed:** with several head sliders at their end the crown came up to 16 mm through every hairstyle (`StrandHair.cpp`, the clamp on
