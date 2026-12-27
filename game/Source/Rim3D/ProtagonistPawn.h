@@ -54,11 +54,21 @@ public:
 	void Look(float YawDegrees, float PitchDegrees);
 	/** Zooms the third person camera by wheel notches (positive: closer). */
 	void Zoom(float Notches);
-	/** Third person only (sneed 2026-11-22: "lets disable it its a 3rd person game"): first person is gone, so this
-	 *  always leaves the camera behind the body. Kept so older callers still build. The one view from the eyes is a
-	 *  scoped gun fully aimed (IsScopeView), which shows only the scope. */
+	/** First person (Caps Lock, docs/design/first-person.md): the player's wish, for whichever body they play. This one
+	 *  isn't saved; ToggleFirstPerson is the key's, and is. */
 	void SetFirstPerson(bool bFirst);
-	bool IsFirstPerson() const { return false; }
+	void ToggleFirstPerson();
+	static bool IsFirstPersonWanted();
+	/** Whether the view is from the eyes now: wanted, and the body is on its feet and its own master (else, riding,
+	 *  swimming, gliding, down or in a finisher, it is third person until that is over). */
+	bool IsFirstPerson() const { return bFirstPerson; }
+	/** First person's own field of view, degrees across (Settings; saved). */
+	static float GetFirstPersonFov();
+	static void SetFirstPersonFov(float Degrees);
+	static constexpr float kDefaultFirstPersonFov = 85.0f;
+	/** How much the gun and the view move with the body in first person: 0 still, 1 as made (Settings; saved). */
+	static float GetFirstPersonMotion();
+	static void SetFirstPersonMotion(float Share);
 	/** Holding aim with a scoped gun (the bolt-action rifle), fully aimed: the camera is at the eyes, the body hidden and
 	 *  the view the scope's (UGunRangeSubsystem::GetScopeFov). */
 	bool IsScopeView() const { return bScopeView; }
@@ -89,7 +99,7 @@ public:
 	double GetCameraTrail() const { return CameraTrail; }
 	/** The third person distance now, cm: the zoomed one, closer while aiming. Shots start this far along the view. */
 	float GetEffectiveArmLength() const { return EffectiveArm; }
-	/** Whether the body is hidden because the view is at its eyes: only while looking through a scope. */
+	/** Whether the body is hidden because the view is at its eyes: looking through a scope, or rolling in first person. */
 	bool IsBodyHiddenInView() const;
 	/** The field of view now (80 degrees, narrowing while aimed). */
 	float GetFieldOfView() const;
@@ -181,6 +191,12 @@ private:
 	USimSubsystem* GetBridge() const;
 	APlayerController* GetPlayerController() const;
 	void UpdateCamera();
+	/** Goes in and out of first person as the body allows (bFirstPerson). */
+	void UpdateFirstPerson(float DeltaTime);
+	bool CanFirstPerson() const;
+	/** The eyes of the body as it is animated, a little smoothed (first person). */
+	FVector FirstPersonEye(const FVector& Feet, double BodyScale);
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	UPROPERTY(VisibleAnywhere, Category = "Protagonist")
 	TObjectPtr<UCameraComponent> Camera;
@@ -232,7 +248,12 @@ private:
 	float Yaw = 0.0f;
 	float Pitch = -10.0f;
 	float ArmLength = 350.0f;
-	bool bFirstPerson = false;  // always false now (third person only); the old first-person branches stay unused
+	bool bFirstPerson = false;        // the view is from the eyes now (IsFirstPerson)
+	bool bFirstPersonBefore = false;  // it has gone in or out once: from then on it waits a moment before it goes back in
+	float FirstPersonOutFor = 0.0f;   // seconds it could have been back in
+	/** The eyes over the feet, x along the look (cm), as smoothed. */
+	FVector EyeOffset = FVector::ZeroVector;
+	bool bEyeValid = false;
 	bool bScopeView = false;
 	bool bFreeHandView = false;
 	FVector FreeHandEyeNow = FVector::ZeroVector;  // the first-person camera, eased after the head

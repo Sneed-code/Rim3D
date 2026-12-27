@@ -4,6 +4,7 @@
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "Engine/Scene.h"
@@ -1877,6 +1878,11 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 	else
 	{
 		CrosshairBloom = 0.0f;
+	}
+	// Along the gun's own sights in first person they say where it shoots (docs/design/first-person.md).
+	if (const UWeaponDrawSubsystem* Weapons = GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr; Weapons && Weapons->HidesCrosshair())
+	{
+		return;
 	}
 	XhairDraw(Draw, Centre, Kind, CrosshairBloom * 18.0f * Scale, Scale, White);
 }

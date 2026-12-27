@@ -1926,6 +1926,33 @@ void UColonyHudSubsystem::DrawSettings(USimSubsystem& Bridge, float Scale)
 		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("How fast the mouse turns the view when you play as a pawn."));
 		ImGui::Spacing();
 
+		// First person (docs/design/first-person.md): how wide it sees, and how much it moves.
+		float EyeFov = AProtagonistPawn::GetFirstPersonFov();
+		ImGui::SetNextItemWidth(260.0f * Scale);
+		if (ImGui::SliderFloat("First person: width of view", &EyeFov, 70.0f, 110.0f, "%.0f degrees"))
+		{
+			AProtagonistPawn::SetFirstPersonFov(EyeFov);
+		}
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Default##FirstPersonFov")))
+		{
+			AProtagonistPawn::SetFirstPersonFov(AProtagonistPawn::kDefaultFirstPersonFov);
+		}
+		int32 EyeMotion = FMath::RoundToInt32(AProtagonistPawn::GetFirstPersonMotion() * 100.0f);
+		ImGui::SetNextItemWidth(260.0f * Scale);
+		if (ImGui::SliderInt("First person: movement of the gun", &EyeMotion, 0, 150, "%d%%"))
+		{
+			AProtagonistPawn::SetFirstPersonMotion(static_cast<float>(EyeMotion) / 100.0f);
+		}
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Default##FirstPersonMotion")))
+		{
+			AProtagonistPawn::SetFirstPersonMotion(1.0f);
+		}
+		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("%s goes in and out of first person. The gun sways, steps and settles by this much; 0%% holds it still."),
+			*Rim3DKeys::GetKeyLabel(ERim3DAction::ToggleView)));
+		ImGui::Spacing();
+
 		// Text size: the two sizes of every panel, both bigger.
 		const int32 TextSize = GHudTextSize.GetValueOnGameThread();
 		ColonyHud::Text(TEXT("Text size"));

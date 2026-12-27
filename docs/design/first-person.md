@@ -1,0 +1,59 @@
+# First person
+
+sneed, 2026-12-27: "3rd person gun holding was fine, but when we go first person it used the same", so guns get "a new
+position for first person, independent of 3rd", with their own aim, reload and recoil. **Caps Lock** switches between third
+and first person, with any weapon in hand. Third person is untouched.
+
+## How it works
+
+- **The gun first, then the hands.** `colony::fp::step` (`FirstPersonView.h`, plain C++, tested in the cloud) places the gun
+  before the eye, then closes both arms on it. The body, its clothes, wounds, legs and shadow are the player's own; only the
+  head is not drawn (its shadow is).
+- **One hold per gun**, `data/defs/FirstPerson/Gun_X.json`. A gun without one takes its reload family's (`FP_RifleMag`, ...), so
+  a new gun works at once. These files are MADE by `tools/first_person/make.py` from `tools/first_person/holds/*.json`: it
+  closes the fingers on the gun's real model. Never edit the made files.
+- **On top of the hold**, by rule for every gun: it trails the look (by `weight`), steps, breath, strafing, sprint, landing,
+  drawing and putting away, the kick, and walls (it comes back, then its muzzle goes up, so it is never inside one).
+
+## In the game (`game/Source/Rim3D`)
+
+- `ProtagonistPawn.cpp`: the switch, the camera at the eyes (over the body's animated neck, smoothed, kept out of walls), the
+  field of view (`FirstPerson.Fov`, 85 degrees) and movement (`FirstPerson.Motion`), both in Settings. It goes to third person
+  by itself while the body is down, asleep, riding, swimming, flying, gliding, hanging, carried or in a finisher, and comes back.
+- `WeaponDrawFirstPerson.cpp`: feeds the rule and keeps the gun on the camera. Shots still leave as the sim says; the flash
+  and the tracer start at the drawn muzzle.
+- `FMakeHumanViewNode` (`MakeHumanAnimInstance`): bends the back and puts arms and fingers where the rule has them, after every
+  other arm rule. What throws, casts or swings plays the body's own animation meanwhile (`FFirstPersonArms::Alpha`).
+- Aimed along sights, the crosshair is not drawn. A scope shows its own picture, as in third person.
+- Smoke test `firstperson`.
+
+## Frames
+
+x ahead, y right, z up, cm; turns are [pitch up, yaw right, roll right] in degrees. *View*: from the eye. *Gun*: from the
+gun's grip (`assets/guns.json`: +x to the muzzle).
+
+## A hold (`tools/first_person/holds/*.json`)
+
+`like` starts from another entry; what is written here replaces it field by field. `families`: reload families that get this
+gun's hold when they have no own. `without`: points of the parent this gun does not have.
+
+| field | what |
+|---|---|
+| `hip.at`, `hip.turn` | the gun's grip in the view, and its turn |
+| `aim.eyeBack` | aimed: how far the eye is behind the gun's `sight` point (cm). `aim.sights: false`: nothing to look along: it moves by `aim.at`, `aim.turn` from the hip instead |
+| `sprint.at`, `sprint.turn` | added while sprinting |
+| `weight` | 1 a rifle, 0.5 a pistol, 2 a minigun: how far and how slowly it trails |
+| `recoil` | `rise` degrees, `back` cm, `aside` degrees for a full kick, `shake` (held fire), `aimed` (share left when aimed) |
+| `main`, `off` | the holding hand (from the grip), the other (from `offHand`): `at` the palm's middle, `fingers` where they point, `palm` where the palm looks, `shape` the start for the fingers (`hands`), `swing` degrees the elbow goes out |
+| `points.G_x` | the same for every point the reload's off hand goes to (`assets/gun_reloads.json`); `G_BoltHandle` is the right hand's when the step says "grip" |
+| `pouch` | where the off hand gets the next magazine, in the VIEW; below the picture |
+| `close`, `reach`, `press`, `lay`, `fit` | how the fingers close: how far where they find nothing (0 to 1), a point the index finger goes to, a point the thumb goes to, `lay` false: the palm stays exactly at `at`, `fit` false: the shape as it is |
+| `reload.tactical/empty/cycle` | the gun's own movement in a reload: rows of 7 numbers: step (2.5 = half way through the third step, counted from 0), x y z, pitch yaw roll, added to the hip. Smooth between rows. First and last row all zero |
+| `steps`, `marks` | only for a gun with no moving parts: its reload's `hands` and `seconds`, and the points they go to |
+| `draw` | a bow: how far the string goes back, cm; the left hand (`main`) holds the bow, the right (`off`) the string. A bow lies in the gun frame with its arrow along +x (its mesh has it up z); `off` counts from where the string holds the arrow. Its `steps` fetch the next arrow |
+
+## Tools (cloud)
+
+- `python3 tools/first_person/make.py Gun_X` makes the def (about 5 s).
+- `python3 tools/first_person/look.py Gun_X hip aim tactical --side --out x.jpg` draws what the player sees (and from the side).
+- `python3 tools/first_person/check.py Gun_X --deep` measures reach, wrists, clipping, speed, sights. It must say `ok`.

@@ -3043,10 +3043,6 @@ bool UFightSubsystem::FindDrawnMuzzle(colony::Entity Shooter, FVector& InOutMuzz
 		{
 			bFound = Range->GetViewMuzzle(Found);
 		}
-		if (!bFound)
-		{
-			return false;  // first person with no view gun drawn: the sim's point is at the eyes, which is right
-		}
 	}
 	if (!bFound)
 	{

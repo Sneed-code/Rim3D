@@ -123,6 +123,9 @@ pistol, blades, a bow, a spear, crossed pairs), checked every frame (each weapon
 nothing within 12 cm of the head bone or 7 cm of the neck), pictures from behind and both sides of each, then eight
 seconds of them working with the same checks.
 
+**Guns in first person have their own holds since 2026-12-27: [first-person.md](first-person.md). What follows about
+`UGunRangeSubsystem`'s arms and the `fp...` places of guns is history.**
+
 First person (`UGunRangeSubsystem`, now on in the main game too, `View.Arms`): a gun with a model is drawn as the gun
 range always did. Anything else (melee weapons, guns without a model, shields, bare fists) goes through its hold style:
 the style's `fpStance`/`fpBlock` clip, the sim's swing clip (`motionClip`) played on the arms at the sim's moment and

@@ -401,6 +401,45 @@ def check_research_unlocks(defs_by_kind):
     return problems
 
 
+def check_first_person(defs_by_kind):
+    """First person holds (docs/design/first-person.md), made by tools/first_person/make.py: a gun's own def names a gun, its
+    two hands and every point have a finger shape, and its reload rows are sevens that start and end at rest. A bow must
+    have its own, a gun its own or its reload family's; the rest are held as a rifle or a pistol."""
+    problems = []
+    holds = defs_by_kind.get("FirstPerson", {})
+    things = defs_by_kind.get("Things", {})
+    point = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+    for name, (file, entry) in holds.items():
+        where = f"{file}: FirstPerson '{name}'"
+        if not name.startswith("FP_") and name not in things:
+            problems.append(f"{where} is no weapon and no family (FP_...)")
+        shapes = entry.get("shapes", {})
+        spots = {"main": entry.get("main"), "off": entry.get("off"), "pouch": entry.get("pouch"), **{f"points.{k}": v for k, v in entry.get("points", {}).items()}}
+        for key, spot in spots.items():
+            if not isinstance(spot, dict) or not all(point(spot.get(k)) for k in ("at", "fingers", "palm")):
+                problems.append(f"{where} {key} needs at, fingers and palm: [x, y, z]")
+            elif spot.get("shape") and spot["shape"] not in shapes:
+                problems.append(f"{where} {key} has no shape '{spot['shape']}'")
+        for key, shape in shapes.items():
+            if [len(shape.get(k, [])) for k in ("bend", "aside", "thumb")] != [12, 4, 6]:
+                problems.append(f"{where} shapes.{key} needs 12 bend, 4 aside and 6 thumb numbers")
+        for plan, rows in entry.get("reload", {}).items():
+            if plan not in ("tactical", "empty", "cycle") or len(rows) % 7:
+                problems.append(f"{where} reload.{plan}: rows of 7 numbers for tactical, empty or cycle")
+            elif rows and (any(rows[1:7]) or any(rows[-6:]) or rows[::7] != sorted(rows[::7])):
+                problems.append(f"{where} reload.{plan} must start and end at rest and go forward")
+        steps = entry.get("steps")
+        if steps and len(steps.get("hands", [])) != len(steps.get("seconds", [])):
+            problems.append(f"{where} steps need as many seconds as hands")
+    if holds:
+        for name, (file, _) in things.items():
+            family = inherited(things, name, "reloadFamily")
+            style = (inherited(things, name, "hold") or {}).get("style")
+            if name not in holds and (style == "Hold_Bow" or (family and f"FP_{family}" not in holds)):
+                problems.append(f"{file}: Things '{name}' has no first person hold: neither its own nor FP_{family}")
+    return problems
+
+
 def check_garment_cuts(defs_by_kind):
     """Every garment a def's visual.cuts names ('+' joins several) must be in assets/makehuman_garments.json."""
     path = Path(__file__).resolve().parent.parent / "assets" / "makehuman_garments.json"
@@ -779,6 +818,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
+        problems.extend(check_first_person(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:

@@ -1,6 +1,6 @@
 """What the player sees: a gun before the eyes, by the game's own rule, drawn in the cloud (Blender, CPU).
 python3 look.py Gun_AssaultRifle hip aim fire reload --out sheet.jpg [--size 640 360] [--spp 8] [--side]
-Shots: hip aim half walk sprint fire firing drawn wall down up; tactical:<s> empty:<s> cycle:<s>; tactical empty cycle = the middle of every step."""
+Shots: hip aim half walk sprint fire firing drawn wall down up; tactical:<s> empty:<s> cycle:<s>; film:tactical[:0.15] = a frame every 0.15 s; pull:<0..1> a bow's string; tactical empty cycle = the middle of every step."""
 import argparse, os, sys, glob, math
 import numpy as np
 import fp
@@ -11,14 +11,21 @@ from mathutils import Matrix
 UP='/mnt/user-data/uploads/Rim3D_Codex/_backlog/'
 def glb(gun):
     k=gun.replace('Gun_','',1)
-    c=[f'{UP}{gun}/{gun}/{gun}.glb']+glob.glob(f'{UP}_claude_concord/models/*/{gun}.glb')+sorted(glob.glob(f'{UP}**/{gun}/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{k}.glb',recursive=True))
+    c=[f'{UP}../{gun}/{gun}.glb',f'{UP}{gun}/{gun}/{gun}.glb']+glob.glob(f'{UP}_claude_concord/models/*/{gun}.glb')+sorted(glob.glob(f'{UP}**/{gun}/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{gun}.glb',recursive=True))+sorted(glob.glob(f'{UP}**/{k}.glb',recursive=True))
     return next(p for p in c if os.path.exists(p))
 def bones_of(names,all_): return {b for b in all_ for n in names if b==n or (n.endswith('_') and b.startswith(n))}
 TOGUN=np.diag([100.,-100.,100.])
+def boxof(gun,name):
+    """The box of one named mesh of a model, in the gun's frame, read from the file alone."""
+    import json, struct
+    with open(glb(gun),'rb') as f: f.seek(12); n=struct.unpack('<I4s',f.read(8))[0]; j=json.loads(f.read(n))
+    node=next(x for x in j['nodes'] if x.get('name')==name and 'mesh' in x); t=np.array(node.get('translation',[0,0,0]),float); q=node.get('rotation',[0,0,0,1]); a=[j['accessors'][p['attributes']['POSITION']] for p in j['meshes'][node['mesh']]['primitives']]
+    c=np.array([[A['min'],A['max']] for A in a]); lo,hi=c[:,0].min(0),c[:,1].max(0); v=np.array([[x,y,z] for x in(lo[0],hi[0]) for y in(lo[1],hi[1]) for z in(lo[2],hi[2])])*np.array(node.get('scale',[1,1,1]))@fp.quat(q).T+t
+    v=np.stack([v[:,0],-v[:,2],v[:,1]],1)@TOGUN.T; return np.array([v.min(0),v.max(0)])
 class Gun:
     """Astra's model cut into its moving parts, in the gun's own frame."""
     def __init__(s,gun,picture=2048):
-        s.name=gun; before=set(bpy.data.objects); acts=set(bpy.data.actions); bpy.ops.import_scene.gltf(filepath=glb(gun)); new=[o for o in bpy.data.objects if o not in before]
+        s.name=gun; s.rest_={}; before=set(bpy.data.objects); acts=set(bpy.data.actions); bpy.ops.import_scene.gltf(filepath=glb(gun)); new=[o for o in bpy.data.objects if o not in before]
         rig=next((o for o in new if o.type=='ARMATURE'),None); mesh=[o for o in new if o.type=='MESH' and 'Icosphere' not in o.name]
         main=[o for o in mesh if rig and any(m.type=='ARMATURE' for m in o.modifiers)] or [o for o in mesh if not any(o.name.endswith(x) for x in('_Casing','_Mag','_MagEmpty','_Round'))]
         R=RELOADS.get(gun,{}); P=R.get('parts',{}); s.parts={}; dg=None
@@ -48,6 +55,11 @@ class Gun:
         for n,bs in P.items():
             own=bones_of(bs,allb)-used; used|=own; cut=R.get('pose',{}).get(n); s.add(n,freeze(own,**(cut or {})))
         s.add('',freeze(set(allb)-used-hide if rig else None))
+        if gun in fp.BOWS:  # its string bends and its arrow leaves
+            main_=main
+            for n in('String','Arrow'): main=[o for o in main_ if o.name.split('.')[0]==n]; s.add(n,freeze(None))
+            for o in s.parts['']: bpy.data.objects.remove(o,do_unlink=True)
+            main=[o for o in main_ if o.name.split('.')[0] not in('String','Arrow')]; s.add('',freeze(None))
         for o in new: bpy.data.objects.remove(o,do_unlink=True)
     def add(s,n,meshes):
         s.parts[n]=[]
@@ -64,6 +76,10 @@ class Gun:
         G=np.eye(4); G[:3,:3]=(TOBL*100)@d.gunturn@(TOBL*100); G[:3,3]=TOBL@d.gunat
         for n,obs in s.parts.items():
             p,q,on=moved.get(n,(np.zeros(3),np.eye(3),n not in RELOADS.get(s.name,{}).get('pose',{}))); M=np.eye(4); M[:3,:3]=(TOBL*100)@q@(TOBL*100); M[:3,3]=TOBL@p
+            if n=='String' and s.name in fp.BOWS:
+                for o in obs:
+                    if n not in s.rest_: v=np.zeros(len(o.data.vertices)*3); o.data.vertices.foreach_get('co',v); s.rest_[n]=v.reshape(-1,3)
+                    v=s.rest_[n].copy(); z=v[:,2]; m=fp.nock(s.name)[2]/100; v[:,0]-=d.pull/100*np.where(z>m,(z.max()-z)/(z.max()-m),(z-z.min())/(m-z.min())); o.data.vertices.foreach_set('co',v.ravel()); o.data.update()
             for o in obs: o.matrix_world=Matrix((G@M).tolist()); o.hide_render=not on
 class Stage:
     def __init__(s,w,h,spp,fov=85):
@@ -88,7 +104,13 @@ def shots(view,names,stage=None):
     """(label, what to draw) for each name."""
     for n in names:
         view.reload=None; view.settle(60)
-        if ':' in n: p,t=n.split(':'); t=float(t); view.load(p); yield n,run(view,t)
+        if n.startswith('film:'):  # film:tactical[:every]
+            q=n.split(':'); ev=float(q[2]) if len(q)>2 else .15; T=view.load(q[1])+.15; now=0; nx=.05
+            while now<T:
+                d=view.step(1/60); now+=1/60
+                if now>=nx: nx+=ev; yield f"{q[1]} {now:.2f} {(d.r['st'].get('hand') or '') if d.r else ''}",d
+        elif n.startswith('pull:'): yield n,view.settle(aim=1,pull=float(n[5:]))
+        elif ':' in n: p,t=n.split(':'); t=float(t); view.load(p); yield n,run(view,t)
         elif n in Reload.PLANS:
             r=Reload(view.gun,n); t=0
             if not r.steps: continue
@@ -123,8 +145,8 @@ def sheet(files,labels,out,cols=3):
     for i,(a,l) in enumerate(zip(im,labels)): d=ImageDraw.Draw(a); d.line([(w//2-7,h//2),(w//2+7,h//2)],fill=(255,255,255)); d.line([(w//2,h//2-7),(w//2,h//2+7)],fill=(255,255,255)); d.text((8,6),l,fill=(255,255,255)); S.paste(a,(i%cols*w,i//cols*h))
     S.save(out,quality=90)
 if __name__=='__main__':
-    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=60); a.add_argument('--side',action='store_true'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
-    defs(); st=Stage(*o.size,o.spp,o.fov); body=who(o.body); fig=rend.Fig(body); g=Gun(o.gun); v=View(o.gun,body); fs=[];ls=[]
+    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=60); a.add_argument('--threads',type=int,default=0); a.add_argument('--side',action='store_true'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
+    defs(); st=Stage(*o.size,o.spp,o.fov); st.sc.render.threads_mode='FIXED' if o.threads else 'AUTO'; st.sc.render.threads=o.threads or 4; body=who(o.body); fig=rend.Fig(body); g=Gun(o.gun); v=View(o.gun,body); fs=[];ls=[]
     for l,d in shots(v,o.shots):
         st.fov(o.fov+(o.aimfov-o.fov)*d.aim)
         for sd in((False,True) if o.side else (False,)):

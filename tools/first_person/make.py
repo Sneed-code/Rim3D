@@ -49,16 +49,16 @@ def make(names):
     s=source(); rend.start(64,64,1); body=who('man'); r=fp.rest(body); hands=[fit.Hand(r,0),fit.Hand(r,1)]; os.makedirs(OUT,exist_ok=True); fam={}
     for n in s:
         if n.startswith('Gun_') and (not names or n in names):
-            w=whole(s,n); base=w.pop('hands'); g=look.Gun(n,512); still=solid(g,{}); shapes={}; G=GUNS[n]; say=[]
+            w=whole(s,n); fp.own(n,w); base=w.pop('hands'); g=look.Gun(n,512); still=solid(g,{}); shapes={}; G=GUNS[n]; say=[]
             P=RELOADS.get(n,{}).get('points',{})
             for k,sp in [('main',w['main']),('off',w['off'])]+sorted(w.get('points',{}).items()):
                 if not sp or sp.get('shape')=='': continue
-                at,so=(np.array(G.get('grip',[0,0,0]),float),still) if k=='main' else (np.array(G['offHand'],float),still) if k=='off' else (None,None)
+                at,so=(np.array(G.get('grip',[0,0,0]),float),still) if k=='main' else (np.array(G.get('offHand') or G.get('grip',[0,0,0]),float),still) if k=='off' else (None,None)
                 if at is None:
                     m=moment(n,k)
                     if not m: w['points'].pop(k); continue
                     at,so=np.array(m[0],float),solid(g,m[1])
-                side=1 if k in('main','G_BoltHandle') and not sp.get('left') else 0; q=dict(sp,point=at); b=base[sp.get('shape','Relaxed')]
+                side=1 if k in('main','G_BoltHandle') else 0; side=1-side if w.get('draw') else side; q=dict(sp,point=at); b=base[sp.get('shape','Relaxed')]
                 b={'bend':b['bend'],'aside':b['aside'],'thumb':b['thumb']}
                 for z in('reach','press'):
                     if isinstance(sp.get(z),str): q[z]=P[sp[z]]

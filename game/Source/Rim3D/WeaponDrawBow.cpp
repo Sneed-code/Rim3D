@@ -176,6 +176,18 @@ void UWeaponDrawSubsystem::SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, con
 	++BowsMade;
 }
 
+FVector UWeaponDrawSubsystem::BowNockRest(const FDisplayed& Shown)
+{
+	const UStaticMesh* StringMesh = BowPartMesh(Shown.Parts, Shown.BowStringPart);
+	const UStaticMesh* ArrowMesh = BowPartMesh(Shown.Parts, Shown.BowArrowPart);
+	if (!StringMesh || !ArrowMesh)
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector Along = ArrowMesh->GetBoundingBox().GetCenter();
+	return FVector(Along.X, Along.Y, StringMesh->GetBoundingBox().GetCenter().Z);
+}
+
 bool UWeaponDrawSubsystem::IsBowDrawing(const colony::ThingView& View, bool bControlled) const
 {
 	if (!bControlled)
@@ -268,10 +280,12 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 		Shown.BowWaitMax = 0;
 	}
 
+	Shown.BowWait = Wait;
+
 	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	// Drawing, the bow is turned about its grip so the arrow runs back to the right cheek, and the full draw ends there.
 	double FullDraw = MaxDraw;
-	const float AnchorW = bInHands ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
+	const float AnchorW = bInHands && !Shown.bInView ? MeleePose::EaseInOut(Shown.BowHook) : 0.0f;
 	if (AnchorW > 0.0f && Mesh && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
 	{
 		const FVector Ahead = Actor.GetActorForwardVector().GetSafeNormal2D();
@@ -298,6 +312,13 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	const FTransform BodyWorld = Body->GetComponentTransform();
 	FVector HandWorld = FVector::ZeroVector;
 	const bool bHand = bInHands && BowStringHand(Mesh, HandWorld);
+	if (Shown.bInView)
+	{
+		// First person: the hand is brought to the string as it is drawn, so the string is where it was last.
+		FullDraw = FMath::Min(MaxDraw, ViewGun.Hold.draw);
+		HandWorld = BodyWorld.TransformPosition(Shown.BowNock);
+		Shown.BowHandBack = 0.0f;
+	}
 	const FVector Hand = bHand ? BodyWorld.InverseTransformPosition(HandWorld) : NockRest;
 
 	// The draw: the hand hooks the string once it comes to it while drawing, and holds it until the shot or the let-down.
@@ -371,7 +392,7 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	// Not aimed (the bow held ready, or the hand coming back after a shot): the string stays straight and the arrow sits
 	// on it; the hand goes as near the nock as the arm reaches (PC test 2026-12-10: taking the string to the hand from the
 	// ready pose drew it 16 to 21 cm). Aimed and set, never more than BowSetMostDrawCm before the click.
-	if (!IsBowDrawing(View, bControlled))
+	if (Shown.bInView || !IsBowDrawing(View, bControlled))
 	{
 		ReachDraw = 0.0;
 	}
@@ -502,6 +523,13 @@ void UWeaponDrawSubsystem::UpdateBow(ASimPawnActor& Actor, const colony::ThingVi
 	else if (bLoaded)
 	{
 		ArrowShown = 1;  // no string hand to hold it (a body without one): nocked
+	}
+	if (Shown.bInView && ArrowShown != 0)
+	{
+		// The next arrow comes back in the hand to the string: there it is, once the hand is.
+		ArrowNock = Nock;
+		ArrowDir = (Shelf - Nock).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		ArrowShown = bLoaded || Wait > 0.8f ? 1 : 0;
 	}
 	Shown.BowArrowShown = ArrowShown;
 	if (ArrowShown != 0)

@@ -75,7 +75,8 @@ namespace
 			{ERim3DAction::ActionSlot13, TEXT("ActionSlot13"), TEXT("Action bar slot 13"), KeyBindBarGroup, EKeys::LeftBracket},
 			{ERim3DAction::ActionSlot14, TEXT("ActionSlot14"), TEXT("Action bar slot 14"), KeyBindBarGroup, EKeys::RightBracket},
 			{ERim3DAction::ActionSlot15, TEXT("ActionSlot15"), TEXT("Action bar slot 15"), KeyBindBarGroup, EKeys::Slash},
-			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
+			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::Insert},
+			{ERim3DAction::ToggleView, TEXT("FirstPerson"), TEXT("First person on or off"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
@@ -158,6 +159,7 @@ namespace
 				FKey Old;
 			} KeyBindMoved[] = {
 				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},
+				{ERim3DAction::PowersWindow, TEXT("PowersWindow"), EKeys::CapsLock},  // sneed 2026-12-27: Caps Lock is first person
 				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::R},  // sneed 2026-12-15: R reloads, Y rescues and captures
 				{ERim3DAction::Jump, TEXT("Jump"), EKeys::SpaceBar},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::MiddleMouseButton},

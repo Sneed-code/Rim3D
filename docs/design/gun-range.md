@@ -14,6 +14,7 @@ Use `-SmokeTest=gunrange -GunRangeScript` with one of the following filters.
   at least eleven within 75 cm of the traced point on the ground, with measurable spread and no upward kick.
   It releases aim, waits out the cooldown and requires both an intermediate lowering frame and the ready pose.
 
+**First person since 2026-12-27 is [first-person.md](first-person.md)** (the player's own body and arms, Caps Lock).
 **Third person only since 2026-11-22** (`docs/decisions/0012-third-person-only.md`): the first-person arms below are no
 longer drawn; the range is played over the shoulder, the bolt-action rifle's scope is the one view from the eyes, and the
 range opens inside the running game (Debug > Gun range, `docs/design/new-game.md`). The first-person notes below are history.

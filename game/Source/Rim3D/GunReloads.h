@@ -54,6 +54,7 @@ namespace GunReloads
 		FString Point;
 		bool bLoop = false;  // once for each round missing
 		int32 Need = 0;      // only when this many are missing
+		int32 Source = 0;    // its place in the written plan (a repeated step is written once)
 	};
 	/** Where the body's reload motion must be when: the gun's seconds and a mark of the body motion. */
 	struct FBodyKey
@@ -123,6 +124,8 @@ namespace GunReloads
 
 	/** Whether any step has the hand that holds the gun work the bolt. */
 	bool UsesBoltHand(const FGun& Gun, const TArray<FStep>& Steps);
+	/** Whether this one does. */
+	bool IsBoltStep(const FGun& Gun, const FStep& Step);
 	/** Seconds into the body's clip at `Time` seconds of a plan that takes `Seconds`. */
 	float BodyTime(const FBody& Body, const FPlan& Plan, float Time, float Seconds);
 	/** Whether a part leaves with the hand: a magazine, its rounds, a belt box, loose rounds. */

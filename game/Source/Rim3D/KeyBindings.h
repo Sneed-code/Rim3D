@@ -35,7 +35,7 @@ enum class ERim3DAction : uint8
 	SleepHere,
 	Inventory,
 	BuildMode,
-	ToggleView,      // unused: the game is third person only (kept so saved key numbers don't shift)
+	ToggleView,      // Caps Lock: first or third person (docs/design/first-person.md)
 	SwitchMode,      // overseer view and back
 	TakeOver,        // take control of the colonist you look at
 	FocusNextTarget, // lock-on focus: the next nearest enemy
@@ -61,7 +61,7 @@ enum class ERim3DAction : uint8
 	ToOrbit,         // U (held) flying the starship: up to orbit (starship.md)
 	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
 	ToggleResources, // U (sneed 2026-12-07): the overseer view outlines resources to grab, through trees and roofs (off at start)
-	PowersWindow,    // Caps Lock: resonance powers and machines (PowersPanelSubsystem)
+	PowersWindow,    // Insert: resonance powers and machines (PowersPanelSubsystem)
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)

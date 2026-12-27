@@ -825,7 +825,10 @@ void UGunRangeSubsystem::Tick(float DeltaTime)
 	const FGunRangeGun* HeldGun = Def.IsEmpty() ? nullptr : FindGunByDef(Def);
 	ScopeFovNow = Body && Player && Me && !Me->downed && !Me->dead && !Me->reloading && HeldGun ? HeldGun->ScopeFov : 0.0f;
 	AimCameraNow = HeldGun ? HeldGun->AimCamera : FVector2D(-1.0, -1.0);
-	if (!Body || !Player || !Me || Me->downed || Me->dead || !Body->IsFirstPerson() || !EnsureRig(*Player))
+	// The old arms before the camera (one rig for every gun) are gone: first person shows the player's own body and gun
+	// (docs/design/first-person.md), which UWeaponDrawSubsystem draws. This keeps what the scope needs.
+	static bool bOldArms = false;
+	if (!Body || !Player || !Me || Me->downed || Me->dead || !bOldArms || !EnsureRig(*Player))
 	{
 		HideAll();
 		bScoped = ScopeFovNow > 0.0f && Body && Body->IsScopeView();

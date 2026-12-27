@@ -67,7 +67,7 @@ speed below (RimWorld's numbers).
 
 ## On screen
 
-The window (Caps Lock) shows bandwidth, every machine with its energy and orders, Mend, and the dead machines to raise. In the
+The window (Insert) shows bandwidth, every machine with its energy and orders, Mend, and the dead machines to raise. In the
 overseer view machines are selected by click or drag box together with colonists, and right click moves them or sets them on an
 enemy.
 

@@ -316,7 +316,7 @@ void UWeaponDrawSubsystem::DrawReloadParts(ASimPawnActor& Actor, const colony::T
 			const GunReloads::FTrack* In = Brought ? Brought->Parts.Find(I) : nullptr;
 			if (In && Pose.StepShare > 0.5f)
 			{
-				Place = FTransform(In->TurnAt(0.0f), In->PlaceAt(0.0f) + Palm - Pose.HandAt);
+				Place = Shown.bInView ? FTransform(In->TurnAt(0.0f), In->PlaceAt(0.0f)) * ViewGun.Carry : FTransform(In->TurnAt(0.0f), In->PlaceAt(0.0f) + Palm - Pose.HandAt);
 				bThere = Pose.StepShare >= WeaponReloadDrawn && In->ShownAt(0.0f);
 			}
 			else if (Out)
@@ -326,7 +326,14 @@ void UWeaponDrawSubsystem::DrawReloadParts(ASimPawnActor& Actor, const colony::T
 					DropMagazine(Actor, View, *Part, Draw.Gun->Drop);
 					Draw.bDropped = true;
 				}
-				Place.AddToTranslation(Palm - Pose.HandAt);
+				if (Shown.bInView)
+				{
+					Place = Place * ViewGun.Carry;
+				}
+				else
+				{
+					Place.AddToTranslation(Palm - Pose.HandAt);
+				}
 				bThere = bThere && !bDrops && Pose.StepShare < WeaponReloadStowed;
 			}
 		}

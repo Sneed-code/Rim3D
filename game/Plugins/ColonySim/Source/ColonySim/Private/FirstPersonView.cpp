@@ -383,6 +383,8 @@ bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::stri
     out.hipTurn = fpVec(*def, "hip.turn", out.hipTurn);
     out.aims = def->flag("aim.sights", true);
     out.eyeBack = def->number("aim.eyeBack", 0.0);
+    out.ownSight = def->count("sight") == 3;
+    out.sight = fpVec(*def, "sight", V3{});
     out.aimAt = fpVec(*def, "aim.at", out.aimAt);
     out.aimTurn = fpVec(*def, "aim.turn", out.aimTurn);
     out.sprintAt = fpVec(*def, "sprint.at", out.sprintAt);
@@ -402,6 +404,13 @@ bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::stri
     }
     for (const std::string& name : def->keys("shapes")) {
         out.shapes[name] = fpShape(*def, "shapes." + name);
+    }
+    out.draw = def->number("draw", 0.0);
+    for (size_t i = 0; i < def->count("steps.hands"); ++i) {
+        out.steps.push_back(ReloadStep{def->textAt("steps.hands", i, "grip"), def->numberAt("steps.seconds", i, 0.3), false, static_cast<int>(i), false});
+    }
+    for (const std::string& name : def->keys("marks")) {
+        out.marks[name] = fpVec(*def, "marks." + name, V3{});
     }
     static const char* const plans[] = {"tactical", "empty", "cycle"};
     for (int p = 0; p < 3; ++p) {
@@ -432,7 +441,7 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     const Place atHip{sub(hold.hipAt, apply(hipTurn, in.grip)), hipTurn};
     Place atEye;
     if (hold.aims) {
-        atEye.at = arm::mul(sub(in.sight, V3{hold.eyeBack, 0.0, 0.0}), -1.0);
+        atEye.at = arm::mul(sub(hold.ownSight ? hold.sight : in.sight, V3{hold.eyeBack, 0.0, 0.0}), -1.0);
     } else {
         const Mat up = turnOf(add(hold.hipTurn, hold.aimTurn));
         atEye = Place{sub(add(hold.hipAt, hold.aimAt), apply(up, in.grip)), up};
@@ -543,11 +552,13 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     }
     out.gun = gun;
 
-    // ---- The body under it: upright, bowing half way with the look, the off shoulder ahead behind a long gun.
-    const double bow = 0.5;
+    // ---- The body under it: upright, bowing half way with the look (looking up it leans back further, or the off hand
+    // would not reach), the off shoulder ahead behind a long gun.
+    const double lookUp = fpSmooth(in.pitch / 40.0);
+    const double bow = 0.5 + 0.38 * lookUp;
     const Mat level = turnOf(V3{-in.pitch, 0.0, 0.0});  // the world's upright in the view
     const V3 up = apply(level, kFpUp), ahead = apply(level, kFpAhead);
-    const double blade = hold.oneHand ? 4.0 : 16.0;
+    const double blade = (hold.draw > 0.0 ? 40.0 : hold.oneHand ? 4.0 : 16.0) + 14.0 * lookUp;
     const Mat stoop = turnOf(V3{-in.pitch * (1.0 - bow), 0.0, 0.0});
     out.chest = mul(stoop, turnOf(V3{-6.0, blade, 0.0}));
     out.neck = apply(stoop, V3{-10.5 * rest.size, 0.0, -17.0 * rest.size});
@@ -556,7 +567,8 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     HandSpot mainSpot = hold.main;
     Place main = fpHand(mainSpot, in.grip);
     HandShape mainShape = fpShapeOf(hold, hold.main.shape);
-    Place off = fpHand(hold.off, in.offAt);
+    // The hand on a bow's string goes back with it.
+    Place off = fpHand(hold.off, add(in.offAt, V3{-hold.draw * fpClamp(in.pull, 0.0, 1.0), 0.0, 0.0}));
     HandShape offShape = fpShapeOf(hold, hold.off.shape);
     double offSwing = hold.off.swing, mainSwing = hold.main.swing;
     out.offOn = 1.0;
@@ -628,8 +640,9 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
         out.offOn = 0.0;
     }
     out.offInGun = inverse(gun) * offInView;
-    fpArm(rest, 1, out.neck, out.chest, gun * main, mainShape, mainSwing, up, ahead, dt, fresh, s.swivel[1], out.arm[1]);
-    fpArm(rest, 0, out.neck, out.chest, offInView, offShape, offSwing, up, ahead, dt, fresh, s.swivel[0], out.arm[0]);
+    const int holds = hold.draw > 0.0 ? 0 : 1;
+    fpArm(rest, holds, out.neck, out.chest, gun * main, mainShape, mainSwing, up, ahead, dt, fresh, s.swivel[holds], out.arm[holds]);
+    fpArm(rest, 1 - holds, out.neck, out.chest, offInView, offShape, offSwing, up, ahead, dt, fresh, s.swivel[1 - holds], out.arm[1 - holds]);
 }
 
 }  // namespace colony::fp

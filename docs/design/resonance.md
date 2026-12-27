@@ -74,7 +74,7 @@ activity Meditate counts too.
 
 ## On screen
 
-`PowersPanelSubsystem.cpp`: Caps Lock opens Powers and machines (powers, strain, focus, Meditate, items to use). Walking, Left Alt
+`PowersPanelSubsystem.cpp`: Insert opens Powers and machines (powers, strain, focus, Meditate, items to use). Walking, Left Alt
 uses the chosen power on what the crosshair or the lock-on is on, comma picks the next one, and a small box shows both. In the
 overseer view a click on a power, then on the target.
 

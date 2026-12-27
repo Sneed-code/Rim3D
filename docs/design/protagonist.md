@@ -67,8 +67,8 @@ metre away from the sim's pawn (a wall appeared, a load, a hitch), the sim's pos
 freezes (the sim would not apply its moves anyway) and the view still turns. Leaving direct mode
 lifts the cap.
 
-**Camera.** First person: at the head, 165 cm up, and the player's own body is hidden (so you
-don't see inside your own head). Third person: 3.5 m behind and above a point 1.5 m up, wheel zooms
+**Camera.** First person (Caps Lock, [first-person.md](first-person.md)): at the eyes of the body as it moves, its head not
+drawn. Third person: 3.5 m behind and above a point 1.5 m up, wheel zooms
 (1.5 to 8 m), never under the ground. The camera follows the sim's blended position, so it moves
 as smoothly as the body.
 

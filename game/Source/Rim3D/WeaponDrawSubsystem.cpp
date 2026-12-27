@@ -661,6 +661,11 @@ UStaticMesh* UWeaponDrawSubsystem::WeaponMesh(colony::DefId Weapon)
 	return Mesh;
 }
 
+float UWeaponDrawSubsystem::GetRecoilShare()
+{
+	return FMath::Clamp(GWeaponRecoil.GetValueOnGameThread(), 0.0f, 2.0f);
+}
+
 UStaticMeshComponent* UWeaponDrawSubsystem::MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh)
 {
 	UStaticMeshComponent* Weapon = NewObject<UStaticMeshComponent>(&Actor);
@@ -919,6 +924,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	DrawShown(*Bridge, *Pawns);
+	UpdateViewBody();
 	// The people over the line (docs/design/joined-world.md "Who is over the line").
 	BeyondWeapons.Trim(*Bridge, [](FPawnWeapons&) {});
 	for (const int32 Tile : Bridge->GetBeyondTiles())
@@ -1392,7 +1398,12 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				PinNotes = Notes;
 			}
 		}
-		if (bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
+		// First person (docs/design/first-person.md): before the player's own eyes, by its own hold, whatever the stance.
+		FTransform ViewWorld;
+		const bool bViewGun = bShow && bHands && bHold && bPinSlot && InHand > 0.001f && IsGun(Def) && GWeaponPlaces.GetValueOnGameThread() != 0 &&
+			IsFirstPersonBody(Actor, View) && UpdateViewGun(Actor, View, Pawn, Shown, Art, Hold, Size, InHand, ViewWorld);
+		Shown.bInView = bViewGun;
+		if (!bViewGun && bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
 			(Pawn.ForceHandSeconds <= 0.0f || bFinisherNow))
 		{
 			PinFailReason = TEXT("");
@@ -1509,12 +1520,18 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		FTransform World = DrawPath.ToHands(Hands, InHand);
 		World.SetScale3D(FVector(Size));
+		if (bViewGun)
+		{
+			World = ViewWorld;
+			World.SetScale3D(FVector(Size));
+			Pawn.FloatSeconds = 0.0f;
+		}
 
 		// Never floating (sneed 2026-11-20: "the weapon floats but the hand animations still work", "swap weapons, go
 		// unarmed and back and press Z and the weapons float"): a weapon fully in the hands whose grip has been drawn away
 		// from its hand for a moment (a hand the arm solver couldn't bring to it, a place the body can't reach, a swing
 		// path off the arm) goes back onto the hand's own grip at once and stays there a little while.
-		if (bShow && bHands && bHold && Slot == InHands && Incoming < 0 && InHand >= 0.999f && Mesh->GetBoneIndex(HoldDraw::HandBone(Hold)) != INDEX_NONE)
+		if (!bViewGun && bShow && bHands && bHold && Slot == InHands && Incoming < 0 && InHand >= 0.999f && Mesh->GetBoneIndex(HoldDraw::HandBone(Hold)) != INDEX_NONE)
 		{
 			const FVector Grip = World.TransformPosition(FVector(Hold.main.x, Hold.main.y, Hold.main.z));
 			const double Gap = FVector::Dist(Grip, Mesh->GetSocketLocation(HoldDraw::HandBone(Hold)));
@@ -1551,7 +1568,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		// A thrown weapon (the pila): gone from the hand once thrown till the next is taken off the back, turned to the
 		// aim through the wind-up, and its stock on the back (WeaponDrawPila.cpp).
 		bool bPilaHidden = false;
-		if (Shown.bPila)
+		if (Shown.bPila && !bViewGun)
 		{
 			UpdatePila(Actor, View, Shown, Hold, bShow, bBackShown, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, Size, FrameDelta, World, bPilaHidden);
 		}
@@ -1559,7 +1576,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		UStaticMeshComponent* Component = Shown.Component.Get();
 		// Fully holstered on the body's bones: hung on the bone it rides (the spine or the pelvis) so it stays put on the body.
 		const bool bOnBone = InHand <= 0.001f && Shown.bBoneHolster && Mesh;
-		USceneComponent* Parent = (InHand >= 0.999f && bInHandFrame) || bOnBone ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
+		USceneComponent* Parent = bViewGun || (InHand >= 0.999f && bInHandFrame) || bOnBone ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
 		const FName Socket = Parent == Mesh ? (bOnBone ? WeaponHolster::RideBone(static_cast<WeaponHolster::EPlace>(Shown.HolsterPlace)) : HoldDraw::HandBone(Hold)) : NAME_None;
 		if (Component->GetAttachParent() != Parent || Component->GetAttachSocketName() != Socket)
 		{
@@ -1568,8 +1585,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		Component->SetWorldTransform(World);
 		// Set against the last pose's bones: on the hand, which moves in the pose still to come, a gun being raised ran one
 		// frame ahead of the arms. OnHandsFinal puts it where that pose holds it.
-		if (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone)
+		if (bViewGun || (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone))
 		{
+			Pawn.bFinalGunInView = bViewGun;
 			Pawn.FinalGun = Component;
 			Pawn.FinalGunInGoal = WeaponInHand;
 			Pawn.bFinalGunPlaced = bPinned && bAnyPinned && Hold.grip == colony::HoldGrip::Gun && Pawn.HandFree <= 0.0f && Pawn.ClipRide <= 0.0f;
@@ -2843,6 +2861,10 @@ void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> M
 	{
 		Shield->SetWorldTransform(OnArm);
 	}
+	if (Mesh.IsValid() && Mesh.Get() == ViewGun.Mesh.Get())
+	{
+		PlaceViewHead(*Mesh.Get());
+	}
 	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
 	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
 	{
@@ -2853,7 +2875,17 @@ void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> M
 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
 	FTransform Goal;
 	float Reach = 0.0f;
-	if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
+	if (const USceneComponent* Eye = Found->bFinalGunInView ? ViewGun.Arms.View.Get() : nullptr)
+	{
+		// Where the camera has come to stand this frame, as the arms were put.
+		FTransform View = Eye->GetComponentTransform();
+		View.SetScale3D(FVector::OneVector);
+		const FVector Scale = Gun->GetComponentScale();
+		World = ViewGun.GunInView * View;
+		World.SetScale3D(Scale);
+		Gun->SetWorldTransform(World);
+	}
+	else if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
 	{
 		World = Found->FinalGunInGoal * Goal;
 		Gun->SetWorldTransform(World);

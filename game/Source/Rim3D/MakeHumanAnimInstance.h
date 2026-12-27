@@ -5,6 +5,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimNodeSpaceConversions.h"
 #include "AnimNodes/AnimNode_RetargetPoseFromMesh.h"
+#include "FirstPersonBody.h"
 #include "BoneControllers/AnimNode_AnimDynamics.h"
 #include "BoneControllers/AnimNode_TwoBoneIK.h"
 #include "ColonySim/HairStrands.h"
@@ -590,6 +591,35 @@ struct FMakeHumanFeetNode : public FAnimNode_SkeletalControlBase
 };
 
 /**
+ * First person (docs/design/first-person.md): the body whose eyes the player looks through. The gun was placed before the
+ * eye and both arms closed on it (colony::fp::step); this puts the back, the collarbones, arms and fingers there, over
+ * whatever they were doing, relative to the camera. The hips and legs stay as animated. After the arm solver, which rests.
+ */
+USTRUCT()
+struct FMakeHumanViewNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	bool bOn = false;                 // the view is this body's: read it, and move it by Arms.Alpha
+	FFirstPersonArms Arms;
+	FTransform View;                  // the camera in component space
+	FQuat BodyToRest = FQuat::Identity;  // component space into the rest frame (x ahead, y right)
+	double Unit = 1.0;                // cm in one component unit
+	FFirstPersonBodyRead Read;
+	TArray<FBoneReference> Spine;     // bottom up, the chest last
+	FBoneReference Neck;
+	FBoneReference Clavicle[2], Upper[2], Lower[2], Hand[2];
+	FBoneReference Finger[2][4][3], Thumb[2][3];
+
+	/** The bones by name; false where this skeleton lacks an arm. */
+	bool Setup(const FReferenceSkeleton& Ref);
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
+/**
  * The pose of the mesh this one is attached to (the pawn's hidden mannequin), retargeted; then, where the skeleton
  * has them, soft-body jiggle on the soft-tissue bones, a tail's swish and long hair's strands.
  */
@@ -618,6 +648,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	FPawnCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
+	FMakeHumanViewNode ViewArms;     // the player's own body in first person (after the arms' solver)
 	FMakeHumanArmsAsideNode ArmsAside;  // elbows out of the legs of somebody carried on the back
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
@@ -874,6 +905,18 @@ public:
 	FVector SeatHand[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	FVector SeatForward = FVector::ForwardVector;
 	FVector SeatUp = FVector::UpVector;
+	/** First person (docs/design/first-person.md): this body's eyes are the camera. Set every frame while they are. */
+	void SetFirstPerson(bool bOn, const FFirstPersonArms& InArms = FFirstPersonArms())
+	{
+		bFirstPerson = bOn;
+		FirstPersonArms = InArms;
+	}
+	bool IsFirstPersonBody() const { return bFirstPerson; }
+	const FFirstPersonArms& GetFirstPersonArms() const { return FirstPersonArms; }
+	/** The body as its last pose animated it, before first person moved it; false until one was made. */
+	bool GetFirstPersonRead(FFirstPersonBodyRead& Out) const;
+	bool bFirstPerson = false;
+	FFirstPersonArms FirstPersonArms;
 	FMakeHumanHandGoal HandGoals[2];  // 0 left, 1 right
 	bool bAxesOverride = false;
 	FVector AxesUp = FVector::UpVector;

@@ -86,6 +86,7 @@ namespace
 				}
 				S->TryGetBoolField(TEXT("loop"), Step.bLoop);
 				Step.Need = S->TryGetNumberField(TEXT("need"), Number) ? static_cast<int32>(Number) : 0;
+				Step.Source = Out.Steps.Num();
 				Out.Steps.Add(MoveTemp(Step));
 			}
 		}
@@ -346,6 +347,11 @@ void GunReloads::Expand(const FPlan& Plan, int32 Missing, TArray<FStep>& Out, fl
 bool GunReloads::UsesBoltHand(const FGun& Gun, const TArray<FStep>& Steps)
 {
 	return Steps.ContainsByPredicate([&Gun](const FStep& Step) { return GunReloadBoltStep(Gun, Step); });
+}
+
+bool GunReloads::IsBoltStep(const FGun& Gun, const FStep& Step)
+{
+	return GunReloadBoltStep(Gun, Step);
 }
 
 void GunReloads::Evaluate(const FGun& Gun, const TArray<FStep>& Steps, bool bRanDry, float Time, const FVector& GripAt, FPose& Out)

@@ -1,5 +1,7 @@
 # 0012: Third person only
 
+**Partly replaced by [0014](0014-first-person-toggle.md) (2026-12-27): first person is a switch on Caps Lock.**
+
 Date: 2026-11-22. Asked by sneed.
 
 **Decision.** The game is third person only. There is no first-person view: the V key (first / third person) is gone,

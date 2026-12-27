@@ -79,11 +79,22 @@ struct GunKey {
     V3 turn;
 };
 
+// One step of a reload as the hands see it.
+struct ReloadStep {
+    std::string hand;  // "grip", "away" or a marked point of the gun
+    double seconds = 0.1;
+    bool moves = false;  // it follows a clip: the hand is there at once
+    int source = 0;      // which step of the written plan this is (a repeated one is written once)
+    bool bolt = false;   // the holding hand works the bolt
+};
+
 // One gun's first person hold.
 struct GunHold {
     std::string name;
     V3 hipAt{30.0, 12.0, -17.0};  // the palm of the holding hand, view frame
     V3 hipTurn;
+    bool ownSight = false;  // `sight` is this gun's line of sight, not the one of guns.json
+    V3 sight;
     double eyeBack = 0.0;  // aimed: cm the eye is behind the gun's sight point
     bool aims = true;      // false: no sights to look along (a minigun): it only comes up a little, `aimAt`, `aimTurn`
     V3 aimAt;              // from the hip place, for a gun with no sights
@@ -103,6 +114,11 @@ struct GunHold {
     std::map<std::string, HandSpot> points;
     std::map<std::string, HandShape> shapes;
     std::vector<GunKey> keys[3];  // tactical, empty, cycle
+    // A gun with no moving parts of its own: where the off hand goes in a reload, and the marks it goes to (gun frame).
+    std::vector<ReloadStep> steps;
+    std::map<std::string, V3> marks;
+    // A bow: the left hand holds it, the right one draws the string this many cm (0: no bow).
+    double draw = 0.0;
 };
 
 // The hold of a gun: the FirstPerson def of its own name, else the one its reload family or hold style names (`for`), else
@@ -119,13 +135,6 @@ struct Rest {
 };
 
 // What the off hand is doing in a reload: the steps, and how far it is.
-struct ReloadStep {
-    std::string hand;  // "grip", "away" or a marked point of the gun
-    double seconds = 0.1;
-    bool moves = false;  // it follows a clip: the hand is there at once
-    int source = 0;      // which step of the written plan this is (a repeated one is written once)
-    bool bolt = false;   // the holding hand works the bolt
-};
 struct ReloadNow {
     int plan = -1;  // -1 none, 0 tactical, 1 empty, 2 cycle
     const std::vector<ReloadStep>* steps = nullptr;
@@ -156,6 +165,7 @@ struct Input {
     V3 sight;   // where the eye goes when aimed
     V3 muzzle{60.0, 0.0, 5.0};
     V3 stock{-30.0, 0.0, 0.0};
+    double pull = 0.0;  // a bow's string, 0 at rest .. 1 full
     ReloadNow reload;
 };
 

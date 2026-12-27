@@ -251,7 +251,7 @@ namespace
 		}
 		const AProtagonistPawn* Player = Protagonist->GetBody();
 		// Free hand mode's first-person view too: the body faces where the eyes look, or the view is inside a shoulder.
-		return Player && ((Player->GetAimBlend() > 0.01f && Player->HasGunDrawn()) || Player->IsFreeHandView()) && !Player->IsClimbing() ? Player : nullptr;
+		return Player && ((Player->GetAimBlend() > 0.01f && Player->HasGunDrawn()) || Player->IsFreeHandView() || Player->IsFirstPerson()) && !Player->IsClimbing() ? Player : nullptr;
 	}
 }
 

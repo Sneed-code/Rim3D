@@ -64,6 +64,7 @@ void* fp_open(const char* gun, const char* family, int twoHanded) {
 }
 void fp_close(void* h) { delete static_cast<Session*>(h); }
 const char* fp_name(void* h) { return static_cast<Session*>(h)->hold.name.c_str(); }
+double fp_draw(void* h) { return static_cast<Session*>(h)->hold.draw; }
 double fp_eye_back(void* h) { return static_cast<Session*>(h)->hold.eyeBack; }
 
 void fp_rest(void* h, const double* p, double size) {
@@ -95,7 +96,7 @@ void fp_reload(void* h, int count, const char* const* hands, const double* secon
 }
 
 // in: seconds aim yawRate pitchRate pitch speed strafe sprint fall landed drawn room motion shots kick, grip off sight muzzle
-// stock, plan step share handAt boltAt. out: gun(12) chest(9) neck(3) offOn offInGun(12) offSpot(12) rise wall, then per arm
+// stock, plan step share handAt boltAt, pull. out: gun(12) chest(9) neck(3) offOn offInGun(12) offSpot(12) rise wall, then per arm
 // clavicle upper lower hand fingers thumb (19 turns) shoulder elbow wrist shortBy bent.
 void fp_step(void* h, const double* in, double* o) {
     Session& s = *static_cast<Session*>(h);
@@ -126,6 +127,7 @@ void fp_step(void* h, const double* in, double* o) {
     i.reload.share = *p++;
     i.reload.handAt = v3(p);
     i.reload.boltAt = v3(p);
+    i.pull = *p++;
     i.reload.steps = &s.steps;
     fp::Drawn d;
     fp::step(s.hold, s.rest, i, s.state, d);

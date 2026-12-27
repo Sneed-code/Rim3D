@@ -78,6 +78,9 @@ public:
 	/** Where the first-person camera goes (the eyes, ahead of the head bone, facing Yaw); false when the view is not
 	 *  first person (the mode off, or FreeHand.FirstPerson 0). */
 	bool GetFirstPersonEye(float Yaw, FVector& OutEye) const;
+	/** The head of a body the player looks out of: folded away with what is on it (those kept in `Hidden`), or back again.
+	 *  Asked again while hidden it takes what was put on since. */
+	static void HideHead(USkeletalMeshComponent* Mesh, bool bHide, TArray<TWeakObjectPtr<USceneComponent>>& Hidden);
 	/** Whether a sim item taken by the free hand is in it (carried by the colonist), and its def. */
 	bool IsHoldingItem() const { return bHoldingItem; }
 	colony::DefId GetHeldItemDef() const { return HeldItemDef; }

@@ -640,6 +640,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildOutlandPhases();
 	}
+	else if (TestName == TEXT("firstperson"))
+	{
+		BuildFirstPersonPhases();
+	}
 	else if (TestName == TEXT("gunflash"))
 	{
 		BuildGunFlashPhases();
