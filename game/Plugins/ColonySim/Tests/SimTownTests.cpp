@@ -83,7 +83,8 @@ std::map<std::string, int> simTownMapStock(const Sim& sim, const Town& t) {
     const CellRect area{t.mapX, t.mapY, t.mapW, t.mapH, 0};
     for (const auto [e, thing, stack, pos] : sim.things().registry().view<const Thing, const StackCount, const Position>().each()) {
         (void)e;
-        if (area.contains(cellOf(pos))) out[sim.defs().get(thing.def).defName()] += stack.count;
+        const CellPos at = cellOf(pos);  // every storey: people carry goods upstairs too
+        if (area.contains(CellPos{at.x, at.y, 0})) out[sim.defs().get(thing.def).defName()] += stack.count;
     }
     return out;
 }
