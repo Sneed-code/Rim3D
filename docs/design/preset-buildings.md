@@ -15,9 +15,10 @@ writes the defs and the blueprint, and the PC imports the result. This kit is bi
 | File | What |
 |---|---|
 | `tools/presets/kit.py` | every kit piece: batch, kind, footprint, game def it copies (`base`), material, label, what to model, moving parts, storage slots |
-| `tools/presets/plans.py` | the 18 floor plans as text grids (one per level, north at the top), rooms, furniture, roofs, roof fittings, zones |
+| `tools/presets/plans.py` | the 21 floor plans as text grids (one per level, north at the top), rooms, furniture, roofs, roof fittings, zones |
 | `tools/presets/layout.py` | checks the plans and writes `layouts/<id>.json` (every piece instance with cell, level, facing and Blender transform); `--png` draws `plans/<id>.png` and `plans/contact_sheet.jpg` |
 | `tools/presets/make_preset.py` | kit + layouts + Astra's `pieces.json` → `data/defs/Things/FrontierTropical.json`, `Terrain/FrontierTropical.json`, `SoundCues/FrontierTropical.json`, research unlocks, `data/blueprints/FT_*.json`, `assets/codex_art.json` entries |
+| `tools/presets/assemble.py` | puts a building together in Blender from the finished pieces for a look, stored weapons included |
 | `tools/presets/sounds.py` | the sound cue list (what each sounds like, loop or not, volume, range) |
 | `tools/presets/make_briefs.py` | writes the Astra briefs in `tools/codex_assets/astra/presets/` from kit.py and sounds.py |
 | `tools/presets/run_ft.ps1` | PC job: one Astra batch run (pcqueue), then a note pushed to the branch |
@@ -208,8 +209,18 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 - **Brewery:** RimWorld has no electric brewery (beer is the fermenting barrel). `FT_P_BrewKettle` is set dressing
   until we decide; the barrels next to it do the work.
 - **FT floor surfaces:** `visual.floorSurface` names the kit's floor textures.
-- **Moving kit parts** (`visual.kitParts`): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
+- **Moving kit parts** (`visual.kitParts`; drawn where they rest since 12-26, nothing moves them yet): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
   spin; the searchlight head sweeps; the hammock swings; the flag waves; the crane hook hangs.
+
+## See-through and tinted pieces (12-26)
+The 47 pieces of buildings 19 to 21 carry vertex colours that count, and glass, liquid and ice whose opacity differs from
+piece to piece. `make_preset.py` marks them in `assets/codex_art.json`:
+- `prep.tinted`: `codex_prep.py` keeps the vertex colours (white where a part has none) and gives each see-through material
+  of the piece a slot of its own, `<Piece>_<material>`, with Astra's opacity in the colour map's alpha.
+- `vertexTint: "FT_N_"`: GunArt multiplies the slots with this in their name by the vertex colours (parameter `VertexTint`).
+- `nanite: false, kit: true, lods`: for pieces with a see-through material (`seeThrough` in `tools/presets/pieces/`).
+- `visual.glassOwn`: the piece's `_Glass` part keeps its own glass instead of the windows'.
+The GLBs name their pictures as `../textures/...`: copy `textures/` to `Rim3D_Codex/textures/` beside the piece folders.
 
 ## Pipeline (the Astra build thread)
 1. **Run the batches** through pcqueue, one at a time:
@@ -237,3 +248,17 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 - In game, each building next to its concept picture reads as the same building.
 - Every part takes damage, breaks into chunks with sound, and repairs.
 - Storage shows what it holds.
+
+## Buildings 19 to 21 (sneed 2026-12-26)
+
+Ideas and pictures: `/mnt/project-files/lgi1a3/`. Same pipeline and prefix; 47 new pieces (variants included) in the batches FT_Armoury, FT_Grow
+and FT_Boats at the end of `kit.py`. Briefs: `python3 tools/presets/new_briefs.py OUT_DIR` (seven jobs, `A1_racks` first: it makes
+the library `FT_N_*`). For these pieces the newer rules win over the text above: no safety colours, no pre-fractured chunks.
+
+| Plan | What is new in it |
+|---|---|
+| `19_growhall` | a hall two storeys high (level 1 has walls but no floor, the roof sits on level 2), catwalk cells `q` and `J` with their own rails, control room with a deck on top, wall lights because hanging lamps need a ceiling right above |
+| `20_boathouse` | `Slipway` and `Jetty` come from the boats branch (`external` in kit.py): the blueprint is written only once the game has them; the front seven rows stand in the water |
+| `21_armoury` | bunker walls `M`, blast door `O`, vault door `W`, blast wall `I`; `slab` = flat turfed concrete roof instead of a pitched one; earth banks are solid props outside the walls |
+
+Player texts for these pieces are in `TELL` (kit.py). `solid`: full cover and impassable; `walk`: can be walked over.

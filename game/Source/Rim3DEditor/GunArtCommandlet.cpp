@@ -26,6 +26,7 @@
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -212,7 +213,22 @@ namespace
 		GunArtConnect(OrmR, TEXT(""), AoPick, TEXT("B"));
 		GunArtConnect(UseOrm, TEXT(""), AoPick, TEXT("Alpha"));
 
-		GunArtConnectProperty(Base, TEXT("RGB"), MP_BaseColor);
+		// The model's vertex colours, only where VertexTint is 1 (codex_art.json "vertexTint"): other models carry stray ones.
+		auto* NoTint = GunArtNode<UMaterialExpressionScalarParameter>(Material, -900, -600);
+		NoTint->ParameterName = TEXT("NoVertexTint");
+		NoTint->DefaultValue = 1.0f;
+		auto* VertexTint = GunArtNode<UMaterialExpressionScalarParameter>(Material, -900, -520);
+		VertexTint->ParameterName = TEXT("VertexTint");
+		VertexTint->DefaultValue = 0.0f;
+		auto* VertexPick = GunArtNode<UMaterialExpressionLinearInterpolate>(Material, -600, -600);
+		GunArtConnect(NoTint, TEXT(""), VertexPick, TEXT("A"));
+		GunArtConnect(GunArtNode<UMaterialExpressionVertexColor>(Material, -900, -700), TEXT(""), VertexPick, TEXT("B"));
+		GunArtConnect(VertexTint, TEXT(""), VertexPick, TEXT("Alpha"));
+		auto* Tinted = GunArtNode<UMaterialExpressionMultiply>(Material, -400, -500);
+		GunArtConnect(Base, TEXT("RGB"), Tinted, TEXT("A"));
+		GunArtConnect(VertexPick, TEXT(""), Tinted, TEXT("B"));
+
+		GunArtConnectProperty(Tinted, TEXT(""), MP_BaseColor);
 		GunArtConnectProperty(Normal, TEXT("RGB"), MP_Normal);
 		GunArtConnectProperty(RoughOut, TEXT(""), MP_Roughness);
 		GunArtConnectProperty(MetalPick, TEXT(""), MP_Metallic);
@@ -605,6 +621,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			{
 				Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("UseORM")), 1.0f);
 			}
+			// "vertexTint": "FT_N_": slots with this in their name are multiplied by the model's vertex colours.
+			FString TintSlots;
+			const bool bTint = Art->TryGetStringField(TEXT("vertexTint"), TintSlots) && !TintSlots.IsEmpty() && MiName.Contains(TintSlots, ESearchCase::CaseSensitive);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("VertexTint")), bTint ? 1.0f : 0.0f);
 			Instance->PostEditChange();
 			GunArtSave(Instance);
 			return Instance;
@@ -685,6 +705,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					const PropMaterials::ELook Look = PropMaterials::LookFrom(LookWord);
 					bool bKit = false;
 					Art->TryGetBoolField(TEXT("nanite"), bKit);
+					// "kit": a piece of such a kit that Nanite can't draw, having glass or liquid: that gets its look, the solid
+					// parts keep the kit's shared materials.
+					bool bClearKit = false;
+					Art->TryGetBoolField(TEXT("kit"), bClearKit);
 					// Not on what moves by itself (guns, items, door leaves): the wear lies still in the world and would slide.
 					const TSharedPtr<FJsonObject>* PrepList = nullptr;
 					const TSharedPtr<FJsonObject>* PrepEntry = nullptr;
@@ -693,7 +717,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 						(*PrepEntry)->TryGetStringField(TEXT("kind"), PrepKind) && PrepKind == TEXT("building");
 					UMaterial* SlotMaster = Master;
 					if (PropMasters.IsValidIndex(static_cast<int32>(Look)) && PropMasters[static_cast<int32>(Look)].IsValid() && !bKit &&
-						(Look != PropMaterials::ELook::Solid || (bStands && FPaths::FileExists(Stem + TEXT("ORM.png")))))
+						(Look != PropMaterials::ELook::Solid || (!bClearKit && bStands && FPaths::FileExists(Stem + TEXT("ORM.png")))))
 					{
 						SlotMaster = PropMasters[static_cast<int32>(Look)].Get();
 					}
