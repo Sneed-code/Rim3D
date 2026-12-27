@@ -5,12 +5,12 @@ No PR of its own: it goes into the last pack. **Never compiled in Unreal.**
 
 ## State
 Sim, drawing, sounds, developer sliders, tests and the smoke `volcano` are written. 2026-12-27: the mountain has far more detail and is
-obsidian (volcano.md "Obsidian"). Checked in the cloud: all tests of the volcano, uecheck, simcheck, shaders, check_defs. SEE_TESTS
+obsidian (volcano.md "Obsidian"). Checked in the cloud: all tests of the volcano, uecheck, simcheck, shaders, check_defs. All 377 test files pass (12-27).
 
 ## Before its PC test
 - Art steps, once: `terrain-materials` (the ground learned the volcano's rock: all ground is drawn with that material, so look at ordinary
   grass, sand and rock as well), then `lava-art` (also 20 rock models). No file to copy: everything is in Git.
-- Smoke: `volcano` (new; it comes by itself through `smoke_map.json`). Its sim half ran in the cloud (seed 42): 972 cells of lava 20 seconds after
+- Smoke: `volcano` (new; it comes by itself through `smoke_map.json`). Its sim half ran in the cloud (seed 42): 183 obsidian and 36 boulders stand on it; 972 cells of lava 20 seconds after
   the start, 3,215 after 50, 251 round the crack, the crack's ground 0.52 m higher at the end; slowest step 2.8 ms.
 - Smokes to add by hand: `volcano devevents load joinedwalk`
 - Look at `volcano_obsidian`: black glass that mirrors, sharp blades, no fine shimmer on it, loose stones lying on the ground and not in the air.
