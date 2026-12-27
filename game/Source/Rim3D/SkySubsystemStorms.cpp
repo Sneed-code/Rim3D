@@ -244,7 +244,8 @@ void USkySubsystem::AdjustAir(FSkyState& Next) const
 	Next.FogLies = Share > 0.0f ? FMath::Lerp(Thicker, 1.0f, FMath::Clamp(Next.Overcast * 2.0f, 0.0f, 1.0f)) : 1.0f;
 }
 
-// Under trees with the camera near the ground: the sun comes through the leaves in shafts when the air is damp.
+// Under trees with the camera near the ground: the eye opens up by day (GetOutdoorMinEV), and the sun comes through the leaves
+// in shafts when the air is damp.
 void USkySubsystem::UpdateCanopyShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta)
 {
 	CanopyCheckIn -= RealDelta;
@@ -253,7 +254,7 @@ void USkySubsystem::UpdateCanopyShare(const colony::Sim& Sim, const USimSubsyste
 		CanopyCheckIn = 0.25f;
 		CanopyWanted = 0.0f;
 		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
-		if (Camera && GetLightShaftLevel() > 0)
+		if (Camera)
 		{
 			const FVector From = (Camera->GetCameraLocation() - Source.GetWorldOrigin()) * 0.01;
 			const colony::Map& Map = Sim.map();

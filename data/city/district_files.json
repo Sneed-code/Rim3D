@@ -220,6 +220,11 @@
 "part-23-0.bin",
 10996376,
 "8ab4fc64c65284a649286e46c9180196c491f7eb9f020818408e10e50c40517e"
+],
+[
+"part-24-0.bin",
+457100,
+"4667014c1d562b0e8573a707cf617fa61c74d977b6b5f622aee8aaa10893ca34"
 ]
 ],
 "files": {
@@ -13078,6 +13083,22 @@
 "scans/painted_plaster_wall/rough.jpg": [
 1595466,
 "35aad595469533cc3b7cc209cc6c7e065d660211f02c867f4492d3b371b1fee1"
+],
+"kit/VN_RW_Portal_LOD0.glb": [
+1955988,
+"0db8e44770069899954adde1be50e203c2fe702812b161807032ad3054b274ef"
+],
+"kit/VN_RW_Portal_LOD1.glb": [
+1209856,
+"d687d8edea2b5414ae73e9759137d438de2e4a3d440ce75d6c7e355e957d8b2b"
+],
+"kit/VN_RW_Portal_LOD2.glb": [
+521544,
+"ea80936305dd17e96dc206fb757b8136e96854520fbd4c977d5e746446039198"
+],
+"kit/VN_RW_Portal_LOD3.glb": [
+104248,
+"e167b2f2ab7ac86bd5dba5691b37030c468fc0b6a712ab562b3c0ff30ef2535e"
 ]
 }
 }

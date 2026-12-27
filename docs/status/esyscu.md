@@ -1,6 +1,6 @@
 # esyscu: Thalassa's streets join up, and some of its buildings are open (2026-12-27)
 
-Built in the cloud on hdzu1q + fights, **no PR until the line is clear, never compiled or seen in Unreal**. Design: [city-seams.md](../design/city-seams.md), [city-rooms.md](../design/city-rooms.md).
+Built in the cloud on mks6fz-people (which holds hdzu1q + fights), with the gentle slopes branch h2nkh6 in it, **no PR until the line is clear, never compiled or seen in Unreal**. Design: [city-seams.md](../design/city-seams.md), [city-rooms.md](../design/city-rooms.md).
 
 - **Streets run on from one district to the next.** Every district fills its whole tile and a boulevard runs on each line between two of them; all streets that come to the line meet there. One can walk from
   one district into the next, and the next one is seen from there.

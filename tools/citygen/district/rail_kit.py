@@ -8,7 +8,7 @@ import random
 import venue_lamps
 from kit import Mesh
 from venue_garrison import octagon
-from venue_shapes import (TAU, Z, at, between, block, conduits, crate, downpipe, emblem, flat, front, hull, lathe, left, oblong_hull, pane, pipe_run, prism, rect, right, slab, stud, studs,
+from venue_shapes import (TAU, Z, at, between, block, bulkhead_lamp, conduits, crate, downpipe, emblem, flat, front, hull, lathe, left, oblong_hull, pane, pipe_run, prism, rect, right, slab, stud, studs,
                           sweep, text_wide, tube_text, turn_about)
 from venue_station import GAUGE, STONE, back, ballast, rail_section, sleepers
 
@@ -1201,8 +1201,137 @@ def boat():
     return m
 
 
+def portal():
+    """A tunnel's mouth for the double track: dressed blocks round an arch, buttresses, a cornice under the parapet, and a short dark bore behind it. Looks out along
+    -Y; the origin is the middle of the line at the top of the rails. The hill hides everything behind y = 1.8."""
+    r = random.Random(977)
+    m = Mesh()
+    fr = front(0)
+    half, spring, foot, top, wide = 4.7, 2.9, -.9, 11.0, 13.0
+    crown = spring + half
+    arch = lambda a, q=0.0: ((half + q) * math.cos(a), spring + (half + q) * math.sin(a))
+    ring = .95                                               # how far the arch stones reach out from the opening
+    shade = lambda: tuple(c * r.uniform(.86, 1.04) for c in r.choice(STONE))
+    # The bore: a lining of brick rings that goes dark, and black where the hill begins.
+    path = [(half, foot)] + [arch(math.pi * k / 24) for k in range(25)] + [(-half, foot)]
+    for i in range(len(path) - 1):
+        (x0, z0), (x1, z1) = path[i], path[i + 1]
+        for k, (y0, y1) in enumerate(((.0, .55), (.55, 1.1), (1.1, 1.7))):
+            c = (.62, .34, .12)[k]
+            m.face([(x0, y0, z0), (x0, y1, z0), (x1, y1, z1), (x1, y0, z1)], "BRICK", col=(c, c, c))
+    m.face([(x, 1.68, z) for x, z in path], "DARK")
+    # Wall blocks in courses, each its own stone; the joints are the dark core behind them.
+    outer = lambda z: math.sqrt(max(0.0, (half + ring) ** 2 - (z - spring) ** 2)) if z > spring else half + ring
+    inner = lambda z: math.sqrt(max(0.0, (half + .02) ** 2 - max(0.0, z - spring) ** 2))
+    z, course = foot, 0
+    while z < top - 1.02:
+        h = min((.62, .54, .58)[course % 3], top - 1.0 - z)
+        for s in (-1, 1):
+            pts = [(s * inner(z), .1, z), (s * wide, .1, z), (s * wide, .1, z + h), (s * inner(z + h), .1, z + h)]
+            m.face(pts if s > 0 else pts[::-1], "CONCDARK", col=(.5, .5, .5))
+            x = max(outer(z), outer(z + h)) if z + h > spring else half + ring
+            if z >= spring + half + ring - .02:
+                x = 0.0
+            elif z + h > spring + half + ring:
+                x = outer(z)
+            x += .012
+            first = True
+            while x < wide - .02:
+                w = r.uniform(.8, 1.5) * (.55 if first and course % 2 else 1)
+                w = wide - x if wide - x - w < .5 else w
+                a, b = sorted((s * (x + .008), s * (x + w - .008)))
+                if x < 9.75 or x + w > 11.15:                    # behind the buttress nobody sees one
+                    wet = abs(x + w / 2 - 8.2) < .7 or r.random() < .08  # streaks run down beside the rain pipes
+                    slab(m, fr, rect(a, b, z + .008, z + h - .008, .015), .1 + r.uniform(0, .035), "PIERCONC" if wet else "CONC", .022, -.1, col=shade())
+                x += w
+                first = False
+        z += h
+        course += 1
+    # The arch stones, two sizes in turn, each cut to the circle, the keystone standing out.
+    n = 25
+    for i in range(n):
+        a0, a1 = math.pi * i / n + .0025, math.pi * (i + 1) / n - .0025
+        q = ring if i % 2 == 0 else ring * .78
+        key = i == n // 2
+        if key:
+            q = ring + .28
+        pts = [arch(a0, -.06), arch(a0, q), arch((a0 + a1) / 2, q), arch(a1, q), arch(a1, -.06), arch((a0 + a1) / 2, -.06)]
+        slab(m, fr, pts, .34 if key else .2 + r.uniform(0, .03), "CONC", .035, -.02, col=shade())
+        if not key and q < ring:                                 # a filling stone up to the wall blocks
+            slab(m, fr, [arch(a0, q + .01), arch(a0, ring + .03), arch(a1, ring + .03), arch(a1, q + .01)], .09, "CONC", .015, -.08, col=shade())
+    for s in (-1, 1):                                            # the jambs below it
+        z, k = foot, 0
+        while z < spring - .02:
+            h = (spring - foot) / 6
+            q = ring if k % 2 == 0 else ring * .7
+            a, b = sorted((s * (half - .06), s * (half + q)))
+            slab(m, fr, rect(a, b, z + .008, z + h - .008), .2 + r.uniform(0, .03), "CONC", .035, -.02, col=shade())
+            if q < ring:
+                a, b = sorted((s * (half + q + .012), s * (half + ring)))
+                slab(m, fr, rect(a, b, z + .008, z + h - .008), .09, "PIERCONC", .015, -.08, col=shade())
+            z += h
+            k += 1
+    # Buttresses with a slope to them, on a plinth, under capped heads.
+    for s in (-1, 1):
+        x = s * 10.45
+        z, k = foot, 0
+        while z < top - 1.3:
+            h = min(.78, top - 1.03 - z)
+            t = 1 - (z - foot) / (top - foot)
+            deep = .34 + .75 * t
+            w = .78 + .1 * t
+            for a, b in ((-w, -.02 + .3 * (k % 2) - .15), (-.02 + .3 * (k % 2) - .15, w)):
+                block(m, x + a + .006, x + b - .006, -deep - r.uniform(0, .02), .05, z + .006, z + h - .006, "CONC", .03)
+            z += h
+            k += 1
+        block(m, x - 1.1, x + 1.1, -1.35, .03, foot - .5, foot + .25, "CONC", .05)
+        block(m, x - 1.0, x + 1.0, -.62, .1, top - 1.03, top - .8, "CONC", .04)
+    # Cornice, parapet and its coping in lengths, with open joints.
+    for i in range(13):
+        x0 = -wide + 2 * i
+        block(m, x0 + .008, x0 + 1.992, -.42, .5, top - 1.0, top - .76, "CONC", .035)
+        block(m, x0 + .02, x0 + 1.98, -.26, .1, top - 1.14, top - 1.0, "CONC", .03)
+        block(m, x0 + .008, x0 + 1.992, -.1, .42, top - .76, top - .14, "PIERCONC", .02)
+        block(m, x0 + .5 + .008, min(wide, x0 + 2.492), -.24, .56, top - .14, top + .06 + r.uniform(-.012, .012), "CONC", .04)
+        slab(m, front(-.1), rect(x0 + .22, x0 + 1.78, top - .64, top - .26), .035, "CONC", .02, col=shade())
+    block(m, -wide + .008, -wide + .492, -.24, .56, top - .14, top + .06, "CONC", .04)
+    m.box(-wide + .02, wide - .02, .06, .4, top - 1.0, top - .1, "CONCDARK", (.5, .5, .5), skip="-z")
+    # A name plate over the keystone: bronze, its frame, the tunnel's number.
+    zp = crown + ring + .52
+    slab(m, fr, rect(-1.5, 1.5, zp, zp + .92, .12), .07, "VN_STEEL", .015, .02)
+    slab(m, fr, rect(-1.4, 1.4, zp + .1, zp + .82, .09), .03, "VN_DARKM", .008, .09)
+    tube_text(m, fr, "CONCORD RAIL", -.5 * text_wide("CONCORD RAIL", .27), zp + .33, .27, "VN_BONE", .022, .14, n=5)
+    studs(m, fr, -1.5, 1.5, zp, zp + .92, .09, step=.3, off=.05)
+    # Rain comes down behind the parapet and out by two pipes; cables run in at shoulder height, a lamp and a telephone box beside the way in.
+    for s in (-1, 1):
+        downpipe(m, fr, s * 8.2, foot, top - 1.16, .06, "RUST")
+        for k in range(3):                                       # weep holes, each with its iron lip
+            x = s * (6.4 + 1.1 * k) + r.uniform(-.2, .2)
+            m.tube([(x, .05, .55), (x, -.16, .5)], .055, "RUST", 8)
+            m.tube([(x, -.1, .515), (x, -.163, .498)], .04, "DARK", 8)
+        bulkhead_lamp(m, fr, s * (half + 1.55), 3.3, .04)
+        m.tube([(s * (half + 1.55), -.07, 3.5), (s * (half + 1.55), -.07, top - 1.16)], .018, "VN_STEEL", 6)
+        for k in range(6):
+            slab(m, fr, rect(s * (half + 1.55) - .05, s * (half + 1.55) + .05, 4.0 + .9 * k, 4.05 + .9 * k), .05, "VN_STEEL", .006, .04)
+        block(m, s * 5.9 - .55, s * 5.9 + .55, -1.05, -.35, foot - .4, foot + .22, "CONC", .03)   # the cable trough's end
+        slab(m, flat(foot + .22, s * 5.9, -.7), rect(-.5, .5, -.3, .3), .05, "IRON", .01)
+    conduits(m, r, fr, half + 1.0, 9.3, 1.75, .05, 3)
+    conduits(m, r, fr, -9.3, -half - 1.0, 1.75, .05, 3)
+    slab(m, fr, rect(6.7, 7.2, .55, 1.4), .24, "VN_GREY", .02, .05)
+    slab(m, fr, rect(6.74, 7.16, .59, 1.36), .02, "VN_GREY", .008, .29)
+    studs(m, fr, 6.74, 7.16, .59, 1.36, .31, step=.3, off=.04, r=.01)
+    slab(m, fr, rect(-7.4, -6.5, 2.1, 2.7, .04), .02, "VN_ENAMEL", .006, .06)   # "no way through on foot"
+    for a, b in ((-7.25, 2.25), (-7.25, 2.4), (-7.25, 2.55)):
+        slab(m, fr, rect(a, a + .6, b - .03, b + .03), .004, "VN_DARKM", .001, .08)
+    for s in (-1, 1):
+        a, b = sorted((s * half, s * wide))
+        oblong_hull(m, a, b, -.4, 1.8, foot - .5, top)
+    hull(m, [(-half, -.3), (half, -.3), (half, 1.8), (-half, 1.8)], crown - .2, top)
+    return m
+
+
 PIECES = {"VN_RW_TrackA": lambda: track("A"), "VN_RW_TrackB": lambda: track("B"), "VN_RW_Bridge": bridge, "VN_RW_Pier": pier, "VN_RW_PierCap": pier_cap, "VN_RW_Crossing": crossing,
           "VN_RW_CrossingSign": crossing_sign, "VN_RW_Signal": signal, "VN_RW_Buffer": buffer, "VN_RW_Car": lambda: car(0), "VN_RW_CarEnd": lambda: car(1), "VN_RW_Edge": edge,
           "VN_RW_Ramp": ramp, "VN_RW_Shelter": shelter, "VN_RW_NameBoard": name_board, "VN_RW_Lamp": lamp, "VN_PO_Quay": quay, "VN_PO_Crane": port_crane, "VN_PO_BoxesA": lambda: boxes("A"),
           "VN_PO_BoxesB": lambda: boxes("B"), "VN_PO_Ship": ship, "VN_PO_Apron": lambda: apron(0), "VN_PO_ApronRail": lambda: apron(1),
-          "VN_PO_Shed": shed, "VN_PO_Boat": boat}
+          "VN_RW_Portal": portal, "VN_PO_Shed": shed, "VN_PO_Boat": boat}

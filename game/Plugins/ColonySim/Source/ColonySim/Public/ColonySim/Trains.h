@@ -95,6 +95,7 @@ struct TrainCar {
     RailPose pose;       // its middle
     bool head = false;   // a driving car
     bool flipped = false;  // it faces the city
+    bool off = false;      // in a tunnel or high on its piers: nobody on the ground meets it
 };
 
 struct TrainView {
@@ -153,6 +154,11 @@ public:
     bool stopShort(int line, bool outward, float& s) const;
     // The trains the timetable has near this tile, even while something is on the line and none comes.
     void due(std::vector<TrainPass>& out) const;
+    // The place nearest to `s` metres along the line's way here where a whole train stands on open ground.
+    float openNear(int line, float s) const {
+        const int r = routeOf(line);
+        return r < 0 ? s : layout_.routes[static_cast<size_t>(r)].openNear(s, rules_.trainM() * 0.5f);
+    }
     // Metres along its route of a pass, and of its stop or the tile's middle.
     float along(const TrainPass& pass) const;
     // It brakes to a stand at `stopAt` along its route (or where it is, if that is behind it).

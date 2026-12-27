@@ -169,6 +169,14 @@ void USmokeTestSubsystem::BuildGunFlashPhases()
 		{
 			const float Now = Flash()->GetBrightestCandelas();
 			Notes.Add(FString::Printf(TEXT("%s: %d lights lit, the brightest %.0f cd"), bNight ? TEXT("night") : TEXT("noon"), Flash()->GetLitNow(), Now));
+			if (const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
+			{
+				Notes.Add(FString::Printf(TEXT("the light calls for %.2f EV, the camera is at %.2f EV, under trees %.2f"), Sky->GetExposure(), Sky->GetMeasuredExposure(), Sky->GetCanopyShare()));
+				if (!bNight && Sky->GetCanopyShare() > 0.9f && Sky->GetOutdoorMinEV() > Sky->GetExposure() - 3.0f)
+				{
+					Fail(TEXT("under trees at noon the camera may not open up"));
+				}
+			}
 			if (Flash()->GetLitNow() < GunFlashSmokeCount || Now <= 0.0f)
 			{
 				Fail(TEXT("a row of six guns did not light six lights"));

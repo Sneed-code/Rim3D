@@ -119,7 +119,7 @@ Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined
 - Colonists cross on foot by themselves; they don't ride or drive across unless the player does, and take no train by themselves.
 - Orders across several tiles go straight; a route by tile, then a path in each, is still to do.
 - The land follows the world map all the way round (tested on every seventh tile). A tile's own water table is its lowest water; rivers above it stand a fixed depth over their bed.
-- In hills the railway climbs steeper than its 2% where it must, so its two ends meet the neighbours' heights.
+- Railways climb at most 4 % and highways 6 %; the land has a valley where they go through hills (`railway.md` "Slopes").
 - Thalassa's districts fill their whole tiles (1,000 m): two of them touch along the side, and a boulevard runs on the line (`city-seams.md`).
 - 500 m tiles need a 500 m home map, or a home that covers four tiles.
 

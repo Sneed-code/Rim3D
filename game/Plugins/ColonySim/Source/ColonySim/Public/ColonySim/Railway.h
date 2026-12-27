@@ -29,7 +29,11 @@ inline constexpr float kRailPlatformM = 3.8f; // where a platform's edge begins,
 
 struct RailRules {
     float curveM = 120.0f;       // the tightest curve on a big map, metres of radius
-    float grade = 0.02f;         // the steepest slope
+    float grade = 0.02f;         // the steepest slope where the land lets it
+    float steepGrade = 0.04f;    // and in hills, anywhere: the rest is dug, banked, bridged or bored
+    float viaductM = 6.0f;       // this far over the land it stands on piers, not on a bank
+    float tunnelM = 11.0f;       // this far under it, it goes through a tunnel, not a cutting
+    float cutRun = 0.55f;        // metres out a metre up: the sides of a deep cutting, near a tunnel's mouth
     float bedHalfM = 4.8f;       // half the width of the ballast
     float clearHalfM = 8.0f;     // no rock, tree or wall nearer to the middle than this
     float bridgeLiftM = 1.3f;    // the rails over the water's surface
@@ -60,12 +64,27 @@ struct RailPose {
     float slope = 0.0f;                  // metres up a metre along
 };
 
+// How the line lies at a point of a route.
+enum RailWay : uint8_t {
+    kRailOnGround = 0,
+    kRailBridged = 1,  // over water, just clear of it: a cell of it broken and no train runs
+    kRailTunnel = 2,   // under the hill: nothing of it is on this map's ground
+    kRailHigh = 3,     // on piers high over land or water: one goes about under it
+};
+// The wall round a tunnel's mouth (VN_RW_Portal): half its width, its height over the rails, and how far past the line's last open
+// point the hill begins.
+inline constexpr float kRailMouthHalfM = 13.0f;
+inline constexpr float kRailMouthHighM = 11.0f;
+inline constexpr float kRailMouthM = 1.0f;
+inline bool railCarried(uint8_t way) { return way == kRailBridged || way == kRailHigh; }
+inline bool railOffGround(uint8_t way) { return way == kRailTunnel || way == kRailHigh; }
+
 // One way trains go through the map. `from` is the side towards the city, `to` the one away from it; -1: the line ends here.
 struct RailRoute {
     int from = -1;
     int to = -1;
     std::vector<float> x, y, z;   // the middle of the line, a point every kRailStepM; z the top of the rails
-    std::vector<uint8_t> deck;    // 1 where it is carried: over water, or on a viaduct
+    std::vector<uint8_t> deck;    // RailWay a point: 0 on the ground
     int ownFrom = 0;              // the points no route before this one has: what is laid and drawn for it
     int ownTo = 0;
     float stopAt = -1.0f;         // metres along: where the middle of a standing train is; below 0 it doesn't stop
@@ -74,6 +93,10 @@ struct RailRoute {
     // At `s` metres along, `side` metres to the right of the way to the end (map y grows to the right of x). Past the ends
     // the line goes straight on.
     COLONY_API RailPose at(float s, float side = 0.0f) const;
+    // How the line lies there (RailWay); past the ends as at them.
+    COLONY_API uint8_t wayAt(float s) const;
+    // The place nearest to `s` with open ground under the line for `half` metres either way, `s` itself if there is none.
+    COLONY_API float openNear(float s, float half) const;
 };
 
 enum class RailGround : uint8_t { None, Bed, Platform, Slope };
@@ -126,7 +149,7 @@ COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const R
 // begins. `dir` is the side it leaves by, (x, y, z) the place there and (dirX, dirY) the way out of the tile; `ground` the
 // height of the land outside. The nearer end of a line that ends here is taken for it. Nothing of the map is changed.
 COLONY_API void joinRailway(RailLayout& layout, int dir, float x, float y, float z, float dirX, float dirY,
-                            const std::function<float(float, float)>& ground);
+                            const std::function<float(float, float)>& ground, const RailRules& rules);
 // Shapes the ground: embankments, cuttings through rock, the level bed. Before plants and ore are put on the map.
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.

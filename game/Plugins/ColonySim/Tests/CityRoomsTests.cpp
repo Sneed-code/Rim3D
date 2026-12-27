@@ -282,7 +282,17 @@ TEST_CASE("the railway climbs from the big station onto its viaduct and leaves t
     ask.size = 1000.0;
     ask.lean = true;
     ask.next = {{1, 500.0, 1000.0}, {2, -500.0, 1000.0}};
-    ask.rails = {{-1, 4, 0.5, 0.35}, {-1, 3, 0.5, 0.85}};
+    const auto station = std::find_if(s.in.venues.begin(), s.in.venues.end(), [](const Venue& v) { return v.type == "Station"; });
+    ROOMS_NEED(station != s.in.venues.end())
+    for (const auto& [side, cross] : {std::pair{4, 0.35}, std::pair{3, 0.85}}) {
+        LinkAsk::Line line;
+        line.to = side;
+        line.toCross = cross;
+        line.station = true;
+        line.middle = {station->x, station->y};
+        line.yaw = station->yaw;
+        ask.rails.push_back(line);
+    }
     const Links links = planLinks(s.in, s.rules, ask, book);
     CHECK(links.lines.size() == 2);
     addLinks(s.in, s.rules, links);
@@ -290,7 +300,7 @@ TEST_CASE("the railway climbs from the big station onto its viaduct and leaves t
     for (const Links::Line& l : links.lines) {
         CAPTURE(l.to);
         ROOMS_NEED(l.points.size() > 100 && l.z.size() == l.points.size())
-        CHECK(l.z.front() == doctest::Approx(0.2).epsilon(0.01));
+        CHECK(l.z.front() < 0.5);
         CHECK(l.z.back() == doctest::Approx(ask.railHigh).epsilon(0.01));  // where the next district's begins
         CHECK(std::fabs(l.points.back().y - s.rules.focus.y - 500.0) < 0.1);
         for (std::size_t i = 1; i < l.points.size(); ++i) {

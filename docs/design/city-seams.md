@@ -18,10 +18,10 @@ Asked by sneed 2026-12-27. Code: `CityDistrictSeams.cpp` (the line), `CityGround
 
 ## The railway
 
-- Through a district the line runs on a viaduct and crosses the line at `railHighM` (9 m), the same on every side. The tile
-  outside leaves its own side as high (`Sim::makeRailway`), so a train goes over the line without a jump.
-- From the big station in Harbourside (`linkFromHall`, CityDistrictLinks.cpp): its rails lie in the street for 100 m either way, then each line climbs at 4 %, passes under the North Bridge and over lower roads,
-  and is at 9 m at the side of the tile. The low part is solid, houses keep clear of all of it. Trains overhead run nobody down.
+- Through a district the line runs on a viaduct and crosses the line at `railHighM` (9 m), the same on every side. The land outside
+  meets it there: the heights of the whole net are planned together ([railway.md](railway.md) "Slopes").
+- From the big station in Harbourside (`linkFromStation`, CityDistrictLinks.cpp): its rails lie in the street for `kStationOwnM` (80 m) either way, then each line climbs a ramp in the boulevard and goes
+  over the ring road, to 9 m at the side of the tile. The ramp is closed below, houses keep clear of all of it. Trains overhead run nobody down.
 
 ## Drawing
 

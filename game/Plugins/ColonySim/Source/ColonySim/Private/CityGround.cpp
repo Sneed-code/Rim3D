@@ -252,7 +252,7 @@ void cityGroundRail(const district::Input& in, const district::Links& links, dou
     const auto inside = [&](double t) {
         const double px = x + dx * t;
         const double py = y + dy * t;
-        return px >= 0.0 && py >= 0.0 && px <= map.width() && py <= map.height() && std::fabs(t) <= district::kStationOwnM + 0.01;
+        return px >= 0.0 && py >= 0.0 && px <= map.width() && py <= map.height() && (links.lines.empty() || std::fabs(t) <= district::kStationOwnM + 0.01);
     };
     if (!inside(0.0)) {
         return;
@@ -281,34 +281,8 @@ void cityGroundRail(const district::Input& in, const district::Links& links, dou
     RailRules rules = RailRules::read(defs);
     rules.platformM = 9.4f;  // up to the arcades
     shapeRailway(map, out, rules);
-    // Each line that leaves the city: the station's own rails, then its way up onto the viaduct and out.
-    for (const district::Links::Line& l : links.lines) {
-        RailRoute way = out.routes.front();
-        const auto off = [&](std::size_t i) { return std::hypot(static_cast<double>(way.x[i]) - l.points.front().x - ox, static_cast<double>(way.y[i]) - l.points.front().y - oy); };
-        if (off(0) < off(way.x.size() - 1)) {
-            std::reverse(way.x.begin(), way.x.end());
-            std::reverse(way.y.begin(), way.y.end());
-            std::reverse(way.z.begin(), way.z.end());
-            std::reverse(way.deck.begin(), way.deck.end());
-            way.stopAt = way.length() - way.stopAt;
-        }
-        way.from = -1;
-        way.to = l.to;
-        way.ownFrom = static_cast<int>(way.x.size()) - 1;
-        for (std::size_t i = 1; i < l.points.size(); ++i) {
-            way.x.push_back(static_cast<float>(l.points[i].x + ox));
-            way.y.push_back(static_cast<float>(l.points[i].y + oy));
-            way.z.push_back(static_cast<float>(l.z[i]) + map.groundHeight(0, 0));
-            way.deck.push_back(1);
-        }
-        way.ownTo = static_cast<int>(way.x.size());
-        out.routes.push_back(std::move(way));
-    }
     if (!links.lines.empty()) {
         out.routes.front().to = -1;  // nothing leaves by the station's own piece alone
-    }
-    for (const district::Vec2& p : links.piers) {
-        out.piers.push_back({static_cast<float>(p.x + ox), static_cast<float>(p.y + oy)});
     }
 }
 
@@ -328,16 +302,34 @@ district::LinkAsk cityGroundAsk(const CityRules& rules, const WorldSite& site, i
         const bool wide = static_cast<int>(site.roadEdges[d]) > static_cast<int>(RoadKind::Asphalt);
         ask.roads.push_back({dir, static_cast<double>(site.roadCross[d]), static_cast<double>(wide ? rules.highwayM : rules.roadM)});
     }
-    const bool hall = std::any_of(in.venues.begin(), in.venues.end(), [](const district::Venue& v) { return v.type == "Station"; });
-    const auto cross = [&](int8_t side) { return side < 0 ? 0.5 : static_cast<double>(site.railCross[static_cast<std::size_t>(side)]); };
-    for (const std::array<int8_t, 2>& way : site.railWays) {
-        if (way[0] >= 0 && way[1] >= 0 && !hall) {
-            ask.rails.push_back({way[0], way[1], cross(way[0]), cross(way[1])});
-        }
-        for (std::size_t k = 0; k < 2 && hall; ++k) {  // the big station: all its lines begin there
-            if (way[k] >= 0) {
-                ask.rails.push_back({-1, way[k], 0.5, cross(way[k])});
+    const auto station = std::find_if(in.venues.begin(), in.venues.end(), [](const district::Venue& v) { return v.type == "Station"; });
+    if (station != in.venues.end()) {  // up from its rails in the street, to each side a line leaves by
+        std::array<bool, 8> asked{};
+        for (const std::array<int8_t, 2>& way : site.railWays) {
+            for (const int8_t to : way) {
+                if (to < 0 || asked[static_cast<std::size_t>(to)]) {
+                    continue;
+                }
+                asked[static_cast<std::size_t>(to)] = true;
+                district::LinkAsk::Line line;
+                line.to = to;
+                line.toCross = static_cast<double>(site.railCross[static_cast<std::size_t>(to)]);
+                line.station = true;
+                line.middle = {station->x, station->y};
+                line.yaw = station->yaw;
+                ask.rails.push_back(line);
             }
+        }
+        return ask;
+    }
+    for (const std::array<int8_t, 2>& way : site.railWays) {
+        if (way[0] >= 0 && way[1] >= 0) {
+            district::LinkAsk::Line line;
+            line.from = way[0];
+            line.to = way[1];
+            line.fromCross = static_cast<double>(site.railCross[static_cast<std::size_t>(way[0])]);
+            line.toCross = static_cast<double>(site.railCross[static_cast<std::size_t>(way[1])]);
+            ask.rails.push_back(line);
         }
     }
     return ask;
@@ -348,10 +340,27 @@ void cityGroundViaduct(const district::Links& links, double ox, double oy, const
     const double floor = static_cast<double>(map.groundHeight(0, 0));
     for (const district::Links::Line& l : links.lines) {
         RailRoute line;
+        if (l.station) {  // the station's own rails as far as its first pier, then this
+            if (out.routes.empty()) {
+                continue;
+            }
+            line = out.routes.front();
+            if (l.back) {
+                std::reverse(line.x.begin(), line.x.end());
+                std::reverse(line.y.begin(), line.y.end());
+                line.stopAt = line.length() - line.stopAt;
+            }
+            const std::size_t keep = std::min(line.x.size(), static_cast<std::size_t>(std::max(0.0f, line.stopAt + static_cast<float>(l.out)) / kRailStepM));
+            line.x.resize(keep);
+            line.y.resize(keep);
+            line.z.resize(keep);
+            line.deck.resize(keep);
+        }
+        const std::size_t before = line.x.size();
         line.from = l.from;
         line.to = l.to;
-        line.ownFrom = l.ownFrom;
-        line.ownTo = static_cast<int>(l.points.size());
+        line.ownFrom = static_cast<int>(before) + l.ownFrom;
+        line.ownTo = static_cast<int>(before + l.points.size());
         for (std::size_t i = 0; i < l.points.size(); ++i) {
             line.x.push_back(static_cast<float>(l.points[i].x + ox));
             line.y.push_back(static_cast<float>(l.points[i].y + oy));
@@ -363,37 +372,8 @@ void cityGroundViaduct(const district::Links& links, double ox, double oy, const
     for (const district::Vec2& p : links.piers) {
         out.piers.push_back({static_cast<float>(p.x + ox), static_cast<float>(p.y + oy)});
     }
-    out.viaduct = !out.routes.empty();
+    out.viaduct = !out.city && !out.routes.empty();
     out.width = map.width();
-}
-
-// Where the line climbs out of the street nobody walks through it, nor under it while its girders hang too low.
-void cityGroundLowRails(const district::Links& links, std::vector<SolidPlate>& plates) {
-    for (const district::Links::Line& l : links.lines) {
-        for (std::size_t i = 0; i + 1 < l.points.size(); i += 4) {
-            const std::size_t j = std::min(i + 4, l.points.size() - 1);
-            const district::Vec2 a = l.points[i];
-            const district::Vec2 b = l.points[j];
-            const double len = std::max(1.0e-6, std::hypot(b.x - a.x, b.y - a.y));
-            const double sx = -(b.y - a.y) / len * 3.6;
-            const double sy = (b.x - a.x) / len * 3.6;
-            if (l.z[i] < 0.5 || l.z[i] > 5.0) {
-                continue;
-            }
-            std::vector<float> points;
-            for (const double z : {0.0, l.z[i]}) {
-                for (const auto& p : {district::Vec2{a.x + sx, a.y + sy}, district::Vec2{b.x + sx, b.y + sy}, district::Vec2{b.x - sx, b.y - sy}, district::Vec2{a.x - sx, a.y - sy}}) {
-                    points.push_back(static_cast<float>(p.x));
-                    points.push_back(static_cast<float>(p.y));
-                    points.push_back(static_cast<float>(z));
-                }
-            }
-            SolidPlate plate;
-            if (solidPlateFromPoints(points.data(), points.size() / 3, plate)) {
-                plates.push_back(plate);
-            }
-        }
-    }
 }
 
 // Its piers as the rail pieces have them (railTrack), for their solid shapes.
@@ -411,6 +391,18 @@ district::Output cityGroundPiers(const district::Links& links) {
             p.yaw = static_cast<float>(std::atan2(b.y - a.y, b.x - a.x) * kCityGroundDeg);
             p.sx = p.sy = 1.0f;
             p.sz = p.z + 0.8f;  // its shape hangs a metre down from there
+            out.pieces["VN_RW_Pier"].push_back(p);
+        }
+        for (std::size_t i = static_cast<std::size_t>(std::max(l.ownFrom, 1)); i < l.points.size() && l.z[i] < district::kLinkRampM; ++i) {  // a ramp: closed below
+            const district::Vec2 a = l.points[i - 1];
+            const district::Vec2 b = l.points[i];
+            district::Instance p{};
+            p.x = static_cast<float>(b.x);
+            p.y = static_cast<float>(b.y);
+            p.z = static_cast<float>(l.z[i]) - 0.15f;
+            p.yaw = static_cast<float>(std::atan2(b.y - a.y, b.x - a.x) * kCityGroundDeg);
+            p.sx = p.sy = 1.0f;
+            p.sz = std::max(0.05f, p.z);
             out.pieces["VN_RW_Pier"].push_back(p);
         }
     }
@@ -603,14 +595,11 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     cityGroundRaise(city.slopes, ox, oy, map);
     cityGroundPresets(in, ox, oy, map, out);
     cityGroundRail(in, links, ox, oy, defs, map, out.rail);
-    if (!out.rail.any()) {
-        cityGroundViaduct(links, ox, oy, map, out.rail);
-    }
+    cityGroundViaduct(links, ox, oy, map, out.rail);
     std::vector<SolidPlate> plates = district::placedSolids(city, book, how.focus, std::hypot(w, h) * 0.5);
     if (!links.lines.empty()) {
         const std::vector<SolidPlate> piers = district::placedSolids(cityGroundPiers(links), book, how.focus, std::hypot(w, h) * 0.5);
         plates.insert(plates.end(), piers.begin(), piers.end());
-        cityGroundLowRails(links, plates);
     }
     for (SolidPlate& p : plates) {
         for (std::size_t k = 0; k < p.corners; ++k) {
