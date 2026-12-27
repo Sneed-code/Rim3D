@@ -24,6 +24,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 S.gravity = (0, 0, -9.81)
 PARTS = {}
+ease = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 
 def obj(name, P, F):
@@ -219,16 +220,17 @@ keep("panel", cloth("panel", P, False, pins, frames=36, stiff=30, weight=0.8, se
 n, m = 66, 88
 P = np.zeros((n, m, 3))
 for j in range(m):
-    a = math.radians(-128 + 256 * j / (m - 1))                             # 0 is straight behind
-    ca, sa = math.cos(a), math.sin(a)
+    a0 = math.radians(-128 + 256 * j / (m - 1))                            # 0 is straight behind
     for i in range(n):
         t = i / (n - 1)
         run = 1.52 * t
-        shoulder = 0.215 if abs(a) > 0.8 else 0.170
+        a = a0 * (1 - 0.54 * ease(run, 0.06, 0.30))                       # over its shoulders and down behind its arms: they are never under it
+        ca, sa = math.cos(a), math.sin(a)
+        shoulder = 0.170 + 0.045 * ease(abs(a), 0.6, 1.0)
         over = min(run, shoulder)
         r_ = 0.074 + over * 0.93
         z = 1.555 - 0.20 * over - max(0, run - shoulder) * 0.955
-        flare = max(0, run - shoulder) * 0.20 + 0.020 * math.sin(a * 13 + 1.1 * math.sin(4 * a)) * min(1, max(0, run - 0.12) * 1.6)
+        flare = max(0, run - shoulder) * 0.20 + 0.020 * math.sin(a0 * 9 + 1.1 * math.sin(4 * a0)) * min(1, max(0, run - 0.12) * 1.6)
         P[i, j] = (sa * (r_ * 1.02 + flare), MIDY + 0.012 + ca * (r_ * 0.76 + flare * 1.35) + (0.055 if abs(a) > 1.6 else 0) * max(0, abs(a) - 1.6) * -1, max(z, 0.014))
 pins = np.zeros((n, m))
 pins[:3] = 1
@@ -391,7 +393,6 @@ for q, side in enumerate("LR"):
     end = bell[bell[:, 2] < np.quantile(bell[:, 2], 0.03)].mean(0)
     add(f"ClothSleeve{side}", f"Arm{side}_Fore", a, end, 0.012)
 at = {n: i for i, n in enumerate(NAMES)}
-ease = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 
 def share(s, last):
@@ -425,6 +426,11 @@ def draped(p):
         q = 0.45 * ease(p[:, 0] * k, 0.09, 0.19) * ease(p[:, 2], 1.30, 1.42)
         w *= 1 - q[:, None]
         w[:, at[f"Collar{side}"]] += q
+        sh, el, _ = arms_["LR".index(side)]                                     # an elbow that goes back takes what hangs behind it along
+        near = np.clip((p - sh) @ (el - sh) / ((el - sh) @ (el - sh)), 0, 1.15)
+        q = 0.9 * (1 - ease(np.linalg.norm(p - sh - near[:, None] * (el - sh), axis=1), 0.10, 0.26)) * ease(near, 0.12, 0.6)
+        w *= 1 - q[:, None]
+        w[:, at[f"Arm{side}_Upper"]] += q
     return w
 
 
@@ -467,7 +473,7 @@ for k, ps in PARTS.items():                                                # wha
 for k, v in bones.items():
     g[k] = np.array(v, dtype=g[k].dtype)
 g["names"] = np.array(NAMES)
-for k, n in (("robe", 15000), ("mantle", 8000), ("panel", 1400), ("gold", 7000), ("web", 1500), ("horn", 1700)):   # how many triangles each gets in the game
+for k, n in (("robe", 26000), ("mantle", 10000), ("panel", 1400), ("gold", 7000), ("web", 1500), ("horn", 1700)):   # how many triangles each gets in the game
     g[f"H_{k}_TRIS"] = n
 
 kinds = [str(k) for k in g["kinds"]]

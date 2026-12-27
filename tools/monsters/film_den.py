@@ -99,11 +99,15 @@ class Beast:
                 G[b] = [[1 - 2 * (j * j + k * k), 2 * (i * j - k * w), 2 * (i * k + j * w)], [2 * (i * j + k * w), 1 - 2 * (i * i + k * k), 2 * (j * k - i * w)], [2 * (i * k - j * w), 2 * (j * k + i * w), 1 - 2 * (i * i + j * j)]]
                 J[b] = G[b] @ self.rig.head[b] + (x, y, z)
             out.append((G, J))
-        return out
+        d = self.clip("Idle", 0.0)[0][0] @ out[0][0][0].T                      # limp.py lets it fall facing its own way
+        turn = math.atan2(d[1, 0] - d[0, 1], d[0, 0] + d[1, 1])
+        Q = np.array([(math.cos(turn), -math.sin(turn), 0), (math.sin(turn), math.cos(turn), 0), (0, 0, 1)])
+        off = self.clip("Idle", 0.0)[1][0] - Q @ out[0][1][0]
+        return [(Q @ G, J @ Q.T + off * (1, 1, 0)) for G, J in out]
 
     def moment(self, t):
         at, yaw = self.where(t)
-        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        c, s = math.cos(math.radians(yaw - 90)), math.sin(math.radians(yaw - 90))          # its clips look along x
         Q = np.array([(c, -s, 0), (s, c, 0), (0, 0, 1)])
         if self.fall is not None and t >= self.fall:
             G, J = self.rows[min(round((t - self.fall) * FPS), len(self.rows) - 1)]
