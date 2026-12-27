@@ -1,4 +1,4 @@
-"""Where the dungeon monsters drool from (docs/design/drool.md): the tips of a mimic's teeth and of its tongue, a spider's fangs, a mindleech's feelers.
+"""Where the dungeon monsters drool from (docs/design/drool.md): the tips of a mimic's teeth and of its tongue, a spider's fangs. (A mindleech's feelers stay dry: threads on them look like bones.)
 The drool itself is worked out while it moves (ColonySim/Drool.h), never modelled. slobber.py does the same for a head with lips.
 
   python3 tools/monsters/dribble.py <folder with Shape.npz and Body.npz>      writes Drool.json beside them"""
@@ -60,8 +60,6 @@ if "Lid" in NAMES:                                         # a mimic: its long f
 for i, n in enumerate(NAMES):
     if n in ("FangL", "FangR"):
         put(i, TAIL[i], 0.8, 9.0)
-    if n.startswith("Feeler") and f"{n[:-1]}{int(n[-1]) + 1}" not in NAMES:
-        put(i, TAIL[i], 0.6, 9.0)
 assert OUT, "no mouth"
 json.dump({"places": OUT}, open(FOLDER + "/Drool.json", "w"), indent=1)
 print(FOLDER.split("/")[-1], len(OUT), "places,", sum("with" in p for p in OUT), "with a thread to another tooth")
