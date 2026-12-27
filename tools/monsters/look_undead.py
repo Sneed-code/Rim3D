@@ -150,11 +150,16 @@ DEAD = {"crypt": ("ivory", (0.10, 1.00, 0.62), ((0.010, 0.006, 0.014), (0.046, 0
         "frost": ("ivory", (0.22, 0.62, 1.00), ((0.020, 0.024, 0.032), (0.082, 0.098, 0.125), (0.260, 0.290, 0.330)), ((0.014, 0.020, 0.050), (0.050, 0.080, 0.170)), "silver")}
 
 
+#              deep, itself, worn: what the wraith is wrapped in
+SHROUD = {"crypt": ((0.006, 0.006, 0.008), (0.030, 0.030, 0.036), (0.120, 0.118, 0.122)), "drowned": ((0.006, 0.012, 0.010), (0.026, 0.048, 0.040), (0.110, 0.140, 0.105)),
+          "ember": ((0.012, 0.005, 0.004), (0.062, 0.018, 0.012), (0.170, 0.080, 0.050)), "frost": ((0.085, 0.092, 0.105), (0.290, 0.310, 0.340), (0.560, 0.580, 0.600))}
+
+
 def cloth(coat="crypt", which=0, trim=True):
     """Rotten finery: a weave that shows, a pattern woven in that is nearly gone, gold thread along its borders, damp from the floor up, dust on the shoulders.
     M_u, M_down: where on the cloth, in metres (round it, and down it); M_v: how far down, 0 to 1; M_edge: where it is torn or ends."""
     _, _, one, two, metal = DEAD[coat]
-    deep, mid, worn = one if which == 0 else (dim(two[0], 0.5), two[0], two[1])
+    deep, mid, worn = SHROUD[coat] if which == 2 else one if which == 0 else (dim(two[0], 0.5), two[0], two[1])
     n = N("cloth")
     m = n.math
     u, v, down, edge = n.attr("M_u"), n.attr("M_v"), n.attr("M_down"), n.attr("M_edge")
@@ -165,6 +170,7 @@ def cloth(coat="crypt", which=0, trim=True):
     folds, fuzz = n.noise(5, 7, 0.72), n.noise(70, 5, 0.72)
     streak = tex(at(32, 2.4), 1.0, 6, 0.7)                                                         # rain and years run down it
     base = n.ramp(m("ADD", m("MULTIPLY", folds, 0.5), m("ADD", m("MULTIPLY", streak, 0.35), m("MULTIPLY", fuzz, 0.15))), (0.36, deep), (0.50, mid), (0.67, worn))
+    plain = base
     # the woven pattern: a trellis with a flower in every field
     a, b = m("MULTIPLY", u, 12.5), m("MULTIPLY", down, 11.0)
     p, q = m("SUBTRACT", m("FRACT", m("ADD", a, b)), 0.5), m("SUBTRACT", m("FRACT", m("SUBTRACT", a, b)), 0.5)
@@ -176,6 +182,8 @@ def cloth(coat="crypt", which=0, trim=True):
     woven = m("MULTIPLY", m("MAXIMUM", flower, bars), m("MULTIPLY", left, 0.60))
     thread = n.mix(fuzz, dim(METAL[metal][1], 0.45), dim(METAL[metal][2], 0.75))
     base = n.mix(woven, base, n.mix(0.45, worn, thread))
+    if which == 2:                                             # a winding sheet has no pattern
+        base, woven, trim = plain, m("MULTIPLY", woven, 0.0), False
     if trim:
         band = m("MULTIPLY", n.ramp(m("ABSOLUTE", m("SUBTRACT", v, 0.93)), (0.022, 1.0), (0.028, 0.0)), n.ramp(n.noise(6, 5, 0.7), (0.40, 0.0), (0.52, 1.0)))
         key = n.ramp(m("ABSOLUTE", m("SUBTRACT", m("FRACT", m("MULTIPLY", u, 24.0)), 0.5)), (0.16, 1.0), (0.22, 0.35))
@@ -265,6 +273,10 @@ def dead(kind, coat="crypt"):
         return bone(0.8, tone, light)
     if kind == "tooth":
         return teeth()
+    if kind == "shroud":
+        return cloth(coat, 2)
+    if kind == "void":
+        return N("void").set(Base_Color=(0.0015, 0.0015, 0.002, 1.0), Roughness=1.0, Specular_IOR_Level=0.0)
     if kind in ("cloth", "cloth2"):
         return cloth(coat, int(kind == "cloth2"))
     if kind == "gold":

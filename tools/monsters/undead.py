@@ -575,7 +575,7 @@ class Dead:
                 i, w = four(x["weights"], m) or stiff(m, b)
                 P.append(x["p"] + up), F.append(x["f"] + n), B.append(np.full(m, b)), N.append(np.full(m, q)), I.append(i), W.append(w)
                 for k in keys:
-                    marks.setdefault(k, []).append(x["marks"].get(k, np.zeros(m)))
+                    marks.setdefault(k, []).append(np.broadcast_to(x["marks"].get(k, 0.0), m))
                 lp, lf, *lw = x["low"] or (x["p"], x["f"])
                 i, w = four(lw[0], len(lp)) if lw else stiff(len(lp), b)
                 LP.append(lp + up), LF.append(lf + ln), LI.append(i), LW.append(w), LN.append(np.full(len(lp), q))

@@ -76,6 +76,15 @@
   "neck": [], "grip": [70, 82], "hem": 0.0, "fromGround": ["ArmR"], "inStep": 1, "walk": 1.3, "run": 4.8,
   "caps": {"Body": 0.13, "Chest": 0.16}
  },
+ "Wraith": {
+  "gait": {},
+  "carry": {"limp": [["Spine", "spine"], ["Chest", "spine"], ["Neck", "neck"], ["Head", "head"], ["Shoulder", "helper"], ["Cloth", "helper"], ["Hang", "helper"], ["_Upper", "upperarm"], ["_Fore", "elbow"], ["_Hand", "hand"]],
+            "bow": {}, "throw": {}, "fingerNear": 2, "fingerFar": 2, "blendSeconds": 0.16, "turnDeg": 320, "flesh": [0.03, 0.03, 0.035]},
+  "swing": {"ClothRobe": {"hz": 0.45, "damp": 0.7, "most": 75, "hang": 0.7, "air": 3.2}, "ClothMantle": {"hz": 0.9, "damp": 0.7, "most": 45, "hang": 0.8, "air": 2.2}, "ClothRibbon": {"hz": 0.25, "damp": 0.5, "most": 100, "hang": 0.35, "air": 4.0},
+            "ClothSleeve": {"hz": 0.7, "damp": 0.6, "most": 95, "hang": 0.8, "air": 2.8}, "Hang": {"hz": 0.4, "damp": 0.12, "most": 75, "hang": 1.0, "air": 0.4}},
+  "sever": {"head": ["Neck"], "leftArm": ["ArmL_Fore"], "rightArm": ["ArmR_Fore"]},
+  "neck": [], "grip": [70, 82], "hem": 0.0, "walk": 1.5, "run": 6.2, "thin": 0.026, "round": [3.6, 1.6], "middle": [0, 0, 1.30], "hover": 0.0, "elbows": [0.10, 0.10, -0.12], "caps": {"Body": 0.10, "Chest": 0.12}
+ },
  "Skeleton": {
   "gait": {"reachShare": 2.5, "reachFast": 5.0, "paceFast": 48, "restShare": 1.0, "liftShare": 1.0, "swayShare": 0.15, "dipShare": 0.1, "swingMost": 0.5, "swingLeast": 0.15, "swingOfCycle": 0.42, "overlapFrom": 0.60, "tiltRate": 6.0, "tiltMostDeg": 14, "crouchShare": 1.9, "footShare": 0.7, "holdShare": 1.2, "girthShare": 0.3, "slipShare": 0.6, "flatFoot": 1, "stretchMost": 1.0, "footTiltDeg": 28, "lookAhead": 0.2, "clearMost": 3.0, "surgeRate": 5.0, "surgeDamp": 0.5, "surgePitchDeg": 0.05, "leanDeg": 6.0},
   "carry": {"limp": [["Spine", "spine"], ["Chest", "spine"], ["Neck", "neck"], ["Head", "head"], ["Shoulder", "helper"], ["Jaw", "helper"], ["Cloth", "helper"], ["Hang", "helper"], ["Weapon", "helper"], ["Shield", "helper"], ["_Upper", "upperarm"], ["_Fore", "elbow"], ["_Hand", "hand"]],

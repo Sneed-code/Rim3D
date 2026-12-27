@@ -387,7 +387,7 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
 
 
 skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
-FAR = {"hide": 0.010, "rope": 0.006, "bone": 0.005, "cloth": 0.010, "cloth2": 0.010, "metal": 0.006, "leather": 0.008, "gold": 0.0025, "steel": 0.004, "iron": 0.0025, "wood": 0.004, "tooth": 0.002}
+FAR = {"hide": 0.010, "rope": 0.006, "bone": 0.005, "cloth": 0.010, "cloth2": 0.010, "shroud": 0.010, "void": 0.003, "metal": 0.006, "leather": 0.008, "gold": 0.0025, "steel": 0.004, "iron": 0.0025, "wood": 0.004, "tooth": 0.002}
 kind_of = np.concatenate([np.full(len(q), i) for i, q in enumerate(hp)])[km0]
 kits = []
 for reach in sorted({FAR.get(k, 0.0006) for k in KINDS}):

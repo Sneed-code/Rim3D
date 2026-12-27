@@ -220,7 +220,7 @@ def die(rig, t):
     head(a, up=-20 * loll * (1 - fall) + 38 * fall, turn=key(t, (0, 0), (0.4, -14), (1.1, 12), (1.86, 40), (3.4, 42)), lean=9 * loll * (1 - fall))
     for i, (s, k) in enumerate(SIDES):
         h = rig.head[rig.at[f"{s}_Hand"]]
-        back = np.array((k * (0.50 + 0.06 * fall), 0.66 + 0.17 * fall, 0.27 - 0.06 * fall + 0.10 * bump(t, 0.4, 0.75, 0.9, 1.2)))
+        back = np.array((k * (0.50 + 0.06 * fall), 0.66 + 0.17 * fall, 0.345 - 0.135 * fall + 0.17 * bump(t, 0.4, 0.72, 0.92, 1.25)))
         q = key(t, (0, 0), (0.30 + 0.12 * i, 0), (0.82 + 0.10 * i, 1), (3.4, 1))
         a.own[s] = (q, h * (1 - q) + back * q, rot("X", 128 * q + 24 * fall), -0.3 * q)
         g = hand(rig, s)

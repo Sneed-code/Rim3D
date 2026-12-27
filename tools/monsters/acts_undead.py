@@ -1,5 +1,6 @@
 """How the dead move (docs/design/undead.md). Nothing in them breathes or tires. They hold quite still, and then a joint goes, quick and exact, as if it had been
-pulled by a string; what they wear comes after them by itself (swing.py). The lich: slow, upright, sure of it; its staff walks with it; its left hand is never at rest."""
+pulled by a string; what they wear comes after them by itself (swing.py). The lich: slow, upright, sure of it; its staff walks with it; its left hand is never at rest.
+The wraith has no weight at all: it hangs, and is suddenly somewhere else."""
 import math
 
 import numpy as np
@@ -458,9 +459,154 @@ def dead_die(rig, t):
     return a
 
 
+# ---- the wraith ----
+WR = np.array((0.33, -0.36, 1.36))                           # where its hands hang as it waits: before it, limp at the wrist
+LIMP, IN = np.array((0.05, -0.62, -0.78)), np.array((-1, -0.25, 0.15))
+MIRROR = np.array((-1, 1, 1.0))
+
+
+def claws(a, s, spot, point=LIMP, thumb=IN, *deg, along=1.0):
+    """One hand: where, which way its fingers point, where its thumb is (all as for the left one), and how far each finger is shut. `along`: the place goes with the body."""
+    k = 1 if s == "L" else MIRROR
+    a.own["Arm" + s] = (1.0, np.asarray(spot, float) * k + a.extra[1] * along, lay(a.rig, s, np.asarray(point, float) * k, np.asarray(thumb, float) * k), 0.0)
+    fingers(a, s, *deg)
+
+
+HANG, OPEN = (10, 14, 18, 22, 26), (-12, -16, -10, -12, -18)
+HOOK = (26, 34, 34, 34, 34)
+
+
+def drift(t, long):
+    """It is never still and never does the same twice, but comes round."""
+    w = TAU / long
+    return 0.030 * math.sin(2 * w * t) + 0.012 * math.sin(3 * w * t + 1), 0.045 * math.sin(3 * w * t + 0.6) + 0.018 * math.sin(5 * w * t)
+
+
+def wraith_idle(rig, t):
+    """It hangs there as cloth hangs in deep water. Then the hood is turned to you, and nobody saw it turn."""
+    a = Act(rig)
+    R = 9.0
+    x, z = drift(t, R)
+    s = lambda n, o=0.0: math.sin(TAU * n * t / R + o)
+    look = key(t, (0, 0), (2.4, 4), (2.5, 31), (4.6, 28), (4.72, -22), (6.9, -20), (7.3, 0), (R, 0))
+    tip = key(t, (0, 0), (2.45, 0), (2.55, 17), (4.6, 15), (4.75, -8), (6.8, -6), (7.4, 0), (R, 0))
+    a.body(left=x, up=z, roll=3.0 * s(2, 0.5), pitch=-4 + 2.5 * s(3, 1), yaw=0.15 * look)
+    spine(a, 9 + 3 * s(3), 0.15 * look, 3 * s(2, 1.2))
+    head(a, up=6 + 2 * s(3, 2), turn=0.85 * look, lean=tip)
+    q = key(t, (0, 0), (5.0, 0), (5.7, 1), (6.4, 1), (7.4, 0), (R, 0))      # one hand comes up and feels for you
+    claws(a, "L", WR + (0.02 * s(2), 0.02 * s(3, 1), 0.03 * s(3)), LIMP + (0, 0, 0.12 * s(3, 2)), IN, *play(t * R / 9.5 * 1.0, *HANG))
+    claws(a, "R", WR + (0.02 * s(2, 2) - 0.12 * q, 0.02 * s(3, 3) - 0.22 * q, 0.03 * s(3, 2) + 0.20 * q), LIMP + (0, -0.4 * q, 0.95 * q + 0.12 * s(3)), IN, *(np.array(play(t * R / 9.5 + 3, *HANG)) * (1 - 0.8 * q)))
+    if t > R - 0.5 or t < 0.0:                                # its fingers' play doesn't come round by itself: they are brought back
+        k = (t - R + 0.5) / 0.5
+        k = k * k * (3 - 2 * k)
+        for s_ in "LR":
+            for f in range(5):
+                for part in "ab":
+                    i = rig.at[f"Arm{s_}_F{f}{part}"]
+                    b = Act(rig)
+                    fingers(b, s_, *(play(0.0, *HANG) if s_ == "L" else play(3.0, *HANG)))
+                    u, _, v = np.linalg.svd(a.R[i] * (1 - k) + b.R[i] * k)
+                    a.R[i] = u @ v
+    return a
+
+
+def wraith_go(rig, u, fast):
+    """Slow, it is carried along upright. Fast, it lies on the air with both hands out before it, and there is a great deal of cloth behind it."""
+    a = Act(rig)
+    p, slow = TAU * u, 1 - fast
+    s, c = math.sin(p), math.cos(p)
+    a.body(left=(0.05 * slow + 0.07 * fast) * s, up=0.03 * math.sin(2 * p) - 0.34 * fast + 0.04 * fast * c, pitch=-14 * slow - 58 * fast - 3 * fast * math.sin(2 * p), roll=(4 + 7 * fast) * c, yaw=-3 * c)
+    spine(a, 9 + 4 * fast, 4 * c, 0)
+    head(a, up=14 * slow + 46 * fast, turn=-3 * c, lean=5 * s)
+    for k, sd in ((1, "L"), (-1, "R")):
+        w = math.sin(p + (0 if k > 0 else 2.2))
+        claws(a, sd, (WR + (0, -0.03, 0.02 * w)) * slow + np.array((0.24 + 0.03 * w, -0.98 - 0.07 * w, 1.18 + 0.05 * w)) * fast,
+              LIMP * slow + np.array((-0.05, -1, 0.25 + 0.25 * w)) * fast, IN * slow + np.array((-1, 0, -0.25)) * fast,
+              *[d * slow + e * fast + 8 * math.sin(p - 0.7 * q + k) for q, (d, e) in enumerate(zip(HANG, (2, 4, 6, 8, 10)))], along=0)
+    return a
+
+
+def wraith_rake(rig, t, s):
+    """One hand goes up and back, and comes down through you. Lands at 0.26 s, 0.95 long."""
+    a = Act(rig)
+    k = 1 if s == "L" else -1
+    o = "R" if s == "L" else "L"
+    way = key(t, (0, 0), (0.15, 1), (0.27, -1), (0.42, -1.15), (0.62, -0.7), (0.95, 0))
+    a.body(ahead=key(t, (0, 0), (0.14, -0.14), (0.27, 0.42), (0.45, 0.46), (0.95, 0)), up=key(t, (0, 0), (0.14, 0.12), (0.28, -0.10), (0.5, -0.08), (0.95, 0)), pitch=key(t, (0, -4), (0.14, 9), (0.28, -26), (0.5, -20), (0.95, -4)), yaw=k * 22 * way, roll=-k * 8 * way)
+    spine(a, key(t, (0, 9), (0.14, -4), (0.28, 20), (0.95, 9)), k * 30 * way, -k * 5 * way)
+    head(a, up=key(t, (0, 6), (0.14, 2), (0.28, 26), (0.95, 6)), turn=-k * 40 * way, lean=key(t, (0, 0), (0.14, k * 14), (0.3, -k * 8), (0.95, 0)))
+    claws(a, s, key(t, (0, WR), (0.08, (0.50, -0.10, 1.62)), (0.16, (0.46, 0.12, 2.06)), (0.21, (0.34, -0.42, 2.12)), (0.27, (0.02, -0.74, 1.62)), (0.36, (-0.22, -0.62, 1.20)), (0.55, (-0.08, -0.56, 1.24)), (0.75, (0.16, -0.44, 1.32)), (0.95, WR)),
+          key(t, (0, LIMP), (0.16, (0.2, 0.2, 1)), (0.22, (0, -0.6, 0.8)), (0.28, (-0.35, -0.9, -0.4)), (0.38, (-0.5, -0.2, -0.9)), (0.95, LIMP)), key(t, (0, IN), (0.16, (-1, 0.1, 0.2)), (0.28, (-0.9, 0.1, 0.5)), (0.38, (-0.6, -0.8, 0.4)), (0.95, IN)),
+          *key(t, (0, HANG), (0.14, OPEN), (0.24, (4, 12, 12, 12, 12)), (0.34, (34, 46, 46, 46, 46)), (0.6, HOOK), (0.95, HANG)))
+    claws(a, o, key(t, (0, WR), (0.15, (0.42, -0.50, 1.40)), (0.30, (0.58, 0.08, 1.38)), (0.55, (0.52, 0.0, 1.36)), (0.95, WR)), key(t, (0, LIMP), (0.3, (0.5, -0.3, -0.7)), (0.95, LIMP)), IN, *key(t, (0, HANG), (0.25, OPEN), (0.95, HANG)))
+    return a
+
+
+def wraith_seize(rig, t):
+    """It opens like a door, is suddenly there, and shuts on you with both hands. Lands at 0.44 s, 1.5 long."""
+    a = Act(rig)
+    a.body(ahead=key(t, (0, 0), (0.28, -0.30), (0.44, 0.80), (0.75, 0.86), (1.5, 0)), up=key(t, (0, 0), (0.28, 0.26), (0.44, -0.06), (0.75, -0.02), (1.5, 0)), pitch=key(t, (0, -4), (0.28, 16), (0.44, -34), (0.75, -24), (1.5, -4)), roll=key(t, (0, 0), (0.7, 0), (0.8, 5), (0.9, -5), (1.0, 3), (1.5, 0)))
+    spine(a, key(t, (0, 9), (0.28, -12), (0.45, 20), (0.75, 16), (1.5, 9)))
+    head(a, up=key(t, (0, 6), (0.28, -8), (0.45, 32), (0.75, 22), (1.5, 6)), lean=key(t, (0, 0), (0.28, 10), (0.45, -4), (0.62, -4), (0.70, 18), (1.0, 14), (1.5, 0)))
+    pull = key(t, (0, 0), (0.46, 0), (0.78, 1), (1.0, 1), (1.5, 0))
+    for k, s in ((1, "L"), (-1, "R")):
+        claws(a, s, key(t, (0, WR), (0.14, (0.60, -0.15, 1.60)), (0.29, (0.66, 0.10, 1.98)), (0.37, (0.50, -0.44, 1.92)), (0.44, (0.16, -0.76, 1.60)), (0.60, (0.13, -0.68, 1.52)), (0.80, (0.17, -0.44, 1.40)), (1.0, (0.19, -0.44, 1.40)), (1.5, WR)) + np.array((0, 0, 0.012 * k * math.sin(TAU * 9 * t))) * pull,
+              key(t, (0, LIMP), (0.28, (0.5, 0, 0.9)), (0.44, (-0.15, -1, 0.1)), (0.80, (-0.2, -0.9, 0.3)), (1.5, LIMP)), key(t, (0, IN), (0.28, (-0.8, -0.5, 0.3)), (0.44, (-0.5, 0, 0.9)), (0.8, (-0.5, 0, 0.9)), (1.5, IN)),
+              *key(t, (0, HANG), (0.26, OPEN), (0.40, (-4, -2, 0, -2, -6)), (0.50, (30, 44, 46, 46, 44)), (0.95, (32, 48, 50, 50, 48)), (1.5, HANG)))
+    return a
+
+
+def wraith_hit(rig, t):
+    """The blow goes into cloth. It folds round it and is blown back; what there is of it comes together again."""
+    a = Act(rig)
+    q = key(t, (0, 0), (0.07, 1), (0.20, 0.8), (0.5, 0))
+    a.body(ahead=-0.24 * q, up=0.05 * q, pitch=-4 - 10 * q, yaw=-16 * q, roll=7 * q)
+    spine(a, 9 + 22 * q, -18 * q, 6 * q)
+    head(a, up=6 + 14 * q, turn=20 * q, lean=-22 * q)
+    for k, s in ((1, "L"), (-1, "R")):
+        claws(a, s, WR + np.array((0.12, -0.22 + 0.08 * k, 0.10)) * q, LIMP + (0.2 * q, -0.3 * q, 0.4 * q), IN, *(np.array(HANG) * (1 - q) + np.array(OPEN) * q))
+    return a
+
+
+def wraith_wail(rig, t):
+    """It goes up, is opened by it from end to end, and everything it wears stands away from it. 2.4 long."""
+    a = Act(rig)
+    q = key(t, (0, 0), (0.25, -0.35), (0.55, 1), (1.7, 0.94), (2.4, 0))
+    up = max(q, 0)
+    shake = 0.010 * up * math.sin(TAU * 13 * t)
+    a.body(left=shake, up=0.30 * q, pitch=-4 + 18 * q, ahead=-0.05 * q)
+    spine(a, 9 - 27 * q, 0, 60 * shake)
+    head(a, up=6 + 20 * q, lean=5 * up * math.sin(TAU * 1.6 * t), turn=170 * shake)
+    for k, s in ((1, "L"), (-1, "R")):
+        w = math.sin(TAU * 1.3 * t + k)
+        claws(a, s, WR + (np.array((0.68, 0.02, 1.72 + 0.03 * w)) - WR) * up + np.array((-0.14, 0.06, 0.02)) * max(-q, 0) * 2, LIMP * (1 - up) + np.array((0.75, -0.25, 0.65)) * up, IN * (1 - up) + np.array((-0.3, -0.9, 0.3)) * up,
+              *(np.array(HANG) * (1 - up) + np.array(OPEN) * up + 6 * up * np.sin(TAU * 3 * t + np.arange(5))))
+    return a
+
+
+def wraith_die(rig, t):
+    """It is pulled up by the scruff, as if whatever wore it were leaving, and then nobody is wearing it. Cloth comes down slower than bone."""
+    a = Act(rig)
+    q = key(t, (0, 0), (0.30, 1), (0.55, 1.1), (0.8, 0.6), (1.2, 0), (3.0, 0))
+    f = float(np.clip((t - 0.55) / 0.62, 0, 1)) ** 2
+    g = float(np.clip((t - 0.70) / 0.62, 0, 1)) ** 2
+    pant = 0.012 * bump(t, 1.18, 1.23, 1.25, 1.36)
+    a.body(up=0.20 * q - 1.05 * f - 0.08 * float(np.clip((t - 1.15) / 0.18, 0, 1)) + pant, ahead=-0.10 * q - 0.42 * g, pitch=-4 + 10 * q - 74 * g, roll=9 * q - 14 * g, yaw=-14 * q + 12 * g)
+    spine(a, 9 - 20 * q - 12 * g, 14 * q, -16 * g)
+    head(a, up=6 + 16 * q + 24 * g, turn=-16 * q + 24 * g, lean=8 * q - 14 * g)
+    for k, s in ((1, "L"), (-1, "R")):
+        h = float(np.clip((t - 0.48 - 0.05 * (k < 0)) / 0.50, 0, 1)) ** 2
+        up = min(1.0, max(q, 0))
+        spot = (WR + (np.array((0.52, -0.26, 1.72)) - WR) * up) * (1 - h) + np.array((0.46, -1.14 + 0.13 * k, 0.055)) * h
+        claws(a, s, spot, (LIMP + (0.3 * up, 0, 1.1 * up)) * (1 - h) + np.array((0.45, -1, -0.03)) * h, IN * (1 - h) + np.array((-1, -0.45, 0.0)) * h, *(np.array(HANG) * (1 - up) + np.array(OPEN) * up * (1 - h) + np.array((6, 8, 10, 12, 14)) * h), along=0)
+    return a
+
+
 COMMON = {"Idle": (dead_idle, 8.0), "Hit": (dead_hit, 0.40), "Roar": (dead_roar, 2.2), "Death": (dead_die, 2.6)}
 CLIPS = {"Skeleton": {**COMMON, "Attack": (sk_chop, 0.90, 0.29), "AttackL": (sk_back, 1.05, 0.42), "AttackBite": (sk_leap, 1.20, 0.40)},
          "DeadGuard": {**COMMON, "Attack": (gd_thrust, 1.0, 0.33), "AttackL": (gd_sweep, 1.25, 0.44), "AttackBite": (lambda r, t: gd_thrust(r, t, 1.0), 1.0, 0.33)},
          "DeadKnight": {**COMMON, "Attack": (kn_cleave, 1.40, 0.50), "AttackL": (kn_sweep, 1.45, 0.50), "AttackBite": (kn_fell, 2.0, 0.72)},
-         "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "AttackBite": (lich_call, 2.9, 1.45), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)}}
-GO = {"Lich": lich_go, "Skeleton": dead_go, "DeadGuard": dead_go, "DeadKnight": dead_go}
+         "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "AttackBite": (lich_call, 2.9, 1.45), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)},
+         "Wraith": {"Idle": (wraith_idle, 9.0), "Attack": (lambda r, t: wraith_rake(r, t, "R"), 0.95, 0.27), "AttackL": (lambda r, t: wraith_rake(r, t, "L"), 0.95, 0.27), "AttackBite": (wraith_seize, 1.5, 0.44), "Hit": (wraith_hit, 0.5),
+                    "Roar": (wraith_wail, 2.4), "Death": (wraith_die, 3.0)}}
+GO = {"Lich": lich_go, "Wraith": wraith_go, "Skeleton": dead_go, "DeadGuard": dead_go, "DeadKnight": dead_go}

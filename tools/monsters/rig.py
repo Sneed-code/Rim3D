@@ -128,7 +128,7 @@ class Runner:
                 flat += [-p[1], p[0], p[2]]
             side.append(int(leg.endswith("L"))), pair.append(i // 2)
         self.fn = gait.GROUND(self._ground)
-        self.h = ctypes.c_void_p(self.lib.leg_new(n, len(rig.limbs[rig.legs[0]]) + 1, (ctypes.c_float * len(flat))(*flat), (ctypes.c_int * n)(*side), (ctypes.c_int * n)(*pair), self.fn))
+        self.h = ctypes.c_void_p(self.lib.leg_new(n, (len(rig.limbs[rig.legs[0]]) if n else 3) + 1, (ctypes.c_float * len(flat))(*flat), (ctypes.c_int * n)(*side), (ctypes.c_int * n)(*pair), self.fn))
         self.placed = False
         self.missed = 0.0
 
@@ -178,6 +178,16 @@ class Runner:
                 wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.004 - z for x, y, z in tips)))
             self._reach(leg, wrist, H, -curl, R, act.T, G, J)
             self.stands.append(stands)
+        self._own(act, at, B0, O0, R, G, J)
+        if act.lies:
+            for i in [i for i in rig.loose if not rig.names[i].startswith(tuple(rig.rules.get("fromGround", ())) or "-")] + [a for leg in rig.legs for a, _, _ in rig.fingers[leg]]:
+                self._lay(i, G, J)
+        self.B, self.O = B0, O0
+        return G, J
+
+    def _own(self, act, at, B0, O0, R, G, J):
+        """The limbs that an act has for itself."""
+        rig = self.rig
         for name, (much, spot, lie, grip) in act.own.items():
             if name in rig.legs or much <= 0:
                 continue
@@ -189,11 +199,6 @@ class Runner:
                 tips = wrist + (rig.tips[name] - rig.head[i]) @ lie.T
                 wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.03 - z for x, y, z in tips)))
             self._reach(name, wrist, lie, -grip * much, R, act.T, G, J)
-        if act.lies:
-            for i in [i for i in rig.loose if not rig.names[i].startswith(tuple(rig.rules.get("fromGround", ())) or "-")] + [a for leg in rig.legs for a, _, _ in rig.fingers[leg]]:
-                self._lay(i, G, J)
-        self.B, self.O = B0, O0
-        return G, J
 
     def _lay(self, i, G, J):
         """Turns a part up about its root until none of it is in the ground."""
@@ -263,11 +268,13 @@ class Floater(Runner):
     is slack (`Act.limp`) hangs down until the ground holds it."""
 
     def __init__(self, rig, ground=lambda x, y: 0.0):
-        self.rig, self.ground, self.missed, self.stands = rig, ground, 0.0, []
+        self.missed, self.stands = 0.0, []
+        super().__init__(rig, ground)
+        worn = [i for i, n in enumerate(rig.names) if n.startswith(("Cloth", "Hang"))]
         self.low = np.arange(0, len(rig.P), 9)
         self.slack = None
         self.down = [[i for i, n in enumerate(rig.names) if n.startswith(s + "_") and (n[-1].isdigit() or n.endswith("Head"))] for s in sorted({n.split("_")[0] for n in rig.names if n.startswith("Stalk")})]
-        self.trunk = self.low[~np.isin(rig.I[self.low, 0], [i for s in self.down for a in s for i in [a] + rig.all_below(a)])]
+        self.trunk = self.low[~np.isin(rig.I[self.low, 0], [i for s in self.down for a in s for i in [a] + rig.all_below(a)] + worn)]
 
     def step(self, seconds, at, yaw, act, hold=False):
         rig = self.rig
@@ -278,6 +285,8 @@ class Floater(Runner):
         mid = rig.rules["middle"]
         O, B = o + B0 @ (np.array(mid) + shift - turn @ np.array(mid)), B0 @ turn
         G, J = rig.world(act.R, act.T, B, O)
+        self.B0_ = B0
+        self._own(act, at, B0, o, act.R, G, J)
         if act.falls:
             t = act.falls[0]
             low = rig.skin(G, J, self.trunk)[:, 2].min() - self.ground(*o[:2])
