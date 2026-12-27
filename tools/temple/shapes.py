@@ -97,13 +97,13 @@ class Kit:
                 self.poly([(X[i], Y[1], Z[l]), (X[i], Y[2], Z[l]), (X[j], Y[2], Z[k]), (X[j], Y[1], Z[k])], slot, np.array((sx, 0, sy)) / 1.4142, s)
                 self.poly([(X[1], Y[i], Z[l]), (X[2], Y[i], Z[l]), (X[2], Y[j], Z[k]), (X[1], Y[j], Z[k])], slot, np.array((0, sx, sy)) / 1.4142, s)
 
-    def run(self, prof, x0, x1, slot, n=1, ends=True):
-        """A moulding along x: prof = [(out, z)], out counted towards the room (-y), from the bottom up."""
+    def run(self, prof, x0, x1, slot, n=1, ends=True, back=None):
+        """A moulding along x: prof = [(out, z)], out counted towards the room (-y), from the bottom up. Its ends reach back to `back`."""
         xs = np.linspace(x0, x1, n + 1)
         s = self.shift()
         self.grid([[(x, -o, z) for x in xs] for o, z in prof], slot, shift=s)
         if ends:
-            back = min(o for o, _ in prof)
+            back = min(o for o, _ in prof) if back is None else back
             for x, nx in ((x0, -1), (x1, 1)):
                 self.poly([(x, -back, prof[0][1])] + [(x, -o, z) for o, z in prof] + [(x, -back, prof[-1][1])], slot, (nx, 0, 0), s)
 

@@ -210,8 +210,8 @@ def pilaster(k, x0, x1, slot="GT_Pale", o=.28):
     """Half or whole flat column at the wall, x0 to x1."""
     w = x1 - x0
     half = abs(x0) > 2.9 or abs(x1) > 2.9
-    b = [(o + .16, 0), (o + .16, .30), *torus(o + .06, .30, .52, 4), (o + .06, .57), (o + .03, .70), *torus(o + .02, .75, .90, 4), (o, .97)]
-    k.run(b, x0 - (0 if x0 < -2.9 else .10), x1 + (0 if x1 > 2.9 else .10), "GT_Pale")
+    b = [(o + .16, 0), (o + .16, .30), *torus(o + .06, .30, .52, 4), (o + .06, .57), (o + .03, .70), *torus(o + .02, .75, .90, 4), (o, .97), (0, .97)]
+    k.run(b, x0 - (0 if x0 < -2.9 else .10), x1 + (0 if x1 > 2.9 else .10), "GT_Pale", back=0)
     z0, z1, n = .97, 13.25, 3 if half else 7
     fl = w / n
     k.poly([(x0, 0, z0), (x0, -o, z0), (x0, -o, z1), (x0, 0, z1)], slot, (-1, 0, 0))
@@ -225,12 +225,12 @@ def pilaster(k, x0, x1, slot="GT_Pale", o=.28):
     k.grid([[(x, -o, z) for x in xs] for z in (z0, z0 + .2)] + [[(x, y, z) for x, y in zip(xs, ys)] for z in (z0 + .32, z1 - .3)] + [[(x, -o, z) for x in xs] for z in (z1 - .18, z1)], slot)
     # its capital: the leaves of the round one, flattened to the wall
     h = ORDER - z1
-    k.run([(o * .9, z1), (o + .06, z1 + .04), (o + .06, z1 + .09), (o - .02, z1 + .13), (o - .02, z1 + .8 * h), (o + .12, z1 + .87 * h)], x0, x1, "GT_Pale")
+    k.run([(o * .9, z1), (o + .06, z1 + .04), (o + .06, z1 + .09), (o - .02, z1 + .13), (o - .02, z1 + .8 * h), (o + .12, z1 + .87 * h)], x0, x1, "GT_Pale", back=0)
     for hh, sh in ((.40, 0), (.66, .5)):
         m = 2 if half else 4
         for i in range(m + (0 if not sh else (0 if half else -1))):
             leaf(k, hh * h, w / m * 1.05, o - .03, .06, .2, "GT_Pale", turn(0, x0 + (i + .5 + sh * (0 if half else 1)) * w / m, 0, z1 + .1))
-    k.run([(o + .10, z1 + .86 * h), (o + .20, z1 + .88 * h), (o + .22, z1 + .94 * h), (o + .26, z1 + .95 * h), (o + .26, z1 + h), (o, z1 + h)], x0, x1, "GT_Pale")
+    k.run([(o + .10, z1 + .86 * h), (o + .20, z1 + .88 * h), (o + .22, z1 + .94 * h), (o + .26, z1 + .95 * h), (o + .26, z1 + h), (o, z1 + h)], x0, x1, "GT_Pale", back=0)
 
 
 FRAME = [(0, 0), (0, .05), (.04, .09), (.09, .09), (.12, .05), (.16, .05), (.20, .02), (.22, -.02)]
