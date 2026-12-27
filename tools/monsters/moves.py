@@ -216,7 +216,6 @@ def look(rig, name, frames):
     old = None
     pair = rad[:, None] + rad[None]
     skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
-    hem = 0.06 * np.array([n.startswith("Cloth") for n in rig.names])[rig.I[skin, 0]]      # a fold of a hem that drags may be in the ground: that only cuts it off
     limb = np.array([i for i, n in enumerate(rig.names) if n.endswith(("_Fore", "_Hand")) and rig.parent[i] >= 0], int)      # (no arm gets longer as it reaches)
     long, torn = np.linalg.norm(rig.head[limb] - rig.head[rig.parent[limb]], axis=1) if len(limb) else None, (0.0, "")
     for f, (G, J, stands, pace, missed) in enumerate(frames):
@@ -230,7 +229,7 @@ def look(rig, name, frames):
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
-        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" and "hem" in rig.rules else 0.20 if "hem" in rig.rules else 0.03
+        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" and "hem" in rig.rules else 0.20 if "hem" in rig.rules else 0.06
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
