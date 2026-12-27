@@ -216,8 +216,8 @@ struct AircraftSpec {
 
 // On an animal that is or was the player's own (MountCalls.h; a machine has it in Aircraft::own). Saved, and it goes over to other maps.
 struct OwnMount {
-    int8_t kind = -1;      // a CallKind (MountCalls.h); -1 nobody's
-    bool former = false;   // dead, or another took its place: it no longer comes, and still nothing is got out of it
+    uint32_t mount = 0;    // CallRecord::id (MountCalls.h); 0 nobody's
+    bool former = false;   // dead, or no longer one of theirs: it doesn't come, and still nothing is got out of it
     uint32_t serial = 0;   // which body of that mount it is: an older one that turns up on a map that woke again is put away
     uint64_t look = 0;     // an animal's looks (AnimalSystem::look) as the first body had them, 0: its own
     bool female = false;   // with `look`

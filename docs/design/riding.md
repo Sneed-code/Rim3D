@@ -8,7 +8,7 @@ RimWorld rides only in caravans, so everything here is ours except the horse's o
 player's reins, getting on and off, trips), `FighterRiding.cpp` (fighting from the saddle or the wheel), `SimRiding.cpp`
 (commands, raids, snapshot). Tests: `Tests/RidingTests.cpp`.
 
-Calling your own horse, raptor or motorcycle: [mount-calls.md](mount-calls.md).
+Calling your own mounts: [mount-calls.md](mount-calls.md).
 
 ## What can be ridden
 
@@ -33,10 +33,31 @@ Calling your own horse, raptor or motorcycle: [mount-calls.md](mount-calls.md).
 - **A vehicle drives itself** (`AircraftSystem::drive`) and the driver's path only steers it. Passengers are carried.
 - **Falling.** The horse shot from under a rider, the rider downed, a crash or a roll: the rider is put on the ground beside
   it, hurt above `hurtSpeed`.
-- **Trips.** Colonists ride or drive by themselves to a job over `tripMin` (90 m) away when something is near
-  (`tripNear`), and get off by the job. `RideAction::AutoTrips` turns that off.
-- **Raids.** A faction's `raidMounts` says which share comes mounted: horses for pirates, outlanders and clans; motorcycles
-  and buggies for pirates and outlanders in raids of 900 points and up.
+- **Trips and raids:** see "Long ways".
+
+## Long ways
+
+sneed 2026-12-27: "pawns / npcs etc can do something similar too. this is to enhance mobility over long ranges ... make sure they
+dont trample run people over with their ai (unless thats deliberate for an enemy) they'd still dismount for combat with
+exceptions when its a mechanized attack or told otherwise". Tests: `Tests/LongRideTests.cpp`.
+
+- **Colonists** ride or drive by themselves to a job over `tripMin` (90 m) away. A free mount within `tripNear` (14 m) they walk to.
+  Otherwise the nearest within `tripCall` (140 m) comes to meet them on their way, to a place where both get there at about the same time
+  and enough of the way is left (`RidingSystem::askFor`, `MountCallSystem::ask`); at most `meetMost` (12) at once. They get off by the
+  job. The player's own mounts stay out of it. `RideAction::AutoTrips` turns it off.
+- **Guests, traders and lone travellers** who come in from the map's edge ride in with `travelChance` (0.6): on horses, or from
+  Industrial times on also on motorcycles (`travelWheels`). The whole party or nobody; not over `travelMost` people, not those with wings, not
+  with slaves, not on a map under `travelMapMin` metres. They get off when they are there. What they came on (`OwnRide`) waits, comes
+  when they have far to go, and leaves with them. The people who live in a town stay on foot.
+- **Raids.** A faction's `raidMounts` says how often and which share comes mounted: horses for pirates, outlanders and clans;
+  motorcycles and buggies for pirates and outlanders in raids of 900 points and up. Those on wheels are a mechanized attack, and so are
+  `mountedAttack` (0.35, or `raidMounts.attack`) of the bands on horses: they stay up (`Rider::stay`). The others ride in and fight on foot. A band without
+  such riders may have ridden here all together, like guests.
+- **Off to fight.** Within `fightOff` (35 m) of the enemy, or the reach of their gun if that is more, they get off, unless it is a mounted attack,
+  the player drafted them, or the machine is the weapon.
+- **Nobody is run over.** Whoever rides or drives without the player brakes for people in the way and for those about to step into it
+  (`yieldTo`), waits up to two seconds, then goes past at a walk; and if they touch all the same nobody is flung. Only a mounted
+  attack, a drafted rider and one fleeing from a fight ride enemies down, and only enemies (`ridesDown`).
 
 A mount or vehicle that runs into someone flings them and loses speed by their weight; one that stops dead throws its
 riders: [thrown-bodies.md](thrown-bodies.md).

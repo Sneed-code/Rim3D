@@ -232,6 +232,7 @@ namespace ColonyHud
 			{"##HudAssign", 1170.0f},
 			{"##HudAnimals", 1420.0f},
 			{"##HudWildlife", 820.0f},
+			{"##HudMounts", 980.0f},
 			{"##HudMechs", 620.0f},
 			{"##HudResearch", 1880.0f},
 			{"##HudInventory", 720.0f},

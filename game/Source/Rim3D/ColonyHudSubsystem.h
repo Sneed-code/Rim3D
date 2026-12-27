@@ -58,6 +58,8 @@ enum class EHudTab : uint8
 	Colony,
 	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
 	Character,
+	/** Your own mounts, and what else you could ride (UMountCallSubsystem; sneed 2026-12-27). */
+	Mounts,
 	Count
 };
 
@@ -427,6 +429,8 @@ private:
 	void DrawInventoryTab(USimSubsystem& Bridge, float Scale);
 	// The Colony tab (ColonyHudColony.cpp).
 	void DrawColonyTab(USimSubsystem& Bridge, float Scale);
+	/** ColonyHudMounts.cpp. */
+	void DrawMountsTab(USimSubsystem& Bridge, float Scale);
 	void DrawColonyOverview(const colony::Sim& Sim, const colony::ColonyReport& Report, float Scale);
 	void DrawDepartmentPage(const colony::Sim& Sim, const colony::Department& Department, float Scale);
 	void DrawStockPage(const colony::Sim& Sim, float Scale);

@@ -21,6 +21,7 @@ class DefenseSystem;
 class FighterSystem;
 class HealthSystem;
 class Map;
+class MountCallSystem;
 class StateHasher;
 class Things;
 struct GameTime;
@@ -54,6 +55,8 @@ struct Rider {
     int idle = 0;              // steps it has sat there with nothing to do
     int stuck = 0;             // a driver: steps held up, then steps backing off
     int backing = 0;
+    bool stay = false;         // a mounted attack: it fights from the saddle or the wheel, and rides its enemies down
+    int held = 0;              // steps it has waited behind somebody in its way
     // Climbing up (it is on the mount already; it and the mount do nothing else until it sits): steps left and in all, the
     // side it came from (1 the mount's left, -1 its right), and where it stood.
     int boarding = 0;
@@ -77,6 +80,13 @@ struct Rider {
 // A train's number as a rider's `craft` (Trains.h `trainCraft`): it sits in a carriage, and Sim::stepPassengers keeps it there.
 inline constexpr uint32_t kTrainCraft = 0x40000000u;
 inline bool rideOnTrain(uint32_t craft) { return (craft & 0xC0000000u) == kTrainCraft; }
+
+// On somebody who came to this map on a mount or a machine of their own (no colonist): they get off to fight or when they are there,
+// and it comes to them, or they walk back to it, when they have far to go again. Every field is saved.
+struct OwnRide {
+    Entity mount = kNoEntity;  // or
+    uint32_t craft = 0;
+};
 
 // On an animal under a rider: nothing else moves it or thinks for it.
 struct Mount {
@@ -162,6 +172,16 @@ struct RidingRules {
     float tripOff = 4.0f;        // gets off this near the end
     int tripEvery = 45;          // steps between looks
     int tripWaitSeconds = 1800;  // game seconds the animal waits where it was left
+    float tripCall = 140.0f;     // none that near: one from this far off is sent to meet them on their way
+    int meetMost = 12;           // on their way to somebody at once, on one map
+    float fightOff = 35.0f;      // without a mounted attack or an order they get off this near an enemy, or in range of their gun
+    float yieldRoom = 1.8f;      // metres they stop short of whoever is in their way
+    // Other people coming to the map from its edge (Sim::giveRides).
+    float travelChance = 0.6f;   // of a party that may
+    float travelWheels = 0.45f;  // of those from Industrial times on: on motorcycles
+    int travelMost = 16;         // people; a bigger party walks
+    int travelMapMin = 160;      // metres: on a smaller map it isn't worth it
+    float mountedAttack = 0.35f; // of the raids that come with mounts: they stay in the saddle
     int craftOnSteps = 75;       // climbing onto or into a vehicle, and out again
     int craftOffSteps = 63;
     float offSpeed = 2.0f;       // off something going faster than this (metres a second) it just jumps
@@ -189,6 +209,7 @@ public:
     // Past the map's edge, whether a mount can stand at (x, y) (one connected world). Unset: it stops at the edge.
     void setOutside(std::function<bool(float x, float y, float radius)> outside) { outside_ = std::move(outside); }
     // Slows for the weather and the dark, as on foot.
+    void setCalls(MountCallSystem* calls) { calls_ = calls; }  // brings mounts to those with far to go
     void setGround(std::function<float(CellPos)> factor) { groundFactor_ = std::move(factor); }
 
     const RideSpec* spec(DefId def) const;  // null: nobody rides that
@@ -266,6 +287,11 @@ private:
     float wantedPace(Entity pawn, Rider& r, float own) const;
     void updateAim(Entity pawn, Rider& r) const;
     bool endTrip(Entity pawn, Rider& r, const Mover& mover);
+    bool walksFar(Entity pawn) const;  // may take a mount for the way it is on
+    void keepOwnRides();
+    bool askFor(Entity pawn, Entity animal, uint32_t craft, float x, float y);
+    void gatherBodies();
+    float yieldTo(Entity pawn, const Rider& r, float x, float y, float hx, float hy, float speed, float brake);
 
     Things& things_;
     Map& map_;
@@ -277,6 +303,13 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     const DefenseSystem* defense_ = nullptr;
+    MountCallSystem* calls_ = nullptr;
+    struct Walker {
+        float x, y, vx, vy;
+        Entity e;
+    };
+    std::vector<Walker> bodies_;  // the people on the ground this step, by x, for those who ride among them
+    int64_t bodiesAt_ = -1;
     std::function<void(Entity, float, float)> putDown_;
     std::function<void(Entity, float, float, float, float, float, float)> throw_;
     std::function<bool(Entity)> busy_;
@@ -290,6 +323,10 @@ private:
     uint64_t throws_ = 0;
     uint64_t tripCount_ = 0;
 };
+
+// Whether this rider rides its enemies down on purpose: a mounted attack, the player's order, or flight from a fight. Everybody else
+// stops for whoever is in the way, and the player's own riding is the player's business.
+COLONY_API bool ridesDown(const entt::registry& reg, Entity rider);
 
 // Metres a pawn's body is held up by what it rides (0 on foot): CombatSystem adds it to every height it works out.
 COLONY_API float rideLift(const entt::registry& reg, Entity pawn);

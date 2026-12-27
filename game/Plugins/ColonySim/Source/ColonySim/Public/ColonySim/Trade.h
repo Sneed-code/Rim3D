@@ -276,6 +276,8 @@ public:
     // Shuttles (docs/design/landing.md): with them, some visitor groups and caravans come and go by shuttle, and walking
     // visits gather at the landing zone when there is one. Without (null) everyone walks.
     void setLanding(LandingSystem* landing) { landing_ = landing; }
+    // Called with the people of a visit who come in from the edge of the map: they may have come on something (riding.md).
+    void setRides(std::function<void(const std::vector<Entity>&, const std::string&)> rides) { rides_ = std::move(rides); }
     // A visit's shuttle touched down: its passengers step out of the door. The landing system calls it.
     void shuttleLanded(const Shuttle& shuttle);
 
@@ -569,6 +571,7 @@ private:
     bool peace_ = false;
     std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
+    std::function<void(const std::vector<Entity>&, const std::string&)> rides_;
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;
     TradeSystem* owner_ = nullptr;

@@ -161,7 +161,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     }
     if (const auto* call = std::get_if<MountCallCommand>(&logged.command)) {
         j["action"] = static_cast<int>(call->action);
-        j["kind"] = call->kind;
+        j["mount"] = call->mount;
+        j["tile"] = call->tile;
+        j["animal"] = entt::to_integral(call->animal);
+        j["craft"] = call->craft;
         j["viewX"] = call->viewX;
         j["viewY"] = call->viewY;
         return j;
@@ -2828,14 +2831,17 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         if (type == "MountCall") {
             MountCallCommand c;
             int action = 0;
-            if (!r.integer(j, "action", action, where) || !r.integer(j, "kind", c.kind, where) || !r.number(j, "viewX", c.viewX, where) ||
+            uint32_t animal = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "mount", c.mount, where) || !r.integer(j, "tile", c.tile, where) ||
+                !r.integer(j, "animal", animal, where) || !r.integer(j, "craft", c.craft, where) || !r.number(j, "viewX", c.viewX, where) ||
                 !r.number(j, "viewY", c.viewY, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(MountCallAction::SendAway)) {
-                return r.fail(where + ".action must be 0 (call) or 1 (send away)");
+            if (action < 0 || action > static_cast<int>(MountCallAction::Forget)) {
+                return r.fail(where + ".action must be 0 (call), 1 (send away), 2 (pick) or 3 (forget)");
             }
             c.action = static_cast<MountCallAction>(action);
+            c.animal = static_cast<Entity>(animal);
             out.command = c;
             return true;
         }

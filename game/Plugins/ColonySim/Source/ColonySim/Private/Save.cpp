@@ -592,6 +592,7 @@ struct SaveEntity {
     std::optional<Rider> rider;             // section "riding" (riding.md)
     std::optional<Mount> mount;             // section "riding"
     std::optional<MountUp> mountUp;         // section "riding"
+    std::optional<OwnRide> ownRide;         // section "riding"
     std::optional<GotOff> gotOff;           // section "riding"
     std::optional<Saddled> saddled;         // section "riding"
     std::optional<OwnMount> ownMount;       // section "mountCalls" (mount-calls.md)
@@ -1906,10 +1907,13 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.require(static_cast<int>(c.action) <= static_cast<int>(DevEventAction::ClearEnemies), "the save file has a bad event command");
     } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
         ar.value("action", c.action);
-        ar.value("kind", c.kind);
+        ar.value("mount", c.mount);
+        ar.value("tile", c.tile);
+        ar.value("animal", c.animal);
+        ar.value("craft", c.craft);
         ar.value("viewX", c.viewX);
         ar.value("viewY", c.viewY);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(MountCallAction::SendAway), "the save file has a bad mount call");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(MountCallAction::Forget), "the save file has a bad mount call");
     } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
         ar.value("action", c.action);
         ar.value("id", c.id);
@@ -6951,7 +6955,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.group("post", [&] { saveCell(ar, m.post); });
         });
     });
-    ar.section("riding", 2, [&] {  // riders, their mounts and those on the way to one (docs/design/riding.md)
+    ar.section("riding", 3, [&] {  // riders, their mounts and those on the way to one (docs/design/riding.md)
         ar.value("trips", d.riding.trips);
         ar.value("playersCraft", d.riding.playersCraft);
         saveParts(ar, "riders", e, &SaveEntity::rider, [&](Rider& r) {
@@ -6982,6 +6986,10 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("fromY", r.fromY);
                 ar.require(std::isfinite(r.fromX) && std::isfinite(r.fromY) && r.boarding >= 0 && r.boarding <= r.boardSteps, "the save file has a bad rider");
             }
+            if (ar.sectionVersion() >= 3) {
+                ar.value("stay", r.stay);
+                ar.value("held", r.held);
+            }
             ar.require(std::isfinite(r.headX) && std::isfinite(r.headY) && std::isfinite(r.pace) && r.pace >= 0.0f && std::isfinite(r.lift) &&
                            std::isfinite(r.aim) && std::isfinite(r.wind) && std::isfinite(r.fx) && std::isfinite(r.fy),
                        "the save file has a bad rider");
@@ -7005,33 +7013,38 @@ void saveSections(Ar& ar, SaveData& d) {
             });
             saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
         }
+        if (ar.sectionVersion() >= 3) {
+            saveParts(ar, "ownRides", e, &SaveEntity::ownRide, [&](OwnRide& o) {
+                ar.value("mount", o.mount);
+                ar.value("craft", o.craft);
+            });
+        }
     });
-    ar.section("mountCalls", 1, [&] {  // the player's own horse, raptor and motorcycle (docs/design/mount-calls.md)
+    ar.section("mountCalls", 1, [&] {  // the player's own mounts, and mounts on their way to somebody (docs/design/mount-calls.md)
         MountCallState& m = d.mountCalls;
         ar.value("last", m.last);
-        ar.require(m.last >= -1 && m.last < kCallKinds, "the save file has a bad mount call");
-        for (int k = 0; k < kCallKinds; ++k) {
-            static const char* const kNames[kCallKinds] = {"horse", "raptor", "motorcycle"};
-            CallRecord& r = m.records[static_cast<size_t>(k)];
-            ar.group(kNames[k], [&] {
-                ar.value("owned", r.owned);
-                ar.text("def", r.def);
-                ar.text("name", r.name);
-                ar.value("serial", r.serial);
-                ar.value("look", r.look);
-                ar.value("female", r.female);
-                ar.value("bornAt", r.bornAt);
-                ar.value("out", r.out);
-                ar.value("lost", r.lost);
-                ar.value("tile", r.tile);
-                ar.value("hp", r.hp);
-                ar.value("fuel", r.fuel);
-                ar.value("readyAt", r.readyAt);
-            });
-            ar.require(std::isfinite(r.hp) && std::isfinite(r.fuel), "the save file has a bad mount call");
-        }
+        ar.value("nextId", m.nextId);
+        ar.value("readyAt", m.readyAt);
+        ar.text("lostName", m.lostName);
+        ar.list("mounts", m.records, [&](CallRecord& r) {
+            ar.value("id", r.id);
+            ar.text("def", r.def);
+            ar.text("name", r.name);
+            ar.value("serial", r.serial);
+            ar.value("look", r.look);
+            ar.value("female", r.female);
+            ar.value("bornAt", r.bornAt);
+            ar.value("out", r.out);
+            ar.value("lost", r.lost);
+            ar.value("tile", r.tile);
+            ar.value("hp", r.hp);
+            ar.value("fuel", r.fuel);
+            ar.value("readyAt", r.readyAt);
+            ar.require(r.id != 0 && r.id < m.nextId && std::isfinite(r.hp) && std::isfinite(r.fuel), "the save file has a bad mount call");
+        });
+        ar.value("askAt", m.askAt);
         ar.list("runs", m.runs, [&](CallRun& r) {
-            ar.value("kind", r.kind);
+            ar.value("mount", r.mount);
             ar.value("animal", r.animal);
             ar.value("craft", r.craft);
             ar.value("caller", r.caller);
@@ -7051,17 +7064,16 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("waited", r.waited);
             ar.value("since", r.since);
             ar.value("planAt", r.planAt);
-            ar.require(r.kind < kCallKinds && !r.way.empty() && r.next >= 1 && r.next <= r.way.size() && std::isfinite(r.aimedX) &&
+            ar.require(!r.way.empty() && r.next >= 1 && r.next <= r.way.size() && std::isfinite(r.aimedX) &&
                            std::isfinite(r.aimedY) && std::isfinite(r.pace),
                        "the save file has a bad mount call");
         });
         saveParts(ar, "own", e, &SaveEntity::ownMount, [&](OwnMount& o) {
-            ar.value("kind", o.kind);
+            ar.value("mount", o.mount);
             ar.value("former", o.former);
             ar.value("serial", o.serial);
             ar.value("look", o.look);
             ar.value("female", o.female);
-            ar.require(o.kind >= 0 && o.kind < kCallKinds, "the save file has a bad mount");
         });
     });
     ar.section("thrown", 3, [&] {  // bodies in the air, in a beast's jaws, struck by a vehicle (docs/design/thrown-bodies.md)
@@ -7445,11 +7457,10 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.require(std::isfinite(a.goalZ), "the save file has a bad aircraft");
             }
             if (ar.sectionVersion() >= 6) {  // the player's own to call (mount-calls.md)
-                ar.value("ownKind", a.own.kind);
+                ar.value("ownMount", a.own.mount);
                 ar.value("ownFormer", a.own.former);
                 ar.value("ownSerial", a.own.serial);
                 ar.value("alone", a.alone);
-                ar.require(a.own.kind >= -1 && a.own.kind < kCallKinds, "the save file has a bad aircraft");
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");
@@ -8687,6 +8698,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const MountUp* mountUp = reg.try_get<MountUp>(e)) {
         out.mountUp = *mountUp;
     }
+    if (const OwnRide* ownRide = reg.try_get<OwnRide>(e)) {
+        out.ownRide = *ownRide;
+    }
     if (const GotOff* gotOff = reg.try_get<GotOff>(e)) {
         out.gotOff = *gotOff;
     }
@@ -9626,6 +9640,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.mount) {
         reg.emplace<Mount>(entity, *e.mount);
+    }
+    if (e.ownRide) {
+        reg.emplace<OwnRide>(entity, *e.ownRide);
     }
     if (e.mountUp) {
         reg.emplace<MountUp>(entity, *e.mountUp);

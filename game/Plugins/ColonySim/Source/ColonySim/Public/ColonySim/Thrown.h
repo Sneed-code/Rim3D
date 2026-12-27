@@ -207,6 +207,7 @@ private:
         float kg = 0.0f;
         Entity driver = kNoEntity;
         bool beast = false;
+        bool alone = false;  // nobody at the wheel: on its way to somebody by itself
     };
     float strike(const Ram& a, Entity pawn, Rng& rng);
     void near(const Ram& ram, float reach, Entity skip);

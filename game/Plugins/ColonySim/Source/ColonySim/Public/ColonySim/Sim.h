@@ -936,8 +936,8 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
-    // The player's own horse, raptor and motorcycle, on the colony's sim (docs/design/mount-calls.md).
-    std::array<CallView, kCallKinds> mountCalls() const;
+    // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
+    std::vector<CallView> mountCalls() const;
     const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
@@ -1345,6 +1345,8 @@ private:
     void applyRideCommand(const RideCommand& command, uint64_t id);  // SimRiding.cpp
     // The mounts and vehicles a raid brings (its faction's `raidMounts`).
     void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
+    void giveRides(const std::vector<Entity>& people, const std::string& faction);
+    bool roomForMachine(CellPos home, CellPos& spot);
     void setUpRiding();
     void setUpFlight();  // SimWings.cpp
     void showFlight(Entity entity, ThingView& view) const;
@@ -1436,14 +1438,18 @@ private:
         bool offMap = false;  // with a caravan, in a pod
         float hp = 1.0f;
     };
-    OwnBody ownBody(int kind);
+    OwnBody ownBody(uint32_t mount);
+    void readBody(OwnBody& body) const;  // how it is, by its map and its animal or craft
     Traveller mountCaller();  // whom the player controls, and where
     bool callMount(const MountCallCommand& command, std::string& error);
-    int riddenKind(const Traveller& t) const;  // the CallKind it sits on, -1 none
-    void claimMount(const Traveller& t);       // what it rides is the player's own from now on
-    void mountGone(int kind, const OwnBody& body);  // dead or lost: another comes after a while
-    void putMountAway(int kind, const OwnBody& body);    // off its map, kept
-    bool bringMount(int kind, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
+    bool callOne(uint32_t mount, const MountCallCommand& command, const Traveller& t, std::string& error);
+    OwnBody riddenBody(const Traveller& t);    // what it sits on, if that can be called
+    std::string whyNotMine(const OwnBody& body) const;  // empty: the player can make it one of their mounts
+    uint32_t claimMount(const OwnBody& body);  // one of the player's from now on
+    void forgetMount(uint32_t mount, const OwnBody& body);
+    void mountGone(CallRecord& r, const OwnBody& body);  // dead or lost: none can be called for a while
+    void putMountAway(CallRecord& r, const OwnBody& body);  // off its map, kept
+    bool bringMount(CallRecord& r, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
     void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
@@ -1603,7 +1609,7 @@ private:
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<MountCallSystem> mountCalls_;  // after riding_ (mount-calls.md)
-    std::vector<uint8_t> mountsGone_;              // this step: kinds to be put away
+    std::vector<uint32_t> mountsGone_;             // this step: those to be put away
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_

@@ -204,7 +204,7 @@ AircraftSystem::AircraftSystem(Things& things, CombatSystem& combat, const DefDa
 const AircraftSpec* AircraftSystem::spec(DefId def) const {
     for (const auto& [id, s] : specs_) {
         if (id == def) {
-            return &s;
+            return s.valid ? &s : nullptr;
         }
     }
     if (!def.valid()) {
@@ -1931,8 +1931,8 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(static_cast<uint32_t>(entt::to_integral(a.rider)));
         h.add(static_cast<int>(a.order));
         h.add(static_cast<uint32_t>(entt::to_integral(a.target)));
-        if (a.own.kind >= 0) {  // nothing while nothing is the player's own, so older hashes stay
-            h.add(static_cast<int>(a.own.kind));
+        if (a.own.mount != 0) {  // nothing while nothing is the player's own, so older hashes stay
+            h.add(a.own.mount);
             h.add(a.own.former);
             h.add(a.own.serial);
             h.add(a.alone);

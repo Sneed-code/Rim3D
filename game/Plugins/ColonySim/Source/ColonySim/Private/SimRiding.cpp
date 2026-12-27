@@ -7,8 +7,10 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
@@ -24,6 +26,7 @@
 #include "ColonySim/Trains.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
+#include "ColonySim/Trade.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 
@@ -82,7 +85,9 @@ void Sim::setUpRiding() {
     // The movement system already slows everyone for hills; a rider gathers speed at its mount's rate, a step at a time.
     movement_->setRiding([this](Entity pawn) { return riding_->movePace(pawn); },
                          riding_->rules().brake * 1.6f / static_cast<float>(kStepsPerRealSecondAt1x * kStepsPerRealSecondAt1x));
+    riding_->setCalls(mountCalls_.get());
     fighters_->setRiding(riding_.get());
+    trade_->setRides([this](const std::vector<Entity>& people, const std::string& faction) { giveRides(people, faction); });
     raids_->setMounts([this](const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad) {
         mountRaiders(raiders, faction, points, squad);
     });
@@ -136,9 +141,10 @@ void Sim::mountRaiders(const std::vector<Entity>& raiders, const std::string& fa
         return static_cast<float>(roll >> 40) / static_cast<float>(1ULL << 24);
     };
     if (unit() >= static_cast<float>(def->number("raidMounts.chance", 1.0))) {
+        giveRides(raiders, faction);  // no riders among them, but the whole band may have ridden here
         return;
     }
-    const entt::registry& reg = things_->registry();
+    entt::registry& reg = things_->registry();
     std::string ignored;
     size_t next = 0;
     // The machines first, each with a crew.
@@ -155,35 +161,8 @@ void Sim::mountRaiders(const std::vector<Entity>& raiders, const std::string& fa
             }
             // A spot by the raiders with room for it.
             const Position at = reg.get<Position>(raiders[next]);
-            const CellPos home = cellOf(at);
             CellPos spot;
-            bool found = false;
-            for (int r = 0; r <= 14 && !found; ++r) {
-                for (int dy = -r; dy <= r && !found; ++dy) {
-                    for (int dx = -r; dx <= r && !found; ++dx) {
-                        if (std::max(std::abs(dx), std::abs(dy)) != r) {
-                            continue;
-                        }
-                        const CellPos c{home.x + dx, home.y + dy, 0};
-                        bool room = true;
-                        for (int oy = -2; oy <= 2 && room; ++oy) {
-                            for (int ox = -2; ox <= 2 && room; ++ox) {
-                                const CellPos n{c.x + ox, c.y + oy, 0};
-                                room = riding_->openCell(n) && map_.obstacleDm(n) == 0;
-                            }
-                        }
-                        for (const Aircraft& other : aircraft_->all()) {
-                            const float ax = other.x - static_cast<float>(c.x);
-                            const float ay = other.y - static_cast<float>(c.y);
-                            room = room && ax * ax + ay * ay > 20.0f;
-                        }
-                        if (room && map_.regions().canReach(c, home)) {
-                            spot = c;
-                            found = true;
-                        }
-                    }
-                }
-            }
+            const bool found = roomForMachine(cellOf(at), spot);
             uint32_t made = 0;
             const float midX = static_cast<float>(map_.width()) * 0.5f;
             const float midY = static_cast<float>(map_.height()) * 0.5f;
@@ -194,7 +173,9 @@ void Sim::mountRaiders(const std::vector<Entity>& raiders, const std::string& fa
             }
             const size_t seats = 1 + spec->seats.size() / 3;
             for (size_t s = 0; s < seats && next < raiders.size(); ++s, ++next) {
-                riding_->mountCraft(raiders[next], made, static_cast<uint8_t>(s), false, ignored);
+                if (riding_->mountCraft(raiders[next], made, static_cast<uint8_t>(s), false, ignored)) {
+                    reg.get<Rider>(raiders[next]).stay = true;  // the machine is their weapon
+                }
             }
         }
     }
@@ -203,6 +184,8 @@ void Sim::mountRaiders(const std::vector<Entity>& raiders, const std::string& fa
     if (kinds == 0) {
         return;
     }
+    // A mounted attack stays in the saddle; the others rode here and fight on foot.
+    const bool attack = unit() < static_cast<float>(def->number("raidMounts.attack", riding_->rules().mountedAttack));
     for (; next < raiders.size(); ++next) {
         if (unit() >= share) {
             continue;
@@ -212,8 +195,110 @@ void Sim::mountRaiders(const std::vector<Entity>& raiders, const std::string& fa
             continue;
         }
         const Entity horse = things_->spawn(animal, cellOf(reg.get<Position>(raiders[next])));
-        if (horse != kNoEntity && !riding_->mount(raiders[next], horse, false, ignored, true)) {
+        if (horse == kNoEntity) {
+            continue;
+        }
+        if (!riding_->mount(raiders[next], horse, false, ignored, true)) {
             things_->destroy(horse);
+        } else if (attack) {
+            reg.get<Rider>(raiders[next]).stay = true;
+        } else {
+            reg.emplace_or_replace<OwnRide>(raiders[next], OwnRide{horse, 0});
+        }
+    }
+}
+
+// The nearest open ground to `home` with room for a machine, clear of the others standing there.
+bool Sim::roomForMachine(CellPos home, CellPos& spot) {
+    for (int r = 0; r <= 14; ++r) {
+        for (int dy = -r; dy <= r; ++dy) {
+            for (int dx = -r; dx <= r; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != r) {
+                    continue;
+                }
+                const CellPos c{home.x + dx, home.y + dy, 0};
+                bool room = true;
+                for (int oy = -2; oy <= 2 && room; ++oy) {
+                    for (int ox = -2; ox <= 2 && room; ++ox) {
+                        const CellPos n{c.x + ox, c.y + oy, 0};
+                        room = riding_->openCell(n) && map_.obstacleDm(n) == 0;
+                    }
+                }
+                for (const Aircraft& other : aircraft_->all()) {
+                    const float ax = other.x - static_cast<float>(c.x);
+                    const float ay = other.y - static_cast<float>(c.y);
+                    room = room && ax * ax + ay * ay > 20.0f;
+                }
+                if (room && map_.regions().canReach(c, home)) {
+                    spot = c;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// People who come a long way come on something when their folk have it: horses, or motorcycles from Industrial times on. The whole
+// party or nobody, so that they stay together; they get off when they are there or have to fight, and leave on it. Picked by a hash,
+// so the visit itself is made just as it was without.
+void Sim::giveRides(const std::vector<Entity>& people, const std::string& faction) {
+    const RidingRules& rules = riding_->rules();
+    const Def* def = defs_->find("Factions", faction);
+    if (def == nullptr || people.empty() || people.size() > static_cast<size_t>(std::max(0, rules.travelMost)) ||
+        std::min(map_.width(), map_.height()) < rules.travelMapMin) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    for (const Entity e : people) {
+        const Visitor* const guest = reg.try_get<Visitor>(e);
+        if (!reg.all_of<Fighter, Mover>(e) || reg.all_of<Animal>(e) || (flight_ && flight_->canFly(e)) ||
+            (guest != nullptr && guest->role == VisitorRole::Slave)) {
+            return;  // those with wings fly, and nobody gives a slave a horse
+        }
+    }
+    uint64_t roll = splitMix64(settings_.seed ^ 0x74726176656cULL ^ (static_cast<uint64_t>(entt::to_integral(people.front())) << 24) ^
+                               static_cast<uint64_t>(time_.steps));
+    const auto unit = [&roll] {
+        roll = splitMix64(roll);
+        return static_cast<float>(roll >> 40) / static_cast<float>(1ULL << 24);
+    };
+    if (unit() >= rules.travelChance) {
+        return;
+    }
+    const std::string tech = def->text("techLevel");
+    const bool machines = tech != "Animal" && tech != "Neolithic" && tech != "Medieval";
+    const DefId wheels = machines && unit() < rules.travelWheels ? defs_->idOf("Things", "Vehicle_Motorcycle") : DefId{};
+    const DefId horse = defs_->idOf("Things", "Horse");
+    const float midX = static_cast<float>(map_.width()) * 0.5f;
+    const float midY = static_cast<float>(map_.height()) * 0.5f;
+    std::string ignored;
+    for (const Entity e : people) {
+        const Position at = reg.get<Position>(e);
+        CellPos spot;
+        uint32_t made = 0;
+        if (wheels.valid() && roomForMachine(cellOf(at), spot)) {
+            const float x = static_cast<float>(spot.x) + 0.5f;
+            const float y = static_cast<float>(spot.y) + 0.5f;
+            if (aircraft_->spawn(wheels, x, y, std::atan2(midY - y, midX - x), static_cast<uint32_t>(fighters_->factionOf(e)), made, ignored)) {
+                if (riding_->mountCraft(e, made, 0, false, ignored)) {
+                    reg.emplace_or_replace<OwnRide>(e, OwnRide{kNoEntity, made});
+                    continue;
+                }
+                aircraft_->takeAway(made);
+            }
+        }
+        if (!horse.valid() || riding_->spec(horse) == nullptr) {
+            continue;
+        }
+        const Entity beast = things_->spawn(horse, cellOf(at));
+        if (beast == kNoEntity) {
+            continue;
+        }
+        if (riding_->mount(e, beast, false, ignored, true)) {
+            reg.emplace_or_replace<OwnRide>(e, OwnRide{beast, 0});
+        } else {
+            things_->destroy(beast);
         }
     }
 }

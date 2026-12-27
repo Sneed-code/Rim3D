@@ -667,6 +667,9 @@ Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::
         return kNoEntity;
     }
     const Entity pawn = visit.members.front();
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     return pawn;
 }
@@ -1139,6 +1142,9 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     std::sort(visit.members.begin(), visit.members.end());
     visit.started = static_cast<int>(visit.members.size());
     id = visit.id;
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     const Visit& added = state_.visits.back();
     emit(EventType::VisitArrived, added.id, added.trader, static_cast<float>(kind), added.faction);

@@ -422,6 +422,7 @@ TEST_CASE("riding: fighters on horses keep moving, shoot from the saddle and hit
         const Entity rider = rideTestPawn(*sim, 20, 50 + i * 6, "Gun_AssaultRifle");
         const Entity horse = rideTestAnimal(*sim, "Horse", 20, 50 + i * 6);
         CHECK_MESSAGE(sim->riding().mount(rider, horse, false, why), why);
+        sim->things().registry().get<Rider>(rider).stay = true;  // a mounted attack
         riders.push_back(rider);
         horses.push_back(horse);
         sim->submit(SetFactionCommand{rider, 2});
@@ -486,6 +487,9 @@ TEST_CASE("riding: fighters drive a motorcycle and a buggy, and a passenger shoo
     RIDE_REQUIRE(sim->riding().mountCraft(driver, buggy, 0, false, why));
     RIDE_REQUIRE(sim->riding().mountCraft(gunner, buggy, 255, false, why));
     CHECK(sim->riding().of(gunner)->seat == 1);
+    for (const Entity e : {biker, driver, gunner}) {
+        sim->things().registry().get<Rider>(e).stay = true;
+    }
     for (const Entity e : {biker, driver, gunner}) {
         sim->submit(SetFactionCommand{e, 2});
     }

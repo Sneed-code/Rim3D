@@ -3,16 +3,23 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Commands.h"
 #include "ColonySim/Events.h"
 
 #include "MountCallSubsystem.generated.h"
 
 class USimSubsystem;
 
+namespace colony
+{
+	struct CallView;
+}
+
 /**
- * Calling your own horse, utahraptor or motorcycle (docs/design/mount-calls.md). A tap of the key calls the last one, sends it away
- * when it stands beside you, or makes the one you sit on yours; held, a small list of the three comes up and steps through those you
- * have, and letting go calls the one lit up. The sim finds the way and says no in words (ScreenNotices). Console: Mounts.UI 0|1.
+ * Calling your own mounts (docs/design/mount-calls.md): any tame animal that can be ridden, any motorcycle of the colony's. A tap of
+ * the key calls the last one, sends it away when it stands beside you, or makes the one you sit on yours; held, a small list of your
+ * mounts comes up and steps through them, and letting go calls the one lit up. The Mounts tab (UColonyHudSubsystem::DrawMountsTab)
+ * gives its orders through here too. The sim finds the way and says no in words (ScreenNotices). Console: Mounts.UI 0|1.
  */
 UCLASS()
 class RIM3D_API UMountCallSubsystem : public UTickableWorldSubsystem
@@ -25,8 +32,11 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** Calls the player's mount of that kind (a colony::CallKind; -1: the last one), as the key does. */
-	void CallMount(int32 Kind);
+	/** One of the player's mounts (CallView::id; 0: what the key calls), or one that isn't theirs yet by its body. */
+	void OrderMount(colony::MountCallAction Action, uint32 Mount, int32 Tile = -1, colony::Entity Animal = colony::kNoEntity, uint32 Craft = 0);
+
+	/** In words: how it is with one of them. */
+	static FString StateText(const colony::CallView& View);
 
 	bool IsListUp() const { return bListUp; }
 
@@ -41,7 +51,7 @@ private:
 	bool bListUp = false;
 	float HeldFor = 0.0f;
 	float LitFor = 0.0f;
-	int32 Lit = -1;  // the kind lit up in the list
+	uint32 Lit = 0;  // the mount lit up in the list
 
 	FDelegateHandle EventHandle;
 	TWeakObjectPtr<USimSubsystem> EventSource;

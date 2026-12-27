@@ -101,7 +101,7 @@ namespace
 		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Character); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Colony, Character, Mounts); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -422,6 +422,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::Blueprint: return TEXT("Blueprint");
 		case EHudTab::Colony: return TEXT("Colony");
 		case EHudTab::Character: return TEXT("Character");
+		case EHudTab::Mounts: return TEXT("Mounts");
 		default: return TEXT("");
 	}
 }
@@ -948,6 +949,7 @@ void UColonyHudSubsystem::DrawHud(USimSubsystem& Bridge)
 		case EHudTab::Research: DrawResearchTab(Bridge, Scale); break;
 		case EHudTab::Inventory: DrawInventoryTab(Bridge, Scale); break;
 		case EHudTab::Colony: DrawColonyTab(Bridge, Scale); break;
+		case EHudTab::Mounts: DrawMountsTab(Bridge, Scale); break;
 		default: break;
 	}
 	DrawScreen(Bridge, Scale);
@@ -1086,8 +1088,9 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
 			}
-			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab.
-			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
+			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab;
+			// Mounts has none of its own yet.
+			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : Tab == EHudTab::Mounts ? FString(TEXT("tab_animals")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
 			const float TabWidth = TabIcon ? TabWidthFor(Label) : ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x + 2.0f * Style.FramePadding.x;
 			TabsWidth += TabWidth + Style.ItemSpacing.x;
 			if (TabIcon ? HudIcons::Button(TabIcon, Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight))
@@ -1123,6 +1126,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
 				case EHudTab::Colony: ColonyHud::Tip(TEXT("Feasts and holidays, what is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
 				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
+				case EHudTab::Mounts: ColonyHud::Tip(FString::Printf(TEXT("Your own mounts, and what else you could ride: call one, send it away, pick what the key calls (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CallMount))); break;
 				default: break;
 			}
 			ImGui::SameLine();

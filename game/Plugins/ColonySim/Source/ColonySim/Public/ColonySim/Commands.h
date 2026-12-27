@@ -1393,13 +1393,17 @@ struct RideCommand {
 };
 
 // The player's own mount (docs/design/mount-calls.md), sent to the colony's sim whichever map the player is on. Call: the one of
-// `kind` (a CallKind; -1 the last one) comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on
-// the map); with -1, one that stands right beside them is sent away instead, and one they sit on becomes theirs. Fails with the
-// reason in words when it can't come.
-enum class MountCallAction : uint8_t { Call, SendAway };
+// `mount` (CallView::id), or a body that isn't one of theirs yet (`animal` or `craft` on `tile`: it becomes one), or neither: the last
+// one. Call: it comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on the map); with neither, one
+// that stands right beside them is sent away instead, and one they sit on becomes theirs. Pick: the key calls that one from now on.
+// Forget: it is no longer one of theirs. Fails with the reason in words.
+enum class MountCallAction : uint8_t { Call, SendAway, Pick, Forget };
 struct MountCallCommand {
     MountCallAction action = MountCallAction::Call;
-    int kind = -1;
+    uint32_t mount = 0;
+    int tile = -1;              // of `animal` or `craft` (CallView::tile)
+    Entity animal = kNoEntity;
+    uint32_t craft = 0;
     float viewX = 0.0f;
     float viewY = 0.0f;
 };

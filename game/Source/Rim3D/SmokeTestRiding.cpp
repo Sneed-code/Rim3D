@@ -403,7 +403,6 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		{
 			State->CallFrom = State->CallNow;
 			colony::MountCallCommand Command;
-			Command.kind = static_cast<int>(colony::CallKind::Horse);
 			Bridge()->Submit(Command);
 		}
 		Aim(State->Horse, 9.0f);
@@ -521,6 +520,13 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		for (int32 I = 0; I < 8; ++I)
 		{
 			Fighter(112, 118 + I * 4, 3);
+		}
+		for (const colony::Entity Who : State->Riders)
+		{
+			if (colony::Rider* const Up = Sim->things().registry().try_get<colony::Rider>(Who))
+			{
+				Up->stay = true;  // a mounted attack: the others get off to fight
+			}
 		}
 		State->Lead = State->Riders[0];
 	};

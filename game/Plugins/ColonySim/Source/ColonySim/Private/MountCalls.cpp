@@ -14,6 +14,7 @@
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
@@ -32,6 +33,8 @@ namespace {
 constexpr float kCallStepsPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kCallPi = 3.14159265358979f;
 constexpr float kCallFar = std::numeric_limits<float>::max();
+constexpr int kCallMostLooked = 40000;  // cells, for a way to one place
+constexpr int kCallLookEvery = 6;        // steps, for others than the player
 constexpr float kCallNearCell = 4.0f;    // a mount stood in a tight spot starts from open ground this near
 constexpr float kCallPersonM = 1.1f;     // room beside its middle that somebody in the way takes up
 constexpr float kCallFlat = 0.7f;        // of what its wheels can climb, a machine's way stays under this share
@@ -40,6 +43,8 @@ constexpr int kCallStuckSteps = 45;
 constexpr int kCallBackSteps = 40;
 constexpr int kCallCrawlAfter = 90;      // steps behind somebody before it squeezes past
 constexpr int kCallMaxTries = 4;
+
+bool callSame(const CallRun& r, Entity animal, uint32_t craft) { return craft != 0 ? r.craft == craft : r.craft == 0 && r.animal == animal; }
 
 float callDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
 
@@ -141,9 +146,15 @@ MountCallSystem::MountCallSystem(Things& things, Map& map, HealthSystem& health,
       time_(time),
       rules_(MountCallRules::read(defs)) {}
 
-int MountCallSystem::kindOf(const Def& def) {
-    const std::string as = def.text("callAs");
-    return as == "horse" ? static_cast<int>(CallKind::Horse) : as == "raptor" ? static_cast<int>(CallKind::Raptor) : as == "motorcycle" ? static_cast<int>(CallKind::Motorcycle) : -1;
+bool MountCallSystem::callable(const Def& def) { return (def.has("riding") && def.has("race")) || def.flag("callable"); }
+
+CallRecord* MountCallState::find(uint32_t id) {
+    for (CallRecord& r : records) {
+        if (r.id == id && id != 0) {
+            return &r;
+        }
+    }
+    return nullptr;
 }
 
 // ---- Ways --------------------------------------------------------------------------------------
@@ -187,7 +198,8 @@ std::vector<CellPos> MountCallSystem::besideCaller(Entity caller, float radius) 
     return spots;
 }
 
-void MountCallSystem::flood(const std::vector<CellPos>& from, float radius, float climb, bool inward, float far, Flood& out) const {
+void MountCallSystem::flood(const std::vector<CellPos>& from, float radius, float climb, bool inward, float far, Flood& out,
+                            const std::pair<float, float>* goal) const {
     if (from.empty()) {
         return;
     }
@@ -206,10 +218,15 @@ void MountCallSystem::flood(const std::vector<CellPos>& from, float radius, floa
     out.y0 = std::max(0, minY - reach);
     out.w = std::min(map_.width() - 1, maxX + reach) - out.x0 + 1;
     out.h = std::min(map_.height() - 1, maxY + reach) - out.y0 + 1;
+    const auto left = [&](int x, int y) {  // never more than what is really left
+        return goal != nullptr ? callDist(callMiddle(x), callMiddle(y), goal->first, goal->second) : 0.0f;
+    };
     const size_t cells = static_cast<size_t>(out.w) * static_cast<size_t>(out.h);
     out.far.assign(cells, kCallFar);
     out.back.assign(cells, -1);
     std::vector<int8_t> open(cells, -1);
+    std::vector<uint8_t> done(cells, 0);
+    int looked = 0;
     const auto isOpen = [&](int x, int y, int i) {
         int8_t& known = open[static_cast<size_t>(i)];
         if (known < 0) {
@@ -223,18 +240,23 @@ void MountCallSystem::flood(const std::vector<CellPos>& from, float radius, floa
         const int i = out.at(c.x, c.y);
         if (i >= 0 && isOpen(c.x, c.y, i)) {
             out.far[static_cast<size_t>(i)] = 0.0f;
-            queue.push({0.0f, i});
+            queue.push({left(c.x, c.y), i});
         }
     }
     static constexpr int kDx[8] = {1, 0, -1, 0, 1, -1, -1, 1};
     static constexpr int kDy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
     while (!queue.empty()) {
-        const auto [d, i] = queue.top();
+        const int i = queue.top().second;
         queue.pop();
-        if (d > out.far[static_cast<size_t>(i)] || d > far) {
+        const float d = out.far[static_cast<size_t>(i)];
+        if (done[static_cast<size_t>(i)] != 0 || d > far) {
             continue;
         }
+        done[static_cast<size_t>(i)] = 1;
         const CellPos c = out.cell(i);
+        if (goal != nullptr && (left(c.x, c.y) < 0.75f || ++looked > kCallMostLooked)) {
+            break;
+        }
         const float here = climb > 0.0f ? map_.heightAt(callMiddle(c.x), callMiddle(c.y)) : 0.0f;
         for (int k = 0; k < 8; ++k) {
             const int nx = c.x + kDx[k];
@@ -255,7 +277,7 @@ void MountCallSystem::flood(const std::vector<CellPos>& from, float radius, floa
             }
             out.far[static_cast<size_t>(n)] = d + step;
             out.back[static_cast<size_t>(n)] = i;
-            queue.push({d + step, n});
+            queue.push({d + step + left(nx, ny), n});
         }
     }
 }
@@ -377,11 +399,35 @@ bool MountCallSystem::wayIn(bool machine, DefId def, Entity caller, float viewX,
 }
 
 bool MountCallSystem::wayFrom(bool machine, DefId def, Entity caller, float x, float y, std::vector<std::pair<float, float>>& way) const {
-    const float climb = callClimb(aircraft_, machine, def);
     const float radius = machine ? riding_.rules().craftRadius : riding_.rules().bodyRadius;
     const Position at = things_.registry().get<Position>(caller);
+    return wayInto(machine, def, besideCaller(caller, radius), x, y, 40.0f + 1.6f * callDist(x, y, at.x, at.y), way);
+}
+
+bool MountCallSystem::wayTo(bool machine, DefId def, float x, float y, CellPos to, float near, std::vector<std::pair<float, float>>& way) const {
+    const float radius = machine ? riding_.rules().craftRadius : riding_.rules().bodyRadius;
+    const float tx = callMiddle(to.x);
+    const float ty = callMiddle(to.y);
+    std::vector<CellPos> spots;
+    const int reach = static_cast<int>(near) + 1;
+    for (int py = to.y - reach; py <= to.y + reach; ++py) {
+        for (int px = to.x - reach; px <= to.x + reach; ++px) {
+            const CellPos c{px, py, 0};
+            if (callDist(callMiddle(px), callMiddle(py), tx, ty) <= near && map_.inBounds(c) && fits(callMiddle(px), callMiddle(py), radius) &&
+                straightWalkIsClear(map_, tx, ty, callMiddle(px), callMiddle(py), 0.3f, 0)) {
+                spots.push_back(c);
+            }
+        }
+    }
+    return wayInto(machine, def, spots, x, y, 30.0f + 1.4f * callDist(x, y, tx, ty), way);
+}
+
+bool MountCallSystem::wayInto(bool machine, DefId def, const std::vector<CellPos>& spots, float x, float y, float far, std::vector<std::pair<float, float>>& way) const {
+    const float climb = callClimb(aircraft_, machine, def);
+    const float radius = machine ? riding_.rules().craftRadius : riding_.rules().bodyRadius;
+    const std::pair<float, float> goal{x, y};
     Flood f;
-    flood(besideCaller(caller, radius), radius, climb, true, 40.0f + 1.6f * callDist(x, y, at.x, at.y), f);
+    flood(spots, radius, climb, true, far, f, &goal);
     if (f.far.empty()) {
         return false;
     }
@@ -475,7 +521,12 @@ bool MountCallSystem::wayOut(bool machine, DefId def, Entity caller, float x, fl
 // ---- Coming and going --------------------------------------------------------------------------
 
 void MountCallSystem::start(CallRun run) {
-    stop(run.kind);
+    if (const auto old = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return callSame(r, run.animal, run.craft); });
+        old != state_.runs.end()) {
+        const CallRun was = std::move(*old);
+        state_.runs.erase(old);
+        letGo(was);
+    }
     entt::registry& reg = things_.registry();
     run.next = 1;
     run.since = time_.steps;
@@ -498,7 +549,7 @@ void MountCallSystem::start(CallRun run) {
         reg.emplace_or_replace<Called>(run.animal);
     }
     state_.runs.push_back(std::move(run));
-    std::sort(state_.runs.begin(), state_.runs.end(), [](const CallRun& a, const CallRun& b) { return a.kind < b.kind; });
+    std::sort(state_.runs.begin(), state_.runs.end(), [](const CallRun& a, const CallRun& b) { return a.craft != b.craft ? a.craft < b.craft : a.animal < b.animal; });
 }
 
 void MountCallSystem::letGo(const CallRun& run) {
@@ -520,7 +571,10 @@ void MountCallSystem::letGo(const CallRun& run) {
         a->mode = AnimalMode::Idle;
         a->until = time_.seconds;
         a->nextThink = time_.seconds;
-        animals_.hold(run.animal, time_.seconds + rules_.waitGameSeconds);
+        animals_.hold(run.animal, time_.seconds + (run.mount != 0 ? rules_.waitGameSeconds : riding_.rules().tripWaitSeconds));
+        if (run.mount == 0) {
+            return;
+        }
         if (AnimalCare* care = reg.try_get<AnimalCare>(run.animal)) {
             care->hasHome = true;  // and when it has waited long enough it grazes round here
             care->home = cellOf(reg.get<Position>(run.animal));
@@ -528,8 +582,8 @@ void MountCallSystem::letGo(const CallRun& run) {
     }
 }
 
-void MountCallSystem::stop(uint8_t kind) {
-    const auto it = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return r.kind == kind; });
+void MountCallSystem::stop(uint32_t mount) {
+    const auto it = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return r.mount == mount && mount != 0; });
     if (it != state_.runs.end()) {
         const CallRun run = std::move(*it);
         state_.runs.erase(it);
@@ -537,20 +591,75 @@ void MountCallSystem::stop(uint8_t kind) {
     }
 }
 
-const CallRun* MountCallSystem::run(uint8_t kind) const {
-    const auto it = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return r.kind == kind; });
+const CallRun* MountCallSystem::run(uint32_t mount) const {
+    const auto it = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return r.mount == mount && mount != 0; });
     return it != state_.runs.end() ? &*it : nullptr;
 }
 
+const CallRun* MountCallSystem::runOf(Entity animal, uint32_t craft) const {
+    const auto it = std::find_if(state_.runs.begin(), state_.runs.end(), [&](const CallRun& r) { return callSame(r, animal, craft); });
+    return it != state_.runs.end() ? &*it : nullptr;
+}
+
+// ---- Meeting somebody on their way ---------------------------------------------------------------
+
+bool MountCallSystem::mayLook() {
+    if (time_.steps < state_.askAt) {
+        return false;
+    }
+    state_.askAt = time_.steps + kCallLookEvery;
+    return true;
+}
+
+bool MountCallSystem::ask(Entity pawn, Entity animal, uint32_t craft, CellPos meet) {
+    const entt::registry& reg = things_.registry();
+    const Aircraft* const a = craft != 0 ? aircraft_.find(craft) : nullptr;
+    const bool free = craft != 0 ? a != nullptr && a->rider == kNoEntity && a->phase == AircraftPhase::Parked
+                                 : things_.spawned(animal) && reg.all_of<Animal, Mover, Posture, Health, Position, Thing>(animal) &&
+                                       !reg.any_of<Mount, KnockedDown, Stunned>(animal) && !health_.incapacitated(animal);
+    if (!free) {
+        return false;
+    }
+    const float x = a != nullptr ? a->x : reg.get<Position>(animal).x;
+    const float y = a != nullptr ? a->y : reg.get<Position>(animal).y;
+    CallRun run;
+    run.animal = craft != 0 ? kNoEntity : animal;
+    run.craft = craft;
+    run.caller = pawn;
+    if (!map_.regions().canReach(meet, CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}) ||
+        !wayTo(craft != 0, a != nullptr ? a->def : reg.get<Thing>(animal).def, x, y, meet, 3.5f, run.way)) {
+        return false;
+    }
+    start(std::move(run));
+    return true;
+}
+
+bool MountCallSystem::asked(Entity pawn, Entity animal, uint32_t craft) const {
+    for (const CallRun& r : state_.runs) {
+        if (r.caller == pawn || callSame(r, animal, craft)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+size_t MountCallSystem::meeting() const {
+    size_t n = 0;
+    for (const CallRun& r : state_.runs) {
+        n += r.mount == 0 ? 1 : 0;
+    }
+    return n;
+}
+
 void MountCallSystem::arrived(const CallRun& run, std::vector<Event>& events, bool gaveUp) {
-    if (run.leaving) {
+    if (run.leaving || run.mount == 0) {
         return;
     }
     Event e;
     e.type = EventType::MountCall;
     e.thing = run.caller;
     e.target = run.animal;
-    e.count = static_cast<int>(run.kind);
+    e.count = static_cast<int>(run.mount);
     e.part = gaveUp ? 2 : 1;
     if (gaveUp) {
         e.message = run.craft != 0 ? "your motorcycle can't get any nearer" : "your mount can't get any nearer";
@@ -594,6 +703,10 @@ bool MountCallSystem::replan(CallRun& run) {
     }
     std::vector<std::pair<float, float>> way;
     run.planAt = time_.steps + static_cast<int64_t>(kCallStepsPerSecond);
+    if (run.mount == 0) {
+        ++run.tries;  // whoever it was to meet walks on
+        return false;
+    }
     const Position& at = reg.get<Position>(run.caller);
     if (at.level != 0 || !(run.leaving ? wayOut(run.craft != 0, def, run.caller, x, y, way) : wayFrom(run.craft != 0, def, run.caller, x, y, way))) {
         ++run.tries;
@@ -795,7 +908,7 @@ bool MountCallSystem::stepCraft(CallRun& run, std::vector<Event>& events) {
     return true;
 }
 
-void MountCallSystem::step(std::vector<Event>& events, std::vector<uint8_t>& gone) {
+void MountCallSystem::step(std::vector<Event>& events, std::vector<uint32_t>& gone) {
     if (state_.runs.empty()) {
         return;
     }
@@ -809,7 +922,7 @@ void MountCallSystem::step(std::vector<Event>& events, std::vector<uint8_t>& gon
         if (!ours || !things_.spawned(run.caller)) {
             letGo(run);  // somebody got on, it is gone, or whoever called is
             if (run.leaving && ours) {
-                gone.push_back(run.kind);
+                gone.push_back(run.mount);
             }
             continue;
         }
@@ -822,11 +935,11 @@ void MountCallSystem::step(std::vector<Event>& events, std::vector<uint8_t>& gon
             const bool look = time_.steps % 5 == 0 && (away > rules_.goneM || seconds > rules_.goneSeconds);
             if ((look && !sees(run.caller, x, y)) || seconds > 3.0f * rules_.goneSeconds) {
                 letGo(run);
-                gone.push_back(run.kind);
+                gone.push_back(run.mount);
                 continue;
             }
         } else {
-            if (time_.steps >= run.planAt && callDist(caller.x, caller.y, run.aimedX, run.aimedY) > rules_.again) {
+            if (run.mount != 0 && time_.steps >= run.planAt && callDist(caller.x, caller.y, run.aimedX, run.aimedY) > rules_.again) {
                 replan(run);
             }
             if (seconds > rules_.giveUpSeconds || run.tries > kCallMaxTries) {
@@ -863,21 +976,25 @@ bool MountCallSystem::restore(MountCallState state, std::string& error) {
 }
 
 void MountCallSystem::hashState(StateHasher& h) const {
-    for (const CallRecord& r : state_.records) {
-        if (r.owned) {  // nothing while the player has none, so older hashes stay
-            h.add(r.serial);
-            h.add(r.out);
-            h.add(r.lost);
-            h.add(r.tile);
-            h.add(r.hp);
-            h.add(r.readyAt);
-        }
+    for (const CallRecord& r : state_.records) {  // nothing while the player has none, so older hashes stay
+        h.add(r.id);
+        h.add(r.serial);
+        h.add(r.out);
+        h.add(r.lost);
+        h.add(r.tile);
+        h.add(r.hp);
+        h.add(r.readyAt);
     }
-    if (state_.last >= 0) {
-        h.add(static_cast<int>(state_.last));
+    if (state_.nextId > 1) {
+        h.add(state_.nextId);
+        h.add(state_.last);
+        h.add(state_.readyAt);
+    }
+    if (state_.askAt != 0) {
+        h.add(state_.askAt);
     }
     for (const CallRun& r : state_.runs) {
-        h.add(static_cast<int>(r.kind));
+        h.add(r.mount);
         h.add(static_cast<uint64_t>(entt::to_integral(r.animal)));
         h.add(r.craft);
         h.add(r.leaving);

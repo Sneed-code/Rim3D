@@ -76,7 +76,7 @@ Fifteen slots, each with a key of its own. **Settings > Controls**, "Action bar"
 - Code: `ColonySim/ActionBar.h` (who sits where), `Rim3DBar` in `ActionBar.h` (keys, saving, the page). To read a thing's key:
   `Rim3DBar::ActionOf(TEXT("ability:Fireball"))`. The places are saved with the keys, not with a game.
 
-**Period** calls your own horse, raptor or motorcycle, or sends it away; held, it lets you choose ([mount-calls.md](mount-calls.md)).
+**Period** calls your own mount, or sends it away; held, it lets you choose; the Mounts tab has them all ([mount-calls.md](mount-calls.md)).
 Paused, it steps the game as before.
 
 ## AI pawns and sprinting

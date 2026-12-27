@@ -42,8 +42,9 @@ using namespace colony;
 
 namespace {
 
-constexpr int kHorse = static_cast<int>(CallKind::Horse);
-constexpr int kBike = static_cast<int>(CallKind::Motorcycle);
+// The first mount of a game, whichever it is.
+constexpr uint32_t kHorse = 1;
+constexpr uint32_t kBike = 1;
 constexpr int kTenMinutes = 600 * 30;
 
 std::shared_ptr<const DefDatabase> callTestDefs() {
@@ -70,7 +71,10 @@ struct CallScene {
 
     entt::registry& reg() { return sim->things().registry(); }
     Position at() { return reg().get<Position>(pawn); }
-    const CallRecord& record(int kind) const { return sim->mountCallSystem().state().records[static_cast<size_t>(kind)]; }
+    CallRecord record(uint32_t id) const {
+        const CallRecord* r = sim->mountCallSystem().state().find(id);
+        return r != nullptr ? *r : CallRecord{};
+    }
 
     Entity horse(int dx = 1, const char* def = "Horse") {
         const CellPos c = cellOf(at());
@@ -112,10 +116,12 @@ struct CallScene {
     }
 
     // Calls and takes one step; why not, or empty.
-    std::string call(int kind = -1, MountCallAction action = MountCallAction::Call) {
+    std::string call(uint32_t mount = 0, MountCallAction action = MountCallAction::Call, Entity animal = kNoEntity, uint32_t craft = 0) {
         MountCallCommand c;
         c.action = action;
-        c.kind = kind;
+        c.mount = mount;
+        c.animal = animal;
+        c.craft = craft;
         c.viewX = 1.0f;
         sim->submit(c);
         sim->step();
@@ -127,9 +133,9 @@ struct CallScene {
         return std::string();
     }
 
-    Entity body(int kind) {
+    Entity body(uint32_t mount) {
         for (const auto [e, own] : reg().view<const OwnMount>().each()) {
-            if (own.kind == kind && !own.former) {
+            if (own.mount == mount && !own.former) {
                 return e;
             }
         }
@@ -138,7 +144,7 @@ struct CallScene {
 
     const Aircraft* machine() const {
         for (const Aircraft& a : sim->aircraft().all()) {
-            if (a.own.kind == kBike && !a.own.former) {
+            if (a.own.mount != 0 && !a.own.former) {
                 return &a;
             }
         }
@@ -151,10 +157,10 @@ struct CallScene {
     }
 
     // Steps until nothing is on its way, `most` at most; the longest single move of the called animal.
-    float settle(int kind, int most, int& steps) {
+    float settle(uint32_t kind, int most, int& steps) {
         float jump = 0.0f;
         steps = 0;
-        while (steps < most && sim->mountCallSystem().run(static_cast<uint8_t>(kind)) != nullptr) {
+        while (steps < most && sim->mountCallSystem().run(kind) != nullptr) {
             const Entity e = body(kind);
             const Position was = e != kNoEntity ? reg().get<Position>(e) : Position{};
             sim->step();
@@ -176,34 +182,44 @@ struct CallScene {
     }
 };
 
+CallView viewOf(const Sim& sim, uint32_t id) {
+    for (const CallView& v : sim.mountCalls()) {
+        if (v.id == id) {
+            return v;
+        }
+    }
+    CHECK(false);
+    return CallView{};
+}
+
 }  // namespace
 
 TEST_CASE("mount calls: the data says what can be called") {
-    CHECK(MountCallSystem::kindOf(*callTestDefs()->find("Things", "Horse")) == kHorse);
-    CHECK(MountCallSystem::kindOf(*callTestDefs()->find("Things", "Utahraptor")) == static_cast<int>(CallKind::Raptor));
-    CHECK(MountCallSystem::kindOf(*callTestDefs()->find("Things", "Vehicle_Motorcycle")) == kBike);
-    CHECK(MountCallSystem::kindOf(*callTestDefs()->find("Things", "TRex")) == -1);
-    CHECK(MountCallSystem::kindOf(*callTestDefs()->find("Things", "Vehicle_Buggy")) == -1);
+    const auto callable = [](const char* name) { return MountCallSystem::callable(*callTestDefs()->find("Things", name)); };
+    CHECK(callable("Horse"));
+    CHECK(callable("Utahraptor"));
+    CHECK(callable("Vehicle_Motorcycle"));
+    CHECK_FALSE(callable("Vehicle_Buggy"));
+    CHECK_FALSE(callable("Chicken"));
     CHECK(MountCallRules::read(*callTestDefs()).respawnSeconds == 600.0f);
 }
 
 TEST_CASE("mount calls: the first horse the player rides is theirs, and it comes when called") {
     CallScene s;
     CHECK(s.call().find("no mount to call yet") != std::string::npos);
-    CHECK(s.call(kBike).find("no motorcycle yet") != std::string::npos);
     const Entity horse = s.horse();
     CHECK_FALSE(s.reg().all_of<OwnMount>(horse));
     s.rideOnce(horse);
-    CHECK(s.record(kHorse).owned);
+    CHECK(s.record(kHorse).id == kHorse);
     CHECK(s.body(kHorse) == horse);
-    CHECK(s.sim->mountCalls()[kHorse].state == CallState::Here);
+    CHECK(viewOf(*s.sim, kHorse).state == CallState::Here);
 
     // 40 m off: it comes on its own feet.
     Position& pos = s.reg().get<Position>(horse);
     pos.x = s.at().x + 40.0f;
     pos.y = s.at().y;
     CHECK(s.call() == "");
-    CHECK(s.sim->mountCalls()[kHorse].state == CallState::Coming);
+    CHECK(viewOf(*s.sim, kHorse).state == CallState::Coming);
     CHECK(s.call(kHorse).find("on its way") != std::string::npos);
     int steps = 0;
     const float jump = s.settle(kHorse, 1200, steps);
@@ -251,15 +267,15 @@ TEST_CASE("mount calls: sent away it goes out of sight and is kept; called, the 
     const uint8_t coat = static_cast<uint8_t>(s.sim->animals().look(horse, mare).coat);
     // Beside the player one tap sends it away.
     CHECK(s.call() == "");
-    CHECK(s.sim->mountCalls()[kHorse].state == CallState::Leaving);
+    CHECK(viewOf(*s.sim, kHorse).state == CallState::Leaving);
     int steps = 0;
     s.settle(kHorse, 2400, steps);
     s.sim->stepMany(2);
     MESSAGE("gone after " << steps / 30.0f << " s");
     CHECK_FALSE(s.sim->things().spawned(horse));
     CHECK(s.body(kHorse) == kNoEntity);
-    CHECK(s.sim->mountCalls()[kHorse].state == CallState::Away);
-    CHECK(s.sim->mountCalls()[kHorse].label == "Roach");
+    CHECK(viewOf(*s.sim, kHorse).state == CallState::Away);
+    CHECK(viewOf(*s.sim, kHorse).label == "Roach");
     CHECK(s.record(kHorse).readyAt == 0);
 
     CHECK(s.call() == "");
@@ -308,12 +324,12 @@ TEST_CASE("mount calls: dead, it can't be butchered and another comes only after
     s.sim->stepMany(12);
     CHECK_FALSE(s.sim->husbandry().isCorpse(horse));
     CHECK(s.reg().get<OwnMount>(horse).former);
-    CHECK(s.sim->mountCalls()[kHorse].state == CallState::Dead);
-    CHECK(s.sim->mountCalls()[kHorse].waitSeconds > 595);
-    CHECK(s.sim->mountCalls()[kHorse].waitSeconds <= 600);
-    CHECK(s.call().find("another comes in 10 minutes") != std::string::npos);
+    CHECK(viewOf(*s.sim, kHorse).state == CallState::Dead);
+    CHECK(viewOf(*s.sim, kHorse).waitSeconds > 595);
+    CHECK(viewOf(*s.sim, kHorse).waitSeconds <= 600);
+    CHECK(s.call().find("10 minutes") != std::string::npos);
     s.sim->stepMany(kTenMinutes - 60);
-    CHECK(s.call().find("died") != std::string::npos);
+    CHECK(s.call().find("is gone") != std::string::npos);
     s.sim->stepMany(80);
     const std::string why = s.call();
     CHECK_MESSAGE(why == "", why);
@@ -338,21 +354,67 @@ TEST_CASE("mount calls: an ordinary horse can still be butchered") {
     CHECK(s.sim->husbandry().isCorpse(other));
 }
 
-TEST_CASE("mount calls: the key on another horse makes that one the player's") {
+TEST_CASE("mount calls: any tame mount or motorcycle can be picked, and all of them stay the player's") {
+    CallScene s;
+    const Entity first = s.horse(1);
+    const Entity second = s.horse(3);
+    const Entity hen = s.horse(5, "Chicken");
+    s.rideOnce(first);
+    const uint32_t bike = s.bike(-4.0f);
+    const std::vector<CallView> all = s.sim->mountCalls();
+    CHECK(all.size() == 3);
+    CHECK(all.front().id == 1);
+    CHECK(all.front().last);
+    CHECK(std::none_of(all.begin(), all.end(), [&](const CallView& v) { return v.animal == hen; }));
+    // Picked in the tab: it is theirs, and what the key calls.
+    CHECK(s.call(0, MountCallAction::Pick, second) == "");
+    CHECK(s.body(1) == first);
+    CHECK(s.body(2) == second);
+    CHECK(viewOf(*s.sim, 2).last);
+    CHECK_FALSE(viewOf(*s.sim, 1).last);
+    // Called from the tab without a pick first.
+    s.sim->aircraft().place(bike, s.at().x + 40.0f, s.at().y, 0.0f);
+    CHECK(s.call(0, MountCallAction::Call, kNoEntity, bike) == "");
+    CHECK(viewOf(*s.sim, 3).state == CallState::Coming);
+    CHECK(viewOf(*s.sim, 3).craft == bike);
+    int steps = 0;
+    s.settle(3, 1800, steps);
+    // The key on another horse makes it the player's too.
+    const Entity third = s.horse(2);
+    std::string error;
+    CHECK_MESSAGE(s.sim->riding().mount(s.pawn, third, false, error), error);
+    s.sim->step();
+    CHECK(s.call() == "");
+    CHECK(s.body(4) == third);
+    CHECK(s.body(1) == first);
+    CHECK(s.call(4).find("riding") != std::string::npos);
+    // Given up it is an ordinary horse again, but nothing is ever got out of it.
+    CHECK(s.call(2, MountCallAction::Forget) == "");
+    CHECK(s.body(2) == kNoEntity);
+    CHECK(s.record(2).id == 0);
+    s.sim->health().kill(second, DeathCause::BloodLoss);
+    CHECK_FALSE(s.sim->husbandry().isCorpse(second));
+    CHECK(s.sim->mountCallSystem().state().readyAt == 0);
+}
+
+TEST_CASE("mount calls: one dead, no other can be called for ten minutes, and nothing comes by itself") {
     CallScene s;
     const Entity first = s.horse(1);
     const Entity second = s.horse(3);
     s.rideOnce(first);
-    s.reg().get<Position>(second) = s.at();  // it may have wandered off meanwhile
-    s.rideOnce(second);
-    CHECK(s.body(kHorse) == first);  // riding it alone doesn't
+    CHECK(s.call(0, MountCallAction::Pick, second) == "");
+    s.sim->health().kill(first, DeathCause::BloodLoss);
+    s.sim->stepMany(12);
+    CHECK(s.call(2).find("minutes") != std::string::npos);
     std::string error;
-    CHECK(s.sim->riding().mount(s.pawn, second, false, error));
-    s.sim->step();
-    CHECK(s.call() == "");
-    CHECK(s.body(kHorse) == second);
-    CHECK(s.reg().get<OwnMount>(first).former);
-    CHECK(s.call().find("riding already") != std::string::npos);
+    s.reg().get<Position>(second) = s.at();
+    CHECK_MESSAGE(s.sim->riding().canRide(s.pawn, second, false, error), error);  // walked to, it can be ridden all the same
+    s.sim->stepMany(kTenMinutes + 60);
+    CHECK(s.body(1) == kNoEntity);
+    CHECK(s.sim->mountCallSystem().state().runs.empty());
+    CHECK(viewOf(*s.sim, 1).state == CallState::Away);
+    s.reg().get<Position>(second).x = s.at().x + 30.0f;
+    CHECK(s.call(2) == "");
 }
 
 TEST_CASE("mount calls: not where it makes no sense") {
@@ -387,7 +449,7 @@ TEST_CASE("mount calls: the motorcycle drives up by itself, and wrecked it is te
     CallScene s;
     const uint32_t bike = s.bike();
     s.rideOnce(kNoEntity, bike);
-    CHECK(s.record(kBike).owned);
+    CHECK(s.record(kBike).id == kBike);
     CALL_REQUIRE(s.machine() != nullptr);
     // Sent away.
     CHECK(s.call(kBike, MountCallAction::SendAway) == "");
@@ -414,8 +476,8 @@ TEST_CASE("mount calls: the motorcycle drives up by itself, and wrecked it is te
 
     s.sim->aircraft().damage(s.machine()->id, 1000.0f, kNoEntity);
     s.sim->stepMany(20);
-    CHECK(s.sim->mountCalls()[kBike].state == CallState::Dead);
-    CHECK(s.call(kBike).find("wrecked") != std::string::npos);
+    CHECK(viewOf(*s.sim, kBike).state == CallState::Dead);
+    CHECK(s.call(kBike).find("is gone") != std::string::npos);
     CHECK(s.sim->things().itemsAt(cellOf(s.at())).empty());
 }
 
@@ -428,7 +490,7 @@ TEST_CASE("mount calls: sent away hurt, it rests first") {
     int steps = 0;
     s.settle(kBike, 2400, steps);
     s.sim->stepMany(2);
-    const CallView view = s.sim->mountCalls()[kBike];
+    const CallView view = viewOf(*s.sim, kBike);
     CHECK(view.state == CallState::Resting);
     CHECK(view.waitSeconds > 250);
     CHECK(view.waitSeconds < 350);
@@ -446,7 +508,7 @@ TEST_CASE("mount calls: a horse on its way survives a save, and the whole of it 
     SaveLoadResult loaded = loadSim(saveSim(*s.sim), callTestDefs());
     CALL_REQUIRE(loaded.sim != nullptr);
     CHECK(loaded.sim->stateHash() == s.sim->stateHash());
-    CHECK(loaded.sim->mountCalls()[kHorse].state == CallState::Coming);
+    CHECK(viewOf(*loaded.sim, kHorse).state == CallState::Coming);
     bool same = true;
     for (int i = 0; i < 400 && same; ++i) {
         s.sim->step();
@@ -455,7 +517,7 @@ TEST_CASE("mount calls: a horse on its way survives a save, and the whole of it 
     }
     CHECK(same);
     CHECK(loaded.sim->mountCallSystem().run(kHorse) == nullptr);
-    CHECK(loaded.sim->mountCalls()[kHorse].state == CallState::Here);
+    CHECK(viewOf(*loaded.sim, kHorse).state == CallState::Here);
 
     const std::string text = writeReplay(recordReplay(*s.sim));
     CHECK(text.find("\"MountCall\"") != std::string::npos);
@@ -512,7 +574,7 @@ TEST_CASE("mount calls: it comes to another map, the same body, and home again")
     std::string error;
     CHECK_MESSAGE(sim.riding().mount(me, horse, false, error), error);
     sim.stepMany(30);
-    CHECK(sim.mountCalls()[kHorse].state == CallState::Here);
+    CHECK(viewOf(sim, kHorse).state == CallState::Ridden);
 
     const World& w = *sim.world();
     int wild = -1;
@@ -532,7 +594,7 @@ TEST_CASE("mount calls: it comes to another map, the same body, and home again")
     CALL_REQUIRE(there != nullptr);
     const Entity away = hero(*there);
     CALL_REQUIRE(away != kNoEntity);
-    CHECK(sim.mountCalls()[kHorse].state == CallState::Away);
+    CHECK(viewOf(sim, kHorse).state == CallState::Away);
 
     MountCallCommand call;
     sim.submit(call);
@@ -550,11 +612,11 @@ TEST_CASE("mount calls: it comes to another map, the same body, and home again")
     const Position a = there->things().registry().get<Position>(came);
     const Position b = there->things().registry().get<Position>(away);
     CHECK(std::hypot(a.x - b.x, a.y - b.y) < 6.0f);
-    CHECK(sim.mountCalls()[kHorse].state == CallState::Here);
+    CHECK(viewOf(sim, kHorse).state == CallState::Here);
 
     // Saved over there, with the horse out.
     SaveLoadResult loaded = loadSim(saveSim(sim), callTestDefs());
     CALL_REQUIRE(loaded.sim != nullptr);
-    CHECK(loaded.sim->mountCalls()[kHorse].state == CallState::Here);
+    CHECK(viewOf(*loaded.sim, kHorse).state == CallState::Here);
     CHECK(loaded.sim->stateHash() == sim.stateHash());
 }

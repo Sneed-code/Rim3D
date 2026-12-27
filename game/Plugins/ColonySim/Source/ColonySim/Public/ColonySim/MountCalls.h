@@ -5,7 +5,6 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -23,22 +22,23 @@ class Things;
 struct Event;
 struct GameTime;
 
-// Calling your own mount (sneed 2026-12-27, docs/design/mount-calls.md): the player's own horse, utahraptor and motorcycle, one
-// of each. The first of a kind the player rides is theirs. Called, it comes from where it is, or from out of sight nearby when
-// it is far away, on a way it can really take; sent away, it goes off out of sight and is kept there. Dead or wrecked, another
-// comes after `respawnSeconds`. Nothing is ever got out of one: no butchering, dead or alive.
+// Calling your own mounts (sneed 2026-12-27, docs/design/mount-calls.md): any of the colony's tame animals that can be ridden and any
+// of its motorcycles, picked in the Mounts tab, by calling it, or by riding the first of its kind. Called, it comes from where it is,
+// or from out of sight nearby when it is far away, on a way it can really take; sent away, it goes off out of sight and is kept
+// there. When one dies or is wrecked no other can be called for `respawnSeconds`; nothing comes by itself after that, and the lost
+// one can be called again like the rest. Nothing is ever got out of one: no butchering, dead or alive.
 //
-// Unreal sends MountCallCommand to the colony's sim, whichever map the player is on, and reads Sim::mountCalls() for its menu.
-
-enum class CallKind : uint8_t { Horse, Raptor, Motorcycle };
-inline constexpr int kCallKinds = 3;
+// Unreal sends MountCallCommand to the colony's sim, whichever map the player is on, and reads Sim::mountCalls() for its tab.
+//
+// The same system brings other people their mounts (`Sim::setUpRiding`, riding.md "Long ways"): one of the colony's comes to meet a
+// colonist with a long way to go, and those who came to the map on something have it come to them when they go far again.
 
 // On an animal that is coming or going by itself: the call moves it (with a Mount, so nothing else does).
 struct Called {};
 
 // One of the player's mounts, kept by the colony's sim.
 struct CallRecord {
-    bool owned = false;
+    uint32_t id = 0;        // from 1; never used again
     std::string def;
     std::string name;       // the player's name for an animal
     uint32_t serial = 0;
@@ -46,16 +46,16 @@ struct CallRecord {
     bool female = false;
     int64_t bornAt = 0;
     bool out = false;       // its body is on a map; else it is away, or dead until readyAt
-    bool lost = false;      // it died: what comes next is another
+    bool lost = false;      // it died: what comes when it is called again is another
     int tile = -1;          // the world tile of that map, -1 without a world
     float hp = 1.0f;        // the share it had when it was last seen
     float fuel = -1.0f;     // a machine's tank (Aircraft::fuel)
-    int64_t readyAt = 0;    // the step it can come from
+    int64_t readyAt = 0;    // hurt when it was sent away: the step it is well again
 };
 
 // One on its way, kept by the sim of the map it is on.
 struct CallRun {
-    uint8_t kind = 0;
+    uint32_t mount = 0;         // CallRecord::id; 0: not the player's, it goes to meet somebody and waits there
     Entity animal = kNoEntity;  // the one or
     uint32_t craft = 0;         // the other
     Entity caller = kNoEntity;
@@ -74,18 +74,36 @@ struct CallRun {
 };
 
 struct MountCallState {
-    std::array<CallRecord, kCallKinds> records;  // the colony's sim only
-    int8_t last = -1;                            // the kind called, or ridden, last
-    std::vector<CallRun> runs;                   // this map
+    // The colony's sim only.
+    std::vector<CallRecord> records;  // by id
+    uint32_t nextId = 1;
+    uint32_t last = 0;                // called, ridden or picked last: what the key calls
+    int64_t readyAt = 0;              // one died: none comes before this step
+    std::string lostName;             // which
+    // This map.
+    std::vector<CallRun> runs;        // by body: animals first, then machines
+    int64_t askAt = 0;                // no way is looked for to bring somebody a mount before this step
+
+    CallRecord* find(uint32_t id);
+    const CallRecord* find(uint32_t id) const { return const_cast<MountCallState*>(this)->find(id); }
 };
 
-// For the player's menu.
-enum class CallState : uint8_t { None, Away, Here, Coming, Leaving, Hurt, Resting, Dead };
+// For the player's tab: their mounts by id, then what else of the colony's they could take (`id` 0).
+enum class CallState : uint8_t { Away, Here, Coming, Leaving, Ridden, Hurt, Resting, Dead };
 struct CallView {
-    CallState state = CallState::None;  // None: the player hasn't one of that kind
-    std::string label;                  // its name, or what it is
-    int waitSeconds = 0;                // real seconds at 1x until it can be called (Resting, Dead)
-    bool last = false;
+    uint32_t id = 0;
+    int tile = -1;              // with `animal` or `craft`: on which map, -1 without a world or away
+    Entity animal = kNoEntity;  // its body, when it is out
+    uint32_t craft = 0;
+    DefId def;
+    CallState state = CallState::Away;
+    std::string label;    // its name, or what it is
+    std::string kind;     // what it is
+    bool female = false;  // an animal
+    float hp = 1.0f;
+    float metres = -1.0f;  // from the caller, on their map
+    int waitSeconds = 0;   // real seconds at 1x until it can be called
+    bool last = false;     // what the key calls
 };
 
 // The numbers (MountCallRules in data/defs/Rules). All ours.
@@ -116,7 +134,7 @@ public:
                     const DefDatabase& defs, const GameTime& time);
 
     const MountCallRules& rules() const { return rules_; }
-    static int kindOf(const Def& def);  // a CallKind, or -1
+    static bool callable(const Def& def);  // an animal somebody can ride, or a machine whose def says `callable`
 
     // Where one could come to (x, y) from, out of sight, with its way there. False: from nowhere.
     bool wayIn(bool machine, DefId def, Entity caller, float viewX, float viewY, std::vector<std::pair<float, float>>& way) const;
@@ -126,12 +144,23 @@ public:
     bool wayOut(bool machine, DefId def, Entity caller, float x, float y, std::vector<std::pair<float, float>>& way) const;
 
     void start(CallRun run);
-    void stop(uint8_t kind);  // it stays where it is
-    const CallRun* run(uint8_t kind) const;
+    void stop(uint32_t mount);  // it stays where it is
+    const CallRun* run(uint32_t mount) const;
+    const CallRun* runOf(Entity animal, uint32_t craft) const;
     bool sees(Entity caller, float x, float y) const;
 
-    // Before the machines drive. `gone`: the kinds that are out of the caller's sight and to be put away now.
-    void step(std::vector<Event>& events, std::vector<uint8_t>& gone);
+    // From (x, y) to within `near` metres of a cell, with room for that body all the way. False: there is none.
+    bool wayTo(bool machine, DefId def, float x, float y, CellPos to, float near, std::vector<std::pair<float, float>>& way) const;
+
+    // Has a mount that is nobody's to call meet that pawn at a cell of its way. False: it can't get there.
+    bool ask(Entity pawn, Entity animal, uint32_t craft, CellPos meet);
+    bool asked(Entity pawn, Entity animal, uint32_t craft) const;  // one of them is part of a run already
+    size_t meeting() const;                                        // runs that aren't the player's
+    // Looking for a way costs a moment: one every few steps on a map. True: now, and the next one later.
+    bool mayLook();
+
+    // Before the machines drive. `gone`: the player's that are out of the caller's sight and to be put away now.
+    void step(std::vector<Event>& events, std::vector<uint32_t>& gone);
 
     MountCallState& state() { return state_; }
     const MountCallState& state() const { return state_; }
@@ -143,7 +172,9 @@ private:
     bool fits(float x, float y, float radius) const;
     // Every place within `far` metres of way from the starting cells. `climb` > 0: no step up steeper than that, going to the
     // starting cells (`inward`) or from them.
-    void flood(const std::vector<CellPos>& from, float radius, float climb, bool inward, float far, Flood& out) const;
+    // With a goal it looks that way first and stops there.
+    void flood(const std::vector<CellPos>& from, float radius, float climb, bool inward, float far, Flood& out, const std::pair<float, float>* goal = nullptr) const;
+    bool wayInto(bool machine, DefId def, const std::vector<CellPos>& spots, float x, float y, float far, std::vector<std::pair<float, float>>& way) const;
     std::vector<CellPos> besideCaller(Entity caller, float radius) const;
     bool backTo(const Flood& f, int cell, bool inward, bool machine, float climb, std::vector<std::pair<float, float>>& way) const;
     bool stepAnimal(CallRun& run, std::vector<Event>& events);
