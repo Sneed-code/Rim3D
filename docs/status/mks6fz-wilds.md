@@ -27,3 +27,6 @@ smokes `aircraft starport shuttle`). Belongs with 8xpyfd (hangar stands, roof pa
 **Added 12-27: 8xpyfd c74326fc7** (big hospital with a roof pad, aircraft hangar; 76 pieces and their pictures in assets/pc_files.txt, then codex-models, codex-art,
 solid-shapes; smokes `buildings workshop aircraft starport`) and **9g07u9 b809e329** (rock ceilings and floors in tunnels and old mines, the camera stays under them;
 needs cave-kit-models, cave-kit-art and cliff-scans-look from before; smoke `load`; `world` has tunnel phases but no recent pass).
+
+**Added 12-27: 47tlkc 8e50566f** (drow faces: head shapes, four faces per sex, pointed ears; sneed accepts them for now). Art steps again: creator-bodies, makehuman-bodies,
+race-parts, race-art, then the hair steps in their order; smoke `newgame`, look at the eye size.
