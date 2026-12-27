@@ -1,5 +1,6 @@
 #include "FireSubsystem.h"
 #include "FrameCost.h"
+#include "GreatTempleSubsystem.h"
 #include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
@@ -495,6 +496,20 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 			Emitter.Scale = Flame.Scale;
 			Emitter.SpreadCm = Flame.SpreadCm;
 			Emitter.bSmoke = Flame.bSmoke;
+			Out.Add(Emitter);
+		}
+	}
+	// The bronze bowls of the great temple near the camera (docs/design/great-temple.md).
+	if (const UGreatTempleSubsystem* Temple = GetWorld()->GetSubsystem<UGreatTempleSubsystem>())
+	{
+		for (const FTempleFlame& Flame : Temple->GetFlames())
+		{
+			FEmitter Emitter;
+			Emitter.Position = Flame.Position;
+			Emitter.Size = Flame.Size;
+			Emitter.Scale = 0.8f;
+			Emitter.SpreadCm = Flame.SpreadCm;
+			Emitter.bSmoke = false;  // a clean flame: seventy bowls would fill the hall with smoke
 			Out.Add(Emitter);
 		}
 	}

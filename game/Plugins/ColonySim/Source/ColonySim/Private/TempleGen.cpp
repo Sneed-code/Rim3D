@@ -594,10 +594,10 @@ void TempleDrawing::whiteRoom(TempleRoom& r) {
         }
     }
     piece("GT_WhiteRing", cx, cy, r.z, 0, "over");
-    lamp("white", cx, cy, r.z + 11.0, 2600.0, 26.0);
+    lamp("white", cx, cy, r.z + 11.0, 1100.0, 26.0);
     for (int k = 0; k < 6; ++k) {
         const double way = (30.0 + 60.0 * k) * kTemplePi / 180.0;
-        lamp("white", cx + 10.5 * std::cos(way), cy + 10.5 * std::sin(way), r.z + 4.2, 260.0, 9.0);
+        lamp("white", cx + 10.5 * std::cos(way), cy + 10.5 * std::sin(way), r.z + 4.2, 140.0, 9.0);
     }
 }
 

@@ -596,6 +596,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildStarshipPhases();
 	}
+	else if (TestName == TEXT("temple"))
+	{
+		BuildTemplePhases();
+	}
 	else if (TestName == TEXT("aboard"))
 	{
 		BuildAboardPhases();

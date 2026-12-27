@@ -41,7 +41,7 @@ def rect(x0, z0, x1, z1, r=.0, n=4):
 def wall_body(k, inner):
     x = W / 2
     k.grid([[(q, .03, z) for q in np.linspace(-x, x, 7)] for z in (0, .5)], "GT_White")
-    k.run([(.30, 0), (.22, .012), (.12, .05), (.05, .12), (.012, .22), (0, .34)], -x, x, "GT_White", 8, False)  # floor runs up into wall
+    k.run([(.30, 0), (.22, .012), (.12, .05), (.05, .12), (.012, .22), (0, .34)], -x, x, "GT_Graphite", 8, False)  # floor runs up into wall
     inner(k)
     k.run([(0, 4.10), (.01, 4.2), (.04, 4.32), (.10, 4.44), (.17, 4.52), (.24, 4.56), (.24, 4.60), (-.03, 4.60)], -x, x, "GT_White", 8, False)
     light(k, -x, x, 4.04, 4.12)
@@ -76,15 +76,15 @@ def rack():
     def inner(k):
         x = W / 2
         hole = order.niche_hole(1.5, .62, 3.0)
-        order.holed(k, -x, .34, x, 4.05, [(a, z) for a, z in hole], "GT_White")
+        order.holed(k, -x, .62, x, 4.05, [(a, z) for a, z in hole], "GT_White")
         for s in (-1, 1):
             k.grid([[(s * .75 * 0 + a, 0, z) for a in ((-x, -.75) if s < 0 else (.75, x))] for z in (.34, .62)], "GT_White")
         k.grid([[(a, 0, z) for a in (-.75, .75)] for z in (.34, .62)], "GT_White")
         order.sweep(k, hole, [(0, -.06), (.01, -.02), (.035, .01), (.07, .018), (.10, .012), (.12, 0)], "GT_White")
         r, h, z0 = .75, 3.0, .62
         a = np.linspace(math.pi, 0, 29)
-        k.grid([[(r * math.cos(t), r * math.sin(t), z) for t in a] for z in np.linspace(z0, z0 + h - r, 5)], "GT_White")
-        k.grid([[(r * math.cos(t) * math.cos(e), r * math.sin(t) * math.cos(e), z0 + h - r + r * math.sin(e)) for t in a] for e in np.linspace(0, math.pi / 2, 10)], "GT_White")
+        k.grid([[(r * math.cos(t), r * math.sin(t), z) for t in a] for z in np.linspace(z0, z0 + h - r, 5)], "GT_Graphite")
+        k.grid([[(r * math.cos(t) * math.cos(e), r * math.sin(t) * math.cos(e), z0 + h - r + r * math.sin(e)) for t in a] for e in np.linspace(0, math.pi / 2, 10)], "GT_Graphite")
         k.poly([(r * math.cos(t), r * math.sin(t), z0) for t in a], "GT_White", (0, 0, 1))
         for z in (1.15, 1.72, 2.29):  # soft bands of light round the hollow, and what held it
             k.grid([[((r - .004) * math.cos(t), (r - .004) * math.sin(t), q) for t in a] for q in (z, z + .035)], "GT_WhiteGlow")
@@ -145,7 +145,7 @@ def floor():
     rings = [2.9, 4.3, 6.2, 8.4, 10.8, R + .02]
     k.grid([[(r * math.sin(a), r * math.cos(a), -.012) for a in np.linspace(-h, h, 5)] for r in (.0001, 2.6, 6, R + .8)], "GT_WhiteGlow", flip=True)
 
-    def plate(r0, r1, a0, a1, up=0.0):
+    def plate(r0, r1, a0, a1, up=0.0, slot="GT_White"):
         s = k.shift()
         c = .5 * (r0 + r1)
         e, g = .012, .003
@@ -153,14 +153,14 @@ def floor():
         for (x0, zz0), (x1, zz1) in (((g, -.015), (g + .003, -.004)), ((g + .003, -.004), (g + e, 0))):
             o = A(r1 - x0, x0) + A(r0 + x0, x0)[::-1]
             i = A(r1 - x1, x1) + A(r0 + x1, x1)[::-1]
-            k.grid([[(*p, up + zz0) for p in o], [(*p, up + zz1) for p in i]], "GT_White", close_u=True, flip=True, shift=s)
+            k.grid([[(*p, up + zz0) for p in o], [(*p, up + zz1) for p in i]], slot, close_u=True, flip=True, shift=s)
         x = g + e
-        k.poly([(*p, up) for p in A(r1 - x, x) + A(r0 + x, x)[::-1]], "GT_White", (0, 0, 1), s)
+        k.poly([(*p, up) for p in A(r1 - x, x) + A(r0 + x, x)[::-1]], slot, (0, 0, 1), s)
     plate(.05, rings[0], -h, h)
     for n, (r0, r1) in enumerate(zip(rings, rings[1:])):
         m = 1 if n < 1 else 2
         for i in range(m):
-            plate(r0, r1, -h + 2 * h * i / m, -h + 2 * h * (i + 1) / m, (.002, 0, .003)[(n + i) % 3])
+            plate(r0, r1, -h + 2 * h * i / m, -h + 2 * h * (i + 1) / m, (.002, 0, .003)[(n + i) % 3], "GT_Graphite" if n in (0, 3) and (n == 0 or i == 0) else "GT_White")
     k.grid([[(r * math.sin(a), r * math.cos(a), .001) for a in np.linspace(-h, h, 5)] for r in (R, R + .8)], "GT_White", flip=True)
     return k
 
