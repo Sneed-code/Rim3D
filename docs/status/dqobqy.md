@@ -13,3 +13,8 @@ Holds all of `h89diy` (dungeon monsters) up to 36cfd076, and with it `rjaht2`, `
 **For the PC**: see `assets/pc_files.txt`, then the art steps `codex-models` and `animal-art`. **Never compiled in Unreal yet.**
 
 Things to look at in the game first: the lich's bolt leaving its hand, skeletons rising round it and falling with it, the troll's loincloth on slopes, the wraith's rags at low frame rates.
+
+## Merging with oci0ou (golems, elementals)
+
+A trial merge there (12-27) conflicts in 19 files. Most are lists where both sides add rows (keep both). By hand: Sim.cpp, Haunts.h, Snapshot.h, AnimalActor.cpp, HardBreak.cpp/.h and body.py, moves.py, pack.py in
+`tools/monsters`. Take this branch's side for `rig.py`, `LooseDrape.cpp` and the glow sheets in `body.py`; from theirs keep the second look at patches the bake missed, `STIFF`, `off_the_ground()`, `LIVE`, `LAMP`.
