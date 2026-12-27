@@ -216,6 +216,7 @@ int32 URaceArtCommandlet::Main(const FString& Params)
 	for (int32 Race = 1; Race < RaceCount; ++Race)
 	{
 		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race));
+		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, false));
 		if (RaceKinds[Race].bFur)
 		{
 			bGood &= RaceArtTexture(Sheets, RaceFurName(Race));

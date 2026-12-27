@@ -36,8 +36,8 @@ as MakeHuman targets in `assets/people_faces/`. The creator's bodies get them as
 - `peoples` and `peoplesLids` soften the peoples' slider shapes, which were drawn strong for the old face.
 
 A preset is a name and such a number (`names`, `seeds`), so a new one is a line of data. Look values: `faceNumber`
-(random natural face), `facePreset`, `facePreset2`, `faceBlend`, `faceStrength`. Only plain people have them so far; kin and
-the other races keep their faces (next step: the same ways on their heads).
+(random natural face), `facePreset`, `facePreset2`, `faceBlend`, `faceStrength`. The other races have them too
+(below); only the animals' heads keep faces of their own.
 
 ## Body frames
 
@@ -109,6 +109,26 @@ from the length of the style's own strands. Shaved heads and afros are left alon
 style's own name and stops if one is missing. `hair_clear.py` measures every style on sixteen heads and bodies, small to huge, with the
 game's own fit, and the result stands in `game/Saved/GroomsLife/<base>/grooms.json` (`in_skin`) and in the step's log.
 
+## The other races
+
+A Drow, Orcoid, Impid, Delver, Ashborn, Warbred or Frostkin is this same person with the race's shapes and colours on top, so all of the
+above holds for them: natural faces, presets and blending, scanned skins, pores, brows, bare lips, makeup, loose hair. `RaceFaces.h` and one
+row a race in `data/defs/Rules/RaceFaces.json` say how far each goes along:
+
+- `real`: how much of the ways real faces differ. Over 1 where the race's strong head would else make them all alike.
+- `features`: how strongly the race's own head shows, least to most among its people (ears, horns, colours always in full). Slider "How
+  strongly their race shows" in character creation (`raceFeatures`).
+- `lips`: how much of the bare lips' colour, since the race's skin colours its lips already. `flush`, `freckles`: times a person's.
+- `brows`, `browThickness`, `browFullness`, `browArch`, `makeup`: which brows and makeup its random people have. Drow women often wear smoky
+  eyes and dark lips, others hardly any.
+- `sliders`: small moves on the face sliders, mostly shorter noses, so that a race's long nose and a person's own don't add up.
+
+Fixed by race and never by these: a Drow's red eyes, platinum hair and dark purple skin, horns, tusks, ears (`RaceArt.h`).
+
+**Clear skin.** The race sheets' patches, fold lines and fine cells looked like dirt, scars and lizard hide close up. `EVEN` in
+`tools/races/skin.py` says how smooth a race's face and neck are: 1 a person's clear skin in another colour, 0 a hide. The Orcoid keeps most
+of its hide, the Impid half. Hands, feet and body keep their markings. With the lifelike box off the old sheets are drawn (`T_Race<Name>Before`).
+
 ## Not done
 
-The other races' heads. Braids with rings as in sneed's newest picture would be a new hairstyle.
+Braids with rings as in sneed's newest picture would be a new hairstyle.

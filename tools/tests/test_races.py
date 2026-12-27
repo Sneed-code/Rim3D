@@ -70,7 +70,7 @@ class Races(unittest.TestCase):
         for name, (file, _, _, fur) in self.kinds.items():
             if not name:
                 continue
-            for sheet in ["T_Race" + name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
+            for sheet in ["T_Race" + name, "T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
                 self.assertGreater(os.path.getsize(os.path.join(ROOT, "assets", "mh_races", sheet + ".png")), 100000)
             made = [m for m in steps["race-parts"]["makes"] if "_%s_" % file in m]
             grown = os.path.exists(os.path.join(ROOT, "assets", "mh_races", "parts_%s_f.npz" % file))

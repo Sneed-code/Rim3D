@@ -79,6 +79,7 @@ namespace CreatorPeople
 	inline const TCHAR* const FacePreset2Key = TEXT("facePreset2");
 	/** Makeup (colony::FaceLookRules::looks, 0 none), how much of it, how shiny the lips are, and whose scanned skin they wear. */
 	inline const TCHAR* const MakeupKey = TEXT("makeup");
+	inline const TCHAR* const RaceFeaturesKey = TEXT("raceFeatures");
 	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
 	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
 	inline const TCHAR* const SkinScanKey = TEXT("skinScan");

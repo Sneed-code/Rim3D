@@ -2,6 +2,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/FaceLooks.h"
 #include "ColonySim/LivingFace.h"
+#include "ColonySim/RaceFaces.h"
 #include "ColonySim/RealFaces.h"
 
 #include <doctest.h>
@@ -281,4 +282,59 @@ TEST_CASE("Face looks: people wear the scans of people about as light as they ar
         }
         CHECK(std::count(seen.begin(), seen.end(), true) >= 5);
     }
+}
+
+TEST_CASE("Race faces: the other races follow the same rules as people, each as far as its own look allows") {
+    const std::shared_ptr<const DefDatabase> defs = faceTestDefs();
+    const RealFaceRules faces = RealFaceRules::read(*defs);
+    const FaceLookRules looks = FaceLookRules::read(*defs);
+    const BrowRules brows = BrowRules::read(*defs);
+    const RaceFace person = raceFace(*defs, "");
+    for (uint32_t seed = 0; seed < 50; ++seed) {
+        CHECK(raceRealFace(person, realFace(faces, seed)) == realFace(faces, seed));
+        CHECK(raceMakeup(person, looks, true, seed) == ownMakeup(looks, true, seed));
+        CHECK(raceBrows(person, brows, true, seed).shape == ownBrows(brows, true, seed).shape);
+        CHECK(raceBrows(person, brows, true, seed).thickness == doctest::Approx(ownBrows(brows, true, seed).thickness));
+    }
+    CHECK(raceFaceSlider(*defs, "", false, "faceNoseLength") == 0.0f);
+    CHECK(raceFaceSlider(*defs, "Drow", false, "faceNoseLength") < 0.0f);
+    for (const char* name : {"Imp", "Orc", "Drow", "Delver", "Ash", "War", "Frost"}) {
+        CAPTURE(name);
+        const RaceFace race = raceFace(*defs, name);
+        CHECK(race.real >= 0.8f);  // plainly different people
+        CHECK(race.real <= 1.25f);  // and none of them odd
+        float least = 2.0f;
+        float most = 0.0f;
+        for (uint32_t seed = 0; seed < 200; ++seed) {
+            least = std::min(least, raceFeatures(race, seed));
+            most = std::max(most, raceFeatures(race, seed));
+        }
+        CHECK(least >= 0.5f);  // never taken for a person
+        CHECK(most > least + 0.2f);
+        CHECK(most <= 1.0f);
+        for (const bool female : {true, false}) {
+            const size_t s = female ? 0 : 1;
+            if (!race.browWear[s].empty()) CHECK(race.browWear[s].size() == brows.shapes.size());
+            CHECK(race.makeupWear[s].size() == looks.looks.size());
+            std::vector<int> shapes(brows.shapes.size(), 0);
+            int painted = 0;
+            for (uint32_t seed = 0; seed < 400; ++seed) {
+                const BrowStyle own = raceBrows(race, brows, female, seed);
+                CHECK(own.thickness >= kLeastBrow);
+                CHECK(own.thickness <= kMostBrow);
+                CHECK(own.arch <= 1.0f);
+                ++shapes[static_cast<size_t>(own.shape)];
+                painted += raceMakeup(race, looks, female, seed) > 0 ? 1 : 0;
+            }
+            CHECK(std::count_if(shapes.begin(), shapes.end(), [](int n) { return n > 0; }) >= 5);
+            CHECK(painted < (std::string(name) == "Drow" && female ? 320 : 160));
+        }
+    }
+    // Their own skin colours a race's lips already: less of the bare lips' colour over it, and a lipstick as strong as on anybody.
+    const std::array<float, 3> skin = {0.09f, 0.07f, 0.10f};
+    const FaceMakeup full = makeupOn(looks, 0, 1.0f, true, skin, 5);
+    const FaceMakeup less = makeupOn(looks, 0, 1.0f, true, skin, 5, 0.5f);
+    CHECK(less.lip[3] == doctest::Approx(full.lip[3] * 0.5f));
+    CHECK(less.lip[0] == doctest::Approx(full.lip[0]));
+    CHECK(makeupOn(looks, 5, 1.0f, true, skin, 5, 0.5f).lip[3] >= looks.looks[5].worn.lip[3]);
 }

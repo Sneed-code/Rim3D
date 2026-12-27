@@ -12,6 +12,7 @@
 
 #include "KinArt.h"
 #include "MakeHumanArt.h"
+#include "LifelikePeople.h"
 #include "RaceArt.h"
 
 namespace
@@ -57,7 +58,7 @@ void ASimPawnActor::DestroyRace()
 	RaceSkins.Reset();
 }
 
-void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover)
+void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover, float Features)
 {
 	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
 	if (!BodyMesh)
@@ -70,6 +71,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 		return;  // a human, as nearly everyone
 	}
 	RaceEarCover = EarCover;
+	RaceFeatures = Features;
 	const FString Base = Looks.MakeHuman;
 	// The skin's own instances: another skin (2K or 4K) has not got the race's yet.
 	TArray<UMaterialInstanceDynamic*, TInlineAllocator<4>> Skins;
@@ -86,7 +88,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	{
 		bSameSkins = RaceSkins[I].Get() == Skins[I];
 	}
-	if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin)
+	if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin && bRaceLifelike == IsLifelikeOn())
 	{
 		UpdateRaceCover();
 		return;
@@ -96,6 +98,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	Race = Wanted;
 	RaceBody = BodyMesh;
 	RaceSkin = Skin;
+	bRaceLifelike = IsLifelikeOn();
 	if (bRemake)
 	{
 		DestroyRace();
@@ -150,7 +153,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	for (UMaterialInstanceDynamic* Own : Skins)
 	{
 		RaceSkins.Add(Own);
-		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race)) : nullptr;
+		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike)) : nullptr;
 		Own->SetScalarParameterValue(TEXT("RaceOn"), Sheet ? 1.0f : 0.0f);
 		if (Sheet)
 		{
@@ -222,7 +225,7 @@ void ASimPawnActor::UpdateRaceCover()
 	// A closed helmet is made for the pawn's own head: under it the head is the pawn's. A hat leaves no room for horns.
 	const bool bHead = RaceEarCover < 2 && !(bSuitDrawn && bHeadwearDrawn);
 	const bool bHat = RaceEarCover > 0 || bHeadwearDrawn;
-	PawnRaceShape(*MakeHumanMesh, Race, TEXT("Head"), bHead ? 1.0f : 0.0f);
+	PawnRaceShape(*MakeHumanMesh, Race, TEXT("Head"), bHead ? RaceFeatures : 0.0f);
 	PawnRaceShape(*MakeHumanMesh, Race, TEXT("Ears"), !bHead ? 0.0f : bHat ? PawnRaceEarUnderHat : 1.0f);
 	PawnRaceShape(*MakeHumanMesh, Race, TEXT("Body"), bSuitDrawn ? 0.0f : 1.0f);
 	PawnRaceShape(*MakeHumanMesh, Race, TEXT("Hands"), bHands ? 0.0f : 1.0f);

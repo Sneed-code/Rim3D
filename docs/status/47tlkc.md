@@ -13,6 +13,10 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
 - **Third round (sneed's close look):** makeup and liner follow the lips' and lids' own lines; bare lips in each person's own colour, lipstick
   only by choice (`FaceLooks.h`); eyebrows drawn by rule in eight shapes with sliders and a colour (`BrowHairs.h`, `BrowShapes.json`); colour,
   shine and pores by area of the face; the loosened hair is the ONLY version of every style, box or no box.
+- **The other races:** the same faces, skins, lips, brows, makeup and hair for all seven, each race's own features and colours on top
+  (`RaceFaces.h`, `data/defs/Rules/RaceFaces.json`); clear skin instead of patches on their faces (`tools/races/skin.py`, the old sheets stay for
+  the box off); face presets and a slider for how strongly the race shows. Art step: `race-parts` (horns and tusks follow the new face shapes; it
+  runs after `creator-bodies` by itself) and `race-art`.
 - **Older fault fixed:** with several head sliders at their end the crown came up to 16 mm through every hairstyle (`StrandHair.cpp`, the clamp on
   the head fit).
 - **Art steps:** `scan-skin-export` (four more faces), `creator-bodies` (24 new face shapes per body, wider eyebrow cards), `scan-skin-bake` (ten more

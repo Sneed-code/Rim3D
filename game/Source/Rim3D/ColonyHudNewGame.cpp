@@ -2038,7 +2038,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	// Faces of real people (docs/design/photoreal-people.md): one preset or two blended, how strongly, the sliders below on top.
-	if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f && Full.Get(TEXT("race"), 0.0f) < 0.5f)
+	if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f)
 	{
 		const auto PickFace = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TCHAR* None)
 		{
@@ -2068,6 +2068,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			Slider(TEXT("More like the first or the second"), CreatorPeople::FaceBlendKey, 0.0f, 1.0f);
 		}
 		Slider(TEXT("How strongly the face shows"), CreatorPeople::FaceStrengthKey, 0.0f, 1.5f);
+		if (Full.Get(TEXT("race"), 0.0f) > 0.5f)
+		{
+			Slider(TEXT("How strongly their race shows"), CreatorPeople::RaceFeaturesKey, 0.3f, 1.2f);
+		}
 		const auto PickNamed = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TArray<FString>& Names)
 		{
 			const int32 WornNow = FMath::RoundToInt(Full.Get(Key, 0.0f));

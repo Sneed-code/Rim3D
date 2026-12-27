@@ -110,6 +110,7 @@ class Sheet:
         j = self.joint
         top, neck = j["head"][2], j["neck_01"][2]
         self.on_head = step(neck + 0.04, top - 0.03, self.p[:, 2]) * (self.x < 0.13)
+        self.on_face = step(neck - 0.07, neck + 0.03, self.p[:, 2]) * step(0.17, 0.12, self.x)      # with the jaw and the neck
         # how far down each limb a texel is: 0 at the shoulder or hip, 1 at the wrist or ankle, on to 2 at the tips
         m = np.array([1.0, 1, 1])
         P = np.c_[self.x, self.p[:, 1:]] * m
@@ -198,20 +199,29 @@ CHIN = [[(0, -0.4, -8.6), (1.3, -0.1, -8.8), (2.2, 0.6, -9.3)]]
 NECK = [[(0, 4.5, -13.2 - 1.7 * k), (4.0, 5.5, -13.0 - 1.7 * k), (6.0, 8.5, -12.4 - 1.7 * k)] for k in range(3)]
 
 
+# How even a race's face is: 1 a person's clear skin in another colour, 0 a hide with its patches, plates and deep folds.
+EVEN = dict(orc=0.25, imp=0.7, drow=1.0, delver=0.9, ash=0.9, war=1.0, frost=1.0)
+
+
 def folds(s, sets, wide):
-    """All these lines pressed in at once: 0 none, 1 at a line's bottom, broken up a little along the way."""
+    """All these lines pressed in at once: 0 none, 1 at a line's bottom, broken up a little along the way. On a smooth-faced race
+    they are wide and faint: a thin deep line on a young face is a scar, and age draws its own (SkinRules)."""
+    even = EVEN[s.race]
+    wide = wide * (1 + 1.2 * even)
     out = np.zeros(len(s.p), "f4")
     rough = 0.75 + 0.45 * noise(s.p, 0.012, 77)
     for lines, k in sets:
         for line in lines:
             out = np.maximum(out, k * bump(s.near(line), wide) * rough)
-    return np.clip(out, 0, 1)
+    return np.clip(out, 0, 1) * (1 - 0.62 * even)
 
 
 def patchy(s, m, cell, seed, hard=0.10):
-    """A soft mask made of patches with real edges, small islands before them: skin's mottling is sharp, never blurred paint."""
+    """A soft mask made of patches with real edges, small islands before them: skin's mottling is sharp, never blurred paint.
+    On the face (and most of the way on the body of the smoothest) it evens out to a faint cloud as far as the race's face is a smooth one (EVEN): patches there read as dirt."""
     n = 0.5 + 0.5 * noise(s.p, cell, seed, 4, 0.62)
-    return step(-hard, hard, m - n)
+    even = EVEN[s.race] * (s.on_face + (1 - s.on_face) * (0.65 if EVEN[s.race] > 0.8 else 0))     # a smooth race's body is nearly as clear
+    return step(-hard, hard, m - n) * (1 - even) + step(-0.6, 0.6, m - 0.5 - 0.35 * (n - 0.5)) * even
 
 
 # ---------------------------------------------------------------- the races: (R, G, B, A) by texel
@@ -265,7 +275,7 @@ def imp(s):
     f = folds(s, ((FROWN, 0.8), (SMILE, 0.45), (CROW, 0.45), (BAGS[:1], 0.4), (NECK, 0.35)), 0.13)
     much = np.clip(0.16 + 1.0 * np.maximum(hands, feet) + 0.9 * ridge + 0.7 * spine + 0.6 * shoulder, 0, 1) * (1 - 0.9 * s.lips) * (1 - 0.7 * np.maximum(s.palm, s.sole))
     plate = step(0.02, 0.30, scale) * (0.75 + 0.25 * own)
-    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
+    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.055 * (1 - 0.6 * s.on_head) * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
     return dark, blood, pale, relief
 
 
@@ -282,9 +292,9 @@ def drow(s):
     dark = dark + 0.30 * step(0.2, 0.9, -s.front) * (1 - s.on_head) * 0.5
     bone = bump(s.near([(4.3, 1.8, -1.9), (5.9, 3.6, -1.1)]), 0.8) + 0.8 * bump(s.near([(0, -1.6, -0.6), (0, -2.3, -2.8)]), 0.45) + 0.45 * bump(s.near([(0, -0.6, 3.2), (0, -0.3, 6.0)]), 1.8) + 0.6 * bump(s.near([(0, -0.6, -9.8), (0.6, -0.5, -9.9)]), 0.9)
     pale = np.clip(0.55 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
-    blood = np.clip(0.85 * s.lips + 0.75 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.35 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.2) + 0.3 * under, 0, 1)
+    blood = np.clip(0.85 * s.lips + 0.75 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.18 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.6) + 0.3 * under, 0, 1)
     f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.28), (CROW, 0.18), (BAGS[:1], 0.25), (NECK, 0.25)), 0.12)
-    relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.032 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
+    relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.022 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
     return dark, blood, pale, relief
 
 
@@ -298,7 +308,7 @@ def delver(s):
     blood = np.clip(0.75 * s.lips + 0.8 * nose + 0.8 * s.ears + 0.6 * s.knuckle + 0.45 * bump(s.near([(3.4, 0.8, -3.4), (4.8, 2.2, -3.6)]), 1.5) + 0.35 * step(1.3, 1.8, s.arm) + 0.5 * socket, 0, 1)
     pale = np.clip(0.4 * step(0.2, 0.9, s.front) * (1 - s.on_head) + 0.35 * patchy(s, np.full(len(s.p), 0.42), 0.024, 55), 0, 1)
     f = folds(s, ((FOREHEAD, 0.7), (FROWN, 0.6), (SMILE, 0.8), (CROW, 0.8), (BAGS, 0.8), (NECK, 0.8), (CHIN, 0.4)), 0.15)
-    relief = 0.5 + 0.10 * (step(0.02, 0.4, fine) - 0.6) + 0.10 * callus * (step(0.0, 0.2, flake) * (0.6 + 0.4 * flake_own) - 0.5) - 0.38 * f
+    relief = 0.5 + 0.022 * (step(0.02, 0.4, fine) - 0.6) + 0.10 * callus * (step(0.0, 0.2, flake) * (0.6 + 0.4 * flake_own) - 0.5) - 0.38 * f
     return dark, blood, pale, relief
 
 
@@ -314,7 +324,7 @@ def ash(s):
     pale = np.clip(0.42 * patchy(s, np.full(len(s.p), 0.38) + 0.18 * step(0.3, 0.9, s.n[:, 2]), 0.011, 66, 0.24) + 0.4 * s.palm + 0.25 * broken * own, 0, 1)
     blood = np.clip(0.35 * s.lips + 0.35 * s.ears + 0.55 * bump(s.near([(1.6, 0.0, -0.5), (3.2, -0.1, -0.75), (4.5, 1.1, -0.3)]), 0.35) + 0.25 * s.knuckle, 0, 1)
     f = folds(s, ((FOREHEAD, 0.45), (FROWN, 0.6), (SMILE, 0.8), (CROW, 0.6), (BAGS, 0.8), (NECK, 0.6)), 0.13)
-    relief = 0.5 - 0.22 * line * broken + 0.036 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
+    relief = 0.5 - 0.22 * line * broken + 0.022 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
     return dark, blood, pale, relief
 
 
@@ -379,6 +389,7 @@ def main(data, out, races):
     s = Sheet(human)
     os.makedirs(out, exist_ok=True)
     for race in races or RULES:
+        s.race = race
         v = np.stack([np.asarray(x, "f4") for x in RULES[race](s)], 1)
         levels = np.array([63, 31, 63, 63], "f4")       # as many as show: a picture half the size
         im = (np.round(np.clip(s.paint(v), 0, 1) * levels) / levels * 255 + 0.5).astype("u1")
