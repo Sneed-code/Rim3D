@@ -14,7 +14,10 @@ pqcpx5 (smokes), au80ad 851e65f57 (the few children of Thalassa, with every age 
 
 **Art steps:** new `mind-art`, `convoy-packs`, `child-art`; changed `garments-fit`, `animal-art`; those that follow from new files.
 
-**Smokes that come by themselves:** pool boats feasts scenes insectlair mind profile convoys devtravel and those of the changed files. By hand: `quests hud`.
+**Smokes that come by themselves:** pool boats feasts scenes insectlair mind profile convoys devtravel and those of the changed files.
+
+- **Smokes to add by hand:** `quests hud`
+
 Look at: a hillside with "Smooth ground" Off, Low and High; the forest's edge from 2 m and 10 m; a goods wagon with its animals.
 
 Sim halves of convoys, boats, feasts, insectlair, mind, pool, scenes ran in the cloud for `more` on 12-25 (`mks6fz-more.md`).
