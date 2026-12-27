@@ -153,8 +153,8 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
         blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.0), 0);
     }
     for (const Venue& v : in.venues) {
-        if (const VenueInfo* info = findVenue(v.type)) {
-            blocked_.add(Box::fromCentre(v.x, v.y, v.yaw, info->halfWidth, info->halfDepth), 0);
+        if (VenueInfo info; venueGround(v, info)) {
+            blocked_.add(Box::fromCentre(v.x, v.y, v.yaw, info.halfWidth, info.halfDepth), 0);
         }
     }
     if (!rules.character.id.empty()) {
@@ -412,7 +412,7 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
             const auto rule = rules_.buildings.find(l.building);
             l.walk = rule != rules_.buildings.end() && !rule->second.rings.empty() && !rule->second.rings[0].turn.empty() ? kArcadeDeep : 0.0;
         }
-        if (std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius) {
+        if (detailAway(rules_, mid.x, mid.y) > rules_.detailRadius) {
             l.kind = LotKind::Far;
         }
         if (previous >= 0 && std::fabs(previousEnd - pos) < 0.02) {
@@ -483,7 +483,7 @@ void Packer::fillBlocks(std::vector<Lot>& lots) {
             const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
             l.storeys = std::max(2, std::min(base.storeys, sightCap(mid.x, mid.y)) - static_cast<int>(rng.below(4)));
             l.finish = static_cast<int>(rng.below(kFinishes));
-            l.kind = std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius ? LotKind::Far : base.building.empty() ? LotKind::Frame : LotKind::Estate;
+            l.kind = detailAway(rules_, mid.x, mid.y) > rules_.detailRadius ? LotKind::Far : base.building.empty() ? LotKind::Frame : LotKind::Estate;
             if (rng.unit() < 0.8f && fits(l, -1)) {
                 taken_.add(lotBox(l), static_cast<int>(lots.size()));
                 lots.push_back(l);

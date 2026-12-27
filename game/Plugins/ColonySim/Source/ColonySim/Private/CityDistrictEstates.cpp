@@ -141,6 +141,7 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
         return;
     }
     const BuildingRule& rule = *site.rule;
+    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d});
     Rng rng(seedFor(seed, site.id + ".raise"));
     Emit e(out, Frame(site.x, site.y, site.yaw));
     const std::string finish = "@" + std::to_string(site.finish);
@@ -276,7 +277,7 @@ std::vector<Site> Packer::estates() {
     std::vector<Site> out;
     for (const Plot& p : in_.plots) {
         const auto named = rules_.character.plots.find(p.type);
-        if (named == rules_.character.plots.end() || std::hypot(p.x - rules_.focus.x, p.y - rules_.focus.y) > rules_.detailRadius * 1.35) {
+        if (named == rules_.character.plots.end() || detailAway(rules_, p.x, p.y) > rules_.detailRadius * 1.35) {
             continue;
         }
         const auto rule = rules_.buildings.find(named->second);
@@ -307,8 +308,25 @@ std::vector<Site> Packer::estates() {
             y0 += 0.5;
             y1 -= 0.5;
         }
-        if (!free(x0, x1, y0, y1)) {
-            continue;
+        if (!free(x0, x1, y0, y1)) {  // a street, a railway or a raised road takes one side of the plot: the rest is built on
+            const double least = 2.0 * rule->second.bay;
+            const double half[4] = {p.d * 0.5, p.w * 0.5, p.d * 0.5, p.w * 0.5};
+            bool found = false;
+            for (double g = 1.0; g < std::max(p.w, p.d) - least && !found; g += 1.0) {
+                for (int k = 0; k < 4 && !found; ++k) {
+                    if (2.0 * half[k] - g < least + 4.0) {
+                        continue;
+                    }
+                    x0 = -p.w * 0.5 + (k == 3 ? g : 2.0);
+                    x1 = p.w * 0.5 - (k == 1 ? g : 2.0);
+                    y0 = -p.d * 0.5 + (k == 0 ? g : 2.0);
+                    y1 = p.d * 0.5 - (k == 2 ? g : 2.0);
+                    found = free(x0, x1, y0, y1);
+                }
+            }
+            if (!found) {
+                continue;
+            }
         }
         const double most = rule->second.grow;
         for (int k = 0; k < 4; ++k) {  // each side goes out to its street, or keeps its plot when there is none near

@@ -1,4 +1,5 @@
 #include "ColonySim/Save.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Attendants.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechClusters.h"
@@ -127,6 +128,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -592,6 +594,7 @@ struct SaveEntity {
     std::optional<MountUp> mountUp;         // section "riding"
     std::optional<GotOff> gotOff;           // section "riding"
     std::optional<Saddled> saddled;         // section "riding"
+    std::optional<OwnMount> ownMount;       // section "mountCalls" (mount-calls.md)
     std::optional<Thrown> thrown;           // section "thrown" (thrown-bodies.md)
     std::optional<Held> held;               // section "thrown"
     std::optional<Grab> grab;               // section "thrown"
@@ -860,6 +863,7 @@ struct SaveData {
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
     CommanderState commander;          // section "commander" (docs/design/commander.md)
+    bool volcanoHere = false;         // section "volcano": SimSettings::volcano
     bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
     CellPos lairAt{-1, -1, 0};
     LairState lair;
@@ -913,6 +917,7 @@ struct SaveData {
     AirdropSaved airdrops;             // section "airdrops": paratroopers' craft (docs/design/gliders.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
+    MountCallState mountCalls;         // section "mountCalls" (docs/design/mount-calls.md)
     RidingSaved riding;                // section "riding" (docs/design/riding.md)
     std::vector<Nest> nests;      // section "nests" (docs/design/harpies.md)
     WorkFlightsSaved workFlights;  // section "workFlights" (docs/design/sky-rocks.md)
@@ -929,6 +934,7 @@ struct SaveData {
     SpellSystem::Saved spells;        // section "spells"
     RiftSystem::Saved rifts;          // section "rifts"
     FrostSystem::Saved frost;         // section "frost"
+    VolcanoSystem::Saved volcano;     // section "volcano" (docs/design/volcano.md)
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
@@ -1862,7 +1868,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 }
 
 template <typename Type>
-inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
+inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, MountCallCommand> || std::is_same_v<Type, VolcanoCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
@@ -1898,6 +1904,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("start", c.start);
         ar.value("record", c.record);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(DevEventAction::ClearEnemies), "the save file has a bad event command");
+    } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
+        ar.value("action", c.action);
+        ar.value("kind", c.kind);
+        ar.value("viewX", c.viewX);
+        ar.value("viewY", c.viewY);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(MountCallAction::SendAway), "the save file has a bad mount call");
     } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
         ar.value("action", c.action);
         ar.value("id", c.id);
@@ -1912,6 +1924,20 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("seconds", c.seconds);
         ar.value("crosses", c.crosses);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(CycloneAction::End), "the save file has a bad storm command");
+    } else if constexpr (std::is_same_v<Type, VolcanoCommand>) {
+        ar.value("action", c.action);
+        ar.value("power", c.power);
+        ar.value("lava", c.lava);
+        ar.value("bombs", c.bombs);
+        ar.value("ash", c.ash);
+        ar.value("warn", c.warn);
+        ar.value("seconds", c.seconds);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("dirX", c.dirX);
+        ar.value("dirY", c.dirY);
+        ar.value("length", c.length);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(VolcanoAction::Freeze), "the save file has a bad volcano command");
     } else if constexpr (std::is_same_v<Type, StartVisitCommand>) {
         auto* visit = &c;
         ar.text("faction", visit->faction);
@@ -6660,6 +6686,72 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("nextBlast", d.frost.nextBlast);
     });
+    ar.section("volcano", 1, [&] {  // how the volcano stands, cracks, bombs in the air and every metre of lava (docs/design/volcano.md)
+        ar.value("mountain", d.volcanoHere);
+        VolcanoState& v = d.volcano.state;
+        ar.value("phase", v.phase);
+        ar.value("left", v.left);
+        ar.value("erupts", v.erupts);
+        ar.value("power", v.power);
+        ar.value("lava", v.lava);
+        ar.value("bombs", v.bombs);
+        ar.value("ash", v.ash);
+        ar.value("smoke", v.smoke);
+        ar.value("fire", v.fire);
+        ar.value("seed", v.seed);
+        ar.value("count", v.count);
+        ar.require(static_cast<int>(v.phase) <= static_cast<int>(VolcanoPhase::Waning) && std::isfinite(v.power + v.lava + v.bombs + v.ash + v.smoke + v.fire),
+                   "the save file has a bad volcano");
+        ar.list("vents", d.volcano.vents, [&](LavaVent& c) {
+            ar.value("id", c.id);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("dirX", c.dirX);
+            ar.value("dirY", c.dirY);
+            ar.value("length", c.length);
+            ar.value("rate", c.rate);
+            ar.value("left", c.left);
+            ar.value("age", c.age);
+            ar.require(std::isfinite(c.x + c.y + c.dirX + c.dirY + c.length + c.rate) && c.length <= 1000.0f, "the save file has a bad crack in the ground");
+        });
+        ar.list("thrown", d.volcano.bombs, [&](LavaBomb& b) {
+            ar.value("id", b.id);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("vx", b.vx);
+            ar.value("vy", b.vy);
+            ar.value("vz", b.vz);
+            ar.value("size", b.size);
+            ar.require(std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz + b.size), "the save file has a bad lava bomb");
+        });
+        ar.value("next", d.volcano.next);
+        const auto field = [&](VolcanoSystem::SavedField& f) {
+            ar.value("updates", f.updates);
+            ar.value("gone", f.gone);
+            ar.list("blocks", f.chunks, [&](VolcanoSystem::SavedChunk& c) {
+                ar.value("key", c.key);
+                ar.value("awake", c.awake);
+                ar.value("still", c.still);
+                ar.value("version", c.version);
+            });
+            ar.list("cells", f.cells, [&](VolcanoSystem::SavedCell& c) {
+                ar.value("cell", c.cell);
+                ar.value("melt", c.lava.melt);
+                ar.value("heat", c.lava.heat);
+                ar.value("crust", c.lava.crust);
+                ar.value("rock", c.lava.rock);
+                ar.value("laid", c.lava.laid);
+                ar.value("vx", c.lava.vx);
+                ar.value("vy", c.lava.vy);
+                ar.value("over", c.lava.over);
+                ar.require(std::isfinite(c.lava.melt + c.lava.heat + c.lava.crust + c.lava.rock + c.lava.laid + c.lava.vx + c.lava.vy) && c.lava.melt >= 0.0f,
+                           "the save file has bad lava");
+            });
+        };
+        field(d.volcano.lava);
+        field(d.volcano.far);  // on the tile next door, where nobody has been
+    });
     ar.section("cyclones", 1, [&] {  // twisters and cyclones on their way or over the map (docs/design/cyclone.md)
         ar.list("storms", d.cyclones.storms, [&](CycloneStorm& c) {
             ar.value("id", c.id);
@@ -6913,6 +7005,64 @@ void saveSections(Ar& ar, SaveData& d) {
             });
             saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
         }
+    });
+    ar.section("mountCalls", 1, [&] {  // the player's own horse, raptor and motorcycle (docs/design/mount-calls.md)
+        MountCallState& m = d.mountCalls;
+        ar.value("last", m.last);
+        ar.require(m.last >= -1 && m.last < kCallKinds, "the save file has a bad mount call");
+        for (int k = 0; k < kCallKinds; ++k) {
+            static const char* const kNames[kCallKinds] = {"horse", "raptor", "motorcycle"};
+            CallRecord& r = m.records[static_cast<size_t>(k)];
+            ar.group(kNames[k], [&] {
+                ar.value("owned", r.owned);
+                ar.text("def", r.def);
+                ar.text("name", r.name);
+                ar.value("serial", r.serial);
+                ar.value("look", r.look);
+                ar.value("female", r.female);
+                ar.value("bornAt", r.bornAt);
+                ar.value("out", r.out);
+                ar.value("lost", r.lost);
+                ar.value("tile", r.tile);
+                ar.value("hp", r.hp);
+                ar.value("fuel", r.fuel);
+                ar.value("readyAt", r.readyAt);
+            });
+            ar.require(std::isfinite(r.hp) && std::isfinite(r.fuel), "the save file has a bad mount call");
+        }
+        ar.list("runs", m.runs, [&](CallRun& r) {
+            ar.value("kind", r.kind);
+            ar.value("animal", r.animal);
+            ar.value("craft", r.craft);
+            ar.value("caller", r.caller);
+            ar.value("leaving", r.leaving);
+            ar.list("way", r.way, [&](std::pair<float, float>& p) {
+                ar.value("x", p.first);
+                ar.value("y", p.second);
+                ar.require(std::isfinite(p.first) && std::isfinite(p.second), "the save file has a bad mount call");
+            });
+            ar.value("next", r.next);
+            ar.value("aimedX", r.aimedX);
+            ar.value("aimedY", r.aimedY);
+            ar.value("pace", r.pace);
+            ar.value("stuck", r.stuck);
+            ar.value("backing", r.backing);
+            ar.value("tries", r.tries);
+            ar.value("waited", r.waited);
+            ar.value("since", r.since);
+            ar.value("planAt", r.planAt);
+            ar.require(r.kind < kCallKinds && !r.way.empty() && r.next >= 1 && r.next <= r.way.size() && std::isfinite(r.aimedX) &&
+                           std::isfinite(r.aimedY) && std::isfinite(r.pace),
+                       "the save file has a bad mount call");
+        });
+        saveParts(ar, "own", e, &SaveEntity::ownMount, [&](OwnMount& o) {
+            ar.value("kind", o.kind);
+            ar.value("former", o.former);
+            ar.value("serial", o.serial);
+            ar.value("look", o.look);
+            ar.value("female", o.female);
+            ar.require(o.kind >= 0 && o.kind < kCallKinds, "the save file has a bad mount");
+        });
     });
     ar.section("thrown", 3, [&] {  // bodies in the air, in a beast's jaws, struck by a vehicle (docs/design/thrown-bodies.md)
         saveParts(ar, "thrown", e, &SaveEntity::thrown, [&](Thrown& t) {
@@ -7223,7 +7373,7 @@ void saveSections(Ar& ar, SaveData& d) {
         pairs("corners", d.topCorners);
         pairs("cells", d.topCells);
     });
-    ar.section("aircraft", 5, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 6, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -7293,6 +7443,13 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("workUse", a.workUse);
                 ar.value("goalZ", a.goalZ);
                 ar.require(std::isfinite(a.goalZ), "the save file has a bad aircraft");
+            }
+            if (ar.sectionVersion() >= 6) {  // the player's own to call (mount-calls.md)
+                ar.value("ownKind", a.own.kind);
+                ar.value("ownFormer", a.own.former);
+                ar.value("ownSerial", a.own.serial);
+                ar.value("alone", a.alone);
+                ar.require(a.own.kind >= -1 && a.own.kind < kCallKinds, "the save file has a bad aircraft");
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");
@@ -7954,6 +8111,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
     SimSettings settings = data.settings;
     settings.wildAnimals = data.wildAnimals;  // saved in the animals section, not the sim section
     settings.insectLair = data.insectLair;
+    settings.volcano = data.volcanoHere;
     settings.lairAt = data.lairAt;
     settings.town = data.skyTown;
     settings.world = data.world;              // and the world in its own
@@ -8580,6 +8738,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<Saddled>(e)) {
         out.saddled = Saddled{};
+    }
+    if (const OwnMount* ownMount = reg.try_get<OwnMount>(e)) {
+        out.ownMount = *ownMount;
     }
     if (const Perch* perch = reg.try_get<Perch>(e)) {
         out.perch = *perch;
@@ -9521,6 +9682,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.saddled) {
         reg.emplace<Saddled>(entity);
     }
+    if (e.ownMount) {
+        reg.emplace<OwnMount>(entity, *e.ownMount);
+    }
     if (e.perch) {
         reg.emplace<Perch>(entity, *e.perch);
     }
@@ -10067,6 +10231,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.rifts = sim.rifts_->save();
     d.frost = sim.frost_->save();
     d.cyclones = sim.cyclones_->save();
+    d.volcano = sim.volcano_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10106,6 +10271,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.landing = sim.landing_->saved();
     d.riding = sim.riding_->saved();
+    d.mountCalls = sim.mountCalls_->state();
     d.nests = sim.nests_->nests();
     d.topTrees = sim.plants_->topTreeRecords();
     for (const auto& [corner, cm] : sim.map_.skyFill().corners) {
@@ -10152,6 +10318,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.commander = sim.commander_->state();
     d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
+    d.volcanoHere = sim.settings_.volcano;
     d.lairAt = sim.settings_.lairAt;
     d.skyTown = sim.map_.skyRocks().townIsland() != nullptr ? sim.settings_.town : std::string();
     d.lair = sim.lair_->state();
@@ -10526,6 +10693,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.fire_->layerFrom(d.fire);  // the same for one that goes round a fire
+    if (!sim.volcano_->restore(d.volcano)) {  // or round lava
+        error = "the save file has lava off the map";
+        return false;
+    }
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
     }
@@ -10901,6 +11072,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.customs_->restore(d.customs);
     sim.caller_->restore(d.caller);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
+        return false;
+    }
+    // After the machines and the entities it names.
+    if (!sim.mountCalls_->restore(std::move(d.mountCalls), error)) {
         return false;
     }
     sim.aircraft_->setClock(sim.time_.steps - 1);

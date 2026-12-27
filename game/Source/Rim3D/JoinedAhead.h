@@ -124,6 +124,9 @@ class RIM3D_API UDistrictAheadSubsystem : public UDistrictSubsystem
 public:
 	virtual void Tick(float DeltaTime) override;
 
+protected:
+	virtual bool WantsBeyond() const override { return false; }  // the map walked on stands there itself
+
 private:
 	FJoinedAheadTurn Turn;
 };

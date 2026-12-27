@@ -129,7 +129,8 @@ bool JobSystem::thinkSchedule(Entity pawn, Job& out) {
 // RimWorld's SeekSafeTemperature: a pawn outside its safe range goes to the nearest cell it would find comfortable (a
 // heated room, a cool cellar), searching outwards in rings, and stays there for `kNeedJobsShelterSeconds`.
 bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
-    // Out in a cyclone or in its way: under the nearest roof that will stay on, or under any (docs/design/cyclone.md).
+    // Out in a cyclone or in its way: under the nearest roof that will stay on, or under any (docs/design/cyclone.md). Lava close by:
+    // to the nearest place well clear of it (volcano.md).
     if (const CellPos here = cellOf(things_.registry().get<Position>(pawn)); gale_ && galeShelter_ && gale_(here)) {
         for (const bool strong : {true, false}) {
             for (int ring = 1; ring <= kNeedJobsGaleRadius; ++ring) {
@@ -221,7 +222,7 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         gale_(cellOf(reg.get<Position>(pawn))) && (!map_.inBounds(current.cell) || current.type == JobType::Wait || gale_(current.cell))) {
         Job shelter;
         if (makeShelterJob(pawn, shelter)) {
-            endJob(pawn, JobEnd::Interrupted, "a cyclone is coming");
+            endJob(pawn, JobEnd::Interrupted, "danger is coming this way");
             startJob(pawn, std::move(shelter));
             return;
         }

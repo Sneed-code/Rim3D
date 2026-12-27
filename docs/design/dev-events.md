@@ -48,7 +48,8 @@ begun stays begun. A quest cleared this way costs no goodwill.
 
 ### Storms
 
-Twister and Cyclone have sliders of their own under the usual choices (`DrawDevStorms`, [cyclone.md](cyclone.md)).
+Twister and Cyclone have sliders of their own under the usual choices (`DrawDevStorms`, [cyclone.md](cyclone.md)); so have the volcano and lava from
+the ground (`DrawDevLava`, [volcano.md](volcano.md)).
 
 ### A new incident with choices
 

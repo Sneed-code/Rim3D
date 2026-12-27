@@ -612,6 +612,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildCyclonePhases();
 	}
+	else if (TestName == TEXT("volcano"))
+	{
+		BuildVolcanoPhases();
+	}
 	else if (TestName == TEXT("devevents"))
 	{
 		BuildDevEventPhases();

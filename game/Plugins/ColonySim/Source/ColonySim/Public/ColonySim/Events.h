@@ -331,6 +331,10 @@ enum class EventType : uint8_t {
     BeltRaised,   // the field came up: the hands are free of guns again, or it is charged again; `amount` how full, 0 to 1
     Gaze,       // a look that hurts (docs/design/onlooker.md): `thing` who looks, `count` which of its eyes, `part` the RayKind (Gaze.h), (x, y, z) where
                 // the line ends, `message` "aim" (`amount` real seconds until it burns), "beam" (`amount` how long), "land" (on something solid) or "hit" (`target`)
+    MountCall,  // the player's own mount (docs/design/mount-calls.md): `thing` who called, `target` the animal, `count` its CallKind, `message` in
+                // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
+    Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
+                // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
 };
 
 // What stopped a projectile (ProjectileHit).

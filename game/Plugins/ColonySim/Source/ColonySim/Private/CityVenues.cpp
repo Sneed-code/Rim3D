@@ -24,6 +24,7 @@ const std::vector<VenueRow>& venueTable() {
         {{"Stadium", 66.0, 64.0, 8.0}, dressStadium},
         {{"Garrison", 29.0, 29.0, 8.0}, dressGarrison},
         {{"Station", 75.0, 20.0, 12.0}, dressStation},
+        {{"Preset", 16.0, 16.0, 8.0}, dressPreset},  // the ground is the blueprint's own (venueGround)
     };
     return rows;
 }
@@ -97,9 +98,27 @@ const VenueInfo* findVenue(const std::string& type) {
     return nullptr;
 }
 
+bool venueGround(const Venue& v, VenueInfo& info) {
+    const VenueInfo* const type = findVenue(v.type);
+    if (type == nullptr) {
+        return false;
+    }
+    info = *type;
+    if (!v.preset.empty()) {
+        info.halfWidth = 0.5 * v.wide + 1.0;
+        info.halfDepth = 0.5 * (v.deep + v.street) + 1.0;
+        info.halfGate = 0.5 * v.wide;
+    }
+    return true;
+}
+
+void keepPresets(Input& in, const std::vector<std::string>& there) {
+    std::erase_if(in.venues, [&](const Venue& v) { return v.type == "Preset" && std::find(there.begin(), there.end(), v.preset) == there.end(); });
+}
+
 bool onVenue(const Venue& v, double x, double y, double slack) {
-    const VenueInfo* info = findVenue(v.type);
-    return info != nullptr && venueBox(v, *info, slack).contains(x, y);
+    VenueInfo info;
+    return venueGround(v, info) && venueBox(v, info, slack).contains(x, y);
 }
 
 void VenueSite::paving(double x0, double x1, double y0, double y1) {
@@ -205,10 +224,11 @@ void dressVenues(const Input& in, Output& out, std::uint64_t seed) {
     });
     const std::size_t streetFolk = out.people.size();
     for (const Venue& v : in.venues) {
+        VenueInfo info;
         for (const VenueRow& r : venueTable()) {
-            if (r.info.type == v.type) {
-                clearApproach(v, r.info, out);
-                VenueSite site{v, r.info, in, out, Emit(out, Frame(v.x, v.y, v.yaw)), seed};
+            if (r.info.type == v.type && venueGround(v, info)) {
+                clearApproach(v, info, out);
+                VenueSite site{v, info, in, out, Emit(out, Frame(v.x, v.y, v.yaw)), seed};
                 r.dress(site);
             }
         }

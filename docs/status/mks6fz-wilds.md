@@ -1,0 +1,18 @@
+# Pack "wilds" (branch claude/project-thread-mks6fz-wilds, on mks6fz-people)
+
+The last pack in the line: finished branches go in here. Never compiled in Unreal.
+
+Holds:
+- a35xyd 636ad0315: call your own horse, raptor or motorcycle (docs/status/a35xyd.md)
+- 3x4vzo d258fb4c: the volcano (docs/status/3x4vzo.md)
+- nki6e7 d15f9877: wild fire, a plugin of its own (docs/status/nki6e7.md); `Fire.Wild 0` is the old fire
+
+Waiting: lgi1a3 (armoury, mech hall, boathouse; needs pieces and models from the PC).
+
+PC files: none.
+Art steps: `terrain-materials` (all ground is made again), then `lava-art`; `wild-fire-art`; the usual sound step for `Player_Whistle`.
+Smokes that come by themselves: `fire`, `volcano`, `riding`. By hand: `volcano devevents load joinedwalk riding hud saves`
+Measure: frame time of `fire_big_edge`, `fire_tree`, `fire_pawn` with Fire.Wild 1 and 0.
+Look at: `fire_*` pictures, `volcano_*` pictures, ordinary grass, sand and rock, how a called horse comes and brakes.
+
+Joined by hand: the ground's close detail (eae9vc) stays off the volcano's own rock (TerrainMaterialsCommandlet.cpp, `closeUp`).

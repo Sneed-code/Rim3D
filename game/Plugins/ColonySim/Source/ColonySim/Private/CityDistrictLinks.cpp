@@ -2,6 +2,7 @@
 // "At the edge"). A road runs in to the nearest good street. A railway goes over the city on a viaduct: of many smooth bows
 // between its two sides the one that costs the fewest buildings is taken, high enough over every raised road it crosses.
 #include "CityDistrictEmit.h"
+#include "ColonySim/CityVenues.h"
 #include "CityDistrictLots.h"
 
 #include <algorithm>
@@ -363,8 +364,14 @@ std::vector<double> linkHeights(const Input& in, const std::vector<Vec2>& p, con
 
 }  // namespace
 
-Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book) {
+Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const PieceBook& book) {
     Links out;
+    planSeams(plan, given, ask, out);
+    Rules rules = given;
+    rules.wholeTile = out.wholeTile;
+    Input in = plan;  // the boulevards are streets too: roads run into them, and no pier stands in their crossings
+    in.streets.insert(in.streets.end(), out.roads.begin(), out.roads.end());
+    clearSeams(in, rules, out);
     const LinkCost cost(in, rules, ask.size);
     for (const auto& [name, info] : book) {
         if (!ask.rails.empty()) {
@@ -438,7 +445,12 @@ Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const P
         out.roads.push_back({kLinkRoadId + std::to_string(out.roads.size()), width >= 12.0 ? "Avenue" : "Street", "", width, std::move(way)});
     };
     std::vector<LinkAsk::Road> astray;
-    for (const LinkAsk::Road& want : ask.roads) {
+    std::vector<LinkAsk::Road> wanted = ask.roads;
+    for (const LinkAsk::Next& n : lonelySeams(plan, given, ask)) {  // no street of the plan comes to that boulevard: one is laid
+        const bool upright = std::fabs(n.y) < ask.size * 0.5;
+        wanted.push_back({upright ? (n.x > 0.0 ? 2 : 6) : n.y > 0.0 ? 4 : 0, upright ? 0.5 : n.x > 0.0 ? 0.75 : 0.25, 9.0});
+    }
+    for (const LinkAsk::Road& want : wanted) {
         bool there = false;
         std::vector<Vec2> way = linkRoad(in, cost, linkSide(ask, rules.focus, want.dir, want.cross), want.width, 7.5, there);
         if (way.size() > 1) {
@@ -472,7 +484,12 @@ Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const P
     return out;
 }
 
-void addLinks(Input& in, const Links& links) {
+void addLinks(Input& in, Rules& rules, const Links& links) {
+    rules.wholeTile = links.wholeTile;
+    rules.ways = links.ways;
+    keepPresets(in, links.presets);
+    clearSeams(in, rules, links);
+    endDecks(in, rules, links);
     in.streets.insert(in.streets.end(), links.roads.begin(), links.roads.end());
     in.tracks.insert(in.tracks.end(), links.beams.begin(), links.beams.end());
     in.piers.insert(in.piers.end(), links.piers.begin(), links.piers.end());
@@ -482,7 +499,7 @@ void addLinks(Input& in, const Links& links) {
 double spireScale(const Plot& plot, const Rules& rules) {
     const double r = std::clamp(rules.spireStorey * plot.storeys / 380.0, 0.45, 1.08);
     const double off = std::max(std::fabs(plot.x - rules.focus.x), std::fabs(plot.y - rules.focus.y));
-    if (rules.character.id.empty() || off - kLinkSpireReach * r > kLinkSpireNear) {
+    if (rules.character.id.empty() || off - kLinkSpireReach * r > std::max(kLinkSpireNear, rules.wholeTile)) {
         return r;  // seen from afar: as broad as the skyline wants it
     }
     return std::min(r, 0.5 * std::min(plot.w, plot.d) / kLinkSpireReach);  // one walks past its foot: it keeps to its plot
@@ -528,7 +545,7 @@ void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer
                 for (; next < walked + d.length; next += t.least + (t.most - t.least) * static_cast<double>(rng.unit())) {
                     const double s = next - walked - d.length * 0.5;
                     const Vec2 p = e.frame().at(s, side * t.at);
-                    if (!chance(rng, t.share) || linkFar(p, rules.focus) > rules.detailRadius * t.reach || packer.onWater(p.x, p.y) || !free(p, t.room)) {
+                    if (!chance(rng, t.share) || detailAway(rules, p.x, p.y) > rules.detailRadius * t.reach || packer.onWater(p.x, p.y) || !free(p, t.room)) {
                         continue;
                     }
                     taken.push_back({p, t.room});
@@ -622,7 +639,7 @@ void dressCauseway(const Street& street, const Input& in, const Rules& rules, co
             const double side = rng.unit() < 0.5f ? 1.0 : -1.0;
             const Vec2 p = e.frame().at(nextCar - walked, side * 3.2);
             const bool pier = std::any_of(in.piers.begin(), in.piers.end(), [&](const Vec2& q) { return linkFar(p, q) < 5.0; });
-            if (!pier && std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) < rules.detailRadius * 1.6) {
+            if (!pier && detailAway(rules, p.x, p.y) < rules.detailRadius * 1.6) {
                 e.piece(rng.unit() < 0.5f ? "AV_CarA" : "AV_CarB", nextCar - walked, side * 3.2, 0.02, rng, side > 0.0 ? 180.0 : 0.0).lit = 1.0f;
             }
         }

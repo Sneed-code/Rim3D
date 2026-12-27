@@ -1,4 +1,5 @@
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Towns.h"
 
 #include "ColonySim/Fighters.h"
@@ -380,6 +381,10 @@ bool Husbandry::markSlaughter(Entity animal, bool on, std::string& error) {
         error = "only a tame animal can be slaughtered; hunt a wild one";
         return false;
     }
+    if (on && things_.registry().all_of<OwnMount>(animal)) {
+        error = "it is your own mount: it can't be slaughtered";
+        return false;
+    }
     AnimalCare* c = careFor(animal);
     if (c->markSlaughter != on) {
         c->markSlaughter = on;
@@ -397,6 +402,10 @@ void Husbandry::setHauler(Entity animal, bool on) {
 bool Husbandry::release(Entity animal, std::string& error) {
     if (!valid(animal)) {
         error = "that is no animal";
+        return false;
+    }
+    if (things_.registry().all_of<OwnMount>(animal)) {
+        error = "it is your own mount: send it away instead";
         return false;
     }
     entt::registry& reg = things_.registry();
@@ -875,6 +884,20 @@ void Husbandry::becomeTame(Entity handler, Entity animal) {
     emit(EventType::DesignationsChanged, animal, kNoEntity);
 }
 
+void Husbandry::settleOwn(Entity animal, const std::string& name) {
+    entt::registry& reg = things_.registry();
+    Animal& a = reg.get<Animal>(animal);
+    a.wild = false;
+    a.herd = 0;
+    a.staysUntil = 0;
+    reg.emplace_or_replace<Faction>(animal, Faction{kPlayerFaction});
+    AnimalCare* c = careFor(animal);
+    c->name = name;
+    c->hasHome = true;
+    c->home = cellOf(reg.get<Position>(animal));
+    c->tamedAt = time_.seconds;
+}
+
 bool Husbandry::joinColony(Entity animal) {
     if (!valid(animal) || !things_.registry().get<Animal>(animal).wild) {
         return false;
@@ -971,7 +994,8 @@ void Husbandry::finishHunt(Entity hunter, Entity animal) {
 
 bool Husbandry::isCorpse(Entity animal) const {
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(animal) || !reg.all_of<Thing>(animal) || !husbandryDead(reg, animal) || !things_.spawned(animal)) {
+    if (!reg.valid(animal) || !reg.all_of<Thing>(animal) || !husbandryDead(reg, animal) || !things_.spawned(animal) ||
+        reg.all_of<OwnMount>(animal)) {  // nothing is got out of a mount that comes when called (mount-calls.md)
         return false;
     }
     const Def& def = defs_.get(reg.get<Thing>(animal).def);

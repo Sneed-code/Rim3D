@@ -32,7 +32,7 @@ The land is still `WorldGen/Homeworld` ([start-location.md](start-location.md));
 - `Map::onHighway` marks its ground, so ruins, hives and towns keep off it. `Sim::highway()` is the line itself, for traffic.
 - **Thalassa stands at 75,27**, three tiles from the start 78,28 (sneed 2026-12-25: the capital nearish). Its districts take the tiles round it (`districts` in `Rules/CityRules.json`): 76,27 74,28 75,28
   76,28 75,29 73,28 74,29 73,29. No place goes there. The city's own streets carry the Coast Highway through 74,28 75,28 76,28; it ends at their outer edge, at `WorldSite::roadCross`.
-  77,28 between the city and the start stays open country (room for the volcano sneed has in mind). Sestos has the old harbour at 84,27.
+  77,28 between the city and the start is the volcano, Mount Pyrrha (`reserved` "volcano", [volcano.md](volcano.md)). Sestos has the old harbour at 84,27.
 
 - Where a highway meets the railway its paving lies level with the rails, however steep the way to them; between, it may cross water higher than the bridge needs.
 - A bridge's deck lies at its line's own height, level with both banks (`Map::setDeck`; before, it stood 0.75 m proud).

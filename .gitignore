@@ -41,6 +41,9 @@ game/Content/Misc/
 game/Content/Movies/
 game/Content/Widgets/
 
+# Made by the art step wild-fire-art
+game/Plugins/WildFire/Content/
+
 # Standalone sim builds
 build/
 out/

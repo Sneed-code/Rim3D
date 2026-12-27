@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -157,6 +158,7 @@ class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
 class CycloneSystem;
+class VolcanoSystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -272,6 +274,8 @@ struct SimSettings {
     // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
     // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
     bool insectLair = false;
+    // A volcano stands in the middle of the map (docs/design/volcano.md): the volcano's own tile, and test scenes.
+    bool volcano = false;
     CellPos lairAt{-1, -1, 0};
     // A joined tile's map (docs/design/joined-world.md): the colony's land it is cut out of, and where its corner lies on
     // that, in metres from the colony's corner. Set by the colony's sim, not saved (the tile says it).
@@ -869,6 +873,8 @@ public:
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
     const CycloneSystem& cyclones() const { return *cyclones_; }
+    VolcanoSystem& volcano() { return *volcano_; }
+    const VolcanoSystem& volcano() const { return *volcano_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -930,6 +936,9 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    // The player's own horse, raptor and motorcycle, on the colony's sim (docs/design/mount-calls.md).
+    std::array<CallView, kCallKinds> mountCalls() const;
+    const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
@@ -1377,6 +1386,11 @@ private:
     void stepCyclones();
     void applyCycloneCommand(const CycloneCommand& command, uint64_t id);
     void writeCyclones(Snapshot& out) const;
+    void setUpVolcano(uint64_t seed);  // SimVolcano.cpp
+    void placeVolcano();
+    void stepVolcano();
+    void applyVolcanoCommand(const VolcanoCommand& command, uint64_t id);
+    void writeVolcano(Snapshot& out) const;
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
     bool fireDevEvent(const DevEventCommand& command, std::string& error);
@@ -1409,8 +1423,31 @@ private:
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
     bool freeSpotNear(CellPos want, CellPos& spot);
     void putAt(Entity pawn, CellPos cell);
+    Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
+    void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
+    // SimMountCalls.cpp (docs/design/mount-calls.md), on the colony's sim.
+    struct OwnBody {
+        Sim* on = nullptr;
+        int tile = -1;
+        Entity animal = kNoEntity;
+        uint32_t craft = 0;
+        bool dead = false;
+        bool ridden = false;
+        bool offMap = false;  // with a caravan, in a pod
+        float hp = 1.0f;
+    };
+    OwnBody ownBody(int kind);
+    Traveller mountCaller();  // whom the player controls, and where
+    bool callMount(const MountCallCommand& command, std::string& error);
+    int riddenKind(const Traveller& t) const;  // the CallKind it sits on, -1 none
+    void claimMount(const Traveller& t);       // what it rides is the player's own from now on
+    void mountGone(int kind, const OwnBody& body);  // dead or lost: another comes after a while
+    void putMountAway(int kind, const OwnBody& body);    // off its map, kept
+    bool bringMount(int kind, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
+    void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -1568,11 +1605,14 @@ private:
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
+    std::unique_ptr<MountCallSystem> mountCalls_;  // after riding_ (mount-calls.md)
+    std::vector<uint8_t> mountsGone_;              // this step: kinds to be put away
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
+    std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

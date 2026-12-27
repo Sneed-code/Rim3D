@@ -9,6 +9,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/CycloneWind.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
 #include "ColonySim/ClothMarks.h"
@@ -1990,6 +1991,12 @@ struct Snapshot {
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt
+    // The volcano (volcano.md): how it stands, where in this map's metres (it may lie off the map), cracks and bombs in the air. The
+    // lava itself is read off Sim::volcano().field().
+    VolcanoShape volcanoShape;
+    VolcanoState volcano;
+    std::vector<LavaVent> lavaVents;
+    std::vector<LavaBomb> lavaBombs;
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

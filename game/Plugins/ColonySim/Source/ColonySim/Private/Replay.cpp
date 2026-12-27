@@ -159,6 +159,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* call = std::get_if<MountCallCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(call->action);
+        j["kind"] = call->kind;
+        j["viewX"] = call->viewX;
+        j["viewY"] = call->viewY;
+        return j;
+    }
     if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
         j["point"] = travel->point;
         return j;
@@ -318,6 +325,21 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["travel"] = storm->travel;
         j["seconds"] = storm->seconds;
         j["crosses"] = storm->crosses;
+        return j;
+    }
+    if (const auto* volcano = std::get_if<VolcanoCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(volcano->action);
+        j["power"] = volcano->power;
+        j["lava"] = volcano->lava;
+        j["bombs"] = volcano->bombs;
+        j["ash"] = volcano->ash;
+        j["warn"] = volcano->warn;
+        j["seconds"] = volcano->seconds;
+        j["x"] = volcano->x;
+        j["y"] = volcano->y;
+        j["dirX"] = volcano->dirX;
+        j["dirY"] = volcano->dirY;
+        j["length"] = volcano->length;
         return j;
     }
     if (const auto* devEvent = std::get_if<DevEventCommand>(&logged.command)) {
@@ -1050,7 +1072,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, MountCallCommand> || std::is_same_v<Type, VolcanoCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2803,6 +2825,20 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "MountCall") {
+            MountCallCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "kind", c.kind, where) || !r.number(j, "viewX", c.viewX, where) ||
+                !r.number(j, "viewY", c.viewY, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(MountCallAction::SendAway)) {
+                return r.fail(where + ".action must be 0 (call) or 1 (send away)");
+            }
+            c.action = static_cast<MountCallAction>(action);
+            out.command = c;
+            return true;
+        }
         if (type == "Cyclone") {
             CycloneCommand c;
             int action = 0;
@@ -2816,6 +2852,30 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return r.fail(where + ".action must be 0 (make), 1 (change) or 2 (end)");
             }
             c.action = static_cast<CycloneAction>(action);
+            out.command = c;
+            return true;
+        }
+        if (type == "Volcano") {
+            VolcanoCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) ||
+                !r.number(j, "power", c.power, where) ||
+                !r.number(j, "lava", c.lava, where) ||
+                !r.number(j, "bombs", c.bombs, where) ||
+                !r.number(j, "ash", c.ash, where) ||
+                !r.number(j, "warn", c.warn, where) ||
+                !r.number(j, "seconds", c.seconds, where) ||
+                !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) ||
+                !r.number(j, "dirX", c.dirX, where) ||
+                !r.number(j, "dirY", c.dirY, where) ||
+                !r.number(j, "length", c.length, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(VolcanoAction::Freeze)) {
+                return r.fail(where + ".action must be 0 (erupt) to 4 (freeze)");
+            }
+            c.action = static_cast<VolcanoAction>(action);
             out.command = c;
             return true;
         }

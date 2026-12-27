@@ -1,6 +1,8 @@
 #include "ColonySim/CityGround.h"
 
+#include "ColonySim/Blueprints.h"
 #include "ColonySim/CityDistrict.h"
+#include "ColonySim/CityVenues.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Regions.h"
@@ -8,6 +10,7 @@
 #include "ColonySim/World.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -30,25 +33,71 @@ bool cityGroundRead(const std::string& path, std::string& text) {
     return !text.empty();
 }
 
-// A building of the street walls: its whole floor plan is solid, whatever its facade is made of.
-bool cityGroundLotPlate(const district::Lot& lot, double ox, double oy, SolidPlate& plate) {
+// One oblong of a house, in the house's own frame, as a solid shape.
+bool cityGroundPlate(const district::Lot& lot, double ox, double oy, const std::array<double, 4>& foot, double z0, double z1, SolidPlate& plate) {
     const double c = std::cos(lot.yaw / kCityGroundDeg);
     const double s = std::sin(lot.yaw / kCityGroundDeg);
-    const double walk = lot.kind == district::LotKind::Estate ? lot.walk : 0.0;  // one can go along under its front
-    const double x0 = lot.joinLeft ? 0.0 : walk;
-    const double x1 = lot.w - (lot.joinRight ? 0.0 : walk);
-    const double y0 = walk;
-    const double y1 = lot.d - walk;
-    const double corners[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
     std::vector<float> points;
-    for (const double z : {0.0, lot.height()}) {
-        for (const auto& p : corners) {
+    for (const double z : {z0, z1}) {
+        for (const auto& p : {std::array<double, 2>{foot[0], foot[2]}, {foot[1], foot[2]}, {foot[1], foot[3]}, {foot[0], foot[3]}}) {
             points.push_back(static_cast<float>(ox + lot.x + p[0] * c - p[1] * s));
             points.push_back(static_cast<float>(oy + lot.y + p[0] * s + p[1] * c));
             points.push_back(static_cast<float>(z));
         }
     }
     return solidPlateFromPoints(points.data(), points.size() / 3, plate);
+}
+
+// A building of the street walls: its whole floor plan is solid, whatever its facade is made of, but for the rooms one can go into.
+void cityGroundLotPlates(const district::Lot& lot, const std::vector<district::Room>& rooms, double ox, double oy, std::vector<SolidPlate>& plates) {
+    const double c = std::cos(lot.yaw / kCityGroundDeg);
+    const double s = std::sin(lot.yaw / kCityGroundDeg);
+    const auto put = [&](const std::array<double, 4>& foot, double z0, double z1) {
+        SolidPlate p;
+        if (foot[1] - foot[0] > 0.05 && foot[3] - foot[2] > 0.05 && z1 - z0 > 0.05 && cityGroundPlate(lot, ox, oy, foot, z0, z1, p)) {
+            plates.push_back(p);
+        }
+    };
+    const double walk = lot.kind == district::LotKind::Estate ? lot.walk : 0.0;  // one can go along under its front
+    const double x0 = lot.joinLeft ? 0.0 : walk;
+    const double x1 = lot.w - (lot.joinRight ? 0.0 : walk);
+    const double y0 = walk;
+    const double y1 = lot.d - walk;
+    std::vector<std::array<double, 4>> feet{{x0, x1, y0, y1}};
+    for (const district::Room& r : rooms) {
+        if (r.house != lot.id) {
+            continue;
+        }
+        // The room and the way in to it, seen from the house: turned by quarters against it.
+        const double rc = std::cos(r.yaw / kCityGroundDeg);
+        const double rs = std::sin(r.yaw / kCityGroundDeg);
+        std::array<double, 4> q{1.0e9, -1.0e9, 1.0e9, -1.0e9};
+        for (const double lx : {-r.w * 0.5, r.w * 0.5}) {
+            for (const double ly : {-r.front - 0.5, r.d}) {
+                const double wx = r.x + lx * rc - ly * rs - lot.x;
+                const double wy = r.y + lx * rs + ly * rc - lot.y;
+                q = {std::min(q[0], wx * c + wy * s), std::max(q[1], wx * c + wy * s), std::min(q[2], -wx * s + wy * c), std::max(q[3], -wx * s + wy * c)};
+            }
+        }
+        std::vector<std::array<double, 4>> rest;
+        for (const std::array<double, 4>& f : feet) {
+            const std::array<double, 4> in{std::max(f[0], q[0]), std::min(f[1], q[1]), std::max(f[2], q[2]), std::min(f[3], q[3])};
+            if (in[1] <= in[0] || in[3] <= in[2]) {
+                rest.push_back(f);
+                continue;
+            }
+            put(in, r.h, lot.height());
+            for (const std::array<double, 4>& part : {std::array<double, 4>{f[0], in[0], f[2], f[3]}, {in[1], f[1], f[2], f[3]}, {in[0], in[1], f[2], in[2]}, {in[0], in[1], in[3], f[3]}}) {
+                if (part[1] - part[0] > 0.02 && part[3] - part[2] > 0.02) {
+                    rest.push_back(part);
+                }
+            }
+        }
+        feet = std::move(rest);
+    }
+    for (const std::array<double, 4>& f : feet) {
+        put(f, 0.0, lot.height());
+    }
 }
 
 bool cityGroundInside(const std::vector<district::Vec2>& ring, double x, double y) {
@@ -115,6 +164,36 @@ void cityGroundRaise(const std::vector<district::Slope>& slopes, double ox, doub
                 }
             }
         }
+    }
+}
+
+// Where the pre-made buildings go. Each stands on a slab a hand's breadth high: its own floors then lie over the city's paving.
+void cityGroundPresets(const district::Input& in, double ox, double oy, Map& map, CityGround& out) {
+    constexpr float kSlab = 0.07f;
+    for (const district::Venue& v : in.venues) {
+        if (v.type != "Preset") {
+            continue;
+        }
+        const double a = v.yaw / kCityGroundDeg;
+        const double back = 0.5 * v.street;  // its street lies before it, on the same ground
+        const int quarter = static_cast<int>(std::lround(v.yaw / 90.0));
+        CityPreset p;
+        p.id = v.id;
+        p.blueprint = v.preset;
+        p.turns = (((2 - quarter) % 4) + 4) % 4;  // a blueprint's front looks along +Y
+        p.sizeX = static_cast<int>(std::lround(p.turns % 2 == 0 ? v.wide : v.deep));
+        p.sizeY = static_cast<int>(std::lround(p.turns % 2 == 0 ? v.deep : v.wide));
+        p.corner = CellPos{static_cast<int>(std::lround(v.x + ox - back * std::sin(a) - 0.5 * p.sizeX)), static_cast<int>(std::lround(v.y + oy + back * std::cos(a) - 0.5 * p.sizeY)), 0};
+        if (p.corner.x < 2 || p.corner.y < 2 || p.corner.x + p.sizeX > map.width() - 2 || p.corner.y + p.sizeY > map.height() - 2) {
+            continue;  // off this map: an old save's smaller one
+        }
+        const float floor = map.groundHeight(0, 0) + kSlab;
+        for (int y = p.corner.y; y <= p.corner.y + p.sizeY; ++y) {
+            for (int x = p.corner.x; x <= p.corner.x + p.sizeX; ++x) {
+                map.setGroundHeight(CellPos{x, y, 0}, floor);
+            }
+        }
+        out.presets.push_back(std::move(p));
     }
 }
 
@@ -322,7 +401,34 @@ CityDistrictSpot cityDistrictAt(const World& world, const DefDatabase& defs, int
     return {};
 }
 
-bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene, const WorldSite* site) {
+std::vector<district::LinkAsk::Next> cityNeighbours(const World& world, const DefDatabase& defs, int tile) {
+    std::vector<district::LinkAsk::Next> out;
+    if (!cityDistrictAt(world, defs, tile).any()) {
+        return out;
+    }
+    const int x = world.tileX(tile);
+    const int y = world.tileY(tile);
+    const double size = CityRules::read(defs).mapSize;
+    for (int dy = -1; dy <= 1; ++dy) {
+        if (y + dy < 0 || y + dy >= world.height()) {
+            continue;
+        }
+        const double over = 0.5 * (((y + dy) & 1) - (y & 1));
+        for (int dx = -1; dx <= 1; ++dx) {
+            const double east = dx + over;
+            if ((dy == 0 && dx == 0) || std::fabs(east) > (dy == 0 ? 1.1 : 0.6)) {
+                continue;
+            }
+            const int other = world.index(((x + dx) % world.width() + world.width()) % world.width(), y + dy);
+            if (world.canVisit(other) && cityDistrictAt(world, defs, other).any()) {
+                out.push_back({other, east * size, dy * size});
+            }
+        }
+    }
+    return out;
+}
+
+bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& error, const std::string& scene, const WorldSite* site, const World* world) {
     const CityRules rules = CityRules::read(defs);
     const std::string named = scene.empty() ? rules.scene : scene;
     std::string sceneText;
@@ -342,10 +448,30 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         error = "the city's files are damaged (data/city)";
         return false;
     }
+    // The pre-made buildings whose blueprints are there. Unreal builds the same ones: it is told by the links.
+    std::vector<std::string> presets;
+    for (const district::Venue& v : in.venues) {
+        std::string text;
+        SavedBlueprint plan;
+        std::string why;
+        if (v.type != "Preset" || !cityGroundRead(defs.dataRoot() + "/blueprints/" + v.preset + ".json", text) || !blueprintFromJson(text, plan, why) || plan.sizeX > v.wide ||
+            plan.sizeY > v.deep) {
+            continue;
+        }
+        presets.push_back(v.preset);
+    }
+    district::keepPresets(in, presets);
     district::Links links;
+    links.presets = presets;
     if (site != nullptr) {
-        links = district::planLinks(in, how, cityGroundAsk(rules, *site, map.width(), in), book);
-        district::addLinks(in, links);
+        district::LinkAsk ask = cityGroundAsk(rules, *site, map.width(), in);
+        ask.lean = how.character.id.empty();  // packed old houses: a whole tile of them in full is too much to draw
+        if (world != nullptr && map.width() == rules.mapSize) {  // a smaller one was made before the districts met
+            ask.next = cityNeighbours(*world, defs, site->tile);
+        }
+        links = district::planLinks(in, how, ask, book);
+        links.presets = presets;
+        district::addLinks(in, how, links);
     }
     district::Output city = district::build(in, how, seed);
     district::placeHighway(sceneText, seed, city);
@@ -367,6 +493,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
     }
     cityGroundRaise(city.slopes, ox, oy, map);
+    cityGroundPresets(in, ox, oy, map, out);
     cityGroundRail(in, ox, oy, defs, map, out.rail);
     if (!out.rail.any()) {
         cityGroundViaduct(links, ox, oy, map, out.rail);
@@ -398,10 +525,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         return !p.blocksWalkers();
     });
     for (const district::Lot& lot : city.lots) {
-        SolidPlate p;
-        if (cityGroundLotPlate(lot, ox, oy, p)) {
-            plates.push_back(p);
-        }
+        cityGroundLotPlates(lot, city.rooms, ox, oy, plates);
     }
     std::erase_if(plates, [&](const SolidPlate& p) {
         return p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= static_cast<float>(w) || p.minY >= static_cast<float>(h);
@@ -412,6 +536,25 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         plates[i].piece = static_cast<uint16_t>(i & 0xFFFFu);
     }
     out.shapes = static_cast<int>(plates.size());
+
+    // ---- The rooms one can go into have a roof -----------------------------------------------------------------------------
+    for (district::Room r : city.rooms) {
+        r.x += ox;
+        r.y += oy;
+        const double c = std::cos(r.yaw / kCityGroundDeg);
+        const double s = std::sin(r.yaw / kCityGroundDeg);
+        const int reach = static_cast<int>(std::ceil(std::hypot(r.w * 0.5, r.d)));
+        for (int y = static_cast<int>(r.y) - reach; y <= static_cast<int>(r.y) + reach; ++y) {
+            for (int x = static_cast<int>(r.x) - reach; x <= static_cast<int>(r.x) + reach; ++x) {
+                const double lx = (x + 0.5 - r.x) * c + (y + 0.5 - r.y) * s;
+                const double ly = -(x + 0.5 - r.x) * s + (y + 0.5 - r.y) * c;
+                if (std::fabs(lx) < r.w * 0.5 && ly > 0.0 && ly < r.d && map.inBounds(CellPos{x, y, 0})) {
+                    map.setCovered(CellPos{x, y, 0});
+                }
+            }
+        }
+        out.rooms.push_back(std::move(r));
+    }
 
     // ---- Cells nobody fits in are walls to the paths, the regions and to sight; so is water, for now ----------------------
     const auto block = [&](CellPos c, float top) {
@@ -537,6 +680,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             }
             continue;
         }
+        const bool works = p.action == "keeper";
         CrowdPlace place;
         place.x = static_cast<float>(p.x + ox);
         place.y = static_cast<float>(p.y + oy);
@@ -544,7 +688,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.action = p.action;
         place.cell = CellPos{static_cast<int>(std::floor(place.x)), static_cast<int>(std::floor(place.y)), 0};
         if (p.z < 1.0f && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
-            out.places.push_back(std::move(place));
+            (works ? out.posts : out.places).push_back(std::move(place));
         }
     }
     for (const auto& [piece, placed] : city.pieces) {

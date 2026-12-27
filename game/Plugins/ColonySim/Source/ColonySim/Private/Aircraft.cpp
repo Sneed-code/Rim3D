@@ -707,6 +707,38 @@ bool AircraftSystem::pilot(Entity pawn, const AircraftInput& input, std::string&
     return false;
 }
 
+void AircraftSystem::driveAlone(uint32_t id, const AircraftInput& input, bool on) {
+    if (Aircraft* a = get(id)) {
+        a->alone = on && a->rider == kNoEntity;
+        if (a->rider == kNoEntity) {
+            a->input = on ? input : AircraftInput{};
+            a->input.step = on ? now_ : -1;
+        }
+    }
+}
+
+void AircraftSystem::place(uint32_t id, float x, float y, float yaw) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->rider != kNoEntity) {
+        return;
+    }
+    a->x = a->padX = a->cx = x;
+    a->y = a->padY = a->cy = y;
+    a->z = groundAt(x, y);
+    a->yaw = a->padYaw = yaw;
+    a->vx = a->vy = a->vz = 0.0f;
+    a->pitch = a->roll = a->steer = a->spinRoll = 0.0f;
+    a->alone = false;
+    setPhase(*a, AircraftPhase::Parked);
+}
+
+void AircraftSystem::setOwn(uint32_t id, const OwnMount& own, uint32_t faction) {
+    if (Aircraft* a = get(id)) {
+        a->own = own;
+        a->faction = faction;
+    }
+}
+
 bool AircraftSystem::remove(uint32_t id) {
     for (size_t i = 0; i < aircraft_.size(); ++i) {
         if (aircraft_[i].id == id) {
@@ -1222,7 +1254,7 @@ void AircraftSystem::step(int64_t now) {
             if (a.fuel < 0.0f) {
                 a.fuel = s.fuelTank;
             }
-            if (a.phase != AircraftPhase::Wreck && a.spin > 0.0f) {
+            if (a.phase != AircraftPhase::Wreck && a.spin > 0.0f && !a.alone) {
                 a.fuel = std::max(0.0f, a.fuel - s.fuelPerMinute * a.spin * kAirDt / 60.0f);
             }
             if (a.fuel <= 0.0f && !s.ground) {
@@ -1591,8 +1623,9 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         return;
     }
     // The rider's hands, if fresh.
-    const bool dry = a.fuel == 0.0f && burnsFuel(a);  // it rolls to a stop
-    const bool fresh = !dry && a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    const bool manned = a.rider != kNoEntity || a.alone;
+    const bool dry = !a.alone && a.fuel == 0.0f && burnsFuel(a);  // it rolls to a stop (a called one always gets there)
+    const bool fresh = !dry && manned && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
@@ -1666,7 +1699,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     if (s.lean) {
         // A two-wheeler leans into the turn (the bike's own lean balances the sideways pull: atan of it), and on its
         // stand when parked with nobody on it.
-        const bool parked = a.rider == kNoEntity && std::fabs(speed) < 0.3f;
+        const bool parked = !manned && std::fabs(speed) < 0.3f;
         const float wantRoll = parked ? s.parkRoll : std::clamp(-airDeg(std::atan(speed * yawRate / kAirG)), -s.maxLean, s.maxLean);
         a.roll = airApproach(a.roll, wantRoll, (parked ? 25.0f : 90.0f) * kAirDt);
     } else {
@@ -1702,7 +1735,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.vz = 0.0f;
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
     // The engine: idling with a rider on, revving with the throttle, off without one.
-    a.spin = airApproach(a.spin, a.rider != kNoEntity && !dry ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    a.spin = airApproach(a.spin, manned && !dry ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
     if (s.groundGun) {
         // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
         const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
@@ -1898,6 +1931,12 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(static_cast<uint32_t>(entt::to_integral(a.rider)));
         h.add(static_cast<int>(a.order));
         h.add(static_cast<uint32_t>(entt::to_integral(a.target)));
+        if (a.own.kind >= 0) {  // nothing while nothing is the player's own, so older hashes stay
+            h.add(static_cast<int>(a.own.kind));
+            h.add(a.own.former);
+            h.add(a.own.serial);
+            h.add(a.alone);
+        }
         h.add(a.run);
         h.add(a.shotsFired);
         if (!a.workUse || a.order == AircraftOrder::Ferry) {

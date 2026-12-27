@@ -26,6 +26,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/SiteGen.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
@@ -112,6 +113,10 @@ SimSettings Sim::otherMapSettings(int tile) const {
     if (world_->tile(tile).road == RoadKind::Highway && world_->tile(tile).settlement != kNoSettlement) {
         s.mapSize = std::max(s.mapSize, HighwayRules::read(*defs_).mapSize);  // and for the highway past it
     }
+    s.volcano = tile == world_->reservedTile("volcano");
+    if (s.volcano) {
+        s.mapSize = std::max(s.mapSize, static_cast<int>(2.0f * VolcanoShape{}.reach()));
+    }
     s.pathBudget = settings_.pathBudget;
     s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
     s.wildAnimals = settings_.wildAnimals;
@@ -151,6 +156,10 @@ void Sim::linkOtherMap(Sim& map, int tile) {
     map.convoys_->setEconomy(economy_.get(), map.world_.get(), tile, false);
     map.caller_->setOwner(caller_.get());
     map.allies_->setOwner(allies_.get());
+    map.volcano_->setOwner(volcano_.get());
+    if (map.settings_.volcano) {
+        map.volcano_->takeFar(*volcano_);
+    }
     map.wildlife_->setOwner(wildlife_.get());  // the country's animals
     map.shareStarshipDeck(*this);
     map.shareThreat(*this);
@@ -400,6 +409,7 @@ void Sim::stepOtherMaps() {
             takeCaravanFrom(m, id);
         }
     }
+    stepCityLines();
     if (otherMaps_.empty() || !time_.tick || time_.seconds % kSecondsPerHour != 0) {
         return;
     }

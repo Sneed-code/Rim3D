@@ -432,6 +432,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.pawns = Options.Pawns;
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
+	Settings.volcano = Options.bVolcano;
 	Settings.insectLair = Options.bInsectLair;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
 	Settings.town = SimBridgeUtf8(Options.Town);
@@ -1363,6 +1364,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.Pawns = Settings.pawns;
 	StartOptions.Items = Settings.items;
 	StartOptions.bFlatMap = Settings.flatMap;
+	StartOptions.bVolcano = Settings.volcano;
 	StartOptions.bInsectLair = Settings.insectLair;
 	StartOptions.bWorld = Settings.world.enabled;
 	StartOptions.bJoined = Settings.world.joined;
@@ -1614,6 +1616,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
 		std::holds_alternative<colony::StarshipCommand>(Command) || std::holds_alternative<colony::TravelToPointCommand>(Command) ||
+		std::holds_alternative<colony::MountCallCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get())

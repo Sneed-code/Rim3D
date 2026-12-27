@@ -67,7 +67,7 @@ bool readLayoutTile(const std::string& text, Input& in) {
     }
     if (t.contains("venues") && t["venues"].is_array()) {
         for (const nlohmann::json& v : t["venues"]) {
-            in.venues.push_back({v.value("id", ""), v.value("type", ""), v.value("x", 0.0), v.value("y", 0.0), v.value("yaw", 0.0)});
+            in.venues.push_back({v.value("id", ""), v.value("type", ""), v.value("x", 0.0), v.value("y", 0.0), v.value("yaw", 0.0), v.value("preset", ""), v.value("wide", 0.0), v.value("deep", 0.0), v.value("street", 0.0)});
         }
     }
     return true;
@@ -119,6 +119,52 @@ std::vector<std::string> readNames(const nlohmann::json& j, const char* key) {
         out.push_back(c.name);
     }
     return out;
+}
+
+// The rooms one can go into (CityRooms.cpp).
+void readRooms(const nlohmann::json& j, Rules& rules) {
+    rules.roomReach = j.value("reach", rules.roomReach);
+    rules.roomApart = j.value("apart", rules.roomApart);
+    rules.roomFronts.clear();
+    rules.roomTrades.clear();
+    rules.roomAsks.clear();
+    const nlohmann::json fronts = j.value("fronts", nlohmann::json::object());
+    const nlohmann::json trades = j.value("trades", nlohmann::json::object());
+    for (const auto& [name, q] : fronts.items()) {
+        RoomFront f;
+        f.open = q.value("open", "");
+        f.style = q.value("style", "old");
+        f.wide = std::max(1.0, q.value("wide", f.wide));
+        f.back = q.value("back", f.back);
+        f.high = std::max(2.2, q.value("high", f.high));
+        f.doorX = q.value("doorX", f.doorX);
+        f.halfDoor = q.value("halfDoor", f.halfDoor);
+        for (const std::string& closed : readNames(q, "of")) {
+            rules.roomFronts[closed] = f;
+        }
+    }
+    for (const auto& [name, q] : trades.items()) {
+        RoomTrade t;
+        t.wide = q.value("wide", t.wide);
+        t.deep = q.value("deep", t.deep);
+        t.back = readChoices(q, "back");
+        t.side = readChoices(q, "side");
+        t.counter = readNames(q, "counter");
+        t.counterOut = q.value("counterOut", t.counterOut);
+        t.middle = readChoices(q, "middle");
+        t.step = std::max(1.0, q.value("step", t.step));
+        t.guests = readNames(q, "guests");
+        t.staff = std::max(1, q.value("staff", t.staff));
+        t.sign = q.value("sign", "");
+        rules.roomTrades[name] = t;
+    }
+    const std::string own = rules.character.id.empty() ? "harbourside" : rules.character.id;
+    if (j.contains("districts") && j["districts"].contains(own)) {
+        for (const auto& [trade, count] : j["districts"][own].items()) {
+            rules.roomAsks.push_back({trade, count.is_number_integer() ? count.get<int>() : 1});
+        }
+    }
+    std::stable_sort(rules.roomAsks.begin(), rules.roomAsks.end(), [](const RoomAsk& a, const RoomAsk& b) { return a.count > b.count; });
 }
 
 BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
@@ -219,6 +265,9 @@ bool readDistricts(const std::string& text, Rules& rules) {
     }
     rules.buildings.clear();
     rules.underRail = readThings(j, "underRail");
+    if (rules.character.id.empty()) {
+        rules.character.shore = readThings(j, "plainShore");  // the packed houses have a river bank too
+    }
     for (const auto& [id, b] : j["buildings"].items()) {
         rules.buildings[id] = readBuilding(id, b);
     }
@@ -240,6 +289,9 @@ bool readDistricts(const std::string& text, Rules& rules) {
                 rules.looks[part] = look;
             }
         }
+    }
+    if (j.contains("rooms")) {
+        readRooms(j["rooms"], rules);
     }
     Character& c = rules.character;
     if (c.id.empty()) {

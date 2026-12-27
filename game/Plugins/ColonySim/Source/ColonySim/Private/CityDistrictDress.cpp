@@ -342,7 +342,7 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
         const double kerb = street.width * 0.5;
         const auto near = [&](double s, double limit) {
             const Vec2 p = e.frame().at(s, 0.0);
-            return std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) < limit;
+            return detailAway(rules, p.x, p.y) < limit;
         };
         const auto open = [&](double s, double y) {
             const Vec2 p = e.frame().at(s, y);

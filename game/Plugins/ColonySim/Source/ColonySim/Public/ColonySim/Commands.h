@@ -1392,6 +1392,18 @@ struct RideCommand {
     bool on = true;
 };
 
+// The player's own mount (docs/design/mount-calls.md), sent to the colony's sim whichever map the player is on. Call: the one of
+// `kind` (a CallKind; -1 the last one) comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on
+// the map); with -1, one that stands right beside them is sent away instead, and one they sit on becomes theirs. Fails with the
+// reason in words when it can't come.
+enum class MountCallAction : uint8_t { Call, SendAway };
+struct MountCallCommand {
+    MountCallAction action = MountCallAction::Call;
+    int kind = -1;
+    float viewX = 0.0f;
+    float viewY = 0.0f;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1589,6 +1601,24 @@ struct CycloneCommand {
     float travel = -1.0f;   // metres a second
     float seconds = -1.0f;  // real seconds it lasts, when it doesn't cross the map
     bool crosses = false;
+};
+
+// The volcano and lava from the developer panel (docs/design/volcano.md). Erupt: after `warn` real seconds of rumbling, for `seconds`;
+// Change: its strength, lava, bombs and ash while it is awake; End: it dies down; Fissure: the ground cracks open at (x, y) along
+// (dirX, dirY), `length` metres, giving `lava` cubic metres a second for `seconds`; Freeze: every crack shuts and all lava is rock at
+// once. A number under 0 is the rules' own, or stays as it is.
+enum class VolcanoAction : uint8_t { Erupt, Change, End, Fissure, Freeze };
+struct VolcanoCommand {
+    VolcanoAction action = VolcanoAction::Erupt;
+    float power = -1.0f;    // 0.2 to 3; 1 is a proper eruption
+    float lava = -1.0f;     // cubic metres a second
+    float bombs = -1.0f;    // thrown a minute
+    float ash = -1.0f;      // 0 to 1
+    float warn = -1.0f;
+    float seconds = -1.0f;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 1.0f, dirY = 0.0f;
+    float length = -1.0f;
 };
 
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
@@ -1837,7 +1867,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand>;
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
