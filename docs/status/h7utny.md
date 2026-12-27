@@ -14,3 +14,4 @@ On top of amxbhh. sneed asked for it on 2026-12-27. How it works: [abilities.md]
 - Look at first on the PC: the material (it reads the finished picture through `SceneColor` with its own coordinates; that was never tried), the cost of `FGravityFlex` in a big base (`wellWorstMs`), whether plants lean in,
   how bright the ring is at noon.
 - Sounds: set `Spell_Sounds_4` (26 files by Astra, project files h7utny/Spell_Sounds_4.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`. `Spell_WellShut` begins half a second before the hole shuts, so its crack falls on the moment.
+- Full round 2026-12-27: all tests pass here on Linux; simcheck over all 382 files clean.
