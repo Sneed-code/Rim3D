@@ -98,6 +98,9 @@ namespace
 	constexpr float BodyCarrySideOffset = 0.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
+	/** A head and neck as a rounded line this thick (cm at a 1.0 body), and the room two heads keep: they sway a little. */
+	constexpr float BodyCarryHeadRadius = 9.0f;
+	constexpr float BodyCarryHeadRoom = 3.0f;
 	constexpr float BodyCarryHeadBack = -20.0f;
 	constexpr float BodyCarryHeadRoll = 30.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
@@ -825,6 +828,20 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 		Fill(MineBody, In.body);
 	}
 	In.chest = PointOf(Pivot);
+	// Both heads as they are drawn: a body tipped over a pack must not lay its head on the carrier's.
+	const USkeletalMeshComponent* CarrierMesh = HoldDraw::VisibleMesh(*Carrier);
+	const USkeletalMeshComponent* CarriedMesh = HoldDraw::VisibleMesh(*Carried);
+	const FName HeadBone(TEXT("head"));
+	if (CarrierMesh && CarriedMesh && CarrierMesh->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && CarrierMesh->GetBoneIndex(HeadBone) != INDEX_NONE &&
+		CarriedMesh->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && CarriedMesh->GetBoneIndex(HeadBone) != INDEX_NONE)
+	{
+		const auto Spot = [&](const USkeletalMeshComponent& Mesh, FName Bone) { return PointOf(SeatWorld.InverseTransformPosition(Mesh.GetSocketLocation(Bone))); };
+		In.head[0] = Spot(*CarrierMesh, BodyCarryNeck);
+		In.head[1] = Spot(*CarrierMesh, HeadBone);
+		In.carriedHead[0] = Spot(*CarriedMesh, BodyCarryNeck);
+		In.carriedHead[1] = Spot(*CarriedMesh, HeadBone);
+		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + BodyCarryHeadRoom;
+	}
 	In.slide = Carry.Slide;
 	const colony::carrypose::BackFit Fit = colony::carrypose::fitBacks(In);
 	if (!Fit.ok)
@@ -843,9 +860,9 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 	++Carry.Stats.Measures;
 	Carry.Stats.MeanGap = Fit.gapNow;
 	Carry.Stats.Cells = Fit.cells;
-	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, pack %.1f cm"),
+	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm"),
 		Carry.Fits, Fit.pressNow, Fit.deepestNow, Fit.gapNow, Fit.gap, Fit.cells, Fit.tilt, OutSlide,
-		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Carry.PackDepth * Seat.UnitCm);
+		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm);
 	// The shapes themselves, a few times a carry: once it lies still, and again where it is drawn much worse than it could lie.
 	const bool bFirstHeld = Carry.bFitDone && Carry.BacksWritten == 0;
 	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && Fit.gapNow - Fit.gap > 2.0f))

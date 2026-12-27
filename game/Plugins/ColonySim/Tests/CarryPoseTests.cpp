@@ -64,6 +64,12 @@ void carryMove(BackFitInput& in, float tilt, float slide, float push) {
         p.up = in.chest.up + up * c + back * s + slide;
         p.back = in.chest.back + back * c - up * s + push;
     }
+    for (BackPoint& p : in.carriedHead) {
+        const float up = p.up - in.chest.up;
+        const float back = p.back - in.chest.back;
+        p.up = in.chest.up + up * c + back * s + slide;
+        p.back = in.chest.back + back * c - up * s + push;
+    }
     in.chest.up += slide;
     in.chest.back += push;
 }
@@ -164,6 +170,50 @@ TEST_CASE("CarryPose: one spot that stands out never goes deep, on a back or a p
     CHECK(fit.deepestNow > 3.5f);
     carryMove(pair, fit.tilt, fit.slide, fit.push);
     CHECK(fitBacks(pair).deepestNow < 3.1f);
+}
+
+TEST_CASE("CarryPose: a body tipped over a pack keeps its head off the carrier's") {
+    for (const float lean : {0.0f, 0.5f, 0.9f}) {
+        CAPTURE(lean);
+        // A pack whose face leans, so the flattest place for the body is tipped with its head to the carrier.
+        BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 26.0f);
+        pair.body = pair.carrier;
+        for (float up = -34.0f; up <= -2.0f; up += 0.8f) {
+            for (float right = -12.0f; right <= 12.0f; right += 1.0f) pair.pack.push_back({up, right, 26.0f - (up + 2.0f) * lean});
+        }
+        pair.carrier.insert(pair.carrier.end(), pair.pack.begin(), pair.pack.end());
+        pair.carriedHead[0] = {14.0f, 0.0f, pair.chest.back};
+        pair.carriedHead[1] = {25.0f, 0.0f, pair.chest.back};
+        const auto settle = [](BackFitInput in) {
+            for (int fits = 0; fits < 8; ++fits) {
+                const BackFit fit = fitBacks(in);
+                CHECK(fit.ok);
+                if (!fit.ok || fit.lies) break;
+                carryMove(in, fit.tilt, fit.slide, fit.push);
+                in.slide += fit.slide;
+            }
+            return in;
+        };
+        const BackFitInput before = settle(pair);
+        // The carrier's head just where that would lay the other one.
+        BackFitInput close = pair;
+        close.head[0] = {before.carriedHead[0].up - 14.0f, 0.0f, before.carriedHead[0].back - 14.0f};
+        close.head[1] = {before.carriedHead[1].up - 14.0f, 0.0f, before.carriedHead[1].back - 14.0f};
+        close.headApart = 21.0f;
+        const BackFitInput after = settle(close);
+        const BackFit now = fitBacks(after);
+        CHECK(now.ok);
+        CHECK(now.lies);
+        CHECK(now.headShortNow < 0.5f);
+        CHECK(now.deepestNow < 2.5f);
+        CHECK(now.gapNow < 8.0f);
+        // Without the rule it had lain nearer than that.
+        BackFitInput old = before;
+        old.head[0] = close.head[0];
+        old.head[1] = close.head[1];
+        old.headApart = 21.0f;
+        CHECK(fitBacks(old).headShortNow > 1.0f);
+    }
 }
 
 TEST_CASE("CarryPose: both backs as short lines for the log") {

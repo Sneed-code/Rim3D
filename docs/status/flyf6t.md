@@ -26,5 +26,11 @@ made-up tanks of three depths mean 2.2 to 2.8, worst 4.9 (limit 8), deepest 2.7.
 round has not been compiled in Unreal or seen in the game.** Real runs drew about 1 cm more than the cloud, so the
 worst pair has little room. Smokes to add by hand: `carry`
 
+Third round (12-27): on the PC the second round passed without a pack in all three runs; with the jump pack one of three
+failed: the heads touched (0.2 to 0.3 cm into each other, 0.8 to 1.3 apart in the passing runs), and one spot went 4.5 cm
+deep in motion. The fit now keeps 3 cm between the heads and limits the deepest spot on a pack to 2 cm. This costs gap over
+the pack: about 2 cm in the cloud, from 3.7 on the PC, limit 8. **The third round has not run on the PC.** Known and not changed: with
+the jump pack the body lies tipped about 58 degrees over the pack's rounded top, not along its tanks.
+
 Joining: `clearArmOfBody` (638) changes the arm solver, this node comes after it; 4b78f7 (carrying in the arms) also changes
 `BodyCarrySubsystem.cpp`: keep both.

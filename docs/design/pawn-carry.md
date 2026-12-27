@@ -49,9 +49,11 @@ facing never changes. While it is there the carrier's back holds still as one pi
 drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
 and across it (2 by 3 cm), and the carried body is moved as one piece (tipped up to 20 degrees a fit, slid up to 4 cm
 up the spine in all) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
-deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper, but no spot more than 3 cm) and the mean gap down the middle
+deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper, but no spot more than 3 cm, 2 on a pack, whose hard edges go deeper with the stride) and the mean gap down the middle
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
-its straps). Fits follow each other while it settles (0.3 s apart, 3 to 8 of them) until another would hardly
+its straps). The two heads keep 3 cm between them (both as 9 cm thick lines from neck to head, as the smoke test
+measures them): on a deep pack the flattest place tips the body far over the pack's top, its head onto the carrier's, so
+the head room weighs more than any gap. Fits follow each other while it settles (0.3 s apart, 3 to 8 of them) until another would hardly
 better it, then it **holds still**: later measures only measure (a refit
 every few seconds had turned it 3 to 5 degrees each time); a pack put on or off settles it again. The pose: arms back
 over the carrier's shoulders, elbows on the shoulder tops, then the forearms hang down the carrier's front by gravity

@@ -32,6 +32,11 @@ struct BackFitInput {
     std::vector<BackPoint> body;     // the carrier's back without the pack (only read with one)
     std::vector<BackPoint> carried;  // the carried back below its shoulders
     BackPoint chest;                 // the carried chest joint it tips about (right is not used)
+    // Both heads as rounded lines (neck to head), and how near the two lines may come: thickness and some room to spare
+    // (0: not looked at). A body tipped far over a pack laid its head on the carrier's.
+    BackPoint head[2];               // the carrier's
+    BackPoint carriedHead[2];
+    float headApart = 0.0f;
     float slide = 0.0f;              // how far it has slid up already (cm), so all fits together stay in range
 };
 
@@ -49,6 +54,8 @@ struct BackFit {
     float pressNow = 0.0f;
     float deepestNow = 0.0f;
     float gapNow = 0.0f;
+    float headShortNow = 0.0f;  // how much the heads lack to `headApart` (0: enough), now and after the move
+    float headShort = 0.0f;
 };
 
 inline constexpr float kSlideMost = 4.0f;   // cm up from where the shoulders were put

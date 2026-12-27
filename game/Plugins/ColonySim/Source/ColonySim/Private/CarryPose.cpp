@@ -31,6 +31,7 @@ constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.
 constexpr float kCarryDeepShare = 0.05f;
 // And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
 constexpr float kCarryDeepest = 3.0f;
+constexpr float kCarryDeepestPack = 2.0f;  // a hard pack's edge goes up to 1.5 cm deeper while running (PC, 12-27)
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
 constexpr float kCarryPackProud = 3.0f;  // a pack counts where it stands this far off the back (not its straps)
 constexpr size_t kCarryFewestCells = 12;
@@ -39,6 +40,8 @@ constexpr int kCarryFewestGapCells = 6;
 constexpr float kCarryTiltCost = 0.03f;
 constexpr float kCarrySlideCost = 0.05f;
 constexpr float kCarryStayWorth = 0.25f;
+// And what a cm too little between the heads costs: more than any gap it could close.
+constexpr float kCarryHeadCost = 4.0f;
 // It lies well once a fit would move it out or in, or close its gap, by no more than this (cm).
 constexpr float kCarryGoodEnough = 0.4f;
 constexpr int kArmAsideSteps = 15;
@@ -110,7 +113,7 @@ public:
         std::nth_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip), depths_.end(), std::greater<float>());
         out.press = depths_[skip];
         out.deepest = *std::max_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip) + 1);
-        out.push = std::max(out.press - (onPack_ ? kCarryPressPack : kCarryPress), out.deepest - kCarryDeepest);
+        out.push = std::max(out.press - (onPack_ ? kCarryPressPack : kCarryPress), out.deepest - (onPack_ ? kCarryDeepestPack : kCarryDeepest));
         out.cells = static_cast<int>(depths_.size());
         // Over the pack; down the middle of the back without one, or if the pack and the back hardly meet.
         float sum = 0.0f;
@@ -179,6 +182,24 @@ BackFit fitBacks(const BackFitInput& in) {
     out.deepestNow = now.deepest;
     out.gapNow = now.gap - now.push;
 
+    // What the heads lack once the body is moved so.
+    const auto headShort = [&](float tilt, float slide, float push) {
+        if (in.headApart <= 0.0f) return 0.0f;
+        const CarryTurn turn(tilt);
+        const auto at = [](const BackPoint& p) { return V3{p.up, p.right, p.back}; };
+        BackPoint moved[2] = {in.carriedHead[0], in.carriedHead[1]};
+        for (BackPoint& p : moved) {
+            turn.apply(p.up, p.back, in.chest);
+            p.up += slide;
+            p.back += push;
+        }
+        double s = 0.0;
+        double t = 0.0;
+        const double apart = segmentDistance(at(in.head[0]), at(in.head[1]), at(moved[0]), at(moved[1]), s, t);
+        return std::max(0.0f, in.headApart - static_cast<float>(apart));
+    };
+    out.headShortNow = headShort(0.0f, 0.0f, 0.0f);
+
     struct Try {
         float score = std::numeric_limits<float>::max();
         float tilt = 0.0f;
@@ -186,7 +207,7 @@ BackFit fitBacks(const BackFitInput& in) {
     };
     // (Staying where it is along the spine is only given up for something clearly better.)
     const auto cost = [&](const CarryLie& lie, float tilt, float slide) {
-        return lie.gap + kCarryTiltCost * std::fabs(tilt) + kCarrySlideCost * std::fabs(in.slide + slide) - (std::fabs(slide) < 0.01f ? kCarryStayWorth : 0.0f);
+        return lie.gap + kCarryTiltCost * std::fabs(tilt) + kCarrySlideCost * std::fabs(in.slide + slide) + kCarryHeadCost * headShort(tilt, slide, lie.push) - (std::fabs(slide) < 0.01f ? kCarryStayWorth : 0.0f);
     };
     // First roughly: every slide with its best tilt.
     const std::vector<BackPoint> thin = carryThin(in.carried);
@@ -221,9 +242,10 @@ BackFit fitBacks(const BackFitInput& in) {
             out.push = lie.push;
             out.gap = lie.gap;
             out.cells = lie.cells;
+            out.headShort = headShort(tilt, t.slide, lie.push);
         }
     }
-    out.lies = out.ok && std::fabs(now.push) <= kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
+    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && std::fabs(now.push) <= kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
     return out;
 }
 
