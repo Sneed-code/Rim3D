@@ -30,6 +30,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    the two: FMath::Max(Passed, State->LastPassed). Tests on main by 12-24 stay as they are.
   slow-physics     MaxPhysicsDeltaTime missing in DefaultEngine.ini, or not the number in PhysicsClock.h: on a slow PC falling
                    things run in slow motion while our clocks run on (dead machines "still standing").
+  lost-include     a file works with an engine class (Into->DrawLine) whose header neither it nor a header of ours includes: it
+                   compiles beside a neighbour that does and fails alone (OrdersSubsystem.cpp, ULineBatchComponent, 2026-12-27).
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -40,6 +42,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Base classes that the header of nearly every engine class brings along.
+ALWAYS_THERE = set("""Object Actor SceneComponent PrimitiveComponent MeshComponent SkinnedMeshComponent MaterialInterface MaterialInstance
+MaterialExpression Texture Skeleton SkeletalMeshComponent""".split())
 STRATEGIES = {"Assault", "Sappers", "DropPods", "Thieves", "Kidnappers", "Paratroopers", "Auto"}
 SHORT_PHASE_S = 4.0
 # The PC tests on main by 12-24: they pass, their phases stay as they are, and some of them run only by hand. Don't add to this list.
@@ -94,6 +99,7 @@ class Lessons:
             self.wrongFrame(path)
         self.worldSubsystem()
         self.newInclude()
+        self.lostInclude()
         self.noApi()
         self.slowPhysics()
         self.smokes()
@@ -148,6 +154,37 @@ class Lessons:
                 if inc not in names and inc.split("/")[-1] not in own and not inc.endswith(".generated.h"):
                     self.report(path, lineOf(text, m.start(1)), "new-include",
                                 f'"{inc}" was never compiled here: find it in the engine folder, then add it to tools/known_includes.txt')
+
+    def lostInclude(self):
+        known = self.root / "tools" / "known_includes.txt"
+        if not known.exists():
+            return
+        engine = {Path(n).stem: n for n in known.read_text(encoding="utf-8").split() if n.endswith(".h")}
+        includes = {p: re.findall(r'^\s*#\s*include\s*["<]([^">]+)', t, re.M) for p, t in self.files.items()}
+        own = {p.name: p for p in self.files}
+
+        def reached(path, seen):
+            for inc in includes[path]:
+                name = inc.split("/")[-1]
+                if name not in seen:
+                    seen.add(name)
+                    if name in own:
+                        reached(own[name], seen)
+            return seen
+
+        for path, code in self.code.items():
+            if path.suffix != ".cpp":
+                continue
+            there = None
+            for name in set(re.findall(r"\b[UA]([A-Z]\w+)\b", code)) & (engine.keys() - ALWAYS_THERE):
+                there = there or reached(path, {path.name})
+                if engine[name].split("/")[-1] in there:
+                    continue
+                m = re.search(rf"\b[UA]{name}::|\b(?:NewObject|Cast|CreateDefaultSubobject|LoadObject|TActorIterator|GetSubsystem|FindComponentByClass)<[UA]{name}>", code)
+                for v in re.finditer(rf"\b[UA]{name}\s*\*\s*(?:const\s+)?(\w+)", code):
+                    m = m or re.search(rf"\b{v.group(1)}\s*->", code[v.end():]) and v
+                if m:
+                    self.report(path, lineOf(code, m.start()), "lost-include", f'it needs #include "{engine[name]}"')
 
     def noApi(self):
         """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,

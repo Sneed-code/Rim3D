@@ -14,6 +14,7 @@
 
 #include "BodyCarrySubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "HoldDraw.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
