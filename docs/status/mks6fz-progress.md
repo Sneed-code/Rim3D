@@ -32,3 +32,9 @@ On top of `mks6fz-empire`, never inside it. Its PR comes after empire's, when th
 - Pointers freed while in use, bones' axes, easing by the frame, clock checks, ragdolls, absolute paths: the script finds nothing new in this pack.
 - Models in other units, unlit models: no new animals in this pack. Rows off the map: no test's list grew.
 - Art steps: the pictures `wire-art` reads and the models of `astra-guns` are on `assets/pc_files.txt`. Blender steps stop on a crash now.
+
+**Added 12-27: mbb1ej deb56da9**, the smoke `fights` rewritten (docs/status/mbb1ej.md). Run it once alone after this pack's PC build; it goes on a list only after a pass. Its fail lines
+and the note `turn_and_shoot` go to that thread. Joined by hand: it stops after 12 shots, and a reload counts as the refill it waits for.
+
+**Added 12-27: 816wfz a76752e3**: by day under trees the camera may open up 3.5 stops (`canopyBrighterEV` in data/look.json); noon in a forest was nearly black in `gunflash`'s
+pictures. Look at `gunflash_noon` (readable?) and at a sunlit clearing seen from under trees (not burnt out; else lower the number). Smokes `gunflash look`.
