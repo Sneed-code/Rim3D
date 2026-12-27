@@ -1537,6 +1537,314 @@
      ]
     }
    ]
+  },
+  {
+   "video": "grok_100_mount_raptor",
+   "name": "MountTall",
+   "pieces": [
+    {
+     "name": "MountTall",
+     "from": 0.4,
+     "to": 6.4,
+     "hold": {
+      "bone": "RightFoot",
+      "from": 2.2
+     }
+    },
+    {
+     "name": "DismountTall",
+     "from": 0.4,
+     "to": 6.4,
+     "reverse": true,
+     "hold": {
+      "bone": "RightFoot",
+      "from": 2.2
+     }
+    },
+    {
+     "name": "RideCrouched",
+     "from": 7.6,
+     "to": 10.0,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_102_vault_mount",
+   "name": "MountVault",
+   "pieces": [
+    {
+     "name": "MountVault",
+     "from": 1.6,
+     "to": 5.0,
+     "hipsHeight": [
+      [
+       0.85,
+       null
+      ],
+      [
+       1.25,
+       1.3
+      ],
+      [
+       1.85,
+       1.12
+      ],
+      [
+       3.4,
+       1.12
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "video": "grok_103_call_mount",
+   "name": "CallMount",
+   "pieces": [
+    {
+     "name": "CallMount",
+     "from": 0,
+     "to": 6.8
+    }
+   ]
+  },
+  {
+   "video": "grok_104_cast_push",
+   "name": "CastPush",
+   "pieces": [
+    {
+     "name": "CastPush",
+     "from": 0.3,
+     "to": 9.8
+    }
+   ]
+  },
+  {
+   "video": "grok_105_cast_raise",
+   "name": "CastRaise",
+   "pieces": [
+    {
+     "name": "CastRaise",
+     "from": 0,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "grok_106_cast_sky",
+   "name": "CastSky",
+   "pieces": [
+    {
+     "name": "CastSky",
+     "from": 0,
+     "to": 9.4
+    }
+   ]
+  },
+  {
+   "video": "grok_107_storm_walk",
+   "name": "StormWalk",
+   "pieces": [
+    {
+     "name": "StormWalk",
+     "from": 0,
+     "to": 6,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_108_storm_fall",
+   "name": "StormFall",
+   "pieces": [
+    {
+     "name": "StormFall",
+     "from": 0,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "grok_109_on_fire",
+   "name": "PatOutFire",
+   "pieces": [
+    {
+     "name": "PatOutFire",
+     "from": 0,
+     "to": 6.9
+    }
+   ]
+  },
+  {
+   "video": "grok_110_fall_from_mount",
+   "name": "FallFromMount",
+   "pieces": [
+    {
+     "name": "FallFromMount",
+     "from": 0,
+     "to": 8.4,
+     "hipsHeight": [
+      [
+       0,
+       1.05
+      ],
+      [
+       2.5,
+       1.05
+      ],
+      [
+       3.05,
+       null
+      ],
+      [
+       3.5,
+       null
+      ],
+      [
+       4,
+       null
+      ],
+      [
+       4.5,
+       null
+      ],
+      [
+       5,
+       null
+      ],
+      [
+       5.5,
+       null
+      ],
+      [
+       6,
+       null
+      ],
+      [
+       6.5,
+       null
+      ],
+      [
+       7,
+       null
+      ],
+      [
+       7.5,
+       null
+      ],
+      [
+       8,
+       null
+      ],
+      [
+       8.3,
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "video": "grok_111_flinch",
+   "name": "FlinchDuck",
+   "pieces": [
+    {
+     "name": "FlinchDuck",
+     "from": 0,
+     "to": 7.6
+    }
+   ]
+  },
+  {
+   "video": "grok_113_heave_upright",
+   "name": "HeaveUpright",
+   "pieces": [
+    {
+     "name": "HeaveUpright",
+     "from": 0,
+     "to": 9.4
+    }
+   ]
+  },
+  {
+   "video": "grok_114_workbench",
+   "name": "WorkbenchAssemble",
+   "pieces": [
+    {
+     "name": "WorkbenchAssemble",
+     "from": 0,
+     "to": 9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_115_bucket",
+   "name": "ThrowBucket",
+   "pieces": [
+    {
+     "name": "ThrowBucket",
+     "from": 0,
+     "to": 8.6
+    }
+   ]
+  },
+  {
+   "video": "grok_116_clap_cheer",
+   "name": "ClapCheer",
+   "pieces": [
+    {
+     "name": "ClapCheer",
+     "from": 0,
+     "to": 7.9
+    }
+   ]
+  },
+  {
+   "video": "grok_117_load_launcher",
+   "name": "LoadLauncher",
+   "pieces": [
+    {
+     "name": "LoadLauncher",
+     "from": 0,
+     "to": 6.4
+    }
+   ]
+  },
+  {
+   "video": "grok_119_terrified",
+   "name": "TerrifiedFall",
+   "pieces": [
+    {
+     "name": "TerrifiedFall",
+     "from": 0,
+     "to": 7.9
+    }
+   ]
+  },
+  {
+   "video": "grok_120_gallop_seat",
+   "name": "RideGallop",
+   "pieces": [
+    {
+     "name": "RideGallop",
+     "from": 0,
+     "to": 4,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_121_blast_brace",
+   "name": "BlastBrace",
+   "pieces": [
+    {
+     "name": "BlastBrace",
+     "from": 0,
+     "to": 8.9
+    }
+   ]
   }
  ]
 }

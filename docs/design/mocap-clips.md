@@ -85,6 +85,25 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 23 | Floating on the back | a stroke clip | FloatOnBack, loop |
 | 24 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
 
+## Grok batch (2026-12-27): mounts, spells, storm, fright
+Filmed with Grok (prompts: project files Mocap/prompts/grok1.md), tracked and cleaned like the rest. Nothing in the game plays them yet.
+Lengths are in clean_report.json. Heights are real ones: the seat is where the hips end.
+
+| Clip | What it is | For |
+|---|---|---|
+| MountTall, DismountTall | right foot in a stirrup, left leg over, sits; the same backwards | raptor, tall horse (mirror it for the other side) |
+| MountVault | hands on the back, springs up from the ground, sits | a quick start on a horse or motorcycle |
+| RideCrouched, RideGallop (loops) | low over the neck; hips rolling at a gallop | raptor at a sprint, horse at a gallop |
+| CallMount | whistles on two fingers, waves, beckons | calling an own mount |
+| FallFromMount | knocked back out of the saddle, over the side, down, up on one elbow | a rider who is shot |
+| CastPush | gathers at the hip, thrusts both palms, holds for 4 s | cone of cold, frostbolt |
+| CastRaise | sinks down, lifts something out of the earth overhead | void rift, starless maw |
+| CastSky | circles one arm overhead, whips it down ahead | twister, thunderbolt |
+| StormWalk (loop), StormFall | leaning into a gale; blown over, clings to the ground, gets up | cyclones |
+| PatOutFire | beats at the chest, drops, rolls, pats the legs | burning people |
+| FlinchDuck, BlastBrace, TerrifiedFall | a shot close by; arms up against a blast, down on one knee; backs off from something huge and falls | gunfire, explosions, big monsters |
+| HeaveUpright, WorkbenchAssemble (loop), ThrowBucket, LoadLauncher, ClapCheer | raising a wall frame, small assembly, water on a fire, a rocket into a tube, applause | building, crafting, fire fighting, launchers, festivals |
+
 ### From real recordings (2026-12-24)
 
 The CMU motion capture library (free for any use) has whole people and pairs; look there before filming. `tools/mocap/cmu_take.py`

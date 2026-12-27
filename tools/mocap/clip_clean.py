@@ -235,7 +235,10 @@ def mocapProcess(arm, first, last, plan, piece):
         # The whole body moved over the floor: a body on a table is tracked as if it lay on the floor further off.
         worlds = [Matrix.Translation(Vector((*piece["move"], 0.0))) @ w for w in worlds]
     if "hold" in piece:
-        for i, move in enumerate(mocapHold(arm, first, n, plan, piece["hold"])):
+        moves = mocapHold(arm, first, n, plan, piece["hold"])
+        if piece.get("reverse"):  # the hold's seconds are the video's own
+            moves.reverse()
+        for i, move in enumerate(moves):
             worlds[i] = Matrix.Translation(move) @ worlds[i]
     if piece.get("loop") and piece.get("inPlace", True) and n > 2:
         # In place: the hips end where they began (a straight-line drift taken out over the clip).

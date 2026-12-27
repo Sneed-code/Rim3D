@@ -1511,6 +1511,48 @@
       "loop": true,
       "comment": "Video mocap (omni_88_float_on_back, 8.3 s, 0.3-8.6 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/FloatOnBack/FloatOnBack.fbx"
+    },
+    {
+      "name": "MountTall",
+      "fbx": "game/Saved/Mocap/MountTall/MountTall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_100_mount_raptor, 6.0 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MountTall/MountTall.fbx"
+    },
+    {
+      "name": "DismountTall",
+      "fbx": "game/Saved/Mocap/DismountTall/DismountTall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_100_mount_raptor, 6.0 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DismountTall/DismountTall.fbx"
+    },
+    {
+      "name": "RideCrouched",
+      "fbx": "game/Saved/Mocap/RideCrouched/RideCrouched.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_100_mount_raptor, 2.3 s, 7.6-9.9 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RideCrouched/RideCrouched.fbx"
+    },
+    {
+      "name": "MountVault",
+      "fbx": "game/Saved/Mocap/MountVault/MountVault.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_102_vault_mount, 3.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MountVault/MountVault.fbx"
+    },
+    {
+      "name": "CallMount",
+      "fbx": "game/Saved/Mocap/CallMount/CallMount.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_103_call_mount, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CallMount/CallMount.fbx"
+    },
+    {
+      "name": "CastPush",
+      "fbx": "game/Saved/Mocap/CastPush/CastPush.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_104_cast_push, 9.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastPush/CastPush.fbx"
     }
   ],
   "sets": [
