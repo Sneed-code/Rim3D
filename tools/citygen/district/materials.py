@@ -24,6 +24,7 @@ FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_
             ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
             ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
 
+LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
 CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
@@ -1365,8 +1366,10 @@ def build_all(night=1.0, wet=.6):
     simple("TOWERFRAME", (.12, .11, .1), .6)
     # Paint that somebody washes, a colour to each car; glass one can't see into; rubber.
     scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
+    # Works lorries: a colour to each, faded, and rust where it has come off.
+    scan_mat("FU_PAINT", "rusty_metal_04", 1.3, (1.1, 1.08, 1.04), rough=.75, metal=.12, grime=.3, palette=LORRIES, strength=.3, worn=.6)
     simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)
-    simple("AV_TYRE", (.022, .021, .02), .82)
+    scan_mat("AV_TYRE", "dirty_concrete", .45, (.10, .094, .085), rough=.95, grime=.12, strength=.5)  # dusty rubber
     # The bare ground of the districts that are not paved all over.
     ground("PA_LAWN", "grass_ground", 2.6, -1.2, "sparse_grass", grime=.08, tint=(.42, .74, .32))
     ground("DC_SAND", "damp_beach_sand", 3.0, wet * .5, "coral_mud_01", dark=.6, grime=.25, tint=(1.35, 1.25, 1.1))

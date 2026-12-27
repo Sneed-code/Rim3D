@@ -475,6 +475,9 @@ bool placeHighway(const std::string& text, std::uint64_t seed, Output& out) {
                 continue;
             }
         }
+        if (mesh == "CT_X_Pier") {
+            mesh = "CT_X_RoadPier";  // the kit's own, of the same size: the old one's surface is a few stretched pixels
+        }
         if (mesh == "RD_S_Barrier_Jersey" || mesh == "MsConcreteBarrier") {
             mesh = "DX_Barrier";
             i.sx = length;

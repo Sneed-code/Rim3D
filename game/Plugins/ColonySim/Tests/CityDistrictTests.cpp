@@ -396,7 +396,7 @@ TEST_CASE("the Harbourside scene builds, and its highway stands with traffic but
     CHECK(o.pieces.at("DX_LightTrail").size() >= o.pieces.at("CT_X_Deck").size());
     CHECK(o.pieces.at("TR_Car").size() > 50);
     CHECK(o.pieces.count("MsConcreteBarrier") == 0);
-    for (const Instance& p : o.pieces.at("CT_X_Pier")) {
+    for (const Instance& p : o.pieces.at("CT_X_RoadPier")) {
         for (const Instance& q : o.pieces.at("DX_RingPier")) {
             CHECK(std::hypot(p.x - q.x, p.y - q.y) >= 5.4f);
         }

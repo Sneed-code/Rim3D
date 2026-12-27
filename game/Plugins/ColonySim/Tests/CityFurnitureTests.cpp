@@ -263,3 +263,50 @@ TEST_CASE("no vehicle stands in another") {
         CHECK(inside == 0);
     }
 }
+
+TEST_CASE("under traffic lights the road is painted, each bar whole on its road, and nothing stands on it") {
+    int painted = 0;
+    std::set<int> colours;
+    for (const FurnitureScene& s : furnitureScenes()) {
+        CAPTURE(s.name);
+        FURNITURE_NEED(s.good);
+        const auto bars = s.out.pieces.find("AV_Crossing");
+        const std::vector<Instance> none;
+        const std::vector<Instance>& paint = bars != s.out.pieces.end() ? bars->second : none;
+        int bare = 0;
+        for (const auto& [name, list] : s.out.pieces) {
+            if (name.rfind("RD_Signal", 0) != 0) {
+                continue;
+            }
+            for (const Instance& i : list) {
+                const bool near = std::any_of(paint.begin(), paint.end(), [&](const Instance& p) { return std::hypot(p.x - i.x, p.y - i.y) < 14.0f; });
+                bare += near ? 0 : 1;
+                painted += near ? 1 : 0;
+            }
+        }
+        CHECK(bare <= 2);  // where a road is too crooked for a crossing from kerb to kerb
+        int off = 0;
+        int twice = 0;
+        int driven = 0;
+        std::set<std::pair<int, int>> seen;
+        for (const Instance& p : paint) {
+            off += std::any_of(s.in.streets.begin(), s.in.streets.end(), [&](const Street& r) { return furnitureOff(r, p.x, p.y) < r.width * 0.5; }) ? 0 : 1;
+            twice += seen.insert({static_cast<int>(std::lround(p.x * 4.0f)), static_cast<int>(std::lround(p.y * 4.0f))}).second ? 0 : 1;
+        }
+        for (const char* car : {"AV_CarA", "AV_CarB", "AV_Van", "FU_Lorry"}) {
+            const auto cars = s.out.pieces.find(car);
+            for (const Instance& c : cars != s.out.pieces.end() ? cars->second : none) {
+                colours.insert(static_cast<int>(c.style));
+                driven += std::any_of(paint.begin(), paint.end(), [&](const Instance& p) { return std::hypot(p.x - c.x, p.y - c.y) < 1.0f; }) ? 1 : 0;
+            }
+        }
+        CHECK(off == 0);
+        CHECK(twice == 0);
+        CHECK(driven == 0);
+        if (s.in.streets.empty() || s.name == "greenbelt") {
+            CHECK(paint.empty());  // a way through the fields has none
+        }
+    }
+    CHECK(painted > 100);
+    CHECK(colours.size() == 7);  // no two streets full of the same car
+}

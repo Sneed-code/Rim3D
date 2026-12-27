@@ -16,9 +16,10 @@ import pickle
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-PAINT = {"VN_WHITE", "VN_ENAMEL", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_DARKM", "VN_NAVY", "VN_SEAT", "VN_GOLD", "VN_STEEL", "VN_STATUE", "VN_CRIMSON", "SHUTTER", "SHUTTERBOX", "VN_HULL", "VN_HULLGREY", "VN_HULLDARK", "VN_HULLSTEEL"}
-PALE = {"VN_WHITE", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_SEAT", "VN_NAVY", "SHUTTER", "VN_HULL", "VN_HULLGREY"}      # show water marks and chips most
+PAINT = {"VN_WHITE", "VN_ENAMEL", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_DARKM", "VN_NAVY", "VN_SEAT", "VN_GOLD", "VN_STEEL", "VN_STATUE", "VN_CRIMSON", "SHUTTER", "SHUTTERBOX", "VN_HULL", "VN_HULLGREY", "VN_HULLDARK", "VN_HULLSTEEL", "FU_PAINT"}
+PALE = {"VN_WHITE", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_SEAT", "VN_NAVY", "SHUTTER", "VN_HULL", "VN_HULLGREY", "FU_PAINT"}      # show water marks and chips most
 DIRT, RUN, MOSS, RUST, BARE = (.42, .37, .30), (.50, .44, .36), (.52, .57, .34), (.42, .23, .12), (.62, .60, .56)
+ROAD, MUD, THROWN = {"FU_PAINT"}, (.50, .39, .27), 1.7   # what drives through wet yards has mud on it, less the higher up
 REACH = .7          # metres: how near a neighbour must be to hold dirt
 LEDGE = 1.6         # metres below a ledge a water mark can be seen
 
@@ -119,7 +120,10 @@ def age(m, base=0.0, amount=1.0):
             if name in PALE:
                 c = tuple(a * b for a, b in zip(c, soften((1, 1, 1), RUN, .75 * run * amount)))
             foot = p.z + base
-            if sky:
+            if name in ROAD:  # soft patches, not a number for each corner: big plain sheets would show their triangles
+                patch = .5 + .25 * math.sin(p.x * 5.1 + p.z * 3.7) + .25 * math.sin(p.x * 11.3 - p.z * 7.9 + p.y * 4.3)
+                c = tuple(a * b for a, b in zip(c, soften((1, 1, 1), MUD, max(0.0, 1 - foot / THROWN) ** .8 * (.55 + .45 * patch) * amount)))
+            elif sky:
                 c = tuple(a * b for a, b in zip(c, soften((1, 1, 1), MOSS, (.35 + .5 * hash01(p.x, p.y)) * amount)))
             elif abs(n.z) < .5 and foot < .9:
                 c = tuple(a * b for a, b in zip(c, soften((1, 1, 1), MOSS, (1 - foot / .9) * .7 * amount)))
