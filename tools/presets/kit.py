@@ -635,6 +635,211 @@ P("FT_B_MooringPost", O, "prop", (1, 1), None, "timber", "mooring post",
 P("Slipway", "external", "prop", (4, 7), "Slipway", "timber", "slipway", "The boats job's slipway.", external=True)
 P("Jetty", "external", "prop", (1, 1), "Jetty", "timber", "jetty", "The boats job's jetty cell.", external=True, walk=True)
 
+
+# ================================================================ sneed 2026-12-27: the big hospital (22) and the aircraft hangar (23)
+# Both stand on the natural ground without a plinth, so a stretcher, a car or an aircraft gets in without a step, and both
+# use only their own walls, floors and roofs. "extra" is merged into the def as it is.
+H = "FT_Hospital"
+_LAMP = {"glower": {"radius": 7.5, "color": [1.0, 0.95, 0.86]}}
+_DAY = {"building": {"daylight": 0.8}}
+P("FT_H_Base_A", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
+  "Ground floor outside wall: warm grey board-marked concrete with real board lines and tie holes to z 2.7, then a projecting 0.12 m string course with a drip "
+  "edge; splash marks and a little moss at the foot. Inside face: smooth cream washable panel with a joint, a rounded hardwood bumper rail at z 0.9 and a coved skirting.")
+P("FT_H_Base_B", H, "wall", (1, 1), "Wall", "concrete", "hospital base wall",
+  "FT_H_Base_A with other boards and stains, a downpipe in a recess outside and a socket plate inside; used on every other cell.")
+P("FT_H_Wall_A", H, "wall", (1, 1), "Wall", "block", "hospital wall",
+  "Upper floor outside wall: off-white lime render with a hand-floated grain, a shadow joint at the floor line and a fine drip profile at z 0.1; "
+  "faint rain streaks under the joint only. Inside face as FT_H_Base_A.")
+P("FT_H_Wall_B", H, "wall", (1, 1), "Wall", "block", "hospital wall",
+  "FT_H_Wall_A with other grain and streaks and a small louvred air brick; used on every other cell.")
+P("FT_H_Window", H, "wall", (1, 1), "Wall", "glass", "hospital window",
+  "Outside wall with a tall window (z 0.7 to 2.6) from cell edge to cell edge, so a row reads as one ribbon: slim dull green steel frame, a small tilting "
+  "pane at the top, a sill with a drip, a linen roller blind half down inside, at a slightly uneven height. Glass a separate object. The wall under and over it as FT_H_Wall_A.",
+  parts=["Glass"], extra=_DAY)
+P("FT_H_WindowFin", H, "wall", (1, 1), "Wall", "glass", "shaded hospital window",
+  "FT_H_Window with a teak sun screen outside: three upright oiled hardwood fins 0.22 m deep between two steel channels, reaching from z 0.3 to 2.85, silvered at the ends "
+  "where rain hits. No blind.", parts=["Glass"], extra=_DAY)
+P("FT_H_Corner", H, "wall", (1, 1), "Wall", "concrete", "hospital corner",
+  "Outside corner of the outer walls: a board-marked concrete pier 0.5 x 0.5 m with chamfered edges in the middle of the cell and two wall arms 0.25 m thick, one to the +X edge and one to the +Y edge "
+  "(so -X and -Y are outside). The arms continue FT_H_Wall_A outside and the cream panel inside. Used on every storey.", auto=True)
+P("FT_H_Tee", H, "wall", (1, 1), "Wall", "concrete", "hospital pier",
+  "Where a partition meets the outer wall: outer wall along X (outside at -Y) with a concrete pier 0.5 m wide standing 0.12 m proud outside, and a partition arm 0.2 m thick to the +Y edge.", auto=True)
+P("FT_H_InnerTee", H, "wall", (1, 1), "Wall", "block", "inner hospital pier",
+  "Where three partitions meet: partition along X and an arm to the +Y edge, 0.2 m thick, steel corner guards to z 1.5, otherwise as FT_H_Inner.", auto=True)
+P("FT_H_Inner", H, "wall", (1, 1), "Wall", "block", "hospital partition",
+  "Partition 0.2 m thick, both faces clean cream washable panel with joints, hardwood bumper rail at z 0.9, coved skirting, a thin dull teal line at z 1.4, "
+  "a gas and power trunking at z 1.7 on one face.")
+P("FT_H_InnerGlass", H, "wall", (1, 1), "Wall", "glass", "glazed hospital partition",
+  "Partition with a panel to z 0.95 and framed glass to z 2.6, a frosted band across the middle, a slatted blind between the panes partly turned.", parts=["Glass"], extra=_DAY)
+P("FT_H_DoorGlass", H, "door", (1, 1), "Door", "glass", "glass entrance door",
+  "One metre of the main entrance (two side by side): dull green steel frame, glass leaf with a long hardwood pull, a kick plate, a floor mat set in the threshold.",
+  parts=["Leaf"], motion="hinge", extra=_DAY)
+P("FT_H_DoorBay", H, "door", (1, 1), "Door", "glass", "ambulance door",
+  "One metre of a wide lifting door for the ambulance entrance (four side by side read as one): four hinged horizontal sections of brushed aluminium frame with clear and frosted "
+  "panes, rubber bulb seal at the foot, slim guide and flat drum box at the top; sections meet the next cell's without a gap.",
+  parts=["Leaf"], motion="lift", distance=2.6, extra={"door": {"motor": True, "openSpeedFactor": 1.5, "closeDelayTicks": 180}, **_DAY})
+P("FT_H_DoorIn", H, "door", (1, 1), "Door", "timber", "ward door",
+  "Inner door 0.95 x 2.1 m in the partition: pale hardwood veneer leaf with a round window, steel kick and push plates worn bright, lever handle, closer; steel frame.",
+  parts=["Leaf"], motion="hinge")
+P("FT_H_Floor", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital floor",
+  "Upper floor cell: seamless speckled rubber flooring in soft grey-green on top with faint wheel marks; underside at z -0.25 a suspended ceiling of 0.5 m mineral tiles in a thin "
+  "steel grid (real fissured tiles, one slightly stained). Joins on all four sides.", auto=True)
+P("FT_H_FloorLamp", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital floor with a lamp",
+  "FT_H_Floor whose underside carries a recessed lamp 0.95 x 0.3 m: steel tray, two tubes behind a prismatic diffuser with depth; looks real switched off.", auto=True, extra=_LAMP)
+P("FT_H_Roof", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital roof",
+  "Flat roof cell to walk on: concrete paving tiles 0.5 m on pads with dark gaps, lichen spots, on top; the same suspended ceiling underneath.", auto=True)
+P("FT_H_RoofLamp", H, "upper", (1, 1), "UpperFloor", "concrete", "hospital roof with a lamp",
+  "FT_H_Roof with other tiles and the recessed lamp of FT_H_FloorLamp underneath.", auto=True, extra=_LAMP)
+P("FT_H_Stair", H, "access", (1, 3), "Stairs", "concrete", "hospital stair",
+  "Straight stair 1 x 3 m climbing exactly 3.0 m towards +Y (foot at the front): precast concrete flight with 16 steps, brass-coloured worn nosings, steel handrail with upright bars on "
+  "both sides, soffit visible from below. The top step ends level with z 3.0 at the back edge.")
+P("FT_H_Parapet", H, "prop", (1, 1), "Barricade", "concrete", "roof parapet",
+  "Roof edge 1 m long along the front (-Y) edge of its cell: concrete upstand from z -0.25 (it hides the slab's end) to 0.5 m with a folded metal coping, then steel posts and three tension wires to 1.1 m. Joins at both sides.")
+P("FT_H_ParapetCorner", H, "prop", (1, 1), "Barricade", "concrete", "roof parapet corner",
+  "Outer corner of the same parapet: along the front (-Y) and the left (-X) edge of its cell, meeting FT_H_Parapet at both ends.")
+P("FT_H_Canopy", H, "prop", (4, 4), None, "steel", "ambulance canopy",
+  "Canopy over the ambulance stop, 4 m wide along X and 4 m deep, 3.4 m clear: two raking steel columns at the front corners on concrete feet with rubber wraps, ribbed steel beams, a thin roof of "
+  "real corrugated sheet over ply with a gutter, three round recessed lamps underneath that look real when off. Two side by side read as one roof. All below z 3.4 between the columns is free.", walk=True, extra=_LAMP)
+P("FT_H_Sign", H, "prop", (2, 1), None, "steel", "hospital sign",
+  "Wall sign 1.8 m wide, z 1.9 to 2.8, flat back at +Y: a dull green enamelled steel box with rolled edges and, standing off it, a plain broad cross cut from thick frosted white glass (never red); "
+  "chips at the fixings, brackets, conduit.", wall=True)
+P("FT_H_RoofPlant", H, "prop", (4, 3), None, "steel", "roof air plant",
+  "Air handling plant for a flat roof, 3.8 x 2.8 m, 2.2 m high: two galvanised casings on rails with access doors, two real fans under guards, lagged ducts with bands turning down into the roof, "
+  "pipework, a drain, a ladder rung set.", power=200)
+
+W_ = "FT_Ward"
+P("FT_H_SurgeryTable", W_, "prop", (1, 2), "HospitalBed", "steel", "surgery table",
+  "Hero piece. Operating table 0.65 x 2.0 m along Y (head at the back) at z 0.85: segmented black pads on a chromed hydraulic column with a pedal foot, side rails with clamps; from a floor post beside the head "
+  "rises a jointed arm with two round surgical lamps of many small lenses at z 2.1.")
+P("FT_H_ImplantTable", W_, "prop", (1, 2), "HospitalBed", "electronics", "implant table",
+  "Hero piece. Table where artificial limbs and organs are fitted, 0.95 x 1.95 m along Y (head at the back), pad at z 0.8: moulded couch with open cut-outs at shoulders and hips, soft straps, on a cast base full of cable "
+  "looms; an arch at the back carries four slim folded machine arms with drill, driver, clamp and probe, a ring of small lenses, a tilted screen. All arms folded above z 1.7.")
+P("FT_H_Scanner", W_, "prop", (3, 3), None, "electronics", "body scanner",
+  "Hero piece. Body scanner 2.4 m wide: a thick ring with a 0.8 m opening standing across X at the back half, enamelled shell in soft panels with real seams, inner liner with a line of sensors, a padded couch sliding out along Y "
+  "to the front on a pedestal, control pads, floor cable duct.", power=150)
+P("FT_H_ScanDesk", W_, "prop", (2, 1), None, "electronics", "scan desk",
+  "Desk with two screens showing a believable grey body scan when on, dark glass when off (deep bezels), keyboard, papers, a mug, a stool half under it.", power=50)
+P("FT_H_Anaesthesia", W_, "prop", (1, 1), "VitalsMonitor", "electronics", "anaesthesia machine",
+  "Anaesthesia machine on castors 1.55 m tall: bellows in a glass dome, two gas cylinders strapped at the back, flow tubes, ribbed breathing hoses on an arm, a monitor with a deep bezel, drawers.", power=80)
+P("FT_H_ScrubSink", W_, "prop", (2, 1), None, "steel", "scrub sink",
+  "Two-place stainless scrub trough against a wall, knee levers, tall curved taps, soap flasks, brush holder, splash back with water marks, a steel mirror strip.")
+P("FT_H_InstrumentCart", W_, "prop", (1, 1), None, "steel", "instrument cart",
+  "Stainless cart with two shelves: a green cloth with laid-out instruments (real scissors, clamps, saw, retractors), kidney dishes, jars with gauze, a sharps box.")
+P("FT_H_LimbPrinter", W_, "prop", (3, 2), None, "electronics", "limb printer",
+  "Closed work cell 2.8 x 1.4 m, 2.0 m high, where artificial limbs are finished: steel frame, real thick glass on three sides (<Piece>_Glass), a gantry with a print head and a small mill inside, an unfinished "
+  "metal forearm on the turntable, spools, a coolant tray, a control panel. The front metre is the work space.", parts=["Glass"], power=250)
+P("FT_H_LimbRack", W_, "prop", (2, 1), "Shelf", "steel", "implant cabinet",
+  "Wall cabinet 1.9 m wide, 2.1 m high for artificial limbs and organs, EMPTY: felt-lined niches behind two glass doors (<Piece>_Glass), a thin lamp strip. 8 slots (four across, two high, 0.42 x 0.35 x 0.8 m).",
+  parts=["Glass"], storage={"slots": 8, "stores": ["Implants"], "pose": "stand"})
+P("FT_H_MedStore", W_, "prop", (2, 1), "Shelf", "steel", "medicine store",
+  "Pharmacy shelving 1.9 m wide, 2.1 m high, cream enamelled steel with scratches, EMPTY shelves with raised lips and label holders, lower drawers, a rolling ladder rail on top. 12 slots (four across, three high, 0.42 x 0.35 x 0.4 m).",
+  storage={"slots": 12, "stores": ["Medicine", "Drugs"]})
+P("FT_H_NurseDesk", W_, "prop", (3, 1), None, "timber", "nurses' desk",
+  "Reception and nurses' counter 2.9 m long, 1.1 m high at the front with a lower desk behind: curved hardwood front on a dull teal base, stone top, a terminal, files, a bell, a desk lamp, a vase with one cut flower.", power=50)
+P("FT_H_WaitSeats", W_, "prop", (3, 1), None, "steel", "waiting seats",
+  "Row of four waiting seats on one steel beam: bent hardwood shells worn at the edges, one with a folded blanket, a small table at the end with old magazines without words.")
+P("FT_H_Curtain", W_, "prop", (1, 2), None, "fabric", "bed curtain",
+  "Bed curtain 1.9 m long along Y at the middle of its cells: a slim steel rail on two thin posts at z 2.1, sage green linen hanging in natural folds from rings, "
+  "drawn back to two thirds, seams, a hem that nearly touches the floor.")
+P("FT_H_Gurney", W_, "prop", (1, 2), None, "steel", "stretcher trolley",
+  "Ambulance stretcher on big rubber wheels, 0.6 x 1.9 m along Y: thin pad with a crumpled sheet, fold-down rails, straps, oxygen bottle in the under tray, a red-brown stain washed pale.")
+
+A2_ = "FT_Hangar"
+_REACH = {"building": {"ceilingReach": 10}}
+P("FT_A_Wall_A", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall",
+  "Lower hangar wall: concrete kerb to z 0.6, above it dull green painted corrugated steel (real folds, 60 mm deep) on two horizontal rails that show inside; screws in rows, overlapping sheet edge, touched-up patches, "
+  "scrapes near the ground. Joins the next cell and the piece above without a gap.", extra=_REACH)
+P("FT_A_Wall_B", A2_, "wall", (1, 1), "Wall", "steel", "hangar wall with a post",
+  "FT_A_Wall_A with a riveted steel portal post (0.3 m H section) on the inside face, base plate and bolts, a cable tray and a hose hook; used on every fourth cell, the post runs to z 3.0 to meet FT_A_Top_B.", extra=_REACH)
+P("FT_A_Top_A", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar wall",
+  "Upper hangar wall (stands on FT_A_Wall_A): the same corrugated steel, rails inside, a gutter bracket line and flashing at z 2.9.", extra=_REACH)
+P("FT_A_Top_B", A2_, "wall", (1, 1), "Wall", "steel", "upper hangar wall with a post",
+  "FT_A_Top_A with the portal post going on, thickening at the top into a riveted knee bracket that takes the roof truss.", extra=_REACH)
+P("FT_A_TopLight", A2_, "wall", (1, 1), "Wall", "glass", "hangar skylight wall",
+  "Upper hangar wall with a band of ribbed wired glass from z 0.9 to 2.5 in steel glazing bars (<Piece>_Glass), a few panes replaced by newer ones, dust in the corners.", parts=["Glass"],
+  extra={"building": {"ceilingReach": 10, "daylight": 0.8}})
+P("FT_A_Corner", A2_, "wall", (1, 1), "Wall", "steel", "hangar corner",
+  "Outside corner of the hangar walls: a built-up lattice column of four angles with batten plates and rivets, 0.5 x 0.5 m, in the middle of the cell, and two corrugated wall arms 0.25 m thick, one to the +X edge and one "
+  "to the +Y edge (-X and -Y are outside), a folded steel corner flashing outside. Stacks on itself.", auto=True, extra=_REACH)
+P("FT_A_Tee", A2_, "wall", (1, 1), "Wall", "steel", "hangar tee",
+  "Where a partition meets another wall: hangar wall along X (outside at -Y) with a portal post inside and a painted block arm 0.2 m thick to the +Y edge. Stacks on itself.", auto=True, extra=_REACH)
+P("FT_A_Partition", A2_, "wall", (1, 1), "Wall", "block", "workshop partition",
+  "Inside wall between hall and workshops: painted block, dull green to z 1.2 and dusty cream above, with real joints, a steel edge, black hand marks near doors.", extra=_REACH)
+P("FT_A_PartitionGlass", A2_, "wall", (1, 1), "Wall", "glass", "workshop window wall",
+  "FT_A_Partition with a steel framed window z 1.0 to 2.5 into the hall (<Piece>_Glass).", parts=["Glass"], extra={"building": {"ceilingReach": 10, "daylight": 0.8}})
+P("FT_A_Door", A2_, "door", (1, 1), "Door", "steel", "hangar side door",
+  "Steel side door 0.95 x 2.1 m in the hangar wall: ribbed leaf with a wired glass port, lever, kick plate, a small hood lamp over it.", parts=["Leaf"], motion="hinge")
+P("FT_A_BigDoor", A2_, "door", (1, 1), "Door", "fabric", "hangar door",
+  "One metre of a 14 m wide, 6 m high hangar door of heavy coated cloth that folds upwards; this is the lower 3 m. Static part: only a steel sill channel at z 0 to 0.03. Moving part <Piece>_Leaf: two layers of dull "
+  "green-grey coated canvas with real weave, welded seams and patches, stiffened by three horizontal aluminium beams, a thick rubber skirt at the foot; cloth slightly slack between the beams. "
+  "Both cell edges must match so fourteen in a row read as one sheet.", parts=["Leaf"], motion="lift", distance=5.6,
+  extra={"door": {"motor": True, "openSpeedFactor": 0.4, "closeDelayTicks": 400}, "building": {"ceilingReach": 10}})
+P("FT_A_BigDoorHead", A2_, "door", (1, 1), "Door", "fabric", "hangar door, upper half",
+  "The upper 3 m of the same door. Static part: a steel hood box 0.35 m high at z 2.6 to 2.95 with pulleys, straps and a motor housing on every piece. Moving part <Piece>_Leaf: the cloth from z 0 to 2.7, meeting "
+  "FT_A_BigDoor's below without a line.", parts=["Leaf"], motion="lift", distance=2.6,
+  extra={"door": {"motor": True, "openSpeedFactor": 0.4, "closeDelayTicks": 400, "head": True}, "building": {"ceilingReach": 10}})
+P("FT_A_Roof", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof",
+  "Hangar roof cell: corrugated galvanised sheet on top (folds along Y, screws, light rust at the screws), underneath two steel purlins along X and foil-faced insulation with wire. Joins on all sides.", auto=True)
+P("FT_A_RoofEdge", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof edge",
+  "FT_A_Roof at the building's edge: along the -Y edge a folded fascia down to z -0.45 and a half-round gutter with brackets, 0.12 m proud of the cell. Joins at -X, +X and +Y.", auto=True)
+P("FT_A_RoofCorner", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof corner",
+  "FT_A_RoofEdge with the fascia and gutter along both the -Y and the -X edge, and a downpipe outlet at that corner.", auto=True)
+P("FT_A_Floor", A2_, "upper", (1, 1), "UpperFloor", "steel", "steel deck floor",
+  "Upper floor of the offices: worn plywood sheets with screws and dirt in the joints on ribbed steel decking and two small beams showing underneath. Joins on all sides.", auto=True)
+P("FT_A_FloorLamp", A2_, "upper", (1, 1), "UpperFloor", "steel", "steel deck floor with a lamp",
+  "FT_A_Floor with a closed work lamp under it: cast housing, wire guard, ribbed glass, conduit; looks real switched off.", auto=True, extra=_LAMP)
+P("FT_A_RoofTruss", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof on a truss",
+  "FT_A_Roof with 1 m of a riveted steel truss underneath running along Y: top chord at z -0.3, bottom chord at z -0.95, one V of angle bracing with gusset plates. In a row along Y it is one long truss.", auto=True)
+P("FT_A_RoofSky", A2_, "upper", (1, 1), "UpperFloor", "glass", "hangar roof light",
+  "FT_A_Roof whose sheet is ribbed milky glass-fibre, sun-yellowed only faintly, with purlins as shadows and leaf litter in the folds.", auto=True, extra=_DAY)
+P("FT_A_RoofLamp", A2_, "upper", (1, 1), "UpperFloor", "steel", "hangar roof with a lamp",
+  "FT_A_Roof with a big bay lamp hanging 0.5 m under it: cast cooling fins, spun reflector, ribbed glass and visible bulb, chain and cable.", auto=True,
+  extra={"glower": {"radius": 9.5, "color": [1.0, 0.93, 0.8]}})
+
+F_ = "FT_Flight"
+P("FT_A_PadIn", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
+  "Landing pad slab 4 x 4 m, 3 cm high, one of the four round the middle of a 16 x 16 m pad; the pad's middle is at its +X +Y corner. Cast concrete in four bays with sealed joints, tyre and scorch marks fanning from the pad's middle, flush "
+  "tie-down rings, and in worn dull white paint (real chips, brush edges) its quarter of a large ring of 3.2 m radius and of a broad cross. Four of them turned by 90 degrees make the whole mark.",
+  walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+P("FT_A_PadSide", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
+  "Outer slab of the pad on its -Y side, left of the middle: same concrete, a thin broken white edge line 0.4 m from the -Y edge, a slot drain, a flush lamp with thick glass that looks real when off.",
+  walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+P("FT_A_PadSideB", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
+  "FT_A_PadSide with other stains, a repaired square of newer concrete and an earthing point.", walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+P("FT_A_PadCorner", F_, "prop", (4, 4), None, "concrete", "landing pad slab",
+  "Corner slab at the pad's -X -Y corner: the edge line turns there, a low steel-guarded corner lamp 0.15 m high.", walk=True, extra={"building": {"landingPad": True, "groundFit": "Level"}})
+P("FT_A_Stand", F_, "prop", (4, 4), None, "steel", "aircraft stand",
+  "Middle of a parking stand inside the hangar, 4 x 4 m, 3 cm high: steel floor plates with worn tread round a grated drain, six flush tie-down rings, a hatch with fuel, air and power sockets under a lifting lid, oil, "
+  "tyre marks along Y, a thin worn white nose line.", walk=True,
+  extra={"aircraftStand": {"length": 17, "width": 14, "height": 4.9}, "building": {"groundFit": "Level", "solid": False}})
+P("FT_A_MendBench", F_, "prop", (3, 1), None, "steel", "aircraft bench",
+  "Aircraft fitter's bench 2.8 x 0.85 m: steel top with a vice and a rotor hub in pieces on a cloth, riveting gun on an air hose, drawers, sheet metal roller at one end, tall back board with the outlines of hanging tools.",
+  extra={"workGiver": "DoBillsSmithy", "vehicleBay": {"reach": 34}})
+P("FT_A_ServiceStair", F_, "prop", (2, 3), None, "steel", "service platform",
+  "Wheeled work platform 1.7 x 2.8 m along Y: steps up to a grated deck at z 1.9 with rails and a drop gate, locking feet, a tool tray, air hose, worn green paint.")
+P("FT_A_EngineStand", F_, "prop", (2, 2), None, "steel", "lift fan on a stand",
+  "A lift fan of 1.4 m diameter out of an aircraft on a turning stand, half its cowling off: real twisted blades, one missing, stator, wiring loom, fuel lines capped with cloth and string, oil tray.")
+P("FT_A_Tug", F_, "prop", (2, 3), None, "steel", "aircraft tug",
+  "Low electric tow tractor 1.5 x 2.7 m along Y, front at -Y: thick steel body with dents, solid tyres, seat with split cover, tow hook and a tow bar lying along its side, lamps with reflector and glass.")
+P("FT_A_FuelCart", F_, "prop", (2, 3), None, "steel", "fuel cart",
+  "Fuel cart 1.6 x 2.8 m along Y: horizontal riveted tank on four wheels, hand pump and meter, hose reel with real layered hose, earthing cable, sand bucket.")
+P("FT_A_PartsRack", F_, "prop", (3, 1), "Shelf", "steel", "aircraft parts rack",
+  "Heavy rack 2.9 m wide, 2.6 m high, EMPTY decks of perforated plate on box beams, end frames with a parts crane hook, wheel chocks on the floor. 9 slots (3 a tier, 0.9 x 0.7 x 0.6 m).",
+  storage={"slots": 9, "stores": ["Resources"]})
+P("FT_A_JibHoist", F_, "prop", (1, 1), None, "steel", "jib hoist",
+  "Post hoist 4.4 m tall: round steel post on a bolted base, an arm 0.9 m long folded back against it, chain hoist and hook, control pendant on a cable.")
+P("FT_A_Windsock", F_, "prop", (1, 1), None, "steel", "wind sock",
+  "Wind sock on a 5 m steel mast with a hinged foot: faded undyed and dull red cloth in real folds, half filled, on a turning ring; a small lamp on top.")
+# The game's own things these two buildings use as they are.
+for _n, _s, _b, _l in (("HospitalBed", (1, 2), "steel", "hospital bed"), ("VitalsMonitor", (1, 1), "electronics", "vitals monitor"), ("PlantPot", (1, 1), "ceramic", "plant pot"),
+                       ("DeskComputer", (2, 1), "electronics", "computer desk"), ("EndTable", (1, 1), "timber", "end table"), ("Shelf", (2, 1), "steel", "shelf"),
+                       ("ToolCabinet", (2, 1), "steel", "tool cabinet"), ("BiosculpterPod", (2, 3), "electronics", "biosculpter pod"), ("DrugLab", (3, 1), "steel", "drug lab"),
+                       ("Armchair", (1, 1), "fabric", "armchair"), ("RF_P_Solar", (2, 3), "glass", "solar panel"),
+                       ("FloodLight", (1, 1), "steel", "flood light")):
+    P(_n, "external", "prop", _s, _n, _b, _l, "The game's own.", external=True)
+for _n, _l in (("Concrete", "concrete"), ("SterileTile", "sterile tile"), ("WoodFloor", "wood floor")):
+    P(_n, "external", "terrain", (1, 1), None, "concrete", _l, "The game's own.", external=True)
+
 # What the player reads about the new pieces (the first 18 buildings' pieces use the first sentence of their desc).
 TELL = {
     "FT_W_Bunker": "Cast concrete, a third of a metre thick. Built to be shot at.",
@@ -684,4 +889,75 @@ TELL = {
     "FT_B_DryingRack": "Rods and hooks where fish hangs to dry.",
     "FT_B_CrabPots": "A stack of crab pots, none of them the same.",
     "FT_B_MooringPost": "A post deep enough to hold a boat in a storm.",
+    "FT_H_Base_A": "Board-marked concrete. The ground floor takes the knocks.",
+    "FT_H_Base_B": "Board-marked concrete. The ground floor takes the knocks.",
+    "FT_H_Wall_A": "White render outside, washable inside.",
+    "FT_H_Wall_B": "White render outside, washable inside.",
+    "FT_H_Window": "Daylight for people who can't go out for it.",
+    "FT_H_WindowFin": "Teak fins keep the noon sun off the beds.",
+    "FT_H_Corner": "Ties the hospital's outer walls together.",
+    "FT_H_Tee": "Ties the hospital's outer walls together.",
+    "FT_H_InnerTee": "Ties the partitions together.",
+    "FT_H_Inner": "Washes clean. It has to.",
+    "FT_H_InnerGlass": "Lets a nurse see the bed without opening the door.",
+    "FT_H_DoorGlass": "The way in for those who can still walk.",
+    "FT_H_DoorBay": "Goes up fast, for the ones who come lying down.",
+    "FT_H_DoorIn": "Opens with an elbow.",
+    "FT_H_Floor": "Quiet underfoot, a ceiling for the room below.",
+    "FT_H_FloorLamp": "Quiet underfoot, with a lamp for the room below.",
+    "FT_H_Roof": "A flat roof to walk on.",
+    "FT_H_RoofLamp": "A flat roof to walk on, with a lamp for the room below.",
+    "FT_H_Stair": "Sixteen steps. Nobody carrying a stretcher likes them.",
+    "FT_H_Parapet": "Keeps people on the roof.",
+    "FT_H_ParapetCorner": "Keeps people on the roof.",
+    "FT_H_Canopy": "Keeps the rain off a stretcher.",
+    "FT_H_Sign": "A white cross on green. Everyone knows what it means.",
+    "FT_H_RoofPlant": "Clean cool air for three floors.",
+    "FT_H_SurgeryTable": "A table, a good light, and steady hands if you are lucky.",
+    "FT_H_ImplantTable": "You lie down with one arm and get up with two.",
+    "FT_H_Scanner": "Looks inside without cutting.",
+    "FT_H_ScanDesk": "Where somebody reads what the scanner saw.",
+    "FT_H_Anaesthesia": "Counts you down from ten. You won't reach six.",
+    "FT_H_ScrubSink": "Five minutes, up to the elbows.",
+    "FT_H_InstrumentCart": "Everything laid out in the order it will be needed.",
+    "FT_H_LimbPrinter": "Finishes artificial limbs to the measure of one body.",
+    "FT_H_LimbRack": "Limbs and organs waiting for an owner.",
+    "FT_H_MedStore": "Shelves for medicine and drugs. Someone counts them every night.",
+    "FT_H_NurseDesk": "Someone is always awake behind it.",
+    "FT_H_WaitSeats": "Four seats and nothing good to read.",
+    "FT_H_Curtain": "All the privacy a ward has.",
+    "FT_H_Gurney": "From the door to the table in under a minute.",
+    "FT_A_Wall_A": "Corrugated steel on rails. Loud in the rain.",
+    "FT_A_Wall_B": "A hangar wall with one of the posts that carry the roof.",
+    "FT_A_Top_A": "The upper half of a hangar wall.",
+    "FT_A_Top_B": "The upper half of a hangar wall, where a truss rests.",
+    "FT_A_TopLight": "Wired glass, high up, for daylight in the hall.",
+    "FT_A_Tee": "A post where two hangar walls meet.",
+    "FT_A_RoofEdge": "The gutter side of a hangar roof.",
+    "FT_A_RoofCorner": "The corner of a hangar roof.",
+    "FT_A_Floor": "Plywood on steel decking.",
+    "FT_A_FloorLamp": "Plywood on steel decking, with a lamp for the room below.",
+    "FT_A_Corner": "A lattice column. Its trusses reach ten metres, so nothing stands in an aircraft's way.",
+    "FT_A_Partition": "Keeps the noise of the hall out of the workshop, mostly.",
+    "FT_A_PartitionGlass": "A window on the hall.",
+    "FT_A_Door": "The small way in. Nobody lifts the big door for one person.",
+    "FT_A_BigDoor": "Coated cloth and beams, six metres high. It folds up for anything with wings.",
+    "FT_A_BigDoorHead": "The upper half of the hangar door, with its motors.",
+    "FT_A_Roof": "Corrugated steel over a long clear span.",
+    "FT_A_RoofTruss": "Hangar roof with a riveted truss under it.",
+    "FT_A_RoofSky": "Hangar roof that lets the day in.",
+    "FT_A_RoofLamp": "Hangar roof with a bay lamp under it.",
+    "FT_A_PadIn": "The middle of a landing pad.",
+    "FT_A_PadSide": "The edge of a landing pad.",
+    "FT_A_PadSideB": "The edge of a landing pad, mended once.",
+    "FT_A_PadCorner": "The corner of a landing pad, with a lamp.",
+    "FT_A_Stand": "Where an aircraft stands in the hangar, nose to the door.",
+    "FT_A_MendBench": "Aircraft and vehicles parked in this hall are mended here.",
+    "FT_A_ServiceStair": "Steps on wheels, to reach the parts that break.",
+    "FT_A_EngineStand": "A lift fan with one blade short.",
+    "FT_A_Tug": "Pulls what can't roll by itself.",
+    "FT_A_FuelCart": "Fuel, a pump and a bucket of sand.",
+    "FT_A_PartsRack": "Decks for plates, parts and whatever came off the last one.",
+    "FT_A_JibHoist": "Lifts an engine so that three people don't have to.",
+    "FT_A_Windsock": "Tells a pilot what the wind is about to do.",
 }
