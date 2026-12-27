@@ -237,6 +237,7 @@ void Drape::tick(const Floor& floor) {
             k.was.y += (k.at.y - k.was.y) * 0.6f;
             k.was.z = k.at.z;
         }
+        if (lain_ > 1.0f) k.was = drapeAlong(k.was, drapeLess(k.at, k.was), std::min(0.2f * (lain_ - 1.0f), 0.5f));
         // (No knot flies: where a limb was thrown through it, it is only pushed aside.)
         const V3 went = drapeLess(k.at, k.was);
         const float l = drapeLong(went);
@@ -245,6 +246,7 @@ void Drape::tick(const Floor& floor) {
         fastest = std::max(fastest, std::min(l, most) / kDrapeStep);
     }
     calm_ = fastest < kDrapeQuiet ? calm_ + kDrapeStep : 0.0f;
+    lain_ += kDrapeStep;
 }
 
 void Drape::step(float seconds, const std::vector<Pose>& parts, const Floor& floor) {
@@ -272,7 +274,7 @@ void Drape::step(float seconds, const std::vector<Pose>& parts, const Floor& flo
         begun_ = true;
         tick(floor);
     }
-    if (moved) calm_ = 0.0f;
+    if (moved) calm_ = lain_ = 0.0f;
     turnBones(parts);
 }
 

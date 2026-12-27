@@ -395,6 +395,8 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
                     k.inputs[1].default_value = look.GLOW
                     t.links.new(p.inputs["Emission Strength"].links[0].from_socket, k.inputs[0])
                     t.links.new(k.outputs[0], e.inputs[1])
+                elif what == "Glow":                                              # what has no light of its own is black, whatever colour it would have
+                    e.inputs[1].default_value = p.inputs["Emission Strength"].default_value / look.GLOW
                 t.links.new(e.outputs[0], out.inputs[0])
                 undo.append((t, p, out, e))
         SC.cycles.samples = 16 if what == "AO" else 2
@@ -437,4 +439,4 @@ def paint(coat, only=()):
 if not A.only_coats:
     paint("")
 for other in A.coats.split(",") if A.coats else ():
-    paint(other, ("BaseColor",))
+    paint(other, ("BaseColor", "Glow") if A.who in ("Lich", "Wraith", "Skeleton", "DeadGuard", "DeadKnight") else ("BaseColor",))   # (their light is of another colour too)
