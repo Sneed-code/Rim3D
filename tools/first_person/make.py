@@ -7,6 +7,7 @@ import numpy as np
 import fp, fit
 from fp import REPO, HERE, GUNS, RELOADS, Reload
 OUT=REPO+'/data/defs/FirstPerson/'
+SIZES=(1.,.88,.78,1.14,1.35)  # the hands every spot is closed with: the 1.80 m man's, a small woman's .. a giant's (handSize of FirstPersonView.h)
 def deep(a,b):
     r=copy.deepcopy(a)
     for k,v in b.items(): r[k]=deep(r[k],v) if isinstance(v,dict) and isinstance(r.get(k),dict) else copy.deepcopy(v)
@@ -50,10 +51,15 @@ def solid(gun,parts):
         if not on or not gun.parts[n]: continue
         v,f=gun.verts([n]); V.append(v@q.T+p); F.append(f+k); k+=len(v)
     return fit.Solid(np.concatenate(V),np.concatenate(F))
+def wrist(n,body):
+    """How far past its range the off wrist is asked, at the hip and aimed, for another place of that hand."""
+    fp.defs(); v=fp.View(n,body)
+    def bent(at,fingers,palm,swing): fp.L.fp_off(v.h,fp.dp(np.array([*at,*fingers,*palm,swing],float))); return v.settle(3,dt=.5).arm[0].bent,v.settle(3,dt=.5,aim=1).arm[0].bent
+    return bent
 def make(names):
     import look, rend
     from cast import who
-    s=source(); rend.start(64,64,1); body=who('man'); r=fp.rest(body); hands=[fit.Hand(r,0),fit.Hand(r,1)]; os.makedirs(OUT,exist_ok=True); fam={}
+    s=source(); rend.start(64,64,1); body=who('man'); r=fp.rest(body); hands=[[fit.Hand(r,side,z) for z in SIZES] for side in(0,1)]; os.makedirs(OUT,exist_ok=True); fam={}
     for n in s:
         if n.startswith('Gun_') and (not names or n in names):
             w=whole(s,n); fp.own(n,w); base=w.pop('hands'); g=look.Gun(n,512); still=solid(g,{}); shapes={}; G=GUNS[n]; say=[]
@@ -69,10 +75,17 @@ def make(names):
                 b={'bend':b['bend'],'aside':b['aside'],'thumb':b['thumb']}
                 for z in('reach','press'):
                     if isinstance(sp.get(z),str): q[z]=P[sp[z]]
-                if sp.get('fit',True): shape,a,worst=fit.fit(so,hands[side],q,b,1.0); say.append(f'{k} moved {np.linalg.norm(np.array(a)-np.array(sp["at"])):.1f} in {max(0,-worst):.1f}')
+                if sp.get('fit',True):
+                    if k=='off' and (sp.get('foreEnd') or sp.get('bar')): q,so=(fit.bar if sp.get('bar') else fit.grip)(so,hands[side][0],q,b,1.,wrist(n,body)); w['off']['swing']=q['swing']; say.append(q.pop('say',''))
+                    shape,a,worst=fit.fit(so,hands[side][0],q,b,1.0); say.append(f'{k} moved {np.linalg.norm(np.array(a)-np.array(sp["at"])):.1f} in {max(0,-worst):.1f}'+(f' trigger {q["off"]:.1f}' if 'off' in q else '')); rows=[]; got={1.:shape}
+                    for z,hand in list(zip(SIZES,hands[side]))[1:]:
+                        qz=dict(q)
+                        if 'want' in q: qz['want']=list(np.array(q['want'])*(z if sp.get('bar') else 1)+[0 if sp.get('bar') else (hands[side][0].broad*(z-1)*.5),0,0])
+                        s_,a_,_=fit.fit(so,hand,qz,b,z,got[{.78:.88,.88:1.,1.14:1.,1.35:1.14}[z]]); got[z]=s_; rows+=[z]+[round(float(v),2) for v in np.array(a_)-np.array(a)]+s_['bend']+s_['aside']+s_['thumb']
+                    shape['sizes']=rows
                 else: shape,a=b,sp['at']
-                shapes[k]=shape; w_=dict(at=a,fingers=sp['fingers'],palm=sp['palm'],shape=k)
-                if sp.get('swing'): w_['swing']=sp['swing']
+                shapes[k]=shape; w_=dict(at=a,fingers=q['fingers'],palm=q['palm'],shape=k)
+                if q.get('swing'): w_['swing']=q['swing']
                 if k in('main','off'): w[k]=w_
                 else: w['points'][k]=w_
             pch=w['pouch']; c=pch.get('shape'); pch['shape']=c if c in shapes else 'pouch'

@@ -12,8 +12,8 @@ def fr(a,b):
     x=a/np.linalg.norm(a); y=b-x*(b@x); y/=np.linalg.norm(y); return np.stack([x,y,np.cross(x,y)],1)
 class Hand:
     """fpRestHand and fpFingers of FirstPersonView.cpp."""
-    def __init__(s,r,side):  # r: rest() rows, side 0 left 1 right
-        b=1+side*24; s.w=r[b+3]; s.f=[r[b+4+4*i:b+8+4*i] for i in range(4)]; s.t=r[b+20:b+24]; al=s.f[1][0]-s.w; ac=s.f[0][0]-s.f[3][0]; s.across=ac/np.linalg.norm(ac)
+    def __init__(s,r,side,size=1.):  # r: rest() rows, side 0 left 1 right; size: the same hand so many times as big
+        r=r*size; b=1+side*24; s.w=r[b+3]; s.broad=np.linalg.norm(r[b+4]-r[b+16])+1.9*size; s.f=[r[b+4+4*i:b+8+4*i] for i in range(4)]; s.t=r[b+20:b+24]; al=s.f[1][0]-s.w; ac=s.f[0][0]-s.f[3][0]; s.across=ac/np.linalg.norm(ac)
         p=np.cross(al/np.linalg.norm(al),s.across); p=p/np.linalg.norm(p)*(1 if side else -1)
         if p@np.array([0,-1. if side else 1.,-1])<0: p=-p
         s.F=fr(al,p); n=np.linalg.norm(al); s.palm=s.w+s.F[:,0]*n*.72+s.F[:,1]*n*.17
@@ -40,6 +40,93 @@ class Solid:
         h=s.t.find_nearest(p.tolist())
         if h[0] is None: return 99.
         d=p-np.array(h[0]); n=np.array(h[1]); return h[3] if d@n>=0 or h[3]<1e-4 else -h[3]
+def ray(solid,a,d):
+    h=solid.t.ray_cast(list(map(float,a)),list(map(float,d))); return None if h[0] is None else np.array(h[0])
+def zone(solid,at):
+    """The fore-end an off hand can close on, found from the gun's own shape round the point `at`: from where the magazine, its housing or the
+    trigger guard hangs down (behind) to where the wood or metal ends (ahead). (back, front, underside z, half width)."""
+    def under(x):
+        z=[p[2] for y in(-.8,0,.8) for p in[ray(solid,(x,at[1]+y,at[2]-40),(0,0,1))] if p is not None and p[2]<at[2]+7]; return min(z) if z else None
+    base=[u for u in(under(at[0]+d) for d in np.arange(-3,3.1,.5)) if u is not None]
+    if not base: return None
+    base=float(np.median(base)); back=front=at[0]
+    while back>at[0]-30:
+        u=under(back-.25)
+        if u is None or u<base-1.5: break
+        back-=.25
+    while front<at[0]+30:
+        u=under(front+.25)
+        if u is None or u>base+2.2 or u<base-1.5: break
+        front+=.25
+    w=[abs(p[1]) for x in np.arange(back+1,min(front,back+10),1.) for s in(-1,1) for p in[ray(solid,(x,s*20,base+1.8),(0,-s,0))] if p is not None]
+    return back,front,base,float(np.median(w)) if w else 2.2
+def smooth(solid,z):
+    """The fore-end without its slots, screws and levers: at every place along it the outline round its cross-section, as flesh lies over it."""
+    back,front,under,half=z; mid=np.array([0,0,under+max(1.6,half)]); A=np.radians(np.arange(0,360,12)); X=np.arange(back-1,front+1.01,.5); R=np.zeros((len(X),len(A)))
+    for i,x in enumerate(X):
+        pts=[]
+        for a in A:
+            d=np.array([0,math.cos(a),math.sin(a)]); h=ray(solid,mid+[x,0,0]+d*25,-d); r=0 if h is None else max(0,(h-mid-[x,0,0])@d); pts.append(d[1:]*min(r,7.))
+        pts=np.array(pts); D=np.stack([np.cos(A),np.sin(A)],1); sup=(pts@D.T).max(0)  # the hull, as how far it reaches each way
+        R[i]=[min(sup[j]/(D[j]@D[k]) for j in range(len(A)) if D[j]@D[k]>.2) for k in range(len(A))]
+    w=4; R=np.array([np.median(R[max(0,i-w):i+w+1],0) for i in range(len(X))])
+    V=[mid+[x,0,0]+r*np.array([0,math.cos(a),math.sin(a)]) for x,rr in zip(X,R) for r,a in zip(rr,A)]; n=len(A); F=[]
+    for i in range(len(X)-1):
+        for j in range(n): p,q=i*n+j,i*n+(j+1)%n; F+=[[p,p+n,q],[q,p+n,q+n]]
+    c=len(V); V+=[mid+[X[0],0,0],mid+[X[-1],0,0]]; e=(len(X)-1)*n; F+=[[c,j,(j+1)%n] for j in range(n)]+[[c+1,e+(j+1)%n,e+j] for j in range(n)]
+    V,F=np.array(V),np.array(F); t=V[F]
+    if np.einsum('ij,ij->i',t[:,0]-mid,np.cross(t[:,1]-mid,t[:,2]-mid)).sum()<0: F=F[:,::-1]
+    return Solid(V,F)
+def grip(solid,h,spot,base,k,bent):
+    """Where and how a hand closes on a fore-end: its heel just ahead of the magazine (as far back as the hand's own breadth lets it), the palm
+    under and against the near side, the fingers round the far side, the thumb along the near one. Of the ways to turn the hand it takes the one
+    with most flesh on the gun that the arm can do. `bent(at,fingers,palm,swing)`: how far past its range the wrist is then, hip and aimed.
+    Returns the spot and the smoothed fore-end the fingers close on."""
+    p=np.array(spot['point'],float); z=zone(solid,p)
+    if z and isinstance(spot['foreEnd'],list): z=(*[float(v) for v in spot['foreEnd']],*z[2:])  # a pump: only the part that slides
+    if not z: raise SystemExit('no fore-end found; pose this hand by hand')
+    back,front,under,half=z; back=max(back,min(13.,front-h.broad)); soft=smooth(solid,z); best=None; base['aside']=[-6,-1,1,3]  # side by side
+    x=min(back+spot.get('ahead',.4)+h.broad*.5,max(front-h.broad*.35,back+h.broad*.3)); mid=np.array([x,0,under+min(half,2.2)])
+    for roll in(0,12,24,36,48):
+        for yaw in(0,14,28,42,56,68):
+            a,b=math.radians(roll),math.radians(yaw); palm=np.array([0,math.sin(a),math.cos(a)]); f=np.array([0,math.cos(a),-math.sin(a)]); f=f*math.cos(b)+np.array([math.sin(b),0,0]); M,at0=h.place(p,f,palm)
+            for sh in(-1.6,0.,1.6):
+                want=mid+f*sh*k-palm*3.2-p; at=lay(h,soft,at0+want,M,k,most=12.); c=0
+                for i in range(4):
+                    B=close(h,soft,i,M,at,k,1,base['aside'][i]); P,T=h.finger(i,B,base['aside'][i],M,at)
+                    g=[seg(soft,P[j],P[j+1],RAD[i][j]*k,4,.3) for j in range(3)]; c+=sum(min(2.,abs(v)) for v in g)*(1,1,1,1.3)[i]
+                    pad=P[2]*.4+P[3]*.6; c+=.5*max(0,half*.6-pad[1])+.25*max(0,under+.8-pad[2])
+                c+=1.6*min(2.,abs(soft.gap(at)-.15*k))
+                for sw in(4,16,28,40):
+                    w=bent(at-p,f,palm,sw); e=c+.004*max(0,w[0]-14)**2+.05*max(0,w[0]-20)**2+.004*max(0,w[1]-14)**2+.05*max(0,w[1]-20)**2+.01*sw
+                    if best is None or e<best[0]: best=(e,dict(spot,fingers=[round(float(v),3) for v in f],palm=[round(float(v),3) for v in palm],want=list(want),swing=sw),roll,yaw,sh,w,c)
+    q=best[1]; q.update(lay=True,close=1,thumbAlong=under); q['say']=f'fore-end {back:.0f} to {front:.0f}, turned {best[2]} {best[3]} {best[4]:.0f}, wrist {best[5][0]:.0f} {best[5][1]:.0f}, flesh {best[6]:.1f} of {best[0]:.1f}'; return q,Both(soft,solid)
+def bar(solid,h,spot,base,k,bent):
+    """The same for a handle: a fist round a bar through the spot's own point, along `bar` (the index finger's side), from whatever side holds best.
+    `sides`: from which side the palm may come, degrees round it (0 from the left of an upright grip or from below a level one, 90 from behind the
+    upright, from the left of the level one, 180 from above it)."""
+    p=np.array(spot['point'],float); a=np.array(spot['bar'],float); a/=np.linalg.norm(a); up=abs(a[2])>.7; e1=np.array([0,1.,0]) if up else np.array([0,0,1.]); e2=np.array([1.,0,0]) if up else np.array([0,1.,0])
+    e1=e1-a*(e1@a); e1/=np.linalg.norm(e1); e2=e2-a*(e2@a)-e1*(e2@e1); e2/=np.linalg.norm(e2); lo,hi=spot.get('sides',[0,90]); base['aside']=[-4,-1,1,3]; best=None
+    for side in np.arange(lo,hi+1,15):
+        n=e1*math.cos(math.radians(side))+e2*math.sin(math.radians(side)); f=np.cross(a,n)
+        M,_=h.place(p,f,n)
+        if (M@h.across)@a<0: f=-f; M,_=h.place(p,f,n)
+        for yaw in(-40,-26,-12,0,12):
+            g=arot(n,yaw)@f; M,at0=h.place(p,g,n)
+            for sh in(-1.6,-.6,.4,1.4):
+                want=g*sh*k-n*4.5*k+a*spot.get('along',0); at=lay(h,solid,at0+want,M,k,most=9.); c=0
+                for i in range(4):
+                    B=close(h,solid,i,M,at,k,1,base['aside'][i]); P,T=h.finger(i,B,base['aside'][i],M,at); q=[seg(solid,P[j],P[j+1],RAD[i][j]*k,4,.3) for j in range(3)]
+                    pad=P[2]*.4+P[3]*.6; c+=sum(min(2.5,abs(v)) for v in q)+.6*max(0,.8-(pad-p)@n)
+                c+=1.6*min(3.,abs(solid.gap(at)-.15*k))
+                for sw in(4,16,28,40):
+                    w=bent(at-p,g,n,sw); e=c+.004*max(0,w[0]-14)**2+.05*max(0,w[0]-20)**2+.004*max(0,w[1]-14)**2+.05*max(0,w[1]-20)**2+.01*sw
+                    if best is None or e<best[0]: best=(e,dict(spot,fingers=[round(float(v),3) for v in g],palm=[round(float(v),3) for v in n],want=[float(v) for v in want],swing=sw),side,yaw,sh,w,c)
+    q=best[1]; q.update(lay=True,close=1); q['say']=f'bar held from {best[2]} {best[3]} {best[4]:.1f}, wrist {best[5][0]:.0f} {best[5][1]:.0f}, flesh {best[6]:.1f} of {best[0]:.1f}'; return q,solid
+class Both:
+    """The smoothed fore-end over the real one: no finger falls into a slot, none goes into a fin that stands out."""
+    def __init__(s,soft,real): s.a,s.b,s.t=soft,real,soft.t
+    def gap(s,p): return min(s.a.gap(p),s.b.gap(p))
 RAD=((.86,.76,.68),(.9,.8,.7),(.86,.76,.66),(.76,.68,.6)); TRAD=(1.15,.95,.8)
 def seg(solid,a,b,r,n=5,first=.25): return min(solid.gap(a+(b-a)*t)-r for t in np.linspace(first,1,n))
 def lay(h,solid,at,M,k,far=3.,most=7.):
@@ -72,21 +159,55 @@ def descend(cost,x,step,lo,hi,rounds=60):
             step*=.5
             if step.max()<.4: break
     return x,c
-def fit(gun_solid,h,spot,base,k):
-    """The shape, and the palm's place, of one spot; `base` its starting shape."""
-    M,at=h.place(spot['point'],spot['fingers'],spot['palm']); at=at+np.array(spot.get('want',spot['at']),float)
-    if spot.get('lay',True): at=lay(h,gun_solid,at,M,k)
-    asd=list(base['aside']); lim=spot.get('close',.5); bend=[]
+def fit(gun_solid,h,spot,base,k,near=None):
+    """The shape, and the palm's place, of one spot; `base` its starting shape; `near`: how a hand of nearly this size closed there."""
+    M,start=h.place(spot['point'],spot['fingers'],spot['palm']); start=start+np.array(spot.get('want',spot['at']),float); asd=list(base['aside']); lim=spot.get('close',.5); bend=[]
+    holds=bool(spot.get('reach')); goal=np.array(spot['reach'],float) if holds else None
+    def deep(at): return min(seg(gun_solid,P[j],P[j+1],RAD[i][j]*k) for i in range(1 if holds else 0,4) for P in[h.finger(i,[2.,4.,2.],asd[i],M,at)[0]] for j in range(3))
+    def down(at):
+        """The palm comes down on the gun; where a finger would start inside it, it gives way, back or along towards the little finger."""
+        if not spot.get('lay',True): return at-M@h.F[:,1]*1.6*(k-1)  # a bigger hand is thicker
+        at=lay(h,gun_solid,at,M,k,most=12. if 'want' in spot else 7.); now=deep(at); was=at
+        for _ in range(9):
+            if now>-.35 or np.linalg.norm(at-was)>=(.9*k if holds else 3.): break
+            now,at=max(((deep(p),p) for p in((at-M@h.F[:,1]*.35,at-M@(h.F[:,1]+h.across*.4)*.3) if holds else (at-M@h.F[:,1]*.35,at-M@h.across*.35,at-M@(h.F[:,1]+h.across)*.25))),key=lambda q:q[0])
+        return at
+    full=1 if spot.get('close',.5)>=1 else lim
+    def shut(i,at):
+        """One finger closed; one that meets the trigger guard leans aside to get under it. (how far it stays off, bends, lean)"""
+        best=None
+        for a in((asd[i],asd[i]-7,asd[i]-14) if holds else (asd[i],)):
+            b=close(h,gun_solid,i,M,at,k,full,a); P=h.finger(i,b,a,M,at)[0]; g=sum(min(3.,abs(seg(gun_solid,P[j],P[j+1],RAD[i][j]*k,3,.4))) for j in(1,2)) if holds else 0
+            if best is None or g+.04*(asd[i]-a)<best[0]: best=(g+.04*(asd[i]-a),b,a)
+            if best[0]<.5: break
+        return best
+    def pad(x,at): P,T=h.finger(0,x[:3],x[3],M,at); return P,P[2]*.45+P[3]*.55+(T[2]@h.F[:,1])*.62*k
+    def trigger(at,starts,rounds=60):
+        """The index finger's pad on the trigger."""
+        def cost(x):
+            P,p=pad(x,at); pen=sum(max(0,-seg(gun_solid,P[j],P[j+1],RAD[0][j]*k*.7)) for j in(0,1)); return ((p-goal)**2).sum()+6*pen*pen+.0004*((x[2]-.55*x[1])**2)+.0006*x[3]**2
+        return min((descend(cost,s,(8,8,6,4),(-5,0,0,-14),(85,100,60,16),rounds) for s in starts),key=lambda q:q[1])
+    if holds:
+        # Up or down the grip until the index finger lies on the trigger and the others just under its guard.
+        best=None
+        for up in(np.arange(-1.6-8*max(0,k-1),4.1,.7) if spot.get('slide',True) else (0,)):
+            for on in(0,1.2,2.4) if spot.get('lay',True) and spot.get('slide',True) else (0,):
+                p=down(start+M@h.across*up+M@h.F[:,0]*on); x,c=trigger(p,((15,25,12,2),),25); c+=2.5*max(0,-deep(p)-.35)**2+.6*sum(shut(i,p)[0] for i in(1,2))+.05*abs(up)+.1*on+.6*max(0,gun_solid.gap(p)-.6)
+                if best is None or c<best[0]: best=(c,p)
+        at=best[1]
+    else: at=down(start)
     for i in range(4):
         if i==0 and spot.get('reach'):
-            goal=np.array(spot['reach'],float)
-            def cost(x):
-                P,T=h.finger(0,x[:3],x[3],M,at); pad=P[2]*.45+P[3]*.55+(T[2]@h.F[:,1])*.62*k; pen=sum(max(0,-seg(gun_solid,P[j],P[j+1],RAD[0][j]*k*.7)) for j in(0,1)); return ((pad-goal)**2).sum()+6*pen*pen+.0004*((x[2]-.55*x[1])**2)+.0006*x[3]**2
-            x,_=min((descend(cost,s,(8,8,6,4),(-5,0,0,-14),(85,100,60,16)) for s in((15,25,12,2),(40,50,20,0),(5,60,30,4))),key=lambda q:q[1]); bend+=list(x[:3]); asd[0]=float(x[3])
-        else: bend+=close(h,gun_solid,i,M,at,k,1 if spot.get('close',.5)>=1 else lim,asd[i])
+            x,_=trigger(at,((15,25,12,2),(40,50,20,0),(5,60,30,4))); bend+=list(x[:3]); asd[0]=float(x[3])
+        else: _,b_,asd[i]=shut(i,at); bend+=b_
     # What closed on nothing goes along with its neighbours.
     t0=np.array(base['thumb'],float)
     goal=np.array(spot['press'],float) if spot.get('press') else None
+    if goal is None and spot.get('thumbAlong') is not None:  # along the near side, pointing ahead
+        root=h.thumb(t0.reshape(3,2),M,at)[0][0]; long_=sum(np.linalg.norm(h.t[j+1]-h.t[j]) for j in range(3))
+        for up in(1.4,1.,2.,.6):
+            goal=ray(gun_solid,(root[0]+.88*long_,-20,spot['thumbAlong']+up),(0,1,0))
+            if goal is not None: break
     fing=[h.finger(i,bend[3*i:3*i+3],asd[i],M,at)[0] for i in range(2)]; seen={}
     def tc(x):
         k_=tuple(np.round(x,3)); 
@@ -95,8 +216,8 @@ def fit(gun_solid,h,spot,base,k):
     def tc_(x):
         P,T=h.thumb(x.reshape(3,2),M,at); c=.0012*(((x-t0)/1.)**2).sum()
         for j in range(3):
-            for t in((.5,1.) if j<2 else(.35,.7,1.)):
-                g=gun_solid.gap(P[j]+(P[j+1]-P[j])*t)-TRAD[j]*k*.92; c+=8*g*g if g<0 else (.22*min(g,2.5)**2 if j==2 and goal is None else 0)
+            for t in((.35,.7,1.) if j<2 else(.3,.6,1.)):
+                g=gun_solid.gap(P[j]+(P[j+1]-P[j])*t)-TRAD[j]*k*.92; c+=14*g*g if g<0 else (.22*min(g,2.5)**2 if j==2 and goal is None else 0)
         if goal is not None: c+=((P[2]*.4+P[3]*.6+(T[2]@h.F[:,1])*.5*k-goal)**2).sum()
         # not into the palm and the fingers
         for i in range(2):
@@ -106,7 +227,11 @@ def fit(gun_solid,h,spot,base,k):
                     a=b[j]; d=b[j+1]-a; t=min(1,max(0,(p-a)@d/(d@d))); g=np.linalg.norm(p-a-d*t)-(TRAD[2]+RAD[i][j])*k*.9
                     if g<0: c+=5*g*g
         return c
-    x,_=min((descend(tc,s,(8,)*6,(-18,-30,-6,-6,-10,-3),(50,60,55,8,70,3)) for s in(t0,t0+np.array([10,14,0,0,0,0]),t0+np.array([-6,-14,0,0,0,0]))),key=lambda q:q[1])
+    x,_=min((descend(tc,s,(8,)*6,(-18,-30,-6,-6,-10,-3),(50,60,55,8,70,3)) for s in((np.array(near['thumb'],float),) if near else())+(t0,t0+np.array([10,14,0,0,0,0]),t0+np.array([-6,-14,0,0,0,0]),t0+np.array([15,-20,10,0,10,0]),np.array([-12.,-26,10,0,10,0]),np.array([5.,-28,30,0,30,0]),np.array([20.,30,5,0,5,0]))),key=lambda q:q[1])
+    if near and np.abs(x-near["thumb"]).max()>14:  # hands between two sizes are drawn between their shapes: they must be of one kind
+        y,c=descend(tc,np.array(near['thumb'],float),(8,)*6,(-18,-30,-6,-6,-10,-3),(50,60,55,8,70,3)); x=y if c<tc(x)+2 else x
     P=[h.finger(i,bend[3*i:3*i+3],asd[i],M,at)[0] for i in range(4)]
+    if spot.get('reach'):
+        P0,T0=h.finger(0,bend[:3],asd[0],M,at); spot['off']=float(np.linalg.norm(P0[2]*.45+P0[3]*.55+(T0[2]@h.F[:,1])*.62*k-np.array(spot['reach'],float)))
     worst=min(seg(gun_solid,P[i][j],P[i][j+1],RAD[i][j]*k) for i in range(4) for j in range(3))
     return dict(bend=[round(float(b),1) for b in bend],aside=[round(float(a),1) for a in asd],thumb=[round(float(t),1) for t in x]),[round(float(v),2) for v in at-np.array(spot['point'],float)],worst

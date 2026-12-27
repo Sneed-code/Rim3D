@@ -113,6 +113,9 @@ HandSpot fpSpot(const Def& def, const std::string& path) {
     return s;
 }
 
+// The same shape for other sizes of hand, `sizes`: rows of 26 (size, move, bend, aside, thumb).
+constexpr size_t kFpSizeRow = 26;
+
 // "bend": 12 numbers (index, middle, ring, little, three joints each), "aside": 4, "thumb": 6 (bend, aside a joint).
 HandShape fpShape(const Def& def, const std::string& path) {
     HandShape s;
@@ -129,6 +132,35 @@ HandShape fpShape(const Def& def, const std::string& path) {
     return s;
 }
 
+std::vector<HandShape> fpShapes(const Def& def, const std::string& path) {
+    std::vector<HandShape> all{fpShape(def, path)};
+    const std::string rows = path + ".sizes";
+    for (size_t r = 0; (r + 1) * kFpSizeRow <= def.count(rows.c_str()); ++r) {
+        size_t n = r * kFpSizeRow;
+        const auto next = [&]() { return def.numberAt(rows.c_str(), n++, 0.0); };
+        HandShape s;
+        s.size = next();
+        s.move.x = next();
+        s.move.y = next();
+        s.move.z = next();
+        for (auto& finger : s.bend) {
+            for (double& joint : finger) {
+                joint = next();
+            }
+        }
+        for (double& lean : s.aside) {
+            lean = next();
+        }
+        for (auto& joint : s.thumb) {
+            joint[0] = next();
+            joint[1] = next();
+        }
+        all.push_back(s);
+    }
+    std::sort(all.begin(), all.end(), [](const HandShape& a, const HandShape& b) { return a.size < b.size; });
+    return all;
+}
+
 HandShape fpMix(const HandShape& a, const HandShape& b, double t) {
     HandShape s;
     for (int f = 0; f < 4; ++f) {
@@ -142,13 +174,9 @@ HandShape fpMix(const HandShape& a, const HandShape& b, double t) {
             s.thumb[j][k] = a.thumb[j][k] + (b.thumb[j][k] - a.thumb[j][k]) * t;
         }
     }
+    s.size = a.size + (b.size - a.size) * t;
+    s.move = add(a.move, arm::mul(sub(b.move, a.move), t));
     return s;
-}
-
-const HandShape& fpShapeOf(const GunHold& hold, const std::string& name) {
-    static const HandShape none;
-    const auto it = hold.shapes.find(name);
-    return it == hold.shapes.end() ? none : it->second;
 }
 
 // The reload's movement at a step count: a smooth curve through the keys that never swings past one.
@@ -199,7 +227,9 @@ GunKey fpKeyAt(const std::vector<GunKey>& keys, double step) {
 }
 
 // A hand's place: palm centre, x along the fingers, y out of the palm.
-Place fpHand(const HandSpot& spot, const V3& base) { return Place{add(base, spot.at), fpFrame(spot.fingers, spot.palm)}; }
+Place fpHand(const HandSpot& spot, const HandShape& shape, const V3& base) {
+    return Place{add(add(base, spot.at), shape.move), fpFrame(spot.fingers, spot.palm)};
+}
 
 // Of a body's own hand in its rest pose: the middle of the palm's skin, and its frame.
 struct FpRestHand {
@@ -255,13 +285,13 @@ void fpFingers(const Rest& rest, int side, const HandShape& shape, const Mat& ha
 
 // One arm onto its hand's place.
 void fpArm(const Rest& rest, int side, const V3& neck, const Mat& chest, const Place& hand, const HandShape& shape, double swing,
-           const V3& up, const V3& ahead, double dt, bool fresh, double& swivel, Arm& out) {
+           const V3& give, const V3& up, const V3& ahead, double dt, bool fresh, double& swivel, Arm& out) {
     const bool right = side == 1;
     const V3 sideways = kFpRight;
     const FpRestHand r = fpRestHand(rest, side);
     const auto onChest = [&](const V3& p) { return add(neck, apply(chest, sub(p, rest.neck))); };
     const V3 clavicle = onChest(rest.clavicle[side]);
-    V3 shoulder = onChest(rest.shoulder[side]);
+    V3 shoulder = add(onChest(rest.shoulder[side]), give);
     const double upper = length(sub(rest.elbow[side], rest.shoulder[side]));
     const double lower = length(sub(rest.wrist[side], rest.elbow[side]));
     Mat turn = mul(hand.turn, inverse(r.frame));
@@ -273,7 +303,7 @@ void fpArm(const Rest& rest, int side, const V3& neck, const Mat& chest, const P
         const double far_ = length(out_);
         const double reach = (upper + lower) * 0.955;
         const double near_ = (upper + lower) * 0.60;
-        const double move = far_ > reach ? std::min(far_ - reach, 17.0 * rest.size) : far_ < near_ ? -std::min(near_ - far_, 14.0 * rest.size) : 0.0;
+        const double move = far_ > reach ? std::min(far_ - reach, 28.0 * rest.size) : far_ < near_ ? -std::min(near_ - far_, 14.0 * rest.size) : 0.0;
         shoulder = add(shoulder, arm::mul(normal(out_), move));
     }
     out.shoulder = shoulder;
@@ -306,7 +336,12 @@ void fpArm(const Rest& rest, int side, const V3& neck, const Mat& chest, const P
     }
     out.upper = between(u0, hinge0, u1, hinge1);
     out.lower = between(l0, hinge0, l1, hinge1);
-    const arm::HandFrame got = arm::clampHand(l1, hinge1, arm::HandFrame{fingers, palm});
+    // The hand stays closed on the gun a little past what a wrist likes: seen from the eyes a loose hand shows, a bent wrist doesn't.
+    arm::Limits loose;
+    loose.wristFlex += 22.0;
+    loose.wristDeviation += 22.0;
+    loose.forearmTwist += 22.0;
+    const arm::HandFrame got = arm::clampHand(l1, hinge1, arm::HandFrame{fingers, palm}, loose);
     turn = between(r.frame.x, r.frame.y, got.fingers, got.palm);
     out.hand = turn;
     fpFingers(rest, side, shape, turn, r, out);
@@ -366,6 +401,31 @@ Place inverse(const Place& p) {
 }
 Place blend(const Place& a, const Place& b, double share) { return Place{fpMix(a.at, b.at, share), blend(a.turn, b.turn, share)}; }
 
+double handSize(const Rest& rest, int side) {
+    constexpr double kFpManHand = 21.73;  // cm, the 1.80 m man
+    double cm = length(sub(rest.finger[side][1][0], rest.wrist[side]));
+    for (int j = 0; j < 3; ++j) {
+        cm += length(sub(rest.finger[side][1][j + 1], rest.finger[side][1][j]));
+    }
+    return cm / kFpManHand;
+}
+
+HandShape shapeFor(const GunHold& hold, const std::string& name, double size) {
+    const auto it = hold.shapes.find(name);
+    if (it == hold.shapes.end() || it->second.empty()) {
+        return {};
+    }
+    const std::vector<HandShape>& all = it->second;
+    size_t i = 0;
+    while (i + 1 < all.size() && all[i + 1].size < size) {
+        ++i;
+    }
+    if (i + 1 == all.size()) {
+        return all[i];
+    }
+    return fpMix(all[i], all[i + 1], fpClamp((size - all[i].size) / std::max(1e-6, all[i + 1].size - all[i].size), 0.0, 1.0));
+}
+
 bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::string& family, bool twoHanded, GunHold& out) {
     out = GunHold{};
     const Def* def = defs.find("FirstPerson", gun);
@@ -405,7 +465,7 @@ bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::stri
         out.points[name] = fpSpot(*def, "points." + name);
     }
     for (const std::string& name : def->keys("shapes")) {
-        out.shapes[name] = fpShape(*def, "shapes." + name);
+        out.shapes[name] = fpShapes(*def, "shapes." + name);
     }
     out.draw = def->number("draw", 0.0);
     for (size_t i = 0; i < def->count("steps.hands"); ++i) {
@@ -568,12 +628,13 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     out.neck = add(apply(stoop, V3{-10.5 * rest.size, 0.0, -17.0 * rest.size}), V3{-room, 0.0, 0.0});
 
     // ---- The hands.
-    HandSpot mainSpot = hold.main;
-    Place main = fpHand(mainSpot, in.grip);
-    HandShape mainShape = fpShapeOf(hold, hold.main.shape);
+    const int holds = hold.draw > 0.0 ? 0 : 1;
+    const double mainSize = handSize(rest, holds), offSize = handSize(rest, 1 - holds);
+    HandShape mainShape = shapeFor(hold, hold.main.shape, mainSize);
+    Place main = fpHand(hold.main, mainShape, in.grip);
     // The hand on a bow's string goes back with it.
-    Place off = fpHand(hold.off, add(in.offAt, V3{-hold.draw * fpClamp(in.pull, 0.0, 1.0), 0.0, 0.0}));
-    HandShape offShape = fpShapeOf(hold, hold.off.shape);
+    HandShape offShape = shapeFor(hold, hold.off.shape, offSize);
+    const Place off = fpHand(hold.off, offShape, add(in.offAt, V3{-hold.draw * fpClamp(in.pull, 0.0, 1.0), 0.0, 0.0}));
     double offSwing = hold.off.swing, mainSwing = hold.main.swing;
     out.offOn = 1.0;
     out.offSpotInGun = off;
@@ -594,12 +655,13 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
         const bool beforeAway = i > 0 && steps[static_cast<size_t>(i - 1)].hand == "away";
         if (now.hand == "away") {
             const HandSpot& spot = share > 0.5 ? spotOf(i + 1) : spotOf(i - 1);
-            const Place from = fpHand(spot, in.reload.handAt);
+            const HandShape closed = shapeFor(hold, spot.shape, offSize);
+            const Place from = fpHand(spot, closed, in.reload.handAt);
             const double leave = share <= 0.5 ? fpGlide(share / 0.42) : 1.0 - fpGlide((share - 0.58) / 0.42);
             offInView = blend(gun * from, pouch, leave);
             // Not along a straight line: out to the side on the way.
             offInView.at = add(offInView.at, arm::mul(V3{1.5, -3.5, 0.5}, std::sin(kFpPi * leave)));
-            offShape = fpMix(fpShapeOf(hold, spot.shape), fpShapeOf(hold, hold.pouch.shape), fpSmooth(leave * 1.4 - 0.2));
+            offShape = fpMix(closed, shapeFor(hold, hold.pouch.shape, offSize), fpSmooth(leave * 1.4 - 0.2));
             offSwing = spot.swing + (hold.pouch.swing - spot.swing) * leave;
             out.offOn = 1.0 - leave;
             out.offSpotInGun = from;
@@ -607,13 +669,14 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
             const HandSpot& to = spotOf(i);
             const HandSpot& from = beforeAway ? to : spotOf(i - 1);
             const double e = beforeAway ? 1.0 : fpReach(now, share);
-            const Place a = fpHand(from, in.reload.handAt), b = fpHand(to, in.reload.handAt);
+            const HandShape shapeA = shapeFor(hold, from.shape, offSize), shapeB = shapeFor(hold, to.shape, offSize);
+            const Place a = fpHand(from, shapeA, in.reload.handAt), b = fpHand(to, shapeB, in.reload.handAt);
             Place there = blend(a, b, e);
             // Off the one place before it is on the other: a small lift away from the gun between them.
             const double hop = &to == &from ? 0.0 : std::sin(kFpPi * e);
             there.at = add(there.at, arm::mul(add(there.turn.y, V3{0.0, -0.4, 0.0}), -3.2 * hop));
             offInView = gun * there;
-            offShape = fpMix(fpShapeOf(hold, from.shape), fpShapeOf(hold, to.shape), e);
+            offShape = fpMix(shapeA, shapeB, e);
             offSwing = from.swing + (to.swing - from.swing) * e;
             out.offSpotInGun = b;
         }
@@ -627,9 +690,10 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
             }
             const auto it = hold.points.find("G_BoltHandle");
             const HandSpot& spot = it == hold.points.end() ? hold.main : it->second;
-            main = blend(main, fpHand(spot, in.reload.boltAt), b);
+            const HandShape closed = shapeFor(hold, spot.shape, mainSize);
+            main = blend(main, fpHand(spot, closed, in.reload.boltAt), b);
             main.at = add(main.at, arm::mul(V3{-1.0, 3.0, 0.5}, std::sin(kFpPi * b)));
-            mainShape = fpMix(mainShape, fpShapeOf(hold, spot.shape), fpSmooth(b * 1.5));
+            mainShape = fpMix(mainShape, closed, fpSmooth(b * 1.5));
             mainSwing += (spot.swing - mainSwing) * b;
         }
     }
@@ -655,9 +719,12 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
         out.offOn = 0.0;
     }
     out.offInGun = inverse(gun) * offInView;
-    const int holds = hold.draw > 0.0 ? 0 : 1;
-    fpArm(rest, holds, out.neck, out.chest, gun * main, mainShape, mainSwing, up, ahead, dt, fresh, s.swivel[holds], out.arm[holds]);
-    fpArm(rest, 1 - holds, out.neck, out.chest, offInView, offShape, offSwing, up, ahead, dt, fresh, s.swivel[1 - holds], out.arm[1 - holds]);
+    // Aimed, the gun is before the eye and not to the right of it: the supporting arm comes from further out and below, so its forearm
+    // points along the way the hand lies. Nobody sees the shoulder.
+    const V3 give = hold.draw > 0.0 || hold.oneHand ? V3{} : add(V3{room, 0.0, 0.0}, arm::mul(V3{-4.0, -18.0, -9.0}, aim * rest.size));
+    const V3 holdGive = hold.draw > 0.0 ? V3{} : arm::mul(V3{-12.0, 6.0, -8.0}, aim * rest.size);
+    fpArm(rest, holds, out.neck, out.chest, gun * main, mainShape, mainSwing, holdGive, up, ahead, dt, fresh, s.swivel[holds], out.arm[holds]);
+    fpArm(rest, 1 - holds, out.neck, out.chest, offInView, offShape, offSwing, give, up, ahead, dt, fresh, s.swivel[1 - holds], out.arm[1 - holds]);
 }
 
 }  // namespace colony::fp

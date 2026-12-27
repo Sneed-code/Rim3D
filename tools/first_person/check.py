@@ -1,7 +1,7 @@
 """Measures every first person hold, no pictures: python3 check.py [Gun_X ...]. Each line: a gun, then what is wrong with it (nothing: ok).
 hip: where the muzzle and the holding hand are on the screen (0 0 left top, 1 1 right bottom). Wrong is: a hand that can't reach its place, a wrist
 bent past its range, an elbow or a forearm in the picture's middle, a hand or an arm inside the gun, a gun too near the eye, sights off the middle,
-a hand or a gun that moves faster than people do, a magazine nobody sees put in."""
+a hand or a gun that moves faster than people do, a magazine nobody sees put in; with --deep also a finger off the gun or inside it, on small to huge hands."""
 import sys, math
 import numpy as np
 from fp import *
@@ -13,6 +13,29 @@ def seg_seen(a,b,box,fov):
             x,y=screen(p,fov)
             if box[0]<x<box[2] and box[1]<y<box[3]: return True
     return False
+HANDS=(.78,.93,1.,1.2,1.35)  # a small woman's 0.79, a giant's 1.05 of the 1.80 m man's, and room for bigger races; .93 and 1.2 lie between the made ones
+def touch(gun,body,solid,size=1.):
+    """How well both hands are closed on the gun at the hip and aimed: every finger must touch it and none be inside it. `size`: the same body with other hands."""
+    import fit
+    v=View(gun,body); r=v.rest.copy(); bad=[]; tell=''
+    for side in(0,1): b=1+side*24; w=r[b+3].copy(); r[b+4:b+24]=w+(r[b+4:b+24]-w)*size
+    L.fp_rest(v.h,dp(np.ascontiguousarray(r)),body['h']); one=L.fp_one(v.h)
+    for tag,aim in(('hip',0),('aim',1)):
+        d=v.settle(aim=aim)
+        for side,n in((1,'right'),(0,'left')):
+            if side==0 and one: continue
+            a=d.arm[side]; b=1+side*24; k=sum(np.linalg.norm(r[b+8+j]-r[b+7+j if j else b+3]) for j in range(4))/21.73; H=a.m[3]; G=lambda p:d.gunturn.T@(p-d.gunat); g=[]
+            for f in range(5):
+                q=r[b+4+4*f:b+8+4*f]; p=a.wrist+H@(q[0]-r[b+3]); s=[]
+                for j in range(3): e=p+a.m[4+f*3+j]@(q[j+1]-q[j]); s.append(fit.seg(solid,G(p),G(e),(fit.TRAD[j] if f==4 else fit.RAD[f][j])*k,6,.3)); p=e
+                g.append(min(s))
+            # Hands bigger than any of today's people: their middle finger is too thick for the room under the trigger guard.
+            for name,x in zip(('index finger','middle finger','ring finger','little finger','thumb'),g):
+                if x>((1.3 if name=='thumb' else .9) if side==0 else 4.5 if name=='middle finger' and k>1.1 else 1.4)*max(1,k)**2 and not(side==1 and name in('index finger','little finger')): bad.append(f'{tag}, hands x{size}: the {n} {name} is {x:.1f} cm off the gun')
+                if x<(-.95 if side==0 else -1.3):  # the trigger finger lies in the guard, the holding palm gives
+                    bad.append(f'{tag}, hands x{size}: the {n} {name} is {-x:.1f} cm inside the gun')
+            tell+=f' {n[0]}{tag[0]} '+' '.join(f'{x:.1f}' for x in g)
+    return tell,bad
 def check(gun,body,solid=None):
     v=View(gun,body); bad=[]; h=v.settle(); at=lambda d,p:d.gunat+d.gunturn@np.array(p,float); say=lambda t:bad.append(t) if t not in bad else None
     m=screen(at(h,v.p['muzzle'])); g=screen(h.arm[1].wrist)
@@ -57,5 +80,11 @@ if __name__=='__main__':
     for g in names or sorted(os.path.basename(f)[:-5] for f in glob.glob(REPO+'/data/defs/FirstPerson/Gun_*.json')):
         s=None
         if deep: G=look.Gun(g,256); s=make.solid(G,{n:(np.zeros(3),np.eye(3),False) for n in G.parts if n.startswith(CARRIED)})
-        w,b=check(g,body,s); n+=bool(b); print(g,w,*(b or ['ok']),sep='\n   ')
+        w,b=check(g,body,s)
+        if deep and g!='Gun_MagnetGauntlets':  # its hands are inside it
+            for z in HANDS:
+                t,c=touch(g,body,s,z); c=[x for x in c if z<=1.1 or float(x.split(' is ')[1].split()[0])>2.2]  # bigger than anybody today: only what would really show
+                b+=c
+                if '--tell' in sys.argv: print(z,t)
+        n+=bool(b); print(g,w,*(b or ['ok']),sep='\n   ')
     print(n,'guns with something wrong')

@@ -49,13 +49,33 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 | `main`, `off` | the holding hand (from the grip), the other (from `offHand`): `at` the palm's middle, `fingers` where they point, `palm` where the palm looks, `shape` the start for the fingers (`hands`), `swing` degrees the elbow goes out |
 | `points.G_x` | the same for every point the reload's off hand goes to (`assets/gun_reloads.json`); `G_BoltHandle` is the right hand's when the step says "grip" |
 | `pouch` | where the off hand gets the next magazine, in the VIEW; below the picture |
+| `foreEnd` (off) | true: the front hand is placed by the grip rule (below); `[from, to]`: only between these x (a pump's sliding part) |
 | `close`, `reach`, `press`, `lay`, `fit` | how the fingers close: how far where they find nothing (0 to 1), a point the index finger goes to, a point the thumb goes to, `lay` false: the palm stays exactly at `at`, `fit` false: the shape as it is |
 | `reload.tactical/empty/cycle` | the gun's own movement in a reload: rows of 7 numbers: step (2.5 = half way through the third step, counted from 0), x y z, pitch yaw roll, added to the hip. Smooth between rows. First and last row all zero |
 | `steps`, `marks` | only for a gun with no moving parts: its reload's `hands` and `seconds`, and the points they go to |
 | `draw` | a bow: how far the string goes back, cm; the left hand (`main`) holds the bow, the right (`off`) the string. A bow lies in the gun frame with its arrow along +x (its mesh has it up z); `off` counts from where the string holds the arrow. Its `steps` fetch the next arrow |
 
+## The grip rule: any gun, any hand (sneed 2026-12-27)
+
+"A rule so it always grips it right even when hand size varies." `fit.py`, run by `make.py` for every spot of every gun:
+
+1. **Where.** The front hand's place is found on the gun's own shape: going back from the fore-end's middle until the magazine, its
+   housing or the trigger guard hangs down. The hand's heel goes just ahead of that, so a broader hand's middle lies further ahead.
+2. **How it is turned.** Ninety ways to lay the palm under and against the near side are tried; the one with most flesh on the gun wins,
+   as long as the wrist can do it at the hip and aimed (asked of the game's own arm rule).
+3. **Closed until it touches.** Palm down on the surface, then each finger joint until its flesh meets the gun. Slots are filled in first
+   (no finger falls through a rail) and fins still count. The thumb lies along the near side, pointing ahead.
+4. **The trigger hand** slides up or down its grip until the index finger's pad is on the trigger and the others are under the guard.
+5. **Five sizes of hand**, 0.78 to 1.35 of the 1.80 m man's (today's people: 0.79 to 1.05). The game measures the body's own hand
+   (`handSize`) and takes the shape between the two sizes next to it (`shapeFor`). Rows in the def: `shapes.X.sizes`.
+6. **Aimed, the supporting shoulder comes from further out and below** and the wrists may bend a little past what is comfortable: a hand
+   that lets go of the gun shows, a shoulder nobody sees doesn't.
+
 ## Tools (cloud)
 
-- `python3 tools/first_person/make.py Gun_X` makes the def (about 5 s).
+- `python3 tools/first_person/make.py Gun_X` makes the def (about 15 s): the grip rule.
+- `python3 tools/first_person/look.py Gun_X hip aim --hand off` shows a hand close up from four sides (`main` the other one).
+- `python3 tools/first_person/film.py Gun_X out.mp4` films a gun: walk, aim, fire, both reloads.
 - `python3 tools/first_person/look.py Gun_X hip aim tactical --side --out x.jpg` draws what the player sees (and from the side).
-- `python3 tools/first_person/check.py Gun_X --deep` measures reach, wrists, clipping, speed, sights. It must say `ok`.
+- `python3 tools/first_person/check.py Gun_X --deep` measures reach, wrists, clipping, speed, sights, and for five sizes of hand how far
+  every finger is off the gun or inside it (`--tell`: the numbers). It must say `ok`.

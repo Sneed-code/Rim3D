@@ -60,6 +60,8 @@ struct HandShape {
     double bend[4][3] = {};
     double aside[4] = {};
     double thumb[3][2] = {};
+    double size = 1.0;  // the hand it was closed with (1: the 1.80 m man's)
+    V3 move;            // ...and how far that hand's palm lies from the spot's own place
 };
 
 // A hand on something: where the middle of its palm is and which way its fingers and its palm point.
@@ -114,7 +116,7 @@ struct GunHold {
     HandSpot off;
     HandSpot pouch;  // `at` in the view frame
     std::map<std::string, HandSpot> points;
-    std::map<std::string, HandShape> shapes;
+    std::map<std::string, std::vector<HandShape>> shapes;  // each closed on the real gun by several sizes of hand, small to huge
     std::vector<GunKey> keys[3];  // tactical, empty, cycle
     // A gun with no moving parts of its own: where the off hand goes in a reload, and the marks it goes to (gun frame).
     std::vector<ReloadStep> steps;
@@ -135,6 +137,11 @@ struct Rest {
     V3 thumb[2][4];
     double size = 1.0;  // times the 1.80 m man
 };
+
+// How big a hand is, wrist to the middle finger's tip: 1 the 1.80 m man's.
+COLONY_API double handSize(const Rest& rest, int side);
+// How a hand of that size is bent on a spot, and where its palm goes: between the two sizes next to it.
+COLONY_API HandShape shapeFor(const GunHold& hold, const std::string& name, double size);
 
 // What the off hand is doing in a reload: the steps, and how far it is.
 struct ReloadNow {

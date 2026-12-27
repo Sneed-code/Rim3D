@@ -64,9 +64,24 @@ void* fp_open(const char* gun, const char* family, int twoHanded) {
 }
 void fp_close(void* h) { delete static_cast<Session*>(h); }
 const char* fp_name(void* h) { return static_cast<Session*>(h)->hold.name.c_str(); }
+int fp_one(void* h) { return static_cast<Session*>(h)->hold.oneHand ? 1 : 0; }
 double fp_draw(void* h) { return static_cast<Session*>(h)->hold.draw; }
 void fp_dot(void* h, double* o) { const auto d = static_cast<Session*>(h)->hold.dot; o[0] = d.x; o[1] = d.y; o[2] = d.z; }
 double fp_eye_back(void* h) { return static_cast<Session*>(h)->hold.eyeBack; }
+
+// Tries another place for the off hand: at, fingers, palm, the elbow's swing (without what its shape adds).
+void fp_off(void* h, const double* p) {
+    fp::GunHold& g = static_cast<Session*>(h)->hold;
+    g.off.at = v3(p);
+    g.off.fingers = v3(p);
+    g.off.palm = v3(p);
+    g.off.swing = *p;
+    for (auto& [name, all] : g.shapes) {
+        for (auto& s : all) {
+            s.move = {};
+        }
+    }
+}
 
 void fp_rest(void* h, const double* p, double size) {
     fp::Rest& r = static_cast<Session*>(h)->rest;

@@ -95,13 +95,19 @@ class Stage:
         c=bpy.data.cameras.new('side'); c.lens=30; s.side=bpy.data.objects.new('side',c); rend.sc.collection.objects.link(s.side); s.side.location=(.75,1.5,.25)
         from mathutils import Vector
         s.side.rotation_euler=(Vector((.22,0,-.18))-Vector(s.side.location)).to_track_quat('-Z','Y').to_euler()
+        c=bpy.data.cameras.new('near'); c.lens=50; c.clip_start=.02; s.near=bpy.data.objects.new('near',c); rend.sc.collection.objects.link(s.near)
+    def at_hand(s,d,hand,way):
+        """Close to a hand (0 the left one), from `way` in the gun's frame."""
+        from mathutils import Vector
+        p=d.off[0] if hand==0 else d.gunturn.T@(d.arm[1].wrist-d.gunat)+np.array([5,0,0]); b=TOBL@(d.gunat+d.gunturn@p); c=TOBL@(d.gunat+d.gunturn@(p+np.array(way,float))); s.near.location=c
+        s.near.rotation_euler=(Vector(b-c)).to_track_quat('-Z','Y').to_euler(); return s.near
     def fov(s,f): s.eye.data.lens=18/math.tan(math.radians(f)/2)
 def show(stage,gun,fig,body,d,path,side=False,head=False):
     D,X=pose(d,body); vs=skin(body,D,X); hd=body.setdefault('headw',[p['W'][:,[I['head']]].sum(1)>.5 for p in body['parts']])
     for o,v,w,p in zip(fig.o,vs,hd,body['parts']):
         if not side: v[w]=v[w].mean(0) if w.any() else 0; v[w]+=[-.2,0,-.1]
         o.hide_render=not side and p['name'] in('low-poly','eyebrow001') or (not side and p['name'].startswith(('short','bob','pony'))); o.data.vertices.foreach_set('co',v.astype('f4').ravel()); o.data.update()
-    gun.set(d,parts(d,gun.name)); stage.sc.camera=stage.side if side else stage.eye; rend.shot(path)
+    gun.set(d,parts(d,gun.name)); stage.sc.camera=(stage.at_hand(d,*side) if isinstance(side,tuple) else stage.side) if side else stage.eye; rend.shot(path)
     if not side and d.dot.any(): lit(path,d.dot)
 def lit(path,c):
     """The sight's dot, as DrawCrosshair of ProtagonistSubsystem.cpp lays it over the middle."""
@@ -155,9 +161,14 @@ def sheet(files,labels,out,cols=3):
     for i,(a,l) in enumerate(zip(im,labels)): d=ImageDraw.Draw(a); d.line([(w//2-7,h//2),(w//2+7,h//2)],fill=(255,255,255)); d.line([(w//2,h//2-7),(w//2,h//2+7)],fill=(255,255,255)); d.text((8,6),l,fill=(255,255,255)); S.paste(a,(i%cols*w,i//cols*h))
     S.save(out,quality=90)
 if __name__=='__main__':
-    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=52); a.add_argument('--threads',type=int,default=0); a.add_argument('--side',action='store_true'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=52); a.add_argument('--threads',type=int,default=0); a.add_argument('--side',action='store_true'); a.add_argument('--hand',choices=['off','main'],help='instead: close to that hand from the near side, the far side, below and ahead'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
     defs(); st=Stage(*o.size,o.spp,o.fov); st.sc.render.threads_mode='FIXED' if o.threads else 'AUTO'; st.sc.render.threads=o.threads or 4; body=who(o.body); fig=rend.Fig(body); g=Gun(o.gun); v=View(o.gun,body); fs=[];ls=[]
+    if o.hand: o.cols=4
     for l,d in shots(v,o.shots):
+        if o.hand:
+            for way in((-14,-38,10),(6,40,-4),(8,-14,-38),(38,-16,6)):
+                f=f'{fp.WORK}/{os.getpid()}_{len(fs)}.jpg'; show(st,g,fig,body,d,f,(0 if o.hand=='off' else 1,way)); fs.append(f); ls.append(f'{o.gun} {l} {o.body}')
+            continue
         st.fov(o.fov+(o.aimfov-o.fov)*d.aim)
         for sd in((False,True) if o.side else (False,)):
             f=f'{fp.WORK}/{os.getpid()}_{len(fs)}.jpg'; show(st,g,fig,body,d,f,sd); fs.append(f); ls.append(f'{o.gun} {l}' if not sd else f'short {d.arm[0].short:.1f} {d.arm[1].short:.1f} wrist {d.arm[0].bent:.0f} {d.arm[1].bent:.0f}')

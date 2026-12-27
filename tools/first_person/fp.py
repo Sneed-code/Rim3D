@@ -18,9 +18,9 @@ def lib():
     L=ctypes.CDLL(so); L.fp_defs.restype=L.fp_name.restype=ctypes.c_char_p; L.fp_open.restype=ctypes.c_void_p; L.fp_eye_back.restype=L.fp_draw.restype=ctypes.c_double
     L.fp_defs.argtypes=[ctypes.c_char_p]*2; L.fp_open.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int]
     L.fp_dot.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_double)]
-    for f in(L.fp_name,L.fp_draw,L.fp_eye_back,L.fp_close): f.argtypes=[ctypes.c_void_p]
+    for f in(L.fp_one,L.fp_name,L.fp_draw,L.fp_eye_back,L.fp_close): f.argtypes=[ctypes.c_void_p]
     D=ctypes.POINTER(ctypes.c_double); N=ctypes.POINTER(ctypes.c_int)
-    L.fp_rest.argtypes=[ctypes.c_void_p,D,ctypes.c_double]; L.fp_step.argtypes=[ctypes.c_void_p,D,D]; L.fp_reload.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.POINTER(ctypes.c_char_p),D,N,N,N]
+    L.fp_off.argtypes=[ctypes.c_void_p,D]; L.fp_rest.argtypes=[ctypes.c_void_p,D,ctypes.c_double]; L.fp_step.argtypes=[ctypes.c_void_p,D,D]; L.fp_reload.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.POINTER(ctypes.c_char_p),D,N,N,N]
     return L
 L=lib(); dp=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_double)); ip=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_int))
 def defs():
@@ -104,7 +104,7 @@ class Reload:
     def at(s,t):
         g=s.g; parts={p:(np.zeros(3),np.eye(3),p not in g.get('pose',{})) for p in g['parts']}
         def app(c,x):
-            for p,tr in c['parts'].items(): parts[p]=(place(tr,x),turn(tr,x),shown(tr,x))
+            for p,tr in c.get('parts',{}).items(): parts[p]=(place(tr,x),turn(tr,x),shown(tr,x))
         if s.name=='empty' and 'FireLast' in g['clips']: app(g['clips']['FireLast'],g['clips']['FireLast']['s'])
         start=0; before=s.grip; away=False
         for i,st in enumerate(s.steps):
@@ -146,7 +146,9 @@ _NOCK={}
 class View:
     """One gun before one body's eyes. step(...) moves time on; its answer is what the game would draw."""
     def __init__(s,gun,body):
-        s.gun=gun; g=GUNS[gun]; fam=field(gun,'magazine.reload') or field(gun,'reload.family') or ''
+        s.gun=gun; g=GUNS[gun]; 
+        if gun in BOWS: g['offHand']=nock(gun)  # its next arrow comes to the string
+        fam=field(gun,'magazine.reload') or field(gun,'reload.family') or ''
         s.h=L.fp_open(gun.encode(),str(fam).encode(),0 if 'istol' in str(fam)+gun or 'Revolver' in gun else 1)
         if not s.h: raise SystemExit('no hold for '+gun)
         s.dot=np.zeros(3); L.fp_dot(s.h,dp(s.dot)); s.name=L.fp_name(s.h).decode(); s.body=body; r=rest(body); L.fp_rest(s.h,dp(np.ascontiguousarray(r)),body['h']); s.rest=r

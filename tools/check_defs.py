@@ -423,6 +423,8 @@ def check_first_person(defs_by_kind):
         for key, shape in shapes.items():
             if [len(shape.get(k, [])) for k in ("bend", "aside", "thumb")] != [12, 4, 6]:
                 problems.append(f"{where} shapes.{key} needs 12 bend, 4 aside and 6 thumb numbers")
+            if len(shape.get("sizes", [])) % 26:
+                problems.append(f"{where} shapes.{key}.sizes needs rows of 26 numbers (size, move, bend, aside, thumb)")
         for plan, rows in entry.get("reload", {}).items():
             if plan not in ("tactical", "empty", "cycle") or len(rows) % 7:
                 problems.append(f"{where} reload.{plan}: rows of 7 numbers for tactical, empty or cycle")

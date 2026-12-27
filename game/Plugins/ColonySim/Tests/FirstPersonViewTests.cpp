@@ -142,6 +142,33 @@ TEST_CASE("First person: both hands reach every hold, standing, looking up and d
     }
 }
 
+TEST_CASE("First person: every size of hand has its own way round the gun, and sizes between change evenly") {
+    const fp::GunHold hold = fpTestHold("Gun_AssaultRifle", "RifleMag");
+    REQUIRE(hold.shapes.count(hold.off.shape) == 1);
+    CHECK(hold.shapes.at(hold.off.shape).size() == 5);
+    fp::HandShape last = fp::shapeFor(hold, hold.off.shape, 0.5);
+    CHECK(last.size == doctest::Approx(0.78));  // smaller than the smallest: as that one
+    for (double size = 0.78; size < 1.4; size += 0.01) {
+        const fp::HandShape now = fp::shapeFor(hold, hold.off.shape, size);
+        CHECK(fpTestApart(now.move, last.move) < 0.35);
+        for (int f = 0; f < 4; ++f) {
+            CHECK(std::fabs(now.bend[f][1] - last.bend[f][1]) < 9.0);
+        }
+        last = now;
+    }
+    // A bigger hand takes hold further ahead: its heel stays just ahead of the magazine.
+    CHECK(fp::shapeFor(hold, hold.off.shape, 1.35).move.x > fp::shapeFor(hold, hold.off.shape, 0.78).move.x + 1.0);
+    CHECK(fp::shapeFor(hold, "no such shape", 1.0).bend[0][0] == 0.0);
+    fp::Rest rest = fpTestRest();
+    const double before = fp::handSize(rest, 0);
+    for (auto& finger : rest.finger[0]) {
+        for (V3& joint : finger) {
+            joint = arm::add(rest.wrist[0], arm::mul(arm::sub(joint, rest.wrist[0]), 1.2));
+        }
+    }
+    CHECK(fp::handSize(rest, 0) == doctest::Approx(before * 1.2));
+}
+
 TEST_CASE("First person: the kick is small, smaller aimed, and dies away") {
     for (const double aim : {0.0, 1.0}) {
         CAPTURE(aim);

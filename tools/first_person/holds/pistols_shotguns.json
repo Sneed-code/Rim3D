@@ -201,7 +201,7 @@
     "weight": 1.23,
     "recoil": {"rise": 3.25, "back": 3, "aside": 0.74, "shake": 1.1, "aimed": 0.53},
     "main": {"at": [-1.45, 2.73, -1.52], "fingers": [1, -0.22, -0.1], "palm": [0.14, -0.89, 0.43], "shape": "Grip", "close": 1, "reach": "G_TriggerFinger", "press": [0.3, -1.65, 2.6], "swing": -4, "lay": false},
-    "off": {"at": [-6, -1.6, -0.6], "fingers": [0.38, 0.91, 0.06], "palm": [0, 0.41, 0.92], "shape": "Cradle", "close": 0.7, "press": [43, -2.9, 4]},
+    "off": {"foreEnd": [37, 60], "at": [-6, -1.6, -0.6], "fingers": [0.38, 0.91, 0.06], "palm": [0, 0.41, 0.92], "shape": "Cradle"},
     "points": {"G_LoadingGate": {"at": [-4, -2, -3], "fingers": [0.7, 0.63, 0.23], "palm": [0.02, 0.38, 0.94], "shape": "Press", "close": 0.57, "press": "G_LoadingGate"}},
     "reload": {
       "tactical": [
@@ -285,7 +285,7 @@
     "weight": 1.32,
     "recoil": {"rise": 2.15, "back": 2.55, "aside": 0.53, "shake": 1.14, "aimed": 0.43},
     "main": {"fingers": [0.92, -0.21, -0.26], "at": [-2.43, 3.22, -3.81], "lay": false},
-    "off": {"at": [-0.5, -5, -2.4], "fingers": [0.47, 0.9, -0.08], "palm": [0.02, 0.22, 0.98], "shape": "Cradle", "close": 0.63, "lay": false, "press": [35, -7.8, 3.4]},
+    "off": {"foreEnd": true, "at": [-0.5, -5, -2.4], "fingers": [0.47, 0.9, -0.08], "palm": [0.02, 0.22, 0.98], "shape": "Cradle"},
     "pouch": {"at": [20, -15, -39], "shape": "G_MagGrab", "fingers": [0.85, 0.45, -0.23]},
     "marks": {"G_TriggerFinger": [6.5, 0, -0.6], "G_MagGrab": [19, -7, 4], "G_MagOut": [17, -9, -6], "G_SlideRear": [5, -3.7, 7]},
     "steps": {"hands": ["G_MagGrab", "G_MagOut", "away", "G_MagGrab", "G_SlideRear", "G_SlideRear", "grip"], "seconds": [0.34, 0.4, 0.72, 0.45, 0.31, 0.29, 0.39]},
@@ -334,7 +334,7 @@
     "weight": 1.09,
     "recoil": {"rise": 1.96, "back": 2.2, "aside": 0.52, "shake": 0.86, "aimed": 0.43},
     "main": {"at": [-3, 2.7, -3.2], "fingers": [0.96, -0.11, -0.26], "palm": [0.1, -0.98, 0.14], "shape": "Grip", "close": 1, "reach": "G_TriggerFinger", "press": [0, -2.5, -0.4]},
-    "off": {"at": [0, -1.6, -1.8], "fingers": [0.54, 0.82, 0.12], "palm": [0.14, 0.27, 0.94], "shape": "Cradle", "close": 0.67},
+    "off": {"foreEnd": true, "at": [0, -1.6, -1.8], "fingers": [0.54, 0.82, 0.12], "palm": [0.14, 0.27, 0.94], "shape": "Cradle"},
     "pouch": {"at": [20, -15, -39], "shape": "G_MagGrab", "fingers": [0.85, 0.45, -0.23]},
     "marks": {"G_TriggerFinger": [4.6, 0, -1.1], "G_MagGrab": [11, -5, -7.8], "G_MagOut": [9, -5, -18], "G_SlideRear": [1, -4.2, 10]},
     "steps": {"hands": ["G_MagGrab", "G_MagOut", "away", "G_MagGrab", "G_SlideRear", "G_SlideRear", "grip"], "seconds": [0.31, 0.34, 0.64, 0.38, 0.27, 0.23, 0.34]},
