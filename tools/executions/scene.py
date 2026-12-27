@@ -18,7 +18,7 @@ ROLLS, TURNS = dict(back="ExecRollBack", side="ExecRollSide"), dict(back="ExecTu
 
 def guard():
     """The stance, spear low: the first frame of the clip. The walk is a recorded one: the game's own isn't to be had in the cloud."""
-    z = np.load(f"{stage.WORK}/clips/ExecSpearHeld.npz"); still = lambda x: np.repeat(x[:1], 40, 0); np.savez(f"{stage.WORK}/clips/SpearGuard.npz", names=z["names"], P=still(z["P"]), R=still(z["R"]), R0=z["R0"], H0=z["H0"])
+    z = np.load(f"{stage.WORK}/clips/ExecSpearHeld.npz"); still = lambda x: np.repeat(x[:1], 40, 0); new = f"{stage.WORK}/clips/SpearGuard.{os.getpid()}.npz"; np.savez(new, names=z["names"], P=still(z["P"]), R=still(z["R"]), R0=z["R0"], H0=z["H0"]); os.replace(new, f"{stage.WORK}/clips/SpearGuard.npz")      # several checks at once
     pace = shove.walk(); stage.IDLE["two"] = "SpearGuard"; stage.WALK, stage.STRIDE, stage.PACE = "SpearWalk", (0, 31), pace; stage.LEGS[:] = range(N)
 
 

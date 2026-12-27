@@ -5,13 +5,74 @@ back where they hold something, and from the moment of death a limp, weighted bo
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene import *
-import acts, apart, kneel, limp
+import acts, apart, kneel, limp, shoulders
 from man import ease
 
 WEAPON = dict(slash2=("Longsword", 1.10, .20, .02), axe2=("Axe", .80, .42, .016), blunt2=("Hammer", .86, .46, .017), slash1=("Sword", .80, .12, .016), blunt1=("Mace", .62, .16, .014), axe1=("Hatchet", .60, .12, .014), fists=(None, 0., 0., .001))    # to the point or head, behind the hand, how thick (m from the right palm)
 
 
-class Act:
+class Arms:
+    """The last two things for every killer: the shoulders hang (shoulders.py), and an elbow that would then sit in the own leg or trunk swings out of it round
+    the line from shoulder to hand, so the hands and the weapon stay where they are. How far, for the whole act at once: as little as possible, never in a jerk."""
+    TURNS = np.arange(-70., 71., 7.)
+    elbows = away = None
+
+    def killer(s, t):
+        D, X = shoulders.ease(s.K.b["head"], *s.reaching(t))
+        if s.away is not None:
+            go = np.array([np.interp(t, s.beat, s.away[:, k]) for k in range(3)])
+            if go @ go > 1e-6:
+                p, w = s.held_at(X); both = np.linalg.norm(palm(X, "l") - p - w * ((palm(X, "l") - p) @ w)) < .06; D, X = arm_to(D, X, "r", go)
+                if both: D, X = arm_to(D, X, "l", go)
+        for i, d in enumerate("lr"):
+            if s.elbows is not None: D, X = swing(D, X, d, float(np.interp(t, s.beat, s.elbows[i])))
+        return D, X
+
+    def held_at(s, X): return grip(X)
+
+    def clear_hands(s, blows):
+        """The hand with the weapon, and the weapon, come off the own hip and thigh by as much as they are in it, but never while a blow lands."""
+        s.beat = np.arange(getattr(s, "start", 0.), s.end + .05, 1 / 15); R = apart.Rods(s.K.b); _, front, back, thick = WEAPON.get(s.name, (None, .75, .75, .016)); go = np.zeros((len(s.beat), 3)); L = np.linspace(0, 1, 25)[:, None]
+        for _ in range(2):
+            new = np.zeros_like(go)
+            for f, t in enumerate(s.beat):
+                X = s.killer(t)[1]; mine = R.at(X); p, w = s.held_at(X); rods = [(*mine["hand_r"][0], mine["hand_r"][1])] + ([(p - w * back, p + w * front, thick)] if front else [])
+                for a, b, r in rods:
+                    for m in ("thigh_l", "thigh_r", "calf_l", "calf_r", "belly"):
+                        (x, y), z = mine[m]; P = a + (b - a) * L; k = np.clip((P - x) @ (y - x) / ((y - x) @ (y - x)), 0, 1)[:, None]; v = P - x - k * (y - x); n = np.linalg.norm(v, axis=1); i = n.argmin(); deep = r + z - .035 - n[i]
+                        if deep > np.linalg.norm(new[f]): new[f] = v[i] / n[i] * deep
+                new[f] *= min([1.] + [float(ease(.2, .5, abs(t - b))) for b in blows])
+            g = np.exp(-.5 * (np.arange(-9, 10) / 3.) ** 2); g /= g.sum(); go = go + np.array([np.convolve(np.pad(c, 9, "edge"), g, "valid") for c in new.T]).T * 1.15; n = np.linalg.norm(go, axis=1)[:, None]; s.away = go * np.minimum(1, .09 / np.maximum(n, 1e-6))
+
+    def clear_elbows(s, blows=()):
+        s.clear_hands(blows); R = apart.Rods(s.K.b); r = R.r; cost = np.zeros((2, len(s.beat), len(s.TURNS))); far = np.linspace(0, 1, 7)[:, None]
+        for f, t in enumerate(s.beat):
+            X = s.killer(t)[1]; mine = R.at(X)
+            for i, d in enumerate("lr"):
+                a, e, h = (X[I[n + d]] for n in ("upperarm_", "lowerarm_", "hand_")); u = unit(h - a); foot = a + u * ((e - a) @ u); v = e - foot; w = np.cross(u, v); g = np.radians(s.TURNS)[:, None]; E = foot + v * np.cos(g) + w * np.sin(g)
+                for (p, q), n, thick in (((a[None], E), "upperarm_" + d, 1), ((E, h[None]), "lowerarm_" + d, 1)):
+                    P = p[:, None] + (q - p)[:, None] * far       # turns x points along the arm
+                    for m in ("thigh_l", "thigh_r", "calf_l", "calf_r", "chest", "belly", "head"):
+                        if n[:5] == "upper" and m in ("chest", "belly", "head"): continue
+                        (x, y), z = mine[m]; k = np.clip((P - x) @ (y - x) / ((y - x) @ (y - x)), 0, 1)[..., None]; deep = r[n] + z - np.linalg.norm(P - x - k * (y - x), axis=2).min(1); cost[i, f] += np.maximum(deep * 100 + 1., 0) ** 2
+        cost += (s.TURNS / 14) ** 2; s.elbows = np.zeros((2, len(s.beat))); step = ((s.TURNS[:, None] - s.TURNS) / 7) ** 2 * 3.
+        for i in range(2):      # the cheapest way through all the moments
+            best, back = cost[i, 0], []
+            for f in range(1, len(s.beat)): q = best[:, None] + step; back.append(q.argmin(0)); best = q.min(0) + cost[i, f]
+            k = [int(best.argmin())]
+            for b in back[::-1]: k.append(int(b[k[-1]]))
+            g = np.exp(-.5 * (np.arange(-5, 6) / 1.6) ** 2); s.elbows[i] = np.convolve(np.pad(s.TURNS[k[::-1]], 5, "edge"), g / g.sum(), "valid")
+
+
+def swing(D, X, d, turn):
+    if abs(turn) < .3: return D, X
+    a, e, h = (I[n + d] for n in ("upperarm_", "lowerarm_", "hand_")); K = shoulders.KIDS; u = unit(X[h] - X[a]); T = acts.about(u, turn); D, X = D.copy(), X.copy(); at = X[a].copy()
+    for k in K[a]:
+        if k not in K[h]: D[k] = T @ D[k]; X[k] = at + T @ (X[k] - at)
+    return D, X
+
+
+class Act(Arms):
     def __init__(s, name, killer, victim, clips=None, look=""):
         s.look = look; s.name, s.a = name, acts.ACTS[name]; s.K, s.V = Body2(killer), Body2(victim); s.kc, s.vc = clips or ("Exec_" + name, "Exec_" + name + "Victim")
         _, _, s.more = acts.keys(name); s.hit = s.more["hit"]; s.end = s.a["begin"] + s.a["length"]; s.held = acts.HELD[s.a["victim"]]; s.shift = np.zeros(3); s.up = None; s.raised = 0.
@@ -19,7 +80,7 @@ class Act:
         # The weapon meets this neck (or face): the whole killer moves over by what is missing, level.
         for _ in range(3):
             (_, X), (_, Y) = s.killer(s.hit), s.lies(s.hit - 1 / FPS, True); p, w = grip(X); miss = s.spot(Y) - (p + w * s.a["reach"]); s.miss = miss[2]; s.raised += miss[2]; s.shift = s.shift + miss * [1, 1, 0]
-        s.dead = None; s.die()
+        s.dead = None; s.clear_elbows((s.hit,)); s.die()
 
     def spot(s, Y): return Y[I["neck_01"]] * .6 + Y[I["head"]] * .4 if s.a["victim"] == "knees" else Y[I["head"]] + [0, 0, .06]
     def cutoff(s): return s.a["victim"] == "knees"
@@ -30,7 +91,7 @@ class Act:
         for t in s.when: D, X = s.V.fk(*s.V.at(s.vc, t)); up.append(float(np.clip(-.012 - S.at(D, X, BONES[1:])[:, 2].min(), -.05, .2)))
         s.up = soft(np.array(up), 1, 1.2)
 
-    def killer(s, t):
+    def reaching(s, t):
         t = float(np.clip(t, 0, s.end)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; low = min(X[I["ball_" + d]][2] - s.K.flat[2 + "lr".index(d)] for d in "lr"); X = X - [0, 0, min(0., low)]; up = s.raised * float(ease(s.hit - .55, s.hit - .06, t)) * (1 - float(ease(s.hit + .12, s.hit + .7, t)))
         if abs(up) > .002:     # a taller or shorter neck: knees and back give half, the arms the rest
             feet = {d: X[I["foot_" + d]].copy() for d in "lr"}; X = X + [0, 0, up * .5]
@@ -69,7 +130,7 @@ class Kneel(Act):
         s.blows = s.a.get("blows") or (2.6, 3.1, 3.7, 4.3); s.ground(); s.side = "r" if name == "fists" else "l"; B = Skin(s.V.b, 2)
         for _ in range(2):      # where they kneel or stand: above this body, so that the blows land on this one
             m = np.mean([s.missing(b) for b in s.blows], axis=0); s.shift = s.shift + m * ([1, 1, 0] if name == "axe1" else [.5, .5, 0])
-        D, Y = s.lies(2.9, True); X = s.killer(2.9)[1]; at = X[I["calf_" + s.side]] if name != "axe1" else X[I["ball_l"]] * .5 + X[I["foot_l"]] * .5; q = B.at(D, Y, TRUNK + ("thigh_l", "thigh_r")); q = q[np.linalg.norm(q[:, :2] - at[:2], axis=1) < .07 * s.size[1]]; s.knee = float(np.clip((q[:, 2].max() if len(q) else .2) + (.085 if name == "axe1" else .075) * s.size[0] - at[2], -.12, .25)); s.knee *= name != "fists"; s.fix = np.mean([s.missing(b) for b in s.blows], axis=0); s.miss = np.linalg.norm(np.mean([s.missing(b) for b in s.blows], axis=0)); s.die()
+        D, Y = s.lies(2.9, True); X = s.killer(2.9)[1]; at = X[I["calf_" + s.side]] if name != "axe1" else X[I["ball_l"]] * .5 + X[I["foot_l"]] * .5; q = B.at(D, Y, TRUNK + ("thigh_l", "thigh_r")); q = q[np.linalg.norm(q[:, :2] - at[:2], axis=1) < .07 * s.size[1]]; s.knee = float(np.clip((q[:, 2].max() if len(q) else .2) + (.085 if name == "axe1" else .075) * s.size[0] - at[2], -.12, .25)); s.knee *= name != "fists"; s.fix = np.mean([s.missing(b) for b in s.blows], axis=0); s.miss = np.linalg.norm(np.mean([s.missing(b) for b in s.blows], axis=0)); s.clear_elbows(s.blows if name != "slash1" else np.arange(s.a["grab"], s.hit + .3, .3)); s.die()
 
     def cutoff(s): return s.name in ("slash1", "axe1")
     def point(s, t): X = s.killer(t)[1]; p, w = grip(X); return p + w * (kneel.saw(t) if s.name == "slash1" else s.a["reach"] * (s.long and 1)) if s.long else palm(X, "r")
@@ -84,7 +145,7 @@ class Kneel(Act):
         if s.name == "fists": return g("spine_03") * .55 + g("neck_01") * .45 + [0, 0, .15 * k], g("head") + (top * .05 + face * .10) * k
         return None, g("neck_01") * .6 + g("head") * .4 + [0, 0, .05 * k]
 
-    def killer(s, t):
+    def reaching(s, t):
         t = float(np.clip(t, 0, s.end - .034)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; other = "l" if s.side == "r" else "r"; axe = s.name == "axe1"; a, b = ((.15, .8), (5.1, 5.9)) if axe else ((1.0, 1.4) if s.name == "fists" else (1.0, 1.4), (s.a["hit"] + .15, s.a["hit"] + .6)); kn = float(ease(*a, t)) * (1 - float(ease(*b, t)))
         low = min(X[I["ball_" + d]][2] - s.K.flat[2 + "lr".index(d)] for d in "lr") * (1 - kn); X = X - [0, 0, min(0., low)]; go = np.array([0, 0, s.knee * kn])
         if abs(go[2]) > .001:
@@ -123,22 +184,34 @@ def act(name, killer, victim, clips=None, look=""):
     return Kneel(name, killer, victim, clips) if name in kneel.ACTS else Act(name, killer, victim, clips, look)
 
 
-class Spear:
+class Spear(Arms):
     """The long spear execution (scene.py) in the same shape; from the moment the point is out the body is limp. lies: front, back or side (then the foot turns them over first)."""
     def __init__(s, killer, victim, lies="front"):
         import drive, spear
         from scene import Scene
-        S = s.S = Scene(killer, victim, lies); s.K, s.V, s.size, s.begin, s.end, s.hit, s.free, s.out, s.start = S.K, S.V, S.size, 0., drive.END + .6, drive.SET, drive.FREE, drive.OUT, S.start; s.killer = S.killer; s.dead = None; s.head_at = lambda t: None; s.fists = spear.palm, spear.shaft
-        s.dead, _ = limp.fall(S.V.b, [S.lies(s.free - 1 / FPS), S.lies(s.free)], 4.)
+        S = s.S = Scene(killer, victim, lies); s.K, s.V, s.size, s.begin, s.end, s.hit, s.free, s.out, s.start = S.K, S.V, S.size, 0., drive.END + .6, drive.SET, drive.FREE, drive.OUT, S.start; s.reaching, s.name = S.killer, "spear"; s.dead = None; s.head_at = lambda t: None; s.fists = spear.palm, spear.shaft
+        s.dead, _ = limp.fall(S.V.b, [S.lies(s.free - 1 / FPS), S.lies(s.free)], 4.); s.clear_elbows(np.arange(.9, s.out + .3, .3))
+    def held_at(s, X): return s.fists[0](X, "r"), s.fists[1](X)
 
     def lies(s, t): return s.S.lies(t) if t < s.free or s.dead is None else s.dead[min(len(s.dead) - 1, int(round((t - s.free) * FPS)))]
     def weapon(s, t): X = s.killer(t)[1]; return s.fists[0](X, "r"), s.fists[1](X)
     def point(s, t): p, v = s.weapon(t); return p + v * s.S.reach(t)
 
 
+def hunched(A):
+    """How far a shoulder stands higher than its own arm asks for (shoulders.py), at worst: over 5 degrees somebody hunches."""
+    bad = False
+    for n, b, f, to in (("killer", A.K.b, A.killer, A.end - .1), ("victim", A.V.b, A.lies, A.hit - .05)):
+        W = np.array([shoulders.raised(b["head"], *f(t)) for t in np.arange(getattr(A, "start", 0.), to, 1 / 15)]); over = W[..., 0] - W[..., 1]; i, d = np.unravel_index(over.argmax(), over.shape); bad |= over.max() > 5
+        print("   shoulders, %s: %s, %.0f degrees over at worst (%s, %.1f s); on average up %.0f and %.0f" % (n, "HUNCHED" if over.max() > 5 else "fine", over.max(), "left right".split()[d], getattr(A, "start", 0.) + i / 15, *W[..., 0].mean(0)))
+    return bad
+
+
 def report(name, k, v, clips=None):
-    import io, contextlib
-    A = act(name, k, v, clips); R, Q = apart.Rods(A.K.b), apart.Rods(A.V.b); rows = []; T = np.arange(0, A.end, 1 / 15); print(f"{name} {k} on {v}: the weapon meets the spot {A.miss * -100:+.0f} cm too high; moved over {np.linalg.norm(A.shift) * 100:.0f} cm")
+    A = act(name, k, v, clips)
+    if hunched(A): print("   ^ let them down (tools/melee/shoulders.py)")
+    if name.startswith("spear"): return A      # scene.py measures the rest
+    R, Q = apart.Rods(A.K.b), apart.Rods(A.V.b); rows = []; T = np.arange(0, A.end, 1 / 15); print(f"{name} {k} on {v}: the weapon meets the spot {A.miss * -100:+.0f} cm too high; moved over {np.linalg.norm(A.shift) * 100:.0f} cm")
     for t in T: X = A.killer(t)[1]; p, w = grip(X); _, L, back, thick = WEAPON[name]; rows.append((t, apart.gaps(R, X, (p - w * back, p + w * L, thick), Q.at(A.lies(t)[1]))))
     print("  ", "; ".join("%s / %s %.0f at %.1f (%.1f-%.1f)" % (*q, *z) for q, z in sorted(apart.worst(rows, -2.).items(), key=lambda x: x[1][0])[:14]))
     J = [i for i, b in enumerate(BONES) if not any(z in b for z in ("thumb", "index", "middle", "ring", "pinky", "root", "Root"))]; T = np.arange(0, A.end, 1 / 30)

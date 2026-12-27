@@ -112,6 +112,14 @@ A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer stri
   number: how far apart) and `TailRest` (which already keeps clear of other people).
 - **Cheap films** (`show.py`): plain ground, one light, still cameras, the real bodies, clothes and weapons; about a second a picture. sneed wants no scenery.
 
+- **Shoulders hang** (sneed 2026-12-27: "why is the pawns shoulders hunched (executor?)"). Two causes: the cloud preview put clips on a body with the
+  collarbones turned by the recording's own rest pose (its shoulders hang 24 degrees lower than ours, so everybody's went up; the game's retargeter points them the
+  same way as the recording and hasn't got this fault), and many recordings are hunched themselves. `tools/melee/shoulders.py` is one rule for every clip and body: a
+  shoulder rises only as far as its own arm is raised, and the hands stay where they were. `play.py` then swings an elbow, or lifts the hand with the weapon, out of
+  the own legs and trunk, and says HUNCHED over 5 degrees. **In the game** the two-handed sword set (`A_GreatSword*`, stance of longswords and all that borrow it)
+  is hunched in the recording itself: 18 and 29 degrees up while standing, more in its swings. One-handed, axe, fists and the bow's dodges are fine or nearly. The same rule belongs in
+  the live arm pass there (`MakeHumanAnimInstance`), once, for every clip. Worked out from the clips, not yet looked at in the running game.
+
 ## Weapons
 
 - **Two-handed swords** (`Motion_Exec_Sword`, made by `tools/executions/sword.py`): the first cut of the longsword's string. sneed found the
