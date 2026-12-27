@@ -47,6 +47,10 @@ struct FLookQuality
 	bool bClouds = true;
 	/** r.VolumetricFog.GridPixelSize: smaller is sharper and dearer. */
 	int32 FogGridPixels = 12;
+	/** Unreal's own settings this step changes (data/look.json "settings"): how finely bounced light is worked out, room for textures. */
+	TArray<TPair<FString, float>> Settings;
+	/** The same settings as Unreal has them at this step ("unreal"), for Look.FineLight 0 and the smoke tests. */
+	TArray<TPair<FString, float>> Unreal;
 };
 
 /** How the world is lit and graded (data/look.json, docs/design/look.md). The numbers here are the defaults the file overrides. */
@@ -180,6 +184,9 @@ struct FLookConfig
 	/** Lumen's skylight leaking (post process): a little sky light that reaches every shaded spot, so shade under hardware ray tracing
 	 * (which leaks less than software Lumen) does not go near black. 0 is the engine's default. */
 	float SkylightLeaking = 0.0f;
+	/** Lumen's diffuse colour boost (post process): dark surfaces throw a little more light on than they show, so shade gets more light
+	 * to work with and less grain. 1 is the engine's default; the surfaces themselves look the same. */
+	float BounceBoost = 1.0f;
 
 	/** Spring, summer, autumn, winter. */
 	FLookSeason Seasons[4];
@@ -399,6 +406,8 @@ private:
 	/** Lays the wanted tone curve on the camera; does nothing while it is the one in use. */
 	void ApplyTone();
 	void ApplyQuality(int32 Level);
+	/** Whether the finer bounced light and the bigger room for textures are on (Look.FineLight; off in smoke tests unless it is 2). */
+	static bool WantsFineLight();
 	void ApplyWetness(const colony::Sim& Sim, float GameSeconds, float RealDelta);
 	void UpdateLightning(const colony::Sim& Sim, float RealDelta);
 	// SkySubsystemStorms.cpp.
@@ -483,6 +492,7 @@ private:
 	void FindMistBase(const colony::Sim& Sim, const USimSubsystem& Source);
 	bool bLookLoaded = false;
 	int32 AppliedQuality = -1;
+	bool bAppliedFineLight = false;
 	int32 ExposureCuts = 0;
 	TSharedPtr<FSkyExposureWatch, ESPMode::ThreadSafe> ExposureWatch;
 	float MeasuredExposureEV = -99.0f;

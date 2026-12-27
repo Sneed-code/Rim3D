@@ -81,7 +81,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		ToneLook::Variable, ToneLook::BrightnessVariable, ToneLook::ContrastVariable, ToneLook::ColourVariable,
-		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
+		TEXT("Look.Quality"), TEXT("Look.FineLight"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
@@ -465,6 +465,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// Finer bounced light and more room for textures (docs/design/clean-shade.md).
+	{
+		bool bFine = GfxGetInt(TEXT("Look.FineLight"), 1) != 0;
+		if (ImGui::Checkbox("Clean shade and sharp textures (less grain in dark corners, uses more of the graphics card)##Gfx", &bFine))
+		{
+			GfxSetInt(TEXT("Look.FineLight"), bFine ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
 	{
 		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
@@ -575,6 +585,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			GfxSetInt(Part.Variable, Part.Default);
 		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
+		GfxSetInt(TEXT("Look.FineLight"), 1);
 		GfxSetInt(ToneLook::Variable, ToneLook::Default);
 		for (const FGfxPictureSlider& Slider : GfxPictureSliders)
 		{

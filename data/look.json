@@ -140,7 +140,9 @@
     "localExposureHighlights": 0.85,
     "localExposureShadows": 0.75,
     "skylightLeaking": 0.06,
-    "_skylightLeaking": "Lumen skylight leaking: lifts shade a little under hardware ray tracing, which leaks less light than software Lumen (0 = engine default, 0.06 since 2026-11-16)."
+    "_skylightLeaking": "Lumen skylight leaking: lifts shade a little under hardware ray tracing, which leaks less light than software Lumen (0 = engine default, 0.06 since 2026-11-16).",
+    "bounceBoost": 1.25,
+    "_bounceBoost": "Lumen diffuse colour boost: what a surface throws on, as colour to the power 1/boost (0.05 throws on 0.09, 0.4 throws on 0.48). Only the bounced light changes, not how the surface looks. 1 = engine default, keep under 2."
   },
 
   "toneCurves": {
@@ -212,12 +214,28 @@
   },
 
   "quality": {
-    "_about": "Look.Quality 0 Low, 1 Medium, 2 High (default), 3 Epic. scalability is the engine's quality level for every group (Lumen global illumination and reflections need 2 or more); the rest are ours.",
+    "_about": "Look.Quality 0 Low, 1 Medium, 2 High (default), 3 Epic. scalability is the engine's quality level for every group (Lumen global illumination and reflections need 2 or more); the rest are ours. settings: Unreal's own settings on top of that (docs/design/clean-shade.md): Unreal's High works bounced light out at a quarter of the points of Epic, which is the grain in dark shade, and gives textures 800 MB, which is the blur. The pool is never over a quarter of the card's memory. High and Epic must name the same settings. unreal: the same settings as Unreal has them at that step, used with Look.FineLight 0 (Settings > Graphics \"Clean shade and sharp textures\") and in the smoke tests.",
     "levels": [
-      { "name": "Low", "scalability": 0, "volumetricFog": false, "contactShadows": false, "clouds": false, "fogGridPixels": 16 },
-      { "name": "Medium", "scalability": 1, "volumetricFog": false, "contactShadows": true, "clouds": true, "fogGridPixels": 16 },
-      { "name": "High", "scalability": 2, "volumetricFog": true, "contactShadows": true, "clouds": true, "fogGridPixels": 12 },
-      { "name": "Epic", "scalability": 3, "volumetricFog": true, "contactShadows": true, "clouds": true, "fogGridPixels": 8 }
+      { "name": "Low", "scalability": 0, "volumetricFog": false, "contactShadows": false, "clouds": false, "fogGridPixels": 16,
+        "settings": { "r.Streaming.PoolSize": 1000, "r.MaxAnisotropy": 4 },
+        "unreal": { "r.Streaming.PoolSize": 400, "r.MaxAnisotropy": 0 } },
+      { "name": "Medium", "scalability": 1, "volumetricFog": false, "contactShadows": true, "clouds": true, "fogGridPixels": 16,
+        "settings": { "r.Streaming.PoolSize": 1500, "r.MaxAnisotropy": 8 },
+        "unreal": { "r.Streaming.PoolSize": 600, "r.MaxAnisotropy": 2 } },
+      { "name": "High", "scalability": 2, "volumetricFog": true, "contactShadows": true, "clouds": true, "fogGridPixels": 12,
+        "settings": { "r.Streaming.PoolSize": 3000, "r.MaxAnisotropy": 8,
+          "r.Lumen.ScreenProbeGather.DownsampleFactor": 16, "r.Lumen.ScreenProbeGather.StochasticInterpolation": 0, "r.Lumen.ScreenProbeGather.IrradianceFormat": 0,
+          "r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse": 1, "r.LumenScene.Radiosity.ProbeSpacing": 4, "r.LumenScene.Radiosity.HemisphereProbeResolution": 4 },
+        "unreal": { "r.Streaming.PoolSize": 800, "r.MaxAnisotropy": 4,
+          "r.Lumen.ScreenProbeGather.DownsampleFactor": 32, "r.Lumen.ScreenProbeGather.StochasticInterpolation": 1, "r.Lumen.ScreenProbeGather.IrradianceFormat": 1,
+          "r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse": 0, "r.LumenScene.Radiosity.ProbeSpacing": 8, "r.LumenScene.Radiosity.HemisphereProbeResolution": 3 } },
+      { "name": "Epic", "scalability": 3, "volumetricFog": true, "contactShadows": true, "clouds": true, "fogGridPixels": 8,
+        "settings": { "r.Streaming.PoolSize": 4000, "r.MaxAnisotropy": 16,
+          "r.Lumen.ScreenProbeGather.DownsampleFactor": 16, "r.Lumen.ScreenProbeGather.StochasticInterpolation": 0, "r.Lumen.ScreenProbeGather.IrradianceFormat": 0,
+          "r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse": 1, "r.LumenScene.Radiosity.ProbeSpacing": 4, "r.LumenScene.Radiosity.HemisphereProbeResolution": 6 },
+        "unreal": { "r.Streaming.PoolSize": 1000, "r.MaxAnisotropy": 8,
+          "r.Lumen.ScreenProbeGather.DownsampleFactor": 16, "r.Lumen.ScreenProbeGather.StochasticInterpolation": 0, "r.Lumen.ScreenProbeGather.IrradianceFormat": 0,
+          "r.Lumen.ScreenProbeGather.TwoSidedFoliageBackfaceDiffuse": 1, "r.LumenScene.Radiosity.ProbeSpacing": 4, "r.LumenScene.Radiosity.HemisphereProbeResolution": 4 } }
     ]
   }
 }

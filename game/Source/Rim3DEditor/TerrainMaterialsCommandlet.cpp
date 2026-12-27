@@ -151,6 +151,21 @@ namespace
 		"  damp = gs.a * pOn;\n"
 		"}\n");
 
+	// The ground close up (docs/design/clean-shade.md): a 1k or 2k photo over three metres is 340 to 680 pixels a metre, a blur at one's
+	// own feet. Within nine metres each layer's own texture is laid on once more, turned and 5.7 times smaller, as light and dark round its
+	// own average (and as bumps): the colour, and what it throws on, stay what they were. No new texture and no new sampler. Not in
+	// shaders without pixel quads (ray tracing), and off with Ground detail.
+	const TCHAR* const TerrCloseCode = TEXT(
+		"#if PIXELSHADER\n"
+		"float closeUp = GroundDetail > 0.5 ? (1.0 - smoothstep(350.0, 900.0, D)) * (1.0 - VCA) * (1.0 - water) * (1.0 - puddle) * (1.0 - lavaTake) : 0.0;\n"
+		"#else\n"
+		"float closeUp = 0.0;\n"
+		"#endif\n"
+		// Turned by 37 degrees, so that the repeat does not lie along the big one's.
+		"const float2x2 closeTurn = float2x2(0.7986, -0.6018, 0.6018, 0.7986) * 5.7;\n"
+		"#define TERR_CLOSE_UV(uv) (mul(closeTurn, uv) + 0.37)\n"
+		"#define TERR_CLOSE(tex, uv, d) tex.SampleGrad(tex##Sampler, TERR_CLOSE_UV(uv), mul(closeTurn, d.xy), mul(closeTurn, d.zw))\n");
+
 	// A shader may use 16 samplers and the engine's own passes need some of them. The four layers keep their own; the mud,
 	// the water and the variant arrays share the world textures' wrapping sampler (Material.Wrap_WorldGroupSettings: the
 	// same texture group, so the same filtering), and the state and the height use the view's.
@@ -170,6 +185,18 @@ namespace
 		"[branch] if (rock > 0.01) { TERR_VARC(rockC, rockV, vdR, 3) }\n"
 		"#undef TERR_VARC\n"
 		"float3 land = grass * grassC + sand * sandC + gravel * gravelC + rock * rockC;\n"
+		"[branch] if (closeUp > 0.01)\n"
+		"{\n"
+		"  const float3 lumaOf = float3(0.2126, 0.7152, 0.0722);\n"
+		"  float ratio = 0.0;\n"
+		"  #define TERR_CLOSER(weight, tex, uv, d) [branch] if (weight > 0.15) ratio += weight * (dot(TERR_CLOSE(tex, uv, d).rgb, lumaOf) / max(dot(tex.SampleLevel(tex##Sampler, uv, 20.0).rgb, lumaOf), 0.01) - 1.0);\n"
+		"  TERR_CLOSER(grass, GrassC, uvG, vdG)\n"
+		"  TERR_CLOSER(sand, SandC, uvS, vdS)\n"
+		"  TERR_CLOSER(gravel, GravelC, uvV, vdV)\n"
+		"  TERR_CLOSER(rock, RockC, rockV, vdR)\n"
+		"  #undef TERR_CLOSER\n"
+		"  land *= 1.0 + clamp(ratio, -0.6, 0.8) * 0.55 * closeUp * (1.0 - 0.7 * mudMask);\n"
+		"}\n"
 		// Big soft patches of lighter and darker, so a repeat of the texture does not show.
 		"float2 q = P.xy / 1100.0; float2 qi = floor(q); float2 qf = frac(q); qf = qf * qf * (3.0 - 2.0 * qf);\n"
 		"float h00 = frac(sin(dot(qi, float2(12.9898, 78.233))) * 43758.5453);\n"
@@ -234,6 +261,20 @@ namespace
 		"{\n"
 		"  float2 nMud = Texture2DSampleGrad(MudN, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
 		"  bump = lerp(bump, float3(nMud * MudBump, 0.0), mudMask);\n"
+		"}\n"
+		"[branch] if (closeUp > 0.01)\n"
+		"{\n"
+		"  float2 fine = 0.0;\n"
+		"  #define TERR_CLOSER(weight, tex, uv, d) [branch] if (weight > 0.15) fine += weight * (TERR_CLOSE(tex, uv, d).xy * 2.0 - 1.0);\n"
+		"  TERR_CLOSER(grass, GrassN, uvG, vdG)\n"
+		"  TERR_CLOSER(sand, SandN, uvS, vdS)\n"
+		"  TERR_CLOSER(gravel, GravelN, uvV, vdV)\n"
+		"  #undef TERR_CLOSER\n"
+		// The bumps lean the way the turned picture lies.
+		"  fine = mul(fine, closeTurn) / 5.7;\n"
+		"  bump += float3(fine, 0.0) * 0.6 * closeUp * (1.0 - 0.7 * mudMask);\n"
+		"  float2 fineR = rock > 0.15 ? mul(TERR_CLOSE(RockN, rockV, vdR).xy * 2.0 - 1.0, closeTurn) / 5.7 * (0.6 * closeUp * rock) : 0.0;\n"
+		"  bump += tw.x > tw.y && tw.x > tw.z ? float3(0.0, fineR) : (tw.y > tw.z ? float3(fineR.x, 0.0, fineR.y) : float3(fineR, 0.0));\n"
 		"}\n"
 		"bump *= (1.0 - water) * (1.0 - VCA) * (1.0 - puddle);\n"
 		// Rain rings on the puddles (Puddles High): two grids of rings, each ring starting at a random time and place.
@@ -611,7 +652,7 @@ namespace
 			auto* Custom = Cast<UMaterialExpressionCustom>(TerrNode(Material, UMaterialExpressionCustom::StaticClass(), X, AtY));
 			Custom->Description = Description;
 			Custom->OutputType = Output;
-			Custom->Code = FString(TerrCommon) + TerrGroundCode + Body;
+			Custom->Code = FString(TerrCommon) + TerrGroundCode + TerrCloseCode + Body;
 			Custom->IncludeFilePaths.Add(TEXT("/Plugin/LiveGas/Private/VolcanoRock.ush"));
 			Custom->Inputs.Reset();
 			TerrInput(Custom, TEXT("P"), Position);
