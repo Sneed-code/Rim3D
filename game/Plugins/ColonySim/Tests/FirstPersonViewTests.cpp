@@ -1,4 +1,4 @@
-#include "doctest.h"
+#include <doctest.h>
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/FirstPersonView.h"
@@ -52,7 +52,7 @@ const DefDatabase& fpTestDefs() {
 
 fp::GunHold fpTestHold(const char* gun, const char* family = "", bool twoHanded = true) {
     fp::GunHold hold;
-    REQUIRE(fp::gunHoldFor(fpTestDefs(), gun, family, twoHanded, hold));
+    CHECK(fp::gunHoldFor(fpTestDefs(), gun, family, twoHanded, hold));
     return hold;
 }
 
@@ -144,7 +144,10 @@ TEST_CASE("First person: both hands reach every hold, standing, looking up and d
 
 TEST_CASE("First person: every size of hand has its own way round the gun, and sizes between change evenly") {
     const fp::GunHold hold = fpTestHold("Gun_AssaultRifle", "RifleMag");
-    REQUIRE(hold.shapes.count(hold.off.shape) == 1);
+    CHECK(hold.shapes.count(hold.off.shape) == 1);
+    if (hold.shapes.count(hold.off.shape) != 1) {
+        return;  // exceptions are off, so doctest's REQUIRE can't be used
+    }
     CHECK(hold.shapes.at(hold.off.shape).size() == 5);
     fp::HandShape last = fp::shapeFor(hold, hold.off.shape, 0.5);
     CHECK(last.size == doctest::Approx(0.78));  // smaller than the smallest: as that one
