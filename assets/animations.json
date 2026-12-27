@@ -1630,6 +1630,20 @@
       "loop": false,
       "comment": "Video mocap (grok_154_shield_lying, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ShieldLying/ShieldLying.fbx"
+    },
+    {
+      "name": "StormFall",
+      "fbx": "game/Saved/Mocap/StormFall/StormFall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_108_storm_fall, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StormFall/StormFall.fbx"
+    },
+    {
+      "name": "TerrifiedFall",
+      "fbx": "game/Saved/Mocap/TerrifiedFall/TerrifiedFall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_119_terrified, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TerrifiedFall/TerrifiedFall.fbx"
     }
   ],
   "sets": [
