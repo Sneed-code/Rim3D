@@ -45,4 +45,4 @@ Speed and weight decide it, both ways: [thrown-bodies.md](thrown-bodies.md) "Who
 
 - Bumps and jumps (it follows the ground), skids, carrying cargo, fuel.
 
-Passengers, AI drivers and shooting from vehicles: [riding.md](riding.md).
+Passengers, AI drivers and shooting from vehicles: [riding.md](riding.md). Calling your own motorcycle: [mount-calls.md](mount-calls.md).

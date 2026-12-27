@@ -23,6 +23,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
@@ -54,6 +55,9 @@ namespace
 		int32 Climbs = 0;
 		int32 TackSeen = 0;
 		int32 ReinsSeen = 0;
+		float CallFrom = 0.0f;  // metres
+		float CallNow = 0.0f;
+		float CallTop = 0.0f;
 	};
 }
 
@@ -360,6 +364,56 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		Bridge()->Submit(colony::ControlPawnCommand{});
 	};
 	Phases.Add(MoveTemp(Up));
+
+	// The player's own horse called from a way off (docs/design/mount-calls.md): it runs up by itself and stops beside them. New, so it
+	// only notes what it saw (docs/setup/record-only-checks.md).
+	FPhase Call;
+	Call.Name = TEXT("riding_call");
+	Call.WarmupSeconds = 1.0f;
+	Call.MeasureSeconds = 9.0f;
+	Call.ScreenshotAt = 3.0f;
+	Call.Setup = [=, this]()
+	{
+		State->Climbs = 0;
+		State->CallFrom = 0.0f;
+		State->CallNow = 0.0f;
+		State->CallTop = 0.0f;
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		std::string Error;
+		Sim->riding().dismount(State->Rider, Error);
+		if (colony::Position* At = Sim->things().registry().try_get<colony::Position>(State->Horse))
+		{
+			const colony::Position Rider = Sim->things().registry().get<colony::Position>(State->Rider);
+			At->x = Rider.x > 60.0f ? Rider.x - 45.0f : Rider.x + 45.0f;
+			At->y = Rider.y;
+		}
+		Bridge()->Submit(colony::ControlPawnCommand{State->Rider});
+	};
+	Call.OnFrame = [=, this]()
+	{
+		const colony::ThingView* Horse = Bridge()->GetCurrentSnapshot().find(State->Horse);
+		const colony::ThingView* Rider = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!Horse || !Rider)
+		{
+			return;
+		}
+		State->CallNow = FMath::Sqrt(FMath::Square(Horse->x - Rider->x) + FMath::Square(Horse->y - Rider->y));
+		State->CallTop = FMath::Max(State->CallTop, FMath::Sqrt(Horse->vx * Horse->vx + Horse->vy * Horse->vy));
+		if (++State->Climbs == 10)  // a few frames on, when the player has the body in hand
+		{
+			State->CallFrom = State->CallNow;
+			colony::MountCallCommand Command;
+			Command.kind = static_cast<int>(colony::CallKind::Horse);
+			Bridge()->Submit(Command);
+		}
+		Aim(State->Horse, 9.0f);
+	};
+	Call.Verify = [=, this]()
+	{
+		Notes.Add(FString::Printf(TEXT("riding_call: called from %.0f m, %.1f m off at the end, top speed %.2f"), State->CallFrom, State->CallNow, State->CallTop));
+		Bridge()->Submit(colony::ControlPawnCommand{});
+	};
+	Phases.Add(MoveTemp(Call));
 
 	// A utahraptor and a T-rex, saddled, each with somebody up. Shorter than the 3 s after which an idle rider gets off.
 	FPhase Giants;
