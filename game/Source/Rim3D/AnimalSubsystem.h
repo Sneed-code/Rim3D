@@ -46,6 +46,14 @@ struct FSimMechSounds
 	const FString* State(const TCHAR* Key) const { return States.Find(FName(Key)); }
 };
 
+/** A limb that is on fire for as long as the creature lives: from one bone's joint to another's (none: straight up from it). */
+struct FSimLiveFlame
+{
+	FName Bone;
+	FName To;
+	float FatCm = 15.0f;  // half as thick as it is, at the model's own size
+};
+
 /** One place of a mouth that drool hangs from: the tip of a tooth, the chin under the lip. */
 struct FSimDroolPlace
 {
@@ -128,6 +136,7 @@ struct FSimAnimalModel
 	FLinearColor LampColour = FLinearColor::White;
 	float LampCandela = 0.0f;
 	float LampReachM = 0.0f;
+	bool bLampSteady = false;  // a fire in its belly: it only goes out when it dies
 	/** Its eyes that look about by themselves (`gaze` in the art table, docs/design/onlooker.md), in the order of its def's
 	 *  `gaze.eyes`, and the great one in the middle. */
 	TArray<FName> GazeEyes;
@@ -135,6 +144,11 @@ struct FSimAnimalModel
 	/** Where its drool hangs from (`drool` in the art table, docs/design/drool.md), and how wet its mouth is while it is after nobody. */
 	TArray<FSimDroolPlace> Drool;
 	float DroolRest = 0.5f;
+	/** What it is made of besides its body (`live` in the art table, docs/design/elementals.md): limbs that burn, and bones that lightning
+	 *  leaps between, so many times a second. */
+	TArray<FSimLiveFlame> LiveFlames;
+	TArray<FName> LiveArcs;
+	float LiveArcsASecond = 0.0f;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
@@ -261,6 +275,7 @@ private:
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
 	TMap<FName, FSimAnimalModel> ImportDrools;  // only those two fields are set
+	TMap<FName, FSimAnimalModel> ImportLives;   // only LiveFlames, LiveArcs and LiveArcsASecond
 	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;

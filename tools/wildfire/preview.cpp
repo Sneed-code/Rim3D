@@ -5,6 +5,7 @@
 //   burn x0 y0 x1 y1 arrives leaves flames lasts: that ground burns from then to then, flames that high (m), stuff that lasts (0 to 1)
 //   line y0 speed flames lasts x0 x1: a fire line along x that starts at y0 and goes that fast toward +y
 //   near x y (the middle of the near box; none: no near box) | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy [burns 0 to 1] [1: air goes through]: that is where it is at the first frame
+//   track file: where every body is, 60 times a second from the first frame on (ax ay az bx by bz of each, floats)
 //   flame x y z tall wide leanx leany vx vy loose: one flame by itself (the kit's SetFlame), over the rest
 //   wind x y | sun x y z | day sunR sunG sunB skyR skyG skyB | bright b | clear c | warm seconds before the first frame | film seconds a-second
 //   eye x y z tx ty tz lens w h [depth.f32]: metres along the ray to the first solid thing (none: flat ground)
@@ -130,13 +131,14 @@ struct Line { float y0, speed, tall, lasts, x0, x1; };
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
     std::vector<Burn> burns; std::vector<Line> lines; std::vector<Flame> flames; std::vector<std::array<float, 6>> boxes; float warm = 20, film = 1, rate = 24, bright = 2.2f, clear = 1; bool close = false; float2 mid; float3 eye(0, -10, 1.7f), tgt(0, 0, 1.5f), sunL, skyL(0.01f, 0.012f, 0.018f); float lens = 28; int W = 640, H = 360; std::string depth; std::map<std::string, float*> knobs{{"Rich", &Rich}, {"Lift", &Lift}, {"Whirl", &Whirl}, {"Rough", &Rough}, {"Sooty", &Sooty}};
-    int smooth1 = 1; bool distant = false; float steps = 300; knobs["Steps"] = &steps;
+    std::vector<float> track; int smooth1 = 1; bool distant = false; float steps = 300; knobs["Steps"] = &steps;
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
     while (fgets(line, sizeof line, f)) {
         float v[12] = {}; char what[32] = "", name[32] = "";
         const int got = sscanf(line, "%31s %f %f %f %f %f %f %f %f %f %f %f", what, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9, v + 10); const std::string w = what;
         if (w == "set" && sscanf(line, "%*s %31s %f", name, v) == 2 && knobs.count(name)) *knobs[name] = v[0];
+        if (char file[256] = ""; w == "track" && sscanf(line, "%*s %255s", file) == 1) { if (FILE* o = fopen(file, "rb")) { for (float q; fread(&q, 4, 1, o) == 1;) track.push_back(q); fclose(o); } }
         if (got < 2) continue;
         if (w == "burn") burns.push_back({v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]});
         if (w == "line") lines.push_back({v[0], v[1], v[2], v[3], v[4], v[5]});
@@ -208,6 +210,15 @@ int main(int argc, char** argv) {
         if (fine && t >= nextStock) { stock.step(WildFirePlan::StockStep, t); moment = kept++ % WildFirePlan::Moments; stock.keep(stockB, moment); nextStock += WildFirePlan::StockStep; }
         if (close && t >= warm - 2.5f) {
             for (int i = 0; i < Bodies; ++i) { const float3 go1 = float3(bodies[i].c.x, bodies[i].c.y, 0) * (t - warm); bodies[i].a = stand[size_t(i)].a + float4(go1.x, go1.y, 0, 0); bodies[i].b = stand[size_t(i)].b + float4(go1.x, go1.y, 0, 0); }
+            if (const size_t one = size_t(Bodies) * 6, many = one ? track.size() / one : 0; many > 1) {
+                const float at = clamp((t - warm) * 60.0f, 0.0f, float(many - 2)); const size_t n = size_t(at); const float k = at - float(n), moves = t > warm ? 30.0f : 0.0f;
+                for (size_t i = 0; i < size_t(Bodies); ++i) {
+                    const float* p = &track[n * one + i * 6]; const float* q = p + one;
+                    const float3 a = float3(p[0], p[1], p[2]) * (1 - k) + float3(q[0], q[1], q[2]) * k, b = float3(p[3], p[4], p[5]) * (1 - k) + float3(q[3], q[4], q[5]) * k;
+                    bodies[i].a = float4(a.x, a.y, a.z, bodies[i].a.w); bodies[i].b = float4(b.x, b.y, b.z, bodies[i].b.w);
+                    bodies[i].c = float4((q[0] - p[0] + q[3] - p[3]) * moves, (q[1] - p[1] + q[4] - p[4]) * moves, 0, bodies[i].c.w);
+                }
+            }
             if (Bodies > 0) near1.opening();
             near1.step(dt, t);
         }

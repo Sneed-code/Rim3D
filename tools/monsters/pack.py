@@ -27,6 +27,12 @@ ROOT = os.path.join(HERE, "../..")
 WHO, FOLDER, OUT = sys.argv[1:4]
 COAT = sys.argv[sys.argv.index("--coat") + 1] if "--coat" in sys.argv else ""
 MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
+# Fire along its limbs, lightning between them (game/Source/Rim3D/AnimalActorLive.cpp), and the light it throws.
+LIVE = {"Slagheart": {"burns": [{"bone": "Body", "to": "Chest", "fat": 0.20}, {"bone": "Chest", "to": "Head", "fat": 0.24},
+                                *({"bone": f"Arm{s}_{a}", "to": f"Arm{s}_{b}", "fat": 0.085} for s in "LR" for a, b in (("Upper", "Fore"), ("Fore", "Hand")))]},
+        "Fulgurite": {"arcs": ["Head", "Chest", "Belly", "ArmL_Fore", "ArmR_Fore", "ArmL_Hand", "ArmR_Hand", "L_Fore", "R_Fore", "L_Hand", "R_Hand"], "arcsASecond": 9}}
+LAMP = {"Firebox": {"bone": "Chest", "colour": [1.0, 0.42, 0.12], "candela": 16, "reachM": 11, "steady": True}, "Slagheart": {"bone": "Belly", "colour": [1.0, 0.45, 0.13], "candela": 22, "reachM": 13, "steady": True},
+        "Fulgurite": {"bone": "Chest", "colour": [0.55, 0.70, 1.0], "candela": 9, "reachM": 9, "steady": True}}
 COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Tor": ("basalt", "sandstone"), "Firebox": ("still", "wreck"), "Hogshead": ("hulk", "charred"), "Slip": ("terracotta", "kaolin"),
          "Gutterfiend": ("basalt", "marble"), "OldGrowth": ("burnt", "blossom"), "Slagheart": ("obsidian", "charcoal"), "Calving": ("black", "moraine"), "Fulgurite": ("volcanic", "rust")}.get(WHO, ())
 STONE = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # docs/design/golems.md: two legs, or none
@@ -224,6 +230,7 @@ def art():
              "sounds": sounds(),
              **({"mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0}} if GRIP else {}),
              **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
+             **({"lamp": LAMP[WHO]} if WHO in LAMP else {}), **({"live": LIVE[WHO]} if WHO in LIVE else {}),
              **({"gaze": {"eyes": eyes(1.0)[0], "great": "Eye"}} if WHO == "Onlooker" else {}),
              **({"drool": {"rest": 0.5, **json.load(open(f"{FOLDER}/Drool.json"))}} if os.path.exists(f"{FOLDER}/Drool.json") else {}),
              "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}

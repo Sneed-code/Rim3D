@@ -893,6 +893,11 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		FeedDrool(Now);
 	}
 
+	if ((!Model.LiveFlames.IsEmpty() || !Model.LiveArcs.IsEmpty()) && Detail != ESimAnimalDetail::Hidden && !Now.dead && Now.burrowPhase == 0)
+	{
+		FeedLive(Now);
+	}
+
 	if (Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh)
 	{
 		UpdateMachine(Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)), bTeleported);
@@ -2647,14 +2652,14 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 			LampSkins.Add(Seen->CreateDynamicMaterialInstance(Slot));
 		}
 	}
-	const bool bOut = Now.dead || Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready;
+	const bool bOut = Now.dead || (!Model.bLampSteady && (Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready));
 	// Out between one frame and the next, as a lamp goes; back slowly, once it has been still a moment.
 	LampRest = bOut ? 0.8f : FMath::Max(0.0f, LampRest - GameDelta);
 	LampLevel = bOut ? FMath::Max(0.0f, LampLevel - GameDelta * 14.0f) : LampRest > 0.0f ? LampLevel : FMath::Min(1.0f, LampLevel + GameDelta * 0.7f);
 	LampClock += GameDelta;
 	const float Flicker = 0.90f + 0.07f * FMath::PerlinNoise1D(LampClock * 2.3f) + 0.05f * FMath::PerlinNoise1D(LampClock * 9.0f + 50.0f);
 	// Its mouth is round the lamp: opened wide, the light at full strength would drown what is to be seen in there.
-	const bool bGapes = Pose == ESimAnimalPose::Roar;
+	const bool bGapes = Pose == ESimAnimalPose::Roar && !Model.bLampSteady;
 	LampGape = FMath::FInterpTo(LampGape, bGapes ? 1.0f : 0.0f, GameDelta, 7.0f);
 	const float Shine = LampLevel * LampLevel * Flicker * FMath::Lerp(1.0f, 0.12f, LampGape);
 	if (FMath::Abs(Shine - LampShown) < 0.002f)

@@ -35,6 +35,7 @@ MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
 MADE = lambda k: stuff.made(A.who, k) if A.who in stuff.WHO else made_of.HARD[k]() if A.who in made_of.WHO else look.hard(k)
+LARGE = {"Hogshead": ("timber", "hoop")}
 if "P" not in G:
     top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
     KINDS.remove(top)
@@ -42,6 +43,21 @@ if "P" not in G:
     G.update({k: G[f"H_{top}_{k}"] for k in MARKS})
     G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
     SKIN = lambda: MADE(top)
+    # What is as large as its most common piece shares the great sheet with it: beams and hoops came out blurred and jagged among the pegs.
+    OF_PIECE = [np.zeros(len(G["F"]), np.int32)]
+    for k in LARGE.get(A.who, ()):
+        KINDS.remove(k)
+        n, f, g = len(G["P"]), G[f"H_{k}_F"], G["F"]
+        wide = max(f.shape[1], g.shape[1])
+        f, g = (np.pad(q, ((0, 0), (0, wide - q.shape[1])), constant_values=-1) for q in (f, g))
+        G["F"] = np.concatenate([g, np.where(f >= 0, f + n, -1)])
+        G["P"] = np.concatenate([G["P"], G[f"H_{k}_P"]])
+        G["PI"], G["PW"] = np.concatenate([G["PI"], G[f"H_{k}_I"]]), np.concatenate([G["PW"], G[f"H_{k}_W"]])
+        own = [m[len(f"H_{k}_"):] for m in G if m.startswith(f"H_{k}_M_")]
+        for m in dict.fromkeys(MARKS + own):
+            G[m] = np.concatenate([G[m] if m in MARKS else np.zeros(n, np.float32), G[f"H_{k}_{m}"] if m in own else np.zeros(len(G["P"]) - n, np.float32)])
+        MARKS = list(dict.fromkeys(MARKS + own))
+        OF_PIECE.append(np.full(len(f), len(OF_PIECE), np.int32))
 else:
     SKIN = stuff.SKIN.get(A.who) or made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -87,6 +103,10 @@ def arrays(o):
 # ---- a lighter mesh: the triangles go where things are thin ----
 HP = stood(G["P"])
 high = made("high", HP, G["F"], SKIN(), MARKS)
+for k in LARGE.get(A.who, ()):
+    high.data.materials.append(MADE(k))
+if A.who in LARGE:
+    high.data.polygons.foreach_set("material_index", np.concatenate(OF_PIECE))
 thin = [i for i in range(len(NAME)) if SIZE[i].min() < 0.024]
 spots = np.concatenate([HEAD[thin] * (1 - t) + TAIL[thin] * t for t in np.linspace(0, 1, 5)])
 keep = np.clip(1.2 - cKDTree(spots).query(HP)[0] / 0.05, 0, 1) * 0.6 + 0.15
@@ -275,8 +295,8 @@ INPUT = {"BaseColor": "Base Color", "Rough": "Roughness", "Metal": "Metallic", "
 
 
 def metal(o):
-    i = next(x for x in o.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"]
-    return i.is_linked or i.default_value > 0
+    all_ = [next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"] for m in o.data.materials]
+    return any(i.is_linked or i.default_value > 0 for i in all_)
 
 
 def bake(srcs, low, node, tag, size, far, only=()):
@@ -284,7 +304,7 @@ def bake(srcs, low, node, tag, size, far, only=()):
         s.hide_render = s not in srcs and s is not low
         s.select_set(s in srcs or s is low)
     bpy.context.view_layer.objects.active = low
-    glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
+    glows = any(next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs for m in s.data.materials)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
         if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} and not (A.who in stuff.WHO and any(metal(s) for s in srcs)) or what == "Glow" and not glows:
             continue
@@ -297,7 +317,7 @@ def bake(srcs, low, node, tag, size, far, only=()):
         node.image = im
         undo = []
         if kind == "EMIT":
-            for m in {s.data.materials[0] for s in srcs}:
+            for m in {m for s in srcs for m in s.data.materials}:
                 t = m.node_tree
                 p = next(x for x in t.nodes if x.type == "BSDF_PRINCIPLED")
                 out = next(x for x in t.nodes if x.type == "OUTPUT_MATERIAL")
@@ -341,7 +361,7 @@ def paint(coat, only=()):
     kit.hide_render = True
     bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
     skin.hide_render = True
-    bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0006, only)
+    bake(hards, kit, kit_node, tag + "Hard", HARD_SHEET, 0.0025 if A.who in stuff.WHO else 0.0006, only)   # theirs are thinned out, so they lie farther off
 
 
 if not A.only_coats:

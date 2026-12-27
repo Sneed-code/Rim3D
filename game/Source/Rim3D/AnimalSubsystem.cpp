@@ -228,6 +228,7 @@ void USimAnimalSubsystem::LoadArtTable()
 						Ride.LampColour = FLinearColor((*Colour)[0]->AsNumber(), (*Colour)[1]->AsNumber(), (*Colour)[2]->AsNumber());
 						(*Lamp)->TryGetNumberField(TEXT("candela"), Ride.LampCandela);
 						(*Lamp)->TryGetNumberField(TEXT("reachM"), Ride.LampReachM);
+						(*Lamp)->TryGetBoolField(TEXT("steady"), Ride.bLampSteady);
 					}
 				}
 				ImportRides.Add(ModelName, Ride);
@@ -302,6 +303,34 @@ void USimAnimalSubsystem::LoadArtTable()
 					Place.Wet = static_cast<float>(PlaceJson->GetNumberField(TEXT("wet")));
 					Place.FreeM = static_cast<float>(PlaceJson->GetNumberField(TEXT("free")));
 					PlaceJson->TryGetNumberField(TEXT("with"), Place.With);
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* LiveJson = nullptr; Entry->TryGetObjectField(TEXT("live"), LiveJson))
+			{
+				FSimAnimalModel& Alive = ImportLives.Add(ModelName);
+				const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+				if ((*LiveJson)->TryGetArrayField(TEXT("burns"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& FlameValue : *Listed)
+					{
+						const TSharedPtr<FJsonObject> FlameJson = FlameValue->AsObject();
+						FSimLiveFlame& Flame = Alive.LiveFlames.AddDefaulted_GetRef();
+						Flame.Bone = FName(*FlameJson->GetStringField(TEXT("bone")));
+						FString To;
+						if (FlameJson->TryGetStringField(TEXT("to"), To))
+						{
+							Flame.To = FName(*To);
+						}
+						Flame.FatCm = 100.0f * static_cast<float>(FlameJson->GetNumberField(TEXT("fat")));
+					}
+				}
+				if ((*LiveJson)->TryGetArrayField(TEXT("arcs"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& BoneValue : *Listed)
+					{
+						Alive.LiveArcs.Add(FName(*BoneValue->AsString()));
+					}
+					Alive.LiveArcsASecond = static_cast<float>((*LiveJson)->GetNumberField(TEXT("arcsASecond")));
 				}
 			}
 			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
@@ -624,6 +653,7 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.LampColour = Ride->LampColour;
 			Model.LampCandela = Ride->LampCandela;
 			Model.LampReachM = Ride->LampReachM;
+			Model.bLampSteady = Ride->bLampSteady;
 		}
 		if (const TArray<FName>* Eyes = ImportGazes.Find(ModelName))
 		{
@@ -634,6 +664,12 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 		{
 			Model.Drool = Wet->Drool;
 			Model.DroolRest = Wet->DroolRest;
+		}
+		if (const FSimAnimalModel* Alive = ImportLives.Find(ModelName))
+		{
+			Model.LiveFlames = Alive->LiveFlames;
+			Model.LiveArcs = Alive->LiveArcs;
+			Model.LiveArcsASecond = Alive->LiveArcsASecond;
 		}
 		if (ImportPacks.Contains(ModelName))
 		{

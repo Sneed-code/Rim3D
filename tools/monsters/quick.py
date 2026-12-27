@@ -15,7 +15,6 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, HERE + "/../party_line"]
-from glb import normals  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
 QUICK, BREAKUP = os.environ.get("QUICK", "/root/work/simlib/quick"), os.environ.get("BREAKUP", "/root/work/simlib/breakup")
@@ -25,6 +24,22 @@ TALL = {"Tor": 3.1, "Firebox": 3.0, "Hogshead": 2.9, "Slip": 2.5, "Gutterfiend":
 STUFF = {"Tor": "stone", "Firebox": "iron", "Hogshead": "cask", "Slip": "clay", "Gutterfiend": "statue", "Slagheart": "slag", "Calving": "ice", "Fulgurite": "glass"}
 RAW = {"Firebox": "rusty_metal_02", "Hogshead": "weathered_planks", "Slip": "clay_floor_001", "Slagheart": "dark_rock"}     # what it shows where it broke
 SUN = (-0.55, -0.62, 0.62)
+
+
+ONE = {}
+
+
+def normals(P, F, same=None):                                  # glb.normals, but which corners are one is worked out once for a body
+    if same is None or same not in ONE:
+        one = np.unique(P.round(5), axis=0, return_inverse=True)[1].reshape(-1)
+        if same is not None:
+            ONE[same] = one
+    else:
+        one = ONE[same]
+    q = P[F]
+    n, k = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), one[F].ravel()
+    out = np.stack([np.bincount(k, np.repeat(n[:, i], 3), one.max() + 1) for i in range(3)], 1)[one]
+    return out / np.maximum(np.linalg.norm(out, axis=1), 1e-12)[:, None]
 
 
 def rgb(path, side=0):
@@ -125,15 +140,16 @@ class Body:
         from rig import Rig
         self.rig = Rig(folder, who)
         self.d = self.rig.d
-        self.N = normals(self.rig.P, self.rig.F)
+        normals(self.rig.P, self.rig.F, "body")
         self.moves = np.load(folder + "/Moves.npz") if os.path.exists(folder + "/Moves.npz") else None
 
     def posed(self, G, J, yaw=0.0, at=(0, 0, 0)):
         p = self.rig.skin(np.asarray(G, float), np.asarray(J, float))
         return placed(p, yaw, at)
 
-    def part(self, p):
-        return part(p, self.rig.F, self.d["UV"], self.d["slot"])
+    def part(self, p, keep=slice(None)):
+        F = self.rig.F
+        return part(p, F[keep], self.d["UV"], self.d["slot"][keep], normals(p, F, "body"))
 
     def clip(self, name, t):
         i = min(int(round(t * 60)), len(self.moves[name + "_G"]) - 1)
@@ -221,9 +237,12 @@ def film_of(who, folder, out, only=None):
     if lumps:
         heard(dies + goes / 60, who + "_Break", at)
     json.dump({"bed": "Ambience_Wind" if os.path.isdir(HERE + "/../../game/Content/Rim3D/Sounds/cues/Ambience_Wind") else who + "_Idle", "gain": {}, "sounds": sorted(sounds)}, open(out + "/Sounds.json", "w"))
-    s = Stage(who, folder, stand=(0.62 * T - 0.6, 1.6))
+    burns = who in BURNS
+    s = Stage(who, folder, stand=(0.62 * T - 0.6, 1.6), deep=burns)
+    laid = out + "/laid"
+    if burns:
+        os.makedirs(laid, exist_ok=True)
     last = b.posed(G[n], J[n])
-    own = who in ("Calving", "Fulgurite")                      # ice and glass are the same all through
     for k in range(round((dies + after) * FPS)):
         file, f = f"{out}/{k:04d}.jpg", round(k * 60 / FPS)
         if only is not None and k not in only or os.path.exists(file):
@@ -234,19 +253,58 @@ def film_of(who, folder, out, only=None):
             f -= n
             p, w = placed(fall[min(f, len(fall) - 1)].astype(float), yaw, at), min(1.0, f / 8)
             keep = when > f
-            parts = [part(last * (1 - w) + p * w, b.rig.F[keep], b.d["UV"], b.d["slot"][keep])] if keep.any() else []
+            parts = [b.part(last * (1 - w) + p * w, keep)] if keep.any() else []
             for q in lumps:
                 if q["start"] > f:
                     continue
+                q.setdefault("N", normals(q["P"].astype(float), q["F"][:q["outer"]]))
                 g = q["track"][min(f - q["start"], len(q["track"]) - 1)]
                 L = placed(q["P"].astype(float) @ breakup.turn(g[3:]).T + g[:3], yaw, at)
-                parts.append(part(L, q["F"][:q["outer"]], q["UV"], q["slot"][:q["outer"]]))
+                parts.append(part(L, q["F"][:q["outer"]], q["UV"], q["slot"][:q["outer"]], q["N"] @ (np.array(((math.cos(yaw), -math.sin(yaw), 0), (math.sin(yaw), math.cos(yaw), 0), (0, 0, 1))) @ breakup.turn(g[3:])).T))
                 if len(q["F"]) > q["outer"]:
-                    c, tri, uv = boxed(q["P"].astype(float), q["F"][q["outer"]:])
-                    c = placed(c @ breakup.turn(g[3:]).T + g[:3], yaw, at)
-                    parts.append(part(c, tri, uv * 0.4 if own else uv, 0 if own else s.RAW))
-        Image.fromarray(s.shot(eye, to, 30, parts, reach=max(9.0, T * 2.2))).save(file, quality=95)
+                    # As in the game: painted with what the skin has at the edge of the break.
+                    c, F = q["P"].astype(float) @ breakup.turn(g[3:]).T + g[:3], q["F"][q["outer"]:]
+                    parts.append(part(placed(c, yaw, at)[F].reshape(-1, 3), np.arange(F.size).reshape(-1, 3), q["UV"][F].reshape(-1, 2), q["slot"][q["outer"]:]))
+        pic = s.shot(eye, to, 30, parts, reach=max(9.0, T * 2.2), **({"sun": 0.5, "sky": 0.28} if burns else {}))
+        if burns:
+            s.ray.tofile(f"{laid}/{k}.z"), s.light.astype("f2").tofile(f"{laid}/{k}.light")
+        else:
+            Image.fromarray(pic).save(file, quality=95)
     s.close()
+    if burns:
+        flames(b, laid, out, eye, to, s.size, G, J, n, yaw, at, goes, round((dies + after) * FPS))
+
+
+BURNS = {"Slagheart": (("Body", 0.17), ("Belly", 0.20), ("Chest", 0.24), ("Head", 0.11), ("ArmL_Upper", 0.08), ("ArmL_Fore", 0.09), ("ArmR_Upper", 0.08), ("ArmR_Fore", 0.09))}
+
+
+def flames(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):
+    """The game's own fire over it (tools/wildfire/preview.cpp), a capsule along each burning bone."""
+    who, rig = b.rig.who, b.rig
+    which, track = [rig.at[k] for k, _ in BURNS[who]], []
+    turn = np.array(((math.cos(yaw), -math.sin(yaw), 0), (math.sin(yaw), math.cos(yaw), 0), (0, 0, 1)))
+    for f in range(round(count * 60 / FPS) + 2):
+        if f <= n:
+            g, j = G[f], J[f]
+        else:
+            q = min(f - n, len(b.moves["Death_G"]) - 1)
+            g, j = turn @ b.moves["Death_G"][q], placed(b.moves["Death_J"][q].astype(float), yaw, at)
+        low = 0.0 if f - n < goes else -min(4.0, (f - n - goes) * 0.10)               # once it has gone to pieces it burns no more
+        for i in which:
+            track += [*(j[i] + (0, 0, low)), *(j[i] + g[i] @ (rig.tail[i] - rig.head[i]) + (0, 0, low))]
+    np.array(track, "f4").tofile(laid + "/track")
+    spot = " ".join(f"{q:.4f}" for q in (*eye, *to))
+    rows = ["near 0 1.5", "wind 0.3 0.2", "warm 2.6", f"film {count / FPS - 0.01:.3f} {FPS}", "bright 2.2", "smooth 4", "day 0.2 0.18 0.16 0.05 0.06 0.08", f"track {laid}/track"]
+    rows += [f"body {' '.join(f'{q:.4f}' for q in track[k * 6:k * 6 + 6])} {fat} 0 0 1 0" for k, (_, fat) in enumerate(BURNS[who])] + [f"eye {spot} 30 {size[0]} {size[1]} {laid}/%d.z"]
+    open(laid + "/scene.txt", "w").write("\n".join(rows) + "\n")
+    subprocess.run([os.environ.get("WILDFIRE", "/root/work/wildfire2"), laid + "/scene.txt", laid], check=True, stderr=open(laid + "/log", "w"))
+    for k in range(count):
+        if not os.path.exists(f"{laid}/{1000 + k}.f32"):
+            continue
+        f = np.fromfile(f"{laid}/{1000 + k}.f32", "f4").reshape(size[1], size[0], 4)
+        c = (np.fromfile(f"{laid}/{k}.light", "f2").reshape(size[1], size[0], 3) * (1 - f[..., 3:]) + f[..., :3]) * 1.0
+        c = c * (2.2 * c + 0.03) / (c * (2.2 * c + 0.62) + 0.18)
+        Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype("u1")).save(f"{out}/{k:04d}.jpg", quality=95)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import acts  # noqa: E402
 from moves import FPS, STIFF, give_way, look, off_the_ground  # noqa: E402
-from rig import Act, Rig, Runner, blend  # noqa: E402
+from rig import Act, Rig, blend, runner  # noqa: E402
 
 STOPS = {"PorchLight": (12, 30, 0.45, 18), "Cradle": (8, 14, 0.35, 12), "Undertow": (6, 14, 0.25, 8),
          "Clatter": (22, 30, 0.6, 30), "WidowFig": (4, 6, 0.5, 5)}   # how hard it stops and sets off (m/s2), its turning
@@ -88,7 +88,7 @@ def plan(who, folder):
     moves = np.load(folder + "/Moves.npz")
     out, good = {}, True
     for name, s in SHOTS[who].items():
-        r = Runner(rig)
+        r = runner(rig)
         p, v, yaw, spin, u, fast = np.array(s.start[:2], float), np.zeros(2), math.radians(s.start[2]), 0.0, 0.0, 0.0
         frames, moved = [], []
         round_ = {k: (len(moves[k + "_J"]) - 1) / FPS for k in ("Walk", "Run")}

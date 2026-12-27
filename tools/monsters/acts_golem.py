@@ -425,14 +425,14 @@ CLIPS = {
     "Fulgurite": {"Idle": (bolt_idle, 6.0), "Attack": (stuttered(lambda r, t: spear(r, t, "R", 0.16, 0.6, 1.75), 0.16), 0.6, 0.16), "AttackL": (stuttered(lambda r, t: spear(r, t, "L", 0.16, 0.6, 1.75), 0.16), 0.6, 0.16), "AttackBite": (stuttered(lambda r, t: slam(r, t, 0.30, 1.0), 0.30), 1.0, 0.30),
                   "Hit": (lambda r, t: hit(r, t, 0.3, 1.2), 0.3), "Roar": (lambda r, t: spread(r, t, 17.0), 2.0), "Death": (fall, 2.0)},
 }
-SLACK = {"Tor": 0.15, "Slip": 0.19, "Firebox": 0.19, "Hogshead": 0.23, "OldGrowth": 0.26}
+SLACK = {"Tor": 0.18, "Slip": 0.22, "Firebox": 0.19, "Hogshead": 0.23, "OldGrowth": 0.26}
 
 
 def bent(fn):
-    """Legs that stand all but straight can't reach a foot left behind when it brakes: on its way it goes with its knees bent that much more (m)."""
+    """Legs that stand all but straight can't reach a foot left behind when it brakes or sets off: between a walk and a run its knees bend that much more (m)."""
     def way(rig, u, fast):
         a = fn(rig, u, fast)
-        a.extra = a.extra[0], a.extra[1] - np.array((0, 0, SLACK.get(rig.who, 0.0)))
+        a.extra = a.extra[0], a.extra[1] - np.array((0, 0, SLACK.get(rig.who, 0.0) * (0.2 + 3.2 * fast * (1 - fast))))
         return a
     return way
 
