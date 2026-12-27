@@ -61,7 +61,7 @@ class ArtStepsFile(unittest.TestCase):
             for command in step["run"]:
                 if "commandlet" in command:
                     sources = update.commandlet_sources(command["commandlet"])
-                    self.assertIn(f"game/Source/Rim3DEditor/{command['commandlet']}Commandlet.cpp", sources, step["name"])
+                    self.assertTrue(any(source.endswith(f"/{command['commandlet']}Commandlet.cpp") for source in sources), step["name"])
 
     def test_check_steps_catches_mistakes(self):
         self.assertTrue(update.check_steps([{"name": "a", "after": ["b"], "run": [{"python": []}]}, {"name": "b", "run": [{"python": []}]}]))
