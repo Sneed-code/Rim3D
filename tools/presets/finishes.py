@@ -24,7 +24,7 @@ AGENT = {"User-Agent": "game-textures"}
 # name: (Poly Haven scan, repeats over 4 m, colour multiplied, saturation, roughness added, metal, weather 0 to 1)
 WALLS = {
     "Brick": ("castle_brick_02_red", 3, (1.06, 1.05, 1.04), 0.66, 0.0, 0.0, 0.7),
-    "Stone": ("medieval_blocks_02", 2, (1.0, 1.0, 1.0), 0.75, 0.0, 0.0, 0.6),
+    "Stone": ("medieval_blocks_02", 2, (1.0, 1.0, 1.0), 0.45, 0.0, 0.0, 0.6),
     "Boards": ("weathered_brown_planks", 2, (1.0, 0.98, 0.95), 0.85, 0.0, 0.0, 0.6),
     "Painted": ("blue_painted_planks", 4, (1.30, 1.24, 1.14), 0.55, 0.0, 0.0, 0.7),
     "Sheet": ("corrugated_iron_03", 2, (1.18, 1.10, 1.04), 0.45, 0.0, 0.55, 1.0),
