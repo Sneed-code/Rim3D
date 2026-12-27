@@ -13,3 +13,13 @@ Three that are what they are made of ([golems.md](golems.md) for the family and 
 | Hardly hurt by | fire | cold | electricity |
 
 The fire, the sparks and the cold round them are the game's own live effects, never part of the model: the model only has the glow under the crust and in the glass.
+
+## How the live effects hang on them
+
+Data only, in the monster's art entry (`assets/animal_art.json`, written by `pack.py`: `LIVE`, `LAMP`), so any creature can have them:
+
+- `live.burns`: limbs (`bone`, `to`, `fat` in metres) that feed the live fire kit as capsules, so flames lean and trail when it moves. The kit takes 14 burning shapes near the eye at most: the Slagheart uses 6.
+- `live.arcs` and `arcsASecond`: small bolts jump between these bones, more while it strikes.
+- `lamp` with `steady: true`: a light in the chest that stays on while it strikes and goes out when it dies.
+
+`ASimAnimalActor::FeedLive` does it; all three stop at death. Cold mist round the Calving isn't made yet.

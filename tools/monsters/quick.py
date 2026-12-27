@@ -183,14 +183,90 @@ def look_round(who, folder, out, moments):
     Image.fromarray(np.concatenate(rows)).save(out, quality=90)
 
 
+def limply(b):
+    """What goes down whole falls limp, by the game's rule for loose things: from limp.py's work folder (LIMP), 60 a second, facing +x."""
+    file = f"{os.environ.get('LIMP', '/root/work/limp')}/{b.rig.who}.out"
+    part_of, rows, on = json.load(open(file + ".parts")), {}, False
+    for line in open(file):
+        w = line.split()
+        if w[0] == "take":
+            on = w[1].endswith(".still")
+        elif on:
+            rows.setdefault(int(w[1]), {})[int(w[0].split(".")[1]) if "." in w[0] else 0] = [float(q) for q in w[2:9]]
+    import breakup
+    out = []
+    for f in sorted(rows)[:round(3.6 * 24)]:
+        G = np.array([breakup.turn(rows[f][p][3:]) for p in part_of])
+        J = np.array([G[i] @ b.rig.head[i] + rows[f][p][:3] for i, p in enumerate(part_of)])
+        out.append(b.posed(G, J, math.radians(90)).astype("f4"))
+    t = np.arange(round((len(out) - 1) * 2.5)) / 2.5
+    return [out[int(q)] * (1 - q % 1) + out[int(q) + 1] * (q % 1) for q in t]
+
+
+def flown(b, G, J, S):
+    """The gargoyle's: a statue, then up, round, and down feet first on the spot where the rest of it happens."""
+    from rig import blend, rot
+    m, out = b.moves, []
+    way = np.array(((1.2, 5.6, 0), (1.1, 5.3, 0.5), (-0.4, 5.6, 1.1), (-2.9, 4.6, 1.5), (-3.3, 2.4, 1.4), (-1.6, 0.9, 0.9), (0, 0, 0)), float)
+    when = np.array((1.0, 1.25, 1.75, 2.3, 2.75, 3.15, 3.55))
+    from scipy.interpolate import PchipInterpolator
+    from scipy.ndimage import gaussian_filter1d
+    t = np.arange(0, 3.55 + 1e-6, 1 / 60)
+    at = gaussian_filter1d(PchipInterpolator(when, way)(np.clip(t, when[0], when[-1])), 5, axis=0, mode="nearest")
+    at[-1] = way[-1]
+    v = np.gradient(at, axis=0) * 60
+    yaw = np.where(np.linalg.norm(v[:, :2], axis=1) > 0.6, np.arctan2(v[:, 1], v[:, 0]), np.nan)
+    ok = np.isfinite(yaw)
+    first = math.radians(-125)
+    yaw = np.interp(np.arange(len(t)), np.nonzero(ok)[0], np.unwrap(yaw[ok]))
+    yaw += round((first - yaw[0]) / (2 * math.pi)) * 2 * math.pi
+    k = np.clip((t - 1.0) / 0.3, 0, 1)
+    yaw = first * (1 - k) + yaw * k
+    end = math.radians(-98) + round((yaw[-20] - math.radians(-98)) / (2 * math.pi)) * 2 * math.pi
+    k = np.clip((t - 3.0) / 0.5, 0, 1)
+    yaw = gaussian_filter1d(yaw * (1 - k) + end * k, 5, mode="nearest")
+    bank = np.clip(np.gradient(yaw) * 60 * np.linalg.norm(v[:, :2], axis=1) / 9.8 * 0.5, -0.7, 0.7) * np.clip(at[:, 2] / 1.0, 0, 1)
+    plays = ((0.0, "Idle", lambda q: 0.0), (0.92, "Hover", lambda q: q % 0.6), (1.35, "Fly", lambda q: q % 0.8), (2.72, "Dive", lambda q: min(0.99, q * 1.2)))
+
+    def pose(i, q):
+        name = plays[i][1]
+        f = min(round(plays[i][2](q - plays[i][0]) * 60), len(m[name + "_G"]) - 1)
+        return m[name + "_G"][f].astype(float), m[name + "_J"][f].astype(float)
+    for f, q in enumerate(t):
+        i = sum(p[0] <= q for p in plays) - 1
+        g, j = pose(i, q)
+        k = min(1.0, (q - plays[i][0]) / 0.2)
+        if i and k < 1:
+            g0, j0 = pose(i - 1, q)
+            k = k * k * (3 - 2 * k)
+            g, j = np.array([blend(a, c, k) for a, c in zip(g0, g)]), j0 * (1 - k) + j * k
+        c, s_ = math.cos(yaw[f]), math.sin(yaw[f])
+        turn = np.array(((c, -s_, 0), (s_, c, 0), (0, 0, 1)))
+        roll = rot("X", math.degrees(-bank[f]))
+        mid = np.array((0, 0, 1.2))
+        out.append((turn @ roll @ g, ((j - mid) @ roll.T + mid) @ turn.T + at[f]))
+    A, B = np.array([o[0] for o in out]), np.array([o[1] for o in out])
+    G, J = G.astype(float).copy(), J.astype(float).copy()
+    for f in range(12):                                        # it settles out of the landing
+        k = (f + 1) / 13
+        k = k * k * (3 - 2 * k)
+        G[f], J[f] = np.array([blend(a, c, k) for a, c in zip(A[-1], G[f])]), B[-1] * (1 - k) + J[f] * k
+    return np.concatenate([A, G]), np.concatenate([B, J]), np.concatenate([np.zeros((len(A), S.shape[1]), bool), S]), len(A) / 60
+
+
 def script(who, rules, clips):
     """Up to somebody at a run, its strikes, its cry, and its end."""
     import film
     run, far = rules["run"], rules["run"] * 1.0
-    at, does = 2.05, [(0.0, None)]
+    at, does = 2.4 if TALL[who] > 5 else 2.05, [(0.0, None)]
     for name in ("Attack", "AttackBite", "Roar"):
         does.append((at, name))
         at += clips[name][1] * (0.86 if name != "Roar" else 0.8)
+    if who == "Gutterfiend":
+        does = [(0.0, "Idle"), (0.25, "Attack"), (0.80, "AttackWings"), (1.75, "Roar")]
+        film.STOPS[who] = (12, 10, 0.5, 26)
+        film.SHOTS[who] = {"quick": film.Shot(3.4, (0, 0, -98), [(0, (0, 0), 0, -98)], does, (), (), 0)}
+        return 3.4, does
     film.STOPS[who] = (run * 1.5, 10, 0.5, 26)
     start = (-0.45 * far, 0.89 * far)
     film.SHOTS[who] = {"quick": film.Shot(at, (*start, math.degrees(math.atan2(-start[1], -start[0]))), [(0, (0, 0), run, None), (1.2, (0, 0), run, -98)], does, (), (), 0)}
@@ -207,6 +283,10 @@ def film_of(who, folder, out, only=None):
     print("clean" if film.plan(who, folder) else "NOT CLEAN", f"dies at {dies:.2f}")
     F = np.load(folder + "/Film.npz")
     G, J, S = F["quick_G"], F["quick_J"], F["quick_S"]
+    sounds = []
+    if who == "Gutterfiend":
+        G, J, S, before = flown(b, G, J, S)
+        dies, does = dies + before, [(t + before * (t > 0), k) for t, k in does]
     n = len(G) - 1
     yaw, at = math.radians(-98), J[n].mean(0) * (1, 1, 0)
     root = placed(b.moves["Death_J"][0].astype(float), yaw).mean(0) * (1, 1, 0)
@@ -215,11 +295,12 @@ def film_of(who, folder, out, only=None):
     if who in STUFF:
         _, fall, when, lumps = breakup.play(BREAKUP, who, folder, STUFF[who], after)
     else:
-        fall, when, lumps = np.stack([b.posed(b.moves["Death_G"][f], b.moves["Death_J"][f]) for f in range(len(b.moves["Death_G"]))]), np.full(len(b.rig.F), 10 ** 9), []
+        fall, when, lumps = limply(b), np.full(len(b.rig.F), 10 ** 9), []
     goes = min([k["start"] for k in lumps], default=0)
     os.makedirs(out, exist_ok=True)
+    if who == "Gutterfiend":
+        T = 3.3
     eye, to = np.array((-0.42 * T, -2.15 * T, 1.55 if T < 5 else 1.9)), np.array((0.12 * T, 0, T * 0.42))
-    sounds = []
 
     def heard(t, cue, p):
         sounds.append((round(float(t), 3), cue, float(np.linalg.norm(np.asarray(p) - eye)), float(np.clip((p[0] - eye[0]) / 6, -0.8, 0.8))))
@@ -229,15 +310,19 @@ def film_of(who, folder, out, only=None):
                 heard(t + q["t"], q["cue"], J[min(n, round((t + q["t"]) * 60))].mean(0))
         if name.startswith("Attack"):
             heard(t + 0.02, who + "_Effort", J[round(t * 60)].mean(0))
-    for f in range(1, round(1.6 * 60)):
+    if who == "Gutterfiend":
+        for t in np.arange(1.25, 3.1, 0.4):
+            heard(t, who + "_Flap", J[round(t * 60)].mean(0))
+        heard(0.8, who + "_Idle", J[48].mean(0)), heard(before - 0.05, who + "_Slam", J[round(before * 60)].mean(0))
+    for f in range(1, round(1.6 * 60) if who != "Gutterfiend" else 0):
         for leg in range(S.shape[1]):
             if S[f, leg] and not S[f - 1, leg]:
                 heard(f / 60, who + "_Step", J[f].mean(0))
     heard(dies + 0.03, who + "_Death", at)
     if lumps:
         heard(dies + goes / 60, who + "_Break", at)
-    json.dump({"bed": "Ambience_Wind" if os.path.isdir(HERE + "/../../game/Content/Rim3D/Sounds/cues/Ambience_Wind") else who + "_Idle", "gain": {}, "sounds": sorted(sounds)}, open(out + "/Sounds.json", "w"))
-    burns = who in BURNS
+    json.dump({"bed": "Amb_WindOpen", "gain": {}, "sounds": sorted(sounds)}, open(out + "/Sounds.json", "w"))
+    burns = who in BURNS or who == "Fulgurite"
     s = Stage(who, folder, stand=(0.62 * T - 0.6, 1.6), deep=burns)
     laid = out + "/laid"
     if burns:
@@ -272,10 +357,49 @@ def film_of(who, folder, out, only=None):
             Image.fromarray(pic).save(file, quality=95)
     s.close()
     if burns:
-        flames(b, laid, out, eye, to, s.size, G, J, n, yaw, at, goes, round((dies + after) * FPS))
+        (flames if who in BURNS else lightning)(b, laid, out, eye, to, s.size, G, J, n, yaw, at, goes, round((dies + after) * FPS))
 
 
+ARCS = ("Head", "Chest", "Belly", "ArmL_Fore", "ArmR_Fore", "ArmL_Hand", "ArmR_Hand", "L_Fore", "R_Fore", "L_Hand", "R_Hand")
 BURNS = {"Slagheart": (("Body", 0.17), ("Belly", 0.20), ("Chest", 0.24), ("Head", 0.11), ("ArmL_Upper", 0.08), ("ArmL_Fore", 0.09), ("ArmR_Upper", 0.08), ("ArmR_Fore", 0.09))}
+
+
+def lightning(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):
+    """The game's own small arcs over it (tools/spellfx/strips.py), chosen as AnimalActorLive.cpp chooses them."""
+    from concurrent.futures import ThreadPoolExecutor
+    from scipy.ndimage import gaussian_filter
+    rig, ways, (w, h) = b.rig, 4, size
+
+    def chance(*seed):
+        return float(np.random.default_rng([int(q) for q in seed]).random())
+
+    def one(k):
+        t, f = k / FPS, round(k * 60 / FPS)
+        j = J[f] if f <= n else placed(b.moves["Death_J"][min(f - n, len(b.moves["Death_J"]) - 1)].astype(float), yaw, at)
+        rows = []
+        for way in range(ways if f - n < goes else 0):
+            q = t * 1.6 * 9 / ways + 0.29 * way
+            turn, age = int(q), (q % 1) / 0.55
+            if age >= 1:
+                continue
+            i = int(chance(turn, way, 1) * len(ARCS))
+            a, c = j[rig.at[ARCS[i]]], j[rig.at[ARCS[(i + 1 + int(chance(turn, way, 2) * (len(ARCS) - 1))) % len(ARCS)]]]
+            if chance(turn, way, 3) < 0.22:
+                x = chance(turn, way, 4) * 2 * math.pi
+                c = np.array((a[0] + 0.7 * math.cos(x), a[1] + 0.7 * math.sin(x), 0.0))
+            bright = (1 - age) * (0.3 if chance(turn, way, 10, int(age * 5)) < 0.25 else 1.0)
+            rows.append(f"A {(turn * 41 + way * 7 + int(age * 3)) % 9973} {bright:.3f} 0.013 0.26 " + " ".join(f"{q:.4f}" for q in (*a, *c)))
+        c = np.fromfile(f"{laid}/{k}.light", "f2").reshape(h, w, 3).astype("f4")
+        if rows:
+            spot = " ".join(f"{q:.4f}" for q in (*eye, *to))
+            open(f"{laid}/{k}.txt", "w").write("\n".join([f"{w} {h} {spot} 30 1.0", *rows]) + "\n")
+            subprocess.run([os.environ.get("STRIPS", "/root/work/strips"), f"{laid}/{k}.txt", f"{laid}/{k}.o", f"{laid}/{k}.z"], check=True, stdout=subprocess.DEVNULL)
+            o = np.minimum(np.fromfile(f"{laid}/{k}.o", "f4").reshape(h, w, 3), 30)
+            c = c + o + sum(m * np.stack([gaussian_filter(o[..., i], r) for i in range(3)], -1) for m, r in ((0.10, 4), (0.05, 16), (0.03, 46)))
+        c = c * (2.2 * c + 0.03) / (c * (2.2 * c + 0.62) + 0.18)
+        Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype("u1")).save(f"{out}/{k:04d}.jpg", quality=95)
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, [k for k in range(count) if os.path.exists(f"{laid}/{k}.light")]))
 
 
 def flames(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):

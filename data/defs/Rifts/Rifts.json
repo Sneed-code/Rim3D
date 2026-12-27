@@ -6,7 +6,8 @@
       "PartyGuess": {"weight": 2, "backM": 0.9},
       "Clatter": {"weight": 4, "backM": 0.35},
       "OnlookerYoung": {"weight": 3, "backM": 0.8, "floats": true},
-      "Onlooker": {"weight": 1, "backM": 1.3, "floats": true}
+      "Onlooker": {"weight": 1, "backM": 1.3, "floats": true},
+      "Slagheart": {"weight": 1, "backM": 0.9, "floats": true}
     },
     "ours": ["everything (sneed 2026-12-26), docs/design/void-rift.md. Seconds are real ones at 1x. backM: how far behind its middle a monster's hindmost foot stands, so that all of it gets clear of the hole; tools/monsters/climb.py prints it. What one costs of the rift's points is its race.combatPower."]}
 ]

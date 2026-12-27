@@ -43,7 +43,7 @@ def sheets(stem, small=False):
     out = []
     for rgb, kind in ((base, "JPEG"), (orm, "JPEG"), (np.asarray(picture(stem, "Normal")), "JPEG" if small else "PNG")):
         b = io.BytesIO()
-        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": 97 if small else 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
+        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": (91 if rgb is not base and rgb is not orm else 88) if small else 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
         out.append((b.getvalue(), "image/" + kind.lower()))
     if os.path.exists(f"{stem}_Glow.png"):
         b = io.BytesIO()

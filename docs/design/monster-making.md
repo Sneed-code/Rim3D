@@ -51,6 +51,13 @@ round late.
 Golems, the gargoyle, the walking tree and the elementals ([golems.md](golems.md)): two legs or none, three looks each, a look being a shape and a paint of its own (`LOOK=basalt`). Baked one folder per look, then
 `pack.py <Who> <folder of the first look> <out.glb> --art`, and `pack.py <Who> <folder of a look, with the first one's Moves.npz> <out.glb> --coat basalt`. Their bumps go in as JPEG, or 27 models weigh 2 GB.
 
+Before `moves.py`, `ankles.py <Who> <folder>` once: what sticks out low on a shin (an icicle, a root) goes with the foot, nothing sits under the ground, no face lies on another.
+
+## A quick look
+
+`quick.py turn <Who> <folder> <out.jpg> [clip:seconds ...]` and `quick.py film <Who> <folder> <out folder>` draw a baked monster with its own pictures, on the processor, about a second a frame: the
+movements the game will play, the coming apart (`BodyShards.h`) or the limp fall (`limp.py`) and the live fire. It is not the game's picture: its light is simpler. `g++ -O3 -std=c++20 -fopenmp quick.cpp` first.
+
 ## Floating ones
 
 The [Onlooker](onlooker.md) has no legs. In `rigs.json` that is `"round"` (seconds a walking and a running round last), `"middle"` (what it turns about) and `"hover"` (how high it hangs); `rig.runner(rig)` gives
