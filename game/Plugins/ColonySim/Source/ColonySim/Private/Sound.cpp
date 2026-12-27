@@ -1039,7 +1039,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             if (e.job == JobType::WearApparel) {
                 // Plate and vests are buckled on; the rest is pulled over the head.
                 const Def* piece = soundDefOfEntity(db, defOf, e.target);
-                const bool armour = piece != nullptr && piece->number("stats.armorRatingSharp", 0.0) >= 0.3;
+                const bool armour = piece != nullptr && piece->text("gear.kind") == "Armour";
                 out.push_back(soundOn(armour ? "Gear_On" : "Cloth_On", e.thing));
             }
             break;
