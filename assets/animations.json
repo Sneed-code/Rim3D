@@ -1700,6 +1700,13 @@
       "loop": true,
       "comment": "Video mocap (grok_114_workbench, 8.57 s, 0.0-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/WorkbenchAssemble/WorkbenchAssemble.fbx"
+    },
+    {
+      "name": "ClapCheer",
+      "fbx": "game/Saved/Mocap/ClapCheer/ClapCheer.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_116_clap_cheer, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClapCheer/ClapCheer.fbx"
     }
   ],
   "sets": [
