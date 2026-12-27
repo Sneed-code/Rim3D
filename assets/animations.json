@@ -1714,6 +1714,13 @@
       "loop": false,
       "comment": "Video mocap (grok_136_choke_smoke, 9.3 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ChokeSmoke/ChokeSmoke.fbx"
+    },
+    {
+      "name": "ShoulderSack",
+      "fbx": "game/Saved/Mocap/ShoulderSack/ShoulderSack.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_137_shoulder_sack, 9.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShoulderSack/ShoulderSack.fbx"
     }
   ],
   "sets": [
