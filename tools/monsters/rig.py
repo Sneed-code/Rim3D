@@ -42,6 +42,10 @@ class Rig:
             tips = [i for i, n in enumerate(self.names) if n.startswith(name + "_F") and n[-1] == "b" and n[len(name) + 2].isdigit()]
             self.fingers[name] = []
             if not tips:
+                if name in self.legs:                     # a leg that ends in a point: it stands on that
+                    end = self.tail[self.at[chain[-1]]]
+                    way = (end - self.head[0]) * (1, 1, 0)
+                    self.tips[name], self.under[name] = np.array((end, end + way / np.linalg.norm(way) * 0.05)), np.array((end[0], end[1], 0.0))   # and its claws
                 continue
             c = self.tail[tips].mean(0) * 0.7 + self.head[self.at[chain[-1]]] * 0.3
             self.tips[name] = np.concatenate([self.tail[tips], self.head[tips]])
@@ -175,7 +179,8 @@ class Runner:
                 H = blend(H, B0 @ own[1], much)
                 curl, stands = curl * (1 - much) + own[2] * much, False
                 tips = wrist + (rig.tips[leg] - rig.head[rig.at[rig.limbs[leg][-1]]]) @ H.T
-                wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.004 - z for x, y, z in tips)))
+                over = (1 - H[2, 2]) / 2 * 2.2 * max((rig.size[c].max() for _, c, _ in rig.fingers[leg]), default=0.0)      # a foot that lies on its back lies on its toes' thickness
+                wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.004 + over - z for x, y, z in tips)))
             self._reach(leg, wrist, H, -curl, R, act.T, G, J)
             self.stands.append(stands)
         self._own(act, at, B0, O0, R, G, J)

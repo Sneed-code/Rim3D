@@ -25,10 +25,13 @@ from rig import Rig  # noqa: E402
 ROOT = os.path.join(HERE, "../..")
 WHO, FOLDER, OUT = sys.argv[1:4]
 COAT = sys.argv[sys.argv.index("--coat") + 1] if "--coat" in sys.argv else ""
-MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
-COATS = {"Onlooker": ("bog", "ash", "rust", "deep")}.get(WHO, ())
+MODEL = {"Cradle": "PartyCradle", "Huntsman": "SpiderHuntsman", "Widow": "SpiderWidow", "Pale": "SpiderPale"}.get(WHO, WHO)
+SPIDERS, MIMICS, SLIMES, LEECHES = ("Huntsman", "Widow", "Pale"), ("MimicChest", "MimicCrate"), ("SlimeCube", "SlimeOoze", "SlimeTar"), ("Mindleech", "MindElder", "MindHusk")
+KIN = next((n for n, all_ in (("Spider", SPIDERS), ("Mimic", MIMICS), ("Slime", SLIMES), ("Leech", LEECHES)) if WHO in all_), WHO)      # what it moves and sounds like
+COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Huntsman": ("ash", "ember"), "Widow": ("bone",), "SlimeCube": ("amber",), "SlimeOoze": ("rose", "blue"), "Mindleech": ("ivory",)}.get(WHO, ())
 # The things in data/defs that are this one body, each as big as the number says.
-SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}}.get(WHO, {MODEL: 1.0})
+SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}, "Huntsman": {"SpiderHuntsmanYoung": 0.42, "SpiderHuntsman": 1.0}, "Widow": {"SpiderWidow": 1.0},
+         "SlimeOoze": {"SlimeOozeSmall": 0.45, "SlimeOoze": 1.0}, "SlimeCube": {"SlimeCubeSmall": 0.5, "SlimeCube": 1.0}}.get(WHO, {MODEL: 1.0})
 RIG = Rig(FOLDER, WHO)
 MOVES = np.load(FOLDER + "/Moves.npz")
 STEPS = 30                                                       # the sim's, a second
@@ -36,11 +39,21 @@ STEPS = 30                                                       # the sim's, a 
 # What holds somebody: the bone whose turning they follow, how far round they lie on it, and where in the act it shuts,
 # lets go (or has them aboard) and ends.
 GRIP = {"PorchLight": {"bone": "Head", "turn": 0, "shuts": 0.50, "lets": 2.60}, "Cradle": {"bone": "Body", "turn": 90, "shuts": 0.55, "lets": 1.92},
-        "Undertow": {"bone": "FrontR_Hand", "turn": 0, "shuts": 0.45, "lets": 2.45}}.get(WHO)
+        "Undertow": {"bone": "FrontR_Hand", "turn": 0, "shuts": 0.45, "lets": 2.45},
+        "Spider": {"bone": "Front", "turn": 0, "shuts": 0.45, "lets": 2.50}, "Mimic": {"bone": "Root", "turn": 0, "shuts": 0.44, "lets": 2.76},
+        "Slime": {"bone": "Body", "turn": 0, "shuts": 0.55, "lets": 2.92}, "Leech": {"bone": "Chest", "turn": 0, "shuts": 0.36, "lets": 2.75}}.get(KIN)
+# Where the middle of whoever it holds is, as (seconds, across, ahead -, up) in the space it was made in, for those that hold them in a way no one bone follows.
+HELD = {"Mimic": [(0, 0, -1.30, 1.00), (0.44, 0, -1.05, 1.03), (0.62, 0, -1.02, 1.05), (1.02, 0, -0.20, 1.00), (2.55, 0, -0.20, 1.00), (2.76, 0, -1.90, 1.05), (3.4, 0, -1.90, 0.90)],
+        "SlimeCube": [(0, 0, -1.60, 0.90), (0.55, 0, -1.25, 0.92), (0.95, 0, -0.30, 1.00), (2.70, 0.05, -0.10, 1.05), (2.95, 0, -1.70, 0.90), (3.6, 0, -1.75, 0.80)],
+        "SlimeOoze": [(0, 0, -1.45, 0.85), (0.55, 0, -1.15, 0.80), (0.95, 0, -0.25, 0.62), (2.70, 0, -0.10, 0.62), (2.95, 0, -1.60, 0.80), (3.6, 0, -1.65, 0.70)],
+        "SlimeTar": [(0, 0, -1.25, 0.90), (0.55, 0, -1.00, 0.92), (0.95, 0, -0.42, 0.95), (2.70, 0, -0.38, 0.98), (2.95, 0, -1.40, 0.85), (3.6, 0, -1.45, 0.75)],
+        "Leech": [(0, 0, -0.95, 0.95), (0.36, 0, -0.80, 0.97), (0.95, 0, -0.46, 1.00), (2.72, 0, -0.46, 1.02), (2.95, 0, -0.60, 0.70), (3.8, 0, -0.70, 0.35)]}
+HELD = HELD.get(WHO, HELD.get(KIN))
 
 # The sim's parts of a four-legged body, by the bones that stand for them. What is left out counts for nothing, as hair does.
-LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3"), "Onlooker": ("1", "2", "3", "4", "5", "Head")}[WHO]
-ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4"), "Onlooker": LEG}[WHO]
+LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3"), "Onlooker": ("1", "2", "3", "4", "5", "Head"),
+       "Spider": ("0", "1", "2", "3", "4"), "Mimic": ("1", "2"), "Slime": (), "Leech": ("Upper", "Fore")}[KIN]
+ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4")}.get(WHO, LEG)
 PARTS = {
     "PorchLight": {"head": ["Head", "Bulb"], "neck": ["Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6"], "torso": ["Body", "Chest1", "Chest2"],
                    "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["L"], "rear right leg": ["R"]},
@@ -54,8 +67,16 @@ PARTS = {
     # Its stalks stand for limbs: high ones for the arms, low ones for the legs. The great eye is its head.
     "Onlooker": {"head": ["Eye", "Jaw"], "neck": [], "torso": ["Body"], "front left leg": ["StalkA", "StalkB", "StalkC"], "front right leg": ["StalkF", "StalkG", "StalkH"],
                  "rear left leg": ["StalkD", "StalkE"], "rear right leg": ["StalkI"]},
-}[WHO]
-WIDE = {"Undertow": {"Body": 0.33}, "Onlooker": {"Body": 0.52, "Eye": 0.20, "Jaw": 0.24}}.get(WHO, {})  # where a bone's own girth says too little
+    "Spider": {"head": ["JawL", "JawR"], "neck": [], "torso": ["Front", "Belly"], "front left leg": ["Leg1L", "Leg2L"], "front right leg": ["Leg1R", "Leg2R"], "rear left leg": ["Leg3L", "Leg4L"], "rear right leg": ["Leg3R", "Leg4R"]},
+    "Mimic": {"head": ["Lid"], "neck": [], "torso": ["Root"], "front left leg": ["LegFL"], "front right leg": ["LegFR"], "rear left leg": ["LegBL"], "rear right leg": ["LegBR"]},
+    "Slime": {"head": [], "neck": [], "torso": ["Body"], "front left leg": [], "front right leg": [], "rear left leg": [], "rear right leg": []},      # one lump: `LUMP`
+    # On two legs, so its arms stand for the front ones.
+    "Leech": {"head": ["Head"], "neck": ["Neck"], "torso": ["Hips", "Belly", "Chest"], "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["LegL"], "rear right leg": ["LegR"]},
+}[KIN]
+# A slime has no bones to measure: (half as wide, how high) standing and run out on the floor.
+LUMP = {"SlimeCube": ((0.95, 1.90), (1.35, 0.14)), "SlimeOoze": ((0.95, 1.15), (1.35, 0.12)), "SlimeTar": ((0.62, 1.70), (0.95, 0.12))}.get(WHO)
+WIDE = {"Undertow": {"Body": 0.33}, "Onlooker": {"Body": 0.52, "Eye": 0.20, "Jaw": 0.24}, "Mimic": {"Root": 0.34, "Lid": 0.24}, "Leech": {"Head": 0.12, "Neck": 0.06}, "Huntsman": {"Belly": 0.24, "Front": 0.22}, "Widow": {"Belly": 0.40, "Front": 0.20}, "Pale": {"Belly": 0.26, "Front": 0.22}}
+WIDE = WIDE.get(WHO, WIDE.get(KIN, {}))  # where a bone's own girth says too little
 
 
 def ours(p):
@@ -70,6 +91,13 @@ def pose(clip, seconds):
 
 def shapes(G, J, low=1.0, size=1.0):
     out = []
+    if LUMP:                                                     # as many upright ones as fill it, or flat ones once it has run out
+        wide, high = LUMP[0 if J[:, 2].max() > 0.5 * LUMP[0][1] else 1]
+        r = min(0.45 * wide, 0.5 * high)
+        for x, y in ((0, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            x, y = x * (wide - r) * 0.85, y * (wide - r) * 0.85
+            out.append({"part": "torso", "capsule": [round(float(q) * size, 3) for q in (x, y, r, x, y, max(r, high * low - r), r)]})
+        return out
     for part, bones in PARTS.items():
         for b in bones:
             chain = [b] if b in RIG.at else [f"{b}_{q}" for q in (ARM if part.startswith("front") else LEG)]
@@ -77,7 +105,7 @@ def shapes(G, J, low=1.0, size=1.0):
                 i = RIG.at[name]
                 a, z = J[i], J[i] + G[i] @ (RIG.tail[i] - RIG.head[i])
                 r = float(RIG.size[i].mean())
-                if name == "Head":                               # the whole lantern, not its bone
+                if name == "Head" and WHO == "PorchLight":                               # the whole lantern, not its bone
                     a, z, r = a, a + (z - a) * 3.0, 0.17
                 r = WIDE.get(name, r)
                 a, z = a.copy(), z.copy()
@@ -111,6 +139,13 @@ def grip(seconds):
     if WHO == "Undertow":
         i = RIG.at["FrontR_Hand"]
         return J[i] + G[i] @ (RIG.under["FrontR"] - RIG.head[i]) * 1.1
+    if HELD:
+        k = np.array(HELD, float)
+        q = acts.key(seconds, *((a[0], a[1:]) for a in k))
+        return np.array((-q[1], q[0], q[2]))
+    if KIN == "Spider":                                          # between the four legs that hold them
+        p = np.mean([J[RIG.at[f"Leg{n}{s}_Hand"]] for n in (1, 2) for s in "LR"], 0)
+        return p + (0, 0, 0.30)
     hands = np.mean([J[RIG.at[f"Arm{s}_Hand"]] + G[RIG.at[f"Arm{s}_Hand"]] @ (RIG.under[f"Arm{s}"] * (1, 1, 0) + (0, 0, RIG.head[RIG.at[f"Arm{s}_Hand"]][2] - 0.10) - RIG.head[RIG.at[f"Arm{s}_Hand"]]) for s in "LR"], 0)
     bed = at("Body", np.array((0, -0.42, 0.30)))
     k = float(np.clip((seconds - 1.38) / 0.45, 0, 1))
@@ -118,12 +153,12 @@ def grip(seconds):
     return hands * (1 - k) + bed * k
 
 
-def grab():
+def grab(size=1.0):
     ends = len(MOVES["AttackGrab_G"]) / glb.FPS
     shuts, lets, end = (round(GRIP["shuts"] * STEPS), round(GRIP["lets"] * STEPS), round(ends * STEPS))
     track = []
     for s in list(range(0, end, 2)) + [end]:
-        track += [s] + ours(grip(s / STEPS))
+        track += [s] + ours(grip(s / STEPS) * size)
     return {"closeStep": shuts, "flingStep": lets, "endStep": end, "track": track}
 
 
@@ -155,7 +190,15 @@ SOUNDS = {
     "Clatter": [("Roar", 0.22, "Rattle", "Body"), ("Attack", 0.16, "Snap", "Jaw"), ("AttackL", 0.15, "Rake", "FrontL_Hand"), ("AttackBite", 0.12, "Whip", "Tail8"), ("Leap", 0.0, "Leap", "Body")],
     "WidowFig": [("Roar", 0.05, "Roar", "Trunk1"), ("Attack", 0.14, "Swing", "ArmL_4"), ("AttackL", 0.14, "Swing", "ArmR_4"), ("AttackBite", 0.24, "Swing", "Crown"), ("AttackBite", 0.46, "Slam", "Body"), ("Death", 0.10, "Crack", "Trunk1"), ("Death", 1.10, "Slam", "Trunk2")],
     "Onlooker": [("Attack", 0.31, "Bite", "Jaw"), ("Roar", 0.20, "Roar", "Body"), ("Call", 0.25, "Call", "Body")],
-}[WHO]
+    "Spider": [("Attack", 0.14, "Bite", "JawL"), ("AttackL", 0.14, "Rake", "Leg1L_Hand"), ("AttackBite", 0.10, "Leap", "Front"), ("AttackBite", 0.36, "Bite", "JawL"), ("AttackGrab", 0.40, "Rake", "Front"), ("AttackGrab", 0.86, "Bite", "JawL"), ("AttackGrab", 1.52, "Bite", "JawR"),
+               ("AttackGrab", 2.14, "Bite", "JawL"), ("Roar", 0.10, "Roar", "Front"), ("Death", 0.40, "Curl", "Front")],
+    "Mimic": [("Spring", 0.02, "Spring", "Root"), ("Attack", 0.18, "Snap", "Lid"), ("AttackL", 0.10, "Lash", "Tongue6"), ("AttackBite", 0.36, "Slam", "Root"), ("AttackGrab", 0.24, "Lash", "Tongue6"), ("AttackGrab", 1.20, "Chew", "Lid"), ("AttackGrab", 1.66, "Chew", "Lid"),
+              ("AttackGrab", 2.12, "Chew", "Lid"), ("AttackGrab", 2.70, "Spit", "Lid"), ("Roar", 0.15, "Roar", "Lid"), ("Death", 0.60, "Slam", "Root")],
+    "Slime": [("Attack", 0.38, "Slap", "Body"), ("AttackL", 0.12, "Lash", "Body"), ("AttackBite", 0.20, "Lash", "Body"), ("AttackBite", 0.46, "Slap", "Body"), ("AttackGrab", 0.52, "Gulp", "Body"), ("AttackGrab", 1.60, "Churn", "Body"), ("AttackGrab", 2.88, "Spit", "Body"),
+              ("Roar", 0.15, "Roar", "Body"), ("Walk", 0.40, "Ooze", "Body"), ("Gallop", 0.20, "Ooze", "Body")],
+    "Leech": [("Attack", 0.22, "Swing", "ArmR_Hand"), ("AttackL", 0.05, "Draw", "Head"), ("AttackL", 0.58, "Blast", "Head"), ("AttackBite", 0.28, "Whip", "Head"), ("AttackGrab", 0.30, "Swing", "Chest"), ("AttackGrab", 0.95, "Latch", "Head"), ("AttackGrab", 1.45, "Drink", "Head"),
+              ("AttackGrab", 2.05, "Drink", "Head"), ("Roar", 0.10, "Draw", "Head"), ("Roar", 0.80, "Roar", "Head"), ("Death", 0.70, "Cloth", "Hips")],
+}[KIN]
 
 
 def steps(clip, least=0.07):
@@ -177,7 +220,11 @@ def steps(clip, least=0.07):
 def sounds():
     heard = [(role, t, cue, bone) for role, t, cue, bone in SOUNDS]
     heard += [(role, t, "Step", bone) for role, clip in (("Walk", "Walk"), ("Gallop", "Run")) for t, bone in steps(clip)]
-    return [{"role": role, "t": round(t, 3), "cue": f"{WHO}_{cue}", "bone": bone} for role, t, cue, bone in heard]
+    return [{"role": role, "t": round(t, 3), "cue": f"{KIN}_{cue}", "bone": bone} for role, t, cue, bone in heard]
+
+
+# How the game sees into a slime (JellyArt.h): the light a metre of it keeps, what its edge hides, how it bends what is behind.
+JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}, "SlimeTar": {"take": 6.0, "cloud": 0.72, "bend": 1.08}}
 
 
 def art():
@@ -195,6 +242,7 @@ def art():
              "sounds": sounds(),
              **({"mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0}} if GRIP else {}),
              **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
+             **({"jelly": JELLY[WHO]} if WHO in JELLY else {}),
              **({"gaze": {"eyes": eyes(1.0)[0], "great": "Eye"}} if WHO == "Onlooker" else {}),
              **({"drool": {"rest": 0.5, **json.load(open(f"{FOLDER}/Drool.json"))}} if os.path.exists(f"{FOLDER}/Drool.json") else {}),
              "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}
@@ -212,13 +260,13 @@ def art():
     have.sort(key=lambda d: d["defName"])
     open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in have) + "\n]\n")
 
-    path = os.path.join(ROOT, "data/defs/Things/Monsters.json")
-    if GRIP and os.path.exists(path):
+    for path in glob.glob(os.path.join(ROOT, "data/defs/Things/Monsters*.json")) if GRIP else ():
         things = json.load(open(path))
-        for d in things:
-            if d["defName"] == MODEL:
-                d["grab"].update(grab())
-        open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in things) + "\n]\n")
+        mine = [d for d in things if d["defName"] in SIZES and "grab" in d]
+        for d in mine:
+            d["grab"].update(grab(SIZES[d["defName"]]))
+        if mine:
+            open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d, ensure_ascii=False) for d in things) + "\n]\n")
 
     path = os.path.join(ROOT, "data/defs/Things/MonstersFloat.json")
     if WHO == "Onlooker" and os.path.exists(path):

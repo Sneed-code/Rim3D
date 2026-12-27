@@ -6,7 +6,9 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
@@ -350,7 +352,51 @@ void HauntSystem::hashThing(Entity e, StateHasher& h) const {
     }
 }
 
-void HauntSystem::step() {
+// What comes apart when it is killed (`race.splits`, docs/design/dungeon-monsters.md): smaller ones get up out of what is
+// left, on the same side and after the same people. The small one's own def has no `splits`, so it ends there.
+void HauntSystem::comeApart(const std::vector<Event>& events, size_t from) {
+    entt::registry& reg = things_.registry();
+    for (size_t i = from; i < events.size(); ++i) {
+        const Event& event = events[i];
+        if (event.type != EventType::PawnDied || !reg.valid(event.thing) || !reg.all_of<Thing, Position, Faction>(event.thing) || !things_.spawned(event.thing)) {
+            continue;
+        }
+        const Def& def = defs_.get(reg.get<Thing>(event.thing).def);
+        if (!def.has("race.splits") || reg.all_of<Burning>(event.thing)) {  // fire leaves nothing to get up
+            continue;
+        }
+        const DefId into = defs_.idOf("Things", def.text("race.splits.into"));
+        const int least = static_cast<int>(def.numberAt("race.splits.count", 0, 2.0));
+        const int most = std::max(least, static_cast<int>(def.numberAt("race.splits.count", 1, 2.0)));
+        const FactionId side = reg.get<Faction>(event.thing).id;
+        const Position at = reg.get<Position>(event.thing);
+        if (!into.valid() || at.level != 0) {
+            continue;
+        }
+        const CellPos middle = cellOf(at);
+        const uint64_t pick = splitMix64(seed_ ^ 0x73706C6974ULL ^ static_cast<uint64_t>(time_.seconds) ^ (static_cast<uint64_t>(entt::to_integral(event.thing)) << 20));
+        const int many = least + static_cast<int>(pick % static_cast<uint64_t>(most - least + 1));
+        int came = 0;
+        for (int n = 0; n < 9 && came < many; ++n) {
+            const int q = n == 8 ? 8 : (n * 3 + static_cast<int>((pick >> 8) % 8)) % 8;  // round it, not side by side; the middle last
+            constexpr int kDx[9] = {1, 1, 0, -1, -1, -1, 0, 1, 0};
+            constexpr int kDy[9] = {0, 1, 1, 1, 0, -1, -1, -1, 0};
+            const CellPos c{middle.x + kDx[q], middle.y + kDy[q], 0};
+            if (!map_.inBounds(c) || !map_.walkable(c) || !map_.regions().canReach(c, middle)) {
+                continue;
+            }
+            const Entity made = things_.spawn(into, c);
+            if (made == kNoEntity) {
+                continue;
+            }
+            ++came;
+            rouse(made, side, middle);
+        }
+    }
+}
+
+void HauntSystem::step(const std::vector<Event>& events, size_t from) {
+    comeApart(events, from);
     if (time_.seconds % 5 == 0) {
         lookAbout();
     }

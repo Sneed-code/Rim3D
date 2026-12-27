@@ -23,6 +23,8 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 | the Clatter | 8 | 250 | 12 | 20 to 4, from the edge, three to five |
 | the Widow Fig | 14 | 420 | 18 | any, lies in wait among trees |
 
+Spiders, mimics, slimes and mindleeches: [dungeon-monsters.md](dungeon-monsters.md).
+
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 
 ## Lying in wait (`race.ambush`)
@@ -31,6 +33,6 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 
 - It is put `nearest` to `furthest` metres from everyone, with `room` free cells round it, where one can walk to. `trees`: with trunks round it, the more the better.
   `open`: on firm ground (a road, a floor) if there is any, else as near as may be. With no such place it does not come.
-- It stands dead still (`Lurker`; drawn as the first picture of its Idle) and nobody shoots at it. Whoever comes within `range`, a raider or trader as soon as a colonist, wakes it
+- It stands dead still (`Lurker`; drawn as the first picture of its `Lurk` clip, or else its Idle; `Spring` as it wakes) and nobody shoots at it. Whoever comes within `range`, a raider or trader as soon as a colonist, wakes it
   after `seconds`; so does any wound. From then on it hunts as others do.
 - Not found for `days`, and nobody within 45 m, it goes.

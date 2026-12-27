@@ -597,7 +597,7 @@ def wraith_die(rig, t):
     for k, s in ((1, "L"), (-1, "R")):
         h = float(np.clip((t - 0.48 - 0.05 * (k < 0)) / 0.50, 0, 1)) ** 2
         up = min(1.0, max(q, 0))
-        spot = (WR + (np.array((0.52, -0.26, 1.72)) - WR) * up) * (1 - h) + np.array((0.46, -1.14 + 0.13 * k, 0.055)) * h
+        spot = (WR + (np.array((0.52, -0.26, 1.72)) - WR) * up) * (1 - h) + np.array((0.46, -1.14 + 0.13 * k, 0.095)) * h
         claws(a, s, spot, (LIMP + (0.3 * up, 0, 1.1 * up)) * (1 - h) + np.array((0.45, -1, -0.03)) * h, IN * (1 - h) + np.array((-1, -0.45, 0.0)) * h, *(np.array(HANG) * (1 - up) + np.array(OPEN) * up * (1 - h) + np.array((6, 8, 10, 12, 14)) * h), along=0)
     return a
 

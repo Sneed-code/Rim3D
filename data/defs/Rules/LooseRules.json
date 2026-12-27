@@ -16,6 +16,7 @@
     "footForce": 260, "leash": 0.36,
     "jointedFull": 48, "jointedAwake": 120, "sink": 0.2,
     "joints": [
+      { "words": ["drape"], "way": "drape" },
       { "words": ["twist", "roll", "corrective", "helper", "metacarpal", "ik", "eye", "tongue", "root", "nub"], "way": "fixed" },
       { "words": ["finger", "thumb", "index", "middle", "ring", "pinky", "pinkie", "toe", "toes", "ball", "digit", "claw"], "way": "finger", "bend": 95 },
       { "words": ["forearm", "lowerarm", "elbow", "radius", "ulna"], "way": "hinge", "bend": 145 },
@@ -31,7 +32,7 @@
       { "words": ["spine", "chest", "back", "torso", "pelvis", "hips", "belly", "body"], "bend": 18, "twist": 12 },
       { "words": ["tail"], "bend": 38, "twist": 12 },
       { "words": ["wing", "feather"], "bend": 60, "twist": 30 },
-      { "words": ["stalk"], "bend": 85, "twist": 25 },
+      { "words": ["stalk"], "bend": 85, "twist": 25 }, {"words": ["slack"], "bend": 120, "twist": 60},
       { "words": ["ear", "ears", "trunk", "antenna", "tentacle", "strap", "hair"], "bend": 45, "twist": 15 },
       { "words": ["piston", "strut", "ram"], "bend": 8, "twist": 4 }
     ],

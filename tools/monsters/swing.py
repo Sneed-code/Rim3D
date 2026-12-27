@@ -4,8 +4,10 @@ thrown by how the body moves, pulled down by its own weight, kept out of the leg
 
   "swing": {"Belly": {"hz": 2.2, "damp": 0.22, "most": 14, "sag": 1}, "Cloth": {"hz": 0.5, "damp": 0.1, "most": 80, "hang": 1, "air": 2.5, "off": ["L_Upper"]}}
 
+A name that begins with a star stands for how the name of a piece of cloth ends: "*_5", its hem.
+
 hz, damp: its spring and how soon it is still (1: at once). most: degrees from where the body holds it. hang: how much of its weight pulls it straight down.
-sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much."""
+sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much. `ground` (swung): how high the floor is, one height or one for each frame."""
 import numpy as np
 
 G0, SUB = np.array((0, 0, -9.81)), 6
@@ -24,14 +26,15 @@ def _rules(rig):
     own = rig.rules.get("swing", {})
     found = {}
     for i, n in enumerate(rig.names):
-        k = max((k for k in own if n.startswith(k)), key=len, default=None)
+        k = next((k for k in own if k[0] == "*" and n.startswith("Cloth") and n.endswith(k[1:])), None) or max((k for k in own if n.startswith(k)), key=len, default=None)
         if k:
             found[i] = own[k]
     return found
 
 
-def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
-    """The same frames with all of that swinging. `round_`: they are one round of something that goes on and on."""
+def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
+    """The same frames with all of that swinging. `round_`: they are one round of something that goes on and on. `calm`: for each frame how much the act
+    itself says how all this lies (1: it only comes a little late), for what has gone down."""
     rules = _rules(rig)
     if not rules:
         return frames
@@ -45,7 +48,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
     n = len(frames)
     Gs, Js = np.array([f[0] for f in frames], float), np.array([f[1] for f in frames], float)
     one = n - 1 if round_ else n
-    turns = 5 if round_ else 1
+    turns = max(5, int(np.ceil(5.0 * fps / one)) + 1) if round_ else 1      # until it swings the same each round
     lead = 0 if round_ else fps                                # it hangs still before anything happens
     order = [f % one for f in range(one * turns)] + [0] if round_ else [0] * lead + list(range(n))
     step = np.array((pace / fps, 0, 0))
@@ -69,6 +72,8 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
         if before is None:
             before = (G1, J1)
         Ga, Ja = before
+        low = None if ground is None else ground[f] if np.ndim(ground) else ground
+        still = 0.0 if calm is None else calm[f]
         for s in range(1, SUB + 1):
             u = s / SUB
             J, G = Ja * (1 - u) + J1 * u, Ga * (1 - u) + G1 * u      # near enough within a sixtieth of a second
@@ -92,7 +97,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                 v *= np.minimum(1, 14 / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9))
                 new = at + v * dt
                 for (l2, c), who in offs.items():
-                    if l2 != lv:
+                    if l2 != lv or still > 0.3:
                         continue
                     q = np.array([a for a, _ in who])
                     a, ab = nowJ[c], nowG[c] @ long[c]
@@ -103,6 +108,8 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                         m = np.linalg.norm(d, axis=1)
                         push = np.maximum(r - m, 0) / np.maximum(m, 1e-6)
                         new[q] += d * push[:, None]
+                new += (goal - new) * 0.10 * still
+                v *= 1 - 0.10 * still
                 free = new
                 way = new - root
                 way *= (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
@@ -112,14 +119,14 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                 k = np.sin(soft) / np.maximum(np.sin(ang), 1e-6)
                 side = way - want * cos[:, None]
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
-                if ground is not None:                     # what would be in the ground lies along it
-                    z = np.clip(np.maximum(way[:, 2], ground + 0.02 - root[:, 2]), -size[idx], size[idx] * 0.98)
-                    low = z > way[:, 2] + 1e-9
+                if low is not None:                        # what would be in the ground lies along it
+                    z = np.clip(np.maximum(way[:, 2], low + 0.02 - root[:, 2]), -size[idx], size[idx] * 0.98)
+                    sank = z > way[:, 2] + 1e-9
                     flat = np.linalg.norm(way[:, :2], axis=1)
                     side = way[:, :2] + 0.15 * want[:, :2] * (flat < 0.1 * size[idx])[:, None]      # one that stood on end falls the way it was made
                     flat = np.linalg.norm(side, axis=1)
                     away = np.where((flat > 1e-4)[:, None], side / np.maximum(flat, 1e-4)[:, None], np.array((-1.0, 0.0)))
-                    way[low] = np.concatenate([away * np.sqrt(np.maximum(size[idx] ** 2 - z ** 2, 0))[:, None], z[:, None]], 1)[low]
+                    way[sank] = np.concatenate([away * np.sqrt(np.maximum(size[idx] ** 2 - z ** 2, 0))[:, None], z[:, None]], 1)[sank]
                 new = root + way
                 gone = np.linalg.norm(new - at, axis=1)
                 fast = gone > 16 * dt

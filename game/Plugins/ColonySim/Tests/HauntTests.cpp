@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Haunts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
@@ -336,4 +337,101 @@ TEST_CASE("Haunts: the Undertow needs water, comes up out of it, and goes back u
     }
     CHECK(left);
     CHECK(wasWet);  // under, not off over the land
+}
+
+// The dungeon monsters (docs/design/dungeon-monsters.md).
+namespace {
+
+int hauntCount(HauntWorld& w, const char* def) {
+    int n = 0;
+    for (const auto [e, thing, health] : w.reg().view<const Thing, const Health>().each()) {
+        n += thing.def == w.sim->defs().idOf("Things", def) && !health.dead && w.sim->things().spawned(e) ? 1 : 0;
+    }
+    return n;
+}
+
+void hauntKill(HauntWorld& w, Entity e) {
+    HealthSystem& hs = w.sim->health();
+    for (int i = 0; i < 400 && !w.reg().get<Health>(e).dead; ++i) {
+        (void)hs.applyHit(e, hs.damageTypeId("Cut"), 80.0f, 0);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Dungeon monsters: each of the grown ones takes hold of somebody and lets them go again") {
+    for (const char* def : {"SpiderHuntsman", "SpiderWidow", "SpiderPale", "MimicChest", "MimicCrate", "SlimeCube", "SlimeOoze", "SlimeTar", "Mindleech", "MindElder", "MindHusk"}) {
+        CAPTURE(def);
+        HauntWorld w(23.0f);
+        const Entity prey = w.person(CellPos{64, 64, 0});
+        w.monster(def, "Haunts", CellPos{64, 58, 0}, prey);
+        HAUNT_REQUIRE(w.untilHeld(prey));
+        int steps = 0;
+        for (; steps < 400 && w.sim->thrown().held(prey); ++steps) {
+            w.sim->step();
+        }
+        CHECK(steps < 200);
+        CHECK(w.sim->things().spawned(prey));
+    }
+}
+
+TEST_CASE("Slimes: a cube that is cut down gets up again as small ones, and those stay down") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{64, 90, 0});
+    const Entity cube = w.monster("SlimeCube", "Haunts", CellPos{64, 40, 0}, man);
+    w.sim->stepMany(2);
+    hauntKill(w, cube);
+    HAUNT_REQUIRE(w.reg().get<Health>(cube).dead);
+    w.sim->stepMany(2);
+    const int small = hauntCount(w, "SlimeCubeSmall");
+    CHECK(small >= 2);
+    CHECK(small <= 3);
+    const Entity one = w.found("SlimeCubeSmall");
+    HAUNT_REQUIRE(one != kNoEntity);
+    CHECK(w.sim->fighters().factionOf(one) == w.sim->raids().factionId("Haunts"));
+    CHECK(w.reg().all_of<Hunter>(one));
+    hauntKill(w, one);
+    w.sim->stepMany(2);
+    CHECK(hauntCount(w, "SlimeCubeSmall") == small - 1);
+}
+
+TEST_CASE("Slimes: one that dies burning leaves nothing to get up") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{64, 90, 0});
+    const Entity ooze = w.monster("SlimeOoze", "Haunts", CellPos{64, 40, 0}, man);
+    w.sim->stepMany(2);
+    w.reg().emplace_or_replace<Burning>(ooze, Burning{w.sim->time().seconds + 600});
+    hauntKill(w, ooze);
+    w.sim->stepMany(2);
+    CHECK(hauntCount(w, "SlimeOozeSmall") == 0);
+}
+
+TEST_CASE("Mimics: a chest until somebody is close") {
+    for (const char* def : {"MimicChest", "MimicCrate"}) {
+        CAPTURE(def);
+        HauntWorld w(12.0f);
+        const Entity man = w.person(CellPos{64, 64, 0});
+        std::string error;
+        HAUNT_REQUIRE(w.sim->narrator().fire(def, 900.0f, error));
+        const Entity chest = w.found(def);
+        HAUNT_REQUIRE(chest != kNoEntity);
+        const Position at = w.reg().get<Position>(chest);
+        CHECK(std::hypot(at.x - 64.5f, at.y - 64.5f) > 12.0f);
+        w.sim->stepMany(200);
+        CHECK(w.sim->haunts().lurks(chest));
+        Position& he = w.reg().get<Position>(man);
+        he.x = at.x + 2.0f;
+        he.y = at.y;
+        w.sim->stepMany(40);
+        CHECK_FALSE(w.sim->haunts().lurks(chest));
+        CHECK(w.untilHeld(man));
+    }
+}
+
+TEST_CASE("Haunts: young huntsmen come in a pack") {
+    HauntWorld w(22.0f);
+    (void)w.person(CellPos{64, 64, 0});
+    std::string error;
+    HAUNT_REQUIRE(w.sim->narrator().fire("SpiderHuntsmanYoung", 360.0f, error));
+    CHECK(hauntCount(w, "SpiderHuntsmanYoung") == 6);
 }

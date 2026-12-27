@@ -4,6 +4,7 @@ hard parts, its skeleton and skin weights.
   python3 tools/monsters/body.py <who> <folder with Shape.npz> [--sheet 4096] [--tris 60000] [--hard-sheet 2048] [--hard-tris 0] [--no-bake] [--coats bog,ash]
 
 --coats: the same body in other colours too (look.py has them by name): T_<name>_<coat>_*, only what differs. --only-coats: the first pictures are there already. --go-on: leaves every picture that is there.
+--slot skin|hard: only that one's sheets.
 
 Writes Body.npz and T_<name>_*.png beside it. The skeleton comes with the shape (sculpt.py), so any new monster goes through here as it is.
 One made of hard pieces (pieces.py) is stiff where they are: each point goes with the bone its piece hangs on. Without a skin, its most common piece stands in for one."""
@@ -20,12 +21,13 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
+import look_den  # noqa: E402
 import look_undead  # noqa: E402
 import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
-P.add_argument("--no-bake", action="store_true"), P.add_argument("--go-on", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
+P.add_argument("--no-bake", action="store_true"), P.add_argument("--go-on", action="store_true"), P.add_argument("--only-coats", action="store_true"), P.add_argument("--coats", default=""), P.add_argument("--slot", default=""), P.add_argument("--hard-sheet", type=int, default=0), P.add_argument("--hard-tris", type=int, default=0)
 A = P.parse_args()
 G = np.load(A.folder + "/Shape.npz")
 NAME = [str(n) for n in G["names"]]
@@ -34,7 +36,7 @@ KINDS = [str(k) for k in G["kinds"]]
 MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
-PIECE = look_undead.WHO.get(A.who, look.hard)                 # its hard parts, by kind and coat
+PIECE = look_undead.WHO.get(A.who) or ((lambda k, coat="": look_den.part(A.who, k, coat)) if A.who in look_den.WHO else look.hard)      # its hard parts, by kind and coat
 MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else PIECE(k)
 BONES = A.who in look_undead.WHO and "P" not in G              # bones stand in for the skin, and all of it says itself how it hangs and what is left of it for the game
 if BONES:
@@ -50,7 +52,7 @@ elif "P" not in G:
     G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
     SKIN = made_of.HARD[top]
 else:
-    SKIN = made_of.SKIN.get(A.who) or look.SKIN[A.who]
+    SKIN = made_of.SKIN.get(A.who) or (lambda coat="": look_den.part(A.who, "skin", coat)) if A.who in look_den.WHO else made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
@@ -158,9 +160,26 @@ def unwrap(p, f, size, pad):
 
 sm, sf, suv = unwrap(lowP, lowF, A.sheet, 6)
 hair = KINDS.index("hair") if "hair" in KINDS and "H_hair_SA" in G else -1
-if hair < 0:
+# Hair: every one of them on the same strip down the side of the sheet (across: which hair, down: root to tip), and each held by the skin at its root.
+HAIR, hair_root = [], []
+n = 0
+for k, p in zip(KINDS, hp):
+    if k in ("bristle",):
+        HAIR.append(np.arange(n, n + len(p)))
+        hair_root.append(n + np.arange(len(p)) // 4 * 4)
+    n += len(p)
+if HAIR:
+    HAIR, hair_root = np.concatenate(HAIR), np.concatenate(hair_root)
+    of_hair = np.isin(hardF[:, 0], HAIR)
+    a, b, c = unwrap(hardP, hardF[~of_hair], HARD_SHEET, 3)
+    t, one = (np.concatenate([G[f"H_{k}_M_{m}"] for k in KINDS if k == "bristle"]) for m in ("t", "one"))
+    order = np.full(len(hardP), -1)
+    order[HAIR] = np.arange(len(HAIR)) + len(a)
+    side = (np.arange(len(HAIR)) % 4 - 1) * 0.0004
+    km, kf = np.r_[a, HAIR], np.concatenate([b, order[hardF[of_hair]].astype(np.int32)])
+    kuv = np.concatenate([c * 0.955, np.stack([0.962 + 0.034 * one + side * (t < 0.5), 0.02 + 0.96 * t], 1)])
+elif hair < 0:
     km, kf, kuv = unwrap(hardP, hardF, HARD_SHEET, 3)
-    km0, kf0, kuv0 = km, kf, kuv
 else:                                                      # thousands of strands of a few makes: they share the paint of a few dozen
     a = sum(len(q) for q in hp[:hair])
     z = a + len(hp[hair])
@@ -184,6 +203,8 @@ else:                                                      # thousands of strand
                 m.append(km0[mine] - b + t), f.append(tri + n), uv.append(kuv0[mine])
                 n += len(mine)
     km, kf, kuv = np.concatenate(m), np.concatenate(f), np.concatenate(uv)
+if hair < 0:
+    km0, kf0, kuv0 = km, kf, kuv
 
 
 # ---- weights: nearest bone, then let run over the skin as far as the joint there is soft ----
@@ -278,13 +299,18 @@ KW = np.zeros((len(hardP), len(NAME)))
 TEETH = range(*((lambda a: (a, a + len(hp[KINDS.index("fang")])))(sum(len(q) for q in hp[:KINDS.index("fang")])) if "fang" in KINDS else (0, 0)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
-for q in () if BONES else np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
+if len(HAIR):
+    KW[HAIR] = W[tree.query(hardP[hair_root])[1]]
+for q in () if BONES else np.unique(np.delete(hardN, HAIR) if len(HAIR) else hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
     at = np.nonzero(hardN == q)[0]
     b = int(hardB[at[0]])
     if hardW[at[0]].any():
         KW[at] = hardW[at]
         continue
     far, i = tree.query(hardP[at])
+    if A.who.startswith("Mimic") and "_F" not in NAME[b]:      # boards, iron, teeth: each on its own bone, whatever flesh is near
+        KW[at, b] = 1
+        continue
     bed = W[i[far.argmin()]]
     on = int(bed.argmax())
     if b >= 0 and on == b and at[0] in TEETH:              # a tooth sits in bone, not in lip
@@ -338,7 +364,7 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
     srcs = [s for q in turns for s in q[0]]
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and not {"brass", "gold", "bronze", "steel", "iron", "mail"} & {s.name for s in srcs} or what == "Glow" and not glows:
+        if what == "Metal" and not any((lambda i: i.is_linked or i.default_value > 0)(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"]) for s in srcs) or what == "Glow" and not glows:
             continue
         if only and what not in only:
             continue
@@ -402,8 +428,10 @@ def paint(coat, only=()):
         for k, o in zip(KINDS, hards):
             o.data.materials[0] = PIECE(k, coat)
     tag = coat + "_" if coat else ""
-    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.004 if BONES else 0.008, only)
-    bake(*kits[0][:3], tag + "Hard", HARD_SHEET, kits[0][3], only, kits[1:])
+    if A.slot != "hard":
+        bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.004 if BONES else 0.008, only)
+    if A.slot != "skin":
+        bake(*kits[0][:3], tag + "Hard", HARD_SHEET, kits[0][3], only, kits[1:])
 
 
 if not A.only_coats:

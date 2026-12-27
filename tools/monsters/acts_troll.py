@@ -215,7 +215,7 @@ def die(rig, t):
     kneel = key(t, (0, 0), (0.25, 0.05), (0.85, 1), (3.4, 1))
     fall = key(t, (0, 0), (1.10, 0), (1.45, 0.13), (1.86, 1), (1.96, 0.972), (2.08, 1), (3.4, 1))
     loll = key(t, (0, 0), (0.2, 1), (0.6, 0.7), (1.0, 1), (3.4, 1))
-    a.body(up=-0.60 * kneel + 0.23 * fall, ahead=0.16 * kneel + 0.42 * fall, pitch=5 * bump(t, 0.1, 0.3, 0.6, 0.9) - 8 * kneel - 70 * fall, roll=key(t, (0, 0), (0.4, 4), (0.9, -3), (1.86, 5), (3.4, 5)))
+    a.body(up=-0.60 * kneel + 0.26 * fall, ahead=0.16 * kneel + 0.42 * fall, pitch=5 * bump(t, 0.1, 0.3, 0.6, 0.9) - 8 * kneel - 70 * fall, roll=key(t, (0, 0), (0.4, 4), (0.9, -3), (1.86, 5), (3.4, 5)))
     spine(a, 8 * kneel - 6 * fall, key(t, (0, 0), (0.5, 9), (1.1, -6), (1.86, 8), (3.4, 8)), 3 * kneel)
     head(a, up=-20 * loll * (1 - fall) + 38 * fall, turn=key(t, (0, 0), (0.4, -14), (1.1, 12), (1.86, 40), (3.4, 42)), lean=9 * loll * (1 - fall))
     for i, (s, k) in enumerate(SIDES):

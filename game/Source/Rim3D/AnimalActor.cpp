@@ -663,7 +663,9 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				}
 			}
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
-			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && Model.GazeEyes.IsEmpty() && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			// Nor while it passes for a thing without legs, nor as they come out from under it.
+			const bool bFolded = ExtraClip(TEXT("Lurk")) && (Now.lurks || (bOneShot && GetClip() == ExtraClip(TEXT("Spring"))));
+			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && !bFolded && HoverCm <= 0.0f && Model.GazeEyes.IsEmpty() && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
 				if (!bFeetTried)
 				{
@@ -673,7 +675,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					{
 						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform(), Model.Rig.LegCarry);
 					}
-					else if (Model.Rig.Segments.Num() == 0)
+					else if (Model.Rig.Segments.Num() == 0 && !Model.Rig.LegCarry.bFlesh)  // a slime has none
 					{
 						Feet.InitFound(*Model.Mesh, Posed->GetRelativeTransform());
 					}
@@ -855,6 +857,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		bGrabbing = false;
 		bOneShot = false;  // over, or cut short: back to what it was doing
+	}
+	// Out of its wait (`race.ambush`): what passed for something else springs open.
+	if (!Now.dead && !Now.downed && Before && Before->lurks && !Now.lurks && ExtraClip(TEXT("Spring")))
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Spring")), ESimAnimalPose::Roar);
 	}
 	// A machine let out of a matriarch just now climbs up out of the dust (a new actor of a kind that has no burrow).
 	if (!Now.dead && !Now.downed && !Before && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
@@ -1038,10 +1046,16 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	else if (Now.lurks)
 	{
-		// In wait (docs/design/haunts.md "Lying in wait"): the first picture of its idling, and not a breath.
+		// In wait (docs/design/haunts.md "Lying in wait"): the first picture of its idling, or of what it passes for (`Lurk`), and not a breath.
 		SetPose(ESimAnimalPose::Idle, 0.0f);
 		if (UAnimSingleNodeInstance* Still = Body->GetSingleNodeInstance())
 		{
+			UAnimSequence* Passes = ExtraClip(TEXT("Lurk"));
+			if (Passes && Still->GetCurrentAsset() != Passes)
+			{
+				Still->SetAnimationAsset(Passes, false, 0.0f);
+				Still->SetPlaying(false);
+			}
 			Still->SetPosition(0.0f, false);
 		}
 	}
@@ -1847,7 +1861,7 @@ bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Veloci
 void ASimAnimalActor::FallDead(const colony::ThingView& Now, const FVector& Away)
 {
 	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
-	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.Stuff == EHardStuff::China)
+	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.bMelts || Model.Rig.LegCarry.Stuff == EHardStuff::China)
 	{
 		return;
 	}

@@ -39,6 +39,8 @@ struct FSimLegCarry
 	FVector2D FingerDeg = FVector2D::ZeroVector;
 	/** It goes over what stands in its way: feet find the tops of low things, not only the ground. */
 	bool bClimbs = false;
+	/** Dead it runs out by its clip, as a slime does: nothing in it to fall limp. */
+	bool bMelts = false;
 	/** Flesh, not a machine: it falls limp and lies there, no sparks and no wreck. */
 	bool bFlesh = false;
 	/** The same, but it breaks instead of bleeding (`carry.madeOf`; HardBreak.h). */
