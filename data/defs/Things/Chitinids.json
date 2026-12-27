@@ -9,6 +9,7 @@
    "marketValue": 100
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "TinyQuadrupedHitboxes",
    "baseBodySize": 0.2, "massKg": 8,
@@ -81,6 +82,7 @@
    "marketValue": 200
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "SmallQuadrupedHitboxes",
    "bodyAheadM": 0.9, "bodySideM": 1.05, "baseBodySize": 0.8, "massKg": 75,
@@ -152,6 +154,7 @@
    "marketValue": 500
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "MediumQuadrupedHitboxes",
    "bodyAheadM": 1.25, "bodySideM": 0.95, "reach": 1.3, "baseBodySize": 1.2, "massKg": 160,
@@ -232,6 +235,7 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "LargeQuadrupedHitboxes",
    "bodyRadiusM": 1.1,

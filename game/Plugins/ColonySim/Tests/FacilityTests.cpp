@@ -816,6 +816,43 @@ TEST_CASE("facilities: a downed brood insect is chained up, bled for ichor, and 
     CHECK(facOf(*loaded.sim, platform).held == kNoEntity);
 }
 
+TEST_CASE("facilities: a brood insect goes down only while a platform stands free for it") {
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const auto weaken = [&](Entity insect) {
+        reg.get<Health>(insect).bloodLoss = 0.75f;
+        sim.health().refresh(insect);
+        return reg.get<Health>(insect).dead;
+    };
+    const Entity first = sim.things().spawn("Megaspider", CellPos{24, 30, 0});
+    sim.stepMany(2);
+    CHECK(weaken(first));  // nowhere to keep it: it fights to the death
+
+    const Entity platform = sim.things().spawn("HoldingPlatform", CellPos{30, 30, 0});
+    const Entity second = sim.things().spawn("Megaspider", CellPos{24, 34, 0});
+    const Entity third = sim.things().spawn("Megaspider", CellPos{24, 38, 0});
+    sim.stepMany(2);
+    CHECK_FALSE(weaken(second));
+    CHECK(sim.health().incapacitated(second));
+    std::string error;
+    FAC_REQUIRE(sim.facilities().putIn(platform, second, error));
+    CHECK(weaken(third));  // the platform is taken
+
+    // One that lies on the ground stays alive through a save.
+    const Entity more = sim.things().spawn("HoldingPlatform", CellPos{40, 30, 0});
+    const Entity fourth = sim.things().spawn("Megaspider", CellPos{24, 42, 0});
+    sim.stepMany(2);
+    CHECK_FALSE(weaken(fourth));
+    sim.things().destroy(more);
+    sim.stepMany(3);
+    CHECK(sim.health().incapacitated(fourth));
+    SaveLoadResult loaded = loadSim(saveSim(sim), facDefs());
+    FAC_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    CHECK(loaded.sim->health().incapacitated(fourth));
+}
+
 TEST_CASE("facilities: a half broken platform does not hold its creature") {
     auto simPtr = facSim();
     Sim& sim = *simPtr;

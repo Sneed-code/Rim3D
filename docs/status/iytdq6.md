@@ -1,6 +1,6 @@
 # iytdq6: beliefs for every faction, the Party Line, towns of 60 houses (2026-12-24)
 
-On top of `mks6fz-sky`. Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
+On top of `mks6fz-more` b359403b (holds the gore of 65ojmo and the voices of hewip4). Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
 
 - **Customs** ([customs.md](../design/customs.md)): 16 factions, all data. Gifts are worth what they make of them (some insult), caravans carry their own goods,
   guests comment on what they see, their dead want a certain burial, clothes, one holiday each.
@@ -18,4 +18,9 @@ Smokes: trade_gift, hud, buildings, sites, load. Look at first: frame time with 
 back rig on their bones, the doorway of `TW_LineDoor` (it can be walked through).
 The Guess, to look at first: its hands on the ground at full speed and over sandbags (not sliding, not turned the wrong way round), whether its 0.46 s blows came in at
 60 pictures a second, its neck in a hard turn. Smokes: animals, melee. Spawn it with the developer menu's event for the Party Line at 1600 points.
-**Belongs together with `hewip4` (voices)**: the Guess names its own sounds and falls back to the hive insects' until that branch is in; nothing to change by hand.
+**Second pass, 12-24** ([monsters.md](../design/monsters.md)): `race.monster` (Guess, hive insects): never down, whole while alive, the killing blow tears what it
+struck. `race.hunter` (Guess): smart hunting, measured over 93 raids. New save section "hunters". Unreal: `ASimAnimalActor::TearFlesh`, `FSimMachineWreck::MeasureCut`,
+`MeasureWound`, `TearOffBone`; torn ends checked in Blender with the game's own shapes, never in Unreal. Look at first on the PC: a Guess killed by a blade at a leg
+(limb flies, both ends raw), by a shot in the trunk (open flank with ribs), by a grenade (nothing left but bits), and one loaded dead. Smokes: animals, melee, gore.
+Cloud, 12-24: every test passes but one, "Town children: a few of them live in Thalassa" (children stray into the market, one jump). It fails the same with this
+branch's monster data switched off, so it comes from the packed branch: a child's way home (`TownChildren::goTo`) may lead through a place it must not enter.

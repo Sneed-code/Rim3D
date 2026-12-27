@@ -17,6 +17,8 @@ enum class EGoreStumpKind : uint8
 	OneBone,
 	TwoBones,
 	Neck,
+	/** Only meat: a hole in a trunk. */
+	Meat,
 };
 
 /**

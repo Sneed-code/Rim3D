@@ -32,12 +32,17 @@
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
 #include "LooseSubsystem.h"
+#include "GoreGibActor.h"
+#include "GoreCutShapes.h"
+#include "GoreStump.h"
+#include "ProceduralMeshComponent.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Snapshot.h"
 
 namespace
@@ -672,8 +677,17 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
 			TArray<FName> LostBones;
+			if (Model.Rig.LegCarry.bFlesh && Now.dead)
+			{
+				TearFlesh(Now, bTeleported);
+			}
 			RigState.ApplyShed(*Posed, Now.wholeHealth, Lost, &LostBones);
 			RigState.ApplySever(*Posed, Now.severed, Lost, &LostBones);  // a blade arm or a leg the sim says was shot off
+			if (Model.Rig.LegCarry.bFlesh)
+			{
+				Lost.Reset();  // TearFlesh drew it, in blood rather than sparks
+				LostBones.Reset();
+			}
 			// The parts themselves come flying off, real pieces of the machine (sneed 2026-12-03: "make parts of the plate
 			// etc fall off"), not only sparks where they were.
 			if (!bTeleported && !LostBones.IsEmpty() && (Wreck.IsReady() || Wreck.Init(*Posed)))
@@ -1539,6 +1553,100 @@ FString ASimAnimalActor::GetWreckDebug() const
 		}
 	}
 	return Out;
+}
+
+void ASimAnimalActor::TearFlesh(const colony::ThingView& Now, bool bTeleported)
+{
+	const uint16 Fresh = static_cast<uint16>(Now.severed & ~FleshTorn);
+	UWorld* World = GetWorld();
+	if (Fresh == 0 || !World || !Posed)
+	{
+		return;
+	}
+	FleshTorn = Now.severed;
+	const bool bSeen = !bTeleported;  // found dead (a load): the wounds are there, nothing flies any more
+	const bool bBits = (Now.severed & colony::kSeveredBurst) != 0;
+	const FLinearColor Skin = Model.Rig.LegCarry.Skin;
+	const float BodyScale = static_cast<float>(Posed->GetComponentScale().Z);
+	const int32 Seed = static_cast<int32>(entt::to_integral(Now.id)) * 31 + Fresh;
+	if ((Fresh & colony::kSeveredTrunk) != 0)
+	{
+		if (bSeen)
+		{
+			AGoreGibActor::Burst(World, Posed->Bounds.Origin, 1.5f * BodyScale, 1.6f, Skin, Seed, Now.id);
+		}
+		Posed->SetHiddenInGame(true, true);
+		Body->SetHiddenInGame(true, true);
+		return;
+	}
+	if (!Wreck.IsReady() && !Wreck.Init(*Posed))
+	{
+		return;
+	}
+	int32 Nth = 0;
+	for (const FSimMachineRig::FSever& One : Model.Rig.Sever)
+	{
+		if ((Fresh & One.Bit) == 0)
+		{
+			continue;
+		}
+		for (const FName& Bone : One.Bones)
+		{
+			FSimWreckCut OnBody;
+			FSimWreckCut OnPiece;
+			if (Wreck.IsBoneGone(Posed->GetBoneIndex(Bone)) || !Wreck.MeasureCut(*Posed, Bone, false, OnBody))
+			{
+				continue;
+			}
+			const bool bPiece = Wreck.MeasureCut(*Posed, Bone, true, OnPiece);
+			const EGoreStumpKind Kind = One.Bit == colony::kSeveredHead ? EGoreStumpKind::Neck : EGoreStumpKind::OneBone;
+			++Nth;
+			GoreMakeStump(this, Posed, Posed->GetParentBone(Bone), OnBody.At, OnBody.Outward, OnBody.Front, OnBody.RadiusCm, Kind, Skin, Seed + Nth, 1.0f, -1.0f, &OnBody.Outline);
+			if (bSeen && !bBits)
+			{
+				const FVector Out = (OnBody.Outward + FVector(0.0, 0.0, 0.35)).GetSafeNormal();
+				AGoreGibActor* Piece = Wreck.TearOffBone(*World, *Posed, Bone, Out * FMath::FRandRange(180.0f, 320.0f) + FVector(0.0, 0.0, FMath::FRandRange(90.0f, 200.0f)));
+				if (Piece && bPiece)
+				{
+					GoreMakeStump(Piece, Piece->GetRootComponent(), NAME_None, OnPiece.At, OnPiece.Outward, OnPiece.Front, OnPiece.RadiusCm, Kind, Skin, Seed + Nth + 100, 1.0f, -1.0f, &OnPiece.Outline);
+				}
+			}
+			else
+			{
+				Wreck.MarkGone(*Posed, Bone);
+			}
+			if (bSeen)
+			{
+				AGoreGibActor::Burst(World, OnBody.At, 0.8f * BodyScale, bBits ? 1.3f : 0.7f, Skin, Seed + Nth, Now.id, bBits ? 14 : 4, false, false, bBits ? 1.1f : 0.7f);
+			}
+		}
+	}
+	if ((Fresh & colony::kSeveredTorn) != 0)
+	{
+		// The trunk laid open on one flank, high up where it shows once it lies.
+		const FVector Toward = (GetActorRightVector() * ((Seed & 1) != 0 ? 1.0 : -1.0) + FVector(0.0, 0.0, 0.7)).GetSafeNormal();
+		static const FName Trunk[] = {FName(TEXT("Chest1")), FName(TEXT("Hind1"))};
+		for (int32 T = 0; T < static_cast<int32>(UE_ARRAY_COUNT(Trunk)); ++T)
+		{
+			FSimWreckCut Hole;
+			if (!Wreck.MeasureWound(*Posed, Trunk[T], Toward, (T == 0 ? 15.0f : 10.0f) * BodyScale, Hole))
+			{
+				continue;
+			}
+			GoreMakeStump(this, Posed, Trunk[T], Hole.At, Hole.Outward, Hole.Front, Hole.RadiusCm, EGoreStumpKind::Meat, Skin, Seed + 7 + T, 1.0f, -1.0f, &Hole.Outline);
+			// Its ribs, broken and standing out of the meat, across the body as they lay.
+			UProceduralMeshComponent* Ribs = GoreShapeComponent(this, goreshape::makeRibRack(static_cast<uint32>(Seed + 9 + T)), Skin);
+			Ribs->SetupAttachment(Posed, Trunk[T]);
+			Ribs->RegisterComponent();
+			const FVector Round = FVector::CrossProduct(Hole.Outward, Hole.Front);
+			Ribs->SetWorldLocationAndRotation(Hole.At + Hole.Outward * (0.05 * Hole.RadiusCm), FRotationMatrix::MakeFromXY(Round, Hole.Outward).ToQuat());
+			Ribs->SetWorldScale3D(FVector(Hole.RadiusCm / 14.0f));
+			if (bSeen && T == 0)
+			{
+				AGoreGibActor::Burst(World, Hole.At + Hole.Outward * 6.0, BodyScale, bBits ? 1.4f : 0.8f, Skin, Seed + 7, Now.id, bBits ? 18 : 8, true, true, 0.9f);
+			}
+		}
+	}
 }
 
 bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location, float GameDelta, bool bTeleported)
