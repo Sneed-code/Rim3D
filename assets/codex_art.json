@@ -14154,6 +14154,708 @@
    "def": "Apparel_ShieldBeltHeavy",
    "turn": "none",
    "lamps": false
+  },
+  "FT_A_BigDoor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_BigDoor_Leaf",
+    "FT_A_BigDoor__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_BigDoorHead": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_BigDoorHead_Leaf",
+    "FT_A_BigDoorHead__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Corner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_CornerTop": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_CornerTop__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Door": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Door_Leaf",
+    "FT_A_Door__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_EngineStand": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_EngineStand__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Floor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Floor__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_FloorLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_FloorLamp__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_FuelCart": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_FuelCart__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_JibHoist": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_JibHoist__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_MendBench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_MendBench__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PadCorner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PadCorner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PadIn": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PadIn__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PadSide": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PadSide__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PadSideB": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PadSideB__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Partition": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Partition__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PartitionGlass": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PartitionGlass_Glass",
+    "FT_A_PartitionGlass__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_PartsRack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_PartsRack__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Roof": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Roof__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_RoofCorner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_RoofCorner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_RoofEdge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_RoofEdge__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_RoofLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_RoofLamp__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_RoofSky": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_RoofSky__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_RoofTruss": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_RoofTruss__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_ServiceStair": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_ServiceStair__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Stand": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Stand__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Tee": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Tee__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_TeeTop": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_TeeTop__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_TopLight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_TopLight_Glass",
+    "FT_A_TopLight__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Top_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Top_A__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Top_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Top_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Tug": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Tug__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Wall_A__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Wall_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Wall_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_A_Windsock": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_A_Windsock__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Anaesthesia": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Anaesthesia__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Base_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Base_A__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Base_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Base_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Canopy": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Canopy__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Corner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_CornerBase": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_CornerBase__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Curtain": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Curtain__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_DoorBay": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_DoorBay_Leaf",
+    "FT_H_DoorBay__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_DoorGlass": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_DoorGlass_Leaf",
+    "FT_H_DoorGlass__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_DoorIn": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_DoorIn_Leaf",
+    "FT_H_DoorIn__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Floor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Floor__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_FloorLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_FloorLamp__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Gurney": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Gurney__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_ImplantTable": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_ImplantTable__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Inner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Inner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_InnerGlass": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_InnerGlass_Glass",
+    "FT_H_InnerGlass__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_InnerTee": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_InnerTee__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_InstrumentCart": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_InstrumentCart__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_LimbPrinter": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_LimbPrinter_Glass",
+    "FT_H_LimbPrinter__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_LimbRack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_LimbRack_Glass",
+    "FT_H_LimbRack__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_MedStore": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_MedStore__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_NurseDesk": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_NurseDesk__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Parapet": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Parapet__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_ParapetCorner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_ParapetCorner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Roof": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Roof__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_RoofLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_RoofLamp__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_RoofPlant": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_RoofPlant__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_ScanDesk": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_ScanDesk__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Scanner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Scanner__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_ScrubSink": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_ScrubSink__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Sign": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Sign__Frame"
+   ],
+   "tinted": true,
+   "mount": {
+    "backY": 0.875,
+    "keepZ": true
+   }
+  },
+  "FT_H_Stair": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Stair__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_SurgeryTable": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_SurgeryTable__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Tee": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Tee__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_TeeBase": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_TeeBase__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_WaitSeats": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_WaitSeats__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Wall_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Wall_A__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Wall_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Wall_B__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_Window": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_Window_Glass",
+    "FT_H_Window__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_WindowBase": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_WindowBase_Glass",
+    "FT_H_WindowBase__Frame"
+   ],
+   "tinted": true
+  },
+  "FT_H_WindowFin": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_H_WindowFin_Glass",
+    "FT_H_WindowFin__Frame"
+   ],
+   "tinted": true
   }
  },
  "buildings": [
@@ -42646,6 +43348,1580 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Apparel_ShieldBeltHeavy",
     "normalOpenGL": true
+   }
+  },
+  {
+   "def": "FT_A_BigDoor",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_BigDoor",
+    "fbx": "assets/raw/codex/FT_A_BigDoor/FT_A_BigDoor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_BigDoor/FT_A_BigDoor_Leaf_Game.fbx",
+     "assets/raw/codex/FT_A_BigDoor/FT_A_BigDoor__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_BigDoorHead",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_BigDoorHead",
+    "fbx": "assets/raw/codex/FT_A_BigDoorHead/FT_A_BigDoorHead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_BigDoorHead/FT_A_BigDoorHead_Leaf_Game.fbx",
+     "assets/raw/codex/FT_A_BigDoorHead/FT_A_BigDoorHead__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Corner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Corner",
+    "fbx": "assets/raw/codex/FT_A_Corner/FT_A_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Corner/FT_A_Corner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_CornerTop",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_CornerTop",
+    "fbx": "assets/raw/codex/FT_A_CornerTop/FT_A_CornerTop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_CornerTop/FT_A_CornerTop__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Door",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Door",
+    "fbx": "assets/raw/codex/FT_A_Door/FT_A_Door_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Door/FT_A_Door_Leaf_Game.fbx",
+     "assets/raw/codex/FT_A_Door/FT_A_Door__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_EngineStand",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_EngineStand",
+    "fbx": "assets/raw/codex/FT_A_EngineStand/FT_A_EngineStand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_EngineStand/FT_A_EngineStand__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Floor",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Floor",
+    "fbx": "assets/raw/codex/FT_A_Floor/FT_A_Floor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Floor/FT_A_Floor__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_FloorLamp",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_FloorLamp",
+    "fbx": "assets/raw/codex/FT_A_FloorLamp/FT_A_FloorLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_FloorLamp/FT_A_FloorLamp__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_FuelCart",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_FuelCart",
+    "fbx": "assets/raw/codex/FT_A_FuelCart/FT_A_FuelCart_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_FuelCart/FT_A_FuelCart__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_JibHoist",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_JibHoist",
+    "fbx": "assets/raw/codex/FT_A_JibHoist/FT_A_JibHoist_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_JibHoist/FT_A_JibHoist__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_MendBench",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_MendBench",
+    "fbx": "assets/raw/codex/FT_A_MendBench/FT_A_MendBench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_MendBench/FT_A_MendBench__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PadCorner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PadCorner",
+    "fbx": "assets/raw/codex/FT_A_PadCorner/FT_A_PadCorner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PadCorner/FT_A_PadCorner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PadIn",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PadIn",
+    "fbx": "assets/raw/codex/FT_A_PadIn/FT_A_PadIn_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PadIn/FT_A_PadIn__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PadSide",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PadSide",
+    "fbx": "assets/raw/codex/FT_A_PadSide/FT_A_PadSide_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PadSide/FT_A_PadSide__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PadSideB",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PadSideB",
+    "fbx": "assets/raw/codex/FT_A_PadSideB/FT_A_PadSideB_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PadSideB/FT_A_PadSideB__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Partition",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Partition",
+    "fbx": "assets/raw/codex/FT_A_Partition/FT_A_Partition_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Partition/FT_A_Partition__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PartitionGlass",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PartitionGlass",
+    "fbx": "assets/raw/codex/FT_A_PartitionGlass/FT_A_PartitionGlass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PartitionGlass/FT_A_PartitionGlass_Glass_Game.fbx",
+     "assets/raw/codex/FT_A_PartitionGlass/FT_A_PartitionGlass__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_PartsRack",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_PartsRack",
+    "fbx": "assets/raw/codex/FT_A_PartsRack/FT_A_PartsRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_PartsRack/FT_A_PartsRack__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Roof",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Roof",
+    "fbx": "assets/raw/codex/FT_A_Roof/FT_A_Roof_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Roof/FT_A_Roof__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_RoofCorner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_RoofCorner",
+    "fbx": "assets/raw/codex/FT_A_RoofCorner/FT_A_RoofCorner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_RoofCorner/FT_A_RoofCorner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_RoofEdge",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_RoofEdge",
+    "fbx": "assets/raw/codex/FT_A_RoofEdge/FT_A_RoofEdge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_RoofEdge/FT_A_RoofEdge__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_RoofLamp",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_RoofLamp",
+    "fbx": "assets/raw/codex/FT_A_RoofLamp/FT_A_RoofLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_RoofLamp/FT_A_RoofLamp__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_RoofSky",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_RoofSky",
+    "fbx": "assets/raw/codex/FT_A_RoofSky/FT_A_RoofSky_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_RoofSky/FT_A_RoofSky__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_RoofTruss",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_RoofTruss",
+    "fbx": "assets/raw/codex/FT_A_RoofTruss/FT_A_RoofTruss_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_RoofTruss/FT_A_RoofTruss__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_ServiceStair",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_ServiceStair",
+    "fbx": "assets/raw/codex/FT_A_ServiceStair/FT_A_ServiceStair_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_ServiceStair/FT_A_ServiceStair__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Stand",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Stand",
+    "fbx": "assets/raw/codex/FT_A_Stand/FT_A_Stand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Stand/FT_A_Stand__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Tee",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Tee",
+    "fbx": "assets/raw/codex/FT_A_Tee/FT_A_Tee_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Tee/FT_A_Tee__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_TeeTop",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_TeeTop",
+    "fbx": "assets/raw/codex/FT_A_TeeTop/FT_A_TeeTop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_TeeTop/FT_A_TeeTop__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_TopLight",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_TopLight",
+    "fbx": "assets/raw/codex/FT_A_TopLight/FT_A_TopLight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_TopLight/FT_A_TopLight_Glass_Game.fbx",
+     "assets/raw/codex/FT_A_TopLight/FT_A_TopLight__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Top_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Top_A",
+    "fbx": "assets/raw/codex/FT_A_Top_A/FT_A_Top_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Top_A/FT_A_Top_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Top_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Top_B",
+    "fbx": "assets/raw/codex/FT_A_Top_B/FT_A_Top_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Top_B/FT_A_Top_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Tug",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Tug",
+    "fbx": "assets/raw/codex/FT_A_Tug/FT_A_Tug_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Tug/FT_A_Tug__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Wall_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Wall_A",
+    "fbx": "assets/raw/codex/FT_A_Wall_A/FT_A_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Wall_A/FT_A_Wall_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Wall_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Wall_B",
+    "fbx": "assets/raw/codex/FT_A_Wall_B/FT_A_Wall_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Wall_B/FT_A_Wall_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_A_Windsock",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_A_Windsock",
+    "fbx": "assets/raw/codex/FT_A_Windsock/FT_A_Windsock_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_A_Windsock/FT_A_Windsock__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Anaesthesia",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Anaesthesia",
+    "fbx": "assets/raw/codex/FT_H_Anaesthesia/FT_H_Anaesthesia_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Anaesthesia/FT_H_Anaesthesia__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Base_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Base_A",
+    "fbx": "assets/raw/codex/FT_H_Base_A/FT_H_Base_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Base_A/FT_H_Base_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Base_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Base_B",
+    "fbx": "assets/raw/codex/FT_H_Base_B/FT_H_Base_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Base_B/FT_H_Base_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Canopy",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Canopy",
+    "fbx": "assets/raw/codex/FT_H_Canopy/FT_H_Canopy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Canopy/FT_H_Canopy__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Corner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Corner",
+    "fbx": "assets/raw/codex/FT_H_Corner/FT_H_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Corner/FT_H_Corner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_CornerBase",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_CornerBase",
+    "fbx": "assets/raw/codex/FT_H_CornerBase/FT_H_CornerBase_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_CornerBase/FT_H_CornerBase__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Curtain",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Curtain",
+    "fbx": "assets/raw/codex/FT_H_Curtain/FT_H_Curtain_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Curtain/FT_H_Curtain__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_DoorBay",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_DoorBay",
+    "fbx": "assets/raw/codex/FT_H_DoorBay/FT_H_DoorBay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_DoorBay/FT_H_DoorBay_Leaf_Game.fbx",
+     "assets/raw/codex/FT_H_DoorBay/FT_H_DoorBay__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_DoorGlass",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_DoorGlass",
+    "fbx": "assets/raw/codex/FT_H_DoorGlass/FT_H_DoorGlass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_DoorGlass/FT_H_DoorGlass_Leaf_Game.fbx",
+     "assets/raw/codex/FT_H_DoorGlass/FT_H_DoorGlass__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_DoorIn",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_DoorIn",
+    "fbx": "assets/raw/codex/FT_H_DoorIn/FT_H_DoorIn_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_DoorIn/FT_H_DoorIn_Leaf_Game.fbx",
+     "assets/raw/codex/FT_H_DoorIn/FT_H_DoorIn__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Floor",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Floor",
+    "fbx": "assets/raw/codex/FT_H_Floor/FT_H_Floor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Floor/FT_H_Floor__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_FloorLamp",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_FloorLamp",
+    "fbx": "assets/raw/codex/FT_H_FloorLamp/FT_H_FloorLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_FloorLamp/FT_H_FloorLamp__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Gurney",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Gurney",
+    "fbx": "assets/raw/codex/FT_H_Gurney/FT_H_Gurney_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Gurney/FT_H_Gurney__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_ImplantTable",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_ImplantTable",
+    "fbx": "assets/raw/codex/FT_H_ImplantTable/FT_H_ImplantTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_ImplantTable/FT_H_ImplantTable__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Inner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Inner",
+    "fbx": "assets/raw/codex/FT_H_Inner/FT_H_Inner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Inner/FT_H_Inner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_InnerGlass",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_InnerGlass",
+    "fbx": "assets/raw/codex/FT_H_InnerGlass/FT_H_InnerGlass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_InnerGlass/FT_H_InnerGlass_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_InnerGlass/FT_H_InnerGlass__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_InnerTee",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_InnerTee",
+    "fbx": "assets/raw/codex/FT_H_InnerTee/FT_H_InnerTee_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_InnerTee/FT_H_InnerTee__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_InstrumentCart",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_InstrumentCart",
+    "fbx": "assets/raw/codex/FT_H_InstrumentCart/FT_H_InstrumentCart_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_InstrumentCart/FT_H_InstrumentCart__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_LimbPrinter",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_LimbPrinter",
+    "fbx": "assets/raw/codex/FT_H_LimbPrinter/FT_H_LimbPrinter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_LimbPrinter/FT_H_LimbPrinter_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_LimbPrinter/FT_H_LimbPrinter__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_LimbRack",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_LimbRack",
+    "fbx": "assets/raw/codex/FT_H_LimbRack/FT_H_LimbRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_LimbRack/FT_H_LimbRack_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_LimbRack/FT_H_LimbRack__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_MedStore",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_MedStore",
+    "fbx": "assets/raw/codex/FT_H_MedStore/FT_H_MedStore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_MedStore/FT_H_MedStore__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_NurseDesk",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_NurseDesk",
+    "fbx": "assets/raw/codex/FT_H_NurseDesk/FT_H_NurseDesk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_NurseDesk/FT_H_NurseDesk__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Parapet",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Parapet",
+    "fbx": "assets/raw/codex/FT_H_Parapet/FT_H_Parapet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Parapet/FT_H_Parapet__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_ParapetCorner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_ParapetCorner",
+    "fbx": "assets/raw/codex/FT_H_ParapetCorner/FT_H_ParapetCorner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_ParapetCorner/FT_H_ParapetCorner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Roof",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Roof",
+    "fbx": "assets/raw/codex/FT_H_Roof/FT_H_Roof_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Roof/FT_H_Roof__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_RoofLamp",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_RoofLamp",
+    "fbx": "assets/raw/codex/FT_H_RoofLamp/FT_H_RoofLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_RoofLamp/FT_H_RoofLamp__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_RoofPlant",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_RoofPlant",
+    "fbx": "assets/raw/codex/FT_H_RoofPlant/FT_H_RoofPlant_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_RoofPlant/FT_H_RoofPlant__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_ScanDesk",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_ScanDesk",
+    "fbx": "assets/raw/codex/FT_H_ScanDesk/FT_H_ScanDesk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_ScanDesk/FT_H_ScanDesk__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Scanner",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Scanner",
+    "fbx": "assets/raw/codex/FT_H_Scanner/FT_H_Scanner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Scanner/FT_H_Scanner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_ScrubSink",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_ScrubSink",
+    "fbx": "assets/raw/codex/FT_H_ScrubSink/FT_H_ScrubSink_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_ScrubSink/FT_H_ScrubSink__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Sign",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Sign",
+    "fbx": "assets/raw/codex/FT_H_Sign/FT_H_Sign_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Sign/FT_H_Sign__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Stair",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Stair",
+    "fbx": "assets/raw/codex/FT_H_Stair/FT_H_Stair_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Stair/FT_H_Stair__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_SurgeryTable",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_SurgeryTable",
+    "fbx": "assets/raw/codex/FT_H_SurgeryTable/FT_H_SurgeryTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_SurgeryTable/FT_H_SurgeryTable__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Tee",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Tee",
+    "fbx": "assets/raw/codex/FT_H_Tee/FT_H_Tee_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Tee/FT_H_Tee__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_TeeBase",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_TeeBase",
+    "fbx": "assets/raw/codex/FT_H_TeeBase/FT_H_TeeBase_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_TeeBase/FT_H_TeeBase__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_WaitSeats",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_WaitSeats",
+    "fbx": "assets/raw/codex/FT_H_WaitSeats/FT_H_WaitSeats_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_WaitSeats/FT_H_WaitSeats__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Wall_A",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Wall_A",
+    "fbx": "assets/raw/codex/FT_H_Wall_A/FT_H_Wall_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Wall_A/FT_H_Wall_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Wall_B",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Wall_B",
+    "fbx": "assets/raw/codex/FT_H_Wall_B/FT_H_Wall_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Wall_B/FT_H_Wall_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_Window",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_Window",
+    "fbx": "assets/raw/codex/FT_H_Window/FT_H_Window_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_Window/FT_H_Window_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_Window/FT_H_Window__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_WindowBase",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_WindowBase",
+    "fbx": "assets/raw/codex/FT_H_WindowBase/FT_H_WindowBase_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_WindowBase/FT_H_WindowBase_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_WindowBase/FT_H_WindowBase__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_H_WindowFin",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_H_WindowFin",
+    "fbx": "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
+    "vertexTint": "FT_N_",
+    "partFbx": [
+     "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin_Glass_Game.fbx",
+     "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   }
  ]

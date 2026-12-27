@@ -113,6 +113,26 @@
      "ComponentIndustrial": 2
     }
    },
+   "22_hospital": {
+    "kind": "Clinic",
+    "blueprint": "FT_Hospital",
+    "buildWork": 90000,
+    "buildCost": {
+     "Steel": 1800,
+     "BlocksGranite": 3000,
+     "ComponentIndustrial": 20
+    }
+   },
+   "23_hangar": {
+    "kind": "Workshop",
+    "blueprint": "FT_AircraftHangar",
+    "buildWork": 70000,
+    "buildCost": {
+     "Steel": 3500,
+     "BlocksGranite": 600,
+     "ComponentIndustrial": 15
+    }
+   },
    "06_clinic": {
     "kind": "Clinic",
     "buildWork": 18000,

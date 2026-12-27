@@ -1544,6 +1544,7 @@ private:
     std::optional<float> outdoorOverride_;
     StepProfile* profile_ = nullptr;
     DoorNumbers doorNumbers_;  // for the snapshot's door animation
+    std::vector<uint8_t> doorHead_;  // per def id: building.doorHead, the upper storey of a tall door
     std::unique_ptr<HealthSystem> health_;
     std::unique_ptr<WoundViews> woundViews_;  // for the snapshot's wounds
     std::unique_ptr<NeedsSystem> needs_;

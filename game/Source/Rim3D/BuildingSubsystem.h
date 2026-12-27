@@ -351,12 +351,18 @@ private:
 		 *  same frame, which lifts SlideCm straight up (a roller door, motion "lift"), slides or swings on HingeCm. */
 		UStaticMesh* LeafMesh = nullptr;
 		bool bLiftDoor = false;
+		/** The upper storey of a tall door (building.doorHead, docs/design/doors.md): a wall whose leaf moves with the door under it. */
+		bool bDoorHead = false;
+		/** Where a tall door's leaves draw together as it opens (visual.doorLeaf.gatherZ, cm over this piece's floor). */
+		float GatherCm = 0.0f;
 		/** A kit piece's half-built look (visual.frameMesh, docs/design/star-port.md): its bare frame, drawn whole while it is a
 		 *  frame, with the finished model rising round it as the work goes on. */
 		UStaticMesh* FrameMesh = nullptr;
 		/** A kit piece's glass, a part of its own (visual.glassMesh: the star port's control room windows), drawn with the
 		 *  windows' see-through glass and no shadow. */
 		UStaticMesh* GlassPartMesh = nullptr;
+		/** The glass part keeps the material it came with (visual.glassOwn), not the windows' glass. */
+		bool bOwnGlass = false;
 		/** Turned half round more when facing East or West (visual.turnEastWest: the workshop stairs, made facing Blender
 		 *  -Y, climb the way the sim's East or West stairs climb). */
 		bool bTurnEastWest = false;
@@ -477,6 +483,8 @@ private:
 		bool bLift = false;
 		bool bRolls = false;
 		float TopCm = 0.0f;
+		/** A tall door's cloth or sections, on every storey: the height over the piece's own floor they gather at (0: none). */
+		float GatherCm = 0.0f;
 		colony::CellPos Cell;
 	};
 

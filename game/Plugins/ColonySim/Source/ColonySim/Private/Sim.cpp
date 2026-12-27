@@ -731,6 +731,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     apparel_->registerSituations(*mood_);
     health_->registerSituations(*mood_);
     doorNumbers_ = DoorNumbers::read(*defs_);
+    doorHead_.assign(defs_->size(), 0);
+    for (uint32_t i = 0; i < defs_->size(); ++i) {
+        doorHead_[i] = defs_->get(DefId{i}).flag("building.doorHead") ? 1 : 0;
+    }
     movement_->setDoors(doorNumbers_);
     pathfinder_.setDoorCost(doorNumbers_.pathCost);
     // RimWorld's tree path cost is in ticks on top of the 13 a step takes a pawn of 4.6 cells a second (60 ticks a
@@ -6831,6 +6835,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 int doorCells = 1;
                 movement_->doorRowOf(entity, view.doorFirst, doorCells);
                 view.doorCount = static_cast<uint16_t>(std::min(doorCells, 65535));
+            } else if (doorHead_[thing.def.value] != 0 && view.level > 0) {
+                // The upper storey of a tall door (docs/design/doors.md): a wall to everybody, drawn moving with the door under it.
+                const CellPos under{static_cast<int>(std::floor(view.x)), static_cast<int>(std::floor(view.y)), view.level - 1};
+                const Entity below = map_.inBounds(under) ? map_.buildingAt(under) : kNoEntity;
+                if (const Door* tall = below != kNoEntity ? reg.try_get<Door>(below) : nullptr) {
+                    view.doorOpen = tall->openFraction(doorNumbers_);
+                }
             }
             if (const Window* window = reg.try_get<Window>(entity)) {
                 view.window = window->broken ? WindowState::Broken : WindowState::Glass;

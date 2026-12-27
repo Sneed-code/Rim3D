@@ -27,19 +27,21 @@ ROT = {"S": 0, "E": 90, "N": 180, "W": -90}
 DIRS = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
 OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
 CHAR = {v["char"]: k for k, v in KIT.items() if "char" in v}
-BLOCKY = set("#wlgFhQitjpH")         # block-type walls: corners, tees and ends become piers
+BLOCKY = set("#wlgFhQitjpHM")        # block-type walls: corners, tees and ends become piers
 WALLS = BLOCKY | set("mrcZAz")       # everything that holds a roof
-DOORS = set("DdSXCBRVGYEK")
-FENCES = set("fkx")
+DOORS = set("DdSXCBRVGYEKOW")
+FENCES = set("fkxI")
 LINKS = WALLS | DOORS | FENCES
 HOLDERS = WALLS | (DOORS - set("GKE"))
 TERRAIN = {".": "FT_F_Concrete", "T": "FT_F_Tile", "e": "FT_F_Epoxy", "o": "FT_F_Timber", "n": "FT_F_Barn",
            "y": "FT_F_Straw", "P": "FT_F_Stage", "v": "FT_F_Deck", ",": "FT_F_Dock", "_": "FT_F_Yard",
            "b": "FT_F_BeaconPad"}
-UPPER = {"u": "FT_U_Floor", "U": "FT_U_Gallery"}
-OPEN_AIR = set(" _b^/,vU")           # a wall's outside faces these
-GROUND = set(" _b^/") | set("fkGKzVZ")   # on the natural ground; everything else stands on the 0.5 m plinth
+UPPER = {"u": "FT_U_Floor", "U": "FT_U_Gallery", "q": "FT_U_Catwalk", "J": "FT_U_CatwalkEnd"}
+OPEN_AIR = set(" _b^/,vUI")           # a wall's outside faces these
+GROUND = set(" _b^/") | set("fkGKzVZI")   # on the natural ground; everything else stands on the 0.5 m plinth
 PLINTH_M, STAGE_M = 0.5, 0.75
+STAIRS = ("FT_Stair", "FT_H_Stair")
+CEILING_REACH = 6                     # cells a ceiling may lie from what holds it (Rules ceilingSupportCells)
 
 
 class PlanError(Exception):
@@ -93,12 +95,94 @@ def wall_piece(g, i, j, ch):
         face = "E" if open_side["E"] and not open_side["W"] else "W"
     else:
         face = next((d for d in "SWNE" if open_side[d]), "S")
+    if ch == "M" and not straight:
+        return "FT_W_BunkerPier", face, False
     if ch in BLOCKY and not straight:
         outside = any(at(g, i + dx, j + dy) in OPEN_AIR for dx in (-1, 0, 1) for dy in (-1, 0, 1))
         return ("FT_W_Pier" if outside else "FT_W_PierInner"), face, ch != "#" and ch not in "ihtp"
     if ch == "#":
         return ("FT_W_Block_A" if (i + j) % 2 == 0 else "FT_W_Block_B"), face, False
     return CHAR[ch], face, False
+
+
+def outside_of(g, W, D):
+    """Cells of this level that lie outside the building: everything a flood from the plan's edge reaches."""
+    out = {(i, j) for i in range(-1, W + 1) for j in range(-1, D + 1) if not (0 <= i < W and 0 <= j < D)}
+    q = deque(out)
+    while q:
+        x, y = q.popleft()
+        for dx, dy in DIRS.values():
+            n = (x + dx, y + dy)
+            if n not in out and 0 <= n[0] < W and 0 <= n[1] < D and at(g, *n) not in LINKS:
+                out.add(n)
+                q.append(n)
+    return out
+
+
+def own_wall(own, g, out, i, j, lv):
+    """A plan with its own walls (plans.py "own"): the piece and facing for a wall or door cell. Corners and tees are pieces
+    that turn: a corner's arms point at its back and right, a tee's stem at its back."""
+    ch = at(g, i, j)
+    linked = {d for d, (dx, dy) in DIRS.items() if at(g, i + dx, j + dy) in LINKS}
+    is_out = {d for d, (dx, dy) in DIRS.items() if (i + dx, j + dy) in out}
+    outer = any((i + dx, j + dy) in out for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    if len(linked) == 4:
+        raise PlanError(f"level {lv} cell {i},{j}: four walls meet, the kit has no piece for that")
+    if len(linked) == 3:
+        return own["tee" if outer else "innerTee"][min(lv, 1)], next(d for d in "SENW" if d not in linked)
+    if len(linked) == 2 and linked not in ({"N", "S"}, {"E", "W"}):
+        if not outer:
+            raise PlanError(f"level {lv} cell {i},{j}: an inner corner, the kit has no piece for that")
+        return own["corner"][min(lv, 1)], {"NE": "S", "NW": "E", "SW": "N", "ES": "W"}["".join(sorted(linked, key="NESW".index))]
+    along_x = linked & {"E", "W"}
+    sides = ("S", "N") if along_x else ("W", "E")
+    face = next((d for d in sides if d in is_out), sides[0])
+    names = own["walls"].get((ch, lv)) or own["walls"][ch]
+    if isinstance(names, str):
+        return names, face
+    return names[1 if own["second"](i, j, bool(along_x)) else 0], face
+
+
+def lamp_cells(g, W, D, gap):
+    """Ceiling lamps: for every closed room of a level, cells at least `gap` apart and off the walls where the room allows."""
+    seen, lamps = set(), set()
+    for c0 in sorted(g):
+        if c0 in seen or at(g, *c0) in LINKS or at(g, *c0) in GROUND:
+            continue
+        room, q = {c0}, deque([c0])
+        while q:
+            x, y = q.popleft()
+            for dx, dy in DIRS.values():
+                n = (x + dx, y + dy)
+                if n in g and n not in room and at(g, *n) not in LINKS and at(g, *n) not in GROUND:
+                    room.add(n)
+                    q.append(n)
+        seen |= room
+        mine = []
+        for edge in (False, True):
+            for c in sorted(room):
+                off = all((c[0] + dx, c[1] + dy) in room for dx, dy in DIRS.values())
+                if (off or edge and not mine) and all(abs(c[0] - o[0]) + abs(c[1] - o[1]) >= gap for o in mine):
+                    mine.append(c)
+        lamps |= set(mine)
+    return lamps
+
+
+def check_own(own, levels, inst):
+    """Upstairs walls stand on walls (no hole in the ceiling below), and every floor and roof cell is within reach of one."""
+    reach = own.get("reach", CEILING_REACH)
+    for lv, g in levels.items():
+        if lv == 0:
+            continue
+        for (i, j), ch in g.items():
+            if ch in LINKS and at(levels[lv - 1], i, j) not in LINKS:
+                raise PlanError(f"level {lv} cell {i},{j}: a wall with no wall under it")
+    for e in inst:
+        if e["kind"] == "upper":
+            g = levels[e["level"] - 1]
+            if not any(at(g, e["i"] + a, e["j"] + b) in HOLDERS for a in range(-reach, reach + 1)
+                       for b in range(-reach + abs(a), reach - abs(a) + 1)):
+                raise PlanError(f"level {e['level']} cell {e['i']},{e['j']}: more than {reach} cells from any wall below")
 
 
 def footprint(piece, i, j, face):
@@ -163,17 +247,33 @@ def holders_ring(g, i, j):
 def build(p):
     pid = p["id"]
     levels, W, D = grid_of(p)
+    own = p.get("own")
     inst, terrain, plinth, notes = [], [], {}, []
+    floors = {**TERRAIN, **own["floors"]} if own else TERRAIN
     for lv, g in sorted(levels.items()):
+        out = outside_of(g, W, D) if own else None
+        lamps = lamp_cells(levels[lv - 1], W, D, own["lampGap"]) if own and lv else set()
         for (i, j), ch in sorted(g.items()):
-            if ch in LINKS:
+            if own and ch in LINKS:
+                try:
+                    piece, face = own_wall(own, g, out, i, j, lv)
+                except PlanError as e:
+                    raise PlanError(f"{pid} {e}")
+                inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": face, "kind": "door" if ch in DOORS else "wall"})
+                if lv:
+                    inst.append({"piece": "WS_F_WallBase", "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
+            elif own and ch in UPPER and lv:
+                piece = own["upper"](i, j, lv, (i, j) in lamps)
+                piece, face = piece if isinstance(piece, tuple) else (piece, "S")
+                inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": face, "kind": "upper"})
+            elif ch in LINKS:
                 piece, face, lost = wall_piece(g, i, j, ch)
                 if lost:
                     notes.append(f"level {lv} cell {i},{j}: '{ch}' at a corner/tee became {piece}")
                 kind = "door" if ch in DOORS else "fence" if ch in FENCES else "wall"
                 inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": face, "kind": kind})
             elif ch in TERRAIN and lv == 0:
-                terrain.append({"floor": TERRAIN[ch], "i": i, "j": j})
+                terrain.append({"floor": floors[ch], "i": i, "j": j})
             elif ch in UPPER:
                 if lv == 0:
                     raise PlanError(f"{pid}: upper floor '{ch}' on the ground at {i},{j}")
@@ -183,7 +283,7 @@ def build(p):
                 if len(nb) != 1:
                     raise PlanError(f"{pid}: steps at {i},{j} must touch the plinth on exactly one side, not {nb}")
                 inst.append({"piece": "FT_Steps", "i": i, "j": j, "level": lv, "face": OPP[nb[0]], "kind": "access"})
-            if lv == 0 and ch not in GROUND:
+            if lv == 0 and ch not in GROUND and not own:
                 plinth[(i, j)] = STAGE_M if ch == "P" else PLINTH_M
         if lv == 0:
             for mi, mj, face, cells in ramps_of(g, pid):
@@ -194,19 +294,20 @@ def build(p):
     for t in p.get("props", []):
         piece, i, j, face = t[:4]
         lv = t[4] if len(t) > 4 else 0
-        if piece in ("FT_Stair", "FT_Ladder"):
+        if piece in STAIRS + ("FT_Ladder",):
             cells, _, _ = footprint(piece, i, j, face)
             for c in cells:
                 stairwells.add((c[0], c[1], lv + 1))
     occupied_upper = {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] == "upper"}
     walls_at = {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] in ("wall", "door", "fence")}
-    for key, rects in (("roof", "FT_U_Ceiling"), ("meshRoof", "FT_U_MeshRoof")):
+    for key, rects in (("roof", "FT_U_Ceiling"), ("meshRoof", "FT_U_MeshRoof"), ("slab", "FT_U_Slab")):
         for (i0, j0, i1, j1, lv) in p.get(key, []):
             for i in range(i0, i1 + 1):
                 for j in range(j0, j1 + 1):
                     if (i, j, lv) in occupied_upper or (i, j, lv) in walls_at or (i, j, lv) in stairwells:
                         continue
-                    inst.append({"piece": rects, "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
+                    piece = rects + ("", "_B", "_C")[(i * 7 + j * 5 + i * j) % 3] if key == "slab" else rects
+                    inst.append({"piece": piece, "i": i, "j": j, "level": lv, "face": "S", "kind": "upper"})
     for e in inst:
         if e["kind"] == "upper":
             below = levels.get(e["level"] - 1)
@@ -215,6 +316,12 @@ def build(p):
                                 f"inside a ring of walls on the level below")
             if (e["i"], e["j"], e["level"]) in stairwells:
                 raise PlanError(f"{pid}: floor over the stairs at {e['i']},{e['j']} level {e['level']}")
+
+    if own:
+        try:
+            check_own(own, levels, inst)
+        except PlanError as e:
+            raise PlanError(f"{pid} {e}")
 
     # Props.
     floor_at = {}
@@ -255,13 +362,13 @@ def build(p):
                 raise PlanError(f"{pid}: wall-mounted {piece} at {i},{j} facing {face} has no wall behind it ({back!r})")
         for c in cells:
             taken[(c[0], c[1], lv)] = piece
-        kind = "access" if piece in ("FT_Stair", "FT_Ladder") else "prop"
+        kind = "access" if piece in STAIRS + ("FT_Ladder",) else "prop"
         props.append({"piece": piece, "i": i, "j": j, "level": lv, "face": face, "kind": kind})
     for e in props:
         if e["kind"] == "access":
             cells, _, _ = footprint(e["piece"], e["i"], e["j"], e["face"])
-            dx, dy = DIRS[e["face"]] if e["piece"] == "FT_Stair" else DIRS[e["face"]]
-            if e["piece"] == "FT_Stair":
+            dx, dy = DIRS[e["face"]]
+            if e["piece"] in STAIRS:
                 top = (cells[-1][0] + dx, cells[-1][1] + dy) if e["face"] in ("N", "E") else (cells[0][0] + dx, cells[0][1] + dy)
             else:
                 top = (e["i"] + dx, e["j"] + dy)
@@ -291,11 +398,12 @@ def build(p):
                 seen.add(n)
                 q.append(n)
         rooms_out[name] = {"level": lv, "cells": len(seen), "cell": [ri, rj], "_cells": sorted(seen)}
-        roofed = any((x, y, lv + 1) in {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] == "upper"}
-                     for (x, y) in seen)
-        if not roofed or name.lower() in ("deck", "veranda", "waiting veranda", "balcony", "exercise yard"):
+        overhead = {(e["i"], e["j"]) for e in inst if e["kind"] == "upper" and e["level"] == lv + 1}
+        roofed = any(c in overhead for c in seen)
+        if own or not roofed or name.lower() in ("deck", "veranda", "waiting veranda", "balcony", "exercise yard"):
             continue
-        free = sorted(c for c in seen if (c[0], c[1], lv) not in taken)
+        # Hanging lights need a ceiling right above: a hall two storeys high gets wall lights from its plan instead.
+        free = sorted(c for c in seen if (c[0], c[1], lv) not in taken and c in overhead)
         placed = []
         for c in free:
             if all(abs(c[0] - o[0]) + abs(c[1] - o[1]) >= 5 for o in placed) and \
@@ -322,6 +430,7 @@ def build(p):
     # Ramps' and steps' plinth side is reachable; every room must be reachable from outside (ground or steps).
     reach_check(p, levels, inst, W, D, rooms_out)
     pieces = sorted({e["piece"] for e in inst})
+    slab = {"slab": [list(r) for r in p["slab"]]} if p.get("slab") else {}
     return {"id": pid, "name": p["name"], "size": p["sizeText"], "why": p["why"], "cellsX": W, "cellsY": D,
             "frame": "cell (i, j): i west->east, j south(front)->north; Blender x = i + 0.5 - W/2, y = j + 0.5 - D/2, "
                      "z = 3 * level; front of a piece = its local -Y",
@@ -330,8 +439,9 @@ def build(p):
             "meshRoof": [list(r) for r in p.get("meshRoof", [])],
             "fittings": [{"piece": f[0], "i": f[1], "j": f[2], "face": f[3]} for f in p.get("fittings", [])],
             "zones": p.get("zones", []), "pieces": pieces, "count": len(inst), "instances": inst, "notes": notes,
+            **({"own": True} if own else {}),
             "rows": {str(lv): ["".join(at(g, i, j) for i in range(W)) for j in range(D - 1, -1, -1)]
-                     for lv, g in levels.items()}}
+                     for lv, g in levels.items()}, **slab}
 
 
 def reach_check(p, levels, inst, W, D, rooms):
@@ -340,16 +450,16 @@ def reach_check(p, levels, inst, W, D, rooms):
     for e in inst:
         if e["kind"] in ("wall", "fence") or (e["kind"] == "prop" and not e.get("auto")):
             cells, _, _ = footprint(e["piece"], e["i"], e["j"], e["face"])
-            standable = KIT[e["piece"]].get("ceiling") or e["piece"] in ("FT_P_Plant",)
+            standable = KIT[e["piece"]].get("ceiling") or KIT[e["piece"]].get("walk") or e["piece"] in ("FT_P_Plant",)
             if not standable:
                 for c in cells:
                     blocked.add((c[0], c[1], e["level"]))
     climbs = []
     for e in inst:
-        if e["piece"] in ("FT_Stair", "FT_Ladder"):
+        if e["piece"] in STAIRS + ("FT_Ladder",):
             cells, _, _ = footprint(e["piece"], e["i"], e["j"], e["face"])
             dx, dy = DIRS[e["face"]]
-            if e["piece"] == "FT_Stair":
+            if e["piece"] in STAIRS:
                 last = cells[-1] if e["face"] in ("N", "E") else cells[0]
                 foot = cells[0] if e["face"] in ("N", "E") else cells[-1]
             else:

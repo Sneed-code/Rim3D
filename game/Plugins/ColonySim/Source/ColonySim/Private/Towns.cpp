@@ -238,6 +238,7 @@ TownRules TownRules::read(const DefDatabase& defs) {
         }
         p.beds = std::max(0, static_cast<int>(town->integer((at + "beds").c_str(), 0)));
         p.guardPosts = std::max(0, static_cast<int>(town->integer((at + "guardPosts").c_str(), 0)));
+        p.blueprint = town->text((at + "blueprint").c_str());
         p.buildWork = static_cast<float>(std::max(0.0, town->number((at + "buildWork").c_str(), 0.0)));
         for (const std::string& m : town->keys((at + "buildCost").c_str())) {
             p.buildCost[m] = static_cast<int>(town->integer((at + "buildCost." + m).c_str(), 0));

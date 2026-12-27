@@ -135,9 +135,10 @@ public:
     // floor needs this of the cell under it (docs/design/levels.md).
     bool roofSupported(CellPos c) const;
     // A ceiling (upper floor) over the cell `below` is held up: a holder on that level within `ceilingSupportCells` in a
-    // square round it (sneed 2026-12-07). With `planned`, a wall, column or door still only planned or framed counts too
-    // (so a ceiling can be planned with its walls); `plannedHolderAt` says where one is.
-    bool ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt = nullptr) const;
+    // square round it (sneed 2026-12-07); one whose def has `building.ceilingReach` (a hangar's posts and trusses) carries
+    // that far instead. With `planned`, a wall, column or door still only planned or framed counts too (so a ceiling can be
+    // planned with its walls); `plannedHolderAt` gives the def of the one at a cell, none where there is none.
+    bool ceilingSupported(CellPos below, const std::function<DefId(CellPos)>* plannedHolderAt = nullptr) const;
     // Rock, or a finished building that holds roofs (a wall, a column, a door).
     bool roofHolderAt(CellPos c) const;
     // How far a holder hangs (docs/design/structure-support.md): 0 on the ground or over a holder that is itself held,
@@ -245,6 +246,8 @@ private:
     Things& things_;
     RoomNumbers numbers_;
     std::vector<uint8_t> isBed_, isTable_, isChair_, isStove_, holdsRoof_;  // per def id
+    std::vector<uint8_t> ceilingReach_;  // per def id: cells a ceiling reaches from it, 0 for what holds none
+    int farthestReach_ = 0;              // the largest of them
     std::vector<std::pair<int, int>> supportOffsets_;  // within the support radius, nearest first
     void refreshSpans() const;
     mutable std::vector<std::pair<uint64_t, int>> spans_;  // (cell key, span) of holders upstairs, sorted by key

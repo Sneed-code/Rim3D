@@ -1,0 +1,3304 @@
+{
+ "note": "The 76 pieces of the hospital and the aircraft hangar (Astra, 12-27), with the materials that are see-through",
+ "pieces": {
+  "FT_A_Wall_A": {
+   "name": "FT_A_Wall_A",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Wall_A__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.125,
+     0.0
+    ],
+    [
+     0.5,
+     0.125,
+     3.0
+    ]
+   ],
+   "tris": 4452,
+   "materials": [
+    "FT_N_RainCast",
+    "FT_N_Concrete",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel"
+   ]
+  },
+  "FT_A_Wall_B": {
+   "name": "FT_A_Wall_B",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Wall_B__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.125,
+     0.0
+    ],
+    [
+     0.5,
+     0.49648,
+     3.0
+    ]
+   ],
+   "tris": 9536,
+   "materials": [
+    "FT_N_RainCast",
+    "FT_N_Concrete",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel"
+   ]
+  },
+  "FT_A_Top_A": {
+   "name": "FT_A_Top_A",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Top_A__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2275,
+     0.0
+    ],
+    [
+     0.5,
+     0.031,
+     3.0
+    ]
+   ],
+   "tris": 3980,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised"
+   ]
+  },
+  "FT_A_Top_B": {
+   "name": "FT_A_Top_B",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Top_B__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2275,
+     0.0
+    ],
+    [
+     0.5,
+     0.4925,
+     3.0
+    ]
+   ],
+   "tris": 6372,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised"
+   ]
+  },
+  "FT_A_TopLight": {
+   "name": "FT_A_TopLight",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_TopLight_Glass",
+     "pivot": [
+      0,
+      -0.025,
+      1.7
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_TopLight__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2275,
+     0.0
+    ],
+    [
+     0.5,
+     0.0649,
+     3.0
+    ]
+   ],
+   "tris": 9460,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Rubber",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_Corner": {
+   "name": "FT_A_Corner",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Corner__Frame",
+   "bounds": [
+    [
+     -0.276,
+     -0.276,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 10852,
+   "materials": [
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel"
+   ]
+  },
+  "FT_A_Tee": {
+   "name": "FT_A_Tee",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Tee__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.125,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 9260,
+   "materials": [
+    "FT_N_RainCast",
+    "FT_N_Concrete",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel",
+    "FT_N_PaintedBlock"
+   ]
+  },
+  "FT_A_Partition": {
+   "name": "FT_A_Partition",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Partition__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.12067,
+     0.0
+    ],
+    [
+     0.5,
+     0.12067,
+     3.0
+    ]
+   ],
+   "tris": 5032,
+   "materials": [
+    "FT_N_PaintedBlock",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_A_PartitionGlass": {
+   "name": "FT_A_PartitionGlass",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_PartitionGlass_Glass",
+     "pivot": [
+      0,
+      0,
+      1.75
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_PartitionGlass__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.12067,
+     0.0
+    ],
+    [
+     0.5,
+     0.12067,
+     3.0
+    ]
+   ],
+   "tris": 4502,
+   "materials": [
+    "FT_N_PaintedBlock",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_HallSteel",
+    "FT_N_Rubber",
+    "FT_N_Glass",
+    "FT_N_CastIron"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_Door": {
+   "name": "FT_A_Door",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_Door_LampGlass",
+     "pivot": [
+      0,
+      -0.19,
+      2.387
+     ],
+     "axis": "X"
+    },
+    {
+     "name": "FT_A_Door_Glass",
+     "pivot": [
+      0,
+      0,
+      1.4994999999999998
+     ],
+     "axis": "Z"
+    },
+    {
+     "name": "FT_A_Door_Leaf",
+     "pivot": [
+      -0.472,
+      -0.052,
+      0
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_Door__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2895,
+     0.0
+    ],
+    [
+     0.5,
+     0.1275,
+     3.0
+    ]
+   ],
+   "tris": 13828,
+   "materials": [
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_PaintedBlock",
+    "FT_N_Glass",
+    "FT_N_Rubber"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_BigDoor": {
+   "name": "FT_A_BigDoor",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_BigDoor_Leaf",
+     "pivot": [
+      0,
+      0,
+      3
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_BigDoor__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.125,
+     0.0
+    ],
+    [
+     0.5,
+     0.125,
+     3.0
+    ]
+   ],
+   "tris": 7092,
+   "materials": [
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_CastIron",
+    "FT_N_EvenCloth",
+    "FT_N_Stainless",
+    "FT_N_Rubber"
+   ]
+  },
+  "FT_A_BigDoorHead": {
+   "name": "FT_A_BigDoorHead",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_BigDoorHead_Leaf",
+     "pivot": [
+      0,
+      0,
+      2.7
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_BigDoorHead__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.125,
+     0.0
+    ],
+    [
+     0.5,
+     0.125,
+     2.95
+    ]
+   ],
+   "tris": 9636,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_Rubber",
+    "FT_N_EvenCloth"
+   ]
+  },
+  "FT_A_Roof": {
+   "name": "FT_A_Roof",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Roof__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 7128,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_FoilWool"
+   ]
+  },
+  "FT_A_RoofEdge": {
+   "name": "FT_A_RoofEdge",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_RoofEdge__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.62,
+     -0.45
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 9564,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_FoilWool"
+   ]
+  },
+  "FT_A_RoofCorner": {
+   "name": "FT_A_RoofCorner",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_RoofCorner__Frame",
+   "bounds": [
+    [
+     -0.62,
+     -0.62,
+     -0.45
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 14212,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_FoilWool"
+   ]
+  },
+  "FT_A_RoofTruss": {
+   "name": "FT_A_RoofTruss",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_RoofTruss__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -1.0
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 11192,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_FoilWool"
+   ]
+  },
+  "FT_A_RoofSky": {
+   "name": "FT_A_RoofSky",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_RoofSky_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_RoofSky__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 7440,
+   "materials": [
+    "FT_N_MilkySheet",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Hardwood"
+   ],
+   "seeThrough": [
+    "FT_N_MilkySheet"
+   ]
+  },
+  "FT_A_RoofLamp": {
+   "name": "FT_A_RoofLamp",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_RoofLamp_Glass",
+     "pivot": [
+      0,
+      0,
+      -0.723
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_RoofLamp__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.74894
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 16676,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_FoilWool",
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_Floor": {
+   "name": "FT_A_Floor",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Floor__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 2392,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Plywood",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel"
+   ]
+  },
+  "FT_A_FloorLamp": {
+   "name": "FT_A_FloorLamp",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_FloorLamp_Glass",
+     "pivot": [
+      0,
+      0,
+      -0.38
+     ],
+     "axis": "X"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_FloorLamp__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.4325
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 6544,
+   "materials": [
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Plywood",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_PadIn": {
+   "name": "FT_A_PadIn",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_PadIn__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     0.03
+    ]
+   ],
+   "tris": 14524,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_RoadPaint",
+    "FT_N_PadConcrete",
+    "FT_N_Rubber"
+   ]
+  },
+  "FT_A_PadSide": {
+   "name": "FT_A_PadSide",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [
+    {
+     "name": "FT_A_PadSide_Glass",
+     "pivot": [
+      -1.4,
+      -1.2,
+      0.028
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_PadSide__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     0.03
+    ]
+   ],
+   "tris": 15900,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass",
+    "FT_N_RoadPaint",
+    "FT_N_PadConcrete",
+    "FT_N_Rubber"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_PadSideB": {
+   "name": "FT_A_PadSideB",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [
+    {
+     "name": "FT_A_PadSideB_Glass",
+     "pivot": [
+      1.4,
+      -1.2,
+      0.028
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_PadSideB__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     0.03
+    ]
+   ],
+   "tris": 17036,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass",
+    "FT_N_Concrete",
+    "FT_N_GreenSteel",
+    "FT_N_RoadPaint",
+    "FT_N_PadConcrete",
+    "FT_N_Rubber"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_PadCorner": {
+   "name": "FT_A_PadCorner",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [
+    {
+     "name": "FT_A_PadCorner_Glass",
+     "pivot": [
+      -1.2,
+      -1.2,
+      0.097
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_PadCorner__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     0.15
+    ]
+   ],
+   "tris": 13352,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass",
+    "FT_N_RoadPaint",
+    "FT_N_PadConcrete",
+    "FT_N_Rubber"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_Stand": {
+   "name": "FT_A_Stand",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Stand__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     0.03
+    ]
+   ],
+   "tris": 77804,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_RoadPaint",
+    "FT_N_BayTread1",
+    "FT_N_BayTread0"
+   ]
+  },
+  "FT_A_Windsock": {
+   "name": "FT_A_Windsock",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_A_Windsock_Glass",
+     "pivot": [
+      -0.265,
+      0,
+      4.947
+     ],
+     "axis": "Z"
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_A_Windsock__Frame",
+   "bounds": [
+    [
+     -0.44,
+     -0.22003,
+     0.0
+    ],
+    [
+     0.44772,
+     0.21896,
+     5.0
+    ]
+   ],
+   "tris": 21356,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass",
+    "FT_N_Canvas"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_JibHoist": {
+   "name": "FT_A_JibHoist",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_JibHoist__Frame",
+   "bounds": [
+    [
+     -0.399,
+     -0.414,
+     0.0
+    ],
+    [
+     0.4125,
+     0.3132,
+     4.4
+    ]
+   ],
+   "tris": 28892,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Rubber"
+   ]
+  },
+  "FT_A_MendBench": {
+   "name": "FT_A_MendBench",
+   "size": [
+    3,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_MendBench__Frame",
+   "bounds": [
+    [
+     -1.4,
+     -0.44,
+     0.0
+    ],
+    [
+     1.4,
+     0.425,
+     2.0695
+    ]
+   ],
+   "tris": 47826,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_Hardwood",
+    "FT_N_GreyTimber",
+    "FT_N_Leather",
+    "FT_N_Canvas",
+    "FT_N_Rubber",
+    "FT_N_Brass"
+   ]
+  },
+  "FT_A_ServiceStair": {
+   "name": "FT_A_ServiceStair",
+   "size": [
+    2,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_ServiceStair__Frame",
+   "bounds": [
+    [
+     -0.84948,
+     -1.398,
+     0.0
+    ],
+    [
+     0.84948,
+     1.395,
+     2.88148
+    ]
+   ],
+   "tris": 76832,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_BareSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Brass",
+    "FT_N_Leather"
+   ]
+  },
+  "FT_A_EngineStand": {
+   "name": "FT_A_EngineStand",
+   "size": [
+    2,
+    2
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_EngineStand__Frame",
+   "bounds": [
+    [
+     -0.948,
+     -0.8855,
+     0.0
+    ],
+    [
+     0.94912,
+     0.8855,
+     1.92598
+    ]
+   ],
+   "tris": 103496,
+   "materials": [
+    "FT_N_AircraftPaint",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_OilFilm",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_Brass",
+    "FT_N_Canvas",
+    "FT_N_Leather"
+   ]
+  },
+  "FT_A_Tug": {
+   "name": "FT_A_Tug",
+   "size": [
+    2,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_Tug__Frame",
+   "bounds": [
+    [
+     -0.749,
+     -1.35,
+     0.0
+    ],
+    [
+     0.749,
+     1.35,
+     1.32484
+    ]
+   ],
+   "tris": 86612,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_AircraftPaint",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_Glass",
+    "FT_N_Leather",
+    "FT_N_Canvas"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_FuelCart": {
+   "name": "FT_A_FuelCart",
+   "size": [
+    2,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_FuelCart__Frame",
+   "bounds": [
+    [
+     -0.80046,
+     -1.405,
+     0.0
+    ],
+    [
+     0.80046,
+     1.3895,
+     1.94681
+    ]
+   ],
+   "tris": 83932,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_CastIron",
+    "FT_N_Rubber",
+    "FT_N_Galvanised",
+    "FT_N_Glass",
+    "FT_N_Leather",
+    "FT_N_Concrete"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_A_PartsRack": {
+   "name": "FT_A_PartsRack",
+   "size": [
+    3,
+    1
+   ],
+   "parts": [],
+   "sockets": [
+    {
+     "name": "Slot01",
+     "at": [
+      -0.91,
+      0,
+      0.36
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot02",
+     "at": [
+      0,
+      0,
+      0.36
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot03",
+     "at": [
+      0.91,
+      0,
+      0.36
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot04",
+     "at": [
+      -0.91,
+      0,
+      1.11
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot05",
+     "at": [
+      0,
+      0,
+      1.11
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot06",
+     "at": [
+      0.91,
+      0,
+      1.11
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot07",
+     "at": [
+      -0.91,
+      0,
+      1.86
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot08",
+     "at": [
+      0,
+      0,
+      1.86
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    },
+    {
+     "name": "Slot09",
+     "at": [
+      0.91,
+      0,
+      1.86
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.6
+     ]
+    }
+   ],
+   "frame": "FT_A_PartsRack__Frame",
+   "bounds": [
+    [
+     -1.45,
+     -0.4495,
+     0.0
+    ],
+    [
+     1.45,
+     0.44,
+     2.6
+    ]
+   ],
+   "tris": 50212,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_Rubber"
+   ]
+  },
+  "FT_H_Base_A": {
+   "name": "FT_H_Base_A",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Base_A__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2485,
+     0.0
+    ],
+    [
+     0.5,
+     0.2055,
+     3.0
+    ]
+   ],
+   "tris": 3642,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Base_B": {
+   "name": "FT_H_Base_B",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Base_B__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2485,
+     0.0
+    ],
+    [
+     0.5,
+     0.2055,
+     3.0
+    ]
+   ],
+   "tris": 10212,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Wall_A": {
+   "name": "FT_H_Wall_A",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Wall_A__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.161,
+     0.0
+    ],
+    [
+     0.5,
+     0.2055,
+     3.0
+    ]
+   ],
+   "tris": 4544,
+   "materials": [
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Wall_B": {
+   "name": "FT_H_Wall_B",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Wall_B__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.19,
+     0.0
+    ],
+    [
+     0.5,
+     0.2055,
+     3.0
+    ]
+   ],
+   "tris": 5236,
+   "materials": [
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Window": {
+   "name": "FT_H_Window",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_Window_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_Window__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.193,
+     0.0
+    ],
+    [
+     0.5,
+     0.165,
+     3.0
+    ]
+   ],
+   "tris": 5778,
+   "materials": [
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Glass",
+    "FT_N_Linen",
+    "FT_N_CastIron"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_WindowFin": {
+   "name": "FT_H_WindowFin",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_WindowFin_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_WindowFin__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.4115,
+     0.0
+    ],
+    [
+     0.5,
+     0.165,
+     3.0
+    ]
+   ],
+   "tris": 7782,
+   "materials": [
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Glass",
+    "FT_N_CastIron",
+    "FT_N_Hardwood",
+    "FT_N_GreyTimber"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Corner": {
+   "name": "FT_H_Corner",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Corner__Frame",
+   "bounds": [
+    [
+     -0.25,
+     -0.25,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 6026,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Tee": {
+   "name": "FT_H_Tee",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Tee__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.245,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 8258,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_LimeRender",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_Inner": {
+   "name": "FT_H_Inner",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Inner__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.1825,
+     0.0
+    ],
+    [
+     0.5,
+     0.1825,
+     3.0
+    ]
+   ],
+   "tris": 5860,
+   "materials": [
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Brass"
+   ]
+  },
+  "FT_H_InnerGlass": {
+   "name": "FT_H_InnerGlass",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_InnerGlass_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_InnerGlass__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.1825,
+     0.0
+    ],
+    [
+     0.5,
+     0.1825,
+     3.0
+    ]
+   ],
+   "tris": 4652,
+   "materials": [
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_CastIron",
+    "FT_N_Rubber",
+    "FT_N_Canvas",
+    "FT_N_Glass",
+    "FT_N_FrostedGlass",
+    "FT_N_Galvanised"
+   ],
+   "seeThrough": [
+    "FT_N_FrostedGlass",
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_InnerTee": {
+   "name": "FT_H_InnerTee",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_InnerTee__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.1825,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 10148,
+   "materials": [
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Brass"
+   ]
+  },
+  "FT_H_DoorGlass": {
+   "name": "FT_H_DoorGlass",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_DoorGlass_Leaf",
+     "pivot": [
+      -0.45,
+      -0.038,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_DoorGlass__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.4435,
+     0.0
+    ],
+    [
+     0.5,
+     0.13869,
+     3.0
+    ]
+   ],
+   "tris": 14392,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_Glass",
+    "FT_N_Rubber",
+    "FT_N_Felt",
+    "FT_N_CastIron",
+    "FT_N_Hardwood",
+    "FT_N_Galvanised"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_DoorBay": {
+   "name": "FT_H_DoorBay",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_DoorBay_Leaf",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_DoorBay__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.1415,
+     0.0
+    ],
+    [
+     0.5,
+     0.125,
+     3.0
+    ]
+   ],
+   "tris": 12072,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_Galvanised",
+    "FT_N_CastIron",
+    "FT_N_Rubber",
+    "FT_N_Glass",
+    "FT_N_FrostedGlass",
+    "FT_N_BareSteel"
+   ],
+   "seeThrough": [
+    "FT_N_FrostedGlass",
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_DoorIn": {
+   "name": "FT_H_DoorIn",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_DoorIn_Leaf",
+     "pivot": [
+      -0.475,
+      -0.038,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_DoorIn__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.16148,
+     0.0
+    ],
+    [
+     0.5,
+     0.11061,
+     3.0
+    ]
+   ],
+   "tris": 23500,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_CreamPanel",
+    "FT_N_CastIron",
+    "FT_N_SealedOak",
+    "FT_N_Glass",
+    "FT_N_Rubber",
+    "FT_N_Brass",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Floor": {
+   "name": "FT_H_Floor",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Floor__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 1292,
+   "materials": [
+    "FT_N_Concrete",
+    "FT_N_SpeckleRubber",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_CeilingTile"
+   ]
+  },
+  "FT_H_FloorLamp": {
+   "name": "FT_H_FloorLamp",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_FloorLamp__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 7076,
+   "materials": [
+    "FT_N_Concrete",
+    "FT_N_SpeckleRubber",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_CeilingTile",
+    "FT_N_FrostedGlass",
+    "FT_N_CreamPanel",
+    "FT_N_BareSteel",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_FrostedGlass",
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Roof": {
+   "name": "FT_H_Roof",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Roof__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 3160,
+   "materials": [
+    "FT_N_Concrete",
+    "FT_N_Rubber",
+    "FT_N_RoofPaver",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_CeilingTile"
+   ]
+  },
+  "FT_H_RoofLamp": {
+   "name": "FT_H_RoofLamp",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_RoofLamp__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     0.0
+    ]
+   ],
+   "tris": 8944,
+   "materials": [
+    "FT_N_Concrete",
+    "FT_N_Rubber",
+    "FT_N_RoofPaver",
+    "FT_N_Galvanised",
+    "FT_N_Stainless",
+    "FT_N_CeilingTile",
+    "FT_N_FrostedGlass",
+    "FT_N_CreamPanel",
+    "FT_N_BareSteel",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_FrostedGlass",
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Stair": {
+   "name": "FT_H_Stair",
+   "size": [
+    1,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Stair__Frame",
+   "bounds": [
+    [
+     -0.449,
+     -1.5,
+     0.0
+    ],
+    [
+     0.449,
+     1.5,
+     3.96721
+    ]
+   ],
+   "tris": 33892,
+   "materials": [
+    "FT_N_Concrete",
+    "FT_N_Brass",
+    "FT_N_CastIron",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Galvanised"
+   ]
+  },
+  "FT_H_SurgeryTable": {
+   "name": "FT_H_SurgeryTable",
+   "size": [
+    1,
+    2
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_SurgeryTable__Frame",
+   "bounds": [
+    [
+     -0.44874,
+     -0.943,
+     0.0
+    ],
+    [
+     0.4005,
+     0.9455,
+     2.55025
+    ]
+   ],
+   "tris": 89232,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_ClinicEnamel",
+    "FT_N_VinylPad",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_ImplantTable": {
+   "name": "FT_H_ImplantTable",
+   "size": [
+    1,
+    2
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_ImplantTable__Frame",
+   "bounds": [
+    [
+     -0.4475,
+     -0.946,
+     0.0
+    ],
+    [
+     0.4475,
+     0.946,
+     2.27578
+    ]
+   ],
+   "tris": 85728,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_ClinicEnamel",
+    "FT_N_Galvanised",
+    "FT_N_VinylPad",
+    "FT_N_Canvas",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Scanner": {
+   "name": "FT_H_Scanner",
+   "size": [
+    3,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Scanner__Frame",
+   "bounds": [
+    [
+     -1.21993,
+     -1.4275,
+     0.0
+    ],
+    [
+     1.4375,
+     1.4315,
+     2.43099
+    ]
+   ],
+   "tris": 88468,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_ClinicEnamel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Glass",
+    "FT_N_VinylPad"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Anaesthesia": {
+   "name": "FT_H_Anaesthesia",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Anaesthesia__Frame",
+   "bounds": [
+    [
+     -0.319,
+     -0.39242,
+     0.0
+    ],
+    [
+     0.42489,
+     0.406,
+     1.55
+    ]
+   ],
+   "tris": 29524,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_ClinicEnamel",
+    "FT_N_VinylPad",
+    "FT_N_Glass",
+    "FT_N_Galvanised"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_ScanDesk": {
+   "name": "FT_H_ScanDesk",
+   "size": [
+    2,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_ScanDesk__Frame",
+   "bounds": [
+    [
+     -0.922,
+     -0.44421,
+     0.0
+    ],
+    [
+     0.922,
+     0.3655,
+     1.28747
+    ]
+   ],
+   "tris": 47632,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_Hardwood",
+    "FT_N_CastIron",
+    "FT_N_VinylPad",
+    "FT_N_ClinicEnamel",
+    "FT_N_Glass",
+    "FT_N_Galvanised"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_LimbPrinter": {
+   "name": "FT_H_LimbPrinter",
+   "size": [
+    3,
+    2
+   ],
+   "parts": [
+    {
+     "name": "FT_H_LimbPrinter_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_LimbPrinter__Frame",
+   "bounds": [
+    [
+     -1.4,
+     -0.71132,
+     0.0
+    ],
+    [
+     1.4,
+     0.68865,
+     2.0
+    ]
+   ],
+   "tris": 122476,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_Glass",
+    "FT_N_ClinicEnamel",
+    "FT_N_Leather",
+    "FT_N_BareSteel",
+    "FT_N_VinylPad"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_LimbRack": {
+   "name": "FT_H_LimbRack",
+   "size": [
+    2,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_LimbRack_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [
+    {
+     "name": "Slot01",
+     "at": [
+      -0.675,
+      0.115,
+      0.265
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot02",
+     "at": [
+      -0.225,
+      0.115,
+      0.265
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot03",
+     "at": [
+      0.225,
+      0.115,
+      0.265
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot04",
+     "at": [
+      0.675,
+      0.115,
+      0.265
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot05",
+     "at": [
+      -0.675,
+      0.115,
+      1.145
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot06",
+     "at": [
+      -0.225,
+      0.115,
+      1.145
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot07",
+     "at": [
+      0.225,
+      0.115,
+      1.145
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    },
+    {
+     "name": "Slot08",
+     "at": [
+      0.675,
+      0.115,
+      1.145
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.8
+     ]
+    }
+   ],
+   "frame": "FT_H_LimbRack__Frame",
+   "bounds": [
+    [
+     -0.95,
+     -0.31748,
+     0.0
+    ],
+    [
+     0.95,
+     0.45,
+     2.1
+    ]
+   ],
+   "tris": 18220,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_Felt",
+    "FT_N_Leather",
+    "FT_N_Glass",
+    "FT_N_Galvanised",
+    "FT_N_ClinicEnamel"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_MedStore": {
+   "name": "FT_H_MedStore",
+   "size": [
+    2,
+    1
+   ],
+   "parts": [],
+   "sockets": [
+    {
+     "name": "Slot01",
+     "at": [
+      -0.675,
+      0.115,
+      0.589
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot02",
+     "at": [
+      -0.225,
+      0.115,
+      0.589
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot03",
+     "at": [
+      0.225,
+      0.115,
+      0.589
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot04",
+     "at": [
+      0.675,
+      0.115,
+      0.589
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot05",
+     "at": [
+      -0.675,
+      0.115,
+      1.061
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot06",
+     "at": [
+      -0.225,
+      0.115,
+      1.061
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot07",
+     "at": [
+      0.225,
+      0.115,
+      1.061
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot08",
+     "at": [
+      0.675,
+      0.115,
+      1.061
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot09",
+     "at": [
+      -0.675,
+      0.115,
+      1.533
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot10",
+     "at": [
+      -0.225,
+      0.115,
+      1.533
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot11",
+     "at": [
+      0.225,
+      0.115,
+      1.533
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "name": "Slot12",
+     "at": [
+      0.675,
+      0.115,
+      1.533
+     ],
+     "size": [
+      0.42,
+      0.35,
+      0.4
+     ]
+    }
+   ],
+   "frame": "FT_H_MedStore__Frame",
+   "bounds": [
+    [
+     -0.95,
+     -0.40669,
+     0.0
+    ],
+    [
+     0.95,
+     0.45,
+     2.1
+    ]
+   ],
+   "tris": 25260,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_ClinicEnamel",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised"
+   ]
+  },
+  "FT_H_ScrubSink": {
+   "name": "FT_H_ScrubSink",
+   "size": [
+    2,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_ScrubSink__Frame",
+   "bounds": [
+    [
+     -0.949,
+     -0.4425,
+     0.0
+    ],
+    [
+     0.949,
+     0.4385,
+     1.745
+    ]
+   ],
+   "tris": 31608,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_ClinicEnamel",
+    "FT_N_Hardwood",
+    "FT_N_Linen"
+   ]
+  },
+  "FT_H_InstrumentCart": {
+   "name": "FT_H_InstrumentCart",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_InstrumentCart__Frame",
+   "bounds": [
+    [
+     -0.37111,
+     -0.32269,
+     0.0
+    ],
+    [
+     0.3802,
+     0.27924,
+     1.03448
+    ]
+   ],
+   "tris": 21484,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Linen",
+    "FT_N_Hardwood",
+    "FT_N_Glass",
+    "FT_N_ClinicEnamel"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_NurseDesk": {
+   "name": "FT_H_NurseDesk",
+   "size": [
+    3,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_NurseDesk__Frame",
+   "bounds": [
+    [
+     -1.45,
+     -0.444,
+     0.0
+    ],
+    [
+     1.45,
+     0.446,
+     1.617
+    ]
+   ],
+   "tris": 35780,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_Hardwood",
+    "FT_N_Stainless",
+    "FT_N_ClinicEnamel",
+    "FT_N_Concrete",
+    "FT_N_Galvanised",
+    "FT_N_Rubber",
+    "FT_N_VinylPad",
+    "FT_N_Glass",
+    "FT_N_Linen",
+    "FT_N_Leather"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_WaitSeats": {
+   "name": "FT_H_WaitSeats",
+   "size": [
+    3,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_WaitSeats__Frame",
+   "bounds": [
+    [
+     -1.4375,
+     -0.369,
+     0.0
+    ],
+    [
+     1.399,
+     0.369,
+     0.89734
+    ]
+   ],
+   "tris": 41468,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_Hardwood",
+    "FT_N_Linen",
+    "FT_N_ClinicEnamel",
+    "FT_N_Leather"
+   ]
+  },
+  "FT_H_Curtain": {
+   "name": "FT_H_Curtain",
+   "size": [
+    1,
+    2
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Curtain__Frame",
+   "bounds": [
+    [
+     -0.1138,
+     -0.95,
+     0.0
+    ],
+    [
+     0.1138,
+     0.95,
+     2.13369
+    ]
+   ],
+   "tris": 51742,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Stainless",
+    "FT_N_CastIron",
+    "FT_N_Linen"
+   ]
+  },
+  "FT_H_Gurney": {
+   "name": "FT_H_Gurney",
+   "size": [
+    1,
+    2
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Gurney__Frame",
+   "bounds": [
+    [
+     -0.29948,
+     -0.94874,
+     0.0
+    ],
+    [
+     0.29948,
+     0.94874,
+     0.94948
+    ]
+   ],
+   "tris": 34688,
+   "materials": [
+    "FT_N_Rubber",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_CastIron",
+    "FT_N_ClinicEnamel",
+    "FT_N_VinylPad",
+    "FT_N_Leather",
+    "FT_N_Linen"
+   ]
+  },
+  "FT_H_Parapet": {
+   "name": "FT_H_Parapet",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_Parapet__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     -0.244,
+     1.1
+    ]
+   ],
+   "tris": 3684,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Stainless"
+   ]
+  },
+  "FT_H_ParapetCorner": {
+   "name": "FT_H_ParapetCorner",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_ParapetCorner__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.5,
+     -0.25
+    ],
+    [
+     0.5,
+     0.5,
+     1.1
+    ]
+   ],
+   "tris": 7924,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_GreenSteel",
+    "FT_N_Galvanised",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Stainless"
+   ]
+  },
+  "FT_H_Canopy": {
+   "name": "FT_H_Canopy",
+   "size": [
+    4,
+    4
+   ],
+   "parts": [
+    {
+     "name": "FT_H_Canopy_Glass1",
+     "pivot": [
+      -1.09,
+      -0.684,
+      3.667
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "FT_H_Canopy_Glass2",
+     "pivot": [
+      0,
+      -0.684,
+      3.667
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "FT_H_Canopy_Glass3",
+     "pivot": [
+      1.09,
+      -0.684,
+      3.667
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_Canopy__Frame",
+   "bounds": [
+    [
+     -2.0,
+     -2.0,
+     0.0
+    ],
+    [
+     2.0,
+     2.0,
+     3.94
+    ]
+   ],
+   "tris": 48888,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Plywood",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_Sign": {
+   "name": "FT_H_Sign",
+   "size": [
+    2,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_Sign_Glass",
+     "pivot": [
+      0,
+      -0.309,
+      2.35
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_Sign__Frame",
+   "bounds": [
+    [
+     -0.9,
+     -0.3375,
+     1.9
+    ],
+    [
+     0.9,
+     0.0,
+     2.8
+    ]
+   ],
+   "tris": 9176,
+   "materials": [
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_BareSteel",
+    "FT_N_MilkySheet",
+    "FT_N_Glass"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  },
+  "FT_H_RoofPlant": {
+   "name": "FT_H_RoofPlant",
+   "size": [
+    4,
+    3
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_RoofPlant__Frame",
+   "bounds": [
+    [
+     -1.9,
+     -1.39974,
+     0.0
+    ],
+    [
+     1.9,
+     1.4,
+     2.2
+    ]
+   ],
+   "tris": 71840,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Galvanised",
+    "FT_N_CastIron",
+    "FT_N_BareSteel",
+    "FT_N_Stainless",
+    "FT_N_MilkySheet",
+    "FT_N_FoilWool"
+   ]
+  },
+  "FT_H_CornerBase": {
+   "name": "FT_H_CornerBase",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_CornerBase__Frame",
+   "bounds": [
+    [
+     -0.3735,
+     -0.3735,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 7796,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_H_TeeBase": {
+   "name": "FT_H_TeeBase",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_H_TeeBase__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.3685,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 9994,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_Rubber",
+    "FT_N_GreenSteel",
+    "FT_N_Hardwood",
+    "FT_N_BareSteel",
+    "FT_N_CastIron"
+   ]
+  },
+  "FT_A_CornerTop": {
+   "name": "FT_A_CornerTop",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_CornerTop__Frame",
+   "bounds": [
+    [
+     -0.306,
+     -0.306,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 11780,
+   "materials": [
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_BareSteel",
+    "FT_N_GreenSteel"
+   ]
+  },
+  "FT_A_TeeTop": {
+   "name": "FT_A_TeeTop",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [],
+   "sockets": [],
+   "frame": "FT_A_TeeTop__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2275,
+     0.0
+    ],
+    [
+     0.5,
+     0.5,
+     3.0
+    ]
+   ],
+   "tris": 7184,
+   "materials": [
+    "FT_N_GreenSteel",
+    "FT_N_BareSteel",
+    "FT_N_HallSteel",
+    "FT_N_CastIron",
+    "FT_N_Galvanised",
+    "FT_N_PaintedBlock"
+   ]
+  },
+  "FT_H_WindowBase": {
+   "name": "FT_H_WindowBase",
+   "size": [
+    1,
+    1
+   ],
+   "parts": [
+    {
+     "name": "FT_H_WindowBase_Glass",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "axis": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "sockets": [],
+   "frame": "FT_H_WindowBase__Frame",
+   "bounds": [
+    [
+     -0.5,
+     -0.2485,
+     0.0
+    ],
+    [
+     0.5,
+     0.165,
+     3.0
+    ]
+   ],
+   "tris": 6178,
+   "materials": [
+    "FT_N_BoardCast",
+    "FT_N_Galvanised",
+    "FT_N_CreamPanel",
+    "FT_N_Stainless",
+    "FT_N_GreenSteel",
+    "FT_N_Rubber",
+    "FT_N_Glass",
+    "FT_N_Linen",
+    "FT_N_CastIron"
+   ],
+   "seeThrough": [
+    "FT_N_Glass"
+   ]
+  }
+ }
+}
