@@ -144,6 +144,17 @@ public:
 
     bool onPack() const { return onPack_; }
 
+    void deepest(BackFit& out) const {
+        float most = -kCarryNone;
+        for (size_t c = 0; c < static_cast<size_t>(kCarryCells); ++c) {
+            if (!both(c) || mine_[c] - theirs_[c] <= most) continue;
+            most = mine_[c] - theirs_[c];
+            out.deepUp = kCarryLowUp + (static_cast<float>(c / static_cast<size_t>(kCarryCols)) + 0.5f) * 2.0f;
+            out.deepRight = kCarryLowRight + (static_cast<float>(c % static_cast<size_t>(kCarryCols)) + 0.5f) * 3.0f;
+            out.deepOnPack = pack_[c] != 0;
+        }
+    }
+
 private:
     static void fill(const std::vector<BackPoint>& points, std::vector<float>& cells) {
         for (const BackPoint& p : points) {
@@ -190,6 +201,7 @@ BackFit fitBacks(const BackFitInput& in) {
     if (!now.ok) return out;
     out.pressNow = now.press;
     out.pushNow = now.push;
+    measure.deepest(out);  // (of the measure just made)
     out.deepestNow = now.deepest;
     out.gapNow = now.gap - now.push;
 

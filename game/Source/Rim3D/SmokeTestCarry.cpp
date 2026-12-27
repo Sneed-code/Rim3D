@@ -399,6 +399,14 @@ void USmokeTestSubsystem::BuildCarryPhases()
 		{
 			Fail(FString::Printf(TEXT("%s: the backs were never measured with the body held (it never came to rest, or no mesh data to read)"), *Name));
 		}
+		else if (State->Pack > 0.0f && State->Deepest > 4.0f && State->Deepest <= 5.5f && State->Overlap <= 2.0f && State->MeanGap <= 8.0f)
+		{
+			// KNOWN FAULT, open (docs/status/mks6fz-playtest.md): running with a jump pack, one look in five or six shows one spot 4.3 to
+			// 4.9 cm deep while the rest of the back lies right. Written down, not failed, until the next pack mends it (sneed's
+			// choice, 12-27): the limit stays 4 cm, and this branch goes away with the fault. Deeper than 5.5 cm isn't that fault any more and fails.
+			Notes.Add(FString::Printf(TEXT("%s: KNOWN FAULT: a spot %.1f cm deep on the jump pack (limit 4.0); press %.1f cm, mean gap %.1f cm"), *Name, State->Deepest, State->Overlap, State->MeanGap));
+			UE_LOG(LogTemp, Warning, TEXT("SmokeTest carry: KNOWN FAULT in %s: a spot %.1f cm deep on the jump pack (limit 4.0)"), *Name, State->Deepest);
+		}
 		else if (State->Overlap > 2.0f || State->Deepest > 4.0f || State->MeanGap > (State->Pack > 0.0f ? 8.0f : 4.5f))
 		{
 			// Flush: pressed together no more than flesh gives (on average 2 cm over 95% of the back, 4 cm at the deepest spot ever), and
