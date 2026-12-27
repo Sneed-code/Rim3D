@@ -329,6 +329,134 @@ for k in range(16):
     a = TAU * k / 16
     lathe("gold", c + V((math.cos(a) * 0.0345, -0.0085, math.sin(a) * 0.0290)), (0, -1, 0), [(0.0034, 0), (0.003, 0.002), (0.0004, 0.0032)], 8)
 
+# ---- what nobody can ever see of it is not there: nothing under its robe can come through it ----
+P_, F_ = g["P"], g["F"]
+gone = (P_[:, 2] > 0.36) & (P_[:, 2] < 1.31) & (np.abs(P_[:, 0]) < 0.165 + 0.10 * np.clip((1.02 - P_[:, 2]) / 0.1, 0, 1))
+F_ = F_[~gone[F_].any(1)]
+used = np.zeros(len(P_), bool)
+used[F_] = True
+new = np.cumsum(used) - 1
+g["P"], g["F"] = P_[used], new[F_].astype(g["F"].dtype)
+for k in [k for k in g if k.startswith("M_")]:
+    g[k] = g[k][used]
+
+# ---------------------------------------------------------------- what carries it
+# Skirt, panel and mantle hang on one net of chains round its hips, so none of them can swing through another; the sleeves have a weight in their bell.
+ROUND, DEEP = 14, (W0 - 0.05, 0.80, 0.53, 0.28, 0.075)
+NAMES = [str(n) for n in g["names"]]
+bones = {k: list(g[k]) for k in ("parents", "head", "tail", "size", "soft")}
+
+
+def add(name, parent, a, b, r):
+    NAMES.append(name)
+    for k, v in zip(("parents", "head", "tail", "size", "soft"), (NAMES.index(parent), a, b, (r, r), 0.02)):
+        bones[k].append(v)
+
+
+def around(p):
+    return np.mod(np.arctan2(p[:, 0], -(p[:, 1] - MIDY)), TAU) / TAU * ROUND
+
+
+hung = PARTS["robe"][0][0]
+here, z_ = around(hung), hung[:, 2]
+lines = []
+for j in range(ROUND):
+    near = np.abs((here - j + ROUND / 2) % ROUND - ROUND / 2) < 0.45
+    pts = [hung[near & (np.abs(z_ - z) < min(0.035, z * 0.4))].mean(0) for z in DEEP]
+    low = hung[near & (z_ < 0.09)]
+    way = V((math.sin(TAU * j / ROUND), -math.cos(TAU * j / ROUND), 0))
+    out_ = (low - (0, MIDY, 0)) @ way
+    end = low[out_ > np.quantile(out_, 0.8)].mean(0) + (0, 0, 0.010)
+    lines.append([*pts, end if np.linalg.norm(end - pts[-1]) > 0.05 else pts[-1] + unit(end - pts[-1] + way * 0.03) * 0.05])      # the last of them lies on the floor
+for k in range(5):
+    for j in range(ROUND):
+        add(f"Cloth{j:02}_{k + 1}", f"Cloth{j:02}_{k}" if k else "Hips", lines[j][k], lines[j][k + 1], 0.012)
+arms_ = np.asarray(g["arms"], float)
+for q, side in enumerate("LR"):
+    bell = PARTS["robe"][2 + q][0]
+    a = arms_[q][1] * 0.45 + arms_[q][2] * 0.55
+    end = bell[bell[:, 2] < np.quantile(bell[:, 2], 0.03)].mean(0)
+    add(f"ClothSleeve{side}", f"Arm{side}_Fore", a, end, 0.012)
+at = {n: i for i, n in enumerate(NAMES)}
+ease = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+
+
+def share(s, last):
+    """s: how far down a chain, in bones. How much each bone of it has there, softly at the joints; bone -1 is what the chain hangs on."""
+    w = np.zeros((len(s), last + 2))
+    for k in range(-1, last + 1):
+        lo = ease(s, k - 0.38, k + 0.38) if k >= 0 else 1.0
+        hi = 1 - ease(s, k + 1 - 0.38, k + 1 + 0.38) if k < last else 1.0
+        w[:, k + 1] = lo * hi
+    return w
+
+
+def skirted(p):
+    s = np.interp(-p[:, 2], [-DEEP[0] - 0.2, *(-z for z in DEEP), 0.0], [-1, 0, 1, 2, 3, 4, 5.0])
+    down, c = share(s, 4), around(p)
+    j, f = np.floor(c).astype(int), c - np.floor(c)
+    w = np.zeros((len(p), len(NAMES)))
+    w[:, at["Hips"]] = down[:, 0]
+    for k in range(5):
+        for d, much in ((0, 1 - f), (1, f)):
+            np.add.at(w, (np.arange(len(p)), np.array([at[f"Cloth{q % ROUND:02}_{k + 1}"] for q in range(ROUND + 1)])[(j + d) % ROUND]), down[:, k + 1] * much)
+    return w
+
+
+def draped(p):
+    """The mantle: its shoulders carry it above its waist."""
+    w, up = skirted(p), ease(p[:, 2], 1.00, 1.27)
+    w *= 1 - up[:, None]
+    w[:, at["Chest"]] += up
+    for side, k in (("L", 1), ("R", -1)):
+        q = 0.45 * ease(p[:, 0] * k, 0.09, 0.19) * ease(p[:, 2], 1.30, 1.42)
+        w *= 1 - q[:, None]
+        w[:, at[f"Collar{side}"]] += q
+    return w
+
+
+def bodice(p):
+    w, z = np.zeros((len(p), len(NAMES))), p[:, 2]
+    belly, chest = ease(z, 1.06, 1.17), ease(z, 1.20, 1.34)
+    w[:, at["Hips"]], w[:, at["Belly"]], w[:, at["Chest"]] = 1 - belly, belly * (1 - chest), belly * chest
+    for side, k in (("L", 1), ("R", -1)):
+        q = 0.5 * ease(p[:, 0] * k, 0.10, 0.17) * ease(z, 1.38, 1.46)
+        w *= 1 - q[:, None]
+        w[:, at[f"Collar{side}"]] += q
+    return w
+
+
+def sleeve(q):
+    side, (sh, el, wr) = "LR"[q], arms_[q]
+
+    def fn(p):
+        w = np.zeros((len(p), len(NAMES)))
+        a, b = unit(el - sh), unit(wr - el)
+        along = np.where((p - el) @ (a + b) < 0, (p - el) @ a, (p - el) @ b)
+        upper, fore = ease((p - sh) @ a, -0.035, 0.045), ease(along, -0.055, 0.055)
+        w[:, at[f"Collar{side}"]], w[:, at[f"Arm{side}_Upper"]] = 1 - upper, upper * (1 - fore)
+        off = np.linalg.norm(p - el - np.clip((p - el) @ b, 0, 1)[:, None] * b, axis=1)
+        loose = ease(off, 0.045, 0.150) * ease(along, 0.05, 0.16)
+        w[:, at[f"Arm{side}_Fore"]], w[:, at[f"ClothSleeve{side}"]] = upper * fore * (1 - loose), upper * fore * loose
+        return w
+    return fn
+
+
+HOLD = {"robe": [skirted, bodice, sleeve(0), sleeve(1)], "panel": [skirted], "mantle": [draped]}
+for k, fns in HOLD.items():
+    w = np.concatenate([fn(p[0]) for fn, p in zip(fns, PARTS[k], strict=True)])
+    I = np.argsort(-w, 1)[:, :4]
+    W = np.take_along_axis(w, I, 1)
+    g[f"H_{k}_I"], g[f"H_{k}_W"] = I.astype(np.int32), (W / W.sum(1, keepdims=True)).astype(np.float32)
+for k, ps in PARTS.items():                                                # what is hard sits still on what is under it
+    if k not in HOLD:
+        PARTS[k] = [(p, f, m, at["Chest" if p[:, 2].mean() > 1.3 else "Hips"]) for p, f, m, _ in ps]
+for k, v in bones.items():
+    g[k] = np.array(v, dtype=g[k].dtype)
+g["names"] = np.array(NAMES)
+for k, n in (("robe", 15000), ("mantle", 8000), ("panel", 1400), ("gold", 7000), ("web", 1500), ("horn", 1700)):   # how many triangles each gets in the game
+    g[f"H_{k}_TRIS"] = n
+
 kinds = [str(k) for k in g["kinds"]]
 for k, ps in PARTS.items():
     n, P, F, M, N_, B = 0, [], [], {}, [], []

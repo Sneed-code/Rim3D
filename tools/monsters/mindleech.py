@@ -1,7 +1,7 @@
 """The mindleech (docs/design/dungeon-monsters.md), our own tentacle-faced thinker: a starved body that is only there to carry its head about, four
 feelers where a face should be, and dress it takes trouble over. Body by rule here; its cloth is hung on it by drape.py.
 
-  python3 tools/monsters/mindleech.py <thinker|elder|husk> <out.npz> [step] [--rough]"""
+  python3 tools/monsters/mindleech.py <thinker|elder|husk> <out.npz> [step] [--rough] [--apose]     (--apose: arms down beside it, for its skeleton)"""
 import math
 import random
 import sys
@@ -47,10 +47,10 @@ for i in range(16):                                                       # its 
 for s, n in ((1, "L"), (-1, "R")):
     hip, knee, ankle = V((0.082 * s, 0.045, 0.985)), V((0.100 * s, 0.000, 0.530)), V((0.105 * s, 0.060, 0.095))
     limb([hip, knee, ankle], [0.070, 0.045, 0.030], 11 + s, 0.03, lean=1.0)
-    bone(f"Thigh{n}", "Hips", hip, knee, 0.075, 0.05, 0.03)
-    bone(f"Shin{n}", f"Thigh{n}", knee, ankle, 0.05, 0.03, 0.025)
-    bone(f"Foot{n}_Hand", f"Shin{n}", ankle, ankle + V((0, -0.08, -0.07)), 0.03, 0.03, 0.02)
-    sculpt.digits(f"Foot{n}", ankle + V((0, -0.01, -0.03)), V((0.06 * s, -0.95, -0.33)), V((0, -0.3, 1)), [(-0.8, -0.18, 0.62), (-0.1, 0.0, 0.66), (0.7, 0.16, 0.58)], 1.05, (0.05, 0.25, 0.25), 1.6, 31 + s, wide=0.026, knuckles=0.120, thick=0.0175)
+    bone(f"Leg{n}_Upper", "Hips", hip, knee, 0.075, 0.05, 0.03)
+    bone(f"Leg{n}_Fore", f"Leg{n}_Upper", knee, ankle, 0.05, 0.03, 0.025)
+    bone(f"Leg{n}_Hand", f"Leg{n}_Fore", ankle, ankle + V((0, -0.08, -0.07)), 0.03, 0.03, 0.02)
+    sculpt.digits(f"Leg{n}", ankle + V((0, -0.01, -0.03)), V((0.06 * s, -0.95, -0.33)), V((0, -0.3, 1)), [(-0.8, -0.18, 0.62), (-0.1, 0.0, 0.66), (0.7, 0.16, 0.58)], 1.05, (0.05, 0.25, 0.25), 1.6, 31 + s, wide=0.026, knuckles=0.120, thick=0.0175)
 
 # ---- arms: one raised, spread, the other turned up before it, holding nothing you can see ----
 REST = "--apose" in sys.argv
@@ -63,11 +63,11 @@ for s, n in ((1, "L"), (-1, "R")):
     sh, el, wr = ARMS[n]
     limb([sh, el, wr], [0.044, 0.034, 0.022], 21 + s, 0.026, lean=1.0)
     bone(f"Collar{n}", "Chest", V((0.03 * s, 0.03, 1.47)), sh, 0.05, 0.05, 0.03)
-    bone(f"Arm{n}", f"Collar{n}", sh, el, 0.05, 0.036, 0.025)
-    bone(f"Fore{n}", f"Arm{n}", el, wr, 0.036, 0.024, 0.02)
-    bone(f"{n}_Hand", f"Fore{n}", wr, wr + unit(AIM[n][0]) * 0.09, 0.030, 0.030, 0.015)
+    bone(f"Arm{n}_Upper", f"Collar{n}", sh, el, 0.05, 0.036, 0.025)
+    bone(f"Arm{n}_Fore", f"Arm{n}_Upper", el, wr, 0.036, 0.024, 0.02)
+    bone(f"Arm{n}_Hand", f"Arm{n}_Fore", wr, wr + unit(AIM[n][0]) * 0.09, 0.030, 0.030, 0.015)
     curl = (0.10, 0.34, 0.26) if n == "L" else (0.42, 0.55, 0.38)
-    sculpt.digits(n, wr, AIM[n][0], AIM[n][1], [(-0.85, -0.34, 1.22), (0.0, -0.02, 1.42), (0.85, 0.30, 1.24)], 1.08, curl if not REST else (0.12, 0.22, 0.2), 2.1, 41 + s, parts=(0.086, 0.062, 0.044), wide=0.031, knuckles=0.092, thick=0.0125, thumb=(-s if n == "L" else s, 0.95, 0.35))
+    sculpt.digits(f"Arm{n}", wr, AIM[n][0], AIM[n][1], [(-0.85, -0.34, 1.22), (0.0, -0.02, 1.42), (0.85, 0.30, 1.24)], 1.08, curl if not REST else (0.12, 0.22, 0.2), 2.1, 41 + s, parts=(0.086, 0.062, 0.044), wide=0.031, knuckles=0.092, thick=0.0125, thumb=(-s if n == "L" else s, 0.95, 0.35))
 
 # ---- neck: cords, and a windpipe that shows ----
 JAW = H + V((0, -0.035, -0.095))
@@ -206,4 +206,4 @@ def fine(P, N, M):
 
 L = V(LOCAL, np.float32)
 save(OUT, ("feeler", "lids", "mouth", "wet", "red"), fine=fine, splits=0 if "--rough" in sys.argv else 1, eyes=[], H_eye_M_ex=L[:, 0], H_eye_M_ey=L[:, 1], H_eye_M_ez=L[:, 2],
-     arms=V([[*ARMS["L"]], [*ARMS["R"]]], np.float32))
+     arms=V([[*ARMS["L"]], [*ARMS["R"]]], np.float32), legs=["LegL", "LegR"])

@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
 import look_den  # noqa: E402
+import look_undead  # noqa: E402
 import made_of  # noqa: E402
 
 P = argparse.ArgumentParser()
@@ -34,7 +35,8 @@ KINDS = [str(k) for k in G["kinds"]]
 MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
-MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else look_den.part(A.who, k) if A.who in look_den.WHO else look.hard(k)
+PIECE = look_undead.WHO.get(A.who) or ((lambda k, coat="": look_den.part(A.who, k, coat)) if A.who in look_den.WHO else look.hard)      # its hard parts, by kind and coat
+MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else PIECE(k)
 if "P" not in G:
     top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
     KINDS.remove(top)
@@ -112,12 +114,17 @@ for k, o in zip(KINDS, hards):
     if f"H_{k}_W" in G:                                    # it says itself how it hangs
         for q in range(4):
             np.add.at(hold, (np.arange(len(p)), G[f"H_{k}_I"][:, q].astype(int)), G[f"H_{k}_W"][:, q])
-    if A.hard_tris and len(f) > 3000:                       # small things there are thousands of
+    most = int(G[f"H_{k}_TRIS"]) if f"H_{k}_TRIS" in G else 0   # how many triangles its shape asks for
+    if most and len(f) > most or not most and A.hard_tris and len(f) > 3000:                       # small things there are thousands of
         all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS)
         fewer = o.modifiers.new("less", "DECIMATE")
-        fewer.ratio, fewer.use_collapse_triangulate = min(1.0, A.hard_tris / all_), True
+        fewer.ratio, fewer.use_collapse_triangulate = most / len(f) if most else min(1.0, A.hard_tris / all_), True
         q, f = arrays(o)
         o.modifiers.remove(fewer)
+        near = cKDTree(p).query(q)[1]
+        p, b, own, hold = q, b[near], own[near], hold[near]
+    if f"H_{k}_LP" in G:                                    # it brings its own light version
+        q, f = stood(G[f"H_{k}_LP"]).astype(np.float32), G[f"H_{k}_LF"]
         near = cKDTree(p).query(q)[1]
         p, b, own, hold = q, b[near], own[near], hold[near]
     hp.append(p), hf.append(f + n), hb.append(b), hn.append(own + parts), hw.append(hold)
@@ -141,6 +148,7 @@ def unwrap(p, f, size, pad):
 
 
 sm, sf, suv = unwrap(lowP, lowF, A.sheet, 6)
+hair = KINDS.index("hair") if "hair" in KINDS and "H_hair_SA" in G else -1
 # Hair: every one of them on the same strip down the side of the sheet (across: which hair, down: root to tip), and each held by the skin at its root.
 HAIR, hair_root = [], []
 n = 0
@@ -159,8 +167,33 @@ if HAIR:
     side = (np.arange(len(HAIR)) % 4 - 1) * 0.0004
     km, kf = np.r_[a, HAIR], np.concatenate([b, order[hardF[of_hair]].astype(np.int32)])
     kuv = np.concatenate([c * 0.955, np.stack([0.962 + 0.034 * one + side * (t < 0.5), 0.02 + 0.96 * t], 1)])
-else:
+elif hair < 0:
     km, kf, kuv = unwrap(hardP, hardF, HARD_SHEET, 3)
+else:                                                      # thousands of strands of a few makes: they share the paint of a few dozen
+    a = sum(len(q) for q in hp[:hair])
+    z = a + len(hp[hair])
+    start = a + np.nonzero(np.r_[True, np.diff(hardN[a:z]) != 0])[0]
+    count = np.diff(np.r_[start, z])
+    first = {int(c): start[count == c][:24] for c in np.unique(count)}
+    shown = np.ones(len(hardP), bool)
+    shown[a:z] = False
+    for c, s in first.items():
+        shown[(s[:, None] + np.arange(c)).ravel()] = True
+    km0, kf0, kuv0 = unwrap(hardP, hardF[shown[hardF[:, 0]]], HARD_SHEET, 3)
+    of, m, f, uv, n = np.full(len(hardP), -1), [km0], [kf0], [kuv0], len(km0)
+    for c, s in first.items():
+        for q, b in enumerate(s):
+            of[b:b + c] = b
+            mine = np.nonzero(of[km0] == b)[0]
+            back = np.full(len(km0), -1)
+            back[mine] = np.arange(len(mine))
+            tri = back[kf0[np.isin(kf0[:, 0], mine)]]
+            for t in start[count == c][24:][q::len(s)]:
+                m.append(km0[mine] - b + t), f.append(tri + n), uv.append(kuv0[mine])
+                n += len(mine)
+    km, kf, kuv = np.concatenate(m), np.concatenate(f), np.concatenate(uv)
+if hair < 0:
+    km0, kf0, kuv0 = km, kf, kuv
 
 
 # ---- weights: nearest bone, then let run over the skin as far as the joint there is soft ----
@@ -171,8 +204,12 @@ def off(p, i):
     return np.linalg.norm(p - HEAD[i] - t[:, None] * ab, axis=1) - (SIZE[i, 0] + (SIZE[i, 1] - SIZE[i, 0]) * t)
 
 
+WORN = ("Cloth", "Hang", "Mane", "Hair")                     # bones for what is worn or grows on it: they hold no skin
+
+
 def weigh(p, f):
     d = np.stack([off(p, i) for i in range(len(NAME))], 1)
+    d[:, [n.startswith(WORN) for n in NAME]] = 99.0
     e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0)
     long = np.maximum(np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1), 1e-4)
     n = len(p)
@@ -264,6 +301,11 @@ for q in np.unique(np.delete(hardN, HAIR) if len(HAIR) else hardN):             
         KW[at] = bed
     else:
         KW[at, b] = 1
+for k in [k for k in KINDS if f"H_{k}_SA" in G]:              # hair: its roots go with the skin, its ends (as much as SA) with a bone that swings
+    at = np.arange(len(KW))[sum(len(q) for q in hp[:KINDS.index(k)]):][:len(hp[KINDS.index(k)])]
+    assert len(at) == len(G[f"H_{k}_SA"]), "hair that swings can't be thinned"
+    KW[at] *= 1 - G[f"H_{k}_SA"][:, None]
+    KW[at, G[f"H_{k}_SB"].astype(int)] += G[f"H_{k}_SA"]
 I0, V0 = four(W)
 I1, V1 = four(KW)
 np.savez_compressed(A.folder + "/Body.npz", names=NAME, parents=G["parents"], head=HEAD.astype(np.float32), tail=TAIL.astype(np.float32), size=SIZE.astype(np.float32), legs=G["legs"],
@@ -343,14 +385,14 @@ def bake(srcs, low, node, tag, size, far, only=()):
 
 
 skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
-kit, kit_node = flat("Low_Hard", hardP[km], kf, kuv)
+kit, kit_node = flat("Low_Hard", hardP[km0], kf0, kuv0)
 
 
 def paint(coat, only=()):
     if coat:
         high.data.materials[0] = SKIN(coat)
         for k, o in zip(KINDS, hards):
-            o.data.materials[0] = look_den.part(A.who, k, coat) if A.who in look_den.WHO else look.hard(k, coat)
+            o.data.materials[0] = PIECE(k, coat)
     tag = coat + "_" if coat else ""
     kit.hide_render = True
     bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)

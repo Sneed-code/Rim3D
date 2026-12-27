@@ -10,6 +10,7 @@ import numpy as np
 
 import acts
 from rig import Act, Rig, Runner, runner
+from swing import swung
 
 FPS = 60
 
@@ -36,10 +37,13 @@ def loop(rig, speed, fast):
     for again in (False, True):
         r = Runner(rig)
         seen, x = [], 0.0
-        whole = n if again else 1
+        whole, was, down = n if again else 1, True, 0.0
         for f in range(FPS * fine * 9):
             x += speed / FPS / fine
             G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, (f % whole) / whole, fast) if again else Act(rig))
+            if again and r.stands and r.stands[0] and not was:
+                down = (f % whole) / whole
+            was = not r.stands or r.stands[0]
             if f > FPS * fine * 5:
                 seen.append((G, J - (x, 0, 0), list(r.stands), r.missed))
         ends = [rig.at[b] for leg in rig.legs for b in rig.limbs[leg][1:]]
@@ -50,7 +54,7 @@ def loop(rig, speed, fast):
         else:
             off, n, i = min((np.abs(J[a] - J[a + m]).max() + 0.0004 * m / fine, m, a) for m in range(60, 620, fine) for a in range(0, 160, 16))
     count = round(n / fine)
-    print(f"  round of {n / fine / FPS:.3f} s, its ends {off * 1000:.0f} mm apart")
+    print(f"  round of {n / fine / FPS:.3f} s, its ends {off * 1000:.0f} mm apart, {rig.legs[0]} comes down at {down:.2f} of it")
     back = seen[i + n][1] - seen[i][1]
     out = []
     for k in range(count + 1):
@@ -62,7 +66,7 @@ def loop(rig, speed, fast):
 
 def solids(rig):
     """Each bone as five balls, and which pairs of bones have no business in one another."""
-    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue", "Teeth", "Splint", "Net", "Bit")) and not n.endswith(("_Lid", "_Eye"))]
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue", "Teeth", "Splint", "Net", "Bit", "Cloth", "Hang", "Mane", "Hair", "Ear", "Nose", "Belly", "Feeler")) and not n.endswith(("_Lid", "_Eye"))]
     t = np.linspace(0.1, 0.9, 5)
     rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
     at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]
@@ -174,6 +178,7 @@ def look(rig, name, frames):
     old = None
     pair = rad[:, None] + rad[None]
     skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
+    hem = 0.03 * np.array([n.startswith("Cloth") for n in rig.names])[rig.I[skin, 0]]      # a hem that drags may be a little in the ground: it is only cut off by it
     for f, (G, J, stands, pace, missed) in enumerate(frames):
         p = rig.skin(G, J, skin)
         if f % 4 == 0 and len(nail):
@@ -181,9 +186,9 @@ def look(rig, name, frames):
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
-        low = int(np.argmin(p[:, 2]))
-        if -p[low, 2] > sunk[0]:
-            sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
+        low = int(np.argmin(p[:, 2] + hem))
+        if -p[low, 2] - hem[low] > sunk[0]:
+            sunk = (-p[low, 2] - hem[low], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
         if missed > miss[0]:
             miss = (missed, f"frame {f}")
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
@@ -219,15 +224,18 @@ def look(rig, name, frames):
 def one(k):
     if k in ("Walk", "Run"):
         pace, fast = RIG.rules[k.lower()], float(k == "Run")
-        v = give_way(RIG, loop(RIG, pace, fast), True)
+        v = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True, ground=LOW)
     else:
         pace, v = 0.0, give_way(RIG, act(RIG, *acts.CLIPS[RIG.who][k][:2]), False)
+        down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if LOW is not None and k == "Death" else None      # it goes down on what hangs on it
+        v = swung(RIG, v, round_=k == "Idle", ground=LOW if down is None else LOW + 0.055 * down, calm=down)
     return k, look(RIG, k, v), pace, np.array([f[0] for f in v], np.float32), np.array([f[1] for f in v], np.float32)
 
 
 if __name__ == "__main__":
     from multiprocessing import get_context
     RIG = Rig(sys.argv[2], sys.argv[1])
+    LOW = 0.0 if RIG.rules.get("drags") else None      # what hangs so low that it lies on the ground
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
     with get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool:
         ALL = pool.map(one, [k for k in (*acts.CLIPS[RIG.who], "Walk", "Run") if not ONLY or k in ONLY], 1)

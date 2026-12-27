@@ -191,7 +191,7 @@ def spider_die(rig, t):
         way = np.array((h[0] - mid[0], h[1] - mid[1], 0))
         long = np.linalg.norm(way)
         k = 1 if leg.endswith("L") else -1
-        spot = np.array((mid[0], mid[1], 0)) + way / long * (long * (1 - fold) + ({"Huntsman": 0.66, "Widow": 0.66, "Pale": 0.64}[rig.who] - 0.07 * (k > 0)) * fold) + (0, 0, h[2] * 0.7 + 0.075 * fold)
+        spot = np.array((mid[0], mid[1], 0)) + way / long * (long * (1 - fold) + ({"Huntsman": 0.66, "Widow": 0.66, "Pale": 0.64}[rig.who] - 0.07 * (k > 0)) * fold) + (0, 0, h[2] * 0.7 + 0.009 + 0.075 * fold)
         a.own[leg] = (key(t, (0, 0), (0.12, 0.0), (0.40, 1), (3.0, 1)), spot, rot(np.cross(way, (0, 0, 1.0)), -40 * fold), 0)
     fangs(a, key(t, (0, 0), (0.2, 0.9), (1.2, 0.95), (3.0, 0.9)), 0.3)
     for s, k in (("L", 1), ("R", -1)):
@@ -515,9 +515,12 @@ class Jelly:
                     long = a.R[i] @ (rig.tail[i] - rig.head[i])
                     flat = np.array((long[0] + 1e-4, long[1], 0.0))
                     a.R[i] = rot(np.cross(long, flat), min(1.0, 2.2 * sink) * math.degrees(math.acos(np.clip(np.linalg.norm(flat) / np.linalg.norm(long), -1, 1)))) @ a.R[i]
+                    own = rig.P[rig.I[:, 0] == i]
+                    low = a.T[i][2] + rig.head[i][2] + ((own - rig.head[i]) @ a.R[i].T)[:, 2].min(initial=0.0)
+                    a.T[i][2] += max(0.0, 0.006 - low)     # no end of it goes through the floor
             elif n.startswith("Whip") and n.endswith("_1"):
                 a.T[i] = self.place(rig.head[i]) - rig.head[i]
-                a.T[i][2] = max(a.T[i][2], 0.17 - rig.head[i][2])
+                a.T[i][2] = max(a.T[i][2], 0.235 - rig.head[i][2])
         return a
 
 
@@ -546,7 +549,7 @@ def arms(a, j, t, left, right=None, wave=0.03, speed=0.33):
         line = line + wave * q[:, None] * np.stack([np.sin(w - 4 * q), 0.8 * np.sin(w * 1.0 - 5 * q + 1), 0.7 * np.sin(2 * w - 4 * q)], 1)
         i = a.rig.at[f"Whip{n}_1"]
         root = j.place(a.rig.head[i])
-        root[2] = max(root[2], 0.17)
+        root[2] = max(root[2], 0.235)
         line = line + (root - line[0]) * (1 - q[:, None] * 0.55)
         line[1:, 2] = np.maximum(line[1:, 2], 0.185)
         follow(a, [f"Whip{n}_{m}" for m in range(1, 7)], smooth(line))
@@ -615,7 +618,7 @@ def slime_hop(rig, t):
     j.lean(key(t, (0, 0), (0.18, -0.12), (0.32, 0.30), (0.50, 0.12), (1.3, 0)))
     j.wave(key(t, (0, 0), (0.46, 0), (0.56, 0.10), (1.3, 0)) * j.s, TAU * t * 2.6)
     ahead = key(t, (0, 0), (0.20, 0), (0.46, 0.55), (0.7, 0.48), (1.3, 0))
-    arms(a, j, t, [(0, "rest"), (0.18, "back"), (0.34, "up"), (0.47, "slam"), (0.7, "slam"), (1.3, "rest")])
+    arms(a, j, t, [(0, "rest"), (0.07, ARM["rest"] * 0.6 + ARM["back"] * 0.4), (0.18, "back"), (0.34, "up"), (0.47, "slam"), (0.7, "slam"), (1.3, "rest")])
     a.body(up=up, ahead=ahead)
     return j.done(roll=key(t, (0, 0), (0.46, 0), (0.56, 26), (1.3, 0)))
 
@@ -674,7 +677,7 @@ def slime_die(rig, t):
         return p[0] * far, p[1] * far, p[2] * (1 - gone * (0.945 - 0.05 * (np.hypot(p[0], p[1]) < 0.5)))
     j(flat)
     j.wave(0.05 * j.s * key(t, (0, 0), (0.4, 1), (1.3, 0.2), (1.8, 0), (3.2, 0)), TAU * t * 2)
-    lie = np.array([(0.27, -0.01, 0.16), (0.60, -0.04, 0.12), (0.96, -0.20, 0.13), (1.22, -0.48, 0.13), (1.34, -0.82, 0.13), (1.34, -1.16, 0.13)])
+    lie = np.array([(0.27, -0.01, 0.20), (0.60, -0.04, 0.17), (0.96, -0.20, 0.165), (1.22, -0.48, 0.16), (1.34, -0.82, 0.15), (1.34, -1.16, 0.15)])
     arms(a, j, t, [(0, "rest"), (0.4, ARM["rest"]), (1.4, lie), (3.2, lie)], wave=0.03 * (1 - min(1.0, t / 1.4)))
     return j.done(sink=key(t, (0, 0), (0.6, 0.05), (1.7, 1), (3.2, 1)))
 

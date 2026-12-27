@@ -363,7 +363,8 @@ def mindleech_part(kind, part):
 
 # ---------------------------------------------------------------- for body.py: who is made of which of these
 WHO = {"Widow": ("spider", "widow"), "Huntsman": ("spider", "huntsman"), "Pale": ("spider", "pale"), "MimicChest": ("mimic", "chest"), "MimicCrate": ("mimic", "crate"),
-       "SlimeCube": ("slime", "cube"), "SlimeOoze": ("slime", "ooze"), "SlimeTar": ("slime", "tar")}
+       "SlimeCube": ("slime", "cube"), "SlimeOoze": ("slime", "ooze"), "SlimeTar": ("slime", "tar"),
+       "Mindleech": ("mindleech", "thinker"), "MindElder": ("mindleech", "elder"), "MindHusk": ("mindleech", "husk")}
 SPIDER = {"skin": shell, "bristle": bristle, "bead": bead, "fang_long": fang_black, "claw": fang_black}
 
 
