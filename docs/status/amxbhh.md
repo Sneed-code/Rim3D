@@ -9,5 +9,5 @@ On top of mks6fz-people. sneed asked for it on 2026-12-27. How it works: [abilit
 - Shared files changed: `Abilities`, `Spells`, `SpellsMore.cpp`, `SimSpells`, `SimAbilities`, `Sim`, `Save`, `Snapshot`, `Commands` (`AbilityAction::Fly`, `Land`), `Fighters`, `Flight`, `Riding`, `MovementSystem`, `SimWings`, `ActionBar.h` (17 slots),
   `Lightning`, `CastMotion`, `LightningBoltSubsystem`, `SpellSubsystem`, `PawnActor`, `PawnCastNode`, `MakeHumanAnimInstance`, `FightSubsystem`, `BodyLifeSubsystem`, `ProtagonistPawn`, `ProtagonistSubsystem`, `SimSubsystem`, `KeyBindings`, `SoundCues/Cues.json`, `check_defs.py`, `install_sounds.py`.
 - Look at first on the PC: whether struck bodies keep their shape in the light; whether the leaps read by day; how strong the shimmer is at 4K; the camera when flying fast and over roofs; the feet at take-off and landing.
-- On the PC: smoke `spells`. No new art steps; `astra-gun-sounds` once when the sound set is there.
+- On the PC: sound set `Spell_Sounds_3` (27 files by Astra, project files amxbhh/Spell_Sounds_3.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`; smoke `spells`. No new art steps.
 - Films without the game: `tools/spellfilm` (`chain`, `flight`).
