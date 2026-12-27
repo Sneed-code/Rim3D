@@ -44,6 +44,8 @@ EXCEPTIONS = {
     "SlimeTar": "it comes by itself (Incidents SlimeTar, docs/design/dungeon-monsters.md)",
     "TrollYoung": "it comes by itself (Incidents TrollYoung, docs/design/troll.md)",
     "Troll": "it comes by itself (Incidents Troll, docs/design/troll.md)",
+    "TrollWar": "it comes by itself (Incidents TrollWar, docs/design/troll.md)",
+    "TrollRiver": "it comes by itself (Incidents TrollRiver, docs/design/troll.md)",
     "Wraith": "it comes by itself (Incidents Wraith, docs/design/undead.md)",
     "Skeleton": "it comes by itself (Incidents Skeleton, docs/design/undead.md)",
     "DeadGuard": "it comes by itself (Incidents DeadGuard, docs/design/undead.md)",

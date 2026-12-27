@@ -776,6 +776,14 @@
    "kind": "creature",
    "lamps": false
   },
+  "TrollWar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollRiver": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Lich": {
    "kind": "creature",
    "lamps": false

@@ -1,6 +1,6 @@
 """Puts a monster in one file for the game and writes what the game's data must know about its body (docs/design/monster-making.md).
 
-  python3 tools/monsters/pack.py <who> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art] [--coat bog]
+  python3 tools/monsters/pack.py <who> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art] [--coat bog] [--as TrollWar]
 
 --coat: the same body in another hide (T_<who>_<coat>_*_BaseColor.png), as a model of its own: <who>Bog.
 
@@ -33,6 +33,9 @@ COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Huntsman": ("ash", "ember"
 # The things in data/defs that are this one body, each as big as the number says.
 SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}, "Huntsman": {"SpiderHuntsmanYoung": 0.42, "SpiderHuntsman": 1.0}, "Widow": {"SpiderWidow": 1.0},
          "SlimeOoze": {"SlimeOozeSmall": 0.45, "SlimeOoze": 1.0}, "SlimeCube": {"SlimeCubeSmall": 0.5, "SlimeCube": 1.0}, "Troll": {"TrollYoung": 0.62, "Troll": 1.0}}.get(WHO, {MODEL: 1.0})
+if "--as" in sys.argv:                                            # the same body with things on it (wear_gear.py), a creature of its own
+    MODEL = sys.argv[sys.argv.index("--as") + 1]
+    COATS, SIZES = (), {MODEL: 1.0}
 RIG = Rig(FOLDER, WHO)
 MOVES = np.load(FOLDER + "/Moves.npz")
 STEPS = 30                                                       # the sim's, a second

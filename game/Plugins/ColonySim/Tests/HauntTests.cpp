@@ -532,7 +532,7 @@ TEST_CASE("The lich: its hand hurts from far off") {
 }
 
 TEST_CASE("The wraith, the guard and the knight come and land their blows") {
-    for (const char* def : {"Wraith", "DeadGuard", "DeadKnight", "Skeleton", "Lich", "TrollYoung"}) {
+    for (const char* def : {"Wraith", "DeadGuard", "DeadKnight", "Skeleton", "Lich", "TrollYoung", "TrollWar", "TrollRiver"}) {
         CAPTURE(def);
         HauntWorld w(23.0f);
         const Entity man = w.person(CellPos{64, 64, 0});
