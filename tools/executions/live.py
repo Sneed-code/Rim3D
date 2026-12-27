@@ -6,7 +6,7 @@
     nobody is ever quite still     breath, heavier the harder the work was, and the small sway of someone holding themselves up
 
 Only what a motion lacks is added: a real recording whose trunk already carries its arms stays as it is (`lacks`). Feet stay where they stand, a knee on its spot, a
-hand on what it holds or hits; everywhere else the hand rides along with the trunk, so it swings wider. stiff() says in numbers how rigid a clip is."""
+hand on what it holds or hits; everywhere else the hand rides along with the trunk, so it swings wider, but never lower than the clip had it (the weapon would sink into them). stiff() says in numbers how rigid a clip is."""
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -78,9 +78,9 @@ def loosen(m, P, R, strikes=("Right",), blows=(), locks={}, on=None, knee=None, 
         for S in feet:
             Y = m.fk(r, hip); kneels = knee is not None and knee[0] == S; w_ = knee[1][f] if kneels else 0.; own = X[m.i[S + "Leg"]] + ride[f] * w_ - (Y[m.i[S + "UpLeg"]] + X[m.i[S + "Foot"]]) / 2; m.limb(r, Y, (S + "UpLeg", S + "Leg", S + "Foot"), feet[S][f] + ride[f] * w_, pole=unit(own))
         for S in ("Left", "Right"):
-            Y = m.fk(r, hip); a, b, c = (m.i[S + k] for k in ("Arm", "ForeArm", "Hand")); lock = float(np.clip(locks[S][f], 0, 1)) if S in locks else 0.; to = X[c] * lock + Y[c] * (1 - lock); own = Y[b] - (Y[a] + Y[c]) / 2
+            Y = m.fk(r, hip); a, b, c = (m.i[S + k] for k in ("Arm", "ForeArm", "Hand")); lock = float(np.clip(locks[S][f], 0, 1)) if S in locks else 0.; to = X[c] * lock + Y[c] * (1 - lock); to[2] = max(to[2], X[c][2] * w + to[2] * (1 - w)); own = Y[b] - (Y[a] + Y[c]) / 2
             if lock > .5: long = np.linalg.norm(m.H0[b] - m.H0[a]) + np.linalg.norm(m.H0[c] - m.H0[b]); far[f] = max(far[f], np.linalg.norm(to - Y[a]) / long - max(1.02, np.linalg.norm(X[c] - X[a]) / long + .02))
-            if lock > .001: m.limb(r, Y, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=unit(own)); q = halfway(r[c], R[f][c], lock) @ r[c].T; [r.__setitem__(k, q @ r[k]) for k in m.kids[c]]
+            if lock > .001 or to[2] > Y[c][2] + .001: m.limb(r, Y, (S + "Arm", S + "ForeArm", S + "Hand"), to, pole=unit(own)); q = halfway(r[c], R[f][c], lock) @ r[c].T; [r.__setitem__(k, q @ r[k]) for k in m.kids[c]]
         out.append(m.fk(r, hip)); gone.append(r)
     if wind is not None and again and far.max() > .01:      # a hand that holds on lets the trunk rear up only as far as its arm is long
         far = even(np.array([far[max(0, f - 5):f + 6].max() for f in range(n)]), .1); return loosen(m, P, R, strikes, blows, locks, on, knee, ride, stand, wind * np.clip(1 - 4. * far, .75, 1), plead, breath, seed, again - 1)
