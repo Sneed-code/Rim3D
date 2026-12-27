@@ -670,6 +670,112 @@ OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     return p;
 }
 
+constexpr double kValleyBlock = 250.0;
+
+void OuterLand::setGates(std::vector<RouteGate> gates, std::vector<RouteValley> valleys) {
+    gates_ = std::move(gates);
+    valleys_ = std::move(valleys);
+    valleyFrom_.clear();
+    valleyList_.clear();
+    valleyWide_ = valleyHigh_ = 0;
+    if (valleys_.empty()) {
+        return;
+    }
+    double x0 = 1.0e12, y0 = 1.0e12, x1 = -1.0e12, y1 = -1.0e12;
+    for (const RouteValley& v : valleys_) {
+        const double r = v.reach;
+        x0 = std::min(x0, std::min<double>(v.x0, v.x1) - r);
+        y0 = std::min(y0, std::min<double>(v.y0, v.y1) - r);
+        x1 = std::max(x1, std::max<double>(v.x0, v.x1) + r);
+        y1 = std::max(y1, std::max<double>(v.y0, v.y1) + r);
+    }
+    valleyX_ = x0;
+    valleyY_ = y0;
+    valleyWide_ = static_cast<int>((x1 - x0) / kValleyBlock) + 1;
+    valleyHigh_ = static_cast<int>((y1 - y0) / kValleyBlock) + 1;
+    std::vector<std::vector<uint32_t>> in(static_cast<size_t>(valleyWide_) * static_cast<size_t>(valleyHigh_));
+    for (size_t k = 0; k < valleys_.size(); ++k) {
+        const RouteValley& v = valleys_[k];
+        const auto block = [](double at, double from) { return static_cast<int>((at - from) / kValleyBlock); };
+        for (int by = block(std::min(v.y0, v.y1) - v.reach, y0); by <= block(std::max(v.y0, v.y1) + v.reach, y0); ++by) {
+            for (int bx = block(std::min(v.x0, v.x1) - v.reach, x0); bx <= block(std::max(v.x0, v.x1) + v.reach, x0); ++bx) {
+                if (bx >= 0 && by >= 0 && bx < valleyWide_ && by < valleyHigh_) {
+                    in[static_cast<size_t>(by) * static_cast<size_t>(valleyWide_) + static_cast<size_t>(bx)].push_back(static_cast<uint32_t>(k));
+                }
+            }
+        }
+    }
+    for (const std::vector<uint32_t>& list : in) {
+        valleyFrom_.push_back(static_cast<uint32_t>(valleyList_.size()));
+        valleyList_.insert(valleyList_.end(), list.begin(), list.end());
+    }
+    valleyFrom_.push_back(static_cast<uint32_t>(valleyList_.size()));
+}
+
+// The land comes down to the lines that go through it. Where it lies lower already nothing changes.
+void OuterLand::valleyOn(double x, double y, OuterLandPoint& p) const {
+    const int bx = static_cast<int>(std::floor((x - valleyX_) / kValleyBlock));
+    const int by = static_cast<int>(std::floor((y - valleyY_) / kValleyBlock));
+    if (bx < 0 || by < 0 || bx >= valleyWide_ || by >= valleyHigh_) {
+        return;
+    }
+    const size_t block = static_cast<size_t>(by) * static_cast<size_t>(valleyWide_) + static_cast<size_t>(bx);
+    double share = 0.0;
+    double sum = 0.0;
+    double of = 0.0;
+    double bare = 0.0;
+    for (uint32_t i = valleyFrom_[block]; i < valleyFrom_[block + 1]; ++i) {
+        const RouteValley& v = valleys_[valleyList_[i]];
+        const double ax = v.x1 - v.x0;
+        const double ay = v.y1 - v.y0;
+        const double t = std::clamp(((x - v.x0) * ax + (y - v.y0) * ay) / std::max(1.0e-6, ax * ax + ay * ay), 0.0, 1.0);
+        const double d = std::hypot(x - v.x0 - ax * t, y - v.y0 - ay * t);
+        if (d >= v.reach) {
+            continue;
+        }
+        const double near = 1.0 - outerSmooth(v.floor, v.reach, d);
+        const double weight = near / ((d + 4.0) * (d + 4.0));  // the nearest line's height, and between two something between
+        share = std::max(share, near);
+        sum += weight * (v.z0 + (v.z1 - v.z0) * t);
+        of += weight;
+        bare = std::max(bare, 1.0 - outerSmooth(v.floor * 0.4, v.floor * 1.5, d));
+    }
+    if (of <= 0.0) {
+        return;
+    }
+    share *= outerSmooth(2.0, 120.0, p.outside);  // the colony's own map stays as it is
+    if (settings_.volcano.on) {
+        share *= 1.0 - settings_.volcano.at(static_cast<float>(x), static_cast<float>(y)).own;
+    }
+    // Its floor rolls a little, as the plain does.
+    const double low = sum / of + (outerFbm(seed_ + 51, x / 90.0, y / 90.0, 3) - 0.55) * 2.0;
+    const float down = static_cast<float>(share * std::max(0.0, static_cast<double>(p.ground) - low));
+    if (down <= 0.0f) {
+        return;
+    }
+    p.ground -= down;
+    p.rockTop = std::max(0.0f, p.rockTop - down);
+    p.rock *= static_cast<float>(1.0 - bare * share);
+    p.snow *= static_cast<float>(1.0 - bare * share);
+    // A river in it comes down with its bed; the sea does not.
+    if (!(p.waterLevel <= seaLevel_ + 0.01f)) {
+        p.waterLevel -= down;  // NaN stays NaN
+    }
+    if (!(p.shoreLevel <= seaLevel_ + 0.01f)) {
+        p.shoreLevel -= down;
+    }
+}
+
+const RouteGate* OuterLand::gateAt(double x, double y, bool rail) const {
+    constexpr double kNear = 6.0;
+    for (const RouteGate& g : gates_) {
+        if (g.rail == rail && std::fabs(g.x - x) < kNear && std::fabs(g.y - y) < kNear) {
+            return &g;
+        }
+    }
+    return nullptr;
+}
+
 // The railway runs on past the edge on its own bank or in its own cutting, then fades into the land.
 void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
     for (const MapRailExit& e : railExits_) {
@@ -760,6 +866,9 @@ OuterLandPoint OuterLand::at(double x, double y) const {
                 p.waterLevel = kOuterNaN;
             }
         }
+    }
+    if (!valleys_.empty() && p.outside > 0.0f) {
+        valleyOn(x, y, p);
     }
     return p;
 }

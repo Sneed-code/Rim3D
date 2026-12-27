@@ -2164,6 +2164,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, land);
             if (settings_.world.joined && world_ && site_) {
                 layCityFlat();
+                planGates();
             }
         }
         placeVolcano();

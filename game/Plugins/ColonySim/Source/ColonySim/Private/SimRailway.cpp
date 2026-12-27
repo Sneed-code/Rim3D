@@ -66,16 +66,20 @@ CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
 }
 
 // One connected world: how high a railway or highway leaves the map at a point of its edge, so that the next tile's meets it.
-// It lies on the shared land there, or a bridge's height over its water. Empty anywhere else.
+// It was planned with the whole line (planGates); in a world without that it lies on the shared land there, or a bridge's height over its water. Empty anywhere else.
 std::function<float(float, float)> Sim::sharedEdge(float overWater, float overLand) const {
+    const bool rail = overLand > 0.0f;
     if (!site_->joined) {
         return {};
     }
-    return [this, overWater, overLand](float x, float y) {
+    return [this, overWater, overLand, rail](float x, float y) {
         const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
         float ground = map_.groundHeight(c);
         float water = map_.waterSurface(c);
         if (settings_.land != nullptr) {
+            if (const RouteGate* const gate = settings_.land->gateAt(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y), rail)) {
+                return gate->z - settings_.landZ;  // as the whole line was planned (RouteGates.cpp)
+            }
             const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
             ground = p.ground - settings_.landZ;
             water = p.waterLevel - settings_.landZ;
@@ -94,7 +98,11 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
         return nullptr;
     }
     shapeRailway(map_, *layout, rules);
-    railSolids(map_, *defs_, railStands(map_, *layout, rules, site_->mapSeed));
+    district::Output stands = railStands(map_, *layout, rules, site_->mapSeed);
+    for (auto& [piece, placed] : railPiers(map_, *defs_, *layout).pieces) {
+        stands.pieces[piece] = std::move(placed);
+    }
+    railSolids(map_, *defs_, stands);
     return layout;
 }
 

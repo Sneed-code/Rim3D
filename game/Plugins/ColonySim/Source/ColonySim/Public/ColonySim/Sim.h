@@ -1486,6 +1486,7 @@ private:
     // Trains move, people wait for them to pass.
     void stepTrains();
     void joinRails();      // SimTrainRide.cpp
+    void planGates();      // RouteGates.cpp
     void stepPassengers();
     bool boardTrain(Entity pawn, uint32_t craft, std::string& error);
     bool takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& error);
