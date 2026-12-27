@@ -12,3 +12,5 @@ sneed: "get it to do sounds we're missing too. good quality etc." Based on `mks6
   Without it the short sounds are beeps and the loops silent.
 - **Listen for:** engines handing over from idle to pull, train wheels at slow speed, steps of herds not too loud, menu clicks
   not tiring, bodies hitting the ground in time with the fall (0.45 s).
+- **Tests (12-27):** all but two pass. The two ("Preset buildings: on a slope", "one wired net") are the base's hospital and
+  hangar, which `b34e3e1d6` on `mks6fz-frontier` is about; nothing here touches them.
