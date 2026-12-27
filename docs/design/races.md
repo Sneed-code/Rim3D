@@ -90,6 +90,8 @@ Files are changed together: `tools/tests/test_races.py` compares the tools' numb
 **Which pawn is which:** `"visual": {"race": "Orc"}` on the lineage. Cats: the gene's `visual.catParts`. A look can also say it itself
 (`race=2`, `cat=1` in the look text); the player picks it under Race on the character screen, and every slider still works on top.
 
+**Different people:** faces, brows, lips and makeup go by the rules for people ([photoreal-people.md](photoreal-people.md) "The other races").
+
 **Old or new:** the tick box "New race looks" (Settings, Graphics; also under Race on the character screen and in the creator), console
 variable `Pawns.RaceLooks`. Off draws the old tint, tubes and tail, and the four races that had no look as people.
 

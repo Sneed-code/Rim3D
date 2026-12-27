@@ -368,8 +368,8 @@ public:
 	const FKinLook& GetKin() const { return Kin; }
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
 	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
-	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
-	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. Features: how strongly the head is the race's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0, float Features = 1.0f);
 	int32 GetRace() const { return Race; }
 	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
 	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
@@ -799,6 +799,8 @@ private:
 	void UpdateKinCover();
 	int32 Race = 0;                               // RaceArt.h's RaceKinds
 	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	float RaceFeatures = 1.0f;
+	bool bRaceLifelike = true;  // the skin sheet that is on (RaceSheetName)
 	TWeakObjectPtr<const USkeletalMesh> RaceBody;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
 	UPROPERTY(Transient)

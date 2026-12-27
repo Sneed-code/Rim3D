@@ -96,9 +96,10 @@ std::array<float, 4> ownLips(const FaceLookRules& rules, bool female, const std:
     return out;
 }
 
-FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin, uint32_t seed) {
+FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin, uint32_t seed, float bareLips) {
     FaceMakeup out;
     out.lip = ownLips(rules, female, skin, seed);
+    out.lip[3] *= std::clamp(bareLips, 0.0f, 1.0f);
     out.gloss = rules.gloss[female ? 0 : 1];
     if (index < 0 || index >= static_cast<int>(rules.looks.size())) return out;
     amount = std::clamp(amount, 0.0f, 1.5f);

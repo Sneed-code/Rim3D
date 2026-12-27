@@ -99,7 +99,8 @@ inline const FRaceCoat RaceCoat[] = {
 
 inline FString RacePartsName(int32 Race, const FString& Base) { return FString::Printf(TEXT("SK_Race%s_%s"), RaceKinds[Race].Name, *Base); }
 /** The skin's masks: R dark, G blood, B pale, A height (tools/races/skin.py); and a furred race's own two (fur.py). */
-inline FString RaceSheetName(int32 Race) { return FString::Printf(TEXT("T_Race%s"), RaceKinds[Race].Name); }
+/** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
+inline FString RaceSheetName(int32 Race, bool bLifelike = true) { return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, bLifelike ? TEXT("") : TEXT("Before")); }
 inline FString RaceFurName(int32 Race) { return FString::Printf(TEXT("T_Race%sFur"), RaceKinds[Race].Name); }
 inline FString RaceCoatName(int32 Race) { return FString::Printf(TEXT("T_Race%sCoat"), RaceKinds[Race].Name); }
 /** Whether a race has pieces of its own on top of its shape (a Warbred has none). */

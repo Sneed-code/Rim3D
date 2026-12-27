@@ -60,9 +60,10 @@ COLONY_API int ownMakeup(const FaceLookRules& rules, bool female, uint32_t seed)
 COLONY_API std::array<float, 4> ownLips(const FaceLookRules& rules, bool female, const std::array<float, 3>& skin, uint32_t seed);
 
 // Look `index` as worn on this skin (linear colour), `amount` of it: never a colour lighter than the skin under it, which would
-// look like chalk on deep skin. Lipstick lies on the bare lips of person `seed`, which are all there is without any.
+// look like chalk on deep skin. Lipstick lies on the bare lips of person `seed`, which are all there is without any; `bareLips` is how
+// much of those shows (a race whose own skin colours its lips needs less, RaceFaces.h).
 COLONY_API FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin,
-                                uint32_t seed);
+                                uint32_t seed, float bareLips = 1.0f);
 
 // The scanned skin that belongs to a person, an index into rules.skins: one of the few nearest to their own lightness.
 COLONY_API int ownSkin(const FaceLookRules& rules, bool female, float light, uint32_t seed);

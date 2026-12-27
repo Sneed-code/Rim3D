@@ -22,6 +22,7 @@
 #include "HorizonSubsystem.h"
 #include "CreatorPeople.h"
 #include "LifelikePeople.h"
+#include "RaceArt.h"
 #include "PawnActor.h"
 #include "PawnLipSync.h"
 #include "PawnFaceMocap.h"
@@ -921,11 +922,14 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		float Distance;
 		float Orbit;
 		float Pitch;
+		int32 Race;  // RaceArt.h's; 0 a human
 	};
 	static const FLifelikeShot LifelikeShots[] = {
-		{TEXT("woman"), true, 48.0f, 20.0f, 0.0f},
-		{TEXT("woman_parting"), true, 48.0f, 0.0f, -35.0f},
-		{TEXT("man"), false, 48.0f, 20.0f, 0.0f},
+		{TEXT("woman"), true, 48.0f, 20.0f, 0.0f, 0},
+		{TEXT("woman_parting"), true, 48.0f, 0.0f, -35.0f, 0},
+		{TEXT("man"), false, 48.0f, 20.0f, 0.0f, 0},
+		{TEXT("drow"), true, 48.0f, 20.0f, 0.0f, RaceDrow},
+		{TEXT("orcoid"), false, 48.0f, 20.0f, 0.0f, RaceOrc},
 	};
 	for (const FLifelikeShot& Shot : LifelikeShots)
 	{
@@ -950,6 +954,15 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("facePreset"), 1.0f);
 				Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);  // their own bare lips
+				Look.Values.Add(TEXT("race"), static_cast<float>(Shot.Race));
+				if (Shot.Race > 0)
+				{
+					// The race brings its own colours, as when the player picks it.
+					for (const TCHAR* Key : {TEXT("skinR"), TEXT("skinG"), TEXT("skinB"), TEXT("hairR"), TEXT("hairG"), TEXT("hairB"), TEXT("irisR"), TEXT("irisG"), TEXT("irisB")})
+					{
+						Look.Values.Remove(Key);
+					}
+				}
 				Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
 				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 				SetLifelikeOn(New == 1);

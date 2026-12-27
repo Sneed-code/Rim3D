@@ -6,6 +6,7 @@
 #include "ColonySim/BrowHairs.h"
 #include "ColonySim/FaceLooks.h"
 #include "ColonySim/LivingFace.h"
+#include "ColonySim/RaceFaces.h"
 #include "ColonySim/RealFaces.h"
 
 class UTexture2D;
@@ -44,6 +45,9 @@ namespace LifelikePeople
 	/** RealFaces.h's realFaceSlider and scalpUnderHair on the running game's defs (0 without one). */
 	float Slider(bool bFemale, const TCHAR* Key);
 	float Scalp(const char* HairStyle);
+	/** How far a race (RaceArt.h's number, 0 a person) goes along with all this, and what its random ones get on a face slider. */
+	const colony::RaceFace& Race(int32 Race);
+	float RaceSlider(int32 Race, bool bFemale, const TCHAR* Key);
 
 	/** Eyebrows of this style on the base's brow card, drawn hair by hair the first time (about a hundredth of a second) and shared by
 	 *  everybody who has the same; null while there is no game. Hold it in what wears it. */

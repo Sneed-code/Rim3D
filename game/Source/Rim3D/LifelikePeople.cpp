@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "TextureResource.h"
 
+#include "RaceArt.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -41,6 +42,7 @@ namespace
 		colony::LivingFaceRules Rest;
 		colony::FaceLookRules Looks;
 		colony::BrowRules Brows;
+		colony::RaceFace Races[RaceCount];
 	};
 
 	const FLifelikeRules& LifelikeRules()
@@ -54,6 +56,10 @@ namespace
 				Rules.Rest = colony::LivingFaceRules::read(*Defs);
 				Rules.Looks = colony::FaceLookRules::read(*Defs);
 				Rules.Brows = colony::BrowRules::read(*Defs);
+				for (int32 r = 0; r < RaceCount; ++r)
+				{
+					Rules.Races[r] = colony::raceFace(*Defs, TCHAR_TO_UTF8(RaceKinds[r].Name));
+				}
 				Rules.bRead = true;
 			}
 		}
@@ -103,6 +109,17 @@ float LifelikePeople::Scalp(const char* HairStyle)
 {
 	const std::shared_ptr<const colony::DefDatabase> Defs = LifelikeDefs();
 	return Defs ? colony::scalpUnderHair(*Defs, HairStyle) : 0.0f;
+}
+
+const colony::RaceFace& LifelikePeople::Race(int32 Race)
+{
+	return LifelikeRules().Races[Race > 0 && Race < RaceCount ? Race : 0];
+}
+
+float LifelikePeople::RaceSlider(int32 Race, bool bFemale, const TCHAR* Key)
+{
+	const std::shared_ptr<const colony::DefDatabase> Defs = LifelikeDefs();
+	return Defs && Race > 0 && Race < RaceCount ? colony::raceFaceSlider(*Defs, TCHAR_TO_UTF8(RaceKinds[Race].Name), bFemale, TCHAR_TO_UTF8(Key)) : 0.0f;
 }
 
 UTexture2D* LifelikePeople::Brows(bool bFemale, const colony::BrowStyle& Style, uint32 Person)
