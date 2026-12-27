@@ -479,6 +479,7 @@
       "inputs": ["assets/animal_art.json"],
       "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack", "convoy-packs", "insect-shells"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/packs", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra", "assets/raw/insects"],
+      "rawNamedIn": {"assets/raw/codex": "assets/animal_art.json"},
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {

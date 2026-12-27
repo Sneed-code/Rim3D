@@ -5247,6 +5247,9 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
         saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
     });
+    ar.section("hunters", 1, [&] {
+        saveParts(ar, "hunter", e, &SaveEntity::hunter, [&](Hunter& p) { saveHunterPart(ar, p); });
+    });
     ar.section("doors", 2, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });

@@ -2452,3 +2452,4 @@
 6708077	{codex}/WG_Textures/T_WG_Wheel_Normal.png	dprq3q/wagons-pack.tar.gz
 2477373	{codex}/WG_Textures/T_WG_Wheel_ORM.png	dprq3q/wagons-pack.tar.gz
 2440	{codex}/WG_facts.json	dprq3q/wagons-pack.tar.gz
+-	assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb	ud3xgp (raw model, downloaded on the PC)
