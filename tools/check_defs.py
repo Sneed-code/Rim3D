@@ -282,6 +282,8 @@ EVENT_CUES = {
     # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
     "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
     "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
+    # chain lightning and flight (USpellSubsystem, ULevitateSubsystem)
+    "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
