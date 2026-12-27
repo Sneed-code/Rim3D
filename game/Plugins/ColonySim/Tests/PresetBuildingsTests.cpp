@@ -10,6 +10,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Regions.h"
@@ -387,5 +388,41 @@ TEST_CASE("Preset buildings: the cold rooms get cold") {
             }
         }
         CHECK_MESSAGE(coldest < 12.0f, file, ": ", coldest, " inside, ", sim.outdoorTemperature(), " outside");
+    }
+}
+
+TEST_CASE("Preset buildings: tired people find the beds inside, and goods left outside are carried onto the shelves") {
+    for (const std::string& file : {std::string("FT_Barracks.json"), std::string("FT_Apartments.json"), std::string("FT_Cottage.json"),
+                                    std::string("FT_Warehouse.json"), std::string("FT_ColdStore.json")}) {
+        Preset p = presetStart(file, 0, false);
+        PRESET_REQUIRE(p.sim != nullptr);
+        presetBuild(p);
+        presetFeed(p);
+        Sim& sim = *p.sim;
+        entt::registry& reg = sim.things().registry();
+        const bool beds = file == "FT_Barracks.json" || file == "FT_Apartments.json" || file == "FT_Cottage.json";
+        const Entity person = sim.things().spawn("Human", CellPos{8, 8, 0});
+        PRESET_REQUIRE(person != kNoEntity);
+        sim.jobs().addWorker(person);
+        const Entity goods = beds ? kNoEntity : sim.things().spawn(file == "FT_ColdStore.json" ? "RawRice" : "Steel", CellPos{9, 8, 0});
+        presetRun(p, 2);
+        bool done = false;
+        std::string how;
+        for (int i = 0; i < 3000 && !done; ++i) {
+            reg.get<Needs>(person).rest = beds ? 0.05f : 0.9f;
+            reg.get<Needs>(person).food = 0.9f;
+            presetRun(p, 1);
+            const Job& job = reg.get<Worker>(person).job;
+            if (beds) {
+                done = jobIsLyingDown(job) && job.thing != kNoEntity && reg.valid(job.thing) &&
+                       sim.defs().get(reg.get<Thing>(job.thing).def).defName().rfind("FT_P_", 0) == 0;
+            } else {
+                const Position* at = reg.valid(goods) ? reg.try_get<Position>(goods) : nullptr;
+                const Entity on = at != nullptr ? sim.map().buildingAt(cellOf(*at)) : kNoEntity;
+                done = on != kNoEntity && sim.defs().get(reg.get<Thing>(on).def).has("building.storeShows");
+                how = at != nullptr ? "lies at " + std::to_string(at->x) + ", " + std::to_string(at->y) : "is carried";
+            }
+        }
+        CHECK_MESSAGE(done, file, ": nobody ", beds ? "slept in its beds" : "put the goods on its shelves; it ", how);
     }
 }
