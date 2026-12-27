@@ -18,6 +18,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshResources.h"
 
 #include "BoatSubsystem.h"
 #include "KeyBindings.h"
@@ -956,6 +957,62 @@ bool UAircraftSubsystem::GetLocation(uint32 Id, FVector& Out) const
 		return true;
 	}
 	return false;
+}
+
+bool UAircraftSubsystem::GetTowHook(uint32 Id, FVector& Out) const
+{
+	const FMachine* const M = Machines.Find(Id);
+	if (!M || !M->Model || !M->Config || M->Config->Art.IsEmpty())
+	{
+		return false;
+	}
+	const FString& Art = M->Config->Art;
+	const FVector* Known = TowHooks.Find(Art);
+	if (!Known)
+	{
+		FVector Hook = FVector::ZeroVector;
+		const UStaticMesh* const Body = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), AircraftArtRoot, *Art, *Art, *Art), nullptr,
+			LOAD_NoWarn | LOAD_Quiet);
+		const FStaticMeshRenderData* const Data = Body ? Body->GetRenderData() : nullptr;
+		if (Data && Data->LODResources.Num() > 0)
+		{
+			const FPositionVertexBuffer& Positions = Data->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			const FTransform ToFrame = M->Model->GetRelativeTransform();
+			TArray<FVector> Low;
+			double Rear = 0.0;
+			for (uint32 V = 0; Positions.GetVertexData() && V < Positions.GetNumVertices(); ++V)
+			{
+				const FVector P = ToFrame.TransformPosition(FVector(Positions.VertexPosition(V)));
+				if (FMath::Abs(P.Y) < 15.0 && P.Z > 25.0 && P.Z < 80.0 && P.X < 0.0)
+				{
+					Low.Add(P);
+					Rear = FMath::Min(Rear, P.X);
+				}
+			}
+			double Up = 0.0;
+			int32 Count = 0;
+			for (const FVector& P : Low)
+			{
+				if (P.X < Rear + 3.0)
+				{
+					Up += P.Z;
+					++Count;
+				}
+			}
+			if (Count > 0)
+			{
+				Hook = FVector(Rear + 1.0, 0.0, Up / Count);
+			}
+			UE_LOG(LogTemp, Display, TEXT("%s: a trailer hangs %.0f cm behind its middle, %.0f cm up"), *Art, -Hook.X, Hook.Z);
+		}
+		Known = &TowHooks.Add(Art, Hook);
+	}
+	if (Known->IsZero())
+	{
+		return false;
+	}
+	Out = *Known;
+	return true;
 }
 
 bool UAircraftSubsystem::GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const
