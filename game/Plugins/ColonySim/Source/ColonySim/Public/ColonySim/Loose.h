@@ -79,7 +79,7 @@ COLONY_API Kind kindOf(const Def& def);
 
 // How far a kind of joint goes (LooseRules.json, `joints`), found by the words in its bone's name.
 struct JointKind {
-    enum class Way : uint8_t { Ball, Hinge, Finger, Fixed };
+    enum class Way : uint8_t { Ball, Hinge, Finger, Fixed, Drape };  // Drape: cloth, it holds nothing up (class Drape)
     std::vector<std::string> words;
     Way way = Way::Ball;
     float bend = 0.6f;   // radians: a hinge from straight, a ball to every side of how it hangs
@@ -188,6 +188,7 @@ struct Bone {
 struct Limbs {
     std::vector<Part> parts;
     std::vector<int> partOf;    // each bone's part
+    std::vector<uint8_t> drapes;  // 1: a bone of worn cloth. It has no part of its own and its skin is in none: a Drape hangs it on its part
 };
 // The one way to find where a thing bends: parts and joints read from its own bones. The bone's name says what kind of joint it
 // is and its pose which way that bends; an unknown one bends a little every way. What is small for the thing's size stays one with its
@@ -238,6 +239,58 @@ COLONY_API Hangs readHangs(const std::vector<ShapeMove>& shapes, const Rules& ru
 // How a jaw that is a bone opens: the axis it turns about at its hinge, from where its own skin is and the rest of the head's.
 COLONY_API V3 openingAxis(const V3& hinge, const V3& jawMiddle, const V3& headMiddle);
 
+// Worn cloth on a limp body: a robe's hem, a cape, a sleeve. It weighs nothing on the body and holds nothing up; it falls over the
+// limbs in it, onto the ground, and keeps its length and its width. Its bones run down in chains (`Limbs::drapes`); chains side by side
+// are one cloth. Cosmetic, and only worked out until it lies.
+class COLONY_API Drape {
+public:
+    using Floor = std::function<float(float x, float y, float z)>;
+    // `drawn`: what moves each bone's skin now (as Pose is meant: where the model's own origin is). It starts from just there.
+    Drape(const std::vector<Bone>& bones, const Limbs& limbs, const std::vector<Pose>& drawn);
+    // `parts`: where the body's parts are now (LooseWorld::partPose).
+    void step(float seconds, const std::vector<Pose>& parts, const Floor& floor);
+    bool any() const { return !knots_.empty(); }
+    bool still() const { return calm_ > 0.6f; }
+    // What moves this bone's skin now; null: it is no cloth.
+    const Pose* bone(size_t index) const;
+
+private:
+    struct Knot {
+        int up = -1;            // the knot it hangs from; -1: it is sewn on, and moves with its part
+        int part = 0;
+        V3 made;                // as the model was made
+        V3 at, was;
+        float length = 0.0f;    // to `up`
+        std::vector<float> room;  // to each limb: how near its middle it may come
+    };
+    struct Strand {
+        size_t bone = 0;
+        int from = 0, to = 0;   // its knots
+        int on = -1;            // the strand it hangs from
+        Pose now;
+    };
+    struct Limb {
+        int part = 0;
+        V3 a, b;                // as the model was made
+        float wide = 0.0f;
+        V3 atA, atB;
+    };
+    struct Seam {
+        int a = 0, b = 0;
+        float wide = 0.0f;
+    };
+    void tick(const Floor& floor);
+    void turnBones(const std::vector<Pose>& parts);
+    std::vector<Knot> knots_;
+    std::vector<Strand> strands_;
+    std::vector<Limb> limbs_;
+    std::vector<Seam> seams_;
+    std::vector<int> strandOf_;  // by bone
+    float owed_ = 0.0f;
+    float calm_ = 0.0f;
+    bool begun_ = false;
+};
+
 enum class How : uint8_t { Rest, Arc, Plain, Full };
 
 using Id = uint32_t;  // 0: none
@@ -269,6 +322,8 @@ public:
 
     void setPlace(Place place);
     void setEye(const V3& eye) { eye_ = eye; }
+    // The floor under a point at about this height.
+    float floorAt(float x, float y, float z) const { return place_.ground(x, y, z); }
     const Rules& rules() const { return rules_; }
     Rules& rules() { return rules_; }
 

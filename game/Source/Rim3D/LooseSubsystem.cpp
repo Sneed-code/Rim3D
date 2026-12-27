@@ -740,10 +740,23 @@ uint32 ULooseSubsystem::TakePosed(UPoseableMeshComponent* Mesh, const TArray<TAr
 	}
 	FLimp& Limp = Limps.Add(Id);
 	Limp.Posed = Mesh;
+	std::vector<colony::loose::Pose> EachBone(static_cast<size_t>(Count));
+	for (int32 B = 0; B < Count; ++B)
+	{
+		const FTransform Own = MadeOf[B].Inverse() * Now[B];
+		EachBone[static_cast<size_t>(B)].at = ToRule(Own.GetLocation());
+		EachBone[static_cast<size_t>(B)].turned = LooseTurn(Own.GetRotation());
+	}
+	Limp.Drape = std::make_shared<colony::loose::Drape>(Bones, Limbs, EachBone);
+	if (!Limp.Drape->any())
+	{
+		Limp.Drape.reset();
+	}
 	for (int32 B = 0; B < Count; ++B)
 	{
 		const int32 Part = Limbs.partOf[static_cast<size_t>(B)];
-		FTransform On = Now[B].GetRelativeTransform(Moved[Part]);
+		const bool bCloth = Limp.Drape && Limp.Drape->bone(static_cast<size_t>(B)) != nullptr;
+		FTransform On = bCloth ? MadeOf[B] : Now[B].GetRelativeTransform(Moved[Part]);
 		On.SetScale3D(Drawn[B].GetScale3D());
 		Limp.Bodies.Add({Skeleton.GetBoneName(B), Part, On});
 	}
@@ -804,7 +817,8 @@ void ULooseSubsystem::FollowPosed(uint32 Id, const FLimp& Limp)
 		{
 			return;
 		}
-		const FTransform& Part = PartsNow[Body.Part];
+		const colony::loose::Pose* Hung = Limp.Drape ? Limp.Drape->bone(static_cast<size_t>(B)) : nullptr;
+		const FTransform Part = Hung ? FTransform(LooseTurn(Hung->turned), ToWorld(Hung->at)) : PartsNow[Body.Part];
 		Drawn[B] = FTransform(Back * Part.GetRotation() * Body.On.GetRotation(),
 			World.InverseTransformPosition(Part.GetLocation() + Part.GetRotation().RotateVector(Body.On.GetLocation())), Body.On.GetScale3D());
 		const int32 Up = Skeleton.GetParentIndex(B);
@@ -847,6 +861,31 @@ void ULooseSubsystem::FollowLimp(uint32 Id, const FLimp& Limp)
 	}
 }
 
+void ULooseSubsystem::HangDrapes(float Seconds)
+{
+	const auto Floor = [this](float X, float Y, float Z) { return Rule->floorAt(X, Y, Z); };
+	std::vector<colony::loose::Pose> PartsNow;
+	for (TPair<uint32, FLimp>& One : Limps)
+	{
+		colony::loose::Drape* const Drape = One.Value.Drape.get();
+		if (!Drape || (Drape->still() && Rule->still(One.Key)))
+		{
+			continue;
+		}
+		PartsNow.assign(static_cast<size_t>(FMath::Max(Rule->parts(One.Key), 0)), {});
+		bool bThere = !PartsNow.empty();
+		for (size_t Part = 0; Part < PartsNow.size() && bThere; ++Part)
+		{
+			bThere = Rule->partPose(One.Key, static_cast<int>(Part), PartsNow[Part]);
+		}
+		if (bThere)
+		{
+			Drape->step(Seconds, PartsNow, Floor);
+			FollowLimp(One.Key, One.Value);
+		}
+	}
+}
+
 void ULooseSubsystem::DropLimps(float Seconds, bool bAll)
 {
 	for (auto It = Limps.CreateIterator(); It; ++It)
@@ -854,7 +893,7 @@ void ULooseSubsystem::DropLimps(float Seconds, bool bAll)
 		USkeletalMeshComponent* Mesh = It.Value().Mesh.Get();
 		const UPoseableMeshComponent* Posed = It.Value().Posed.Get();
 		const bool bLimp = ((Mesh && Mesh->IsSimulatingPhysics()) || (Posed && !Posed->bHiddenInGame)) && Rule && Rule->has(It.Key());
-		It.Value().Still = bLimp && Rule->still(It.Key()) ? It.Value().Still + Seconds : 0.0f;
+		It.Value().Still = bLimp && Rule->still(It.Key()) && (!It.Value().Drape || It.Value().Drape->still()) ? It.Value().Still + Seconds : 0.0f;
 		if (bLimp && !bAll && It.Value().Still < LooseLimpRest)
 		{
 			continue;
@@ -1682,6 +1721,7 @@ void ULooseSubsystem::Tick(float DeltaTime)
 	Swings(Snapshot);
 	Rule->step(Seconds, Pushers);
 	Rule->moved([this](colony::loose::Id Id) { Follow(Id); });
+	HangDrapes(Seconds);
 	StepRides(Seconds);
 	DropLimps(Seconds, false);
 	Milliseconds = static_cast<float>((FPlatformTime::Seconds() - Began) * 1000.0);

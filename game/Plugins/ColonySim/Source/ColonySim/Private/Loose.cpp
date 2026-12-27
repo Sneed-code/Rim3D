@@ -600,7 +600,7 @@ Rules readRules(const DefDatabase& defs) {
         const std::string base = "joints." + std::to_string(i) + ".";
         JointKind kind;
         const std::string way = def->text((base + "way").c_str(), "ball");
-        kind.way = way == "hinge" ? JointKind::Way::Hinge : way == "finger" ? JointKind::Way::Finger : way == "fixed" ? JointKind::Way::Fixed : JointKind::Way::Ball;
+        kind.way = way == "hinge" ? JointKind::Way::Hinge : way == "finger" ? JointKind::Way::Finger : way == "fixed" ? JointKind::Way::Fixed : way == "drape" ? JointKind::Way::Drape : JointKind::Way::Ball;
         kind.bend = static_cast<float>(def->number((base + "bend").c_str(), 35.0)) * 0.01745329f;
         kind.twist = static_cast<float>(def->number((base + "twist").c_str(), 15.0)) * 0.01745329f;
         for (size_t k = 0; k < def->count((base + "words").c_str()); ++k) kind.words.push_back(def->textAt((base + "words").c_str(), k));

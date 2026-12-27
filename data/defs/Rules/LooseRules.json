@@ -16,6 +16,7 @@
     "footForce": 260, "leash": 0.36,
     "jointedFull": 48, "jointedAwake": 120, "sink": 0.2,
     "joints": [
+      { "words": ["drape"], "way": "drape" },
       { "words": ["twist", "roll", "corrective", "helper", "metacarpal", "ik", "eye", "tongue", "root", "nub"], "way": "fixed" },
       { "words": ["finger", "thumb", "index", "middle", "ring", "pinky", "pinkie", "toe", "toes", "ball", "digit", "claw"], "way": "finger", "bend": 95 },
       { "words": ["forearm", "lowerarm", "elbow", "radius", "ulna"], "way": "hinge", "bend": 145 },
