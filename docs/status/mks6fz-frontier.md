@@ -11,6 +11,9 @@ The pack after wilds; at most about eight parts, then it is closed.
   (their FT_H_ and FT_A_ pieces are finished models: no finishes, no window rule); those two are written by `make_preset.py --big tools/presets/pieces/buildings_22_23.json`.
 - **esyscu 76b3e924**: Thalassa's streets join up, 52 open rooms, Astra's street pieces, gentle railway slopes (h2nkh6 is in it). To the PC, on top of the packs of le650g, dhl24z and the
   railway: h2nkh6/city-district-add/part-24-0.bin and esyscu/city-district-add part-23-0, part-25-0 to 4 and part-26-0 (119 MB); then district-art once. Look: `devtravel` to Thalassa (docs/status/esyscu.md).
+- **Joining the hospital and hangar with hc9jzp's tests** (their full run found it): their walls, doors and ceilings now carry wires; their ground is level at the land's height (they name no
+  plinth); a pre-made building's wide outdoor pieces (ambulance canopies) are no longer left out on a slope its own earthworks will level (`whyNotInBlueprint`'s ownGround); the hangar's
+  top roof has no stair, so the walk test doesn't ask for one there.
 - Coming: first person gun view (yvjma9; Caps Lock is for it, the powers window gets another key).
 
 - **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls`.

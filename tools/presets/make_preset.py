@@ -329,6 +329,8 @@ def make_def(name, e, things, entry):
     d["ours"] = ours
     if not name.startswith(BIG_PIECES):
         behaviour.apply(d, name, e, entry, things)
+    elif e["kind"] in ("wall", "door", "upper"):
+        d.setdefault("power", {})["wiring"] = True      # the current runs in them, as in the walls, doors and ceilings of the other 21
     art_of(d, name, e, entry)
     if e.get("motion") and "mesh" in d["visual"]:
         d["visual"]["doorLeaf"]["mesh"] = PART.format(p=name, part=f"{name}_Leaf")
@@ -381,9 +383,10 @@ def ground_of(L, cables):
     name a corner keeps it, so the plinth comes first, then each ramp from the plinth outwards, then the yard."""
     # A storey stands 3 m over the ground under each cell, so everything under one roof stands on one height, or the floors
     # upstairs and the roof would step with the ground: a stage or a covered yard goes with the plinth, and a gatehouse with a
-    # road through it has no plinth at all.
+    # road through it has no plinth at all. Nor has a building whose plan names none (the hospital, the hangar: their pieces have a foot
+    # of their own, and aircraft roll in); its ground is made level at the height of the land.
     over = {c for x in L["instances"] if x["level"] for c in cells_of(x)}
-    flat = 0.0 if any(x["piece"] == "FT_D_Gate" and not x["level"] and set(cells_of(x)) & over for x in L["instances"]) else 0.5
+    flat = 0.0 if not L["plinth"] or any(x["piece"] == "FT_D_Gate" and not x["level"] and set(cells_of(x)) & over for x in L["instances"]) else 0.5
     plinth = {(c["i"], c["j"]): flat for c in L["plinth"]}
     plinth.update({c: flat for c in over})
     steps = [{}, {}, {}]

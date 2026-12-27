@@ -653,10 +653,12 @@ bool Construction::deferredAt(CellPos c) const {
     return false;
 }
 
-std::string Construction::whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const {
+std::string Construction::whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, bool ownGround) const {
     assumeAll_ = true;
+    assumeLevel_ = ownGround;
     const std::string why = whyNotBlueprint(def, stuff, cell, rot);
     assumeAll_ = false;
+    assumeLevel_ = false;
     return why;
 }
 
@@ -1039,7 +1041,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
             return why;
         }
     }
-    if (!onWater && !upperFloor && rect.level == 0 && groundFitOf(d) == GroundFit::Flat) {
+    if (!onWater && !upperFloor && !assumeLevel_ && rect.level == 0 && groundFitOf(d) == GroundFit::Flat) {
         // Furniture and the like can't stand on a slope (docs/design/earthworks.md). The ground counts as it will be once
         // the earthworks planned on it are done (Level earth, a wall's footprint, ground between walls).
         float lowest = 1.0e9f;

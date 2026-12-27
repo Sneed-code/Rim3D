@@ -1,4 +1,4 @@
-{"format": "rim3d-blueprint", "version": 2, "name": "Hospital", "sizeX": 32, "sizeY": 23, "research": "", "style": "FrontierTropical", "ground": [{"x": 0, "y": 0, "sizeX": 32, "sizeY": 19, "lift": 0.5},
+{"format": "rim3d-blueprint", "version": 2, "name": "Hospital", "sizeX": 32, "sizeY": 23, "research": "", "style": "FrontierTropical", "ground": [{"x": 0, "y": 0, "sizeX": 32, "sizeY": 19, "lift": 0.0},
  {"x": 13, "y": 19, "sizeX": 6, "sizeY": 4, "lift": 0.0},
  {"x": 22, "y": 19, "sizeX": 8, "sizeY": 4, "lift": 0.0},
  {"x": 20, "y": 19, "sizeX": 2, "sizeY": 1, "lift": 0.0}], "zones": [], "parts": [{"def": "Concrete", "x": 13, "y": 22, "floor": true},

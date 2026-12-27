@@ -1,4 +1,4 @@
-{"format": "rim3d-blueprint", "version": 2, "name": "Aircraft hangar", "sizeX": 44, "sizeY": 37, "research": "", "style": "FrontierTropical", "ground": [{"x": 0, "y": 0, "sizeX": 44, "sizeY": 20, "lift": 0.5},
+{"format": "rim3d-blueprint", "version": 2, "name": "Aircraft hangar", "sizeX": 44, "sizeY": 37, "research": "", "style": "FrontierTropical", "ground": [{"x": 0, "y": 0, "sizeX": 44, "sizeY": 20, "lift": 0.0},
  {"x": 1, "y": 20, "sizeX": 16, "sizeY": 17, "lift": 0.0},
  {"x": 18, "y": 20, "sizeX": 16, "sizeY": 17, "lift": 0.0},
  {"x": 39, "y": 28, "sizeX": 1, "sizeY": 1, "lift": 0.0},
