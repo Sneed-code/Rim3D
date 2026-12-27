@@ -20,3 +20,6 @@ Joined by hand: the ground's close detail (eae9vc) stays off the volcano's own r
 **Added 12-27:** a35xyd 400c7f57a (any tame mount or motorcycle, Mounts tab, colonists, guests, traders and raiders ride long ways; saves of the earlier half don't open;
 a scene that wants fighting from the saddle sets Rider::stay; smokes `riding hud`) and the shoulders of the longsword stance (docs/status/0xse71-shoulders.md, a patch from
 the executions thread, no executions in it; smokes `melee carry`, look at the shoulders in melee's pictures; `Pawns.ShouldersHang 0` switches it off).
+
+**Added 12-27: 1vqpra fec5a7267** (many aircraft at once, a landing zone for every craft and for goods from orbit, rolling into hangars; save section aircraft 7;
+smokes `aircraft starport shuttle`). Belongs with 8xpyfd (hangar stands, roof pad), which is still being built.
