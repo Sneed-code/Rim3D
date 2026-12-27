@@ -1,0 +1,27 @@
+{
+ "ragdoll": {
+  "digest": "7b446fefba",
+  "answer": "The same line with the same digest was read for `more` on 12-26 by thread 90pglz: ThawCarcass wakes a body that already lay limp and was frozen by FreezeCarcass, so the guard for meshes in other units has chosen before it.",
+  "proof": "commit:355b0cb23"
+ },
+ "old-rule": {
+  "digest": "ee559272c5",
+  "answer": "Looked at each: Animals only shows the kinds side by side (race.fisher and race.monster change feeding and how a dead monster is torn, not the row); Aircraft shoots a dead or dying Ravager and Razorwing down and asks only that they fall; Flood asks the above-ground pool for 30 m3 and its water numbers are unchanged; HandsOn, Wires and Panels use the work types' defNames, only a title was added.",
+  "proof": "commit:355b0cb23"
+ },
+ "scene": {
+  "digest": "f7ca053b4f",
+  "answer": "Every one played in the cloud with this pack's library: people stay, get dressed and swim, the feast is held, fish bite, the insect comb breaks, a person flies when thrown, towns and the city stand with the player walking. Scenes, Pool and the rest have no line that differs from `more`, where they were read on 12-25.",
+  "proof": "log:docs/gate/logs/town-scenes.txt"
+ },
+ "both-sides": {
+  "digest": "8a3b53d6b7",
+  "answer": "97 of the 99 are word for word rows of `more` before it was split, read whole on 12-26 by thread 90pglz against both parents. The two new ones read now: buildingFitsCell keeps the jetty, the upper wall over a door and the flowing water rule; UpdateGroundDetail asks BuiltSimIsShown (the guard against a sim of an earlier game) instead of a bare null check.",
+  "proof": "commit:355b0cb23"
+ },
+ "lost-lines": {
+  "digest": "5263c3e477",
+  "answer": "970 of the 973 are word for word rows of `more` before it was split, read on 12-26 by thread 90pglz (older forms of joined lines, the Hollow Choir became the Party Line, plant lists written by the plant tools). The three new ones: the terrain's null check became BuiltSimIsShown; the armed loop of FlightTests and the flight smoke's scenario are the newer forms sky already has.",
+  "proof": "commit:355b0cb23"
+ }
+}
