@@ -27,6 +27,13 @@ def whole(s,n,seen=()):
 def moment(gun,point):
     """The gun's parts and the hand's point as they are when the hand is first at work there."""
     best=None
+    if point=='G_BoltHandle':  # the right hand's, on steps that say "grip"
+        for plan in('empty','tactical','cycle'):
+            r=Reload(gun,plan) if gun in RELOADS else None; t=0
+            for st in(r.steps if r else []):
+                if r.bolt(st): x=r.at(t+min(.13,st['s']*.5)); return x['bolt'],x['parts']
+                t+=st['s']
+        return None
     for plan in('empty','tactical'):
         r=Reload(gun,plan) if gun in RELOADS else None; t=0
         for st in(r.steps if r else []):

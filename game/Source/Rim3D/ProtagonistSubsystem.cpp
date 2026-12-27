@@ -1882,6 +1882,14 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 	// Along the gun's own sights in first person they say where it shoots (docs/design/first-person.md).
 	if (const UWeaponDrawSubsystem* Weapons = GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr; Weapons && Weapons->HidesCrosshair())
 	{
+		// ...and a red dot sight's dot hangs over the very point, as its glass has it, however the gun moves.
+		if (FLinearColor Lit; Weapons->GetSightDot(Lit))
+		{
+			const auto Glow = [&](float Radius, float Alpha) { Draw->AddCircleFilled(Centre, Radius * Scale, ImGui::GetColorU32(ImVec4(Lit.R, Lit.G, Lit.B, Alpha)), 24); };
+			Glow(9.0f, 0.14f);
+			Glow(6.0f, 0.3f);
+			Glow(3.4f, 1.0f);
+		}
 		return;
 	}
 	XhairDraw(Draw, Centre, Kind, CrosshairBloom * 18.0f * Scale, Scale, White);

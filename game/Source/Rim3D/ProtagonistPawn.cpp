@@ -140,6 +140,8 @@ namespace
 	constexpr double ProtagonistEyeWallGap = 9.0;
 	// Back into first person this long after what took the view out of it is over (seconds).
 	constexpr float ProtagonistFirstPersonWait = 0.35f;
+	// Aimed in first person the view narrows further than over the shoulder: the sight fills the middle.
+	constexpr float ProtagonistFirstPersonAimShare = 52.0f / 60.0f;
 	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 0.0f,
 		TEXT("The third person camera's cinematic depth of field: the lens f-stop, focused on the colonist (lower blurs the distance more; 0 turns it off). Fades out while aiming and in first person."));
 	// The sprint and walk toggles belong to the player, not the body: they carry over to the next colonist taken over.
@@ -1586,7 +1588,8 @@ void AProtagonistPawn::UpdateCamera()
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
 	// above is not: the crosshair stays where the bullet goes).
 	const float RestFov = bFirstPerson ? GetFirstPersonFov() : ProtagonistNormalFov;
-	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, UShooterFeelSubsystem::GetAimFov(), Blend));
+	const float AimFov = UShooterFeelSubsystem::GetAimFov() * (bFirstPerson ? ProtagonistFirstPersonAimShare : 1.0f);
+	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend));
 	if (UWorld* World = GetWorld())
 	{
 		if (UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>())
@@ -1594,7 +1597,7 @@ void AProtagonistPawn::UpdateCamera()
 			const FCameraFeel& Nudge = Feel->GetCameraFeel();
 			// A sword fight: only a little of the gun's kicks and dips, and almost no blur (the body smeared in every swing).
 			const float FeelShare = IsMeleeCamera() ? ProtagonistMeleeFeelShare : 1.0f;
-			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, UShooterFeelSubsystem::GetAimFov(), Blend) + Nudge.FovAdd * FeelShare);
+			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend) + Nudge.FovAdd * FeelShare);
 			Camera->SetRelativeRotation(Nudge.Rotation * FeelShare);
 			Camera->SetRelativeLocation(Nudge.Location * FeelShare);
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;

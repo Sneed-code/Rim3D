@@ -383,6 +383,8 @@ bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::stri
     out.hipTurn = fpVec(*def, "hip.turn", out.hipTurn);
     out.aims = def->flag("aim.sights", true);
     out.eyeBack = def->number("aim.eyeBack", 0.0);
+    out.dot = fpVec(*def, "aim.dot", V3{});
+    out.scopeFov = def->number("aim.scopeFov", 0.0);
     out.ownSight = def->count("sight") == 3;
     out.sight = fpVec(*def, "sight", V3{});
     out.aimAt = fpVec(*def, "aim.at", out.aimAt);
@@ -468,8 +470,8 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     moved = add(moved, V3{0.25 * beat * bob, (0.75 + 1.1 * sprint) * side * bob, (-0.45 - 0.55 * sprint) * beat * bob - 0.35 * bob});
     turned = add(turned, V3{0.35 * beat * bob, (0.45 + 1.3 * sprint) * side * bob, (0.8 + 1.6 * sprint) * side * bob});
     const double calm = (1.0 - 0.8 * aim) * motion;
-    moved = add(moved, V3{0.0, 0.09 * std::sin(s.breath * 0.83) * calm, 0.16 * std::sin(s.breath * 1.57) * calm});
-    turned = add(turned, V3{0.16 * std::sin(s.breath * 1.57 + 0.7) * calm, 0.12 * std::sin(s.breath * 0.71) * calm, 0.0});
+    moved = add(moved, V3{0.0, 0.17 * std::sin(s.breath * 0.83) * calm, 0.27 * std::sin(s.breath * 1.57) * calm});
+    turned = add(turned, V3{0.30 * std::sin(s.breath * 1.57 + 0.7) * calm, 0.26 * std::sin(s.breath * 0.71) * calm, 0.0});
     turned.z += 2.2 * s.strafe * hip * motion;
     moved.y -= 0.5 * s.strafe * hip * motion;
     moved = add(moved, arm::mul(hold.sprintAt, sprint));
@@ -561,7 +563,9 @@ void step(const GunHold& hold, const Rest& rest, const Input& in, State& s, Draw
     const double blade = (hold.draw > 0.0 ? 40.0 : hold.oneHand ? 4.0 : 16.0) + 14.0 * lookUp;
     const Mat stoop = turnOf(V3{-in.pitch * (1.0 - bow), 0.0, 0.0});
     out.chest = mul(stoop, turnOf(V3{-6.0, blade, 0.0}));
-    out.neck = apply(stoop, V3{-10.5 * rest.size, 0.0, -17.0 * rest.size});
+    // A sight brought close to the eye would leave the holding arm no room: the shoulders go back by what it came nearer.
+    const double room = hold.aims ? fpClamp(25.0 - hold.eyeBack, 0.0, 13.0) * aim : 0.0;
+    out.neck = add(apply(stoop, V3{-10.5 * rest.size, 0.0, -17.0 * rest.size}), V3{-room, 0.0, 0.0});
 
     // ---- The hands.
     HandSpot mainSpot = hold.main;

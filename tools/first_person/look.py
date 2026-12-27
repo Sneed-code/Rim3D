@@ -102,6 +102,13 @@ def show(stage,gun,fig,body,d,path,side=False,head=False):
         if not side: v[w]=v[w].mean(0) if w.any() else 0; v[w]+=[-.2,0,-.1]
         o.hide_render=not side and p['name'] in('low-poly','eyebrow001') or (not side and p['name'].startswith(('short','bob','pony'))); o.data.vertices.foreach_set('co',v.astype('f4').ravel()); o.data.update()
     gun.set(d,parts(d,gun.name)); stage.sc.camera=stage.side if side else stage.eye; rend.shot(path)
+    if not side and d.dot.any(): lit(path,d.dot)
+def lit(path,c):
+    """The sight's dot, as DrawCrosshair of ProtagonistSubsystem.cpp lays it over the middle."""
+    from PIL import Image, ImageDraw
+    i=Image.open(path).convert('RGB'); w,h=i.size; k=4; r=h/1080; z=int(14*r*k)+k; g=i.crop((w//2-z//k,h//2-z//k,w//2+z//k,h//2+z//k)); m=Image.new('L',(g.width*k,g.height*k)); q=ImageDraw.Draw(m); C=tuple(int(255*x) for x in c); x=m.width/2
+    for R,a in((9,36),(6,80),(3.4,255)): q.ellipse([x-R*r*k,x-R*r*k,x+R*r*k,x+R*r*k],fill=a)
+    i.paste(Image.new('RGB',g.size,C),(w//2-z//k,h//2-z//k),m.resize(g.size,Image.LANCZOS)); i.save(path,quality=93)
 KICK=lambda gun:(fp.field(gun,'recoil') or 1)
 def shots(view,names,stage=None):
     """(label, what to draw) for each name."""
@@ -148,7 +155,7 @@ def sheet(files,labels,out,cols=3):
     for i,(a,l) in enumerate(zip(im,labels)): d=ImageDraw.Draw(a); d.line([(w//2-7,h//2),(w//2+7,h//2)],fill=(255,255,255)); d.line([(w//2,h//2-7),(w//2,h//2+7)],fill=(255,255,255)); d.text((8,6),l,fill=(255,255,255)); S.paste(a,(i%cols*w,i//cols*h))
     S.save(out,quality=90)
 if __name__=='__main__':
-    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=60); a.add_argument('--threads',type=int,default=0); a.add_argument('--side',action='store_true'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('gun'); a.add_argument('shots',nargs='+'); a.add_argument('--out',default='/tmp/look.jpg'); a.add_argument('--size',type=int,nargs=2,default=(640,360)); a.add_argument('--spp',type=int,default=8); a.add_argument('--fov',type=float,default=85); a.add_argument('--aimfov',type=float,default=52); a.add_argument('--threads',type=int,default=0); a.add_argument('--side',action='store_true'); a.add_argument('--body',default='man'); a.add_argument('--cols',type=int,default=3); o=a.parse_args()
     defs(); st=Stage(*o.size,o.spp,o.fov); st.sc.render.threads_mode='FIXED' if o.threads else 'AUTO'; st.sc.render.threads=o.threads or 4; body=who(o.body); fig=rend.Fig(body); g=Gun(o.gun); v=View(o.gun,body); fs=[];ls=[]
     for l,d in shots(v,o.shots):
         st.fov(o.fov+(o.aimfov-o.fov)*d.aim)

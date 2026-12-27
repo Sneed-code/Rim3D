@@ -17,6 +17,7 @@ def lib():
         subprocess.run(['g++','-std=c++20','-O2','-shared','-fPIC',f'-I{P}/Source/ColonySim/Public',f'-I{P}/ThirdParty',*src,'-o',so+f'.{os.getpid()}'],check=True); os.replace(so+f'.{os.getpid()}',so)
     L=ctypes.CDLL(so); L.fp_defs.restype=L.fp_name.restype=ctypes.c_char_p; L.fp_open.restype=ctypes.c_void_p; L.fp_eye_back.restype=L.fp_draw.restype=ctypes.c_double
     L.fp_defs.argtypes=[ctypes.c_char_p]*2; L.fp_open.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int]
+    L.fp_dot.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_double)]
     for f in(L.fp_name,L.fp_draw,L.fp_eye_back,L.fp_close): f.argtypes=[ctypes.c_void_p]
     D=ctypes.POINTER(ctypes.c_double); N=ctypes.POINTER(ctypes.c_int)
     L.fp_rest.argtypes=[ctypes.c_void_p,D,ctypes.c_double]; L.fp_step.argtypes=[ctypes.c_void_p,D,D]; L.fp_reload.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.POINTER(ctypes.c_char_p),D,N,N,N]
@@ -115,7 +116,8 @@ class Reload:
                 else: to=s.hand(st,x); at=to if away else before*(1-e)+to*e
                 b=np.array(g['points'].get('G_BoltHandle',[0,0,0]),float)
                 if s.boltpart: p,q,_=parts[s.boltpart]; b=q@b+p
-                return dict(plan=s.plan,step=i,share=sh,hand=at,bolt=b,parts=parts,st=st)
+                nc=g['clips'].get(s.steps[i+1].get('clip')) if st.get('hand')=='away' and i+1<len(s.steps) else None
+                return dict(plan=s.plan,step=i,share=sh,hand=at,bolt=b,parts=parts,st=st,brings={p:(place(tr,0),turn(tr,0),shown(tr,0)) for p,tr in nc['parts'].items()} if nc else {})
             away=st.get('hand')=='away'
             if not away: before=s.hand(st,st['s'])
             start+=st['s']
@@ -147,7 +149,7 @@ class View:
         s.gun=gun; g=GUNS[gun]; fam=field(gun,'magazine.reload') or field(gun,'reload.family') or ''
         s.h=L.fp_open(gun.encode(),str(fam).encode(),0 if 'istol' in str(fam)+gun or 'Revolver' in gun else 1)
         if not s.h: raise SystemExit('no hold for '+gun)
-        s.name=L.fp_name(s.h).decode(); s.body=body; r=rest(body); L.fp_rest(s.h,dp(np.ascontiguousarray(r)),body['h']); s.rest=r
+        s.dot=np.zeros(3); L.fp_dot(s.h,dp(s.dot)); s.name=L.fp_name(s.h).decode(); s.body=body; r=rest(body); L.fp_rest(s.h,dp(np.ascontiguousarray(r)),body['h']); s.rest=r
         s.p=dict(grip=g.get('grip',[0,0,0]),off=g.get('offHand') or g.get('grip',[0,0,0]),sight=g['sight'],muzzle=g['muzzle'],stock=(RELOADS.get(gun,{}).get('points',{}).get('S_Stock') or [-28 if g['muzzle'][0]>35 else -8,0,2])); s.reload=None; s.t=0.
         if gun in BOWS: s.p['off']=nock(gun)
     def load(s,plan,missing=2): s.reload=Reload(s.gun,plan,missing); s.reload.give(s.h); s.t=0.; return s.reload.seconds
@@ -163,7 +165,7 @@ class View:
         d.off=(o[25:28].copy(),mat(o[28:37])); d.spot=(o[37:40].copy(),mat(o[40:49])); d.rise,d.wall=o[49],o[50]; d.arm=[]; k=51
         for _ in range(2):
             a=Out(); a.m=[mat(o[k+9*j:k+9*j+9]) for j in range(19)]; k+=171; a.shoulder,a.elbow,a.wrist=o[k:k+3].copy(),o[k+3:k+6].copy(),o[k+6:k+9].copy(); a.short,a.bent=o[k+9],o[k+10]; k+=11; d.arm.append(a)
-        d.aim=aim; d.pull=pull*L.fp_draw(s.h); return d
+        d.aim=aim; d.dot=s.dot if aim>.97 and not d.r else np.zeros(3); d.pull=pull*L.fp_draw(s.h); return d
     def settle(s,n=90,**k):
         for _ in range(n): d=s.step(**k)
         return d
@@ -176,9 +178,11 @@ def parts(d,gun):
     if not d.r: return {}
     out={}; st=d.r['st']; carried=st.get('hand')=='away'
     for n,(p,q,on) in d.r['parts'].items():
-        if on and carried and n.startswith(CARRIED) and (n!='Rounds' or True):
+        if carried and n.startswith(CARRIED):  # DrawReloadParts of WeaponDrawReload.cpp
+            sh=d.r['share']
+            if sh>.5 and n in d.r['brings']: p,q,on=d.r['brings'][n]; on=on and sh>=.58
+            elif sh>=.42: on=False
             R=d.off[1]@d.spot[1].T; p,q=R@(p-d.spot[0])+d.off[0],R@q
-            if d.r['share']>.42 and d.r['share']<.5: on=False
         out[n]=(p,q,on)
     return out
 def pose(d,body):

@@ -476,3 +476,22 @@ bool UWeaponDrawSubsystem::HidesCrosshair() const
 	const AProtagonistPawn* Player = Protagonist && Protagonist->IsDirectMode() ? Protagonist->GetBody() : nullptr;
 	return Player && Player->IsFirstPerson() && Player->GetAimBlend() > 0.55f && ViewGun.bSights && ViewGun.Frame + 1 >= GFrameCounter;
 }
+
+bool UWeaponDrawSubsystem::GetSightDot(FLinearColor& Out) const
+{
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const AProtagonistPawn* Player = Protagonist && Protagonist->IsDirectMode() ? Protagonist->GetBody() : nullptr;
+	const colony::arm::V3& Dot = ViewGun.Hold.dot;
+	if (!HidesCrosshair() || !Player || Player->GetAimBlend() < 0.97f || Player->IsScopeView() || ViewGun.State.reloading > 0.2 || ViewGun.State.wall > 0.05 ||
+		Dot.x + Dot.y + Dot.z <= 0.0)
+	{
+		return false;
+	}
+	Out = FLinearColor(static_cast<float>(Dot.x), static_cast<float>(Dot.y), static_cast<float>(Dot.z));
+	return true;
+}
+
+float UWeaponDrawSubsystem::GetViewScopeFov() const
+{
+	return ViewGun.Frame + 1 >= GFrameCounter ? static_cast<float>(ViewGun.Hold.scopeFov) : 0.0f;
+}

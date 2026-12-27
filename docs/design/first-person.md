@@ -24,7 +24,8 @@ and first person, with any weapon in hand. Third person is untouched.
   and the tracer start at the drawn muzzle.
 - `FMakeHumanViewNode` (`MakeHumanAnimInstance`): bends the back and puts arms and fingers where the rule has them, after every
   other arm rule. What throws, casts or swings plays the body's own animation meanwhile (`FFirstPersonArms::Alpha`).
-- Aimed along sights, the crosshair is not drawn. A scope shows its own picture, as in third person.
+- Aimed, the view narrows to 52 degrees across (the player's aim setting times 0.87) and a sight may come as near as 13 cm: the
+  body's shoulders go back to give the arms room, which nobody sees. Along sights the crosshair is not drawn. A scope shows its own picture, as in third person.
 - Smoke test `firstperson`.
 
 ## Frames
@@ -41,6 +42,7 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 |---|---|
 | `hip.at`, `hip.turn` | the gun's grip in the view, and its turn |
 | `aim.eyeBack` | aimed: how far the eye is behind the gun's `sight` point (cm). `aim.sights: false`: nothing to look along: it moves by `aim.at`, `aim.turn` from the hip instead |
+| `aim.dot`, `aim.scopeFov` | the lit dot in a red dot sight's glass, `[r, g, b]` 0 to 1, drawn over the exact point of aim; a magnified scope's view in degrees across, for a gun whose `scope` in `assets/guns.json` doesn't already give one (first person only) |
 | `sprint.at`, `sprint.turn` | added while sprinting |
 | `weight` | 1 a rifle, 0.5 a pistol, 2 a minigun: how far and how slowly it trails |
 | `recoil` | `rise` degrees, `back` cm, `aside` degrees for a full kick, `shake` (held fire), `aimed` (share left when aimed) |

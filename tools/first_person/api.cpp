@@ -65,6 +65,7 @@ void* fp_open(const char* gun, const char* family, int twoHanded) {
 void fp_close(void* h) { delete static_cast<Session*>(h); }
 const char* fp_name(void* h) { return static_cast<Session*>(h)->hold.name.c_str(); }
 double fp_draw(void* h) { return static_cast<Session*>(h)->hold.draw; }
+void fp_dot(void* h, double* o) { const auto d = static_cast<Session*>(h)->hold.dot; o[0] = d.x; o[1] = d.y; o[2] = d.z; }
 double fp_eye_back(void* h) { return static_cast<Session*>(h)->hold.eyeBack; }
 
 void fp_rest(void* h, const double* p, double size) {

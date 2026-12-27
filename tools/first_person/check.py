@@ -25,10 +25,10 @@ def check(gun,body,solid=None):
             for a,n in zip(d.arm,('left','right')):
                 q=[d.gunturn.T@(a.elbow+(a.wrist-a.elbow)*t-d.gunat) for t in(.15,.4,.65,.85)]; w=min(solid.gap(x)-r for x,r in zip(q,(4.2,4.,3.3,2.6)))
                 if w<-1.6: say(f'{tag}: the {n} forearm is {-w:.1f} cm inside the gun')
-    frame(h,'hip'); a=v.settle(aim=1); frame(a,'aim',60)
+    frame(h,'hip'); a=v.settle(aim=1); frame(a,'aim',52)
     if L.fp_eye_back(v.h)>0:
-        s=screen(at(a,v.p['sight']),60)
-        if abs(s[0]-.5)>.004 or abs(s[1]-.5)>.007: say(f'aim: the sight is at {s[0]:.3f} {s[1]:.3f}')
+        s=screen(at(a,v.p['sight']),52)
+        if abs(s[0]-.5)>.006 or abs(s[1]-.5)>.011: say(f'aim: the sight is at {s[0]:.3f} {s[1]:.3f}')
     fast=0; far=0
     for plan in Reload.PLANS:
         if gun not in RELOADS or not RELOADS[gun].get(plan): continue

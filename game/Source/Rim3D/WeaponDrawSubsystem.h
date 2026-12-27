@@ -94,6 +94,10 @@ public:
 	void ScriptRightMouse(bool bScripted, bool bHeld) { bScriptedRight = bScripted; bScriptRightHeld = bHeld; }
 	/** First person, aimed along the gun's own sights: they show where it shoots, not the crosshair. */
 	bool HidesCrosshair() const;
+	/** ...and the lit dot in the glass of its sight, where there is one: the shot goes there. False: none to draw. */
+	bool GetSightDot(FLinearColor& Out) const;
+	/** What the scope of the gun held in first person shows across, degrees; 0 for a gun whose hold has no scope. */
+	float GetViewScopeFov() const;
 	/** Tests: frames a gun was held before the eyes and the body was looked out of, where that gun is in the view (cm: ahead,
 	 *  right, up), and how far short of it a hand stayed (cm). */
 	int32 GetViewGunFrames() const { return ViewGunFrames; }
