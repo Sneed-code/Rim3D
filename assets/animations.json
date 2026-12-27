@@ -1686,6 +1686,20 @@
       "loop": true,
       "comment": "Video mocap (grok_120_gallop_seat, 2.57 s, 0.63-3.2 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/RideGallop/RideGallop.fbx"
+    },
+    {
+      "name": "PatOutFire",
+      "fbx": "game/Saved/Mocap/PatOutFire/PatOutFire.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_109_on_fire, 6.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PatOutFire/PatOutFire.fbx"
+    },
+    {
+      "name": "WorkbenchAssemble",
+      "fbx": "game/Saved/Mocap/WorkbenchAssemble/WorkbenchAssemble.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_114_workbench, 8.57 s, 0.0-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WorkbenchAssemble/WorkbenchAssemble.fbx"
     }
   ],
   "sets": [

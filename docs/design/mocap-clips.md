@@ -87,7 +87,8 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 
 ## Grok batch (2026-12-27): mounts, spells, storm, fright
 Filmed with Grok (prompts: project files Mocap/prompts/grok1.md), tracked and cleaned like the rest. Nothing in the game plays them yet.
-Lengths are in clean_report.json. Heights are real ones: the seat is where the hips end.
+A clip in this table is ready only if it is also in `assets/animations.json`. Lengths are in clean_report.json.
+`"floor": true` in a cut lifts a fallen or lying body so that nothing is under the floor. Heights are real ones: the seat is where the hips end.
 
 | Clip | What it is | For |
 |---|---|---|
@@ -103,6 +104,12 @@ Lengths are in clean_report.json. Heights are real ones: the seat is where the h
 | PatOutFire | beats at the chest, drops, rolls, pats the legs | burning people |
 | FlinchDuck, BlastBrace, TerrifiedFall | a shot close by; arms up against a blast, down on one knee; backs off from something huge and falls | gunfire, explosions, big monsters |
 | HeaveUpright, WorkbenchAssemble (loop), ThrowBucket, LoadLauncher, ClapCheer | raising a wall frame, small assembly, water on a fire, a rocket into a tube, applause | building, crafting, fire fighting, launchers, festivals |
+| BagClub, BagFists, BagPinned, BagSaw, BagStaff, ShieldLying | blows on a padded sack lying on the floor, each with its own tool; the last lies behind a shield | the executions thread |
+| WoundedCrawl | drags itself on by the elbows, on the spot | badly hurt people |
+| ChokeSmoke | coughs, arm over the face, sinks down | smoke, toxic gas |
+| LadderClimb, ClimbWall, ForceDoor | rungs, over a wall, shoulder against a door | storeys, raids |
+| PushCart, DragCrate, ShoulderSack, ThrowOverWall, ClearRubble | moving heavy things | hauling, clearing |
+| MarshalAircraft | two lit wands, waves an aircraft in | landing pads |
 
 ### From real recordings (2026-12-24)
 
