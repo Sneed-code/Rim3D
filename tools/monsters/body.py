@@ -274,6 +274,11 @@ def flat(name, p, f, uv):
 INPUT = {"BaseColor": "Base Color", "Rough": "Roughness", "Metal": "Metallic", "Glow": "Emission Color"}
 
 
+def metal(o):
+    i = next(x for x in o.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"]
+    return i.is_linked or i.default_value > 0
+
+
 def bake(srcs, low, node, tag, size, far, only=()):
     for s in bpy.data.objects:
         s.hide_render = s not in srcs and s is not low
@@ -281,7 +286,7 @@ def bake(srcs, low, node, tag, size, far, only=()):
     bpy.context.view_layer.objects.active = low
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
+        if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} and not (A.who in stuff.WHO and any(metal(s) for s in srcs)) or what == "Glow" and not glows:
             continue
         if only and what not in only:
             continue
@@ -308,6 +313,8 @@ def bake(srcs, low, node, tag, size, far, only=()):
                     k.inputs[1].default_value = look.GLOW
                     t.links.new(p.inputs["Emission Strength"].links[0].from_socket, k.inputs[0])
                     t.links.new(k.outputs[0], e.inputs[1])
+                elif what == "Glow":
+                    e.inputs[1].default_value = p.inputs["Emission Strength"].default_value / look.GLOW
                 t.links.new(e.outputs[0], out.inputs[0])
                 undo.append((t, p, out, e))
         SC.cycles.samples = 16 if what == "AO" else 2

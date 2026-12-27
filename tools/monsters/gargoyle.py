@@ -1,6 +1,7 @@
 """The Gutterfiend (docs/design/gargoyles.md): cut to carry rain off a roof, and it has been swallowing it for six hundred years. Limestone on the
 move: the crust cracks at every joint.  python3 tools/monsters/gargoyle.py <out.npz> [step]"""
 import math
+import more_j2 as detail
 import random
 import sys
 
@@ -9,7 +10,7 @@ import numpy as np
 from sculpt import V, ball, begin, bend, bone, chain, cone, cut, digits, limb, mark, on_skin, save, sheet, step_of, tooth, unit
 
 R = random.Random(6)
-begin((-2.15, -0.95, -0.03), (2.15, 1.55, 2.65), step_of(sys.argv, 0.0105))
+begin((-2.15, -0.95, -0.03), (2.15, 1.55, 2.65), step_of(sys.argv, 0.0068))
 SP = bend([(0, 0.20, 0.98), (0, 0.24, 1.20), (0, 0.10, 1.48), (0, -0.14, 1.70), (0, -0.34, 1.84), (0, -0.46, 1.92)], 8)
 at = lambda t: V([np.interp(t * (len(SP) - 1), range(len(SP)), SP[:, i]) for i in range(3)])
 
@@ -24,7 +25,7 @@ for s in (1, -1):
     ball((s * 0.12, -0.24, 1.60), (0.115, 0.07, 0.10), 0.03)
     for i in range(7):
         z = 1.62 - i * 0.055
-        chain(bend([(s * 0.04, 0.20 - 0.02 * i, z + 0.05), (s * (0.225 - 0.008 * i), 0.05, z), (s * 0.13, -0.225 + 0.014 * i, z - 0.085)], 6), 0.0125, 0.012)
+        chain(bend([(s * 0.04, 0.20 - 0.02 * i, z + 0.05), (s * (0.225 - 0.008 * i), 0.05, z), (s * 0.13, -0.225 + 0.014 * i, z - 0.085)], 6), 0.021, 0.011)
     for z in (1.12, 1.20, 1.28):
         ball((s * 0.045, -0.035 - (z - 1.12) * 0.40, z), (0.045, 0.030, 0.035), 0.020)
 for i in range(13):                                                           # spine: a row of worn crockets
@@ -53,7 +54,8 @@ for s in (1, -1):
     e = [H + (s * 0.095, 0.00, 0.02), H + (s * 0.20, 0.10, 0.075), H + (s * 0.255, 0.20, 0.15)]         # ears
     sheet(np.stack([bend([p + V(o) for p, o in zip(e, ((0, 0, -0.045), (0, 0, -0.055), (0, 0, -0.004)))], 4), bend([p + V((-s * 0.02, 0.02, 0)) for p in e], 4), bend([p + V(o) for p, o in zip(e, ((0, 0, 0.040), (0, 0, 0.045), (0, 0, 0.004)))], 4)], 1), 0.011, 0.012)
     horn = bend([H + (s * 0.055, 0.02, 0.085), H + (s * 0.105, 0.09, 0.20), H + (s * 0.15, 0.23, 0.245), H + (s * 0.155, 0.35, 0.20)], 8)
-    chain(horn, np.linspace(0.036, 0.011, len(horn)) * (1 + 0.10 * np.sin(np.arange(len(horn)) * 2.2)), 0.012)
+    detail.carving(H,s,horn)
+detail.spout(H)
 J = [H + (0, -0.02, -0.075), H + (0, -0.13, -0.150), H + (0, -0.215, -0.172)]
 chain(J, [0.060, 0.048, 0.034], 0.025)
 for s in (1, -1):
@@ -74,6 +76,8 @@ for s, n in ((1, "ArmL"), (-1, "ArmR")):
     a, b, c = V((s * 0.31, -0.13, 1.68)), V((s * 0.50, 0.04, 1.27)), V((s * 0.46, -0.32, 0.98))
     ball(a, (0.10, 0.095, 0.105), 0.05), cone((s * 0.12, -0.12, 1.70), a, 0.08, 0.08, 0.05)
     limb([a, b, c], (0.082, 0.060, 0.042), 30 + s, 0.03, veins=False, lean=1.35)
+    detail.tendons(b,c,.12)
+    detail.tendons(a,b,.13)
     digits(n, c, (s * 0.05, -0.62, -0.78), (s * 0.35, -0.78, 0.62), [(-1.0, -0.22, 1.0), (0.0, 0.0, 1.15), (1.0, 0.22, 1.0)], 1.55, (0.30, 0.5, 0.45), 2.3, 40 + s, thumb=(-s * 1.1, -s * 0.8, 0.2), wide=0.042, thick=0.0165)
     bone(f"{n}_Upper", "Chest", a, b, 0.09, 0.065, 0.05), bone(f"{n}_Fore", f"{n}_Upper", b, c, 0.065, 0.045, 0.035), bone(f"{n}_Hand", f"{n}_Fore", c, c + unit((s * 0.05, -0.62, -0.78)) * 0.13, 0.045, 0.06, 0.02)
 for s, n in ((1, "L"), (-1, "R")):
@@ -81,6 +85,8 @@ for s, n in ((1, "L"), (-1, "R")):
     ball(a, (0.12, 0.13, 0.13), 0.05)
     limb([a, b, m, c], (0.112, 0.074, 0.050, 0.042), 50 + s, 0.035, veins=False, lean=1.35)
     cone(m, c + (0, 0.0, 0.0), 0.028, 0.03, 0.02)
+    detail.tendons(a,b,.16)
+    detail.tendons(b,m,.12)
     digits(n, c, (s * 0.10, -0.97, -0.24), (0, -0.25, 0.97), [(-1.0, -0.30, 1.0), (0.0, 0.0, 1.2), (1.0, 0.30, 1.0)], 1.55, (-0.02, 0.10, 0.22), 2.3, 60 + s, wide=0.046, thick=0.0200, knuckles=0.075)
     cone(c, c + (0, 0.13, -0.055), 0.030, 0.018, 0.02)
     bone(f"{n}_Upper", "Body", a, b, 0.12, 0.08, 0.06), bone(f"{n}_Mid", f"{n}_Upper", b, m, 0.08, 0.052, 0.04), bone(f"{n}_Fore", f"{n}_Mid", m, c, 0.05, 0.045, 0.03), bone(f"{n}_Hand", f"{n}_Fore", c, c + V((s * 0.012, -0.12, -0.06)), 0.05, 0.05, 0.02)
@@ -104,7 +110,8 @@ for s, n in ((1, "WingL"), (-1, "WingR")):
     F.append(bend([b, (s * 0.50, 0.48, 1.55), (s * 0.40, 0.42, 1.10)], 7))
     F.append(bend([a, (s * 0.20, 0.30, 1.45), (s * 0.19, 0.30, 1.16)], 7))
     for i, l in enumerate(F[:4]):
-        chain(l, np.linspace(0.027, 0.011, len(l)), 0.012)
+        detail.ornament.extend(bend(l, 5))
+        chain(l, np.linspace(0.034, 0.016, len(l)), 0.012)
         for j in (0, 7):
             ball(l[j], (0.031,) * 3, 0.01)
     for i in range(5):
@@ -117,11 +124,14 @@ for s, n in ((1, "WingL"), (-1, "WingR")):
             pa = V([[np.interp(q * (len(A) - 1), range(len(A)), A[:, k]) for k in range(3)] for q in idx])
             pb = V([[np.interp(q * (len(B) - 1), range(len(B)), B[:, k]) for k in range(3)] for q in idx])
             rows.append(pa * (1 - t) + pb * t + V((0, 0.05, 0)) * sag)
-        sheet(np.stack(rows, 0), 0.0115, 0.014)
+        sheet(np.stack(rows, 0), 0.013, 0.014, fine=.72)
+        detail.fluting(rows)
     bone(f"{n}_1", "Chest", a, b, 0.08, 0.05, 0.05), bone(f"{n}_2", f"{n}_1", b, w, 0.05, 0.04, 0.04)
     for i, l in enumerate(F[:4]):
         bone(f"{n}_{'ABCD'[i]}1", f"{n}_2", l[0], l[7], 0.03, 0.025, 0.12), bone(f"{n}_{'ABCD'[i]}2", f"{n}_{'ABCD'[i]}1", l[7], l[-1], 0.025, 0.02, 0.12)
 for c, r in (((0.24, -0.30, 1.68), 0.05), ((-0.2, 0.05, 1.32), 0.06), ((-0.30, -0.24, 0.70), 0.045), ((1.0, 0.36, 2.45), 0.05)):      # lost to frost
     ball(c, (r, r * 0.8, r * 0.7), 0.004, op=cut)
     mark("fresh", c, r * 1.2)
-save(sys.argv[1], ("mouth", "runs", "fresh"), legs=("L", "R"), head_at=H, blur=0.5)
+detail.keel()
+detail.stone_claws()
+save(sys.argv[1], ("mouth", "runs", "fresh", "rust"), fine=detail.relief, legs=("L", "R"), head_at=H, blur=0.5)

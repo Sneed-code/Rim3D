@@ -311,4 +311,12 @@ WHO = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slaghe
 
 
 def made(who, kind):
-    return EYE[who]() if kind == "eye" else HARD[kind]()
+    return EYE[who]() if kind == "eye" else OWN.get(who, HARD).get(kind, HARD.get(kind))()
+
+
+# The finished paints of each pair, over the first ones above. Two of them may each have a lead of their own.
+import paint_j1  # noqa: E402
+import paint_j2  # noqa: E402
+OWN = {}
+for paint, whose in ((paint_j1, ("Slip", "Calving")), (paint_j2, ("Gutterfiend", "Slagheart"))):
+    SKIN.update(paint.SKIN), EYE.update(paint.EYE), OWN.update(dict.fromkeys(whose, paint.HARD))

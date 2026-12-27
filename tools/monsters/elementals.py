@@ -18,9 +18,8 @@ def slagheart():
     R = random.Random(2)
     sp = bend([(0, 0.05, 0.85), (0.03, 0.07, 1.25), (-0.02, 0.02, 1.70), (0, -0.10, 2.12)], 6)
     K.bone("Body", "", sp[0], sp[6], 0.2, 0.26), K.bone("Belly", "Body", sp[6], sp[12], 0.26, 0.36), K.bone("Chest", "Belly", sp[12], sp[-1], 0.38, 0.40), K.bone("Head", "Chest", (0, -0.20, 2.24), (0, -0.40, 2.46), 0.16, 0.15)
-    def plate(c, out, w, h, bone_, seed, thick=0.05, up=(0, 0, 1)):
-        way = K.turn_to(out, up)                                                # its inner side is the one in the fire
-        rock("slag", c, (w, h, thick), bone_, seed, way, planes=14, n=22, rough=0.075, keep=0.55, round_=0.03, marks={"hot": np.clip(0.5 - 1.4 * ball_mesh(22)[0][:, 2], 0, 1)})
+    import more_j2 as detail
+    plate = detail.furnace_plate
     n = 0
     for ring_, z, r, count, w, h, b in ((0, 2.08, 0.33, 7, 0.17, 0.15, "Chest"), (1, 1.84, 0.39, 9, 0.18, 0.18, "Chest"), (2, 1.55, 0.31, 7, 0.16, 0.16, "Belly"), (3, 1.28, 0.22, 6, 0.12, 0.14, "Belly"), (4, 1.02, 0.15, 4, 0.10, 0.13, "Body")):
         c = V([np.interp(z, sp[:, 2], sp[:, k]) for k in range(3)])
@@ -34,13 +33,7 @@ def slagheart():
     for i in range(5):                                                       # its back: a comb of slag that ran and set
         shard("slag", (R.uniform(-0.25, 0.25), 0.26, 1.7 + 0.09 * i), (R.uniform(-0.6, 0.6), 0.8, 0.9), R.uniform(0.25, 0.45), 0.055, "Chest", 40 + i, 6, 0.15)
     # head: a cracked crucible, spout to the front
-    for i in range(9):
-        a = TAU * i / 9
-        if 4.1 < a < 5.3:
-            continue
-        o = V((math.cos(a), math.sin(a), 0.1))
-        plate(V((0, -0.34, 2.38)) + o * (0.135, 0.15, 0.1), o, 0.085, 0.13, "Head", 360 + i, 0.030)
-    plate((0, -0.36, 2.53), (0, -0.2, 1), 0.16, 0.17, "Head", 380, 0.035, (0, 1, 0)), plate((0, -0.46, 2.24), (0, -1, -0.5), 0.10, 0.06, "Head", 381, 0.03)
+    detail.crucible()
     for s in (1, -1):
         shard("slag", (s * 0.12, -0.32, 2.50), (s * 0.9, 0.5, 0.8), 0.34, 0.045, "Head", 390 + s, 6, 0.08)
     for s, m in ((1, "ArmL"), (-1, "ArmR")):
@@ -56,15 +49,15 @@ def slagheart():
                     n += 1
                     plate(p + (q - p) * t + o * r, o, 0.080 * R.uniform(0.8, 1.2), 0.115 * R.uniform(0.8, 1.2), bn, seed + n, 0.034, d)
         plate(a + V((s * 0.05, 0, 0.13)), (s * 0.5, 0, 1), 0.21, 0.19, f"{m}_Upper", 470 + s, 0.07, (0, 1, 0))
+        plate(c+(0,-.055,-.046),(0,-1,-.22),.151,.119,m+"_Hand",500+s,.07)
         for i, (x, y) in enumerate(((-0.10, -0.06), (-0.02, -0.12), (0.07, -0.10), (0.13, -0.01), (-s * 0.06, 0.10))):
             p = c + V((x * 0.7, y * 0.7, -0.10))
             q, e = p + V((x * 0.6, y * 0.7, -0.15)), p + V((x * 0.5, y * 0.9 - 0.03, -0.37))
             K.bone(f"{m}_F{i}a", f"{m}_Hand", p, q, 0.035, 0.03), K.bone(f"{m}_F{i}b", f"{m}_F{i}a", q, e, 0.03, 0.02)
+            detail.knuckle(q,e-q,f"{m}_F{i}b",680+i+s*11)
             shard("slag", p, q - p, float(np.linalg.norm(q - p)) * 0.92, 0.036, f"{m}_F{i}a", 480 + i, 6, 0.6), shard("slag", q, e - q, float(np.linalg.norm(e - q)), 0.032, f"{m}_F{i}b", 490 + i, 6, 0.08)
-    for i in range(46):                                                      # cinders that turn round it as it burns
-        z = R.uniform(0.12, 1.3)
-        a, r = R.uniform(0, TAU), (0.10 + 0.22 * R.random()) * (0.6 + z * 0.5)
-        rock("slag", (math.cos(a) * r, math.sin(a) * r, z), [R.uniform(0.012, 0.045) for _ in range(3)], "Body", 600 + i, n=7, planes=9, keep=0.55)
+    detail.funnel()
+    detail.salvage()
     K.save(sys.argv[2], (), head_at=V((0, -0.35, 2.4)))
 
 
@@ -72,18 +65,14 @@ def calving():
     """The front of a glacier that broke off and stood up: old blue ice inside, white and rotten outside, gravel in it from the valley floor."""
     R = random.Random(3)
     K.bone("Body", "", (0, 0.10, 1.10), (0, 0.06, 1.50), 0.30, 0.36), K.bone("Chest", "Body", (0, 0.06, 1.50), (0, -0.16, 2.20), 0.46, 0.46), K.bone("Head", "Chest", (0, -0.48, 2.12), (0, -0.78, 2.10), 0.17, 0.12)
-    n = 0
-    def block(c, r, b, turn=None, **k):
-        nonlocal n
-        n += 1
-        rock("ice", c, r, b, 1000 + n * 3, turn, planes=k.pop("planes", 13), round_=0.022, rough=0.020, keep=0.58, **k)
+    from more_j1 import serac as block
     block((0, 0.10, 1.16), (0.33, 0.26, 0.24), "Body"), block((0.04, 0.05, 1.50), (0.36, 0.28, 0.24), "Body")
     block((0, 0.06, 1.98), (0.66, 0.44, 0.46), "Chest", between((0, 0, 0), (0, -0.45, 1)), n=40, planes=17)
     block((0.27, -0.24, 1.86), (0.32, 0.26, 0.32), "Chest", n=30), block((-0.28, -0.22, 1.88), (0.32, 0.26, 0.34), "Chest", n=30)
     for i in range(20):                                                      # seracs down its back
         x, t = R.uniform(-0.55, 0.55), R.random()
         p = V((x, 0.10 + 0.32 * t, 2.40 - 0.75 * t - 0.25 * abs(x)))
-        shard("ice", p, (x * 0.9, 0.5 + 0.5 * t, 1.1 - 0.6 * t), R.uniform(0.30, 0.85) * (1.1 - 0.5 * t) * (1.2 - abs(x)), R.uniform(0.07, 0.14), "Chest", 1200 + i, R.choice((5, 6, 7)), 0.12)
+        shard("ice", p, (x * 0.9, 0.5 + 0.5 * t, 1.1 - 0.6 * t), R.uniform(0.30, 0.85) * (1.1 - 0.5 * t) * (1.2 - abs(x)), R.uniform(0.08, 0.164), "Chest", 1200 + i, R.choice((5, 6, 7)), 0.12)
     # head: a wedge, split: the lower half hangs
     block((0, -0.56, 2.16), (0.19, 0.27, 0.13), "Head", between((0, 0, 0), (0, -0.25, 1)), n=30)
     block((0, -0.55, 1.98), (0.14, 0.23, 0.065), "Head", between((0, 0, 0), (0, 0.30, 1)), n=24)
@@ -95,8 +84,6 @@ def calving():
     for s in (1, -1):
         for q in range(3):
             shard("ice", (s * (0.10 + 0.03 * q), -0.42 + 0.06 * q, 2.22), (s * (0.5 + 0.3 * q), 1.0, 0.7), 0.42 - 0.09 * q, 0.045, "Head", 1340 + q + s, 5, 0.06)
-        P, F = ball_mesh(8)
-        K.put("eye", P * 0.022 + V((s * 0.105, -0.70, 2.145)), F, "Head", {})
     for s, m in ((1, "ArmL"), (-1, "ArmR")):
         a, b, c = V((s * 0.66, -0.06, 2.10)), V((s * 0.96, 0.10, 1.36)), V((s * 0.90, -0.38, 0.72))
         K.bone(f"{m}_Upper", "Chest", a, b, 0.22, 0.17), K.bone(f"{m}_Fore", f"{m}_Upper", b, c, 0.17, 0.2), K.bone(f"{m}_Hand", f"{m}_Fore", c, c + V((0, -0.08, -0.22)), 0.18, 0.15)
@@ -110,6 +97,11 @@ def calving():
             p = c + V((x, y, -0.14))
             q, e = p + V((x * 0.4, y * 0.6, -0.15)), p + V((x * 0.5, y * 0.9 - 0.03, -0.44))
             K.bone(f"{m}_F{i}a", f"{m}_Hand", p, q, 0.05, 0.045), K.bone(f"{m}_F{i}b", f"{m}_F{i}a", q, e, 0.045, 0.02)
+            for j in range(3):
+                angle = i + j * TAU / 3
+                offset = V((math.sin(angle), math.cos(angle), 0)) * .029
+                shard("ice", q + offset - .17*(e-q), e-q+offset*4, .076+.016*j, .021,
+                      f"{m}_F{i}b", 1720+i*3+j+20*s, 5, .12)
             shard("ice", p, q - p, 0.17, 0.055, f"{m}_F{i}a", 1460 + i, 6, 0.7), shard("ice", q, e - q, 0.31, 0.048, f"{m}_F{i}b", 1470 + i, 5, 0.03)
     for s, m in ((1, "L"), (-1, "R")):
         a, b, c = V((s * 0.27, 0.12, 1.06)), V((s * 0.40, -0.12, 0.62)), V((s * 0.40, 0.08, 0.20))

@@ -6,22 +6,23 @@ import sys
 
 import numpy as np
 
-from sculpt import V, ball, begin, bend, bone, chain, cone, cut, frame, mark, on_skin, save, step_of, unit
+import pieces
+from more_j1 import handbuild, drying
+from sculpt import V, ball, begin, bone, chain, cone, mark, save, step_of, unit
 
-R = random.Random(21)
-begin((-1.35, -0.95, -0.03), (1.35, 0.75, 2.55), step_of(sys.argv, 0.010))
+begin((-1.12, -0.70, -0.03), (1.12, 0.60, 2.55), step_of(sys.argv, 0.0067))
 
 # ---- lumps, slapped one on another ----
 ball((0, 0.02, 1.10), (0.40, 0.33, 0.30), 0.10)
 ball((0, -0.09, 1.34), (0.47, 0.39, 0.36), 0.12)                             # a belly that has sunk
 ball((0, 0.03, 1.76), (0.52, 0.32, 0.32), 0.14)
 ball((0.04, 0.13, 1.98), (0.50, 0.26, 0.20), 0.10)
-ball((-0.27, -0.16, 1.80), (0.25, 0.17, 0.18), 0.06), ball((0.25, -0.17, 1.77), (0.26, 0.17, 0.19), 0.06)
-cone((0, -0.02, 2.0), (0.01, -0.24, 2.16), 0.19, 0.15, 0.08)
-ball((0.01, -0.30, 2.22), (0.165, 0.175, 0.20), 0.05)                          # the head: one lump pushed on, never finished
-ball((0.01, -0.42, 2.27), (0.125, 0.07, 0.05), 0.04)
-cone((0.01, -0.45, 2.24), (0.02, -0.475, 2.15), 0.030, 0.040, 0.03)
-ball((0.01, -0.40, 2.09), (0.115, 0.10, 0.075), 0.04)
+ball((-0.055,-0.132,1.26),(.429,.362,.235),.031)
+ball((.035,-.111,1.672),(.45,.249,.211),.028)
+cone((0,-.02,2.),(.01,-.24,2.16),.19,.15,.08)
+ball((.01,-.30,2.222),(.184,.176,.198),.042)
+ball((-.016,-.356,2.209),(.153,.126,.151),.018)
+cone((-.016,-.464,2.27),(.017,-.493,2.18),.012,.026,.018)
 bone("Body", "", (0, 0.0, 1.05), (0, -0.03, 1.40), 0.36, 0.40, 0.14)
 bone("Belly", "Body", (0, -0.03, 1.40), (0, 0.0, 1.66), 0.42, 0.42, 0.14)
 bone("Chest", "Belly", (0, 0.0, 1.66), (0, 0.0, 2.02), 0.45, 0.42, 0.12)
@@ -77,49 +78,6 @@ for s, n in ((1, "L"), (-1, "R")):
     fingers(n, (c[0], c[1] - 0.16, 0.075), (0, -1, 0), (0, 0, 1), ((-0.12, -0.20), (0.0, 0.0), (0.12, 0.20)), 0.17, 0.066, True)
     mark("wet", b, 0.22), mark("wet", c, 0.18)
 
-# ---- what the hands left: four fingers drawn down it, over and over; thumbs pushed in ----
-def drag(a, b, bow, wide=0.030, deep=0.010, n=4):
-    """Fingers side by side from a to b over the surface; `bow`: out from the middle they press in from."""
-    a, b, bow = V(a), V(b), V(bow)
-    side = unit(np.cross(b - a, a - bow))
-    for i in range(n):
-        o = side * (i - (n - 1) / 2) * wide
-        line = []
-        for t in np.linspace(0, 1, 9):
-            q = a + (b - a) * t + o * (1 + 0.25 * t)
-            m = bow * V((1, 1, 0)) + V((0, 0, q[2]))
-            p = on_skin(m, q - m, 0.75, 0.004, True)
-            if p is not None:
-                line.append(p)
-        if len(line) > 3:
-            m = len(line)
-            chain(line, [wide * 0.50 * math.sin(math.pi * (0.12 + 0.86 * j / (m - 1))) ** 0.5 for j in range(m)], 0.006, op=cut)
-
-
-for a, b in (((-0.42, -0.42, 1.98), (-0.12, -0.55, 1.50)), ((0.44, -0.40, 1.92), (0.22, -0.55, 1.42)), ((-0.05, -0.6, 1.66), (-0.12, -0.6, 1.12)), ((0.40, -0.42, 1.40), (0.12, -0.6, 1.05)), ((-0.46, -0.3, 1.45), (-0.2, -0.5, 1.02)),
-             ((0.35, 0.5, 2.05), (0.15, 0.55, 1.45)), ((-0.35, 0.5, 2.0), (-0.22, 0.55, 1.35)), ((0.05, 0.6, 1.80), (0.0, 0.5, 1.10)), ((0.6, 0.0, 1.70), (0.55, 0.0, 1.2)), ((-0.6, 0.1, 1.75), (-0.55, 0.05, 1.2))):
-    drag(a, b, (0, 0, 0))
-for s in (1, -1):
-    drag((s * 1.1, -0.1, 1.82), (s * 1.05, -0.12, 1.42), (s * 0.68, 0.04, 0), 0.026)
-    drag((s * 0.80, -0.55, 1.24), (s * 0.80, -0.60, 0.92), (s * 0.79, -0.12, 0), 0.026, 0.01, 3)
-    drag((s * 0.36, -0.4, 0.95), (s * 0.38, -0.4, 0.66), (s * 0.28, -0.03, 0), 0.026, 0.01, 3)
-    ball((0.01 + s * 0.062, -0.462, 2.235), (0.030, 0.045, 0.026), 0.012, op=cut)                                     # two thumbs for eyes
-    mark("deep", (0.01 + s * 0.062, -0.435, 2.235), 0.030)
-    cone((0.01 + s * 0.062, -0.46, 2.262), (0.01 + s * 0.12, -0.42, 2.262), 0.016, 0.010, 0.012)
-cone((-0.075, -0.480, 2.118), (0.10, -0.475, 2.126), 0.013, 0.012, 0.008, op=cut)                                 # a mouth pulled open with one finger
-cone((-0.05, -0.44, 2.118), (0.07, -0.44, 2.124), 0.018, 0.017, 0.008, op=cut)
-mark("deep", (0.01, -0.44, 2.12), 0.06)
-for _ in range(30):                                                          # pats of clay smeared on after: flat, thumbed down at one side
-    a, z = R.uniform(0, 6.28), R.uniform(1.0, 2.05)
-    o = V((math.cos(a), math.sin(a), 0))
-    p = on_skin((0, 0, z), o, 0.75, 0.0, True)
-    if p is not None:
-        T = frame(o, (0.2 * R.random(), 0.1, 1))
-        ball(p - o * 0.012, (R.uniform(0.05, 0.11), R.uniform(0.07, 0.15), R.uniform(0.018, 0.030)), 0.012, T)
-for _ in range(14):                                                          # runs
-    a, z = R.uniform(0, 6.28), R.uniform(1.1, 1.7)
-    q = [on_skin((0, 0, z - t), (math.cos(a), math.sin(a), 0), 0.75, 0.0, True) for t in np.linspace(0, R.uniform(0.08, 0.2), 6)]
-    if all(p is not None for p in q):
-        chain(q, np.linspace(0.007, 0.013, 6), 0.008)
-save(sys.argv[1], ("wet", "deep"), legs=("L", "R"), head_at=V((0.01, -0.36, 2.22)), blur=0.6)
-# the word it was given, on a strip of lead between its lips
+handbuild()
+save(sys.argv[1], ("wet", "deep", "press", "core"), legs=("L", "R"), head_at=V((0.01, -0.36, 2.22)), blur=.58, fine=drying)
+pieces.add_to(sys.argv[1])
