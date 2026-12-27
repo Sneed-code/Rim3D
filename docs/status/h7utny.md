@@ -4,7 +4,8 @@ On top of amxbhh. sneed asked for it on 2026-12-27. How it works: [abilities.md]
 
 - Done: rules, key (Delete, slot 18; the bar has 19 slots, End is kept for the psychic scream), developer tick box, body motion (`Crush`), look, leaning walls and roofs, debris, plants and wind, one smoke phase
   (`spells_singularity`, it only records).
-- **Never compiled or seen in Unreal.** simcheck, uecheck and the shader compile check pass.
+- **Never compiled or seen in Unreal.** simcheck, uecheck, the shader compile check and the casting check (`casting.py check crush`, 45 runs, 7 bodies) pass; so do the
+  gravity, cyclone, spell, ability, action bar, save and defs tests. Icon `ability_singularity` is painted.
 - sneed's numbers: 30 mana, 8 seconds. All others are ours.
 - New: `Gravity`, `GravityWell.h`, `GravitySubsystem`, `GravityFlex`, `SingularityLook.ush`, `Rules/GravityRules.json`, tests `GravitySpellTests`, `tools/singularity`.
 - Shared files changed: `Abilities`, `Spells`, `SimSpells`, `SimCyclones`, `Sim`, `Save` (section "singularities"), `Snapshot` (`wells`), `CastMotion`, `CycloneDebris.h`, `CycloneSubsystem`, `WindSubsystem`, `LooseSubsystem`, `SpellSubsystem`,

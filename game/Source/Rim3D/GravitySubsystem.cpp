@@ -214,7 +214,7 @@ void UGravitySubsystem::OnSimEvent(const colony::Event& Event)
 	}
 }
 
-void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela)
+void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela, float Heat)
 {
 	UStaticMeshComponent* Mesh = Look.Mesh.Get();
 	if (!Mesh)
@@ -276,7 +276,7 @@ void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, flo
 	Material->SetScalarParameterValue(TEXT("Strong"), Strong < 1.0f ? Strong : 1.0f + 0.25f * (Strong - 1.0f));
 	Material->SetScalarParameterValue(TEXT("Clock"), Seconds);
 	Material->SetScalarParameterValue(TEXT("Seed"), Seed);
-	Material->SetScalarParameterValue(TEXT("Heat"), 1.0f);
+	Material->SetScalarParameterValue(TEXT("Heat"), Heat);
 	Material->SetScalarParameterValue(TEXT("Dusty"), Dusty);
 	Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GGravitySteps.GetValueOnGameThread(), 24.0f, 160.0f));
 	// The glow of what falls in on all that is near; by day the eye is set higher and it still shows close by.
@@ -408,9 +408,19 @@ void UGravitySubsystem::Tick(float DeltaTime)
 			continue;
 		}
 		const FVector At = Origin + FVector(Old.Well.x, Old.Well.y, Old.Well.z) * 100.0;
+		const float Life = static_cast<float>(Old.Well.life) / colony::gravity::kStepsASecond;
+		const colony::gravity::Going Going = colony::gravity::going(Old.Seconds);
+		if (Going.dust > 0.0f && EnsureScene() && IsReady())
+		{
+			// It falls in on itself; the dust, which the look ties to the pull, stays a little longer.
+			FLook& Look = Looks.FindOrAdd(Old.Well.id);
+			Look.bSeen = true;
+			const float Strong = FMath::Max(Going.strong, 0.004f);
+			DrawLook(Look, At, Old.Well.core / 0.55f, Strong, Life + Old.Seconds, Old.Well.spin, static_cast<float>(Old.Well.seed % 97u) / 97.0f, Going.dust / FMath::Min(1.0f, Strong), 260.0f, Going.heat);
+		}
 		if (FVector::DistSquared(Eye, At) < FMath::Square(GravityFar))
 		{
-			Pullers.Add({Old.Well, colony::gravity::recoil(Old.Seconds), static_cast<float>(Old.Well.life) / colony::gravity::kStepsASecond + Old.Seconds});
+			Pullers.Add({Old.Well, colony::gravity::recoil(Old.Seconds), Life + Old.Seconds});
 		}
 	}
 	const int32 Budget = GGravityFlex.GetValueOnGameThread();

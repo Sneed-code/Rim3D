@@ -83,7 +83,7 @@ private:
 	void Forget();
 	static void Drop(FLook& Look);
 	/** `Unit`: metres one metre of the look is; `Strong` as gravity::strength. */
-	void DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela);
+	void DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela, float Heat = 1.0f);
 	void Creak(const USimSubsystem& Source, float Delta);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;

@@ -169,5 +169,22 @@ inline Lean leanOf(const GravityWell& w, float strong, float soft, float limber,
 // How strongly what was bent is still pulled `seconds` after it let go: it springs back, past where it stood, and comes to rest.
 inline float recoil(float seconds) { return seconds < 0.0f || seconds > 1.6f ? 0.0f : kSqueeze * std::exp(-3.6f * seconds) * std::cos(17.0f * seconds); }
 
+// How it goes, only to be looked at, `seconds` after it shut (it pulls no more): it falls in on itself and flares, and the dust it
+// held thins out more slowly.
+struct Going {
+    float strong = 0.0f;  // as strength()
+    float dust = 0.0f;    // 1: all of it still there
+    float heat = 1.0f;
+};
+inline constexpr float kFades = 1.3f;
+inline Going going(float seconds) {
+    if (seconds < 0.0f || seconds >= kFades) {
+        return {};
+    }
+    const float in = std::min(1.0f, seconds / 0.24f);
+    const float out = 1.0f - seconds / kFades;
+    return {kSqueeze * (1.0f - in * in), out * out, in < 1.0f ? 1.0f + 1.6f * in : 0.0f};
+}
+
 }  // namespace gravity
 }  // namespace colony
