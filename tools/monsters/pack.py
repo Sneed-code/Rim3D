@@ -223,6 +223,10 @@ def sounds():
     return [{"role": role, "t": round(t, 3), "cue": f"{KIN}_{cue}", "bone": bone} for role, t, cue, bone in heard]
 
 
+# How the game sees into a slime (JellyArt.h): the light a metre of it keeps, what its edge hides, how it bends what is behind.
+JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}, "SlimeTar": {"take": 6.0, "cloud": 0.72, "bend": 1.08}}
+
+
 def art():
     pace = {str(n): float(p) for n, p in zip(MOVES["names"], MOVES["paces"])}
     legs = []
@@ -238,6 +242,7 @@ def art():
              "sounds": sounds(),
              **({"mouth": {"head": GRIP["bone"], "jaw": GRIP["bone"], "turn": GRIP["turn"], "tip": 0}} if GRIP else {}),
              **({"lamp": {"bone": "Bulb", "colour": [1.0, 0.62, 0.27], "candela": 26, "reachM": 16}} if WHO == "PorchLight" else {}),
+             **({"jelly": JELLY[WHO]} if WHO in JELLY else {}),
              **({"gaze": {"eyes": eyes(1.0)[0], "great": "Eye"}} if WHO == "Onlooker" else {}),
              **({"drool": {"rest": 0.5, **json.load(open(f"{FOLDER}/Drool.json"))}} if os.path.exists(f"{FOLDER}/Drool.json") else {}),
              "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}

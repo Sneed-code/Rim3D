@@ -4,7 +4,9 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace colony {
 
@@ -18,6 +20,7 @@ class Map;
 class RaidSystem;
 class StateHasher;
 class Things;
+struct Event;
 struct GameTime;
 struct IncidentFiring;
 
@@ -40,8 +43,9 @@ public:
 
     // The incident's worker. False, with `f.error`, by day (unless it is forced), with too few points, or with no way in.
     bool come(const Def& incident, IncidentFiring& f);
-    // Once a game second: those that lie in wait look about, and those whose hours are over go home.
-    void step();
+    // Once a game second: those that lie in wait look about, those whose hours are over go home, and what comes apart when it
+    // is killed (`race.splits`) does so for the deaths in `events` from `from` on.
+    void step(const std::vector<Event>& events, size_t from);
     // Its hours: from `race.haunt.hours`' first to its second, over midnight or not.
     static bool awake(const Def& monster, int hour);
     // Whether it stands in wait, still.
@@ -58,6 +62,7 @@ private:
     bool waitingPlace(const Def& monster, CellPos near, uint64_t pick, CellPos& out) const;
     void rouse(Entity made, FactionId side, CellPos goal);
     void lookAbout();
+    void comeApart(const std::vector<Event>& events, size_t from);
 
     Things& things_;
     Map& map_;

@@ -784,6 +784,78 @@
    "kind": "creature",
    "lamps": false
   },
+  "SpiderHuntsman": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidow": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidowBone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderPale": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicChest": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrate": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCube": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCubeAmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOoze": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeRose": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeBlue": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeTar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Mindleech": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindleechIvory": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindElder": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindHusk": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Mech_Scyther": {
    "kind": "creature"
   },
