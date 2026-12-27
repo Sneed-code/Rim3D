@@ -2,6 +2,7 @@ commit a9bd3e83b4199a29b1ea1883548ed831a4c6959e
 Sim halves of playtest's new and changed PC tests, played in the cloud on this commit's sim and data (the carry fix and PR 733 in), 2026-12-27 1:35am QLD; the results are the same as on 6facda7e7.
 The same sim, data and test scenes stand in commit 50c41432fe934d85aa3630fd7b0639bce6730584: since then the tests only got an include (Carry) and count the same things in another way (ColonyView).
 The same data and scenes stand in commit 67542392bdb399dc8688b4ab5d49032edee8b406: in the sim only CarryPose changed since (how two backs lie on each other; no scene here asks it), in the tests orders_world (looks at the row above the menu, its cancel key gets a wall plan of its own) and hud (asks for one tile picture). Both passed on the PC in that form on 12-27, as did colonyview and gunflash.
+And in commit fa36380ba6f956c0dc2cb042555907c0c4ecda50: since then only CarryPose and the drawn seat of a carried body changed, and in SmokeTestCarry the two standing phases wait until the body is held, a body that never comes to rest fails, and one known fault on a jump pack is written down instead of failed (sneed's choice). Its scene (who carries whom, map, pack) is the same as before and ran five times on the PC on 12-27 in d526269f0. No def and no number of a def changed.
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp
 
 == anim
