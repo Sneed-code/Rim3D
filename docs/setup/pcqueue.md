@@ -226,6 +226,13 @@ with the list of what is missing, before anything is built (what main lacks too 
 `pcqueue.py test` now only passes the PR on to this line. Don't write `prtest` job files by hand: they would run in the old
 shared copy beside the line. The nightly check of main (`daily`) is switched off in the PC's `settings.json`.
 
+### Memory while a PR compiles
+
+The line starts as many compile jobs as fit in the free memory (at most 4), counting 5 GB a job and leaving 6.5 GB out (`JOB_GB`, `KEEP_GB` in
+`backlog.py`, version 14). Save.cpp (9 GB) and Replay.cpp (6 GB) then fit side by side with more than 1 GB to spare. It counts once, when the
+compile starts: programs opened later still take from what is left. The test game has no limit. An out of memory error (C1060, C1076, C3859) is
+memory, not a code fault: run it again.
+
 ### No push while the PC tests
 
 A push to a PR on test throws the test away (733 passed on 2026-12-26 and couldn't merge). From version 13 the line sets the commit status
