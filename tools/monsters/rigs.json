@@ -76,5 +76,20 @@
   "gait": {"reachShare": 0.26, "reachFast": 0.34, "paceFast": 6.5, "restShare": 0.16, "liftShare": 0.30, "swayShare": 0.04, "dipShare": 0.05, "swingMost": 0.22, "swingLeast": 0.07, "swingOfCycle": 0.48, "overlapFrom": 0.5, "tiltRate": 9.0, "tiltMostDeg": 26, "crouchShare": 0.05, "footShare": 0.12, "holdShare": 0.12, "girthShare": 0.05, "flatFoot": 1, "stretchMost": 0.96, "roomShare": 0.15, "footTiltDeg": 10, "lookAhead": 0.10, "clearMost": 0.5, "surgeRate": 10.0, "surgeDamp": 0.6, "surgePitchDeg": 0.8, "leanDeg": 7.0},
   "carry": {"limp": [["Lid", "jaw"], ["Teeth", "helper"], ["Splint", "helper"], ["Eye", "helper"], ["Tongue", "tentacle"], ["_1", "upperarm"], ["_2", "elbow"], ["_Hand", "hand"]], "bow": {}, "throw": {"Lid": 12}, "fingerNear": 34, "fingerFar": 40, "blendSeconds": 0.09, "turnDeg": 420, "flesh": [0.62, 0.37, 0.30]},
   "sever": {"head": ["Tongue3"], "leftArm": ["LegFL_2"], "rightArm": ["LegFR_2"], "leftLeg": ["LegBL_2"], "rightLeg": ["LegBR_2"]}, "neck": [], "sits": ["Lurk", "Spring", "Death"], "hides": ["Lurk", "Spring"], "walk": 1.4, "run": 5.6, "caps": {"Root": 0.30}
+ },
+ "SlimeCube": {
+  "gait": {},
+  "carry": {"limp": [["Net", "helper"], ["Bit", "helper"], ["Whip", "tentacle"]], "bow": {}, "throw": {}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.16, "turnDeg": 120, "flesh": [1.05, 1.05, 0.95]},
+  "sever": {}, "neck": [], "walk": 1.0, "run": 2.6, "round": [1.6, 1.3], "middle": [0, 0, 0.1], "hover": 0.0, "caps": {}
+ },
+ "SlimeOoze": {
+  "gait": {},
+  "carry": {"limp": [["Net", "helper"], ["Bit", "helper"], ["Whip", "tentacle"]], "bow": {}, "throw": {}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.16, "turnDeg": 120, "flesh": [1.05, 1.05, 0.95]},
+  "sever": {}, "neck": [], "walk": 1.3, "run": 3.6, "round": [1.6, 1.3], "middle": [0, 0, 0.1], "hover": 0.0, "caps": {}
+ },
+ "SlimeTar": {
+  "gait": {},
+  "carry": {"limp": [["Net", "helper"], ["Bit", "helper"], ["Whip", "tentacle"]], "bow": {}, "throw": {}, "fingerNear": 0, "fingerFar": 0, "blendSeconds": 0.16, "turnDeg": 120, "flesh": [1.05, 1.05, 0.95]},
+  "sever": {"leftArm": ["Whip1_3"], "rightArm": ["Whip2_3"]}, "neck": [], "walk": 1.2, "run": 3.4, "round": [1.6, 1.3], "middle": [0, 0, 0.1], "hover": 0.0, "caps": {}
  }
 }

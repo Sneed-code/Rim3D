@@ -1,4 +1,4 @@
-"""What the dungeon monsters do with their bodies (docs/design/dungeon-monsters.md): the spiders, then the mimic. Said as in acts.py."""
+"""What the dungeon monsters do with their bodies (docs/design/dungeon-monsters.md): the spiders, the mimic, the slimes. Said as in acts.py."""
 import math
 
 import numpy as np
@@ -444,5 +444,242 @@ def mimic_die(rig, t):
 MIMIC = {"Idle": (mimic_idle, 6.0), "Lurk": (mimic_lurk, 0.5), "Spring": (mimic_spring, 0.9), "Attack": (mimic_chomp, 0.85, 0.22), "AttackL": (mimic_lash, 0.95, 0.26), "AttackBite": (mimic_slam, 1.1, 0.38), "AttackGrab": (mimic_grab, 3.4), "Hit": (mimic_hit, 0.42), "Roar": (mimic_roar, 2.2), "Death": (mimic_die, 3.0)}
 
 SPIDER = {"Idle": (spider_idle, 6.0), "Attack": (spider_bite, 0.75, 0.20), "AttackL": (spider_rake, 0.90, 0.26), "AttackBite": (spider_pounce, 1.05, 0.34), "AttackGrab": (spider_grab, 3.1), "Hit": (spider_hit, 0.40), "Roar": (spider_roar, 2.2), "Death": (spider_die, 3.0)}
-CLIPS = {**{k: SPIDER for k in KIND}, **{k: MIMIC for k in ("MimicChest", "MimicCrate")}}
-GO = {**{k: spider_go for k in KIND}, **{k: mimic_go for k in ("MimicChest", "MimicCrate")}}
+# ---------------------------------------------------------------- the slimes
+TALL = {"SlimeCube": 2.05, "SlimeOoze": 1.25, "SlimeTar": 1.70}
+SOFT = {"SlimeCube": 0.75, "SlimeOoze": 1.15, "SlimeTar": 1.0}    # how much each gives
+
+
+class Jelly:
+    """Shapes a slime at one moment: every place in it is somewhere else (`moves`: functions of a place at rest, one after another). What hangs in it
+    follows late and turns as it goes, and never leaves it."""
+
+    def __init__(self, a, t, still=1.0):
+        self.a, self.t, self.moves, self.still = a, t, [], still
+        self.h, self.s = TALL[a.rig.who], SOFT[a.rig.who]
+
+    def __call__(self, fn):
+        self.moves.append(fn)
+
+    def swell(self, up):
+        """Taller by this share, and as much thinner: it never grows."""
+        k = 1 / math.sqrt(1 + up)
+        self(lambda p: (p[0] * k, p[1] * k, p[2] * (1 + up)))
+
+    def lean(self, ahead, left=0.0, curve=1.5):
+        """Its top goes over by so many metres; its foot stays."""
+        def go(p):
+            q = max(0.0, p[2] / self.h) ** curve
+            return p[0] + left * q, p[1] - ahead * q, p[2] - 0.22 * (ahead * ahead + left * left) * q
+        self(go)
+
+    def wave(self, much, w, long=2.2):
+        """What runs through it after every push."""
+        def go(p):
+            q = p[2] / self.h
+            f = math.sin(w - long * p[1] - 1.3 * p[2])
+            g = math.sin(w * 1.0 - long * p[0] + 1.1 - 1.7 * p[2])
+            return p[0] + much * 0.7 * g * (0.2 + q), p[1] + much * f * (0.2 + q), p[2] + much * 0.6 * f * q
+        self(go)
+
+    def push(self, at, by, wide):
+        """One part of it comes out, drawing the rest a little along."""
+        at, by = np.array(at, float), np.array(by, float)
+
+        def go(p):
+            return p + by * math.exp(-(((p - at) / wide) ** 2).sum())
+        self(go)
+
+    def place(self, p):
+        p = np.asarray(p, float)
+        for m in self.moves:
+            p = np.asarray(m(p), float)
+        return p
+
+    def done(self, roll=0.0, sink=0.0):
+        """`sink` 1: what hung in it lies on the floor."""
+        a, rig = self.a, self.a.rig
+        for i, n in enumerate(rig.names):
+            if n.startswith("Net"):
+                a.T[i] = self.place(rig.head[i]) - rig.head[i]
+                a.T[i][2] = max(a.T[i][2], -rig.head[i][2])
+            elif n.startswith("Bit"):
+                k = sum(ord(c) * (q + 3) for q, c in enumerate(n))
+                w = TAU * self.t / 6
+                off = 0.014 * self.still * np.array((math.sin(w + k), math.sin(w + k * 1.7), math.sin(w * 2 + k * 2.3)))
+                spot = self.place(rig.head[i]) + off
+                spot[2] = max(spot[2], min(rig.head[i][2], 0.45))
+                spot[2] = spot[2] * (1 - sink) + (0.07 + 0.02 * (k % 4)) * sink
+                a.T[i] = spot - rig.head[i]
+                a.R[i] = rot("Z", 2.4 * self.still * math.sin(w + k * 0.7) + roll * (((k % 7) - 3) / 3)) @ rot("X", 3.0 * self.still * math.sin(w + k) + (roll * 0.6 + 10 * sink) * (((k % 5) - 2) / 2)) @ a.R[i]
+                if sink:
+                    long = a.R[i] @ (rig.tail[i] - rig.head[i])
+                    flat = np.array((long[0] + 1e-4, long[1], 0.0))
+                    a.R[i] = rot(np.cross(long, flat), min(1.0, 2.2 * sink) * math.degrees(math.acos(np.clip(np.linalg.norm(flat) / np.linalg.norm(long), -1, 1)))) @ a.R[i]
+            elif n.startswith("Whip") and n.endswith("_1"):
+                a.T[i] = self.place(rig.head[i]) - rig.head[i]
+                a.T[i][2] = max(a.T[i][2], 0.17 - rig.head[i][2])
+        return a
+
+
+ARM = {                                                   # where the tar's left arm lies, shoulder to hand; its right is the mirror of it
+    "rest": [(0.27, -0.01, 1.25), (0.40, -0.02, 1.27), (0.70, -0.14, 1.02), (0.86, -0.40, 0.70), (0.84, -0.70, 0.36), (0.78, -0.94, 0.13)],
+    "up": [(0.27, -0.01, 1.25), (0.50, 0.02, 1.38), (0.84, 0.04, 1.60), (1.00, -0.04, 1.96), (0.94, -0.20, 2.28), (0.80, -0.44, 2.44)],
+    "wide": [(0.27, -0.01, 1.25), (0.52, 0.00, 1.36), (0.92, -0.06, 1.42), (1.28, -0.22, 1.34), (1.52, -0.46, 1.20), (1.62, -0.72, 1.12)],
+    "back": [(0.27, -0.01, 1.25), (0.50, 0.10, 1.32), (0.86, 0.30, 1.32), (1.14, 0.44, 1.12), (1.34, 0.46, 0.84), (1.46, 0.36, 0.60)],
+    "hit": [(0.27, -0.01, 1.25), (0.40, -0.20, 1.24), (0.46, -0.58, 1.14), (0.44, -0.94, 1.00), (0.40, -1.30, 0.86), (0.36, -1.62, 0.70)],
+    "across": [(0.27, -0.01, 1.25), (0.42, -0.26, 1.24), (0.38, -0.66, 1.16), (0.12, -0.96, 1.06), (-0.24, -1.14, 0.96), (-0.56, -1.14, 0.86)],
+    "slam": [(0.27, -0.01, 1.25), (0.42, -0.22, 1.22), (0.50, -0.60, 1.02), (0.48, -0.96, 0.70), (0.42, -1.26, 0.38), (0.38, -1.50, 0.14)],
+    "hold": [(0.27, -0.01, 1.25), (0.46, -0.16, 1.24), (0.60, -0.48, 1.14), (0.56, -0.86, 1.00), (0.30, -1.14, 0.92), (0.10, -1.20, 0.90)],
+    "pull": [(0.27, -0.01, 1.25), (0.52, -0.04, 1.20), (0.74, -0.26, 1.02), (0.68, -0.60, 0.88), (0.42, -0.70, 0.86), (0.20, -0.62, 0.90)],
+}
+ARM = {k: np.array(v, float) for k, v in ARM.items()}
+
+
+def arms(a, j, t, left, right=None, wave=0.03, speed=0.33):
+    """The tar's arms, each between lines it knows: [(time, line)]. Its shoulders go where the heap takes them."""
+    if "Whip1_1" not in a.rig.at:
+        return
+    for n, k, keys in ((1, 1, left), (2, -1, right or left)):
+        line = np.array(key(t, *((at, ARM[w] if isinstance(w, str) else w) for at, w in keys)) if len(keys) > 1 else ARM[keys[0][1]], float) * (k, 1, 1)
+        q = np.linspace(0, 1, 6)
+        w = TAU * speed * t + (0.0 if k > 0 else 1.7)
+        line = line + wave * q[:, None] * np.stack([np.sin(w - 4 * q), 0.8 * np.sin(w * 1.0 - 5 * q + 1), 0.7 * np.sin(2 * w - 4 * q)], 1)
+        i = a.rig.at[f"Whip{n}_1"]
+        root = j.place(a.rig.head[i])
+        root[2] = max(root[2], 0.17)
+        line = line + (root - line[0]) * (1 - q[:, None] * 0.55)
+        line[1:, 2] = np.maximum(line[1:, 2], 0.185)
+        follow(a, [f"Whip{n}_{m}" for m in range(1, 7)], smooth(line))
+
+
+def slime_idle(rig, t):
+    a = Act(rig)
+    j = Jelly(a, t)
+    j.swell(0.022 * j.s * math.sin(TAU * t / 3))
+    j.wave(0.030 * j.s, TAU * t / 3), j.lean(0.05 * math.sin(TAU * t / 6), 0.05 * math.sin(TAU * t / 6 + 1.6))
+    arms(a, j, t, [(0, "rest")], wave=0.05)
+    return j.done()
+
+
+def slime_go(rig, u, fast):
+    """It pours: the top goes ahead, the front swells and comes down, the back is drawn after it."""
+    a = Act(rig)
+    w = TAU * u * (2 if fast else 1)
+    j = Jelly(a, u * 6)
+    j.swell(0.075 * j.s * math.sin(w) * (1 + 0.5 * fast))
+    j.lean((0.16 + 0.16 * fast) * j.s * (0.55 + math.sin(w - 0.9)), 0.05 * math.sin(TAU * u))
+    j.push((0, -1.0, 0.15), (0, -0.20 * (0.5 + 0.5 * math.sin(w - 2.0)), 0.07 * (1 + math.sin(w - 0.6))), (1.2, 0.8, 0.5))
+    j.push((0, 1.1, 0.15), (0, -0.16 * (0.5 + 0.5 * math.sin(w + 0.6)), 0), (1.2, 0.7, 0.6))
+    j.wave(0.030 * j.s, w)
+    if "Whip1_1" in rig.at:                               # hand over hand
+        reach = lambda q: ARM["rest"] + (0.5 + 0.5 * math.sin(TAU * q)) * (ARM["slam"] - ARM["rest"]) * 0.75 + max(0.0, math.cos(TAU * q)) * np.linspace(0, 1, 6)[:, None] * (0.04, 0, 0.34)
+        arms(a, j, u, [(0, reach(u)), (1, reach(u))], [(0, reach(u + 0.5)), (1, reach(u + 0.5))], wave=0.03, speed=1.0)
+    return j.done(roll=4 * math.sin(w))
+
+
+def slime_slam(rig, t):
+    """It draws itself up and back and then all of it falls forward. Lands at 0.42 s, 1.2 long."""
+    a = Act(rig)
+    j = Jelly(a, t)
+    j.swell(key(t, (0, 0), (0.24, 0.22), (0.42, -0.24), (0.55, -0.12), (0.72, 0.05), (0.90, -0.02), (1.2, 0)))
+    j.lean(key(t, (0, 0), (0.24, -0.34), (0.42, 0.95), (0.58, 0.72), (1.2, 0)))
+    j.push((0, -1.1, 0.2), (0, key(t, (0, 0), (0.24, 0.10), (0.44, -0.42), (0.7, -0.22), (1.2, 0)), 0), (1.3, 0.8, 0.7))
+    j.wave(key(t, (0, 0), (0.40, 0), (0.50, 0.09), (1.2, 0)) * j.s, TAU * t * 3)
+    arms(a, j, t, [(0, "rest"), (0.24, "up"), (0.42, "slam"), (0.62, "slam"), (1.2, "rest")])
+    return j.done(roll=key(t, (0, 0), (0.42, 24), (1.2, 0)))
+
+
+def slime_lash(rig, t, side=1):
+    """One thick arm of it shoots out and is drawn in again. Lands at 0.30 s, 1.0 long."""
+    a = Act(rig)
+    j = Jelly(a, t)
+    out = key(t, (0, 0), (0.16, -0.22), (0.30, 1.0), (0.42, 0.92), (0.75, 0.15), (1.0, 0))
+    if "Whip1_1" in rig.at:
+        swing, other = [(0, "rest"), (0.16, "back"), (0.30, "hit"), (0.42, "across"), (1.0, "rest")], [(0, "rest"), (0.20, "back"), (1.0, "rest")]
+        arms(a, j, t, swing if side > 0 else other, other if side > 0 else swing)
+        out *= 0.25
+    y = {"SlimeCube": -1.10, "SlimeOoze": -1.0, "SlimeTar": -0.6}[rig.who]
+    z = {"SlimeCube": 0.95, "SlimeOoze": 0.60, "SlimeTar": 1.0}[rig.who]
+    j.push((0.30 * side, y, z), (-0.18 * side * max(0, out), -1.05 * out, 0.10 * out), (0.85, 0.75, 0.62))
+    j.swell(-0.06 * out), j.lean(0.10 * out)
+    j.wave(key(t, (0, 0), (0.34, 0.0), (0.45, 0.06), (1.0, 0)) * j.s, TAU * t * 3)
+    return j.done(roll=10 * out)
+
+
+def slime_hop(rig, t):
+    """It squats, and jumps, whole, on top of somebody. Lands at 0.46 s, 1.3 long."""
+    a = Act(rig)
+    j = Jelly(a, t)
+    up = key(t, (0, 0), (0.20, 0), (0.34, 0.42), (0.46, 0), (1.3, 0))
+    j.swell(key(t, (0, 0), (0.18, -0.26), (0.32, 0.26), (0.46, -0.10), (0.54, -0.30), (0.70, 0.12), (0.88, -0.05), (1.04, 0.02), (1.3, 0)))
+    j.lean(key(t, (0, 0), (0.18, -0.12), (0.32, 0.30), (0.50, 0.12), (1.3, 0)))
+    j.wave(key(t, (0, 0), (0.46, 0), (0.56, 0.10), (1.3, 0)) * j.s, TAU * t * 2.6)
+    ahead = key(t, (0, 0), (0.20, 0), (0.46, 0.55), (0.7, 0.48), (1.3, 0))
+    arms(a, j, t, [(0, "rest"), (0.18, "back"), (0.34, "up"), (0.47, "slam"), (0.7, "slam"), (1.3, "rest")])
+    a.body(up=up, ahead=ahead)
+    return j.done(roll=key(t, (0, 0), (0.46, 0), (0.56, 26), (1.3, 0)))
+
+
+def slime_grab(rig, t):
+    """Its front opens like a mouth, flows round somebody at 0.55 s and shuts behind them. They hang inside; at 2.9 it squeezes them out. 3.6 long."""
+    a = Act(rig)
+    j = Jelly(a, t)
+    hollow = key(t, (0, 0), (0.30, 0.55), (0.55, 0.30), (0.85, -0.12), (1.1, 0), (2.7, 0), (2.92, -0.55), (3.2, 0), (3.6, 0))
+    over = key(t, (0, 0), (0.30, 0.10), (0.55, 0.75), (0.90, 0.35), (1.25, 0), (2.7, -0.10), (2.92, 0.25), (3.6, 0))
+    y, z = {"SlimeCube": (-1.15, 0.95), "SlimeOoze": (-0.95, 0.55), "SlimeTar": (-0.75, 0.75)}[rig.who]
+    j.push((0, y, z), (0, hollow, 0), (0.75, 0.70, 0.75))
+    j.push((0, -1.0, TALL[rig.who]), (0, -0.70 * over, -0.10 * over), (1.4, 0.9, 0.55))
+    for s in (-1, 1):
+        j.push((1.05 * s, -1.0, 0.7), (-0.30 * s * over, -0.55 * over, 0), (0.55, 0.8, 1.2))
+    j.push((0, -1.1, 0.0), (0, -0.60 * over, 0), (1.2, 0.8, 0.4))
+    churn = key(t, (0, 0), (0.9, 0), (1.3, 1), (2.6, 1), (2.9, 0), (3.6, 0))
+    j.swell(0.05 * churn * math.sin(TAU * t * 1.25) + key(t, (0, 0), (2.6, 0), (2.8, 0.12), (2.95, -0.14), (3.2, 0.03), (3.6, 0)))
+    j.wave((0.020 + 0.045 * churn) * j.s * key(t, (0, 0), (0.3, 1), (3.2, 1), (3.6, 0)), TAU * t * 1.25)
+    arms(a, j, t, [(0, "rest"), (0.30, "wide"), (0.55, "hold"), (0.95, "pull"), (2.6, "pull"), (2.92, "slam"), (3.6, "rest")])
+    return j.done(roll=18 * churn * math.sin(TAU * t * 0.625))
+
+
+def slime_hit(rig, t):
+    a = Act(rig)
+    j = Jelly(a, t)
+    k = key(t, (0, 0), (0.07, 1), (0.20, -0.45), (0.34, 0.2), (0.5, 0))
+    y = {"SlimeCube": -1.10, "SlimeOoze": -1.0, "SlimeTar": -0.6}[rig.who]
+    j.push((0.1, y, 0.55 * TALL[rig.who]), (0, 0.36 * k, 0), (0.7, 0.7, 0.7)), j.swell(-0.07 * k), j.lean(-0.16 * k)
+    j.wave(0.05 * j.s * key(t, (0, 0), (0.1, 1), (0.5, 0)), TAU * t * 4)
+    arms(a, j, t, [(0, "rest"), (0.08, ARM["rest"] * 0.6 + ARM["wide"] * 0.4), (0.5, "rest")])
+    return j.done(roll=16 * k)
+
+
+def slime_roar(rig, t):
+    """It has no voice: it draws itself up as high as it goes and shudders from the foot to the top."""
+    a = Act(rig)
+    j = Jelly(a, t)
+    up = key(t, (0, 0), (0.12, -0.10), (0.50, 1.08), (0.65, 1), (1.6, 1), (2.0, -0.18), (2.2, 0.05), (2.4, 0))
+    j.swell(0.30 * up), j.lean(-0.12 * up)
+    j.push((0, -0.4, TALL[rig.who]), (0, -0.10 * up, 0.12 * up), (0.7, 0.8, 0.6))
+    j.wave(0.055 * j.s * key(t, (0, 0), (0.45, 0.2), (0.7, 1), (1.6, 1), (2.4, 0)), TAU * t * 5, 3.0)
+    arms(a, j, t, [(0, "rest"), (0.5, "wide"), (0.9, ARM["wide"] * 0.6 + ARM["up"] * 0.4), (1.6, "wide"), (2.0, "slam"), (2.4, "rest")], wave=0.06, speed=2.0)
+    return j.done(roll=8 * math.sin(TAU * t * 2.5) * max(0.0, up))
+
+
+def slime_die(rig, t):
+    """What held it together lets go: it sags, spreads and runs flat, and what it carried sinks to the floor and lies there. 3.2 long."""
+    a = Act(rig)
+    j = Jelly(a, t, still=key(t, (0, 1), (1.2, 0), (3.2, 0)))
+    gone = key(t, (0, 0), (0.18, -0.06), (0.55, 0.45), (0.75, 0.42), (1.6, 0.93), (2.4, 1), (3.2, 1))
+    j.lean(0.10 * min(1.0, 2 * gone), 0.16 * min(1.0, 2 * gone))
+
+    def flat(p):
+        far = 1 + (0.42 + 0.12 * math.sin(3 * math.atan2(p[1], p[0]) + 1)) * gone * (1.0 - 0.35 * p[2] / j.h)
+        return p[0] * far, p[1] * far, p[2] * (1 - gone * (0.945 - 0.05 * (np.hypot(p[0], p[1]) < 0.5)))
+    j(flat)
+    j.wave(0.05 * j.s * key(t, (0, 0), (0.4, 1), (1.3, 0.2), (1.8, 0), (3.2, 0)), TAU * t * 2)
+    lie = np.array([(0.27, -0.01, 0.16), (0.60, -0.04, 0.12), (0.96, -0.20, 0.13), (1.22, -0.48, 0.13), (1.34, -0.82, 0.13), (1.34, -1.16, 0.13)])
+    arms(a, j, t, [(0, "rest"), (0.4, ARM["rest"]), (1.4, lie), (3.2, lie)], wave=0.03 * (1 - min(1.0, t / 1.4)))
+    return j.done(sink=key(t, (0, 0), (0.6, 0.05), (1.7, 1), (3.2, 1)))
+
+
+SLIME = {"Idle": (slime_idle, 6.0), "Attack": (slime_slam, 1.2, 0.42), "AttackL": (slime_lash, 1.0, 0.30), "AttackBite": (slime_hop, 1.3, 0.46), "AttackGrab": (slime_grab, 3.6), "Hit": (slime_hit, 0.5), "Roar": (slime_roar, 2.4), "Death": (slime_die, 3.2)}
+
+CLIPS = {**{k: SPIDER for k in KIND}, **{k: MIMIC for k in ("MimicChest", "MimicCrate")}, **{k: SLIME for k in TALL}}
+GO = {**{k: spider_go for k in KIND}, **{k: mimic_go for k in ("MimicChest", "MimicCrate")}, **{k: slime_go for k in TALL}}
