@@ -24,7 +24,7 @@ namespace {
 // A floor that can be laid from a plan: on the Floors menu and with something to pay (smoothed stone is
 // made by smoothing rock, not laid). A road's own surface (`roadOnly`, asphalt, gravel) is laid by the road tool only.
 bool buildPlanIsLaidFloor(const Sim& sim, const Def& def) {
-    return sim.floors().isFloorDef(def.id()) && def.has("designationCategory") && !def.flag("roadOnly") &&
+    return sim.floors().isFloorDef(def.id()) && def.has("designationCategory") && !def.flag("roadOnly") && !def.flag("kitFloor") &&
            (def.count("costs") > 0 || def.has("costStuffCount"));
 }
 

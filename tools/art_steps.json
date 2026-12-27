@@ -28,7 +28,7 @@
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/floors/*", "assets/textures/roofs/roof_shingles_color.jpg",
                  "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
@@ -229,9 +229,18 @@
       "run": [{"python": ["tools/astra_polish/install_polish.py", "{codex}"]}]
     },
     {
+      "name": "preset-pieces",
+      "what": "Put the pre-made buildings' models, pictures and sounds in place",
+      "inputs": ["tools/presets/install_pieces.py", "tools/presets/recolour.py", "tools/presets/pieces/*", "data/defs/SoundCues/FrontierTropical.json"],
+      "raw": ["{codex}/_presets/FT_Shell", "{codex}/_presets/FT_Base", "{codex}/_presets/FT_Props_Living", "{codex}/_presets/FT_Props_Care",
+              "{codex}/_presets/FT_Props_Work", "{codex}/_presets/FT_Props_Social", "{codex}/_presets/FT_Sounds"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/presets/install_pieces.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
+      "after": ["preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},

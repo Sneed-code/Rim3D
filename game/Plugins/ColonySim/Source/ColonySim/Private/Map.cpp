@@ -1877,6 +1877,29 @@ std::vector<CellPos> Map::upperFloorCells() const {
     return out;
 }
 
+std::vector<CellPos> Map::upperBuildingCells() const {
+    std::vector<CellPos> out;
+    for (size_t k = 0; k < upper_.size(); ++k) {
+        const UpperChunk* chunk = upper_[k].get();
+        if (chunk == nullptr) {
+            continue;
+        }
+        const int perLevel = chunksX_ * chunksY_;
+        const int level = static_cast<int>(k) / perLevel + 1;
+        const int x0 = static_cast<int>(k) % perLevel % chunksX_ * kUpperChunk;
+        const int y0 = static_cast<int>(k) % perLevel / chunksX_ * kUpperChunk;
+        for (int i = 0; i < UpperChunk::kCells; ++i) {
+            if (chunk->building[static_cast<size_t>(i)] != kNoEntity) {
+                out.push_back(CellPos{x0 + i % kUpperChunk, y0 + i / kUpperChunk, level});
+            }
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const CellPos& a, const CellPos& b) {
+        return a.level != b.level ? a.level < b.level : (a.y != b.y ? a.y < b.y : a.x < b.x);
+    });
+    return out;
+}
+
 uint64_t Map::upperFloorHash() const {
     uint64_t hash = 0xCBF29CE484222325ULL;
     for (size_t k = 0; k < upper_.size(); ++k) {

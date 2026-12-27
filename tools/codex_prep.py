@@ -768,6 +768,11 @@ def prep(src_root, name, entry):
             body.data = frame.data.copy()
             bpy.context.scene.collection.objects.link(body)
             meshes = [body]
+        # "centreParts": turning parts (visual.rotor) are saved about their own origin; the def says where that is.
+        for o in kept:
+            if o.name in entry.get("centreParts", []):
+                for at in pivots_by_part(pivots, o.name).values():
+                    o.data.transform(mathutils.Matrix.Translation(-(FRAME[0] @ at)))
         kept.insert(0, join(meshes, name))
     else:
         kept = []

@@ -4363,8 +4363,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "no Things def '" + place->stuff + "'");
         } else if (!research_->unlocked(defs_->get(def), error)) {
             commandFailed(id, error);
-        } else if (construction_->placeBlueprint(def, stuff, place->cell, place->rot, error) == kNoEntity) {
-            commandFailed(id, error);
+        } else if (construction_->placeBlueprint(def, stuff, place->cell, place->rot, error) == kNoEntity && !error.empty()) {
+            commandFailed(id, error);  // (no plan and no error: it waits for a ceiling that is still to be built)
         }
     } else if (const auto* cancel = std::get_if<CancelBuildCommand>(&command)) {
         if (!construction_->cancel(cancel->thing, error)) {

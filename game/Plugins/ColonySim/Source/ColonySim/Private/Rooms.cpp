@@ -414,7 +414,7 @@ void Rooms::refreshSpans() const {
     spanStamp_ = stamp;
     spans_.clear();
     std::vector<CellPos> holders;
-    for (const CellPos& c : map_.upperFloorCells()) {  // by level, then row: lower levels done first
+    for (const CellPos& c : map_.upperBuildingCells()) {  // by level, then row: lower levels done first
         if (roofHolderAt(c)) {
             holders.push_back(c);
         }

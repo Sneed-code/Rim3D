@@ -67,6 +67,17 @@
     "roof_tiles":      {"source": "polyhaven", "id": "clay_roof_tiles_03", "tileMetres": 2.6, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0},
     "roof_timber":     {"source": "ambientcg", "id": "Wood066", "tileMetres": 1.4, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0},
     "roof_sheet":      {"source": "ambientcg", "id": "CorrugatedSteel005", "tileMetres": 2.5, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 1.0},
-    "roof_metal":      {"source": "ambientcg", "id": "Metal032", "tileMetres": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 1.0}
+    "roof_metal":      {"source": "ambientcg", "id": "Metal032", "tileMetres": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 1.0},
+    "ft_f_concrete": {"source": "repo", "id": "assets/textures/floors/ft_f_concrete", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_tile": {"source": "repo", "id": "assets/textures/floors/ft_f_tile", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_epoxy": {"source": "repo", "id": "assets/textures/floors/ft_f_epoxy", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_timber": {"source": "repo", "id": "assets/textures/floors/ft_f_timber", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_barn": {"source": "repo", "id": "assets/textures/floors/ft_f_barn", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_straw": {"source": "repo", "id": "assets/textures/floors/ft_f_straw", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_stage": {"source": "repo", "id": "assets/textures/floors/ft_f_stage", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_deck": {"source": "repo", "id": "assets/textures/floors/ft_f_deck", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_dock": {"source": "repo", "id": "assets/textures/floors/ft_f_dock", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_yard": {"source": "repo", "id": "assets/textures/floors/ft_f_yard", "tileMetres": 4.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"},
+    "ft_f_beaconpad": {"source": "repo", "id": "assets/textures/floors/ft_f_beaconpad", "tileMetres": 3.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0, "why": "a floor of the pre-made buildings (tools/presets/floors.py)"}
   }
 }

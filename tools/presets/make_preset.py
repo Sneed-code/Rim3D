@@ -15,6 +15,7 @@ A piece gets a mesh (and so needs a measured Solids def, docs/design/solids.md) 
 The Astra build thread runs this after each batch lands; until then a dry run (--out /tmp/x) checks the logic.
 """
 import argparse
+from collections import deque
 import glob
 import json
 import os
@@ -24,7 +25,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from kit import KIT, TELL  # noqa: E402
+import behaviour  # noqa: E402
 import sounds  # noqa: E402
+from texts import TEXT  # noqa: E402
 
 CATEGORY = "Frontier"
 SOURCE = "ours (sneed 2026-12-15: Frontier Tropical preset buildings, Codex Astra 6.3; docs/design/preset-buildings.md)"
@@ -32,7 +35,7 @@ SOURCE_NEW = "ours (sneed 2026-12-26: growing hall, boathouse and armoury; docs/
 MESH = "/Game/Rim3D/Generated/Buildings/{p}/SM_{p}.SM_{p}"
 PART = "/Game/Rim3D/Generated/Buildings/{p}/{part}_Game.{part}_Game"
 MATERIALS = "/Game/Rim3D/Generated/FrontierTropical/Materials"
-ROT = {"S": "N", "E": "W", "N": "S", "W": "E"}      # layout face (front = local -Y) -> blueprint rot, as the star port
+ROT = {"S": "N", "E": "E", "N": "S", "W": "W"}      # layout face (front = local -Y) -> where the game says its front is (all FT defs: visual.turnEastWest)
 CLIMB = {"E": "E", "W": "W", "N": "S", "S": "N"}    # stairs and ladders turn by the way they climb (vehicle workshop)
 
 # Stuff a stuff-made piece is built of, by its material (first one the base def accepts).
@@ -86,7 +89,7 @@ def sounds_of(name, e):
     if e["kind"] == "roof":
         s.update({"hit": "FT_Hit_Roof", "break": "FT_Break_Roof", "loop": "FT_Rain_Roof"})
     if e["kind"] == "door":
-        c = DOOR_CUES[name]
+        c = DOOR_CUES.get(name) or {"timber": "Timber", "mesh": "Screen", "panel": "Cold"}.get(e["mat"], "Steel")
         s.update({"open": f"FT_Door_{c}_Open", "close": f"FT_Door_{c}_Close"})
     u = use_cues(e) if e["kind"] == "prop" else None
     if u:
@@ -114,6 +117,8 @@ def all_cues():
 def load_game_defs(kind):
     out = {}
     for f in glob.glob(os.path.join(ROOT, "data", "defs", kind, "*.json")):
+        if os.path.basename(f).startswith("Frontier"):
+            continue            # what this script wrote last time
         with open(f) as fh:
             for d in json.load(fh):
                 if isinstance(d, dict) and d.get("defName"):
@@ -166,9 +171,10 @@ def art_of(d, name, e, entry):
         v["chunkMeshes"] = [PART.format(p=name, part=n) for n, _ in ch]
         v["chunkMass"] = [kg for _, kg in ch]
     v["frameMesh"] = PART.format(p=name, part=f"{name}__Frame")
-    for part in e.get("parts", []):
+    rotor = behaviour.ROTORS.get(name, ("",))[0]
+    for part in (e.get("parts", []) if name in TELL else behaviour.parts_of(name, e, entry)):
         pn = f"{name}_{part}"
-        if part == "Leaf":
+        if part in ("Leaf", rotor):
             continue
         if part == "Glass":
             v["glassMesh"] = PART.format(p=name, part=pn)
@@ -181,7 +187,7 @@ def art_of(d, name, e, entry):
             mp["at"] = [round(float(piv[0]), 3), round(-float(piv[1]), 3), round(float(piv[2]), 3)]
         v.setdefault("kitParts", []).append(mp)
     slots = [s for s in entry.get("sockets", []) or [] if isinstance(s, dict) and str(s.get("name", "")).startswith("Slot")]
-    if slots and e.get("storage"):
+    if slots and "slots" in (e.get("storage") or {}):
         pose = {"pose": e["storage"]["pose"]} if e["storage"].get("pose") else {}
         v["storeSlots"] = [{**pose, "name": s["name"], "at": [round(float(s["at"][0]), 3), round(-float(s["at"][1]), 3),
                                                       round(float(s["at"][2]), 3)], "size": s.get("size")} for s in slots]
@@ -248,6 +254,7 @@ def make_def(name, e, things, entry):
             d["visual"]["doorLeaf"]["distance"] = e["distance"]
     d["visual"].update(e.get("visual", {}))
     d["ours"] = ours
+    behaviour.apply(d, name, e, entry, things)
     art_of(d, name, e, entry)
     if e["kind"] == "door" and "mesh" in d["visual"]:
         d["visual"]["doorLeaf"]["mesh"] = PART.format(p=name, part=f"{name}_Leaf")
@@ -256,8 +263,8 @@ def make_def(name, e, things, entry):
 
 def make_floor(name, e, terrain, entry):
     parent = FLOOR_PARENT.get(name)
-    d = {"defName": name, "label": e["label"], "description": e["desc"].split(". ")[0].rstrip(".") + ".",
-         "source": SOURCE, "designationCategory": CATEGORY,
+    d = {"defName": name, "label": e["label"], "description": TEXT.get(name) or e["desc"].split(". ")[0].rstrip(".") + ".",
+         "source": SOURCE, "designationCategory": CATEGORY, "kitFloor": True,
          "visual": {"sound": {"step": STEP_CUES.get(name, "Step_Stone")}, "floorSurface": name.lower()}}
     if parent and parent in terrain:
         d["parent"] = parent
@@ -268,18 +275,15 @@ def make_floor(name, e, terrain, entry):
                   "stats": {"beauty": 0, "cleanliness": 0, "flammability": 0}, "affordances": ["Light", "Medium", "Heavy"]})
         d["unverified"] = ["costs", "workToBuild", "stats"]
         d["notes"] = "Concrete floor numbers (RimWorld's Concrete: 1 steel, 100 ticks)."
-    if entry:
-        d["visual"]["floorTextures"] = f"{MATERIALS}/{name}"
-    d["ours"] = ["visual.floorSurface: the kit's own surface (code task: FT floor surfaces)"]
+    d["ours"] = ["visual.floorSurface: the kit's own surface (assets/stuff_textures.json)"]
     return d
 
 
 # ---------------------------------------------------------------------------------------------------------- blueprints
 def stuff_for(name, things):
     e = KIT[name]
-    base = e["base"]
-    cats = field(things, base, "stuffCategories") if base in things else None
-    if not cats or field(things, base, "costStuffCount") is None:
+    cats = field(things, name, "stuffCategories")
+    if not cats or field(things, name, "costStuffCount") is None:
         return None
     for s in STUFF_BY_MAT[e["mat"]] + ["Steel", "WoodLog", "BlocksGranite"]:
         if STUFF_CAT[s] in cats:
@@ -287,12 +291,121 @@ def stuff_for(name, things):
     return None
 
 
-def blueprint_of(L, things):
+DIRS = {"N": (0, 1), "S": (0, -1), "E": (1, 0), "W": (-1, 0)}
+
+
+def cells_of(x):
+    sx, sy = KIT[x["piece"]]["size"]
+    if x["face"] in ("E", "W"):
+        sx, sy = sy, sx
+    return [(x["i"] + a, x["j"] + b) for b in range(sy) for a in range(sx)]
+
+
+def ground_of(L):
+    """The earthworks: [(cells, metres over the plot's mean height)], in the order the game must dig them. The first to
+    name a corner keeps it, so the plinth comes first, then each ramp from the plinth outwards, then the yard."""
+    plinth = {(c["i"], c["j"]): c["lift"] for c in L["plinth"]}
+    steps = [{}, {}, {}]
+    yard = {}
+    for x in L["instances"]:
+        if x["level"]:
+            continue
+        cells = cells_of(x)
+        if KIT[x["piece"]]["base"] in ("FT_Ramp", "FT_Steps"):
+            dx, dy = DIRS[x["face"]]
+            row = sorted(cells, key=lambda c: c[0] * dx + c[1] * dy)        # the plinth's side first
+            high = plinth.get((row[0][0] - dx, row[0][1] - dy), 0.5)
+            for k, c in enumerate(row):
+                steps[k][c] = round(high * (len(row) - 1 - k) / len(row), 3)
+        else:
+            yard.update({c: 0.0 for c in cells})
+    yard.update({(t["i"], t["j"]): 0.0 for t in L["terrain"]})
+    ramps = {c for s in steps for c in s}
+    yard = {c: 0.0 for c in yard if c not in plinth and c not in ramps}
+    return [g for g in (plinth, *steps, yard) if g]
+
+
+def rects_of(cells):
+    """{(i, j): lift} -> rectangles (i, j, wide, deep, lift), few and always the same ones."""
+    left, out = dict(cells), []
+    for c in sorted(cells, key=lambda c: (c[1], c[0])):
+        if c not in left:
+            continue
+        i, j = c
+        lift, w, d = left[c], 1, 1
+        while left.get((i + w, j)) == lift:
+            w += 1
+        while all(left.get((i + k, j + d)) == lift for k in range(w)):
+            d += 1
+        for b in range(d):
+            for k in range(w):
+                del left[(i + k, j + b)]
+        out.append((i, j, w, d, lift))
+    return out
+
+
+def conduits_of(L, defs):
+    """Walls, doors and ceilings carry the current (power.wiring). A powered piece that touches none of them and has no wired
+    ceiling over it gets a cable along the ground: the shortest free way to the nearest wire."""
+    level0 = [x for x in L["instances"] if x["level"] == 0]
+    wired, built = set(), set()
+    for x in level0:
+        built |= set(cells_of(x))
+        if merged(defs, x["piece"], "power", "wiring"):
+            wired |= set(cells_of(x))
+    under = {c for x in L["instances"] if x["kind"] == "upper" for c in cells_of(x)}
+    made = []
+    for x in sorted(level0, key=lambda x: (x["j"], x["i"], x["piece"])):
+        mine = cells_of(x)
+        if merged(defs, x["piece"], "power", "wiring") or not any(merged(defs, x["piece"], "power", k) for k in ("consumption", "output", "battery", "capacity")):
+            continue
+        sides = [(i + dx, j + dy) for i, j in mine for dx, dy in DIRS.values()]
+        if set(mine) & under or any(s in wired for s in sides):
+            continue
+        q, came = deque(), {}
+        for s in sorted(set(sides) - set(mine)):
+            if s not in built and 0 <= s[0] < L["cellsX"] and 0 <= s[1] < L["cellsY"]:
+                q.append(s)
+                came[s] = None
+        end = None
+        while q and end is None:
+            c = q.popleft()
+            near = [(c[0] + dx, c[1] + dy) for dx, dy in DIRS.values()]
+            if any(n in wired for n in near):
+                end = c
+                break
+            for n in near:
+                if n not in came and n not in built and 0 <= n[0] < L["cellsX"] and 0 <= n[1] < L["cellsY"]:
+                    came[n] = c
+                    q.append(n)
+        if end is None:
+            print(f"{L['id']}: no way for a cable from {x['piece']} at {x['i']},{x['j']}")
+        while end is not None:
+            wired.add(end)
+            made.append(end)
+            end = came[end]
+    return sorted(set(made), key=lambda c: (c[1], c[0]))
+
+
+def merged(defs, name, *path):
+    """A field of a def, a child's own value before its parent's."""
+    while name in defs:
+        v = defs[name]
+        for k in path:
+            v = v.get(k) if isinstance(v, dict) else None
+        if v is not None:
+            return v
+        name = defs[name].get("parent")
+    return None
+
+
+def blueprint_of(L, things, terrain):
     W, D = L["cellsX"], L["cellsY"]
     parts = []
 
     def put(name, i, j, face, level, floor=False):
-        sx, sy = KIT[name]["size"] if name in KIT else (1, 1)
+        known = KIT.get(name.removesuffix(behaviour.FLAT))
+        sx, sy = known["size"] if known else (1, 1)
         if face in ("E", "W"):
             sx, sy = sy, sx
         p = {"def": name, "x": i, "y": D - (j + sy)}
@@ -300,9 +413,11 @@ def blueprint_of(L, things):
             p["level"] = level
         if floor:
             p["floor"] = True
+            if merged(terrain, name, "costStuffCount"):
+                p["stuff"] = "BlocksMarble"
             parts.append(p)
             return
-        s = stuff_for(name, things) if name in KIT else "Steel"
+        s = stuff_for(name, things) if name in KIT else "Steel" if name == "FT_Roof" else None
         if s:
             p["stuff"] = s
         p["rot"] = (CLIMB if name in ("FT_Stair", "FT_Ladder") else ROT)[face]
@@ -311,26 +426,38 @@ def blueprint_of(L, things):
 
     for t in sorted(L["terrain"], key=lambda t: (t["j"], t["i"])):
         put(t["floor"], t["i"], t["j"], "S", 0, floor=True)
-    order = {"wall": 0, "fence": 0, "door": 1, "access": 2, "upper": 3, "prop": 4}
-    for x in sorted(L["instances"], key=lambda x: (x["level"], order.get(x["kind"], 5), x["j"], x["i"])):
+    # Storey by storey, the floor before what stands on it; the roof after all walls; what hangs last, when its ceiling is planned.
+    order = {"upper": 0, "wall": 1, "fence": 1, "door": 2, "access": 3, "prop": 4}
+    hangs = [x for x in L["instances"] if KIT[x["piece"]].get("ceiling")]
+    for x in sorted((x for x in L["instances"] if x not in hangs), key=lambda x: (x["level"], order.get(x["kind"], 5), x["j"], x["i"])):
         put(x["piece"], x["i"], x["j"], x["face"], x["level"])
-    roofs = []
+    for i, j in conduits_of(L, things):
+        put("PowerConduit", i, j, "S", 0)
+    fitted = {}
+    for f in L["fittings"]:
+        lv = next((r[4] for r in L["roof"] if r[0] <= f["i"] <= r[2] and r[1] <= f["j"] <= r[3]), None)
+        for c in cells_of(f):
+            fitted[(c, lv)] = f
     for i0, j0, i1, j1, lv in L["roof"]:
         for j in range(j0, j1 + 1):
             for i in range(i0, i1 + 1):
-                put("FT_Roof", i, j, "S", lv)
-        roofs.append((i0, j0, i1, j1, lv))
+                if ((i, j), lv) not in fitted:
+                    put("FT_Roof", i, j, "S", lv)
     for f in L["fittings"]:
-        lv = next((r[4] for r in roofs if r[0] <= f["i"] <= r[2] and r[1] <= f["j"] <= r[3]), 1)
-        put(f["piece"], f["i"], f["j"], f["face"], lv)
-    bp = {"format": "rim3d-blueprint", "version": 2, "name": L["name"], "sizeX": W, "sizeY": D, "research": "",
-          "style": "FrontierTropical",
-          # Not read by the game yet (preset-buildings.md code tasks): the raised plinth and the zones.
-          "plinth": [{"x": c["i"], "y": D - 1 - c["j"], "lift": c["lift"]} for c in L["plinth"]],
-          "zones": [{"kind": z[0], "x": z[1], "y": D - 1 - z[4], "sizeX": z[3] - z[1] + 1, "sizeY": z[4] - z[2] + 1}
-                    for z in L["zones"]],
-          "parts": parts}
-    return bp
+        lv = next((r[4] for r in L["roof"] if r[0] <= f["i"] <= r[2] and r[1] <= f["j"] <= r[3]), None)
+        if lv is None:      # on a flat roof: the plain one, no tile of a slope
+            put(f["piece"] + behaviour.FLAT, f["i"], f["j"], f["face"], 1)
+        else:
+            put(f["piece"], f["i"], f["j"], f["face"], lv)
+    for x in sorted(hangs, key=lambda x: (x["level"], x["j"], x["i"])):
+        put(x["piece"], x["i"], x["j"], x["face"], x["level"])
+    return {"format": "rim3d-blueprint", "version": 2, "name": L["name"], "sizeX": W, "sizeY": D, "research": "",
+            "style": "FrontierTropical",
+            "ground": [{"x": i, "y": D - j - d, "sizeX": w, "sizeY": d, "lift": lift}
+                       for g in ground_of(L) for i, j, w, d, lift in rects_of(g)],
+            "zones": [{"kind": z[0], "x": z[1], "y": D - 1 - z[4], "sizeX": z[3] - z[1] + 1, "sizeY": z[4] - z[2] + 1}
+                      for z in L["zones"]],
+            "parts": parts}
 
 
 BP_FILE = {"coldstore": "FT_ColdStore", "hq": "FT_ColonyHQ", "rechall": "FT_RecHall", "messhall": "FT_MessHall",
@@ -340,11 +467,10 @@ ROOF_SOUND = {"build": "FT_Build_Steel", "hit": "FT_Hit_Roof", "break": "FT_Brea
 ROOF_DEF = {"defName": "FT_Roof", "parent": "RoofGable", "label": "corrugated roof", "source": SOURCE,
             "description": "Corrugated steel sheet on sage-green purlins with deep eaves and gutters, built on a ceiling.",
             "designationCategory": CATEGORY, "stuffCategories": ["Metallic"],
-            "visual": {"roofKit": {"sheet": "FT_R_Sheet", "ridge": "FT_R_Ridge", "eave": "FT_R_Eave",
-                                   "barge": "FT_R_Barge", "gableVent": "FT_R_GableVent", "eaveDepth": 0.9},
-                       "sound": None},
-            "ours": ["stuffCategories: steel sheet (code task: corrugated roof style)", "visual.roofKit"],
-            "notes": "RoofGable's numbers; the slope is drawn from the FT_R_* kit pieces (preset-buildings.md)."}
+            "building": {"pitchDeg": 22, "roofCover": "Sheet"},
+            "visual": {"sound": None},
+            "ours": ["stuffCategories: steel sheet", "building.pitchDeg", "building.roofCover"],
+            "notes": "RoofGable's numbers; drawn as one sheet over the whole slope (docs/design/roof-shell.md)."}
 
 
 def add_unlocks(out, made_by_kind, defs_by_kind):
@@ -395,9 +521,10 @@ def main():
             defs.append(make_def(name, e, things, pieces.get(name)))
     ROOF_DEF["visual"]["sound"] = ROOF_SOUND
     defs.append(ROOF_DEF)
+    defs += behaviour.flat_fittings(defs)
     if not a.all:
         # Only delivered pieces get defs (an undelivered child would draw its parent's model); FT_Roof needs FT_R_Sheet.
-        have = set(pieces) | {"FT_Roof"} if "FT_R_Sheet" in pieces else set(pieces)
+        have = set(pieces) | {"FT_Roof"} | {n + behaviour.FLAT for n in pieces} if "FT_R_Sheet" in pieces else set(pieces)
         defs = [d for d in defs if d["defName"] in have]
         floors = [d for d in floors if d["defName"] in have]
 
@@ -413,7 +540,7 @@ def main():
     cue_defs = [c for c in sounds.cue_defs("sneed 2026-12-15, tools/codex_assets/astra/presets/FT_Sounds.md") if c["defName"] in used]
     if cue_defs:
         dump(os.path.join(a.out, "data", "defs", "SoundCues", "FrontierTropical.json"), cue_defs)
-    made = {d["defName"] for d in defs + floors} | {n for n, e in KIT.items() if e.get("external") and n in things}
+    made = {d["defName"] for d in defs + floors} | {"PowerConduit"} | {n for n, e in KIT.items() if e.get("external") and n in things}
     tdefs = dict(things, **{d["defName"]: d for d in defs})
     rdefs = dict(terrain, **{d["defName"]: d for d in floors})
     add_unlocks(a.out, {"Things": [d["defName"] for d in defs], "Terrain": [d["defName"] for d in floors]},
@@ -424,7 +551,7 @@ def main():
     for path in paths:
         with open(path) as f:
             L = json.load(f)
-        bp = blueprint_of(L, things)
+        bp = blueprint_of(L, tdefs, rdefs)
         missing = sorted({p["def"] for p in bp["parts"]} - made)
         if missing:
             print(f"{L['id']}: not written, waiting for {len(missing)} pieces ({', '.join(missing[:4])}...)")
@@ -446,8 +573,11 @@ def main():
             del art["prep"][k]
         for name in sorted(k for k in KIT if k in pieces and not KIT[k].get("external")):
             e, entry = KIT[name], pieces[name]
-            names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in e.get("parts", [])] + [f"{name}__Frame"]
+            apart = e.get("parts", []) if name in TELL else behaviour.parts_of(name, e, entry)
+            names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in apart] + [f"{name}__Frame"]
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
+            if name in behaviour.ROTORS and name not in TELL:       # it turns about its own middle
+                prep["centreParts"] = [f"{name}_{behaviour.ROTORS[name][0]}"]
             if name in TELL:                                        # the 12-26 pieces: vertex colours count
                 prep["tinted"] = True
             if e.get("wall"):
@@ -467,7 +597,7 @@ def main():
                 **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names], "partBoxCollision": True}})
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
-            f.write(json.dumps(art, indent=1))
+            f.write(json.dumps(art, indent=1, ensure_ascii=False) + "\n")
     print(f"{len(defs)} defs, {len(floors)} floors, {written} of {len(paths)} blueprints ({n} parts), kit facts for {len(pieces)} "
           f"pieces, {len(cue_defs)} of {len(all_cues())} FT cues")
 

@@ -427,6 +427,18 @@ def build(p):
         e["size"] = KIT[e["piece"]]["size"]
         e["blender"] = blender_of(e["i"], e["j"], sx, sy, e["level"], e["face"], W, D,
                                   e["piece"] == "FT_H_Stair")
+    if not own:
+        # What stands upstairs stands on a floor; only a wall on the wall below needs none (docs/design/construction.md).
+        have = {(e["i"], e["j"], e["level"]): e["piece"] for e in inst if e["kind"] == "upper"}
+        walls = {(e["i"], e["j"], e["level"]) for e in inst if e["kind"] == "wall"}
+        for e in [e for e in inst if e["level"] and e["kind"] in ("wall", "door")]:
+            c = (e["i"], e["j"], e["level"])
+            if c in have or (e["kind"] == "wall" and (c[0], c[1], c[2] - 1) in walls):
+                continue
+            beside = [have[n] for n in ((c[0] + dx, c[1] + dy, c[2]) for dx, dy in DIRS.values()) if n in have]
+            have[c] = beside[0] if beside else "FT_U_Floor"
+            inst.append({"piece": have[c], "i": c[0], "j": c[1], "level": c[2], "face": "S", "kind": "upper", "size": [1, 1],
+                         "blender": blender_of(c[0], c[1], 1, 1, c[2], "S", W, D, False)})
     # Ramps' and steps' plinth side is reachable; every room must be reachable from outside (ground or steps).
     reach_check(p, levels, inst, W, D, rooms_out)
     pieces = sorted({e["piece"] for e in inst})
@@ -454,19 +466,18 @@ def reach_check(p, levels, inst, W, D, rooms):
             if not standable:
                 for c in cells:
                     blocked.add((c[0], c[1], e["level"]))
-    climbs = []
+    climbs, feet = [], []
     for e in inst:
         if e["piece"] in STAIRS + ("FT_Ladder",):
             cells, _, _ = footprint(e["piece"], e["i"], e["j"], e["face"])
             dx, dy = DIRS[e["face"]]
-            if e["piece"] in STAIRS:
-                last = cells[-1] if e["face"] in ("N", "E") else cells[0]
-                foot = cells[0] if e["face"] in ("N", "E") else cells[-1]
-            else:
-                last = foot = (e["i"], e["j"])
-            climbs.append(((foot[0], foot[1], e["level"]), (last[0] + dx, last[1] + dy, e["level"] + 1)))
+            along = sorted(cells, key=lambda c: c[0] * dx + c[1] * dy)
+            foot = (along[0][0] - dx, along[0][1] - dy, e["level"])          # stepped on from here, as in the game
+            head = (along[-1][0] + dx, along[-1][1] + dy, e["level"] + 1)
+            climbs.append((foot, head))
+            feet.append((e["piece"], foot, head))
             for c in cells:
-                blocked.discard((c[0], c[1], e["level"]))
+                blocked.add((c[0], c[1], e["level"]))
 
     def walkable(c):
         i, j, lv = c
@@ -477,6 +488,11 @@ def reach_check(p, levels, inst, W, D, rooms):
             return ch in UPPER or ch in DOORS or any(e["level"] == lv and e["piece"] in ("FT_U_Ceiling",) and
                                                      e["i"] == i and e["j"] == j for e in ())
         return ch not in WALLS and ch not in FENCES
+
+    for piece, foot, head in feet:
+        for what, c in (("foot", foot), ("top", head)):
+            if not walkable(c):
+                raise PlanError(f"{p['id']}: the {what} of {piece} at {c[0]},{c[1]} level {c[2]} is not free")
 
     start = [(i, j, 0) for i in range(W) for j in (0, D - 1)] + [(i, j, 0) for j in range(D) for i in (0, W - 1)]
     q = deque(c for c in start if walkable(c) and at(levels[0], c[0], c[1]) in GROUND)

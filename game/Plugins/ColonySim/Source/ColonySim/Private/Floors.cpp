@@ -31,7 +31,7 @@ DefId Floors::stuffAt(CellPos c) const {
 
 bool Floors::isFloorDef(DefId def) const {
     return def.valid() && def.value < defs_.size() && defs_.get(def).kind() == "Terrain" &&
-           defs_.get(def).text("designationCategory") == "Floors";
+           (defs_.get(def).text("designationCategory") == "Floors" || defs_.get(def).flag("kitFloor"));  // or a pre-made building's own
 }
 
 bool Floors::set(CellPos c, DefId floor, DefId stuff) {
