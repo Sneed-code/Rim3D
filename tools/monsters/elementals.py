@@ -126,16 +126,17 @@ def fulgurite():
         L = np.linalg.norm(line[-1] - line[0])
         line = line + rng.normal(0, wild * L * 0.5, line.shape) * (np.sin(t * math.pi) ** 0.5)[:, None]
         rad = (r0 + (r1 - r0) * t) * rng.uniform(0.72, 1.35, len(line))
-        K.cord("glass", line, rad, bone_, n)
+        from more_j3 import fused
+        fused(line, rad*1.13, bone_)
         for _ in range(twigs):
             i = int(rng.integers(2, len(line) - 1))
             d = unit(unit(line[-1] - line[0]) * 0.6 + rng.normal(0, 0.8, 3))
             l = rng.uniform(0.10, 0.30) * min(1.0, L * 1.6)
             q = line[i] + d * l
-            K.cord("glass", bend([line[i], line[i] + d * l * 0.5 + rng.normal(0, 0.02, 3), q], 4) + rng.normal(0, 0.004, (9, 3)), np.linspace(rad[i] * 0.55, 0.004, 9), bone_, 6)
-            for _ in range(2):
-                e = q + unit(d + rng.normal(0, 0.7, 3)) * l * 0.55
-                K.cord("glass", [line[i] + d * l * 0.6, (line[i] + d * l * 0.6 + e) / 2 + rng.normal(0, 0.008, 3), e], [rad[i] * 0.32, 0.005, 0.0025], bone_, 5)
+            branch = bend([line[i], line[i]+d*l*.5+rng.normal(0,.009,3),q],3)
+            fused(branch,np.linspace(rad[i]*.72, max(.004,rad[i]*.42),len(branch)),bone_)
+            e = q + unit(d + rng.normal(0, .7, 3))*l*.46
+            fused([branch[4],q+rng.normal(0,.008,3),e], [rad[i]*.42,.005,.003],bone_)
         return line
     sp = [V(p) for p in ((0, 0.10, 1.18), (0.02, 0.14, 1.42), (-0.01, 0.05, 1.70), (0, -0.08, 1.95), (0, -0.20, 2.10))]
     K.bone("Body", "", sp[0], sp[1], 0.08, 0.08), K.bone("Belly", "Body", sp[1], sp[2], 0.08, 0.14), K.bone("Chest", "Belly", sp[2], sp[4], 0.16, 0.14), K.bone("Head", "Chest", (0, -0.24, 2.14), (0, -0.40, 2.36), 0.09, 0.08)
@@ -157,8 +158,8 @@ def fulgurite():
         tube([V((0, -0.31, 2.24)) + o * 0.02, V((0, -0.33, 2.34)) + o * 0.098, V((0, -0.33, 2.45)) + o * 0.03], 0.014, 0.012, "Head", 90 + i, 1)
         if i % 2 == 0 or i in (1, 3):
             tube([V((0, -0.33, 2.44)) + o * 0.03, V((0, -0.31, 2.60)) + o * 0.13, V((0, -0.26, 2.80 + 0.10 * R.random())) + o * R.uniform(0.18, 0.36)], 0.020, 0.005, "Head", 100 + i, 5)
-    P, F = ball_mesh(12)
-    K.put("spark", P * (0.045, 0.045, 0.055) + V((0, -0.33, 2.35)), F, "Head", {}), K.put("spark", P * (0.06, 0.05, 0.09) + V((0, -0.06, 1.82)), F, "Chest", {})
+    from more_j3 import beach
+    beach()
     def limb(m, J, root_, rads, hand, fan, bn, foot):
         K.bone(f"{m}_{bn[0]}", root_, J[0], J[1], rads[0], rads[1])
         for i in range(1, len(J) - 1):

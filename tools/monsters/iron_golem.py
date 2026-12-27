@@ -5,6 +5,7 @@ import random
 import sys
 
 import numpy as np
+import more_j3 as fittings
 
 from stones import *  # noqa: F403
 
@@ -18,12 +19,13 @@ def shell(c, axis, prof, bone_, a0=0.0, a1=TAU, thick=0.014, oval=1.0, up=(0, 1,
     z, r = (V(q, float) for q in zip(*prof))
     t = np.linspace(0, 1, len(z))
     def spot(u, v, out=0.0):
-        g = a0 + (a1 - a0) * u
+        g = a0 + (a1 - a0) * np.asarray(u)
         rad = np.interp(v, t, r) + out
         return V(c) + np.outer(np.interp(v, t, z), T[:, 2]) + np.outer(np.cos(g) * rad, T[:, 0]) + np.outer(np.sin(g) * rad * oval, T[:, 1])
     dent = np.random.default_rng(int(abs(c[0] * 700 + c[2] * 911)) + 1)
     d0 = dent.uniform(0, 6.3, 4)
     sheet(kind, lambda u, v: spot(u, v, 0.004 * np.sin(u * 13 + d0[0]) * np.sin(v * 7 + d0[1]) + 0.003 * np.sin(u * 29 + d0[2]) * np.sin(v * 17 + d0[3])), nu, nv, thick, bone_, {"make": dent.uniform(0, 1)}, 0.3)
+    fittings.seams(spot,bone_,nu,nv,rows)
     if rows:
         for v0 in (0.045, 0.955):
             rad = float(np.interp(v0, t, r))
@@ -63,7 +65,7 @@ front = lambda a, z, out=0.0: c + V((math.cos(a) * (float(np.interp(z, *zip(*pro
 for z0, z1 in ((-0.40, -0.26), (0.26, 0.40)):                                  # sill and lintel
     shell(c, (0, -0.05, 1), ((z0, float(np.interp(z0, *zip(*prof))) + 0.012), (z1, float(np.interp(z1, *zip(*prof))) + 0.012)), "Chest", math.pi + 0.55, TAU - 0.55, 0.03, 0.80, nv=5, nu=30, rr=0.016)
 for i, a in enumerate(np.linspace(math.pi + 0.66, TAU - 0.66, 8)):            # ribs: the grate
-    K.cord("iron", bend([front(a, -0.27, 0.0), front(a, -0.1, 0.035), front(a, 0.1, 0.035), front(a, 0.27, 0.0)], 6), 0.021 + 0.003 * math.sin(i * 2), "Chest", 8)
+    K.cord("firebar", bend([front(a, -0.27, 0.0), front(a, -0.1, 0.035), front(a, 0.1, 0.035), front(a, 0.27, 0.0)], 6), (0.024 + 0.003 * np.sin(i*2+np.arange(19)*.94)) * (1-.49*np.exp(-((np.arange(19)-7-i%5)/2.1)**2)), "Chest", 8)
 for a in (math.pi + 0.60, TAU - 0.60):
     beam("iron", [front(a, -0.33, 0.01), front(a, 0, 0.02), front(a, 0.33, 0.01)], 0.035, 0.03, "Chest", 3, up=(0, 1, 0), chew=0.002)
 for i in range(110):                                                         # coals
@@ -81,13 +83,15 @@ shell(hc, (0, 0.18, 1), ((-0.20, 0.155), (-0.10, 0.205), (0.055, 0.215)), "Head"
 shell(hc, (0, 0.18, 1), ((0.095, 0.218), (0.17, 0.20), (0.235, 0.13), (0.262, 0.02)), "Head", oval=1.12, rows=False, nu=40)
 shell(hc, (0, 0.18, 1), ((0.085, 0.236), (0.125, 0.232)), "Head", oval=1.12, step=0.055, rr=0.0095, nv=3)
 shell(hc, (0, 0.18, 1), ((0.03, 0.220), (0.10, 0.224)), "Head", 0.15, math.pi - 0.15, oval=1.12, rows=False, nv=3)
-for a in np.linspace(math.pi + 0.7, TAU - 0.7, 5):
-    q = V((math.cos(a) * 0.212, math.sin(a) * 0.232, 0))
-    K.cord("iron", [hc + q + (0, 0, 0.045), hc + q + (0, 0, 0.11)], 0.009, "Head", 7)
-P, F = ball_mesh(12)
-K.put("coal", P * (0.15, 0.15, 0.05) + hc + (0, 0, 0.07), F, "Head", {"heat": 1.0})
+# A recessed bank of embers follows the slope of the viewing slot.
+visor=K.turn_to((0,.18,1),(0,1,.01))
+for i,a in enumerate(np.linspace(-1.18,1.18,15)):
+    q = hc + visor @ V((math.sin(a)*.172,-math.cos(a)*.198,.069))
+    P,F = ball_mesh(4)
+    K.put("coal", q + (P*(.027,.023,.017)) @ visor.T, F,"Head",{"heat":.86+.11*math.cos(i*2)})
 for i in range(5):                                                           # a broken chin: teeth of slag
-    rock("coal", hc + V((-0.08 + i * 0.04, -0.215, -0.10 - 0.02 * (i % 2))), (0.018, 0.02, 0.035), "Head", 700 + i, n=6, planes=8, marks={"heat": 0.1})
+    rock("cinder", hc + V((-0.08 + i * 0.04, -0.215, -0.10 - 0.02 * (i % 2))), (0.018, 0.02, 0.035), "Head", 700 + i, n=6, planes=8, marks={"heat": 0.1})
+fittings.furnace(front,hc)
 for s, n in ((1, "ArmL"), (-1, "ArmR")):
     a, b, d = V((s * 0.70, 0.0, 2.24)), V((s * 0.93, 0.08, 1.54)), V((s * 0.90, -0.26, 0.96))
     K.bone(f"{n}_Upper", "Chest", a, b, 0.20, 0.15), K.bone(f"{n}_Fore", f"{n}_Upper", b, d, 0.16, 0.2), K.bone(f"{n}_Hand", f"{n}_Fore", d, d + V((0, -0.08, -0.28)), 0.2, 0.18)
@@ -100,12 +104,13 @@ for s, n in ((1, "ArmL"), (-1, "ArmR")):
     w = unit(d - b)
     shell(b + w * 0.36, w, ((-0.24, 0.125), (-0.14, 0.165), (0.12, 0.215), (0.24, 0.20)), f"{n}_Fore", oval=0.95, step=0.07, rr=0.013)
     shell(b + w * 0.36, w, ((0.08, 0.228), (0.15, 0.230)), f"{n}_Fore", oval=0.95, rows=False, nv=3)
+    fittings.bush(b+V((.165*s,0,0)),(s,0,0),.079,n+"_Fore")
+    fittings.bush(d-w*.056,w,.139,n+"_Hand")
     # hands: tongs and an anvil
     drum(d - w * 0.05, d + w * 0.10, [(0, 0.12), (1, 0.12), (1, 0)], f"{n}_Hand")
     if s > 0:
         T = K.turn_to(w, (0, 1, 0))
-        beam("iron", [d + w * 0.06, d + w * 0.40], 0.20, 0.17, f"{n}_Hand", 5, up=(0, 1, 0), chew=0.003)
-        beam("iron", [d + w * 0.17 - T[:, 0] * 0.26, d + w * 0.17 + T[:, 0] * 0.26], 0.05, 0.19, f"{n}_Hand", 6, up=w, chew=0.003)
+        fittings.anvil(d,w)
         K.bone(f"{n}_F0a", f"{n}_Hand", d + w * 0.26, d + w * 0.34, 0.1, 0.1), K.bone(f"{n}_F0b", f"{n}_F0a", d + w * 0.34, d + w * 0.41, 0.1, 0.1)
     else:
         for i, (g, l) in enumerate(((0.5, 1.0), (1.35, 1.1), (2.2, 1.1), (3.0, 0.95), (4.7, 0.95))):
@@ -116,6 +121,7 @@ for s, n in ((1, "ArmL"), (-1, "ArmR")):
             beam("iron", [p - w * 0.03, m], 0.036, 0.030, f"{n}_F{i}a", 60 + i, up=o, chew=0.002)
             beam("iron", [m - w * 0.02, e], 0.033, 0.026, f"{n}_F{i}b", 70 + i, up=o, chew=0.002, taper=0.55)
             x = unit(np.cross(o, w))
+            fittings.jaws(p,m,e,x,o,n+f"_F{i}a",n+f"_F{i}b")
             drum(m - x * 0.045, m + x * 0.045, [(0, 0), (0, 0.030), (1, 0.030), (1, 0)], f"{n}_F{i}b", n=12)
 for s, n in ((1, "L"), (-1, "R")):
     a, b, d = V((s * 0.27, 0.02, 1.14)), V((s * 0.37, -0.12, 0.66)), V((s * 0.38, 0.05, 0.20))
@@ -127,9 +133,11 @@ for s, n in ((1, "L"), (-1, "R")):
     shell(b + (0, -0.05, 0.0), (0, -1, 0.1), ((0.0, 0.13), (0.06, 0.11), (0.10, 0.05), (0.11, 0.005)), f"{n}_Fore", rows=False, up=(0, 0, 1))
     shell(b + w * 0.29, w, ((-0.17, 0.125), (-0.08, 0.165), (0.12, 0.195), (0.18, 0.18)), f"{n}_Fore", step=0.07)
     shell(d + (0, -0.02, -0.10), (0, 0, 1), ((-0.10, 0.27), (-0.02, 0.265), (0.05, 0.20), (0.09, 0.14)), f"{n}_Hand", oval=1.0, step=0.08)
+    fittings.bush(b+V((.154*s,0,0)),(s,0,0),.074,n+"_Fore")
     for i, x in enumerate((-0.16, 0.0, 0.16)):
         p, e = d + V((x, -0.20, -0.13)), d + V((x * 1.15, -0.40, -0.15))
         K.bone(f"{n}_F{i}a", f"{n}_Hand", p, (p + e) / 2, 0.06, 0.055), K.bone(f"{n}_F{i}b", f"{n}_F{i}a", (p + e) / 2, e, 0.055, 0.05)
+        fittings.tread(p,e,n+f"_F{i}b")
         beam("iron", [p, e], 0.066, 0.045, f"{n}_F{i}b", 90 + i, chew=0.002, taper=0.8)
 # a chain nobody has taken off it
 at_ = V((0.50, -0.20, 1.60))
