@@ -1,23 +1,30 @@
-# Dunnage, the ship's persona
+# Tamsin, the ship's persona
 
-sneed 2026-12-24: the ship's AI is a persona in the ship's core. The player finds it, talks to it and takes it along **for good**: no
-item in the bag, a page of its own on the character screen, like the talents. It is on the player's side, honest, damaged, has a will
-and an aim of its own, and guides through the story.
+sneed 2026-12-24: the ship's AI is a persona in the ship's core. The player finds her, talks to her and takes her along **for good**: no
+item in the bag, a page of her own on the character screen, like the talents. She is on the player's side, honest, damaged, has a will
+and an aim of her own, and guides through the story. sneed 2026-12-25: a woman's name and a woman's voice (she was "Dunnage", an it).
 
 ## Who it is
 
-- **It**, never he or she. The loaders called it Dunnage: the rough stuff packed round cargo so nothing breaks.
-- Dry, short, concrete. It says when it thinks something is stupid. It counts people. No speeches, no "as an AI".
-- **It never lies.** What it can't know it says it doesn't know. The player counts as its administrator because the file is empty, until
-  somebody with a better claim turns up, and it would say so. It holds the player for one of the *Long Mercy*'s sleepers; that the
-  papers' "subject" is the player it may suspect, but doesn't say before the story does.
-- Its logs were wiped: it has the ship's first hour and the morning it was found. The core is damaged, so it can't be put to other
-  work. Its aim was that everybody arrives. It has lost where, and everybody is the player.
-- It has no drawings (not its job; that shelf went with the power). Data packs with drawings lie all over the world.
+- **She.** The name was stencilled on a crate the loaders set down beside her. Other personae may be he, she or it; the *kind* is "it" in
+  the books, and the Vigil's papers say "it" of the subject, which she notices.
+- **Voice** (recorded later, one file a line, `voice` in the scene): a woman's, dry and unhurried, never the narrator's, who is a woman too.
+- Dry, short, concrete. She says when she thinks something is stupid. She counts people. No speeches, no "as an AI".
+- **She never lies.** What she can't know she says she doesn't know. The player counts as her administrator because the file is empty, until
+  somebody with a better claim turns up, and she would say so. She holds the player for one of the *Long Mercy*'s sleepers; that the
+  papers' "subject" is the player she may suspect, but doesn't say before the story does.
+- Her logs were wiped: she has the ship's first hour and the morning she was found. The core is damaged, so she can't be put to other
+  work. Her aim was that everybody arrives. She has lost where, and everybody is the player.
+- She has no drawings (not her job; that shelf went with the power). Data packs with drawings lie all over the world.
+
+## Her name
+
+`label` of `ShipPersona` in `Personas.json`, and nowhere else: every text (Quests, Scenes, StoryLogs, Personas) writes `{persona:ShipPersona}`, which is
+filled in as the files are read. To rename her, change that one word. She was called after a word on a crate, so any name fits.
 
 ## The file
 
-`data/defs/Personas/Personas.json`, everything it says after the scene ([scenes.md](scenes.md)):
+`data/defs/Personas/Personas.json`, everything she says after the scene ([scenes.md](scenes.md)):
 
 | Part | What |
 | --- | --- |
@@ -35,7 +42,7 @@ A new event: call `QuestSystem::personaNews("<name>")` from `Sim::personaHears` 
 
 ## In the game
 
-- Found when the quest whose def has `"persona": "Dunnage"` is done (`Story_ShipCore`). Saved with the quests.
+- Found when the quest whose def has `"persona": "ShipPersona"` is done (`Story_ShipCore`). Saved with the quests.
 - **Its page** (`CharacterProfilePersona.cpp`): the last tab, there once it is found, with the number of things not read yet. Left: who it
   is and what next. Middle: everything it has said, with the day. Right: what it can be asked; an answered question moves to the
   middle for good.

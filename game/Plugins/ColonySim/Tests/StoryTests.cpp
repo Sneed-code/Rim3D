@@ -535,7 +535,7 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         CHECK(sim.things().registry().get<Thing>(site->uses[0].entity).def == storyDefs()->idOf("Things", "ShipCoreEmpty"));
         CHECK_FALSE(sim.jobs().planHandsOn(her, site->uses[0].entity, CellPos{}).ok());
         STORY_REQUIRE(sim.quests().personaDef() != nullptr);
-        CHECK(sim.quests().personaDef()->defName() == "Dunnage");
+        CHECK(sim.quests().personaDef()->defName() == "ShipPersona");
 
         // The far half: another tile, a few steps off, whose map is not made before somebody goes.
         const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");

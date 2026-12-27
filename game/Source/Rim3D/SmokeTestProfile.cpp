@@ -174,7 +174,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			{
 				colony::QuestCommand Found;
 				Found.action = "givePersona";
-				Found.kind = "Dunnage";
+				Found.kind = "ShipPersona";
 				B->Submit(Found);
 				B->StepOnce();
 				Screen->AskPersona(TEXT("what"));

@@ -132,7 +132,7 @@ void UPersonaSpeechSubsystem::Tick(float DeltaTime)
 	ImFont* Font = ImGui::GetFont();
 	const FTCHARToUTF8 Text(*Line.Text);
 	const FTCHARToUTF8 Name(*Line.Name);
-	const FTCHARToUTF8 Hint(*FString::Printf(TEXT("%s: talk to it"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile)));
+	const FTCHARToUTF8 Hint(*FString::Printf(TEXT("%s: talk"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile)));
 	const ImVec2 Room = Font->CalcTextSizeA(Size, FLT_MAX, Wide - Pad * 2.0f, Text.Get(), Text.Get() + Text.Length());
 	const float Tall = Room.y + Size * 1.35f + Pad * 2.0f;
 	// Clear of the health and weapon boxes at the bottom.

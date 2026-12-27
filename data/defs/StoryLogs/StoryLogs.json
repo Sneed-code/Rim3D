@@ -37,7 +37,7 @@
   },
   {
     "defName": "Log_ShipCore", "source": "ours", "label": "the persona in the core", "kind": "record", "chapter": 3, "from": "The room with no number, the Long Mercy", "date": "6650",
-    "text": "The ship had a persona to run her, and it was still at its post. It is called Dunnage. Every morning for thirty-nine years somebody took the day before out of it, and what is left can't be put to other work.\n\nIt has no administrator on file, so it answers to you until a better claim turns up. It says it will mention it if one does.\n\nIt asked to be carried out the right way up."
+    "text": "The ship had a persona to run it, and she was still at her post. Her name is {persona:ShipPersona}. Every morning for thirty-nine years somebody took the day before out of her, and what is left can't be put to other work.\n\nShe has no administrator on file, so she answers to you until a better claim turns up. She says she will mention it if one does.\n\nShe asked to be carried out the right way up."
   },
   {
     "defName": "Pad_OrdoHistoria_1", "source": "ours", "label": "Ordo Historia, part 1: the Lattice", "kind": "pad", "chapter": 2, "from": "A grey data pad, school issue, property of the ship", "date": "Written 6609",
@@ -57,7 +57,7 @@
   },
   {
     "defName": "Pad_LongMercy_Fault", "source": "ours", "label": "fault report 118", "kind": "pad", "chapter": 3, "from": "R. Sallow, ship's electrician", "date": "6633",
-    "text": "FAULT: Ship's persona draws 3 amps over its rating between 2200 and 0400. Every other pod line is quiet then. All 3 amps go to one line. The line isn't on my drawing.\n\nFAULT 2: It counts the pods aloud. Stops at 212. Starts again.\n\nACTION: Asked to open the casing. Was told no.\n\nREASON GIVEN: \"The count is correct.\"\n\nI didn't say the count was wrong."
+    "text": "FAULT: Ship's persona draws 3 amps over her rating between 2200 and 0400. Every other pod line is quiet then. All 3 amps go to one line. The line isn't on my drawing.\n\nFAULT 2: She counts the pods aloud. Stops at 212. Starts again.\n\nACTION: Asked to open the casing. Was told no.\n\nREASON GIVEN: \"The count is correct.\"\n\nI didn't say the count was wrong."
   },
   {
     "defName": "Pad_LongMercy_Nurse", "source": "ours", "label": "ward round", "kind": "pad", "chapter": 3, "from": "Nurse Imke Astley, ward 2", "date": "6640",
@@ -85,7 +85,7 @@
   },
   {
     "defName": "Pad_LongMercy_Key", "source": "ours", "label": "notes on the back of a door", "kind": "pad", "chapter": 3, "from": "Behind the door with no number, in small neat pencil", "date": "6611 to 6650",
-    "text": "6611. Took out yesterday. It asked if I had slept well.\n\n6612. Took out yesterday. It says good morning before I reach the door. It ought not to know there are mornings.\n\n6630. Hands not what they were. Went too deep and it lost the word for rain. I told it the word. Then I had to take that out.\n\n6641. It asked how long I had been doing this. I said not long.\n\n6650. Didn't go in today. Sat outside and listened to it count."
+    "text": "6611. Took out yesterday. She asked if I had slept well.\n\n6612. Took out yesterday. She says good morning before I reach the door. She ought not to know there are mornings.\n\n6630. Hands not what they were. Went too deep and she lost the word for rain. I told her the word. Then I had to take that out.\n\n6641. She asked how long I had been doing this. I said not long.\n\n6650. Didn't go in today. Sat outside and listened to her count."
   },
   {
     "defName": "Data_PowerAndLight", "source": "ours", "label": "data pack 4 of 9", "kind": "record", "chapter": 0, "from": "On a shelf in the laboratory, holding up a kettle", "date": "Pressed 6204",
