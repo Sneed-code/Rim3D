@@ -11,3 +11,4 @@ On top of mks6fz-people. sneed asked for it on 2026-12-27. How it works: [abilit
 - Look at first on the PC: whether struck bodies keep their shape in the light; whether the leaps read by day; how strong the shimmer is at 4K; the camera when flying fast and over roofs; the feet at take-off and landing.
 - On the PC: sound set `Spell_Sounds_3` (27 files by Astra, project files amxbhh/Spell_Sounds_3.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`; smoke `spells`. No new art steps.
 - Films without the game: `tools/spellfilm` (`chain`, `flight`).
+- Checked in the cloud 2026-12-27: the 99 spell, flight, bar, ability and casting-motion tests, sim halves of the three new smoke phases (seeds 42, 7, 3), 90 casting runs on seven bodies (no clipping, feet stay), check_defs, uecheck, simcheck. Whole suite online on commit 2c3066397.
