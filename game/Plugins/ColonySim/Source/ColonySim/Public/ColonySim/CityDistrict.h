@@ -454,7 +454,7 @@ struct LinkAsk {
         double fromCross = 0.5;
         double toCross = 0.5;
         bool station = false;  // `from` is no side: it comes from the city's own station, whose rails lie in the street
-        Vec2 middle;           // of that station, and which way its rails go (degrees)
+        Vec2 middle{};         // of that station, and which way its rails go (degrees)
         double yaw = 0.0;
     };
     struct Next {              // a district on the tile beside this one; both are whole tiles, `size` a side
