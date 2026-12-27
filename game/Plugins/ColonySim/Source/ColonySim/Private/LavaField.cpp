@@ -185,14 +185,15 @@ void LavaField::update(float seconds) {
                 const float steep = slope / std::sqrt(1.0f + slope * slope);
                 float speed = n.gravity * steep * deep * deep / (3.0f * nu) * (1.0f - 1.5f * a + 0.5f * a * a * a);
                 speed = std::min(speed, n.fastest);
-                const float moved = std::min(speed * deep * kLavaSide * seconds / way, 0.22f * drop);
+                const float moved = std::min(speed * deep * kLavaSide * seconds / way, 0.11f * drop);
                 out[d] = moved;
                 sum += moved;
             }
             if (sum <= 0.0f) {
                 continue;
             }
-            const float most = 0.65f * here.melt;
+            // A wave in it runs three times as fast as it does itself, and neither may pass a whole cell an update: it would stand in ribs.
+            const float most = 0.32f * here.melt;
             const float share = sum > most ? most / sum : 1.0f;
             c.dMelt[static_cast<size_t>(i)] -= sum * share;
             c.dHeat[static_cast<size_t>(i)] -= sum * share * here.heat;

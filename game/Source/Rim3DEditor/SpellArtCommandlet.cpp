@@ -1,10 +1,13 @@
 #include "SpellArtCommandlet.h"
 
 #include "AssetToolsModule.h"
+#include "Engine/Texture2D.h"
 #include "Engine/VolumeTexture.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
@@ -16,6 +19,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionFresnel.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
@@ -25,6 +29,7 @@
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/Compression.h"
@@ -36,6 +41,7 @@
 #include "UObject/SavePackage.h"
 
 #include "CycloneNoise.h"
+#include "LavaFxData.h"
 #include "SpellFxData.h"
 #include "SpellFxShader.h"
 #include "SpellGas.h"
@@ -119,6 +125,27 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
 		"return CycloneLook(Grain, GrainSampler, eye, way / far1, stop, Core, Outer, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n");
+
+	// Smoke over a volcano, or steam (VolcanoLook.ush): the cube is BoxSize of the plume's own metres each way, its middle at BoxAt as seen from the vent.
+	const TCHAR* const SpellArtPlumeCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return VolcanoPlume(Grain, GrainSampler, eye, way / far1, stop, Vent, Power, Smoke, Fire, Ash, float2(Blow, 0.0), Clock, Seed, Flash, Steps, jitter, normalize(Sun), SunLight, SkyLight);\n");
+
+	// The skin of lava: how it is laid out over the ground comes with the mesh (ULavaSubsystem::BuildChunk).
+	#define SPELL_ART_LAVA(At) "LavaSkin(Grain, GrainSampler, Scan, ScanSampler, " At ", Flow, Warm.x, Warm.y, Melt, Clock)"
+	const TCHAR* const SpellArtLavaBodyCode = TEXT("VoSkin k = " SPELL_ART_LAVA("Place") ";\nreturn float4(k.Hue, k.Rough);\n");
+	const TCHAR* const SpellArtLavaGlowCode = TEXT("VoSkin k = " SPELL_ART_LAVA("Place") ";\nreturn float4(k.Glow * Bright, 0.0);\n");
+	const TCHAR* const SpellArtLavaBumpCode = TEXT(
+		"float d = clamp(Far * 0.000012, 0.04, 2.0);\n"
+		"VoSkin a = " SPELL_ART_LAVA("Place") ";\n"
+		"VoSkin b = " SPELL_ART_LAVA("Place + float2(d, 0.0)") ";\n"
+		"VoSkin c = " SPELL_ART_LAVA("Place + float2(0.0, d)") ";\n"
+		"return normalize(normalize(Facing) - float3(b.Height - a.Height, c.Height - a.Height, 0.0) * (0.9 / d));\n");
+	#undef SPELL_ART_LAVA
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -555,11 +582,11 @@ namespace
 	}
 
 	/** The block of noise a storm is drawn from (CycloneNoise.h), as a texture that repeats. */
-	UVolumeTexture* SpellArtCycloneNoise()
+	UVolumeTexture* SpellArtCycloneNoise(const TCHAR* Folder = SpellFxData::CycloneFolder)
 	{
 		const std::vector<uint8_t> Cells = CycloneNoise::Make();
 		constexpr int32 N = CycloneNoise::Cells;
-		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_CycloneNoise"), SpellFxData::CycloneFolder));
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_CycloneNoise"), Folder));
 		UVolumeTexture* Texture = NewObject<UVolumeTexture>(Package, TEXT("T_CycloneNoise"), RF_Public | RF_Standalone);
 		Texture->SRGB = false;
 		Texture->CompressionSettings = TC_VectorDisplacementmap;  // four bytes a cell, as they are: 1 MB
@@ -625,6 +652,172 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 72.0f);
 		SpellArtOut(Material, Custom, true);
 		return SpellArtFinish(Material);
+	}
+
+	/** Rope and grain of a crust (assets/textures/lava_skin.png, in Git). */
+	UTexture2D* SpellArtLavaScan()
+	{
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/textures/lava_skin.png"));
+		TArray64<uint8> Bytes;
+		FImage Image;
+		if (!FFileHelper::LoadFileToArray(Bytes, *File) || !FImageUtils::DecompressImage(Bytes.GetData(), Bytes.Num(), Image))
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("Could not read %s"), *File);
+			return nullptr;
+		}
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_LavaSkin"), LavaFxData::Folder));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, TEXT("T_LavaSkin"), RF_Public | RF_Standalone);
+		Image.GammaSpace = EGammaSpace::Linear;  // heights, not colours
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(Image);
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_BC7;
+		Texture->LODGroup = TEXTUREGROUP_World;
+		Texture->AddressX = TA_Wrap;
+		Texture->AddressY = TA_Wrap;
+		Texture->PostEditChange();
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+		UE_LOG(LogSpellArt, Display, TEXT("%s T_LavaSkin"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"));
+		return bSaved ? Texture : nullptr;
+	}
+
+	void SpellArtTexture(UMaterial* Material, UMaterialExpressionCustom* Custom, const TCHAR* Name, UTexture* Texture)
+	{
+		auto* Node = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100 * Custom->Inputs.Num() - 100);
+		Node->ParameterName = Name;
+		Node->Texture = Texture;
+		Node->SamplerType = SAMPLERTYPE_LinearColor;
+		SpellArtInput(Custom, Name, Node);
+	}
+
+	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
+	bool SpellArtLava()
+	{
+		const TCHAR* const File = TEXT("/Plugin/LiveGas/Private/VolcanoLook.ush");
+		UVolumeTexture* Noise = SpellArtCycloneNoise(LavaFxData::Folder);
+		UTexture2D* Scan = SpellArtLavaScan();
+		if (!Noise || !Scan)
+		{
+			return false;
+		}
+		bool bDone = true;
+		if (UMaterial* Material = SpellArtNew(TEXT("M_Lava"), BLEND_Opaque, LavaFxData::Folder))
+		{
+			Material->SetShadingModel(MSM_DefaultLit);
+			Material->bTangentSpaceNormal = false;
+			const auto Coordinate = [Material](int32 Which)
+			{
+				auto* Node = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 100 * Which);
+				Node->CoordinateIndex = Which;
+				return Node;
+			};
+			UMaterialExpression* Place = Coordinate(0);
+			UMaterialExpression* Flow = Coordinate(1);
+			UMaterialExpression* Warm = Coordinate(2);
+			UMaterialExpression* Tint = SpellArtNode<UMaterialExpressionVertexColor>(Material, -1200, 300);
+			auto* Clock = SpellArtNode<UMaterialExpressionScalarParameter>(Material, -1200, 400);
+			Clock->ParameterName = TEXT("Clock");
+			Clock->DefaultValue = 0.0f;
+			const auto Node = [&](const TCHAR* Title, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+			{
+				UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, File, Code, Type, Y);
+				SpellArtTexture(Material, Custom, TEXT("Grain"), Noise);
+				SpellArtTexture(Material, Custom, TEXT("Scan"), Scan);
+				SpellArtInput(Custom, TEXT("Place"), Place);
+				SpellArtInput(Custom, TEXT("Flow"), Flow);
+				SpellArtInput(Custom, TEXT("Warm"), Warm);
+				// The vertex colour's red: 1 melt, 0 rock.
+				FCustomInput& Melt = Custom->Inputs.AddDefaulted_GetRef();
+				Melt.InputName = TEXT("Melt");
+				Melt.Input.Connect(1, Tint);
+				SpellArtInput(Custom, TEXT("Clock"), Clock);
+				return Custom;
+			};
+			UMaterialExpressionCustom* Glow = Node(TEXT("LavaGlow"), SpellArtLavaGlowCode, CMOT_Float4, 0);
+			SpellArtScalar(Material, Glow, TEXT("Bright"), 1.0f);
+			SpellArtOut(Material, Glow, false);
+			UMaterialExpressionCustom* Body = Node(TEXT("LavaBody"), SpellArtLavaBodyCode, CMOT_Float4, 300);
+			for (const bool bColor : {true, false})
+			{
+				auto* Mask = SpellArtNode<UMaterialExpressionComponentMask>(Material, -150, bColor ? 300 : 400);
+				Mask->Input.Connect(0, Body);
+				Mask->R = Mask->G = Mask->B = bColor ? 1 : 0;
+				Mask->A = bColor ? 0 : 1;
+				UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), bColor ? MP_BaseColor : MP_Roughness);
+			}
+			UMaterialExpressionCustom* Bump = Node(TEXT("LavaBump"), SpellArtLavaBumpCode, CMOT_Float3, 600);
+			SpellArtInput(Bump, TEXT("Facing"), SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -900, 600));
+			SpellArtInput(Bump, TEXT("Far"), SpellArtNode<UMaterialExpressionPixelDepth>(Material, -900, 700));
+			UMaterialEditingLibrary::ConnectMaterialProperty(Bump, TEXT(""), MP_Normal);
+			bDone = SpellArtFinish(Material) && bDone;
+		}
+		else
+		{
+			bDone = false;
+		}
+		if (UMaterial* Material = SpellArtNew(TEXT("M_LavaClot"), BLEND_Opaque, LavaFxData::Folder))
+		{
+			Material->SetShadingModel(MSM_DefaultLit);
+			bool bRecompile = false;
+			UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_InstancedStaticMeshes, bRecompile);
+			const auto Data = [Material](int32 Index, float Default)
+			{
+				auto* Node = SpellArtNode<UMaterialExpressionPerInstanceCustomData>(Material, -900, 100 + 100 * Index);
+				Node->DataIndex = Index;
+				Node->ConstDefaultValue = Default;
+				return Node;
+			};
+			UMaterialExpressionCustom* Glow = SpellArtIncluding(Material, TEXT("ClotGlow"), File, TEXT("return float4(ClotGlow(Grain, GrainSampler, Uv, Heat), 0.0);\n"), CMOT_Float4, 0);
+			SpellArtTexture(Material, Glow, TEXT("Grain"), Noise);
+			SpellArtInput(Glow, TEXT("Uv"), SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, 0));
+			SpellArtInput(Glow, TEXT("Heat"), Data(0, 0.7f));
+			SpellArtOut(Material, Glow, false);
+			UMaterialExpressionCustom* Body = SpellArtIncluding(Material, TEXT("ClotBody"), File, TEXT("float2 n = Grain.SampleLevel(GrainSampler, float3(Uv * 1.3, 0.7), 0.0).xy;\nreturn float3(1.0, 0.97, 0.94) * (0.42 * Light * Light * (0.6 + 0.8 * n.y));\n"), CMOT_Float3, 300);
+			SpellArtTexture(Material, Body, TEXT("Grain"), Noise);
+			SpellArtInput(Body, TEXT("Uv"), SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, 300));
+			SpellArtInput(Body, TEXT("Light"), Data(1, 0.3f));
+			UMaterialEditingLibrary::ConnectMaterialProperty(Body, TEXT(""), MP_BaseColor);
+			auto* Rough = SpellArtNode<UMaterialExpressionConstant>(Material, -400, 500);
+			Rough->R = 0.9f;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+			bDone = SpellArtFinish(Material) && bDone;
+		}
+		else
+		{
+			bDone = false;
+		}
+		if (UMaterial* Material = SpellArtNew(TEXT("M_VolcanoPlume"), BLEND_AlphaComposite, LavaFxData::Folder))
+		{
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("VolcanoPlume"), File, SpellArtPlumeCode, CMOT_Float4, 0);
+			SpellArtRay(Material, Custom);
+			SpellArtTexture(Material, Custom, TEXT("Grain"), Noise);
+			SpellArtVector(Material, Custom, TEXT("BoxAt"), FLinearColor(1596.0f, 0.0f, 662.0f));
+			SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(3815.0f, 2584.0f, 1336.0f));
+			SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+			SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+			SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+			SpellArtScalar(Material, Custom, TEXT("Vent"), 38.0f);
+			SpellArtScalar(Material, Custom, TEXT("Power"), 1.0f);
+			SpellArtScalar(Material, Custom, TEXT("Smoke"), 1.0f);
+			SpellArtScalar(Material, Custom, TEXT("Fire"), 1.0f);
+			SpellArtScalar(Material, Custom, TEXT("Ash"), 1.0f);
+			SpellArtScalar(Material, Custom, TEXT("Blow"), 6.0f);
+			SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+			SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
+			SpellArtScalar(Material, Custom, TEXT("Flash"), 0.0f);
+			SpellArtScalar(Material, Custom, TEXT("Steps"), 64.0f);
+			SpellArtOut(Material, Custom, true);
+			bDone = SpellArtFinish(Material) && bDone;
+		}
+		else
+		{
+			bDone = false;
+		}
+		return bDone;
 	}
 
 	/**
@@ -831,6 +1024,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::CycloneFolder), false, true);
 		const bool bMade = SpellArtCyclone();
 		UE_LOG(LogSpellArt, Display, TEXT("Cyclone art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Lava")))
+	{
+		// The art step lava-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(LavaFxData::Folder), false, true);
+		const bool bMade = SpellArtLava();
+		UE_LOG(LogSpellArt, Display, TEXT("Lava art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::Folder), false, true);

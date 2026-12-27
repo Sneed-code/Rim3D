@@ -384,6 +384,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Cyclone", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "lava-art",
+      "what": "Lava, the smoke over a volcano and what it throws: the noise, the crust's texture and three materials (docs/design/volcano.md)",
+      "inputs": ["game/Source/Rim3D/LavaFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/VolcanoLook.ush", "assets/textures/lava_skin.png"],
+      "makes": ["game/Content/Rim3D/Generated/Lava"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Lava", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

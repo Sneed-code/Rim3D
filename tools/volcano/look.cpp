@@ -102,7 +102,7 @@ struct Lamp { float3 at, light; };
 int main(int argc, char** argv) {
     if (argc < 7) return 1;
     const std::string sim = argv[1], tex = argv[2], out = argv[4];
-    float v[26]; FILE* f = fopen(argv[3], "r"); if (!f) return 1;
+    float v[23]; FILE* f = fopen(argv[3], "r"); if (!f) return 1;
     for (float& x : v) if (fscanf(f, "%f", &x) != 1) { fprintf(stderr, "a short view\n"); return 1; }
     fclose(f);
     for (const uint8_t b : CycloneNoise::Make()) Grain.push_back(float(b) / 255.0f);
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
     fclose(f);
     const auto rnd = [](int x, int y, int k) { return CycloneNoise::Hash(x, y, k, 5); };
     Crown.assign(size_t(4 * S) * S, 0.0f);
-    for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x) if (Kind[size_t(y * S + x)] & 128) {
+    for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x) if ((Kind[size_t(y * S + x)] & 128) && std::hypot(float(x) - v[2], float(y) - v[3]) > 9.0f) {
         const float r = 1.6f + 2.6f * rnd(x, y, 1), tall = 4.0f + 3.2f * r, cx = float(x) + rnd(x, y, 2), cy = float(y) + rnd(x, y, 3);
         for (int j = int((cy - r) * 2); j <= int((cy + r) * 2); ++j) for (int i = int((cx - r) * 2); i <= int((cx + r) * 2); ++i) if (i >= 0 && j >= 0 && i < 2 * S && j < 2 * S) {
             const float dx = (float(i) + 0.5f) * 0.5f - cx, dy = (float(j) + 0.5f) * 0.5f - cy, q = (dx * dx + dy * dy) / (r * r);

@@ -12,7 +12,7 @@
 #ifndef VO_ROPE_ARGS
 #define VO_ROPE_ARGS Texture2D VoRope, SamplerState VoRopeSampler,
 #define VO_ROPE_PASS VoRope, VoRopeSampler,
-#define VO_ROPE(uv) VoRope.Sample(VoRopeSampler, (uv)).xyz
+#define VO_ROPE(uv) Texture2DSample(VoRope, VoRopeSampler, (uv)).xyz
 #endif
 #ifndef VO_ARGS
 #define VO_ARGS Texture3D VoGrain, SamplerState VoGrainSampler,
@@ -39,7 +39,7 @@ struct VoSkin
 };
 
 // One look at the crust at a place that is carried along with it.
-float2 VoPlates(VO_ARGS VO_ROPE_ARGS float2 At, float2 Along, float Pull)
+float3 VoPlates(VO_ARGS VO_ROPE_ARGS float2 At, float2 Along, float Pull)
 {
 	// Slabs as big as a car, broken into smaller ones, with ropes across the way it runs where it is slow.
 	float2 a = VO_NOISE(float3(At.x / 21.0, At.y / 21.0, 0.13));
@@ -47,12 +47,15 @@ float2 VoPlates(VO_ARGS VO_ROPE_ARGS float2 At, float2 Along, float Pull)
 	float2 q = At + warp;
 	float2 b = VO_NOISE(float3(q.x / 9.5, q.y / 9.5, 0.41));
 	float2 c = VO_NOISE(float3(q.x / 3.4, q.y / 3.4, 0.77));
-	float along = q.x * Along.x + q.y * Along.y;
-	float across = q.y * Along.x - q.x * Along.y;
-	float rope = lerp(VO_ROPE(float2(across / 8.0, along / 8.0)).x, VO_ROPE(float2(along / 7.0, across / 7.0)).x, Pull);
-	float small = VO_ROPE(float2(across / 2.3 + 0.37, along / 2.3 + 0.11)).x;
-	float plate = 0.36 * b.y + 0.22 * c.y + 0.28 * rope + 0.14 * small;
-	return float2(plate, 0.45 * b.y + 0.30 * rope + 0.25 * small);
+	// Ropes lie across the way it runs; one of two fixed ways or both, as turning them by every place's own way would tear them.
+	float turned = Along.x * Along.x;
+	float ropeA = VO_ROPE(float2(q.y / 12.0, q.x / 12.0)).x;
+	float ropeB = VO_ROPE(float2(q.x / 12.0 + 0.41, q.y / 12.0 + 0.17)).x;
+	float rope = lerp(ropeA, ropeB, smoothstep(0.25, 0.75, lerp(turned, 1.0 - turned, Pull)));
+	float small = VO_ROPE(float2(q.x / 4.7 + 0.37, q.y / 4.7 + 0.11)).x;
+	float near1 = VO_ROPE(float2(q.y / 1.9 + 0.23, q.x / 1.9 + 0.71)).x;
+	float plate = 0.40 * b.y + 0.22 * c.y + 0.20 * rope + 0.10 * small + 0.08 * near1;
+	return float3(plate, 0.45 * b.y + 0.30 * rope + 0.25 * small, 0.45 * small + 0.55 * near1);
 }
 
 // At: metres; Flow: metres a second; Heat: 0..1; Crust: 0..1 how much of it is closed; Melt: 1 molten, 0 rock (still hot or cold).
@@ -61,8 +64,8 @@ VoSkin LavaSkin(VO_ARGS VO_ROPE_ARGS float2 At, float2 Flow, float Heat, float C
 	VoSkin o;
 	float speed = length(Flow);
 	float2 way = speed > 0.02 ? Flow * (1.0 / speed) : float2(1.0, 0.0);
-	float span = 5.0;
-	float2 sum = float2(0.0, 0.0);
+	float span = 2.6;
+	float3 sum = float3(0.0, 0.0, 0.0);
 	for (int k = 0; k < 2; ++k)
 	{
 		// Two copies are carried a short way each and take turns, as in the storm.
@@ -77,21 +80,31 @@ VoSkin LavaSkin(VO_ARGS VO_ROPE_ARGS float2 At, float2 Flow, float Heat, float C
 	float plate = sum.x + (fine.x - 0.5) * 0.10;
 	// How wide the cracks stand open: hot running lava is nearly bare, a closed crust shows lines, rock nothing but its deepest creases.
 	float hot = smoothstep(0.22, 0.85, Heat);
-	float bare = Melt > 0.5 ? lerp(0.40, 0.66, saturate(1.0 - Crust) * (0.45 + 0.55 * hot)) : lerp(0.18, 0.40, smoothstep(0.05, 0.32, Heat));
-	float open = 1.0 - smoothstep(bare - 0.035, bare + 0.045, plate);
+	float melt = saturate(Melt);
+	float bare = lerp(lerp(0.18, 0.40, smoothstep(0.05, 0.32, Heat)), lerp(0.38, 0.60, saturate(1.0 - Crust) * (0.45 + 0.55 * hot)), melt);
+	float open = 1.0 - smoothstep(bare - 0.022, bare + 0.022, plate);
 	float deep = 1.0 - smoothstep(bare - 0.22, bare, plate);
 	// The crust itself glows dully while it is thin, brightest beside the cracks.
-	float skin = Heat * (Melt > 0.5 ? lerp(0.62, 0.30, saturate(Crust * 1.15)) : 0.36) + 0.16 * Heat * (1.0 - smoothstep(bare, bare + 0.16, plate));
+	float skin = Heat * lerp(0.36, lerp(0.47, 0.27, saturate(Crust * 1.15)), melt) + 0.16 * Heat * (1.0 - smoothstep(bare, bare + 0.16, plate));
+	// Small creases between the ropes go down to where it is hotter.
+	skin = skin * (1.16 - 0.42 * sum.z) + 0.20 * Heat * (1.0 - smoothstep(0.10, 0.34, sum.z)) * lerp(0.6, 1.0, melt);
 	float shine = lerp(skin, Heat * (0.80 + 0.20 * deep), open);
 	o.Glow = VoGlow(shine);
 	float grey = 0.5 + 0.5 * sum.y + (fine.y - 0.5) * 0.5;
-	float3 rock = VO_ROPE(At * (1.0 / 2.7));
+	float3 rock = VO_ROPE(At * (1.0 / 1.7));
 	o.Hue = lerp(float3(0.018, 0.018, 0.020), float3(0.062, 0.056, 0.052), saturate(grey)) * (0.45 + 1.1 * rock.y);
 	// Fresh glass on top of a young crust; it dulls as it cools.
 	o.Rough = lerp(lerp(0.88, 0.55, smoothstep(0.1, 0.6, Heat)), 0.35, open);
-	o.Height = 0.34 * (plate - bare) * (1.0 - open) - 0.05 * open + 0.05 * (fine.y - 0.5) + 0.05 * (rock.z - 0.5) * (1.0 - open);
+	o.Height = (0.34 * (plate - bare) + 0.09 * sum.z) * (1.0 - open) - 0.05 * open + 0.05 * (fine.y - 0.5) + 0.05 * (rock.z - 0.5) * (1.0 - open);
 	o.Open = open;
 	return o;
+}
+
+// A clot of melt in the air, or a spark: bright where its skin is torn. Uv: the ball's own.
+float3 ClotGlow(VO_ARGS float2 Uv, float Heat)
+{
+	float2 n = VO_NOISE(float3(Uv.x * 0.9, Uv.y * 0.6, 0.30 + 0.17 * Heat));
+	return VoGlow(Heat * lerp(0.62, 1.0, smoothstep(0.38, 0.62, n.y + (Heat - 0.6) * 0.8)));
 }
 
 struct VoPlace
@@ -112,19 +125,21 @@ VoPlace VoAt(VO_ARGS float3 p, float2 Down, float Vent, float Top, float Lean, f
 	if (h < -6.0) { return o; }
 	float s = p.x * Down.x + p.y * Down.y;
 	float c = p.y * Down.x - p.x * Down.y;
-	// Its middle line goes up and bends over: Top is where it stops climbing, Lean how far off that is.
-	float u = clamp(h / Top, 0.0, 0.97);
-	float sc = -Lean * log(1.0 - u);
-	float zc = Top * (1.0 - exp(-max(s, 0.0) / Lean));
-	float t1 = Top / Lean * exp(-sc / Lean);
-	float t2 = Top / Lean * exp(-max(s, 0.0) / Lean);
-	float d1 = (s - sc) * t1 / sqrt(1.0 + t1 * t1);
-	float d2 = (h - zc) / sqrt(1.0 + t2 * t2);
-	float a1 = sc + h;
-	float a2 = max(s, 0.0) + zc;
-	float side = min(abs(d1), abs(d2) + (s < 0.0 ? 1000000.0 : 0.0));
-	float along = abs(d1) < abs(d2) || s < 0.0 ? a1 : a2;
-	float slope = abs(d1) < abs(d2) || s < 0.0 ? t1 : t2;
+	// Its middle line goes up and bends over: Top is where it stops climbing, Lean how far off that is. The nearest place on it, in steps.
+	float on = clamp(-Lean * log(1.0 - clamp(h / Top, 0.0, 0.75)), 0.0, 0.6 * Lean + max(s, 0.0));
+	float zc = 0.0;
+	float slope = 0.0;
+	for (int j = 0; j < 4; ++j)
+	{
+		zc = Top * (1.0 - exp(-on / Lean));
+		slope = (Top - zc) / Lean;
+		on = max(on - ((on - s) + (zc - h) * slope) / (1.0 + slope * slope), 0.0);
+	}
+	zc = Top * (1.0 - exp(-on / Lean));
+	slope = (Top - zc) / Lean;
+	float side = length(float2(s - on, h - zc));
+	float along = on + zc;
+	float roof = Top * (1.0 - exp(-max(s, 0.0) / Lean));
 	// It swallows air as it goes and grows by it; at its top it spreads out sideways.
 	float wide = Vent * 0.55 + 0.205 * along;
 	float spread = 1.0 + 0.9 * smoothstep(0.7, 2.2, along / Top);
@@ -140,6 +155,7 @@ VoPlace VoAt(VO_ARGS float3 p, float2 Down, float Vent, float Top, float Lean, f
 		float2 n = float2(0.0, 0.0);
 		float2 m = float2(0.0, 0.0);
 		float2 f = float2(0.0, 0.0);
+		float2 g = float2(0.0, 0.0);
 		for (int k = 0; k < 2; ++k)
 		{
 			float run = Clock / span + 0.5 * float(k);
@@ -152,16 +168,19 @@ VoPlace VoAt(VO_ARGS float3 p, float2 Down, float Vent, float Top, float Lean, f
 			n = n + VO_NOISE(q * (1.0 / big) + float3(jump, jump * 1.7, jump * 2.3)) * w;
 			m = m + VO_NOISE(q * (3.3 / big) + float3(jump * 1.3, jump * 2.1, jump)) * w;
 			f = f + VO_NOISE(q * (9.7 / big) + float3(jump * 2.9, jump, jump * 1.9)) * w;
+			g = g + VO_NOISE(q * (23.0 / big) + float3(jump * 1.7, jump * 3.1, jump)) * w;
 		}
-		float lumps = 0.50 * n.y + 0.33 * m.y + 0.17 * f.y;
-		float edge = o.Near + (0.56 - lumps) * 1.35 + (0.5 - n.x) * 0.35;
+		// The billows are as big as the column is wide where they are.
+		float young = 1.0 - smoothstep(0.10, 0.42, wide / Top);
+		float lumps = lerp(0.48 * n.y + 0.31 * m.y + 0.16 * f.y + 0.05 * g.y, 0.12 * n.y + 0.22 * m.y + 0.36 * f.y + 0.30 * g.y, young);
+		float edge = o.Near + (0.56 - lumps) * lerp(1.45, 1.9, young) + (0.5 - lerp(n.x, m.x, young)) * 0.45;
 		float body = smoothstep(1.02, 0.78, edge);
 		// Thick as a wall at the vent, thinner as it spreads.
 		float thin = pow(max(Vent, 1.0) * 0.55 / wide, 0.75);
 		o.Thick = body * (0.45 + 1.1 * lumps) * (0.010 + 0.075 * thin) * far;
 	}
 	// Ash rains out of what drifts off.
-	if (s > 0.0 && h < zc)
+	if (s > 0.0 && h < roof)
 	{
 		float curtain = exp(-c * c / (wide * wide * spread * spread * 0.8)) * smoothstep(0.15, 0.8, s / Top) * (1.0 - smoothstep(2.0, 4.5, s / Top));
 		float2 v = VO_NOISE(float3((s + h * 0.35) / (Top * 0.5), c / (Top * 0.35), h / (Top * 2.0) + Clock * 0.01));
@@ -201,7 +220,7 @@ float4 VolcanoPlume(VO_ARGS float3 Eye, float3 Way, float Stop, float Vent, floa
 	float at = from + even * Jitter;
 	float forward = 0.80 + 0.60 * pow(saturate(dot(Way, Sun)), 5.0);
 	float gone = lerp(0.35, 1.0, Smoke);
-	float3 hue = lerp(float3(0.74, 0.74, 0.75), float3(0.135, 0.120, 0.108), Ash * smoothstep(0.1, 0.7, Smoke));
+	float3 hue = lerp(float3(0.74, 0.74, 0.75), float3(0.250, 0.225, 0.205), Ash * smoothstep(0.1, 0.7, Smoke));
 	float3 bolt = float3(0.22 * Lean + 40.0 * sin(Seed * 77.0), 60.0 * cos(Seed * 51.0), Top * (0.28 + 0.22 * frac(Seed * 9.7)));
 	for (int i = 0; i < 160; ++i)
 	{
@@ -215,19 +234,19 @@ float4 VolcanoPlume(VO_ARGS float3 Eye, float3 Way, float Stop, float Vent, floa
 		if (thick > 0.00004)
 		{
 			float shade = 0.0;
-			float go = Top * 0.035;
+			float go = Top * 0.014;
 			for (int j = 0; j < 4; ++j)
 			{
 				VoPlace t = VoAt(VO_PASS p + Sun * go, down, Vent, Top, Lean, Rise, Clock, Seed);
 				shade += t.Thick * gone * go * 0.75;
-				go = go * 2.0;
+				go = go * 2.6;
 			}
-			float sun = exp(-shade) * 0.82 + exp(-shade * 0.25) * 0.13;
+			float sun = exp(-shade * 0.62) * 0.80 + exp(-shade * 0.12) * 0.18;
 			float sky = 0.35 + 0.65 * saturate(p.z / (Top * 0.8));
 			float3 lit = hue * (SunLight * (sun * forward) + SkyLight * (sky * (0.35 + 0.65 * exp(-shade * 0.3))));
 			// The fire below lights it from inside.
 			float up = length(p) / (Vent * 1.6);
-			lit = lit + float3(1.0, 0.27, 0.045) * (Fire * 5.5 / (1.0 + up * up) * (0.45 + 0.55 * smoothstep(0.2, 1.1, k.Near)));
+			lit = lit + float3(1.0, 0.27, 0.045) * (Fire * 1.9 / ((1.0 + up * up) * (1.0 + up)) * (0.35 + 0.65 * smoothstep(0.2, 1.1, k.Near)));
 			float3 off = p - bolt;
 			float near = dot(off, off) / (Top * Top * 0.016);
 			lit = lit + float3(0.62, 0.66, 1.0) * (Flash * 6.0 / (1.0 + near * near));
