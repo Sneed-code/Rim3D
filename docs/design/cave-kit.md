@@ -32,7 +32,7 @@ caves have `caveGenRoughen`, the insect lair is one grown surface of its own.
 - In Unreal (`UProcDressSubsystem`): rock pieces get the map's rock colour with every piece; cave ceilings and dripstone hide with the
   roofs in the colony view (their shadow stays); digging redraws only the rock kinds of that region; the player's camera stays 3.05 m
   over the floor at most while both it and the colonist are under a mountain.
-- Cost: about 25 ceiling and 25 floor pieces for 100 m2 of dug floor, plus some 45 small ones along the walls of a narrow tunnel. All Nanite
+- Cost: 25 to 31 ceiling pieces (14,600 faces each) and as many floor pieces (10,000 to 15,000) for 100 m2 of dug floor, plus some 45 small ones where walls are near. All Nanite
   and instanced: 6 kinds, so up to 6 more draws for a 128 m region that has any. No new textures or models.
 
 Preview of a tunnel: `simrun ... --dress-json dug.json --region X,Y,W,H --dig X,Y,W,H` (more than one `--dig` is fine).
