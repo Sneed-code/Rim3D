@@ -51,7 +51,8 @@ round late.
 Golems, the gargoyle, the walking tree and the elementals ([golems.md](golems.md)): two legs or none, three looks each, a look being a shape and a paint of its own (`LOOK=basalt`). Baked one folder per look, then
 `pack.py <Who> <folder of the first look> <out.glb> --art`, and `pack.py <Who> <folder of a look, with the first one's Moves.npz> <out.glb> --coat basalt`. Their bumps go in as JPEG, or 27 models weigh 2 GB.
 
-Before `moves.py`, `ankles.py <Who> <folder>` once: what sticks out low on a shin (an icicle, a root) goes with the foot, nothing sits under the ground, no face lies on another.
+Before `moves.py`, `ankles.py <Who> <folder>` once: what sticks out low on a shin (an icicle, a root) goes with the foot, nothing sits under the ground, no face lies on another. Then `unbaked.py <folder>`: a black patch where the bake found nothing gets
+the paint from right beside it (`--look` only counts; more than 1% means the bake's distance is too short).
 
 ## A quick look
 

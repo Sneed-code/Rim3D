@@ -87,7 +87,7 @@ TEST_CASE("body shards: laid stones stay whole and pebbles stay on them") {
     addBox(skin, {0.0f, 0.0f, 41.0f}, {42.0f, 38.0f, 40.0f}, 3);
     addBox(skin, {5.0f, 5.0f, 82.0f}, {5.0f, 5.0f, 5.0f}, 1);
     const std::vector<FLump> lumps = Split(skin, 46.0f, 40, 3);
-    REQUIRE(lumps.size() == 2);
+    CHECK(lumps.size() == 2);
     for (const FLump& lump : lumps) CHECK(lump.Raw == lump.Skin.Corners.size());
     CHECK(Split(skin, 46.0f, 1, 3).size() == 1);
     CHECK(Split(FSkin{}, 46.0f, 4, 3).empty());
@@ -107,7 +107,8 @@ TEST_CASE("body shards: nothing lets go before what hangs on it") {
 TEST_CASE("body shards: every stuff has a fall of its own") {
     for (const char* name : {"stone", "statue", "iron", "clay", "ice", "glass", "slag", "cask"}) {
         const FFall* fall = FindFall(name);
-        REQUIRE(fall != nullptr);
+        CHECK(fall != nullptr);
+        if (fall == nullptr) continue;
         CHECK(fall->Most <= 64);
         const FPoint v = Thrown(*fall, {0.0f, 100.0f, 0.0f}, {}, {0.0f, 0.0f, 0.0f});
         CHECK(v.Y >= fall->Slow);

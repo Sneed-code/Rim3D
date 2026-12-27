@@ -14,6 +14,7 @@ import sys
 import bpy
 import numpy as np
 import xatlas
+from PIL import Image, ImageDraw
 from scipy.sparse import coo_matrix, diags, identity
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -299,7 +300,25 @@ def metal(o):
     return any(i.is_linked or i.default_value > 0 for i in all_)
 
 
+def pixels(im):
+    a = np.empty(len(im.pixels), np.float32)
+    im.pixels.foreach_get(a)
+    return a.reshape(im.size[1], im.size[0], 4)
+
+
+def covered(low, side):
+    """The pixels that a body's faces use."""
+    uv = np.empty(len(low.data.loops) * 2, np.float32)
+    low.data.uv_layers[0].data.foreach_get("uv", uv)
+    pic = Image.new("1", (side, side))
+    draw = ImageDraw.Draw(pic)
+    for t in (uv.reshape(-1, 6) * side - 0.5).tolist():
+        draw.polygon(t, fill=1)
+    return np.array(pic)
+
+
 def bake(srcs, low, node, tag, size, far, only=()):
+    missed = None
     for s in bpy.data.objects:
         s.hide_render = s not in srcs and s is not low
         s.select_set(s in srcs or s is low)
@@ -339,7 +358,21 @@ def bake(srcs, low, node, tag, size, far, only=()):
                 t.links.new(e.outputs[0], out.inputs[0])
                 undo.append((t, p, out, e))
         SC.cycles.samples = 16 if what == "AO" else 1 if quick else 2
-        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=far, max_ray_distance=far * 2.2, margin=8, normal_space="TANGENT")
+        run = lambda by: bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=by, max_ray_distance=by * 2.2, margin=8, normal_space="TANGENT")
+        run(far)
+        near = pixels(im)
+        if what == "BaseColor":                                 # where a thinned-out face lies too far from what it stands for, that patch is looked up again from farther off
+            missed = (near[..., :3].max(2) <= 0) & covered(low, side)
+            missed = missed if missed.sum() > 200 else None
+        if missed is not None:
+            run(far * 6)
+            again, here = pixels(im), missed
+            if side != len(missed):
+                by = len(missed) // side
+                here = missed[:side * by, :side * by].reshape(side, by, side, by).any((1, 3))
+            near[here] = again[here]
+            im.pixels.foreach_set(near.ravel())
+            im.update()
         for t, p, out, e in undo:
             t.links.new(p.outputs[0], out.inputs[0])
             t.nodes.remove(e)
