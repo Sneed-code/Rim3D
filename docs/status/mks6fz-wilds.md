@@ -23,3 +23,7 @@ the executions thread, no executions in it; smokes `melee carry`, look at the sh
 
 **Added 12-27: 1vqpra fec5a7267** (many aircraft at once, a landing zone for every craft and for goods from orbit, rolling into hangars; save section aircraft 7;
 smokes `aircraft starport shuttle`). Belongs with 8xpyfd (hangar stands, roof pad), which is still being built.
+
+**Added 12-27: 8xpyfd c74326fc7** (big hospital with a roof pad, aircraft hangar; 76 pieces and their pictures in assets/pc_files.txt, then codex-models, codex-art,
+solid-shapes; smokes `buildings workshop aircraft starport`) and **9g07u9 b809e329** (rock ceilings and floors in tunnels and old mines, the camera stays under them;
+needs cave-kit-models, cave-kit-art and cliff-scans-look from before; smoke `load`; `world` has tunnel phases but no recent pass).
