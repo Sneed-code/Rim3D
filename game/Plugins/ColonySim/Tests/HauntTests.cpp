@@ -355,6 +355,12 @@ void hauntKill(HauntWorld& w, Entity e) {
     for (int i = 0; i < 400 && !w.reg().get<Health>(e).dead; ++i) {
         (void)hs.applyHit(e, hs.damageTypeId("Cut"), 80.0f, 0);
     }
+    // (It died between two steps here, so the step doesn't see it as its own.)
+    const std::vector<Event> all = w.sim->events();
+    size_t from = all.size();
+    while (from > 0 && !(all[from - 1].type == EventType::PawnDied && all[from - 1].thing == e)) --from;
+    HAUNT_REQUIRE(from > 0);
+    w.sim->haunts().comeApart(all, from - 1);
 }
 
 }  // namespace

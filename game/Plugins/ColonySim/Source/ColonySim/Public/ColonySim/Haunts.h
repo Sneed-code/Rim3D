@@ -52,6 +52,8 @@ public:
     bool lurks(Entity e) const;
     // Up and at whoever is near.
     void wake(Entity e);
+    // Those of `race.splits` that died in these events get up again as smaller ones (step does this for each step's own).
+    void comeApart(const std::vector<Event>& events, size_t from);
     void hashThing(Entity e, StateHasher& h) const;
 
 private:
@@ -62,7 +64,6 @@ private:
     bool waitingPlace(const Def& monster, CellPos near, uint64_t pick, CellPos& out) const;
     void rouse(Entity made, FactionId side, CellPos goal);
     void lookAbout();
-    void comeApart(const std::vector<Event>& events, size_t from);
 
     Things& things_;
     Map& map_;
