@@ -67,7 +67,7 @@ struct Pose {
     float heel = 0.0f;      // degrees the right heel comes up as that leg drives
     float reach = 0.0f;     // degrees both shoulders come forward
     V3 orb;                 // the middle of the fire from the right shoulder
-    bool any() const;
+    COLONY_API bool any() const;
 };
 
 // One body's casting, step by step. Seconds are the sim's own: none pass while it is paused.
