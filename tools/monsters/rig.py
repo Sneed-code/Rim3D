@@ -232,10 +232,19 @@ class Runner:
         b = [rig.at[k] for k in rig.limbs[name]]
         n = len(b)
         pts = J[b].copy()
+        long = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+
+        def led(way):
+            """The limb with its middle joints led that way, every bone as long as it is (the rule takes the lengths from what it is given)."""
+            q = pts + way
+            for k in range(n - 1):
+                d = q[k + 1] - q[k]
+                q[k + 1:] += q[k] + d / max(np.linalg.norm(d), 1e-6) * long[k] - q[k + 1]
+            return (ctypes.c_float * (3 * n))(*q.ravel())
+        out = np.zeros((n, 3))
         if name.startswith("Arm") and "elbows" in rig.rules:   # which way its elbows go: out, behind, up (metres)
-            k = np.array(rig.rules["elbows"], float) * (1 if name.endswith("L") else -1, 1, 1)
-            pts[1:-1] += self.B0_ @ k
-        buf = (ctypes.c_float * (3 * n))(*pts.ravel())
+            out[1:-1] = self.B0_ @ (np.array(rig.rules["elbows"], float) * (1 if name.endswith("L") else -1, 1, 1))
+        buf = led(out)
         self.lib.leg_bend_to(self.h, n, buf, A3(*wrist))
         new = np.array(buf, float).reshape(n, 3)
         lift = np.zeros(n)
@@ -244,7 +253,7 @@ class Runner:
             if low.max() < 0.004:
                 break
             lift += low * 1.6
-            buf = (ctypes.c_float * (3 * n))(*(pts + np.stack([0 * lift, 0 * lift, lift], 1)).ravel())
+            buf = led(out + np.stack([0 * lift, 0 * lift, lift], 1))
             self.lib.leg_bend_to(self.h, n, buf, A3(*wrist))
             new = np.array(buf, float).reshape(n, 3)
         new[0] = pts[0]

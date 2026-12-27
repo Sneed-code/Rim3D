@@ -184,7 +184,13 @@ def look(rig, name, frames):
     pair = rad[:, None] + rad[None]
     skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
     hem = 0.03 * np.array([n.startswith("Cloth") for n in rig.names])[rig.I[skin, 0]]      # a hem that drags may be a little in the ground: it is only cut off by it
+    limb = np.array([i for i, n in enumerate(rig.names) if n.endswith(("_Fore", "_Hand")) and rig.parent[i] >= 0], int)      # (no arm gets longer as it reaches)
+    long, torn = np.linalg.norm(rig.head[limb] - rig.head[rig.parent[limb]], axis=1) if len(limb) else None, (0.0, "")
     for f, (G, J, stands, pace, missed) in enumerate(frames):
+        if len(limb):
+            off = np.abs(np.linalg.norm(J[limb] - J[rig.parent[limb]], axis=1) - long)
+            if off.max() > torn[0]:
+                torn = (off.max(), f"{rig.names[limb[off.argmax()]]} frame {f}")
         p = rig.skin(G, J, skin)
         if f % 4 == 0 and len(nail):
             off = np.linalg.norm(rig.skin(G, J, nail) - rig.skin(G, J, bed), axis=1)
@@ -223,8 +229,8 @@ def look(rig, name, frames):
         sunk = (0.0, sunk[1])
     if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
         clip = (0.0, clip[1])
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025
-    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006
+    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | stretched {torn[0] * 1000:.0f} {torn[1]}", flush=True)
     return good
 
 
