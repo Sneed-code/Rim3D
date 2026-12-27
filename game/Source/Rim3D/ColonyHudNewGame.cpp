@@ -2040,16 +2040,17 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	// Faces of real people (docs/design/photoreal-people.md): one preset or two blended, how strongly, the sliders below on top.
 	if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f)
 	{
-		const auto PickFace = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TCHAR* None)
+		const int32 FaceRace = FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f));
+		const auto PickFace = [&Look, &Full, &bLive, &bSend, FaceRace](const char* Id, const TCHAR* Key, const TCHAR* None)
 		{
 			const int32 FaceNow = FMath::RoundToInt(Full.Get(Key, -1.0f));
-			const FString FaceShown = FaceNow >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceNow) : FString(None);
+			const FString FaceShown = FaceNow >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceRace, FaceNow) : FString(None);
 			ImGui::SetNextItemWidth(-1.0f);
 			if (ImGui::BeginCombo(Id, TCHAR_TO_UTF8(*FaceShown)))
 			{
-				for (int32 Choice = -1; Choice < CreatorPeople::FacePresetCount(Look.bFemale); ++Choice)
+				for (int32 Choice = -1; Choice < CreatorPeople::FacePresetCount(Look.bFemale, FaceRace); ++Choice)
 				{
-					const FString ChoiceLabel = Choice >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, Choice) : FString(None);
+					const FString ChoiceLabel = Choice >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceRace, Choice) : FString(None);
 					if (ImGui::Selectable(TCHAR_TO_UTF8(*ChoiceLabel), Choice == FaceNow))
 					{
 						Look.Values.Add(Key, static_cast<float>(Choice));
@@ -2267,6 +2268,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		const auto Pick = [&Look, &bLive, &bSend, bLeather](int32 Race, bool bAsCat)
 		{
 			Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+			Look.Values.Remove(CreatorPeople::FacePresetKey);  // each race numbers faces of its own
+			Look.Values.Remove(CreatorPeople::FacePreset2Key);
 			Look.Values.Add(TEXT("cat"), bAsCat ? 1.0f : 0.0f);
 			Look.Values.Add(TEXT("kin"), 0.0f);
 			if (bLeather)
