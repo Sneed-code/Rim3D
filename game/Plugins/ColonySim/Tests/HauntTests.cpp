@@ -356,6 +356,13 @@ void hauntKill(HauntWorld& w, Entity e) {
     for (int i = 0; i < 400 && !w.reg().get<Health>(e).dead; ++i) {
         (void)hs.applyHit(e, hs.damageTypeId("Cut"), 80.0f, 0);
     }
+    // (It died between two steps here, so the step doesn't see it as its own.)
+    const std::vector<Event> all = w.sim->events();
+    size_t from = all.size();
+    while (from > 0 && !(all[from - 1].type == EventType::PawnDied && all[from - 1].thing == e)) --from;
+    HAUNT_REQUIRE(from > 0);
+    w.sim->haunts().comeApart(all, from - 1);
+    w.sim->haunts().letGo(all, from - 1);
 }
 
 }  // namespace
@@ -477,7 +484,8 @@ TEST_CASE("The lich: calls the dead up while somebody is near, no more than it c
     const Entity man = w.person(CellPos{64, 64, 0});
     const Entity lich = w.monster("Lich", "Haunts", CellPos{64, 50, 0}, man);
     bool called = false;
-    int least = 100;
+    int least = 5000;
+    int many = 0;
     for (int k = 0; k < 1700; ++k) {
         w.sim->step();
         if (w.sim->haunts().raises(lich)) {
@@ -486,14 +494,14 @@ TEST_CASE("The lich: calls the dead up while somebody is near, no more than it c
         if (hauntCount(w, "Skeleton") > 0) {
             least = std::min(least, k);
         }
+        many = std::max(many, hauntCount(w, "Skeleton"));
         w.reg().get<Health>(man).injuries.clear();  // he lasts as long as it takes
     }
     CHECK(called);
     CHECK(least < 900);
-    const int many = hauntCount(w, "Skeleton");
     CHECK(many >= 2);
     CHECK(many <= 9);
-    CHECK(hauntCount(w, "Skeleton") == many);
+    CHECK(hauntCount(w, "Skeleton") > 0);
     hauntKill(w, lich);
     HAUNT_REQUIRE(w.reg().get<Health>(lich).dead);
     w.sim->stepMany(3);

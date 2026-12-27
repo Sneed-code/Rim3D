@@ -19,6 +19,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "../party_line"))
+from drool import Wet  # noqa: E402
 from rig import Rig  # noqa: E402
 
 FPS, OWN = 24, 60
@@ -52,6 +53,8 @@ class Beast:
         self.rig, self.moves = Rig(self.folder, self.who), np.load(f"{self.folder}/Moves.npz")
         self.does, self.at, self.way, self.yaw, self.size, self.fall, self.comes = does, np.array(at, float), way, yaw, size, fall, comes
         self.rows = self.fallen() if fall is not None else None
+        places = f"{self.folder}/Drool.json"
+        self.wet, self.wet_at = Wet(self.rig, json.load(open(places))["places"], size, 5) if os.path.exists(places) else None, -20.0
 
     def clip(self, name, t):
         G, J = self.moves[name + "_G"], self.moves[name + "_J"]
@@ -82,20 +85,22 @@ class Beast:
     def fallen(self):
         """Its fall from Idle's first moment (film_float.py reads the same file)."""
         part_of = json.load(open(self.folder + "/limp.out.parts"))
-        rows, on = {}, False
+        rows, worn, on = {}, {}, False
         for line in open(self.folder + "/limp.out"):
             w = line.split()
             if not w:
                 continue
             if w[0] == "take":
                 on = w[1].endswith(".still")
+            elif on and w[0] == "worn":
+                worn.setdefault(int(w[1]), {})[int(w[2])] = [float(q) for q in w[3:10]]
             elif on:
                 rows.setdefault(int(w[1]), {})[int(w[0].split(".")[1]) if "." in w[0] else 0] = [float(q) for q in w[2:9]]
         out = []
         for f in sorted(rows):
             G, J = np.empty((len(part_of), 3, 3)), np.empty((len(part_of), 3))
             for b, p in enumerate(part_of):
-                x, y, z, i, j, k, w = rows[f][p]
+                x, y, z, i, j, k, w = worn.get(f, {}).get(b) or rows[f][p]
                 G[b] = [[1 - 2 * (j * j + k * k), 2 * (i * j - k * w), 2 * (i * k + j * w)], [2 * (i * j + k * w), 1 - 2 * (i * i + k * k), 2 * (j * k - i * w)], [2 * (i * k - j * w), 2 * (j * k + i * w), 1 - 2 * (i * i + j * j)]]
                 J[b] = G[b] @ self.rig.head[b] + (x, y, z)
             out.append((G, J))
@@ -183,6 +188,33 @@ class Beast:
         self.o.data.vertices.foreach_set("co", p.astype(np.float32).ravel())
         self.o.data.update()
 
+    def slaver(self, t):
+        """The drool as it hangs at this moment (docs/design/drool.md), worked out from long before: what lies shut in wait is dry."""
+        if self.wet is None:
+            return
+        import bpy
+        while self.wet_at < t - 1e-6:
+            self.wet_at = min(t, self.wet_at + 1 / 72)
+            now = next((c for q, c in self.does[::-1] if q <= max(self.wet_at, 0)), "Idle")
+            self.wet.step(1 / 72, *self.moment(max(self.wet_at, 0.0)), 0.0 if now == "Lurk" or self.fall is not None and self.wet_at >= self.fall else 0.8)
+        if getattr(self, "spit", None):
+            bpy.data.objects.remove(self.spit)
+            self.spit = None
+        P, F = self.wet.mesh()
+        if len(P):
+            me = bpy.data.meshes.new("drool")
+            me.from_pydata(P.tolist(), [], F.tolist())
+            me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+            m = bpy.data.materials.get("spittle")
+            if m is None:
+                m = bpy.data.materials.new("spittle")
+                p = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+                p.inputs["Base Color"].default_value = (0.86, 0.88, 0.80, 1)
+                p.inputs["Roughness"].default_value, p.inputs["IOR"].default_value, p.inputs["Transmission Weight"].default_value = 0.04, 1.36, 0.80
+            me.materials.append(m)
+            self.spit = bpy.data.objects.new("drool", me)
+            bpy.context.scene.collection.objects.link(self.spit)
+
 
 def goes(who, clip="Run"):
     m = np.load(f"{ROOT}/{who}/Moves.npz")
@@ -199,6 +231,7 @@ SHOTS = {
     "leech": lambda: dict(seconds=5.2, who=[Beast("Mindleech", [(-2.0, "Idle"), (1.6, "AttackL"), (3.2, "AttackBite"), (4.2, "Idle")], yaw=16)], eye=((1.35, -3.3, 1.62), (0.75, -2.7, 1.62)), to=((0, 0, 1.12), (0, 0, 1.36)), lens=36, cries=[(0.2, "Leech_Idle"), (3.15, "Leech_Effort")]),
     "elder": lambda: dict(seconds=3.2, who=[Beast("MindElder", [(0, "Walk"), (2.0, "Roar")], way=((-0.9, 1.9), (0, 0), 2.1 / goes("MindElder", "Walk")), yaw=8)], eye=((1.2, -3.6, 1.45), (1.0, -3.3, 1.45)), to=((-0.2, 0.3, 1.05), (0, 0, 1.15)), lens=34, cries=[]),
     "falls": lambda: dict(seconds=3.4, who=[Beast("Pale", [(0, "Idle")], yaw=22, fall=0.5)], eye=((1.6, -4.3, 1.5), (1.4, -4.2, 1.2)), to=((0, 0, 0.75), (0, 0, 0.35)), lens=29, cries=[(0.45, "Spider_Hurt"), (0.7, "Spider_Death")]),
+    "robe": lambda: dict(seconds=3.6, who=[Beast("Mindleech", [(0, "Idle")], yaw=20, fall=0.5)], eye=((1.5, -3.9, 1.6), (1.2, -3.6, 1.2)), to=((0, 0, 0.95), (0, 0, 0.3)), lens=30, cries=[(0.45, "Leech_Hurt"), (0.65, "Leech_Death")]),
     "splits": lambda: dict(seconds=4.6, who=[Beast("SlimeCube:amber", [(0, "Idle"), (0.5, "Death")], yaw=18), Beast("SlimeCube:amber", [(0, "Idle"), (2.5, "Walk")], way=((0.35, 0.1), (1.6, -1.3), 3.6), yaw=40, size=0.5, comes=1.2), Beast("SlimeCube:amber", [(0, "Walk")], way=((-0.4, 0.1), (-1.6, -1.1), 3.4), yaw=-30, size=0.5, comes=1.2)],
                              eye=((1.0, -5.6, 1.8), (0.8, -5.4, 1.6)), to=((0, 0, 0.8), (0, -0.2, 0.45)), lens=30, cries=[(0.45, "Slime_Hurt"), (0.55, "Slime_Death")]),
     "all": lambda: dict(seconds=2.0, who=[Beast("MimicChest", [(0, "Idle")], (-5.6, 0.0), yaw=22), Beast("Huntsman", [(0, "Idle")], (-3.1, 0.9), yaw=14), Beast("Widow:bone", [(0, "Idle")], (-0.4, 0.3), yaw=6), Beast("SlimeCube", [(0, "Idle")], (2.5, 1.2), yaw=-12), Beast("Mindleech", [(0, "Idle")], (4.4, -0.4), yaw=-14), Beast("MindElder", [(1, "Idle")], (5.6, 0.2), yaw=-20),
@@ -233,6 +266,7 @@ def picture(shot, times, out, size, samples):
             continue
         for b in s["who"]:
             b.put(t)
+            b.slaver(t)
         k = ease(t / s["seconds"])
         eye, to = (tuple(np.array(s[q][0]) * (1 - k) + np.array(s[q][1]) * k) for q in ("eye", "to"))
         show.camera(eye, to, s["lens"])
@@ -249,6 +283,7 @@ def looked(who, clip, seconds, out, size, samples, *views):
     show = light_up(size, samples)
     b.make()
     b.put(seconds)
+    b.slaver(seconds)
     made = []
     for i, v in enumerate(views):
         eye, to, lens = v.split(";")

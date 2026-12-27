@@ -87,7 +87,7 @@ ball(H + V((0, -0.055, -0.045)), (0.060, 0.052, 0.064), 0.035)
 for s in (-1, 1):
     ball(H + V((0.044 * s, 0.085 * c, 0.105 * c)), (0.048, 0.105 * c, 0.072), 0.030)                     # the two halves of it press up under the skin
     ball(H + V((0.088 * s, 0.075 * c, 0.035)), (0.026, 0.075 * c, 0.050), 0.030)
-    chain(bend([H + V((0.012 * s, -0.112, 0.018)), H + V((0.045 * s, -0.108, 0.034)), H + V((0.082 * s, -0.065, 0.030)), H + V((0.098 * s, 0.000, 0.012))], 5), 0.0095, 0.022)     # brow
+    chain(bend([H + V((0.012 * s, -0.112, 0.018)), H + V((0.045 * s, -0.108, 0.041)), H + V((0.082 * s, -0.065, 0.034)), H + V((0.098 * s, 0.000, 0.012))], 5), 0.0095, 0.022)     # brow
     chain(bend([H + V((0.022 * s, -0.102, -0.022)), H + V((0.056 * s, -0.088, -0.030)), H + V((0.080 * s, -0.045, -0.020))], 5), 0.0080, 0.020)              # cheekbone
     ball(H + V((0.068 * s, -0.045, -0.062)), (0.018, 0.024, 0.030), 0.018, op=cut)                                                       # hollow cheeks
     for q in range(3):                                                    # gill slits down the side of the neck
@@ -99,8 +99,9 @@ for y in np.linspace(-0.05, 0.22 * c, 18):                                 # the
     ball(p, (0.0055, 0.012, 0.007), 0.012, op=cut)
 LOCAL, EYES = [], []
 for s in (-1, 1):
-    r = 0.0185
-    e = H + V((0.040 * s, -0.082, 0.002))
+    r = 0.0205
+    e = H + V((0.041 * s, -0.087, 0.002))
+    ball(H + V((0.069 * s, -0.056, 0.002)), (0.022, 0.034, 0.027), 0.016)                                                                # the temple: the outer corner of the eye lies in it
     way = unit(V((0.24 * s, -1, -0.06)))
     ball(e + way * 0.008, (0.023, 0.018, 0.0155), 0.010, frame(way, (0, 0, 1))[:, [0, 2, 1]], op=cut)
     ball(e, (r * 1.16,) * 3, 0.004)
@@ -108,6 +109,8 @@ for s in (-1, 1):
         q = e + frame(way, (0.10 * s, 0, 1)) @ V((math.cos(g) * r * 1.08, math.sin(g) * r * (0.60 if math.sin(g) > 0 else 0.66), r * (0.70 + 0.12 * abs(math.sin(g)))))
         ball(q, (0.0042,) * 3, 0.004)
         mark("lids", q, 0.0068)
+    ball(e + V((0.027 * s, 0.010, -0.001)), (0.013, 0.021, 0.019), 0.009)                                                               # flesh behind the outer corner, or the lid stands free there
+    ball(e + V((0.012 * s, 0.004, 0.021)), (0.020, 0.018, 0.008), 0.007)
     ball(e, (r * 1.03,) * 3, 0.0012, op=cut)
     EYES.append((e, way, r))
     T_, pts, n, m = frame(way, (0, 0, 1)), [], 40, 28
