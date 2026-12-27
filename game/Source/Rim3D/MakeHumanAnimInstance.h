@@ -249,6 +249,7 @@ enum class EMakeHumanGoalSpace : uint8
 	OtherHand,  // in the other hand's bone space after that hand is solved (a second hand on the same weapon)
 	AnchorFull, // in a bone's whole transform this very pose (turns with it too: a weapon riding a rolling body)
 	Animated,   // the hand's own animated place this pose (Target ignored): with bClearTorso, kept out of the body
+	Shifted,    // the hand's animated place, moved by Target's location: turned as animated, the elbow goes along by half
 };
 
 /** A round-ended tube (cm): a held weapon's shape for the arm solver to keep the arms out of (FMakeHumanHandGoal::Obstacles). */
@@ -625,6 +626,9 @@ public:
 	 *  wins; Alpha 0 lets it go. */
 	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
 					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector);
+	/** The same slot, for a hand that a clip already has nearly where it belongs: moved by `Shift` (world, cm), turned as animated
+	 *  (docs/design/executions.md). Alpha 0 lets it go. */
+	void SetPairShift(bool bRight, float Alpha, const FVector& Shift = FVector::ZeroVector);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{

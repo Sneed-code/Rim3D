@@ -7056,13 +7056,33 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         saveParts(ar, "handCarried", e, &SaveEntity::handCarried, [&](HandCarried& c) { ar.value("by", c.by); });
     });
-    ar.section("executions", 1, [&] {  // executions under way, who hurt whom, how bodies lie (docs/design/executions.md)
+    ar.section("executions", 2, [&] {  // executions under way, who hurt whom, how bodies lie (docs/design/executions.md)
         saveParts(ar, "executioner", e, &SaveEntity::executioner, [&](Executioner& x) {
             ar.value("victim", x.victim);
             ar.value("move", x.move);
-            ar.value("slow", x.slow);
+            if (ar.sectionVersion() < 2) {  // from when there were short ones: whatever was under way is broken off
+                bool slow = false;
+                float hit = 0.0f;
+                ar.value("slow", slow);
+                ar.value("revenge", x.revenge);
+                ar.value("phase", x.phase);
+                ar.value("steps", x.steps);
+                ar.value("beat", x.beat);
+                ar.value("killed", x.killed);
+                ar.value("standX", x.standX);
+                ar.value("standY", x.standY);
+                ar.value("faceX", x.faceX);
+                ar.value("faceY", x.faceY);
+                ar.value("hit", hit);
+                ar.value("speed", x.speed);
+                ar.value("hurt", x.hurt);
+                x.move = -1;
+                return;
+            }
             ar.value("revenge", x.revenge);
             ar.value("phase", x.phase);
+            ar.value("turned", x.turned);
+            ar.value("joined", x.joined);
             ar.value("steps", x.steps);
             ar.value("beat", x.beat);
             ar.value("killed", x.killed);
@@ -7070,11 +7090,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("standY", x.standY);
             ar.value("faceX", x.faceX);
             ar.value("faceY", x.faceY);
-            ar.value("hit", x.hit);
+            ar.value("slideX", x.slideX);
+            ar.value("slideY", x.slideY);
+            ar.value("slide", x.slide);
+            ar.value("slideOver", x.slideOver);
             ar.value("speed", x.speed);
             ar.value("hurt", x.hurt);
-            ar.require(static_cast<int>(x.phase) <= static_cast<int>(ExecutionPhase::Strike) && x.steps >= 0 && x.beat >= 0 && x.move >= -1 &&
-                           std::isfinite(x.standX) && std::isfinite(x.standY) && std::isfinite(x.hit) && std::isfinite(x.speed),
+            ar.require(static_cast<int>(x.phase) <= static_cast<int>(ExecutionPhase::Turn) && x.steps >= 0 && x.beat >= 0 && x.move >= -1 && x.slide >= 0 && x.slide < 100 && x.slideOver >= 1 && x.slideOver < 100 &&
+                           std::isfinite(x.standX) && std::isfinite(x.standY) && std::isfinite(x.slideX) && std::isfinite(x.slideY) && std::isfinite(x.speed),
                        "the save file has a bad execution");
         });
         saveParts(ar, "victim", e, &SaveEntity::executionVictim, [&](ExecutionVictim& x) {

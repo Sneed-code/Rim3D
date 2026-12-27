@@ -10,6 +10,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
@@ -25,6 +26,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -133,280 +135,240 @@ float downExRun(Sim& sim, Entity killer, Entity victim, int most, DownExSeen& se
     return jump;
 }
 
+// One of each kind, and the move it has.
+const std::vector<std::pair<const char*, const char*>>& downExKinds() {
+    static const std::vector<std::pair<const char*, const char*>> all = {
+        {"Melee_Spear", "Spear"},   {"Melee_Longsword", "Slash2"}, {"Melee_BreachAxe", "Axe2"}, {"Melee_Zeushammer", "Blunt2"},
+        {"Melee_Gladius", "Slash1"}, {"Melee_Axe", "Axe1"},         {"Melee_Mace", "Blunt1"},    {"", "Fists"}};
+    return all;
+}
+
+// How the one on the ground lies there: out cold on its front or on its back, or crawling.
+enum class DownExLies { Front, Back, Crawls };
+
+struct DownExScene {
+    std::unique_ptr<Sim> sim;
+    Entity me = kNoEntity;
+    Entity foe = kNoEntity;
+    bool ok = false;
+};
+
+DownExScene downExScene(const char* weapon, DownExLies how, float angle, float mine = 0.0f, float theirs = 0.0f) {
+    DownExScene s;
+    s.sim = std::make_unique<Sim>(SimSettings{7, 64, 0, 0, true}, downExDefs());
+    Sim& sim = *s.sim;
+    entt::registry& reg = sim.things().registry();
+    s.me = downExPlayer(sim, {30, 30, 0});
+    s.foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
+    for (const auto& [pawn, height] : {std::pair<Entity, float>{s.me, mine}, {s.foe, theirs}}) {
+        if (height > 0.0f) {
+            PawnLooks looks;
+            looks.height = height;
+            reg.emplace_or_replace<PawnLooks>(pawn, looks);
+        }
+    }
+    if (how == DownExLies::Crawls) {
+        downExBruise(sim, s.foe);
+        sim.step();
+        reg.get<Posture>(s.foe).facingX = std::cos(angle);
+        reg.get<Posture>(s.foe).facingY = std::sin(angle);
+    } else {
+        if (!downExOutCold(sim, s.foe)) {
+            return s;
+        }
+        sim.submit(BodyLiesCommand{s.foe, std::cos(angle), std::sin(angle), how == DownExLies::Back, 0.5f, 0.1f, 0.14f});
+    }
+    sim.step();
+    s.ok = reg.get<Health>(s.foe).downed && reg.get<Health>(s.foe).crawls == (how == DownExLies::Crawls) &&
+           (*weapon == '\0' || downExArm(sim, s.me, weapon));
+    sim.step();
+    return s;
+}
+
 }  // namespace
 
-TEST_CASE("Executions: two-handed swords and spears have theirs, nothing else has yet") {
+TEST_CASE("Executions: every kind of melee weapon has its own long one, bare hands too, and guns have none") {
     const ExecutionRules rules = executionRulesFrom(*downExDefs());
     DOWNEX_REQUIRE(rules.enabled);
-    for (const char* weapon : {"Melee_Longsword", "Melee_Monosword", "Melee_Spear"}) {
-        CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) >= 0, std::string(weapon));
+    const auto moveFor = [&](const char* weapon) {
+        const Def* def = *weapon != '\0' ? downExDefs()->find("Things", weapon) : nullptr;
+        const int kind = *weapon != '\0' && def == nullptr ? -1 : rules.kindOf(def);
+        const int move = kind >= 0 ? rules.kinds[static_cast<size_t>(kind)].move : -1;
+        return move >= 0 ? rules.moves[static_cast<size_t>(move)].name : std::string();
+    };
+    for (const auto& [weapon, move] : downExKinds()) {
+        CHECK_MESSAGE(moveFor(weapon) == move, std::string(weapon));
     }
-    for (const char* weapon : {"Melee_Knife", "Melee_Gladius", "Melee_Mace", "Melee_Zeushammer", "Melee_Ikwa", "Melee_Axe", "Melee_BreachAxe", "Gun_Revolver", "Gun_BoltActionRifle", "Gun_Pila"}) {
-        CHECK_MESSAGE(rules.kindOf(downExDefs()->find("Things", weapon)) == -1, std::string(weapon));
+    for (const auto& [weapon, move] : std::vector<std::pair<const char*, const char*>>{{"Melee_Monosword", "Slash2"},
+                                                                                       {"Melee_Plasmasword", "Slash1"},
+                                                                                       {"Melee_Knife", "Slash1"},
+                                                                                       {"Melee_Club", "Blunt1"},
+                                                                                       {"Melee_Warhammer", "Blunt1"},
+                                                                                       {"Melee_Ikwa", "Spear"},
+                                                                                       {"Gun_Pila", "Spear"},
+                                                                                       {"Gun_Revolver", ""},
+                                                                                       {"Gun_BoltActionRifle", ""}}) {
+        CHECK_MESSAGE(moveFor(weapon) == move, std::string(weapon));
     }
-    CHECK(rules.kindOf(nullptr) == -1);
+    CHECK(rules.turn.victim.valid());
     for (const ExecutionMove& m : rules.moves) {
-        CHECK_MESSAGE(m.clip.valid(), m.name);
-        CHECK_MESSAGE(std::count_if(m.beats.begin(), m.beats.end(), [](const ExecutionBeat& b) { return b.kill; }) == 1, m.name);
-        CHECK_MESSAGE(m.landings.size() >= (m.ribs ? 1u : 3u), m.name);
-        CHECK_MESSAGE(!m.turns.empty(), m.name);
+        CAPTURE(m.name);
+        CHECK(m.clip.valid());
+        CHECK(m.victim.valid());
+        CHECK(m.push.valid() == (m.joinBack < 0.0f));  // someone on the back is pushed over, or comes in later: one of the two
+        CHECK(std::count_if(m.beats.begin(), m.beats.end(), [](const ExecutionBeat& b) { return b.kill; }) == 1);
+        CHECK(std::is_sorted(m.beats.begin(), m.beats.end(), [](const ExecutionBeat& a, const ExecutionBeat& b) { return a.at < b.at; }));
+        CHECK(std::all_of(m.beats.begin(), m.beats.end(), [&](const ExecutionBeat& b) { return b.at < m.end; }));
     }
 }
 
-TEST_CASE("Executions: the killer stands where the recorded blow lands on the neck, whichever way the body lies and whether it crawls") {
+TEST_CASE("Executions: with every weapon, however the body lies, both play their parts from the right places and nobody jumps") {
     const ExecutionRules rules = executionRulesFrom(*downExDefs());
     float worst = 0.0f;
-    float crawled = 0.0f;
-    for (const bool crawls : {false, true}) {
-        for (int turn = 0; turn < 12; ++turn) {
-            CAPTURE(crawls);
-            CAPTURE(turn);
-            Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
-            entt::registry& reg = sim.things().registry();
-            const Entity me = downExPlayer(sim, {30, 30, 0});
-            const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
-            if (crawls) {
-                downExBruise(sim, foe);
-                sim.step();
-            } else {
-                DOWNEX_REQUIRE(downExOutCold(sim, foe));
-            }
-            DOWNEX_REQUIRE(reg.get<Health>(foe).downed);
-            CHECK(reg.get<Health>(foe).crawls == crawls);
-            const float a = static_cast<float>(turn) * 0.5236f;
-            if (crawls) {
-                reg.get<Posture>(foe).facingX = std::cos(a);
-                reg.get<Posture>(foe).facingY = std::sin(a);
-            } else {
-                sim.submit(BodyLiesCommand{foe, std::cos(a), std::sin(a), turn % 2 == 0, 0.5f, 0.1f, 0.14f});
-            }
-            sim.step();
-            DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Longsword"));
-            sim.step();
-            Snapshot snap;
-            sim.writeSnapshot(snap);
-            CHECK(snap.find(me)->executable == foe);
-            const Position began = reg.get<Position>(foe);
-            sim.submit(ExecuteCommand{me, kNoEntity, turn % 3 == 0 ? ExecuteMode::Long : ExecuteMode::Quick});
-            bool struck = false;
-            bool played = false;
-            DownExSeen seen;
-            float fast = 0.0f;
-            float turned = 0.0f;
-            for (int i = 0; i < 400; ++i) {
-                const Executioner* e = sim.executions().of(me);
-                const Executioner was = e != nullptr ? *e : Executioner{};
-                const Position v0 = reg.get<Position>(foe);
-                const Posture f0 = reg.get<Posture>(foe);
-                const Position k0 = reg.get<Position>(me);
-                sim.step();
-                const Position& v1 = reg.get<Position>(foe);
-                const Posture& f1 = reg.get<Posture>(foe);
-                const Position& k1 = reg.get<Position>(me);
-                fast = std::max(fast, std::hypot(k1.x - k0.x, k1.y - k0.y));
-                turned = std::max(turned, std::fabs(f0.facingX * f1.facingY - f0.facingY * f1.facingX));
-                played = played || (reg.all_of<BodyMotion>(me) && reg.get<BodyMotion>(me).clip == rules.moves[0].clip);
-                for (const Event& ev : sim.events()) {
-                    if (ev.type != EventType::Execution) {
-                        continue;
-                    }
-                    seen.cues.push_back(ev.message);
-                    if (ev.message == "sever") {
-                        struck = true;
-                        crawled = std::max(crawled, std::hypot(v1.x - began.x, v1.y - began.y));
-                        // Where the blade is now, by the clip, and where the neck is.
-                        const ExecutionLanding* near = &rules.moves[0].landings[0];
-                        for (const ExecutionLanding& l : rules.moves[0].landings) {
-                            near = std::fabs(l.at - was.hit) < std::fabs(near->at - was.hit) ? &l : near;
-                        }
-                        const float bx = was.standX + was.faceX * near->ahead - was.faceY * near->right;
-                        const float by = was.standY + was.faceY * near->ahead + was.faceX * near->right;
-                        const float off = std::hypot(ev.x - bx, ev.y - by);
-                        CHECK(off < 0.09f);
-                        worst = std::max(worst, off);
-                    }
-                }
-                CHECK(std::hypot(v1.x - v0.x, v1.y - v0.y) < 0.03f);
-                if (sim.executions().of(me) == nullptr && i > 2) {
-                    break;
-                }
-            }
-            CHECK(struck);
-            CHECK(played);
-            CHECK(seen.has("begin"));
-            CHECK(seen.has("swing"));
-            CHECK(seen.has("done"));
-            CHECK(fast < 0.12f);
-            CHECK(turned < 0.03f);  // nobody spins on the spot
-            CHECK(reg.get<Health>(foe).dead);
-            CHECK_FALSE(reg.all_of<ExecutionVictim>(foe));
-        }
-    }
-    MESSAGE("the blade came down " << worst << " m from the neck at worst; a crawler got " << crawled << " m further meanwhile");
-    CHECK(crawled > 0.05f);
-}
-
-TEST_CASE("Executions: the spear goes in where the back is, a crawler is held from the foot on, and it dies as the spear comes out") {
-    const ExecutionRules rules = executionRulesFrom(*downExDefs());
-    const int kind = rules.kindOf(downExDefs()->find("Things", "Melee_Spear"));
-    DOWNEX_REQUIRE(kind >= 0);
-    const auto move = std::find_if(rules.moves.begin(), rules.moves.end(), [](const ExecutionMove& m) { return m.ribs; });
-    DOWNEX_REQUIRE(move != rules.moves.end());
-    float worst = 0.0f;
-    for (const bool crawls : {false, true}) {
-        for (int turn = 0; turn < 6; ++turn) {
-            CAPTURE(crawls);
-            CAPTURE(turn);
-            Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
-            entt::registry& reg = sim.things().registry();
-            const Entity me = downExPlayer(sim, {30, 30, 0});
-            const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
-            const float a = static_cast<float>(turn) * 1.0472f;
-            if (crawls) {
-                downExBruise(sim, foe);
-                sim.step();
-                reg.get<Posture>(foe).facingX = std::cos(a);
-                reg.get<Posture>(foe).facingY = std::sin(a);
-            } else {
-                DOWNEX_REQUIRE(downExOutCold(sim, foe));
-                sim.submit(BodyLiesCommand{foe, std::cos(a), std::sin(a), false, 0.5f, 0.1f, 0.14f});
-            }
-            sim.step();
-            CHECK(reg.get<Health>(foe).crawls == crawls);
-            DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Spear"));
-            sim.step();
-            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
-            // On an odd turn the player lets go once the spear is in: too late for the victim.
-            const bool letsGo = turn % 2 == 1;
-            DownExSeen seen;
-            Position held{};
-            float slid = 0.0f;
-            bool lay = true;
-            for (int i = 0; i < 500; ++i) {
-                const Executioner* e = sim.executions().of(me);
-                const Executioner was = e != nullptr ? *e : Executioner{};
-                sim.step();
+    int turn = 0;
+    for (const auto& [weapon, moveName] : downExKinds()) {
+        for (const DownExLies how : {DownExLies::Front, DownExLies::Back, DownExLies::Crawls}) {
+            for (const auto& [mine, theirs] : {std::pair{0.0f, 0.0f}, {0.9f, 1.06f}, {1.06f, 0.9f}}) {
+                const std::string name = moveName;
+                const int lies = static_cast<int>(how);
+                CAPTURE(name);
+                CAPTURE(lies);
+                CAPTURE(mine);
+                DownExScene s = downExScene(weapon, how, static_cast<float>(++turn) * 0.77f, mine, theirs);
+                DOWNEX_REQUIRE(s.ok);
+                Sim& sim = *s.sim;
+                entt::registry& reg = sim.things().registry();
                 Snapshot snap;
                 sim.writeSnapshot(snap);
-                const Position& at = reg.get<Position>(foe);
-                for (const Event& ev : sim.events()) {
-                    if (ev.type != EventType::Execution) {
-                        continue;
+                CHECK(snap.find(s.me)->executable == s.foe);
+                sim.submit(ExecuteCommand{s.me, kNoEntity, ExecuteMode::Long});
+                std::vector<std::string> cues;
+                bool pushed = false;
+                bool asOne = true;     // from its first moment to its death it is awake, and drawn from its clips
+                bool limp = true;
+                bool played = false;
+                bool acted = false;
+                float fast = 0.0f;
+                float slid = 0.0f;
+                float spun = 0.0f;
+                float off = -1.0f;
+                for (int i = 0; i < 1100; ++i) {
+                    const Position k0 = reg.get<Position>(s.me);
+                    const Position v0 = reg.get<Position>(s.foe);
+                    const Posture f0 = reg.get<Posture>(s.foe);
+                    const Posture g0 = reg.get<Posture>(s.me);
+                    sim.step();
+                    sim.writeSnapshot(snap);
+                    const Position& k1 = reg.get<Position>(s.me);
+                    const Position& v1 = reg.get<Position>(s.foe);
+                    const Posture& f1 = reg.get<Posture>(s.foe);
+                    const Posture& g1 = reg.get<Posture>(s.me);
+                    fast = std::max(fast, std::hypot(k1.x - k0.x, k1.y - k0.y));
+                    slid = std::max(slid, std::hypot(v1.x - v0.x, v1.y - v0.y));
+                    const bool drawn = how == DownExLies::Crawls || acted;  // limp, only its body says how it lies
+                    acted = reg.all_of<BodyMotion>(s.foe);
+                    if (drawn) {
+                        spun = std::max(spun, std::fabs(f0.facingX * f1.facingY - f0.facingY * f1.facingX));
                     }
-                    seen.cues.push_back(ev.message);
-                    if (ev.message == "pin") {
-                        held = at;
-                    }
-                    if (ev.message == "pin" || ev.message == "stab" || ev.message == "drive") {
-                        CHECK_FALSE(reg.get<Health>(foe).dead);
-                    }
-                    if (ev.message == "stab") {
-                        const ExecutionLanding& l = move->landings[0];
-                        const float bx = was.standX + was.faceX * l.ahead - was.faceY * l.right;
-                        const float by = was.standY + was.faceY * l.ahead + was.faceX * l.right;
-                        const float off = std::hypot(ev.x - bx, ev.y - by);  // the spine there: the point goes in beside it
-                        CHECK(off > 0.08f);
-                        worst = std::max(worst, off);
-                        if (letsGo) {
-                            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Stop});
+                    spun = std::max(spun, std::fabs(g0.facingX * g1.facingY - g0.facingY * g1.facingX) - 0.18f);
+                    const Executioner* e = sim.executions().of(s.me);
+                    for (const Event& ev : sim.events()) {
+                        if (ev.type == EventType::Execution) {
+                            cues.push_back(ev.message);
                         }
                     }
+                    const BodyMotion* m = reg.try_get<BodyMotion>(s.foe);
+                    if (e != nullptr) {
+                        const ExecutionMove& move = rules.moves[static_cast<size_t>(e->move)];
+                        CHECK(move.name == name);
+                        pushed = pushed || e->phase == ExecutionPhase::Turn;
+                        if (rules.performs(*e)) {
+                            played = true;
+                            asOne = asOne && m != nullptr && snap.find(s.foe)->crawling && snap.find(s.foe)->downedAwake &&
+                                    (m->clip == move.victim || m->clip == rules.turn.victim);
+                            // Where the two stand to each other as the weapon comes down, against what the clips were made for.
+                            const auto kill = std::find_if(move.beats.begin(), move.beats.end(), [](const ExecutionBeat& b) { return b.kill; });
+                            const float t = static_cast<float>(e->steps) / 30.0f;
+                            if (e->phase == ExecutionPhase::Strike && off < 0.0f && t > kill->at - 0.1f) {
+                                const MotionClip* a = sim.combat().motion().clip(move.clip);
+                                const MotionClip* b = sim.combat().motion().clip(move.victim);
+                                float af = 0.0f, ar = 0.0f, bf = 0.0f, br = 0.0f, yaw = 0.0f;
+                                a->sample(t, af, ar, yaw);
+                                b->sample(t - move.victimFrom, bf, br, yaw);
+                                const float ks = mine > 0.0f ? mine : 1.0f;
+                                const float vs = theirs > 0.0f ? theirs : 1.0f;
+                                const float turned = move.stand.turn * 3.14159265f / 180.0f;
+                                const auto place = [&](float spot, float weaponAt, float at) { return spot * vs - weaponAt - (spot - weaponAt - at) * ks; };
+                                const float ahead = place(move.stand.spot.ahead, move.stand.weapon.ahead, move.stand.at.ahead) +
+                                                    (af * std::cos(turned) - ar * std::sin(turned)) * ks - bf * vs;
+                                const float right = place(move.stand.spot.right, move.stand.weapon.right, move.stand.at.right) +
+                                                    (af * std::sin(turned) + ar * std::cos(turned)) * ks - br * vs;
+                                const float dx = k1.x - v1.x;
+                                const float dy = k1.y - v1.y;
+                                off = std::hypot(dx * f1.facingX + dy * f1.facingY - ahead, dy * f1.facingX - dx * f1.facingY - right);
+                            }
+                        } else if (played) {
+                            limp = limp && m == nullptr && !snap.find(s.foe)->downedAwake;
+                        }
+                    }
+                    if (e == nullptr && i > 2) {
+                        break;
+                    }
                 }
-                if (seen.has("pin")) {
-                    slid = std::max(slid, std::hypot(at.x - held.x, at.y - held.y));
-                    lay = lay && !snap.find(foe)->crawling;
-                }
-                if (sim.executions().of(me) == nullptr && i > 2) {
-                    break;
-                }
+                const auto has = [&](const char* cue) { return std::find(cues.begin(), cues.end(), cue) != cues.end(); };
+                CHECK(played);
+                CHECK(asOne);
+                CHECK(limp);
+                CHECK(has("begin"));
+                CHECK(has("died"));
+                CHECK(has("done"));
+                CHECK(std::count(cues.begin(), cues.end(), "wake") == (how == DownExLies::Crawls ? 0 : 1));
+                CHECK(pushed == (how == DownExLies::Back && name != "Blunt2" && name != "Fists"));
+                CHECK(fast < 0.13f);
+                CHECK(slid < 0.10f);
+                CHECK(spun < 0.03f);  // nobody spins on the spot
+                CHECK(off >= 0.0f);
+                CHECK(off < 0.06f);
+                worst = std::max(worst, off);
+                CHECK(reg.get<Health>(s.foe).dead);
+                CHECK_FALSE(reg.all_of<ExecutionVictim>(s.foe));
+                CHECK_FALSE(sim.executions().busy(s.me));
             }
-            CHECK(seen.has("pin"));
-            CHECK(seen.has("stab"));
-            CHECK(seen.has("pull") == !letsGo);
-            CHECK(slid < 0.02f);
-            CHECK(lay);
-            CHECK(reg.get<Health>(foe).dead);
-            CHECK_FALSE(reg.all_of<ExecutionVictim>(foe));
         }
     }
-    MESSAGE("the point came down " << worst << " m from the spine at worst");
-    CHECK(worst < 0.2f);
+    MESSAGE("the killer stood " << worst << " m from its place at worst as the weapon came down");
 }
 
-TEST_CASE("Executions: held down, the victim comes to and plays its own part under the foot, whatever state it was in") {
-    const ExecutionRules rules = executionRulesFrom(*downExDefs());
-    const int kind = rules.kindOf(downExDefs()->find("Things", "Melee_Spear"));
-    DOWNEX_REQUIRE(kind >= 0);
-    const ExecutionKind& spear = rules.kinds[static_cast<size_t>(kind)];
-    DOWNEX_REQUIRE(spear.slow >= 0);
-    CHECK_FALSE(rules.moves[static_cast<size_t>(spear.quick)].victim.valid());
-    const ExecutionMove& move = rules.moves[static_cast<size_t>(spear.slow)];
-    DOWNEX_REQUIRE(move.victim.valid());
-    for (const bool crawls : {false, true}) {
-        for (const bool letsGo : {false, true}) {
-            CAPTURE(crawls);
-            CAPTURE(letsGo);
-            Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
+TEST_CASE("Executions: let go before the wound that kills, the victim is again what it was; after it, too late") {
+    for (const DownExLies how : {DownExLies::Front, DownExLies::Back, DownExLies::Crawls}) {
+        for (const char* when : {"kneel", "stab"}) {
+            const int lies = static_cast<int>(how);
+            CAPTURE(lies);
+            CAPTURE(std::string(when));
+            DownExScene s = downExScene("Melee_Spear", how, 0.6f);
+            DOWNEX_REQUIRE(s.ok);
+            Sim& sim = *s.sim;
             entt::registry& reg = sim.things().registry();
-            const Entity me = downExPlayer(sim, {30, 30, 0});
-            const Entity foe = downExPawn(sim, {31, 30, 0}, kDownExFoes);
-            if (crawls) {
-                downExBruise(sim, foe);
-            } else {
-                DOWNEX_REQUIRE(downExOutCold(sim, foe));
-                sim.submit(BodyLiesCommand{foe, 0.6f, 0.8f, true, 0.4f, 0.15f, 0.14f});
-            }
-            sim.step();
-            DOWNEX_REQUIRE(downExArm(sim, me, "Melee_Spear"));
-            sim.step();
-            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
-            std::vector<std::string> cues;
-            int played = 0;
-            float jump = 0.0f;
-            bool asOne = true;     // from its first step to its death it is awake, and drawn from its clip
-            float foot = 1.0f;     // the spot under the spear from where the clip has it, once it has settled
-            for (int i = 0; i < 700; ++i) {
-                const Position was = reg.get<Position>(foe);
+            sim.submit(ExecuteCommand{s.me, s.foe, ExecuteMode::Long});
+            bool let = false;
+            for (int i = 0; i < 900 && (i < 3 || sim.executions().of(s.me) != nullptr); ++i) {
                 sim.step();
+                for (const Event& ev : sim.events()) {
+                    if (ev.type == EventType::Execution && ev.message == when) {
+                        sim.submit(ExecuteCommand{s.me, s.foe, ExecuteMode::Stop});
+                        let = true;
+                    }
+                }
+            }
+            CHECK(let);
+            CHECK(reg.get<Health>(s.foe).dead == (std::string(when) == "stab"));
+            CHECK_FALSE(reg.all_of<BodyMotion>(s.foe));
+            CHECK_FALSE(sim.executions().busy(s.foe));
+            if (!reg.get<Health>(s.foe).dead) {
                 Snapshot snap;
                 sim.writeSnapshot(snap);
-                const Position& at = reg.get<Position>(foe);
-                jump = std::max(jump, std::hypot(at.x - was.x, at.y - was.y));
-                const Executioner* e = sim.executions().of(me);
-                for (const Event& ev : sim.events()) {
-                    if (ev.type == EventType::Execution) {
-                        cues.push_back(ev.message);
-                    }
-                }
-                const BodyMotion* m = reg.try_get<BodyMotion>(foe);
-                if (e != nullptr && rules.performs(*e)) {
-                    ++played;
-                    asOne = asOne && m != nullptr && m->clip == move.victim && snap.find(foe)->crawling && snap.find(foe)->downedAwake;
-                    if (played == 40) {
-                        const ExecutionLanding& l = move.landings[0];
-                        const float bx = e->standX + e->faceX * l.ahead - e->faceY * l.right;
-                        const float by = e->standY + e->faceY * l.ahead + e->faceX * l.right;
-                        const Posture& lies = reg.get<Posture>(foe);
-                        foot = std::hypot(at.x + lies.facingX * 0.13f - bx, at.y + lies.facingY * 0.13f - by);
-                        if (letsGo) {
-                            sim.submit(ExecuteCommand{me, foe, ExecuteMode::Stop});
-                        }
-                    }
-                } else if (played > 0) {
-                    CHECK(m == nullptr);  // limp, or crawling on
-                    CHECK(snap.find(foe)->crawling == (letsGo && crawls));
-                }
-                if (e == nullptr && i > 2) {
-                    break;
-                }
+                CHECK(snap.find(s.foe)->crawling == (how == DownExLies::Crawls));
             }
-            CHECK(std::count(cues.begin(), cues.end(), "wake") == (crawls ? 0 : 1));
-            CHECK(asOne);
-            CHECK(played > (letsGo ? 39 : 180));
-            CHECK(jump < 0.08f);
-            CHECK(foot > 0.05f);
-            CHECK(foot < 0.2f);
-            CHECK(reg.get<Health>(foe).dead == !letsGo);
         }
     }
 }
@@ -426,8 +388,7 @@ TEST_CASE("Executions: nobody under eighteen, no friends, nobody on their feet, 
     sim.step();
     std::string error;
     for (const Entity e : {young, friendly, standing, unknown}) {
-        CHECK_FALSE(sim.executions().begin(me, e, false, error));
-        CHECK_FALSE(sim.executions().begin(me, e, true, error));
+        CHECK_FALSE(sim.executions().begin(me, e, error));
     }
     CHECK(sim.executions().executable(me) == kNoEntity);
     // Nor may someone young do it.
@@ -435,9 +396,9 @@ TEST_CASE("Executions: nobody under eighteen, no friends, nobody on their feet, 
     const Entity grown = downExPawn(sim, {31, 31, 0}, kDownExFoes);
     downExBruise(sim, grown);
     sim.step();
-    CHECK_FALSE(sim.executions().begin(me, grown, false, error));
+    CHECK_FALSE(sim.executions().begin(me, grown, error));
     sim.things().registry().get<Colonist>(me).age = 30;
-    CHECK(sim.executions().begin(me, grown, false, error));
+    CHECK(sim.executions().begin(me, grown, error));
 }
 
 TEST_CASE("Executions: someone only knocked down must have a part at half or less") {
@@ -450,12 +411,12 @@ TEST_CASE("Executions: someone only knocked down must have a part at half or les
     down.stepsLeft = 60;
     sim.things().registry().emplace_or_replace<KnockedDown>(foe, down);
     std::string error;
-    CHECK_FALSE(sim.executions().begin(me, foe, false, error));
+    CHECK_FALSE(sim.executions().begin(me, foe, error));
     downExBruise(sim, foe, false);
     DOWNEX_REQUIRE(!sim.things().registry().get<Health>(foe).downed);
-    CHECK_MESSAGE(sim.executions().begin(me, foe, false, error), error);
+    CHECK_MESSAGE(sim.executions().begin(me, foe, error), error);
     DownExSeen seen;
-    downExRun(sim, me, foe, 600, seen);
+    downExRun(sim, me, foe, 900, seen);
     CHECK(sim.things().registry().get<Health>(foe).dead);
 }
 
@@ -481,7 +442,7 @@ TEST_CASE("Executions: a hit breaks it off and both are free again; Stop does to
         sim.step();
     }
     CHECK_FALSE(sim.things().registry().all_of<Stunned>(me));
-    sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
+    sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
     sim.step();
     DOWNEX_REQUIRE(sim.executions().of(me) != nullptr);
     sim.submit(ExecuteCommand{me, kNoEntity, ExecuteMode::Stop});
@@ -489,10 +450,9 @@ TEST_CASE("Executions: a hit breaks it off and both are free again; Stop does to
     CHECK(sim.executions().of(me) == nullptr);
 }
 
-TEST_CASE("Executions: beside a wall it finds a side with room for the blade, or says there is none") {
+TEST_CASE("Executions: beside a wall it needs room for the killer and the weapon, or says there is none") {
     int done = 0;
     int refused = 0;
-    const ExecutionRules rules = executionRulesFrom(*downExDefs());
     for (int turn = 0; turn < 8; ++turn) {
         Sim sim(SimSettings{7, 64, 0, 0, true}, downExDefs());
         for (int x = 20; x < 40; ++x) {
@@ -505,7 +465,7 @@ TEST_CASE("Executions: beside a wall it finds a side with room for the blade, or
         sim.step();
         const float a = static_cast<float>(turn) * 0.7854f;
         sim.submit(BodyLiesCommand{foe, std::cos(a), std::sin(a), false, 0.3f, 0.0f, 0.14f});
-        sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
+        sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
         sim.step();
         CAPTURE(turn);
         if (sim.executions().of(me) == nullptr) {
@@ -519,11 +479,6 @@ TEST_CASE("Executions: beside a wall it finds a side with room for the blade, or
                 for (const Event& e : sim.events()) {
                 ended = ended || (e.type == EventType::Execution && e.message == "done");
             }
-            if (const Executioner* e = sim.executions().of(me); e != nullptr && e->phase == ExecutionPhase::Strike) {
-                for (const ExecutionPoint& p : rules.moves[0].room) {
-                    clear = clear && e->standY + e->faceY * p.ahead + e->faceX * p.right < 32.0f;
-                }
-            }
             clear = clear && sim.things().registry().get<Position>(me).y < 31.85f;
         }
         CHECK(clear);
@@ -534,9 +489,8 @@ TEST_CASE("Executions: beside a wall it finds a side with room for the blade, or
     CHECK(done >= 3);
 }
 
-TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and never the player's own character") {
+TEST_CASE("Executions: the AI finishes those who hurt it, and never the player's own character") {
     int kills = 0;
-    int slow = 0;
     for (uint64_t seed = 1; seed <= 12; ++seed) {
         Sim sim(SimSettings{seed, 64, 0, 0, true}, downExDefs());
         const Entity foe = downExPawn(sim, {30, 30, 0}, kDownExFoes);
@@ -546,20 +500,18 @@ TEST_CASE("Executions: the AI finishes those who hurt it, slowly and gladly, and
         sim.things().registry().emplace_or_replace<Fighter>(foe);
         downExBruise(sim, victim);
         sim.executions().noteHurt(foe, victim);
-        for (int i = 0; i < 700; ++i) {
+        for (int i = 0; i < 1000; ++i) {
             sim.step();
             for (const Event& e : sim.events()) {
                 if (e.type == EventType::Execution && e.message == "begin") {
-                    slow += e.count & 1;
                     CHECK((e.count & 2) != 0);
                 }
             }
         }
         kills += sim.things().registry().valid(victim) && sim.things().registry().get<Health>(victim).dead ? 1 : 0;
     }
-    MESSAGE("of 12: " << kills << " executed, " << slow << " of them slowly");
+    MESSAGE("of 12: " << kills << " executed");
     CHECK(kills >= 6);
-    CHECK(slow >= 4);
 
     Sim sim(SimSettings{3, 64, 0, 0, true}, downExDefs());
     const Entity me = downExPlayer(sim, {32, 30, 0});
@@ -597,6 +549,9 @@ TEST_CASE("Executions: every moment is heard, the victim begs or defies in its o
     const ExecutionRules rules = executionRulesFrom(*downExDefs());
     for (const ExecutionMove& m : rules.moves) {
         for (const ExecutionBeat& b : m.beats) {
+            if (b.cue == "beg") {
+                continue;  // plead or defy, below
+            }
             CHECK_MESSAGE(!played(b.cue.c_str(), 0, SoundGender::Unknown).empty(), m.name << " " << b.cue);
         }
     }
@@ -607,7 +562,9 @@ TEST_CASE("Executions: every moment is heard, the victim begs or defies in its o
         CHECK(voices(played("plead", 0, g)) == 1);
         CHECK(voices(played("defy", 0, g)) == 1);
         CHECK(voices(played("wake", 0, g)) == 1);
-        CHECK(voices(played("pull", 8, g)) == 0);
+        CHECK(voices(played("fear", 0, g)) == 1);
+        CHECK(voices(played("fall", 8, g)) == 0);
+        CHECK(voices(played("out", 4, g)) == 1);
         CHECK(voices(played("sever", 4, g)) == 0);
         CHECK(voices(played("plead", 0, g, true)) == 0);
     }
@@ -625,7 +582,7 @@ TEST_CASE("Executions: revenge lifts the mood, killing a stranger doesn't") {
             sim.executions().noteHurt(me, foe);
         }
         sim.step();
-        sim.submit(ExecuteCommand{me, foe, ExecuteMode::Quick});
+        sim.submit(ExecuteCommand{me, foe, ExecuteMode::Long});
         DownExSeen seen;
         downExRun(sim, me, foe, 900, seen);
         CHECK(seen.has("died"));
@@ -656,7 +613,7 @@ TEST_CASE("Executions: half way through, a save carries on just the same") {
     DOWNEX_REQUIRE(loaded.sim != nullptr);
     Sim* const again = loaded.sim.get();
     CHECK(again->stateHash() == sim.stateHash());
-    for (int i = 0; i < 300; ++i) {
+    for (int i = 0; i < 360; ++i) {
         sim.step();
         again->step();
     }

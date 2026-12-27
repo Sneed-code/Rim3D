@@ -548,7 +548,9 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool
 	{
 		return;
 	}
-	const float Target = bTight ? HarpyWingsTight : HarpyWingsFolded;
+	// Someone comes down on its back, or it is thrown on it: the wings give way to both sides (docs/design/executions.md).
+	const bool bAside = Now.executedBy != colony::kNoEntity && (IsInMotionClip() || Now.dead || bRagdoll);
+	const float Target = bAside ? HarpyWingsAside : bTight ? HarpyWingsTight : HarpyWingsFolded;
 	if (HarpyWingFold != Target)
 	{
 		PoseHarpyWings(FMath::FInterpConstantTo(HarpyWingFold, Target, DeltaTime, 1.0f / PawnHarpyFoldSeconds));

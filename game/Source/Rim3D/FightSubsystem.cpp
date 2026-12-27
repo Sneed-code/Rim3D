@@ -3553,6 +3553,23 @@ void UFightSubsystem::SyncPawns()
 	}
 }
 
+ASeveredPieceActor* UFightSubsystem::FindHeadOf(colony::Entity From) const
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (Bridge && From != colony::kNoEntity)
+	{
+		for (const colony::SeveredPieceView& Piece : Bridge->GetCurrentSnapshot().severedPieces)
+		{
+			const TWeakObjectPtr<ASeveredPieceActor>* Shown = Piece.from == From && Piece.bit == colony::kSeveredHead ? SeveredPieces.Find(Piece.id) : nullptr;
+			if (Shown && Shown->IsValid())
+			{
+				return Shown->Get();
+			}
+		}
+	}
+	return nullptr;
+}
+
 void UFightSubsystem::NoteExecution(colony::Entity Attacker, colony::Entity Victim, const FVector& At, const FVector& Dir)
 {
 	const USimSubsystem* Bridge = BridgeSource.Get();

@@ -2847,7 +2847,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         const Entity target = execute->target != kNoEntity ? execute->target : executions_->executable(execute->pawn);
         if (riding_->of(execute->pawn) != nullptr || aircraft_->ridden(execute->pawn) != nullptr || parkour_->busy(execute->pawn)) {
             commandFailed(id, "not now");
-        } else if (!executions_->begin(execute->pawn, target, execute->mode == ExecuteMode::Long, error)) {
+        } else if (!executions_->begin(execute->pawn, target, error)) {
             commandFailed(id, error);
         }
         return;
@@ -7638,13 +7638,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         const ExecutionVictim* victim = reg.try_get<ExecutionVictim>(e.victim);
         k->executing = e.victim;
+        k->shieldSlung = k->shield.valid();  // that hand has work to do
         v->executedBy = killer;
-        k->executionLong = v->executionLong = e.slow;
         k->executionDone = v->executionDone = e.killed;
-        // Playing its part it is awake and drawn from its clip; without one, or once it is dead, held down is limp.
+        k->executionMove = v->executionMove = static_cast<int16_t>(e.phase == ExecutionPhase::Strike ? e.move : -1);
+        k->executionSeconds = v->executionSeconds = static_cast<float>(e.steps) / static_cast<float>(kStepsPerRealSecondAt1x);
+        // Playing its part it is awake and drawn from its clip; from the moment it is dead it is limp.
         const bool performs = executions_->rules().performs(e);
         v->downedAwake = v->downedAwake || performs;
-        v->crawling = performs || (v->crawling && !executions_->rules().pinned(e));
+        v->crawling = v->crawling || performs;
         v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);
     }
     addMotions(out);

@@ -597,6 +597,8 @@ void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& 
         cry(SoundVoice::Scream, "Plead", "Fear");
     } else if (e.message == "defy") {
         cry(SoundVoice::Scream, "Anger", "Hurt");
+    } else if (e.message == "fear") {
+        cry(SoundVoice::Scream, "Fear", "Hurt");  // it sees who is coming
     } else if ((e.count & 4) != 0) {
         if (!among("mute")) cry(SoundVoice::Scream, "Last", "Death");  // a head that is gone makes no sound
     } else if (e.message == "wake") {

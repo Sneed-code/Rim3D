@@ -1401,13 +1401,13 @@ struct CarryPawnCommand {
 };
 
 // X beside a downed enemy (sneed 2026-12-24, docs/design/executions.md): the player's colonist executes `target`, or the nearest
-// that can be when none. Quick is a tap of the key, Long is holding it. Stop breaks it off, or once the victim is dead cuts the
+// that can be when none. There is one way for each weapon, a long one: Quick (a tap, in old recordings) is the same as Long. Stop breaks it off, or once the victim is dead cuts the
 // rest short. Fails when nobody there can be executed, there is no room, or the weapon in hand has no execution.
 enum class ExecuteMode : uint8_t { Quick, Long, Stop };
 struct ExecuteCommand {
     Entity pawn = kNoEntity;
     Entity target = kNoEntity;
-    ExecuteMode mode = ExecuteMode::Quick;
+    ExecuteMode mode = ExecuteMode::Long;
 };
 
 // Unreal tells how a downed person's body really lies (they fall by its physics, or crawl): which way the head points, whether it

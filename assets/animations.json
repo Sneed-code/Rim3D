@@ -1085,32 +1085,144 @@
       "source": "project files Mocap/clean/RepairMachine/RepairMachine.fbx"
     },
     {
-      "name": "ExecSword",
-      "fbx": "game/Saved/Mocap/ExecSword/ExecSword.fbx",
+      "name": "ExecActSlash2",
+      "fbx": "game/Saved/Mocap/ExecActSlash2/ExecActSlash2.fbx",
       "loop": false,
-      "comment": "The longsword's first cut with living legs (tools/executions/sword.py, tofbx.py).",
-      "source": "project files Mocap/clean/ExecSword/ExecSword.fbx"
+      "comment": "The execution with a two-handed sword, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSlash2/ExecActSlash2.fbx"
     },
     {
-      "name": "ExecSpearHeld",
-      "fbx": "game/Saved/Mocap/ExecSpearHeld/ExecSpearHeld.fbx",
+      "name": "ExecActSlash2Victim",
+      "fbx": "game/Saved/Mocap/ExecActSlash2Victim/ExecActSlash2Victim.fbx",
       "loop": false,
-      "comment": "The same film, the long execution against someone who fights it (tools/executions/drive.py, tofbx.py).",
-      "source": "project files Mocap/clean/ExecSpearHeld/ExecSpearHeld.fbx"
+      "comment": "The execution with a two-handed sword, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSlash2Victim/ExecActSlash2Victim.fbx"
     },
     {
-      "name": "ExecSpearHeldVictim",
-      "fbx": "game/Saved/Mocap/ExecSpearHeldVictim/ExecSpearHeldVictim.fbx",
+      "name": "ExecActAxe2",
+      "fbx": "game/Saved/Mocap/ExecActAxe2/ExecActAxe2.fbx",
       "loop": false,
-      "comment": "CMU mocap 140_01 as the one held down (tools/executions/victim.py, tofbx.py).",
-      "source": "project files Mocap/clean/ExecSpearHeldVictim/ExecSpearHeldVictim.fbx"
+      "comment": "The execution with a two-handed axe, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActAxe2/ExecActAxe2.fbx"
     },
     {
-      "name": "ExecSpear",
-      "fbx": "game/Saved/Mocap/ExecSpear/ExecSpear.fbx",
+      "name": "ExecActAxe2Victim",
+      "fbx": "game/Saved/Mocap/ExecActAxe2Victim/ExecActAxe2Victim.fbx",
       "loop": false,
-      "comment": "Video mocap (omni_96_spear_finish) made into the spear execution (tools/executions/spear.py, tofbx.py).",
-      "source": "project files Mocap/clean/ExecSpear/ExecSpear.fbx"
+      "comment": "The execution with a two-handed axe, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActAxe2Victim/ExecActAxe2Victim.fbx"
+    },
+    {
+      "name": "ExecActBlunt2",
+      "fbx": "game/Saved/Mocap/ExecActBlunt2/ExecActBlunt2.fbx",
+      "loop": false,
+      "comment": "The execution with a two-handed hammer, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActBlunt2/ExecActBlunt2.fbx"
+    },
+    {
+      "name": "ExecActBlunt2Victim",
+      "fbx": "game/Saved/Mocap/ExecActBlunt2Victim/ExecActBlunt2Victim.fbx",
+      "loop": false,
+      "comment": "The execution with a two-handed hammer, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActBlunt2Victim/ExecActBlunt2Victim.fbx"
+    },
+    {
+      "name": "ExecActSlash1",
+      "fbx": "game/Saved/Mocap/ExecActSlash1/ExecActSlash1.fbx",
+      "loop": false,
+      "comment": "The execution with a one-handed blade, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSlash1/ExecActSlash1.fbx"
+    },
+    {
+      "name": "ExecActSlash1Victim",
+      "fbx": "game/Saved/Mocap/ExecActSlash1Victim/ExecActSlash1Victim.fbx",
+      "loop": false,
+      "comment": "The execution with a one-handed blade, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSlash1Victim/ExecActSlash1Victim.fbx"
+    },
+    {
+      "name": "ExecActAxe1",
+      "fbx": "game/Saved/Mocap/ExecActAxe1/ExecActAxe1.fbx",
+      "loop": false,
+      "comment": "The execution with a one-handed axe, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActAxe1/ExecActAxe1.fbx"
+    },
+    {
+      "name": "ExecActAxe1Victim",
+      "fbx": "game/Saved/Mocap/ExecActAxe1Victim/ExecActAxe1Victim.fbx",
+      "loop": false,
+      "comment": "The execution with a one-handed axe, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActAxe1Victim/ExecActAxe1Victim.fbx"
+    },
+    {
+      "name": "ExecActBlunt1",
+      "fbx": "game/Saved/Mocap/ExecActBlunt1/ExecActBlunt1.fbx",
+      "loop": false,
+      "comment": "The execution with a club or mace, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActBlunt1/ExecActBlunt1.fbx"
+    },
+    {
+      "name": "ExecActBlunt1Victim",
+      "fbx": "game/Saved/Mocap/ExecActBlunt1Victim/ExecActBlunt1Victim.fbx",
+      "loop": false,
+      "comment": "The execution with a club or mace, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActBlunt1Victim/ExecActBlunt1Victim.fbx"
+    },
+    {
+      "name": "ExecActFists",
+      "fbx": "game/Saved/Mocap/ExecActFists/ExecActFists.fbx",
+      "loop": false,
+      "comment": "The execution with bare hands, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActFists/ExecActFists.fbx"
+    },
+    {
+      "name": "ExecActFistsVictim",
+      "fbx": "game/Saved/Mocap/ExecActFistsVictim/ExecActFistsVictim.fbx",
+      "loop": false,
+      "comment": "The execution with bare hands, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActFistsVictim/ExecActFistsVictim.fbx"
+    },
+    {
+      "name": "ExecActSpear",
+      "fbx": "game/Saved/Mocap/ExecActSpear/ExecActSpear.fbx",
+      "loop": false,
+      "comment": "The execution with a spear, the killer's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSpear/ExecActSpear.fbx"
+    },
+    {
+      "name": "ExecActSpearVictim",
+      "fbx": "game/Saved/Mocap/ExecActSpearVictim/ExecActSpearVictim.fbx",
+      "loop": false,
+      "comment": "The execution with a spear, the one it is done to's part (tools/executions/togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecActSpearVictim/ExecActSpearVictim.fbx"
+    },
+    {
+      "name": "ExecPushSpear",
+      "fbx": "game/Saved/Mocap/ExecPushSpear/ExecPushSpear.fbx",
+      "loop": false,
+      "comment": "Someone on the back is pushed over with the foot, a spear in hand (tools/executions/shove.py, togame.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecPushSpear/ExecPushSpear.fbx"
+    },
+    {
+      "name": "ExecPushTwo",
+      "fbx": "game/Saved/Mocap/ExecPushTwo/ExecPushTwo.fbx",
+      "loop": false,
+      "comment": "The same, both hands on a grip.",
+      "source": "project files Mocap/clean/ExecPushTwo/ExecPushTwo.fbx"
+    },
+    {
+      "name": "ExecPushOne",
+      "fbx": "game/Saved/Mocap/ExecPushOne/ExecPushOne.fbx",
+      "loop": false,
+      "comment": "The same, one hand on a grip.",
+      "source": "project files Mocap/clean/ExecPushOne/ExecPushOne.fbx"
+    },
+    {
+      "name": "ExecRollBack",
+      "fbx": "game/Saved/Mocap/ExecRollBack/ExecRollBack.fbx",
+      "loop": false,
+      "comment": "The one pushed over: a recorded roll from the back onto the front (cmu_111_21; tools/executions/roll.py, tofbx.py).",
+      "source": "project files Mocap/clean/ExecRollBack/ExecRollBack.fbx"
     },
     {
       "name": "DigSpade",

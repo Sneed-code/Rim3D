@@ -325,6 +325,8 @@ public:
 	/** Severed limbs and heads on the ground now, and how many were thrown since the start (body-health.md part F). */
 	int32 GetSeveredPiecesShown() const;
 	int32 GetSeveredPiecesThrown() const { return SeveredPiecesThrown; }
+	/** The head cut off this body, while it lies about; null: none. */
+	class ASeveredPieceActor* FindHeadOf(colony::Entity From) const;
 	/** For the tests: corpses whose trunk burst into gibs, and the chunks thrown. */
 	int32 GetTrunksBurst() const { return TrunksBurst; }
 	int32 GetGibsThrown() const { return GibsThrown; }

@@ -454,7 +454,8 @@ struct ThingView {
     Entity executing = kNoEntity;    // on the killer: its victim
     Entity executedBy = kNoEntity;   // on the victim: its killer
     uint8_t executionTemper = 0;     // ExecutionTemper: 0 begs, 1 defies, 2 says nothing
-    bool executionLong = false;
+    int16_t executionMove = -1;     // ExecutionRules::moves, once the scene itself plays
+    float executionSeconds = 0.0f;  // ...and how far it has got
     bool executionDone = false;
     bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.

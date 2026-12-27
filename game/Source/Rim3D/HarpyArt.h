@@ -30,6 +30,7 @@ inline constexpr float HarpyBehindClawHeelCm = 6.0f;
 inline const TCHAR* const HarpyWingBone = TEXT("spine_03");
 inline constexpr float HarpyWingsSpread = 0.0f;
 inline constexpr float HarpyWingsFolded = 1.0f;
+inline constexpr float HarpyWingsAside = 0.4f;  // half open, clear of the spine
 inline constexpr float HarpyWingsTight = 2.0f;
 
 /** Custom primitive data on the body's skin: the scale line (cm up the body at rest; 0, never set, is no harpy) and the scales'

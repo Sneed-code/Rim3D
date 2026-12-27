@@ -24,6 +24,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
+#include "ExecutionSubsystem.h"
 #include "FightSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "HoldDraw.h"
@@ -1412,7 +1413,8 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				FMath::Lerp(WeaponPlaced.GetLocation(), InHandWorld.GetLocation(), static_cast<double>(Free)));
 			// Driven down with both hands (docs/design/executions.md): the shaft runs through both fists, as steep as they have it.
 			// The upper hand goes down the shaft for it: a long spear can't be driven down held by its butt.
-			const bool bDrives = Hold.grip == colony::HoldGrip::Pole && View.executing != colony::kNoEntity && Actor.IsInMotionClip();
+			const UExecutionSubsystem* Executions = View.executing != colony::kNoEntity ? UExecutionSubsystem::Get(GetWorld()) : nullptr;
+			const bool bDrives = Executions && Actor.IsInMotionClip() && Executions->DrivesShaft(View);
 			Pawn.bShaftRide = bDrives || (Pawn.bShaftRide && Free > 0.0f);
 			const double ShaftGoal = bDrives ? FMath::Clamp(Pawn.PinTip.X - Pawn.PinMain.X - WeaponShaftReach * Actor.GetBodyScale(), 0.0, 80.0) : 0.0;
 			Pawn.ShaftSlide = FMath::FInterpConstantTo(Pawn.ShaftSlide, static_cast<float>(ShaftGoal), FrameDelta, WeaponShaftSlideRate);
@@ -1759,7 +1761,7 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	// A pila's throw and the draw of the next off the back (sneed 2026-12-04) move the hand like a swing: the pila stays in it.
 	const bool bClipSwing = !bFinisher && Actor.IsInMotionClip() &&
-		((!bGun && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive() || View.executing != colony::kNoEntity)) || IsThrowClip(View));
+		((!bGun && (View.meleePhase != colony::MeleePhase::Ready || Actor.GetSwing().IsActive())) || View.executing != colony::kNoEntity || IsThrowClip(View));
 	const bool bWeaponSwing = !bFinisher && !bGun && !Actor.IsInMotionClip() && Actor.GetSwing().IsActive();
 	const bool bFullBodyClip = Actor.IsInMotionClip() && !Actor.IsMotionClipUpper();
 	// A full-body clip that is no swing (a roll, a stagger, a knockdown): the weapon rides with the upper body and both

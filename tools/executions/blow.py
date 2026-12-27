@@ -4,7 +4,12 @@ clip begins and the way it faces then: ahead, right. python3 tools/executions/bl
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "../melee"))
 from stage import *
-from stage import Body2
+from stage import Body2, clips as stage_clips
+
+def clips(rows=stage_clips()):
+    """The game's clips, and those the tools alone still use to lay out a scene (preview_clips.json)."""
+    return rows | {d["defName"]: d for d in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview_clips.json")))}
+
 
 MOVES = REPO + "/data/defs/Rules/ExecutionMoves.json"
 HEIGHTS = (.12, .20, .30, .40, .50, .60)  # of the middle of the neck

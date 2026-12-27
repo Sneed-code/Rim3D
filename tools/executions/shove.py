@@ -21,8 +21,9 @@ def spear_arms(m, R, hold, frame=0):
         for k in m.kids[m.i[S + "Shoulder"]]: R[k] = R[top] @ hold.R[frame][top].T @ hold.R[frame][k]
 
 
-def build():
-    m, hold = Man(SOURCE), Man("ExecSpearHeld"); P, Rs = [], []; flat = m.R[0]
+def build(hands="ExecSpearHeld"):
+    """`hands`: the clip whose first moment says how they hold what they have."""
+    m, hold = Man(SOURCE), Man(hands); P, Rs = [], []; flat = m.R[0]
     for f in range(int(round(END * FPS)) + 1):
         t = f / FPS; R, hip = m.at(curve(PACE, t) / FPS); X = m.fk(R, hip); foot = X[m.i["RightFoot"]].copy(); low = float(ease(.3, .5, t) * (1 - ease(1.5, 1.85, t)))
         ahead = -foot[1]; foot[1] = -(ahead if ahead < .25 else .25 + (ahead - .25) * .66); foot[2] = curve(HIGH, t)

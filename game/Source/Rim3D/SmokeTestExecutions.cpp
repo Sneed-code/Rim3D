@@ -1,10 +1,12 @@
-// Smoke test `executions` (docs/design/executions.md; sneed 2026-12-24): the main character, a longsword in hand on a flat map, puts two
-// downed raiders to death: one out cold (limp, Unreal's physics) and one awake who crawls off; then the same two again with a spear, a tap and then held (both play a recorded part then). Every frame from the walk up to two
-// seconds after the blow is saved at a steady 30 a second (executions/rec_sword_out_0000.png, rec_spear_crawl_0000.png ...), so that sneed can watch
-// it as a film: `ffmpeg -framerate 30 -i rec_spear_out_%04d.png -pix_fmt yuv420p out.mp4`.
+// Smoke test `executions` (docs/design/executions.md; sneed 2026-12-24, 12-25): the main character puts downed raiders to death on a flat
+// map, once with every kind of weapon and with bare hands: in turn one who is out cold (limp, Unreal's physics) and one awake who crawls
+// off. Every frame from the walk up to two seconds after the end is saved at a steady 30 a second
+// (executions/rec_sword2_out_0000.png ...), so that sneed can watch it as a film:
+// `ffmpeg -framerate 30 -i rec_spear_crawl_%04d.png -pix_fmt yuv420p out.mp4`.
 // Each phase waits for what the sim says has happened, never for a number of frames.
 #include "SmokeTest.h"
 
+#include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
@@ -34,7 +36,29 @@ namespace
 {
 	const FVector ExecSmokeOrigin(-2150000.0, 0.0, 0.0);
 	constexpr colony::FactionId kExecSmokeFoes = 77;
+	constexpr float ExecSmokeMostJumpCm = 14.0f;  // in 1/30 s, over 4 m a second: no clip here is that quick at the hips
 	constexpr int64 ExecSmokeAfterSteps = 60;  // the film goes on this long after the blow has swung out
+
+	struct FExecSmokeKind
+	{
+		const TCHAR* Name;
+		const char* Weapon;   // empty: bare hands
+		bool bCrawls;
+		bool bHead;           // the head comes off
+		bool bHolds;          // ...into the other hand, and is tossed
+		float MostMissCm;     // of the weapon from its place on the drawn body
+	};
+	const FExecSmokeKind ExecSmokeKinds[] = {
+		{TEXT("sword2_out"), "Melee_Longsword", false, true, false, 20.0f},
+		{TEXT("axe2_crawl"), "Melee_BreachAxe", true, true, false, 20.0f},
+		{TEXT("hammer2_out"), "Melee_Zeushammer", false, false, false, 25.0f},
+		{TEXT("blade1_crawl"), "Melee_Gladius", true, true, true, 20.0f},
+		{TEXT("axe1_out"), "Melee_Axe", false, true, false, 20.0f},
+		{TEXT("club1_crawl"), "Melee_Mace", true, false, false, 25.0f},
+		{TEXT("fists_out"), "", false, false, false, 25.0f},
+		{TEXT("spear_crawl"), "Melee_Spear", true, false, false, 20.0f},
+		{TEXT("spear_out"), "Melee_Spear", false, false, false, 20.0f},
+	};
 
 	struct FExecSmokeState
 	{
@@ -43,8 +67,8 @@ namespace
 		int32 Blows = 0;
 		int32 Beats = 0;
 		int32 Jolts = 0;
-		int32 Pins = 0;
-		int32 Struggles = 0;
+		int32 HeadsHeld = 0;
+		int32 HeadsTossed = 0;
 		int32 Camera = 0;
 		int32 Recorded = 0;
 		int64 LastBlow = 0;
@@ -54,8 +78,12 @@ namespace
 		bool bStruck = false;   // the recorded blow plays on the killer
 		bool bCrawled = false;  // it was still crawling while the killer came
 		bool bDead = false;
-		bool bPerformed = false;  // held: awake under the foot, playing its own clip, not limp
-		bool bHeldAlive = false;  // held down under the foot by physics, still alive
+		bool bPerformed = false;  // awake, playing its own part, not limp
+		bool bLimpAlive = false;  // ...or gone limp in the middle of it
+		bool bHeadOff = false;
+		float JumpCm = 0.0f;      // the most either body's hips went in one frame while the scene played
+		FVector Hips[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		bool bHips = false;
 		bool bLimp = false;     // and Unreal's physics has the body
 		bool bLostStep = false;
 	};
@@ -145,12 +173,11 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 	};
 	Phases.Add(MoveTemp(Setup));
 
-	for (int32 Case = 0; Case < 6; ++Case)
+	for (const FExecSmokeKind& One : ExecSmokeKinds)
 	{
-		const bool bSpear = Case >= 2;
-		const bool bCrawls = Case % 2 == 1;
-		const bool bHeld = Case >= 4;
-		const FString Kind = FString(bHeld ? TEXT("held_") : bSpear ? TEXT("spear_") : TEXT("sword_")) + (bCrawls ? TEXT("crawl") : TEXT("out"));
+		const FExecSmokeKind* Wants = &One;
+		const bool bCrawls = One.bCrawls;
+		const FString Kind = One.Name;
 
 		// One raider is struck down beside the player, until it is out cold (blows to the head) or can only crawl (to the body).
 		FPhase Down;
@@ -171,17 +198,30 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 				return;
 			}
 			std::string Why;
-			if (bSpear && !bCrawls && !Sim->combat().equip(Player, Sim->things().make(Sim->defs().idOf("Things", "Melee_Spear")), &Why))
+			const colony::Entity Weapon = Wants->Weapon[0] != 0 ? Sim->things().make(Sim->defs().idOf("Things", Wants->Weapon)) : colony::kNoEntity;
+			if (Weapon != colony::kNoEntity)
 			{
-				Fail(FString::Printf(TEXT("could not take the spear: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				if (!Sim->combat().equip(Player, Weapon, &Why))
+				{
+					Fail(FString::Printf(TEXT("could not take the %s: %s"), UTF8_TO_TCHAR(Wants->Weapon), UTF8_TO_TCHAR(Why.c_str())));
+					return;
+				}
+			}
+			else if (Wants->Weapon[0] != 0)
+			{
+				Fail(FString::Printf(TEXT("there is no %s"), UTF8_TO_TCHAR(Wants->Weapon)));
 				return;
+			}
+			else if (const colony::Gear* Gear = Sim->things().registry().try_get<colony::Gear>(Player); Gear && Gear->weapon != colony::kNoEntity)
+			{
+				Sim->combat().unequip(Player, Gear->weapon);
 			}
 			const colony::CellPos Here{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
 			State->Foe = ExecSmokeFoe(*Sim, colony::CellPos{Here.x + (bCrawls ? 0 : 1), Here.y + (bCrawls ? 1 : 0), Here.level});
 			State->Beats = Exec()->GetBeats();
 			State->Jolts = Exec()->GetJolts();
-			State->Pins = Exec()->GetPins();
-			State->Struggles = Exec()->GetStruggles();
+			State->HeadsHeld = Exec()->GetHeadsHeld();
+			State->HeadsTossed = Exec()->GetHeadsTossed();
 			State->Camera = Exec()->GetCameraFrames();
 		};
 		Down.OnFrame = [=]()
@@ -235,7 +275,7 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 				colony::ExecuteCommand Order;
 				Order.pawn = State->Me;
 				Order.target = State->Foe;
-				Order.mode = bHeld ? colony::ExecuteMode::Long : colony::ExecuteMode::Quick;
+				Order.mode = colony::ExecuteMode::Long;
 				B->Submit(Order);
 				return;
 			}
@@ -244,8 +284,28 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 			State->bStruck = State->bStruck || (bAtIt && Me->motionClip.valid());
 			State->bCrawled = State->bCrawled || (bAtIt && Foe && Foe->crawling && !Foe->dead && Body && !Body->IsRagdoll());
 			State->bDead = State->bDead || (Foe && Foe->dead);
-			State->bHeldAlive = State->bHeldAlive || (bAtIt && Exec()->GetPins() > State->Pins && Foe && !Foe->dead && Body && Body->IsRagdoll());
-			State->bPerformed = State->bPerformed || (bAtIt && Exec()->GetPins() > State->Pins && Foe && !Foe->dead && Foe->motionClip.valid() && Body && !Body->IsRagdoll() && Body->IsInMotionClip());
+			const bool bScene = bAtIt && Me->executionMove >= 0;
+			State->bPerformed = State->bPerformed || (bScene && Foe && !Foe->dead && Foe->motionClip.valid() && Body && !Body->IsRagdoll() && Body->IsInMotionClip());
+			// (A frame or two to come out of being limp.)
+			State->bLimpAlive = State->bLimpAlive || (bScene && Me->executionSeconds > 0.3f && Foe && !Foe->dead && Body && Body->IsRagdoll());
+			State->bHeadOff = State->bHeadOff || (Foe && (Foe->severed & colony::kSeveredHead) != 0);
+			// No pop: neither body's hips jump while the scene plays and both are drawn from their clips.
+			const ASimPawnActor* Mine = Actor(State->Me);
+			if (bScene && Me->executionSeconds > 0.3f && Mine && Body && !Body->IsRagdoll() && Mine->GetDecalMesh() && Body->GetDecalMesh())
+			{
+				const FVector Now[2] = {Mine->GetDecalMesh()->GetBoneLocation(TEXT("pelvis")), Body->GetDecalMesh()->GetBoneLocation(TEXT("pelvis"))};
+				for (int32 Who = 0; Who < 2 && State->bHips; ++Who)
+				{
+					State->JumpCm = FMath::Max(State->JumpCm, static_cast<float>(FVector::Dist(Now[Who], State->Hips[Who])));
+				}
+				State->Hips[0] = Now[0];
+				State->Hips[1] = Now[1];
+				State->bHips = true;
+			}
+			else
+			{
+				State->bHips = false;
+			}
 			State->bLimp = State->bLimp || (State->bDead && Body && Body->IsRagdoll());
 			State->bLostStep = State->bLostStep || (State->bSent && !State->bStruck && State->EndedAt < 0 && Foe && Foe->dead);
 			if (State->bStruck && !bAtIt && State->EndedAt < 0)
@@ -289,27 +349,36 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 			PhaseNumbers.Add(TEXT("pictures"), State->Recorded);
 			PhaseNumbers.Add(TEXT("missCm"), Exec()->GetMissCm());
 			PhaseNumbers.Add(TEXT("jolts"), Exec()->GetJolts() - State->Jolts);
-			PhaseNumbers.Add(TEXT("struggles"), Exec()->GetStruggles() - State->Struggles);
+			PhaseNumbers.Add(TEXT("headsHeld"), Exec()->GetHeadsHeld() - State->HeadsHeld);
+			PhaseNumbers.Add(TEXT("jumpCm"), State->JumpCm);
 			PhaseNumbers.Add(TEXT("cameraFrames"), Exec()->GetCameraFrames() - State->Camera);
 			if (State->EndedAt < 0 || !State->bDead || State->bLostStep)
 			{
 				Fail(FString::Printf(TEXT("%s: ended %d, dead %d, dead before the blow %d"), *Kind, State->EndedAt >= 0 ? 1 : 0, State->bDead ? 1 : 0, State->bLostStep ? 1 : 0));
 			}
-			else if (bHeld && (!State->bPerformed || State->bHeldAlive))
+			else if (!State->bPerformed || State->bLimpAlive)
 			{
-				Fail(FString::Printf(TEXT("%s: played its part %d, went limp alive %d"), *Kind, State->bPerformed ? 1 : 0, State->bHeldAlive ? 1 : 0));
+				Fail(FString::Printf(TEXT("%s: the victim played its part %d, went limp alive %d"), *Kind, State->bPerformed ? 1 : 0, State->bLimpAlive ? 1 : 0));
 			}
-			else if (bSpear && !bHeld && (!State->bHeldAlive || (bCrawls && Exec()->GetStruggles() == State->Struggles)))
+			else if (!State->bLimp || Exec()->GetJolts() == State->Jolts)
 			{
-				Fail(FString::Printf(TEXT("%s: held down alive %d, struggled %d times"), *Kind, State->bHeldAlive ? 1 : 0, Exec()->GetStruggles() - State->Struggles));
+				Fail(FString::Printf(TEXT("%s: the dead body went limp %d, felt the blow %d times"), *Kind, State->bLimp ? 1 : 0, Exec()->GetJolts() - State->Jolts));
 			}
-			else if (!State->bLimp || (!bSpear && Exec()->GetJolts() == State->Jolts))
+			else if (State->bHeadOff != Wants->bHead)
 			{
-				Fail(FString::Printf(TEXT("%s: the body went limp %d, felt the blade %d times"), *Kind, State->bLimp ? 1 : 0, Exec()->GetJolts() - State->Jolts));
+				Fail(FString::Printf(TEXT("%s: the head came off %d"), *Kind, State->bHeadOff ? 1 : 0));
 			}
-			else if (Exec()->GetMissCm() < 0.0f || Exec()->GetMissCm() > (bSpear ? 30.0f : 20.0f))
+			else if (Wants->bHolds && (Exec()->GetHeadsHeld() == State->HeadsHeld || Exec()->GetHeadsTossed() == State->HeadsTossed))
+			{
+				Fail(FString::Printf(TEXT("%s: the head was held %d times, tossed %d"), *Kind, Exec()->GetHeadsHeld() - State->HeadsHeld, Exec()->GetHeadsTossed() - State->HeadsTossed));
+			}
+			else if (Exec()->GetMissCm() < 0.0f || Exec()->GetMissCm() > Wants->MostMissCm)
 			{
 				Fail(FString::Printf(TEXT("%s: the weapon landed %.0f cm from where it should on the drawn body"), *Kind, Exec()->GetMissCm()));
+			}
+			else if (State->JumpCm > ExecSmokeMostJumpCm)
+			{
+				Fail(FString::Printf(TEXT("%s: a body jumped %.0f cm in one frame"), *Kind, State->JumpCm));
 			}
 			else if (Exec()->GetCameraFrames() == State->Camera)
 			{
