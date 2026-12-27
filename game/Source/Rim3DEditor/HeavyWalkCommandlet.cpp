@@ -79,8 +79,9 @@ namespace
 		IAnimationDataController& Controller = Clip->GetController();
 		Controller.OpenBracket(FText::FromString(TEXT("Heavy walk")), false);
 		Controller.RemoveAllBoneTracks(false);
-		const int32 PerSecond = FMath::Clamp(FMath::RoundToInt32((Keys - 1) / Walk.seconds), 10, 120);
-		Controller.SetFrameRate(FFrameRate(PerSecond, 1), false);
+		// The pack's own rate stays: the engine takes only a multiple or a factor of it (43 a second was refused, 2026-12-27), and a clip is told
+		// its speed below anyway.
+		const double PerSecond = FMath::Max(Clip->GetDataModel()->GetFrameRate().AsDecimal(), 1.0);
 		Controller.SetNumberOfFrames(FFrameNumber(Keys - 1), false);
 		for (int32 Bone = 0; Bone < Ref.GetNum(); ++Bone)
 		{
@@ -115,7 +116,7 @@ namespace
 		}
 		Controller.NotifyPopulated();
 		Controller.CloseBracket(false);
-		// The rate is whole frames a second: the clip's true speed is a hair off the one asked for.
+		// At the pack's rate the keys walk slower or faster than the animal: the clip's own speed-up makes it the speed asked for.
 		const double Made = Walk.strideM * 100.0 * PerSecond / (Keys - 1);
 		Clip->RateScale = static_cast<float>(WalkCm / Made);
 		Package->MarkPackageDirty();
