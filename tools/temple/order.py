@@ -237,9 +237,9 @@ FRAME = [(0, 0), (0, .05), (.04, .09), (.09, .09), (.12, .05), (.16, .05), (.20,
 
 
 def panel(k, x0, z0, x1, z1, slot, y=0.0, frame="GT_Pale"):
-    """A slab of another stone in a moulded frame, a little behind the wall's face."""
+    """A slab of another stone in a moulded frame, a little proud of the wall's face at y."""
     k.frame(x0, z0, x1, z1, FRAME, frame, y)
-    k.poly([(x0 + .21, y + .02, z0 + .21), (x1 - .21, y + .02, z0 + .21), (x1 - .21, y + .02, z1 - .21), (x0 + .21, y + .02, z1 - .21)], slot, (0, -1, 0))
+    k.poly([(x0 + .21, y - .015, z0 + .21), (x1 - .21, y - .015, z0 + .21), (x1 - .21, y - .015, z1 - .21), (x0 + .21, y - .015, z1 - .21)], slot, (0, -1, 0))
 
 
 def holed(k, x0, z0, x1, z1, hole, slot, y=0.0):
@@ -314,8 +314,10 @@ def bay_frame(k, x=3.0):
     beam_face(k, -x, x, .30, 6)
 
 
-def foot(k, x0, x1):
+def foot(k, x0, x1, rail=True):
     k.run([(.12, 0), (.12, .42), *cyma(.11, .44, .02, .60), (0, .62)], x0, x1, "GT_Dark", 4)
+    if not rail:
+        return
     k.run([(0, 2.42), *cyma(.02, 2.44, .11, 2.56), (.12, 2.58), (.12, 2.68), (0, 2.72)], x0, x1, "GT_Pale", 4)
 
 

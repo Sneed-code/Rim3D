@@ -15,10 +15,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
+import halls  # noqa: E402
 import order  # noqa: E402
+import relics  # noqa: E402
 import small  # noqa: E402
+import white  # noqa: E402
 
-MAKERS = {**order.PIECES, **small.PIECES}
+MAKERS = {**order.PIECES, **small.PIECES, **halls.PIECES, **relics.PIECES, **white.PIECES}
+GLOW = {"GT_WhiteGlow": 7.0, "GT_WhiteEye": 24.0, "GT_WhiteDim": .8}
 METAL = {"GT_Bronze", "GT_Gold"}
 
 
@@ -38,6 +42,10 @@ def stone(m, sheets):
     p = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
     if name == "GT_Flame":
         p.inputs["Emission Color"].default_value, p.inputs["Emission Strength"].default_value = (1, .45, .12, 1), 60
+        return
+    if name in GLOW:
+        p.inputs["Base Color"].default_value = (.8, .8, .8, 1)
+        p.inputs["Emission Color"].default_value, p.inputs["Emission Strength"].default_value = (.80, .93, 1, 1), GLOW[name]
         return
     if name in ("GT_Coal", "GT_Wax", "GT_Leaf"):
         p.inputs["Base Color"].default_value = {"GT_Coal": (.02, .018, .016, 1), "GT_Wax": (.62, .52, .36, 1), "GT_Leaf": (.05, .11, .025, 1)}[name]
@@ -117,6 +125,19 @@ def stone(m, sheets):
             L(cut.outputs[0], inv.inputs[0]), L(inv.outputs[0], p.inputs["Metallic"])
 
 
+def red_backs(m):
+    """Paints a material so that its back shows red."""
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    g, e, o = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial")
+    c, h, u = t.nodes.new("ShaderNodeMix"), t.nodes.new("ShaderNodeVectorMath"), t.nodes.new("ShaderNodeMath")
+    c.data_type, h.operation, u.operation = "RGBA", "DOT_PRODUCT", "ABSOLUTE"
+    t.links.new(g.outputs["Normal"], h.inputs[0]), t.links.new(g.outputs["Incoming"], h.inputs[1]), t.links.new(h.outputs["Value"], u.inputs[0]), t.links.new(u.outputs[0], e.inputs[1])
+    c.inputs[6].default_value, c.inputs[7].default_value = (.4, .4, .4, 1), (1, 0, 0, 1)
+    t.links.new(g.outputs["Backfacing"], c.inputs[0]), t.links.new(c.outputs[2], e.inputs[0]), t.links.new(e.outputs[0], o.inputs[0])
+
+
 def scanned(folder, name, tall, tint=None):
     """A Poly Haven model as one mesh, standing on the ground, looking to -y."""
     old = set(bpy.data.objects)
@@ -143,12 +164,12 @@ def scanned(folder, name, tall, tint=None):
     return me
 
 
-def build(plan, sheets, models, seen, reach=70):
+def build(plan, sheets, models, seen, reach=70, deep=False):
     s = bpy.context.scene
     made, lacking = {}, {}
     for q in plan["pieces"]:
         a = q["at"]
-        if math.dist((a[3], a[7]), seen[:2]) > reach or a[11] < -3.5:
+        if math.dist((a[3], a[7]), seen[:2]) > reach or (a[11] < -3.5) != deep and "Stair" not in q["model"]:
             continue
         name = q["model"]
         if name not in made:
@@ -179,12 +200,43 @@ def build(plan, sheets, models, seen, reach=70):
             stone(m, sheets)
 
 
-def lamps(plan, seen, power):
+def things(plan, sheets, seen, deep):
+    """Gates and what one uses: the game stands them there itself."""
+    size = {"GreatGateStone": (6, 1), "GreatDoorInside": (4, 1), "WhiteCradle": (2, 4), "WhiteLatch": (1, 1)}
+    had = {m.name for m in bpy.data.materials}
+    rows = [(g["thing"], *g["at"], 0 if g["along"] == "x" else 90, g["z"]) for g in plan["gates"]]
+    for u in plan["uses"]:
+        w, d = size.get(u["thing"], (2, 1))
+        yaw = {"South": 0, "East": 90, "North": 180, "West": 270}[u["face"]]
+        if yaw % 180:
+            w, d = d, w
+        x, y = u["cell"][0] + w / 2, u["cell"][1] + d / 2
+        z = [r["z"] for r in plan["rooms"] if r["rect"][0] <= x <= r["rect"][2] and r["rect"][1] <= y <= r["rect"][3]]
+        rows.append((u["thing"], x, y, yaw, z[0] if z else 0))
+    for name, x, y, yaw, z in rows:
+        if math.dist((x, y), seen[:2]) > 70 or (z < -3) != deep:
+            continue
+        o = bpy.data.objects.new(name, MAKERS[name]().mesh())
+        o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+        bpy.context.scene.collection.objects.link(o)
+    for m in bpy.data.materials:
+        if m.name not in had and m.name.startswith("GT_"):
+            stone(m, sheets)
+
+
+def lamps(plan, seen, power, deep=False):
     for q in plan["lamps"]:
         x, y, z = q["at"]
-        if math.dist((x, y), seen[:2]) > 70 or z < -3 or q["kind"] == "sky":
+        if math.dist((x, y), seen[:2]) > 70 or (z < -3) != deep or q["kind"] == "sky":
             continue
         fire = q["kind"] == "fire"
+        if q["kind"] == "white":
+            d = bpy.data.lights.new("l", "POINT")
+            d.energy, d.color, d.shadow_soft_size = q["watts"] * power * 1.4, (.86, .95, 1), 1.2
+            o = bpy.data.objects.new("l", d)
+            o.location = x, y, z
+            bpy.context.scene.collection.objects.link(o)
+            continue
         d = bpy.data.lights.new("l", "POINT")
         d.energy, d.color, d.shadow_soft_size = q["watts"] * power, (1, .50, .20) if fire else (1, .56, .24), .28 if fire else .05
         o = bpy.data.objects.new("l", d)
@@ -206,8 +258,12 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     eye = v(q.eye)
-    build(plan, q.sheets, q.models, eye)
-    lamps(plan, eye, q.power)
+    deep = eye[2] < -3
+    build(plan, q.sheets, q.models, eye, deep=deep)
+    things(plan, q.sheets, eye, deep)
+    lamps(plan, eye, q.power, deep)
+    if deep:
+        q.sunpower = 0
     az, el = v(q.sun)
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy, sun.color, sun.angle = q.sunpower, (1, .86, .68), math.radians(.6)
@@ -218,7 +274,7 @@ def main():
     w = bpy.data.worlds.new("w")
     s.world, w.use_nodes = w, True
     bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
-    bg.inputs[0].default_value, bg.inputs[1].default_value = (.42, .62, 1, 1), 26 * q.sunpower / 900
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (.42, .62, 1, 1), 26 * q.sunpower / 900 + (.02 if deep else 0)
     ring = [(74 + 9 * math.cos(t), 104 + 9 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 33)[:-1]]  # nothing of the sky but through the eye
     hull = bpy.data.meshes.new("hull")
     r = 80
@@ -229,20 +285,13 @@ def main():
     black.use_nodes = True
     next(n for n in black.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.02, .02, .02, 1)
     hull.materials.append(black)
-    s.collection.objects.link(bpy.data.objects.new("hull", hull))
+    if not deep:
+        s.collection.objects.link(bpy.data.objects.new("hull", hull))
     if q.check:  # what would be missing in the game, where a face is only drawn from its front: red
         for m in bpy.data.materials:
-            m.use_nodes = True
-            t = m.node_tree
-            t.nodes.clear()
-            g, e, o = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeEmission"), t.nodes.new("ShaderNodeOutputMaterial")
-            c, h, u = t.nodes.new("ShaderNodeMix"), t.nodes.new("ShaderNodeVectorMath"), t.nodes.new("ShaderNodeMath")
-            c.data_type, h.operation, u.operation = "RGBA", "DOT_PRODUCT", "ABSOLUTE"
-            t.links.new(g.outputs["Normal"], h.inputs[0]), t.links.new(g.outputs["Incoming"], h.inputs[1]), t.links.new(h.outputs["Value"], u.inputs[0]), t.links.new(u.outputs[0], e.inputs[1])
-            c.inputs[6].default_value, c.inputs[7].default_value = (.4, .4, .4, 1), (1, 0, 0, 1)
-            t.links.new(g.outputs["Backfacing"], c.inputs[0]), t.links.new(c.outputs[2], e.inputs[0]), t.links.new(e.outputs[0], o.inputs[0])
+            red_backs(m)
         q.air = 0
-    if q.air:  # dust hanging in the hall
+    if q.air and not deep:  # dust hanging in the hall
         bpy.ops.mesh.primitive_cylinder_add(radius=26, depth=48, location=(74, 104, 23.9))
         c = bpy.context.object
         m = bpy.data.materials.new("air")
@@ -291,4 +340,5 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

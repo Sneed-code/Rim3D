@@ -186,11 +186,16 @@ private:
         for (int i = 0; i < steps; ++i) {
             const double t = (i + 0.5) / steps;
             const double z = za + (zb - za) * t;
-            const std::string name = std::string(style) + std::to_string(static_cast<int>(std::lround(width)));
+            std::string name = std::string(style) + std::to_string(static_cast<int>(std::lround(width)));
+            if (style != std::string("GT_Way")) {  // rough ways: three of each, either way round
+                static const char* const kStates[] = {"", "_B", "_C"};
+                name += kStates[pick(3)];
+            }
+            const double turn = chance(0.5) ? 180.0 : 0.0;
             if (alongX) {
-                piece(name, x0 + i + 0.5, (y0 + y1) * 0.5, z, 90);
+                piece(name, x0 + i + 0.5, (y0 + y1) * 0.5, z, 90 + turn);
             } else {
-                piece(name, (x0 + x1) * 0.5, y0 + i + 0.5, z, 0);
+                piece(name, (x0 + x1) * 0.5, y0 + i + 0.5, z, turn);
             }
         }
     }
@@ -234,7 +239,8 @@ void TempleDrawing::skin(const TempleRoom& r) {
                 } else if (r.style == 'M') {
                     look = r.role == "scrolls" ? "Shelf" : i % 2 == 0 ? "Plain" : "Niche";
                 } else {
-                    look = r.role == "loculi" || chance(0.4) ? "Loculi" : "Plain";
+                    static const char* const kStates[] = {"Loculi", "Loculi_B", "Loculi_C"};
+                    look = r.role == "loculi" || chance(0.4) ? kStates[pick(3)] : "Plain";
                 }
             }
             if (look == "None") {
@@ -696,7 +702,7 @@ TempleJson TempleDrawing::draw() {
     room("The descent", "stair", 'S', a - 9, stairFrom, a + 9, stairFrom + 26, 0, 5, 2);
     height(a - 10, stairFrom + 4, a + 10, stairFrom + 18, 0, kTempleTomb, false);
     height(a - 10, stairFrom + 18, a + 10, stairFrom + 27, kTempleTomb, kTempleTomb, false);
-    piece("GT_StairHall", a, stairFrom, 0, 0);
+    piece(flip_ ? "GT_StairHall_W" : "GT_StairHall_E", a, stairFrom, 0, 0);  // the tombs' door is on that side
     piece("GT_StairHallRoof", a, stairFrom, 0, 0, "over");
     for (const double s : {-1.0, 1.0}) {
         bowl(a + s * 7.5, stairFrom + 2.0, 0);

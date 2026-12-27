@@ -59,6 +59,7 @@ class Kit:
     def poly(self, pts, slot, normal, shift=None):
         """One flat face, laid with the scan along its own two directions."""
         nrm = np.asarray(normal, float)
+        nrm = nrm / (np.linalg.norm(nrm) or 1)
         a = np.cross([0, 0, 1], nrm) if abs(nrm[2]) < .9 else np.array([1., 0, 0])
         a /= np.linalg.norm(a)
         b = np.cross(nrm, a)
