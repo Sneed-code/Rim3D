@@ -33,3 +33,5 @@ lamp in the well over a nearly shut eye, a low lamp in each niche, `WhiteCradle`
 passage no longer sticks into the room). `temple_raw.zip` was replaced: unzip it again. To look at on the PC: whether the shaft of light has a hard edge
 (that lamp always throws a shadow, on every quality) and how bright its pool is.
 Checks: 0 doubled faces, 0 too plain on the ten pieces; 50 of 50 longer ctest runs; `uecheck`, `simcheck`, `check_defs`, tools tests.
+
+Unit suite after the second pass and the merge: 3777 of 3777. Still no online (Windows) run: two others were going.
