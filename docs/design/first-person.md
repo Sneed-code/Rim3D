@@ -19,7 +19,7 @@ and first person, with any weapon in hand. Third person is untouched.
 
 - `ProtagonistPawn.cpp`: the switch, the camera at the eyes (over the body's animated neck, smoothed, kept out of walls), the
   field of view (`FirstPerson.Fov`, 85 degrees) and movement (`FirstPerson.Motion`), both in Settings. It goes to third person
-  by itself while the body is down, asleep, riding, swimming, flying, gliding, hanging, carried or in a finisher, and comes back.
+  by itself while the body is down, asleep, riding, swimming, flying (wings or the flight spell), gliding, hanging, carried or in a finisher, and comes back.
 - `WeaponDrawFirstPerson.cpp`: feeds the rule and keeps the gun on the camera. Shots still leave as the sim says; the flash
   and the tracer start at the drawn muzzle.
 - `FMakeHumanViewNode` (`MakeHumanAnimInstance`): bends the back and puts arms and fingers where the rule has them, after every

@@ -1182,7 +1182,7 @@ bool AProtagonistPawn::CanFirstPerson() const
 	}
 	const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(Thing);
 	if (!Me || Me->dead || Me->downed || Me->asleep || Me->knockedDown || Me->swimming || Me->riding != 0 || Me->flying.on ||
-		Me->gliding.open > 0.0f || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0)
+		Me->gliding.open > 0.0f || Me->levitation.on || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0)
 	{
 		return false;
 	}
