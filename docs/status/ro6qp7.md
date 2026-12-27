@@ -1,4 +1,17 @@
-# New sounds for every weapon, explosions and fire (2026-12-26)
+# Furniture, benches, machines and turrets made again, in the game's files (2026-12-27)
+
+sneed: use Astra's spare allowance for what the game still needs. 110 of the oldest models have new ones (docs/design/colony-basics.md).
+On this branch, on top of `mks6fz-frontier` 4dda0a611. Data, art steps and tools only; no C++ and no sim change.
+**Never seen in Unreal.** The Blender half of the import ran in the cloud for all 110.
+
+- **BEFORE A PC TEST:** the models must be on the PC in `Rim3D_Codex\_colony_basics\` (110 folders and `CB_Textures\`; about 1.1 GB). Until then
+  the art step `colony-basics-models` fails. Make the pack with `python3 tools/colony_basics/pack.py <ro6qp7/colony_basics> <folder>`.
+- Look at in the game: lamps lit at night and off without power, glass (generators, casket, vat), shelves with stacks on them, somebody
+  sitting, sleeping and working at a bench, a half-built bed, the watermill's wheel turning, and frame time in a big base.
+- Smokes that show them: `orders`, `power`, any with a furnished base.
+- Solid shapes of 105 of them were measured again in the cloud (`tools/solids_cloud.py`).
+
+## New sounds for every weapon, explosions and fire (2026-12-26)
 
 sneed: "they dont sound great (gunpowder)", then of Astra's trial "sounds are great. get it to do all weapons".
 Built on `mks6fz-more`. No PR of its own: goes in with a pack. **Not compiled in Unreal yet, not heard in the game.**

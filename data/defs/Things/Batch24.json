@@ -113,7 +113,7 @@
   "label": "floor vase",
   "description": "A tall handmade clay vase with dried pampas plumes and bleached palm leaves. Makes a room nicer.",
   "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/FloorVase/FloorVase__Frame_Game.FloorVase__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/FloorVase/SM_FloorVase.SM_FloorVase"
   },
   "size": [
@@ -149,7 +149,7 @@
   "label": "computer desk",
   "description": "A worn desk with a personal computer, two screens, keyboard and lamp. A place to sit and work; makes a room feel lived in.",
   "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
-  "visual": {"sound": {"loop": "Mach_Computer"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/DeskComputer/DeskComputer__Frame_Game.DeskComputer__Frame_Game", "sound": {"loop": "Mach_Computer"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/DeskComputer/SM_DeskComputer.SM_DeskComputer"
   },
   "researchPrerequisite": "Microelectronics",
@@ -220,7 +220,7 @@
   "label": "coffee table",
   "description": "A reclaimed-timber coffee table with books, a mug, a little succulent and a folded throw. Makes a living room homely.",
   "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/CoffeeTable/CoffeeTable__Frame_Game.CoffeeTable__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/CoffeeTable/SM_CoffeeTable.SM_CoffeeTable"
   },
   "size": [

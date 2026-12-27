@@ -5200,3 +5200,5 @@
 -	{codex}/_presets/FT_Props_Work/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
 -	{codex}/_presets/FT_Props_Social/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
 -	{codex}/_presets/FT_Shell/*textures/T_FT_*_BaseColor.png	on the PC since 12-15 (Astra, ro6qp7)
+-	{codex}/_colony_basics/*/*.glb	ro6qp7/colony_basics (laid out by tools/colony_basics/pack.py)
+-	{codex}/_colony_basics/CB_Textures/T_FT_N_*_BaseColor.png	ro6qp7/colony_basics (laid out by tools/colony_basics/pack.py)
