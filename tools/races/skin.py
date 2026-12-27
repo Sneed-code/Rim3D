@@ -292,7 +292,7 @@ def drow(s):
     dark = dark + 0.30 * step(0.2, 0.9, -s.front) * (1 - s.on_head) * 0.5
     bone = bump(s.near([(4.3, 1.8, -1.9), (5.9, 3.6, -1.1)]), 0.8) + 0.8 * bump(s.near([(0, -1.6, -0.6), (0, -2.3, -2.8)]), 0.45) + 0.45 * bump(s.near([(0, -0.6, 3.2), (0, -0.3, 6.0)]), 1.8) + 0.6 * bump(s.near([(0, -0.6, -9.8), (0.6, -0.5, -9.9)]), 0.9)
     pale = np.clip(0.55 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
-    blood = np.clip(0.85 * s.lips + 0.75 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.07 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.6) + 0.3 * under, 0, 1)
+    blood = np.clip(0.85 * s.lips + 0.35 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.07 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.6) + 0.3 * under, 0, 1)
     f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.28), (CROW, 0.18), (BAGS[:1], 0.25), (NECK, 0.25)), 0.12)
     relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.022 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
     return dark, blood, pale, relief
@@ -358,7 +358,7 @@ RULES = dict(orc=orc, imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost
 COLOURS = {
     "orc": dict(skin=(0.43, 0.45, 0.33), dark=(0.23, 0.255, 0.185), pale=(0.57, 0.545, 0.42), blood=(1.18, 0.70, 0.66), relief=0.9, rough=1.22),
     "imp": dict(skin=(0.49, 0.185, 0.15), dark=(0.125, 0.085, 0.083), pale=(0.60, 0.31, 0.225), blood=(1.12, 0.62, 0.56), relief=0.8, rough=1.08),
-    "drow": dict(skin=(0.325, 0.285, 0.345), dark=(0.165, 0.135, 0.185), pale=(0.455, 0.415, 0.475), blood=(1.30, 0.80, 1.02), relief=0.6, rough=1.10),
+    "drow": dict(skin=(0.310, 0.290, 0.325), dark=(0.140, 0.128, 0.155), pale=(0.440, 0.425, 0.460), blood=(1.22, 0.86, 1.00), relief=0.6, rough=1.10),
     "delver": dict(skin=(0.62, 0.59, 0.575), dark=(0.36, 0.33, 0.32), pale=(0.70, 0.68, 0.66), blood=(1.22, 0.78, 0.74), relief=0.8, rough=1.05),
     "ash": dict(skin=(0.44, 0.45, 0.465), dark=(0.21, 0.215, 0.235), pale=(0.60, 0.60, 0.60), blood=(1.25, 0.72, 0.72), relief=0.8, rough=1.12),
     "war": dict(skin=(0.72, 0.565, 0.47), dark=(0.45, 0.33, 0.28), pale=(0.80, 0.66, 0.57), blood=(1.16, 0.80, 0.74), relief=0.7, rough=1.0),

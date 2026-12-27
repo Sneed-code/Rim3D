@@ -5321,6 +5321,26 @@
             "{races}/f_drow_ears": 1.0
           }
         },
+        "RaceDrowFace0": {
+          "targets": {
+            "{races}/f_drow_face0": 1.0
+          }
+        },
+        "RaceDrowFace1": {
+          "targets": {
+            "{races}/f_drow_face1": 1.0
+          }
+        },
+        "RaceDrowFace2": {
+          "targets": {
+            "{races}/f_drow_face2": 1.0
+          }
+        },
+        "RaceDrowFace3": {
+          "targets": {
+            "{races}/f_drow_face3": 1.0
+          }
+        },
         "RaceDelverHead": {
           "targets": {
             "{races}/f_delver_head": 1.0
@@ -10811,6 +10831,26 @@
         "RaceDrowEars": {
           "targets": {
             "{races}/m_drow_ears": 1.0
+          }
+        },
+        "RaceDrowFace0": {
+          "targets": {
+            "{races}/m_drow_face0": 1.0
+          }
+        },
+        "RaceDrowFace1": {
+          "targets": {
+            "{races}/m_drow_face1": 1.0
+          }
+        },
+        "RaceDrowFace2": {
+          "targets": {
+            "{races}/m_drow_face2": 1.0
+          }
+        },
+        "RaceDrowFace3": {
+          "targets": {
+            "{races}/m_drow_face3": 1.0
           }
         },
         "RaceDelverHead": {

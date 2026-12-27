@@ -122,15 +122,24 @@ row a race in `data/defs/Rules/RaceFaces.json` say how far each goes along:
 - `brows`, `browThickness`, `browFullness`, `browArch`, `makeup`: which brows and makeup its random people have. Drow women often wear smoky
   eyes and dark lips, others hardly any.
 - `sliders`: small moves on the face sliders, mostly shorter noses, so that a race's long nose and a person's own don't add up.
-- `names`, `seeds`, `presetKeys`, `presetValues`: faces of the race's own, women's and men's, shown in character creation instead of people's:
-  the number of a real face and what it puts on the face sliders on top of the race's head. Every random one leans 60 to 100 % to one of them
-  and keeps `own` of their own sliders and people's shapes. Only the Drow have them so far; another race needs only its row of numbers.
+- `names`, `seeds`: whole faces of the race's own, four women's and four men's, shown in character creation instead of people's. Each is a
+  shape of the head (`tools/makehuman/mh_races.py` "faces", morph `Race<Name>Face0` to `3`), with a real face's number for the small
+  things. A random one is mostly one of them with up to 30 % of another, and keeps `own` of their own sliders and people's shapes. Only the
+  Drow have them so far; `tools/tests/test_races.py` checks that names and shapes match.
+- `skinShade`: the race's darkest and lightest skin, times its usual one. Drow: grey-lilac to near black.
 - `browShade`: the brows' brightness, times the hair's. Drow: dark brows under platinum hair.
 
-**Drow heads** (`tools/makehuman/mh_races.py`): a clear brow, eyes that tilt up, high but smooth cheekbones, a short straight nose, a firm chin,
-slim ears up and back. MakeHuman's `eye-corner1` is the OUTER corner and `corner2` the inner one: the slider "Eyes tilt down to up", the
-Drow and the Impid had them the wrong way round, which made their eyes droop. Pushes on cheekbone and hollow add up with the real faces' own:
-keep them under about 0.3 cm, or the cheek bulges in a three-quarter view.
+**Drow heads** (`tools/makehuman/mh_races.py`). The first ones were one broad face with small changes and ears like funnels (sneed 12-27: "those
+are not elf ears"). Now:
+- **Ears** are MakeHuman's own pointed ear at twice its slider: a normal ear close to the head, its rim drawn up into one slim point. It moves
+  the ear alone. `mh_long_ears.py` (still used for harpies) drags skull skin along and leaves a lump: not for people. Impids have the new ones too.
+- **Faces** are whole heads (jaw, chin, cheekbones, nose, lips, eyes, brow). They fade out above the brow and behind the ears, so the skull and the
+  fit of hair and hats stay the race's.
+- MakeHuman's names mislead: `eye-corner1` is the OUTER corner, `corner2` the inner one; `eyebrows-angle-up` raises the INNER end (a sad look),
+  `angle-down` gives the straight or fierce one.
+- Pushes on cheekbone and hollow add up with the real faces' own: under about 0.3 cm, or the cheek bulges in a three-quarter view.
+- Judge a head bare, without hair, from the front, three quarter and side at once before any full picture: ten seconds in Blender show what an
+  hour of slider changes behind hair did not.
 
 Fixed by race and never by these: a Drow's red eyes, platinum hair and dark purple skin, horns, tusks, ears (`RaceArt.h`).
 

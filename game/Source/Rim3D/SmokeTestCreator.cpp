@@ -591,6 +591,7 @@ namespace
 		float Stubble = 0.0f;     // lifelike people: a shaved beard's shadow, men only
 		int32 Makeup = 0;         // lifelike people: LifelikePeople::Looks().looks, 0 none
 		float MakeupAmount = 1.0f;
+		colony::RaceFaceWeights RaceFace = {};  // the race's own whole faces, how much of each
 		float RaceFeatures = 1.0f;  // how strongly the race's own head shows
 		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
 		colony::BrowStyle Brows;  // lifelike people: their eyebrows (BrowHairs.h)
@@ -733,33 +734,6 @@ namespace
 		P.LegLength = FMath::Clamp(P.LegLength + colony::bodyFrameSlider(Rules, P.bFemale, Number, "legLength"), 0.9f, 1.15f);
 	}
 
-	/** The race's own faces on the sliders: how much of the first and of the second (-1 for none). */
-	void CreatorWearRaceFace(FCreatorPerson& P, int32 First, float FirstShare, int32 Second = -1, float SecondShare = 0.0f)
-	{
-		const colony::RaceFace& Theirs = LifelikePeople::Race(P.Race);
-		if (Theirs.presets[P.bFemale ? 0 : 1].empty())
-		{
-			return;
-		}
-		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
-		{
-			if (!CreatorFaceShapes[f].bBody)
-			{
-				const auto Key = StringCast<ANSICHAR>(CreatorFaceShapes[f].Key);
-				P.FaceShape[f] = FMath::Clamp(P.FaceShape[f] + colony::racePresetSlider(Theirs, P.bFemale, First, Key.Get()) * FirstShare
-					+ colony::racePresetSlider(Theirs, P.bFemale, Second, Key.Get()) * SecondShare, -1.0f, 1.0f);
-			}
-		}
-	}
-
-	/** The one of the race's own faces that the person of this number leans to. */
-	void CreatorLeanToRaceFace(FCreatorPerson& P, uint32 Number, float Strength = 1.0f)
-	{
-		float Share = 0.0f;
-		const int32 Face = colony::raceOwnPreset(LifelikePeople::Race(P.Race), P.bFemale, Number, Share);
-		CreatorWearRaceFace(P, Face, Share * Strength);
-	}
-
 	/** Somebody made by the randomizer outside a look (the gun range, the Debug creator): their own real face, the same way. */
 	void CreatorOwnFace(FCreatorPerson& P, int32 Seed)
 	{
@@ -769,7 +743,7 @@ namespace
 			CreatorShapeMean(P, RolledMean);
 			CreatorSoftenFace(P, RolledMean, CreatorFaceSeed(Seed));
 			P.RealFace = colony::realFace(LifelikePeople::Faces(), CreatorFaceSeed(Seed));
-			CreatorLeanToRaceFace(P, CreatorFaceSeed(Seed));
+			P.RaceFace = colony::raceOwnFace(LifelikePeople::Race(P.Race), P.bFemale, CreatorFaceSeed(Seed));
 		}
 	}
 
@@ -1117,6 +1091,14 @@ namespace
 			const colony::RaceFace& Theirs = LifelikePeople::Race(Race);
 			const uint32 RaceNumber = HashCombine(GetTypeHash(Seed), 0x4ACFu);
 			P.RaceFeatures = Seed < 0 ? 1.0f : colony::raceFeatures(Theirs, RaceNumber);
+			if (Seed >= 0 && IsLifelikeOn())
+			{
+				const float Shade = colony::raceSkinShade(Theirs, RaceNumber);
+				for (float& Part : P.Skin)
+				{
+					Part = FMath::Clamp(Part * Shade, 0.0f, 1.0f);
+				}
+			}
 			P.Brows = colony::raceBrows(Theirs, LifelikePeople::BrowShapes(), P.bFemale, RaceNumber);
 			P.Makeup = colony::raceMakeup(Theirs, LifelikePeople::Looks(), P.bFemale, RaceNumber);
 			P.SkinScan = colony::ownSkin(LifelikePeople::Looks(), P.bFemale, 0.3f * P.Skin[0] + 0.59f * P.Skin[1] + 0.11f * P.Skin[2], RaceNumber);
@@ -1954,7 +1936,7 @@ namespace
 		Bird.bOn = bHarpy;
 		Pawn.SetHarpy(Bird);
 		Pawn.SetKin(P.Kin, P.EarCover);
-		Pawn.SetRace(bKin ? 0 : P.Race, Skin, P.EarCover, IsLifelikeOn() ? P.RaceFeatures : 1.0f);
+		Pawn.SetRace(bKin ? 0 : P.Race, Skin, P.EarCover, IsLifelikeOn() ? P.RaceFeatures : 1.0f, IsLifelikeOn() ? P.RaceFace : colony::RaceFaceWeights{});
 	}
 
 	/** The game's animation clips (assets/animations.json, made by the MakeHumanArt commandlet with -Clips): A_<name>. */
@@ -3657,12 +3639,14 @@ namespace
 		const colony::RealFaceWeights B = Second >= 0 ? colony::realFace(Rules, SeedOf(Second)) : A;
 		const float Blend = Second >= 0 ? FMath::Clamp(Look.Get(CreatorPeople::FaceBlendKey, 0.5f), 0.0f, 1.0f) : 0.0f;
 		const float Strength = Look.Get(CreatorPeople::FaceStrengthKey, 1.0f);
-		if (IsLifelikeOn())
+		const colony::RaceFace& Race = LifelikePeople::Race(P.Race);
+		P.RaceFace = colony::raceBlendFace(Race, Look.bFemale, First, Second, Blend, Strength);
+		if (First < 0)
 		{
-			CreatorWearRaceFace(P, First, (1.0f - Blend) * Strength, Second, Blend * Strength);
-			if (First < 0)
+			const colony::RaceFaceWeights Own = colony::raceOwnFace(Race, Look.bFemale, OwnNumber);
+			for (size_t i = 0; i < Own.size(); ++i)
 			{
-				CreatorLeanToRaceFace(P, OwnNumber, (1.0f - Blend) * Strength);
+				P.RaceFace[i] += Own[i] * (1.0f - Blend) * FMath::Clamp(Strength, 0.0f, 1.5f);
 			}
 		}
 		return colony::blendFaces(A, B, Blend, Strength);

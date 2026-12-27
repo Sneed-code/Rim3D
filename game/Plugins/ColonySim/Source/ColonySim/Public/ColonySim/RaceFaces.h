@@ -6,9 +6,9 @@
 #include "ColonySim/FaceLooks.h"
 #include "ColonySim/RealFaces.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace colony {
@@ -17,11 +17,13 @@ namespace colony {
 // each race goes along with them, so that its own features and colours stay on top. The numbers are in
 // data/defs/Rules/RaceFaces.json, by the race's name in the game's own list ("Drow"). Cosmetic and pure.
 
-// One of the clearly different faces a race has: a real face's number and what goes on the face sliders on top of the race's head.
+// Whole faces a race has of its own, each a shape of the head (tools/makehuman/mh_races.py "faces", Race<Name>Face0 and on).
+constexpr int kRaceFaces = 4;
+using RaceFaceWeights = std::array<float, kRaceFaces>;
+
 struct RaceFacePreset {
     std::string name;
-    uint32_t seed = 0;
-    std::vector<std::pair<std::string, float>> sliders;  // by the slider's key ("faceJaw")
+    uint32_t seed = 0;  // the real face's number (RealFaces.h) that goes with it
 };
 
 struct RaceFace {
@@ -34,6 +36,7 @@ struct RaceFace {
     float browFullness = 1.0f;
     float browArch = 0.0f;
     float browShade = 1.0f;  // the brows' brightness, times that of the hair's: pale hair with dark brows
+    float skinShade[2] = {1.0f, 1.0f};  // times as light as the race's usual skin, from its darkest people to its lightest
     float own = 1.0f;        // how much of a person's own face sliders and their people's shapes stay under the race's faces
     // The race's own faces, women's [0] and men's [1]: the ones to choose from, and every random one leans to one of them. Empty:
     // the race has people's.
@@ -50,11 +53,14 @@ COLONY_API RaceFace raceFace(const DefDatabase& defs, const std::string& race);
 // person's own, from adding up.
 COLONY_API float raceFaceSlider(const DefDatabase& defs, const std::string& race, bool female, const char* key);
 
-// Which of the race's own faces the person of this number leans to, and how far (share); -1 when the race has none.
-COLONY_API int raceOwnPreset(const RaceFace& race, bool female, uint32_t seed, float& share);
+// The race's own faces on the person of this number: mostly one of them and a little of another. All 0 when the race has none.
+COLONY_API RaceFaceWeights raceOwnFace(const RaceFace& race, bool female, uint32_t seed);
 
-// What one of the race's own faces puts on a face slider; 0 for none and for a slider it leaves alone.
-COLONY_API float racePresetSlider(const RaceFace& race, bool female, int preset, const char* key);
+// Two of the race's faces (-1 for none) blended: share of the second, and how strongly they show.
+COLONY_API RaceFaceWeights raceBlendFace(const RaceFace& race, bool female, int first, int second, float share, float strength);
+
+// How light the skin of the person of this number is, times the race's usual.
+COLONY_API float raceSkinShade(const RaceFace& race, uint32_t seed);
 
 // How strongly the race's own head shows on the person of this number: people of one race are not all as far from ours.
 COLONY_API float raceFeatures(const RaceFace& race, uint32_t seed);

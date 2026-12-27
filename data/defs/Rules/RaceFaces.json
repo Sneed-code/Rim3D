@@ -1,24 +1,13 @@
 [
   {
     "defName": "RaceFaces", "source": "ours (docs/design/photoreal-people.md; RimWorld has none)",
-    "comment": "Lifelike people of the other races (docs/design/photoreal-people.md 'The other races'): the same rules as for people (RealFaces, FaceLooks, BrowShapes), and how far each race goes along. By the race's name in RaceArt.h. real: how much of the ways real faces differ: over 1 where the race's own head would else make them all alike. features: how strongly the race's own head shows, from the least to the most of its people. lips: how much of the bare lips' colour, over what the race's own skin does to its lips. flush, freckles, browThickness, browFullness: times a person's; browArch: on top of theirs. brows, makeup: how often random ones have each, in the order of BrowShapes' 'shapes' and FaceLooks' 'makeup'; without it as people do. sliders: on top of every random one's face sliders. browShade: the brows' brightness, times that of the hair's. names, seeds, presetValues: the race's own faces to choose from (a real face's number, and what it puts on the sliders of presetKeys); a random one leans 60 to 100 % to one of them. own: how much of a person's own sliders and their people's shapes stay under those. A Drow is red eyed, platinum haired and dark purple always: those are the race's own (RaceArt.h), not here.",
+    "comment": "Lifelike people of the other races (docs/design/photoreal-people.md 'The other races'): the same rules as for people (RealFaces, FaceLooks, BrowShapes), and how far each race goes along. By the race's name in RaceArt.h. real: how much of the ways real faces differ: over 1 where the race's own head would else make them all alike. features: how strongly the race's own head shows, from the least to the most of its people. lips: how much of the bare lips' colour, over what the race's own skin does to its lips. flush, freckles, browThickness, browFullness: times a person's; browArch: on top of theirs. brows, makeup: how often random ones have each, in the order of BrowShapes' 'shapes' and FaceLooks' 'makeup'; without it as people do. sliders: on top of every random one's face sliders. browShade: the brows' brightness, times that of the hair's. skinShade: how light their skin is, times the race's usual, from the darkest to the lightest. names, seeds: the race's own faces to choose from, in the order of the head shapes in tools/makehuman/mh_races.py 'faces', each with a real face's number; a random one is mostly one of them with up to 30 % of another. own: how much of a person's own sliders and their people's shapes stay under those. A Drow is red eyed, platinum haired and dark purple always: those are the race's own (RaceArt.h), not here.",
     "Drow": {
-      "real": 0.7, "features": [0.7, 1.0], "lips": 0.7, "flush": 0.5, "freckles": 0.2, "browThickness": 0.95, "browFullness": 1.05, "browArch": 0.1, "browShade": 0.035, "own": 0.25,
-      "presetKeys": ["faceCheekbones", "faceCheeks", "faceJaw", "faceChin", "faceLips", "faceEyeSize", "faceEyeSpacing", "faceEyeTilt", "faceEyeDepth", "faceNoseLength", "faceNoseWidth", "faceNoseBridge", "faceNoseDepth", "faceNoseTip", "faceHeadWidth", "faceHeadHeight", "faceBrowRidge", "faceBrow", "faceMouthWidth", "faceForehead"],
+      "real": 0.5, "features": [0.75, 1.0], "lips": 0.7, "flush": 0.5, "freckles": 0.2, "browThickness": 1.15, "browFullness": 1.3, "browArch": 0.05, "browShade": 0.02, "skinShade": [0.45, 1.25], "own": 0.25,
       "women": {"brows": [10, 4, 26, 30, 4, 22, 0, 4], "makeup": [36, 10, 0, 0, 20, 34, 0],
-      "names": ["Vesna", "Zerith", "Ilune", "Sorrel"], "seeds": [62, 610, 647, 21], "presetValues": {
-          "Vesna": [0, 0.14, -0.34, 0, 0.41, 0.41, 0, 0, 0, -0.14, 0, 0, 0, 0.27, 0, 0, 0, 0, 0, 0],
-          "Zerith": [0.41, 0, 0.61, 0, 0, 0, 0, 0.2, 0.41, 0.14, 0.14, 0, 0, 0, 0, 0.27, 0.27, -0.2, 0.41, 0],
-          "Ilune": [0.41, -0.27, -0.27, 0.41, -0.07, 0, 0, 0.54, 0, 0, 0, 0, 0.14, 0, -0.2, 0, 0, 0, 0, 0],
-          "Sorrel": [0.54, 0.14, 0.14, 0, 0.54, 0, 0.14, 0.2, 0, -0.27, 0.54, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-      }},
+      "names": ["Vesna", "Zerith", "Ilune", "Sorrel"], "seeds": [62, 610, 647, 21]},
       "men": {"brows": [26, 22, 10, 6, 2, 32, 2, 0], "makeup": [86, 0, 0, 0, 0, 14, 0],
-      "names": ["Bracken", "Kester", "Taviel", "Morrow"], "seeds": [531, 684, 33, 57], "presetValues": {
-          "Bracken": [0, 0, 0.74, 0.27, 0.27, 0, 0, 0, 0.41, 0, 0.27, 0, 0, 0, 0.27, 0, 0.47, -0.2, 0, 0],
-          "Kester": [0.47, -0.41, 0.14, 0.47, 0, 0, 0, 0, 0.27, 0, 0, 0, 0, 0, -0.2, 0, 0.2, 0, 0, 0],
-          "Taviel": [0.27, 0.27, -0.27, 0, 0.41, 0.34, 0, 0, 0, -0.2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "Morrow": [0, 0, 0.34, 0.2, -0.14, 0, 0, 0, 0, 0.14, 0, 0.3, 0, 0, 0, 0.41, 0.27, 0, 0, 0.27]
-      }}
+      "names": ["Bracken", "Kester", "Taviel", "Morrow"], "seeds": [531, 684, 33, 57]}
     },
     "Orc": {
       "real": 0.9, "features": [0.75, 1.0], "lips": 0.35, "flush": 0.5, "freckles": 0.4, "browThickness": 1.05, "browFullness": 0.75, "browArch": -0.2,
