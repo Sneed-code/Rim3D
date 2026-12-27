@@ -238,7 +238,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json", "assets/temple_kit.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -945,9 +945,27 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cave_kit_art.json", "-nullrhi"]}]
     },
     {
+      "name": "temple-kit-models",
+      "what": "Model the great temple's pieces by rule and make their shared sheets out of scanned stone, bronze and plaster (docs/design/great-temple.md)",
+      "inputs": ["tools/temple/*.py", "tools/check_doubles.py", "tools/codex_prep.py", "assets/temple_kit.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/temple"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/temple/make_kit.py", "--", "{codex}", "assets/raw/temple", "prep"]}]
+    },
+    {
+      "name": "temple-kit-art",
+      "what": "The great temple's pieces as game meshes (Nanite)",
+      "inputs": ["assets/temple_kit.json"],
+      "after": ["temple-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/temple_kit.json"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/temple_kit.json", "-nullrhi"]}]
+    },
+    {
       "name": "lair-kit-models",
       "what": "Model the insect lair's pieces by rule and paint them with scans (docs/design/insect-lair.md)",
-      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json"],
+      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json", "assets/temple_kit.json"],
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/lairkit"],
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/lairkit/lairkit.py", "--", "{codex}", "assets/raw/lairkit/scans", "prep"]}]
@@ -955,7 +973,7 @@
     {
       "name": "lair-kit-art",
       "what": "The insect lair's pieces as game meshes (Nanite)",
-      "inputs": ["assets/lair_kit_art.json"],
+      "inputs": ["assets/lair_kit_art.json", "assets/temple_kit.json"],
       "after": ["lair-kit-models"],
       "raw": ["assets/raw/codex"],
       "rawNamedIn": {"assets/raw/codex": "assets/lair_kit_art.json"},
@@ -1121,14 +1139,14 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art", "temple-kit-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {
       "name": "breakables",
       "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
       "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art", "temple-kit-art"],
       "needs": ["blender"],
       "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
       "run": [{"python": ["tools/breakage/list_models.py"]},

@@ -19,9 +19,10 @@ import halls  # noqa: E402
 import order  # noqa: E402
 import relics  # noqa: E402
 import small  # noqa: E402
+import statues  # noqa: E402
 import white  # noqa: E402
 
-MAKERS = {**order.PIECES, **small.PIECES, **halls.PIECES, **relics.PIECES, **white.PIECES}
+MAKERS = {**order.PIECES, **small.PIECES, **halls.PIECES, **relics.PIECES, **white.PIECES, **statues.PIECES}
 GLOW = {"GT_WhiteGlow": 7.0, "GT_WhiteEye": 24.0, "GT_WhiteDim": .8}
 METAL = {"GT_Bronze", "GT_Gold"}
 
@@ -166,6 +167,7 @@ def scanned(folder, name, tall, tint=None):
 
 def build(plan, sheets, models, seen, reach=70, deep=False):
     s = bpy.context.scene
+    statues.FOLDER[0] = models
     made, lacking = {}, {}
     for q in plan["pieces"]:
         a = q["at"]
@@ -173,9 +175,7 @@ def build(plan, sheets, models, seen, reach=70, deep=False):
             continue
         name = q["model"]
         if name not in made:
-            if name.startswith("GT_Statue"):
-                made[name] = scanned(models, "gothic_statue", 2.5)
-            elif name in MAKERS:
+            if name in MAKERS:
                 made[name] = MAKERS[name]().mesh()
             else:
                 made[name] = None
@@ -185,14 +185,6 @@ def build(plan, sheets, models, seen, reach=70, deep=False):
         o = bpy.data.objects.new(name, made[name])
         o.matrix_world = Matrix((a[0:4], a[4:8], a[8:12], (0, 0, 0, 1)))
         s.collection.objects.link(o)
-        if name == "GT_EyeGarden":
-            rng = np.random.default_rng(plan.get("seed", 3))
-            fern = scanned(models, "fern_02", 0)
-            for _ in range(26):
-                t, r = rng.uniform(-1.0, 1.0), rng.uniform(4.5, 6.0)
-                f = bpy.data.objects.new("fern", fern)
-                f.matrix_world = o.matrix_world @ Matrix.Translation((r * math.cos(t), r * math.sin(t), .30 * (1 - (r - 4.35) / 2.7))) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z") @ Matrix.Scale(rng.uniform(.5, 1.1), 4)
-                s.collection.objects.link(f)
     if lacking:
         print("not modelled yet:", lacking)
     for m in bpy.data.materials:
@@ -204,10 +196,11 @@ def things(plan, sheets, seen, deep):
     """Gates and what one uses: the game stands them there itself."""
     size = {"GreatGateStone": (6, 1), "GreatDoorInside": (4, 1), "WhiteCradle": (2, 4), "WhiteLatch": (1, 1)}
     had = {m.name for m in bpy.data.materials}
-    rows = [(g["thing"], *g["at"], 0 if g["along"] == "x" else 90, g["z"]) for g in plan["gates"]]
+    turns = {"South": 0, "East": 90, "North": 180, "West": 270}
+    rows = [(g["thing"], *g["at"], turns[g["face"]], g["z"]) for g in plan["gates"]]
     for u in plan["uses"]:
         w, d = size.get(u["thing"], (2, 1))
-        yaw = {"South": 0, "East": 90, "North": 180, "West": 270}[u["face"]]
+        yaw = turns[u["face"]]
         if yaw % 180:
             w, d = d, w
         x, y = u["cell"][0] + w / 2, u["cell"][1] + d / 2

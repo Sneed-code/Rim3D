@@ -11,6 +11,8 @@ import numpy as np
 import bpy  # noqa: E402  (bmesh only exists once bpy is loaded)
 import bmesh
 
+from apart import apart
+
 TILE = 4.0  # metres one repeat of a sheet covers
 
 
@@ -178,6 +180,7 @@ class Kit:
             raise ValueError(self.name + ": a face twice or with a point twice")
         bm = bmesh.new()
         bm.from_mesh(me)
+        apart(bm)  # while every sheet still has corners of its own
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
         bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
         for f in bm.faces:

@@ -257,7 +257,9 @@ bool UGreatTempleSubsystem::Show(const colony::Sim& Sim, const FVector& Origin, 
 		Gate.Id = Row->GetStringField(TEXT("id"));
 		Gate.Thing = Row->GetStringField(TEXT("thing"));
 		Gate.At = FVector(At[0], At[1], Row->GetNumberField(TEXT("z"))) * 100.0;
-		Gate.YawDegrees = Row->GetStringField(TEXT("along")) == TEXT("x") ? 0.0f : 90.0f;
+		// As UBuildingSubsystem turns the shut gate (visual.turnEastWest): the model's front is +Y here.
+		const FString Face = Row->GetStringField(TEXT("face"));
+		Gate.YawDegrees = Face == TEXT("South") ? 180.0f : Face == TEXT("East") ? 270.0f : Face == TEXT("West") ? 90.0f : 0.0f;
 		Gates.Add(Gate);
 	}
 	GateParts.SetNum(Gates.Num());
@@ -377,9 +379,9 @@ void UGreatTempleSubsystem::MoveGate(int32 Index)
 	const FRotator Stand(0.0, Gate.YawDegrees, 0.0);
 	if (Gate.SwingDegrees != 0.0f)
 	{
-		// Round its own left edge; it stays there, standing open.
+		// Round its own edge, away from its front; it stays there, standing open.
 		const FVector Hinge(-Gate.HalfWidthCm, 0.0, 0.0);
-		const FRotator Turned(0.0, Gate.YawDegrees + Gate.SwingDegrees * Way, 0.0);
+		const FRotator Turned(0.0, Gate.YawDegrees - Gate.SwingDegrees * Way, 0.0);
 		Part->SetRelativeLocationAndRotation(Gate.At + Stand.RotateVector(Hinge) - Turned.RotateVector(Hinge), Turned);
 	}
 	else

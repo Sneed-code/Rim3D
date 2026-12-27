@@ -143,7 +143,7 @@ private:
         const double wide = f == "East" || f == "West" ? 1.0 : front;
         uses_.push_back({{"id", id}, {"thing", thing}, {"cell", {templeRounded(flip_ ? mx(x) - wide : x), templeRounded(y)}}, {"face", f}});
     }
-    void gate(const std::string& id, const std::string& thing, double x, double y, bool alongX, double width, double z, std::vector<std::string> keys, bool boss) {
+    void gate(const std::string& id, const std::string& thing, double x, double y, bool alongX, double width, double z, std::vector<std::string> keys, bool boss, const char* face) {
         TempleJson row;
         row["id"] = id;
         row["thing"] = thing;
@@ -153,6 +153,8 @@ private:
         row["z"] = z;
         row["keys"] = keys;
         row["guardian"] = boss;
+        const std::string f = face;  // the side one comes from
+        row["face"] = !flip_ ? f : f == "East" ? "West" : f == "West" ? "East" : f;
         gates_.push_back(std::move(row));
     }
 
@@ -697,7 +699,7 @@ TempleJson TempleDrawing::draw() {
     // ---- The great gate and the way down ------------------------------------------------------------------------------------------------
     const double stairFrom = cy + kTempleRound + 4.0;
     passage(a - 3, cy + kTempleRound - 1, a + 3, stairFrom, false, 0, 0, "GT_Way");
-    gate("great", "GreatGateStone", a, cy + kTempleRound + 2.0, true, 6, 0, {"seal_west", "seal_east"}, false);
+    gate("great", "GreatGateStone", a, cy + kTempleRound + 2.0, true, 6, 0, {"seal_west", "seal_east"}, false, "South");
     const size_t stair = rooms_.size();
     room("The descent", "stair", 'S', a - 9, stairFrom, a + 9, stairFrom + 26, 0, 5, 2);
     height(a - 10, stairFrom + 4, a + 10, stairFrom + 18, 0, kTempleTomb, false);
@@ -838,7 +840,7 @@ TempleJson TempleDrawing::draw() {
     const double gx = last.midX();
     doorway(tombs[finish], kTempleSouth, gx, 2);
     passage(gx - 1, hallTop, gx + 1, last.y0, false, kTemplePit, kTempleTomb, "GT_Low");
-    gate("deep", "GreatGateBronze", gx, last.y0 - 1.0, true, 2, kTempleTomb, {"seal_deep"}, false);
+    gate("deep", "GreatGateBronze", gx, last.y0 - 1.0, true, 2, kTempleTomb, {"seal_deep"}, false, "North");
     const size_t guardian = rooms_.size();
     room("Hall of the open eye", "guardian", 'T', gx - 27, hallTop - 42, gx + 27, hallTop, kTemplePit, 20, 3);
     doorway(guardian, kTempleNorth, gx, 2);
@@ -847,7 +849,7 @@ TempleJson TempleDrawing::draw() {
     // ---- Where the stone ends, and the white room ----------------------------------------------------------------------------------------------
     const double whiteTop = hallTop - 42 - 12;
     passage(gx - 1, whiteTop - 1, gx + 1, hallTop - 42, false, kTempleWhite, kTemplePit, "GT_Break");
-    gate("white", "GreatGateWhite", gx, hallTop - 42 - 9.0, true, 2, kTempleWhite, {}, true);
+    gate("white", "GreatGateWhite", gx, hallTop - 42 - 9.0, true, 2, kTempleWhite, {}, true, "North");
     const double wy = whiteTop - kTempleWhiteRound;
     const size_t white = rooms_.size();
     {
@@ -893,7 +895,7 @@ TempleJson TempleDrawing::draw() {
             piece("GT_Break2", turn + 1.0, y, kTempleWhite, 0);
         }
         passage(turn + 2, wy - 1, x1, wy + 1, true, kTempleWhite, kTempleWhite, "GT_Break");
-        gate("back", "GreatGateHidden", x0 + 1.0, sy, false, 2, 0, {"way_out"}, false);
+        gate("back", "GreatGateHidden", x0 + 1.0, sy, false, 2, 0, {"way_out"}, false, "West");
     }
 
     // ---- What fills them ----------------------------------------------------------------------------------------------------------------------------

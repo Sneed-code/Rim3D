@@ -1,0 +1,24 @@
+# fkwbfi: the great temple, chapter six of the main story (2026-12-27)
+
+Branch `claude/project-thread-fkwbfi`, on `mks6fz-people`. Asked for by sneed 2026-12-27: a huge ancient temple inside, Pantheon-like, drawn anew
+each game, raided like a dungeon, for a main quest, with a spacer room at the end. Design: `docs/design/great-temple.md`.
+
+- **Sim:** `TempleGen.cpp` draws the plan from the world's seed (the same JSON a ship's plan is); it is a map of its own like the cruiser. New in
+  `Sites`: gates with keys or a guardian, guards who only exist once the gate before them is open (`sites` save section 5), event `SiteGateOpened`.
+- **Story:** `Story_OpenEye`, chapter 6, after the ship's rear half. Five records written with Neon, lines for Tamsin.
+- **Unreal:** `UGreatTempleSubsystem` (pieces, lamps, gates that go up or swing); `UImperialDeckSubsystem` leaves temple maps alone; the bowls burn
+  through `UFireSubsystem::GatherEmitters`. **If this meets the live fire kit (nki6e7), its GameFireSubsystem needs the same bowls
+  (`GetFlames`).** Developer travel has the row "Go into the great temple". New smoke `temple`, with its rule in `smoke_map.json`.
+- **Art:** 90 pieces by rule, art steps `temple-kit-models` and `temple-kit-art`. **Before the PC: unzip project file `fkwbfi/temple_raw.zip` into
+  `assets/raw`** (158 MB, makes `assets/raw/temple`; every file is in `assets/pc_files.txt`).
+
+Tested in the cloud: see the end of this note. **Never compiled in Unreal, never seen in the game.** `simcheck` on every changed file and `uecheck` pass.
+
+On the PC: smoke `temple`, plus `aboard` and `fire` (both touched), `devtravel`. Look at: how bright bowls and white joints are, the sun through
+the dome's eye, frame rate in the round hall, whether pieces meet (they go out mirrored, see "Mirror" in the design doc), the great gate from the round
+hall's side (its eye must face you). Not measured: `Solids` for the new things; all but the doors block their whole cells, so none are needed.
+
+Gate ticks (pr-lessons): 1 no number an older smoke expects was changed. 2 the smoke's journey is `TempleTests.cpp` (developer travel in,
+hero there, place entered). 3, 4 waits by `Ready`, `MaxPhaseStep` 0.1. 5, 13 gates move by the frame's own time, nothing is measured in cm.
+6 doesn't apply. 7 `pc_files.txt`. 8 the art steps ran in the cloud up to the FBX files, 90 of 90. 9 every engine header used is included.
+10 all components in UPROPERTY. 14 no new material. 27 compares map tile and sim generation. 37 `solid-shapes` and `breakables` come after `temple-kit-art`.

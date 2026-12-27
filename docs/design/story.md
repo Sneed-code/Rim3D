@@ -25,7 +25,8 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | 3 | `Story_ShipCore` "the voice in the wreck" | find the records room in the wreck and put a hand on the casing in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level; Tamsin comes along** ([persona.md](persona.md)); effort 1 |
 | 4 | `Story_Stranger` "somebody who knows the ship" | ask Tamsin who might know (topic `radio`); call from the radio in the wreck; 8 to 20 hours later somebody answers; have nine people; get to the village of Bask within three days, or it comes to you; kill Marl Longnoon; take the head; answer the call (scene `TheChip`) | the head becomes the chip; effort 3 |
 | 5 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
-| 6 to 8 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
+| 6 | `Story_OpenEye` | the old temple nearby, through its bronze door into the great temple: two seals, the tombs, the old Onlooker, the white room under it all ([great-temple.md](great-temple.md)) | effort 4 |
+| 7 to 8 | not built | the listening post; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
 is `secret` (no goodwill line), holds no towns (`settlements: false`) and is never picked by the narrator (`canRaid: false`).

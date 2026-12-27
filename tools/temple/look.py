@@ -16,10 +16,11 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("sheets"), a.add_argument("out"), a.add_argument("names", nargs="+")
     a.add_argument("--spp", type=int, default=40), a.add_argument("--size", default="1500x800"), a.add_argument("--eye", default=""), a.add_argument("--to", default=""), a.add_argument("--lens", type=float, default=35)
-    a.add_argument("--side", type=float, default=-.35), a.add_argument("--check", action="store_true")
+    a.add_argument("--side", type=float, default=-.35), a.add_argument("--check", action="store_true"), a.add_argument("--scans", default="/tmp/ph")
     q = a.parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
+    scene.statues.FOLDER[0] = q.scans
     x, tall, deep = 0.0, 0.0, 0.0
     for n in q.names:
         n, _, yaw = n.partition(":")

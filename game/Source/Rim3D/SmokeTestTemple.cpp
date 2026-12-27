@@ -96,7 +96,7 @@ void USmokeTestSubsystem::BuildTemplePhases()
 		PhaseNumbers.Add(TEXT("drawMs"), S.DrawMs);
 		if (S.Missing.Num() > 0)
 		{
-			Fail(FString::Printf(TEXT("temple_porch: %d models are missing (art step temple-art): %s"), S.Missing.Num(), *FString::Join(S.Missing, TEXT(", "))));
+			Fail(FString::Printf(TEXT("temple_porch: %d models are missing (art step temple-kit-art): %s"), S.Missing.Num(), *FString::Join(S.Missing, TEXT(", "))));
 		}
 		const colony::Entity Me = Sim->controlledPawn();
 		if (!Prot()->IsDirectMode() || Me == colony::kNoEntity || Prot()->GetControlled() != Me)

@@ -482,7 +482,7 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
         const int wide = std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0)));
         const int thick = std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0)));
         const bool alongX = shipDeckText(row, "along") != "y";
-        gate.face = alongX ? Rot4::North : Rot4::East;
+        gate.face = row.contains("face") ? shipDeckFace(row) : alongX ? Rot4::North : Rot4::East;  // where its front looks
         const float sx = static_cast<float>(alongX ? wide : thick);
         const float sy = static_cast<float>(alongX ? thick : wide);
         const CellPos low{static_cast<int>(std::floor(at[0] - sx * 0.5f + 0.01f)), static_cast<int>(std::floor(at[1] - sy * 0.5f + 0.01f)), 0};

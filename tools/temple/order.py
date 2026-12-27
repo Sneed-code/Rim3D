@@ -159,7 +159,7 @@ def drum():
 
     def wob(t, z, q):
         a = (t * 24 / (2 * math.pi)) % 1.0
-        chip = .10 * max(0, math.sin(2.3 * t + 1.2 * z)) ** 8
+        chip = .10 * max(0, math.sin(2.3 * t + 1.2 * z)) ** 8 * min(1.0, max(0.0, (q - .66) / .1))
         return q - (.055 * math.sqrt(max(0, 1 - ((a - .5) / .42) ** 2)) if .05 < z < 1.65 else 0) - chip
     k.lathe([(.001, 0), (.12, .0), (.121, .05), (.62, .05), (.66, .0), (r - .04, 0), (r, .04), *[(r, .04 + .27 * i) for i in range(1, 6)], (r, 1.66), (r - .05, 1.7), (.66, 1.7), (.62, 1.65), (.12, 1.65), (.001, 1.65)], "GT_Pale", 240, wobble=wob)
     k.move(0, lambda q: np.array([q[2] - .85, q[1], r - .06 + q[0]]))  # it lies on its side
