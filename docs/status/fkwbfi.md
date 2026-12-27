@@ -27,3 +27,9 @@ Tests in the cloud (2026-12-27): unit suite 3777 of 3777 (`LooseJointTests.cpp:4
 time and passed in the quieter one); all 50 other ctest runs; `templeplan` 1500 plans finishable; `check_defs`, `uecheck`, `simcheck` on the changed
 files; `check_surfaces` 0 too plain. After the unit suite only the gates' facing and the lamps' brightness changed; the temple and ship tests ran again.
 Not run: the online check (Windows), because two other runs were going: `python3 tools/online_run.py start claude/project-thread-fkwbfi`.
+
+**Second pass on the white room (2026-12-27), and the live fire kit merged in.** New: sharp white stone and its own dust (`sheets.py worn`), one
+lamp in the well over a nearly shut eye, a low lamp in each niche, `WhiteCradle` with its lid, `GT_WhiteWall_B`, `GT_WhiteWay2` (the stone's broken
+passage no longer sticks into the room). `temple_raw.zip` was replaced: unzip it again. To look at on the PC: whether the shaft of light has a hard edge
+(that lamp always throws a shadow, on every quality) and how bright its pool is.
+Checks: 0 doubled faces, 0 too plain on the ten pieces; 50 of 50 longer ctest runs; `uecheck`, `simcheck`, `check_defs`, tools tests.

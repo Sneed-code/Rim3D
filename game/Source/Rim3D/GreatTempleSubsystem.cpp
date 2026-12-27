@@ -420,6 +420,8 @@ void UGreatTempleSubsystem::PickLamps(const FVector& Eye)
 		Lights[I]->SetLightColor(Lamp.Kind == ELampKind::White ? FLinearColor(0.86f, 0.95f, 1.0f) : Lamp.Kind == ELampKind::Fire ? FLinearColor(1.0f, 0.50f, 0.20f) : FLinearColor(1.0f, 0.56f, 0.24f));
 		Lights[I]->SetSourceRadius(Lamp.Kind == ELampKind::White ? 80.0f : Lamp.Kind == ELampKind::Fire ? 24.0f : 4.0f);
 		Lights[I]->SetAttenuationRadius(Lamp.ReachCm);
+		// The white room's one great lamp hangs behind a nearly shut eye: without a shadow it would light the whole room, so it always has one.
+		Lights[I]->SetCastShadows(I < GreatTempleShadowed[FMath::Clamp(ShownQuality, 0, 3)] || (Lamp.Kind == ELampKind::White && Lamp.ReachCm > 2000.0f));
 	}
 	Stats.LitLamps = Lights.Num();
 	Flames.Reset();
