@@ -36,7 +36,13 @@ STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # ha
 G = {k: G[k] for k in G.files}
 PIECE = look_undead.WHO.get(A.who, look.hard)                 # its hard parts, by kind and coat
 MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else PIECE(k)
-if "P" not in G:
+BONES = A.who in look_undead.WHO and "P" not in G              # bones stand in for the skin, and all of it says itself how it hangs and what is left of it for the game
+if BONES:
+    KINDS.remove("bone")
+    G["P"], G["F"], MARKS = G["H_bone_P"], G["H_bone_F"], [k[len("H_bone_"):] for k in G if k.startswith("H_bone_M_")]
+    G.update({k: G["H_bone_" + k] for k in MARKS})
+    SKIN = lambda coat=None: PIECE("bone", *([coat] if coat else []))
+elif "P" not in G:
     top = max(KINDS, key=lambda k: len(G[f"H_{k}_F"]))
     KINDS.remove(top)
     G["P"], G["F"], MARKS = G[f"H_{top}_P"], G[f"H_{top}_F"], [k[len(f"H_{top}_"):] for k in G if k.startswith(f"H_{top}_M_")]
@@ -101,7 +107,7 @@ for lvl in range(1, 21):
         less.add(sel.tolist(), lvl / 20, "REPLACE")
 mod = high.modifiers.new("less", "DECIMATE")
 mod.ratio, mod.vertex_group, mod.vertex_group_factor, mod.use_collapse_triangulate = min(1.0, A.tris / (len(G["F"]) if G["F"].shape[1] == 3 else int((G["F"] >= 0).sum()) - 2 * len(G["F"]))), "keep", 2.0, True
-lowP, lowF = arrays(high)
+lowP, lowF = (stood(G["H_bone_LP"]).astype(np.float32), G["H_bone_LF"]) if BONES else arrays(high)
 high.modifiers.remove(mod)
 print("skin", len(G["F"]), "->", len(lowF), "triangles")
 GROWS = ("moss", "weed", "shell", "mussel", "cord", "float")   # sits on the skin and goes with the very spot it sits on
@@ -126,6 +132,10 @@ for k, o in zip(KINDS, hards):
         q, f = stood(G[f"H_{k}_LP"]).astype(np.float32), G[f"H_{k}_LF"]
         near = cKDTree(p).query(q)[1]
         p, b, own, hold = q, b[near], own[near], hold[near]
+        if f"H_{k}_LI" in G:
+            own, hold = G[f"H_{k}_LN"], np.zeros((len(p), len(NAME)), np.float32)
+            for q in range(4):
+                np.add.at(hold, (np.arange(len(p)), G[f"H_{k}_LI"][:, q].astype(int)), G[f"H_{k}_LW"][:, q])
     hp.append(p), hf.append(f + n), hb.append(b), hn.append(own + parts), hw.append(hold)
     n += len(p)
     parts += int(G[f"H_{k}_N"].max()) + 1
@@ -241,7 +251,11 @@ def four(w):
     return order.astype(np.int32), (v / v.sum(1, keepdims=True)).astype(np.float32)
 
 
-if STIFF:
+if BONES:
+    W = np.zeros((len(lowP), len(NAME)))
+    for q in range(4):
+        np.add.at(W, (np.arange(len(lowP)), G["H_bone_LI"][:, q].astype(int)), G["H_bone_LW"][:, q])
+elif STIFF:
     near = cKDTree(HP).query(lowP)[1]
     W = np.zeros((len(lowP), len(NAME)))
     if "PW" in G:
@@ -264,7 +278,7 @@ KW = np.zeros((len(hardP), len(NAME)))
 TEETH = range(*((lambda a: (a, a + len(hp[KINDS.index("fang")])))(sum(len(q) for q in hp[:KINDS.index("fang")])) if "fang" in KINDS else (0, 0)))
 tree = cKDTree(lowP)
 PARENT = G["parents"]
-for q in np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
+for q in () if BONES else np.unique(hardN):                                 # one piece, one hold, so nothing hard bends: that of the skin it sits in, or a nail comes off its finger. An eye turns by itself
     at = np.nonzero(hardN == q)[0]
     b = int(hardB[at[0]])
     if hardW[at[0]].any():
@@ -279,6 +293,8 @@ for q in np.unique(hardN):                                 # one piece, one hold
         KW[at] = bed
     else:
         KW[at, b] = 1
+if BONES:
+    KW = hardW.astype(float)
 for k in [k for k in KINDS if f"H_{k}_SA" in G]:              # hair: its roots go with the skin, its ends (as much as SA) with a bone that swings
     at = np.arange(len(KW))[sum(len(q) for q in hp[:KINDS.index(k)]):][:len(hp[KINDS.index(k)])]
     assert len(at) == len(G[f"H_{k}_SA"]), "hair that swings can't be thinned"
@@ -322,7 +338,7 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
     srcs = [s for q in turns for s in q[0]]
     glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and not {"brass", "gold", "bronze"} & {s.name for s in srcs} or what == "Glow" and not glows:
+        if what == "Metal" and not {"brass", "gold", "bronze", "steel", "iron", "mail"} & {s.name for s in srcs} or what == "Glow" and not glows:
             continue
         if only and what not in only:
             continue
@@ -371,7 +387,7 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
 
 
 skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
-FAR = {"hide": 0.010, "rope": 0.006, "bone": 0.005, "cloth": 0.010, "metal": 0.006, "leather": 0.008}
+FAR = {"hide": 0.010, "rope": 0.006, "bone": 0.005, "cloth": 0.010, "cloth2": 0.010, "metal": 0.006, "leather": 0.008, "gold": 0.0025, "steel": 0.004, "iron": 0.0025, "wood": 0.004, "tooth": 0.002}
 kind_of = np.concatenate([np.full(len(q), i) for i, q in enumerate(hp)])[km0]
 kits = []
 for reach in sorted({FAR.get(k, 0.0006) for k in KINDS}):
@@ -382,11 +398,11 @@ for reach in sorted({FAR.get(k, 0.0006) for k in KINDS}):
 
 def paint(coat, only=()):
     if coat:
-        high.data.materials[0] = look.SKIN[A.who](coat)
+        high.data.materials[0] = SKIN(coat)
         for k, o in zip(KINDS, hards):
             o.data.materials[0] = PIECE(k, coat)
     tag = coat + "_" if coat else ""
-    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.008, only)
+    bake([high], skin, skin_node, tag + "Skin", A.sheet, 0.004 if BONES else 0.008, only)
     bake(*kits[0][:3], tag + "Hard", HARD_SHEET, kits[0][3], only, kits[1:])
 
 

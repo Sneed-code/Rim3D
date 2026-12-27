@@ -269,8 +269,9 @@ def arms():
 
 def staff():
     """Black wood twisted round itself, iron shod; three claws at its head hold what burns there, and a small skull looks out under them."""
-    g = (b.J["ArmR_Hand"] * 0.35 + b.E["ArmR_Hand"] * 0.65) + (0.004, -0.030, -0.020)
-    foot, head = g + (0, 0, b.floor - g[2] + 0.02), g + (0, 0, 1.02)
+    g, lie = b.fist("R", 0.021)
+    foot, head = g - (0, 0, 1.16), g + (0, 0, 1.02)
+    first = {k: len(v) for k, v in b.parts.items()}
     b.rig.append(["Staff", "ArmR_Hand", g, head, 0.02])
     b.J["Staff"], b.E["Staff"] = g, head
     z = np.linspace(0, 1, 60)
@@ -306,6 +307,7 @@ def staff():
         lp, lf, _ = tris_of(o)
         bpy.data.objects.remove(o)
         b.piece("bone", q, b.raw["F_" + n].astype(int), "Staff", (lp, lf), own=np.full(len(q), 0.8))
+    b.lay("Staff", first, g, lie)                             # made upright; it lies across the hand
 
 
 crown(), pauldrons(), collar(), amulet(), belt(), arms(), staff()
@@ -313,4 +315,4 @@ if "--bare" not in sys.argv:
     skirt(), stole(), sleeves()
     b.capsule(on("Body", (-0.045, 0.028, 1.0)), on("Body", (0.045, 0.028, 1.0)), 0.135 * S, 0.135 * S)     # the cloak goes over its belt
     cloak()
-b.save(sys.argv[1], legs=np.array(["L", "R"]), grip_at=b.J["Staff"].astype(np.float32))
+b.save(sys.argv[1], {"bone": 56000, "cloth": 40000, "gold": 28000, "tooth": 2400}, legs=np.array(["L", "R"]), grip_at=b.J["Staff"].astype(np.float32))

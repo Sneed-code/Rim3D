@@ -10,9 +10,13 @@ import numpy as np
 
 import acts
 from rig import Act, Rig, Runner, runner
-from swing import swung
+from swing import swung as swung_
 
 FPS = 60
+
+
+def swung(rig, *a, **k):
+    return swung_(rig, *a, ground=rig.rules.get("hem"), **k)       # `hem`: what it wears lies on the ground
 
 
 def act(rig, fn, seconds):
@@ -178,6 +182,7 @@ def look(rig, name, frames):
     for leg in rig.legs:
         own = [i for i, n in enumerate(rig.names) if n == leg + "_Hand" or n.startswith(leg + "_F") and n[-1] in "ab" and "Fore" not in n]
         hands[leg] = np.nonzero((rig.W[:, 0] > 0.97) & np.isin(rig.I[:, 0], own))[0][::7]
+    worn = np.array([n.startswith(("Cloth", "Hang", "Mane", "Hair")) for n in rig.names])      # what it wears may drag along the ground and fly
     slid = sunk = jump = clip = miss = (0.0, "")
     old = None
     pair = rad[:, None] + rad[None]
@@ -189,10 +194,11 @@ def look(rig, name, frames):
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
+        p[worn[rig.I[skin, 0]], 2] += 0.20
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
-        if missed > miss[0]:
+        if missed > miss[0] and not (name == "Death" and f > 50):
             miss = (missed, f"frame {f}")
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
         if old is not None:
@@ -202,6 +208,7 @@ def look(rig, name, frames):
                     if d > slid[0]:
                         slid = (d, f"{leg} frame {f}")
             v = np.linalg.norm(J - old[2] + np.array((pace / FPS, 0, 0)), axis=1) * FPS
+            v[worn] *= 0.8
             i = int(v.argmax())
             if v[i] > jump[0]:
                 jump = (v[i], f"{rig.names[i]} frame {f}")

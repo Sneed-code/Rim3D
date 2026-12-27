@@ -182,13 +182,14 @@ class Runner:
                 continue
             i = rig.at[rig.limbs[name][-1]]
             lie = G[i] if lie is None else blend(G[i], B0 @ lie, much)
-            wrist = J[i] * (1 - much) + (O0 + B0 @ np.asarray(spot)) * much
+            low = (0, 0, at[2] - O0[2]) if name in rig.rules.get("fromGround", ()) else 0.0      # what stands on the ground in its hand doesn't sink when it crouches
+            wrist = J[i] * (1 - much) + (O0 + low + B0 @ np.asarray(spot)) * much
             if name in rig.tips:
                 tips = wrist + (rig.tips[name] - rig.head[i]) @ lie.T
                 wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.03 - z for x, y, z in tips)))
             self._reach(name, wrist, lie, -grip * much, R, act.T, G, J)
         if act.lies:
-            for i in rig.loose + [a for leg in rig.legs for a, _, _ in rig.fingers[leg]]:
+            for i in [i for i in rig.loose if not rig.names[i].startswith(tuple(rig.rules.get("fromGround", ())) or "-")] + [a for leg in rig.legs for a, _, _ in rig.fingers[leg]]:
                 self._lay(i, G, J)
         self.B, self.O = B0, O0
         return G, J

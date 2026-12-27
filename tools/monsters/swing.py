@@ -5,7 +5,7 @@ thrown by how the body moves, pulled down by its own weight, kept out of the leg
   "swing": {"Belly": {"hz": 2.2, "damp": 0.22, "most": 14, "sag": 1}, "Cloth": {"hz": 0.5, "damp": 0.1, "most": 80, "hang": 1, "air": 2.5, "off": ["L_Upper"]}}
 
 hz, damp: its spring and how soon it is still (1: at once). most: degrees from where the body holds it. hang: how much of its weight pulls it straight down.
-sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through."""
+sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much."""
 import numpy as np
 
 G0, SUB = np.array((0, 0, -9.81)), 6
@@ -45,7 +45,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
     n = len(frames)
     Gs, Js = np.array([f[0] for f in frames], float), np.array([f[1] for f in frames], float)
     one = n - 1 if round_ else n
-    turns = 4 if round_ else 1
+    turns = 5 if round_ else 1
     lead = 0 if round_ else fps                                # it hangs still before anything happens
     order = [f % one for f in range(one * turns)] + [0] if round_ else [0] * lead + list(range(n))
     step = np.array((pace / fps, 0, 0))
@@ -59,11 +59,11 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                 t = np.clip(((rig.tail[i] - rig.head[c]) @ long[c]) / (size[c] ** 2), 0, 1)
                 r = rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t
                 far = np.linalg.norm(rig.tail[i] - rig.head[c] - long[c] * t)
-                offs.setdefault((lv, c), []).append((q, min(1.0, (far - 0.004) / (r + 0.02))))
+                offs.setdefault((lv, c), []).append((q, min(1.0, (far - 0.004) / (r + get(i, "room", 0.02)))))
     state = [None] * len(levels)
     dt = 1 / fps / SUB
     out = []
-    before = None
+    before, last = None, []
     for turn, f in enumerate(order):
         G1, J1 = Gs[f].copy(), Js[f] + step * turn
         if before is None:
@@ -89,6 +89,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                 acc = (goal - at) * (w ** 2)[:, None] - (v - vg) * (2 * damp * w)[:, None] - v * air[:, None]
                 acc += G0 * hang[:, None] + (G0 - np.einsum("nij,j->ni", base, G0)) * sag[:, None]
                 v = v + acc * dt
+                v *= np.minimum(1, 14 / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9))
                 new = at + v * dt
                 for (l2, c), who in offs.items():
                     if l2 != lv:
@@ -98,12 +99,11 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                     for _ in range(1):
                         t = np.clip((new[q] - a) @ ab / (size[c] ** 2), 0, 1)
                         d = new[q] - a - t[:, None] * ab
-                        r = (rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t + 0.02) * np.array([k for _, k in who])
+                        r = (rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t + get(idx[q[0]], "room", 0.02)) * np.array([k for _, k in who])
                         m = np.linalg.norm(d, axis=1)
                         push = np.maximum(r - m, 0) / np.maximum(m, 1e-6)
                         new[q] += d * push[:, None]
-                if ground is not None:
-                    new[:, 2] = np.maximum(new[:, 2], ground + 0.02)
+                free = new
                 way = new - root
                 way *= (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
                 cos = np.clip((way * want).sum(1) / size[idx] ** 2, -1, 1)
@@ -112,16 +112,43 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None):
                 k = np.sin(soft) / np.maximum(np.sin(ang), 1e-6)
                 side = way - want * cos[:, None]
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
+                if ground is not None:                     # what would be in the ground lies along it
+                    z = np.clip(np.maximum(way[:, 2], ground + 0.02 - root[:, 2]), -size[idx], size[idx] * 0.98)
+                    low = z > way[:, 2] + 1e-9
+                    flat = np.linalg.norm(way[:, :2], axis=1)
+                    side = way[:, :2] + 0.15 * want[:, :2] * (flat < 0.1 * size[idx])[:, None]      # one that stood on end falls the way it was made
+                    flat = np.linalg.norm(side, axis=1)
+                    away = np.where((flat > 1e-4)[:, None], side / np.maximum(flat, 1e-4)[:, None], np.array((-1.0, 0.0)))
+                    way[low] = np.concatenate([away * np.sqrt(np.maximum(size[idx] ** 2 - z ** 2, 0))[:, None], z[:, None]], 1)[low]
                 new = root + way
+                gone = np.linalg.norm(new - at, axis=1)
+                fast = gone > 16 * dt
+                if fast.any():                             # nothing flicks from here to there
+                    way = at + (new - at) * np.minimum(1, 16 * dt / np.maximum(gone, 1e-9))[:, None] - root
+                    way *= (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
+                    new = root + way
+                if lv:                                     # a link that is held back holds back the one it hangs on, or a long chain whips itself into a frenzy
+                    seat = np.searchsorted(levels[lv - 1], p)
+                    many = np.bincount(seat, minlength=len(levels[lv - 1]))[seat][:, None]
+                    np.add.at(state[lv - 1][1], seat, -0.92 * (new - free) / dt / many)
                 state[lv] = [new, (new - at) / dt, goal]
                 nowG[idx] = np.einsum("nij,njk->nik", _turns(want, way), base)
                 nowJ[idx] = root
         before = (G1, J1)
+        if round_ and one * (turns - 2) <= turn < one * (turns - 1):
+            last.append(nowG[ids].copy())
         if turn >= (one * (turns - 1) if round_ else lead):
             nowG = nowG.copy()
+            if round_ and turn < one * turns:              # the end of a round runs into the end of the one before, which is where this one began
+                k = np.clip((f / one - 0.55) / 0.45, 0, 1)
+                nowG[ids] = nowG[ids] * (1 - k * k * (3 - 2 * k)) + last[f] * k * k * (3 - 2 * k)
             u_, _, vt = np.linalg.svd(nowG[ids])
-            G1[ids], J1 = u_ @ vt, J1.copy()
-            J1[ids] = nowJ[ids]
+            nowG[ids] = u_ @ vt
+            G0_, J0_ = Gs[f], Js[f] + step * turn
+            G1, J1 = nowG, J0_.copy()
+            for idx in levels:
+                p = par[idx]
+                J1[idx] = J1[p] + np.einsum("nij,nj->ni", G1[p], np.einsum("nji,nj->ni", G0_[p], J0_[idx] - J0_[p]))
             rest = frames[f]
             out.append((G1, J1 - step * turn, *rest[2:]))
     if round_:

@@ -130,6 +130,8 @@ class Dead:
                 b = f"{s}_Fore"
             elif n.startswith("toe"):
                 b = f"{s}_F{digit - 1}{'a' if 'proximal' in n else 'b'}"
+            elif n.startswith(("rib", "cartilage", "body_of", "manubrium", "xiphoid", "disc")) or n[0] == "T" and n[1:].isdigit():
+                b = "Chest"
             elif side or "sesamoid" in n:
                 b = ("L" if "left" in n else "R" if "right" in n else s) + "_Hand"
             else:
@@ -150,7 +152,7 @@ class Dead:
             J[f"Arm{s}_Fore"], E[f"Arm{s}_Fore"] = j["elbow_" + s], j["wrist_" + s]
             J[f"Arm{s}_Hand"], E[f"Arm{s}_Hand"] = j["wrist_" + s], np.mean([raw[f"finger{q}_proximal_{s}"].max(0) * 0 + raw[f"finger{q}_proximal_{s}"][raw[f"finger{q}_proximal_{s}"][:, 2].argmax()] for q in (2, 3, 4, 5)], 0)
             J[f"{s}_Upper"], E[f"{s}_Upper"] = j["hip_" + s], j["knee_" + s]
-            J[f"{s}_Fore"], E[f"{s}_Fore"] = j["knee_" + s], j["ankle_" + s]
+            J[f"{s}_Fore"], E[f"{s}_Fore"] = j["knee_" + s] + (0, -0.022, 0), j["ankle_" + s]           # a little ahead, so that it always knows which way to bend
             J[f"{s}_Hand"], E[f"{s}_Hand"] = j["ankle_" + s], np.mean([raw[f"toe{q}_proximal_{s}"].mean(0) for q in (1, 2, 3, 4, 5)], 0)
             par.update({f"Shoulder{s}": "Chest", f"Arm{s}_Upper": f"Shoulder{s}", f"Arm{s}_Fore": f"Arm{s}_Upper", f"Arm{s}_Hand": f"Arm{s}_Fore", f"{s}_Upper": "Body", f"{s}_Fore": f"{s}_Upper", f"{s}_Hand": f"{s}_Fore"})
             fat.update({f"Shoulder{s}": 0.03, f"Arm{s}_Upper": 0.022, f"Arm{s}_Fore": 0.024, f"Arm{s}_Hand": 0.03, f"{s}_Upper": 0.028, f"{s}_Fore": 0.028, f"{s}_Hand": 0.03})
@@ -509,6 +511,29 @@ class Dead:
         self.rig.append([name, parent, V(a, float), V(b, float), girth])
         self.J[name], self.E[name] = V(a, float), V(b, float)
         return name
+
+    def fist(self, s, thick):
+        """Where something `thick` lies in its closed hand, and how: the turn that lays an upright thing across the palm, its head on the thumb's side."""
+        k = [self.J[f"Arm{s}_F{q}a"] for q in (1, 2, 3, 4)]
+        f = unit(np.mean(k, 0) - self.J[f"Arm{s}_Hand"])
+        t = unit(k[0] - k[3] - f * ((k[0] - k[3]) @ f))
+        palm = np.cross(f, t) * (1 if s == "R" else -1)
+        side = np.cross(t, f)
+        return np.mean(k, 0) + f * 0.020 * self.scale + palm * (thick + 0.009 * self.scale), np.stack([side, f, t], 1)
+
+    def lay(self, bone, first, g, Q):
+        """Turns what has been made for `bone` since `first` (pieces of each kind until then) about g."""
+        put = lambda p: g + (np.asarray(p, float) - g) @ Q.T
+        for kind, ps in self.parts.items():
+            for x in ps[first.get(kind, 0):]:
+                if x["bone"] == bone:
+                    x["p"] = put(x["p"])
+                    if x["low"]:
+                        x["low"] = (put(x["low"][0]), *x["low"][1:])
+        for b in self.rig:
+            if b[0] == bone:
+                b[2], b[3] = put(b[2]), put(b[3])
+                self.J[bone], self.E[bone] = b[2], b[3]
 
     # ---- together ----
     def save(self, path, less={}, **more):
