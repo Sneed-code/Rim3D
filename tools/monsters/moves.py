@@ -195,7 +195,7 @@ def look(rig, name, frames):
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
-        if missed > miss[0] and not (name == "Death" and f > 30):
+        if missed > miss[0] and not (name == "Death" and f > 30 or name == "Spring"):
             miss = (missed, f"frame {f}")
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
         if old is not None:

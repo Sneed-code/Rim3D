@@ -665,7 +665,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
 			// Nor while it passes for a thing without legs, nor as they come out from under it.
 			const bool bFolded = ExtraClip(TEXT("Lurk")) && (Now.lurks || (bOneShot && GetClip() == ExtraClip(TEXT("Spring"))));
-			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && !bFolded && HoverCm <= 0.0f && Model.GazeEyes.IsEmpty() && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && !bFolded && HoverCm <= 0.0f && (Model.GazeEyes.IsEmpty() || Model.bGazeHands) && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
 				if (!bFeetTried)
 				{
@@ -892,6 +892,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			++MechMovesPlayed;
 		}
 		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
+	}
+	// It calls the dead up out of the ground (docs/design/undead.md), whatever it was doing.
+	else if (!Now.dead && !Now.downed && !Now.stunned && Now.raises && Before && !Before->raises && ExtraClip(TEXT("Raise")))
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Raise")), ESimAnimalPose::Roar);
 	}
 	// Its eyes begin to fill: the whole of it rears up behind them (docs/design/onlooker.md).
 	else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Before && Before->gazes.empty() && ExtraClip(TEXT("Gaze")))
@@ -1811,6 +1817,28 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 			HardBreak::Spill(*GetWorld(), Stuff, Posed->GetBoneLocationByName(FName(TEXT("Crown")), EBoneSpaces::WorldSpace), 45);
 		}
 	}
+	if (HardStage == 1 && Stuff == EHardStuff::Bone && HardAge >= 0.85f)
+	{
+		// It comes down in a heap and not all of it stays on: what it held falls out of its hands, the skull rolls, a limb goes its own way.
+		HardStage = 3;
+		const FVector Heart = Posed->Bounds.Origin;
+		const auto Off = [&](const TCHAR* Name, float Chance, int32 Bits)
+		{
+			if (FMath::FRand() < Chance && Posed->GetBoneIndex(Name) != INDEX_NONE)
+			{
+				const FVector Out = (Posed->GetBoneLocationByName(Name, EBoneSpaces::WorldSpace) - Heart).GetSafeNormal2D();
+				BreakHardBone(Name, Out * FMath::FRandRange(60.0f, 170.0f) + FVector(0.0, 0.0, FMath::FRandRange(30.0f, 110.0f)), Bits);
+			}
+		};
+		for (const TCHAR* Held : {TEXT("Weapon"), TEXT("Shield"), TEXT("Staff")})
+		{
+			Off(Held, 1.0f, 0);
+		}
+		Off(TEXT("Head"), 0.6f, 5);
+		Off(TEXT("Jaw"), 0.5f, 2);
+		Off(FMath::RandBool() ? TEXT("ArmL_Fore") : TEXT("ArmR_Fore"), 0.6f, 6);
+		Off(FMath::RandBool() ? TEXT("L_Fore") : TEXT("R_Fore"), 0.35f, 6);
+	}
 	// The clip's pose came back whole: what has gone is gone.
 	if (Wreck.IsReady())
 	{
@@ -1846,7 +1874,7 @@ bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Veloci
 		const TPair<FString, FString>* Known = Model.Rig.LegCarry.Limp.FindByPredicate([&Bone](const TPair<FString, FString>& One) { return Bone.Contains(One.Key, ESearchCase::CaseSensitive); });
 		Joints.Add(Known ? Known->Value : Bone);
 	}
-	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
+	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood || Model.Rig.LegCarry.Stuff == EHardStuff::Bone ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
 	LimpId = Loose->TakePosed(Posed, Skin, Joints, Kind, colony::bodyMassKg(Sim->defs().get(Now.def)), FVector2D(Now.x, Now.y), Velocity);
 	if (LimpId == 0)
 	{

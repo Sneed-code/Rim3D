@@ -566,6 +566,7 @@ struct ThingView {
     };
     OnWall wall;
     bool lurks = false;  // a monster that stands in wait, dead still (docs/design/haunts.md)
+    bool raises = false;  // it is calling the dead up (docs/design/undead.md)
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
     struct Gliding {
         bool on = false;

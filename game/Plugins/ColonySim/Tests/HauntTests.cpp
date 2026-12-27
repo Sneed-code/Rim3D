@@ -7,6 +7,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Gaze.h"
 #include "ColonySim/Haunts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
@@ -434,4 +435,105 @@ TEST_CASE("Haunts: young huntsmen come in a pack") {
     std::string error;
     HAUNT_REQUIRE(w.sim->narrator().fire("SpiderHuntsmanYoung", 360.0f, error));
     CHECK(hauntCount(w, "SpiderHuntsmanYoung") == 6);
+}
+
+// ---- the troll, the lich, the wraith and the armoured dead (docs/design/troll.md, undead.md) ----
+
+TEST_CASE("Trolls: takes hold of somebody and throws them") {
+    HauntWorld w(23.0f);
+    const Entity prey = w.person(CellPos{64, 64, 0});
+    w.monster("Troll", "Haunts", CellPos{64, 57, 0}, prey);
+    HAUNT_REQUIRE(w.untilHeld(prey));
+    int steps = 0;
+    for (; steps < 400 && w.sim->thrown().held(prey); ++steps) {
+        w.sim->step();
+    }
+    CHECK(steps < 200);
+    CHECK(w.sim->things().spawned(prey));
+}
+
+TEST_CASE("The dead: a heap of bones until somebody is close") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{64, 64, 0});
+    std::string error;
+    HAUNT_REQUIRE(w.sim->narrator().fire("Skeleton", 500.0f, error));
+    CHECK(hauntCount(w, "Skeleton") >= 3);
+    const Entity one = w.found("Skeleton");
+    HAUNT_REQUIRE(one != kNoEntity);
+    const Position at = w.reg().get<Position>(one);
+    CHECK(std::hypot(at.x - 64.5f, at.y - 64.5f) > 12.0f);
+    w.sim->stepMany(200);
+    CHECK(w.sim->haunts().lurks(one));
+    Position& he = w.reg().get<Position>(man);
+    he.x = at.x + 3.0f;
+    he.y = at.y;
+    w.sim->stepMany(40);
+    CHECK_FALSE(w.sim->haunts().lurks(one));
+    CHECK(w.sim->fighters().factionOf(one) == w.sim->raids().factionId("Haunts"));
+}
+
+TEST_CASE("The lich: calls the dead up while somebody is near, no more than it can hold, and they fall when it does") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{64, 64, 0});
+    const Entity lich = w.monster("Lich", "Haunts", CellPos{64, 50, 0}, man);
+    bool called = false;
+    int least = 100;
+    for (int k = 0; k < 1700; ++k) {
+        w.sim->step();
+        if (w.sim->haunts().raises(lich)) {
+            called = true;
+        }
+        if (hauntCount(w, "Skeleton") > 0) {
+            least = std::min(least, k);
+        }
+        w.reg().get<Health>(man).injuries.clear();  // he lasts as long as it takes
+    }
+    CHECK(called);
+    CHECK(least < 900);
+    const int many = hauntCount(w, "Skeleton");
+    CHECK(many >= 2);
+    CHECK(many <= 9);
+    CHECK(hauntCount(w, "Skeleton") == many);
+    hauntKill(w, lich);
+    HAUNT_REQUIRE(w.reg().get<Health>(lich).dead);
+    w.sim->stepMany(3);
+    CHECK(hauntCount(w, "Skeleton") == 0);
+}
+
+TEST_CASE("The lich: calls nobody when there is nobody") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{120, 120, 0});
+    const Entity lich = w.monster("Lich", "Haunts", CellPos{10, 10, 0}, man);
+    w.reg().emplace_or_replace<Stunned>(lich, Stunned{100000});
+    w.sim->stepMany(900);
+    CHECK(hauntCount(w, "Skeleton") == 0);
+    CHECK_FALSE(w.sim->haunts().raises(lich));
+}
+
+TEST_CASE("The lich: its hand hurts from far off") {
+    HauntWorld w(23.0f);
+    const Entity man = w.person(CellPos{64, 64, 0});
+    const Entity lich = w.monster("Lich", "Haunts", CellPos{64, 53, 0}, man);
+    int looks = 0;
+    for (int k = 0; k < 500 && looks == 0; ++k) {
+        w.sim->step();
+        const Gazer* g = w.sim->gaze().of(lich);
+        looks = g != nullptr ? g->looks : 0;
+    }
+    CHECK(looks > 0);
+}
+
+TEST_CASE("The wraith, the guard and the knight come and land their blows") {
+    for (const char* def : {"Wraith", "DeadGuard", "DeadKnight", "Skeleton", "Lich", "TrollYoung"}) {
+        CAPTURE(def);
+        HauntWorld w(23.0f);
+        const Entity man = w.person(CellPos{64, 64, 0});
+        w.monster(def, "Haunts", CellPos{64, 56, 0}, man);
+        bool hurt = false;
+        for (int k = 0; k < 900 && !hurt; ++k) {
+            w.sim->step();
+            hurt = !w.reg().get<Health>(man).injuries.empty() || w.reg().get<Health>(man).dead;
+        }
+        CHECK(hurt);
+    }
 }

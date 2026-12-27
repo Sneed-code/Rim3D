@@ -602,11 +602,26 @@ def wraith_die(rig, t):
     return a
 
 
-COMMON = {"Idle": (dead_idle, 8.0), "Hit": (dead_hit, 0.40), "Roar": (dead_roar, 2.2), "Death": (dead_die, 2.6)}
+def dead_lurk(rig, t):
+    """A heap of bones and old iron, as it fell down the last time."""
+    return dead_die(rig, 2.6)
+
+
+def dead_rise(rig, t):
+    """What fell down goes back up the way it came: bones first, then the weight on them. Something has it by the strings. 1.7 long, two metres off you."""
+    late = 0.35 if rig.who == "DeadKnight" else 0.0
+    a = dead_die(rig, key(t, (0, 2.6), (0.16, 1.02 + late), (0.42, 0.88 + late), (0.95, 0.58 + late), (1.30, 0.38 + 0.5 * late), (1.70, 0)))
+    shake = bump(t, 0.05, 0.15, 1.1, 1.5)
+    head(a, lean=5 * shake * math.sin(TAU * 9 * t), turn=6 * shake * math.sin(TAU * 7 * t + 1))
+    a.lies = t < 0.7
+    return a
+
+
+COMMON = {"Lurk": (dead_lurk, 0.1), "Spring": (dead_rise, 1.7), "Idle": (dead_idle, 8.0), "Hit": (dead_hit, 0.40), "Roar": (dead_roar, 2.2), "Death": (dead_die, 2.6)}
 CLIPS = {"Skeleton": {**COMMON, "Attack": (sk_chop, 0.90, 0.29), "AttackL": (sk_back, 1.05, 0.42), "AttackBite": (sk_leap, 1.20, 0.40)},
          "DeadGuard": {**COMMON, "Attack": (gd_thrust, 1.0, 0.33), "AttackL": (gd_sweep, 1.25, 0.44), "AttackBite": (lambda r, t: gd_thrust(r, t, 1.0), 1.0, 0.33)},
          "DeadKnight": {**COMMON, "Attack": (kn_cleave, 1.40, 0.50), "AttackL": (kn_sweep, 1.45, 0.50), "AttackBite": (kn_fell, 2.0, 0.72)},
-         "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "AttackBite": (lich_call, 2.9, 1.45), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)},
+         "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "Gaze": (lich_bolt, 1.35), "Raise": (lich_call, 2.9), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)},
          "Wraith": {"Idle": (wraith_idle, 9.0), "Attack": (lambda r, t: wraith_rake(r, t, "R"), 0.95, 0.27), "AttackL": (lambda r, t: wraith_rake(r, t, "L"), 0.95, 0.27), "AttackBite": (wraith_seize, 1.5, 0.44), "Hit": (wraith_hit, 0.5),
                     "Roar": (wraith_wail, 2.4), "Death": (wraith_die, 3.0)}}
 GO = {"Lich": lich_go, "Wraith": wraith_go, "Skeleton": dead_go, "DeadGuard": dead_go, "DeadKnight": dead_go}

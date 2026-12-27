@@ -50,6 +50,8 @@ public:
     static bool awake(const Def& monster, int hour);
     // Whether it stands in wait, still.
     bool lurks(Entity e) const;
+    // Whether it is calling the dead up out of the ground this very moment (`race.raises`, docs/design/undead.md).
+    bool raises(Entity e) const;
     // Up and at whoever is near.
     void wake(Entity e);
     void hashThing(Entity e, StateHasher& h) const;
@@ -63,6 +65,11 @@ private:
     void rouse(Entity made, FactionId side, CellPos goal);
     void lookAbout();
     void comeApart(const std::vector<Event>& events, size_t from);
+    // Which step of its calling it is at, from the clock alone (0: it begins); -1 when it has no reason to call.
+    int calls(Entity e) const;
+    void raiseDead();
+    // What it called up falls down with it.
+    void letGo(const std::vector<Event>& events, size_t from);
 
     Things& things_;
     Map& map_;
