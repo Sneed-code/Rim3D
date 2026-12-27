@@ -330,6 +330,7 @@ struct FMakeHumanHandGoal
 	FVector RollPoint = FVector::ZeroVector;  // a point on the shaft in the hand goal's own space
 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
 	bool bWeaponGrip = false;           // a hand pinned by HoldDraw, with continuous chest and elbow turns
+	bool bGun = false;                  // that weapon is a gun: its butt sits in the shoulder, which then stays as the clip has it
 	bool bFixedGrip = false;            // a cup or a side handle cannot slide along a fore-end
 	float TuckWeight = 0.0f;           // blend the natural pole towards ElbowPoint, keeping wrist and obstacle checks
 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
@@ -489,6 +490,32 @@ struct FMakeHumanArmBar
 };
 
 /**
+ * Nobody hunches (docs/design/weapon-hold.md "Shoulders hang", colony::arm::letShoulderHang): a shoulder a recording pulls
+ * up higher than its own arm asks for is let down, and the arm reaches the same place from there, so the hands and what they
+ * hold never move. Straight after the retarget, before suits, seats and the arm solver. Pawns.ShouldersHang 0: as recorded.
+ */
+USTRUCT()
+struct FMakeHumanShoulderNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Chest;                                      // the bone the collarbones hang from
+	FBoneReference Clavicle[2], Upper[2], Lower[2], Hand[2];   // 0 left, 1 right
+	float Weight = 1.0f;                                       // 0 with a gun in the hands
+
+	/** The bones by name, and how the collarbones stand at rest. False where this skeleton lacks one. */
+	bool Setup(const FReferenceSkeleton& Ref);
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+
+private:
+	FVector UpInChest = FVector::UpVector;  // the body's up at rest, in the chest bone's space
+	double Rest[2] = {0.0, 0.0};            // degrees each collarbone points up at rest
+};
+
+/**
  * Arms that give way to what rides on the back (docs/design/pawn-carry.md, colony::carrypose::armAside): the arms swing as
  * their clip has them, and where an elbow would go through a carried body's leg the whole arm turns at the shoulder, outward
  * and a little ahead, by just enough. After the arm solver. Off without bars.
@@ -583,6 +610,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
 	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
+	FMakeHumanShoulderNode Shoulders;  // hunched recordings let down (straight after the retarget)
 	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)

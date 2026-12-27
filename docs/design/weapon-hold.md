@@ -325,6 +325,17 @@ Not covered yet: legs against legs, a held weapon's blade through its own body, 
 collision work). Smoke `duel -DuelClips` films every weapon's light combo, strong attack and thrust with a jump pack on,
 with per-arm columns body_anim / body_final (cm in the body as animated / as drawn), body_swivel, body_pushed.
 
+## Shoulders hang (sneed, 2026-12-27)
+
+sneed saw hunched shoulders in the execution films. The same measurement on the game's own recordings: the two-handed sword set (`A_GreatSword*`, the stance
+of `Hold_TwoHandBlade`) pulls the shoulders 18 and 29 degrees up while it only stands there, up to 60 in its swings, because it was recorded so. One-handed, axe,
+fist and bow sets are fine or nearly.
+
+One rule for every recording and body (`colony::arm::letShoulderHang`, `ShoulderHang.h`; `FMakeHumanShoulderNode`, straight after the retarget): a shoulder may stand
+above its place at rest by 6 degrees with the arm hanging, growing to 36 with it straight up. What is more is taken away, softly. The arm then reaches the same
+place from the lower shoulder, so hands, grips, reach and timing don't change; where a stretched arm couldn't reach any more, the shoulder comes down less. Not
+with a gun in the hands (its butt sits in the shoulder) and not on the wing. `Pawns.ShouldersHang 0` shows it as recorded.
+
 ## Arms clear of the gun (sneed, 2026-11-30)
 
 sneed: "see how I hold the grenade launcher? see how the arm clips. Review all ranged weapons and ensure there's none of

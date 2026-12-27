@@ -971,6 +971,7 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	Main.Target = MainCS;
 	Main.bRotation = true;
 	Main.bWeaponGrip = true;
+	Main.bGun = Hold.grip == colony::HoldGrip::Gun;
 	Main.bCurl = true;
 	if (Shape && Shape->Num() > 0)
 	{
