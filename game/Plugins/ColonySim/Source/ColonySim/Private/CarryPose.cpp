@@ -31,7 +31,7 @@ constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.
 constexpr float kCarryDeepShare = 0.05f;
 // And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
 constexpr float kCarryDeepest = 2.6f;  // walking, the carrier's back comes up to 1.5 cm further out at a spot (PC, 12-27)
-constexpr float kCarryDeepestPack = 2.0f;  // a hard pack's edge goes up to 1.5 cm deeper while running (PC, 12-27)
+constexpr float kCarryDeepestPack = 1.0f;  // a hard pack's edge goes up to 2.6 cm deeper while running (PC, 12-27)
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
 constexpr float kCarryPackProud = 3.0f;  // a pack counts where it stands this far off the back (not its straps)
 constexpr size_t kCarryFewestCells = 12;
@@ -46,6 +46,12 @@ constexpr float kCarryHeadCost = 4.0f;
 constexpr float kCarryGoodEnough = 0.4f;
 // But too deep by no more than this: a back that rises under it as the carrier breathes and walks then has room.
 constexpr float kCarryDeepEnough = 0.2f;
+// On a pack the hanging body sways more from look to look: with the limits above it never came to rest.
+constexpr float kCarryGoodEnoughPack = 1.0f;
+constexpr float kCarryDeepEnoughPack = 0.4f;
+// And over a pack it may have to tip this far. All of it is searched at once: in steps of 18 degrees it came to rest
+// half way, stiffly out over the carrier's head with 8 cm of gap, because every small step from there looked worse.
+constexpr float kCarryTiltPack = 54.0f;
 constexpr int kArmAsideSteps = 15;
 
 int carryCell(float up, float right) {
@@ -136,6 +142,8 @@ public:
         return out;
     }
 
+    bool onPack() const { return onPack_; }
+
 private:
     static void fill(const std::vector<BackPoint>& points, std::vector<float>& cells) {
         for (const BackPoint& p : points) {
@@ -215,10 +223,11 @@ BackFit fitBacks(const BackFitInput& in) {
     // First roughly: every slide with its best tilt.
     const std::vector<BackPoint> thin = carryThin(in.carried);
     std::vector<Try> tries;
+    const float tiltMost = measure.onPack() ? kCarryTiltPack : kTiltMost;
     for (int k = 0; k <= 2; ++k) {
         Try best;
         best.slide = static_cast<float>(k) * (kSlideMost * 0.5f) - in.slide;
-        for (float tilt = -kTiltMost; tilt <= kTiltMost + 0.01f; tilt += 3.0f) {
+        for (float tilt = -kTiltMost; tilt <= tiltMost + 0.01f; tilt += 3.0f) {
             const CarryLie lie = measure.lie(thin, in.chest, tilt, best.slide);
             if (!lie.ok) continue;
             const float score = cost(lie, tilt, best.slide);
@@ -248,7 +257,9 @@ BackFit fitBacks(const BackFitInput& in) {
             out.headShort = headShort(tilt, t.slide, lie.push);
         }
     }
-    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && now.push <= kCarryDeepEnough && now.push >= -kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
+    const float good = measure.onPack() ? kCarryGoodEnoughPack : kCarryGoodEnough;
+    const float deep = measure.onPack() ? kCarryDeepEnoughPack : kCarryDeepEnough;
+    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && now.push <= deep && now.push >= -good && out.gapNow - out.gap <= good;
     return out;
 }
 
