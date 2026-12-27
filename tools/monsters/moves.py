@@ -10,6 +10,7 @@ import numpy as np
 
 import acts
 from rig import Act, Rig, Runner, runner
+from swing import swung
 
 FPS = 60
 
@@ -36,10 +37,13 @@ def loop(rig, speed, fast):
     for again in (False, True):
         r = Runner(rig)
         seen, x = [], 0.0
-        whole = n if again else 1
+        whole, was, down = n if again else 1, True, 0.0
         for f in range(FPS * fine * 9):
             x += speed / FPS / fine
             G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, (f % whole) / whole, fast) if again else Act(rig))
+            if again and r.stands and r.stands[0] and not was:
+                down = (f % whole) / whole
+            was = not r.stands or r.stands[0]
             if f > FPS * fine * 5:
                 seen.append((G, J - (x, 0, 0), list(r.stands), r.missed))
         ends = [rig.at[b] for leg in rig.legs for b in rig.limbs[leg][1:]]
@@ -50,7 +54,7 @@ def loop(rig, speed, fast):
         else:
             off, n, i = min((np.abs(J[a] - J[a + m]).max() + 0.0004 * m / fine, m, a) for m in range(60, 620, fine) for a in range(0, 160, 16))
     count = round(n / fine)
-    print(f"  round of {n / fine / FPS:.3f} s, its ends {off * 1000:.0f} mm apart")
+    print(f"  round of {n / fine / FPS:.3f} s, its ends {off * 1000:.0f} mm apart, {rig.legs[0]} comes down at {down:.2f} of it")
     back = seen[i + n][1] - seen[i][1]
     out = []
     for k in range(count + 1):
@@ -62,7 +66,7 @@ def loop(rig, speed, fast):
 
 def solids(rig):
     """Each bone as five balls, and which pairs of bones have no business in one another."""
-    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue")) and not n.endswith(("_Lid", "_Eye"))]
+    keep = [i for i, n in enumerate(rig.names) if not ("_F" in n and n[-1] in "ab" and "_Fore" not in n) and not n.startswith(("Bell", "Bulb", "Mouth", "Lid", "Lip", "Brow", "Gill", "Eye", "Tongue", "Cloth", "Hang", "Mane", "Hair", "Ear", "Nose", "Belly")) and not n.endswith(("_Lid", "_Eye"))]
     t = np.linspace(0.1, 0.9, 5)
     rad = (rig.size[keep, 0, None] * (1 - t) + rig.size[keep, 1, None] * t)
     at = rig.head[keep, None] * (1 - t[None, :, None]) + rig.tail[keep, None] * t[None, :, None]
@@ -215,10 +219,10 @@ def look(rig, name, frames):
 if __name__ == "__main__":
     RIG = Rig(sys.argv[2], sys.argv[1])
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
-    ALL = {k: (give_way(RIG, act(RIG, v[0], v[1]), False), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
+    ALL = {k: (swung(RIG, give_way(RIG, act(RIG, v[0], v[1]), False), round_=k == "Idle"), 0.0) for k, v in acts.CLIPS[RIG.who].items() if not ONLY or k in ONLY}
     for k, pace, fast in (("Walk", RIG.rules["walk"], 0.0), ("Run", RIG.rules["run"], 1.0)):
         if not ONLY or k in ONLY:
-            ALL[k] = give_way(RIG, loop(RIG, pace, fast), True), pace
+            ALL[k] = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True), pace
     GOOD = [look(RIG, k, v) for k, (v, _) in ALL.items()]
     HAD = dict(np.load(PATH)) if ONLY and os.path.exists(PATH) else {}
     PACES = dict(zip((str(n) for n in HAD.get("names", [])), HAD.get("paces", [])))

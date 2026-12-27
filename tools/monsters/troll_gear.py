@@ -1,6 +1,7 @@
-"""What the troll wears (docs/design/troll.md): a worn hide loincloth, hung from a twisted rope under its belly, draped by a cloth simulation over the body itself.
+"""What the troll wears (docs/design/troll.md): a worn hide loincloth, hung from a twisted rope under its belly, draped by a cloth
+simulation over the body itself, with a few bones of the last people it met. Everything that hangs or grows gets bones of its own to swing on (swing.py).
 
-  python3 tools/monsters/troll_gear.py <troll shape.npz> <out.npz>"""
+  python3 tools/monsters/troll_gear.py <troll shape.npz> <out.npz>      writes the whole of it, body and all"""
 import math
 import os
 import random
@@ -91,16 +92,30 @@ for kind, v in (("SUBSURF", dict(levels=2, render_levels=2)), ("SOLIDIFY", dict(
     mo = fine.modifiers.new(kind, kind)
     for k, x in v.items():
         setattr(mo, k, x)
+for own, v in (("sin", np.sin(np.tile(A, NZ))), ("cos", np.cos(np.tile(A, NZ))), ("down", np.repeat(np.linspace(0, 1, NZ), NA))):
+    fine.data.attributes.new(own, "FLOAT", "POINT").data.foreach_set("value", v.astype(np.float32))
 fine.data.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", np.clip((np.repeat(np.linspace(0, 1, NZ), NA) - 0.80) / 0.2, 0, 1).astype(np.float32))
+plain = obj("plain", X, quads)                               # and as the game has it: the same, but for the finest
+mo = plain.modifiers.new("s", "SOLIDIFY")
+mo.thickness, mo.offset = 0.009, 1.0
+few = plain.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+few.calc_loop_triangles()
+LOWP, LOWF = np.array([v.co for v in few.vertices]), np.array([t.vertices for t in few.loop_triangles], np.int32)
+kept, LOWF = np.unique(LOWF, return_inverse=True)
+LOWP, LOWF = LOWP[kept], LOWF.reshape(-1, 3).astype(np.int32)
 me = fine.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
 CP = np.array([v.co for v in me.vertices])
 CF = np.array([[*p.vertices] + [-1] * (4 - len(p.vertices)) for p in me.polygons if len(p.vertices) <= 4])
 E = np.zeros(len(CP), np.float32)
 me.attributes["edge"].data.foreach_get("value", E)
+AT = {}
+for own in ("sin", "cos", "down"):
+    AT[own] = np.zeros(len(CP), np.float32)
+    me.attributes[own].data.foreach_get("value", AT[own])
 used, CF_ = np.unique(CF, return_inverse=True)                                              # threads the tears left hanging on nothing fell to the floor: gone
 CF_ = CF_.reshape(CF.shape) - (used[0] < 0)
 used = used[used >= 0]
-CP, E, CF = CP[used], E[used], CF_
+CP, E, CF, AT = CP[used], E[used], CF_, {k: v[used] for k, v in AT.items()}
 out = {"H_hide_P": CP.astype(np.float32), "H_hide_F": CF.astype(np.int32), "H_hide_M_edge": E}
 
 # the rope that holds it, three strands, and a knot with long ends at its side
@@ -126,13 +141,13 @@ for k, (dx, l) in enumerate(((-0.015, 0.26), (0.02, 0.34))):
     for h in range(3):
         g = np.linspace(0, 22, 40) + h * 2.1
         z = np.linspace(0, 1, 40)
-        sculpt.tube("rope", np.stack([knot[0] + dx * (1 + z) + 0.008 * np.cos(g) + 0.012 * np.sin(5 * z + k), knot[1] - 0.030 - 0.02 * z + 0.008 * np.sin(g), knot[2] - 0.02 - l * z], 1), 0.0085, 7, "", 0.8)
+        sculpt.tube("rope", np.stack([knot[0] + dx * (1 + z) + 0.008 * np.cos(g) + 0.012 * np.sin(5 * z + k), knot[1] - 0.030 - 0.02 * z + 0.008 * np.sin(g), knot[2] - 0.02 - l * z], 1), 0.0085, 7, "HangRope", 0.8)
 # and what is left of the last people who came to see about it: a skull and two arm bones on strings
 bones = np.load(os.path.join(anatomy.DATA, "Skeleton.npz"))
 SKULL = "ethmoid frontal maxilla_L maxilla_R nasal_L nasal_R palatine_L palatine_R parietal_L parietal_R temporal_L temporal_R zygomatic_L zygomatic_R occipital sphenoid vomer".split() + [f"tooth_U{i}_{s}" for i in (1, 3, 4, 6, 7) for s in "LR"]
 
 
-def trophy(names, at, turn, keep, up=1):
+def trophy(names, at, turn, keep, own):
     """Bones of a person, thinned to `keep` of their faces, hung by their top at `at`, turned (x, y, z degrees)."""
     p, f, k = [], [], 0
     for b in names:
@@ -146,13 +161,13 @@ def trophy(names, at, turn, keep, up=1):
     p -= (p.max(0) + p.min(0)) / 2
     p = p @ np.array(Euler([math.radians(a) for a in turn]).to_matrix()).T * 1.08
     p += np.array(at) - (0, 0, p[:, 2].max())
-    sculpt.HARD.append(("bone", p, [tuple(t.vertices) for t in e.polygons], ""))
+    sculpt.HARD.append(("bone", p, [tuple(t.vertices) for t in e.polygons], own))
     bpy.data.objects.remove(o)
 
 
-def string(a, b, r=0.0045):
+def string(a, b, own, r=0.0045):
     t = np.linspace(0, 1, 9)[:, None]
-    sculpt.tube("rope", np.asarray(a) * (1 - t) + np.asarray(b) * t + np.stack([0 * t[:, 0], -0.012 * np.sin(t[:, 0] * math.pi), 0 * t[:, 0]], 1), r, 6, "")
+    sculpt.tube("rope", np.asarray(a) * (1 - t) + np.asarray(b) * t + np.stack([0 * t[:, 0], -0.012 * np.sin(t[:, 0] * math.pi), 0 * t[:, 0]], 1), r, 6, own)
 
 
 def outside(a, z, off):
@@ -165,21 +180,97 @@ def outside(a, z, off):
     return np.array((0, 0.10, z)) + d * (far + off)
 
 
-for names, a, drop, off, turn, keep in ((SKULL, -0.86, 0.09, 0.085, (12, 6, -50), 0.16), (["humerus_R"], -1.22, 0.07, 0.020, (4, 8, 20), 0.5), (["ulna_L"], -1.36, 0.06, 0.020, (-6, -9, 0), 0.8), (["mandible"], 0.98, 0.16, 0.045, (50, 10, 40), 0.35)):
+NEW = []                                                     # bones for what swings: name, parent, from, to, how thick
+for own, names, a, drop, off, turn, keep in (("HangSkull", SKULL, -0.86, 0.09, 0.085, (12, 6, -50), 0.16), ("HangArm", ["humerus_R"], -1.22, 0.07, 0.020, (4, 8, 20), 0.5), ("HangUlna", ["ulna_L"], -1.36, 0.06, 0.020, (-6, -9, 0), 0.8), ("HangJaw", ["mandible"], 0.98, 0.16, 0.045, (50, 10, 40), 0.35)):
     i = int((a + math.pi) / (2 * math.pi) * NA) % NA
     top = belt[i]
     at = outside(a, top[2] - drop - 0.10, off)
     at[2] = top[2] - drop
-    trophy(names, at, turn, keep)
+    trophy(names, at, turn, keep, own)
+    NEW.append((own, "Body", top, sculpt.HARD[-1][1].mean(0), 0.05))
     for dx in (-0.012, 0.012):
-        string(top + np.array((dx, 0, 0)) + (at - top) * (1, 1, 0) * 0.6, at + np.array((-dx, 0, -0.012)))
-for want in ("rope", "bone"):
-    ps, fs, n = [], [], 0
-    for kind, p, f, b in sculpt.HARD:
+        string(top + np.array((dx, 0, 0)) + (at - top) * (1, 1, 0) * 0.6, at + np.array((-dx, 0, -0.012)), own)
+NEW.append(("HangRope", "Body", knot + (0, -0.03, -0.02), knot + (0.01, -0.05, -0.32), 0.02))
+CHAINS, LINKS = np.array((0, 0.55, 1.50, 2.35, math.pi, -2.35, -1.50, -0.55)), 3        # the cloth hangs from its belt on eight strings of bones
+grid = X.reshape(NZ, NA, 3)
+col = [int(round((a + math.pi) / (2 * math.pi) * NA)) % NA for a in CHAINS]
+for c, i in enumerate(col):
+    line = [grid[int(round(k / LINKS * (NZ - 1))), i] for k in range(LINKS + 1)]
+    for k in range(LINKS):
+        NEW.append((f"Cloth{c}_{k}", f"Cloth{c}_{k - 1}" if k else "Body", line[k], line[k + 1], 0.012))
+G = {k: G[k] for k in G.files}
+hair = "H_hair_P" in G
+if hair:                                                     # what grows on it swings too, by the lock
+    for x, n in ((-0.24, "R"), (0.0, "M"), (0.24, "L")):
+        for k, (y, z) in enumerate(((-0.10, 3.02), (0.24, 2.76))):
+            NEW.append((f"Mane{n}{k}", "Chest", (x, y, z), (x * 1.3, y + 0.17, z - 0.20), 0.03))
+    for x, y, n in ((-0.19, -0.66, "R"), (0.19, -0.66, "L"), (0, -0.52, "B")):
+        NEW.append((f"Hair{n}", "Head", (x, y, 2.98), (x * 1.5, y + 0.12, 2.72), 0.02))
+NAMES = [str(n) for n in G["names"]] + [n[0] for n in NEW]
+at = {n: i for i, n in enumerate(NAMES)}
+
+
+def hung(n, bones, much):
+    i, w = np.zeros((n, 4), np.int32), np.zeros((n, 4), np.float32)
+    for q, (b, m) in enumerate(zip(bones, much)):
+        i[:, q], w[:, q] = b, m
+    return i, w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+
+
+# each point of the cloth goes with the two strings beside it, and on each with the link it is on; the hem of the belt with its hips
+A_ = np.arctan2(AT["sin"], AT["cos"])
+turn = np.argsort(CHAINS % (2 * math.pi))
+ring = (CHAINS % (2 * math.pi))[turn]
+g = np.searchsorted(ring, A_ % (2 * math.pi), side="right") - 1
+nxt = (g + 1) % len(ring)
+part = ((A_ % (2 * math.pi)) - ring[g]) / ((ring[nxt] - ring[g]) % (2 * math.pi))
+part = part * part * (3 - 2 * part)
+u = AT["down"] * LINKS
+W = np.zeros((len(CP), len(NAMES)), np.float32)
+rows = np.arange(len(CP))
+for c, much in ((turn[g], 1 - part), (turn[nxt], part)):
+    for k in range(-1, LINKS):
+        w = np.clip(1 - np.abs(u - (k + 0.5)), 0, 1) if 0 <= k < LINKS - 1 else np.clip(u - (k - 0.5), 0, 1) if k == LINKS - 1 else np.clip(0.5 - u, 0, 1)
+        b = np.array([at[f"Cloth{q}_{k}"] for q in c]) if k >= 0 else np.zeros(len(c), int)
+        np.add.at(W, (rows, b), w * much)
+o = np.argsort(-W, 1)[:, :4]
+w = np.take_along_axis(W, o, 1)
+out.update(H_hide_I=o.astype(np.int32), H_hide_W=w / w.sum(1, keepdims=True), H_hide_B=np.zeros(len(CP), np.int32), H_hide_N=np.zeros(len(CP), np.int32), H_hide_LP=LOWP.astype(np.float32), H_hide_LF=LOWF)
+for want, most in (("rope", 9000), ("bone", 9000)):
+    ps, fs, bs, ns, n = [], [], [], [], 0
+    for q, (kind, p, f, b) in enumerate(sculpt.HARD):
         if kind == want:
-            ps.append(p)
+            ps.append(p), bs.append(np.full(len(p), at[b] if b else 0)), ns.append(np.full(len(p), len(ns)))
             fs += [[x + n for x in face] + [-1] * (8 - len(face)) for face in f]
             n += len(p)
-    out[f"H_{want}_P"], out[f"H_{want}_F"] = np.concatenate(ps).astype(np.float32), np.array(fs, np.int32)
-np.savez_compressed(OUT, kinds=["hide", "rope", "bone"], belt=belt, **out)
-print("GEAR", OUT, len(CP), "points of hide")
+    b = np.concatenate(bs)
+    i, w = hung(n, [b], [1.0])
+    if want == "rope":                                       # its loose ends bend away from the knot
+        z = np.concatenate(ps)[:, 2]
+        k = np.clip((knot[2] - 0.02 - z) / 0.10, 0, 1) * (b == at["HangRope"]) + (b != at["HangRope"])
+        i, w = hung(n, [b, 0 * b], [k, 1 - k])
+    out.update({f"H_{want}_P": np.concatenate(ps).astype(np.float32), f"H_{want}_F": np.array(fs, np.int32), f"H_{want}_B": b.astype(np.int32), f"H_{want}_N": np.concatenate(ns).astype(np.int32), f"H_{want}_I": i, f"H_{want}_W": w, f"H_{want}_TRIS": most})
+if hair:
+    p, own, b = G["H_hair_P"], G["H_hair_N"], G["H_hair_B"]
+    first = np.r_[True, own[1:] != own[:-1]]
+    start = np.nonzero(first)[0]
+    count = np.diff(np.r_[start, len(p)])
+    u = (np.arange(len(p)) - np.repeat(start, count)) // 3 * 3 / np.repeat(np.maximum(count - 3, 1), count)
+    root = np.repeat(np.array([p[q:q + 3].mean(0) for q in start]), count, 0)
+    long = np.repeat([np.linalg.norm(p[q + c - 1] - p[q]) for q, c in zip(start, count)], count)
+    sb, sa = np.zeros(len(p), np.int32), np.zeros(len(p), np.float32)
+    for mine, which in ((b < 0, "Mane"), (b == at["Head"], "Hair")):
+        swing = [(at[n[0]], np.array(n[2])) for n in NEW if n[0].startswith(which)]
+        d = np.stack([np.linalg.norm(root - q, axis=1) for _, q in swing], 1)
+        sb = np.where(mine, np.array([q for q, _ in swing])[d.argmin(1)], sb)
+        sa = np.where(mine & (long > 0.07), np.clip(u, 0, 1) ** 1.6 * 0.92, sa)
+    out.update(H_hair_SB=sb, H_hair_SA=sa.astype(np.float32), H_hair_TRIS=10 ** 7)
+G.update(out)
+G["kinds"] = np.array([str(k) for k in G["kinds"]] + ["hide", "rope", "bone"])
+G["names"] = np.array(NAMES)
+G["parents"] = np.r_[G["parents"], [at[n[1]] for n in NEW]].astype(G["parents"].dtype)
+G["head"], G["tail"] = np.vstack([G["head"], [n[2] for n in NEW]]), np.vstack([G["tail"], [n[3] for n in NEW]])
+G["size"], G["soft"] = np.vstack([G["size"], [(n[4], n[4]) for n in NEW]]), np.r_[G["soft"], [0.02] * len(NEW)]
+G["belt"] = belt.astype(np.float32)
+np.savez(OUT, **G)
+print("DRESSED", OUT, len(NAMES), "bones", {k: len(G[f"H_{k}_P"]) for k in map(str, G["kinds"])})

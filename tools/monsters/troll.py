@@ -135,7 +135,7 @@ def body():
         c = V((x, *(NAPE + (WAIST - NAPE) * t * 0.75)[1:]))
         l0 = R.uniform(0.16, 0.42) * (1.15 - 0.6 * t)
         lean0 = V((R.gauss(0, 0.30) + x * 1.1, 0.50, -0.45))
-        for _ in range(R.randint(8, 15)):
+        for _ in range(R.randint(6, 11)):
             o = c + (R.gauss(0, 0.020), 0, R.gauss(0, 0.020))
             way = unit((o[0] * 1.2, 0.75 + 0.5 * t, 1.1 - 1.0 * t))
             p = on_skin(o, way, 0.75, -0.006, True)
@@ -144,7 +144,7 @@ def body():
             l = l0 * R.uniform(0.6, 1.1)
             lean = unit(way * 0.45 + lean0 + V([R.gauss(0, 0.09) for _ in range(3)]))
             to = (c - o) * 0.6                                                                            # a lock draws together at its end
-            tube("hair", [p + to * u * u + (way * 0.45 * (1 - u) + lean * (0.55 + 0.45 * u)) * l * u + V((0, 0, -0.42)) * l * u * u for u in np.linspace(0, 1, 6)], R.uniform(0.0022, 0.0044), 4, "", 0.25)
+            tube("hair", [p + to * u * u + (way * 0.45 * (1 - u) + lean * (0.55 + 0.45 * u)) * l * u + V((0, 0, -0.42)) * l * u * u for u in np.linspace(0, 1, 5)], R.uniform(0.0030, 0.0056), 3, "", 0.25)
 
 # ================================================================ head
 LOCAL, EYES, EYE_R = [], {}, 0.036
@@ -308,13 +308,13 @@ def head():
         a = R.uniform(-1.75, 1.75)
         q = HT @ V((math.sin(a) * 0.85, R.uniform(0.35, 1.0), R.uniform(-1.1, 0.05)))
         l0, v0 = R.uniform(0.16, 0.44), V((R.gauss(0, 0.15) + math.sin(a) * 0.65, 0.55, -0.05))
-        for _ in range(R.randint(5, 10)):
+        for _ in range(R.randint(4, 8)):
             p = on_skin(H(0, -0.08, 0.05), q + V([R.gauss(0, 0.05) for _ in range(3)]), 0.40, -0.004, True)
             if p is None:
                 continue
             v = unit(unit(q) * 0.5 + v0 + V([R.gauss(0, 0.06) for _ in range(3)]))
             l = l0 * R.uniform(0.6, 1.1)
-            tube("hair", [p + v * l * t + V((0, 0, -0.80)) * l * t * t for t in np.linspace(0, 1, 6)], R.uniform(0.0014, 0.0028), 4, "Head", 0.3)
+            tube("hair", [p + v * l * t + V((0, 0, -0.80)) * l * t * t for t in np.linspace(0, 1, 5)], R.uniform(0.0018, 0.0034), 3, "Head", 0.3)
     bone("Neck", "Chest", NAPE, SKULL + (0, 0.02, 0), 0.26, 0.22, 0.10)
     bone("Head", "Neck", SKULL + (0, 0.02, 0), H(0, 0.10, 0.10), 0.22, 0.20, 0.06)
     bone("Jaw", "Head", H(0, -0.06, -0.10), H(0, 0.26, -0.25), 0.10, 0.08, 0.04)

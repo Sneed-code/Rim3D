@@ -51,5 +51,18 @@
             "blendSeconds": 0.18, "turnDeg": 150, "flesh": [0.20, 0.10, 0.13]},
   "sever": {"head": ["Jaw"], "leftArm": ["StalkB_2", "StalkC_2"], "rightArm": ["StalkG_2", "StalkH_2"], "leftLeg": ["StalkD_2", "StalkE_2"], "rightLeg": ["StalkI_2", "StalkF_2"]},
   "neck": [], "walk": 1.4, "run": 5.4, "round": [6.0, 4.0], "middle": [0, 0, 1.13], "hover": 0.55, "caps": {}
+ },
+ "Troll": {
+  "gait": {"reachShare": 0.95, "reachFast": 1.5, "paceFast": 16.0, "restShare": 0.12, "liftShare": 0.24, "swayShare": 0.05, "dipShare": 0.02, "swingMost": 0.60, "swingLeast": 0.20, "swingOfCycle": 0.40, "overlapFrom": 0.80,
+           "tiltRate": 5.0, "tiltMostDeg": 14, "crouchShare": 0.05, "footShare": 0.12, "holdShare": 0.2, "girthShare": 0.05, "slipShare": 0.2, "flatFoot": 1, "stretchMost": 0.985, "footTiltDeg": 15, "lookAhead": 0.2, "clearMost": 0.8,
+           "surgeRate": 5.0, "surgeDamp": 0.5, "surgePitchDeg": 0.6, "leanDeg": 7.0},
+  "carry": {"limp": [["Spine", "spine"], ["Chest", "spine"], ["Neck", "neck"], ["Head", "head"], ["Shoulder", "helper"], ["Belly", "helper"], ["Jaw", "helper"], ["Ear", "helper"], ["Nose", "helper"], ["Cloth", "helper"], ["Hang", "helper"], ["Mane", "helper"], ["Hair", "helper"], ["_Upper", "upperarm"], ["_Fore", "elbow"], ["_Hand", "hand"]],
+            "bow": {"Spine2": 0.12, "Chest": 0.15, "Neck": 0.15, "Head": 0.15}, "throw": {"Spine2": -3, "Chest": -4, "Head": 5}, "fingerNear": 13, "fingerFar": 15, "blendSeconds": 0.10, "turnDeg": 240, "flesh": [0.33, 0.16, 0.11]},
+  "swing": {"Belly": {"hz": 2.1, "damp": 0.17, "most": 17, "sag": 0.35}, "Nose": {"hz": 4.2, "damp": 0.2, "most": 16, "sag": 0.3}, "Ear": {"hz": 3.4, "damp": 0.16, "most": 32, "sag": 0.3},
+            "Mane": {"hz": 1.9, "damp": 0.35, "most": 26, "sag": 0.6, "air": 1.5}, "Hair": {"hz": 1.9, "damp": 0.3, "most": 34, "sag": 0.6, "air": 1.5},
+            "Cloth": {"hz": 0.55, "damp": 0.25, "most": 85, "hang": 1.0, "air": 2.2, "off": ["L_Upper", "R_Upper", "L_Fore", "R_Fore"]}, "Hang": {"hz": 0.3, "damp": 0.1, "most": 75, "hang": 1.0, "air": 0.4, "off": ["L_Upper", "R_Upper", "L_Fore", "R_Fore"]}},
+  "sever": {"head": ["Neck"], "leftArm": ["ArmL_Fore"], "rightArm": ["ArmR_Fore"], "leftLeg": ["L_Fore"], "rightLeg": ["R_Fore"]},
+  "neck": [], "grip": [62, 78], "walk": 1.8, "run": 8.0,
+  "caps": {"Body": 0.36, "Chest": 0.42}
  }
 }

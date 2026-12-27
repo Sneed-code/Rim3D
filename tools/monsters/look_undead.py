@@ -6,6 +6,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 from flesh import N  # noqa: E402
 from look import eye as _eye, finish, hard as _hard  # noqa: E402
 
+import look as _all  # noqa: E402
+
 dim = lambda c, k: tuple(min(1.0, q * k) for q in c)
 #            dark hide            its usual colour        pale, thin skin          raw skin               what grows on it (colour, how much)
 TROLL = {"moor": ((0.030, 0.031, 0.020), (0.110, 0.104, 0.058), (0.270, 0.205, 0.125), (0.270, 0.080, 0.050), ((0.085, 0.110, 0.030), 0.55)),
@@ -116,3 +118,8 @@ def bone(age=0.6):
     col = n.mix(n.ramp(n.cells(26), (0.0, 0.75), (0.018, 0.0)), col, (0.060, 0.034, 0.018))
     col = n.mix(n.ramp(c, (0.62, 0.0), (0.74, 0.7)), col, (0.085, 0.050, 0.026))
     return n.set(Base_Color=col, Roughness=m("ADD", 0.45, m("MULTIPLY", b, 0.35)), Normal=n.bump(c, 0.0008, 0.6, n.bump(b, 0.0022, 0.5)), Subsurface_Weight=0.08, Subsurface_Scale=0.004)
+
+
+# body.py finds them here
+_all.SKIN.update(Troll=troll)
+WHO = {"Troll": lambda kind, coat="moor": eye(coat) if kind == "eye" else hard(kind, coat)}

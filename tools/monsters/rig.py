@@ -245,7 +245,7 @@ class Runner:
             self.missed = max(self.missed, float(np.linalg.norm(new[-1] - wrist)))
         G[i], J[i] = H, new[-1]
         rig.below(i, R, T, G, J)
-        near, far = rig.rules["carry"]["fingerNear"], rig.rules["carry"]["fingerFar"]
+        near, far = (rig.rules["carry"]["fingerNear"], rig.rules["carry"]["fingerFar"]) if name in rig.legs or "grip" not in rig.rules else rig.rules["grip"]      # a hand shuts further than a foot
         for a, c, axis in rig.fingers[name]:
             G[a] = H @ rot(axis, curl * near) @ R[a]
             J[a] = J[i] + H @ (rig.head[a] - rig.head[i])
