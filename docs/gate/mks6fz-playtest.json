@@ -28,5 +28,10 @@
   "digest": "1bb01a05b9",
   "proof": "log:docs/gate/logs/playtest-scenes.txt",
   "answer": "Played on this pack's data: Carry (kit: rifle and shield go on, shield slung), ColonyView (cview: 1,244 parts add 709 things, none refused), GunFlash (gflash: armed at once, three shots in 90 steps), Hud (hudd: 6 colonists, the door goes down and loses its first hit points after about 100 steps, at both ends of the wait before it), Melee shield_away (kit: rifle up, shield slung), Riding (ride), Workshop shutter (shut: 924 parts, none missing). Levels: read against its own house phase, the ring has 23 walls and a door and the person stands inside on a free cell. Nothing in the scene changed in Creator (the head's shape is always the person's own), NewGame (two faces and the mesh's name are looked at), Idle (one order sent once by a flag), Fights (waits for the new muzzle light) and OrdersWorld (mouse place from the game's own window). (12-27: since 733 is in main the list is a part of the one answered here, nothing new in it.)"
+ },
+ "files-there": {
+  "digest": "ffdb187859",
+  "proof": "log:docs/gate/logs/playtest-files.txt",
+  "answer": "pack_files.py on the PC on 12-27: 0 missing."
  }
 }
