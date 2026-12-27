@@ -7,7 +7,7 @@
 | 9qjkqq a52e0637 | casual clothes, outfit looks |
 | 47tlkc 7fb68f10 | lifelike faces and skin, second round: scanned skins, pores, makeup and wet lips, looser hair. Art steps scan-skin-export, scan-skin-bake, creator-bodies, makehuman-bodies, skin-rules, hair-grow, hair-life, hair-grooms (in this order; hair-life logs a clipping number per style, look for "TOO MUCH"). Look first at the brows and at slicked, braided and shaved styles in `newgame` |
 | qv70nm 0b64e3eef | twisters and cyclones, a spell (key /, bar slot 15) and an event |
-| eae9vc 5f91c36aa | the picture's tone curves, a live choice in Settings > Graphics; no art step, no PC file (one small commit may follow) |
+| eae9vc 20adb0f27 | the picture's tone curves, a live choice in Settings > Graphics; cleaner shade and sharper textures (switch in Settings > Graphics, off in every smoke but `look`). Runs again: terrain-textures, stuff-textures, terrain-materials, surface-materials, wet-look; look at the frame rate at High (docs/status/eae9vc.md) |
 
 Joined by hand: a pawn's pace counts the rift and the storm (`Sim.cpp`), the command list holds `SetOutfitLookCommand` and `CycloneCommand`, the storm's sounds have their source line.
 
