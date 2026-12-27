@@ -245,6 +245,7 @@ enum class EventType : uint8_t {
     SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
     SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
     SiteThingUsed,   // the main character used a quest's thing there: `thing` it, `target` who, `message` the key, "/" and its id
+    SiteGateOpened,  // a gate of a place went up: `message` the key, "/" and the gate's id, `cell` where it stood
     SiteCleared,     // the deepest room was reached and no guard is left standing
     SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
     // Quests that use the world (docs/design/world-quests.md).

@@ -1337,6 +1337,12 @@ private:
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
     void furnishShipDeck();
+    // Places drawn from a seed on a map of their own (DrawnPlaces.cpp, great-temple.md): their gates, traps and guards; the quests'
+    // keys for them; and the way in and out, taken at the end of the step it was asked for in.
+    void furnishTiers();
+    void nameDrawnPlaces(int tile, Sim& map);
+    void stepPassages();
+    bool walkPassage(int fromTile, Sim& from, Entity pawn, const std::string& to, std::string& error);
     void shareStarshipDeck(Sim& home);
     // The sim whose starship may stand on this map: the colony's own.
     Sim& starshipOwner() { return starshipHome_ != nullptr ? *starshipHome_ : *this; }

@@ -181,6 +181,7 @@ private:
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildTemplePhases();       // SmokeTestTemple.cpp (the great temple's inside: arrival, every kind of room, a gate on its way, home)
 	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
 	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildFlyModePhases();      // SmokeTestFlyMode.cpp (docs/design/fly-mode.md)

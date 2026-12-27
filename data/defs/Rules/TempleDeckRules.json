@@ -1,0 +1,25 @@
+[
+ {
+  "defName": "TempleDeckRules",
+  "source": "ours (docs/design/great-temple.md)",
+  "plan": "great_temple",
+  "name": "the great temple",
+  "kinds": [
+   "TempleHall",
+   "TempleWings",
+   "TempleTombs",
+   "TempleEye",
+   "TempleWhite"
+  ],
+  "trap": "TrapSpike",
+  "glow": 0.35,
+  "ours": [
+   "plan",
+   "name",
+   "kinds",
+   "trap",
+   "glow"
+  ],
+  "notes": "The great temple's inside, a map of its own. `plan` great_temple is no file: TempleGen.cpp draws it from the world's seed. `kinds`: who guards each tier of its rooms, the outermost first."
+ }
+]
