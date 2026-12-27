@@ -30,6 +30,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Convoys.h"
 #include "ColonySim/Economy.h"
 #include "ColonySim/Departments.h"
@@ -5273,7 +5274,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "levitate"); levitate_->step(); }  // whom a spell holds up (Levitate.h)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
-    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
+    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); dread_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
     { SimLap lap(profile_, "cyclones"); stepCyclones(); }  // the wind takes roofs, walls, trees and whatever is loose (cyclone.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
@@ -7404,6 +7405,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suppression = slave->suppression;
             view.cowering = prisoners_->cowering(entity);
         }
+        if (const Terrified* terror = reg.try_get<Terrified>(entity)) {
+            view.terror.on = true;
+            view.terror.cowers = terror->cowers;
+            view.terror.seconds = static_cast<float>(terror->stepsMost - terror->stepsLeft) / static_cast<float>(kStepsPerRealSecondAt1x);
+            view.terror.left = static_cast<float>(terror->stepsLeft) / static_cast<float>(kStepsPerRealSecondAt1x);
+            view.cowering = view.cowering || terror->cowers;
+        }
         view.prisonBed = reg.all_of<PrisonBed>(entity);
         if (const Visitor* visitor = reg.try_get<Visitor>(entity)) {
             view.visitor = true;
@@ -8227,6 +8235,7 @@ uint64_t Sim::stateHash() const {
     spells_->hashState(h);
     rifts_->hashState(h);
     frost_->hashState(h);
+    dread_->hashState(h);
     cyclones_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
@@ -8755,6 +8764,7 @@ uint64_t Sim::stateHash() const {
         rifts_->hashThing(e, h);
         glide_->hashThing(e, h);
         levitate_->hashThing(e, h);
+        dread_->hashThing(e, h);
         workFlights_->hashThing(e, h);
         health_->hashWings(e, h);
     }

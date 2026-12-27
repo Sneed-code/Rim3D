@@ -3595,6 +3595,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Emotion = TEXT("anger");
 			bTalking = Now.socialFight || bTalk;
 		}
+		else if (Now.terror.on)
+		{
+			Emotion = TEXT("fear");  // a psychic scream has them (docs/design/abilities.md)
+		}
 		else if (Now.downedAwake || PainFace > 0.0f || Now.pain > 0.45f)
 		{
 			Emotion = TEXT("fear");
@@ -6281,7 +6285,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || bBedApproach || Now.motionPush || Now.motionClip.valid() || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && !Now.levitation.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && !Now.levitation.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming || Now.terror.on) && (Now.stunnedFor <= 0 || Now.terror.cowers) &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -6652,7 +6656,7 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	};
 	// Stunned (a power, a shock, electricity): a seizure lying down, a jolt standing.
 	// (Its last moments go by: what was shut in ice comes out of it with a step or two of stun left, and must not twitch.)
-	if (Now.stunnedFor > 2 && !Now.dead && !(GetWorld()->GetSubsystem<UFrostSubsystem>() && GetWorld()->GetSubsystem<UFrostSubsystem>()->IsCaught(Thing)))
+	if (Now.stunnedFor > 2 && !Now.terror.on && !Now.dead && !(GetWorld()->GetSubsystem<UFrostSubsystem>() && GetWorld()->GetSubsystem<UFrostSubsystem>()->IsCaught(Thing)))
 	{
 		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
 			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));

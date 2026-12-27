@@ -2,6 +2,8 @@
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
 #include "ColonySim/Animals.h"
+#include "ColonySim/Dread.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Gatherings.h"
@@ -198,6 +200,20 @@ void Sim::addMotions(Snapshot& out) const {
                 m.faceY = p.faceY;
                 add(*v, m);
             }
+        }
+    }
+
+    // Out of their mind with fear (Dread.h): they are held, armed or not, whoever's they are.
+    for (const auto [entity, terror] : reg.view<const Terrified>().each()) {
+        ThingView* v = terror.cowers ? viewOf(entity) : nullptr;
+        const WorkMotion* cower = v != nullptr && v->motion < 0 && looksOf(entity) != nullptr && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 &&
+                                          !v->swimming && v->carriedBy == kNoEntity && !v->motionClip.valid() && v->climb <= 0.0f && !v->wallClimb && !reg.all_of<Flight>(entity)
+                                      ? motionBook_.during("cowering")
+                                      : nullptr;
+        if (cower != nullptr) {
+            MotionView m;
+            m.def = cower->def;
+            add(*v, m);
         }
     }
 

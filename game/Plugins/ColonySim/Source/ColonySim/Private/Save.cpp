@@ -31,6 +31,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Artillery.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Allies.h"
@@ -604,6 +605,7 @@ struct SaveEntity {
     std::optional<Gazer> gazer;             // section "gaze" (onlooker.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<Levitating> levitating;   // section "levitation" (Levitate.h)
+    std::optional<Terrified> terrified;     // section "dread" (Dread.h)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
     std::optional<Wings> wings;             // section "wings"
@@ -929,6 +931,7 @@ struct SaveData {
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
     SpellSystem::Saved spells;        // section "spells"
+    DreadSystem::Saved dread;         // section "dread"
     RiftSystem::Saved rifts;          // section "rifts"
     FrostSystem::Saved frost;         // section "frost"
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
@@ -7182,6 +7185,35 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
 
+    ar.section("dread", 1, [&] {  // psychic screams under way, and whoever is out of their mind with fear (docs/design/abilities.md)
+        ar.list("waves", d.dread.waves, [&](DreadWave& w) {
+            ar.value("id", w.id);
+            ar.value("caster", w.caster);
+            ar.text("ability", w.ability);
+            ar.value("x", w.x);
+            ar.value("y", w.y);
+            ar.value("z", w.z);
+            ar.value("dx", w.dx);
+            ar.value("dy", w.dy);
+            ar.value("dz", w.dz);
+            ar.value("level", w.level);
+            ar.value("age", w.age);
+            ar.list("met", w.met, [&](Entity& whom) { ar.value("whom", whom); });
+            ar.require(w.level >= 0 && w.level < Map::kAllLevels && w.age >= 0 && std::isfinite(w.x + w.y + w.z + w.dx + w.dy + w.dz), "the save file has a bad scream");
+        });
+        ar.value("next", d.dread.next);
+        saveParts(ar, "terrified", e, &SaveEntity::terrified, [&](Terrified& t) {
+            ar.value("stepsLeft", t.stepsLeft);
+            ar.value("stepsMost", t.stepsMost);
+            ar.value("flinch", t.flinch);
+            ar.value("cowers", t.cowers);
+            ar.value("fromX", t.fromX);
+            ar.value("fromY", t.fromY);
+            ar.value("runLeft", t.runLeft);
+            ar.require(std::isfinite(t.fromX + t.fromY + t.runLeft), "the save file has a bad fright");
+        });
+    });
+
     ar.section("levitation", 1, [&] {  // whom the flight spell holds up (docs/design/abilities.md "Flight")
         saveParts(ar, "levitating", e, &SaveEntity::levitating, [&](Levitating& l) {
             ar.text("ability", l.ability);
@@ -8590,6 +8622,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Levitating* levitating = reg.try_get<Levitating>(e)) {
         out.levitating = *levitating;
     }
+    if (const Terrified* terrified = reg.try_get<Terrified>(e)) {
+        out.terrified = *terrified;
+    }
     if (const CraftFare* fare = reg.try_get<CraftFare>(e)) {
         out.fare = *fare;
     }
@@ -9533,6 +9568,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.levitating) {
         reg.emplace<Levitating>(entity, *e.levitating);
     }
+    if (e.terrified) {
+        reg.emplace<Terrified>(entity, *e.terrified);
+    }
     if (e.fare) {
         reg.emplace<CraftFare>(entity, *e.fare);
     }
@@ -9846,6 +9884,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.talents_->states().erase(e);
         from.abilities_->forget(e);
         from.spells_->forget(e);
+        from.dread_->forget(e);
         from.frost_->forget(e);
     }
     for (const Entity e : moving) {
@@ -10095,6 +10134,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.wires = sim.wires_->save();
     d.abilities = sim.abilities_->save();
     d.spells = sim.spells_->save();
+    d.dread = sim.dread_->save();
     d.rifts = sim.rifts_->save();
     d.frost = sim.frost_->save();
     d.cyclones = sim.cyclones_->save();
@@ -10944,6 +10984,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.frost_->restore(d.frost);
     sim.cyclones_->restore(d.cyclones);
     sim.spells_->restore(d.spells);
+    sim.dread_->restore(d.dread);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;

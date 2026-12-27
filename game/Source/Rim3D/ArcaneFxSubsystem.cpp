@@ -40,6 +40,9 @@ namespace
 	constexpr float ArcaneBlink = 2.0f;
 	constexpr float ArcaneGather = 3.0f;
 	constexpr float ArcaneBurst = 4.0f;
+	constexpr float ArcaneScream = 5.0f;
+	constexpr float ArcaneScreamLasts = 0.95f;   // seconds what it leaves hangs in the air after its front is through
+	const FLinearColor ArcaneDread(0.50f, 0.30f, 1.0f);
 	const FLinearColor ArcaneSea(0.10f, 1.0f, 0.46f);  // a knell's light, as Baldur's Gate 3's eldritch blast (sneed 2026-12-26)
 	constexpr float ArcaneBlinkPace = 90.0f;     // metres a second its light runs
 	constexpr uint32 ArcaneFlying = 0x80000000u;  // a splinter in the air, not in a hand
@@ -109,6 +112,7 @@ void UArcaneFxSubsystem::Deinitialize()
 	Shards.Reset();
 	Maws.Reset();
 	BlinksSeen.Reset();
+	ScreamsSeen.Reset();
 	Loosed.Reset();
 	Super::Deinitialize();
 }
@@ -601,6 +605,48 @@ void UArcaneFxSubsystem::DrawBlinks(const USimSubsystem& Source)
 	BlinksSeen = MoveTemp(Still);
 }
 
+void UArcaneFxSubsystem::DrawScreams(const USimSubsystem& Source)
+{
+	TSet<uint32> Still;
+	for (const colony::ScreamView& View : Source.GetCurrentSnapshot().screams)
+	{
+		Still.Add(View.id);
+		++Stats.ScreamFrames;
+		const FVector Way(View.dx, View.dy, View.dz);
+		const FVector Head = Source.GetWorldOrigin() + FVector(View.x, View.y, View.z) * 100.0;
+		UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		if (ScreamsSeen.Contains(View.id))
+		{
+			continue;
+		}
+		++Stats.Screams;
+		const float Pace = FMath::Max(View.speed, 1.0f);
+		const float Opens = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(View.angle, 5.0f, 60.0f)));
+		if (FStreak* Front = AddStreak(Head, Head + Way * (100.0 * static_cast<double>(View.reach)), Pace, View.reach * Opens, ArcaneScream, ArcaneScreamLasts))
+		{
+			Front->Head = Pace * FMath::Max(View.age, 0.015f);  // however far it has come by the first frame that shows it
+		}
+		if (Blast)
+		{
+			// The air itself is pushed out before it, wider and wider: what lies behind bends.
+			Blast->AddHazeRing(Head + Way * 25.0, 8.0f, 120.0f, 0.20f, 1.0f);
+			for (int32 I = 1; I <= 4; ++I)
+			{
+				const float Far = View.reach * (0.12f + 0.20f * static_cast<float>(I));
+				const float Wide = 100.0f * Far * Opens;
+				Blast->AddHazeRing(Head + Way * (100.0 * static_cast<double>(Far)), 0.45f * Wide, 1.15f * Wide, 0.16f + Far / Pace, 0.85f - 0.10f * static_cast<float>(I));
+			}
+		}
+		Glint(Head + Way * 60.0, ArcaneDread, 45.0f, 0.42f, 1500.0f, true);
+		Glint(Head + Way * (45.0 * static_cast<double>(View.reach)), ArcaneDread, 45.0f, 0.55f, 1600.0f);
+		if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+		{
+			Wind->Blow(Head + Way * (35.0 * static_cast<double>(View.reach)), 1.1f, false);
+		}
+	}
+	ScreamsSeen = MoveTemp(Still);
+}
+
 void UArcaneFxSubsystem::DrawMaws(const USimSubsystem& Source, float Delta)
 {
 	USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>();
@@ -707,6 +753,7 @@ void UArcaneFxSubsystem::Tick(float DeltaTime)
 	const float Delta = DeltaTime * static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
 	DrawBolts(*Source, DeltaTime, Delta);
 	DrawBlinks(*Source);
+	DrawScreams(*Source);
 	DrawMaws(*Source, Delta);
 	DrawStreaks(Delta);
 }
@@ -758,6 +805,36 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 		if (FGlint* Hands = Glint(At, ArcaneSea, 30.0f, 0.75f, 1300.0f, true))
 		{
 			Hands->Round = Event.thing;
+		}
+		return;
+	}
+	if (Kind == "PsychicScream" && What == TEXT("charge"))
+	{
+		// It swells behind the brow till it gets out.
+		if (FGlint* Brow = Glint(At, ArcaneDread, 16.0f, 0.70f, 700.0f))
+		{
+			Brow->Round = Event.thing;
+		}
+		if (Blast)
+		{
+			Blast->AddHazeRing(At, 75.0f, 6.0f, 0.50f, 0.7f);
+		}
+		return;
+	}
+	if (Kind == "PsychicScream" && What == TEXT("terror"))
+	{
+		// It goes through the head and out behind, and drags something of them with it.
+		++Stats.Reels;
+		const colony::ThingView* By = Source->GetCurrentSnapshot().find(Event.thing);
+		const FVector From = By ? Source->GetWorldOrigin() + FVector(By->x, By->y, By->z + 1.5) * 100.0 : At - FVector(100.0, 0.0, 0.0);
+		const FVector Out = (At - From).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		if (FStreak* Torn = AddStreak(At - Out * 12.0, At + Out * 150.0, 16.0f, 0.34f, ArcaneBlink, 0.9f))
+		{
+			Torn->Head = 0.3f;
+		}
+		if (Blast)
+		{
+			Blast->AddHazeRing(At, 10.0f, 75.0f, 0.24f, 0.8f);
 		}
 		return;
 	}

@@ -120,5 +120,15 @@
     "spell": {"charge": 0.5, "throwSteps": 10, "life": 20, "warn": 3, "speed": 8, "fast": 14, "climb": 5, "drop": 6, "ceiling": 40, "rise": 1.3, "hover": 0.35,
               "grip": 16, "sinkMost": 5, "sinkLeast": 0.7},
     "ours": ["everything"]
+  },
+  {
+    "defName": "PsychicScream",
+    "label": "psychic scream",
+    "description": "Let go of every fear you have ever had, all at once, at whoever stands before you. Living enemies in a wide cone ahead lose their nerve: some cower on the spot with their arms over their heads, some run a short way first. For four and a half seconds none of them shoots, strikes or thinks. It makes no sound a throat could make and does no harm. Walls stop it, and machines have no fear to find.",
+    "source": "sneed 2026-12-27: \"a psychic scream attack that makes biological enenties cower in fear or flee a bit in a cone, 25 mana cost. lasts 4.5 seconds.\" The reach, how wide the cone is, who cowers and who runs, and the wait are ours.",
+    "kind": "PsychicScream", "slot": 17, "bar": 19, "icon": "ability_psychicscream",
+    "mana": 25, "cooldown": 25, "range": 12, "breakBlow": 12,
+    "spell": {"charge": 0.55, "throwSteps": 18, "angle": 35, "speed": 40, "life": 4.5, "flinch": 0.3, "cowerNear": 0.85, "cowerFar": 0.35, "run": 14},
+    "ours": ["everything"]
   }
 ]

@@ -30,7 +30,7 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation };  // all but the first: Spells.h
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, PsychicScream = 12 };  // all but the first: Spells.h; 11 is kept for the singularity
 
 // One Abilities def.
 struct AbilityDef {

@@ -87,6 +87,11 @@ namespace
 
 		// Chain lightning and flight (2026-12-27).
 		FLightningBoltStats ChainBefore;
+		// The psychic scream (2026-12-27).
+		FArcaneStats ScreamBefore;
+		colony::Entity Afraid[3] = {colony::kNoEntity, colony::kNoEntity, colony::kNoEntity};
+		int32 MostAfraid = 0;
+		int32 MostCower = 0;
 		FLevitateStats FloatBefore;
 		colony::Entity Struck[3] = {colony::kNoEntity, colony::kNoEntity, colony::kNoEntity};
 		FVector2D RoseFrom = FVector2D::ZeroVector;
@@ -167,7 +172,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:PsychicScream"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -807,6 +812,79 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Chain));
+
+	FPhase Scream;
+	Scream.Name = TEXT("spells_scream");
+	Scream.WarmupSeconds = 1.0f;  // the bolt's end
+	Scream.MeasureSeconds = 1.6f;
+	Scream.ScreenshotAt = 0.55f;
+	Scream.Setup = [=, this]()
+	{
+		State->ScreamBefore = Arcane()->GetStats();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_scream: the protagonist is gone"));
+			return;
+		}
+		// Three raiders before them, the farthest nine metres off, and well inside of the cone.
+		const FIntPoint Stands[3] = {FIntPoint(1, -4), FIntPoint(-2, -6), FIntPoint(2, -9)};
+		const int32 X = FMath::FloorToInt32(Me->x);
+		const int32 Y = FMath::FloorToInt32(Me->y);
+		const FVector Aim(Me->x, Me->y - 8.0, Me->z + 1.1);
+		for (const FIntPoint& Stand : Stands)
+		{
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X + Stand.X, Y + Stand.Y, Me->level}, 1});
+		}
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Afraid[I] == colony::kNoEntity
+					&& FVector2D::Distance(FVector2D(X + Stands[I].X + 0.5, Y + Stands[I].Y + 0.5), FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Afraid[I] = View.id;
+					Bridge()->Submit(colony::SetFactionCommand{View.id, 2});
+				}
+			}
+		}
+		Bridge()->StepOnce();
+		Spells()->CastForTest(17, Aim);
+	};
+	Scream.OnFrame = [=]()
+	{
+		int32 Afraid = 0;
+		int32 Cower = 0;
+		for (const colony::Entity One : State->Afraid)
+		{
+			const colony::ThingView* Whom = One != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(One) : nullptr;
+			Afraid += Whom && Whom->terror.on ? 1 : 0;
+			Cower += Whom && Whom->terror.cowers ? 1 : 0;
+		}
+		State->MostAfraid = FMath::Max(State->MostAfraid, Afraid);
+		State->MostCower = FMath::Max(State->MostCower, Cower);
+	};
+	Scream.Ready = [=]() { return Arcane()->GetStats().Reels > State->ScreamBefore.Reels && State->MostAfraid > 0; };
+	Scream.Verify = [=, this]()
+	{
+		const FArcaneStats& Seen = Arcane()->GetStats();
+		PhaseNumbers.Add(TEXT("screams"), Seen.Screams - State->ScreamBefore.Screams);
+		PhaseNumbers.Add(TEXT("screamFrames"), Seen.ScreamFrames - State->ScreamBefore.ScreamFrames);
+		PhaseNumbers.Add(TEXT("screamReels"), Seen.Reels - State->ScreamBefore.Reels);
+		PhaseNumbers.Add(TEXT("screamAfraid"), State->MostAfraid);
+		PhaseNumbers.Add(TEXT("screamCower"), State->MostCower);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Screams == State->ScreamBefore.Screams)
+		{
+			Notes.Add(TEXT("SCREAM CHECK (record only): no psychic scream was drawn"));
+		}
+		else if (State->MostAfraid < 3)
+		{
+			Notes.Add(FString::Printf(TEXT("SCREAM CHECK (record only): only %d of three raiders were afraid"), State->MostAfraid));
+		}
+	};
+	Phases.Add(MoveTemp(Scream));
 
 	FPhase Fly;
 	Fly.Name = TEXT("spells_flight");

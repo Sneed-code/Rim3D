@@ -1193,6 +1193,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		SetPose(ESimAnimalPose::Alert, 1.0f);
 	}
+	else if (Now.lifeStage >= 0 && Now.terror.on && Now.terror.cowers)
+	{
+		SetPose(ESimAnimalPose::Rest, 1.0f);  // a psychic scream has it: flat on the ground
+	}
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Rest))
 	{
 		SetPose(ESimAnimalPose::Rest, 1.0f);

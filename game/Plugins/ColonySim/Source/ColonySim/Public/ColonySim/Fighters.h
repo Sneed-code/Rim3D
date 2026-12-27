@@ -356,6 +356,10 @@ public:
     // The pawn runs from danger for `seconds` and doesn't fight (a handler a failed taming turned the animal on, sneed
     // 2026-12-15): called up as a defender if it wasn't fighting, so the alarm's end stands it down again.
     void runAway(Entity pawn, float seconds);
+    // Out of their mind with fear (Dread.h). Told who did it, they know where that one is; and a straight run from there, no
+    // farther than `most` metres and `turn` radians beside straight away. The metres it is, 0 when every way is shut.
+    void shaken(Entity pawn, Entity by);
+    float bolt(Entity pawn, float fromX, float fromY, float most, float turn);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
     // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and

@@ -1,4 +1,4 @@
-"""Rough films of knell, frostbolt, starless maw and blink on plain ground: who moves how, frame by frame.
+"""Rough films of knell, frostbolt, starless maw, blink, chain lightning, flight and psychic scream on plain ground: who moves how, frame by frame.
   python3 motion.py <spell> <out folder>
 The caster moves by the game's own CastMotion over a real take; whoever a knell throws is a limp body in MuJoCo (pip install mujoco) that gets
 the push the game gives (kg x speed of the pulse), so the light fly farther. Leaves <spell>.npz (bones) and <spell>.json (the rest) for film.py and comp.py."""
@@ -21,7 +21,7 @@ def L_beat(seed, age):
 
 
 SPELL, OUT = sys.argv[1], sys.argv[2]; FPS = 24; BEGIN = .5  # seconds into the film the cast begins
-N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228}[SPELL]
+N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228, 'scream': 138}[SPELL]
 ease = C.ease
 
 
@@ -216,6 +216,43 @@ elif SPELL == 'chain':
             a = t - strikes
             if a < .5: [S_.append(['A', int(np.random.default_rng(int(t * 17) * 31 + k).integers(1e9)), .8 * (1 - a / .5), .014, .3, *pr, *(pr + np.random.default_rng(int(t * 17) * 31 + k).normal(size=3) * .10)]) for k in range(4)]
     cams((3.0, -4.2, 4.1), (.5, 7.8, .85), 26)
+elif SPELL == 'scream':
+    # DreadSystem's own numbers: it leaves 0.55 s in, runs 12 m at 40 m/s, 35 degrees to each side; 0.3 s of flinching, then they cower or run, 4.5 s in all.
+    from pose import Clip, Retarget
+    D, X = hero('scream', 'stand'); people['woman'] = D, X; info['sky'] = .34; goes = BEGIN + .55; gf_ = int(math.ceil(goes * FPS)); REACH, PACE, OPENS, DREAD = 12., 40., math.tan(math.radians(35)), (.50, .30, 1.)
+    head = X[gf_][I['head']] + [0, .13, .07]; way = np.array([0, 1., -.05]); way /= np.linalg.norm(way); COWER = Clip('Cower')
+    def blend(b, A, B, w):
+        U = A[0] * (1 - w) + B[0] * w; u, _, v = np.linalg.svd(U); d = u @ v; return d, fk(b, d, A[1][I['pelvis']] * (1 - w) + B[1][I['pelvis']] * w)
+    def cower(b, t, yaw):
+        q = Retarget(b, COWER); d, x = q.at((t * 30) % (COWER.L - 1)); d0, x0 = q.at(0); f = np.cross(x0[I['thigh_l']] - x0[I['thigh_r']], [0, 0, 1.]); a = -(math.atan2(f[1], f[0]) + math.pi / 2); h = x0[I['pelvis']] * [1, 1, 0]
+        d, x = place(np.asarray(d), np.asarray(x - h), (0, 0, 0), a + yaw); return d, x - [0, 0, x[:, 2].min() - .015]  # (at nobody's place yet)
+    foes = [('man', (-1.0, 5.6), 1., 0), ('bigman', (2.1, 7.4), 3., 0), ('smallwoman', (-2.9, 8.4), 2., 2.1), ('tallman', (.7, 9.8), 5., 2.7)]
+    for n, (k, at, t0, runs) in enumerate(foes):
+        b = who(k); FD, FX = idle(k, at, t0); FD, FX = FD.copy(), FX.copy(); at = np.array([*at, 0.]); hit = goes + (float(np.linalg.norm(at)) - .1) / PACE; T = C.Take(b, 'run') if runs else None; p = at.copy(); yaw = 0.; off = math.atan2(-at[0], at[1]) * .8 + math.pi
+        for i in range(N):
+            q = i / FPS - hit
+            if q < 0: continue
+            j = float(ease(min(1, q / .10)) * (1 - ease((q - .16) / .30))); D2 = FD[i].copy()  # it goes through the head: thrown back, the hands on their way up
+            for bone, ax, deg in (('spine_01', (1, 0, 0), 7), ('spine_03', (1, 0, 0), 9), ('head', (1, 0, 0), 20), ('upperarm_l', (0, 1, 0), 30), ('upperarm_r', (0, 1, 0), -30), ('lowerarm_l', (1, 0, 0), -45), ('lowerarm_r', (1, 0, 0), -45)): D2[KIDS[I[bone]]] = rot(ax, deg * j + 1.6 * j * math.sin(q * 71 + n)) @ D2[KIDS[I[bone]]]
+            now = D2, fk(b, D2, FX[i][I['pelvis']])
+            if not runs: FD[i], FX[i] = blend(b, now, (lambda c: (c[0], c[1] + at))(cower(b, q + n, .25 * (n - .5))), float(ease((q - .22) / .55))); continue
+            v = 4.6 * float(ease((q - .28) / .45) * (1 - ease((q - runs) / .5))); yaw = off * float(ease((q - .2) / .5)); p = p + np.array([math.sin(yaw), -math.cos(yaw), 0]) * v / FPS
+            d, x = T.at(q * 1.12); d, x = place(np.asarray(d), np.asarray(x), (0, 0, 0), yaw); go = d, x + p; lean = float(ease((q - .22) / .4)); d, x = cower(b, q + n, yaw); down = d, x + p; FD[i], FX[i] = blend(b, blend(b, now, go, lean), down, float(ease((q - runs) / .6)))
+        people[k] = FD, FX; hf = min(N - 1, int(round(hit * FPS))); a = FX[max(0, hf - 1)][I['head']] + [0, 0, .08]; w = a - head; w /= np.linalg.norm(w)
+        for i in range(N):
+            streak(a - w * .12, a + w * 1.5, hit - .02, 16, .34, 2, 3. + 5 * n, .9, i); u = (i / FPS - hit) / .24
+            if 0 <= u < 1: info['rings'][i].append([*map(float, a), .1 + .65 * u, .8 * (1 - u)])
+    for i in range(N):
+        t = i / FPS; q = t - BEGIN; streak(head, head + way * REACH, goes, PACE, REACH * OPENS, 5, 3.3, .95, i); brow = X[i][I['head']] + [0, .13, .07]
+        if 0 <= q < .7: info['glints'][i].append([*map(float, brow + [0, .12, 0]), *DREAD, 16 * (1 - q / .7) ** 2])
+        u = q / .5
+        if 0 <= u < 1: info['rings'][i].append([*map(float, brow), .75 - .69 * u, .7 * (1 - u)])
+        for far, c, lasts in ((.6, 45, .42), (.45 * REACH, 45, .55)):
+            if 0 <= t - goes < lasts: info['glints'][i].append([*map(float, head + way * far), *DREAD, c * (1 - (t - goes) / lasts) ** 2])
+        for far, r0, r1, lasts, st in [(.25, .08, 1.2, .20, 1.)] + [((.12 + .2 * k) * REACH, .45 * (.12 + .2 * k) * REACH * OPENS, 1.15 * (.12 + .2 * k) * REACH * OPENS, .16 + (.12 + .2 * k) * REACH / PACE, .85 - .1 * k) for k in range(1, 5)]:
+            u = (t - goes) / lasts
+            if 0 <= u < 1: info['rings'][i].append([*map(float, head + way * far), r0 + (r1 - r0) * u, st * (1 - u)])
+    info['cam'] = [[(3.3, -3.9, 2.35), (-.1, 6.2, 1.05), 27] if i < 62 else [(-3.9 + .25 * (i - 62) / 72, 2.6, 1.55), (.6, 8.2, .75), 27] for i in range(N)]
 elif SPELL == 'flight':
     # LevitateSystem's own numbers: 16 m/s2, 8 m/s and 14 fast, up 1.3 m by itself, set down at the end.
     D, X = hero('flight', 'stand'); info['sky'] = .6; K = C.Cast(who('woman')); T = C.Take(who('woman'), 'stand'); from rule import Solid, person

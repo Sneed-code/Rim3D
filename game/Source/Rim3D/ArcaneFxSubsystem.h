@@ -26,13 +26,16 @@ struct FArcaneStats
 	int32 Bolts = 0;         // frostbolts in flight
 	int32 Blinks = 0;
 	int32 Maws = 0;          // starless maws seen
+	int32 Screams = 0;
+	int32 ScreamFrames = 0;  // frames x screams on their way
+	int32 Reels = 0;         // minds seen to give way to one
 	int32 StreakFrames = 0;  // frames x stretches on the screen
 	int32 ShardFrames = 0;   // frames x splinters, in a hand or in the air
 	int32 MawFrames = 0;     // frames x maws on the screen, worked out live or not
 };
 
 /**
- * What a knell, a frostbolt, a blink and a starless maw look like (docs/design/abilities.md). The sim flies the pulses and splinters and
+ * What a knell, a frostbolt, a blink, a psychic scream and a starless maw look like (docs/design/abilities.md). The sim flies the pulses and splinters and
  * says who blinked by which way and where the dark stands; this draws them: what each leaves in the air along its way (SpellStreak.ush, a box
  * with the ray marched through it, one for each stretch), the frostbolt's splinter as a real crystal (FrostShard.h, the ice material),
  * lights, haze and dust. The black of a starless maw is USpellGasSubsystem's, worked out live; past what it can work out at once a maw is
@@ -111,6 +114,7 @@ private:
 	void DrawBolts(const USimSubsystem& Source, float DeltaTime, float Delta);
 	void DrawBlinks(const USimSubsystem& Source);
 	void DrawMaws(const USimSubsystem& Source, float Delta);
+	void DrawScreams(const USimSubsystem& Source);
 	void DropStreak(int32 Index);
 	/** `Reach` in cm; `bShadows`: whoever stands by throws a shadow in it. */
 	UPointLightComponent* MakeLight() const;
@@ -133,6 +137,7 @@ private:
 	};
 	TArray<FLoosed> Loosed;
 	TSet<uint32> BlinksSeen;
+	TSet<uint32> ScreamsSeen;
 	bool bArtTried = false;
 	FRandomStream Random{7717};
 
