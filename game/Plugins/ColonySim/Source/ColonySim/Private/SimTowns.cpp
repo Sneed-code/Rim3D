@@ -1136,8 +1136,18 @@ std::map<std::string, int> Sim::townMapStock(uint32_t townId) const {
     const entt::registry& reg = things_->registry();
     for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
         (void)e;
-        if (stack.count > 0 && area.contains(cellOf(pos))) {
+        if (const CellPos at = cellOf(pos); stack.count > 0 && at.level >= area.level && area.contains(CellPos{at.x, at.y, area.level})) {  // every storey
             out[defs_->get(thing.def).defName()] += stack.count;
+        }
+    }
+    // What its people have in their arms on the way from one store to another is still the town's.
+    for (const auto [e, worker, carrying] : reg.view<const TownWorker, const Carrying>().each()) {
+        (void)e;
+        if (worker.town != townId || !reg.valid(carrying.thing)) {
+            continue;
+        }
+        if (const StackCount* stack = reg.try_get<StackCount>(carrying.thing); stack != nullptr && stack->count > 0) {
+            out[defs_->get(reg.get<Thing>(carrying.thing).def).defName()] += stack->count;
         }
     }
     return out;
@@ -1193,7 +1203,8 @@ void Sim::townStockToMap(uint32_t townId, const std::map<std::string, int>& chan
         std::vector<Entity> stacks;
         for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
             (void)stack;
-            if (thing.def == def && area.contains(cellOf(pos))) stacks.push_back(e);
+            const CellPos at = cellOf(pos);
+            if (thing.def == def && at.level >= area.level && area.contains(CellPos{at.x, at.y, area.level})) stacks.push_back(e);
         }
         std::sort(stacks.begin(), stacks.end());
         for (int pass = 0; pass < 2 && left > 0; ++pass) {

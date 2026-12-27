@@ -2,6 +2,7 @@
 // can be walked through to the roof; the hangar's walls carry a wide ceiling, its doors are two storeys high and move as one
 // piece, and its bench mends the largest craft standing in a bay.
 
+#include "ColonySim/AirTraffic.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Blueprints.h"
@@ -14,6 +15,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Pathfinder.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -70,6 +72,11 @@ SavedBlueprint bigBlueprint(const char* name) {
 // The whole building at once, storey by storey, floors before what stands on them. Everything must fit.
 void bigRaise(Sim& sim, const SavedBlueprint& plan) {
     const DefDatabase& defs = sim.defs();
+    for (int y = 0; y < plan.sizeY; ++y) {
+        for (int x = 0; x < plan.sizeX; ++x) {
+            sim.plants().remove(CellPos{kBigCorner.x + x, kBigCorner.y + y, 0});  // as builders clear the ground first
+        }
+    }
     for (int level = 0; level < Map::kLevels; ++level) {
         for (int pass = 0; pass < 2; ++pass) {
             for (const BlueprintPart& part : plan.parts) {

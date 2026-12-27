@@ -501,11 +501,11 @@ def main():
         src = art_path if os.path.exists(art_path) else os.path.join(ROOT, "assets", "codex_art.json")
         with open(src) as f:
             art = json.load(f)
-        ours = (lambda n: n in KIT and not KIT[n].get("external")) if a.big else (lambda n: n.startswith("FT_"))
+        ours = (lambda n: n.startswith(("FT_H_", "FT_A_"))) if a.big else (lambda n: n.startswith("FT_"))
         art["buildings"] = [b for b in art["buildings"] if not ours(b.get("def", ""))]
         for k in [k for k in art["prep"] if ours(k)]:
             del art["prep"][k]
-        for name in sorted(k for k in KIT if k in pieces and not KIT[k].get("external")):
+        for name in sorted(k for k in KIT if k in pieces and not KIT[k].get("external") and ours(k)):
             e, entry = KIT[name], pieces[name]
             names = [c for c, _ in chunks_of(entry, e["mat"])] + [f"{name}_{p}" for p in e.get("parts", [])] + [f"{name}__Frame"]
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
@@ -528,7 +528,7 @@ def main():
                 **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names], "partBoxCollision": True}})
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
-            f.write(json.dumps(art, indent=1))
+            f.write(json.dumps(art, indent=1, ensure_ascii=False) + "\n")
     print(f"{len(defs)} defs, {len(floors)} floors, {written} of {len(paths)} blueprints ({n} parts), kit facts for {len(pieces)} "
           f"pieces, {len(cue_defs)} of {len(all_cues())} FT cues")
 

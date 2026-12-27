@@ -961,7 +961,7 @@ TELL = {
     "FT_A_PartitionGlass": "A window on the hall.",
     "FT_A_Door": "The small way in. Nobody lifts the big door for one person.",
     "FT_A_BigDoor": "Coated cloth and beams, six metres high. It folds up for anything with wings.",
-    "FT_A_BigDoorHead": "The upper half of the hangar door, with its motors.",
+    "FT_A_BigDoorHead": "The upper half of the hangar door, with its straps and pulleys.",
     "FT_A_Roof": "Corrugated steel over a long clear span.",
     "FT_A_RoofTruss": "Hangar roof with a riveted truss under it.",
     "FT_A_RoofSky": "Hangar roof that lets the day in.",

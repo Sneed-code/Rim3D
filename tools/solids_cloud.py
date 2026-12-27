@@ -19,6 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from check_doubles import matrix_of
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOLIDS = os.path.join(ROOT, "data", "defs", "Solids", "Solids.json")
 HULLS, CORNERS = 16, 32
@@ -46,15 +48,7 @@ def triangles(path):
         node = doc["nodes"][k]
         if "__Frame" in node.get("name", ""):
             return
-        m = np.eye(4)
-        if "matrix" in node:
-            m = np.array(node["matrix"], float).reshape(4, 4).T
-        else:
-            x, y, z, w = node.get("rotation", (0, 0, 0, 1))
-            m[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-                                  [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(node.get("scale", (1, 1, 1)))
-            m[:3, 3] = node.get("translation", (0, 0, 0))
-        m = above @ m
+        m = above @ matrix_of(node)
         for prim in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:
             p = read(prim["attributes"]["POSITION"]) @ m[:3, :3].T + m[:3, 3]
             points.append(p[:, [0, 2, 1]])  # glTF is y up with the model's front at +z: the def's north
@@ -102,7 +96,7 @@ def main():
         names = sorted(set(re.findall(r"Things '(\w+)' has a model but no Solids def", said.stdout + said.stderr)))
     paths = {n: os.path.join(a.pieces, n + ".glb") for n in names}
     lost = [n for n in names if not os.path.exists(paths[n])]
-    have = json.load(open(SOLIDS))
+    have = {json.loads(t)["defName"]: t for t in (row.strip().rstrip(",") for row in open(SOLIDS, encoding="utf-8")) if t.startswith("{")}   # kept to the letter
 
     def measure(n):
         run = subprocess.run([sys.executable, os.path.abspath(__file__), paths[n], "--one"], capture_output=True, text=True)
@@ -112,11 +106,11 @@ def main():
         for n, hulls in pool.map(measure, [n for n in names if n not in lost]):
             print(n, "failed" if not hulls else f"{len(hulls)} pieces", flush=True)
             if hulls:
-                have = [e for e in have if e["defName"] != n] + [{"defName": n, "source": "mesh", "hulls": hulls}]
+                have[n] = json.dumps({"defName": n, "source": "mesh", "hulls": hulls}, separators=(",", ":"))
             else:
                 lost.append(n)
     with open(SOLIDS, "w", encoding="utf-8", newline="\n") as f:
-        f.write("[\n  " + ",\n  ".join(json.dumps(e, separators=(",", ":")) for e in have) + "\n]\n")
+        f.write("[\n  " + ",\n  ".join(have.values()) + "\n]\n")
     if lost:
         sys.exit("no shape: " + ", ".join(lost))
 
