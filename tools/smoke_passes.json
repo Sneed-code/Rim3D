@@ -61,27 +61,11 @@
     "workshop": "2026-12-26 main (730)"
   },
   "failed": {
-<<<<<<< HEAD
-    "orders_world": "on main twice, 12-27: its press for the wall line lands on the Build menu, not on the ground (the same first line on 12-05); mended in the playtest pack",
-||||||| ef398f8bb
-    "fights": "on main twice, 12-27: written for a start without a gun; the player faces 177 degrees after shooting east, no tracer with the flash up, a limp pawn that is up; never passed",
-    "orders_world": "on main twice, 12-27: its press for the wall line lands on the Build menu, not on the ground (the same first line on 12-05); mended in the playtest pack",
-=======
-    "fights": "on main twice, 12-27: written for a start without a gun; the player faces 177 degrees after shooting east, no tracer with the flash up, a limp pawn that is up; never passed",
->>>>>>> 67542392bdb399dc8688b4ab5d49032edee8b406
     "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed",
     "carry": "on main (730) twice, 12-26: the back about 5 cm off, a leg in the carrier's arm; last pass 12-18"
   },
   "new": {
-<<<<<<< HEAD
     "fights": "rewritten 12-27 (docs/status/mbb1ej.md), never run on the PC in this form; its scene ran in the cloud with four seeds: targets stand still, 5 of 5 aimed shots hit the head, nothing refused",
-    "colonyview": "sim half ran in the cloud: the workshop's 1,244 parts add 709 things (200 asked), nothing refused, 12-26. Its frame times are judged against the pawn's view of the same run",
-    "gunflash": "sim half ran in the cloud: the protagonist has the bolt-action from the start, three shots in 90 steps, 12-26",
-||||||| ef398f8bb
-    "colonyview": "sim half ran in the cloud: the workshop's 1,244 parts add 709 things (200 asked), nothing refused, 12-26. Its frame times are judged against the pawn's view of the same run",
-    "gunflash": "sim half ran in the cloud: the protagonist has the bolt-action from the start, three shots in 90 steps, 12-26",
-=======
->>>>>>> 67542392bdb399dc8688b4ab5d49032edee8b406
     "oil": "sim half ran in the cloud: mks6fz-progress.md",
     "devevents": "sim half ran in the cloud: mks6fz-progress.md (no room for a lander, fixed)",
     "railway": "sim half ran in the cloud: mks6fz-progress.md",
