@@ -5,6 +5,7 @@
 
 #include "SeveredPieceActor.generated.h"
 
+class ULooseSubsystem;
 class UPoseableMeshComponent;
 
 /**
@@ -35,11 +36,14 @@ public:
 	/** The one rule for loose things moves it (ULooseSubsystem): shots, blows, blasts and feet reach it there. */
 	bool IsLoose() const { return LooseId != 0; }
 	uint32 GetLooseId() const { return LooseId; }
-	/** The points of the drawn skin as it is posed now (world, cm), every `Stride`th: what MeasureSkinLengthCm goes round. */
-	void GetSkinPoints(TArray<FVector>& Out, int32 Stride) const;
-	/** An elbow or a knee below the cut, which hangs a little and swings behind when the piece is knocked: `Rest`, the bone
-	 *  as posed (component space), and the axis it bends about, in its own space. */
-	void AddJoint(UPoseableMeshComponent* Mesh, FName Bone, const FTransform& Rest, const FVector& Axis) { Joints.Add({Mesh, Bone, Rest, Axis}); }
+	/** The points of the drawn skin as it is posed now (world, cm), every `Stride`th: what MeasureSkinLengthCm goes round.
+	 *  `OutBones`: the bone each of them moves with most. */
+	void GetSkinPoints(TArray<FVector>& Out, int32 Stride, TArray<FName>* OutBones = nullptr) const;
+	/** A bone at or below the cut as it is posed on the piece (component space of `Mesh`, one of its copied meshes). Parents first.
+	 *  The rule for loose things finds the joints among them itself (colony::loose::readLimbs) and bends them. */
+	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest) { LimpBones.Add({Mesh, Bone, Parent, Rest}); }
+	/** The copied mesh that has this bone on the piece, for what is worn there; null: none. */
+	UPoseableMeshComponent* FindMeshWith(FName Bone) const;
 	void AddMesh(UPoseableMeshComponent* Mesh) { Meshes.Add(Mesh); }
 	int32 GetMeshCount() const { return Meshes.Num(); }
 	bool IsAtRest() const { return bAtRest; }
@@ -60,16 +64,22 @@ public:
 	float MeasureSkinLengthCm(int32& OutVertices) const;
 
 private:
-	struct FJoint
+	struct FBone
 	{
 		TWeakObjectPtr<UPoseableMeshComponent> Mesh;
-		FName Bone;
+		FName Name;
+		FName Parent;
 		FTransform Rest;
-		FVector Axis = FVector::ZeroVector;
+		int32 Part = 0;
+		int32 ParentPart = 0;
+		FTransform ParentRest;
 	};
+	/** Given to the rule with its joints. */
+	uint32 TakeLimp(ULooseSubsystem& Loose);
+	/** The bones where one part of it meets the next, turned as the rule has them. */
+	void BendJoints(const ULooseSubsystem& Loose);
 	/** It comes down for the first time: blood where it lands, drips from its open end. */
 	void Land(const FVector& At);
-	void SwingJoints();
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
@@ -86,6 +96,7 @@ private:
 	bool bLanded = false;
 	int32 Pushes = 0;
 	uint32 LooseId = 0;
-	TArray<FJoint> Joints;
-	double Bent = 0.0;
+	TArray<FBone> LimpBones;
+	/** The same, only where two parts meet: what is set while it moves. */
+	TArray<FBone> Hinges;
 };

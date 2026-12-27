@@ -76,6 +76,15 @@ COLONY_API Kind kindFromName(const std::string& name);
 // What a Things def is made of: its `looseKind`, else by what it is (its stuff, a weapon, apparel, meat, a block of stone).
 COLONY_API Kind kindOf(const Def& def);
 
+// How far a kind of joint goes (LooseRules.json, `joints`), found by the words in its bone's name.
+struct JointKind {
+    enum class Way : uint8_t { Ball, Hinge, Finger, Fixed };
+    std::vector<std::string> words;
+    Way way = Way::Ball;
+    float bend = 0.6f;   // radians: a hinge from straight, a ball to every side of how it hangs
+    float twist = 0.3f;  // to either side, about its own length
+};
+
 struct Rules {
     std::array<Stuff, static_cast<size_t>(Kind::Count)> stuff{};
     int fullAwake = 24;         // worked out in full at once...
@@ -91,6 +100,10 @@ struct Rules {
     float blastNs = 1300.0f;    // per square metre, at the middle of a blast 3 m wide
     float footForce = 260.0f;   // newtons a walker's legs give to what is in the way; a bigger body more
     float leash = 0.36f;        // how far from its place a thing the sim owns may lie, metres
+    int jointedFull = 48;       // limbs' and bodies' parts worked out in full at once...
+    int jointedAwake = 120;     // ...and in the plainer way; more fly as one piece
+    float sink = 0.2f;          // how deep a wheel sinks into flesh, share of what lies under it
+    std::vector<JointKind> joints;
 };
 COLONY_API Rules readRules(const DefDatabase& defs);
 
@@ -127,7 +140,39 @@ struct Pusher {
     float high = 0.5f;
     float kg = 12.0f;
     float force = 260.0f;       // the most it pushes with, newtons
+    // A wheel: `at` is where it stands, `half` its radius, `wide` half its width. It rolls onto what is low enough to be drawn
+    // under it and shoves the rest. `key` tells it from the others from one frame to the next.
+    bool wheel = false;
+    uint64_t key = 0;
 };
+
+// A joint, in the model's own frame as the model is posed when it is taken up. How it stands then is turn nought.
+struct Joint {
+    int parent = -1;            // the part it hangs from; the first part has none
+    V3 at;
+    V3 axis{0.0f, 0.0f, 1.0f};  // a hinge's pin, a ball's own length
+    float low = 0.0f, high = 0.0f;  // how far it turns about the axis, radians
+    float swing = 0.0f;         // how far the axis itself leans, radians
+};
+struct Part {
+    std::shared_ptr<const Shape> shape;
+    Joint joint;
+};
+// A skeleton: each bone, where it starts, and the skin that moves with it most. Parents come before their children.
+struct Bone {
+    std::string name;
+    int parent = -1;
+    V3 at;
+    std::vector<V3> skin;
+};
+struct Limbs {
+    std::vector<Part> parts;
+    std::vector<int> partOf;    // each bone's part
+};
+// The one way to find where a thing bends: parts and joints read from its own bones. The bone's name says what kind of joint it
+// is and its pose which way that bends; an unknown one bends a little every way. What is small for the thing's size stays one with its
+// parent, so a loose hand has fingers and a whole body has hands. `most`: no more parts than this.
+COLONY_API Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most = 18);
 
 struct Pose {
     V3 at;     // where the model's own origin is
@@ -150,6 +195,7 @@ struct Lump {
     Quat turned;
     bool leashed = false;  // it stays within Rules::leash of (homeX, homeY)
     float homeX = 0.0f, homeY = 0.0f;
+    float leash = 0.0f;    // 0: Rules::leash
 };
 
 struct Counts {
@@ -173,6 +219,14 @@ public:
 
     // A thing that lies still where it is, until something knocks it.
     Id add(const Lump& thing);
+    // The same for a thing with joints (readLimbs): `thing.shape` is not looked at. Everything below takes its one id; a knock goes to
+    // the part it strikes and runs through the joints from there.
+    // `posed`: where each part is now, if the thing is not taken up as its model stands (a body lying dead): the joints and their
+    // limits stay the model's own. `thing`'s place is not looked at then.
+    Id addJointed(const std::vector<Part>& parts, const Lump& thing, const std::vector<Pose>* posed = nullptr);
+    int parts(Id id) const;  // 1: a single piece
+    // Where one of its parts has the model's own origin: the bones of that part are where the model had them, moved so.
+    bool partPose(Id id, int part, Pose& out) const;
     void remove(Id id);
     bool has(Id id) const { return find(id) != nullptr; }
     void clear();
@@ -205,6 +259,8 @@ public:
     float kg(Id id) const;
     // How hard it last struck something since this was last asked, metres a second (a sound, a splat); 0: it did not.
     float takeStrike(Id id, V3* where = nullptr);
+    // How far a wheel (Pusher::key) stands over the ground just now on what lies under it, metres.
+    float wheelLift(uint64_t key) const;
     Counts counts() const;
     // Calls for each thing that moved, or came to rest, in the last step.
     void moved(const std::function<void(Id)>& each) const;
@@ -212,6 +268,25 @@ public:
 private:
     struct Body;
     struct Touch;
+    struct Whole;
+    struct Wheel {
+        uint64_t key = 0;
+        float lift = 0.0f, falls = 0.0f;
+        bool seen = false;
+    };
+    Body* make(const Lump& thing, const std::shared_ptr<const Shape>& shape, float kg);
+    void drop(Id id);
+    void hit(Body& body, const V3& ns, const V3& at);
+    Body* struckPart(Body& body, const V3& at) const;
+    void solveJoints(Whole& whole);
+    void readyJoints(Whole& whole, float h);
+    void settleWhole(Whole& whole);
+    void leaveArc(Body& body);
+    void wholeArc(Whole& whole);
+    void spreadArc(Whole& whole);
+    void liftWheels(const std::vector<Pusher>& pushers, float h);
+    bool climbs(const Pusher& wheel, float lift, Body& body, float& needs) const;
+    void posed(const Body& body, Pose& out) const;
     Body* find(Id id);
     const Body* find(Id id) const;
     void wake(Body& body);
@@ -236,11 +311,31 @@ private:
     std::vector<uint32_t> free_;
     std::vector<Touch> touches_;
     std::vector<Id> moved_;
+    std::vector<Wheel> wheels_;
     float owed_ = 0.0f;
     uint64_t knocks_ = 0;
     uint64_t settled_ = 0;
     uint64_t clock_ = 0;
     int contacts_ = 0;
+    int wholes_ = 0;       // jointed things, and all their parts
+    int wholeParts_ = 0;
 };
+
+// How a vehicle's body rides on its wheels: springs over whatever they roll onto, so it rocks by its weight and its speed.
+// Any number of wheels anywhere. Cosmetic like the rest: the sim drives it.
+struct Ride {
+    struct Leg {
+        float x = 0.0f, y = 0.0f;  // ahead, to the left, metres
+    };
+    std::vector<Leg> legs;
+    float kg = 900.0f;
+    float rise = 0.0f, pitch = 0.0f, roll = 0.0f;  // metres up; radians, nose up, left side up
+    float riseSpeed = 0.0f, pitchSpeed = 0.0f, rollSpeed = 0.0f;
+    COLONY_API bool still() const;
+    // Where the body is over a wheel: what is drawn between the two is the spring.
+    float over(const Leg& leg) const { return rise + pitch * leg.x + roll * leg.y; }
+};
+// `lifts`: how high each wheel stands.
+COLONY_API void stepRide(Ride& ride, const std::vector<float>& lifts, float seconds);
 
 }  // namespace colony::loose

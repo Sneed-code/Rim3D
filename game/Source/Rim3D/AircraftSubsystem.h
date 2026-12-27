@@ -84,6 +84,10 @@ public:
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 
+	/** Where a ground machine's wheels turn, cm in its frame (+X nose, +Y right, Z the wheel's radius: it stands on the ground).
+	 *  False: not drawn yet, or no model with wheels. */
+	bool GetWheels(uint32 Craft, TArray<FVector>& Out) const;
+
 private:
 	struct FPartConfig
 	{
@@ -134,6 +138,7 @@ private:
 		float Rpm = 0.0f;
 		float Lean = 0.0f;
 		float Angle = 0.0f;  // degrees now
+		FVector HubCm = FVector::ZeroVector;  // a wheel's place in the machine's frame, at rest
 	};
 	struct FMachine
 	{
