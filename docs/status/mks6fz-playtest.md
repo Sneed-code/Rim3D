@@ -10,7 +10,11 @@ On top of `mks6fz-empire` (PR 730). Its PC slot comes after the long games PR an
   (big animals keep apart and move like big animals), `rgz5pd` ba28d3a97 (every
   mugshot alike; smoke `hud`, look at Saved/Smoke/hud/mugshots_a and _b, a plain or black one is a fail). Each has its own note here.
 - `sb13qg` 15d8e495b (12-26): the vehicle workshop's benches mend the vehicle parked in the bay; the bill says what it waits for. Smokes `workshop starport`.
-- **Smokes to add by hand:** `hud orders_world newgame glasshouse workshop starport roads orders fights levels buildings walls holes bigbase carry melee holsters animals riding`.
+- **Smokes to add by hand:** `hud orders_world newgame glasshouse workshop starport roads orders levels buildings walls holes bigbase carry melee holsters animals riding`.
+- **`fights` is off that list (12-27):** it fails twice on main alone and has no pass on record; it was written for a start without a gun and with people standing still.
+  The pack only touches its flash (now `GunFlash`), and `gunflash` and `gunrange` check that. It needs a rewrite of its own.
+- **`orders_world` failed on main as well (12-27):** its click for the wall line landed on the Build menu. The test looks at the row higher up the screen now.
+- **`heavy-walk` failed on the PC (12-27):** the engine refuses a clip rate that isn't a multiple of the pack's; the clip keeps its pack's rate and gets its speed by `RateScale`.
 - **`xwjtwz` fails any smoke with a map** where a plant or rock stands without its colour picture. Checked against the files on the PC, 12-25: every plant and tree material made
   by `placeholder-art` and `tree-art` has its picture under the name the check looks for. A line "plant drawn plain" goes to that thread.
 - **Art steps, long:** creator-bodies (38 to 55 minutes), makehuman-bodies, stuff-textures, surface-materials; new: heavy-walk.
