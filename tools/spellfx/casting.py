@@ -11,11 +11,11 @@ HERE=os.path.dirname(os.path.abspath(__file__)); REPO=os.path.abspath(HERE+'/../
 from paths import WORK
 from body import BONES,PAR
 from pose import Clip,Retarget,I
-SIM=REPO+'/game/Plugins/ColonySim/Source/ColonySim'; SO=WORK+'/cast.so'; SRC=[f'{SIM}/Private/CastMotion.cpp',f'{SIM}/Private/ArmPose.cpp',HERE+'/cast_api.cpp']
-if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s in SRC+[f'{SIM}/Public/ColonySim/CastMotion.h']):
+SIM=REPO+'/game/Plugins/ColonySim/Source/ColonySim'; SO=WORK+'/cast.so'; SRC=[f'{SIM}/Private/CastMotion.cpp',f'{SIM}/Private/FloatMotion.cpp',f'{SIM}/Private/ArmPose.cpp',HERE+'/cast_api.cpp']
+if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s in SRC+[f'{SIM}/Public/ColonySim/CastMotion.h',f'{SIM}/Public/ColonySim/FloatMotion.h']):
     subprocess.check_call(['g++','-std=c++20','-O2','-shared','-fPIC','-I'+SIM+'/Public',*SRC,'-o',SO])
 L=ctypes.CDLL(SO); D=np.ctypeslib.ndpointer('f8',flags='C'); N=np.ctypeslib.ndpointer('i4',flags='C'); V=ctypes.c_void_p; F=ctypes.c_double
-L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]
+L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]; L.cast_float.argtypes=[V,D,F]; L.cast_grit.argtypes=[V,D,F,F,D]
 CLIPS=dict(stand='40_10',walk='35_01',run='09_01'); SPEED=dict(stand=0.,walk=1.3,run=4.2)
 AXES=np.array([0,-1,0, -1,0,0, 0,0,1.])  # the bodies look along -y; their right is -x
 class Cast:
@@ -23,13 +23,15 @@ class Cast:
         r=np.zeros((len(BONES),12)); r[:,:3]=body['head']; r[:,3:]=np.eye(3).ravel(); s.p=L.cast_new(' '.join(BONES).encode(),np.array(PAR,'i4'),r,len(BONES)); assert s.p; s.out=np.zeros(9)
     def step(s,dt,kind=0,on=0,power=0,swing=-1,ball=0,way=(1,0,0),go=(0,0,0),heavy=0,left=0,both=0,speed=0,more=0,armed=0):
         L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed,more,armed],'f8'),dt,s.out); return s.out
+    def air(s,dt,on=0,sinking=0,armed=0,room=10,ahead=0,right=0,up=0,left=20): L.cast_float(s.p,np.array([on,sinking,armed,room,ahead,right,up,left],'f8'),dt)
+    def grit(s,dt,on,x,y,floor,room,vx,vy,gust=0.): o=np.zeros(54*9); n=L.cast_grit(s.p,np.array([on,x,y,floor,room,vx,vy],'f8'),dt,gust,o); return o[:n*9].reshape(n,9).copy()
     def apply(s,D_,X):
         P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_apply(s.p,AXES,P,len(P)); return P
 ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9).get(name,2))
     if name=='knell':  # a fifth of a second, then three pulses a sixth apart
         if q<.2: return dict(kind=4,on=1,power=q/.2)
         k=min(2,int((q-.2)/.17)); return dict(kind=4,on=1,power=1,swing=min(1,(q-.2)/.17-k),left=k==1,more=k<2) if q<.77 else dict(off,kind=4)
@@ -39,6 +41,12 @@ def spell(name,t,begin=.6,stop=None):
     if name=='maw':
         if q<.9: return dict(kind=6,on=1,power=q/.9)
         return dict(kind=6,on=1,power=1,swing=(q-.9)/.4) if q<1.3 else dict(off,kind=6)
+    if name=='chain':
+        if q<.4: return dict(kind=8,on=1,power=q/.4)
+        return dict(kind=8,on=1,power=1,swing=(q-.4)/.4) if q<.8 else dict(off,kind=8)
+    if name=='rise':
+        if q<.5: return dict(kind=9,on=1,power=q/.5)
+        return dict(kind=9,on=1,power=1,swing=(q-.5)/.33) if q<.83 else dict(off,kind=9)
     if name=='blink': return dict(kind=7,on=1,swing=q/.3) if q<.3 else dict(off,kind=7)
     if name=='fire':
         T=2.6; k=min(1,q/1.5); ball=(.09+.21*k)/.56
@@ -54,7 +62,7 @@ def spell(name,t,begin=.6,stop=None):
     a=.5*math.sin((q-.6)*1.5)*ease((q-.6)/.8); up=-.25+.45*ease((q-.3)/1.4); way=np.array([math.cos(a),math.sin(a),up]); way/=np.linalg.norm(way)
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
-LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

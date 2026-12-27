@@ -23,6 +23,8 @@ class Map;
 COLONY_API district::Output railStands(const Map& map, const RailLayout& layout, const RailRules& rules, uint64_t seed);
 // The track itself, its bridges, and the crossings where a road goes over it now (`beyondM`: this far past the map's edge, too).
 COLONY_API district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors& floors, const RailLayout& layout, uint64_t seed, float beyondM);
+// The piers of the line where it runs high over the land, for their solid shapes: nobody walks through them.
+COLONY_API district::Output railPiers(const Map& map, const DefDatabase& defs, const RailLayout& layout);
 // Gives what stands there its solid shape, and shuts the cells nobody fits in. Returns the number of shapes.
 COLONY_API int railSolids(Map& map, const DefDatabase& defs, const district::Output& stands);
 

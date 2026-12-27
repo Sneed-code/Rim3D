@@ -5,7 +5,9 @@
 #include "ColonySim/VolcanoShape.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -122,6 +124,24 @@ struct OuterLandPoint {
     bool hasWater() const { return waterLevel == waterLevel; }
 };
 
+// Where a railway or a highway goes over the side from one tile to the next, and how high (RouteGates.h).
+struct RouteGate {
+    double x = 0.0;       // in the colony's map metres
+    double y = 0.0;
+    float z = 0.0f;       // the top of the rails, or the paving
+    bool rail = false;
+    size_t point = 0;     // while they are planned
+};
+
+// A piece of a line's planned way over the land. The land keeps down to it on both sides: railways and highways follow valleys and
+// passes, and where the world has none on the way there is one (docs/design/railway.md "Slopes").
+struct RouteValley {
+    float x0 = 0.0f, y0 = 0.0f, z0 = 0.0f;
+    float x1 = 0.0f, y1 = 0.0f, z1 = 0.0f;
+    float floor = 60.0f;   // half the width of the valley's floor
+    float reach = 600.0f;  // from its middle to where the hills are as they were
+};
+
 class COLONY_API OuterLand {
 public:
     // Reads the map's edge (and plants for fertility and woods; may be null) and the world (may be null, or tile < 0:
@@ -157,6 +177,11 @@ public:
 
     void setVolcano(const VolcanoShape& volcano) { settings_.volcano = volcano; }
     void setFlat(const OuterLandSettings::Flat& flat) { settings_.flat = flat; }
+
+    // One connected world: every place a line goes from tile to tile. null: none of that kind here.
+    void setGates(std::vector<RouteGate> gates, std::vector<RouteValley> valleys);
+    const std::vector<RouteGate>& gates() const { return gates_; }
+    const RouteGate* gateAt(double x, double y, bool rail) const;
 
 private:
     // One side of the map, by vertex along it (0..length): side 0 is y = 0 (outwards -y), 1 is x = width (outwards +x),
@@ -196,8 +221,18 @@ private:
     OuterLandPoint landAt(double x, double y) const;  // without the railway
     void railOn(double x, double y, OuterLandPoint& p) const;
     void volcanoOn(double x, double y, OuterLandPoint& p) const;
+    void valleyOn(double x, double y, OuterLandPoint& p) const;
 
     std::vector<MapRailExit> railExits_;
+    std::vector<RouteGate> gates_;
+    std::vector<RouteValley> valleys_;
+    // Which valleys reach into each square of the land: valleyList_[valleyFrom_[k] .. valleyFrom_[k + 1]).
+    double valleyX_ = 0.0;
+    double valleyY_ = 0.0;
+    int valleyWide_ = 0;
+    int valleyHigh_ = 0;
+    std::vector<uint32_t> valleyFrom_;
+    std::vector<uint32_t> valleyList_;
 
     OuterLandSettings settings_;
     const OuterLand* parent_ = nullptr;

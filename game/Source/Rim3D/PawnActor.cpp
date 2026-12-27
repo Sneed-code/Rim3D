@@ -209,6 +209,23 @@ namespace
 		// A finisher holds the body where it knelt too (sneed 2026-11-20).
 		return ((View.motionClip.valid() || View.motionPush) && !View.motionFreeFeet) || View.meleeFinisher != 0;
 	}
+	// Which way somebody the flight spell holds up faces (docs/design/abilities.md "Flight"); false: as it was, or as its fight has it.
+	bool PawnFloatFacing(const UWorld* World, colony::Entity Thing, const colony::ThingView& Now, const FVector& Going, float& OutYaw)
+	{
+		const USpellSubsystem* Spells = World ? World->GetSubsystem<USpellSubsystem>() : nullptr;
+		if (Spells && Spells->GetFacing(Thing, OutYaw))
+		{
+			return true;
+		}
+		if (Now.focusTarget != colony::kNoEntity || Now.fighting || Going.Size2D() < 60.0)
+		{
+			return false;
+		}
+		const UProtagonistSubsystem* Protagonist = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+		const AProtagonistPawn* Player = Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing ? Protagonist->GetBody() : nullptr;
+		OutYaw = Player ? Player->GetYaw() : static_cast<float>(Going.Rotation().Yaw);
+		return true;
+	}
 	// The player's own colonist aiming a gun (held right mouse, or shooting from the hip) in third person.
 	bool PawnAimsThirdPerson(const UWorld* World, colony::Entity Thing, const colony::ThingView& Now)
 	{
@@ -472,7 +489,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector SimToLocal = FVector::ZeroVector;
 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f && !Now.onPole &&
-		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now))
+		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now) && !Now.levitation.on)
 	{
 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
 		{
@@ -525,6 +542,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		Velocity = (Location - GetActorLocation()) / TravelDt;
 		Velocity.Z = 0.0;
+	}
+	const FVector FloatVelocity = Velocity;
+	if (Now.levitation.on)
+	{
+		Velocity = FVector::ZeroVector;  // held up by the flight spell: its legs hang, they don't walk (ULevitateSubsystem has the body)
 	}
 	GroundSpeed = Velocity.Size2D();
 	// Fight-room and shield separation move Position directly, even with an idle Mover. Do not turn
@@ -597,6 +619,12 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// Under a glider, or jumping off with one (docs/design/gliders.md): the way its nose points.
 		const float From = Before && Before->gliding.on ? Before->gliding.yaw : Now.gliding.yaw;
 		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.gliding.yaw) * Alpha);
+		bHoldFacing = true;
+	}
+	else if (float FloatYaw = 0.0f; Now.levitation.on && !bRagdoll && PawnFloatFacing(GetWorld(), Thing, Now, FloatVelocity, FloatYaw))
+	{
+		// Held up by the flight spell: the player's own comes round with the view as it sets off, and goes sideways and back like that.
+		Yaw = bTeleported ? FloatYaw : FMath::FixedTurn(Yaw, FloatYaw, PawnTurnRate * 0.6f * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
 	else if (Now.atGraveside && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
@@ -6253,7 +6281,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || bBedApproach || Now.motionPush || Now.motionClip.valid() || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && !Now.levitation.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{

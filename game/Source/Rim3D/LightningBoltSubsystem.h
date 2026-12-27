@@ -3,8 +3,11 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Lightning.h"
+
+#include <vector>
 
 #include "LightningBoltSubsystem.generated.h"
 
@@ -22,6 +25,10 @@ struct FLightningBoltStats
 	int32 LitFrames = 0;   // frames a channel was lit
 	int32 ArcFrames = 0;   // frames x small arcs
 	int32 Feelers = 0;     // faint ones that died on the way, before a strike
+	int32 Chains = 0;      // chain lightning that struck
+	int32 ChainHops = 0;   // from the hand and from body to body
+	int32 ChainFrames = 0; // frames x hops that were lit
+	int32 BodyArcs = 0;    // frames x arcs crawling over whoever it ran through
 };
 
 /**
@@ -36,6 +43,10 @@ struct FLightningBoltStats
  *
  * The shape is colony::lightningBolt, the look M_SpellBolt (art step spell-art); without it nothing but light, dust and sound.
  * Far lightning in the clouds is USkySubsystem's own.
+ *
+ * Chain lightning (docs/design/abilities.md "Chain lightning"): the same light, from the hand to somebody and on from body to body, all
+ * of it at once. Each leap strikes several times within half a second and never twice the same way (colony::lightningLeap), its ends stay
+ * on the bodies however they fall, each body it runs through lights what is round it, and arcs crawl over its limbs until they die out.
  *
  * Also the small arcs of anything charged with electricity: DrawArc, each frame it should show.
  */
@@ -59,6 +70,8 @@ public:
 	 * grope down and die again high up, more and brighter as it nears. Nothing stands over the spot and nothing lights the ground.
 	 */
 	void CallDown(uint32 Key, const FVector& At, float Near);
+	/** The light of lightning gathering in somebody's hands, each frame it does: `Bright` 0 to 1. */
+	void LightHands(uint32 Key, const FVector& At, float Bright);
 	/** Its bolt material is there. */
 	bool IsReady();
 	/** 0 to 1: how brightly the newest bolt burns now. */
@@ -113,7 +126,44 @@ private:
 		float Bright = 1.0f;
 	};
 
+	/** One leap of chain lightning: from the hand or a body to the next. */
+	struct FHop
+	{
+		colony::Entity From = colony::kNoEntity;
+		colony::Entity To = colony::kNoEntity;  // nobody: the ground, a field or the air
+		bool bHand = false;                     // it leaves the caster's hand
+		FVector A = FVector::ZeroVector;        // where the sim had its ends
+		FVector B = FVector::ZeroVector;
+		FVector OnB = FVector::ZeroVector;      // B from the middle of whom it struck
+		uint64 Seed = 0;
+		float Begins = 0.0f;                    // seconds after the first
+		float HalfWideCm = 12.0f;
+		float Strong = 1.0f;
+		bool bLanded = false;
+		float SmokeDue = 0.0f;
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		TWeakObjectPtr<UPointLightComponent> Light;
+	};
+	struct FHandLight
+	{
+		TWeakObjectPtr<UPointLightComponent> Light;
+		uint64 Seen = 0;
+	};
+	struct FChain
+	{
+		TArray<FHop> Hops;
+		float Age = -1.0f;  // the sim's seconds; under 0 until its first frame
+	};
+
 	void OnSimEvent(const colony::Event& Event);
+	void FindChains();
+	void DrawChains(float DeltaTime);
+	void DropChain(int32 Index);
+	/** Somebody's middle as they are drawn now; false when they aren't. */
+	bool MiddleOf(colony::Entity Thing, FVector& Out) const;
+	/** The limbs an arc can run over, metres from `Origin`. */
+	void LimbsOf(colony::Entity Thing, const FVector& Origin, std::vector<colony::LeapLimb>& Out) const;
 	bool EnsureScene();
 	UProceduralMeshComponent* MakeMesh(TObjectPtr<UMaterialInstanceDynamic>& Own, UMaterialInterface* From);
 	FBolt& AddBolt(const FVector& At);
@@ -133,6 +183,10 @@ private:
 	TMap<uint32, FCall> Calls;
 	TArray<FCharged> Charged;
 	TArray<FArc> Arcs;  // asked for since the last tick
+	TArray<FChain> Chains;
+	TMap<uint32, FHandLight> HandLights;
+	uint32 LastChain = 0;
+	int32 ChainGeneration = -1;
 	float LitNow = 0.0f;
 	float Clock = 0.0f;
 	bool bArtTried = false;

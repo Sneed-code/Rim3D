@@ -4144,7 +4144,11 @@ void UFightSubsystem::UpdatePlayerInput()
 			return;
 		}
 	}
-	if (WasPressed(PC, ERim3DAction::Crouch))
+	// Up in the air with the flight spell that key goes down (ULevitateSubsystem), and there is no lying down or cover.
+	const USimSubsystem* FloatBridge = BridgeSource.Get();
+	const colony::ThingView* Floater = FloatBridge ? FloatBridge->GetCurrentSnapshot().find(Protagonist->GetControlled()) : nullptr;
+	const bool bFloats = Floater && Floater->levitation.on;
+	if (!bFloats && WasPressed(PC, ERim3DAction::Crouch))
 	{
 		// At a sprint the crouch key slides (parkour.md "More moves"); otherwise it crouches.
 		if (!Slide())
@@ -4152,7 +4156,7 @@ void UFightSubsystem::UpdatePlayerInput()
 			ToggleCrouch();
 		}
 	}
-	if (WasPressed(PC, ERim3DAction::TakeCover))
+	if (!bFloats && WasPressed(PC, ERim3DAction::TakeCover))
 	{
 		ToggleCover();
 	}
@@ -4168,7 +4172,7 @@ void UFightSubsystem::UpdatePlayerInput()
 		}
 		bCoverAimSent = bWantLean;
 	}
-	if (WasPressed(PC, ERim3DAction::Prone))
+	if (!bFloats && WasPressed(PC, ERim3DAction::Prone))
 	{
 		ToggleProne();
 	}
@@ -4223,8 +4227,9 @@ bool UFightSubsystem::Roll(const FVector2D& Input)
 	{
 		return false;
 	}
-	// In the air there is nothing to dive off, and holding the key pulls out a glider (UGliderSubsystem).
-	if (View->gliding.on || View->thrown || View->traverse.kind != colony::TraverseKind::None)
+	// In the air there is nothing to dive off, and holding the key pulls out a glider (UGliderSubsystem) or takes the flight
+	// spell higher (ULevitateSubsystem).
+	if (View->gliding.on || View->levitation.on || View->thrown || View->traverse.kind != colony::TraverseKind::None)
 	{
 		return false;
 	}

@@ -245,6 +245,7 @@ enum class EventType : uint8_t {
     SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
     SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
     SiteThingUsed,   // the main character used a quest's thing there: `thing` it, `target` who, `message` the key, "/" and its id
+    SiteGateOpened,  // a gate of a place went up: `message` the key, "/" and the gate's id, `cell` where it stood
     SiteCleared,     // the deepest room was reached and no guard is left standing
     SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
     // Quests that use the world (docs/design/world-quests.md).
@@ -323,7 +324,8 @@ enum class EventType : uint8_t {
                      // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
                      // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
                      // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
-                     // `target` and `def` what is in the ice
+                     // `target` and `def` what is in the ice. Chain lightning: "chain" (from the hand), "shock" (each it runs through), "ground" (nobody
+                     // there). Flight (Levitate.h): "rises", "warns", "sinks", "lands" and "falls" (knocked senseless in the air)
     EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
     // Shield belts (docs/design/shield-belts.md): `thing` the wearer, `target` the belt, `def` its def.
     BeltBlocked,  // the field stopped something at (x, y, z): `amount` the damage, `count` the % of charge left

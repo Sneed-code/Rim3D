@@ -1188,7 +1188,7 @@ void ConvoySystem::lookForTrains() {
                        rules_.trainAmbushChance) {
             TrainPass middle = p;
             middle.s = 0.0f;
-            stop = trains_->along(middle);  // the middle of the map
+            stop = trains_->openNear(p.line, trains_->along(middle));  // the middle of the map, on open ground
         } else {
             continue;
         }

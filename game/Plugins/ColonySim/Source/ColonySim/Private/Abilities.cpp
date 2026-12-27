@@ -64,6 +64,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "DarkZone"  ? AbilityKind::DarkZone
                  : kind == "Blink"     ? AbilityKind::Blink
                  : kind == "Twister"   ? AbilityKind::Twister
+                 : kind == "ChainLightning" ? AbilityKind::ChainLightning
+                 : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("mana", a.mana);
@@ -294,7 +296,7 @@ bool AbilitySystem::canGrab(Entity caster, const AbilityDef& a, Entity what, flo
     }
     float x = 0.0f, y = 0.0f, z = 0.0f;
     middleOf(what, x, y, z);
-    const float footZ = map_.heightAt(a0.x, a0.y, Map::footLevel(a0.level));
+    const float footZ = map_.heightAt(a0.x, a0.y, Map::footLevel(a0.level)) + combat_.liftOf(caster);
     if (mindLen(x - a0.x, y - a0.y, z - footZ - kMindChest) > a.range) {
         why = "out of range";
         return false;
@@ -369,7 +371,7 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         }
         const AbilityDef* a = find(g.ability);
         const Position& at = reg.get<Position>(caster);
-        const float cz = map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + kMindChest;
+        const float cz = map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + combat_.liftOf(caster) + kMindChest;
         float dx = wx - at.x;
         float dy = wy - at.y;
         float dz = wz - cz;
@@ -596,7 +598,7 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
         // All three go by where it would come to rest, so that a fast one slows down in time.
         const float ox = g.x + g.vx / kMindLed - c.x;
         const float oy = g.y + g.vy / kMindLed - c.y;
-        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - kMindChest;
+        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - combat_.liftOf(g.caster) - kMindChest;
         const float off = std::max(0.01f, mindLen(ox, oy, oz));
         const float out = (gx * ox + gy * oy + gz * oz) / off;
         const float near = kMindClose + half;
@@ -959,7 +961,7 @@ void AbilitySystem::step(Rng& rng) {
                 g.vz = b->vz;
             }
             const Position& at = reg.get<Position>(caster);
-            if (mindLen(g.x - at.x, g.y - at.y, g.z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - kMindChest) > a->farthest + 6.0f) {
+            if (mindLen(g.x - at.x, g.y - at.y, g.z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - combat_.liftOf(g.caster) - kMindChest) > a->farthest + 6.0f) {
                 end(g, g.vx, g.vy, g.vz, "broken");
                 continue;
             }

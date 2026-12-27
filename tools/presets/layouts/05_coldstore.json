@@ -4229,19 +4229,19 @@
 {
 "piece": "FT_P_ColdRack",
 "i": 1,
-"j": 9,
+"j": 10,
 "level": 0,
-"face": "N",
+"face": "E",
 "kind": "prop",
 "size": [
 2,
 1
 ],
 "blender": {
-"x": -5.5,
-"y": 2.5,
+"x": -6.0,
+"y": 4.0,
 "z": 0.0,
-"rotZ": 180
+"rotZ": 90
 }
 },
 {

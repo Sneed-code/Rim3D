@@ -10,6 +10,7 @@
 #include "ColonySim/Gaze.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/Melee.h"
@@ -65,6 +66,7 @@ void Sim::setUpSpells() {
     spells_->setFrost(frost_.get());
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
+    spells_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
     spells_->setHeld([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
         return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || melee_->finisherOf(pawn) != nullptr || combat_->rollLocked(pawn) ||
@@ -309,6 +311,17 @@ void Sim::writeSpells(Snapshot& out) const {
             view.way.push_back(BlinkView::Point{p.x, p.y, p.z});
         }
         out.blinks.push_back(std::move(view));
+    }
+    out.chains.clear();
+    for (const ChainSeen& seen : spells_->chains()) {
+        ChainView view;
+        view.id = seen.id;
+        view.caster = seen.caster;
+        view.age = static_cast<float>(seen.age) / kSpellSimSteps;
+        for (const ChainSeen::Point& p : seen.points) {
+            view.points.push_back(ChainView::Point{p.thing, p.x, p.y, p.z, p.damage});
+        }
+        out.chains.push_back(std::move(view));
     }
     out.coldBlasts.clear();
     out.frozen.clear();

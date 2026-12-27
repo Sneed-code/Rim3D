@@ -63,7 +63,9 @@ struct FSpellStats
  * - Frostbolt (=): the key starts it, a splinter grows over the palm; the left button sends it straight ahead, the right one at whoever
  *   you are locked on to. Always full grown: thrown too early, it goes the moment it is.
  * - Starless maw ([): the key marks a spot, the left button opens it there.
- * UArcaneFxSubsystem draws what these four look like.
+ * - Chain lightning ('): the key is all there is to it, as with the cone; ULightningBoltSubsystem draws it.
+ * - Flight (Backspace): the key, and they rise; the key again and they come down. ULevitateSubsystem has the rest of it.
+ * UArcaneFxSubsystem draws blink, knell, frostbolt and maw.
  *
  * And for anybody who casts: the arm, the fire in the hand (M_SpellFire, art step spell-art), its light, the burst's
  * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The ball
@@ -170,6 +172,8 @@ private:
 	void PlaceHand(FHandLook& Look, colony::Entity Caster, float Delta);
 	void MoveBodies(float DeltaTime);
 	void DrawStormHand(const FHandLook& Look, const colony::SpellCastView& Spell, uint32 Caster);
+	/** Arcs between the hands while chain lightning gathers, and off the one that let it go. */
+	void DrawChainHands(const FHandLook& Look, colony::Entity Caster, const colony::SpellCastView& Spell);
 	void DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, bool bLightOnly, float DeltaTime);
 	void DrawBalls(float DeltaTime);
 	FVector ToWorld(float X, float Y, float Z) const;

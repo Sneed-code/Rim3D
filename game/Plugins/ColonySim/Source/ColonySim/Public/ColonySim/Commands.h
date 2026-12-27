@@ -1671,9 +1671,10 @@ struct WaterOrderCommand {
 // Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
 // Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing. Mark, after Cast, gives the next of its
 // pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
-// that works until it is switched off (focus); it was started with UseTalentMoveCommand.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove };
-inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::EndMove); }
+// that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
+// the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Land); }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;

@@ -22,13 +22,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import detail  # noqa: E402
 import kit  # noqa: E402
 import materials  # noqa: E402
+import street_set  # noqa: E402
 
 LEVELS = (1.0, .45, .18, .06)          # share of the triangles
 CAPS = (None, 20000, 5000, 800)         # and never more triangles than this; six times that for what is over 60 m
 SCREEN = (1.0, .45, .18, .06)          # used from this share of the screen's height, as in the plant library
 SOFT = {"LEAF", "CANOPY", "TOWERLEAF", "CLOTH", "TARP", "AWNING", "STEAM", "MISTBANK", "FLAME", "CABLE", "ROPE", "TASSEL", "GLOW", "BULBGLASS", "TUBEGLASS", "TRAILWHITE",
         "TRAILRED", "TRAILBLUE", "GOODS", "FISH", "ICE"}
-SEE_THROUGH = {"LEAF", "CANOPY", "STEAM", "MISTBANK", "FLAME", "NOISEGLASS"}
+SEE_THROUGH = {"LEAF", "CANOPY", "STEAM", "MISTBANK", "FLAME", "NOISEGLASS", "RD_PRINTS", "RD_PRINTF", "RD_PRINTF2"}
 WALK_UNDER = 2.6                        # metres; what hangs higher never gets in anybody's way
 MAX_HULLS, MAX_CORNERS = 12, 24
 DIRECTIONS = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
@@ -181,6 +182,8 @@ def material_table():
             b = inspect.signature(_real).bind(*args, **kw)
             b.apply_defaults()
             d = dict(b.arguments)
+            if d.pop("cut", False):
+                d["alpha"] = True
             table[d.pop("name")] = {"kind": _kind, **d}
             return _real(*args, **kw)
         setattr(materials, kind, spy)
@@ -210,7 +213,7 @@ def main():
         rows = json.load(open(a.catalogue))["pieces"] if a.keep else {}
         for f in glob.glob(os.path.join(a.out, "catalogue.*.json")):
             rows.update(json.load(open(f)))
-        rows = {k: v for k, v in rows.items() if k in kit.all_pieces()}  # what the kit no longer makes is gone here too
+        rows = {k: v for k, v in rows.items() if k in kit.all_pieces() or (k.startswith("RD_") and not street_set.FOLDER)}  # what the kit no longer makes is gone here too
         head = {"about": "Made by tools/citygen/district/export_kit.py; do not edit.", "screen": SCREEN}
         with open(a.catalogue, "w") as f:
             f.write(json.dumps(head)[:-1] + ', "pieces": {\n' + ",\n".join("%s: %s" % (json.dumps(k), json.dumps(rows[k], separators=(",", ":"))) for k in sorted(rows)) + "\n}}\n")

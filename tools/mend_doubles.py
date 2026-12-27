@@ -6,6 +6,7 @@
 Changes only the corner positions inside the file, in place: names, materials, UVs and triangle counts stay.
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -35,7 +36,7 @@ def mend(path):
     parts = []   # [positions (into the file), triangles, node matrix, corner -> place, place -> component]
     def walk(k, above):
         node = doc["nodes"][k]
-        if "__Frame" in node.get("name", ""):
+        if re.search(r"__(Frame|C\d+)", node.get("name", "")):
             return
         here = above @ matrix_of(node)
         for prim in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:

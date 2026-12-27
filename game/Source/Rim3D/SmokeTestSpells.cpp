@@ -17,6 +17,7 @@
 #include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
+#include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
 #include "ProtagonistPawn.h"
@@ -83,6 +84,15 @@ namespace
 		bool bClimberOut = false;
 		float Behind = 0.0f;  // metres between the drawn body and the sim's after the blink, at worst
 		bool bAway = false;
+
+		// Chain lightning and flight (2026-12-27).
+		FLightningBoltStats ChainBefore;
+		FLevitateStats FloatBefore;
+		colony::Entity Struck[3] = {colony::kNoEntity, colony::kNoEntity, colony::kNoEntity};
+		FVector2D RoseFrom = FVector2D::ZeroVector;
+		float FloatBehind = 0.0f;  // metres between the drawn feet and the sim's in the air, at worst
+		bool bWasAloft = false;
+		bool bTouchedDown = false;
 	};
 
 	/** The head of the body that is drawn. */
@@ -157,7 +167,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -726,6 +736,185 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Blink));
+
+	const auto Levitate = [this]() { return GetWorld()->GetSubsystem<ULevitateSubsystem>(); };
+	FPhase Chain;
+	Chain.Name = TEXT("spells_chain");
+	Chain.WarmupSeconds = 0.8f;  // the blink's end
+	Chain.MeasureSeconds = 0.6f;
+	Chain.ScreenshotAt = 0.03f;
+	Chain.Setup = [=, this]()
+	{
+		State->ChainBefore = Lightning()->GetStats();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_chain: the protagonist is gone"));
+			return;
+		}
+		// Three raiders in a crooked row, each within ten metres of the last, away from what still burns.
+		const FIntPoint Stands[3] = {FIntPoint(-6, 0), FIntPoint(-10, 4), FIntPoint(-15, 0)};
+		const int32 X = FMath::FloorToInt32(Me->x);
+		const int32 Y = FMath::FloorToInt32(Me->y);
+		const FVector Aim(X + Stands[0].X + 0.5, Y + Stands[0].Y + 0.5, Me->z + 1.1);
+		for (const FIntPoint& Stand : Stands)
+		{
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X + Stand.X, Y + Stand.Y, Me->level}, 1});
+		}
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Struck[I] == colony::kNoEntity
+					&& FVector2D::Distance(FVector2D(X + Stands[I].X + 0.5, Y + Stands[I].Y + 0.5), FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Struck[I] = View.id;
+					Bridge()->Submit(colony::SetFactionCommand{View.id, 2});
+				}
+			}
+		}
+		Bridge()->StepOnce();
+		Spells()->CastForTest(14, Aim);
+	};
+	Chain.Ready = [=]() { return Lightning()->GetStats().Chains > State->ChainBefore.Chains && Lightning()->GetStats().BodyArcs > State->ChainBefore.BodyArcs; };
+	Chain.Verify = [=, this]()
+	{
+		const FLightningBoltStats& Seen = Lightning()->GetStats();
+		int32 Hurt = 0;
+		for (const colony::Entity One : State->Struck)
+		{
+			const colony::ThingView* Whom = One != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(One) : nullptr;
+			Hurt += One != colony::kNoEntity && (!Whom || Whom->dead || Whom->pain > 0.0f || Whom->downed) ? 1 : 0;
+		}
+		PhaseNumbers.Add(TEXT("chains"), Seen.Chains - State->ChainBefore.Chains);
+		PhaseNumbers.Add(TEXT("chainHops"), Seen.ChainHops - State->ChainBefore.ChainHops);
+		PhaseNumbers.Add(TEXT("chainFrames"), Seen.ChainFrames - State->ChainBefore.ChainFrames);
+		PhaseNumbers.Add(TEXT("bodyArcs"), Seen.BodyArcs - State->ChainBefore.BodyArcs);
+		PhaseNumbers.Add(TEXT("chainHurt"), Hurt);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Chains == State->ChainBefore.Chains)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): no chain lightning struck"));
+		}
+		else if (Seen.ChainHops - State->ChainBefore.ChainHops < 3)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): it didn't leap on to all three"));
+		}
+		else if (Seen.BodyArcs == State->ChainBefore.BodyArcs)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): nothing crawled over whoever was struck"));
+		}
+	};
+	Phases.Add(MoveTemp(Chain));
+
+	FPhase Fly;
+	Fly.Name = TEXT("spells_flight");
+	Fly.WarmupSeconds = 1.0f;  // the bolt's end
+	Fly.MeasureSeconds = 3.0f;
+	Fly.ScreenshotAt = 2.4f;
+	Fly.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Levitate())
+		{
+			Fail(TEXT("spells_flight: the protagonist is gone, or ULevitateSubsystem did not start"));
+			return;
+		}
+		State->FloatBefore = Levitate()->GetStats();
+		State->RoseFrom = FVector2D(Me->x, Me->y);
+		Levitate()->SetScripted(FVector(0.0, 0.7, 0.25), false);
+		Spells()->CastForTest(15, FVector(Me->x, Me->y, Me->z));
+	};
+	const auto WatchFloat = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const AProtagonistPawn* Body = P ? P->GetBody() : nullptr;
+		if (!Me || !Body)
+		{
+			return;
+		}
+		State->bTouchedDown |= State->bWasAloft && !Me->levitation.on;
+		State->bWasAloft |= Me->levitation.on;
+		if (Me->levitation.on)
+		{
+			State->FloatBehind = FMath::Max(State->FloatBehind, static_cast<float>(FVector2D::Distance(Body->GetSimPosition(), FVector2D(Me->x, Me->y))));
+		}
+	};
+	Fly.OnFrame = WatchFloat;
+	Fly.Ready = [=]()
+	{
+		const ULevitateSubsystem* Air = Levitate();
+		return Air && Air->GetStats().Highest > 1.5f && Air->GetStats().MostTilt > 6.0f;
+	};
+	Fly.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Levitate())
+		{
+			return;
+		}
+		const FLevitateStats& Seen = Levitate()->GetStats();
+		const double Went = Me ? FVector2D::Distance(State->RoseFrom, FVector2D(Me->x, Me->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("floatFrames"), Seen.BodyFrames - State->FloatBefore.BodyFrames);
+		PhaseNumbers.Add(TEXT("floatBits"), Seen.BitFrames - State->FloatBefore.BitFrames);
+		PhaseNumbers.Add(TEXT("floatHighest"), Seen.Highest);
+		PhaseNumbers.Add(TEXT("floatTilt"), Seen.MostTilt);
+		PhaseNumbers.Add(TEXT("floatMetres"), Went);
+		if (!State->bWasAloft)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the spell never lifted its caster"));
+		}
+		else if (Seen.Highest < 1.0f || Went < 1.0)
+		{
+			Notes.Add(FString::Printf(TEXT("FLIGHT CHECK (record only): only %.1f m up and %.1f m along"), Seen.Highest, Went));
+		}
+		else if (Seen.BodyFrames == State->FloatBefore.BodyFrames)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the drawn body was not hung in the air"));
+		}
+	};
+	Phases.Add(MoveTemp(Fly));
+
+	FPhase Land;
+	Land.Name = TEXT("spells_flight_land");
+	Land.WarmupSeconds = 0.0f;
+	Land.MeasureSeconds = 2.0f;
+	Land.ScreenshotAt = 0.6f;
+	Land.Setup = [=]()
+	{
+		if (ULevitateSubsystem* Air = Levitate())
+		{
+			Air->ClearScripted();
+		}
+		colony::AbilityCommand Down;
+		Down.action = colony::AbilityAction::Land;
+		Down.pawn = State->Me;
+		Down.key = "Flight";
+		Bridge()->Submit(Down);
+	};
+	Land.OnFrame = WatchFloat;
+	Land.Ready = [=]() { return State->bTouchedDown; };
+	Land.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		PhaseNumbers.Add(TEXT("floatBehind"), State->FloatBehind);
+		PhaseNumbers.Add(TEXT("touchedDown"), State->bTouchedDown ? 1 : 0);
+		if (!State->bTouchedDown)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): they never came down again"));
+		}
+		else if (Me && (Me->downed || Me->knockedDown))
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the end of the spell threw them down; it has to set them on their feet"));
+		}
+		if (State->FloatBehind > 1.0f)
+		{
+			Notes.Add(FString::Printf(TEXT("FLIGHT CHECK (record only): the body that is drawn was %.1f m behind"), State->FloatBehind));
+		}
+	};
+	Phases.Add(MoveTemp(Land));
 
 	const auto Rifts = [this]() { return GetWorld()->GetSubsystem<URiftFxSubsystem>(); };
 	FPhase Rift;

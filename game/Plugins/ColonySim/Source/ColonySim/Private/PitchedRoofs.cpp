@@ -53,6 +53,15 @@ PitchedRoofs::PitchedRoofs(Map& map, Things& things, Construction& construction,
             tileStyle_[i] = d.text("building.pitchedRoof") == "Shed" ? 2 : 1;
         }
     }
+    fittingOf_.assign(defs.size(), DefId{});
+    for (uint32_t i = 0; i < defs.size(); ++i) {
+        const std::string tile = defs.get(DefId{i}).text("building.pitchedRoofOf");
+        const DefId id = tile.empty() ? DefId{} : defs.idOf("Things", tile);
+        if (id.valid() && tileStyle_[id.value] != 0) {
+            fittingOf_[i] = id;
+            tileStyle_[i] = tileStyle_[id.value];
+        }
+    }
     upperFloorDef_ = defs.idOf("Things", "UpperFloor");
     woodDef_ = defs.idOf("Things", "WoodLog");
 }
@@ -63,6 +72,17 @@ bool PitchedRoofs::isRoofTile(DefId def) const {
 
 RoofStyle PitchedRoofs::styleOf(DefId def) const {
     return isRoofTile(def) && tileStyle_[def.value] == 2 ? RoofStyle::Shed : RoofStyle::Gable;
+}
+
+bool PitchedRoofs::isRoofFitting(DefId def) const {
+    return def.valid() && def.value < fittingOf_.size() && fittingOf_[def.value].valid();
+}
+
+DefId PitchedRoofs::tileOf(DefId def) const { return isRoofFitting(def) ? fittingOf_[def.value] : def; }
+
+float PitchedRoofs::surfaceAt(float x, float y, int level) const {
+    const PitchedRoof* roof = roofAt(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level});
+    return roof == nullptr ? 0.0f : static_cast<float>(planOf(static_cast<size_t>(roof - roofs_.data())).heightAt(x, y));
 }
 
 std::string PitchedRoofs::whyNotPlace(CellPos c) const {
@@ -99,6 +119,7 @@ void PitchedRoofs::noteTile(CellPos c, DefId def, DefId stuff, Rot4 rot) {
     if (!isRoofTile(def)) {
         return;
     }
+    def = tileOf(def);
     // Every roof of this kind that the cell touches joins into one.
     PitchedRoof fresh;
     fresh.rect = CellRect{c.x, c.y, 1, 1, c.level};
@@ -158,7 +179,9 @@ RoofPitch PitchedRoofs::pitchOf(const PitchedRoof& roof) const {
     RoofPitch p;
     p.shed = styleOf(roof.def) == RoofStyle::Shed;
     p.shedUp = roof.rot == Rot4::North ? 0 : roof.rot == Rot4::East ? 1 : roof.rot == Rot4::South ? 2 : 3;
-    p.slope = std::tan((p.shed ? numbers_.shedPitchDeg : numbers_.gablePitchDeg) * kPitchedRoofPi / 180.0f);
+    const float usual = p.shed ? numbers_.shedPitchDeg : numbers_.gablePitchDeg;
+    const float pitch = std::clamp(static_cast<float>(defs_.get(roof.def).number("building.pitchDeg", usual)), 2.0f, 60.0f);  // sheet lies flatter
+    p.slope = std::tan(pitch * kPitchedRoofPi / 180.0f);
     p.maxRise = static_cast<double>(numbers_.maxRiseM);
     return p;
 }
@@ -217,7 +240,9 @@ RoofPitchedInput PitchedRoofs::shellOf(const PitchedRoof& roof) const {
             stony = stony || stuff.textAt("stuffProps.categories", i) == "Stony";
         }
     }
-    if (stony) {
+    if (defs_.get(roof.def).text("building.roofCover") == "Sheet") {
+        in.cover = RoofCover::sheet();
+    } else if (stony) {
         in.cover = RoofCover::tiles();
     }
     return in;
@@ -330,7 +355,7 @@ void PitchedRoofs::step(int64_t now) {
                 ++wanted;
                 // A ceiling still planned under it (a roof dragged straight onto walls) is not missing: it is coming.
                 const Entity plan = map_.upperFloor(c) ? kNoEntity : construction_.buildingSiteAt(c);
-                const bool ceilingPlanned = plan != kNoEntity && reg.get<Thing>(plan).def == upperFloorDef_;
+                const bool ceilingPlanned = (plan != kNoEntity && construction_.isUpperFloor(reg.get<Thing>(plan).def)) || construction_.deferredAt(c);
                 missing += map_.upperFloor(c) || ceilingPlanned ? 0 : 1;
                 const Entity tile = map_.buildingAt(c);
                 built += tile != kNoEntity && isRoofTile(reg.get<Thing>(tile).def) ? 1 : 0;
@@ -363,7 +388,7 @@ void PitchedRoofs::step(int64_t now) {
         for (int y = copy.rect.minY; y < copy.rect.minY + copy.rect.sizeY; ++y) {
             for (int x = copy.rect.minX; x < copy.rect.minX + copy.rect.sizeX; ++x) {
                 const CellPos c{x, y, copy.rect.level};
-                if (!copy.wants(c) || construction_.siteAt(c) != kNoEntity) {
+                if (!copy.wants(c) || construction_.siteAt(c) != kNoEntity || construction_.deferredAt(c)) {
                     continue;
                 }
                 std::string error;

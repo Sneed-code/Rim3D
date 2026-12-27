@@ -11,6 +11,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
@@ -235,6 +236,12 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             break;
         case AbilityAction::EndMove:
             talents_->endMove(c.pawn, c.key);
+            break;
+        case AbilityAction::Fly:
+            levitate_->steer(c.pawn, c.x, c.y, c.z, c.open);  // sent all the time: nothing to say when it has just come down
+            break;
+        case AbilityAction::Land:
+            levitate_->land(c.pawn);
             break;
         case AbilityAction::Mark:
             ok = spells_->mark(c.pawn, c.target, why);

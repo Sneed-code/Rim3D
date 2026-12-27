@@ -736,7 +736,7 @@ TEST_CASE("Biofuel refinery: no research, no bill; the refinery needs power") {
     CHECK(!sim.power().running(refinery));
     const DefDatabase& defs = *craftDefs();
     const Def& project = defs.get(defs.idOf("Research", "BiofuelRefining"));
-    CHECK(project.count("unlocks.Things") == 1);
+    CHECK(project.textAt("unlocks.Things", 0) == "BiofuelRefinery");  // the pre-made buildings' own refinery comes with it
     CHECK(project.count("unlocks.Recipes") == 2);
     CHECK(defs.get(defs.idOf("Things", "BiofuelRefinery")).integer("costs.Steel") == 150);
     CHECK(defs.get(defs.idOf("Things", "BiofuelRefinery")).number("power.consumption") == doctest::Approx(170.0));

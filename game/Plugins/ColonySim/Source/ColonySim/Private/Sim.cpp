@@ -77,6 +77,7 @@
 #include "ColonySim/Rifts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
@@ -664,7 +665,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (spot.any()) {
         city_ = std::make_unique<CityGround>();
         std::string why;
-        if (!stampCity(*defs_, map_, *city_, why, spot.scene, &*site_)) {
+        if (!stampCity(*defs_, map_, *city_, why, spot.scene, &*site_, &*world_)) {
             city_.reset();
             setupErrors_.push_back("city: " + why);
         } else if (city_->rail.any()) {
@@ -677,7 +678,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckAt(*world_, *defs_, site_->tile) != nullptr) {
         shipDeck_ = std::make_unique<ShipDeck>();  // a ship's inside (ShipDeck.h)
         std::string why;
-        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile))) {
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile), world_->seed())) {
             shipDeck_.reset();
             setupErrors_.push_back("ship: " + why);
         }
@@ -1160,15 +1161,28 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         trade_->setEconomy(economy_.get(), world_->startTile());
     }
     if (city_) {  // its people keep to the crowd places round the square
+        // A quiet district (the docks) has few places that near: then further out, until there are enough for everybody who lives here.
+        const size_t enough = static_cast<size_t>(CityRules::read(*defs_).people) * 3;
         std::vector<CellPos> places;
-        for (const CrowdPlace& p : city_->places) {
-            const int dx = p.cell.x - city_->arrival.x;
-            const int dy = p.cell.y - city_->arrival.y;
-            if (dx * dx + dy * dy <= TradeSystem::kCrowdRangeM * TradeSystem::kCrowdRangeM) {
-                places.push_back(p.cell);
+        std::set<int> apart;
+        for (int range = TradeSystem::kCrowdRangeM; apart.size() < enough && range <= map_.width() + map_.height(); range += 40) {
+            places.clear();
+            apart.clear();
+            for (const CrowdPlace& p : city_->places) {
+                const int dx = p.cell.x - city_->arrival.x;
+                const int dy = p.cell.y - city_->arrival.y;
+                if (dx * dx + dy * dy <= range * range) {
+                    places.push_back(p.cell);
+                    apart.insert(map_.index(p.cell));
+                }
             }
         }
         trade_->setCrowdPlaces(std::move(places));
+        std::vector<TradeSystem::Post> posts;
+        for (const CrowdPlace& p : city_->posts) {
+            posts.push_back({p.cell, p.yaw - 90.0f});  // the rules' people look along their own -Y
+        }
+        trade_->setPosts(std::move(posts));
         trade_->setMarketSpots(city_->market);
     }
     trade_->setTalents(talents_.get());
@@ -2169,6 +2183,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, land);
             if (settings_.world.joined && world_ && site_) {
                 layCityFlat();
+                planGates();
             }
         }
         placeVolcano();
@@ -4157,6 +4172,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "that colonist is downed or dead");
         } else if (reg.all_of<Gliding>(move->pawn)) {
             // Under a glider: GliderCommand steers it; the same, no failure.
+        } else if (reg.all_of<Levitating>(move->pawn)) {
+            // Held up by a spell: AbilityAction::Fly steers it; the same, no failure.
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -4304,6 +4321,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (things_->exists(roll->pawn) && reg.all_of<Mover, Position>(roll->pawn) &&
             reg.get<Mover>(roll->pawn).climbing(reg.get<Position>(roll->pawn).level)) {
             commandFailed(id, "that pawn is climbing");
+        } else if (things_->exists(roll->pawn) && reg.all_of<Levitating>(roll->pawn)) {
+            commandFailed(id, "can't roll in the air");
         } else if (pawnSwimming(roll->pawn)) {
             commandFailed(id, "can't roll while swimming");
         } else {
@@ -4392,8 +4411,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "no Things def '" + place->stuff + "'");
         } else if (!research_->unlocked(defs_->get(def), error)) {
             commandFailed(id, error);
-        } else if (construction_->placeBlueprint(def, stuff, place->cell, place->rot, error) == kNoEntity) {
-            commandFailed(id, error);
+        } else if (construction_->placeBlueprint(def, stuff, place->cell, place->rot, error) == kNoEntity && !error.empty()) {
+            commandFailed(id, error);  // (no plan and no error: it waits for a ceiling that is still to be built)
         }
     } else if (const auto* cancel = std::get_if<CancelBuildCommand>(&command)) {
         if (!construction_->cancel(cancel->thing, error)) {
@@ -5295,6 +5314,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "wallRun"); walls_->step(rng_); }  // creatures on walls and roofs (wall-running.md)
     airdrop_->step();  // troops out of the craft overhead
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
+    { SimLap lap(profile_, "levitate"); levitate_->step(); }  // whom a spell holds up (Levitate.h)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
     { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
@@ -5459,7 +5479,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "sites"); sites_->step(); }
-    { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); stepPassages(); }  // W5: in step with the colony's clock
     if (joined()) {
         SimLap lap(profile_, "joined");
         stepJoined();
@@ -6731,6 +6751,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.z = hang->edgeZ - parkour_->rules().hangM;
             } else if (const Gliding* glide = reg.try_get<Gliding>(entity)) {
                 view.z = glide->z;
+            } else if (const Levitating* levitating = reg.try_get<Levitating>(entity)) {
+                view.z = levitating->z;
             } else if (flight_->aloft(entity)) {
                 view.z = reg.get<Flight>(entity).z;
             } else if (walls_->running(entity)) {
@@ -7531,6 +7553,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.lurks = haunts_->lurks(entity);
         showClimber(entity, view);
         showGlide(entity, view);
+        showLevitation(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = thrown_->aboard(entity) != kNoEntity ? 0 : grab->step;  // with them aboard its grab is over: it runs
             view.grabPrey = grab->prey;
@@ -8801,6 +8824,7 @@ uint64_t Sim::stateHash() const {
         haunts_->hashThing(e, h);
         rifts_->hashThing(e, h);
         glide_->hashThing(e, h);
+        levitate_->hashThing(e, h);
         workFlights_->hashThing(e, h);
         health_->hashWings(e, h);
     }

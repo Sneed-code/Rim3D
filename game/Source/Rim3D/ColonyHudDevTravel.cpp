@@ -256,6 +256,13 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 			GoTo = ShipTile;
 			bGo = true;
 		}
+		// The great temple of chapter six, whatever the story has reached (docs/design/great-temple.md).
+		const int32 TempleTile = colony::templeDeckTile(*World, Colony->defs());
+		if (TempleTile >= 0 && TempleTile != Now && DevRow(TEXT("Go into the great temple"), Width))
+		{
+			GoTo = TempleTile;
+			bGo = true;
+		}
 		if (!DevTravelWhyNot.IsEmpty())
 		{
 			ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Width);

@@ -31,16 +31,24 @@ public:
 
 	/** A component for roof shapes on `Owner`, no collision. `bTrim`: the fine detail, drawn up close only, without a shadow. */
 	static UProceduralMeshComponent* MakeMesh(AActor* Owner, bool bTrim);
-	/** Puts one surface for each slot into the component, empty ones left out; `Wall` is the sides' material (null: boards).
+	/** Puts one surface for each slot into the component, empty ones left out; `Wall` is the sides' material (null: boards),
+	 *  `Sheet` another surface for the corrugated sheet (a wall's visual.roofSheet: rusty, dark; empty: the usual one),
+	 *  `WallMetres` one repeat of the sides' picture (0: 2 m).
 	 *  Returns the triangles laid. */
-	int32 Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall);
+	int32 Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall,
+		const FString& Sheet = FString(), double WallMetres = 0.0);
 
 private:
 	void Load();
+	/** A material from a surface's three scans; null when they aren't there. */
+	UMaterialInterface* MakeSurface(const FString& Surface, float Roughness, bool bMetal);
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInterface>> Materials;
 	UPROPERTY()
 	TArray<TObjectPtr<UTexture2D>> Textures;
+	/** Other roof sheets by their surface, made when a roof first asks. */
+	UPROPERTY()
+	TMap<FString, TObjectPtr<UMaterialInterface>> Sheets;
 	uint32 TexturedSlots = 0;
 };

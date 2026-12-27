@@ -86,17 +86,23 @@
   "worn": 0.74
  },
  "AV_TYRE": {
-  "colour": [
-   0.022,
-   0.021,
-   0.02
-  ],
-  "kind": "simple",
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
   "metal": 0.0,
   "name": "AV_TYRE",
-  "rough": 0.82,
-  "spec": 0.5,
-  "trans": 0.0
+  "palette": null,
+  "rough": 0.95,
+  "sid": "dirty_concrete",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 0.45,
+  "tint": [
+   0.1,
+   0.094,
+   0.085
+  ],
+  "worn": 0.5
  },
  "AWNING": {
   "kind": "cloth",
@@ -630,6 +636,61 @@
    0.6
   ],
   "wet": 0.18
+ },
+ "FU_PAINT": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.12,
+  "name": "FU_PAINT",
+  "palette": [
+   [
+    0.42,
+    0.27,
+    0.07
+   ],
+   [
+    0.07,
+    0.15,
+    0.2
+   ],
+   [
+    0.3,
+    0.075,
+    0.04
+   ],
+   [
+    0.13,
+    0.19,
+    0.12
+   ],
+   [
+    0.4,
+    0.37,
+    0.29
+   ],
+   [
+    0.2,
+    0.22,
+    0.22
+   ],
+   [
+    0.36,
+    0.16,
+    0.05
+   ]
+  ],
+  "rough": 0.75,
+  "sid": "rusty_metal_04",
+  "spec": 0.4,
+  "strength": 0.3,
+  "tile": 1.3,
+  "tint": [
+   1.1,
+   1.08,
+   1.04
+  ],
+  "worn": 0.6
  },
  "GB_MUD": {
   "dark": 0.6,
@@ -1387,6 +1448,390 @@
    1.75,
    1.4,
    0.95
+  ],
+  "worn": 0.5
+ },
+ "RD_ADVERT": {
+  "diff": "RD_F_AdPanel_BaseColor.jpg",
+  "emissive": "RD_F_AdPanel_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_ADVERT",
+  "nor": "RD_F_Print2_Normal.jpg",
+  "orm": "RD_F_Print2_ORM.jpg",
+  "power": 1.6,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_AMBEROFF": {
+  "diff": "RD_S_SignalAmber_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_AMBEROFF",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_BOARD": {
+  "diff": "RD_F_BoardLED_BaseColor.jpg",
+  "emissive": "RD_F_BoardLED_BaseColor.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_BOARD",
+  "nor": "RD_F_BoardLED_Normal.jpg",
+  "orm": "RD_F_BoardLED_ORM.jpg",
+  "power": 2.4,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_CAST": {
+  "diff": "RD_S_Cast_BaseColor_v2.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_CAST",
+  "nor": "RD_S_Cast_Normal.jpg",
+  "orm": "RD_S_Cast_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_CASTF": {
+  "diff": "RD_F_Cast_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_CASTF",
+  "nor": "RD_F_Cast_Normal.jpg",
+  "orm": "RD_F_Cast_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_COAT": {
+  "diff": "RD_S_Coat_BaseColor_v2.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_COAT",
+  "nor": "RD_S_Coat_Normal.jpg",
+  "orm": "RD_S_Coat_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_GREEN": {
+  "diff": "RD_S_SignalGreen_BaseColor.jpg",
+  "emissive": "RD_S_SignalGreen_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_GREEN",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 5.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_GREENOFF": {
+  "diff": "RD_S_SignalGreen_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_GREENOFF",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_LAMPAMBER": {
+  "diff": "RD_S_LampAmberSmall_BaseColor.jpg",
+  "emissive": "RD_S_LampAmberSmall_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_LAMPAMBER",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 4.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_LAMPCOOL": {
+  "diff": "RD_S_LampWarm_BaseColor.jpg",
+  "emissive": "RD_S_LampCool_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_LAMPCOOL",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 5.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_LAMPSODIUM": {
+  "diff": "RD_S_LampSodium_BaseColor.jpg",
+  "emissive": "RD_S_LampSodium_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_LAMPSODIUM",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 7.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_LAMPWARM": {
+  "diff": "RD_S_LampWarm_BaseColor.jpg",
+  "emissive": "RD_S_LampWarm_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_LAMPWARM",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 7.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_POLY": {
+  "diff": "RD_S_Poly_BaseColor_v2.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_POLY",
+  "nor": "RD_S_Poly_Normal.jpg",
+  "orm": "RD_S_Poly_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_PRINTF": {
+  "alpha": true,
+  "diff": "RD_F_Print_BaseColor.png",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_PRINTF",
+  "nor": "RD_F_Print2_Normal.jpg",
+  "orm": "RD_F_Print2_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_PRINTF2": {
+  "alpha": true,
+  "diff": "RD_F_Print2_BaseColor.png",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_PRINTF2",
+  "nor": "RD_F_Print2_Normal.jpg",
+  "orm": "RD_F_Print2_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_PRINTS": {
+  "alpha": true,
+  "diff": "RD_S_Print_BaseColor.png",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_PRINTS",
+  "nor": "RD_S_Print_Normal.jpg",
+  "orm": "RD_S_Print_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_RED": {
+  "diff": "RD_S_SignalRed_BaseColor.jpg",
+  "emissive": "RD_S_SignalRed_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_RED",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 5.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_REDOFF": {
+  "diff": "RD_S_SignalRed_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_REDOFF",
+  "nor": "RD_S_SignalGreen_Normal.jpg",
+  "orm": "RD_S_SignalGreen_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_SCREEN": {
+  "diff": "RD_F_Screen2_BaseColor.jpg",
+  "emissive": "RD_F_Screen2_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_SCREEN",
+  "nor": "RD_F_BoardLED_Normal.jpg",
+  "orm": "RD_F_BoardLED_ORM.jpg",
+  "power": 1.6,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_STONE": {
+  "diff": "RD_F_Stone_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_STONE",
+  "nor": "RD_F_Stone_Normal.jpg",
+  "orm": "RD_F_Stone_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_TIMBER": {
+  "diff": "RD_S_Timber_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_TIMBER",
+  "nor": "RD_S_Timber_Normal.jpg",
+  "orm": "RD_S_Timber_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RD_ZINC": {
+  "diff": "RD_S_Zinc_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "RD_ZINC",
+  "nor": "RD_S_Zinc_Normal.jpg",
+  "orm": "RD_S_Zinc_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RM_FLOOR": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_FLOOR",
+  "palette": null,
+  "rough": 0.38,
+  "sid": "concrete_wall_007",
+  "spec": 0.4,
+  "strength": 0.3,
+  "tile": 1.7,
+  "tint": [
+   2.0,
+   1.88,
+   1.66
+  ],
+  "worn": 0.5
+ },
+ "RM_PAINT": {
+  "base": false,
+  "grime": 0.05,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_PAINT",
+  "palette": null,
+  "rough": 0.75,
+  "sid": "painted_plaster_wall",
+  "spec": 0.4,
+  "strength": 0.4,
+  "tile": 1.9,
+  "tint": [
+   1.34,
+   1.42,
+   1.34
+  ],
+  "worn": 0.5
+ },
+ "RM_PLASTER": {
+  "base": false,
+  "grime": 0.22,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_PLASTER",
+  "palette": null,
+  "rough": 0.85,
+  "sid": "grey_plaster_03",
+  "spec": 0.4,
+  "strength": 0.6,
+  "tile": 2.2,
+  "tint": [
+   1.9,
+   1.64,
+   1.22
+  ],
+  "worn": 0.5
+ },
+ "RM_STEEL": {
+  "base": false,
+  "grime": 0.04,
+  "kind": "scan_mat",
+  "metal": 0.9,
+  "name": "RM_STEEL",
+  "palette": null,
+  "rough": 0.36,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 0.8,
+  "tint": [
+   1.45,
+   1.5,
+   1.55
+  ],
+  "worn": 0.5
+ },
+ "RM_WOOD": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_WOOD",
+  "palette": null,
+  "rough": 0.68,
+  "sid": "worn_planks",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 1.5,
+  "tint": [
+   1.05,
+   0.79,
+   0.57
   ],
   "worn": 0.5
  },

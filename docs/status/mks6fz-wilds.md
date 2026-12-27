@@ -30,3 +30,7 @@ needs cave-kit-models, cave-kit-art and cliff-scans-look from before; smoke `loa
 
 **Added 12-27: 47tlkc 8e50566f** (drow faces: head shapes, four faces per sex, pointed ears; sneed accepts them for now). Art steps again: creator-bodies, makehuman-bodies,
 race-parts, race-art, then the hair steps in their order; smoke `newgame`, look at the eye size.
+
+**Added 12-27: 8xpyfd 088c45b94** (new outsides for hospital and hangar after sneed's words: 84 pieces, 45 models changed; check of faces lying in one another,
+tools/check_doubles.py). Copy ALL models and pictures from project files 8xpyfd/hh-briefs/pieces to the PC again (not the folder `astra-outside`), then
+codex-models, codex-art, solid-shapes; smokes `buildings aircraft`; look at the walls from outside.

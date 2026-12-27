@@ -8,6 +8,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
@@ -388,6 +389,9 @@ bool SpellSystem::blinkWay(Entity caster, const AbilityDef& a, float ax, float a
         why = "not here";
         return false;
     }
+    if (levitate_ != nullptr && levitate_->of(caster) != nullptr) {
+        return levitate_->blinkWay(caster, ax, ay, az, open, a.range, out, why);  // in the air: straight there
+    }
     const SpellNumbers* n = numbers(a.defName);
     const Position& at = reg.get<Position>(caster);
     const float foot = map_.heightAt(at.x, at.y, Map::footLevel(at.level));
@@ -537,10 +541,13 @@ bool SpellSystem::blinkWay(Entity caster, const AbilityDef& a, float ax, float a
 void SpellSystem::blink(Entity caster, const AbilityDef& a, const BlinkWay& way) {
     entt::registry& reg = things_.registry();
     Position& at = reg.get<Position>(caster);
-    tell("leave", caster, a.defName, at.x, at.y, map_.heightAt(at.x, at.y, Map::footLevel(at.level)), at.level, way.metres);
+    tell("leave", caster, a.defName, at.x, at.y, map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + combat_.liftOf(caster), at.level, way.metres);
     at.x = way.x;
     at.y = way.y;
     at.level = way.level;
+    if (levitate_ != nullptr) {
+        levitate_->put(caster, way.x, way.y, way.z);
+    }
     if (Mover* mover = reg.try_get<Mover>(caster)) {
         mover->path.clear();  // it goes on at the pace it had, from here
         mover->next = 0;

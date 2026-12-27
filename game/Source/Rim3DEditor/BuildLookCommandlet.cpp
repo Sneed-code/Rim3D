@@ -202,6 +202,7 @@ int32 UBuildLookCommandlet::Main(const FString& Params)
 			continue;
 		}
 		AddMesh(Def.text("visual.mesh"));
+		AddMesh(Def.text("visual.finishBoard"));
 		for (const std::string& Stuff : Def.keys("visual.stuffMesh"))
 		{
 			AddMesh(Def.text(("visual.stuffMesh." + Stuff).c_str()));

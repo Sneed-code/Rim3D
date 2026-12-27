@@ -4,6 +4,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -12,7 +13,11 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SpellFxData.h"
@@ -42,6 +47,25 @@ namespace
 	/** When, along a call, the feelers come: seldom at first, then one on the heels of the other. */
 	constexpr float BoltFeelers[] = {0.10f, 0.30f, 0.46f, 0.59f, 0.69f, 0.77f, 0.84f, 0.90f, 0.95f};
 	constexpr float BoltChargedSeconds = 0.75f;
+
+	constexpr float ChainHalfWideCm = 12.0f;    // the first leap's strip; each one after it is thinner, by what it does
+	constexpr float ChainThinner = 1.6f;        // ...to this power
+	constexpr float ChainApart = 0.03f;         // seconds from one leap to the next: at once, but the eye can tell the way it went
+	constexpr float ChainWeaker = 0.85f;        // only for how it looks; the sim's own numbers have the damage
+	/** Stops over what the eye is set for that the ground 2 m from a struck body is lit to. */
+	constexpr float ChainFlashStops = 0.5f;
+	constexpr float ChainSmokeSeconds = 1.6f;
+	/** The limbs arcs run along: the bones at each end, and how thick the body is there (cm). */
+	struct FChainLimb
+	{
+		const TCHAR* A;
+		const TCHAR* B;
+		float ThickCm;
+	};
+	const FChainLimb ChainLimbs[] = {
+		{TEXT("upperarm_l"), TEXT("lowerarm_l"), 5.5f}, {TEXT("upperarm_r"), TEXT("lowerarm_r"), 5.5f}, {TEXT("lowerarm_l"), TEXT("hand_l"), 4.5f}, {TEXT("lowerarm_r"), TEXT("hand_r"), 4.5f},
+		{TEXT("thigh_l"), TEXT("calf_l"), 9.0f}, {TEXT("thigh_r"), TEXT("calf_r"), 9.0f}, {TEXT("calf_l"), TEXT("foot_l"), 6.5f}, {TEXT("calf_r"), TEXT("foot_r"), 6.5f},
+		{TEXT("pelvis"), TEXT("neck_01"), 15.0f}, {TEXT("neck_01"), TEXT("head"), 9.0f}};
 
 	float BoltEnvelope(const TArray<FVector2D>& Strokes, float Age, int32 From)
 	{
@@ -95,6 +119,8 @@ void ULightningBoltSubsystem::Deinitialize()
 	Calls.Reset();
 	Charged.Reset();
 	Arcs.Reset();
+	Chains.Reset();
+	HandLights.Reset();
 	Owned.Reset();
 	Super::Deinitialize();
 }
@@ -602,6 +628,19 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 
 	ForgetCalls();
 	DrawCharged(DeltaTime);
+	FindChains();
+	DrawChains(DeltaTime);
+	for (auto It = HandLights.CreateIterator(); It; ++It)
+	{
+		if (It.Value().Seen + 1 < GFrameCounter)
+		{
+			if (UPointLightComponent* Light = It.Value().Light.Get())
+			{
+				Light->DestroyComponent();
+			}
+			It.RemoveCurrent();
+		}
+	}
 
 	// The small arcs asked for since the last frame, all in one mesh.
 	if (!Arcs.IsEmpty() && IsReady() && EnsureScene())
@@ -631,6 +670,315 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 		bArcsUp = false;
 	}
 	Arcs.Reset();
+}
+
+// ---- Chain lightning ----------------------------------------------------------------------------
+
+bool ULightningBoltSubsystem::MiddleOf(colony::Entity Thing, FVector& Out) const
+{
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Pawn = Thing != colony::kNoEntity && Pawns ? Pawns->FindPawn(Thing) : nullptr;
+	if (const USkeletalMeshComponent* Mesh = Pawn ? Pawn->GetMakeHumanMesh() : nullptr; Mesh && Mesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE)
+	{
+		Out = Mesh->GetSocketLocation(TEXT("spine_03"));
+		return true;
+	}
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const AActor* Actor = Pawn ? static_cast<const AActor*>(Pawn) : Thing != colony::kNoEntity && Animals ? static_cast<const AActor*>(Animals->FindAnimal(Thing)) : nullptr;
+	if (!Actor)
+	{
+		return false;
+	}
+	Out = Actor->GetActorLocation();
+	return true;
+}
+
+void ULightningBoltSubsystem::LimbsOf(colony::Entity Thing, const FVector& Origin, std::vector<colony::LeapLimb>& Out) const
+{
+	const auto Add = [&Origin, &Out](const FVector& From, const FVector& To, float ThickCm)
+	{
+		const FVector A = (From - Origin) / 100.0;
+		const FVector B = (To - Origin) / 100.0;
+		colony::LeapLimb Limb;
+		Limb.ax = static_cast<float>(A.X);
+		Limb.ay = static_cast<float>(A.Y);
+		Limb.az = static_cast<float>(A.Z);
+		Limb.bx = static_cast<float>(B.X);
+		Limb.by = static_cast<float>(B.Y);
+		Limb.bz = static_cast<float>(B.Z);
+		Limb.radius = ThickCm * 0.01f;
+		Out.push_back(Limb);
+	};
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Pawn = Pawns ? Pawns->FindPawn(Thing) : nullptr;
+	if (const USkeletalMeshComponent* Mesh = Pawn ? Pawn->GetMakeHumanMesh() : nullptr)
+	{
+		for (const FChainLimb& Limb : ChainLimbs)
+		{
+			if (Mesh->GetBoneIndex(Limb.A) != INDEX_NONE && Mesh->GetBoneIndex(Limb.B) != INDEX_NONE)
+			{
+				Add(Mesh->GetSocketLocation(Limb.A), Mesh->GetSocketLocation(Limb.B), Limb.ThickCm * Pawn->GetBodyScale());
+			}
+		}
+	}
+	if (!Out.empty())
+	{
+		return;
+	}
+	// Anything else is one rod along the longest way through it.
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const AActor* Actor = Pawn ? static_cast<const AActor*>(Pawn) : Animals ? static_cast<const AActor*>(Animals->FindAnimal(Thing)) : nullptr;
+	const USkeletalMeshComponent* Shape = Actor ? Actor->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	if (!Shape)
+	{
+		return;
+	}
+	const FBoxSphereBounds Bounds = Shape->Bounds;
+	const FVector Half = Bounds.BoxExtent * 0.6;
+	const bool bTall = Half.Z > FMath::Max(Half.X, Half.Y);
+	const FVector Along = bTall ? FVector(0.0, 0.0, Half.Z) : Actor->GetActorForwardVector() * FMath::Max(Half.X, Half.Y);
+	Add(Bounds.Origin - Along, Bounds.Origin + Along, FMath::Clamp(static_cast<float>(bTall ? FMath::Min(Half.X, Half.Y) : FMath::Min(Half.Z, FMath::Min(Half.X, Half.Y))), 8.0f, 90.0f));
+}
+
+void ULightningBoltSubsystem::LightHands(uint32 Key, const FVector& At, float Bright)
+{
+	if (!EnsureScene())
+	{
+		return;
+	}
+	FHandLight& Hand = HandLights.FindOrAdd(Key);
+	Hand.Seen = GFrameCounter;
+	UPointLightComponent* Light = Hand.Light.Get();
+	if (!Light)
+	{
+		Light = NewObject<UPointLightComponent>(Holder);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetLightColor(FLinearColor(0.70f, 0.79f, 1.0f));
+		Light->SetAttenuationRadius(900.0f);
+		Light->SetSourceRadius(7.0f);
+		Light->SetCastShadows(false);
+		Light->SetupAttachment(Holder->GetRootComponent());
+		Light->RegisterComponent();
+		Hand.Light = Light;
+	}
+	const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+	const float Lux = 1.2f * UE_PI * FMath::Pow(2.0f, (Sky ? Sky->GetExposure() : 14.0f) - 0.6f) * GLightningFlash.GetValueOnGameThread();
+	Light->SetWorldLocation(At);
+	Light->SetIntensity(Lux * FMath::Clamp(Bright, 0.0f, 1.0f));  // candela: that many lux a metre off
+}
+
+void ULightningBoltSubsystem::DropChain(int32 Index)
+{
+	for (const FHop& Hop : Chains[Index].Hops)
+	{
+		if (UProceduralMeshComponent* Mesh = Hop.Mesh.Get())
+		{
+			Mesh->DestroyComponent();
+		}
+		if (UPointLightComponent* Light = Hop.Light.Get())
+		{
+			Light->DestroyComponent();
+		}
+		Owned.Remove(Hop.Material.Get());
+	}
+	Chains.RemoveAt(Index);
+}
+
+void ULightningBoltSubsystem::FindChains()
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	if (Source->GetSimGeneration() != ChainGeneration)
+	{
+		ChainGeneration = Source->GetSimGeneration();
+		LastChain = 0;
+		while (!Chains.IsEmpty())
+		{
+			DropChain(Chains.Num() - 1);
+		}
+	}
+	for (const colony::ChainView& View : Source->GetCurrentSnapshot().chains)
+	{
+		if (View.id <= LastChain || View.points.size() < 2)
+		{
+			continue;
+		}
+		LastChain = View.id;
+		if (!EnsureScene())
+		{
+			return;
+		}
+		const FVector Origin = Source->GetWorldOrigin();
+		FChain& Chain = Chains.AddDefaulted_GetRef();
+		for (size_t I = 1; I < View.points.size(); ++I)
+		{
+			const colony::ChainView::Point& From = View.points[I - 1];
+			const colony::ChainView::Point& To = View.points[I];
+			const int32 Nth = static_cast<int32>(I) - 1;
+			FHop& Hop = Chain.Hops.AddDefaulted_GetRef();
+			Hop.From = From.thing;
+			Hop.To = To.thing;
+			Hop.bHand = I == 1;
+			Hop.A = Origin + FVector(From.x, From.y, From.z) * 100.0;
+			Hop.B = Origin + FVector(To.x, To.y, To.z) * 100.0;
+			FVector Middle;
+			Hop.OnB = MiddleOf(Hop.To, Middle) ? (Hop.B - Middle).GetClampedToMaxSize(60.0) : FVector::ZeroVector;
+			Hop.Seed = static_cast<uint64>(View.id) * 1000003ull + static_cast<uint64>(Source->GetSim()->seed()) * 31ull + static_cast<uint64>(Nth) * 37ull;
+			Hop.Begins = static_cast<float>(Nth) * ChainApart;
+			Hop.Strong = FMath::Pow(ChainWeaker, static_cast<float>(Nth));
+			Hop.HalfWideCm = ChainHalfWideCm * FMath::Pow(Hop.Strong, ChainThinner);
+			if (IsReady())
+			{
+				TObjectPtr<UMaterialInstanceDynamic> Material;
+				Hop.Mesh = MakeMesh(Material, BoltMaterial);
+				Hop.Material = Material;
+				Owned.Add(Material);
+				Material->SetScalarParameterValue(TEXT("Hue"), static_cast<float>(Hop.Seed % 7ull) / 7.0f);
+			}
+			UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetIntensity(0.0f);
+			Light->SetLightColor(FLinearColor(0.70f, 0.79f, 1.0f));
+			Light->SetAttenuationRadius(1700.0f);
+			Light->SetSourceRadius(9.0f);
+			Light->SetCastShadows(Nth == 0);  // the first is the brightest: its shadows are enough
+			Light->SetupAttachment(Holder->GetRootComponent());
+			Light->RegisterComponent();
+			Hop.Light = Light;
+			++Stats.ChainHops;
+		}
+		++Stats.Chains;
+	}
+}
+
+void ULightningBoltSubsystem::DrawChains(float DeltaTime)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (Chains.IsEmpty() || !Source || !Source->GetSim())
+	{
+		return;
+	}
+	const float Delta = DeltaTime * static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+	const float Lux = 1.2f * UE_PI * FMath::Pow(2.0f, (Sky ? Sky->GetExposure() : 14.0f) + ChainFlashStops) * GLightningFlash.GetValueOnGameThread();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	for (int32 C = Chains.Num() - 1; C >= 0; --C)
+	{
+		FChain& Chain = Chains[C];
+		// Its first frame shows it at its brightest, however long that frame was.
+		Chain.Age = Chain.Age < 0.0f ? 0.0f : Chain.Age + Delta;
+		bool bOver = true;
+		FVector Last = FVector::ZeroVector;
+		for (int32 H = 0; H < Chain.Hops.Num(); ++H)
+		{
+			FHop& Hop = Chain.Hops[H];
+			// Every leap is there in the first frame too: at a low frame rate a later one must not come after the first has gone.
+			const float Age = Chain.Age <= 0.0f ? 0.0f : FMath::Max(0.0f, Chain.Age - Hop.Begins);
+			// The ends stay on the hand and on the bodies.
+			FVector A = H == 0 ? Hop.A : Last;
+			if (Hop.bHand)
+			{
+				const ASimPawnActor* Caster = Pawns && Hop.From != colony::kNoEntity ? Pawns->FindPawn(Hop.From) : nullptr;
+				const USkeletalMeshComponent* Mesh = Caster ? Caster->GetMakeHumanMesh() : nullptr;
+				if (Mesh && Mesh->GetBoneIndex(TEXT("middle_01_r")) != INDEX_NONE)
+				{
+					A = Mesh->GetSocketLocation(TEXT("middle_01_r"));
+				}
+				else if (Mesh && Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
+				{
+					A = Mesh->GetSocketLocation(TEXT("hand_r"));
+				}
+			}
+			FVector Middle;
+			const FVector B = MiddleOf(Hop.To, Middle) ? Middle + Hop.OnB : Hop.B;
+			Last = B;
+			const colony::LeapBeat Beat = colony::leapBeat(Hop.Seed, Age);
+			bOver = bOver && Beat.stroke < 0 && Age > ChainSmokeSeconds;
+			UProceduralMeshComponent* Mesh = Hop.Mesh.Get();
+			UMaterialInstanceDynamic* Material = Hop.Material.Get();
+			if (Mesh && Material)
+			{
+				if (Beat.stroke >= 0)
+				{
+					const FVector Off = (B - A) / 100.0;
+					TArray<FStrand> Strands;
+					for (const colony::BoltStrand& Strand : colony::lightningLeap(Hop.Seed, Beat.stroke, 0.0f, 0.0f, 0.0f, static_cast<float>(Off.X), static_cast<float>(Off.Y), static_cast<float>(Off.Z), Hop.Strong))
+					{
+						// Those that run beside the channel light up with every stroke, as it does; the branches mostly with the first.
+						FStrand& Own = Strands.Add_GetRef(FromSim(Strand, A));
+						Own.Depth = Strand.depth == 2 ? 2 : 0;
+					}
+					TArray<const FStrand*> Each;
+					TArray<FVector2D> WideAndBright;
+					for (const FStrand& Strand : Strands)
+					{
+						Each.Add(&Strand);
+						WideAndBright.Emplace(Hop.HalfWideCm, 0.35 + 0.65 * static_cast<double>(Hop.Strong));
+					}
+					Build(*Mesh, Each, WideAndBright, A, 2.0f);
+					Material->SetScalarParameterValue(TEXT("Lit"), Beat.lit);
+					Material->SetScalarParameterValue(TEXT("Branch"), Beat.side);
+					Material->SetScalarParameterValue(TEXT("Cool"), Beat.cool);
+					Material->SetScalarParameterValue(TEXT("Clock"), Clock);
+					Stats.ChainFrames += Beat.lit > 0.05f ? 1 : 0;
+				}
+				Mesh->SetVisibility(Beat.stroke >= 0);
+			}
+			if (UPointLightComponent* Light = Hop.Light.Get())
+			{
+				const bool bOn = Beat.lit > 0.01f && Lux > 0.0f;
+				Light->SetVisibility(bOn);
+				if (bOn)
+				{
+					// A good step off the body on the side it came from: that side is lit and the other stays dark, so they keep their shape.
+					const double Off = FMath::Min(115.0, FVector::Dist(A, B) * 0.45);
+					Light->SetWorldLocation(B + (A - B).GetSafeNormal() * Off + FVector(0.0, 0.0, 22.0));
+					Light->SetIntensity(Lux * 4.0f * Beat.lit * Hop.Strong);  // candela: that many lux at 2 m
+				}
+			}
+			if (!Hop.bLanded && Blast)
+			{
+				Hop.bLanded = true;
+				Blast->AddHazeRing(B, 14.0f, 190.0f * Hop.Strong + 60.0f, 0.22f, 0.45f * Hop.Strong);
+				Blast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, B, 95.0f * (0.6f + 0.4f * Hop.Strong), 0.45f, FLinearColor(1.0f, 0.87f, 0.70f), 1.8f);
+			}
+			if (Hop.To == colony::kNoEntity || Beat.stroke == 0)
+			{
+				continue;
+			}
+			// What it leaves on them: arcs that crawl from limb to limb, and a little smoke off their clothes.
+			if (Age < colony::kLeapArcSeconds)
+			{
+				std::vector<colony::LeapLimb> Limbs;
+				LimbsOf(Hop.To, B, Limbs);
+				for (const colony::LeapArc& Arc : colony::leapArcs(Hop.Seed, Age, Hop.Strong, Limbs))
+				{
+					DrawArc(B + FVector(Arc.ax, Arc.ay, Arc.az) * 100.0, B + FVector(Arc.bx, Arc.by, Arc.bz) * 100.0, Arc.wide * 100.0f, Arc.bright, 0.26f, Arc.seed);
+					++Stats.BodyArcs;
+				}
+			}
+			if (Blast && Age < ChainSmokeSeconds && Delta > 0.0f)
+			{
+				Hop.SmokeDue += Delta * 13.0f * Hop.Strong * (1.0f - Age / ChainSmokeSeconds);
+				if (Hop.SmokeDue >= 1.0f)
+				{
+					Hop.SmokeDue = FMath::Fmod(Hop.SmokeDue, 1.0f);
+					Blast->AddEntrySmoke(B + Random.VRand() * 17.0, FVector(Random.FRandRange(-9.0f, 9.0f), Random.FRandRange(-9.0f, 9.0f), Random.FRandRange(28.0f, 60.0f)), 5.0f, Random.FRandRange(26.0f, 48.0f),
+						Random.FRandRange(0.9f, 1.7f), 0.22f, FLinearColor(0.42f, 0.43f, 0.45f), 0.0f);
+				}
+			}
+		}
+		if (bOver)
+		{
+			DropChain(C);
+		}
+	}
 }
 
 void ULightningBoltSubsystem::OnSimEvent(const colony::Event& Event)

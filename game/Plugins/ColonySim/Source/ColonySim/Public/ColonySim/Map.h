@@ -563,6 +563,8 @@ public:
     bool setUpperFloorStyle(CellPos c, DefId style);
     // Every upper floor, by level then row, and how many times one was laid or taken up.
     std::vector<CellPos> upperFloorCells() const;
+    // Every cell upstairs with a building in it, in the same order: a wall's upper storey has no floor under it.
+    std::vector<CellPos> upperBuildingCells() const;
     uint64_t upperFloorChanges() const { return upperFloorChanges_; }
     // Hash of the upper floors, for Sim::stateHash; cheap, it only visits chunks that exist.
     uint64_t upperFloorHash() const;
@@ -823,8 +825,16 @@ public:
         } else if (const UpperChunk* chunk = upperChunk(c)) {
             stored = chunk->roof[upperSlot(c)];
         }
-        return stored == Roof::None && floorAbove(c) ? Roof::Thin : stored;
+        return stored == Roof::None && (floorAbove(c) || covered(c)) ? Roof::Thin : stored;
     }
+
+    // A ground cell under something that is no building of the game: a room in one of the city's houses (CityGround.h). It counts
+    // as roofed for rain, light and shells; Rooms has nothing to do with it, and it isn't saved.
+    void setCovered(CellPos c) {
+        covers_.resize(roof_.size(), 0);
+        covers_[static_cast<size_t>(index(c))] = 1;
+    }
+    bool covered(CellPos c) const { return !covers_.empty() && c.level == 0 && covers_[static_cast<size_t>(index(c))] != 0; }
 
     // The mountain's thick roof over a ground cell (M3, docs/design/roofs.md): generation puts it over
     // all rock; it stays when the rock is mined out, held up by rock and walls within the roof support
@@ -946,6 +956,7 @@ private:
     size_t trunkCount_ = 0;
     std::vector<uint8_t> fence_;  // per ground cell, 1 under a fence or fence gate; empty until the first
     std::vector<Roof> roof_;
+    std::vector<uint8_t> covers_;  // setCovered; empty where there is none
     int chunksX_ = 0;
     int chunksY_ = 0;
     // Upper-level chunks, level 1 first then row order; empty until the first is needed, and a

@@ -450,6 +450,11 @@ public:
     bool alliedWithPlayer(FactionId faction) const;
     // The side a pawn fights on: kPlayerFaction for the player's pawns and its allies', else its faction.
     FactionId sideOf(Entity pawn) const;
+    // The side a pawn is on in a fight right now: a mad animal's, a berserk's and a frenzied one's is the wild. `calm`: nobody
+    // means it any harm (a calm animal, a prisoner, a visitor, a sleeping machine).
+    FactionId fightingSide(Entity pawn, bool& calm) const;
+    // Whether fighters on the first one's side would fight the second, a pawn or a turret.
+    bool foes(Entity one, Entity other) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // Drafts a colonist of the player (its job ends, it fights) or lets it go back to work.

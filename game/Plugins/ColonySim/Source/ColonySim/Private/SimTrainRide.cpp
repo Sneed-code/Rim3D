@@ -77,7 +77,8 @@ void Sim::joinRails() {
         const float outY = across ? 0.0f : (World::kNeighbourDy[dir] < 0 ? -1.0f : 1.0f);
         const float x = (across ? (dir == 2 ? pitch : 0.0f) : cross) - over;
         const float y = (across ? cross : (outY < 0.0f ? 0.0f : pitch)) - over;
-        joinRailway(*railway_, dir, x, y, land(x, y) + kRailOverBedM, outX, outY, land);
+        const RouteGate* const gate = settings_.land->gateAt(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y), true);
+        joinRailway(*railway_, dir, x, y, gate != nullptr ? gate->z - settings_.landZ : land(x, y) + kRailOverBedM, outX, outY, land, rules);
     }
 }
 

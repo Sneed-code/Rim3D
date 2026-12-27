@@ -101,6 +101,8 @@ public:
     uint64_t pawnsHeldUp() const { return heldUp_; }
     // Times a stuck pawn was let walk through walls (the stuck watchdog), since the start.
     uint64_t pawnsPhased() const { return phased_; }
+    // Somebody who flies this way at this speed (metres a step) over the floor of that level: the doors before them open.
+    void openAhead(Entity pawn, float x, float y, float vx, float vy, int level, const Map& map);
 
 private:
     void movePawns(entt::registry& registry, const Map& map);

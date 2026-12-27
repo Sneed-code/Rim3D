@@ -369,6 +369,7 @@ Every section is version 1 at format 20. A task that changes a section adds a li
 - `looks` 2 (V1): after `hair`, the face sliders, `eyes`, `hairStyle`, `naturalBeard`, `beard`, `naturalBodyHair`, `bodyHair` and the lists `tattoos` and `scars` (region, style, u, v, size). Version 1 files load with an empty `hairStyle` and average faces.
 - `gas` 1 (sneed 2026-12-09): new section, every cell's smoke and tox gas density and the count of releases ([gas.md](gas.md)). Older saves load with no gas. `commands` 14: `Explode` gains `projectile` after `penetration`; version 13 files load with none.
 - `fire` 1 (E4): new section, see the table. Commands `Ignite` and `SetHomeArea` by name; the job check now accepts `ExtinguishFire`. Older saves load with no fires and a home area made at the first step.
+- `sites` 5 (the great temple): each site's gates (id, thing, cell, facing, keys, guardian, open) and which gate its guards wait `behind` ([great-temple.md](great-temple.md)). Older saves load with none.
 
 ## Why the state hash changed in S6
 

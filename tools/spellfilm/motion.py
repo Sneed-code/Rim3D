@@ -10,15 +10,25 @@ from body import BONES
 import casting as C
 from cast import who
 from rule import Solid
+import ctypes
+_L = None
+def L_beat(seed, age):
+    """leapBeat (ColonySim/Lightning.h): which stroke, how bright, its branches, what still glows."""
+    global _L
+    if _L is None:
+        import subprocess, tempfile; S = HERE + '/../../game/Plugins/ColonySim/Source/ColonySim'; d = tempfile.mkdtemp(); open(d + '/b.cpp', 'w').write('#include "ColonySim/Lightning.h"\nextern "C" void beat(unsigned long long s, float a, float* o) { const colony::LeapBeat b = colony::leapBeat(s, a); o[0] = float(b.stroke); o[1] = b.lit; o[2] = b.side; o[3] = b.cool; }'); subprocess.check_call(['g++', '-std=c++20', '-O2', '-shared', '-fPIC', '-I' + S + '/Public', d + '/b.cpp', S + '/Private/Lightning.cpp', '-o', d + '/b.so']); _L = ctypes.CDLL(d + '/b.so')
+    o = (ctypes.c_float * 4)(); _L.beat(ctypes.c_ulonglong(seed), ctypes.c_float(age), o); return list(o)
+
+
 SPELL, OUT = sys.argv[1], sys.argv[2]; FPS = 24; BEGIN = .5  # seconds into the film the cast begins
-N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60}[SPELL]
+N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228}[SPELL]
 ease = C.ease
 
 
 def hero(name, way, quick=1.):
     at0 = C.Take.at
     if quick != 1: C.Take.at = lambda s, t: at0(s, t * quick)
-    K = C.play(who('woman'), name, way, fps=96, seconds=.6 - BEGIN + N / FPS + .1); C.Take.at = at0; A, X = [], []
+    K = C.play(who('woman'), {'flight': 'rise'}.get(name, name), way, fps=96, seconds=.6 - BEGIN + N / FPS + .1); C.Take.at = at0; A, X = [], []
     for i in range(N):
         D, x = Solid.back(K[int(round((.6 - BEGIN + i / FPS) * 96))][1]); D, x = place(np.asarray(D), np.asarray(x), (0, 0, 0), math.pi); A.append(D); X.append(x)
     return np.array(A), np.array(X)
@@ -98,6 +108,13 @@ def crate(at, size, kg, kgms, way, hit, high):
     return o
 
 
+def rot(ax, deg):
+    a = math.radians(deg); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0.]]); return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
+
+
+from body import PAR
+def under(k, n): return k >= 0 and (k == n or under(PAR[k], n))
+KIDS = {n: [k for k in range(len(BONES)) if under(k, n)] for n in range(len(BONES))}
 people, info = {}, dict(frames=N, fps=FPS, streaks=[[] for _ in range(N)], glints=[[] for _ in range(N)], rings=[[] for _ in range(N)], things=[], shard=None, cam=[], stairs=0)
 def cams(at, to, lens): info['cam'] = [[at, to, lens]] * N
 def streak(a, b, leaves, pace, room, kind, seed, lasts, i, long_=None, head=None, tail=None):
@@ -160,6 +177,79 @@ elif SPELL == 'maw':
     a = ((4.2, -4.2, 1.9), (.7, 5.5, 1.75), 26); c = ((-10.5, 13.5, 1.7), (0, 9.6, 2.), 22)
     def inside(i): u = (i - 78) / 40; return ((.9 - .5 * u, 5.0 + 1.2 * u, 1.7), (-.1, 11.2, 1.05), 21)
     info['cam'] = [a if i < 78 else inside(i) if i < 118 else c for i in range(N)]; info['see'] = [1 if i < 118 else 0 for i in range(N)]
+elif SPELL == 'chain':
+    # The first from the right hand, then from each to the next: UChainFx in the game, tools/spellfx/strips.cpp here.
+    D, X = hero('chain', 'stand'); people['woman'] = D, X; info['sky'] = .10; info['strips'] = [[] for _ in range(N)]; strikes = BEGIN + .4 + .05; hf = int(math.ceil(strikes * FPS)); BLUE = (.60, .72, 1.)
+    foes = [('man', (.3, 6.0), 1.), ('bigman', (4.0, 8.8), 3.), ('smallwoman', (-2.4, 12.6), 2.), ('bigwoman', (3.0, 16.4), 4.), ('tallman', (8.2, 19.), 5.)]; hit = []; R = np.random.default_rng(5)
+    LIMBS = [('upperarm', 'lowerarm', .05), ('lowerarm', 'hand', .04), ('thigh', 'calf', .08), ('calf', 'foot', .055)]
+    for n, (k, at, t0) in enumerate(foes):
+        FD, FX = idle(k, at, t0); b = who(k); dmg = .85 ** n; w = np.array([0, 1., .1]) if n == 0 else FX[hf][I['spine_03']] - hit[-1]; w[2] = .12
+        # Locked in a cramp for as long as it burns, then the first goes down limp and the others stagger on their feet.
+        for f in range(hf, N):
+            t = (f - hf) / FPS; q = dmg * (math.exp(-(t / .42) ** 2) + .25 * math.exp(-(t / .9) ** 2)); D2 = FD[hf].copy() if t < .5 else FD[f].copy()
+            for bone, ax, deg in (('spine_01', (1, 0, 0), 9), ('spine_03', (1, 0, 0), 8), ('head', (1, 0, 0), 13), ('upperarm_l', (0, 1, 0), 24), ('upperarm_r', (0, 1, 0), -24), ('lowerarm_l', (1, 0, 0), -34), ('lowerarm_r', (1, 0, 0), -34), ('thigh_l', (1, 0, 0), -6), ('thigh_r', (1, 0, 0), -6), ('calf_l', (1, 0, 0), 11), ('calf_r', (1, 0, 0), 11)):
+                a = deg * q + 5.5 * q * R.normal(); D2[KIDS[I[bone]]] = rot(ax, a) @ D2[KIDS[I[bone]]]
+            FD[f] = D2; FX[f] = fk(b, D2, FX[f][I['pelvis']])
+        if n == 0: fall = hf + 5; FD, FX = thrown(k, FD, FX, 78, 60, [(fall, w)])
+        people[k] = FD, FX; hit.append(FX[hf][I['spine_02']] + [0, -.02, .06])
+    def body(k, i): return people[k][1][i][I['spine_02']] + [0, -.02, .06]
+    for i in range(N):
+        t = i / FPS; q = t - BEGIN; pr, pl = palm(D[i], X[i], 'r'), palm(D[i], X[i], 'l'); S_ = info['strips'][i]
+        if 0 <= q < .45:  # arcs between the hands
+            for k in range(3 + int(7 * q / .45)):
+                g = np.random.default_rng(int(t * 15) // (1 + k % 3) * 97 + k); a, b = pr + g.normal(size=3) * .035, pl + g.normal(size=3) * .035
+                if k % 3 == 2: b = a + g.normal(size=3) * .09
+                S_.append(['A', int(g.integers(1e9)), .3 + .7 * q / .45, .016 + .012 * q / .45, .30, *a, *b])
+            info['glints'][i].append([*map(float, (pr + pl) / 2), *BLUE, 5 * (q / .45) ** 1.5 * (.75 + .25 * math.sin(t * 131))])
+        if t >= strikes:
+            frm = X[i][I['middle_03_r']]
+            for n, (k, *_ ) in enumerate(foes):
+                to = body(k, i); age = t - strikes - .03 * n; strong = .85 ** n; S_.append(['L', 4021 + 37 * n, age, *frm, *to, .12 * strong ** 1.6, strong]); back = frm; frm = to
+                if 0 <= age:
+                    P = people[k][1][i]; limbs = [(*P[I[f'{a}_{s}']], *P[I[f'{b}_{s}']], r) for a, b, r in LIMBS for s in 'lr'] + [(*P[I['spine_01']], *P[I['neck_01']], .15), (*P[I['neck_01']], *(P[I['head']] + [0, 0, .12]), .10)]
+                    S_.append(['B', 811 + n, age, .85 ** n, len(limbs), *[x for l in limbs for x in l]])
+                    beat = L_beat(4021 + 37 * n, age); c = P[I['spine_03']]; toward = np.asarray(back) - c; far = np.linalg.norm(toward); toward = toward / far * min(1.15, .45 * far)
+                    info['glints'][i].append([*map(float, c + toward + [0, 0, .1]), *BLUE, 15 * strong * beat[1] + 1.5 * strong * max(0, 1 - age / 1.4) ** 2 * (.6 + .4 * math.sin(t * 171 + n))])
+                    if n == 0: info['glints'][i].append([*map(float, frm * .4 + X[i][I['middle_03_r']] * .6 + [0, 0, .15]), *BLUE, 46 * beat[1]])
+                    u = age / .22
+                    if u < 1: info['rings'][i].append([*map(float, c), .1 + 1.0 * u, .55 * (1 - u)])
+            a = t - strikes
+            if a < .5: [S_.append(['A', int(np.random.default_rng(int(t * 17) * 31 + k).integers(1e9)), .8 * (1 - a / .5), .014, .3, *pr, *(pr + np.random.default_rng(int(t * 17) * 31 + k).normal(size=3) * .10)]) for k in range(4)]
+    cams((3.0, -4.2, 4.1), (.5, 7.8, .85), 26)
+elif SPELL == 'flight':
+    # LevitateSystem's own numbers: 16 m/s2, 8 m/s and 14 fast, up 1.3 m by itself, set down at the end.
+    D, X = hero('flight', 'stand'); info['sky'] = .6; K = C.Cast(who('woman')); T = C.Take(who('woman'), 'stand'); from rule import Solid, person
+    body = person(who('woman')); p, v = np.zeros(3), np.zeros(3); yaw = 0.; up0 = BEGIN + .5; A, B, G = [], [], []; fps = 96; info['bits'] = []; ends = 7.3
+    def want(t):  # along +y is ahead
+        if t < up0 + 1.5: return 0, 0, 0
+        if t < up0 + 3.0: return -.22, 1., .30
+        if t < up0 + 3.9: return .75, .55, -.10
+        return 0, 0, 0
+    track = []; was = False
+    for j in range(int(N / FPS * fps) + 1):
+        t = j / fps; dt = 1 / fps; on = t >= up0 and not (t > ends and p[2] <= .02); sinking = on and t > ends - 0.; q = t - up0; wx, wy, wz = want(t)
+        if on:
+            aim = np.array([wx * 6, wy * 6, wz * 5.]); aim[2] = (1.3 - p[2]) * 3.2 if q < 1.4 else aim[2]
+            if q < 1.4: aim[2] = np.clip(aim[2], 0, 1.7)
+            if sinking: aim[2] = -max(.45, min(5, p[2] * 1.15))
+            d = aim - v; l = np.linalg.norm(d[:2]); v[:2] += d[:2] * min(1, 9 * dt / max(l, 1e-6)); v[2] += np.clip(d[2], -7 * dt, 7 * dt); p = p + v * dt; p[2] = max(p[2], 0)
+        else: v = v * 0
+        turn_to = math.atan2(-v[0], v[1]) if np.linalg.norm(v[:2]) > 1. else yaw; yaw += (turn_to - yaw) * (1 - math.exp(-3.5 * dt)); c, s_ = math.cos(yaw), math.sin(yaw)
+        K.step(dt, speed=0, **C.spell('rise', t + .6 - BEGIN)); K.air(dt, on=on, sinking=sinking, room=p[2], ahead=-s_ * v[0] + c * v[1], right=c * v[0] + s_ * v[1], up=v[2], left=max(0, ends - t)); g = K.grit(dt, on, p[0], p[1], 0, p[2], v[0], v[1], 1. if on and not was else .6 if was and not on else 0.); was = on
+        if j % (fps // FPS) == 0 and len(A) < N:
+            D_, X_ = T.at(t); P = body.step(K.apply(D_, X_), dt=1 / FPS)[0]; D_, X_ = Solid.back(P); D_, X_ = place(np.asarray(D_), np.asarray(X_), (0, 0, 0), math.pi + yaw); A.append(D_); B.append(X_ + p); info['bits'].append([[round(float(x), 4) for x in b] for b in g]); track.append(p.copy())
+    people['woman'] = np.array(A), np.array(B); track = np.array(track)
+    # What holds them: the air round them wavers a little (DrawAir in LevitateSubsystem.cpp), in and out over half a second.
+    holds = 0.; info['air'] = []
+    for i in range(N): holds += ((1. if up0 <= i / FPS < ends + .3 else 0.) - holds) * (1 - math.exp(-6. / FPS)); info['air'].append([*map(float, track[i] + [0, 0, .84]), 1.25, holds])
+    # A pulse under them now and then: the air they stand on.
+    for i in range(N):
+        t = i / FPS
+        for t0 in np.arange(up0, ends + .6, .62):
+            u = (t - t0) / .75
+            if 0 <= u < 1 and track[i][2] > .1: info['rings'][i].append([*map(float, track[i] + [0, 0, .12 - .35 * u]), .12 + .75 * u, .42 * (1 - u)])
+    from scipy.ndimage import gaussian_filter1d as gf
+    look = gf(track, 9, axis=0, mode='nearest'); info['cam'] = [[(3.0 + .80 * float(q[0]), 2.5 + .86 * float(q[1]), 1.0 + .35 * float(q[2])), (float(q[0]) * .98, float(q[1]) * .98, float(q[2]) * .97 + .92), 27] for q in look]
 else:
     V = 3.3; D, X = hero('blink', 'run', 1.22); g = np.array([-V * BEGIN + V * i / FPS for i in range(N)]); bf = int(round(BEGIN * FPS)); goes = 14.
     way = [np.array(p, float) for p in ((0, 0, 1), (0, 5.8, 1), (0, 9.4, 3.04), (0, 14., 3.04))]; hz = np.zeros(N); g[bf:] += goes; hz[bf:] = 2.04

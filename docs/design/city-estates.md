@@ -35,7 +35,7 @@ A new district: a plan with `scene.py`, a character in the list, a line in CityR
   whichever rule put it there; houses past the map's edge keep clear for 40 m more. A tower goes too if the line leaves the map right at its foot, so keep crossings off towers.
 - Towers one can walk up to keep their foot on their own plot and are slimmer for it (`spireScale`); those seen only from afar stay broad.
 - Plots under it become open ground, trees and lamps that would reach it go, and `underRail` puts stalls, cafés, planters, benches and scooters under it.
-- Its piers are solid; nothing else of it is on the ground. `railTrack` lays bridge pieces on those same piers. The station in Harbourside keeps its own line.
+- Its piers are solid; nothing else of it is on the ground. `railTrack` lays bridge pieces on those same piers. From the station in Harbourside the lines climb on a ramp in their boulevard (`linkFromStation`, `kLinkRampM`: lower than that nobody goes under).
 - Unreal adds the very links the sim made (`CityGround::links`) before it builds the scene.
 - Numbers: `railHighM`, `railOverM`, `railSlope`, `highwayM`, `roadM` in CityRules.
 
@@ -53,12 +53,13 @@ A new district: a plan with `scene.py`, a character in the list, a line in CityR
 | Greenbelt | 2.7 / 3.6 M | 110 to 140 |
 
 Harbourside: 15.5 / 34.6 M, 2,290 to 2,540 draws. Crown Centre and the Stacks are 2 to 3 M over the 16 M wish for Low, with far fewer draws; look there first if Low is slow.
-Plants of the library are not counted. Only one district is ever drawn.
+Plants of the library are not counted. Only one district is drawn in full; of the ones beside it there is a backdrop (`city-seams.md`).
 
 Models: 202 pieces and 11 scans in one add-on pack of 131 MB for all of them.
 
 ## Not done
 
-- Going into buildings. Every building is a closed block; each knows its plot, storeys and front, which is what an inside would need.
-- Streets don't line up from one district to the next: between two district maps lies the open land of their tiles, joined by the world's roads.
-- The raised road of the plan ends at the map's edge.
+- Every building but a few is a closed block. The few: `city-rooms.md`.
+- The raised road of the plan ends over the boulevard at the map's edge.
+
+Done since: the streets run on from one district to the next (`city-seams.md`).

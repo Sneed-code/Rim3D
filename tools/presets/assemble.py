@@ -138,6 +138,7 @@ def main():
     ap.add_argument("--hide", default=""), ap.add_argument("--no-level", type=int, default=99)
     ap.add_argument("--cut", default=""), ap.add_argument("--store", default=""), ap.add_argument("--share", type=float, default=0.6)
     ap.add_argument("--person", action="append", default=[], help="x,y,z of a grey 1.8 m figure"), ap.add_argument("--open", default="", help="doors whose leaf is left out")
+    ap.add_argument("--exposure", type=float, default=0.0, help="stops brighter: 0.6 is plain midday")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -270,6 +271,7 @@ def main():
     scene.cycles.samples, scene.cycles.use_denoising = a.samples, True
     scene.render.resolution_x, scene.render.resolution_y = [int(v) for v in a.size.split("x")]
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = a.exposure
     scene.render.image_settings.file_format = "JPEG"
     scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)

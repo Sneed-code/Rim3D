@@ -80,6 +80,10 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).
 void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng);
+// Better pieces for old ones, signs and lights where streets meet, boulevards, roadworks, the kerbs (CityDistrictFurniture.cpp).
+void furnishStreets(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
+// Opens some of the ground floors (CityRooms.cpp); on the finished district, last of all.
+void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& out, std::uint64_t seed);
 std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);
 // Streets of a grand district, and its open plots (CityDistrictAvenue.cpp).
 // Under the world's railway (CityDistrictLinks.cpp): the plots it goes over, and no tree or lamp that would reach up into it.
@@ -87,6 +91,11 @@ double spireScale(const Plot& plot, const Rules& rules);  // how wide a tower st
 bool underRailway(const Input& in, const Plot& plot);
 void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void clearRailway(const Input& in, Output& out);
+// The boulevards on the lines to the next districts, and what is built in full because of them (CityDistrictSeams.cpp).
+void planSeams(const Input& in, const Rules& rules, const LinkAsk& ask, Links& out);
+void clearSeams(Input& in, const Rules& rules, const Links& links);
+std::vector<LinkAsk::Next> lonelySeams(const Input& in, const Rules& rules, const LinkAsk& ask);  // no street comes to them
+void endDecks(Input& in, const Rules& rules, const Links& links);
 // A world highway through a district of boardwalks and paths (CityDistrictLinks.cpp): walls along it, lamps, lines and traffic.
 void dressCauseway(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void dressAvenue(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
