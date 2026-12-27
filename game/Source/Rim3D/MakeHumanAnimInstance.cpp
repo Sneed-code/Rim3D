@@ -3400,6 +3400,13 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		{
 			Casting.Pose.sink = 0.0f;  // nothing to stand on
 		}
+		Casting.Float = MakeHuman->bSeat || Flight.Alpha > 0.0f ? colony::cast::FloatPose() : MakeHuman->FloatPose;
+		const float Stands = 1.0f - Casting.Float.weight;
+		Casting.Pose.sink *= Stands;
+		Casting.Pose.push *= Stands;
+		Casting.Pose.step *= Stands;
+		Casting.Pose.lift *= Stands;
+		Casting.Pose.heel *= Stands;
 		for (colony::cast::ArmPose& Arm : Casting.Pose.arm)
 		{
 			Arm.weight *= 1.0f - Flight.Alpha;
@@ -3499,7 +3506,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
-			const bool bCasts = Casting.Pose.arm[Side].weight > 0.5f;
+			const bool bCasts = Casting.Pose.arm[Side].weight > 0.5f || Casting.Float.arm[Side].weight > 0.5f;
 			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner && !bCasts ? 1u << Side : 0u;
 		}
 	}

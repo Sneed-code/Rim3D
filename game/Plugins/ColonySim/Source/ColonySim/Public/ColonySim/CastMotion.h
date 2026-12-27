@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink };
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise };
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -99,6 +99,8 @@ private:
     void bolt(const Input& in);
     void maw(const Input& in);
     void blink(const Input& in);
+    void chain(const Input& in);
+    void rise(const Input& in);
     V3 noise(double pace, int which) const;
 
     // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.
@@ -119,6 +121,8 @@ private:
     bool wasOn_ = false;
 };
 
+struct FloatPose;  // FloatMotion.h
+
 // The bones, by the names every body of ours has (pelvis, spine_01 .., clavicle_l, upperarm_l, hand_l, thigh_l ..).
 class COLONY_API Rig {
 public:
@@ -127,6 +131,8 @@ public:
     bool ready() const { return ready_; }
     // ahead, right and up: the body's own, in the bones' space.
     void apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const;
+    // Hung in the air by the flight spell (FloatMotion.cpp): before `apply`, so that they can cast up there.
+    void hang(const FloatPose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const;
     double armLength(const std::vector<Frame>& bones, int side) const;
 
 private:
@@ -134,6 +140,9 @@ private:
     void between(std::vector<Frame>& bones, int bone, const V3& from, const V3& to) const;
     void move(std::vector<Frame>& bones, int bone, const V3& by) const;
     bool under(int bone, int top) const;
+    // The face looks that way (degrees right of `ahead` and down from level) as far as it heeds it, and the head is held level.
+    void look(std::vector<Frame>& bones, double yaw, double pitch, double heed, const V3& ahead, const V3& right, const V3& up) const;
+    void arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahead, const V3& right, const V3& up) const;
 
     std::vector<int> parent_;
     std::vector<std::vector<int>> below_;  // a bone and all that hangs on it

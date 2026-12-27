@@ -527,6 +527,17 @@ float MovementSystem::doorReach(Entity door) const {
     return doors_.autoOpenReach * std::clamp(1.0f / std::max(speed, 0.01f), 1.0f, kMoveDoorSlowReach);
 }
 
+void MovementSystem::openAhead(Entity pawn, float x, float y, float vx, float vy, int level, const Map& map) {
+    const float pace = std::sqrt(vx * vx + vy * vy);
+    if (pace < 1.0e-4f) {
+        return;
+    }
+    requestDoorsAlong(x, y, vx / pace, vy / pace, std::max(1.0f, pace * kMoveDoorLookAhead), level, kNoEntity, map);
+    if (doorOpensAhead_) {
+        requestDoorsAlong(x, y, vx / pace, vy / pace, doors_.autoOpenReach * kMoveDoorSlowReach, level, pawn, map);
+    }
+}
+
 // Doors on the straight way from (x, y), `far` metres; those that open ahead for `pawn` only, or any (no pawn).
 void MovementSystem::requestDoorsAlong(float x, float y, float dx, float dy, float far, int level, Entity pawn, const Map& map) {
     Entity last = kNoEntity;

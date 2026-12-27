@@ -75,6 +75,8 @@ namespace
 			{ERim3DAction::ActionSlot13, TEXT("ActionSlot13"), TEXT("Action bar slot 13"), KeyBindBarGroup, EKeys::LeftBracket},
 			{ERim3DAction::ActionSlot14, TEXT("ActionSlot14"), TEXT("Action bar slot 14"), KeyBindBarGroup, EKeys::RightBracket},
 			{ERim3DAction::ActionSlot15, TEXT("ActionSlot15"), TEXT("Action bar slot 15"), KeyBindBarGroup, EKeys::Slash},
+			{ERim3DAction::ActionSlot16, TEXT("ActionSlot16"), TEXT("Action bar slot 16"), KeyBindBarGroup, EKeys::Apostrophe},
+			{ERim3DAction::ActionSlot17, TEXT("ActionSlot17"), TEXT("Action bar slot 17"), KeyBindBarGroup, EKeys::BackSpace},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
@@ -109,7 +111,7 @@ namespace
 		return nullptr;
 	}
 
-	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot15; }
+	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot17; }
 
 	/** Its key is read while walking about, so one that the action bar has as well would do two things at once. */
 	bool KeyBindOnFoot(const FKeyBindRow& Row)

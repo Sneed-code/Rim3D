@@ -158,6 +158,7 @@ class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
+class LevitateSystem;
 class CycloneSystem;
 class VolcanoSystem;
 class FrostSystem;
@@ -871,6 +872,8 @@ public:
     // Riding animals and ground vehicles (docs/design/riding.md).
     AbilitySystem& abilities() { return *abilities_; }
     const AbilitySystem& abilities() const { return *abilities_; }
+    LevitateSystem& levitate() { return *levitate_; }
+    const LevitateSystem& levitate() const { return *levitate_; }
     SpellSystem& spells() { return *spells_; }
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
@@ -1368,6 +1371,7 @@ private:
     // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
     void setUpSpells();
     void writeSpells(Snapshot& out) const;
+    void showLevitation(Entity entity, ThingView& view) const;  // SimWings.cpp
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1624,6 +1628,7 @@ private:
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
     std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
     std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)

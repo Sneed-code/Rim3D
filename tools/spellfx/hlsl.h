@@ -23,7 +23,7 @@ struct float3 { float x = 0, y = 0, z = 0; float3() = default; float3(float a, f
     inline float3& operator op##=(float3& a, float k) { a = a op k; return a; }
 EACH3(+) EACH3(-) EACH3(*) EACH3(/)
 typedef float V4 __attribute__((vector_size(16)));
-struct float4 { union { V4 v; struct { float x, y, z, w; }; }; float4() : v{0, 0, 0, 0} {} float4(V4 a) : v(a) {} float4(float a, float b, float c, float d) : v{a, b, c, d} {} };
+struct float4 { union { V4 v; struct { float x, y, z, w; }; }; float4() : v{0, 0, 0, 0} {} float4(V4 a) : v(a) {} float4(float a, float b, float c, float d) : v{a, b, c, d} {} float4(float3 a, float d) : v{a.x, a.y, a.z, d} {} };
 inline float4 operator+(float4 a, float4 b) { return a.v + b.v; }
 inline float4 operator-(float4 a, float4 b) { return a.v - b.v; }
 inline float4 operator*(float4 a, float k) { return a.v * k; }

@@ -622,6 +622,53 @@ void FighterSystem::replan(Entity pawn) {
 
 // ---- Each step ------------------------------------------------------------------------------
 
+FactionId FighterSystem::fightingSide(Entity e, bool& calm) const {
+    const entt::registry& reg = things_.registry();
+    const Animal* wildLife = reg.try_get<Animal>(e);
+    // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
+    // Visitors and traders (C23) are nobody's target either.
+    calm = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
+           reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
+    if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
+        // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
+        // others, its side, never saw it as an enemy (seed 42 of the year run).
+        return kWildFaction;
+    }
+    if (isBerserk(reg.try_get<MentalBreaker>(e))) {
+        // Nor a colonist gone berserk: on the rainforest start one beat four colonists to death in the barracks while
+        // the others stood by. Its friends fight it like any enemy now, and stop once it is down (the break ends).
+        return kWildFaction;
+    }
+    if (ResonanceSystem::frenzied(reg, e)) {
+        return kWildFaction;  // a frenzy power has it (resonance.md): friend and foe alike fight it
+    }
+    return sideOf(e);  // an ally of the player fights on its side
+}
+
+bool FighterSystem::foes(Entity one, Entity other) const {
+    const entt::registry& reg = things_.registry();
+    if (one == other || !reg.valid(one) || !reg.valid(other) || !reg.all_of<Thing>(other) || reg.all_of<Mount>(other)) {
+        return false;
+    }
+    bool calm = false;
+    const FactionId mine = sideOf(one);
+    if (reg.get<Thing>(other).category == ThingCategory::Pawn) {
+        const FactionId side = fightingSide(other, calm);
+        return !calm && side != mine;
+    }
+    if (!reg.all_of<Turret>(other) || reg.all_of<ConstructionSite>(other) || peace_) {
+        return false;
+    }
+    if (const HitPoints* hp = reg.try_get<HitPoints>(other); hp != nullptr && hp->current <= 0) {
+        return false;
+    }
+    const Rigged* rig = reg.try_get<Rigged>(other);
+    if (rig != nullptr && (rig->source == kNoEntity || !things_.spawned(rig->source))) {
+        return false;  // a dead or silent gun
+    }
+    return (rig == nullptr || alliedWithPlayer(rig->side) ? kPlayerFaction : rig->side) != mine;
+}
+
 void FighterSystem::step() {
     entt::registry& reg = things_.registry();
     // The lists of this step, emptied also when nobody fights: friendInLineNow asks them for a hunter or a colonist defending
@@ -657,30 +704,12 @@ void FighterSystem::step() {
         }
         PawnInfo p;
         p.pawn = e;
-        p.faction = sideOf(e);  // an ally of the player fights on its side
+        p.faction = fightingSide(e, p.animal);
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;
         p.able = h == nullptr || !h->downed;
         p.fighter = reg.all_of<Fighter>(e);
-        const Animal* wildLife = reg.try_get<Animal>(e);
-        // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
-        // Visitors and traders (C23) are nobody's target either.
-        p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-                   reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
-        if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
-            // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
-            // others, its side, never saw it as an enemy (seed 42 of the year run).
-            p.faction = kWildFaction;
-        }
-        if (isBerserk(reg.try_get<MentalBreaker>(e))) {
-            // Nor a colonist gone berserk: on the rainforest start one beat four colonists to death in the barracks while
-            // the others stood by. Its friends fight it like any enemy now, and stop once it is down (the break ends).
-            p.faction = kWildFaction;
-        }
-        if (ResonanceSystem::frenzied(reg, e)) {
-            p.faction = kWildFaction;  // a frenzy power has it (resonance.md): friend and foe alike fight it
-        }
         p.stance = p.able ? posture.stance : Stance::Prone;
         if (const Mover* mover = reg.try_get<Mover>(e)) {
             p.speed = std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy);

@@ -20,6 +20,7 @@ class FrostSystem;
 class HealthSystem;
 class Map;
 class FlungSystem;
+class LevitateSystem;
 class Rng;
 class StateHasher;
 class Things;
@@ -74,6 +75,9 @@ struct SpellNumbers {
     float stormOuter = 0.0f;   // to where it ends, how hard it blows
     float stormPeak = 0.0f;
     float stormTravel = 0.0f;  // and how fast it goes, metres a second
+    int jumps = 0;             // chain lightning: how often it leaps on...
+    float jumpRange = 10.0f;   // ...how far at most, metres...
+    float fade = 1.0f;         // ...and what each leap leaves of the harm
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -153,6 +157,19 @@ struct BlinkSeen {
     BlinkWay way;
 };
 
+// Chain lightning that has struck: all of it is over in the step it happens, this is for the eye alone and not saved.
+struct ChainSeen {
+    struct Point {
+        Entity thing = kNoEntity;  // whom it ran through (first the caster); nobody: a field, the ground, the air
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float damage = 0.0f;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    int age = 0;
+    std::vector<Point> points;  // the hand, then each one in turn
+};
+
 class COLONY_API SpellSystem {
 public:
     SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, Fire& fire, const DefDatabase& defs);
@@ -171,6 +188,9 @@ public:
 
     void setFlung(FlungSystem* flung) { flung_ = flung; }
     void setSides(std::function<uint32_t(Entity)> hook) { sides_ = std::move(hook); }
+    // Whether the second is an enemy of the first as fighters see it (FighterSystem::foes).
+    void setFoes(std::function<bool(Entity, Entity)> hook) { foes_ = std::move(hook); }
+    void setLevitate(LevitateSystem* levitate) { levitate_ = levitate; }
     // Whether something else has their body (a climb, a vault, a body on the back), and what to tell once they are elsewhere.
     void setHeld(std::function<bool(Entity)> hook) { heldBody_ = std::move(hook); }
     void setMoved(std::function<void(Entity)> hook) { moved_ = std::move(hook); }
@@ -181,6 +201,9 @@ public:
     const SpellCast* castOf(Entity caster) const;
     const std::vector<DarkZone>& zones() const { return zones_; }
     const std::vector<BlinkSeen>& blinks() const { return blinks_; }
+    const std::vector<ChainSeen>& chains() const { return chains_; }
+    // Whom chain lightning cast that way now would strike first; nobody: kNoEntity. The same for the aim display and the cast.
+    Entity chainTarget(Entity caster, const AbilityDef& ability, float ax, float ay, float az, bool open, Entity lock) const;
     // The share of their pace the dark leaves somebody; the caster's side walks on as ever.
     float moveFactor(Entity pawn) const;
     bool inDark(const DarkZone& zone, float x, float y, float z, int level) const;
@@ -237,6 +260,12 @@ private:
     void knock(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);     // a pulse lands
     void shatter(const SpellBall& ball, const AbilityDef& a, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a frostbolt
     void blink(Entity caster, const AbilityDef& ability, const BlinkWay& way);
+    void chain(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);  // SpellsChain.cpp
+    Entity chainFirst(const SpellCast& cast, const AbilityDef& ability, float x, float y, float z) const;
+    bool chainPoint(Entity whom, float& x, float& y, float& z) const;
+    bool chainClear(float x0, float y0, float z0, int level0, Entity from, Entity to, float x1, float y1, float z1) const;
+    template <typename Fn>
+    void chainNear(float x, float y, float reach, Fn&& each) const;
     void openDark(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n);
     void stepDark(Rng& rng);
     void spreadDark(DarkZone& zone) const;
@@ -262,6 +291,9 @@ private:
     uint32_t nextBall_ = 1;     // of balls, zones and blinks
     std::vector<DarkZone> zones_;  // by id
     std::vector<BlinkSeen> blinks_;
+    std::vector<ChainSeen> chains_;
+    LevitateSystem* levitate_ = nullptr;
+    std::function<bool(Entity, Entity)> foes_;
     FlungSystem* flung_ = nullptr;
     std::function<uint32_t(Entity)> sides_;
     std::function<bool(Entity)> heldBody_;

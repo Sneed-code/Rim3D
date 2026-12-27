@@ -14,6 +14,7 @@ list when it is a real check again. Whoever adds a rule that only records adds i
 | A weapon jumps while it is drawn or put away. That every weapon is drawn and put away still fails | holsters (phase holsters_draw) | 12-26, new, limit never tuned | `DRAW JUMP CHECK (advisory)`, `draw_jump_share` (over 1 is a jump) | One PC round at 1 or less: `Notes.Add` to `Fail` in `SmokeTestHolsters.cpp` |
 | No freeze on an ordinary hit, swing plays to its end | melee | 12-19, never seen on the PC | `ASTRA CHECK (advisory)` | One round without the note: `Fail` in `SmokeTestMelee.cpp` |
 | The picture stands still for over 400 ms at the line between two tiles | joinedwalk (comes with the world pack) | 12-26, new, nobody has measured it yet | `NO-POP CHECK` in the notes, `longest frame at the line` | One PC round with every crossing under 400 ms: same switch |
+| Chain lightning leaps on to three; flight lifts, steers and sets down (phases spells_chain, spells_flight, spells_flight_land) | spells | 12-27, new, never run on the PC | `CHAIN CHECK`, `FLIGHT CHECK` in the notes; `chainHops`, `floatHighest`, `floatTilt`, `floatBehind` | One PC round without a note: `Notes.Add` to `Fail` in `SmokeTestSpells.cpp` |
 | Battle frame rate against the last run | battle | 12-19, sneed uses the PC during tests | `FPS WARNING (report only...)` | Stays a report: the frame rate depends on what else runs |
 
 After every PC round the thread that owns the PR reads these numbers and updates or removes the lines.

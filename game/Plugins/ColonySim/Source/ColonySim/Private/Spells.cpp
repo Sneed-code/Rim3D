@@ -10,6 +10,7 @@
 #include "ColonySim/Glide.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
@@ -75,6 +76,9 @@ SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         num("slow", n.slow);
         num("machineShare", n.machineShare);
         num("detour", n.detour);
+        num("jumpRange", n.jumpRange);
+        num("fade", n.fade);
+        n.jumps = std::max(0, static_cast<int>(def.number("spell.jumps", 0.0)));
         num("core", n.stormCore);
         num("outer", n.stormOuter);
         num("peak", n.stormPeak);
@@ -332,10 +336,20 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         }
         c.aimZ = map_.heightAt(ax, ay, c.level);
     }
+    if (a->kind == AbilityKind::ChainLightning && chainTarget(caster, *a, c.aimX, c.aimY, c.aimZ, c.open, c.lock) == kNoEntity) {
+        why = "nobody there to strike";
+        return false;
+    }
+    if (a->kind == AbilityKind::Levitation && (levitate_ == nullptr || (heldBody_ && heldBody_(caster)) || !levitate_->canRise(caster, why))) {
+        why = why.empty() ? "not now" : why;
+        return false;
+    }
     c.heldX = c.aimX;
     c.heldY = c.aimY;
     abilities_.pay(caster, *a);
-    combat_.needHands(caster);
+    if (a->kind != AbilityKind::Levitation) {  // that one is done with whatever they have in their hands
+        combat_.needHands(caster);
+    }
     casts_.insert(std::lower_bound(casts_.begin(), casts_.end(), caster, [](const SpellCast& o, Entity e) { return o.caster < e; }), c);
     float x = 0.0f, y = 0.0f, z = 0.0f;
     hand(caster, 0.0f, 0.0f, false, x, y, z);
@@ -749,7 +763,9 @@ void SpellSystem::step(Rng& rng) {
             breakOff(caster);
             continue;
         }
-        combat_.needHands(caster);
+        if (a->kind != AbilityKind::Levitation) {
+            combat_.needHands(caster);
+        }
         ++c.since;
         ++c.step;
         if (!reg.all_of<PlayerControl>(caster)) {  // nobody turns them about: they look where they cast
@@ -781,7 +797,7 @@ void SpellSystem::step(Rng& rng) {
         hand(caster, 0.0f, 0.0f, false, x, y, z);
         const int level = reg.get<Position>(caster).level;
         if (c.phase == SpellPhase::Hands) {
-            if (!combat_.handsFree(caster)) {
+            if (a->kind != AbilityKind::Levitation && !combat_.handsFree(caster)) {
                 continue;
             }
             c.phase = SpellPhase::Charge;
@@ -815,6 +831,28 @@ void SpellSystem::step(Rng& rng) {
             } else if (c.step >= n->throwSteps) {
                 drop(caster);
                 abilities_.rest(caster, *a);
+            }
+            continue;
+        }
+        if (a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation) {
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (c.step >= n->charge) {
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                    if (a->kind == AbilityKind::ChainLightning) {
+                        const SpellCast done = c;
+                        chain(done, *a, *n, rng);
+                    } else if (levitate_ != nullptr) {
+                        levitate_->rise(caster, c.ability);
+                    }
+                }
+            } else if (c.step >= n->throwSteps) {
+                const bool flies = levitate_ != nullptr && levitate_->of(caster) != nullptr && a->kind == AbilityKind::Levitation;
+                drop(caster);
+                if (!flies) {  // the wait for the next flight begins when this one is over (Levitate.h)
+                    abilities_.rest(caster, *a);
+                }
             }
             continue;
         }
@@ -959,6 +997,10 @@ void SpellSystem::step(Rng& rng) {
         ++seen.age;
     }
     blinks_.erase(std::remove_if(blinks_.begin(), blinks_.end(), [](const BlinkSeen& seen) { return seen.age > 45; }), blinks_.end());
+    for (ChainSeen& seen : chains_) {
+        ++seen.age;
+    }
+    chains_.erase(std::remove_if(chains_.begin(), chains_.end(), [](const ChainSeen& seen) { return seen.age > 60; }), chains_.end());
 }
 
 void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
@@ -1028,7 +1070,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::Knell || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
+        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
         const ThrowPath p = path(c.caster, *n, c.power, c.aimX, c.aimY, c.aimZ, c.open, c.lock);
@@ -1178,6 +1220,7 @@ void SpellSystem::restore(const Saved& saved) {
     }
     zones_.clear();
     blinks_.clear();
+    chains_.clear();
     for (const DarkZone& zone : saved.zones) {
         if (numbers(zone.ability) != nullptr) {
             zones_.push_back(zone);
