@@ -140,6 +140,11 @@ private:
 		TArray<FTransform> PoseFrom;
 		/** The measuring: how many fits so far, the time to the next look, and the worn pack it was made for. */
 		int32 Fits = 0;
+		/** How many looks in a row it lay well (one look can catch the carrier between two breaths). */
+		int32 LiesInRow = 0;
+		/** How far it has given way outward since it is held (cm), and how far out the last look wants it (cm). */
+		float HeldOut = 0.0f;
+		float PushNow = 0.0f;
 		/** The fit is done: from here on it holds still and is only measured. */
 		bool bFitDone = false;
 		/** How many times both backs were written to the log for this carry. */
