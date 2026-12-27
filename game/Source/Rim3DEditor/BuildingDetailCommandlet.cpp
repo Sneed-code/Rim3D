@@ -99,6 +99,7 @@ int32 UBuildingDetailCommandlet::Main(const FString& Params)
 		}
 		AddPath(Def.text("visual.mesh"));
 		AddPath(Def.text("visual.frameMesh"));
+		AddPath(Def.text("visual.footMesh"));
 		AddPath(Def.text("visual.cableArt.arm"));
 		AddPath(Def.text("visual.cableArt.hub"));
 		for (const std::string& Stuff : Def.keys("visual.stuffMesh"))

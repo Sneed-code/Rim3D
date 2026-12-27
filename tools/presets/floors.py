@@ -78,6 +78,10 @@ def main(folder):
     lines = []
     for name in FLOORS:
         color, normal, orm = (load(folder, name, k) for k in ("BaseColor", "Normal", "ORM"))
+        if orm[..., 1].max() < 8:  # a copy whose shine was lost with its alpha: matt, a little by the colour, till a good one is here
+            print(name, "has no shine picture; made from its colour")
+            grey = color.mean(axis=2)
+            orm = np.dstack([orm[..., 0], np.clip(178.0 + (grey.mean() - grey) * 0.6, 90, 240), orm[..., 2]])
         if name in CLEAR:
             color, normal, orm = fill([color, normal, orm], marks(color))
         if name == "BeaconPad":  # the joints between its slabs, where the rings crossed them

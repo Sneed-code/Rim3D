@@ -14592,7 +14592,8 @@
     "FT_D_Timber_Leaf__C10",
     "FT_D_Timber_Leaf",
     "FT_D_Timber__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_D_Vault": {
    "kind": "building",
@@ -17630,7 +17631,8 @@
     "FT_W_Block_A__C09",
     "FT_W_Block_A__C10",
     "FT_W_Block_A__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_Block_B": {
    "kind": "building",
@@ -17648,7 +17650,8 @@
     "FT_W_Block_B__C09",
     "FT_W_Block_B__C10",
     "FT_W_Block_B__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_Bunker": {
    "kind": "building",
@@ -17758,7 +17761,8 @@
     "FT_W_Glass_Glass__C08",
     "FT_W_Glass_Glass",
     "FT_W_Glass__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_GlassInner": {
    "kind": "building",
@@ -17883,7 +17887,8 @@
     "FT_W_Louvre_Blades__C07",
     "FT_W_Louvre_Blades__C08",
     "FT_W_Louvre__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_Mesh": {
    "kind": "building",
@@ -17950,7 +17955,8 @@
     "FT_W_Pier__C09",
     "FT_W_Pier__C10",
     "FT_W_Pier__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_PierInner": {
    "kind": "building",
@@ -18027,7 +18033,8 @@
     "FT_W_Slit__C09",
     "FT_W_Slit__C10",
     "FT_W_Slit__Frame"
-   ]
+   ],
+   "foot": -0.005
   },
   "FT_W_Tile": {
    "kind": "building",
@@ -18063,7 +18070,8 @@
     "FT_W_Vent__C09",
     "FT_W_Vent__C10",
     "FT_W_Vent__Frame"
-   ]
+   ],
+   "foot": -0.005
   }
  },
  "buildings": [
@@ -47261,7 +47269,8 @@
      "assets/raw/codex/FT_D_Timber/FT_D_Timber_Leaf__C09_Game.fbx",
      "assets/raw/codex/FT_D_Timber/FT_D_Timber_Leaf__C10_Game.fbx",
      "assets/raw/codex/FT_D_Timber/FT_D_Timber_Leaf_Game.fbx",
-     "assets/raw/codex/FT_D_Timber/FT_D_Timber__Frame_Game.fbx"
+     "assets/raw/codex/FT_D_Timber/FT_D_Timber__Frame_Game.fbx",
+     "assets/raw/codex/FT_D_Timber/FT_D_Timber_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52070,7 +52079,8 @@
      "assets/raw/codex/FT_W_Block_A/FT_W_Block_A__C08_Game.fbx",
      "assets/raw/codex/FT_W_Block_A/FT_W_Block_A__C09_Game.fbx",
      "assets/raw/codex/FT_W_Block_A/FT_W_Block_A__C10_Game.fbx",
-     "assets/raw/codex/FT_W_Block_A/FT_W_Block_A__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Block_A/FT_W_Block_A__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Block_A/FT_W_Block_A_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52097,7 +52107,8 @@
      "assets/raw/codex/FT_W_Block_B/FT_W_Block_B__C08_Game.fbx",
      "assets/raw/codex/FT_W_Block_B/FT_W_Block_B__C09_Game.fbx",
      "assets/raw/codex/FT_W_Block_B/FT_W_Block_B__C10_Game.fbx",
-     "assets/raw/codex/FT_W_Block_B/FT_W_Block_B__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Block_B/FT_W_Block_B__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Block_B/FT_W_Block_B_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52258,7 +52269,8 @@
      "assets/raw/codex/FT_W_Glass/FT_W_Glass_Glass__C07_Game.fbx",
      "assets/raw/codex/FT_W_Glass/FT_W_Glass_Glass__C08_Game.fbx",
      "assets/raw/codex/FT_W_Glass/FT_W_Glass_Glass_Game.fbx",
-     "assets/raw/codex/FT_W_Glass/FT_W_Glass__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Glass/FT_W_Glass__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Glass/FT_W_Glass_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52437,7 +52449,8 @@
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C06_Game.fbx",
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C07_Game.fbx",
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C08_Game.fbx",
-     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52540,7 +52553,8 @@
      "assets/raw/codex/FT_W_Pier/FT_W_Pier__C08_Game.fbx",
      "assets/raw/codex/FT_W_Pier/FT_W_Pier__C09_Game.fbx",
      "assets/raw/codex/FT_W_Pier/FT_W_Pier__C10_Game.fbx",
-     "assets/raw/codex/FT_W_Pier/FT_W_Pier__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Pier/FT_W_Pier__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Pier/FT_W_Pier_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52653,7 +52667,8 @@
      "assets/raw/codex/FT_W_Slit/FT_W_Slit__C08_Game.fbx",
      "assets/raw/codex/FT_W_Slit/FT_W_Slit__C09_Game.fbx",
      "assets/raw/codex/FT_W_Slit/FT_W_Slit__C10_Game.fbx",
-     "assets/raw/codex/FT_W_Slit/FT_W_Slit__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Slit/FT_W_Slit__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Slit/FT_W_Slit_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52707,7 +52722,8 @@
      "assets/raw/codex/FT_W_Vent/FT_W_Vent__C08_Game.fbx",
      "assets/raw/codex/FT_W_Vent/FT_W_Vent__C09_Game.fbx",
      "assets/raw/codex/FT_W_Vent/FT_W_Vent__C10_Game.fbx",
-     "assets/raw/codex/FT_W_Vent/FT_W_Vent__Frame_Game.fbx"
+     "assets/raw/codex/FT_W_Vent/FT_W_Vent__Frame_Game.fbx",
+     "assets/raw/codex/FT_W_Vent/FT_W_Vent_Foot_Game.fbx"
     ],
     "partBoxCollision": true
    }

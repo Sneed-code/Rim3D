@@ -66,7 +66,11 @@ def picture(src, dst, limit):
     im.load()
     if max(im.size) > limit:
         scale = limit / max(im.size)
-        im.resize((round(im.width * scale), round(im.height * scale)), Image.BOX).save(part)
+        # Channel by channel: Pillow wipes the colours wherever alpha is 0, and the ORM's alpha is only a paint mask.
+        size = (round(im.width * scale), round(im.height * scale))
+        mode = im.mode if im.mode in ("RGB", "RGBA", "L", "LA") else "RGBA" if "transparency" in im.info else "RGB"
+        bands = [band.resize(size, Image.BOX) for band in im.convert(mode).split()]
+        (Image.merge(mode, bands) if len(bands) > 1 else bands[0]).save(part)
     elif not part.exists():
         shutil.copyfile(src, part)
     im.close()

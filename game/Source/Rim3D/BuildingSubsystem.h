@@ -363,6 +363,9 @@ private:
 		/** A kit piece's glass, a part of its own (visual.glassMesh: the star port's control room windows), drawn with the
 		 *  windows' see-through glass and no shadow. */
 		UStaticMesh* GlassPartMesh = nullptr;
+		/** A wall's band under the floor (visual.footMesh), a part of its own: drawn on the ground storey only, because
+		 *  upstairs it would stand in the wall below, face on face. */
+		UStaticMesh* FootMesh = nullptr;
 		/** The glass part keeps the material it came with (visual.glassOwn), not the windows' glass. */
 		bool bOwnGlass = false;
 		/** Turned half round more when facing East or West (visual.turnEastWest: the workshop stairs, made facing Blender

@@ -79,7 +79,8 @@ namespace
 	constexpr int32 BldCableHub = 7;  // and its coupling in the middle
 	constexpr int32 BldFrameArt = 8;  // a kit piece's bare frame while it is built (visual.frameMesh)
 	constexpr int32 BldCover = 9;     // the finished model closing over the frame (BuildLookShared.h)
-	constexpr int32 BldVariants = 10;  // batch and component keys are Look * BldVariants + variant
+	constexpr int32 BldFoot = 10;     // a wall's band under the floor (visual.footMesh)
+	constexpr int32 BldVariants = 11;  // batch and component keys are Look * BldVariants + variant
 	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
 	constexpr int32 BldMovingKeyBase = 1 << 29;
 	constexpr int32 BldMaxMovingParts = 16;
@@ -1306,6 +1307,15 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 					KeepMeshes.Add(Look.FrameMesh);
 				}
 			}
+			const std::string FootPath = Def.text("visual.footMesh");
+			if (!FootPath.empty())
+			{
+				Look.FootMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(FootPath.c_str()));
+				if (Look.FootMesh)
+				{
+					KeepMeshes.Add(Look.FootMesh);
+				}
+			}
 			const std::string GlassPath = Def.text("visual.glassMesh");
 			if (!GlassPath.empty())
 			{
@@ -2501,6 +2511,10 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					{
 						Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
 					}
+				}
+				if (DefLook->FootMesh && Look.Fixed == DefLook->ArtMesh && (Level == 0 || Level == colony::Map::kSkyLevel))
+				{
+					Add(LookId, BldFoot, DefLook->FootMesh, false, false, true, ArtPlaced, BldDamageOf(View));
 				}
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
 				{

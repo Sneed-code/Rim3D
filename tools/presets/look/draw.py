@@ -10,8 +10,10 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -96,7 +98,7 @@ def main():
             found = []
             for o in new:
                 up = o
-                while up and "__Frame" not in up.name:
+                while up and not re.search(r"__(Frame|C\d+)", up.name):  # the frame as built and the pieces it breaks into
                     up = up.parent
                 if o.type == "MESH" and not up:
                     found.append((o.data, o.matrix_world.copy()))
@@ -113,8 +115,28 @@ def main():
             models[name] = found
         return models[name]
 
-    def put(name, place):
+    def upstairs(name):
+        """The model without its band under the floor, which the game draws on the ground storey only (visual.footMesh)."""
+        key = name + " upstairs"
+        if key not in models:
+            models[key] = models[name]
+            if models[name] and "foot" in prep.get(name, {}):
+                models[key] = []
+                for data, m in models[name]:
+                    bm = bmesh.new()
+                    bm.from_mesh(data)
+                    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all((m @ v.co).z <= prep[name]["foot"] for v in f.verts)], context="FACES")
+                    cut = data.copy()
+                    bm.to_mesh(cut)
+                    bm.free()
+                    models[key].append((cut, m))
+        return models[key]
+
+    def put(name, place, level=0):
+        name = name.removesuffix("_Flat")  # on a flat roof the same model
         got = model(name)
+        if got and level:
+            got = upstairs(name)
         if got is None:
             missing[name] = missing.get(name, 0) + 1
             return
@@ -128,7 +150,7 @@ def main():
             continue
         lean = Vector((-t["lean"][0], t["lean"][1], 1)).normalized()
         tilt = Vector((0, 0, 1)).rotation_difference(lean).to_matrix().to_4x4()
-        put(t["def"], Matrix.Translation(here(*t["at"])) @ tilt @ Matrix.Rotation(-math.radians(t["yaw"]), 4, "Z"))
+        put(t["def"], Matrix.Translation(here(*t["at"])) @ tilt @ Matrix.Rotation(-math.radians(t["yaw"]), 4, "Z"), t["level"])
     for u in doc["uppers"]:
         if u["level"] <= a.top and u["def"] != "UpperFloor":
             put(u["def"], Matrix.Translation(here(u["at"][0] + 0.5, u["at"][1] + 0.5, u["at"][2])))
@@ -170,7 +192,7 @@ def main():
     ground.use_nodes = True
     ground.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.2, 0.185, 0.165, 1)
     ground.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
-    verts = [here(x + 0.5, y + 0.5, g[y * w + x] - 0.03) for y in range(h) for x in range(w)]
+    verts = [here(x, y, g[y * w + x] - 0.03) for y in range(h) for x in range(w)]
     faces = [(y * w + x, (y + 1) * w + x, (y + 1) * w + x + 1, y * w + x + 1) for y in range(h - 1) for x in range(w - 1)]
     mesh_of("Ground", verts, [(0, 0)] * len(verts), faces, ground)
     edge = sorted(p.z for p in verts)[len(verts) // 2]

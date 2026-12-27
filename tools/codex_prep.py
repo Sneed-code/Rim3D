@@ -25,6 +25,7 @@ Kinds ("kind" in the prep entry):
 "from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
 the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
 "placeGroup" moves a suffix group of objects to a point (the left magnet gauntlet). "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
+"foot": <z> splits what lies wholly under that height off as the part <Name>_Foot (visual.footMesh, drawn on the ground only).
 "dropIslands": [{"object": <prefix>, "belowY": m}] deletes the connected pieces of an object that reach below that Y (the jump pack's harness). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -99,6 +100,28 @@ def drop_islands(name, meshes, cut):
         bm.free()
         o.data.update()
         print(f"CODEXPREP {name}: {o.name}: {int((low < cut['belowY']).sum())} of {count} pieces below Y {cut['belowY']} dropped ({len(gone)} faces)")
+
+
+def split_foot(body, name, below):
+    """"foot": <z>: the faces wholly under that height leave the model as <Name>_Foot, a part of its own: a wall's band under
+    the floor, which only the ground storey shows (upstairs it would stand in the wall below, face on face, and flicker)."""
+    import bmesh
+    foot = body.copy()
+    foot.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(foot)
+    counts = []
+    for o, keep_low in ((body, False), (foot, True)):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        gone = [f for f in bm.faces if all(v.co.z <= below for v in f.verts) != keep_low]
+        counts.append(len(bm.faces) - len(gone))
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+    foot.name = foot.data.name = f"{name}_Foot"
+    print(f"CODEXPREP {name}: foot below {below} split off, {counts[1]} faces, {counts[0]} stay")
+    return foot
 
 
 def world_points(objs, m=None):
@@ -774,6 +797,8 @@ def prep(src_root, name, entry):
                 for at in pivots_by_part(pivots, o.name).values():
                     o.data.transform(mathutils.Matrix.Translation(-(FRAME[0] @ at)))
         kept.insert(0, join(meshes, name))
+        if "foot" in entry:
+            kept.append(split_foot(kept[0], name, float(entry["foot"])))
     else:
         kept = []
         for part in parts:

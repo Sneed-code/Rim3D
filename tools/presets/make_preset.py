@@ -160,6 +160,24 @@ def chunks_of(entry, mat):
     return out
 
 
+def with_foot():
+    """The walls and doors some layout stands on another wall: their band under the floor (z -0.5 to 0) is a part of its
+    own (visual.footMesh), drawn on the ground storey only, or it would lie in the wall below, face on face."""
+    found = set()
+    for path in glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json")):
+        with open(path) as f:
+            found |= {x["piece"] for x in json.load(f)["instances"] if x["level"] and x["kind"] in ("wall", "door")}
+    return found
+
+
+FOOT = with_foot()
+
+
+def has_foot(name, entry):
+    bounds = entry.get("bounds") or {}
+    return name in FOOT and isinstance(bounds, dict) and (bounds.get("min") or [0, 0, 0])[2] < -0.05
+
+
 def art_of(d, name, e, entry):
     """The model's look from Astra's pieces.json entry: mesh, chunks, build-stage frame, moving and glass parts."""
     if not entry:
@@ -171,6 +189,8 @@ def art_of(d, name, e, entry):
         v["chunkMeshes"] = [PART.format(p=name, part=n) for n, _ in ch]
         v["chunkMass"] = [kg for _, kg in ch]
     v["frameMesh"] = PART.format(p=name, part=f"{name}__Frame")
+    if has_foot(name, entry):
+        v["footMesh"] = PART.format(p=name, part=f"{name}_Foot")
     rotor = behaviour.ROTORS.get(name, ("",))[0]
     for part in (e.get("parts", []) if name in TELL else behaviour.parts_of(name, e, entry)):
         pn = f"{name}_{part}"
@@ -585,6 +605,9 @@ def main():
             prep = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures", "parts": names}
             if name in behaviour.ROTORS and name not in TELL:       # it turns about its own middle
                 prep["centreParts"] = [f"{name}_{behaviour.ROTORS[name][0]}"]
+            foot = [f"{name}_Foot"] if has_foot(name, entry) else []
+            if foot:
+                prep["foot"] = -0.005
             if name in TELL:                                        # the 12-26 pieces: vertex colours count
                 prep["tinted"] = True
             if e.get("wall"):
@@ -601,7 +624,7 @@ def main():
             art["buildings"].append({"def": name, "credit": "Codex Astra 6.3 (our own model)", "art": {
                 "name": name, "fbx": f"{folder}/{name}_Game.fbx", "combine": True,
                 "slotTextureDir": "assets/raw/codex/FT_Textures", "sharedMaterialDir": MATERIALS, "normalOpenGL": True,
-                **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names], "partBoxCollision": True}})
+                **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names + foot], "partBoxCollision": True}})
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
             f.write(json.dumps(art, indent=1, ensure_ascii=False) + "\n")
