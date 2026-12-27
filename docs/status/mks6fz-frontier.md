@@ -9,8 +9,8 @@ The pack after wilds; at most about eight parts, then it is closed.
 - **hc9jzp 89c83f9ab**: the 18 pre-made buildings (docs/status/hc9jzp.md). No files to copy. New art step preset-pieces (internet, 10 min), then stuff-textures, surface-materials,
   codex-models, codex-art, building-detail, build-look, solid-shapes. Joined with 8xpyfd: `make_preset.py` alone writes the 21 buildings and leaves hospital and hangar as they are
   (their FT_H_ and FT_A_ pieces are finished models: no finishes, no window rule); those two are written by `make_preset.py --big tools/presets/pieces/buildings_22_23.json`.
-- **esyscu f64eb937e**: Thalassa's streets join up, 52 open rooms, Astra's street pieces, gentle railway slopes (h2nkh6 is in it). To the PC, on top of the packs of le650g, dhl24z and the
-  railway: h2nkh6/city-district-add/part-24-0.bin and esyscu/city-district-add part-23-0 and part-25-0 to 4 (118 MB); then district-art once. Look: `devtravel` to Thalassa (docs/status/esyscu.md).
+- **esyscu 76b3e924**: Thalassa's streets join up, 52 open rooms, Astra's street pieces, gentle railway slopes (h2nkh6 is in it). To the PC, on top of the packs of le650g, dhl24z and the
+  railway: h2nkh6/city-district-add/part-24-0.bin and esyscu/city-district-add part-23-0, part-25-0 to 4 and part-26-0 (119 MB); then district-art once. Look: `devtravel` to Thalassa (docs/status/esyscu.md).
 - Coming: first person gun view (yvjma9; Caps Lock is for it, the powers window gets another key).
 
 - **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls`.
