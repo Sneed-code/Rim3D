@@ -25,14 +25,14 @@ snapshot has `landingZone` (row order) and `landingZoneChanges`.
 
 `LandingSystem::findSite`:
 
-1. **In the zone**, if any footprint (any of the four facings) fits wholly inside it and is clear; of those, the one whose
-   middle is nearest the zone's middle. Pawns standing there are moved aside to the nearest open cell (as a finished
+1. **In the zone**, if any footprint (any of the four facings) fits wholly inside it and is clear; the first row by row, so that
+   many craft find room. The colony's own craft and goods from orbit use the zone too, by one shared rule (`air-traffic.md`). Pawns standing there are moved aside to the nearest open cell (as a finished
    wall does).
 2. **Otherwise at random**: up to 300 tries (`searchTries`) at 14 to 60 m (`searchRadiusM`) from the colony's middle in a
    random direction and facing, then 300 anywhere on the map. Here a pawn in the footprint also rules the spot out.
 
 A footprint is clear when every cell is on the map, walkable ground (not deep water or rock; marsh, mud and shallow
-water are fine), has no building (walls, furniture, blueprints), no roof or upper floor over it, no items and no tree,
+water are fine), has no building (walls, furniture, blueprints), no other craft on it or on its way to it, no roof or upper floor over it, no items and no tree,
 the ground under it rises no more than 1.5 m (`maxSlopeM`) from lowest to highest, and the cell outside the door can be
 walked. Grass, bushes, crops and other small plants don't count: they are flattened (removed) when it touches down.
 

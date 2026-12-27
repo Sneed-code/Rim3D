@@ -745,6 +745,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
         craft.z += byZ;
         shift(craft.cx, craft.cy);
         shift(craft.padX, craft.padY);
+        shift(craft.rollX, craft.rollY);
         const AircraftInput input = craft.input;
         craftThere = to.aircraft_->bringOver(craft);
         const auto at2 = std::find(group.begin(), group.end(), pilot);

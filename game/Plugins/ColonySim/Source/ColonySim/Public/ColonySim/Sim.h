@@ -139,6 +139,7 @@ struct Town;
 struct TownLost;
 class ArenaSystem;
 class LandingSystem;
+class AirTraffic;
 class StarPortSystem;
 class OilSystem;
 class BoatSystem;
@@ -842,6 +843,7 @@ public:
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
+    AirTraffic& airTraffic() { return *airTraffic_; }
     Facilities& facilities() { return *facilities_; }
     BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
     const BinderSystem& binders() const { return *binders_; }
@@ -1627,6 +1629,7 @@ private:
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<CustomsSystem> customs_;     // customs.md
     std::unique_ptr<CallerSystem> caller_;       // party-line.md
+    std::unique_ptr<AirTraffic> airTraffic_;     // who sets down where (air-traffic.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
     std::unique_ptr<FishingSystem> fishing_;

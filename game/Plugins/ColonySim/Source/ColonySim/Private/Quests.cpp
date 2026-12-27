@@ -697,6 +697,9 @@ bool QuestSystem::decline(uint32_t id, std::string& error) {
 bool QuestSystem::pay(const Quest& quest) {
     CellPos at = colonyCentre();
     at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
+    if (landing_ != nullptr) {
+        landing_->goodsSpot(at);  // the landing zone, if the player painted one
+    }
     return payAt(quest, at);
 }
 

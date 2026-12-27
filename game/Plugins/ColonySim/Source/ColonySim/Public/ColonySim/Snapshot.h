@@ -1099,6 +1099,7 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    bool waiting = false;  // in the air with nowhere to land yet: it circles until a place is free (air-traffic.md)
     bool workUse = true;   // colonists may take it to get to work...
     bool forWork = false;  // ...if it is a machine for that at all (WorkFlights.h)
 };

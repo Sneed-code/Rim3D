@@ -7385,14 +7385,14 @@ void saveSections(Ar& ar, SaveData& d) {
         pairs("corners", d.topCorners);
         pairs("cells", d.topCells);
     });
-    ar.section("aircraft", 6, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 7, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
             ar.text("def", a.defName);
             ar.value("faction", a.faction);
             ar.value("phase", a.phase);
-            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Overturned), "the save file has a bad aircraft phase");
+            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Taxiing), "the save file has a bad aircraft phase");
             ar.value("phaseStep", a.phaseStep);
             ar.value("x", a.x);
             ar.value("y", a.y);
@@ -7461,6 +7461,17 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("ownFormer", a.own.former);
                 ar.value("ownSerial", a.own.serial);
                 ar.value("alone", a.alone);
+            }
+            if (ar.sectionVersion() >= 7) {  // its place, and rolled in and out of hangars (air-traffic.md)
+                ar.value("cleared", a.cleared);
+                ar.value("padLevel", a.padLevel);
+                ar.value("waitSince", a.waitSince);
+                ar.value("rollX", a.rollX);
+                ar.value("rollY", a.rollY);
+                ar.value("rollYaw", a.rollYaw);
+                ar.value("rollThen", a.rollThen);
+                ar.require(a.padLevel >= 0 && a.padLevel <= Map::kSkyLevel && a.rollThen <= 3 && std::isfinite(a.rollX) && std::isfinite(a.rollY) && std::isfinite(a.rollYaw),
+                           "the save file has a bad aircraft");
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");

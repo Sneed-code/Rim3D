@@ -115,7 +115,8 @@ battle moved from K to End.)
 
 ## Not yet
 
-Building machines, mending them and landing pads came with the star port (`star-port.md`).
+Building machines, mending them and landing pads came with the star port (`star-port.md`). Who lands where, waiting in the air, keeping
+apart and hangars: `air-traffic.md`.
 
 
 Buying machines, AI pilots for raiders' drones, damage to parts (a shot-off

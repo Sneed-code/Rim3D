@@ -760,9 +760,12 @@ CellPos TransportPodSystem::landHere(const std::vector<Entity>& pawns, const std
         at = CellPos{map_.width() / 2, map_.height() / 2, 0};
         if (const SkyRock* island = map_.skyRocks().townIsland()) {  // a town in the air is what one flew here for
             at = CellPos{static_cast<int>(island->x), static_cast<int>(island->y), Map::kSkyLevel};
+        } else if (spot_) {
+            spot_(at);
         }
     }
-    at.level = at.level == Map::kSkyLevel && map_.hasSkyLevel() ? Map::kSkyLevel : 0;
+    const bool roofPad = at.level > 0 && at.level < Map::kLevels && map_.walkable(at);  // a craft came down on a pad up there
+    at.level = roofPad || (at.level == Map::kSkyLevel && map_.hasSkyLevel()) ? at.level : 0;
     // The nearest walkable cell (pods come down on open ground).
     bool found = map_.walkable(at);
     for (int ring = 1; ring < 32 && !found; ++ring) {
