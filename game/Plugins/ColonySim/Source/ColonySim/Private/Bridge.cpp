@@ -63,6 +63,8 @@ const char* bridgeLateCommandName() {
         return "Cyclone";
     } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
         return "MountCall";
+    } else if constexpr (std::is_same_v<Type, VolcanoCommand>) {
+        return "Volcano";
     } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
@@ -668,6 +670,7 @@ const char* eventTypeName(EventType type) {
         case EventType::WildlifeNews: return "WildlifeNews";
         case EventType::ConvoyNews: return "ConvoyNews";
         case EventType::ShieldShoved: return "ShieldShoved";
+        case EventType::Volcano: return "Volcano";
     }
     return "?";
 }

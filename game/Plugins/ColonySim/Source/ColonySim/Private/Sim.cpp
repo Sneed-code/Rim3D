@@ -115,6 +115,8 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/LavaField.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
@@ -359,6 +361,10 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
+    if (settings.volcano) {
+        map.volcano = standingVolcano(settings.mapSize, mapSeed);
+        map.plan = nullptr;
+    }
     if (site && site->planet) {
         // The world's rivers, where the world has them (docs/design/world-map.md "What a tile gives its map").
         map.worldRiver.on = true;
@@ -1777,6 +1783,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_->setEventLog(&events_);
     disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return std::max(clusters_->droneOn(female), mechDrone()); });
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
+    setUpVolcano(settings.seed);
     setUpCyclones(settings.seed);
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
@@ -2154,6 +2161,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                 layCityFlat();
             }
         }
+        placeVolcano();
         map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
     }
     outland_->setBusy([this](Entity pawn) {
@@ -3235,6 +3243,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* ability = std::get_if<AbilityCommand>(&command)) {
         applyAbilityCommand(*ability, id);
+        return;
+    }
+    if (const auto* mountain = std::get_if<VolcanoCommand>(&command)) {
+        applyVolcanoCommand(*mountain, id);
         return;
     }
     if (const auto* storm = std::get_if<CycloneCommand>(&command)) {
@@ -5276,6 +5288,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
     { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
+    { SimLap lap(profile_, "volcano"); stepVolcano(); }  // lava, what it burns and the ground it leaves (volcano.md)
     { SimLap lap(profile_, "cyclones"); stepCyclones(); }  // the wind takes roofs, walls, trees and whatever is loose (cyclone.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
@@ -5301,6 +5314,20 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
         animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
+    }
+    if (const LavaField* lava = volcano_->field(); lava != nullptr && lava->anyAwake() && time_.steps % 30 == 7) {
+        // Lava as well (volcano.md): one glowing cell stands for each 4 m of it.
+        std::map<int, FireCell> glows;
+        for (const auto& [key, chunk] : lava->chunks()) {
+            constexpr int kC = LavaField::kChunk;
+            for (int i = 0; chunk->awake && i < kC * kC; i += i % kC == kC - 4 ? 3 * kC + 4 : 4) {
+                const CellPos cell{chunk->cx * kC + i % kC, chunk->cy * kC + i / kC, 0};
+                if (map_.inBounds(cell) && volcano_->hot(cell)) {
+                    glows.emplace(map_.index(cell), FireCell{});
+                }
+            }
+        }
+        animals_->fearFire(glows);
     }
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
@@ -7846,6 +7873,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     writeAbilities(out);
     writeSpells(out);
     writeCyclones(out);
+    writeVolcano(out);
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {
         for (WireView& w : out.wires) {
@@ -8228,6 +8256,7 @@ uint64_t Sim::stateHash() const {
     rifts_->hashState(h);
     frost_->hashState(h);
     cyclones_->hashState(h);
+    volcano_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

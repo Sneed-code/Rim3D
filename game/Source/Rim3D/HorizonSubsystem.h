@@ -84,6 +84,7 @@ struct FHorizonTileData
 	TArray<FVector2D> UVs;
 	TArray<FVector2D> Weights1;
 	TArray<FVector2D> Weights2;
+	TArray<FVector2D> Weights3;  // the volcano's rock (TerrainSubsystem.cpp FTerrLook)
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
 	TArray<FVector> WaterPositions;

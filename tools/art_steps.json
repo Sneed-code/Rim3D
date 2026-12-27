@@ -292,7 +292,7 @@
     {
       "name": "terrain-materials",
       "what": "Ground material",
-      "inputs": ["assets/terrain_textures.json"],
+      "inputs": ["assets/terrain_textures.json", "assets/textures/volcano_rock_0.png", "assets/textures/volcano_rock_1.png", "assets/textures/volcano_rock_2.png", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush"],
       "after": ["terrain-textures"],
       "run": [{"commandlet": "TerrainMaterials", "args": ["-AllowCommandletRendering"]}]
     },
@@ -382,6 +382,14 @@
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush"],
       "makes": ["game/Content/Rim3D/Generated/Cyclone"],
       "run": [{"commandlet": "SpellArt", "args": ["-Cyclone", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "lava-art",
+      "what": "Lava, the smoke over a volcano and what it throws: the noise, the crust's texture and four materials; obsidian blades, splinters and lava boulders (docs/design/volcano.md)",
+      "inputs": ["game/Source/Rim3D/LavaFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/VolcanoLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h", "assets/textures/volcano_rock_0.png", "assets/textures/lava_skin.png"],
+      "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Lava"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Lava", "-AllowCommandletRendering"]}]
     },
     {
       "name": "water-art",

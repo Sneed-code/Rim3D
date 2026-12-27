@@ -287,6 +287,21 @@ void Fire::mark(int index, bool alight) {
     }
 }
 
+void Fire::setMolten(int index, bool on) {
+    if (layer_.cells.empty()) {
+        if (!on) {
+            return;
+        }
+        layer_.cells.resize(static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height()), 0);
+    }
+    uint8_t& here = layer_.cells[static_cast<size_t>(index)];
+    if (((here & FireLayer::kMolten) != 0) != on) {
+        here = static_cast<uint8_t>(here ^ FireLayer::kMolten);
+        layer_.molten += on ? size_t{1} : ~size_t{0};
+        ++layer_.changes;
+    }
+}
+
 void Fire::layerFrom(const FireSaved& saved) {
     // Loading sets it before the path queue and comes by again with the fires: the same fires are no change, which would
     // start a half-done search again.
@@ -296,7 +311,9 @@ void Fire::layerFrom(const FireSaved& saved) {
     if (layer_.alight == saved.fires.size() && std::all_of(saved.fires.begin(), saved.fires.end(), marked)) {
         return;
     }
-    std::fill(layer_.cells.begin(), layer_.cells.end(), uint8_t{0});
+    for (uint8_t& c : layer_.cells) {
+        c = static_cast<uint8_t>(c & FireLayer::kMolten);
+    }
     layer_.alight = 0;
     ++layer_.changes;
     for (const FireRecord& r : saved.fires) {

@@ -289,6 +289,7 @@ Map::Map(const MapSettings& settings)
         cutFromLand(*settings.land, settings.landX, settings.landY);
     } else if (!settings.flat) {
         generate(settings.terrainRules, settings.worldRiver);
+        raiseVolcano(settings.volcano);
         digLair(settings);
         raiseSkyRocks(settings);
     }
@@ -939,6 +940,12 @@ void Map::setLevelCorner(int corner, float metres) {
                 noteFlood(n);
             }
         }
+    }
+}
+
+void Map::raiseGround(CellPos c, float metres) {
+    if (c.level == 0 && inBounds(c) && std::isfinite(metres)) {
+        setLevelCorner(index(c), std::round(metres * 100.0f) / 100.0f);
     }
 }
 

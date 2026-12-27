@@ -8,6 +8,8 @@
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "IAssetTools.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
@@ -35,6 +37,8 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include "LavaFxData.h"
+
 DEFINE_LOG_CATEGORY_STATIC(LogTerrainMaterials, Log, All);
 
 namespace
@@ -45,7 +49,7 @@ namespace
 
 	// What the terrain mesh gives each vertex (TerrainSubsystem.cpp, FTerrMesh):
 	//   vertex colour RGB = a tint (0.5 is 1.0), A = 1 where the colour is used as it is (roofs, and no texture)
-	//   UV1 = (sand, rock) weights, UV2 = (gravel, water) weights; the rest is grass.
+	//   UV1 = (sand, rock) weights, UV2 = (gravel, water) weights; the rest is grass. UV3 = a volcano's rock (how much, what kind).
 	// Steep ground turns to rock here, from the vertex normal.
 	const TCHAR* const TerrCommon = TEXT(
 		"float3 n = normalize(N);\n"
@@ -87,6 +91,13 @@ namespace
 		"float4 vsa = floor(vha * (vCount + 1.0)); float4 vsb = floor(vhb * (vCount + 1.0));\n"
 		// The rock's variant goes on along its strongest projection only (two samples, not six).
 		"float2 rockV = tw.x > tw.y && tw.x > tw.z ? rockX : (tw.y > tw.z ? rockY : rockZ);\n"
+		// UV3: how much of the ground is a volcano's own rock (over 1: with sulphur), and what kind (1 obsidian .. -1 cinder).
+		"float lavaTake = UV3.x > 0.01 ? smoothstep(0.30, 0.45, min(UV3.x, 1.0) + (VrNoise(P / 700.0) - 0.5) * 0.4) * (1.0 - water) * (1.0 - VCA) : 0.0;\n"
+		"#if PIXELSHADER\n"
+		"float3 lavaX = ddx(P) / 100.0; float3 lavaY = ddy(P) / 100.0;\n"
+		"#else\n"
+		"float3 lavaX = 0.0; float3 lavaY = 0.0;\n"
+		"#endif\n"
 		"#if PIXELSHADER\n"
 		"float4 vdG = float4(ddx(uvG), ddy(uvG)); float4 vdS = float4(ddx(uvS), ddy(uvS)); float4 vdV = float4(ddx(uvV), ddy(uvV)); float4 vdR = float4(ddx(rockV), ddy(rockV));\n"
 		"#else\n"
@@ -170,6 +181,13 @@ namespace
 		// Wet ground (U13, from the rain): darker, and shinier than it is dry. Water keeps its own look.
 		"float wet = saturate(Wetness) * (1.0 - water);\n"
 		"float rough = grass * RoughGrass + sand * RoughSand + gravel * RoughGravel + rock * RoughRock + water * WaterRough;\n"
+		// A volcano's own rock (VolcanoRock.ush) over all of it, its edge as broken as the rock is.
+		"[branch] if (lavaTake > 0.01)\n"
+		"{\n"
+		"  VrRock lavaRock = VolcanoRock(LavaScan, Material.Wrap_WorldGroupSettings, P / 100.0, n, lavaX, lavaY, UV3.y, saturate(UV3.x - 1.0));\n"
+		"  land = lerp(land, lavaRock.Hue, lavaTake);\n"
+		"  rough = lerp(rough, lavaRock.Rough, lavaTake);\n"
+		"}\n"
 		// Mud: the scanned mud layer where the ground is mud or worn into a track, darker and glossier wet than other soil.
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
@@ -211,6 +229,7 @@ namespace
 		"#undef TERR_VARN\n"
 		"float3 bump = float3(grass * nGrass + sand * nSand + gravel * nGravel, 0.0);\n"
 		"bump += rock * (tw.x * float3(0.0, nRx.x, nRx.y) + tw.y * float3(nRy.x, 0.0, nRy.y) + tw.z * float3(nRz.x, nRz.y, 0.0));\n"
+		"[branch] if (lavaTake > 0.01) { bump = lerp(bump, VolcanoRock(LavaScan, Material.Wrap_WorldGroupSettings, P / 100.0, n, lavaX, lavaY, UV3.y, saturate(UV3.x - 1.0)).Bump, lavaTake); }\n"
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
 		"  float2 nMud = Texture2DSampleGrad(MudN, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
@@ -495,7 +514,51 @@ namespace
 		return Pools;
 	}
 
-	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& Textures, const FTerrVariantPools& Pools)
+	/** The three scans of a volcano's rock (assets/textures/volcano_rock_<n>.png, in Git) as one array: M_VolcanoRock reads it as well. */
+	UTexture2DArray* TerrMakeVolcanoRock()
+	{
+		UPackage* Package = CreatePackage(LavaFxData::RockScan);
+		const FString Name = FPackageName::GetShortName(Package);
+		UTexture2DArray* Array = NewObject<UTexture2DArray>(Package, *Name, RF_Public | RF_Standalone);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / FString::Printf(TEXT("../assets/textures/volcano_rock_%d.png"), I));
+			TArray64<uint8> Bytes;
+			FImage Image;
+			if (!FFileHelper::LoadFileToArray(Bytes, *File) || !FImageUtils::DecompressImage(Bytes.GetData(), Bytes.Num(), Image))
+			{
+				UE_LOG(LogTerrainMaterials, Error, TEXT("Could not read %s"), *File);
+				return nullptr;
+			}
+			Image.GammaSpace = EGammaSpace::Linear;
+			UPackage* SlicePackage = CreatePackage(*FString::Printf(TEXT("%s_%d"), LavaFxData::RockScan, I));
+			UTexture2D* Slice = NewObject<UTexture2D>(SlicePackage, *FString::Printf(TEXT("%s_%d"), *Name, I), RF_Public | RF_Standalone);
+			Slice->PreEditChange(nullptr);
+			Slice->Source.Init(Image);
+			Slice->SRGB = false;
+			Slice->CompressionSettings = TC_BC7;
+			Slice->LODGroup = TEXTUREGROUP_World;
+			Slice->PostEditChange();
+			TerrSave(Slice);
+			Array->SourceTextures.Add(Slice);
+		}
+		Array->LODGroup = TEXTUREGROUP_World;
+		Array->CompressionSettings = TC_BC7;
+		Array->SRGB = false;
+		Array->AddressX = TA_Wrap;
+		Array->AddressY = TA_Wrap;
+		if (!Array->CheckArrayTexturesCompatibility())
+		{
+			UE_LOG(LogTerrainMaterials, Error, TEXT("The volcano's rock scans differ in size or format"));
+			return nullptr;
+		}
+		Array->UpdateSourceFromSourceTextures(true);
+		Array->PostEditChange();
+		FTextureCompilingManager::Get().FinishCompilation({Array});
+		return TerrSave(Array) ? Array : nullptr;
+	}
+
+	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& Textures, const FTerrVariantPools& Pools, UTexture2DArray* VolcanoRock)
 	{
 		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_Terrain"), TerrFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
@@ -514,6 +577,8 @@ namespace
 		Weights1->CoordinateIndex = 1;
 		auto* Weights2 = Cast<UMaterialExpressionTextureCoordinate>(TerrNode(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1400, 300));
 		Weights2->CoordinateIndex = 2;
+		auto* Weights3 = Cast<UMaterialExpressionTextureCoordinate>(TerrNode(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1400, 350));
+		Weights3->CoordinateIndex = 3;
 		auto* VertexColor = TerrNode(Material, UMaterialExpressionVertexColor::StaticClass(), -1400, 400);
 		auto* CameraVector = TerrNode(Material, UMaterialExpressionCameraVectorWS::StaticClass(), -1400, 2300);
 		auto* PixelDepth = TerrNode(Material, UMaterialExpressionPixelDepth::StaticClass(), -1400, 2360);
@@ -547,11 +612,13 @@ namespace
 			Custom->Description = Description;
 			Custom->OutputType = Output;
 			Custom->Code = FString(TerrCommon) + TerrGroundCode + Body;
+			Custom->IncludeFilePaths.Add(TEXT("/Plugin/LiveGas/Private/VolcanoRock.ush"));
 			Custom->Inputs.Reset();
 			TerrInput(Custom, TEXT("P"), Position);
 			TerrInput(Custom, TEXT("N"), Normal);
 			TerrInput(Custom, TEXT("UV1"), Weights1);
 			TerrInput(Custom, TEXT("UV2"), Weights2);
+			TerrInput(Custom, TEXT("UV3"), Weights3);
 			TerrInput(Custom, TEXT("VCA"), VertexColor, 4);
 			TerrInput(Custom, TEXT("CamV"), CameraVector);
 			TerrInput(Custom, TEXT("D"), PixelDepth);
@@ -630,6 +697,10 @@ namespace
 		};
 		TerrInput(ColorNode, TEXT("VarC"), ArrayNode(TEXT("VariantColor"), Pools.Color, false, 2900));
 		TerrInput(NormalNode, TEXT("VarN"), ArrayNode(TEXT("VariantNormal"), Pools.Normal, true, 3000));
+		auto* LavaNode = ArrayNode(TEXT("VolcanoRock"), VolcanoRock, false, 3100);
+		LavaNode->SamplerType = SAMPLERTYPE_LinearColor;  // bumps, height and light, not a colour
+		TerrInput(ColorNode, TEXT("LavaScan"), LavaNode);
+		TerrInput(NormalNode, TEXT("LavaScan"), LavaNode);
 
 		// Colour and roughness only: the tint, the roughness numbers and water.
 		TerrInput(ColorNode, TEXT("VCR"), VertexColor, 1);
@@ -795,7 +866,12 @@ int32 UTerrainMaterialsCommandlet::Main(const FString& Params)
 		UE_LOG(LogTerrainMaterials, Error, TEXT("Could not make the terrain variant arrays"));
 		return 1;
 	}
-	UMaterial* Master = TerrMakeMaster(Root, Textures, Pools);
+	UTexture2DArray* const VolcanoRock = TerrMakeVolcanoRock();
+	if (!VolcanoRock)
+	{
+		return 1;
+	}
+	UMaterial* Master = TerrMakeMaster(Root, Textures, Pools, VolcanoRock);
 	UMaterialInstanceConstant* Instance = Master ? TerrMakeInstance(Master, Root, Textures) : nullptr;
 	if (!Instance)
 	{

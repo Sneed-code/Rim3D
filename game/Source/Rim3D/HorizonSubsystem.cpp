@@ -208,6 +208,7 @@ namespace
 				D.Colors.Add(C);
 				D.Weights1.Add(W1);
 				D.Weights2.Add(W2);
+				D.Weights3.Add(bTextured ? FVector2D(P.lavaRock, P.glass) : FVector2D::ZeroVector);
 			}
 		}
 		const int32 Row = N + 1;
@@ -289,12 +290,14 @@ namespace
 				const FColor Col = D.Colors[V];
 				const FVector2D W1 = D.Weights1[V];
 				const FVector2D W2 = D.Weights2[V];
+				const FVector2D W3 = D.Weights3[V];
 				D.Positions.Add(Pos);
 				D.Normals.Add(Nrm);
 				D.UVs.Add(UV);
 				D.Colors.Add(Col);
 				D.Weights1.Add(W1);
 				D.Weights2.Add(W2);
+				D.Weights3.Add(W3);
 			}
 			D.Triangles.Append({VA, First, VB, VB, First, First + 1});
 			D.Triangles.Append({VA, VB, First, VB, First + 1, First});
@@ -739,7 +742,7 @@ void UHorizonSubsystem::ApplyTile(uint64 Key, FHorizonTileData& Data)
 	Mesh->SetCastShadow(Level <= 4);
 	Mesh->bVisibleInRayTracing = Level <= 5;
 	Mesh->RegisterComponent();
-	Mesh->CreateMeshSection(0, Data.Positions, Data.Triangles, Data.Normals, Data.UVs, Data.Weights1, Data.Weights2, TArray<FVector2D>(), Data.Colors,
+	Mesh->CreateMeshSection(0, Data.Positions, Data.Triangles, Data.Normals, Data.UVs, Data.Weights1, Data.Weights2, Data.Weights3, Data.Colors,
 		TArray<FProcMeshTangent>(), false);
 	Mesh->SetMaterial(0, GroundMaterial);
 	const bool bWater = !Data.WaterTriangles.IsEmpty() && WaterMaterial;

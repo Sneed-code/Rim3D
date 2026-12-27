@@ -184,6 +184,9 @@ public:
 	/** A twister (false) or a cyclone set down where the player looks, as the storm sliders say, off at once and the way they look. */
 	bool MakeDevStorm(bool bWide);
 	void SetDevStormForTest(float Core, float Peak, float Travel) { DevStormCore = Core; DevStormPeak = Peak; DevStormTravel = Travel; }
+	/** The volcano wakes up, or (true) the ground cracks open where the player looks, as the lava sliders say. */
+	bool MakeDevLava(bool bFissure);
+	void SetDevLavaForTest(float Power, float Rate) { DevLavaPower = Power; DevLavaRate = Rate; }
 	void SetDevEventChoicesForTest(const FString& Faction, const FString& Way, int32 Place)
 	{
 		DevEventFaction = Faction;
@@ -331,6 +334,8 @@ private:
 	void DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width);
 	/** Size, wind and pace of a storm, and of those that are on (docs/design/cyclone.md). */
 	void DrawDevStorms(bool bWide, float Width);
+	/** Strength, lava, bombs and ash of the volcano, or a crack's lava and length (docs/design/volcano.md). */
+	void DrawDevLava(bool bFissure, float Width);
 	/** The map cell in the middle of the view. False: off the map. */
 	bool DevEventLookCell(int32& OutX, int32& OutY) const;
 	char DevEventSearch[64] = {};
@@ -343,6 +348,13 @@ private:
 	float DevStormCore = -1.0f;    // metres from the eye's middle to the hardest wind; under 0 the usual, as the next two
 	float DevStormPeak = -1.0f;    // metres a second
 	float DevStormTravel = -1.0f;  // metres a second
+	float DevLavaPower = 1.0f;     // the volcano's strength, 1 a proper eruption
+	float DevLavaRate = -1.0f;     // cubic metres a second; under 0 the usual, as the next three
+	float DevLavaBombs = -1.0f;    // thrown a minute
+	float DevLavaAsh = -1.0f;      // 0 to 1
+	float DevLavaLength = -1.0f;   // metres of a crack
+	float DevLavaWarn = 10.0f;     // seconds of rumbling first
+	float DevLavaMinutes = 5.0f;   // real minutes it goes on
 	FString DevEventSaid;      // what came of the last one
 	bool bDevEventFailed = false;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);

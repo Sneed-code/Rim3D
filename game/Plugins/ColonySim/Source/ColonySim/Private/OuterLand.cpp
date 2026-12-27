@@ -695,8 +695,37 @@ void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
     }
 }
 
+void OuterLand::volcanoOn(double x, double y, OuterLandPoint& p) const {
+    const VolcanoShape::Here h = settings_.volcano.at(static_cast<float>(x), static_cast<float>(y));
+    if (h.own <= 0.0f && h.rise <= 0.0f) {
+        return;
+    }
+    // Its foot runs out before the map's edge: there the land is the map's.
+    const float in = static_cast<float>(outerSmooth(2.0, 70.0, p.outside));
+    const float own = h.own * in;
+    p.ground = outerLerp(p.ground, settings_.volcano.ground, own) + h.rise * in;
+    p.rock *= 1.0f - own;
+    p.rockTop *= 1.0f - own;
+    p.sand *= 1.0f - own;
+    p.snow *= 1.0f - own;
+    p.gravel = std::max(p.gravel, h.bare * in);
+    p.lavaRock = std::max(p.lavaRock, h.bare * in * (1.0f + h.stain));
+    p.glass = h.glass - h.cinder * (1.0f - h.glass);
+    p.trees *= 1.0f - h.bare * in;
+    if (p.hasWater() && p.waterLevel < p.ground + 0.02f) {
+        p.waterLevel = kOuterNaN;
+    }
+    if (own > 0.5f) {
+        p.shore = 1.0e6f;
+        p.shoreLevel = kOuterNaN;
+    }
+}
+
 OuterLandPoint OuterLand::at(double x, double y) const {
     OuterLandPoint p = landAt(x, y);
+    if (parent_ == nullptr && settings_.volcano.on && p.outside > 0.0f) {
+        volcanoOn(x, y, p);
+    }
     if (!railExits_.empty() && p.outside > 0.0f) {
         railOn(x, y, p);
     }
