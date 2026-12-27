@@ -58,11 +58,11 @@
     "suits": "2026-12-26 730",
     "walls": "2026-12-27 main",
     "water": "2026-12-23 665",
-    "workshop": "2026-12-26 main (730)"
+    "workshop": "2026-12-26 main (730)",
+    "carry": "2026-12-27 playtest trial"
   },
   "failed": {
-    "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed",
-    "carry": "on main (730) twice, 12-26: the back about 5 cm off, a leg in the carrier's arm; last pass 12-18"
+    "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed"
   },
   "new": {
     "fights": "rewritten 12-27 (docs/status/mbb1ej.md), never run on the PC in this form; its scene ran in the cloud with four seeds: targets stand still, 5 of 5 aimed shots hit the head, nothing refused",
@@ -88,6 +88,7 @@
     "joinedwalk": "sim half ran in the cloud: mks6fz-world.md, and on the start by the shore 12-26: a way over the eastern line, the friend is there, the train takes them across",
     "belts": "sim half ran in the cloud: mks6fz-arcana.md",
     "cyclone": "sim half ran in the cloud: mks6fz-people.md",
-    "volcano": "sim half ran in the cloud: 3x4vzo.md"
+    "volcano": "sim half ran in the cloud: 3x4vzo.md",
+    "carry": "passed on the PC in playtest's trial, 12-27, with one written-down fault; the depth is now compared at the same places (CarryPose.cpp, docs/status/mks6fz-progress.md) and the fault's branch is gone, so it needs one run on this pack's build; its rules run in the cloud (CarryPoseTests)"
   }
 }
