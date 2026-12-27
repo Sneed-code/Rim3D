@@ -53,6 +53,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ./build/simrun --seed 42 --size 512 --days 1 --png map.png   # then look at map.png
 python3 tools/check_defs.py
+python3 tools/simcheck/simcheck.py --only A.cpp,B.cpp   # Unreal-side C++ against the real sim headers (all files: 6 min)
 python3 tools/uecheck.py     # Unreal-side C++: the usual PC build breakers (pip install tree-sitter==0.25.2 tree-sitter-cpp==0.23.4)
 ```
 
@@ -80,6 +81,7 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
 - One task per thread, under about 2 hours. Branch, commit, open a PR.
 - **Merge your own PR once CI is green** (sneed's standing decision), then tell sneed in plain
   words what changed.
+- Online runs of a branch without a PR: only `python3 tools/online_run.py start <branch>` (PRs get the machines first).
 - CI is free (public repo), but still: run the full build and tests locally first and push once; a
   newer push cancels the older run, docs-only PRs skip CI. If Actions ever says minutes are used up
   (the repo went private again), merge on a full local pass (all ctest tests and `check_defs.py`) and

@@ -272,6 +272,30 @@ TEST_CASE("Animal fights: an animal that is not a predator never fights back") {
     CHECK(sim->animals().stats().manhunters == 0);
 }
 
+TEST_CASE("Animal fights: a carcass eaten up in the second it was due for a look itself is simply gone") {
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 40, 40);
+    const Entity deer = fightSpawn(*sim, "Deer", 55, 40);
+    FIGHT_REQUIRE((wolf != kNoEntity && deer != kNoEntity));
+    fightSettle(*sim);
+    fightAnimal(*sim, wolf).food = 0.05f;
+    fightAnimal(*sim, wolf).foodAt = sim->time().seconds;
+    bool gorged = false;
+    for (int i = 0; i < 6000 && sim->animals().stats().meals == 0; ++i) {
+        if (fightAnimal(*sim, wolf).mode == AnimalMode::Gorge) {
+            gorged = true;
+            fightAnimal(*sim, deer).nextThink = fightAnimal(*sim, wolf).nextThink;
+        }
+        sim->step();
+    }
+    CHECK(gorged);
+    CHECK(sim->animals().stats().meals == 1);
+    CHECK_FALSE(sim->things().registry().valid(deer));
+    sim->stepMany(60);
+    CHECK(sim->things().registry().valid(wolf));
+}
+
 TEST_CASE("Animal fights: a hungry wolf hunts a deer, kills it and eats it") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
@@ -519,6 +543,32 @@ TEST_CASE("Animal fights: an armed colonist stands and shoots a wolf at arm's le
     sim->stepMany(1500);
     CHECK(fightOut(*sim, wolf));
     CHECK_FALSE(fightDead(*sim, armed));
+}
+
+TEST_CASE("Animal fights: an angry animal far off sends nobody unarmed to the shelter until it is close") {
+    // One beetle left in the lair turned everybody back who came to help the wounded, for hours (soak, 50 people).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    entt::registry& reg = sim->things().registry();
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity bare = fightColonist(*sim, 55, 40);
+    FIGHT_REQUIRE((wolf != kNoEntity && bare != kNoEntity));
+    reg.emplace<Colonist>(bare);
+    fightSettle(*sim);
+    const auto called = [&](float x) {
+        for (int i = 0; i < 45; ++i) {
+            sim->animals().enrage(wolf, AnimalTemper::Manhunter, bare);
+            reg.get<Position>(wolf) = Position{20.5f, 40.5f, 0};
+            reg.get<Position>(bare) = Position{x, 40.5f, 0};
+            sim->step();
+        }
+        CHECK(sim->raids().state().alarm);
+        return reg.all_of<Fighter>(bare);
+    };
+    CHECK_FALSE(called(55.5f));  // 35 m
+    CHECK(called(35.5f));
+    CHECK(called(55.5f));  // once up it stays up, or it would run to and fro
+    CHECK_FALSE(called(90.5f));
 }
 
 TEST_CASE("Animal fights: a big hunter roars at someone some way off before it charges, not at one beside it, and a shot cuts it short") {

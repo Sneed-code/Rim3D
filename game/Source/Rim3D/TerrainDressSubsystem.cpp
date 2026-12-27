@@ -17,6 +17,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Modules/ModuleManager.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Sim.h"
@@ -173,6 +174,7 @@ void UTerrainDressSubsystem::Reset()
 
 void UTerrainDressSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("terrain dress");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const int32 Enable = GDressEnable.GetValueOnGameThread();

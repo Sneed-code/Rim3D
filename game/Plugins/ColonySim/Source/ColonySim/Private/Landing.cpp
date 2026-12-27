@@ -436,7 +436,8 @@ bool LandingSystem::land(const ShuttleOrder& order, uint32_t& id, std::string& e
 
 void LandingSystem::openHold(const Shuttle& s, bool open) {
     const ShuttleCraft& c = craftOf(s);
-    if (!c.hold || !things_.spawned(s.building)) {
+    // A wreck lies closed: its hull is the wreck's, not the craft's with a way in.
+    if (!c.hold || s.phase == ShuttlePhase::Wreck || !things_.spawned(s.building)) {
         return;
     }
     const Def& def = defs_.get(c.id);

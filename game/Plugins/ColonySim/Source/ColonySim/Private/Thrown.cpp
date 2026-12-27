@@ -543,7 +543,11 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
 
 void ThrowSystem::land(Entity body) {
     entt::registry& reg = things_.registry();
+    const float z = reg.all_of<Thrown>(body) ? reg.get<Thrown>(body).z : 0.0f;
     reg.remove<Thrown>(body);
+    if (settle_ && things_.spawned(body)) {
+        settle_(body, z);
+    }
     if (reg.all_of<Health>(body) && reg.get<Health>(body).dead) {
         return;
     }

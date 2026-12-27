@@ -16,7 +16,7 @@
   {"defName": "Stonecut", "order": 20, "jobs": ["DoBill"], "at": ["StonecutterTable"], "clip": "Stonecutting", "forward": 0.22},
   {"defName": "MixDrugs", "order": 20, "jobs": ["DoBill"], "at": ["DrugLab"], "clip": "DrugLab", "forward": 0.22},
   {"defName": "CraftOnGround", "order": 20, "jobs": ["DoBill", "RepairGear"], "at": ["CraftingSpot"], "clip": "HammerLow", "forward": 0.0},
-  {"defName": "BenchWork", "order": 20, "jobs": ["DoBill", "RepairGear"], "at": ["MachiningTable", "FabricationBench", "SP_P_FabBench"], "clip": "SawBench", "variants": ["BenchInspect"], "forward": 0.22},
+  {"defName": "BenchWork", "order": 20, "jobs": ["DoBill", "RepairGear"], "at": ["MachiningTable", "FabricationBench", "SP_P_FabBench", "WS_P_ToolBench"], "clip": "SawBench", "variants": ["BenchInspect"], "forward": 0.22},
   {"defName": "BenchInspect", "order": 20, "clip": "InspectWork", "forward": 0.22},
   {"defName": "BenchControls", "order": 20, "clip": "WorkControls", "forward": 0.22},
   {"defName": "Machine", "order": 22, "jobs": ["DoBill"], "clip": "WorkControls", "note": "Any other bench: a smelter, a refinery, a crematorium, a barrel.", "forward": 0.22},

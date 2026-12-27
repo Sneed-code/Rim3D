@@ -1,5 +1,6 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
@@ -385,4 +386,29 @@ TEST_CASE("Field care: a medic shoots back at an enemy shooting at it from furth
     };
     CHECK_FALSE(run(false));
     CHECK(run(true));
+}
+
+TEST_CASE("Field care: nobody walks into the sights of an old place's gun to help, but whoever lies out of its sight is fetched") {
+    // Seven of fourteen went one by one to the wounded under a ruin's gun and were shot down there (soak, jungle 384 seed 605 day 1).
+    for (const bool hidden : {false, true}) {
+        CAPTURE(hidden);
+        CareFixture f;
+        f.sim.things().destroy(f.enemy);
+        const Entity gun = f.sim.things().spawn("Turret_Mini", CellPos{52, 32, 0});
+        CARE_REQUIRE(gun != kNoEntity);
+        f.reg().emplace<Rigged>(gun, Rigged{2, gun, 1.0f, true});
+        const CellPos at = hidden ? CareFixture::kHidden : CellPos{44, 32, 0};
+        CHECK(f.sim.defense().enemyGunCovers(Position{static_cast<float>(at.x) + 0.5f, static_cast<float>(at.y) + 0.5f, 0}) == !hidden);
+        const Entity hurt = f.colonist(at);
+        f.downBleeding(hurt);
+        CARE_REQUIRE(f.reg().get<Health>(hurt).downed);
+        const Entity helper = f.colonist(CellPos{20, 30, 0});
+        const bool helped = f.runUntil(1500, [&] { return f.reg().get<Health>(hurt).bleedPerDay <= 0.0f; });
+        CHECK(helped == hidden);
+        CHECK_FALSE(f.reg().get<Health>(helper).downed);
+        CHECK(f.sim.defense().shotsFired() == 0);
+        // The gun's power gone, it is helped there too.
+        f.reg().get<Rigged>(gun).source = kNoEntity;
+        CHECK(f.runUntil(4000, [&] { return f.reg().get<Health>(hurt).bleedPerDay <= 0.0f; }));
+    }
 }

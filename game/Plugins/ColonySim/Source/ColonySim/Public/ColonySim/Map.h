@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -641,6 +642,10 @@ public:
     // (Railway.cpp). Set again when a game loads, before its bridges are.
     void setDeckHeight(CellPos c, float metres);
     void clearDeck(CellPos c);
+    // Every deck (ground cell by index, height in metres) for a save, and one put back at its height once its bridge stands
+    // again. A deck keeps the height it was built at when the ground or the water beside it changes later. False off the map.
+    std::vector<std::pair<int, float>> decks() const;
+    bool restoreDeck(int cell, float metres);
     // Ground cells (by index) whose deck went since the last call, in order; the sim drops what stood on them.
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
@@ -724,7 +729,8 @@ public:
     // The base a levelled ground cell was dug to; NaN if it was never levelled.
     float levelBase(CellPos c) const;
     // Levels a footprint on the ground (nothing above it) and returns its base, NaN off the ground.
-    float levelGround(CellRect rect);
+    // `atLeast` (NaN: none) is the lowest base it may take: a town beside a river stays over the water table.
+    float levelGround(CellRect rect, float atLeast = std::numeric_limits<float>::quiet_NaN());
     // Levels the given ground cells to `base`.
     void levelCells(const std::vector<CellPos>& cells, float base);
     // Earthworks (docs/design/earthworks.md): planning ground sets the cells' bases at once (so later plans

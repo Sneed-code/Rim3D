@@ -4,7 +4,8 @@
 
 It reads the branch out of Git (nothing is checked out, copied or changed) and looks for
 - the source model or effect pictures of every entry in assets/codex_art.json in Rim3D_Codex,
-- every raw folder an art step reads,
+- the surface pictures of every kit whose models only name their materials,
+- every raw folder an art step reads, and every file under assets/raw that a step's own JSON list names,
 - every file in the branch's own list, assets/pc_files.txt (size, place, pack), and of the city district's list, by size, and
 - with --sums, every file of a pack's `sha256  ./path` list, compared by content, under that folder.
 
@@ -70,6 +71,46 @@ def models(prep, codex, text=""):
     return out
 
 
+def bareMaterial(m):
+    """Only a name: no colour but the exporter's plain grey (0.8), no glow, nothing special."""
+    colour = m.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.8, 0.8, 0.8, 1])
+    return not m.get("extensions") and not any(m.get("emissiveFactor", [])) and all(abs(c - 0.8) < 0.01 for c in colour[:3])
+
+
+def slotName(m):
+    return re.sub(r"\.\d+$", "", m.get("name", ""))
+
+
+def bareSheets(prep, codex):
+    """[(entry, picture)] of kits with "sharedSlots" whose models carry only the NAMES of their materials: the pictures lie in a folder
+    of their own beside the models, and without it every piece is plain grey. PR 730's towns were (12-25); no smoke notices a look.
+    A picture inside a model that comes earlier on the list serves the later ones; one that comes later is too late, because
+    tools/codex_prep.py has written the grey stand-in by then and keeps the first it writes (that was the towns' fault)."""
+    out, seen = [], set()
+    for name, entry in prep.items():
+        shared = entry.get("sharedSlots")
+        if not shared:
+            continue
+        folder = codex / entry.get("from", name)
+        glb = folder / entry.get("file", f"{folder.name}.glb")
+        if not glb.is_file():
+            continue  # models() names it
+        with open(glb, "rb") as f:
+            head = f.read(20)
+            if head[:4] != b"glTF":
+                continue
+            doc = json.loads(f.read(int.from_bytes(head[12:16], "little")))
+        # In the model's own order. A material with a colour, a glow or glass of its own is meant to have no picture.
+        for m in doc.get("materials", []):
+            picture = f"{shared}/T_{slotName(m)}_BaseColor.png"
+            if "baseColorTexture" in m.get("pbrMetallicRoughness", {}):
+                seen.add(picture)
+            elif bareMaterial(m) and not entry.get("seeThrough") and slotName(m) != "RimLamp" and picture not in seen and not (codex / picture).is_file():
+                seen.add(picture)
+                out.append((name, picture))
+    return out
+
+
 def rawFolders(steps, root, codex):
     """[(step, folder)] read but not there, leaving out what another step makes (a model's game files, exports)."""
     made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", []) + s.get("cacheDirs", [])]
@@ -85,6 +126,22 @@ def rawFolders(steps, root, codex):
             place = codex / rel[len("{codex}"):].strip("/") if rel.startswith("{codex}") else root / rel
             if not place.exists() or (place.is_dir() and not any(place.iterdir())):
                 out.append((step["name"], rel))
+    return out
+
+
+def namedFiles(steps, root, read):
+    """[(step, file)] a step's own JSON lists name under assets/raw that isn't there and no step makes. A look at the folders wasn't
+    enough: the dogs' movements lay in a zip only pet_rigs.json names, and PR 730's test found out (12-25). `read` gives a file's text."""
+    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", [])]
+    out = []
+    for step in steps:
+        for path in step.get("inputs", []):
+            text = read(path) if path.endswith(".json") else ""
+            for rel in dict.fromkeys(re.findall(r'"(assets/raw/[^"!*{]+\.\w{2,5})(?=["!])', text or "")):
+                if rel.startswith("assets/raw/codex") or any(rel == m or rel.startswith(m + "/") or m.startswith(rel.rsplit("/", 1)[0] + "/") for m in made):
+                    continue
+                if not (root / rel).is_file() and (step["name"], rel) not in out:
+                    out.append((step["name"], rel))
     return out
 
 
@@ -153,13 +210,20 @@ def main(argv=None):
     for path, form in (("assets/pc_files.txt", str), ("data/city/district_files.json", district)):
         r = git(clone, "show", f"{a.ref}:{path}")  # older branches have neither
         text += form(r.stdout) if r.returncode == 0 else ""
-    for name, what in models(json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"], codex, text):
+    prep = json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"]
+    for name, picture in bareSheets(prep, codex):
+        missing += 1
+        print(f"MISSING: {picture} (the surface of {name}, which would be plain grey)")
+    for name, what in models(prep, codex, text):
         by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
         missing += not by
         print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")
     for step, rel in rawFolders(steps, root, codex):
         missing += 1
         print(f"MISSING: {rel} (art step {step})")
+    for step, rel in namedFiles(steps, root, lambda p: git(clone, "show", f"{a.ref}:{p}").stdout):
+        missing += 1
+        print(f"MISSING: {rel} (named by art step {step})")
     bad = listed(text, codex, [root, Path(a.play or a.root)])
     missing += len(bad)
     most = len(bad) if a.all else 40

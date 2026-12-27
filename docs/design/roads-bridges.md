@@ -30,7 +30,8 @@ Placed after the ruins and geysers when a new game's map is made (own random str
 ## Bridges
 
 A bridge is a **building, one per cell**, that lays a **deck**: the cell can be walked even over deep water, at the
-deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher).
+deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher). It keeps the height it was
+built at, also in a loaded game (save section "decks").
 `Map::heightAt` gives the deck's height there, so pawns are drawn on it, stand dry (`waterDepthAt` 0), walk at full
 speed (no path cost, as RimWorld's 100% move speed), and shots and blasts meet it. The regions see the cell as
 walkable, so pathing crosses it and goes round a broken span.

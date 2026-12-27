@@ -720,6 +720,13 @@ def prep(src_root, name, entry):
                 meshes = [o for o in meshes if o not in objs]
             else:
                 print(f"CODEXPREP {name}: no object for part {part}")
+        frame = next((o for o in kept if o.name == f"{name}__Frame"), None)
+        if not meshes and frame:
+            # A door of only a frame and a leaf (the faction towns' TW_D_): what stands when it is built is its frame.
+            body = frame.copy()
+            body.data = frame.data.copy()
+            bpy.context.scene.collection.objects.link(body)
+            meshes = [body]
         kept.insert(0, join(meshes, name))
     else:
         kept = []
@@ -849,13 +856,21 @@ def main():
     with open(config) as f:
         table = json.load(f)["prep"]
     ok = 0
+    failed = []
     for name in names or list(table):
         # One model that can't be read must not stop the ones after it (12-20: one kit piece stopped the other 600).
         try:
             ok += 1 if prep(src, name, table[name]) else 0
         except Exception as e:  # noqa: BLE001 (Blender raises RuntimeError and others)
             print(f"CODEXPREP {name}: FAILED: {type(e).__name__}: {e}")
+            if not os.path.exists(os.path.join(OUT, name, f"{name}_Game.fbx")):  # else the one made before stays in use
+                failed.append(name)
     print(f"CODEXPREP done: {ok} of {len(names or table)}")
+    if failed:
+        # The art step stops here and says so, not a game test an hour later (PR 730: five town doors without a model).
+        print(f"CODEXPREP ERROR: {len(failed)} models could not be made: {', '.join(failed)}")
+        sys.stdout.flush()
+        os._exit(1)
 
 
 main()

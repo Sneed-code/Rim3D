@@ -114,6 +114,8 @@ public:
 
     // Once a game second, with the events of the step.
     void step(const std::vector<Event>& events, size_t from);
+    // At the end of every step: mounds and people gone from the world are out of its lists, so a game saved now loads.
+    void dropGone();
 
     const MoundState& state() const { return state_; }
     bool restore(MoundState state, std::string& error);

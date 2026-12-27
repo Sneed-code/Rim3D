@@ -15,6 +15,7 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "FightSubsystem.h"
 #include "KeyBindings.h"
@@ -545,6 +546,7 @@ void UHandsOnSubsystem::UpdateBuilding(USimSubsystem& Bridge, APlayerController*
 
 void UHandsOnSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("hands on");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();

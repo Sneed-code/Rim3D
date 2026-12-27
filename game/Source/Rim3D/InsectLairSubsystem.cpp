@@ -210,6 +210,7 @@ void UInsectLairSubsystem::Reset()
 	Placed.Reset();
 	LitterKinds.Reset();
 	PropsSeen = 0;
+	FirstCopy.Reset();
 	Pending.Reset();  // what is still being worked out holds its own copy of the lair, and is dropped when done
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -252,10 +253,8 @@ void UInsectLairSubsystem::RebuildAll()
 	FindBlocks(Sim.map().lair());
 	// A copy for the threads, so a new game can't take it away, nor somebody digging change it under their hands.
 	const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> Lair = MakeShared<const colony::InsectLair, ESPMode::ThreadSafe>(Sim.map().lair());
-	for (int32 I = 0; I < Blocks.Num(); ++I)
-	{
-		StartBlock(I, Lair);
-	}
+	FirstCopy = Lair;
+	StartFirstBlocks();
 	Stats.BlocksWanted = Blocks.Num();
 	Upload(*InsectLairSkin(colony::lairMouthLid(Sim.map())));  // the earth over the way in
 	PlacePieces(Sim.map());
@@ -275,6 +274,23 @@ void UInsectLairSubsystem::FindBlocks(const colony::InsectLair& Lair)
 			Block.Version = MAX_uint32;  // not drawn yet
 		}
 	}
+}
+
+void UInsectLairSubsystem::StartFirstBlocks()
+{
+	for (int32 I = 0; I < Blocks.Num(); ++I)
+	{
+		if (Blocks[I].bWorking || Blocks[I].Version != MAX_uint32)
+		{
+			continue;
+		}
+		if (Pending.Num() >= InsectLairThreads)
+		{
+			return;
+		}
+		StartBlock(I, FirstCopy);
+	}
+	FirstCopy.Reset();
 }
 
 void UInsectLairSubsystem::StartBlock(int32 Index, const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe>& Lair)
@@ -349,6 +365,12 @@ void UInsectLairSubsystem::UpdateChanged(const colony::InsectLair& Lair)
 			++Stats.PiecesGone;
 			Placed.RemoveAtSwap(I);
 		}
+	}
+	if (FirstCopy)
+	{
+		// All blocks once from the one copy made at the start; what was dug meanwhile has a newer version and comes right after.
+		StartFirstBlocks();
+		return;
 	}
 	if (Pending.Num() >= InsectLairThreads)
 	{

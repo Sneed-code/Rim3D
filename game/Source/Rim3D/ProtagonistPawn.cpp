@@ -1,4 +1,5 @@
 #include "ProtagonistPawn.h"
+#include "FrameCost.h"
 #include "GroundMarkerSubsystem.h"
 #include "AbilitySubsystem.h"
 
@@ -524,6 +525,7 @@ void AProtagonistPawn::SetScriptedInput(double Right, double Forward, bool bWalk
 
 void AProtagonistPawn::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("player pawn");
 	Super::Tick(DeltaTime);
 
 	double Right = 0.0;

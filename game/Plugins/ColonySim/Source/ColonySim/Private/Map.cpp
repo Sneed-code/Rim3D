@@ -1020,7 +1020,7 @@ void Map::cornerRange(CellRect rect, float& lowest, float& highest) const {
     }
 }
 
-float Map::levelGround(CellRect rect) {
+float Map::levelGround(CellRect rect, float atLeast) {
     if (rect.level != 0) {
         return std::nanf("");
     }
@@ -1038,7 +1038,10 @@ float Map::levelGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
+    if (base < atLeast) {
+        base = atLeast;
+    }
     levelCells(cells, base);
     return base;
 }

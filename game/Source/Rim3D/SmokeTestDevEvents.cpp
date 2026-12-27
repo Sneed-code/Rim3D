@@ -15,6 +15,7 @@
 #include "ColonySim/Falls.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/MechClusters.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -122,7 +123,23 @@ void USmokeTestSubsystem::BuildDevEventPhases()
 		}
 	});
 
-	AddPhase(TEXT("devevents_landers"), [=]() { Fire(TEXT("devevents_landers"), TEXT("incident:RaidEnemy"), TEXT("Concord"), TEXT("Landers"), 0); }, 3.0f, 1.0f, [=, this]()
+	AddPhase(TEXT("devevents_landers"), [=]()
+	{
+		// A lander sets down only where nothing taller than grass stands, and this map is a wood.
+		colony::Sim* const Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		for (int32 Y = 0; Sim && Y < Sim->map().height(); ++Y)
+		{
+			for (int32 X = 0; X < Sim->map().width(); ++X)
+			{
+				const colony::CellPos Cell{X, Y, 0};
+				if (Sim->plants().has(Cell) && Sim->defs().get(Sim->plants().defAt(Cell)).defName() != "Plant_Grass")
+				{
+					Sim->plants().remove(Cell);
+				}
+			}
+		}
+		Fire(TEXT("devevents_landers"), TEXT("incident:RaidEnemy"), TEXT("Concord"), TEXT("Landers"), 0);
+	}, 3.0f, 1.0f, [=, this]()
 	{
 		if (Bridge()->GetSim()->landing().shuttles().empty())
 		{

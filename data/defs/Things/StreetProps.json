@@ -24,7 +24,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 150,
    "workToBuild": 2400.0,
@@ -80,7 +80,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 180,
    "workToBuild": 3200.0,
@@ -136,7 +136,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 140,
    "workToBuild": 2400.0,
@@ -192,7 +192,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 90,
    "workToBuild": 1200.0,
@@ -248,7 +248,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 220,
    "workToBuild": 4800.0,
@@ -295,7 +295,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 1800.0,
@@ -342,7 +342,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 100,
    "workToBuild": 1600.0,
@@ -389,7 +389,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 600.0,
@@ -444,7 +444,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -486,7 +486,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -528,7 +528,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -570,7 +570,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -612,7 +612,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 700.0,
@@ -654,7 +654,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -697,7 +697,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 400,
    "workToBuild": 7200.0,
@@ -740,7 +740,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 180,
    "workToBuild": 2400.0,
@@ -781,7 +781,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 500.0,
@@ -823,7 +823,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.35,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 160,
    "workToBuild": 600.0,
@@ -865,7 +865,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.75,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 300,
    "workToBuild": 1600.0,
@@ -907,7 +907,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.6,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 90,
    "workToBuild": 500.0,
@@ -949,7 +949,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 70,
    "workToBuild": 500.0,
@@ -992,7 +992,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.2,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 1600.0,
@@ -1034,7 +1034,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.1,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 30,
    "workToBuild": 100.0,
@@ -1076,7 +1076,7 @@
   },
   "passability": "Impassable",
   "fillPercent": 0.4,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 100,
    "workToBuild": 800.0,
@@ -1119,7 +1119,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 1500.0,
@@ -1164,7 +1164,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 200,
    "workToBuild": 1500.0,
@@ -1207,7 +1207,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.2,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 100,
    "workToBuild": 800.0,
@@ -1249,7 +1249,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.4,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 600.0,
@@ -1291,7 +1291,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.5,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 100,
    "workToBuild": 800.0,
@@ -1333,7 +1333,7 @@
   },
   "passability": "Impassable",
   "fillPercent": 0.8,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 250,
    "workToBuild": 2000.0,
@@ -1375,7 +1375,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 150,
    "workToBuild": 800.0,
@@ -1418,7 +1418,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 260,
    "workToBuild": 4800.0,
@@ -1474,7 +1474,7 @@
   },
   "passability": "Impassable",
   "fillPercent": 0.6,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 150,
    "workToBuild": 1200.0,
@@ -1517,7 +1517,7 @@
   },
   "passability": "Impassable",
   "fillPercent": 0.8,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 300,
    "workToBuild": 3600.0,
@@ -1560,7 +1560,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.4,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 100,
    "workToBuild": 1200.0,
@@ -1607,7 +1607,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.15,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 600.0,
@@ -1648,7 +1648,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 800.0,
@@ -1690,7 +1690,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.3,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 600.0,
@@ -1732,7 +1732,7 @@
   },
   "passability": "Impassable",
   "fillPercent": 0.5,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 250,
    "workToBuild": 1600.0,
@@ -1773,7 +1773,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.2,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 500.0,
@@ -1814,7 +1814,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.2,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 120,
    "workToBuild": 800.0,
@@ -1854,7 +1854,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.5,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 400.0,
@@ -1896,7 +1896,7 @@
   },
   "passability": "PassThroughOnly",
   "fillPercent": 0.5,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 60,
    "workToBuild": 300.0,
@@ -1936,7 +1936,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.2,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 20,
    "workToBuild": 100.0,
@@ -1976,7 +1976,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.0,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 10,
    "workToBuild": 60.0,
@@ -2019,7 +2019,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.0,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 1000.0,
@@ -2063,7 +2063,7 @@
   },
   "passability": "Standable",
   "fillPercent": 0.0,
-  "designationCategory": "Street",
+  "designationCategory": "Misc",
   "stats": {
    "maxHitPoints": 80,
    "workToBuild": 1000.0,

@@ -291,6 +291,8 @@ public:
     void setGround(std::function<float(float, float, float)> ground) { ground_ = std::move(ground); }
     // Rock hung in the air that a ridden craft can't fly through; unset on maps without any.
     void setSolid(std::function<bool(float, float, float)> solid) { solid_ = std::move(solid); }
+    // The same for a machine that rolls and stands at height z: a floor under a roof counts (it drives into a garage).
+    void setRollGround(std::function<float(float x, float y, float z, bool doorsOpen)> ground) { rollGround_ = std::move(ground); }
     // The map's size (m): a ground vehicle stops at its edge as at a wall.
     void setBounds(float width, float height) {
         boundW_ = width;
@@ -369,6 +371,8 @@ public:
 
     // ---- Every step ----
     void step(int64_t now);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
 
     // ---- Combat ----
     // The nearest of a bullet's step from (x0, y0, z0) to (x1, y1, z1) that meets a machine (`t` 0 to 1 along it);
@@ -416,6 +420,7 @@ public:
 private:
     Aircraft* get(uint32_t id);
     float groundAt(float x, float y) const;
+    float rollGround(const Aircraft& a, float x, float y, bool doorsOpen = false) const;
     float clearanceGround(const Aircraft& a) const;
     void setPhase(Aircraft& a, AircraftPhase phase);
     void autopilot(Aircraft& a, const AircraftSpec& s, float& wantVx, float& wantVy, float& wantZ, float& wantYaw,
@@ -473,6 +478,7 @@ private:
     void keepOutOfRock(Aircraft& a, float x, float y, float z);
     float windX_ = 0.0f;
     float windY_ = 0.0f;
+    std::function<float(float, float, float, bool)> rollGround_;
     float boundW_ = 0.0f;  // 0: no edge
     float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;

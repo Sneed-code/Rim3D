@@ -14,6 +14,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RoomViewSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 
@@ -44,6 +45,8 @@ namespace
 		colony::CellPos High;
 		colony::Entity Me = colony::kNoEntity;
 		colony::Entity Upstairs = colony::kNoEntity;
+		colony::Entity Downstairs = colony::kNoEntity;
+		int32 FullWalls = 0;
 		int32 FailedCommands = 0;
 		FString FirstFailure;
 		bool bListening = false;
@@ -322,6 +325,7 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		B->StepOnce();
 		Overseer()->EnterOverseerMode();
 		Levels()->SetViewLevel(0);
+		Levels()->SetWallsLow(false);  // phase low-walls looks at those
 	}, 1.5f, 0.5f, [=]()
 	{
 		HouseView(0, 22.0, 50.0);
@@ -464,7 +468,7 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 			Fail(TEXT("cut-away: the colonist upstairs is still drawn"));
 		}
 		UProceduralMeshComponent* Mesh = L->GetChunkMesh(1, State->Site.x / 32, State->Site.y / 32);
-		if (Mesh && Mesh->IsMeshSectionVisible(0))
+		if (Mesh && Mesh->IsVisible())
 		{
 			Fail(TEXT("cut-away: the upper floor's mesh is still visible"));
 		}
@@ -475,7 +479,73 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		}
 	});
 
-	// 4b. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
+	// 4a. Low walls (docs/design/seeing-inside.md): the ground floor's walls give way to stubs, and come back.
+	AddPhase(TEXT("low-walls"), [=, this]()
+	{
+		State->FullWalls = Buildings()->GetLevelInstances(0, true);
+		Levels()->SetWallsLow(true);
+	}, 1.5f, 1.0f, [=]()
+	{
+		HouseView(0, 20.0, 45.0);
+	}, [=, this]()
+	{
+		const URoomViewSubsystem* View = GetWorld()->GetSubsystem<URoomViewSubsystem>();
+		// The house has 23 walls and a door.
+		if (!View || View->GetLowWalls() < 23)
+		{
+			Fail(FString::Printf(TEXT("low-walls: %d walls drawn low, not the house's 23"), View ? View->GetLowWalls() : -1));
+		}
+		const int32 Left = Buildings()->GetLevelInstances(0, true);
+		if (Left >= State->FullWalls && State->FullWalls > 0)
+		{
+			Fail(FString::Printf(TEXT("low-walls: %d of %d pieces on the ground floor still drawn: the full walls stand among the low ones"), Left, State->FullWalls));
+		}
+		Levels()->SetWallsLow(false);
+	});
+
+	// 4b. Roofs on, somebody downstairs selected: their house is open over them, storey and people above it included.
+	AddPhase(TEXT("look-inside"), [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		B->Submit(colony::SpawnThingCommand{"Human", At(4, 5), 1});
+		B->StepOnce();
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			const bool bHere = FMath::FloorToInt32(View.x) == At(4, 5).x && FMath::FloorToInt32(View.y) == At(4, 5).y;
+			if (View.category == colony::ThingCategory::Pawn && View.level == 0 && bHere)
+			{
+				State->Downstairs = View.id;
+			}
+		}
+		if (!Overseer()->AreRoofsShown())
+		{
+			Overseer()->ToggleRoofs();
+		}
+		Overseer()->SelectThings({State->Downstairs});
+	}, 1.5f, 1.0f, [=]()
+	{
+		HouseView(0, 20.0, 45.0);
+	}, [=, this]()
+	{
+		const ULevelsSubsystem* L = Levels();
+		const int32 Width = Bridge()->GetSim()->map().width();
+		const auto Column = [Width](const colony::CellPos& Cell) { return Cell.y * Width + Cell.x; };
+		if (State->Downstairs == colony::kNoEntity || !L->HasOpened() || !L->IsOpened(Column(At(4, 5)), 1) || L->IsOpened(Column(At(4, 5)), 0))
+		{
+			Fail(TEXT("look-inside: the house over the selected person is not open"));
+		}
+		const ASimPawnActor* Up = Pawns()->FindPawn(State->Upstairs);
+		if (!Up || !Up->IsCutAway())
+		{
+			Fail(TEXT("look-inside: the colonist upstairs hangs in the air over the open house"));
+		}
+		Overseer()->ToggleRoofs();
+		Overseer()->SelectThings({});
+		Bridge()->Submit(colony::DestroyThingCommand{State->Downstairs});
+		Bridge()->StepOnce();
+	});
+
+	// 4c. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
 	// goes up to level 1, a ceiling can be placed there beside the walls, and the view comes back down when it is put away.
 	// Since 12-10 a ceiling goes only over a wall or a closed room (Construction::ceilingOverWalls), so a wall stands under
 	// the test cell (11, 3) east of the house: the ceiling over it is the one placed.

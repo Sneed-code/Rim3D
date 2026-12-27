@@ -249,6 +249,9 @@ TEST_CASE("Animals: by night the day animals sleep and the night animals do not"
     int nightAwake = 0;
     for (const Entity e : animalsOf(sim)) {
         const std::string name = animalName(sim, e);
+        if (sim.defs().get(sim.things().registry().get<Thing>(e).def).text("race.activity") == "Dusk") {
+            continue;  // (a hare is up at dusk and dawn, some of them past midnight)
+        }
         const bool nocturnal = name == "TimberWolf" || name == "Cougar";
         const bool asleep = sim.animals().asleep(e);
         (nocturnal ? (asleep ? nightAsleep : nightAwake) : (asleep ? dayAsleep : dayAwake)) += 1;

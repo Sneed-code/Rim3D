@@ -1,4 +1,5 @@
 #include "ProtagonistSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
@@ -179,6 +180,7 @@ void UProtagonistSubsystem::Deinitialize()
 		Bridge->OnSimEvent.Remove(EventHandle);
 	}
 	Body = nullptr;
+	LastSim = nullptr;
 	if (FSlateApplication::IsInitialized() && PreviousNavigation.IsValid())
 	{
 		FSlateApplication::Get().SetNavigationConfig(PreviousNavigation.ToSharedRef());
@@ -814,6 +816,7 @@ void UProtagonistSubsystem::UpdateBuildUi(APlayerController& PC)
 
 void UProtagonistSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("protagonist");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())

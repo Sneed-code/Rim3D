@@ -7,7 +7,9 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trains.h"
 #include "ColonySim/World.h"
@@ -307,6 +309,23 @@ TEST_CASE("railway: over a visited town's map the line is level, gently curved, 
         CHECK(static_cast<int>(v.cars.size()) == rules.cars);
     }
     CHECK(standing >= 1);
+    // In a loaded game it stands there from the start: nobody sets off through it in the first step.
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), railDefs());
+    RAIL_NEED(loaded.sim != nullptr);
+    const Sim* again = loaded.sim->otherMap(stop.tile);
+    RAIL_NEED(again != nullptr && again->trains() != nullptr);
+    CHECK(again->trains()->trains().size() == there->trains()->trains().size());
+    int cells = 0;
+    int differ = 0;
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            const CellPos c{x, y, 0};
+            cells += map.solids().platesInCell(c).empty() ? 0 : 1;
+            differ += map.solids().platesInCell(c).size() != again->map().solids().platesInCell(c).size() ? 1 : 0;
+        }
+    }
+    CHECK(cells > 0);
+    CHECK(differ == 0);
 }
 
 TEST_CASE("railway: the same tile gives the same line") {

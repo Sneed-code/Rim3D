@@ -13,11 +13,14 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Pathfinder.h"
+#include "ColonySim/Recreation.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <doctest.h>
@@ -222,6 +225,99 @@ TEST_CASE("Parkour: a slow frame's long step off the middle of a wall's top stil
         PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
         CHECK(reg.get<Position>(pawn).level == 0);
         CHECK_FALSE(reg.all_of<Perch>(pawn));
+    }
+}
+
+TEST_CASE("Parkour: a body let go in the middle of a wide rock's top walks to the edge and gets down") {
+    auto sim = parkourSim();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 10; x < 34; ++x) {
+            sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{4, 20, 0});
+    entt::registry& reg = sim->things().registry();
+    reg.get<Position>(pawn) = Position{22.5f, 21.5f, 1};
+    int level = 0;
+    float z = 0.0f;
+    bool floor = true;
+    PARKOUR_REQUIRE(sim->parkour().surfaceBelow(22.5f, 21.5f, 50.0f, level, z, floor));
+    CHECK_FALSE(floor);
+    reg.emplace<Perch>(pawn, Perch{z});
+    sim->submit(ControlPawnCommand{kNoEntity});
+    for (int i = 0; i < 300 && (reg.any_of<Perch, Traverse>(pawn) || !sim->map().walkable(cellOf(reg.get<Position>(pawn)))); ++i) {
+        sim->step();
+    }
+    CHECK_FALSE(reg.all_of<Perch>(pawn));
+    CHECK(reg.get<Position>(pawn).level == 0);
+    CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
+}
+
+TEST_CASE("Parkour: a body flung onto a mountain comes to rest on its top, not inside the rock, and gets down again") {
+    auto sim = parkourSim();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 10; x < 34; ++x) {
+            sim->editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    const Entity pawn = parkourPlayer(*sim, CellPos{4, 20, 0});
+    entt::registry& reg = sim->things().registry();
+    sim->submit(ControlPawnCommand{kNoEntity});
+    sim->step();
+    reg.get<Position>(pawn) = Position{20.5f, 20.5f, 0};
+    PARKOUR_REQUIRE(sim->thrown().fling(pawn, 2.0f, 0.0f, 1.0f, 5.5f, ThrowCause::Flight, kNoEntity));
+    bool onTop = false;
+    int i = 0;
+    for (; i < 1500 && (reg.any_of<Thrown, Perch, Traverse, KnockedDown>(pawn) || !onTop); ++i) {
+        sim->step();
+        onTop = onTop || reg.all_of<Perch>(pawn);
+    }
+    CHECK(onTop);
+    CHECK(i < 1500);
+    CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
+}
+
+TEST_CASE("Parkour: somebody on an upper floor with no stairs left lets themselves down, and others stay") {
+    for (const bool stairs : {false, true}) {
+        CAPTURE(stairs);
+        auto sim = parkourSim();
+        // A room of walls, the floor over it a cell wider all round (so nobody climbs down the walls), and the stairs up to it or none.
+        for (int y = 12; y <= 20; ++y) {
+            for (int x = 14; x <= 22; ++x) {
+                if (x == 14 || x == 22 || y == 12 || y == 20) {
+                    parkourWall(*sim, x, y, y);
+                }
+            }
+        }
+        sim->rooms().update();
+        for (int round = 0; round < 6; ++round) {  // each piece needs a wall under it or one beside it
+            for (int y = 11; y <= 21; ++y) {
+                for (int x = 13; x <= 23; ++x) {
+                    (void)sim->upperFloors().lay(CellPos{x, y, 1});
+                }
+            }
+        }
+        PARKOUR_REQUIRE(sim->map().walkable(CellPos{18, 16, 1}));
+        CHECK_FALSE(sim->editMap().regions().canReach(CellPos{18, 16, 1}, CellPos{4, 4, 0}));
+        if (stairs) {
+            PARKOUR_REQUIRE(sim->things().spawn("Stairs", CellPos{18, 8, 0}, 1, Rot4::North) != kNoEntity);
+            PARKOUR_REQUIRE(sim->editMap().regions().canReach(CellPos{18, 16, 1}, CellPos{4, 4, 0}));
+        }
+        const Entity pawn = parkourPlayer(*sim, CellPos{8, 8, 0});
+        entt::registry& reg = sim->things().registry();
+        reg.remove<PlayerControl>(pawn);
+        Position& pos = reg.get<Position>(pawn);
+        pos = Position{18.5f, 16.5f, 1};
+        reg.get_or_emplace<Joy>(pawn).level = 0.05f;  // they would sooner play up there
+        sim->stepMany(900);
+        if (stairs) {
+            CHECK(sim->parkour().drops() == 0);
+        } else {
+            CHECK(sim->parkour().drops() == 1);
+            CHECK(reg.get<Position>(pawn).level == 0);
+            CHECK_FALSE(reg.any_of<Perch, Traverse>(pawn));
+            CHECK_FALSE(reg.get<Health>(pawn).downed);
+        }
     }
 }
 
@@ -440,4 +536,23 @@ TEST_CASE("Parkour: a high fall lands flat, hurt, then gets up; a medium one sti
         up = !reg.all_of<KnockedDown>(pawn);
     }
     CHECK(up);
+}
+
+TEST_CASE("Parkour: a climb begun in the first step after loading is the same as in the game that went on") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    const Entity pawn = parkourPlayer(*sim, CellPos{11, 10, 0});
+    sim->things().registry().get<Position>(pawn).x = 11.6f;
+    sim->stepMany(200);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), parkourDefs());
+    INFO(loaded.error);
+    PARKOUR_REQUIRE(loaded.sim != nullptr);
+    for (Sim* s : {sim.get(), loaded.sim.get()}) {
+        s->submit(ClimbCommand{pawn, 1.0f, 0.0f});
+        s->step();
+        PARKOUR_REQUIRE(s->things().registry().all_of<Traverse>(pawn));
+        CHECK(s->things().registry().get<Traverse>(pawn).started >= 200);
+    }
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    CHECK(loaded.sim->things().registry().get<Traverse>(pawn).started == sim->things().registry().get<Traverse>(pawn).started);
 }

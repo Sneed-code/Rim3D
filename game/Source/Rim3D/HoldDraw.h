@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/GearShown.h"
 #include "ColonySim/Hold.h"
 
 class ASimPawnActor;
@@ -45,9 +46,16 @@ namespace HoldDraw
 	// (guard, thrust) the shaft lies along both hands; one hand alone (or the hands together) falls back to BladeFrame.
 	bool PoleFrame(const USkeletalMeshComponent* Mesh, bool bRight, FTransform& Out);
 
-	/** A shield on the left forearm: its face (+x of a shield def's parts, which stand in the y-z plane) out from the
-	 *  back of the arm, its z along the forearm towards the hand. */
+	/** A shield on the left arm: x out from the back of the forearm (the way it faces), y along the forearm to the hand,
+	 *  its middle where the closed fist grips. */
 	bool ShieldFrame(const USkeletalMeshComponent* Mesh, FTransform& Out);
+
+	/** How a shield's model fits an arm (colony::shieldFitOf), measured once from its own vertices. */
+	const colony::ShieldFit& ShieldFitFor(const UStaticMesh* Shield);
+
+	/** Where a shield is on this pose's left arm (world): its grip bar in the fist, its plate clear of the forearm however
+	 *  thick that is (`SleeveCm`: what clothes add). False without the arm's bones. */
+	bool ShieldOnArm(const USkeletalMeshComponent* Mesh, const UStaticMesh* Shield, float Size, float SleeveCm, FTransform& Out);
 
 	/** The holding hand's frame for this hold (by its grip and hand). */
 	bool HandFrame(const USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, FTransform& Out);

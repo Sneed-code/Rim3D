@@ -287,6 +287,15 @@ TEST_CASE("River currents: the map's current bends round a wall built in the riv
     const uint64_t solved = model->version;
     r.sim->things().spawn("Wall", colony::CellPos{5, 5, 0});
     CHECK(r.sim->flood().river()->version == solved);
+    // Nor does what happens in the water without standing in its way: a body put down, a cell set to what it is already.
+    r.sim->things().spawn("Steel", colony::CellPos{30, 24, 0});
+    m.setTerrain(colony::CellPos{31, 24, 0}, colony::Terrain::ShallowWater);
+    m.setGroundHeight(colony::CellPos{32, 23, 0}, 0.0f);
+    m.setObstacle(colony::CellPos{33, 23, 0}, 0);
+    CHECK(r.sim->flood().river()->version == solved);
+    // The bed dug deeper does count.
+    m.setGroundHeight(colony::CellPos{32, 23, 0}, -0.5f);
+    CHECK(r.sim->flood().river()->version > solved);
 }
 
 TEST_CASE("River currents: the model is a pure function of the map (a fresh solve matches)") {

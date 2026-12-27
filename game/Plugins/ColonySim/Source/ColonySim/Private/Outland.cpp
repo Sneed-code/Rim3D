@@ -10,6 +10,7 @@
 #include "ColonySim/Water.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace colony {
@@ -23,6 +24,110 @@ constexpr uint8_t kOutlandGiveUpSteps = 240; // 8 s at 1x with no way forward: i
 
 // The turns tried, in order, when the straight way is shut (degrees either side, nearest first).
 constexpr float kOutlandTurns[] = {0.0f, 25.0f, -25.0f, 50.0f, -50.0f, 80.0f, -80.0f, 115.0f, -115.0f};
+constexpr float kOutlandCornerM = 1.5f;     // metres out from a corner of the map that somebody walking round it goes
+constexpr float kOutlandLookM = 2.0f;       // how far ahead somebody out there looks for something in the way
+constexpr float kOutlandLookStepM = 0.25f;
+constexpr int kOutlandRoundCells = 6;       // how far about it looks for the way round
+
+// The next cell's middle on the shortest way over open cells near `pos` to the one nearest (tx, ty). False if it is there already or
+// can't leave its cell.
+bool outlandWayRound(const Map& map, const Position& pos, float tx, float ty, float& ax, float& ay) {
+    constexpr int kSide = 2 * kOutlandRoundCells + 1;
+    constexpr int kCells = kSide * kSide;
+    const int x0 = static_cast<int>(std::floor(pos.x)) - kOutlandRoundCells;
+    const int y0 = static_cast<int>(std::floor(pos.y)) - kOutlandRoundCells;
+    std::array<bool, kCells> open{};
+    std::array<int, kCells> cost{};
+    std::array<int, kCells> from{};
+    std::array<bool, kCells> done{};
+    for (int i = 0; i < kCells; ++i) {
+        const CellPos c{x0 + i % kSide, y0 + i / kSide, 0};
+        open[static_cast<size_t>(i)] = map.inBounds(c) ? map.walkable(c) : map.outsideOpen(c.x, c.y);
+        cost[static_cast<size_t>(i)] = 1 << 28;
+        from[static_cast<size_t>(i)] = -1;
+    }
+    const int start = kCells / 2;
+    cost[static_cast<size_t>(start)] = 0;
+    int best = start;
+    float bestFar = 1.0e30f;
+    for (;;) {
+        int at = -1;
+        for (int i = 0; i < kCells; ++i) {
+            if (!done[static_cast<size_t>(i)] && cost[static_cast<size_t>(i)] < (at < 0 ? 1 << 28 : cost[static_cast<size_t>(at)])) {
+                at = i;
+            }
+        }
+        if (at < 0) {
+            break;
+        }
+        done[static_cast<size_t>(at)] = true;
+        const int cx = at % kSide;
+        const int cy = at / kSide;
+        const float far = std::hypot(static_cast<float>(x0 + cx) + 0.5f - tx, static_cast<float>(y0 + cy) + 0.5f - ty);
+        if (far < bestFar - 1.0e-3f) {
+            bestFar = far;
+            best = at;
+        }
+        const auto openAt = [&](int x, int y) { return x >= 0 && y >= 0 && x < kSide && y < kSide && open[static_cast<size_t>(y * kSide + x)]; };
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if ((dx == 0 && dy == 0) || !openAt(cx + dx, cy + dy) || !openAt(cx + dx, cy) || !openAt(cx, cy + dy)) {
+                    continue;
+                }
+                const int to = (cy + dy) * kSide + cx + dx;
+                const int total = cost[static_cast<size_t>(at)] + (dx != 0 && dy != 0 ? 14 : 10);
+                if (total < cost[static_cast<size_t>(to)]) {
+                    cost[static_cast<size_t>(to)] = total;
+                    from[static_cast<size_t>(to)] = at;
+                }
+            }
+        }
+    }
+    if (best == start) {
+        return false;
+    }
+    while (from[static_cast<size_t>(best)] != start) {
+        best = from[static_cast<size_t>(best)];
+    }
+    ax = static_cast<float>(x0 + best % kSide) + 0.5f;
+    ay = static_cast<float>(y0 + best / kSide) + 0.5f;
+    return true;
+}
+
+// Which sides of the map a point lies past: 1 west, 2 east, 4 north, 8 south (none on the map).
+int outlandSides(const Map& map, float x, float y) {
+    return (x < 0.0f ? 1 : 0) | (x >= static_cast<float>(map.width()) ? 2 : 0) | (y < 0.0f ? 4 : 0) | (y >= static_cast<float>(map.height()) ? 8 : 0);
+}
+
+// Where somebody out there heads to get to (tx, ty) at another side of the map: the next corner on the shorter way round.
+// In a straight line it cut across the map's corner, or stood against the rock there. `sides` are the target's.
+void outlandRoundCorner(const Map& map, const Position& pos, int sides, float& tx, float& ty) {
+    const int own = outlandSides(map, pos.x, pos.y);
+    if (own == 0 || (own & sides) != 0) {
+        return;
+    }
+    const float w = static_cast<float>(map.width());
+    const float h = static_cast<float>(map.height());
+    float best = 1.0e30f;
+    float bestX = tx;
+    float bestY = ty;
+    for (const int corner : {1 | 4, 2 | 4, 1 | 8, 2 | 8}) {
+        if ((corner & own) == 0 || corner == own) {
+            continue;
+        }
+        const float cx = (corner & 1) != 0 ? -kOutlandCornerM : w + kOutlandCornerM;
+        const float cy = (corner & 4) != 0 ? -kOutlandCornerM : h + kOutlandCornerM;
+        // From a corner that isn't at the target's side yet there is a whole side more to walk.
+        const float total = std::hypot(cx - pos.x, cy - pos.y) + std::hypot(tx - cx, ty - cy) + ((corner & sides) == 0 ? w + h : 0.0f);
+        if (total < best) {
+            best = total;
+            bestX = cx;
+            bestY = cy;
+        }
+    }
+    tx = bestX;
+    ty = bestY;
+}
 
 }  // namespace
 
@@ -69,11 +174,14 @@ CellPos OutlandSystem::edgeCellToward(float x, float y) const {
             }
         }
     }
+    CellPos best{-1, -1, 0};
+    float bestFar = 1.0e30f;
     for (int k = 0; k < 4; ++k) {
         const int s = (side + k) % 4;
         const int along = (s == 0 || s == 2) ? cx : cy;
         const int length = (s == 0 || s == 2) ? w : h;
-        for (int off = 0; off <= kOutlandEdgeSearch * (k == 0 ? 1 : 8); ++off) {
+        bool found = false;
+        for (int off = 0; off <= kOutlandEdgeSearch * (k == 0 ? 1 : 8) && !found; ++off) {
             for (const int sign : {1, -1}) {
                 const int a = along + sign * off;
                 if (a < 0 || a >= length) {
@@ -81,7 +189,17 @@ CellPos OutlandSystem::edgeCellToward(float x, float y) const {
                 }
                 const CellPos c = s == 0 ? CellPos{a, 0, 0} : s == 1 ? CellPos{w - 1, a, 0} : s == 2 ? CellPos{a, h - 1, 0} : CellPos{0, a, 0};
                 if (map_.walkable(c)) {
-                    return c;
+                    if (k == 0) {
+                        return c;
+                    }
+                    // Of the other sides the nearest one: with the whole north side rock everybody went in at the east.
+                    const float far = std::hypot(static_cast<float>(c.x) + 0.5f - x, static_cast<float>(c.y) + 0.5f - y);
+                    if (far < bestFar) {
+                        bestFar = far;
+                        best = c;
+                    }
+                    found = true;
+                    break;
                 }
                 if (off == 0) {
                     break;
@@ -89,7 +207,7 @@ CellPos OutlandSystem::edgeCellToward(float x, float y) const {
             }
         }
     }
-    return CellPos{-1, -1, 0};
+    return best;
 }
 
 bool OutlandSystem::order(Entity pawn, float x, float y, std::string& error) {
@@ -233,7 +351,31 @@ bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed) {
         mover.vy = 0.0f;
         return true;
     }
-    const float base = std::atan2(dy, dx);
+    // Somebody already up against a tree (set down there from a horse, say) squeezes past it: only what its middle would walk into
+    // stops it then. One stood 11 cm from a trunk, 2 m from home, until it starved (soak, jungle 384 seed 603 day 4).
+    const auto clearAt = [&](float x, float y) {
+        const CellPos c = cellOf(Position{x, y, 0});
+        return offMap(map_, x, y) ? map_.outsideOpen(c.x, c.y) : map_.walkable(c);
+    };
+    const bool tight = !swimmerFitsAt(map_, pos.x, pos.y, kPawnRadius, 0);
+    const bool inside = tight && !clearAt(pos.x, pos.y);
+    float base = std::atan2(dy, dx);
+    // Something in the way just ahead (a tree, the rock at the map's edge): the shortest way round it, cell by cell. Only turning
+    // aside step by step went to and fro before a tree for good when the way back to the line led into it again.
+    const float look = std::min(d, kOutlandLookM);
+    bool wayClear = !tight;
+    for (float at = kOutlandLookStepM; at <= look && wayClear; at += kOutlandLookStepM) {
+        const float lx = pos.x + dx / d * at;
+        const float ly = pos.y + dy / d * at;
+        wayClear = swimmerFitsAt(map_, lx, ly, kPawnRadius, 0) && clearAt(lx, ly);
+    }
+    if (!wayClear && !inside) {
+        float ax = tx;
+        float ay = ty;
+        if (outlandWayRound(map_, pos, tx, ty, ax, ay)) {
+            base = std::atan2(ay - pos.y, ax - pos.x);
+        }
+    }
     for (const float turn : kOutlandTurns) {
         const float a = base + turn * 3.14159265f / 180.0f;
         const float mx = std::cos(a) * stepLen;
@@ -241,7 +383,7 @@ bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed) {
         const float nx = pos.x + mx;
         const float ny = pos.y + my;
         // Out there only the outer land's own rules hold (trees, deep water, the reach); on the map its cells do.
-        if (!swimmerFitsAt(map_, nx, ny, kPawnRadius, 0)) {
+        if (tight ? !inside && !clearAt(nx, ny) : !swimmerFitsAt(map_, nx, ny, kPawnRadius, 0)) {
             continue;
         }
         if (!offMap(map_, nx, ny) && !map_.walkable(cellOf(Position{nx, ny, 0}))) {
@@ -313,7 +455,10 @@ void OutlandSystem::walkOut(Entity pawn, Outing& o, float speed) {
         mover.vy = 0.0f;
         return;
     }
-    if (steer(pawn, o.tx, o.ty, speed)) {
+    float tx = o.tx;
+    float ty = o.ty;
+    outlandRoundCorner(map_, pos, outlandSides(map_, tx, ty), tx, ty);
+    if (steer(pawn, tx, ty, speed)) {
         o.blocked = 0;
     } else if (++o.blocked >= kOutlandGiveUpSteps) {
         o.leg = OutingLeg::Waiting;  // no way on: it stands where it got to
@@ -329,8 +474,8 @@ void OutlandSystem::walkHome(Entity pawn, Outing& o, float speed) {
             return;
         }
     }
-    const float ex = static_cast<float>(o.edge.x) + 0.5f;
-    const float ey = static_cast<float>(o.edge.y) + 0.5f;
+    float ex = static_cast<float>(o.edge.x) + 0.5f;
+    float ey = static_cast<float>(o.edge.y) + 0.5f;
     if (!offMap(map_, pos.x, pos.y)) {
         // Back on the map.
         o.leg = OutingLeg::ToCell;
@@ -338,6 +483,7 @@ void OutlandSystem::walkHome(Entity pawn, Outing& o, float speed) {
         o.repaths = 0;
         return;
     }
+    outlandRoundCorner(map_, pos, (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0), ex, ey);
     if (steer(pawn, ex, ey, speed)) {
         o.blocked = 0;
     } else if (++o.blocked >= kOutlandGiveUpSteps) {
@@ -391,6 +537,10 @@ void OutlandSystem::step() {
         Mover& mover = reg.get<Mover>(pawn);
         const Health* health = reg.try_get<Health>(pawn);
         const float speed = std::max(0.02f, mover.metresPerStep * (health != nullptr ? health->movingFactor : 1.0f));
+        if ((o.leg == OutingLeg::Out || o.leg == OutingLeg::Waiting) && breaking_ && breaking_(pawn)) {
+            startHome(pawn, o, CellPos{-1, -1, 0});
+            o.byItself = true;
+        }
         switch (o.leg) {
             case OutingLeg::ToEdge: {
                 bool arrived = false;

@@ -17,6 +17,7 @@
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/OtherMaps.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
@@ -615,6 +616,17 @@ TEST_CASE("Auto assign: what the player set by hand stays, and one press takes t
     CHECK(sim->departments().setByHand(mine));
     CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
     CHECK(deptPriority(*sim, mine, "Growing") == 3);
+    {  // a save made while they are on another map remembers it too
+        entt::registry& reg = sim->things().registry();
+        const Colonist person = reg.get<Colonist>(mine);
+        reg.remove<Colonist>(mine);
+        reg.emplace<AwayPawn>(mine);
+        const DepartmentsSaved saved = sim->departments().saved();
+        CHECK(std::count(saved.byHand.begin(), saved.byHand.end(), mine) == 1);
+        CHECK(std::count(saved.known.begin(), saved.known.end(), mine) == 1);
+        reg.remove<AwayPawn>(mine);
+        reg.emplace<Colonist>(mine, person);
+    }
     CHECK(deptPriority(*sim, other, "Construction") == 1);
 
     CHECK(deptSend(*sim, SetWorkPriorityCommand{other, "Cleaning", 4}).empty());

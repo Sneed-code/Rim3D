@@ -1,5 +1,6 @@
 #include "SimSubsystem.h"
 
+#include "FrameCost.h"
 #include "OrdersSubsystem.h"
 
 #include "ScreenNotices.h"
@@ -374,6 +375,7 @@ void USimSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
+	Retired.clear();
 	Sim.reset();
 	Defs.reset();
 	Super::Deinitialize();
@@ -427,6 +429,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.world.startTile = Options.WorldStartTile;
 	Settings.world.generator = Options.WorldGenerator;
 	Settings.dayMinutes = FMath::Clamp(Options.DayMinutes, colony::kBaseDayMinutes, colony::kMaxDayMinutes);
+	RetireSim();
 	Sim = Defs ? std::make_unique<colony::Sim>(Settings, Defs) : std::make_unique<colony::Sim>(Settings);
 	for (const std::string& Problem : Sim->setupErrors())
 	{
@@ -438,6 +441,14 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	UE_LOG(LogColonySim, Log, TEXT("Colony sim started: seed %llu, %d m map, %d defs from %s"),
 		static_cast<unsigned long long>(Settings.seed), Settings.mapSize, GetDefCount(), *DataRoot);
 	return bDefsOk;
+}
+
+void USimSubsystem::RetireSim()
+{
+	if (Sim)
+	{
+		Retired.push_back(FRetiredSim{std::move(Sim), GFrameCounter});
+	}
 }
 
 const colony::Sim* USimSubsystem::ViewedSim() const
@@ -540,6 +551,7 @@ void USimSubsystem::ResetAfterSimChange()
 
 void USimSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sim");
 	Super::Tick(DeltaTime);
 	if (!Sim)
 	{
@@ -565,6 +577,7 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 		return;
 	}
 	AdvancedFrame = GFrameCounter;
+	std::erase_if(Retired, [](const FRetiredSim& Old) { return GFrameCounter >= Old.Frame + 2; });
 	if (Speed > 0)
 	{
 		// The autosave clock is real time (not the sped-up or slowed sim): unpaused play of a normal game only.
@@ -608,7 +621,10 @@ void USimSubsystem::RunSteps(int64 Steps)
 	{
 		OnBeforeStep.Broadcast();
 		const double StepStart = FPlatformTime::Seconds();
-		Sim->step();
+		{
+			RIM_FRAME_PART("sim steps");
+			Sim->step();
+		}
 		const double StepMs = (FPlatformTime::Seconds() - StepStart) * 1000.0;
 		StepMsTotal += StepMs;
 		WindowMaxStepMs = FMath::Max(WindowMaxStepMs, StepMs);
@@ -623,6 +639,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 		// Only the last two steps of a frame are ever shown, so only they are copied.
 		if (Index >= Steps - 2)
 		{
+			RIM_FRAME_PART("sim snapshots");
 			const double SnapshotStart = FPlatformTime::Seconds();
 			if (Steps == 1)
 			{
@@ -662,6 +679,7 @@ void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
 
 void USimSubsystem::HandleEvents()
 {
+	RIM_FRAME_PART("sim events");
 	// The colony's events, then the viewed map's own when it is another (its sounds, failures and deaths).
 	std::vector<const colony::Event*> All;
 	for (const colony::Event& Event : Sim->events())
@@ -1009,6 +1027,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 
 	// The old sim goes only after the new one exists. The new one lives at another address, which
 	// is how the pawn actors notice the sim changed and rebuild themselves from the snapshot.
+	RetireSim();
 	Sim = std::move(Result.sim);
 	const colony::SimSettings& Settings = Sim->settings();
 	StartOptions.Seed = Settings.seed;

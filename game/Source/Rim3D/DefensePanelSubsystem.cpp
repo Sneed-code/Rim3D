@@ -7,6 +7,7 @@
 
 #include "BuildIntoBar.h"
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "HudIcons.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -855,6 +856,7 @@ bool UDefensePanelSubsystem::DrawWindow(USimSubsystem& Bridge, float Scale)
 
 void UDefensePanelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("defense panel");
 	Super::Tick(DeltaTime);
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::Sim* Sim = GetSim();

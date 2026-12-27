@@ -19,6 +19,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Weather.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "TerrainSubsystem.h"
@@ -284,6 +285,7 @@ void UGroundSurfaceSubsystem::PushToTerrain()
 
 void UGroundSurfaceSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("ground surface");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	if (!Sim)

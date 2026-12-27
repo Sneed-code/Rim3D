@@ -556,6 +556,19 @@ void MoundSystem::step(const std::vector<Event>& events, size_t from) {
     }
 }
 
+void MoundSystem::dropGone() {
+    const entt::registry& reg = things_.registry();
+    const auto there = [&](Entity e) { return reg.valid(e); };
+    std::erase_if(state_.hives, [&](const MoundHive& h) { return !there(h.hive); });
+    const bool raiding = !state_.marked.empty();
+    moundDropGone(state_.marked, there);
+    moundDropGone(state_.party, there);
+    moundDropGone(state_.called, there);
+    if (raiding && state_.marked.empty()) {
+        endRaid();  // the last of them is destroyed: those sent go back to their day
+    }
+}
+
 bool MoundSystem::restore(MoundState state, std::string& error) {
     const entt::registry& reg = things_.registry();
     const auto known = [&](const std::vector<Entity>& list) { return std::all_of(list.begin(), list.end(), [&](Entity e) { return reg.valid(e); }); };

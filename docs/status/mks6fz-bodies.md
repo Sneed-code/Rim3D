@@ -12,4 +12,15 @@ On top of `mks6fz-empire`, never inside it. Its PR comes when the coordinator sa
 - **PC files first:** `t39zkd/kin_pack.zip` (the one of 12-24, 25,400,621 bytes or newer; the parts build needs its new raw files) to `assets/raw/kin`; `x9nzvn/harpy_pack.zip` (the one of 12-24 3:32pm, 73,432,934 bytes or newer, with toe shapes; docs/status/x9nzvn.md); the packs in `mks6fz-empire.md`.
 - **Art steps, long:** creator-bodies, garments-fit, stumps-fit, kin-parts, suit-builds, makehuman-bodies, skin-rules, makehuman-garments, harpy-art, kin-art,
   suit-art, foliage-materials, cloth-art, metahuman-eyes, wet-look.
-- **Smokes:** newgame, creator, profile, flight, melee, motion, riding, sky, hud, load.
+- **Smokes to add by hand:** `newgame profile flight skyrocks gore melee motion riding sky hud load`.
+  (`creator` is a play mode that never ends, so it isn't on this line.) `flight` and `skyrocks` never ran on the PC; `sky` last passed 12-19, before 730.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py`; lessons: project memory pr-lessons.md)
+
+- Test older than the rule: only looks changed (races' bodies, how cloth tears); `clothes`, `holsters`, `profile` name those garments but test nothing of them that changed.
+- Scene that can't work: the sim halves of `flight` and `skyrocks` ran in the cloud on this pack's data. Both find their map with the first seed (4 nests, 2 waterfalls);
+  the first blow from the air falls after 5,819 steps, which the smoke's own hurrying reaches in under a minute at 8 fps.
+- Art steps: every picture `harpy-art`, `kin-art` and `race-art` read is in Git or on `assets/pc_files.txt`. **Found and fixed:** `cloth-art` failed as a whole when a
+  single material can't be cloth or a model came in without one; such a model hangs still now (`STIFF:` in the step's log), and the step fails only when saving fails or nothing works.
+- Told from the sim's last step (`step-edge`), pointers freed while in use, bones' axes, easing by the frame, clock checks, ragdolls, absolute paths, new models in other
+  units or unlit, rows off the map: the scripts find nothing new in this pack.

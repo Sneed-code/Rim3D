@@ -291,6 +291,12 @@ void PowerGrid::rebuild() {
     for (size_t n = 0; n < nets_.size(); ++n) {
         nets_[n].id = static_cast<uint32_t>(n + 1);
         nets_[n].satisfied = wasSatisfied[n] != 0;
+        // What flowed when this was last worked out, for whoever asks before the next balance (a torn wire: is it live?).
+        for (const uint32_t i : netMembers_[n].members) {
+            const PowerPart& part = reg.get<PowerPart>(members_[i].entity);
+            nets_[n].generation += members_[i].info->output > 0.0 ? std::max(0.0, part.watts) : 0.0;
+            nets_[n].stored += members_[i].info->battery > 0.0 ? part.stored : 0.0;
+        }
     }
 
     // How open to the wind each turbine is (checked again every game hour).

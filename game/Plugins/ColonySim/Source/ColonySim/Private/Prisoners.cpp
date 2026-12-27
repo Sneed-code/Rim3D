@@ -298,14 +298,14 @@ bool PrisonerSystem::findPrisonBed(Entity pawn, Entity helper, Entity& bed, Cell
             continue;
         }
         const CellPos c{rect.minX + index % rect.sizeX, rect.minY + index / rect.sizeX, rect.level};
-        if (c.level != at.level || !map_.walkable(c) || !cellEnclosed(c) || jobs_.bedOccupied(c, pawn) ||
+        if (!map_.walkable(c) || !cellEnclosed(c) || jobs_.bedOccupied(c, pawn) ||
             jobs_.reservedByOther(JobTarget{kNoEntity, c}, helper) || jobs_.avoiding(helper, JobTarget{candidate, CellPos{}}) ||
             !jobs_.canReach(from, c)) {
             continue;
         }
         const float dx = at.x - (static_cast<float>(c.x) + 0.5f);
         const float dy = at.y - (static_cast<float>(c.y) + 0.5f);
-        const float dist = dx * dx + dy * dy;
+        const float dist = levelDistSq(dx, dy, at.level - c.level);
         if (found && (dist > bestDist || (dist == bestDist && candidate >= bed))) {
             continue;
         }

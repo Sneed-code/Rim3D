@@ -90,9 +90,9 @@ void ASimAnimalActor::EndWork()
 	}
 }
 
-void ASimAnimalActor::UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float DeltaTime)
+void ASimAnimalActor::UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float DeltaTime)
 {
-	if (Before && !Now.dead && !Now.downed && ExtraClip(TEXT("Lift")) && (Now.carriedCount > 0) != (Before->carriedCount > 0))
+	if (Since && !Now.dead && !Now.downed && ExtraClip(TEXT("Lift")) && (Now.carriedCount > 0) != (Since->carriedCount > 0))
 	{
 		// Something taken up or put down: the sim does it in a moment, so the clip plays only while the machine stands there.
 		const bool bUp = Now.carriedCount > 0;

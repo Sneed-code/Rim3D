@@ -646,7 +646,7 @@ namespace
 		bool bMhFace = false;          // "MetaHuman expressions" ticked (mhFace): MetaHuman's emotion loops on the face
 		bool bMhShapes = false;        // "MetaHuman face shapes" ticked (mhShapes): MetaHuman's shapes wrapped onto the head
 		bool bMhRig = false;           // "Full MetaHuman face rig" ticked (mhRig): MetaHuman's controls and correctives
-		bool bMhMesh = false;          // "MetaHuman mesh" ticked (mhMesh): a MetaHuman's head shape and face skin on ours
+		bool bMhMesh = false;          // "MetaHuman mesh" ticked (mhMesh): the same person's head on MetaHuman's finer mesh
 		float BreastJiggle = 0.0f;     // 0 the default (firm) .. 1 looser and bouncier
 		int32 EarCover = 0;            // headgear test: 0 none, 1 covers the top of the ears, 2 covers them fully
 		bool bOwnFurColour = false;
@@ -1236,10 +1236,9 @@ namespace
 	}
 
 
-	/** The skin material to show: the 2K one (the mesh's own) or the 4K one (MakeHumanArt makes both); with the MetaHuman
-	 *  mesh ticked, the 4K skin baked onto the MetaHuman head (MI_MH_<base>_Skin4KMH, scan_skin.py's mh pass) when there
-	 *  is one, whichever size is picked (its face skin is the point of the tick). */
-	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K, bool bMhMesh = false)
+	/** The skin material to show: the 2K one (the mesh's own) or the 4K one (MakeHumanArt makes both). The person's own
+	 *  skin with the MetaHuman mesh ticked too: its head takes its texture places from our head (mh_headtopo.py). */
+	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K)
 	{
 		static TMap<FString, TWeakObjectPtr<UMaterialInterface>> Cache;
 		const auto Load = [](const FString& Name) -> UMaterialInterface*
@@ -1248,21 +1247,10 @@ namespace
 			{
 				return Found->Get();
 			}
-			if (Cache.Contains(Name) && Name.EndsWith(TEXT("MH")))
-			{
-				return nullptr;  // looked for before and not made
-			}
 			UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/MakeHuman/%s.%s"), *Name, *Name));
 			Cache.Add(Name, Material);
 			return Material;
 		};
-		if (bMhMesh)
-		{
-			if (UMaterialInterface* Mh = Load(MakeHumanSkinName(Base) + TEXT("4KMH")))
-			{
-				return Mh;
-			}
-		}
 		return Load(MakeHumanSkinName(Base) + (b4K ? TEXT("4K") : TEXT("")));
 	}
 
@@ -1286,7 +1274,7 @@ namespace
 		{
 			return;
 		}
-		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin, bMhMesh))
+		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
 			const TMap<FString, FCreatorArea>& Areas = CreatorAreas(P.Looks.MakeHuman);
@@ -1354,11 +1342,12 @@ namespace
 		const auto Set = [Mesh](const TCHAR* Name, float Value) { Mesh->SetMorphTarget(Name, FMath::Clamp(Value, 0.0f, 1.0f), false); };
 		Set(P.bFemale ? TEXT("Masculine") : TEXT("Feminine"), P.Sex);
 		Set(TEXT("Older"), P.Older);
-		// The MetaHuman head (mh_headmesh.py: Ada's on women, Taro's on men) in place of the base's own face; every face
-		// slider still adds on top of it.
-		Set(TEXT("MetaHumanHead"), bMhMesh ? 1.0f : 0.0f);
-		// ...and a MetaHuman body type's form below it (mh_bodyform.py: f_med_nrw on women, m_med_nrw on men), on our
-		// own skeleton and anatomy.
+		// Never another person's head shape (Ada's on women, Taro's on men; mh_headmesh.py): it stood in front of this
+		// person's eyes and hair, and MetaHuman mesh is meant to keep the person (sneed 2026-12-25). The shape is only used
+		// while building the MetaHuman-layout mesh, to find which point belongs where.
+		Set(TEXT("MetaHumanHead"), 0.0f);
+		// With MetaHuman mesh, a MetaHuman body type's form below the head (mh_bodyform.py: f_med_nrw on women, m_med_nrw
+		// on men), on our own skeleton and anatomy.
 		Set(TEXT("MetaHumanBody"), bMhMesh ? 1.0f : 0.0f);
 		// Thin to obese, soft to a giant, where it sits, petite to big-boned (ColonySim/BodyBuild.h). "Less of it here" is a
 		// negative weight, so these are not clamped.

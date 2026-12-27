@@ -19,4 +19,28 @@ On top of `mks6fz-empire`, never inside it. Its PR comes after empire's, when th
 - **Bug fixed:** a caravan leaving where deep water lies past the edge stepped from side to side for days and never set off.
 - **Changed while merging:** the wreck of the Long Mercy lies on the place the start map keeps for the ship (`holds` on the area); shots at
   somebody up a power pole go up there; a torn wire lies on the floor under its end; poles never need plastic.
-- **Smokes:** quests, trade_gift, wires, oil, power, flymode, devtravel, screens, profile, hud, load, parkour, horizon, orders, jump, saves, devevents, railway, gunrange, melee. `flymode` and devtravel's two fast travel phases are new.
+- **Smokes:** quests, wires, oil, power, flymode, devtravel, screens, profile, hud, load, parkour, horizon, orders, jump, saves, devevents, railway, gunrange, melee. `flymode` and devtravel's two fast travel phases are new.
+- **Smokes to add by hand:** `quests wires oil power flymode devtravel screens profile hud load parkour horizon orders jump saves devevents railway "gunrange -GunRangeScript" melee`.
+  `trade_gift` is off the list: it has no pass on the PC on record. Play it once alone in a gap.
+
+## The gate before its PC slot, 12-25 (`tools/pack_gate.py`; lessons: project memory pr-lessons.md)
+
+- Test older than the rule: 34 changed defs are named by tests. Looked at: the Concord never turns hostile now, `landers` still passes (its lander fires all the
+  same); tanks start full, so the aircraft tests fly; story chapter 1 has 3 steps and chapter 2 has 1, as `quests` wants; no test times a reload.
+- Scene that can't work: the sim halves of `landers`, `devevents`, `wires`, `oil`, `quests` and `railway` ran in the cloud on this pack's data. **Found and
+  fixed:** `devevents` would have failed, its wood left no clear ground for a lander. `flymode` has no sim half; its limits leave wide room at 8 fps.
+- Pointers freed while in use, bones' axes, easing by the frame, clock checks, ragdolls, absolute paths: the script finds nothing new in this pack.
+- Models in other units, unlit models: no new animals in this pack. Rows off the map: no test's list grew.
+- Art steps: the pictures `wire-art` reads and the models of `astra-guns` are on `assets/pc_files.txt`. Blender steps stop on a crash now.
+
+**Added 12-27: mbb1ej deb56da9**, the smoke `fights` rewritten (docs/status/mbb1ej.md). Run it once alone after this pack's PC build; it goes on a list only after a pass. Its fail lines
+and the note `turn_and_shoot` go to that thread. Joined by hand: it stops after 12 shots, and a reload counts as the refill it waits for.
+
+**Added 12-27: 816wfz a76752e3**: by day under trees the camera may open up 3.5 stops (`canopyBrighterEV` in data/look.json); noon in a forest was nearly black in `gunflash`'s
+pictures. Look at `gunflash_noon` (readable?) and at a sunlit clearing seen from under trees (not burnt out; else lower the number). Smokes `gunflash look`.
+
+**Added 12-27: the known fault of `carry` (docs/status/mks6fz-playtest.md) at its likely cause.** The deepest spot was the furthest point of the one back against the nearest of the
+other anywhere in the same 2 by 3 cm cell. A body tipped 58 degrees over a jump pack's top edge falls about 3 cm within one cell, so a body just touching counted as up to 3 cm
+deep. Now both are compared at the same places (`depthIn` in CarryPose.cpp; tests with slopes up to 58 degrees and with a real 3 cm spot, which is still found). The limits are
+unchanged; the branch "KNOWN FAULT" is gone from the smoke. The fit uses the same measure, so on a pack the body should also lie closer. **Not run on the PC yet:** `carry` four
+times alone after this pack's build. If a spot over 4 cm still shows, it is real: read the "BodyCarry backs" lines.

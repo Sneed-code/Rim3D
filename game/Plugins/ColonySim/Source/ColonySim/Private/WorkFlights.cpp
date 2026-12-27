@@ -36,6 +36,8 @@ constexpr int kCraftStrandedTell = 300;    // stuck this long, the player is tol
 constexpr int kCraftEmptyWait = 1800;      // an empty skyrider flies itself home after this long with nobody about
 constexpr float kCraftOver = 8.0f;         // metres it keeps over the rocks it crosses
 constexpr float kCraftHealthy = 0.4f;      // share of its hit points it must have
+constexpr float kCraftFuelUp = 0.2f;       // share of its tank it must hold to be sent up: there, back, and some over
+constexpr float kCraftFuelHome = 0.02f;    // ...and to be flown home
 constexpr float kCraftSkyHigh = 1.0e6f;
 constexpr float kCraftPi = 3.14159265f;
 
@@ -57,6 +59,10 @@ bool WorkFlights::suits(const Aircraft& a) const {
 }
 
 bool WorkFlights::free(const Aircraft& a) const {
+    const float fuel = aircraft_.fuelShare(a);  // below 0: it burns none
+    if (fuel >= 0.0f && fuel < (levelOf(a) == Map::kSkyLevel ? kCraftFuelHome : kCraftFuelUp)) {
+        return false;  // it would run dry on the way, or never lift, and people would get in and out of it for ever
+    }
     return suits(a) && a.workUse && a.rider == kNoEntity && (a.phase == AircraftPhase::Parked || a.phase == AircraftPhase::Settling) &&
            a.hp >= kCraftHealthy * aircraft_.spec(a.def)->maxHp && !aircraft_.grounded(a.id);
 }

@@ -159,6 +159,26 @@ def recolour(rules):
     say("recoloured", sorted(done))
 
 
+def light_materials():
+    """A model saved as "unlit" (the anteater) takes no light in the game and stands there black: a normal lit material with its picture."""
+    for mat in bpy.data.materials:
+        tree = mat.node_tree
+        if tree is None or any(n.type == "BSDF_PRINCIPLED" for n in tree.nodes):
+            continue
+        picture = next((n for n in tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+        end = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL"), None)
+        if end is None:
+            continue
+        skin = tree.nodes.new("ShaderNodeBsdfPrincipled")
+        skin.inputs["Roughness"].default_value = 0.7
+        if picture is not None:
+            tree.links.new(picture.outputs["Color"], skin.inputs["Base Color"])
+        tree.links.new(skin.outputs["BSDF"], end.inputs["Surface"])
+        for node in [n for n in tree.nodes if n not in (skin, picture, end) and n.type not in ("MAPPING", "UVMAP", "TEX_COORD")]:
+            tree.nodes.remove(node)
+        say("LIT", mat.name, picture.image.name if picture is not None else "no picture")
+
+
 def tidy_materials(most=2048):
     for image in bpy.data.images:
         if max(image.size) > most:
@@ -942,6 +962,7 @@ def prepare(entry):
     body.parent = arm
     if "recolour" in prep:
         recolour(prep["recolour"])
+    light_materials()
     tidy_materials(int(prep.get("texture", 2048)))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_animation_mode="NLA_TRACKS",

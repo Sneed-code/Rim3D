@@ -357,6 +357,9 @@ void LairSystem::guard(const std::vector<Person>& people) {
     const LairRoom& hall = map_.lair().queenRoom();
     bool seen = false;  // the queen sees somebody in her hall
     std::vector<std::pair<Entity, Entity>> woken;  // insect, target
+    // In its place, or not far outside: whom it goes for, and whom it lets go of. By one rule: a beetle out at the mouth went for
+    // somebody too far out, let go, and went for them again every few seconds, and the colony's alarm with it, all night (soak).
+    const auto itsBusiness = [&](const Person& p) { return p.level == Map::kDeepLevel || p.toHole <= rules_.outsideM; };
     const auto look = [&](Entity e) {
         if (!up(e)) {
             return;
@@ -371,9 +374,8 @@ void LairSystem::guard(const std::vector<Person>& people) {
         if (a.temper == AnimalTemper::Manhunter) {
             bool keep = false;
             for (const Person& p : people) {
-                const bool reachable = p.level == Map::kDeepLevel || p.toHole <= rules_.outsideM;
                 const bool hers = !queen || (p.level == Map::kDeepLevel && inHerReach(p) && strayed <= rules_.queenLeashM);
-                keep = keep || (reachable && hers && (p.pawn == a.enemy || a.enemy == kNoEntity));
+                keep = keep || (itsBusiness(p) && hers && (p.pawn == a.enemy || a.enemy == kNoEntity));
             }
             if (!keep) {
                 a.temperUntil = time_.seconds;  // it calms down at its next think
@@ -383,7 +385,7 @@ void LairSystem::guard(const std::vector<Person>& people) {
         Entity target = kNoEntity;
         float best = rules_.noticeM;
         for (const Person& p : people) {
-            if (p.level != pos.level) {
+            if (p.level != pos.level || !itsBusiness(p)) {
                 continue;
             }
             const float d = std::hypot(p.x - pos.x, p.y - pos.y);

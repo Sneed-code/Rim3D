@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
@@ -78,6 +79,7 @@ bool UOverseerMapSubsystem::LookAt(float SimX, float SimY)
 
 void UOverseerMapSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("small map");
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
 	const USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;

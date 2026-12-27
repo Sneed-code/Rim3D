@@ -1189,6 +1189,8 @@ void ClusterSystem::forgetAll(const std::vector<uint32_t>& ids, const std::vecto
     const auto in = [](const std::vector<uint32_t>& list, uint32_t id) { return std::find(list.begin(), list.end(), id) != list.end(); };
     std::erase_if(state_.falls, [&](const SkyFall& f) { return in(falls, f.id) || (f.cluster != 0 && in(ids, f.cluster)); });
     std::erase_if(state_.clusters, [&](const MechCluster& c) { return in(ids, c.id); });
+    // With nothing left the step looks no further, so what its machines did to the weather ends here.
+    refreshConditions(false);
 }
 
 void ClusterSystem::finish(MechCluster& cluster) {

@@ -1,0 +1,12 @@
+{
+ "both-sides": {
+  "digest": "178cdc4f2f",
+  "answer": "Read 12-26 by thread 90pglz, every function on the list whole, against both parents (Sim, Save, movePawns, BodyLife, MakeHumanAnimInstance, PawnActor, HUD, graphics options, smoke parts, raids, melee, cover, flight). Both sides' changes are in each. Counted at the tip: every hashThing/hashState call, StartSteadyClock, moveEyes and moveEars stand once; the options list holds body builds, race looks and bounced light, in reset too.",
+  "proof": "commit:8c54bf858"
+ },
+ "lost-lines": {
+  "digest": "acabb453c2",
+  "answer": "All lines looked at 12-26 by thread 90pglz: each one is an older form of a line that now carries both sides' change (heightAt with level, rider or body lift; girth range up to kFitWidest; ThrowCause::Flight; art steps' inputs and after lists as unions, checked by set with jsonmerge.py). Left out on purpose: the harpies' 'later: flight' note, since flight is built, and the old wing fold calls, replaced by the flight clips.",
+  "proof": "commit:8c54bf858"
+ }
+}

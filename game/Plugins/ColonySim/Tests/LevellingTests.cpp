@@ -109,6 +109,19 @@ TEST_CASE("Levelling: joined walls share one base up a slope, then step") {
     CHECK(last > first);
 }
 
+TEST_CASE("Levelling: a town's ground stays above the water beside it") {
+    auto sim = levellingSim();
+    Map& m = sim->editMap();
+    const CellRect town{10, 10, 12, 12, 0};
+    const float low = m.levelGround(CellRect{30, 30, 6, 6, 0}, std::nanf(""));  // no water table: as ever, the lowest corner
+    CHECK(low <= m.groundHeight(30, 30) + 0.001f);
+    const float water = m.groundHeight(16, 16);  // half the site lies under it
+    const float base = m.levelGround(town, water + 0.5f);
+    CHECK(base == doctest::Approx(water + 0.5f));
+    CHECK(levellingFlat(*sim, 10, 10, base));
+    CHECK(levellingFlat(*sim, 21, 21, base));
+}
+
 TEST_CASE("Levelling: a roofed room is levelled to its walls' base, so the floor is flat") {
     std::unique_ptr<Sim> owned = levellingSim(0.08f);
     Sim& sim = *owned;

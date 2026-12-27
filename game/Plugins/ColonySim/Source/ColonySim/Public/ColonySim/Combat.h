@@ -421,6 +421,8 @@ public:
     // Cooldown bursts: asked before each shot of a fighter's burst at a pawn (`shooter`, `target`), the first too (after
     // its aim); true holds the rest of the burst (a friend stepped into the line). Unset: never.
     void setHoldFire(std::function<bool(Entity, Entity)> hook) { holdFire_ = std::move(hook); }
+    // Pawns the movement turns by its own rule (a heavy animal, docs/design/big-animals.md): they don't face the way they move.
+    void setOwnTurn(std::function<bool(Entity)> turns) { ownTurn_ = std::move(turns); }
     // A pawn's body size in RimWorld's units (a man is 1) for the stagger rule; unset: 1 for everyone.
     void setBodySize(std::function<float(Entity)> size) { bodySize_ = std::move(size); }
     // How well the pawn performs, 1 normally (an Exhausted pawn 0.75, NeedsSystem::performanceFactor): aim, cooldown,
@@ -823,6 +825,9 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    // trace() on one level only, never through the lair's mouth.
+    TraceHit traceOn(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn, CellPos skipCell, bool pawns,
+                     const DrawnAim* drawn, bool trees, const std::vector<Entity>* only, bool world) const;
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
@@ -868,6 +873,7 @@ private:
     std::function<void(Entity, Entity)> harmHook_;
     std::function<void(const Explosion&)> blastHook_;
     std::function<float(Entity)> bodySize_;
+    std::function<bool(Entity)> ownTurn_;
     // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.
     mutable std::vector<float> defBodyRadius_;
     std::function<float(Entity)> performance_;

@@ -237,6 +237,10 @@ def main():
         for name, change in sided.items():
             morphs[name] = {"path": morph_file(morphs[change["from"]]), "side": change["side"]}
         cfg["morphs"] = morphs
+        # Face shapes carry the teeth instead of stretching them (mh_mouth.carry_teeth, in the base's own build).
+        singles = {name: single_target(change) for name, change in base["morphs"].items() if name.startswith("Face_")}
+        cfg["face_targets"] = {name: [one[0], one[1]] for name, one in singles.items() if one}
+        cfg["work"] = work
         # The MetaHuman head mesh body beside the base (mh_headtopo.py): its head prepared from the DNA file here (system
         # Python), welded on in the base's own Blender build.
         if base.get("mhHeadTopology"):

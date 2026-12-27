@@ -87,6 +87,31 @@ namespace
 		return SuitArtSave(Texture) ? Texture : nullptr;
 	}
 
+	/** What a piece that has no lamps glows with: nothing. The packs have no glow sheet for those (cloth, some torsos). */
+	UTexture2D* SuitArtNoGlow()
+	{
+		static const TCHAR* const NoGlowName = TEXT("T_SuitNoGlow");
+		UPackage* Package = CreatePackage(*(FString(MakeHumanSuitFolder) / NoGlowName));
+		if (UTexture2D* Made = FindObject<UTexture2D>(Package, NoGlowName))
+		{
+			return Made;
+		}
+		FImage Image;
+		Image.Init(4, 4, ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		for (FColor& Pixel : Image.AsBGRA8())
+		{
+			Pixel = FColor::Black;
+		}
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, NoGlowName, RF_Public | RF_Standalone);
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(Image);
+		Texture->SRGB = true;
+		Texture->CompressionSettings = TC_Default;
+		Texture->LODGroup = TEXTUREGROUP_Character;
+		Texture->PostEditChange();
+		return SuitArtSave(Texture) ? Texture : nullptr;
+	}
+
 	UMaterialExpressionCustom* SuitArtCustom(UMaterial* Material, const TCHAR* Description, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y,
 		std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>> Inputs)
 	{
@@ -329,7 +354,9 @@ int32 USuitArtCommandlet::Main(const FString& Params)
 		for (int32 i = 0; i < SuitArtSheetCount; ++i)
 		{
 			const FString Sheet = TEXT("T_") + Name + TEXT("_") + SuitArtSheets[i].Name;
-			Sheets[i] = SuitArtTexture(Dir / (Sheet + TEXT(".png")), Sheet, SuitArtSheets[i]);
+			const FString File = Dir / (Sheet + TEXT(".png"));
+			const bool bNoGlow = FCString::Strcmp(SuitArtSheets[i].Name, TEXT("Emissive")) == 0 && !FPaths::FileExists(File);
+			Sheets[i] = bNoGlow ? SuitArtNoGlow() : SuitArtTexture(File, Sheet, SuitArtSheets[i]);
 			bSheets &= Sheets[i] != nullptr;
 		}
 		Master = !Master && bSheets ? SuitArtMaterial(Tools, Sheets, CloseUps) : Master;

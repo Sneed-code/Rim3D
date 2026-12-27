@@ -306,6 +306,31 @@ TEST_CASE("Nests: the order: armed colonists go, take the mound apart and go bac
     CHECK(sim->mounds().state().marked.empty());
 }
 
+TEST_CASE("Nests: a game saved in the second a mound is destroyed loads, and goes on the same") {
+    auto sim = nestSim();
+    const Entity hive = sim->monsters().spawnHive(CellPos{60, 60, 0});
+    std::vector<Entity> people;
+    for (int i = 0; i < 3; ++i) {
+        people.push_back(nestColonist(*sim, CellPos{80 + i, 80, 0}, "Gun_AssaultRifle"));
+    }
+    sim->step();
+    sim->submit(ThingMarkCommand{hive, ThingMark::DestroyNest, true});
+    int i = 0;
+    for (; i < 3000 && sim->things().registry().valid(hive); ++i) {
+        sim->step();
+    }
+    CHECK(i < 3000);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), nestDefs());
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    NEST_REQUIRE(loaded.sim != nullptr);
+    sim->stepMany(120);
+    loaded.sim->stepMany(120);
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    for (const Entity e : people) {
+        CHECK_FALSE(sim->things().registry().all_of<Fighter>(e));  // back to their day
+    }
+}
+
 TEST_CASE("Nests: the order goes to those the player drafted, saves, and can be called off; a wrong target fails") {
     auto sim = nestSim();
     const Entity hive = sim->monsters().spawnHive(CellPos{60, 60, 0});

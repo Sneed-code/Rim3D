@@ -1,0 +1,8 @@
+The changed and new art steps of the playtest pack, run on the PC on 2026-12-27 by tools/update.py in C:\Dev\Rim3D-base733, a copy of the pack's code
+(26909c887 or the commits just before it; no art step and no file one reads changed from there to 67542392b), with the PC's real models and pictures.
+"[update] <step> done" stands in the log of each, none ended with a fail:
+stuff-textures, surface-materials, heavy-walk (elephant 1.41 s a cycle, rhino 1.33 s), animal-art, codex-art, rock-kit-models, rock-kit-art,
+cliff-scans-art, terrain-props-models, terrain-props-art, codex-fx (text on the PC: C:\Dev\Rim3D-cloudxfer\mks6fz\playtest-art.txt)
+[update] creator-bodies done in 1283 s; 74 files kept in the art cache (four bodies written new: CreatorFemale 120.2 MB, CreatorFemaleMH 227.8 MB, CreatorMale 101.4 MB, CreatorMaleMH 209.1 MB)
+[update] garments-fit done in 1372 s; 444 files kept in the art cache
+heavy-walk failed on its first try (43 frames a second were refused); it keeps the clip's own rate since then and passed.

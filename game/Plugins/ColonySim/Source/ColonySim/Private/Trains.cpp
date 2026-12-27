@@ -497,13 +497,22 @@ float TrainSystem::comingTo(float x, float y, float within) const {
     return best;
 }
 
+void TrainSystem::restore(const Saved& saved) {
+    checked_ = saved.checked;
+    blocked_ = saved.blocked;
+    told_ = saved.told;
+    if (saved.lookedAt >= 0 && layout_.any()) {
+        look(saved.lookedAt);
+        solids();
+    }
+}
+
 void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
     if (!layout_.any()) {
         return;
     }
     lineClear();
-    stepHeld();
-    look();
+    look(time_.steps);
     solids();
     std::vector<int> here;
     std::vector<ThrowSystem::TrainRam> cars;

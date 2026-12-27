@@ -9,10 +9,12 @@
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/UpperFloors.h"
 
 #include <doctest.h>
 
@@ -404,6 +406,58 @@ TEST_CASE("Medicine: a doctor tends a bleeding, downed colonist where it lies, t
     CHECK(medHealable(medReport(sim, patient)) == 0);
     CHECK(sim.things().registry().get<Health>(patient).rest == RestKind::Ground);
     CHECK_FALSE(std::any_of(log.events.begin(), log.events.end(), [](const Event& e) { return e.type == EventType::CommandFailed; }));
+}
+
+TEST_CASE("Medicine: somebody down on another floor is tended, fed and carried down the stairs to bed") {
+    bool withBed = true;
+    SUBCASE("with a bed downstairs") {}
+    SUBCASE("without a bed") { withBed = false; }
+    Sim sim = medSim();
+    sim.mentalBreaks().setNatural(false);
+    // A house (walls round 10..16) with a floor on it and stairs up from (18, 9) to (18, 13).
+    for (int y = 10; y <= 16; ++y) {
+        for (int x = 10; x <= 16; ++x) {
+            if ((x == 10 || x == 16 || y == 10 || y == 16) && !(x == 13 && y == 10)) {
+                sim.things().spawn("Wall", CellPos{x, y, 0});
+            }
+        }
+    }
+    sim.rooms().update();
+    for (int y = 9; y <= 17; ++y) {
+        for (int x = 9; x <= 18; ++x) {
+            CHECK(sim.upperFloors().lay(CellPos{x, y, 1}));
+        }
+    }
+    MED_REQUIRE(sim.things().spawn("Stairs", CellPos{18, 10, 0}, 1, Rot4::North) != kNoEntity);
+    sim.things().spawn("MealSurvivalPack", CellPos{30, 14, 0}, 20);
+    if (withBed) {
+        MED_REQUIRE(sim.things().spawn("HospitalBed", CellPos{24, 24, 0}) != kNoEntity);
+    }
+    const Entity doctor = medColonist(sim, CellPos{26, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{12, 13, 1});
+    sim.things().registry().emplace_or_replace<Colonist>(patient);
+    sim.step();
+    medDownBleeding(sim, patient);
+    sim.step();
+    MED_REQUIRE(sim.things().registry().get<Health>(patient).downed);
+
+    MedLog log;
+    MED_REQUIRE(medRunUntil(sim, log, 3000, [&] { return log.type(EventType::PawnTended) != nullptr; }));
+    CHECK(log.type(EventType::PawnTended)->thing == doctor);
+    CHECK(sim.things().registry().get<Position>(doctor).level == 1);  // beside it, not under it
+    CHECK(sim.things().registry().get<Position>(patient).level == 1);
+    if (!withBed) {  // fed where it lies, from the food downstairs
+        sim.things().registry().get<Needs>(patient).food = 0.05f;
+        MED_REQUIRE(medRunUntil(sim, log, 3000, [&] { return sim.things().registry().get<Needs>(patient).food > 0.3f; }));
+        CHECK(log.job(JobType::FeedPatient, doctor) != nullptr);
+        return;
+    }
+    MED_REQUIRE(medRunUntil(sim, log, 3000, [&] {
+        return log.find([&](const Event& e) { return e.type == EventType::PawnAction && e.action == PawnAction::LayPawn; }) != nullptr;
+    }));
+    CHECK(log.job(JobType::Rescue, doctor) != nullptr);
+    CHECK(sim.things().registry().get<Health>(patient).downed);
+    CHECK(medCell(sim, patient) == CellPos{24, 24, 0});
 }
 
 TEST_CASE("Medicine: nobody walks to the downed beside a brood mound, and they do once it is gone") {

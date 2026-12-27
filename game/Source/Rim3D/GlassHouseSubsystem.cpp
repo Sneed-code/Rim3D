@@ -9,6 +9,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "LevelsSubsystem.h"
 #include "LooseSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -946,6 +947,7 @@ void UGlassHouseSubsystem::TickShards(float DeltaTime)
 
 void UGlassHouseSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("glass house");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GGlassHousesEnable.GetValueOnGameThread() == 0 || !GetWorld())

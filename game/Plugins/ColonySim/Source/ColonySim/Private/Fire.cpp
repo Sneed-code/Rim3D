@@ -78,6 +78,7 @@ FireNumbers FireNumbers::read(const DefDatabase& defs) {
         n.heatMaxC = fireNum(*d, "heatMaxC", n.heatMaxC);
         n.beatPerTick = fireNum(*d, "beatPerTick", n.beatPerTick);
         n.floorBurnPasses = static_cast<int>(d->number("floorBurnPasses", n.floorBurnPasses));
+        n.floorBurnTicks = d->number("floorBurnTicks", n.floorBurnTicks);
         n.burntFadeDays = fireNum(*d, "burntFadeDays", n.burntFadeDays);
         n.autoHomeRadius = static_cast<int>(d->number("autoHomeRadius", n.autoHomeRadius));
         n.startHomeRadius = static_cast<int>(d->number("startHomeRadius", n.startHomeRadius));
@@ -1065,6 +1066,14 @@ void Fire::pass(int64_t now) {
                                                 numbers_.damageMax) *
                                      static_cast<float>(ticks);
                 burnThings(c, fire, damage, rng);
+                // The floor is fuel too, and goes in the end: a fire on a wood floor used to burn on for days.
+                if (fire.age * ticks >= numbers_.floorBurnTicks) {
+                    const DefId floor = floors_.at(c);
+                    if (floor.valid() && defFlammability(floor) > 0.0f) {
+                        floors_.set(c, DefId{});
+                        markBurnt(index, now);
+                    }
+                }
                 flam = flammabilityAt(c);
             }
             if (pawnHere) {

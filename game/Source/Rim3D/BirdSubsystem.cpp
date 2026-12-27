@@ -25,6 +25,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Weather.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -439,6 +440,7 @@ void UBirdSubsystem::OnSimEvent(const colony::Event& Event)
 
 void UBirdSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("bird");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;

@@ -32,6 +32,16 @@ class Helpers(unittest.TestCase):
         self.assertEqual(prtest.ptSmokesFor(["docs/x.md"], m), [])
         self.assertTrue(m["full"])
 
+    def test_smokes_that_exist_and_end(self):
+        repo = Path(__file__).resolve().parents[2]
+        hub = (repo / "game" / "Source" / "Rim3D" / "SmokeTest.cpp").read_text(encoding="utf-8")
+        self.assertEqual(prtest.ptBadSmokes(["load", "riding", "gunrange -GunRangeScript", "battle -BattleMinutes=3"], hub), [])
+        self.assertEqual(len(prtest.ptBadSmokes(["sites", "creator", "gunrange", "battle"], hub)), 4)
+        self.assertEqual(prtest.ptBadSmokes(["sites"], ""), [])  # the names can't be read: the test finds out
+        smap = prtest.ptSmokeMap(repo / "tools" / "pcqueue" / "smoke_map.json")
+        listed = [t for rule in smap["rules"] for t in rule["smokes"]] + smap["full"]
+        self.assertEqual(prtest.ptBadSmokes(listed, hub), [])
+
     def test_smoke_map_stays_narrow(self):
         """Only game code and a few data files pick smokes; never a play mode (sneed 2026-12-19)."""
         m = json.loads((Path(__file__).parent.parent / "pcqueue" / "smoke_map.json").read_text())

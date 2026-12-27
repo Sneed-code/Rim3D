@@ -188,6 +188,22 @@ TEST_CASE("Defense: a powered turret shoots a hostile in range and leaves its ow
     CHECK(sim->defense().shotsFired() >= 2);
 }
 
+// Soak, home map 1000 seed 506 day 1: the game stopped when a gun's target got into a machine while the gun warmed up.
+TEST_CASE("Defense: a turret whose target leaves the map while it aims forgets it") {
+    auto sim = defnSim();
+    const Entity turret = defnPoweredTurret(*sim);
+    const Entity raider = defnHostile(*sim, 36, 14);
+    const Turret& t = sim->things().registry().get<Turret>(turret);
+    for (int i = 0; i < 400 && t.phase != TurretPhase::Warming; ++i) {
+        sim->step();
+    }
+    DEFN_REQUIRE(t.target == raider);
+    sim->things().despawn(raider);  // as when it boards a craft: still there, but nowhere on the map
+    CHECK(defnShots(*sim, turret, 60) == 0);
+    CHECK(t.target == kNoEntity);
+    CHECK(t.phase == TurretPhase::Idle);
+}
+
 TEST_CASE("Defense: a turret with no power, out of range or behind a wall does not shoot") {
     {
         auto sim = defnSim();

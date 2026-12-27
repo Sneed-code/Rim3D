@@ -646,9 +646,19 @@ void CaravanSystem::stepForming(Caravan& c) {
         }
         const Entity pawn = w.pawn;
         std::string why;
+        const Fighter* fighter = reg.try_get<Fighter>(pawn);
         if (health_.incapacitated(pawn)) {
             why = "can't walk";
-        } else if (reg.all_of<Fighter>(pawn)) {
+        } else if (fighter != nullptr && !fighter->drafted && fighter->defending && !late) {
+            // Attacked on the way: it fights (or takes shelter) by itself, and walks on from there once that is over.
+            if (w.walk == 1) {
+                pathfinder_.cancel(w.path);
+                w.path = PathTicket{};
+            }
+            w.walk = 0;
+            w.repaths = 0;
+            continue;
+        } else if (fighter != nullptr) {
             why = "went to fight";
         } else if (const MentalBreaker* b = reg.try_get<MentalBreaker>(pawn); b != nullptr && b->active) {
             why = "mental break";

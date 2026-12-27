@@ -122,9 +122,12 @@ roughness), so at the seam the MakeHuman skin shows through untouched. About 8% 
 
 ## MetaHuman mesh (sneed 2026-12-16)
 
-With the creator's METAHUMAN MESH box ticked the head takes a real MetaHuman's shape (see `makehuman.md`), and the
+**Not shown any more (2026-12-25):** the box now keeps the person's own face and skin (`makehuman.md`), so the game no
+longer uses this bake; the step is left as it was. How it worked:
+
+With the creator's METAHUMAN MESH box ticked the head took a real MetaHuman's shape (see `makehuman.md`), and the
 face skin is baked again from that MetaHuman's own head mesh and UVs (`Ada.dna` on women, `Taro.dna` on men, read by
 `mh_dna.py`; `assets/scan_skin.json` "mhMesh"): the bake's MetaHumanHead shape key is on and `fit_face` is skipped,
 since the shapes already match. Output `skin_scan_mh*.png` next to `skin_scan*.png`; the commandlet makes
-`MI_MH_<base>_Skin4KMH`, which the game uses for the ticked look (`CreatorSkinMaterial`). The DNA files are fetched
+`MI_MH_<base>_Skin4KMH`, which the game used for the ticked look (`CreatorSkinMaterial`). The DNA files are fetched
 from Epic's public MetaHuman-DNA-Calibration repo into `game/Saved/ScanSkin` (never committed).

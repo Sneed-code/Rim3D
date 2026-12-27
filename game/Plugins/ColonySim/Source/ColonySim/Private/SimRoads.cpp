@@ -161,8 +161,10 @@ void Sim::stepRoads(size_t eventsFrom) {
     }
     if (broke) planRoadFloors();  // roads with repair on get their craters planned again
     // Floors laid: count what is built, and clear the cells laid again after a crater or a repair.
-    if (floors_->changes() != roadFloorsSeen_ || broke) {
-        roadFloorsSeen_ = floors_->changes();
+    // (A road planned or taken away counts as well: what is laid on a broken cell may be just what the new road wants.)
+    const uint64_t seen = floors_->changes() + roads_->changes();  // both only grow
+    if (seen != roadFloorsSeen_ || broke) {
+        roadFloorsSeen_ = seen;
         for (const int i : roads_->brokenCells()) {
             const CellPos c = map_.cellAt(i);
             const DefId want = roads_->floorWanted(c);

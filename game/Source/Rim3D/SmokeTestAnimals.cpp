@@ -344,15 +344,17 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 		AnimalSmokeSetDistance(TEXT("Sky.Hour"), 12.0f);
 		AnimalSmokeSetDistance(TEXT("Sky.DayOfYear"), 22.5f);
 		const colony::CellPos M = Middle();
+		// Three metres apart, about the middle: the whole row stays on the 96 m map (PR 730 had its last ones past the edge).
+		static_assert(UE_ARRAY_COUNT(AnimalSmokeNewBigDefs) <= 24 && UE_ARRAY_COUNT(AnimalSmokeNewSmallDefs) <= 24);
 		int32 I = 0;
 		for (const TCHAR* Def : AnimalSmokeNewBigDefs)
 		{
-			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 26, M.y - 20 + I++ * 4, 0}});
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 26, M.y - 27 + I++ * 3, 0}});
 		}
 		I = 0;
 		for (const TCHAR* Def : AnimalSmokeNewSmallDefs)
 		{
-			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 31, M.y - 18 + I++ * 4, 0}});
+			B->Submit(colony::SpawnThingCommand{std::string(TCHAR_TO_UTF8(Def)), colony::CellPos{M.x + 31, M.y - 30 + I++ * 3, 0}});
 		}
 		B->StepOnce();
 		B->SetSpeed(0);
