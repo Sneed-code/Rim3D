@@ -12,6 +12,7 @@
 #include "ColonySim/GlideWay.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Outland.h"
@@ -25,11 +26,13 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/WorkFlights.h"
+#include "MovementSystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,6 +140,31 @@ void Sim::setUpFlight() {
         }
         return top;
     };
+    levitate_ = std::make_unique<LevitateSystem>(*things_, map_, *combat_, *health_, *parkour_, *abilities_, *defs_);
+    levitate_->setEventLog(&events_);
+    levitate_->setTumble([this](Entity pawn, float vx, float vy, float vz, float up) {
+        return thrown_->fling(pawn, vx, vy, vz, up, ThrowCause::Flight, kNoEntity);
+    });
+    levitate_->setTrunks([this](float x, float y, float z, float reach) {
+        const int cx = static_cast<int>(std::floor(x));
+        const int cy = static_cast<int>(std::floor(y));
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const CellPos c{cx + dx, cy + dy, 0};
+                float tx = 0.0f, ty = 0.0f, radius = 0.0f, height = 0.0f;
+                if (map_.inBounds(c) && plants_->trunkOf(c, tx, ty, radius, height) && std::hypot(tx - x, ty - y) < radius + reach &&
+                    z < map_.heightAt(tx, ty) + height && z > map_.heightAt(tx, ty) - 1.0f) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    });
+    if (map_.hasSkyLevel()) {
+        levitate_->setRocks([this](float x, float y, float z) { return map_.skyRocks().solidAt(x, y, z); });
+    }
+    levitate_->setDoors([this](Entity pawn, float x, float y, float dx, float dy, int level) { movement_->openAhead(pawn, x, y, dx, dy, level, map_); });
+    spells_->setLevitate(levitate_.get());
     flight_->setTrees(trees);
     glide_->setTrees(trees);
     health_->setWings([this](Entity pawn) { return flight_->wingShare(pawn); });
@@ -355,6 +383,25 @@ void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {
     if (!(command.action == GliderAction::Open ? glide_->open(command.pawn, error) : glide_->fold(command.pawn, error))) {
         commandFailed(id, error);
     }
+}
+
+void Sim::showLevitation(Entity entity, ThingView& view) const {
+    const Levitating* l = levitate_->of(entity);
+    if (l == nullptr) {
+        return;
+    }
+    ThingView::Levitation& out = view.levitation;
+    const float second = static_cast<float>(kStepsPerRealSecondAt1x);
+    out.on = true;
+    out.phase = static_cast<uint8_t>(l->phase);
+    out.fast = l->fast;
+    out.seconds = static_cast<float>(l->step) / second;
+    out.left = static_cast<float>(l->left) / second;
+    out.most = static_cast<float>(l->most) / second;
+    out.room = l->room;
+    out.vx = l->vx;
+    out.vy = l->vy;
+    out.vz = l->vz;
 }
 
 void Sim::showGlide(Entity entity, ThingView& view) const {

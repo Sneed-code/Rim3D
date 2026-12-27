@@ -15,6 +15,7 @@
 #include "ColonySim/Looks.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Glide.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
@@ -187,6 +188,9 @@ float rideLift(const entt::registry& reg, Entity pawn) {
     }
     if (const Gliding* glide = reg.try_get<Gliding>(pawn)) {
         return glide->lift;  // under a glider (gliders.md)
+    }
+    if (const Levitating* levitating = reg.try_get<Levitating>(pawn)) {
+        return levitating->lift;  // by a spell (Levitate.h)
     }
     if (const CraftFare* fare = reg.try_get<CraftFare>(pawn); fare != nullptr && fare->seat != CraftFare::kNoSeat) {
         return fare->lift;  // aboard a craft (WorkFlights.h)

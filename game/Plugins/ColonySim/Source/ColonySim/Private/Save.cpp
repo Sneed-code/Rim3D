@@ -24,6 +24,7 @@
 #include "ColonySim/Bills.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/Fuel.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -602,6 +603,7 @@ struct SaveEntity {
     std::optional<WallRunner> wallRunner;   // section "wallRun" (wall-running.md)
     std::optional<Gazer> gazer;             // section "gaze" (onlooker.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
+    std::optional<Levitating> levitating;   // section "levitation" (Levitate.h)
     std::optional<CraftFare> fare;          // section "workFlights"
     std::optional<Stranded> stranded;       // section "workFlights"
     std::optional<Wings> wings;             // section "wings"
@@ -7180,6 +7182,29 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
 
+    ar.section("levitation", 1, [&] {  // whom the flight spell holds up (docs/design/abilities.md "Flight")
+        saveParts(ar, "levitating", e, &SaveEntity::levitating, [&](Levitating& l) {
+            ar.text("ability", l.ability);
+            ar.value("phase", l.phase);
+            ar.value("step", l.step);
+            ar.value("left", l.left);
+            ar.value("most", l.most);
+            ar.value("z", l.z);
+            ar.value("lift", l.lift);
+            ar.value("room", l.room);
+            ar.value("vx", l.vx);
+            ar.value("vy", l.vy);
+            ar.value("vz", l.vz);
+            ar.value("wantX", l.wantX);
+            ar.value("wantY", l.wantY);
+            ar.value("wantZ", l.wantZ);
+            ar.value("fast", l.fast);
+            ar.require(static_cast<int>(l.phase) <= static_cast<int>(LevitatePhase::Sink) && l.left >= 0 && l.most >= 0 &&
+                           std::isfinite(l.z + l.lift + l.room + l.vx + l.vy + l.vz + l.wantX + l.wantY + l.wantZ),
+                       "the save file has a bad flight spell");
+        });
+    });
+
     ar.section("wings", 1, [&] {  // wings hurt or torn off (docs/design/flight.md "Losing a wing")
         saveParts(ar, "wings", e, &SaveEntity::wings, [&](Wings& w) {
             ar.value("leftHurt", w.hurt[0]);
@@ -8562,6 +8587,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Gliding* gliding = reg.try_get<Gliding>(e)) {
         out.gliding = *gliding;
     }
+    if (const Levitating* levitating = reg.try_get<Levitating>(e)) {
+        out.levitating = *levitating;
+    }
     if (const CraftFare* fare = reg.try_get<CraftFare>(e)) {
         out.fare = *fare;
     }
@@ -9501,6 +9529,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.gliding) {
         reg.emplace<Gliding>(entity, *e.gliding);
+    }
+    if (e.levitating) {
+        reg.emplace<Levitating>(entity, *e.levitating);
     }
     if (e.fare) {
         reg.emplace<CraftFare>(entity, *e.fare);

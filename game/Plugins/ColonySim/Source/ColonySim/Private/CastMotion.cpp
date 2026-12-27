@@ -1,5 +1,7 @@
 #include "ColonySim/CastMotion.h"
 
+#include "ColonySim/FloatMotion.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -73,6 +75,8 @@ constexpr double kKnellAfter = 0.20;
 constexpr double kBoltAfter = 0.26;
 constexpr double kMawAfter = 0.30;
 constexpr double kBlinkAfter = 0.16;
+constexpr double kChainAfter = 0.22;
+constexpr double kRiseAfter = 0.20;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -85,6 +89,8 @@ double followed(const Input& last) {
         case Kind::Bolt: return last.swing > 0.5f ? kBoltAfter : 0.0;
         case Kind::Maw: return last.swing > 0.5f ? kMawAfter : 0.0;
         case Kind::Blink: return kBlinkAfter;
+        case Kind::Chain: return last.swing > 0.2f ? kChainAfter : 0.0;
+        case Kind::Rise: return last.swing > 0.3f ? kRiseAfter : 0.0;
     }
     return 0.0;
 }
@@ -453,6 +459,54 @@ void Motion::blink(const Input& in) {
     trunk(24.0 * way.x * held, 6.0 * way.y * held, 14.0 * way.y * held, 0.0, 0.0, 6.0 * held, 6.0 * held, 0.030 + 0.050 * held, 20.0);
 }
 
+// Chain lightning: wrung out of the air between two clawed hands low at the right hip, then flung from the right one, which it runs out
+// of for as long as it burns: the arm shakes with it and the whole of them is braced behind it.
+void Motion::chain(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.25 - way.x), 0.0, 0.0}));
+    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.7f) ? 0.40 : 0.0, 0.24);
+    if (in.on && in.swing < 0.0f) {
+        const double load = part(in.power, 0.0, 0.85);
+        const V3 shake = mul(noise(24.0, 1), 0.004 + 0.020 * load);
+        // One over the other, the claws a ball apart.
+        aimArm(1, add(mix({0.36, 0.04, -0.44}, {0.06, 0.12, -0.52}, load), shake), {0.25, -0.55, 0.80}, {0.80, -0.45, 0.25}, {-0.75, 0.65, -0.1}, part(for_, 0.0, 0.18), 30.0 + 8.0 * load, 15.0);
+        aimArm(0, add(mix({0.44, 0.14, -0.24}, {0.34, 0.42, -0.30}, load), mul(shake, -0.8)), {-0.10, 0.45, -0.90}, {0.45, 0.85, 0.05}, {-0.1, -0.85, -0.3}, 0.95 * part(for_, 0.0, 0.18), 30.0 + 8.0 * load, 15.0);
+        trunk(4.0 + 6.0 * load, 0.35 * turned + 26.0 * load, 3.0 * load, -0.7 * raised, 0.7 * turned, 3.0, 5.0 * load, (0.030 + 0.050 * load) * calm, 13.0);
+        drive(-0.050 * load * calm, 0.0, 6.0 * load, 12.0);
+        return;
+    }
+    const double held = in.on ? 1.0 : 1.0 - 0.4 * part(since_, 0.06, kChainAfter);
+    // It kicks when it goes, then drags at the arm.
+    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double kick = part(gone, 0.10, 0.28) * (1.0 - part(gone, 0.35, 0.8));
+    const V3 shake = mul(noise(47.0, 2), 0.022 * held * (1.0 - 0.6 * gone));
+    aimArm(1, add(add(mul(normal(add(way, {0.0, -0.06, 0.02})), (0.97 - 0.10 * kick) * held), {0.0, 0.0, 0.05 * kick}), shake), normal(add(way, {0.0, -0.15, -0.75})), normal(add(way, {0.0, -0.05, 0.12})),
+           {-0.05, 0.70, -0.70}, 1.0, 13.0, 29.0);
+    aimArm(0, add({-0.24, -0.46, -0.34}, mul(shake, -0.6)), {0.2, 0.5, -0.85}, {0.35, -0.75, -0.45}, {-0.7, -0.6, 0.1}, 0.9, 34.0, 15.0);
+    trunk((14.0 - 7.0 * kick) * held * calm, -24.0 * held * calm + 0.25 * turned, -2.0, -0.7 * raised, 0.7 * turned, 2.0, 7.0, 0.060 * calm, 18.0);
+    drive(0.085 * still * held, 10.0 * still * held, 7.0 * held, 14.0);
+}
+
+// Flight: a breath, the weight taken up in both low hands, and let go of: the arms open and they are off the ground.
+void Motion::rise(const Input& in) {
+    const double go = in.swing >= 0.0f || !in.on ? 1.0 : 0.0;
+    const double load = part(in.power, 0.0, 0.9);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 low = mix({0.30, own * 0.10, -0.80}, {0.36, own * 0.12, -0.52}, load);
+        const V3 out{0.10, own * 0.62, -0.60};
+        aimArm(arm, go > 0.5 ? out : low, go > 0.5 ? V3{0.25, own * 0.10, -0.95} : mix({0.0, -own * 0.4, 0.9}, {0.1, -own * 0.2, 1.0}, load), go > 0.5 ? V3{0.35, own * 0.75, -0.45} : V3{0.85, -own * 0.35, -0.1},
+               {-0.5, own * 0.8, -0.2}, 0.9 * part(for_, 0.0, 0.25), go > 0.5 ? 8.0 : 20.0, go > 0.5 ? 9.0 : 11.0);
+    }
+    const double ground = part(in.power, 0.1, 0.6) * (1.0 - go);
+    trunk(go > 0.5 ? -7.0 : 5.0 * ground, 0.0, 0.0, go > 0.5 ? -8.0 : 6.0 * ground, 0.0, 4.0 * load, 4.0 * load, 0.070 * ground, 9.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -489,6 +543,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Bolt: bolt(now); break;
                 case Kind::Maw: maw(now); break;
                 case Kind::Blink: blink(now); break;
+                case Kind::Chain: chain(now); break;
+                case Kind::Rise: rise(now); break;
             }
         } else {
             rest(5.2);
@@ -668,6 +724,75 @@ void Rig::between(std::vector<Frame>& bones, int bone, const V3& from, const V3&
     }
 }
 
+void Rig::look(std::vector<Frame>& bones, double yaw, double pitch, double heed, const V3& ahead, const V3& right, const V3& up) const {
+    if (length(face_) <= 0.5) {
+        return;
+    }
+    const auto at = [&bones](int bone) -> const Frame& { return bones[static_cast<size_t>(bone)]; };
+    yaw /= kDegrees;
+    pitch /= kDegrees;
+    const V3 to = add(add(mul(ahead, std::cos(yaw) * std::cos(pitch)), mul(right, std::sin(yaw) * std::cos(pitch))), mul(up, -std::sin(pitch)));
+    for (const int bone : {neck_, head_}) {
+        if (bone < 0) {
+            continue;
+        }
+        const double share = heed * (bone == neck_ ? 0.45 : 1.0);
+        const V3 face = turned(at(head_), face_);
+        const V3 axis = cross(face, to);
+        if (length(axis) > 1e-6) {
+            turn(bones, bone, normal(axis), std::min(70.0, std::atan2(length(axis), dot(face, to)) * kDegrees) * share);
+        }
+        // And the head level again.
+        const V3 now = turned(at(head_), face_);
+        const V3 crown = turned(at(head_), crown_);
+        const V3 level = normal(sub(up, mul(now, dot(up, now))));
+        turn(bones, bone, now, std::clamp(std::atan2(dot(cross(crown, level), now), dot(crown, level)) * kDegrees, -40.0, 40.0) * share * 0.8);
+    }
+}
+
+// The arms, from where the shoulders are now.
+void Rig::arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahead, const V3& right, const V3& up) const {
+    const auto at = [&bones](int bone) -> V3 { return bones[static_cast<size_t>(bone)].at; };
+    const auto way = [&](const V3& v) { return add(add(mul(ahead, v.x), mul(right, v.y)), mul(up, v.z)); };
+    for (int side = 0; side < 2; ++side) {
+        const ArmPose& goal = arm[side];
+        const double w = goal.weight;
+        if (w <= 0.0005) {
+            continue;
+        }
+        const V3 shoulder = at(upper_[side]), elbow = at(lower_[side]), wrist = at(hand_[side]);
+        const double a = length(sub(elbow, shoulder)), b = length(sub(wrist, elbow));
+        const Frame hand = bones[static_cast<size_t>(hand_[side])];
+        const V3 to = add(shoulder, mix(sub(wrist, shoulder), mul(way(goal.hand), a + b), w));
+        // Which side the elbow was on, or, if the arm hung straight, back and out as elbows go.
+        const V3 line = normal(sub(wrist, shoulder));
+        V3 own = sub(sub(elbow, shoulder), mul(line, dot(sub(elbow, shoulder), line)));
+        const V3 usual = normal(way({-0.6, side == 0 ? -0.6 : 0.6, -0.3}));
+        own = add(mul(own, 6.0 / (a + b)), mul(usual, 0.15));
+        const arm::ArmSolve solved = arm::solveArm(shoulder, a, b, to, mix(own, way(goal.pole), w), arm::Limits{148.0, 70.0, 28.0, 85.0, 0.985});
+        between(bones, upper_[side], sub(elbow, shoulder), sub(solved.elbow, shoulder));
+        between(bones, lower_[side], sub(at(hand_[side]), at(lower_[side])), sub(solved.wrist, at(lower_[side])));
+        if (length(palm_[side]) > 0.5) {
+            // The hand between what the animation gave it, carried along by the arm, and what is asked.
+            const Frame now = bones[static_cast<size_t>(hand_[side])];
+            const V3 point = normal(mix(turned(now, fingers_[side]), normal(way(goal.fingers)), w));
+            between(bones, hand_[side], turned(now, fingers_[side]), point);
+            const V3 has = turned(bones[static_cast<size_t>(hand_[side])], palm_[side]);
+            V3 want = mix(has, normal(way(goal.palm)), w);
+            want = sub(want, mul(point, dot(want, point)));
+            if (length(want) > 0.05) {
+                const double much = std::atan2(dot(cross(has, normal(want)), point), dot(has, normal(want))) * kDegrees;
+                turn(bones, hand_[side], point, much);
+            }
+            const V3 knuckles = normal(cross(turned(bones[static_cast<size_t>(hand_[side])], fingers_[side]), turned(bones[static_cast<size_t>(hand_[side])], palm_[side])));
+            for (const int bone : finger_[side]) {
+                turn(bones, bone, knuckles, goal.curl * w);
+            }
+        }
+        static_cast<void>(hand);
+    }
+}
+
 void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const {
     if (!ready_ || !pose.any() || bones.size() != parent_.size()) {
         return;
@@ -720,26 +845,7 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
         }
     }
     // The face stays on what matters: the neck and head take most of the trunk's lean back, and look where they are told.
-    if (length(face_) > 0.5) {
-        const double yaw = pose.look / kDegrees, pitch = pose.nod / kDegrees;
-        const V3 to = add(add(mul(ahead, std::cos(yaw) * std::cos(pitch)), mul(right, std::sin(yaw) * std::cos(pitch))), mul(up, -std::sin(pitch)));
-        for (const int bone : {neck_, head_}) {
-            if (bone < 0) {
-                continue;
-            }
-            const double share = pose.heed * (bone == neck_ ? 0.45 : 1.0);
-            const V3 face = turned(bones[static_cast<size_t>(head_)], face_);
-            const V3 axis = cross(face, to);
-            if (length(axis) > 1e-6) {
-                turn(bones, bone, normal(axis), std::min(70.0, std::atan2(length(axis), dot(face, to)) * kDegrees) * share);
-            }
-            // And the head level again.
-            const V3 now = turned(bones[static_cast<size_t>(head_)], face_);
-            const V3 crown = turned(bones[static_cast<size_t>(head_)], crown_);
-            const V3 level = normal(sub(up, mul(now, dot(up, now))));
-            turn(bones, bone, now, std::clamp(std::atan2(dot(cross(crown, level), now), dot(crown, level)) * kDegrees, -40.0, 40.0) * share * 0.8);
-        }
-    }
+    look(bones, pose.look, pose.nod, pose.heed, ahead, right, up);
     // No leg is longer than it is: the hips come down as far as the wider stance asks, never lower for a leg that was stretched anyway.
     if (std::abs(pose.push) + std::abs(pose.step) + pose.lift > 0.0004f) {
         double drop = 0.0;
@@ -771,45 +877,47 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
             bones[static_cast<size_t>(toes[i])] = down[i];
         }
     }
-    // The arms, from where the shoulders are now.
-    const auto way = [&](const V3& v) { return add(add(mul(ahead, v.x), mul(right, v.y)), mul(up, v.z)); };
-    for (int side = 0; side < 2; ++side) {
-        const ArmPose& goal = pose.arm[side];
-        const double w = goal.weight;
-        if (w <= 0.0005) {
-            continue;
-        }
-        const V3 shoulder = at(upper_[side]), elbow = at(lower_[side]), wrist = at(hand_[side]);
-        const double a = length(sub(elbow, shoulder)), b = length(sub(wrist, elbow));
-        const Frame hand = bones[static_cast<size_t>(hand_[side])];
-        const V3 to = add(shoulder, mix(sub(wrist, shoulder), mul(way(goal.hand), a + b), w));
-        // Which side the elbow was on, or, if the arm hung straight, back and out as elbows go.
-        const V3 line = normal(sub(wrist, shoulder));
-        V3 own = sub(sub(elbow, shoulder), mul(line, dot(sub(elbow, shoulder), line)));
-        const V3 usual = normal(way({-0.6, side == 0 ? -0.6 : 0.6, -0.3}));
-        own = add(mul(own, 6.0 / (a + b)), mul(usual, 0.15));
-        const arm::ArmSolve solved = arm::solveArm(shoulder, a, b, to, mix(own, way(goal.pole), w), arm::Limits{148.0, 70.0, 28.0, 85.0, 0.985});
-        between(bones, upper_[side], sub(elbow, shoulder), sub(solved.elbow, shoulder));
-        between(bones, lower_[side], sub(at(hand_[side]), at(lower_[side])), sub(solved.wrist, at(lower_[side])));
-        if (length(palm_[side]) > 0.5) {
-            // The hand between what the animation gave it, carried along by the arm, and what is asked.
-            const Frame now = bones[static_cast<size_t>(hand_[side])];
-            const V3 point = normal(mix(turned(now, fingers_[side]), normal(way(goal.fingers)), w));
-            between(bones, hand_[side], turned(now, fingers_[side]), point);
-            const V3 has = turned(bones[static_cast<size_t>(hand_[side])], palm_[side]);
-            V3 want = mix(has, normal(way(goal.palm)), w);
-            want = sub(want, mul(point, dot(want, point)));
-            if (length(want) > 0.05) {
-                const double much = std::atan2(dot(cross(has, normal(want)), point), dot(has, normal(want))) * kDegrees;
-                turn(bones, hand_[side], point, much);
-            }
-            const V3 knuckles = normal(cross(turned(bones[static_cast<size_t>(hand_[side])], fingers_[side]), turned(bones[static_cast<size_t>(hand_[side])], palm_[side])));
-            for (const int bone : finger_[side]) {
-                turn(bones, bone, knuckles, goal.curl * w);
-            }
-        }
-        static_cast<void>(hand);
+    arms(bones, pose.arm, ahead, right, up);
+}
+
+// The whole body tips about its hips, the legs hang from it as the pose has them, the back and head make up for it.
+void Rig::hang(const FloatPose& pose, const V3& ahead0, const V3& right0, const V3& up0, std::vector<Frame>& bones) const {
+    const double w = pose.weight;
+    if (!ready_ || w <= 0.0005 || bones.size() != parent_.size()) {
+        return;
     }
+    const auto at = [&bones](int bone) -> V3 { return bones[static_cast<size_t>(bone)].at; };
+    const V3 forward0 = normal(cross(up0, ahead0));
+    double leg = 0.0;
+    for (int side = 0; side < 2; ++side) {
+        leg += 0.5 * (length(sub(at(calf_[side]), at(thigh_[side]))) + length(sub(at(foot_[side]), at(calf_[side]))));
+    }
+    move(bones, pelvis_, mul(up0, pose.bob * leg * w));
+    turn(bones, pelvis_, forward0, pose.tilt * w);
+    const auto tipped = [&](const V3& v) { return arm::rotate(v, forward0, pose.tilt * w); };
+    V3 ahead = tipped(ahead0), up = tipped(up0);
+    const V3 aside = normal(cross(up, right0));
+    turn(bones, pelvis_, aside, pose.roll * w);
+    const auto rolled = [&](const V3& v) { return arm::rotate(v, aside, pose.roll * w); };
+    up = rolled(up);
+    const V3 right = rolled(right0);
+    const V3 forward = normal(cross(up, ahead));
+    for (const int bone : spine_) {
+        turn(bones, bone, forward, pose.bend * w / static_cast<double>(spine_.size()));
+    }
+    for (int side = 0; side < 2; ++side) {
+        const double own = side == 0 ? -1.0 : 1.0;
+        // Legs: each bone's own way, between the animation's and the pose's. A knee only bends back.
+        const V3 out = normal(add(mul(up, -1.0), mul(right, own * std::tan(pose.out[side] / kDegrees))));
+        const V3 thigh = arm::rotate(out, forward, -pose.hip[side]);
+        const V3 calf = arm::rotate(thigh, forward, pose.knee[side]);
+        between(bones, thigh_[side], sub(at(calf_[side]), at(thigh_[side])), mix(normal(sub(at(calf_[side]), at(thigh_[side]))), thigh, w));
+        between(bones, calf_[side], sub(at(foot_[side]), at(calf_[side])), mix(normal(sub(at(foot_[side]), at(calf_[side]))), calf, w));
+        turn(bones, foot_[side], forward, pose.toe[side] * w);
+    }
+    const V3 low = arm::rotate(up, forward, pose.bend * w);
+    arms(bones, pose.arm, arm::rotate(ahead, forward, pose.bend * w), right, low);
+    look(bones, 0.0, pose.nod, pose.heed * w, ahead0, right0, up0);
 }
 
 }  // namespace colony::cast

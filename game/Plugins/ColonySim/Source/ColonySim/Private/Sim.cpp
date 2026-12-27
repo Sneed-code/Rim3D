@@ -77,6 +77,7 @@
 #include "ColonySim/Rifts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
@@ -4128,6 +4129,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "that colonist is downed or dead");
         } else if (reg.all_of<Gliding>(move->pawn)) {
             // Under a glider: GliderCommand steers it; the same, no failure.
+        } else if (reg.all_of<Levitating>(move->pawn)) {
+            // Held up by a spell: AbilityAction::Fly steers it; the same, no failure.
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -4275,6 +4278,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (things_->exists(roll->pawn) && reg.all_of<Mover, Position>(roll->pawn) &&
             reg.get<Mover>(roll->pawn).climbing(reg.get<Position>(roll->pawn).level)) {
             commandFailed(id, "that pawn is climbing");
+        } else if (things_->exists(roll->pawn) && reg.all_of<Levitating>(roll->pawn)) {
+            commandFailed(id, "can't roll in the air");
         } else if (pawnSwimming(roll->pawn)) {
             commandFailed(id, "can't roll while swimming");
         } else {
@@ -5265,6 +5270,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "wallRun"); walls_->step(rng_); }  // creatures on walls and roofs (wall-running.md)
     airdrop_->step();  // troops out of the craft overhead
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
+    { SimLap lap(profile_, "levitate"); levitate_->step(); }  // whom a spell holds up (Levitate.h)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
     { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); gaze_->step(rng_); }  // what minds hold up, and spells (abilities.md)
@@ -6685,6 +6691,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.z = hang->edgeZ - parkour_->rules().hangM;
             } else if (const Gliding* glide = reg.try_get<Gliding>(entity)) {
                 view.z = glide->z;
+            } else if (const Levitating* levitating = reg.try_get<Levitating>(entity)) {
+                view.z = levitating->z;
             } else if (flight_->aloft(entity)) {
                 view.z = reg.get<Flight>(entity).z;
             } else if (walls_->running(entity)) {
@@ -7478,6 +7486,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.lurks = haunts_->lurks(entity);
         showClimber(entity, view);
         showGlide(entity, view);
+        showLevitation(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = thrown_->aboard(entity) != kNoEntity ? 0 : grab->step;  // with them aboard its grab is over: it runs
             view.grabPrey = grab->prey;
@@ -8745,6 +8754,7 @@ uint64_t Sim::stateHash() const {
         haunts_->hashThing(e, h);
         rifts_->hashThing(e, h);
         glide_->hashThing(e, h);
+        levitate_->hashThing(e, h);
         workFlights_->hashThing(e, h);
         health_->hashWings(e, h);
     }

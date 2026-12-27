@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix, Quaternion
 import rend as R
 from cast import who
 WK, SPELL, W, H, SPP, WHICH = (a := sys.argv[sys.argv.index('--') + 1:])[0], a[1], int(a[2]), int(a[3]), int(a[4]), a[5]; O, P = WK + '/o/', WK + '/ph/'; J = json.load(open(O + SPELL + '.json')); Z = np.load(O + SPELL + '.npz')
-bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; R.sc = s; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.max_bounces = 5; s.cycles.diffuse_bounces = 2; s.cycles.glossy_bounces = 2; s.cycles.transmission_bounces = 5; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H
+bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; R.sc = s; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = 'RAW' not in os.environ; s.cycles.max_bounces = 5; s.cycles.diffuse_bounces = 2; s.cycles.glossy_bounces = 2; s.cycles.transmission_bounces = 5; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H
 if 'THREADS' in os.environ: r.threads_mode = 'FIXED'; r.threads = int(os.environ['THREADS'])
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(x for x in nt.nodes if x.type == 'BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(P + 'sky.hdr'); tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(100)); nt.links.new(tc.outputs['Generated'], mp.inputs[0]); nt.links.new(mp.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = J.get('sky', 1.)
 
@@ -62,8 +62,24 @@ class Ice:
 
 
 if J['shard']: IM = icemat(); SH, ON = Ice(O + 'shard.bin', False), Ice(O + 'ice.bin', True)
+BITS = []
+if J.get('bits'):
+    # Grit and dead leaves, cut from the ground's own picture.
+    gm = mat('brown_mud_leaves_01', 9., .5)
+    for k in range(34):
+        q = []
+        for leaf in (0, 1):
+            rn = np.random.default_rng(k * 2 + leaf); me = bpy.data.meshes.new('bit')
+            if leaf:
+                n = 7; v = [(x, y * .34 * math.sin(math.pi * (x + .5)) ** .7, .10 * math.sin(3 * x + k) + .16 * abs(y) + .03 * rn.normal()) for x in np.linspace(-.5, .5, n) for y in (-1, 0, 1)]; me.from_pydata(v, [], [(a * 3 + b, a * 3 + b + 1, a * 3 + b + 4, a * 3 + b + 3) for a in range(n - 1) for b in (0, 1)])
+            else:
+                import bmesh; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=.5); d = rn.normal(size=(5, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+                for x in bm.verts: c = np.array(x.co); c = c * [1, .8, .62]; c -= sum(max(0, c @ e - .27) * e for e in d); x.co = c
+                bm.to_mesh(me); bm.free()
+            me.materials.append(gm); me.polygons.foreach_set('use_smooth', [bool(leaf)] * len(me.polygons)); o = bpy.data.objects.new('bit', me); s.collection.objects.link(o); o.rotation_mode = 'AXIS_ANGLE'; q.append(o)
+        BITS.append(q)
 LAMPS = []
-for k in range(8): la = bpy.data.lights.new('g', 'POINT'); la.shadow_soft_size = .12; o = bpy.data.objects.new('g', la); s.collection.objects.link(o); LAMPS.append(o)
+for k in range(int(J.get('lamps', 8))): la = bpy.data.lights.new('g', 'POINT'); la.shadow_soft_size = .12; o = bpy.data.objects.new('g', la); s.collection.objects.link(o); LAMPS.append(o)
 
 
 def stage(i):
@@ -75,6 +91,11 @@ def stage(i):
         c = J['shard'][i]; SH.o.hide_render = c[6] <= 0
         if c[6] > 0: SH.o.location = c[:3]; SH.o.scale = (c[6],) * 3; SH.o.rotation_quaternion = Vector(c[3:6]).to_track_quat('X', 'Z') @ Quaternion((1, 0, 0), math.radians(c[7]))
         ON.grow(i / J['fps'] - J['hit'] - .04)
+    for k, q in enumerate(BITS):
+        b = J['bits'][i][k] if k < len(J['bits'][i]) else None
+        for leaf, o in enumerate(q):
+            o.hide_render = b is None or (int(b[8]) % 3 == 0) != bool(leaf)
+            if not o.hide_render: o.location = b[:3]; o.rotation_axis_angle = (b[6] + int(b[8]), *b[3:6]); o.scale = (max(b[7], 1e-4),) * 3
     for k, o in enumerate(LAMPS):
         g = J['glints'][i]; o.data.energy = 0 if k >= len(g) else 12.6 * g[k][6] * 2.2
         if k < len(g): o.location = g[k][:3]; o.data.color = g[k][3:6]

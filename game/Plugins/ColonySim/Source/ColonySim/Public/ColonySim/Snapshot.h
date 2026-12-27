@@ -619,6 +619,18 @@ struct ThingView {
         float torn = 0.0f;    // 0 whole to 1 in shreds
     };
     Gliding gliding;
+    // Held up by the flight spell (Levitate.h); z is where its feet are.
+    struct Levitation {
+        bool on = false;
+        uint8_t phase = 0;    // LevitatePhase
+        bool fast = false;
+        float seconds = 0.0f;  // since the phase began
+        float left = 0.0f;    // seconds of it that are left
+        float most = 0.0f;
+        float room = 0.0f;    // metres over what is under it
+        float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    };
+    Levitation levitation;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
@@ -1771,6 +1783,19 @@ struct BlinkView {
     std::vector<Point> way;
 };
 
+// Chain lightning of the last two seconds (Spells.h ChainSeen): the hand, then whomever it ran through, in turn.
+struct ChainView {
+    struct Point {
+        Entity thing = kNoEntity;
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float damage = 0.0f;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    float age = 0.0f;
+    std::vector<Point> points;
+};
+
 // Something shut in ice (Frost.h).
 struct FrozenView {
     Entity thing = kNoEntity;
@@ -1987,6 +2012,7 @@ struct Snapshot {
     std::vector<SpellBallView> spellBalls;
     std::vector<DarkZoneView> darkZones;
     std::vector<RiftView> rifts;
+    std::vector<ChainView> chains;
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt

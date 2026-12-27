@@ -3,7 +3,7 @@
 import sys, os, json, math, subprocess, numpy as np, OpenEXR
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
-from scipy.ndimage import map_coordinates, median_filter
+from scipy.ndimage import map_coordinates, gaussian_filter
 WK, SPELL, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); J = json.load(open(f'{WK}/o/{SPELL}.json')); ALL = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else range(J['frames'])
 K0 = J.get('sky', 1.); SUN, SKY = (' '.join(f'{x * K0:.4f}' for x in q) for q in ((1.25, 1.16, 1.04), (.30, .38, .50)))
 TINT = np.array([[0, 0, 0], [1, .13, .08], [.20, 1, .34], [1, .80, .16]])
@@ -39,6 +39,9 @@ def frame(i):
     S = sorted(J['streaks'][i], key=lambda q: -np.linalg.norm((np.array(q[:3]) + q[3:6]) / 2 - at))
     if S:
         open(t + '.txt', 'w').write(f'{v} {SUN} {SKY}\n' + '\n'.join(' '.join(f'{x:.5f}' for x in q) for q in S)); subprocess.run([WK + '/streak', t + '.txt', t + '.o', t + '.z'], check=True, env=env); c = over(c)
+    if J.get('strips') and J['strips'][i]:
+        # Lightning: over the picture as the eye is set, with the camera's bloom.
+        open(t + '.txt', 'w').write(' '.join(map(str, [w * 2, h * 2, *at, *to, lens, i / J['fps']])) + '\n' + '\n'.join(' '.join(map(str, q)) for q in J['strips'][i])); subprocess.run([WK + '/strips', t + '.txt', t + '.o', t + '.z'], check=True, env=env); b = np.fromfile(t + '.o', 'f4').reshape(h, 2, w, 2, 3).mean((1, 3)); g = np.minimum(b, 30); wide = sum(k * np.stack([gaussian_filter(g[..., n], q) for n in range(3)], -1) for k, q in ((.10, 6), (.05, 24), (.03, 70))); c = c + (b + wide) / float(os.environ.get('EXP', '1'))
     marks = next((v for n, v in ch.items() if 'IndexOB' in n or 'Object Index' in n), None)
     [os.remove(t + x) for x in ('.z', '.txt', '.o') if os.path.exists(t + x)]
     c = c * float(os.environ.get('EXP', '1')); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = np.clip(c, 0, 1) ** (1 / 2.2)

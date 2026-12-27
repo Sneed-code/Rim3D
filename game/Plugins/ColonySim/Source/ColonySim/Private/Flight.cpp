@@ -10,6 +10,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -131,6 +132,9 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
     }
     if (reg.all_of<Gliding>(pawn)) {
         return true;  // under a glider or a parachute (gliders.md)
+    }
+    if (reg.all_of<Levitating>(pawn)) {
+        return true;  // by a spell (Levitate.h)
     }
     const Flight* f = reg.try_get<Flight>(pawn);
     if (f != nullptr && f->phase != FlightPhase::Ground) {
