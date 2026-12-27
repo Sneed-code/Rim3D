@@ -2,7 +2,8 @@
 
   python3 tools/monsters/pack.py <who> <folder with Body.npz, Moves.npz and T_*.png> <out.glb> [--art] [--only-art] [--coat bog]
 
---coat: the same body in another hide (T_<who>_<coat>_*_BaseColor.png), as a model of its own: <who>Bog.
+--coat: the same body in another hide (T_<who>_<coat>_*_BaseColor.png), as a model of its own: <who>Bog. One whose looks have shapes of their own
+(golems.md) gives the folder that look was baked in, with the Moves.npz of its first one.
 
 --art writes, from the same skeleton and movements: its entry in assets/animal_art.json, its hitboxes in
 data/defs/Hitboxes/MonsterHitboxes.json and the path its grip takes in its grab (`grab.track` in data/defs/Things/Monsters.json), if it has one."""
@@ -26,7 +27,9 @@ ROOT = os.path.join(HERE, "../..")
 WHO, FOLDER, OUT = sys.argv[1:4]
 COAT = sys.argv[sys.argv.index("--coat") + 1] if "--coat" in sys.argv else ""
 MODEL = {"Cradle": "PartyCradle"}.get(WHO, WHO)
-COATS = {"Onlooker": ("bog", "ash", "rust", "deep")}.get(WHO, ())
+COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Tor": ("basalt", "sandstone"), "Firebox": ("still", "wreck"), "Hogshead": ("hulk", "charred"), "Slip": ("terracotta", "kaolin"),
+         "Gutterfiend": ("basalt", "marble"), "OldGrowth": ("burnt", "blossom"), "Slagheart": ("obsidian", "charcoal"), "Calving": ("black", "moraine"), "Fulgurite": ("volcanic", "rust")}.get(WHO, ())
+STONE = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # docs/design/golems.md: two legs, or none
 # The things in data/defs that are this one body, each as big as the number says.
 SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}}.get(WHO, {MODEL: 1.0})
 RIG = Rig(FOLDER, WHO)
@@ -39,8 +42,9 @@ GRIP = {"PorchLight": {"bone": "Head", "turn": 0, "shuts": 0.50, "lets": 2.60}, 
         "Undertow": {"bone": "FrontR_Hand", "turn": 0, "shuts": 0.45, "lets": 2.45}}.get(WHO)
 
 # The sim's parts of a four-legged body, by the bones that stand for them. What is left out counts for nothing, as hair does.
-LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3"), "Onlooker": ("1", "2", "3", "4", "5", "Head")}[WHO]
-ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4"), "Onlooker": LEG}[WHO]
+LEG = {"PorchLight": ("Upper", "Mid", "Fore"), "Cradle": ("Upper", "Fore"), "Undertow": ("1", "2", "3", "4", "5"), "Clatter": ("Upper", "Fore"), "WidowFig": ("1", "2", "3"), "Onlooker": ("1", "2", "3", "4", "5", "Head"),
+       "Gutterfiend": ("Upper", "Mid", "Fore"), "Fulgurite": ("Upper", "Mid", "Fore")}.get(WHO, ("Upper", "Fore"))
+ARM = {"PorchLight": ("Upper", "Fore"), "Cradle": ("Upper", "Mid", "Fore"), "Undertow": LEG, "Clatter": LEG, "WidowFig": ("1", "2", "3", "4"), "Onlooker": LEG}.get(WHO, ("Upper", "Fore", "Hand"))
 PARTS = {
     "PorchLight": {"head": ["Head", "Bulb"], "neck": ["Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6"], "torso": ["Body", "Chest1", "Chest2"],
                    "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["L"], "rear right leg": ["R"]},
@@ -54,6 +58,10 @@ PARTS = {
     # Its stalks stand for limbs: high ones for the arms, low ones for the legs. The great eye is its head.
     "Onlooker": {"head": ["Eye", "Jaw"], "neck": [], "torso": ["Body"], "front left leg": ["StalkA", "StalkB", "StalkC"], "front right leg": ["StalkF", "StalkG", "StalkH"],
                  "rear left leg": ["StalkD", "StalkE"], "rear right leg": ["StalkI"]},
+    # Its arms are its front legs. What has no legs is hit in its lowest part instead.
+    **{w: {"head": {"OldGrowth": ["Crown"], "Gutterfiend": ["Head", "Jaw"]}.get(w, ["Head"]), "neck": ["Neck"] if w in ("Slip", "Gutterfiend") else [],
+           "torso": {"OldGrowth": ["Body", "Trunk1", "Trunk2"], "Slagheart": ["Belly", "Chest"]}.get(w, ["Body", "Belly", "Chest"] if w in ("Slip", "Gutterfiend", "Fulgurite") else ["Body", "Chest"]),
+           "front left leg": ["ArmL"], "front right leg": ["ArmR"], "rear left leg": ["Body"] if w == "Slagheart" else ["L"], "rear right leg": ["Body"] if w == "Slagheart" else ["R"]} for w in STONE},
 }[WHO]
 WIDE = {"Undertow": {"Body": 0.33}, "Onlooker": {"Body": 0.52, "Eye": 0.20, "Jaw": 0.24}}.get(WHO, {})  # where a bone's own girth says too little
 
@@ -77,7 +85,7 @@ def shapes(G, J, low=1.0, size=1.0):
                 i = RIG.at[name]
                 a, z = J[i], J[i] + G[i] @ (RIG.tail[i] - RIG.head[i])
                 r = float(RIG.size[i].mean())
-                if name == "Head":                               # the whole lantern, not its bone
+                if name == "Head" and WHO not in STONE:                               # the whole lantern, not its bone
                     a, z, r = a, a + (z - a) * 3.0, 0.17
                 r = WIDE.get(name, r)
                 a, z = a.copy(), z.copy()
@@ -146,6 +154,11 @@ def line_in(path, start, mark, line):
     open(path, "w").write(text)
 
 
+def strike(clip):
+    """When a blow lands."""
+    return acts.CLIPS[WHO][clip][2]
+
+
 # What is heard at which moment of a movement, and where on the body. Its cries (idle, hurt, effort, death) are the def's.
 SOUNDS = {
     "PorchLight": [("Call", 0.62, "Knock", "Chest2"), ("Call", 0.92, "Knock", "Chest2"), ("Call", 1.22, "Knock", "Chest2"), ("Roar", 0.25, "Roar", "Head"),
@@ -155,7 +168,23 @@ SOUNDS = {
     "Clatter": [("Roar", 0.22, "Rattle", "Body"), ("Attack", 0.16, "Snap", "Jaw"), ("AttackL", 0.15, "Rake", "FrontL_Hand"), ("AttackBite", 0.12, "Whip", "Tail8"), ("Leap", 0.0, "Leap", "Body")],
     "WidowFig": [("Roar", 0.05, "Roar", "Trunk1"), ("Attack", 0.14, "Swing", "ArmL_4"), ("AttackL", 0.14, "Swing", "ArmR_4"), ("AttackBite", 0.24, "Swing", "Crown"), ("AttackBite", 0.46, "Slam", "Body"), ("Death", 0.10, "Crack", "Trunk1"), ("Death", 1.10, "Slam", "Trunk2")],
     "Onlooker": [("Attack", 0.31, "Bite", "Jaw"), ("Roar", 0.20, "Roar", "Body"), ("Call", 0.25, "Call", "Body")],
-}[WHO]
+    "Gutterfiend": [("Roar", 0.02, "Roar", "Head"), ("Attack", 0.05, "Swing", "ArmL_Hand"), ("AttackL", 0.05, "Swing", "ArmR_Hand"), ("AttackBite", 0.16, "Slam", "Head"), ("AttackWings", 0.12, "Flap", "WingL_1"), ("AttackWings", 0.30, "Slam", "WingR_1"),
+                    ("Charge", 0.10, "Flap", "WingL_1"), ("Charge", 0.92, "Slam", "Body"), ("Fly", 0.08, "Flap", "WingL_1"), ("Hover", 0.06, "Flap", "WingR_1"), ("Dive", 0.42, "Flap", "WingL_1")],
+}.get(WHO) or [("Roar", 0.02, "Roar", "Trunk2" if WHO == "OldGrowth" else "Chest"), ("Attack", strike("Attack") - 0.16, "Swing", "ArmL_Hand"), ("AttackL", strike("AttackL") - 0.14, "Swing", "ArmR_Hand"),
+               ("AttackBite", strike("AttackBite") - 0.16, "Swing", "ArmL_Hand"), ("AttackBite", strike("AttackBite"), "Slam", "ArmL_Hand")]
+
+
+def listed(model, coats):
+    """Every model of it stands in the art step codex-models' list too (tools/tests/test_models_named.py)."""
+    path = os.path.join(ROOT, "assets/codex_art.json")
+    have = json.load(open(path))["prep"]
+    new = [q for q in [model] + [model + c.capitalize() for c in coats] if q not in have]
+    if new:
+        text = open(path).read()
+        at = text.index('  "WidowFig": {')
+        text = text[:at] + "".join(f'  "{q}": {{\n   "kind": "creature",\n   "lamps": false\n  }},\n' for q in new) + text[at:]
+        json.loads(text)
+        open(path, "w").write(text)
 
 
 def steps(clip, least=0.07):
@@ -212,6 +241,7 @@ def art():
     have.sort(key=lambda d: d["defName"])
     open(path, "w").write("[\n" + ",\n".join(" " + json.dumps(d) for d in have) + "\n]\n")
 
+    listed(MODEL, COATS)
     path = os.path.join(ROOT, "data/defs/Things/Monsters.json")
     if GRIP and os.path.exists(path):
         things = json.load(open(path))
@@ -236,9 +266,9 @@ if "--only-art" not in sys.argv:
                 what = os.path.basename(file).split("_", 2)[2]
                 mine = f"{FOLDER}/T_{WHO}_{COAT}_{what}"
                 os.symlink(os.path.abspath(mine if os.path.exists(mine) else file), f"{own}/T_{WHO}_{what}")
-            glb.write(OUT, MODEL + COAT.capitalize(), f"{own}/T_{WHO}", MODEL + COAT.capitalize(), RIG, MOVES, GLOW)
+            glb.write(OUT, MODEL + COAT.capitalize(), f"{own}/T_{WHO}", MODEL + COAT.capitalize(), RIG, MOVES, GLOW, WHO in STONE)
     else:
-        glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW)
+        glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW, WHO in STONE)
 if "--art" in sys.argv or "--only-art" in sys.argv:
     art()
 if GRIP:

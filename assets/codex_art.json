@@ -760,6 +760,114 @@
    "kind": "creature",
    "lamps": false
   },
+  "Tor": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TorBasalt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TorSandstone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Firebox": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FireboxStill": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FireboxWreck": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Hogshead": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "HogsheadHulk": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "HogsheadCharred": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Slip": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlipKaolin": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Gutterfiend": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "GutterfiendBasalt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "GutterfiendMarble": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowth": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowthBurnt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowthBlossom": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Slagheart": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlagheartObsidian": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlagheartCharcoal": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Calving": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "CalvingBlack": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "CalvingMoraine": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Fulgurite": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FulguriteVolcanic": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FulguriteRust": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlipTerracotta": {
+   "kind": "creature",
+   "lamps": false
+  },
   "WidowFig": {
    "kind": "creature",
    "lamps": false

@@ -290,7 +290,8 @@ def bake(srcs, low, node, tag, size, far, only=()):
             continue
         if only and what not in only:
             continue
-        side = size // 2 if what in ("AO", "Glow") else size
+        quick = A.who in stuff.WHO                              # twenty-seven of them: one look a texel, and the soft shade a quarter the size
+        side = size // (4 if quick and what == "AO" and size > 2048 else 2) if what in ("AO", "Glow") else size
         im = bpy.data.images.new(f"{tag}_{what}", side, side, float_buffer=what == "Normal")
         im.colorspace_settings.name = "sRGB" if what in ("BaseColor", "Glow") else "Non-Color"
         node.image = im
@@ -317,7 +318,7 @@ def bake(srcs, low, node, tag, size, far, only=()):
                     e.inputs[1].default_value = p.inputs["Emission Strength"].default_value / look.GLOW
                 t.links.new(e.outputs[0], out.inputs[0])
                 undo.append((t, p, out, e))
-        SC.cycles.samples = 16 if what == "AO" else 2
+        SC.cycles.samples = 16 if what == "AO" else 1 if quick else 2
         bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=far, max_ray_distance=far * 2.2, margin=8, normal_space="TANGENT")
         for t, p, out, e in undo:
             t.links.new(p.outputs[0], out.inputs[0])

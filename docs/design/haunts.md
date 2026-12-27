@@ -22,6 +22,10 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 | the Undertow | 12 | 400 | 12 | 21 to 5, out of the water |
 | the Clatter | 8 | 250 | 12 | 20 to 4, from the edge, three to five |
 | the Widow Fig | 14 | 420 | 18 | any, lies in wait among trees |
+| the Tor, the Firebox, the Hogshead, the Slip | 14, 20, 9, 12 | 650, 800, 360, 480 | 18, 20, 14, 16 | any, from the edge ([golems.md](golems.md)) |
+| the Gutterfiend | 10 | 340 | 14 | 18 to 6, lies in wait in the open, one to three ([gargoyles.md](gargoyles.md)) |
+| the Old Growth | 24 | 1050 | 26 | any, lies in wait among trees ([old-growth.md](old-growth.md)) |
+| the Slagheart, the Calving, the Fulgurite | 13, 13, 11 | 600, 600, 440 | 16, 16, 14 | by night; any; any, one or two ([elementals.md](elementals.md)) |
 
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 

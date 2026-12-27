@@ -31,8 +31,8 @@ def bled(rgb, bare):
     return rgb[y, x]
 
 
-def sheets(stem):
-    """Colour, then shade, roughness and metal in one, then bumps, then (only where there is one) light of its own."""
+def sheets(stem, small=False):
+    """Colour, then shade, roughness and metal in one, then bumps, then (only where there is one) light of its own. `small`: bumps as a JPEG too, a fifth of the size (the game packs them anyway)."""
     base = np.asarray(picture(stem, "BaseColor"))
     bare = base.max(2) == 0
     rough, ao = np.asarray(picture(stem, "Rough")), np.asarray(picture(stem, "AO"))
@@ -41,9 +41,9 @@ def sheets(stem):
     metal = np.asarray(picture(stem, "Metal")) if os.path.exists(f"{stem}_Metal.png") else np.zeros_like(rough)
     orm = np.dstack([ao, rough, metal])
     out = []
-    for rgb, kind in ((base, "JPEG"), (orm, "JPEG"), (np.asarray(picture(stem, "Normal")), "PNG")):
+    for rgb, kind in ((base, "JPEG"), (orm, "JPEG"), (np.asarray(picture(stem, "Normal")), "JPEG" if small else "PNG")):
         b = io.BytesIO()
-        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
+        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": 97 if small else 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
         out.append((b.getvalue(), "image/" + kind.lower()))
     if os.path.exists(f"{stem}_Glow.png"):
         b = io.BytesIO()
@@ -93,7 +93,7 @@ def normals(P, F):
     return out / np.maximum(np.linalg.norm(out, axis=1), 1e-12)[:, None]
 
 
-def write(out, model, stem, name, rig, moves, glow=1.0):
+def write(out, model, stem, name, rig, moves, glow=1.0, small=False):
     """`stem`: the sheets' path up to _Skin_ and _Hard_; `name`: what the materials and pictures are called; `glow`: how strong white is on a glow sheet."""
     d, f = rig.d, File()
     P, F, UV, slot = rig.P, d["F"], d["UV"], d["slot"]
@@ -142,7 +142,7 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
     images, materials = [], []
     for part in ("Skin", "Hard"):
         n = len(images)
-        for data, mime in sheets(f"{stem}_{part}"):
+        for data, mime in sheets(f"{stem}_{part}", small):
             images.append({"bufferView": f.view(data), "mimeType": mime, "name": f"T_{name}_{part}_{('BaseColor', 'ORM', 'Normal', 'Glow')[len(images) - n]}"})
         materials.append({"name": f"{name}_{part}", "pbrMetallicRoughness": {"baseColorTexture": {"index": n}, "metallicRoughnessTexture": {"index": n + 1}},
                           "normalTexture": {"index": n + 2}, "occlusionTexture": {"index": n + 1},

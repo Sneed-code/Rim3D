@@ -473,3 +473,111 @@ Ropeswoosh 5.wav | Benboncan | CC BY 3.0 | https://freesound.org/s/78249/
 == The Onlooker and its looks (made by tools/sounds/monsters_float.py from assets/sound_monsters.json) ==
 cues/Onlooker_*/*.wav, cues/Gaze_*/*.wav | cut, slowed and layered from the recordings listed with the three other monsters above and from the
 people listed with the races' voices
+
+== The golems, the gargoyle, the walking tree and the elementals (made by tools/sounds/monsters_stone.py from assets/sound_monsters_stone.json) ==
+cues/Tor_*/*.wav, cues/Firebox_*/*.wav, cues/Hogshead_*/*.wav, cues/Slip_*/*.wav, cues/Gutterfiend_*/*.wav, cues/OldGrowth_*/*.wav, cues/Slagheart_*/*.wav, cues/Calving_*/*.wav, cues/Fulgurite_*/*.wav, cues/Hit_Stone|Hit_Iron|Hit_Clay|Hit_Ice|Hit_Glass/*.wav | cut, slowed and layered from the recordings
+below (Freesound, through the FSD50K data set, E. Fonseca et al., https://zenodo.org/records/4060432) and from those of the other monsters above
+TubeSqueak04_NTG3.wav | uwesoundboiz | CC0 | https://freesound.org/s/109826/
+TubeSqueak09_NTG3.wav | uwesoundboiz | CC0 | https://freesound.org/s/109831/
+MetalBar3.wav | EdgardEdition | CC BY 3.0 | https://freesound.org/s/114179/
+Explosion and Rubble/Debris | CkSned | CC0 | https://freesound.org/s/132929/
+Squelch_4.wav | Adam_N | CC0 | https://freesound.org/s/148972/
+thunderclap.wav | heptor | CC BY 3.0 | https://freesound.org/s/155833/
+Angry Growl | Matvej | CC0 | https://freesound.org/s/157890/
+Door sliding open 2.wav | Adam_N | CC0 | https://freesound.org/s/164632/
+gurgle then slurp.wav | Kneedless | CC0 | https://freesound.org/s/167454/
+Creaking Metal - With Metallic Reverb | EagleStealthTeam | CC0 | https://freesound.org/s/172407/
+wooden_close.wav | simpsi | CC BY 3.0 | https://freesound.org/s/175669/
+MrM_Gas_Steam_Escape.wav | mrmccormack | CC0 | https://freesound.org/s/182359/
+Door_close_inside03.aiff | MaxDemianAGL | CC BY 3.0 | https://freesound.org/s/183599/
+SRSFX_LargeBeast_LongGrunts.wav | StephenSaldanha | CC BY 3.0 | https://freesound.org/s/186673/
+thunder 3 | greenvwbeetle | CC0 | https://freesound.org/s/240791/
+breaking glass.wav | Spankous | CC0 | https://freesound.org/s/245410/
+BirdFlap3_Deeper.wav | AgentDD | CC BY 3.0 | https://freesound.org/s/246223/
+BirdFlap2.wav | AgentDD | CC BY 3.0 | https://freesound.org/s/246224/
+Steam | Aiwha | CC BY 3.0 | https://freesound.org/s/250703/
+Boiling Geothermal Mud | S. Dedalus | CC BY 3.0 | https://freesound.org/s/260101/
+rusty creak 1.wav | sforsman | CC0 | https://freesound.org/s/274085/
+flapping cloth.wav | memuse | CC0 | https://freesound.org/s/280205/
+amy breaking ice.flac | Corsica_S | CC BY 3.0 | https://freesound.org/s/28658/
+mud of jungle footsteps by paul.wav | aust_paul | CC0 | https://freesound.org/s/30934/
+Ice break | humanoide7000 | CC0 | https://freesound.org/s/329744/
+Bird Flap B 04.wav | Adam_N | CC0 | https://freesound.org/s/330963/
+painful_squeek_rust.wav | j1987 | CC0 | https://freesound.org/s/335752/
+Weathering 01 - earth, water and frost. | newagesoup | CC BY 3.0 | https://freesound.org/s/336732/
+SteamOneShot.wav | kingof_thelab | CC BY 3.0 | https://freesound.org/s/340251/
+SteamLoopEnd.wav | kingof_thelab | CC BY 3.0 | https://freesound.org/s/340253/
+Metallic_Barrel_Hits_Various.wav | mickyman5000 | CC0 | https://freesound.org/s/340496/
+Metallic_Barrel_Hits_Various_2.wav | mickyman5000 | CC0 | https://freesound.org/s/340533/
+Clink - Bottle3.wav | davethetech | CC BY 3.0 | https://freesound.org/s/360432/
+splat.ogg | gprosser | CC0 | https://freesound.org/s/360942/
+splat2.ogg | gprosser | CC0 | https://freesound.org/s/361030/
+Flapping Foley | bbrocer | CC0 | https://freesound.org/s/381954/
+Anvil - Lokomo A 100 kg - Hammer on back 1 time short | ldezem | CC0 | https://freesound.org/s/386100/
+Anvil - Lokomo A 100 kg - Hammer on horn 1 time | ldezem | CC0 | https://freesound.org/s/386102/
+Gas furnace - Relaxed ignition  | ldezem | CC0 | https://freesound.org/s/386162/
+Gas furnace - Ignition tight | ldezem | CC0 | https://freesound.org/s/386163/
+Gas furnace - Ignition long | ldezem | CC0 | https://freesound.org/s/386164/
+Gas furnace - Ignition sad | ldezem | CC0 | https://freesound.org/s/386165/
+Steel - Hot steel burning wood short | ldezem | CC0 | https://freesound.org/s/386221/
+Wood - Chopping 4 | ldezem | CC0 | https://freesound.org/s/386222/
+Wood - Chopping 1 | ldezem | CC0 | https://freesound.org/s/386223/
+Wood - Steel on Wood 1 | ldezem | CC0 | https://freesound.org/s/386226/
+Smashing a glass | pfranzen | CC BY 3.0 | https://freesound.org/s/387177/
+Start Stove Light | Australopithecusman | CC BY 3.0 | https://freesound.org/s/388902/
+Shattering Glass.wav | krnash | CC0 | https://freesound.org/s/389804/
+Breaking Glass 14.mp3 | FunWithSound | CC BY 3.0 | https://freesound.org/s/390706/
+Breaking Glass 25.mp3 | FunWithSound | CC BY 3.0 | https://freesound.org/s/390723/
+RockScrape03.wav | nickyg11p | CC0 | https://freesound.org/s/390858/
+Scary old rusty gate squeaking | ihitokage | CC0 | https://freesound.org/s/394673/
+0129_Walking on Metal 1.wav | hello_flowers | CC0 | https://freesound.org/s/39473/
+flame in furnace.wav | jokallset | CC0 | https://freesound.org/s/395883/
+Welding_Electric Sparks.wav | weaveofkev | CC0 | https://freesound.org/s/396240/
+Arc Welding.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/396511/
+Steam.wav | SukritSen | CC0 | https://freesound.org/s/398077/
+cemeterygate3.aif | celadon_noise | CC0 | https://freesound.org/s/399453/
+Monster breathing 2 | giddster | CC BY 3.0 | https://freesound.org/s/400150/
+Dinosaur 3 - Khủng Long 3.wav | SieuAmThanh | CC0 | https://freesound.org/s/401715/
+water - ice - cooler - dropping a chunk of ice into cooler 03.wav | Anthousai | CC0 | https://freesound.org/s/406071/
+water - ice - cooler - dropping a chunk of ice into cooler 01.wav | Anthousai | CC0 | https://freesound.org/s/406073/
+water - ice - cooler - dropping a chunk of ice into cooler 08.wav | Anthousai | CC0 | https://freesound.org/s/406074/
+water - ice - cooler - dropping a chunk of ice into cooler 06.wav | Anthousai | CC0 | https://freesound.org/s/406076/
+7. Aleteo 2.wav | las98 | CC0 | https://freesound.org/s/409643/
+Gong_01.wav | penetrermind | CC0 | https://freesound.org/s/411370/
+Alto Gong, Metal Hit, B (H6 XY).wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/411574/
+Door, Wooden, Close, A (H4n).wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/411790/
+Orchestral_Concert_TamTam_Gong_13.wav | pjcohen | CC BY 3.0 | https://freesound.org/s/413613/
+Orchestral_Concert_TamTam_Gong_09.wav | pjcohen | CC BY 3.0 | https://freesound.org/s/413619/
+shortSquirt_1.mp3 | JeffNevington | CC BY 3.0 | https://freesound.org/s/414744/
+BEARGrowl_01.wav | tberger2168 | CC BY 3.0 | https://freesound.org/s/416861/
+BEARGrowl_05.wav | tberger2168 | CC BY 3.0 | https://freesound.org/s/416862/
+Digging, Ice, Hammer, C.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/420876/
+Digging, Ice, Hammer, B.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/420877/
+Digging, Ice, Hammer, A.wav | InspectorJ | CC BY 3.0 | https://freesound.org/s/420878/
+Designed Fire - Textures - Sizzling, crackling, blowing | GregorQuendel | CC BY 3.0 | https://freesound.org/s/421878/
+Designed Fire - Swooshes - Bursts, evolving | GregorQuendel | CC BY 3.0 | https://freesound.org/s/421879/
+Designed Fire - Impacts - Complex | GregorQuendel | CC BY 3.0 | https://freesound.org/s/421881/
+Designed Fire - Swooshes - Blowing, sizzling | GregorQuendel | CC BY 3.0 | https://freesound.org/s/421882/
+BIG THUNDER recorded in stereo with rain fall and lightning | rcroller | CC0 | https://freesound.org/s/424136/
+Wind Chimes Loop | mogalini | CC0 | https://freesound.org/s/424250/
+Chipping Large Ice Block 2.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426204/
+Chipping large Ice Block 1.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426205/
+Torch_Swinging Quickly 1.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426206/
+Torch_Swinging_ medium speed 1.wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426207/
+Fire Torch_whoosh 1 (medium speed).wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426208/
+Fire Torch_Whoosh 2(medium speed).wav | kev_durr | CC BY 3.0 | https://freesound.org/s/426209/
+Thunder big (wav) | s-light | CC0 | https://freesound.org/s/427417/
+Spring Loaded Metal Door Creak Open Close 02 | leonelmail | CC0 | https://freesound.org/s/429130/
+Thunder.wav | goinon | CC0 | https://freesound.org/s/434126/
+Glass Smash 12 | MysteryPancake | CC BY 3.0 | https://freesound.org/s/434437/
+Glass Smash 11 | MysteryPancake | CC BY 3.0 | https://freesound.org/s/434438/
+Glass Smash 10 | MysteryPancake | CC BY 3.0 | https://freesound.org/s/434439/
+Glass Smash 3 | MysteryPancake | CC BY 3.0 | https://freesound.org/s/434446/
+Glass Smash 5 | MysteryPancake | CC BY 3.0 | https://freesound.org/s/434450/
+Barrelland1.wav | jobro | CC BY 3.0 | https://freesound.org/s/52062/
+Barrelland2.wav | jobro | CC BY 3.0 | https://freesound.org/s/52063/
+Barrelland3.wav | jobro | CC BY 3.0 | https://freesound.org/s/52064/
+Crack 3.wav | JustinBW | CC BY 3.0 | https://freesound.org/s/70110/
+walk-mud01.wav | JanKoehl | CC BY 3.0 | https://freesound.org/s/85604/
+steam_burst.wav | pengo_au | CC0 | https://freesound.org/s/90143/
+Concrete block hitting the ground.flac | CGEffex | CC BY 3.0 | https://freesound.org/s/93959/

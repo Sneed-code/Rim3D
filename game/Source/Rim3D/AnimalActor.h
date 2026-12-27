@@ -341,6 +341,7 @@ private:
 	int32 HardStage = 0;
 	float HardFrom = -1.0f;     // the HardAge its first piece goes at, -1 while it has not struck the ground yet
 	float HardStoodCm = 0.0f;   // how high its topmost bone stood
+	FString BreakCue;           // what it sounds like as it comes apart (the def's `break` sound)
 	TArray<float> HardOrder;    // when each bone lets go, 0 to 1 (BodyShards.h)
 	/** Bodies that come apart in lumps of themselves (HardBreak::FallOf): one step of it. */
 	void BreakToLumps(const bodyshards::FFall& Fall, bool bBurst);

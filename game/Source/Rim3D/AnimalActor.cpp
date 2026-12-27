@@ -1983,6 +1983,11 @@ void ASimAnimalActor::BreakToLumps(const bodyshards::FFall& Fall, bool bBurst)
 	{
 		const float Share = static_cast<float>(Going.Num()) / static_cast<float>(Bones);
 		HardBreak::Burst(*GetWorld(), Stuff, At, FVector::UpVector, FMath::Clamp(FMath::RoundToInt(60.0f * Share), 3, 30), static_cast<float>(Posed->Bounds.SphereRadius / 90.0));
+		if (HardStage == 1)
+		{
+			HardStage = 2;
+			PlayCueAt(BreakCue, NAME_None);
+		}
 	}
 	if (Due >= 1.0f)
 	{
@@ -2004,6 +2009,10 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 		HardStage = bTeleported ? 3 : 0;  // found dead (a load): it lies as it came down
 	}
 	HardAge += GameDelta;
+	if (const USimSubsystem* Bridge = HardStage == 0 && Now.def.valid() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr; Bridge && Bridge->GetDefs())
+	{
+		BreakCue = UTF8_TO_TCHAR(colony::soundSlot(Bridge->GetDefs()->get(Now.def), "break").c_str());
+	}
 	if (const bodyshards::FFall* Fall = HardStage < 3 ? HardBreak::FallOf(Stuff) : nullptr; Fall && (Wreck.IsReady() || Wreck.Init(*Posed)))
 	{
 		BreakToLumps(*Fall, (Now.severed & (colony::kSeveredTrunk | colony::kSeveredTorn)) != 0);
