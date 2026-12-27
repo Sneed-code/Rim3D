@@ -2,6 +2,7 @@
 // "At the edge"). A road runs in to the nearest good street. A railway goes over the city on a viaduct: of many smooth bows
 // between its two sides the one that costs the fewest buildings is taken, high enough over every raised road it crosses.
 #include "CityDistrictEmit.h"
+#include "ColonySim/CityVenues.h"
 #include "CityDistrictLots.h"
 
 #include <algorithm>
@@ -486,6 +487,7 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
 void addLinks(Input& in, Rules& rules, const Links& links) {
     rules.wholeTile = links.wholeTile;
     rules.ways = links.ways;
+    keepPresets(in, links.presets);
     clearSeams(in, rules, links);
     endDecks(in, rules, links);
     in.streets.insert(in.streets.end(), links.roads.begin(), links.roads.end());

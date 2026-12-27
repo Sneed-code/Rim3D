@@ -663,7 +663,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (spot.any()) {
         city_ = std::make_unique<CityGround>();
         std::string why;
-        if (!stampCity(*defs_, map_, *city_, why, spot.scene, &*site_)) {
+        if (!stampCity(*defs_, map_, *city_, why, spot.scene, &*site_, &*world_)) {
             city_.reset();
             setupErrors_.push_back("city: " + why);
         } else if (city_->rail.any()) {
@@ -1164,6 +1164,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
         trade_->setCrowdPlaces(std::move(places));
+        std::vector<TradeSystem::Post> posts;
+        for (const CrowdPlace& p : city_->posts) {
+            posts.push_back({p.cell, p.yaw - 90.0f});  // the rules' people look along their own -Y
+        }
+        trade_->setPosts(std::move(posts));
         trade_->setMarketSpots(city_->market);
     }
     trade_->setTalents(talents_.get());

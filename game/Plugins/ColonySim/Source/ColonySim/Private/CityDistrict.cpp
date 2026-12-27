@@ -481,6 +481,9 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         if (p.storeys < 60 && underRailway(in, p)) {
             continue;
         }
+        if (grand && p.storeys < 60 && detailAway(rules, p.x, p.y) < rules.detailRadius) {
+            continue;  // no room for its own building: rather a gap than a picture of one where people walk
+        }
         if (p.storeys <= 15) {  // the streets are lined with houses out to the ring's edge
             continue;
         }
@@ -497,6 +500,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     dressUnderRailway(in, rules, packer, out, seed);
     clearRailway(in, out);
     out.commons = in.commons;
+    openRooms(out.commons, rules, out, seed);
     return out;
 }
 

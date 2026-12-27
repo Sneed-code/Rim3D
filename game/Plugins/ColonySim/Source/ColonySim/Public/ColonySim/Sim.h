@@ -1423,7 +1423,10 @@ private:
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
     bool freeSpotNear(CellPos want, CellPos& spot);
     void putAt(Entity pawn, CellPos cell);
+    Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
+    void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
     // SimMountCalls.cpp (docs/design/mount-calls.md), on the colony's sim.
     struct OwnBody {

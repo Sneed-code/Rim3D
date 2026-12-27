@@ -19,6 +19,9 @@ struct Tier {
 
 // First match wins. Anything not listed is structure: always there.
 constexpr Tier kTiers[] = {
+    {"RM_Table", {1.0f, 1.0f, 1.0f, 1.0f}, {35, 50, 70, 100}},  // in the open rooms; their floors, walls and shopfronts are always there
+    {"RM_Goods", {1.0f, 1.0f, 1.0f, 1.0f}, {35, 50, 70, 100}},
+    {"RM_", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
     {"DX_StringBulb", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 60, 120, 220}},
     {"DX_BrickPatch", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 80, 140, 240}},
     {"DX_WallVent", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 35, 60, 100}},

@@ -60,6 +60,10 @@ struct Venue {             // one big place on its own ground, by the rules of C
     double x = 0.0;            // the middle of its ground
     double y = 0.0;
     double yaw = 0.0;          // degrees; its front looks along local -Y
+    std::string preset;        // type "Preset": the blueprint that stands there as a real building (data/blueprints), and its own box
+    double wide = 0.0;
+    double deep = 0.0;
+    double street = 0.0;       // open ground before its front
 };
 
 struct Ground {            // an oblong of open ground
@@ -229,6 +233,39 @@ struct DetailWay {
     double reach = 45.0;
 };
 
+// ---- rooms one can go into (CityRooms.cpp, docs/design/city-rooms.md) ----
+
+struct RoomFront {             // a closed ground floor bay that can be opened
+    std::string open;          // the piece that takes its place
+    std::string style;         // of the room behind it: which floor, walls and ceiling
+    double wide = 3.0;         // one bay, metres
+    double back = 0.25;        // where the room begins behind the front's own plane
+    double high = 3.2;         // of the room
+    double doorX = 0.0;        // the way in, from the bay's middle, and half its width
+    double halfDoor = 1.1;
+};
+
+struct RoomTrade {             // what is in one
+    double wide = 5.0;         // the least room it takes
+    double deep = 5.5;
+    std::vector<Choice> back;  // along the back wall, one every `kRoomCell` metres
+    std::vector<Choice> side;  // along both side walls
+    std::vector<std::string> counter;  // one after the other in a line before the back wall
+    double counterOut = 2.0;   // this far from it; who works there stands behind
+    std::vector<Choice> middle;        // what stands free on the floor, on a grid
+    double step = 3.0;
+    std::vector<std::string> guests;   // what people come to do there
+    int staff = 1;
+    std::string sign;          // hangs over the door
+};
+
+struct RoomAsk {
+    std::string trade;
+    int count = 1;
+};
+
+inline constexpr double kRoomCell = 3.0;  // floors, walls and ceilings come in squares of this side
+
 struct Rules {
     Vec2 focus;                    // full facades near here, simple shells further out
     double detailRadius = 170.0;
@@ -254,6 +291,11 @@ struct Rules {
     Character character;
     std::vector<Dressing> underRail;    // what is set up under the world railway's viaduct, on both sides of its middle
     std::map<std::string, BuildingRule> buildings;
+    std::map<std::string, RoomFront> roomFronts;  // by the closed piece
+    std::map<std::string, RoomTrade> roomTrades;
+    std::vector<RoomAsk> roomAsks;     // what this district opens, the most important first
+    double roomReach = 75.0;           // no further from the square, so that its people come there
+    double roomApart = 16.0;           // from the door of one to the next
     std::map<std::string, FarLook> looks;  // by the two letters that name a part of the city; the others keep the patched houses
 };
 
@@ -280,6 +322,30 @@ struct Lot {
     double height() const;
 };
 
+struct Block {                 // a building raised by a rule on a plot of its own (the rows' are among the lots): its foot
+    std::string id;
+    double x = 0.0;            // the middle
+    double y = 0.0;
+    double yaw = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+};
+
+struct Room {                  // a room one can walk into: its floor, on the ground
+    std::string trade;
+    std::string style;
+    std::string house;         // the lot or block it is in
+    double x = 0.0;            // the middle of its open front, inside the wall
+    double y = 0.0;
+    double yaw = 0.0;          // degrees; it looks out along local -Y, the room goes in along +Y
+    double w = 0.0;
+    double d = 0.0;
+    double h = 0.0;
+    double doorX = 0.0;        // the way in
+    double halfDoor = 1.1;
+    double front = 0.0;        // how far before it the street begins
+};
+
 struct Instance {
     float x, y, z, yaw, pitch, roll, sx, sy, sz;
     float seed;                    // 0..1 random, for tint and lit windows
@@ -293,7 +359,7 @@ struct Cable {
 
 struct Person {
     float x, y, z, yaw;
-    std::string action;            // walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
+    std::string action;            // keeper (works in a room), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
     std::uint32_t seed = 0;
 };
 
@@ -336,6 +402,8 @@ struct Slope {
 struct Output {
     SlaveYard slaveMarket;
     std::vector<Lot> lots;
+    std::vector<Block> blocks;
+    std::vector<Room> rooms;
     std::vector<Lot> gardens;               // plots whose house is gone: overgrown, nothing built on them
     std::map<std::string, std::vector<Instance>> pieces;
     std::vector<Cable> cables;
@@ -418,6 +486,7 @@ struct Links {
     double size = 0.0;             // of the tiles, when there are any beside it or this one is walked from side to side
     double wholeTile = 0.0;        // Rules::wholeTile and Rules::ways
     std::vector<DetailWay> ways;
+    std::vector<std::string> presets;  // whose blueprints are there: only those venues are built (CityGround.cpp)
 };
 COLONY_API Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book);
 COLONY_API void addLinks(Input& in, Rules& rules, const Links& links);  // before build

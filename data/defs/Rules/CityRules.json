@@ -16,7 +16,7 @@
    "docks": {"name": "The docks", "east": 1, "south": 0},
    "greenbelt": {"name": "Greenbelt", "east": -2, "south": 2}
   },
-  "mapSize": 384,
+  "mapSize": 1000,
   "people": 60,
   "railHighM": 9.0,
   "railOverM": 7.5,

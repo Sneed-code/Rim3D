@@ -8,6 +8,8 @@
 namespace colony::district
 {
 struct Links;
+struct Output;
+struct Vec2;
 }
 
 class AActor;
@@ -17,6 +19,7 @@ class UMaterialInterface;
 class UMaterialParameterCollection;
 class UPointLightComponent;
 class UStaticMesh;
+class USceneComponent;
 
 /** What a drawn district holds (smoke test `district`). */
 struct FDistrictStats
@@ -83,6 +86,8 @@ public:
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	/** Whether what is seen of the districts on the tiles beside this one is drawn too (docs/design/city-seams.md). */
+	virtual bool WantsBeyond() const { return true; }
 
 private:
 	struct FLamp
@@ -90,9 +95,21 @@ private:
 		FVector At = FVector::ZeroVector;
 		float Kelvin = 2700.0f;
 		float Lumens = 800.0f;
+		int32 Beyond = -1;  // in Beyonds, when it stands on a neighbour's tile
+	};
+	/** What this district shows of the one on a tile beside it: a backdrop, away as soon as that tile's own map is drawn. */
+	struct FBeyond
+	{
+		int32 Tile = -1;
+		TWeakObjectPtr<USceneComponent> Root;
+		bool bShown = true;
 	};
 
-	UInstancedStaticMeshComponent* AddKind(UStaticMesh* Mesh, float CullCm, bool bShadow, const TArray<FTransform>& Where, const TArray<float>& Data);
+	/** Puts one Output into the world, its pieces under `Under`; Beyond as in FLamp. */
+	void Draw(const colony::district::Output& Out, const colony::district::Vec2& Focus, const FVector& Origin, int32 Quality, USceneComponent* Under, int32 Beyond);
+	/** Hides the backdrops of tiles whose own drawing stands there. */
+	void FollowBeyonds();
+	UInstancedStaticMeshComponent* AddKind(USceneComponent* Under, UStaticMesh* Mesh, float CullCm, bool bShadow, const TArray<FTransform>& Where, const TArray<float>& Data);
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
 	/** Shows the viewed map's city, and takes it away when another map is viewed. */
 	void FollowMap();
@@ -113,6 +130,7 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
 
 	TArray<FLamp> Lamps;
+	TArray<FBeyond> Beyonds;
 	TArray<FDistrictSeat> Seats;
 	TArray<FBox> Screens;
 	int32 Generation = 0;
