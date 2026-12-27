@@ -64,6 +64,13 @@
       "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
     },
     {
+      "name": "wild-fire-art",
+      "what": "The materials of the wild fire kit: flames, smoke and burnt ground worked out live (docs/design/wild-fire.md)",
+      "inputs": ["game/Plugins/WildFire/Shaders/Private/WildFireLook.ush"],
+      "makes": ["game/Plugins/WildFire/Content"],
+      "run": [{"commandlet": "WildFireArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
       "name": "fx-textures",
       "what": "Download the photographed burnt ground and the real fire and smoke renders the effects use (Poly Haven, Unity Labs, CC0)",
       "inputs": ["tools/fx_textures.py", "assets/fx_textures.json"],

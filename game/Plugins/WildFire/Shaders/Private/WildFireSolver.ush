@@ -1,0 +1,619 @@
+// A wild fire (docs/design/wild-fire.md): what the air does, what burns in it, and how fire goes over the ground. One function a step, called
+// for every cell. WildFire.usf makes compute shaders of them; tools/wildfire/preview.cpp compiles this same file as C++ and runs it in the
+// cloud, so a preview shows what the game works out. Keep to what both languages read: float2/3/4 and int2/3 made by their constructors,
+// .x .y .z .w, and the names in WildFire.usf.
+//
+// Three boxes are worked out alike (Mode, WildFirePlan::EBox): 0 the fire the eye is close to, 1 the stock, 2 the smoke of all of it.
+// Vel: the air's speed (m/s) through the low x, y and z side of its cell. Gas: heat, vapour that burns, soot. Open: how open those three
+// sides are, 0 to 1, and in w whether the cell itself is. Height is counted from the ground under each column.
+
+#define CALM 6.0
+
+float Hash(int3 p, int s)
+{
+	uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u + uint(s) * 1274126177u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	h = h ^ (h >> 16u);
+	return float(h & 0xffffffu) / 16777215.0;
+}
+
+float Lumps(float3 x, int s)
+{
+	float3 f = floor(x);
+	int3 i = int3(int(f.x), int(f.y), int(f.z));
+	float3 a = x - f;
+	a = a * a * (float3(3.0, 3.0, 3.0) - a * 2.0);
+	float n0 = lerp(lerp(Hash(i, s), Hash(i + int3(1, 0, 0), s), a.x), lerp(Hash(i + int3(0, 1, 0), s), Hash(i + int3(1, 1, 0), s), a.x), a.y);
+	float n1 = lerp(lerp(Hash(i + int3(0, 0, 1), s), Hash(i + int3(1, 0, 1), s), a.x), lerp(Hash(i + int3(0, 1, 1), s), Hash(i + int3(1, 1, 1), s), a.x), a.y);
+	return lerp(n0, n1, a.z);
+}
+
+float Cloud(float3 x, int s)
+{
+	return 0.52 * Lumps(x, s) + 0.27 * Lumps(x * 2.1, s + 1) + 0.14 * Lumps(x * 4.3, s + 2) + 0.07 * Lumps(x * 8.7, s + 3);
+}
+
+float3 Metres(int3 p)
+{
+	return Low + float3(float(p.x) + 0.5, float(p.y) + 0.5, float(p.z) + 0.5) * Cell;
+}
+
+// The stock: four fires of different size in one box, two by two. A fire twice as big is as slow as a longer pendulum: the same flame, its time
+// drawn out by the root. So all four are worked out at one size, each with a clock of its own, and drawn bigger or smaller (StockScale).
+float StockScale(int kind)
+{
+	return kind == 0 ? 0.36 : kind == 1 ? 0.80 : kind == 2 ? 1.70 : 3.60;
+}
+
+int StockKind(float3 q)
+{
+	return (q.x > float(Size.x) * 0.5 - 0.5 ? 1 : 0) + (q.y > float(Size.y) * 0.5 - 0.5 ? 2 : 0);
+}
+
+float Pace(float3 q)
+{
+	return Mode == 1 ? 1.0 / sqrt(StockScale(StockKind(q))) : 1.0;
+}
+
+// The first body that place is in, or -1. Bodies: what moves (people, animals, vehicles, things in flight), as capsules.
+int BodyAt(float3 m, float fat)
+{
+	for (int i = 0; i < Bodies; ++i)
+	{
+		float3 a = float3(BodyA(i).x, BodyA(i).y, BodyA(i).z);
+		float3 d = float3(BodyB(i).x, BodyB(i).y, BodyB(i).z) - a;
+		float t = saturate(dot(m - a, d) / max(dot(d, d), 0.0001));
+		if (length(m - a - d * t) < BodyA(i).w + fat)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+float3 BodySpeed(int i)
+{
+	return float3(BodyC(i).x, BodyC(i).y, BodyC(i).z);
+}
+
+// Half as fine: a side is as open as the four it is made of. Walls inside a coarse cell are left for the finer grids to find; to
+// count them here would shut cells up whole, whose answer would then be far too hard.
+float Through(int3 o, int3 way, int3 a, int3 b)
+{
+	float sum = 0.0;
+	for (int i = 0; i < 4; ++i)
+	{
+		float4 on = GET(OpenIn, o + a * (i & 1) + b * (i >> 1));
+		sum += way.x * on.x + way.y * on.y + way.z * on.z;
+	}
+	return sum * 0.25;
+}
+
+void KOpenDown(int3 p)
+{
+	int3 o = p * 2;
+	float w = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		w += GET(OpenIn, o + int3(i & 1, (i >> 1) & 1, i >> 2)).w * 0.125;
+	}
+	PUT(OutA, p, float4(Through(o, int3(1, 0, 0), int3(0, 1, 0), int3(0, 0, 1)), Through(o, int3(0, 1, 0), int3(1, 0, 0), int3(0, 0, 1)), Through(o, int3(0, 0, 1), int3(1, 0, 0), int3(0, 1, 0)), w));
+}
+
+float3 SpeedAt(float3 q)
+{
+	return float3(TAP(VelIn, q + float3(0.5, 0.0, 0.0)).x, TAP(VelIn, q + float3(0.0, 0.5, 0.0)).y, TAP(VelIn, q + float3(0.0, 0.0, 0.5)).z);
+}
+
+// Where what is at q now was (way 1) or will be (way -1): along its path, and no farther than the first thing in the way.
+float3 Trace(float3 q, float way)
+{
+	float s = way * Dt * Pace(q) / Cell;
+	float3 v = SpeedAt(q);
+	v = SpeedAt(q - v * (0.5 * s));
+	float3 d = v * (-s);
+	float far = max(abs(d.x), max(abs(d.y), abs(d.z)));
+	int bits = min(int(far * 1.4) + 1, 6);
+	float open = 0.0;
+	for (int i = 1; i <= bits; ++i)
+	{
+		float t = float(i) / float(bits);
+		if (TAP(OpenIn, q + d * t).w < 0.35) { break; }
+		open = t;
+	}
+	return q + d * open;
+}
+
+bool Beyond(float3 q)
+{
+	return q.x < 0.0 || q.y < 0.0 || q.z < 0.0 || q.x > float(Size.x - 1) || q.y > float(Size.y - 1) || q.z > float(Size.z - 1);
+}
+
+void KCarry(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float3 a = Trace(q - float3(0.5, 0.0, 0.0), Way) + float3(0.5, 0.0, 0.0);
+	float3 b = Trace(q - float3(0.0, 0.5, 0.0), Way) + float3(0.0, 0.5, 0.0);
+	float3 c = Trace(q - float3(0.0, 0.0, 0.5), Way) + float3(0.0, 0.0, 0.5);
+	PUT(OutA, p, float4(TAP(VelFrom, a).x, TAP(VelFrom, b).y, TAP(VelFrom, c).z, 0.0));
+	float3 g = Trace(q, Way);
+	float4 k = TAP(GasFrom, g) / max(TAP(OpenIn, g).w, 0.35);
+	PUT(OutB, p, Beyond(g) ? float4(0.0, 0.0, 0.0, 0.0) : k * GET(OpenIn, p).w);
+}
+
+// There and back again shows what the carrying lost; half of that is put right, within what stood round the place it came from.
+void KPutRight(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float4 v = GET(VelOn, p) + (GET(VelIn, p) - GET(VelBack, p)) * 0.5;
+	float4 k = GET(GasOn, p) + (GET(GasIn, p) - GET(GasBack, p)) * 0.5;
+	float3 g = Trace(q, 1.0);
+	int3 o = int3(clamp(int(floor(g.x)), 0, Size.x - 2), clamp(int(floor(g.y)), 0, Size.y - 2), clamp(int(floor(g.z)), 0, Size.z - 2));
+	float4 vl = GET(VelIn, o);
+	float4 vh = vl;
+	float4 kl = GET(GasIn, o);
+	float4 kh = kl;
+	for (int i = 1; i < 8; ++i)
+	{
+		int3 c = o + int3(i & 1, (i >> 1) & 1, i >> 2);
+		float4 e = GET(VelIn, c);
+		vl = min(vl, e);
+		vh = max(vh, e);
+		float4 f = GET(GasIn, c);
+		kl = min(kl, f);
+		kh = max(kh, f);
+	}
+	PUT(OutA, p, clamp(v, vl, vh));
+	PUT(OutB, p, Beyond(g) ? float4(0.0, 0.0, 0.0, 0.0) : clamp(k, kl, kh));
+}
+
+void KOpen(int3 p)
+{
+	bool here = GET(Walls, p).x < 0.5 && BodyAt(Metres(p), 0.0) < 0;
+	bool left = p.x == 0 || (GET(Walls, p - int3(1, 0, 0)).x < 0.5 && BodyAt(Metres(p - int3(1, 0, 0)), 0.0) < 0);
+	bool front = p.y == 0 || (GET(Walls, p - int3(0, 1, 0)).x < 0.5 && BodyAt(Metres(p - int3(0, 1, 0)), 0.0) < 0);
+	bool under = p.z > 0 && GET(Walls, p - int3(0, 0, 1)).x < 0.5 && BodyAt(Metres(p - int3(0, 0, 1)), 0.0) < 0;
+	PUT(OutA, p, float4(here && left ? 1.0 : 0.0, here && front ? 1.0 : 0.0, here && under ? 1.0 : 0.0, here ? 1.0 : 0.0));
+}
+
+// The wind: next to nothing down in the grass, all of it at the height of a house.
+float3 WindAt(float over)
+{
+	float s = Mode == 2 ? 1.0 : 0.30 + 0.70 * saturate(over / 5.0);
+	return Wind * s;
+}
+
+// The box goes with the eye, by whole cells (Shift): nothing in it changes, and what comes in at its far side is still air.
+void KMove(int3 p)
+{
+	int3 o = p + Shift;
+	bool in1 = o.x >= 0 && o.y >= 0 && o.z >= 0 && o.x < Size.x && o.y < Size.y && o.z < Size.z && Fresh == 0;
+	float3 w = WindAt((float(p.z) + 0.5) * Cell);
+	PUT(OutA, p, in1 ? GET(VelIn, o) : float4(w.x, w.y, 0.0, 0.0));
+	PUT(OutB, p, in1 ? GET(GasIn, o) : float4(0.0, 0.0, 0.0, 0.0));
+}
+
+// ---- What burns: how hard vapour comes up there (0 to 1 and a little over), and the height it comes from in y.
+
+float2 Burner(float3 m, int3 p)
+{
+	if (Mode == 1)
+	{
+		// A clump of stuff, ragged and never still: it dies down here while it flares up there.
+		int kind = StockKind(float3(float(p.x), float(p.y), 0.0));
+		float half1 = float(Size.x) * 0.25 * Cell;
+		float2 o = float2(m.x - Low.x - half1 * (1.0 + 2.0 * float(kind & 1)), m.y - Low.y - half1 * (1.0 + 2.0 * float(kind >> 1)));
+		float t = Clock * Pace(float3(float(p.x), float(p.y), 0.0));
+		float r = length(o);
+		float rag = Lumps(float3(o.x * 3.1, o.y * 3.1, t * 0.45), 11 + kind) - 0.5;
+		float in1 = saturate((0.60 + 0.70 * rag - r) * 4.0);
+		float lick = Cloud(float3(o.x * 4.4, o.y * 4.4, t * 1.7), 21 + kind);
+		return float2(in1 * saturate((lick - 0.42) * 6.0), 0.30);
+	}
+	float2 at = (float2(m.x, m.y) - MapLow) / MapTexel - float2(0.5, 0.5);
+	float len = TAP2(MapIn, at).x;
+	if (len < 0.04) { return float2(0.0, 0.1); }
+	// Tufts: what burns stands in bunches a hand or two wide, and each flares and sinks by itself.
+	float tuft = Lumps(float3(m.x * 3.4, m.y * 3.4, 5.0), 31) * 0.65 + Lumps(float3(m.x * 7.9, m.y * 7.9, 2.0), 32) * 0.35;
+	float lick = Cloud(float3(m.x * 1.5, m.y * 1.5, Clock * 0.95), 33);
+	float s = saturate((tuft - 0.40) * 5.0) * saturate((lick - 0.34) * 4.5);
+	return float2(s * saturate(len * 0.55 + 0.25), clamp(len * 0.30, 0.09, 0.9));
+}
+
+void KBurn(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	float over = (float(p.z) + 0.5) * Cell;
+	float dt = Dt * Pace(float3(float(p.x), float(p.y), float(p.z)));
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float swell = 0.0;
+	float whirl = Whirl;
+	float stir = 0.0;
+	if (on.w <= 0.5)
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	else if (Mode == 2)
+	{
+		// Smoke only: the fires below give heat and soot; the rest is thinning out as it climbs.
+		if (p.z < 2)
+		{
+			float2 at = (float2(m.x, m.y) - MapLow) / (MapTexel * float(MapTexels)) * float(ReachTexels) - float2(0.5, 0.5);
+			float burns = TAP2(ReachIn, at).y;
+			float puff = 0.35 + 1.3 * Lumps(float3(m.x * 0.12, m.y * 0.12, Clock * 0.16), 51);
+			k.z += dt * burns * puff * Sooty * 1.6;
+			k.x += dt * burns * puff * 0.55;
+		}
+		k.x = k.x * exp(-dt * 0.10);
+		k.z = max(0.0, k.z * exp(-dt * 0.012) - dt * 0.0006);
+	}
+	else
+	{
+		float2 b = Burner(m, p);
+		float feed = b.x * saturate((b.y - over) / max(b.y, 0.01) * 2.0 + 0.25) * step(over, b.y + Cell);
+		k.y += dt * feed * Rich;
+		k.x = max(k.x, 0.52 * saturate(feed * 3.0));
+		// Rich in the middle, where no air gets to it, it burns slowly; at the ragged edges at once.
+		float gone = k.y * (1.0 - exp(-7.5 / (1.0 + 3.0 * k.y) * saturate((k.x - 0.10) / 0.15) * dt));
+		k.y = (k.y - gone) * exp(-0.5 * dt);
+		k.x += 2.3 * gone;
+		k.z = (k.z + 0.34 * gone) * exp(-0.75 * dt);
+		swell = 1.1 * gone / max(dt, 0.0001);
+		// Heat goes by radiation, the fourth power: white is over at once, red lasts.
+		float t2 = k.x * k.x;
+		// Tongues that near the lid of the box go out before they touch it.
+		float lid = Mode == 0 ? smoothstep(0.55, 0.95, float(p.z) / float(Size.z)) : 0.0;
+		k.z *= exp(-2.5 * lid * dt);
+		k.x = max(0.0, k.x - min(k.x * 0.5, (0.7 * t2 * t2 + (1.5 + 5.0 * lid) * k.x) * dt));
+	}
+	float hot = saturate(k.x * 3.0 + k.z * 1.5);
+	if (p.z > 0)
+	{
+		float4 u = GET(GasIn, p - Z);
+		v.z += dt * (Lift * min(0.5 * (k.x + u.x), 1.6) - 0.3 * 0.5 * (k.z + u.z));
+	}
+	// Small whirls the cells would rub out are given back what they lost.
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (whirl * Cell * dt * hot);
+		// The air is never still: a hot column bends and tears.
+		stir = Rough * dt * hot;
+		float t = Clock * Pace(float3(float(p.x), float(p.y), float(p.z)));
+		float3 n = m * (Mode == 2 ? 0.035 : 1.3) - float3(0.0, 0.0, t * (Mode == 2 ? 0.12 : 2.6));
+		v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += push.z + stir * 0.6 * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	// The wind takes hold of the still air at once, of the fire by and by.
+	float3 w = WindAt(over) * (Mode == 1 ? Pace(float3(float(p.x), float(p.y), 0.0)) : 1.0);
+	float hold = 1.0 - exp(-dt * (Mode == 2 ? 0.25 : 0.7));
+	v.x += (w.x - v.x) * hold;
+	v.y += (w.y - v.y) * hold;
+	// Toward the open sides the air is the wind's again, or what flows out and in there would feed on itself. In the stock each fire has
+	// sides of its own.
+	int wx = Mode == 1 ? Size.x / 2 : Size.x;
+	int wy = Mode == 1 ? Size.y / 2 : Size.y;
+	int px = Mode == 1 ? p.x % wx : p.x;
+	int py = Mode == 1 ? p.y % wy : p.y;
+	float side = min(min(float(min(px, wx - 1 - px)), float(min(py, wy - 1 - py))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-dt * 16.0 * (1.0 - side / CALM));
+		v.x = w.x + (v.x - w.x) * keep;
+		v.y = w.y + (v.y - w.y) * keep;
+		v.z = v.z * (Mode == 2 ? 1.0 : keep);
+		k = k * exp(-dt * (Mode == 2 ? 0.4 : 9.0) * (1.0 - side / CALM));
+	}
+	// Nothing goes through what is solid; what moves pushes the air along.
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+void KCurl(int3 p)
+{
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	if (p.x < 1 || p.y < 1 || p.z < 1 || p.x > Size.x - 2 || p.y > Size.y - 2 || p.z > Size.z - 2)
+	{
+		PUT(OutA, p, float4(0.0, 0.0, 0.0, 0.0));
+		return;
+	}
+	float4 x0 = GET(VelIn, p - X);
+	float4 x1 = GET(VelIn, p + X);
+	float4 y0 = GET(VelIn, p - Y);
+	float4 y1 = GET(VelIn, p + Y);
+	float4 z0 = GET(VelIn, p - Z);
+	float4 z1 = GET(VelIn, p + Z);
+	float3 c = float3(y1.z - y0.z - z1.y + z0.y, z1.x - z0.x - x1.z + x0.z, x1.y - x0.y - y1.x + y0.x) * (0.5 / Cell);
+	PUT(OutA, p, float4(c.x, c.y, c.z, length(c)));
+}
+
+void KWant(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float r = p.x < Size.x - 1 ? GET(VelIn, p + int3(1, 0, 0)).x : v.x;
+	float a = p.y < Size.y - 1 ? GET(VelIn, p + int3(0, 1, 0)).y : v.y;
+	float u = p.z < Size.z - 1 ? GET(VelIn, p + int3(0, 0, 1)).z : v.z;
+	PUT(OutR, p, GET(OpenIn, p).w > 0.0 ? ((r - v.x + a - v.y + u - v.z) / Cell - v.w) / Dt : 0.0);
+}
+
+// What the six neighbours hold and how open the way to each is. At the box's sides, half a cell away, the pressure is 0; under it is ground.
+float Round(int3 p, OUT(float) sum)
+{
+	float4 lo = GET(OpenIn, p);
+	float ox = p.x < Size.x - 1 ? GET(OpenIn, p + int3(1, 0, 0)).x : 2.0 * lo.w;
+	float oy = p.y < Size.y - 1 ? GET(OpenIn, p + int3(0, 1, 0)).y : 2.0 * lo.w;
+	float oz = p.z < Size.z - 1 ? GET(OpenIn, p + int3(0, 0, 1)).z : 2.0 * lo.w;
+	sum = lo.x * (p.x > 0 ? 1.0 : 2.0) + lo.y * (p.y > 0 ? 1.0 : 2.0) + lo.z + ox + oy + oz;
+	float q = 0.0;
+	if (p.x > 0) { q += lo.x * GETP(p - int3(1, 0, 0)); }
+	if (p.y > 0) { q += lo.y * GETP(p - int3(0, 1, 0)); }
+	if (p.z > 0) { q += lo.z * GETP(p - int3(0, 0, 1)); }
+	if (p.x < Size.x - 1) { q += ox * GETP(p + int3(1, 0, 0)); }
+	if (p.y < Size.y - 1) { q += oy * GETP(p + int3(0, 1, 0)); }
+	if (p.z < Size.z - 1) { q += oz * GETP(p + int3(0, 0, 1)); }
+	return q;
+}
+
+// Every other cell at a time, black then red. A little gives way even in a shut room: no door is tight.
+void KSmooth(int3 p)
+{
+	if (((p.x + p.y + p.z + Turn) & 1) != 0) { return; }
+	float sum = 0.0;
+	float q = Round(p, sum);
+	PUTP(p, sum > 0.24 ? (q - GET(WantIn, p).x * Cell * Cell) / (sum + 0.02 * Cell * Cell) : 0.0);
+}
+
+void KLeft(int3 p)
+{
+	float sum = 0.0;
+	float q = Round(p, sum);
+	PUT(OutR, p, sum > 0.24 ? GET(WantIn, p).x - (q - (sum + 0.02 * Cell * Cell) * GETP(p)) / (Cell * Cell) : 0.0);
+}
+
+void KDown(int3 p)
+{
+	float s = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		s += GET(WantIn, p * 2 + int3(i & 1, (i >> 1) & 1, i >> 2)).x;
+	}
+	PUT(OutR, p, s * 0.125);
+	PUTP(p, 0.0);
+}
+
+// Of the coarse answer (WantIn, its openness in Walls): its own cell's, leaning to the three it is nearest to, but not through walls.
+void KUp(int3 p)
+{
+	if (GET(OpenIn, p).w <= 0.0) { return; }
+	int3 c = int3(p.x / 2, p.y / 2, p.z / 2);
+	int3 e = int3((p.x & 1) * 2 - 1, (p.y & 1) * 2 - 1, (p.z & 1) * 2 - 1);
+	int3 h = int3(Size.x / 2, Size.y / 2, Size.z / 2);
+	float here = GET(WantIn, c).x;
+	float add = 0.0;
+	if (c.x + e.x < 0 || c.x + e.x >= h.x) { add -= 2.0 * here; }
+	else { add += GET(Walls, e.x > 0 ? c + int3(1, 0, 0) : c).x * (GET(WantIn, c + int3(e.x, 0, 0)).x - here); }
+	if (c.y + e.y < 0 || c.y + e.y >= h.y) { add -= 2.0 * here; }
+	else { add += GET(Walls, e.y > 0 ? c + int3(0, 1, 0) : c).y * (GET(WantIn, c + int3(0, e.y, 0)).x - here); }
+	if (c.z + e.z >= h.z) { add -= 2.0 * here; }
+	else if (c.z + e.z >= 0) { add += GET(Walls, e.z > 0 ? c + int3(0, 0, 1) : c).z * (GET(WantIn, c + int3(0, 0, e.z)).x - here); }
+	PUTP(p, GETP(p) + here + 0.25 * add);
+}
+
+void KSettle(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 on = GET(OpenIn, p);
+	float s = Dt / Cell;
+	float q = GETP(p);
+	v.x -= on.x * s * (q - (p.x > 0 ? GETP(p - int3(1, 0, 0)) : -q));
+	v.y -= on.y * s * (q - (p.y > 0 ? GETP(p - int3(0, 1, 0)) : -q));
+	v.z -= p.z > 0 ? on.z * s * (q - GETP(p - int3(0, 0, 1))) : 0.0;
+	v.w = 0.0;
+	PUT(OutA, p, v);
+}
+
+void KGlow(int3 p)
+{
+	float s = 0.0;
+	for (int i = 0; i < 6; ++i)
+	{
+		int e = (i & 1) * 2 - 1;
+		int3 o = p + int3(i < 2 ? e : 0, i >= 2 && i < 4 ? e : 0, i >= 4 ? e : 0);
+		if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= Size.x / 4 || o.y >= Size.y / 4 || o.z >= Size.z / 4) { continue; }
+		s += GET(LampIn, o).x;
+	}
+	float3 q = float3(float(p.x), float(p.y), float(p.z)) * 4.0 + float3(1.5, 1.5, 1.5);
+	float dark = exp(-(TAP(GasIn, q).z) * Cell * 4.0 * 0.5 * Dark);
+	PUT(OutR, p, (GET(WantIn, p).x * 0.5 + s / 6.0 * 0.86 * dark) * saturate(TAP(OpenIn, q).w * 2.0));
+}
+
+float Shade(float3 q, float3 way)
+{
+	float thick = 0.0;
+	float big = 1.4;
+	float step1 = 1.3 * big;
+	float at = 1.2 * big;
+	for (int i = 0; i < 9; ++i)
+	{
+		float3 o = q + way * at;
+		if (Beyond(o)) { break; }
+		float4 k = TAP(GasIn, o);
+		float w = TAP(OpenIn, o).w;
+		thick += k.z * Dark * step1 * Cell + (1.0 - w) * step1 / big * 1.2;
+		at += step1;
+		step1 *= 1.45;
+	}
+	return exp(-thick);
+}
+
+// ---- Made ready to be seen.
+
+// The flames as lamps, a quarter as fine (KGlow spreads their light). Smoke has none of its own: it is lit by the map under it.
+void KLamp(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z)) * 4.0 + float3(1.5, 1.5, 1.5);
+	float s = 0.0;
+	if (Mode == 2)
+	{
+		float3 m = Low + (q + float3(0.5, 0.5, 0.5)) * Cell;
+		float2 at = (float2(m.x, m.y) - MapLow) / (MapTexel * float(MapTexels)) * float(ReachTexels) - float2(0.5, 0.5);
+		s = p.z == 0 ? TAP2(ReachIn, at).y * 1.6 : 0.0;
+	}
+	else
+	{
+		for (int i = 0; i < 8; ++i)
+		{
+			float4 k = TAP(GasIn, q + float3(float(i & 1) * 2.0 - 1.0, float((i >> 1) & 1) * 2.0 - 1.0, float(i >> 2) * 2.0 - 1.0));
+			float h = min(k.x, 2.0);
+			s += h * h * h * 0.125;
+		}
+	}
+	PUT(OutR, p, s * TAP(OpenIn, q).w);
+}
+
+// What the eye gets (WildFireLook.ush): heat, soot, the light of the flames on it, and how much sky and sun reach it, each as the root.
+void KShow(int3 p)
+{
+	float4 k = GET(GasIn, p);
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float day = 0.0;
+	float glow = 0.0;
+	if (Mode != 1 && k.z > 0.004)
+	{
+		day = 0.5 * Shade(q, Sun) + 0.3 * Shade(q, float3(0.0, 0.0, 1.0)) + 0.1 * (Shade(q, float3(0.75, 0.0, 0.66)) + Shade(q, float3(-0.75, 0.0, 0.66)));
+		glow = TAPL(LampIn, (q - float3(1.5, 1.5, 1.5)) * 0.25).x;
+	}
+	PUT(OutA, p, float4(sqrt(saturate(k.x / 2.5)), sqrt(saturate(k.z * 0.5)), sqrt(saturate(glow * 0.35)), day));
+}
+
+// A moment of the stock, put away beside the others.
+void KKeep(int3 p)
+{
+	float4 k = GET(GasIn, p);
+	PUT(OutA, p + Shift, float4(sqrt(saturate(k.x / 2.5)), sqrt(saturate(k.z * 0.5)), 0.0, 0.0));
+}
+
+// ---- Fire going over the ground, seen from above. The game says which square metres burn, how hard and how high (CellsIn: strength, burnt,
+// flame length / 12 m, how long it lasts); this says where in them there are flames now. MapIn: flame length in metres, char, embers, and how
+// much of what grew there has burned.
+
+float2 MapMetres(int2 p)
+{
+	return MapLow + float2(float(p.x) + 0.5, float(p.y) + 0.5) * MapTexel;
+}
+
+void KMap(int2 p)
+{
+	float2 m = MapMetres(p);
+	int2 o = int2(p.x + Shift.x, p.y + Shift.y);
+	float4 was = Fresh == 0 && o.x >= 0 && o.y >= 0 && o.x < MapTexels && o.y < MapTexels ? GET2(MapIn, o) : float4(-1.0, 0.0, 0.0, 0.0);
+	// The squares the game counts in are never seen: their edges are pushed about.
+	float2 w = float2(Lumps(float3(m.x * 0.8, m.y * 0.8, 1.0), 61) - 0.5, Lumps(float3(m.x * 0.8, m.y * 0.8, 9.0), 62) - 0.5) * 1.5;
+	float4 c = TAP2(CellsIn, (m + w - CellsLow) - float2(0.5, 0.5));
+	if (was.x < 0.0)
+	{
+		// New on the map: what burned before it was looked at is black already.
+		float old = c.y > 0.5 && c.x < 0.02 ? 1.0 : 0.0;
+		was = float4(0.0, old, 0.0, old);
+	}
+	float grows = Cloud(float3(m.x * 0.42, m.y * 0.42, 3.0), 63);
+	float rich = saturate((grows - 0.42) * 3.6);
+	// Logs, goods and burning fuel lie thick all over, and burn on for as long as the game says.
+	float logs = smoothstep(0.80, 0.95, c.w);
+	rich = lerp(rich, 0.45 + 0.55 * rich, logs);
+	float want = smoothstep(0.03, 0.30, c.x);
+	float around = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		int j = i < 4 ? i : i + 1;
+		int2 n = int2(o.x + j % 3 - 1, o.y + j / 3 - 1);
+		if (n.x >= 0 && n.y >= 0 && n.x < MapTexels && n.y < MapTexels && Fresh == 0) { around = max(around, GET2(MapIn, n).x); }
+	}
+	float full = c.z * 12.0 * sqrt(saturate(c.x * 1.3)) * (0.16 + 1.2 * rich);
+	bool burns = was.x > 0.06;
+	bool lit = Hash(int3(p.x, p.y, int(Clock * 3.0)), 64) < 0.012 + 0.25 * saturate(c.y - 0.5);
+	bool catches = around > 0.25 && Hash(int3(p.x, p.y, int(Clock * 6.0)), 65) < 0.35 + 0.5 * rich;
+	float spent = was.w;
+	float aim = 0.0;
+	if (want > 0.0)
+	{
+		if (spent < 1.0 && (burns || lit || catches))
+		{
+			// The line itself: all of it at once, for as long as it has something to burn.
+			spent = min(1.0, spent + Dt / lerp(2.0, 11.0, rich) / max(c.w * 2.0, 0.2) * (1.0 - logs));
+			aim = full * want * (0.75 + 0.5 * Lumps(float3(m.x * 0.6, m.y * 0.6, Clock * 0.6), 66));
+		}
+		else if (spent >= 1.0)
+		{
+			// Behind it: here and there something still burns, and goes on somewhere else.
+			float still = Cloud(float3(m.x * 0.50, m.y * 0.50, Clock * 0.10), 67);
+			aim = full * want * 0.70 * smoothstep(0.60, 0.70, still);
+		}
+	}
+	else
+	{
+		// Grown again, or never burnt: ready for the next fire.
+		spent = c.y > 0.5 ? spent : max(0.0, spent - Dt * 0.1);
+	}
+	float x = was.x + clamp(aim - was.x, -1.3 * Dt * (1.0 + was.x), 2.6 * Dt * (0.4 + full));
+	float coal = max(was.z * exp(-Dt / 22.0), saturate(x * 1.6));
+	float coal2 = c.x <= 0.0 && c.y <= 0.5 ? coal * exp(-Dt / 3.0) : coal;
+	float black = saturate(was.y + Dt * (x > 0.08 ? 0.30 : c.y > 0.5 ? 0.10 : want > 0.0 ? 0.0 : -0.06));
+	PUT2(OutMap, p, float4(max(x, 0.0), black, coal2, spent));
+}
+
+// For the eye's strides and the smoke: the highest flame within two metres, and how much burns on the average (y).
+void KReach(int2 p)
+{
+	int n = MapTexels / ReachTexels;
+	float high = 0.0;
+	float sum = 0.0;
+	for (int i = 0; i < n * n; ++i)
+	{
+		float x = GET2(MapIn, int2(p.x * n + i % n, p.y * n + i / n)).x;
+		high = max(high, x);
+		sum += x;
+	}
+	PUT2(OutMap, p, float4(high, sum / float(n * n), 0.0, 0.0));
+}
+
+// Flames lean and spread: a place has as much above it as any fire near enough to reach over. z: the same far wider, for long strides.
+void KReachOver(int2 p)
+{
+	float2 own = float2(GET2(ReachIn, p).x, GET2(ReachIn, p).y);
+	float metres = MapTexel * float(MapTexels / ReachTexels);
+	float high = 0.0;
+	float wide = 0.0;
+	for (int i = 0; i < 121; ++i)
+	{
+		int dx = i % 11 - 5;
+		int dy = i / 11 - 5;
+		int2 n = int2(p.x + dx, p.y + dy);
+		if (n.x < 0 || n.y < 0 || n.x >= ReachTexels || n.y >= ReachTexels) { continue; }
+		float x = GET2(ReachIn, n).x;
+		if (x <= 0.04) { continue; }
+		float d = max(0.0, length(float2(float(dx), float(dy))) - 1.0) * metres;
+		wide = max(wide, x);
+		if (d < 1.0 + 1.3 * x) { high = max(high, x); }
+	}
+	PUT2(OutMap, p, float4(high, own.y, wide, 0.0));
+}

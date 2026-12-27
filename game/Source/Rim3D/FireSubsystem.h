@@ -19,6 +19,7 @@ class UProceduralMeshComponent;
 class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
+class UGameFireSubsystem;
 namespace colony { class Sim; struct LightSource; }
 
 /** What a pooled light is doing now (smoke test `fire`, docs/design/fire-draw.md). */
@@ -164,6 +165,8 @@ private:
 		bool bLive = false;
 		/** A burning cell's map index (-1: a lamp or a body). */
 		int32 CellIndex = -1;
+		/** A lamp's or a burning pipe's own number, the same every frame. */
+		int64 FlameKey = 0;
 	};
 
 	/** A tree that is burning or burnt (docs/design/live-fire.md "Burning trees"): drawn by its own copy, which wears the
@@ -221,6 +224,8 @@ private:
 	void ResetFire();
 	/** The burning tree in a fire cell, if there is one: its live fire, its copy and char. True: it is a tree. */
 	bool BurnTree(const USimSubsystem& Source, FEmitter& Emitter);
+	/** Hands a fire that is no body to the wild fire kit (docs/design/wild-fire.md). */
+	void BurnWild(UGameFireSubsystem& Wild, const USimSubsystem& Source, const FEmitter& Emitter, bool bTree) const;
 	void UpdateTrees(const USimSubsystem& Source, float Delta);
 	void ClearTrees();
 
