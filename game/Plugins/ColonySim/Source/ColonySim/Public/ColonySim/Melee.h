@@ -154,6 +154,15 @@ struct Melee {
     // Skill tiers (sneed 2026-12-04, MeleeRules aiTiers): the AI's dodges in its current 30 s window, and when it began.
     int64_t dodgeWindowFrom = 0;
     uint8_t dodgesInWindow = 0;
+    // A swing where the player clicked (melee section 16, sneed 2026-12-27; lock-on.md "Swinging where you click"): the
+    // way it goes (unit; 0, 0: the way it faces), turned to through the wind-up and fixed with the line; and the same of
+    // the press waiting in `buffered`.
+    float turnX = 0.0f;
+    float turnY = 0.0f;
+    float bufferedTurnX = 0.0f;
+    float bufferedTurnY = 0.0f;
+    float leadUsed = 0.0f;  // metres of extra step already taken to reach where its target will be (soulsLead)
+    bool aimed() const { return turnX != 0.0f || turnY != 0.0f; }
 };
 
 // A press of the attack buttons (MeleeCommand), Elden Ring style.
@@ -163,6 +172,8 @@ struct SoulsPress {
     bool jumping = false;  // in the air when pressed
     bool hold = false;     // the button is held: a heavy charges until MeleeMode::Release
     bool thrust = false;   // the thrust (sneed 2026-11-29: the mouse wheel click)
+    float aimX = 0.0f;     // the way the player clicked (unit; 0, 0: none, the way it faces)
+    float aimY = 0.0f;
 };
 
 // One finisher (MeleeRules `finishers`, ours: RimWorld has none). Keyed by weapon def name or attack style; `move` names
@@ -352,6 +363,10 @@ struct MeleeRules {
     // under it). A blow at someone who didn't dodge it follows them to the blow if they moved no more than
     // strikeTrackDegrees off its line (a step aside that wasn't a dodge doesn't make it whiff).
     float assistCos = 0.6f;
+    // A swing where the player clicked (sneed 2026-12-27, ours): how fast the body turns to it, and how near that way an
+    // enemy must stand (cosine) to be the one struck at: narrower than assistCos, the click has already chosen.
+    float aimTurnDegrees = 900.0f;  // a second
+    float aimAssistCos = 0.9f;
     float playerReachSlack = 0.6f;
     float corpseReachExtra = 0.6f;  // a lying corpse is long: the player's swing reaches its centre this much further
     float strikeTrackDegrees = 35.0f;
@@ -405,10 +420,17 @@ public:
     // `player` is set. False, with a reason in plain words, if the pawn can't swing now: downed, mid-shot,
     // still swinging or recovering, nothing to hit with, or the target out of reach.
     // `fists` swings the body's own tools even with a weapon in the hands (a social fight, C20).
-    bool attack(Entity pawn, Entity target, bool player, std::string* why = nullptr, bool fists = false);
+    bool attack(Entity pawn, Entity target, bool player, std::string* why = nullptr, bool fists = false,
+                float aimX = 0.0f, float aimY = 0.0f);
     // Elden Ring style melee (SoulsRules; docs/design/souls-combat.md). On when SoulsRules `enabled`.
     const SoulsRules& souls() const { return souls_; }
     bool soulsOn() const { return souls_.enabled; }
+    // Moving while attacking (sneed 2026-12-27, SetCombatOptionsCommand swingMove; lock-on.md). swingWalks: the player is in
+    // one of its own grounded weapon attacks and the setting lets it walk there. swingWalk: it wants to walk (dx, dy) this
+    // step; as much of it as the attack's phase and weight allow is laid under the clip, and in the wind-up of a swing at
+    // nobody the body turns toward the way it walks.
+    bool swingWalks(Entity pawn) const;
+    void swingWalk(Entity pawn, float dx, float dy);
     // Tests of the melee from before (parries wearing a guard down and the like) switch it off; the game reads it from
     // the data only.
     void setSoulsEnabled(bool on) { souls_.enabled = on; }
@@ -587,13 +609,14 @@ public:
     void orbitMove(Entity pawn, float& dx, float& dy) const;
     // The player's swing with no target: its focus if in reach, else a body on the ground before it in reach (the blow
     // goes down at it), else kNoEntity (straight ahead).
-    Entity playerTarget(Entity pawn) const;
+    // `aimX`, `aimY` (unit): looked for that way, within aimAssistCos, instead of ahead (a swing where the player clicked).
+    Entity playerTarget(Entity pawn, float aimX = 0.0f, float aimY = 0.0f) const;
     // The target is in reach of the player's swing: its reach plus playerReachSlack (the player walks on under it).
     bool inPlayerReach(Entity pawn, Entity target) const;
     // A corpse that can still be cut up lying before the player within reach of its swing (within 60 degrees; a lying
     // body reaches half its length further), nearest first; kNoEntity for none. A swing at nobody with no living one
     // to take it goes down at this one (sneed, 2026-11-22: "melee weapons need to hit corpses if I swing at them").
-    Entity corpseAhead(Entity pawn) const;
+    Entity corpseAhead(Entity pawn, float aimX = 0.0f, float aimY = 0.0f) const;
     // Who the player's swing may be steered at without a lock (sneed 2026-11-20: "a non-friendly, even neutral"): Sim sets
     // it (another side, a visitor, a wild animal; not its own side, tame animals or prisoners). Unset: hostile ones.
     void setNotFriendly(std::function<bool(Entity, Entity)> notFriendly) { notFriendly_ = std::move(notFriendly); }
@@ -685,14 +708,29 @@ private:
     float soulsLungeTop(Entity pawn, Entity target) const;
     // Footwork into a blow and push-back (sneed 2026-11-29; souls-combat.md "Advance and push-back").
     void soulsAdvanceCarry(Entity pawn, Melee& m);
+    // Moving while attacking: how light an attack is on the feet (1 a light one-hander's, near 0 a sledgehammer's heavy), the
+    // share of the wanted pace it lets through now, the share of its recovery after which it can be left (a walk, a roll, a
+    // guard), and the longer step to where its target will be at the blow, until the line is fixed.
+    float swingLightness(Entity pawn, const Melee& m) const;
+    float swingPace(Entity pawn, const Melee& m) const;
+    float soulsCancelShare(Entity pawn, const Melee& m) const;
+    // How far it may still go at its target: its own step's room, closer to one walking off (he is gone from there by the blow).
+    float swingRoom(Entity pawn, const Melee& m) const;
+    void soulsLead(Entity pawn, Melee& m);
     void soulsPushBack(Entity attacker, Melee& m, Entity victim);
     void soulsShoves();
     float soulsAdvanceRoom(Entity pawn, const Melee& m) const;
     // How far apart two people's middles are when this pawn's blow under way lands well; 0 with no measured clip.
     float soulsBlowRoom(Entity pawn, const Melee& m) const;
     float soulsWindupSeconds(Entity pawn, SoulsAttack kind, const MotionClip& clip) const;
-    bool soulsLowTarget(Entity pawn, Entity target, bool player) const;
-    bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why);
+    bool soulsLowTarget(Entity pawn, Entity target, bool player, float aimX = 0.0f, float aimY = 0.0f) const;
+    bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why, float aimX = 0.0f,
+                    float aimY = 0.0f);
+    // A swing where the player clicked: degrees still to turn (to its target, else the way clicked), the wind-up long
+    // enough to turn that far before the line is fixed, and one step of the turn.
+    float aimedTurnLeft(Entity pawn, Entity target, float aimX, float aimY) const;
+    int aimedWindup(Entity pawn, Entity target, float aimX, float aimY) const;
+    void turnToAim(Entity pawn, const Melee& m);
     SoulsAttack soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const;
     bool soulsGuard(Entity attacker, const Melee& m, Entity victim, float power, DefId damageType, Event& e);
     void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from);

@@ -149,6 +149,9 @@ namespace
 	constexpr float WeaponForceHandSeconds = 0.6f;
 	// The colonist's view must be this close to the line to a pawn for a swing to pick it (cosine of 70 degrees).
 	constexpr float WeaponSwingCone = 0.34f;
+	// Swinging where you click: the crosshair is taken this far past the colonist (cm), a blow's length, so the camera
+	// standing off to one side doesn't send the swing past what is under the crosshair.
+	constexpr double WeaponClickReachCm = 200.0;
 	// Faster than this (metres per step) with sprint on, a souls attack is a running attack.
 	constexpr float WeaponSoulsRunSpeed = 2.5f;
 	// A souls press kept this long (real seconds) without going (paused, busy) is dropped.
@@ -3390,10 +3393,17 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 	{
 		return colony::kNoEntity;
 	}
-	const FVector Look = Protagonist->GetBody()->GetViewDirection().GetSafeNormal2D();
+	FVector Look = Protagonist->GetBody()->GetViewDirection().GetSafeNormal2D();
 	const colony::MeleeSystem& Melee = Bridge->GetSim()->melee();
+	float Cone = WeaponSwingCone;
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		// Where you click: only somebody close to that way draws the swing.
+		Look = FVector(ClickWay, 0.0);
+		Cone = Melee.rules().aimAssistCos;
+	}
 	colony::Entity Best = colony::kNoEntity;
-	float BestScore = WeaponSwingCone;
+	float BestScore = Cone;
 	// The combat range's targets are on your side (so they never shoot back); there anyone in front of you can be struck.
 	const UGunRangeSubsystem* Range = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 	const bool bAnySide = Range && Range->IsEnabled();
@@ -3413,7 +3423,7 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 		const FVector To = Off.GetSafeNormal();
 		const float Cosine = static_cast<float>(FVector::DotProduct(To, Look));
 		const float Distance = static_cast<float>(Off.Size2D());
-		if (Cosine < WeaponSwingCone)
+		if (Cosine < Cone)
 		{
 			continue;
 		}
@@ -3426,6 +3436,34 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 		}
 	}
 	return Best;
+}
+
+bool UWeaponDrawSubsystem::GetClickWay(FVector2D& OutWay) const
+{
+	USimSubsystem* Bridge = nullptr;
+	const colony::ThingView* Me = ControlledView(Bridge);
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const AProtagonistPawn* Player = Protagonist ? Protagonist->GetBody() : nullptr;
+	if (!Me || !Player || Me->focusTarget != colony::kNoEntity || !(bScriptedClickWay || Rim3DKeys::IsSwingWhereClickedEnabled()))
+	{
+		return false;
+	}
+	const FVector Look = Player->GetViewDirection().GetSafeNormal();
+	const FVector Middle = Player->GetViewLocation() + Look * Player->GetEffectiveArmLength();  // beside the colonist
+	FVector2D Spot = FVector2D(Middle) + FVector2D(Look).GetSafeNormal() * WeaponClickReachCm;
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Me->id) : nullptr;
+	FVector RayStart, RayWay;
+	if (PC && Actor && PC->bShowMouseCursor && PC->DeprojectMousePositionToWorld(RayStart, RayWay))
+	{
+		// The pointer shows: the spot on the ground under it, at the height the colonist stands.
+		const double Down = RayStart.Z - Actor->GetActorLocation().Z;
+		Spot = RayWay.Z < -0.02 && Down > 0.0 ? FVector2D(RayStart + RayWay * (Down / -RayWay.Z)) : FVector2D(Middle) + FVector2D(RayWay).GetSafeNormal() * WeaponClickReachCm;
+	}
+	const FVector Origin = Bridge->GetWorldOrigin();
+	OutWay = (Spot - FVector2D(Origin.X + Me->x * 100.0, Origin.Y + Me->y * 100.0)).GetSafeNormal();
+	return !OutWay.IsNearlyZero();
 }
 
 bool UWeaponDrawSubsystem::Swing()
@@ -3449,7 +3487,13 @@ bool UWeaponDrawSubsystem::Swing()
 	{
 		return false;
 	}
-	Bridge->Submit(colony::MeleeCommand{Me->id, FindSwingTarget(), colony::MeleeMode::Attack});
+	colony::MeleeCommand Order{Me->id, FindSwingTarget(), colony::MeleeMode::Attack};
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		Order.aimX = static_cast<float>(ClickWay.X);
+		Order.aimY = static_cast<float>(ClickWay.Y);
+	}
+	Bridge->Submit(Order);
 	LastOrderStep = Bridge->GetGameSeconds();
 	++SwingOrders;
 	return true;
@@ -3493,6 +3537,11 @@ bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold, bool bThrust)
 	Order.heavy = bHeavy && !bThrust;
 	Order.hold = bHeavy && bHold && !bThrust;
 	Order.thrust = bThrust;
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		Order.aimX = static_cast<float>(ClickWay.X);
+		Order.aimY = static_cast<float>(ClickWay.Y);
+	}
 	Order.running = !bThrust && Body && Body->IsSprinting() && Speed > WeaponSoulsRunSpeed;
 	// A jump attack: the jump's own arc gives way to the attack's clip, which carries the body from here. The jump goes
 	// on until that clip really starts (it took the jump down at the press before, and if the sim held the press back the

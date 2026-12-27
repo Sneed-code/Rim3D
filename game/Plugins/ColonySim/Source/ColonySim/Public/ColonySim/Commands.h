@@ -523,6 +523,10 @@ struct MeleeCommand {
     bool jumping = false;
     bool hold = false;
     bool thrust = false;  // the thrust (sneed 2026-11-29, the mouse wheel click)
+    // The way the player clicked (sneed 2026-12-27, the setting "Swing where you click"), world x and y, any length: the
+    // body turns to it as the swing starts, whatever way it runs. Both 0: the way it faces. Not used while locked on.
+    float aimX = 0.0f;
+    float aimY = 0.0f;
 };
 
 // Clothes (task C15, docs/design/apparel.md). A pawn follows an outfit (an id from the snapshot's outfits):
@@ -1627,8 +1631,16 @@ struct VolcanoCommand {
 
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
+// `swingMove`: walking through the player's own weapon attacks (sneed 2026-12-27, docs/design/lock-on.md "Moving while
+// attacking"; CombatSystem::swingMove).
+enum class SwingMove : uint8_t {
+    Off,   // the attack's own steps carry the body, the keys wait
+    Slow,  // Elden Ring's shape: slow steps in the wind-up, planted from the commit to the hit, slowly out of the recovery
+    Free,  // the full pace all the way through
+};
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
+    SwingMove swingMove = SwingMove::Off;
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,

@@ -14,6 +14,8 @@ The pack after wilds; at most about eight parts, then it is closed.
 - **Joining the hospital and hangar with hc9jzp's tests** (their full run found it): their walls, doors and ceilings now carry wires; their ground is level at the land's height (they name no
   plinth); a pre-made building's wide outdoor pieces (ambulance canopies) are no longer left out on a slope its own earthworks will level (`whyNotInBlueprint`'s ownGround); the hangar's
   top roof has no stair, so the walk test doesn't ask for one there.
+- **kxne0t 17fac19d4**: automatic lock-on, swing where you click, move while attacking (docs/status/kxne0t.md). No files to copy, no art step. Save sections `melee` and `commands` are 16 now.
+  `melee` has two new phases that only record (swing_click, swing_walk): look at the feet when the body turns in a blow.
 - Coming: first person gun view (yvjma9; Caps Lock is for it, the powers window gets another key).
 
-- **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls`.
+- **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls melee`.

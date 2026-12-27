@@ -930,9 +930,11 @@ void USimSubsystem::RunSteps(int64 Steps)
 	}
 	// The player's combat setting (Settings > Controls) goes to the sim as a command, so replays keep it; a loaded save
 	// starts with the default and gets it again here.
-	if (const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled(); Sim->combat().recoveryTurnLock() != bTurnLock)
+	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
+	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();

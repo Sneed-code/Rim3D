@@ -89,6 +89,11 @@ struct BodyMotion {
     // The feet stay the player's: the clip doesn't carry the body and the player's walking goes on under it (the
     // player's own swings; sneed 2026-11-18: "it's critical I can move while meleeing").
     bool freeFeet = false;
+    // Metres the player walks under the clip this step (MeleeSystem::swingWalk): laid on by the next step and gone, never
+    // left over to save.
+    float walkX = 0.0f;
+    float walkY = 0.0f;
+    float walkMost = 0.0f;  // with the clip's own step the same way, never further than this
 };
 
 // The numbers (Rules/MotionRules). Ours: RimWorld has no body motion.
