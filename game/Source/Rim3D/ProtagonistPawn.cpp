@@ -87,6 +87,9 @@ namespace
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
 	constexpr double ProtagonistMinCameraHeight = 30.0;
+	// In a tunnel or cave it stays this far over the floor (cm): the ceiling's rock hangs down to 3.25 m (CaveRules "dug").
+	constexpr double ProtagonistUnderRock = 305.0;
+	constexpr float ProtagonistUnderRockEase = 12.0f;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
 	/** On a train the camera stands this far off, over the carriages (cm; docs/design/railway.md "Riding"): there is no room inside. */
@@ -1274,7 +1277,19 @@ void AProtagonistPawn::UpdateCamera()
 			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-			Location.Z = FMath::Max(Location.Z, GroundZ + ProtagonistMinCameraHeight);
+			// Under a mountain: not up in the ceiling's rock, nor lower than what it looks at. Eased, so nothing jumps at a mouth.
+			const auto UnderRock = [&Map](const FVector& P)
+			{
+				const colony::CellPos Cell{FMath::FloorToInt32(P.X), FMath::FloorToInt32(P.Y), 0};
+				return Map.onGround(Cell) && Map.roof(Cell) == colony::Roof::Thick && Map.terrain(Cell) != colony::Terrain::Rock;
+			};
+			float WantDrop = 0.0f;
+			if (UnderRock(Local) && UnderRock(PivotM) && Pivot.Z < GroundZ + colony::Map::kRockBlockM * 100.0)  // and not over the mountain
+			{
+				WantDrop = static_cast<float>(FMath::Max(0.0, Location.Z - FMath::Max(GroundZ + ProtagonistUnderRock, Pivot.Z)));
+			}
+			RockOverDrop = FMath::FInterpTo(RockOverDrop, WantDrop, CameraDelta, ProtagonistUnderRockEase);
+			Location.Z = FMath::Max(Location.Z - RockOverDrop, GroundZ + ProtagonistMinCameraHeight);
 		}
 	}
 	// A scoped gun (the bolt-action rifle) fully aimed: straight to the scope, never a first-person view of the arms or

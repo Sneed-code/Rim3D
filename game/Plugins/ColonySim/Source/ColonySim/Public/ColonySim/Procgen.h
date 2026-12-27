@@ -61,7 +61,7 @@ private:
         float radius = 0.0f;
         bool column = false;  // dripstone in a cave
     };
-    void carveCaves(Map& map, Mineables& mineables);
+    void carveCaves(Map& map, Mineables& mineables, const TerrainDress& terrain);
     void planRuins(Map& map);
     void growForest(Map& map, Plants& plants, const TerrainDress& terrain, const std::string& biome);
 
