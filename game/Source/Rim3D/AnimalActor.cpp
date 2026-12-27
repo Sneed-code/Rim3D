@@ -26,6 +26,7 @@
 #include "AnimalSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "PhysicsClock.h"
 #include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
@@ -2322,6 +2323,12 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	if (!bWreckRagdoll || !Body->IsSimulatingPhysics())
 	{
 		return;
+	}
+	if (GameDelta > 0.0f)
+	{
+		// The physics' own time: it knows no triple speed, and gets only a part of a very long frame. On the game's clock a
+		// machine was helped down before its last push had moved it, and put to sleep before it lay.
+		GameDelta = RimPhysics::FrameSeconds(GetWorld()->GetDeltaSeconds());
 	}
 	WreckRagdollSeconds += GameDelta;
 	// Still on its feet a while after it died: its legs give way and it is tipped again (a few times at most).

@@ -708,6 +708,9 @@ void AnimalSystem::step() {
     if (!due_.empty()) {
         std::sort(due_.begin(), due_.end());
         for (const Entity e : due_) {
+            if (!reg.valid(e) || !reg.all_of<Animal>(e)) {
+                continue;
+            }
             Animal& a = reg.get<Animal>(e);
             if (const Kind* kind = kindOf(e)) {
                 burrowStep(e, a, *kind, now);
@@ -750,7 +753,10 @@ void AnimalSystem::step() {
             rebuildLeaders();
         }
         for (const Entity e : due_) {
-            think(e);
+            // One that thought before it may have eaten it up in this very step (a carcass due for its own look at the clock).
+            if (reg.valid(e) && reg.all_of<Animal, Mover>(e)) {
+                think(e);
+            }
         }
     }
     if (now % kAnimalNoticeEvery == 0) {

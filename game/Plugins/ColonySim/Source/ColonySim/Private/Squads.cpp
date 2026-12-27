@@ -633,6 +633,27 @@ void SquadSystem::step() {
     }
 }
 
+void SquadSystem::dropGone() {
+    const entt::registry& reg = things_.registry();
+    std::vector<Entity> gone;
+    for (const CommandSquad& s : state_.squads) {
+        for (const Entity m : s.members) {
+            if (!reg.valid(m)) {
+                gone.push_back(m);
+            }
+        }
+    }
+    for (const Entity m : gone) {
+        removeFromSquads(m);
+    }
+    if (!gone.empty()) {
+        dropEmpty();
+    }
+    for (std::vector<Entity>& g : state_.groups) {
+        std::erase_if(g, [&](Entity e) { return !reg.valid(e); });
+    }
+}
+
 void SquadSystem::think(CommandSquad& squad) {
     ++thinks_;
     squad.nextThink = now() + rules_.thinkEvery;

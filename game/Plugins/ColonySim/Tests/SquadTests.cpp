@@ -4,6 +4,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -355,6 +356,34 @@ TEST_CASE("Squads: a squad and control groups survive a save, and the game goes 
     sim->stepMany(600);
     loaded.sim->stepMany(600);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
+
+TEST_CASE("Squads: a game saved just after a member left the world for good loads, and goes on the same") {
+    auto sim = squadTestSim();
+    std::vector<Entity> pawns;
+    for (int i = 0; i < 6; ++i) {
+        pawns.push_back(squadTestPawn(*sim, 20 + i * 2, 20));
+    }
+    sim->submit(squadSwitch(true));
+    sim->submit(squadOrder(pawns, SquadGoal::AttackMove, CellPos{70, 90, 0}));
+    SquadCommand group;
+    group.action = SquadAction::SetGroup;
+    group.group = 1;
+    group.pawns = pawns;
+    sim->submit(group);
+    sim->stepMany(60);
+    for (int i = 0; i < 5; ++i) {  // at any moment between two thoughts of the squad
+        sim->raids().removeForGood(pawns[static_cast<size_t>(i)]);
+        sim->step();
+        SaveLoadResult loaded = loadSim(saveSim(*sim), squadTestDefs());
+        CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+        SQUAD_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim->stateHash());
+        CHECK(sim->squads().state().groups[1].size() == static_cast<size_t>(5 - i));
+        loaded.sim->stepMany(1 + i);
+        sim->stepMany(1 + i);
+        CHECK(loaded.sim->stateHash() == sim->stateHash());
+    }
 }
 
 TEST_CASE("Squads: the squad command reads back from its replay line") {

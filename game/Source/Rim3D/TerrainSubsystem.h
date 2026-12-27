@@ -173,7 +173,7 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
-	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; };
+	struct FPlantVisual { int32 DefValue = -1; UStaticMesh* Mesh = nullptr; float CullDistanceCm = 0.0f; float Scale = 1.0f; float Jitter = 0.15f; bool bCastShadow = true; float WindOffCm = 0.0f; float HeightCm = 0.0f; TArray<UMaterialInterface*> Materials; bool bShapes = false; };
 	/** The cosmetic ground cover (data/look.json "groundCover", L2): kinds at the end of PlantVisuals, never sim plants. */
 	struct FGroundCover
 	{

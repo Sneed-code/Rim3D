@@ -19,6 +19,8 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/BodySetup.h"
 
+#include "PhysicsClock.h"
+
 #include "ColonySim/Events.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -606,7 +608,7 @@ void UWreckSubsystem::Tick(float DeltaTime)
 	// Physics runs in real time; once the pieces have had time to fall they are frozen where they lie, and the floor goes.
 	for (FWreck& Ruin : Wrecks)
 	{
-		Ruin.Age += DeltaTime;
+		Ruin.Age += RimPhysics::FrameSeconds(DeltaTime);  // the time its pieces have had to fall
 		Ruin.FxThisFrame = 0;
 		if (Ruin.Broken.IsValid())
 		{

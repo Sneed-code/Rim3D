@@ -236,6 +236,18 @@ TEST_CASE("Levels: the upper floor command lays and takes up floors and says why
     CHECK(levelsFailure(*sim) == "no upper floor changed there");
 }
 
+TEST_CASE("Levels: an upper floor ordered over the map's edge is no crash, only the cells on the map count") {
+    auto sim = levelsSim();
+    for (const bool remove : {false, true}) {
+        for (const int level : {-3, 0, 1, 40}) {
+            sim->submit(PlaceUpperFloorCommand{CellRect{-20, -20, 24, 24, level}, remove});
+            sim->submit(PlaceUpperFloorCommand{CellRect{sim->map().width() - 2, 5, 30, 3, level}, remove});
+        }
+    }
+    sim->step();
+    CHECK(sim->time().steps == 1);
+}
+
 TEST_CASE("Levels: every level has its own regions, and paths on an upper floor go round its walls") {
     auto sim = levelsSim();
     sim->mapRules().setWallClimb(0.0f, 3.5f);  // no climbing the ring's outside faces (ClimbTests.cpp has that)

@@ -272,6 +272,30 @@ TEST_CASE("Animal fights: an animal that is not a predator never fights back") {
     CHECK(sim->animals().stats().manhunters == 0);
 }
 
+TEST_CASE("Animal fights: a carcass eaten up in the second it was due for a look itself is simply gone") {
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 40, 40);
+    const Entity deer = fightSpawn(*sim, "Deer", 55, 40);
+    FIGHT_REQUIRE((wolf != kNoEntity && deer != kNoEntity));
+    fightSettle(*sim);
+    fightAnimal(*sim, wolf).food = 0.05f;
+    fightAnimal(*sim, wolf).foodAt = sim->time().seconds;
+    bool gorged = false;
+    for (int i = 0; i < 6000 && sim->animals().stats().meals == 0; ++i) {
+        if (fightAnimal(*sim, wolf).mode == AnimalMode::Gorge) {
+            gorged = true;
+            fightAnimal(*sim, deer).nextThink = fightAnimal(*sim, wolf).nextThink;
+        }
+        sim->step();
+    }
+    CHECK(gorged);
+    CHECK(sim->animals().stats().meals == 1);
+    CHECK_FALSE(sim->things().registry().valid(deer));
+    sim->stepMany(60);
+    CHECK(sim->things().registry().valid(wolf));
+}
+
 TEST_CASE("Animal fights: a hungry wolf hunts a deer, kills it and eats it") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
