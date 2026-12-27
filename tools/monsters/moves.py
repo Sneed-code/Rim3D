@@ -166,7 +166,39 @@ def fixed(rig):
     return hard[held], skin[at[held]]
 
 
+class Robe:
+    """Legs under a robe: how far any of them has come out through it."""
+
+    def __init__(self, rig):
+        first = np.array(rig.names)[rig.I[:, 0]]
+        cloth = np.array([n.startswith("Cloth") and n[5:7].isdigit() for n in first])
+        self.legs = np.nonzero([n.startswith("Leg") and n.endswith(("_Upper", "_Fore")) for n in first])[0]
+        self.on = bool(cloth.any() and len(self.legs))
+        if not self.on:
+            return
+        N = np.zeros_like(rig.P)
+        for k in range(3):
+            np.add.at(N, rig.F[:, k], np.cross(rig.P[rig.F[:, 1]] - rig.P[rig.F[:, 0]], rig.P[rig.F[:, 2]] - rig.P[rig.F[:, 0]]))
+        self.N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        away = (rig.P - rig.head[rig.at["Hips"]]) * (1, 1, 0)
+        away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
+        self.cloth = np.nonzero(cloth & ((self.N * away).sum(1) > 0.4))[0][::2]
+        self.legs = self.legs[::max(1, len(self.legs) // 1500)]
+        self.rig = rig
+
+    def out(self, G, J):
+        from scipy.spatial import cKDTree
+        q, p = self.rig.skin(G, J, self.cloth), self.rig.skin(G, J, self.legs)
+        n = np.einsum("nij,nj->ni", G[self.rig.I[self.cloth, 0]], self.N[self.cloth])
+        far, at = cKDTree(q).query(p, k=6)
+        deep = ((p[:, None] - q[at]) * n[at]).sum(2).min(1)                 # outside of all the cloth that is near
+        deep[(p[:, 2] < q[at[:, 0], 2] - 0.005) | (far[:, 0] > 0.15)] = 0   # what comes out under its hem may
+        i = int(deep.argmax())
+        return max(0.0, float(deep[i])), self.rig.names[self.rig.I[self.legs[i], 0]]
+
+
 def look(rig, name, frames):
+    robe, bare = Robe(rig), (0.0, "")
     nail, bed = fixed(rig)
     loose = (0.0, "")
     keep, t, rad, apart = solids(rig)
@@ -203,6 +235,10 @@ def look(rig, name, frames):
             if v[i] > jump[0]:
                 jump = (v[i], f"{rig.names[i]} frame {f}")
         old = (feet, stands, J)
+        if robe.on and f % 3 == 0:
+            deep, of = robe.out(G, J)
+            if deep > bare[0]:
+                bare = (deep, f"{of} frame {f}")
         tails = J + np.einsum("nij,nj->ni", G, rig.tail - rig.head)
         at = (J[keep, None] * (1 - t[None, :, None]) + tails[keep, None] * t[None, :, None]).reshape(-1, 3)
         q = np.sqrt(np.maximum(0, (at ** 2).sum(1)[:, None] + (at ** 2).sum(1)[None] - 2 * at @ at.T))
@@ -216,8 +252,8 @@ def look(rig, name, frames):
         sunk = (0.0, sunk[1])
     if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
         clip = (0.0, clip[1])
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
-    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025 and bare[0] < 0.012
+    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | through its robe {bare[0] * 1000:.0f} {bare[1]}", flush=True)
     return good
 
 

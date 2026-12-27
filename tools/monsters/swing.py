@@ -32,6 +32,19 @@ def _rules(rig):
     return found
 
 
+def sheets(rig, ids):
+    """Cloth hangs on chains ("Cloth03_2": the second bone of the third chain) and is a sheet between them, not strings: which bone lies beside which, by depth."""
+    at = {}
+    for i in ids:
+        a, _, b = rig.names[i][5:].partition("_")
+        if rig.names[i].startswith("Cloth") and a.isdigit() and b.isdigit():
+            at[int(a), int(b)] = i
+    wide = max((a for a, _ in at), default=-1) + 1
+    near = lambda a, b: np.linalg.norm(rig.head[at[a, 1]] - rig.head[at[b, 1]])
+    ring = wide > 3 and near(0, wide - 1) < 3 * near(0, 1)
+    return [(at[a, b], at[(a + 1) % wide, b]) for a, b in sorted(at) if (a + 1 < wide or ring) and ((a + 1) % wide, b) in at], ring
+
+
 def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
     """The same frames with all of that swinging. `round_`: they are one round of something that goes on and on. `calm`: for each frame how much the act
     itself says how all this lies (1: it only comes a little late), for what has gone down."""
@@ -63,6 +76,23 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 r = rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t
                 far = np.linalg.norm(rig.tail[i] - rig.head[c] - long[c] * t)
                 offs.setdefault((lv, c), []).append((q, min(1.0, (far - 0.004) / (r + 0.02))))
+    beside, ring = sheets(rig, ids)
+    webs = {}                                                  # and the cloth between two of its bones: at points across and along it
+    for lv, idx in enumerate(levels):
+        where = {i: q for q, i in enumerate(idx)}
+        own = [(where[a], where[b], u, t) for a, b in beside if a in where for u in (0.0, 0.25, 0.5, 0.75) for t in (0.4, 0.7, 1.0)]
+        if not own:
+            continue
+        qa, qb = (np.array([o[k] for o in own]) for k in (0, 1))
+        u, t = (np.array([o[k] for o in own]) for k in (2, 3))
+        put = lambda e: (e(idx[qa], t) * (1 - u)[:, None] + e(idx[qb], t) * u[:, None])
+        lies = put(lambda i, w: rig.head[i] * (1 - w)[:, None] + rig.tail[i] * w[:, None])
+        for b in sorted({b for i in idx for b in rules[i].get("off", ())}):
+            c = rig.at[b]
+            k = np.clip((lies - rig.head[c]) @ long[c] / size[c] ** 2, 0, 1)
+            r = rig.size[c, 0] * (1 - k) + rig.size[c, 1] * k
+            far = np.linalg.norm(lies - rig.head[c] - long[c] * k[:, None], axis=1)
+            webs.setdefault(lv, []).append((c, qa, qb, u, t, np.minimum(1.0, (far - 0.004) / (r + 0.02))))
     state = [None] * len(levels)
     dt = 1 / fps / SUB
     out = []
@@ -95,18 +125,6 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 acc += G0 * hang[:, None] + (G0 - np.einsum("nij,j->ni", base, G0)) * sag[:, None]
                 v = v + acc * dt
                 new = at + v * dt
-                for (l2, c), who in offs.items():
-                    if l2 != lv or still > 0.3:
-                        continue
-                    q = np.array([a for a, _ in who])
-                    a, ab = nowJ[c], nowG[c] @ long[c]
-                    for _ in range(1):
-                        t = np.clip((new[q] - a) @ ab / (size[c] ** 2), 0, 1)
-                        d = new[q] - a - t[:, None] * ab
-                        r = (rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t + 0.02) * np.array([k for _, k in who])
-                        m = np.linalg.norm(d, axis=1)
-                        push = np.maximum(r - m, 0) / np.maximum(m, 1e-6)
-                        new[q] += d * push[:, None]
                 new += (goal - new) * 0.10 * still
                 v *= 1 - 0.10 * still
                 if low is not None:
@@ -120,6 +138,49 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 side = way - want * cos[:, None]
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
                 new = root + way
+                for (l2, c), who in offs.items():
+                    if l2 != lv or still > 0.3 or lv in webs:
+                        continue
+                    q = np.array([a for a, _ in who])
+                    a, ab = nowJ[c], nowG[c] @ long[c]
+                    for _ in range(1):
+                        t = np.clip((new[q] - a) @ ab / (size[c] ** 2), 0, 1)
+                        d = new[q] - a - t[:, None] * ab
+                        r = (rig.size[c, 0] * (1 - t) + rig.size[c, 1] * t + 0.02) * np.array([k for _, k in who])
+                        m = np.linalg.norm(d, axis=1)
+                        push = np.maximum(r - m, 0) / np.maximum(m, 1e-6)
+                        new[q] += d * push[:, None]
+                for turn_ in range(3 if lv in webs and still <= 0.3 else 0):
+                    for c, qa, qb, u, t, share in webs[lv]:
+                        p = (root[qa] * (1 - t)[:, None] + new[qa] * t[:, None]) * (1 - u)[:, None] + (root[qb] * (1 - t)[:, None] + new[qb] * t[:, None]) * u[:, None]
+                        a, ab = nowJ[c], nowG[c] @ long[c]
+                        k = np.clip((p - a) @ ab / (size[c] ** 2), 0, 1)
+                        d = p - a - k[:, None] * ab
+                        r = (rig.size[c, 0] * (1 - k) + rig.size[c, 1] * k + 0.02) * share
+                        m = np.linalg.norm(d, axis=1)
+                        hit = m < r
+                        if not hit.any():
+                            continue
+                        push = d * ((r - m) / np.maximum(m, 1e-6))[:, None]
+                        if ring:                                # a leg that has got its middle past the cloth pushes it outward still, not in behind itself
+                            mid = new[np.unique(qa)].mean(0)
+                            out_ = (p - mid) * (1, 1, 0)
+                            out_ /= np.maximum(np.linalg.norm(out_, axis=1, keepdims=True), 1e-6)
+                            past = (d * out_).sum(1) < 0
+                            push[past] = (out_ * r[:, None] - d)[past]
+                        push *= np.minimum(1, 0.03 / np.maximum(np.linalg.norm(push, axis=1, keepdims=True), 1e-9))      # a kick, not a throw
+                        by = np.zeros_like(new)
+                        much = np.zeros(len(new))
+                        for q, w in ((qa, t * (1 - u)), (qb, t * u)):
+                            w = w / np.maximum((t * (1 - u)) ** 2 + (t * u) ** 2, 0.2) * hit
+                            np.add.at(by, q, push * (w * w)[:, None])
+                            np.add.at(much, q, w)
+                        new += by / np.maximum(much, 1e-6)[:, None]
+                    way = new - root                            # as long as it was
+                    new = root + way * (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
+                way = new - root
+                way *= (size[idx] / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
+                new = root + way
                 if low is not None:                         # what comes to the ground lies down along it
                     deep_ = new[:, 2] < low + 0.02
                     if deep_.any():
@@ -128,7 +189,11 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                         flat *= (np.sqrt(size[idx][deep_] ** 2 - dz ** 2) / np.linalg.norm(flat, axis=1))[:, None]
                         way[deep_] = np.concatenate([flat, dz[:, None]], 1)
                         new = root + way
-                state[lv] = [new, (new - at) / dt, goal]
+                v = (new - at) / dt
+                if lv in webs:                              # what a leg pushed doesn't fly on by itself
+                    quick = np.linalg.norm(v - vg, axis=1, keepdims=True)
+                    v = vg + (v - vg) * np.minimum(1, 6.0 / np.maximum(quick, 1e-6))
+                state[lv] = [new, v, goal]
                 nowG[idx] = np.einsum("nij,njk->nik", _turns(want, way), base)
                 nowJ[idx] = root
         before = (G1, J1)
