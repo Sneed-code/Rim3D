@@ -1199,8 +1199,7 @@
   "defName": "TW_Workbench",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/TW_Workbench/SM_TW_Workbench.SM_TW_Workbench",
-   "sound": {
-    "material": "Steel"
+   "sound": {"work": "Work_Craft", "material": "Steel"
    }
   },
   "parent": "BuildingBase",

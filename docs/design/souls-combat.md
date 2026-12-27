@@ -203,7 +203,7 @@ forearm block.
 
 An enemy who swings at you in melee while you are locked on to nobody and face them (within about 60 degrees of the view,
 6 m) is locked on to by itself; so is (sneed 2026-11-28, "for now") a melee enemy within 5 m who is locked on to you while
-you hold a melee weapon, whichever way you face. Settings > Controls "Auto focus" turns both off (saved).
+you hold a melee weapon, whichever way you face. Settings > Controls "Automatic lock-on" turns both off (saved).
 
 Locked on with melee (sneed 2026-11-28, docs/design/lock-on.md): every walk and run faces the target, even with the
 sprint toggle on; holding the sprint key down runs off (Elden Ring). The lock no longer lets go when you turn and move

@@ -101,7 +101,26 @@ def big_sounds(name, e):
     return s
 
 
+MOTORS = {f"FT_{m}_Loop" for m in ("Cooler", "Fan", "Fridge", "Generator", "Pump", "Refinery", "Washer")}
+# The machines' own noises out of the world's sounds (docs/design/sound.md "The whole world sounds"), over the kit's.
+WORLD_SOUNDS = {
+    "FT_RF_Solar": {"loop": "Mach_Solar"}, "FT_RF_Solar_Flat": {"loop": "Mach_Solar"}, "FT_P_SolarArray": {"loop": "Mach_Solar"},
+    "FT_P_TV": {"loop": "Mach_Television"}, "FT_P_Monitor": {"loop": "Mach_Computer"}, "FT_P_HiTechBench": {"loop": "Mach_Computer"},
+    "FT_P_ControlDesk": {"loop": "Mach_Computer"}, "FT_P_GuardDesk": {"loop": "Mach_Computer"}, "FT_H_ScanDesk": {"loop": "Mach_Computer"},
+    "FT_P_Searchlight": {"loop": "Lamp_Buzz"}, "FT_P_CommsDesk": {"call": "Comms_Call"}, "FT_P_TradeBeacon": {"loop": "Mach_OrbitalBeacon"},
+    "FT_P_BrewKettle": {"work": "Work_BrewStir"}, "FT_P_DrugLab": {"work": "Work_DrugLab"}, "FT_P_GunBench": {"work": "Work_Craft"},
+    "FT_P_PoolTable": {"play": "Game_Billiards"}, "FT_P_PokerTable": {"play": "Game_Cards"}, "FT_P_ChessTable": {"play": "Game_Piece"},
+    "FT_G_CoreEncoder": {"loop": "Mach_GeneLab"}, "FT_G_Gestator": {"loop": "Mach_GrowthVat"}, "FT_G_ChargeDock": {"loop": "Mach_MechCharger"},
+    "FT_H_RoofPlant": {"loop": "Mach_HeavyFan"}, "FT_H_ImplantTable": {"work": "Work_Fabricate"}, "FT_H_Scanner": {"loop": "Mach_Biosculpter"},
+    "FT_H_Anaesthesia": {"tick": "Vitals_Tick"}, "FT_H_LimbPrinter": {"loop": "Mach_Printer"}, "FT_A_MendBench": {"work": "Work_Machining"},
+}
+
+
 def sounds_of(name, e):
+    return {**kit_sounds(name, e), **WORLD_SOUNDS.get(name, {})}
+
+
+def kit_sounds(name, e):
     if e["batch"] in BIG:
         return big_sounds(name, e)
     mat = M[e["mat"]]
@@ -329,6 +348,8 @@ def make_def(name, e, things, entry):
     d["ours"] = ours
     if not name.startswith(BIG_PIECES):
         behaviour.apply(d, name, e, entry, things)
+    elif e["kind"] in ("wall", "door", "upper"):
+        d.setdefault("power", {})["wiring"] = True      # the current runs in them, as in the walls, doors and ceilings of the other 21
     art_of(d, name, e, entry)
     if e.get("motion") and "mesh" in d["visual"]:
         d["visual"]["doorLeaf"]["mesh"] = PART.format(p=name, part=f"{name}_Leaf")
@@ -381,9 +402,10 @@ def ground_of(L, cables):
     name a corner keeps it, so the plinth comes first, then each ramp from the plinth outwards, then the yard."""
     # A storey stands 3 m over the ground under each cell, so everything under one roof stands on one height, or the floors
     # upstairs and the roof would step with the ground: a stage or a covered yard goes with the plinth, and a gatehouse with a
-    # road through it has no plinth at all.
+    # road through it has no plinth at all. Nor has a building whose plan names none (the hospital, the hangar: their pieces have a foot
+    # of their own, and aircraft roll in); its ground is made level at the height of the land.
     over = {c for x in L["instances"] if x["level"] for c in cells_of(x)}
-    flat = 0.0 if any(x["piece"] == "FT_D_Gate" and not x["level"] and set(cells_of(x)) & over for x in L["instances"]) else 0.5
+    flat = 0.0 if not L["plinth"] or any(x["piece"] == "FT_D_Gate" and not x["level"] and set(cells_of(x)) & over for x in L["instances"]) else 0.5
     plinth = {(c["i"], c["j"]): flat for c in L["plinth"]}
     plinth.update({c: flat for c in over})
     steps = [{}, {}, {}]
@@ -648,6 +670,9 @@ def main():
     dump(os.path.join(a.out, "data", "defs", "Terrain", "FrontierTropical.json"), floors)
     used = {c for d in defs + floors for c in (d["visual"].get("sound") or {}).values()}
     cue_defs = [c for c in sounds.cue_defs("sneed 2026-12-15, tools/codex_assets/astra/presets/FT_Sounds.md") if c["defName"] in used]
+    for c in cue_defs:          # a motor is heard running up and down (Sound.cpp)
+        if c["defName"] in MOTORS:
+            c["motor"] = True
     if cue_defs and not a.big:
         dump(os.path.join(a.out, "data", "defs", "SoundCues", "FrontierTropical.json"), cue_defs)
     made = {d["defName"] for d in defs + floors} | {"PowerConduit"} | {n for n, e in KIT.items() if e.get("external") and (n in things or n in terrain)}

@@ -524,6 +524,8 @@ struct ThingView {
     MeleePhase meleePhase = MeleePhase::Ready;
     int meleeStepsLeft = 0;
     Entity meleeTarget = kNoEntity;
+    bool meleeAimed = false;  // a swing where the player clicked, from its start to the end of its recovery: the body faces it, not its walk
+    bool meleeWalks = false;  // the player may walk under this attack (SwingMove): the sim moves the body, the keys only steer
     bool blocking = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps

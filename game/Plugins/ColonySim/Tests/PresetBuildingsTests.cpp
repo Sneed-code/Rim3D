@@ -106,7 +106,8 @@ void presetPlace(Preset& p) {
     Sim& sim = *p.sim;
     SavedBlueprint missing = p.shape;
     std::erase_if(missing.parts, [&](const BlueprintPart& part) { return blueprintPartStands(sim, part, p.corner); });
-    if (missing.parts.size() == p.shape.parts.size()) {
+    const bool ownGround = missing.parts.size() == p.shape.parts.size() && !p.shape.ground.empty();
+    if (ownGround) {
         for (const LevelEarthCommand& c : blueprintGroundCommands(sim, p.shape, p.corner)) {
             sim.submit(c);
         }
@@ -115,7 +116,7 @@ void presetPlace(Preset& p) {
         const DefId def = sim.defs().idOf("Things", c.def);
         if (def.valid() && c.cell.level == p.corner.level) {  // upstairs the sim decides
             const DefId stuff = c.stuff.empty() ? DefId() : sim.defs().idOf("Things", c.stuff);
-            const std::string why = sim.construction().whyNotInBlueprint(def, stuff, c.cell, c.rot);
+            const std::string why = sim.construction().whyNotInBlueprint(def, stuff, c.cell, c.rot, ownGround);
             if (!why.empty()) {
                 ++p.refusals;
                 ++p.refused["before: " + c.def + ": " + why];
@@ -333,6 +334,9 @@ TEST_CASE("Preset buildings: one wired net feeds everything, the lamps shine and
                 }
                 if (part.level > 0 && (sim.map().roof(c) == Roof::None && sim.pitchedRoofs().roofAt(c) == nullptr && part.def.rfind("FT_U_Ceiling", 0) == 0)) {
                     continue;  // the top of a ceiling: nobody needs to stand there
+                }
+                if (part.level > 0 && part.def.rfind("FT_A_Roof", 0) == 0) {
+                    continue;  // the hangar's wide roof: no stair goes up there, unlike the hospital's
                 }
                 first = first.empty() ? part.def + " at " + std::to_string(part.x) + ", " + std::to_string(part.y) + " level " + std::to_string(part.level) : first;
                 ++shut;

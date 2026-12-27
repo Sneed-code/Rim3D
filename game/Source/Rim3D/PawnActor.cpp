@@ -668,11 +668,12 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
-	else if ((Now.meleeFinisher != 0 || (Now.meleePhase == colony::MeleePhase::Windup && Now.meleeTarget != colony::kNoEntity)) && !bRagdoll &&
+	else if ((Now.meleeFinisher != 0 || (Now.meleePhase == colony::MeleePhase::Windup && Now.meleeTarget != colony::kNoEntity) || Now.meleeAimed || Now.meleeWalks) && !bRagdoll &&
 		!Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// Swinging at someone, or through a finisher (sneed 2026-11-20): the body turns to whom it strikes and the feet
-		// step under it, instead of the body facing the way it walks while the blow goes off to the side.
+		// step under it, instead of the body facing the way it walks while the blow goes off to the side. So does a swing
+		// where the player clicked (sneed 2026-12-27), to the end of its recovery.
 		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * 2.0f * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
@@ -1590,6 +1591,10 @@ void ASimPawnActor::StartJumpLanding(float Lead, float FrameSeconds)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
 	bJumpLanding = true;
+	if (USoundSubsystem* Sound = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr)
+	{
+		Sound->PlayCue(TEXT("Land_Soft"), GetActorLocation());
+	}
 	if (!Anim)
 	{
 		return;

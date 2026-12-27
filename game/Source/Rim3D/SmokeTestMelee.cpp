@@ -155,6 +155,16 @@ namespace
 		FVector HandStart = FVector::ZeroVector;
 		float MaxHandMove = 0.0f;
 		FString SwingPhaseAtPause;
+		float ClickOffAtBlow = -1.0f;   // swing_click: the drawn body off the view at the blow, degrees
+		float ClickMostTurn = 0.0f;     // and the most it turned in one frame
+		int32 WalkSwings = 0;           // swing_walk: swings sent, the metres walked under them before the line was fixed, and after
+		bool bWalkWasReady = true;
+		FVector2D WalkLast = FVector2D::ZeroVector;
+		double WalkWindup = 0.0;
+		double WalkBlow = 0.0;
+		double WalkMostJump = 0.0;      // the drawn body, metres in one frame
+		float ClickYawDrawn = 0.0f;
+		float ClickYawBefore = 0.0f;
 
 		int32 SwingsAtStart = 0;
 		int32 HitsAtStart = 0;
@@ -1090,6 +1100,115 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		Notes.Add(FString::Printf(TEXT("swing_flow: %d swings, %d hits, %d on time, %d late, %d with no swing on screen, %d hit-stops, enemy flinched %d times, body bent up to %.0f degrees, right hand moved up to %.0f cm%s"), Swings, Hits, OnTime, Late, Untimed,
 			W->GetHitStopsPlayed() - State->StopsAtStart, Enemy ? Enemy->GetHitReactions() : 0, State->MaxLean, State->MaxHandMove, State->bClipSwing ? TEXT(" (attack clips)") : TEXT("")));
+	});
+
+	// Swinging where you click (sneed 2026-12-27, docs/design/lock-on.md): the view turned well away from the way the body
+	// faces, one swing; the body has come round to the view by the blow. New: it only writes its numbers down
+	// (docs/setup/record-only-checks.md).
+	AddPhase(TEXT("swing_click"), [=, this]()
+	{
+		State->LastHealSeconds = 0.0f;
+		State->bSent = false;
+		State->ClickOffAtBlow = -1.0f;
+		State->ClickMostTurn = 0.0f;
+		Bridge()->SetSpeed(1);
+		Weapons()->ScriptSwingWhereClicked(true);
+		if (AProtagonistPawn* Player = Prot()->GetBody())
+		{
+			State->ClickYawBefore = Player->GetYaw();
+			Player->Look(130.0f, 0.0f);
+		}
+	}, 0.5f, 3.0f, [=, this]()
+	{
+		SideView(State->Me, State->Enemy, 260.0, 130.0);
+		KeepAlive();
+		HoldDummy();
+		const colony::ThingView* Me = Snapshot(State->Me);
+		const ASimPawnActor* Actor = ActorOf(State->Me);
+		const AProtagonistPawn* Player = Prot()->GetBody();
+		if (!Me || !Actor || !Player)
+		{
+			return;
+		}
+		if (!State->bSent && Me->meleePhase == colony::MeleePhase::Ready)
+		{
+			State->ClickYawDrawn = static_cast<float>(Actor->GetActorRotation().Yaw);
+			State->bSent = Weapons()->SoulsSwing(false, false);
+		}
+		const float Drawn = static_cast<float>(Actor->GetActorRotation().Yaw);
+		State->ClickMostTurn = FMath::Max(State->ClickMostTurn, FMath::Abs(FMath::FindDeltaAngleDegrees(State->ClickYawDrawn, Drawn)));
+		State->ClickYawDrawn = Drawn;
+		if (State->bSent && State->ClickOffAtBlow < 0.0f && Me->meleePhase == colony::MeleePhase::Recovery)
+		{
+			State->ClickOffAtBlow = FMath::Abs(FMath::FindDeltaAngleDegrees(Drawn, Player->GetYaw()));
+		}
+	}, [=, this]()
+	{
+		Weapons()->ScriptSwingWhereClicked(false);
+		if (AProtagonistPawn* Player = Prot()->GetBody())
+		{
+			Player->Look(FMath::FindDeltaAngleDegrees(Player->GetYaw(), State->ClickYawBefore), 0.0f);
+		}
+		Notes.Add(FString::Printf(TEXT("CLICK CHECK (advisory): swing_click: %s, body %.0f degrees off the view at the blow (under 35 expected, the crosshair is beside the body), turned at most %.0f degrees in one frame"),
+			State->bSent ? TEXT("swung") : TEXT("NO SWING"), State->ClickOffAtBlow, State->ClickMostTurn));
+	});
+
+	// Moving while attacking, slow (sneed 2026-12-27, docs/design/lock-on.md): two swings with a sideways key held, one each
+	// way so that she ends about where she began. New: it only writes its numbers down (docs/setup/record-only-checks.md).
+	AddPhase(TEXT("swing_walk"), [=, this]()
+	{
+		State->LastHealSeconds = 0.0f;
+		State->WalkSwings = 0;
+		State->bWalkWasReady = true;
+		State->WalkWindup = 0.0;
+		State->WalkBlow = 0.0;
+		State->WalkMostJump = 0.0;
+		Bridge()->SetSpeed(1);
+		Bridge()->ScriptSwingMove(1);
+		if (const ASimPawnActor* Actor = ActorOf(State->Me))
+		{
+			State->WalkLast = FVector2D(Actor->GetActorLocation());
+		}
+	}, 0.5f, 5.0f, [=, this]()
+	{
+		SideView(State->Me, State->Enemy, 260.0, 130.0);
+		KeepAlive();
+		HoldDummy();
+		const colony::ThingView* Me = Snapshot(State->Me);
+		const ASimPawnActor* Actor = ActorOf(State->Me);
+		AProtagonistPawn* Player = Prot()->GetBody();
+		if (!Me || !Actor || !Player)
+		{
+			return;
+		}
+		const bool bReady = Me->meleePhase == colony::MeleePhase::Ready;
+		const FVector2D At(Actor->GetActorLocation());
+		const double Moved = FVector2D::Distance(At, State->WalkLast) / 100.0;
+		State->WalkLast = At;
+		if (!bReady)
+		{
+			State->WalkMostJump = FMath::Max(State->WalkMostJump, Moved);
+			(Me->meleePhase == colony::MeleePhase::Windup && Me->meleeStepsLeft > 6 ? State->WalkWindup : State->WalkBlow) += Moved;
+			Player->SetScriptedInput(State->WalkSwings % 2 == 1 ? 1.0 : -1.0, 0.0, false);
+		}
+		else
+		{
+			Player->SetScriptedInput(0.0, 0.0, false);
+			if (State->WalkSwings < 2 && State->bWalkWasReady && Weapons()->SoulsSwing(false, false))
+			{
+				++State->WalkSwings;
+			}
+		}
+		State->bWalkWasReady = bReady;
+	}, [=, this]()
+	{
+		Bridge()->ScriptSwingMove(-1);
+		if (AProtagonistPawn* Player = Prot()->GetBody())
+		{
+			Player->ClearScriptedInput();
+		}
+		Notes.Add(FString::Printf(TEXT("WALK CHECK (advisory): swing_walk: %d swings, %.2f m walked winding up, %.2f m from the commit on, at most %.2f m in one frame"),
+			State->WalkSwings, State->WalkWindup, State->WalkBlow, State->WalkMostJump));
 	});
 
 	// Lock-on focus (docs/design/focus.md): Tab locks on to the enemy in front, the HP bar shows top middle, the body and the

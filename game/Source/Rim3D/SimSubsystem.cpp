@@ -27,6 +27,7 @@
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "TitleStage.h"
+#include "UiSounds.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -930,9 +931,11 @@ void USimSubsystem::RunSteps(int64 Steps)
 	}
 	// The player's combat setting (Settings > Controls) goes to the sim as a command, so replays keep it; a loaded save
 	// starts with the default and gets it again here.
-	if (const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled(); Sim->combat().recoveryTurnLock() != bTurnLock)
+	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
+	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();
@@ -1303,6 +1306,10 @@ FString USimSubsystem::SaveGame(const FString& Slot)
 	const FString Path = Directory / (Clean + TEXT(".save"));
 	// Write beside the old file and swap, so a crash or full disk never leaves half a save.
 	const FString TempPath = Path + TEXT(".tmp");
+	if (!Clean.StartsWith(TEXT("autosave")))
+	{
+		UiSounds::Say(TEXT("Ui_Save"));
+	}
 	const double Start = FPlatformTime::Seconds();
 	const std::vector<uint8_t> Bytes = colony::saveSim(*Sim);
 	std::string Error;
@@ -1604,6 +1611,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 	{
 		return 0;
 	}
+	OnCommandGiven.Broadcast(Command);
 	// Viewing another map: map orders go there inside a MapCommand; colony-wide ones (caravans, time, research,
 	// the narrator) stay with the colony.
 	const bool bColonyWide = std::holds_alternative<colony::CaravanCommand>(Command) ||

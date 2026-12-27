@@ -7,9 +7,7 @@
   "description": "A colony-built trail motorcycle: fast and nimble over open ground, it leans into the turns. Turn too hard at speed and it slides out from under its rider.",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Motorcycle/SM_Vehicle_Motorcycle.SM_Vehicle_Motorcycle",
-   "sound": {
-    "loop": "Drone_FanLoop"
-   }
+   "sound": {"engineIdle": "Engine_Motorcycle_Idle", "engineRun": "Engine_Motorcycle_Run", "engineStart": "Engine_Motorcycle_Start", "engineStop": "Engine_Motorcycle_Stop"}
   },
   "stats": {
    "mass": 135
@@ -77,9 +75,7 @@
   "description": "A welded tube-frame dune buggy with a rear engine and long-travel suspension. Quick and tough over rough ground; it can still roll on a hard turn.",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Buggy/SM_Vehicle_Buggy.SM_Vehicle_Buggy",
-   "sound": {
-    "loop": "Drone_FanLoop"
-   }
+   "sound": {"engineIdle": "Engine_Buggy_Idle", "engineRun": "Engine_Buggy_Run", "engineStart": "Engine_Buggy_Start", "engineStop": "Engine_Buggy_Stop"}
   },
   "stats": {
    "mass": 650
@@ -145,9 +141,7 @@
   "description": "A battered 4x4 pickup up-armoured with scrap plate, a heavy machine gun on a ring mount in the bed. The driver works the gun from the cab: it turns wherever they look.",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_Technical/SM_Vehicle_Technical.SM_Vehicle_Technical",
-   "sound": {
-    "loop": "Drone_FanLoop",
-    "shot": "Shot_Turret"
+   "sound": {"engineIdle": "Engine_Truck_Idle", "engineRun": "Engine_Truck_Run", "engineStart": "Engine_Truck_Start", "engineStop": "Engine_Truck_Stop", "shot": "Shot_Turret"
    }
   },
   "stats": {
@@ -225,7 +219,7 @@
  },
  {
   "defName": "Bookcase",
-  "visual": {
+  "visual": {"sound": {"play": "Page_Turn"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Bookcase/SM_Bookcase.SM_Bookcase"
   },
   "researchPrerequisite": "ComplexFurniture",
@@ -313,7 +307,7 @@
  },
  {
   "defName": "GameOfUrBoard",
-  "visual": {
+  "visual": {"sound": {"play": "Game_Dice"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/GameOfUrBoard/SM_GameOfUrBoard.SM_GameOfUrBoard"
   },
   "parent": "StuffBuildingBase",

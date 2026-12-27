@@ -40,6 +40,7 @@ enum class ESoundMix : uint8
 	Ambience,
 	Voices,
 	Music,
+	Interface,  // menus, letters, quests
 	Count,
 };
 
@@ -124,8 +125,8 @@ public:
 	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
 	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
-	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
-	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
+	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. `Pitch` above 0 bends it (an engine's revs). */
+	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f, float Pitch = 0.0f);
 	/** Stops every HoldLoop loop now (the crash intro when it ends). */
 	void StopHeldLoops();
 
@@ -329,6 +330,8 @@ private:
 		/** Projectiles: what it sounds like passing the ears (`flyby`), and a shell's whistle as it comes down (`incoming`). */
 		FString Flyby;
 		FString Incoming;
+		/** Bullets faster than sound: their crack, heard over the whiz when they pass within arm's reach (`snap`). */
+		FString Snap;
 	};
 
 	/** A work sound repeating while its pawn works (sound.md "Every weapon, surface and job"). */
@@ -393,6 +396,7 @@ private:
 		FString Cue;
 		FVector Location = FVector::ZeroVector;
 		float Gain = 1.0f;
+		float Pitch = 0.0f;  // 0: as the cue has it
 		double Until = 0.0;
 	};
 	TMap<uint64, FHeldLoop> HeldLoops;

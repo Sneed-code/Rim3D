@@ -894,6 +894,7 @@ float AProtagonistPawn::GetMotionBlurAmount() const
 
 void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float DeltaTime)
 {
+	WantedStep = FVector2D::ZeroVector;
 	const USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())
 	{
@@ -941,11 +942,13 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
 		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)
 		{
-			Speed = FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
+			// "Move while attacking" (sneed 2026-12-27): asked for in full, the sim lets through what the attack allows.
+			Speed = Self->meleeWalks ? FMath::Min(Speed, CruiseSpeed * Gaits.factor(colony::Gait::Run)) : FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
 		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
+	WantedStep = Target / colony::kStepsPerRealSecondAt1x;
 	if (bSimLed)
 	{
 		// Hanging or in cover: the sim moves the body; the keys are sent as the way to go.

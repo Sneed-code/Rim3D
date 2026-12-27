@@ -177,8 +177,9 @@ public:
     // One of them covers the cell.
     bool deferredAt(CellPos c) const;
     // whyNotBlueprint for a part of a pre-made blueprint that is pasted whole: the ceilings and walls it needs may be in the
-    // same paste, so what only waits for those is no reason against it.
-    std::string whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
+    // same paste, so what only waits for those is no reason against it. ownGround: the blueprint brings its own earthworks, so
+    // nor is the slope there now (the order itself is still checked against the ground as planned).
+    std::string whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, bool ownGround = false) const;
     // Goes up whenever a plan is placed, moved on or goes.
     uint64_t siteChanges() const { return siteChanges_; }
     void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
@@ -421,6 +422,7 @@ private:
     uint64_t deferredStamp_ = ~uint64_t{0};
     mutable bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
     mutable bool assumeAll_ = false;     // whyNotBlueprint: every wall and ceiling it needs is coming (whyNotInBlueprint)
+    mutable bool assumeLevel_ = false;   // whyNotBlueprint: the blueprint levels the ground itself (whyNotInBlueprint's ownGround)
     CellRect deferredRect(const DeferredPlan& plan) const;
     bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
