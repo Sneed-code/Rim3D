@@ -22,12 +22,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import finishes  # noqa: E402
 import recolour  # noqa: E402
 from PIL import Image  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
 BIG = {"FT_Shell", "FT_Base"}  # walls, roofs, floors and the plinth: seen over metres
-RULES = 1                      # one more when what is done to a picture changes
+RULES = 2                      # one more when what is done to a picture changes
 
 
 def batches():
@@ -64,6 +65,10 @@ def picture(src, dst, limit):
     share = recolour.recolour_file(str(src), str(part)) if src.stem.endswith("_BaseColor") else 0.0
     im = Image.open(part if part.exists() else src)
     im.load()
+    if src.stem == "T_FT_Glass_BaseColor":      # window glass: almost clear and colourless, a little dusty (it came as solid teal)
+        grey = im.convert("L")
+        im = Image.merge("RGBA", [grey.point(lambda v, k=k: min(255, round(v * k))) for k in (0.98, 1.02, 1.0)] + [grey.point(lambda v: round(40 + v * 0.22))])
+        im.save(part)
     if max(im.size) > limit:
         scale = limit / max(im.size)
         # Channel by channel: Pillow wipes the colours wherever alpha is 0, and the ORM's alpha is only a paint mask.
@@ -106,6 +111,11 @@ def main():
         made += 1
         known[name] = key
         book.write_text(json.dumps(known, indent=1), encoding="utf-8")
+    if (codex / "FT_W_Rail" / "FT_W_Rail.glb").exists():
+        models += copy(codex / "FT_W_Rail" / "FT_W_Rail.glb", codex / "FT_W_RailLow" / "FT_W_RailLow.glb")     # cut lower by codex_prep
+    models += copy(HERE / "finishes.glb", codex / "FT_X_Board" / "FT_X_Board.glb")
+    if (out / "T_FT_SteelSage_BaseColor.png").exists():
+        made += finishes.main(str(out), str(src / "FT_X_Scans"))       # brick, boards, sheet...
     if not pictures:
         missing.append("shared_textures/T_*.png of every batch")
     sounds = 0

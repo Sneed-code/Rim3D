@@ -16,6 +16,7 @@
 #include "Materials/MaterialInterface.h"
 
 #include "BuildLookShared.h"
+#include "FinishShared.h"
 #include "IsmDiff.h"
 #include "LampShared.h"
 #include "LevelsSubsystem.h"
@@ -2713,6 +2714,10 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			{
 				Component->ComponentTags.AddUnique(TEXT("NoSeeThrough"));
 				Component->SetRenderCustomDepth(false);
+			}
+			if (!Batch.bGhost && !Batch.bItem && !Batch.Override && DefLooks.IsValidIndex(BatchDef))
+			{
+				FinishShared::Lay(*Component, BuiltSim->defs().get(colony::DefId{static_cast<uint32>(BatchDef)}), !Batch.SiteMaterials.IsEmpty());
 			}
 			// See-through ghosts draw in a fixed order: floor plans under building plans (sneed 2026-12-08: a plan with
 			// anything inside it flickered; overlapping see-through meshes were sorted by their bounds' distance, which

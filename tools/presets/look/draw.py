@@ -18,7 +18,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-SLOTS = {2: ("FT_Teak", 0.7), 3: ("FT_Teak", 0.5), 4: ("Corrugated", 0.5), 5: ("Render", 0.5), 6: ("Steel", 0.7)}
+SLOTS = {2: ("roof_timber", 0.7), 3: ("roof_timber", 0.5), 4: ("Corrugated", 0.5), 5: ("Render", 0.5), 6: ("Steel", 0.7)}
 
 
 def vec(t):
@@ -47,6 +47,10 @@ def surface(name, files, metal=0.0, repeat=1.0):
             if kind == "normal":
                 bump = nodes.new("ShaderNodeNormalMap")
                 links.new(img.outputs[0], bump.inputs["Color"]), links.new(bump.outputs[0], bsdf.inputs["Normal"])
+            elif kind == "orm":
+                parts = nodes.new("ShaderNodeSeparateColor")
+                links.new(img.outputs[0], parts.inputs[0])
+                links.new(parts.outputs[1], bsdf.inputs["Roughness"]), links.new(parts.outputs[2], bsdf.inputs["Metallic"])
             else:
                 links.new(img.outputs[0], bsdf.inputs["Roughness"])
     return mat
@@ -84,11 +88,13 @@ def main():
         return Vector((x - midx, midy - y, z - zero))
 
     models, missing = {}, {}
+    with open(os.path.join(ROOT, "data", "defs", "Things", "FrontierTropical.json")) as f:
+        defs = {d["defName"]: d for d in json.load(f)}
 
     def model(name):
         if name in models:
             return models[name]
-        path = os.path.join(a.pieces, name + ".glb")
+        path = os.path.join(a.pieces, name.replace("RailLow", "Rail") + ".glb")
         models[name] = None
         if os.path.exists(path):
             before = set(bpy.data.objects)
@@ -104,6 +110,13 @@ def main():
                     found.append((o.data, o.matrix_world.copy()))
             for o in new:
                 bpy.data.objects.remove(o)
+            if "cutAbove" in prep.get(name, {}):
+                for data, m in found:
+                    bm = bmesh.new()
+                    bm.from_mesh(data)
+                    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all((m @ v.co).z >= prep[name]["cutAbove"] for v in f.verts)], context="FACES")
+                    bm.to_mesh(data)
+                    bm.free()
             mount = prep.get(name, {}).get("mount")
             if mount and found:
                 pts = [m @ Vector(c) for d, m in found for c in [v.co for v in d.vertices]]
@@ -113,6 +126,15 @@ def main():
                 move = Matrix.Translation((-(low[0] + high[0]) / 2, dy, dz))
                 found = [(d, move @ m) for d, m in found]
             models[name] = found
+            for data, _ in found:
+                for mat in data.materials:
+                    if mat and mat.name.startswith("FT_Glass"):     # plain window glass (install_pieces.picture)
+                        mat.node_tree.links.clear()
+                        glass = mat.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
+                        for k, v in (("Base Color", (0.42, 0.45, 0.45, 1)), ("Roughness", 0.06), ("Alpha", 0.3)):
+                            glass.inputs[k].default_value = v
+                        end = next(n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+                        mat.node_tree.links.new(glass.outputs[0], end.inputs[0])
         return models[name]
 
     def upstairs(name):
@@ -132,11 +154,40 @@ def main():
                     models[key].append((cut, m))
         return models[key]
 
+    laid = {}
+
+    def finish(slot, data):
+        """The mesh's material, or what the def's finish lays in its place (visual.finish: tools/presets/finishes.py)."""
+        base = re.sub(r"\.\d+$", "", data.name)
+        path = slot.get(base)
+        if not path:
+            return data
+        made = path.rsplit(".", 1)[-1].removeprefix("MI_")
+        if made not in laid:
+            stem = os.path.join(pictures, "T_" + made)
+            laid[made] = surface(made, {"color": stem + "_BaseColor.png", "normal": stem + "_Normal.png", "orm": stem + "_ORM.png"})
+        return laid[made]
+
     def put(name, place, level=0):
+        look = defs.get(name, {}).get("visual", {}).get("finish")
+        whole, name = name, defs[name]["parent"] if look is not None else name
+        if "_RailLow" in defs.get(whole, {}).get("visual", {}).get("mesh", ""):
+            name = "FT_W_RailLow"
         name = name.removesuffix("_Flat")  # on a flat roof the same model
         got = model(name)
         if got and level:
             got = upstairs(name)
+        if got and look:
+            key = (whole, bool(level))
+            if key not in models:
+                models[key] = []
+                for data, m in got:
+                    data = data.copy()
+                    for i, mat in enumerate(data.materials):
+                        if mat:
+                            data.materials[i] = finish(look, mat)
+                    models[key].append((data, m))
+            got = models[key]
         if got is None:
             missing[name] = missing.get(name, 0) + 1
             return
@@ -170,11 +221,25 @@ def main():
             faces.append((n, n + 1, n + 2, n + 3))
         mesh_of(name, verts, uvs, faces, mat)
 
+    # The roof's sheet and gables follow the walls under it, as in the game.
+    walls = [defs[t["def"]]["visual"] for t in doc["things"] if "roofSheet" in defs.get(t["def"], {}).get("visual", {})]
+    sheet = walls[0]["roofSheet"] if walls else ""
+    side = next((v["finish"]["FT_Render"].rsplit(".", 1)[-1].replace("MI_", "T_") for v in walls if "FT_Render" in v["finish"]), "")
     mats = {}
     for r in doc["roofs"]:
         if a.no_roof or r["level"] > a.top + 1:
             continue
         name, repeat = SLOTS.get(r["slot"], ("Steel", 0.7))
+        if r["slot"] in (2, 3) or r["slot"] == 4 and sheet:
+            name, repeat = (sheet, 0.5) if r["slot"] == 4 else SLOTS[r["slot"]]
+            if name not in mats:
+                stem = os.path.join(pictures, name)
+                mats[name] = surface(name, {"color": stem + "_color.jpg", "normal": stem + "_normal.jpg", "rough": stem + "_rough.jpg"}, 0.0, repeat)
+        elif r["slot"] == 5 and side:
+            name, repeat = side, 0.25
+            if name not in mats:
+                stem = os.path.join(pictures, name)
+                mats[name] = surface(name, {"color": stem + "_BaseColor.png", "normal": stem + "_Normal.png", "orm": stem + "_ORM.png"}, 0.0, repeat)
         if name not in mats:
             pick = [f for f in sorted(os.listdir(pictures)) if name.lower() in f.lower() and f.endswith("_BaseColor.png")]
             stem = os.path.join(pictures, pick[0][:-len("_BaseColor.png")]) if pick else ""
@@ -200,11 +265,20 @@ def main():
 
     if a.person:
         px, py = [float(v) for v in a.person.split(",")]
+        cloth = bpy.data.materials.new("Cloth")
+        cloth.use_nodes = True
+        cloth.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.09, 0.08, 0.07, 1)
+        cloth.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
         foot = min(verts, key=lambda p: (p.x - px) ** 2 + (p.y - py) ** 2).z
-        for z, size in ((0.45, (0.16, 0.12, 0.45)), (1.12, (0.23, 0.14, 0.33)), (1.6, (0.1, 0.11, 0.14))):
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=(px, py, foot + z))
-            bpy.context.object.scale = size
-            bpy.ops.object.shade_smooth()
+        for x0, z0, x1, z1, thick in ((-0.09, 0.0, -0.09, 0.82, 0.075), (0.09, 0.0, 0.09, 0.82, 0.075), (0.0, 0.85, 0.0, 1.38, 0.15), (-0.17, 1.38, 0.17, 1.38, 0.075),
+                                      (-0.24, 1.36, -0.29, 0.8, 0.048), (0.24, 1.36, 0.29, 0.8, 0.048), (0.0, 1.4, 0.0, 1.53, 0.055), (0.0, 1.6, 0.0, 1.66, 0.095)):
+            one, two = Vector((px + x0, py, foot + z0)), Vector((px + x1, py, foot + z1))      # a limb: a rod with round ends
+            for at in (one, two):
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=thick, location=at)
+                bpy.context.object.data.materials.append(cloth)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=thick, depth=(two - one).length, location=(one + two) / 2,
+                                                rotation=(two - one).to_track_quat("Z", "Y").to_euler())
+            bpy.context.object.data.materials.append(cloth)
 
     world = bpy.data.worlds.new("Sky")
     scene.world = world

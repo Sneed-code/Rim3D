@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from kit import KIT, TELL  # noqa: E402
 import behaviour  # noqa: E402
+import finishes  # noqa: E402
 import sounds  # noqa: E402
 from texts import TEXT  # noqa: E402
 
@@ -166,7 +167,7 @@ def with_foot():
     found = set()
     for path in glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json")):
         with open(path) as f:
-            found |= {x["piece"] for x in json.load(f)["instances"] if x["level"] and x["kind"] in ("wall", "door")}
+            found |= {x["piece"] for x in finishes.windows(json.load(f))["instances"] if x["level"] and x["kind"] in ("wall", "door")}
     return found
 
 
@@ -426,12 +427,28 @@ def merged(defs, name, *path):
     return None
 
 
-def blueprint_of(L, things, terrain):
+def finished(defs, pieces):
+    """A child def for every piece and finish the buildings use."""
+    known, out = {d["defName"]: d for d in defs}, {}
+    for path in sorted(glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json"))):
+        with open(path) as f:
+            L = finishes.windows(json.load(f))
+        for x in L["instances"]:
+            piece, name = x["piece"], finishes.name_of(L["id"], x, KIT, pieces)
+            if name != piece and name not in out and piece in known:
+                look, roof = finishes.BUILDINGS[L["id"]]
+                out[name] = finishes.child_of(name, known[piece], look, roof if KIT[piece]["kind"] == "wall" else None,
+                                              set(pieces[piece].get("materials") or []), piece == "FT_U_Ceiling" and name.endswith("Dark"))
+    return [out[n] for n in sorted(out)]
+
+
+def blueprint_of(L, things, terrain, pieces):
     W, D = L["cellsX"], L["cellsY"]
     parts = []
 
-    def put(name, i, j, face, level, floor=False):
-        known = KIT.get(name.removesuffix(behaviour.FLAT))
+    def put(name, i, j, face, level, floor=False, piece=None):
+        piece = piece or name       # what it is in the kit, whatever its finish
+        known = KIT.get(piece.removesuffix(behaviour.FLAT))
         sx, sy = known["size"] if known else (1, 1)
         if face in ("E", "W"):
             sx, sy = sy, sx
@@ -444,10 +461,10 @@ def blueprint_of(L, things, terrain):
                 p["stuff"] = "BlocksMarble"
             parts.append(p)
             return
-        s = stuff_for(name, things) if name in KIT else "Steel" if name == "FT_Roof" else None
+        s = stuff_for(piece, things) if piece in KIT else "Steel" if name == "FT_Roof" else None
         if s:
             p["stuff"] = s
-        p["rot"] = (CLIMB if name in ("FT_Stair", "FT_Ladder") else ROT)[face]
+        p["rot"] = (CLIMB if piece in ("FT_Stair", "FT_Ladder") else ROT)[face]
         p["sizeX"], p["sizeY"] = sx, sy
         parts.append(p)
 
@@ -457,7 +474,7 @@ def blueprint_of(L, things, terrain):
     order = {"upper": 0, "wall": 1, "fence": 1, "door": 2, "access": 3, "prop": 4}
     hangs = [x for x in L["instances"] if KIT[x["piece"]].get("ceiling")]
     for x in sorted((x for x in L["instances"] if x not in hangs), key=lambda x: (x["level"], order.get(x["kind"], 5), x["j"], x["i"])):
-        put(x["piece"], x["i"], x["j"], x["face"], x["level"])
+        put(finishes.name_of(L["id"], x, KIT, pieces), x["i"], x["j"], x["face"], x["level"], piece=x["piece"])
     for i, j in conduits_of(L, things):
         put("PowerConduit", i, j, "S", 0)
     fitted = {}
@@ -555,6 +572,8 @@ def main():
         defs = [d for d in defs if d["defName"] in have]
         floors = [d for d in floors if d["defName"] in have]
 
+    defs += finished(defs, pieces)
+
     def dump(path, items):
         if not items:
             return
@@ -577,8 +596,8 @@ def main():
     paths = sorted(glob.glob(os.path.join(HERE, "layouts", "[0-9]*.json")))
     for path in paths:
         with open(path) as f:
-            L = json.load(f)
-        bp = blueprint_of(L, tdefs, rdefs)
+            L = finishes.windows(json.load(f))
+        bp = blueprint_of(L, tdefs, rdefs, pieces)
         missing = sorted({p["def"] for p in bp["parts"]} - made)
         if missing:
             print(f"{L['id']}: not written, waiting for {len(missing)} pieces ({', '.join(missing[:4])}...)")
@@ -608,6 +627,10 @@ def main():
             foot = [f"{name}_Foot"] if has_foot(name, entry) else []
             if foot:
                 prep["foot"] = -0.005
+            # Nanite draws no glass, liquid or ice: those pieces get plain far versions instead.
+            clear = bool(entry.get("seeThrough")) or "FT_Glass" in (entry.get("materials") or [])
+            if clear and name not in TELL:
+                prep["seeThrough"] = True
             if name in TELL:                                        # the 12-26 pieces: vertex colours count
                 prep["tinted"] = True
             if e.get("wall"):
@@ -616,8 +639,6 @@ def main():
                 prep["mount"] = {"topZ": 2.75}                      # under the ceiling (level floor + 3 m - 0.25 m)
             art["prep"][name] = prep
             folder = f"assets/raw/codex/{name}"
-            # Nanite draws no glass, liquid or ice: those pieces get plain far versions instead.
-            clear = bool(entry.get("seeThrough"))
             draw = {"nanite": False, "kit": True, "lods": [0.45, 0.18, 0.06]} if clear else {"nanite": True}
             if name in TELL:
                 draw["vertexTint"] = "FT_N_"
@@ -625,6 +646,19 @@ def main():
                 "name": name, "fbx": f"{folder}/{name}_Game.fbx", "combine": True,
                 "slotTextureDir": "assets/raw/codex/FT_Textures", "sharedMaterialDir": MATERIALS, "normalOpenGL": True,
                 **draw, "partFbx": [f"{folder}/{p}_Game.fbx" for p in names + foot], "partBoxCollision": True}})
+        # The veranda rail without its post (finishes.windows).
+        if "FT_W_Rail" in pieces:
+            art["prep"]["FT_W_RailLow"] = dict({k: v for k, v in art["prep"]["FT_W_Rail"].items() if k != "foot"}, cutAbove=finishes.LOW_HEIGHT)
+            low = json.loads(json.dumps(next(b for b in art["buildings"] if b.get("def") == "FT_W_Rail")).replace("FT_W_Rail/", "FT_W_RailLow/"))
+            low["def"] = low["art"]["name"] = "FT_W_RailLow"
+            low["art"]["fbx"] = "assets/raw/codex/FT_W_RailLow/FT_W_RailLow_Game.fbx"
+            low["art"].pop("partFbx", None)
+            art["buildings"].append(low)
+        # The finishes' materials are made from a sample board, one square of each (tools/presets/finishes.glb).
+        art["prep"]["FT_X_Board"] = {"kind": "building", "keepOrigin": True, "sharedSlots": "FT_Textures"}
+        art["buildings"].append({"def": "FT_X_Board", "credit": "our own; scans by Poly Haven (CC0)", "art": {
+            "name": "FT_X_Board", "fbx": "assets/raw/codex/FT_X_Board/FT_X_Board_Game.fbx", "combine": True,
+            "slotTextureDir": "assets/raw/codex/FT_Textures", "sharedMaterialDir": MATERIALS, "normalOpenGL": True, "nanite": True}})
         os.makedirs(os.path.dirname(art_path), exist_ok=True)
         with open(art_path, "w") as f:
             f.write(json.dumps(art, indent=1, ensure_ascii=False) + "\n")

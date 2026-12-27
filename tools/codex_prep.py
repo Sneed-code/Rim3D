@@ -25,6 +25,7 @@ Kinds ("kind" in the prep entry):
 "from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
 the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
 "placeGroup" moves a suffix group of objects to a point (the left magnet gauntlet). "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
+"cutAbove": <z> leaves out what stands wholly over that height, for a second, lower model of the same piece.
 "foot": <z> splits what lies wholly under that height off as the part <Name>_Foot (visual.footMesh, drawn on the ground only).
 "dropIslands": [{"object": <prefix>, "belowY": m}] deletes the connected pieces of an object that reach below that Y (the jump pack's harness). Empties are recorded as sockets and not exported.
 
@@ -122,6 +123,17 @@ def split_foot(body, name, below):
     foot.name = foot.data.name = f"{name}_Foot"
     print(f"CODEXPREP {name}: foot below {below} split off, {counts[1]} faces, {counts[0]} stay")
     return foot
+
+
+def cut_above(body, height):
+    """"cutAbove": <z>: without what stands wholly over that height (a rail without its post), and without parts of its own."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z >= height for v in f.verts)], context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
 
 
 def world_points(objs, m=None):
@@ -799,6 +811,9 @@ def prep(src_root, name, entry):
         kept.insert(0, join(meshes, name))
         if "foot" in entry:
             kept.append(split_foot(kept[0], name, float(entry["foot"])))
+        if "cutAbove" in entry:
+            cut_above(kept[0], float(entry["cutAbove"]))
+            kept = kept[:1]
     else:
         kept = []
         for part in parts:
@@ -861,6 +876,9 @@ def prep(src_root, name, entry):
                     if not os.path.exists(b) or os.path.getsize(a) != os.path.getsize(b) or os.path.getmtime(a) > os.path.getmtime(b):
                         shutil.copyfile(a, b)
                 files = [f[len(f"T_{slot}_"):-4] for f in given]
+                if look:        # its opacity is the given picture's alpha
+                    with open(os.path.join(shared_dir, f"T_{slot}_Look.txt"), "w") as f:
+                        f.write(look)
             else:
                 files = [] if done else write_textures(m, slot, shared_dir, look, alphas.get(made))
             SHARED_WRITTEN.add((shared, slot))

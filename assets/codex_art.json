@@ -15120,7 +15120,8 @@
     "FT_P_Barrel__C08",
     "FT_P_Barrel__C09",
     "FT_P_Barrel__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_Basin": {
    "kind": "building",
@@ -15218,7 +15219,8 @@
     "FT_P_BrewKettle__C10",
     "FT_P_BrewKettle__C11",
     "FT_P_BrewKettle__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_Bunk": {
    "kind": "building",
@@ -15613,7 +15615,8 @@
     "FT_P_DrugLab_Glass__C02",
     "FT_P_DrugLab_Glass",
     "FT_P_DrugLab__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_DrumFiller": {
    "kind": "building",
@@ -15695,7 +15698,8 @@
     "FT_P_FabBench_Glass__C01",
     "FT_P_FabBench_Glass",
     "FT_P_FabBench__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_FermentTank": {
    "kind": "building",
@@ -16234,7 +16238,8 @@
     "FT_P_MapTable_Glass__C03",
     "FT_P_MapTable_Glass",
     "FT_P_MapTable__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_MarketCounter": {
    "kind": "building",
@@ -16295,7 +16300,8 @@
     "FT_P_MedCabinet_Glass__C05",
     "FT_P_MedCabinet_Glass",
     "FT_P_MedCabinet__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_MedFridge": {
    "kind": "building",
@@ -16312,7 +16318,8 @@
     "FT_P_MedFridge_Door__C02",
     "FT_P_MedFridge_Door__C03",
     "FT_P_MedFridge__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_MedShelf": {
    "kind": "building",
@@ -16331,7 +16338,8 @@
     "FT_P_MedShelf__C10",
     "FT_P_MedShelf__C11",
     "FT_P_MedShelf__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_MeleeWall": {
    "kind": "building",
@@ -16432,7 +16440,8 @@
     "FT_P_MultiAnalyzer_Glass__C03",
     "FT_P_MultiAnalyzer_Glass",
     "FT_P_MultiAnalyzer__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_NestBoxes": {
    "kind": "building",
@@ -16824,7 +16833,8 @@
     "FT_P_Searchlight_Glass__C01",
     "FT_P_Searchlight_Glass",
     "FT_P_Searchlight__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_ServerRack": {
    "kind": "building",
@@ -16900,7 +16910,8 @@
     "FT_P_Shower_Glass__C03",
     "FT_P_Shower_Glass",
     "FT_P_Shower__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_Sink": {
    "kind": "building",
@@ -16957,7 +16968,8 @@
     "FT_P_SolarArray__C11",
     "FT_P_SolarArray__C12",
     "FT_P_SolarArray__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_StandingLamp": {
    "kind": "building",
@@ -17244,7 +17256,8 @@
     "FT_P_Washer_Glass__C02",
     "FT_P_Washer_Glass",
     "FT_P_Washer__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_P_WeaponRack": {
    "kind": "building",
@@ -17762,7 +17775,8 @@
     "FT_W_Glass_Glass",
     "FT_W_Glass__Frame"
    ],
-   "foot": -0.005
+   "foot": -0.005,
+   "seeThrough": true
   },
   "FT_W_GlassInner": {
    "kind": "building",
@@ -17789,7 +17803,8 @@
     "FT_W_GlassInner_Glass__C08",
     "FT_W_GlassInner_Glass",
     "FT_W_GlassInner__Frame"
-   ]
+   ],
+   "seeThrough": true
   },
   "FT_W_Hatch": {
    "kind": "building",
@@ -17887,8 +17902,7 @@
     "FT_W_Louvre_Blades__C07",
     "FT_W_Louvre_Blades__C08",
     "FT_W_Louvre__Frame"
-   ],
-   "foot": -0.005
+   ]
   },
   "FT_W_Mesh": {
    "kind": "building",
@@ -18072,6 +18086,29 @@
     "FT_W_Vent__Frame"
    ],
    "foot": -0.005
+  },
+  "FT_W_RailLow": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures",
+   "parts": [
+    "FT_W_Rail__C01",
+    "FT_W_Rail__C02",
+    "FT_W_Rail__C03",
+    "FT_W_Rail__C04",
+    "FT_W_Rail__C05",
+    "FT_W_Rail__C06",
+    "FT_W_Rail__C07",
+    "FT_W_Rail__C08",
+    "FT_W_Rail__C09",
+    "FT_W_Rail__Frame"
+   ],
+   "cutAbove": 1.099
+  },
+  "FT_X_Board": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "FT_Textures"
   }
  },
  "buildings": [
@@ -48202,7 +48239,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_Barrel/FT_P_Barrel__C01_Game.fbx",
      "assets/raw/codex/FT_P_Barrel/FT_P_Barrel__C02_Game.fbx",
@@ -48352,7 +48395,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_BrewKettle/FT_P_BrewKettle__C01_Game.fbx",
      "assets/raw/codex/FT_P_BrewKettle/FT_P_BrewKettle__C02_Game.fbx",
@@ -48933,7 +48982,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_DrugLab/FT_P_DrugLab__C01_Game.fbx",
      "assets/raw/codex/FT_P_DrugLab/FT_P_DrugLab__C02_Game.fbx",
@@ -49057,7 +49112,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_FabBench/FT_P_FabBench__C01_Game.fbx",
      "assets/raw/codex/FT_P_FabBench/FT_P_FabBench__C02_Game.fbx",
@@ -49901,7 +49962,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_MapTable/FT_P_MapTable__C01_Game.fbx",
      "assets/raw/codex/FT_P_MapTable/FT_P_MapTable__C02_Game.fbx",
@@ -49989,7 +50056,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_MedCabinet/FT_P_MedCabinet__C01_Game.fbx",
      "assets/raw/codex/FT_P_MedCabinet/FT_P_MedCabinet__C02_Game.fbx",
@@ -50019,7 +50092,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_MedFridge/FT_P_MedFridge__C01_Game.fbx",
      "assets/raw/codex/FT_P_MedFridge/FT_P_MedFridge__C02_Game.fbx",
@@ -50045,7 +50124,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_MedShelf/FT_P_MedShelf__C01_Game.fbx",
      "assets/raw/codex/FT_P_MedShelf/FT_P_MedShelf__C02_Game.fbx",
@@ -50194,7 +50279,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_MultiAnalyzer/FT_P_MultiAnalyzer__C01_Game.fbx",
      "assets/raw/codex/FT_P_MultiAnalyzer/FT_P_MultiAnalyzer__C02_Game.fbx",
@@ -50806,7 +50897,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_Searchlight/FT_P_Searchlight__C01_Game.fbx",
      "assets/raw/codex/FT_P_Searchlight/FT_P_Searchlight__C02_Game.fbx",
@@ -50925,7 +51022,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_Shower/FT_P_Shower__C01_Game.fbx",
      "assets/raw/codex/FT_P_Shower/FT_P_Shower__C02_Game.fbx",
@@ -51008,7 +51111,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_SolarArray/FT_P_SolarArray__C01_Game.fbx",
      "assets/raw/codex/FT_P_SolarArray/FT_P_SolarArray__C02_Game.fbx",
@@ -51435,7 +51544,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_P_Washer/FT_P_Washer__C01_Game.fbx",
      "assets/raw/codex/FT_P_Washer/FT_P_Washer__C02_Game.fbx",
@@ -52248,7 +52363,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_W_Glass/FT_W_Glass__C01_Game.fbx",
      "assets/raw/codex/FT_W_Glass/FT_W_Glass__C02_Game.fbx",
@@ -52285,7 +52406,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "partFbx": [
      "assets/raw/codex/FT_W_GlassInner/FT_W_GlassInner__C01_Game.fbx",
      "assets/raw/codex/FT_W_GlassInner/FT_W_GlassInner__C02_Game.fbx",
@@ -52449,8 +52576,7 @@
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C06_Game.fbx",
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C07_Game.fbx",
      "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Blades__C08_Game.fbx",
-     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre__Frame_Game.fbx",
-     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre_Foot_Game.fbx"
+     "assets/raw/codex/FT_W_Louvre/FT_W_Louvre__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -52726,6 +52852,33 @@
      "assets/raw/codex/FT_W_Vent/FT_W_Vent_Foot_Game.fbx"
     ],
     "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_W_RailLow",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_W_RailLow",
+    "fbx": "assets/raw/codex/FT_W_RailLow/FT_W_RailLow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_X_Board",
+   "credit": "our own; scans by Poly Haven (CC0)",
+   "art": {
+    "name": "FT_X_Board",
+    "fbx": "assets/raw/codex/FT_X_Board/FT_X_Board_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true
    }
   }
  ]

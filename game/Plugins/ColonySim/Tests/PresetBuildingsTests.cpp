@@ -17,6 +17,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
@@ -326,11 +327,11 @@ TEST_CASE("Preset buildings: one wired net feeds everything, the lamps shine and
             const CellPos c{p.corner.x + part.x, p.corner.y + part.y, part.level};
             const bool floor = part.floor || (def.valid() && sim.construction().isUpperFloor(def));
             if (floor && sim.map().walkable(c) && sim.map().buildingAt(c) == kNoEntity && !sim.regions().canWalk(outside, c)) {
-                if (part.level > 0 && part.def == "FT_U_Gallery") {
+                if (part.level > 0 && part.def.rfind("FT_U_Gallery", 0) == 0) {
                     ++decks;  // a strip of deck behind a stair or a ladder
                     continue;
                 }
-                if (part.level > 0 && (sim.map().roof(c) == Roof::None && sim.pitchedRoofs().roofAt(c) == nullptr && part.def == "FT_U_Ceiling")) {
+                if (part.level > 0 && (sim.map().roof(c) == Roof::None && sim.pitchedRoofs().roofAt(c) == nullptr && part.def.rfind("FT_U_Ceiling", 0) == 0)) {
                     continue;  // the top of a ceiling: nobody needs to stand there
                 }
                 first = first.empty() ? part.def + " at " + std::to_string(part.x) + ", " + std::to_string(part.y) + " level " + std::to_string(part.level) : first;
@@ -443,4 +444,25 @@ TEST_CASE("Preset buildings: tired people find the beds inside, and goods left o
         }
         CHECK_MESSAGE(done, file, ": nobody ", beds ? "slept in its beds" : "put the goods on its shelves; it ", how);
     }
+}
+
+TEST_CASE("Preset buildings: a piece in another finish is the same piece in everything but its looks") {
+    const std::shared_ptr<const DefDatabase> db = presetDefs();
+    int finishes = 0;
+    for (const DefId id : db->idsOfKind("Things")) {
+        const Def& def = db->get(id);
+        const std::string original = def.text("building.sameShapeAs");
+        if (original.empty()) {
+            continue;
+        }
+        ++finishes;
+        INFO(def.defName());
+        const Def* of = db->find("Things", original);
+        PRESET_REQUIRE(of != nullptr);
+        CHECK(def.has("visual.finish"));
+        CHECK(def.text("thingClass") == of->text("thingClass"));
+        CHECK(def.number("statBases.MaxHitPoints") == of->number("statBases.MaxHitPoints"));
+        CHECK(solidShapeOf(*db, def).hulls.size() == solidShapeOf(*db, *of).hulls.size());
+    }
+    CHECK(finishes > 100);
 }
