@@ -8,9 +8,9 @@ Sim, drawing, sounds, developer sliders, tests and the smoke `volcano` are writt
 
 ## Before its PC test
 - Art step, once: `lava-art`. No file to copy: everything is in Git.
-- Smoke: `volcano` (new; it comes by itself through `smoke_map.json`). Its sim half ran in the cloud (seed 42): 913 cells of lava 20 seconds after
-  the start, 3,058 after 50, 256 round the crack, the crack's ground 0.44 m higher at the end; slowest step 2.8 ms.
-- Smokes to add by hand: `devevents load joinedwalk`.
+- Smoke: `volcano` (new; it comes by itself through `smoke_map.json`). Its sim half ran in the cloud (seed 42): 972 cells of lava 20 seconds after
+  the start, 3,215 after 50, 251 round the crack, the crack's ground 0.52 m higher at the end; slowest step 2.8 ms.
+- Smokes to add by hand: `volcano devevents load joinedwalk`
 - Look at the pictures of `volcano_erupts`, `volcano_flows` and `volcano_crack`: is the lava bright without burning out the picture (night and
   day), does the smoke stand on the crater, does the lava's edge lie on the ground.
 - Another thread, "Make fire look like GTA 6", changes fire, smoke and embers. This branch has no fire of its own: what lava sets

@@ -76,7 +76,7 @@ void LavaField::pour(int x, int y, float metres, float heat) {
     const float all = cell.melt + metres;
     cell.heat = std::max(cell.melt > 0.0f ? (cell.heat * cell.melt + heat * metres) / all : heat, numbers.solid);
     cell.melt = all;
-    cell.crust *= 0.9f;
+    cell.crust *= 1.0f - std::min(0.1f, 8.0f * metres);
     c.awake = true;
     c.still = 0;
     ++c.version;

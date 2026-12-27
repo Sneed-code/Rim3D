@@ -31,7 +31,8 @@ constexpr int kVolcanoRockChunks = 2;    // at most so many blocks of ground at 
 constexpr float kVolcanoWet = 0.03f;     // metres of melt that count
 constexpr float kVolcanoGlow = 0.2f;     // the heat of rock that still burns
 constexpr float kVolcanoCold = 0.17f;    // and at which it becomes the map's ground
-constexpr int kVolcanoFarEvery = 4;       // steps between two updates of lava nobody stands near
+constexpr int kVolcanoFarEvery = 2;       // steps between two updates of lava nobody stands near: longer ones make it creep
+constexpr int kVolcanoPourEvery = 4;      // steps between two pours into the crater
 constexpr int kVolcanoVents = 12;
 constexpr size_t kVolcanoBombs = 160;
 constexpr float kVolcanoGravity = 9.81f;
@@ -375,12 +376,19 @@ void VolcanoSystem::pourCrater(LavaField& into, int x, int y) const {
     const int64_t age = s.erupts - s.left;
     const float filling = age < 2700 ? 4.0f : 1.0f;
     const float pulse = 0.75f + 0.5f * shape_.noise(static_cast<float>(age) * 0.0021f, 3.5f, 21);
-    constexpr int kReach = 4;
-    const float each = s.lava * filling * pulse * kVolcanoDt / 57.0f;  // cells in the disc
-    for (int dy = -kReach; dy <= kReach; ++dy) {
-        for (int dx = -kReach; dx <= kReach; ++dx) {
-            if (dx * dx + dy * dy <= 18) {
-                into.pour(x + dx, y + dy, each, 1.0f);
+    // It wells up under the whole lake, most in the middle: out of a narrow pipe it would stand over the lake as a hill.
+    if (time_.steps % kVolcanoPourEvery != 0) {
+        return;
+    }
+    const float wide = std::max(4.0f, 0.65f * shape_.crater);
+    const int reach = static_cast<int>(wide);
+    // The weights 1 - r2 / wide2 add up to half the disc.
+    const float each = s.lava * filling * pulse * kVolcanoDt * static_cast<float>(kVolcanoPourEvery) / (0.5f * 3.1415927f * wide * wide);
+    for (int dy = -reach; dy <= reach; ++dy) {
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const float share = 1.0f - static_cast<float>(dx * dx + dy * dy) / (wide * wide);
+            if (share > 0.0f) {
+                into.pour(x + dx, y + dy, each * share, 1.0f);
             }
         }
     }

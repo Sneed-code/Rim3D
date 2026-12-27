@@ -18,7 +18,8 @@ of any map (test scenes); it shrinks to fit a small map.
   (`yield`, so flows have steep fronts and stop), and gets stiffer as it cools. A crust grows on what lies still and keeps the heat in;
   it tears where the lava moves. Below `solid` it turns to rock: the ground rises by that much, and the next flow goes round it.
 - No lava is ever lost or made: melt + rock + what left the map = what was poured (a test holds this).
-- It is updated every 2nd step; blocks that lie still are looked at rarely. The eruption in the preview (11,000 cells) takes under 4 ms a step.
+- It is updated every 2nd step; blocks that lie still are looked at rarely. A whole eruption of strength 1 on the 1 km tile (30,000 cells of
+  lava, 400 m far) costs the game at most 2 to 3 ms a step on average, everything else included.
 - The numbers are in `Rules/VolcanoRules.json`, `flow`. `runny` (how far it gets) and `yield` (how thick it lies) are the two to tune first.
 
 ## What it does (`Volcano.h`)
