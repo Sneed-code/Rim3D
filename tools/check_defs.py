@@ -418,6 +418,8 @@ def check_first_person(defs_by_kind):
         shapes = entry.get("shapes", {})
         spots = {"main": entry.get("main"), "off": entry.get("off"), "pouch": entry.get("pouch"), **{f"points.{k}": v for k, v in entry.get("points", {}).items()}}
         for key, spot in spots.items():
+            if key == "off" and entry.get("oneHand") and isinstance(spot, dict) and not spot.get("shape"):
+                continue  # one hand only: the other hangs down
             if not isinstance(spot, dict) or not all(point(spot.get(k)) for k in ("at", "fingers", "palm")):
                 problems.append(f"{where} {key} needs at, fingers and palm: [x, y, z]")
             elif spot.get("shape") and spot["shape"] not in shapes:
