@@ -30,7 +30,7 @@ constexpr float kCarryPress = 1.6f;
 constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.4 cm into it (PC runs 15, 16)
 constexpr float kCarryDeepShare = 0.05f;
 // And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
-constexpr float kCarryDeepest = 3.0f;
+constexpr float kCarryDeepest = 2.6f;  // walking, the carrier's back comes up to 1.5 cm further out at a spot (PC, 12-27)
 constexpr float kCarryDeepestPack = 2.0f;  // a hard pack's edge goes up to 1.5 cm deeper while running (PC, 12-27)
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
 constexpr float kCarryPackProud = 3.0f;  // a pack counts where it stands this far off the back (not its straps)
@@ -44,6 +44,8 @@ constexpr float kCarryStayWorth = 0.25f;
 constexpr float kCarryHeadCost = 4.0f;
 // It lies well once a fit would move it out or in, or close its gap, by no more than this (cm).
 constexpr float kCarryGoodEnough = 0.4f;
+// But too deep by no more than this: a back that rises under it as the carrier breathes and walks then has room.
+constexpr float kCarryDeepEnough = 0.2f;
 constexpr int kArmAsideSteps = 15;
 
 int carryCell(float up, float right) {
@@ -179,6 +181,7 @@ BackFit fitBacks(const BackFitInput& in) {
     const CarryLie now = measure.lie(in.carried, in.chest, 0.0f, 0.0f);
     if (!now.ok) return out;
     out.pressNow = now.press;
+    out.pushNow = now.push;
     out.deepestNow = now.deepest;
     out.gapNow = now.gap - now.push;
 
@@ -245,7 +248,7 @@ BackFit fitBacks(const BackFitInput& in) {
             out.headShort = headShort(tilt, t.slide, lie.push);
         }
     }
-    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && std::fabs(now.push) <= kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
+    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && now.push <= kCarryDeepEnough && now.push >= -kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
     return out;
 }
 

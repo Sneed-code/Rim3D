@@ -59,7 +59,12 @@ namespace
 	constexpr float BodyCarryWristIn = 0.75f;
 	// At most this many fits move the body, a third of a second apart, until it lies well (then it holds still: it never
 	// shifts on the back). One fit tips it 20 degrees at most, and some pairs need twice that.
-	constexpr int32 BodyCarryFitSettle = 8;
+	constexpr int32 BodyCarryFitSettle = 12;
+	constexpr int32 BodyCarryLiesInRow = 3;
+	// Held, it gives way outward if the back under it presses this much too deep: 2 mm a look, 4 mm in all (never seen).
+	constexpr float BodyCarryHeldTooDeep = 0.4f;
+	constexpr float BodyCarryHeldStep = 0.2f;
+	constexpr float BodyCarryHeldMost = 0.4f;
 	constexpr float BodyCarryFitSeconds = 0.3f;
 	/** And at least this many looks before it is done: the carrier is still straightening from the lift at the first. */
 	constexpr int32 BodyCarryFitFewest = 3;
@@ -851,6 +856,7 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 	const FQuat Q(Seat.Right, FMath::DegreesToRadians(static_cast<double>(Fit.tilt)));
 	OutMove = FTransform(Q, Pivot - Q.RotateVector(Pivot) + BackDir * (Fit.push / Unit) + Seat.Up * (Fit.slide / Unit));
 	bOutLies = Fit.lies;
+	Carry.PushNow = Fit.pushNow;
 	OutSlide = Carry.Slide + Fit.slide;
 	// For the test: how the backs sit as they are drawn now (before this move): the deepest overlap (below 0: apart) and
 	// the mean gap down the middle.
@@ -983,6 +989,8 @@ bool UBodyCarrySubsystem::Glue(FCarry& Carry)
 	Carry.Rel = Carry.RelStart;
 	Carry.GlueBlend = 0.0f;
 	Carry.Fits = 0;
+	Carry.LiesInRow = 0;
+	Carry.HeldOut = 0.0f;
 	Carry.FitClock = 0.25f;
 	Carry.Slide = 0.0f;
 	Carry.bFitDone = false;
@@ -1182,6 +1190,8 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		}
 		Carry.Slide = 0.0f;
 		Carry.Fits = 0;
+		Carry.LiesInRow = 0;
+		Carry.HeldOut = 0.0f;
 		Carry.bFitDone = false;
 		Carry.BacksWritten = 0;
 		Carry.FitClock = 0.3f;
@@ -1334,17 +1344,25 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		bool bLies = false;
 		if (Carry.FitClock <= 0.0f && bSettled)
 		{
-			if (FitBacks(Carry, Move, Slide, bLies) && !Carry.bFitDone)
+			const bool bFits = FitBacks(Carry, Move, Slide, bLies);
+			if (bFits && Carry.bFitDone && Carry.PushNow > BodyCarryHeldTooDeep && Carry.HeldOut < BodyCarryHeldMost - 0.01f)
+			{
+				Carry.HeldOut += BodyCarryHeldStep;
+				Carry.RelTarget = Carry.Rel * FTransform(-Carry.Seat.Front * (BodyCarryHeldStep / Carry.Seat.UnitCm));
+			}
+			else if (bFits && !Carry.bFitDone)
 			{
 				// Only while it settles (and again after a pack goes on or off): then it is glued and holds still, and the
 				// later fits only measure (the carrier's stride changes its back a little; following that shifted it). Moved as
 				// one piece, what is drawn next is what the fit worked out, so each fit starts nearer than the last.
 				if (bLies)
 				{
-					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest;
+					++Carry.LiesInRow;
+					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= BodyCarryLiesInRow;
 				}
 				else
 				{
+					Carry.LiesInRow = 0;
 					Carry.Slide = Slide;
 					Carry.RelTarget = Carry.Rel * Move;
 				}
