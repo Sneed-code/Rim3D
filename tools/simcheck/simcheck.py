@@ -3,14 +3,17 @@
 classes are stand-ins (ue.h, imgui.h and what is made up below) and most of what clang then says is about them and is thrown away. What
 is reported is a name that isn't there: one of the sim, one of our own, or one that neither our code nor engine_names.txt has (a new name of
 Unreal's goes into that list once somebody has seen that it exists).
+It also reports what compiles and then can't be linked: a call from game/Source to a sim function without COLONY_API whose body stands in a
+.cpp (notExported below), also through an inline function of a sim header.
 
   python tools/simcheck/simcheck.py [--tree <checkout>] [--only A.cpp,B.cpp] [--all <file: every message, for a new stand-in>]
 
-About 6 minutes on 4 cores for everything. Needs clang++. Exit 1 = at least one line that won't compile on the PC.
+About 7 minutes on 4 cores for everything. Needs clang++. Exit 1 = at least one line that won't compile on the PC.
 """
 
 import argparse
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -186,6 +189,127 @@ def sure(path, message, source):
     return m[3] in source.spaces if m[2] else m[3] in source.classes and m[1] not in KNOWN
 
 
+NO_LINK = "has no COLONY_API and its body is in a .cpp of the sim: link error on the PC"
+
+
+def readAst(text):
+    """clang's JSON, one document after the other."""
+    decoder, at = json.JSONDecoder(), text.find("{")
+    while at >= 0:
+        doc, at = decoder.raw_decode(text, at)
+        yield doc
+        at = text.find("{", at)
+
+
+def notExported(docs):
+    """The sim's functions and variables that only the sim's own DLL can link, as {(header, offset): name}. The game may not use them. And
+    the functions with a body in a header, as (header, first offset, last offset, name)."""
+    file, found, bodied, before, inline = "", {}, set(), {}, []
+
+    def place(loc):
+        """clang writes a file name only where it changes, so every place has to be read, in order."""
+        nonlocal file
+        if not isinstance(loc, dict):
+            return None
+        if "spellingLoc" in loc or "expansionLoc" in loc:
+            at = None
+            for part in ("spellingLoc", "expansionLoc"):
+                at = place(loc.get(part))
+            return at
+        file = loc.get("file", file)
+        return (file, loc["offset"]) if "offset" in loc else None
+
+    def walk(node, exported, name, friend):
+        place(node.get("loc"))
+        span = node.get("range") or {}
+        begin = place(span.get("begin"))
+        end = place(span.get("end"))
+        kind, inner = node.get("kind", ""), node.get("inner") or []
+        if "previousDecl" in node:
+            before[node["id"]] = node["previousDecl"]
+        exported = exported or any(i.get("kind") == "AnnotateAttr" for i in inner)
+        if kind in ("CXXRecordDecl", "ClassTemplateSpecializationDecl", "NamespaceDecl"):
+            name = f"{name}{node.get('name', '')}::"
+        inside = kind in FUNCTIONS
+        if inside or kind == "VarDecl":
+            shut = node.get("isImplicit") or node.get("pure") or node.get("explicitlyDeleted") or node.get("explicitlyDefaulted")
+            if inside:
+                own = any(i.get("kind") in ("CompoundStmt", "CXXTryStmt") for i in inner)
+            else:
+                own = node.get("storageClass") not in ("extern", "static") or node.get("inline") or node.get("constexpr") or "init" in node
+            if own or shut:
+                bodied.add(node["id"])
+                if inside and own and begin and end:
+                    inline.append((*begin, end[1], name + node.get("name", "")))
+            elif begin and not exported and not friend:
+                found[node["id"]] = (begin, name + node.get("name", ""))
+        for child in inner:
+            if child:
+                walk(child, exported and not inside, "" if inside else name, kind == "FriendDecl")
+
+    for doc in docs:
+        walk(doc, False, "", False)
+    for one in list(bodied):  # declared in the class, its body further down in the header
+        while one in before:
+            one = before[one]
+            bodied.add(one)
+    return {at: name for one, (at, name) in found.items() if one not in bodied}, inline
+
+
+FUNCTIONS = ("FunctionDecl", "CXXMethodDecl", "CXXConstructorDecl", "CXXDestructorDecl", "CXXConversionDecl")
+
+
+def markedHeaders(public, third, out):
+    """A copy of the sim's headers in which clang warns of every use of what the game can't link. Returns the folder, and what is
+    wrong with the headers if clang can't read them."""
+    marked = Path(out) / "sim"
+    shutil.copytree(public, marked)
+    (Path(out) / "all.cpp").write_text("".join(f'#include "{f.relative_to(marked).as_posix()}"\n' for f in sorted(marked.rglob("*.h"))), encoding="utf-8")
+    command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-Wno-everything", "-I", str(marked), "-I", str(third), "-I", str(third / "entt"),
+               str(Path(out) / "all.cpp")]
+    r = subprocess.run([*command, '-DCOLONYSIM_API=__attribute__((annotate("dll")))', "-Xclang", "-ast-dump=json", "-Xclang", "-ast-dump-filter=colony::"],
+                       capture_output=True, encoding="utf-8", errors="replace")
+    places, inline = notExported(readAst(r.stdout))
+    errors = [x for x in r.stderr.splitlines() if "error:" in x]
+    if errors:
+        return marked, errors[0]
+    if not places:
+        return marked, ""
+    places = {at: name for at, name in places.items() if Path(at[0]).is_relative_to(marked)}
+    clean = {}
+
+    def mark():
+        by_file = {}
+        for (file, offset), name in places.items():
+            by_file.setdefault(file, {})[offset] = name
+        for file, offsets in by_file.items():
+            data = clean.setdefault(file, Path(file).read_bytes())
+            parts, at = [], 0
+            for offset in sorted(offsets):
+                parts += [data[at:offset], f'[[deprecated("{offsets[offset]}")]] '.encode()]
+                at = offset
+            Path(file).write_bytes(b"".join(parts) + data[at:])
+
+    # An inline function of a header that calls such a one takes the call into the game's code: it counts too, and what calls it.
+    while True:
+        mark()
+        r = subprocess.run([*command, "-Wdeprecated-declarations", "-fno-caret-diagnostics"], capture_output=True, encoding="utf-8", errors="replace")
+        new = 0
+        for file, line, col, what in set(re.findall(r"^(\S+?):(\d+):(\d+): warning: '(.*?)' is deprecated", r.stderr, re.M)):
+            if file not in clean and not Path(file).is_relative_to(marked):
+                continue
+            text = Path(file).read_bytes()
+            at = sum(len(x) + 1 for x in text.split(b"\n")[:int(line) - 1]) + int(col) - 1
+            at -= sum(len(x) for x in re.findall(rb'\[\[deprecated\("[^"]*"\)\]\] ', text[:at]))
+            for owner in [f for f in inline if f[0] == file and f[1] <= at <= f[2]]:
+                if owner[:2] not in places:
+                    places[owner[:2]] = f"{owner[3]}, which calls {what}"
+                    new += 1
+        if not new:
+            break
+    return marked, ""
+
+
 def check(tree, only=None, everything=None, say=print):
     """The lines that won't compile, as (file, line, message)."""
     tree = Path(tree).resolve()
@@ -210,8 +334,9 @@ def check(tree, only=None, everything=None, say=print):
                 to.parent.mkdir(parents=True, exist_ok=True)
                 to.write_text("#pragma once\n", encoding="utf-8")
         third = tree / SIM / "ThirdParty"
-        folders = [source.dst / "Rim3D", source.dst / "Rim3DEditor", head, tree / SIM / "Source/ColonySim/Public", third, third / "entt", *plugins]
-        command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-fno-caret-diagnostics", "-Wno-everything", "-fms-extensions",
+        sim, broken = markedHeaders(tree / SIM / "Source/ColonySim/Public", third, out)
+        folders = [source.dst / "Rim3D", source.dst / "Rim3DEditor", head, sim, third, third / "entt", *plugins]
+        command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-fno-caret-diagnostics", "-Wno-everything", "-Wdeprecated-declarations", "-fms-extensions",
                    "-DCOLONY_API=", *[x for f in folders for x in ("-I", str(f))], "-include", str(head / "prelude.h")]
         todo = [f for f in source.files if f.suffix == ".cpp" and (not only or f.name in only)]
 
@@ -221,18 +346,24 @@ def check(tree, only=None, everything=None, say=print):
         # The stand-ins alone must compile. (An error in them that comes from one use of theirs is that use's.)
         (out / "empty.cpp").write_text('#include <imgui.h>\n', encoding="utf-8")
         found = {("a stand-in is broken", 0, line[-300:]) for line in run(out / "empty.cpp").splitlines() if "error:" in line}
+        if broken:
+            found.add(("the sim's headers don't compile by themselves, so link errors aren't seen", 0, broken[-300:]))
+        links = set()
         with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
             for text in pool.map(run, todo):
                 for line in text.splitlines():
                     m = re.match(re.escape(str(source.dst)) + r"/(\S+?):(\d+):\d+: (?:fatal )?error: (.*)", line)
-                    if m:
+                    w = re.match(re.escape(str(source.dst)) + r"/(\S+?):(\d+):\d+: warning: '.*?' is deprecated: (.*?) \[-W", line)
+                    if w:
+                        links.add(("game/Source/" + w[1], int(w[2]), f"colony::{w[3]} {NO_LINK}"))
+                    elif m:
                         found.add(("game/Source/" + m[1], int(m[2]), m[3]))
                     elif "fatal error" in line:
                         found.add(("a header is missing", 0, line[-300:]))
         if everything:
             Path(everything).write_text("".join(f"{f}:{n}: {m}\n" for f, n, m in sorted(found)), encoding="utf-8")
         say(f"simcheck: {len(todo)} files compiled")
-        return sorted(f for f in found if f[1] == 0 or sure(f[0].removeprefix("game/Source/"), f[2], source))
+        return sorted(links) + sorted(f for f in found if f[1] == 0 or sure(f[0].removeprefix("game/Source/"), f[2], source))
     finally:
         shutil.rmtree(out, ignore_errors=True)
 

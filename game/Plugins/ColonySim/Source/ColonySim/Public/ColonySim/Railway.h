@@ -49,7 +49,7 @@ struct RailRules {
     float carTonnes = 40.0f;
     double headwayHours = 3.0;   // a train leaves for each last town this often
     double dwellMinutes = 15.0;  // of the calendar: how long it stands at a stop
-    static RailRules read(const DefDatabase& defs);
+    COLONY_API static RailRules read(const DefDatabase& defs);
     float trainM() const { return carM * static_cast<float>(cars); }
     float platformLengthM() const { return trainM() + 16.0f; }
 };
