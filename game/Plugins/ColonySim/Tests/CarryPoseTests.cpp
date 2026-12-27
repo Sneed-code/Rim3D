@@ -236,6 +236,24 @@ TEST_CASE("CarryPose: a body tipped over a pack keeps its head off the carrier's
     }
 }
 
+TEST_CASE("CarryPose: a body tips far over a pack at once, where small steps would leave it half way") {
+    // High tanks: flat behind the shoulders, then sloping down steeply. A body stiffly on the tanks' top edge lies better
+    // than one tipped a little more; tipped right over, it lies on the slope.
+    BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 26.0f);
+    pair.body = pair.carrier;
+    for (float up = -36.0f; up <= -2.0f; up += 0.8f) {
+        for (float right = -12.0f; right <= 12.0f; right += 1.0f) pair.pack.push_back({up, right, 14.0f - (up + 2.0f) * 0.9f});
+    }
+    pair.carrier.insert(pair.carrier.end(), pair.pack.begin(), pair.pack.end());
+    const BackFit fit = fitBacks(pair);
+    CHECK(fit.ok);
+    CHECK(fit.tilt > kTiltMost + 3.0f);
+    carryMove(pair, fit.tilt, fit.slide, fit.push);
+    const BackFit then = fitBacks(pair);
+    CHECK(then.gapNow < 5.0f);
+    CHECK(then.deepestNow < 1.1f);
+}
+
 TEST_CASE("CarryPose: both backs as short lines for the log") {
     BackFitInput pair;
     pair.carrier = {{1.0f, 0.0f, 12.34f}, {1.0f, -16.0f, 5.0f}};

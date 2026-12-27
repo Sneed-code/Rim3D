@@ -60,7 +60,7 @@ struct BackFit {
 };
 
 inline constexpr float kSlideMost = 4.0f;   // cm up from where the shoulders were put
-inline constexpr float kTiltMost = 18.0f;   // degrees either way, one fit
+inline constexpr float kTiltMost = 18.0f;   // degrees either way, one fit (over a pack up to 54 towards the carrier)
 
 COLONY_API BackFit fitBacks(const BackFitInput& in);
 
