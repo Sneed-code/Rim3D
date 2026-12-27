@@ -22,18 +22,6 @@
     0.4
    ]
   },
-  "ComponentIndustrial": {
-   "kind": "item",
-   "def": "ComponentIndustrial",
-   "size": [
-    0.154,
-    0.113,
-    0.08
-   ],
-   "drop": [
-    "ComponentStack"
-   ]
-  },
   "Hive": {
    "kind": "building",
    "def": "Hive",
@@ -62,18 +50,6 @@
    ],
    "drop": [
     "ShellStack"
-   ]
-  },
-  "ComponentSpacer": {
-   "kind": "item",
-   "def": "ComponentSpacer",
-   "size": [
-    0.14,
-    0.1,
-    0.05
-   ],
-   "drop": [
-    "ComponentSpacerStack"
    ]
   },
   "Melee_Monosword": {
@@ -116,15 +92,6 @@
     0.06,
     0.06,
     0.12
-   ]
-  },
-  "MedicineIndustrial": {
-   "kind": "item",
-   "def": "MedicineIndustrial",
-   "size": [
-    0.3,
-    0.2,
-    0.15
    ]
   },
   "Gun_ChainShotgun": {
@@ -393,60 +360,6 @@
     0.109
    ]
   },
-  "MealSurvivalPack": {
-   "kind": "item",
-   "def": "MealSurvivalPack",
-   "size": [
-    0.22,
-    0.14,
-    0.06
-   ]
-  },
-  "Pemmican": {
-   "kind": "item",
-   "def": "Pemmican",
-   "size": [
-    0.22,
-    0.177,
-    0.072
-   ]
-  },
-  "Beer": {
-   "kind": "item",
-   "def": "Beer",
-   "size": [
-    0.23,
-    0.158,
-    0.25
-   ]
-  },
-  "MealNutrientPaste": {
-   "kind": "item",
-   "def": "MealNutrientPaste",
-   "size": [
-    0.24,
-    0.18,
-    0.06
-   ]
-  },
-  "Kibble": {
-   "kind": "item",
-   "def": "Kibble",
-   "size": [
-    0.3,
-    0.22,
-    0.14
-   ]
-  },
-  "MedicineLumen": {
-   "kind": "item",
-   "def": "MedicineLumen",
-   "size": [
-    0.26,
-    0.163,
-    0.1
-   ]
-  },
   "SculptureSmall": {
    "kind": "building",
    "def": "SculptureSmall",
@@ -472,24 +385,6 @@
     1.875,
     1.82,
     2.644
-   ]
-  },
-  "Column": {
-   "kind": "building",
-   "def": "Column",
-   "size": [
-    0.6,
-    0.6,
-    3.0
-   ]
-  },
-  "FenceGate": {
-   "kind": "building",
-   "def": "FenceGate",
-   "size": [
-    1.0,
-    0.12,
-    1.2
    ]
   },
   "MeditationSpot": {
@@ -578,51 +473,6 @@
   "Gun_Pila": {
    "kind": "gun"
   },
-  "Chocolate": {
-   "kind": "item",
-   "def": "Chocolate",
-   "size": [
-    0.2,
-    0.12,
-    0.05
-   ]
-  },
-  "MedicineHerbal": {
-   "kind": "item",
-   "def": "MedicineHerbal",
-   "size": [
-    0.24,
-    0.14,
-    0.08
-   ]
-  },
-  "Jade": {
-   "kind": "item",
-   "def": "Jade",
-   "size": [
-    0.25,
-    0.2,
-    0.12
-   ]
-  },
-  "SmokeleafJoint": {
-   "kind": "item",
-   "def": "SmokeleafJoint",
-   "size": [
-    0.11,
-    0.06,
-    0.02
-   ]
-  },
-  "PsychiteTea": {
-   "kind": "item",
-   "def": "PsychiteTea",
-   "size": [
-    0.08,
-    0.08,
-    0.22
-   ]
-  },
   "Ambrosia": {
    "kind": "item",
    "def": "Ambrosia",
@@ -641,42 +491,6 @@
     0.07
    ]
   },
-  "Steel": {
-   "kind": "item",
-   "def": "Steel",
-   "size": [
-    0.36,
-    0.2,
-    0.12
-   ]
-  },
-  "Silver": {
-   "kind": "item",
-   "def": "Silver",
-   "size": [
-    0.22,
-    0.16,
-    0.05
-   ]
-  },
-  "Gold": {
-   "kind": "item",
-   "def": "Gold",
-   "size": [
-    0.2,
-    0.13,
-    0.06
-   ]
-  },
-  "RawRice": {
-   "kind": "item",
-   "def": "RawRice",
-   "size": [
-    0.32,
-    0.24,
-    0.2
-   ]
-  },
   "RawCorn": {
    "kind": "item",
    "def": "RawCorn",
@@ -684,33 +498,6 @@
     0.3,
     0.2,
     0.09
-   ]
-  },
-  "GoJuice": {
-   "kind": "item",
-   "def": "GoJuice",
-   "size": [
-    0.14,
-    0.09,
-    0.06
-   ]
-  },
-  "Neutroamine": {
-   "kind": "item",
-   "def": "Neutroamine",
-   "size": [
-    0.12,
-    0.12,
-    0.18
-   ]
-  },
-  "Penoxycyline": {
-   "kind": "item",
-   "def": "Penoxycyline",
-   "size": [
-    0.14,
-    0.1,
-    0.07
    ]
   },
   "PsychoidLeaves": {
@@ -731,15 +518,6 @@
     0.053
    ]
   },
-  "Cloth": {
-   "kind": "item",
-   "def": "Cloth",
-   "size": [
-    0.32,
-    0.22,
-    0.12
-   ]
-  },
   "Hay": {
    "kind": "item",
    "def": "Hay",
@@ -747,24 +525,6 @@
     0.493,
     0.338,
     0.222
-   ]
-  },
-  "Plasteel": {
-   "kind": "item",
-   "def": "Plasteel",
-   "size": [
-    0.238,
-    0.161,
-    0.081
-   ]
-  },
-  "Uranium": {
-   "kind": "item",
-   "def": "Uranium",
-   "size": [
-    0.213,
-    0.162,
-    0.074
    ]
   },
   "SleeperShard": {
@@ -848,42 +608,6 @@
     0.06
    ]
   },
-  "Flake": {
-   "kind": "item",
-   "def": "Flake",
-   "size": [
-    0.105,
-    0.071,
-    0.027
-   ]
-  },
-  "Yayo": {
-   "kind": "item",
-   "def": "Yayo",
-   "size": [
-    0.093,
-    0.067,
-    0.027
-   ]
-  },
-  "WakeUp": {
-   "kind": "item",
-   "def": "WakeUp",
-   "size": [
-    0.106,
-    0.048,
-    0.011
-   ]
-  },
-  "Luciferium": {
-   "kind": "item",
-   "def": "Luciferium",
-   "size": [
-    0.11,
-    0.061,
-    0.037
-   ]
-  },
   "Hops": {
    "kind": "item",
    "def": "Hops",
@@ -891,24 +615,6 @@
     0.22,
     0.16,
     0.08
-   ]
-  },
-  "Composite": {
-   "kind": "item",
-   "def": "Composite",
-   "size": [
-    0.41,
-    0.302,
-    0.061
-   ]
-  },
-  "Copper": {
-   "kind": "item",
-   "def": "Copper",
-   "size": [
-    0.249,
-    0.145,
-    0.072
    ]
   },
   "RawPotatoes": {
@@ -927,33 +633,6 @@
     0.189,
     0.144,
     0.066
-   ]
-  },
-  "DevilstrandCloth": {
-   "kind": "item",
-   "def": "DevilstrandCloth",
-   "size": [
-    0.301,
-    0.23,
-    0.105
-   ]
-  },
-  "Synthread": {
-   "kind": "item",
-   "def": "Synthread",
-   "size": [
-    0.282,
-    0.219,
-    0.098
-   ]
-  },
-  "Hyperweave": {
-   "kind": "item",
-   "def": "Hyperweave",
-   "size": [
-    0.3,
-    0.222,
-    0.082
    ]
   },
   "PlantFibre": {
@@ -983,33 +662,6 @@
     3.019
    ]
   },
-  "MealSimple": {
-   "kind": "item",
-   "def": "MealSimple",
-   "size": [
-    0.2,
-    0.205,
-    0.088
-   ]
-  },
-  "MealFine": {
-   "kind": "item",
-   "def": "MealFine",
-   "size": [
-    0.28,
-    0.28,
-    0.079
-   ]
-  },
-  "WoodLog": {
-   "kind": "item",
-   "def": "WoodLog",
-   "size": [
-    0.563,
-    0.298,
-    0.221
-   ]
-  },
   "RawBerries": {
    "kind": "item",
    "def": "RawBerries",
@@ -1017,15 +669,6 @@
     0.122,
     0.113,
     0.053
-   ]
-  },
-  "MilkRaw": {
-   "kind": "item",
-   "def": "MilkRaw",
-   "size": [
-    0.116,
-    0.096,
-    0.142
    ]
   },
   "Meat": {
@@ -1439,33 +1082,6 @@
    "kind": "gun",
    "def": "Mineaxe_Plasteel"
   },
-  "RoyalBed": {
-   "kind": "building",
-   "def": "RoyalBed",
-   "size": [
-    1.95,
-    2.0,
-    2.2
-   ]
-  },
-  "Throne": {
-   "kind": "building",
-   "def": "Throne",
-   "size": [
-    0.9,
-    0.9,
-    1.6
-   ]
-  },
-  "GrandThrone": {
-   "kind": "building",
-   "def": "GrandThrone",
-   "size": [
-    2.9,
-    1.9,
-    2.4
-   ]
-  },
   "ShipLandingBeacon": {
    "kind": "building",
    "file": "ShipLandingBeacon_NoStripes.glb",
@@ -1474,24 +1090,6 @@
     0.4,
     0.4,
     1.0
-   ]
-  },
-  "MealLavish": {
-   "kind": "item",
-   "def": "MealLavish",
-   "size": [
-    0.34,
-    0.34,
-    0.11
-   ]
-  },
-  "ChunkSlagSteel": {
-   "kind": "item",
-   "def": "ChunkSlagSteel",
-   "size": [
-    0.6,
-    0.5,
-    0.35
    ]
   },
   "RawAgave": {
@@ -1593,15 +1191,6 @@
     0.36
    ]
   },
-  "AIPersonaCore": {
-   "kind": "item",
-   "def": "AIPersonaCore",
-   "size": [
-    0.2,
-    0.2,
-    0.16
-   ]
-  },
   "TechprofSubpersonaCore": {
    "kind": "item",
    "def": "TechprofSubpersonaCore",
@@ -1609,15 +1198,6 @@
     0.14,
     0.1,
     0.08
-   ]
-  },
-  "Neurotrainer": {
-   "kind": "item",
-   "def": "Neurotrainer",
-   "size": [
-    0.22,
-    0.09,
-    0.07
    ]
   },
   "MechSerumHealer": {
@@ -1638,15 +1218,6 @@
     0.14
    ]
   },
-  "Wastepack": {
-   "kind": "item",
-   "def": "Wastepack",
-   "size": [
-    0.55,
-    0.4,
-    0.35
-   ]
-  },
   "GibbetCage": {
    "kind": "building",
    "def": "GibbetCage",
@@ -1663,16 +1234,6 @@
     2.0,
     2.0,
     1.3
-   ]
-  },
-  "NeuralSupercharger": {
-   "kind": "building",
-   "file": "NeuralSupercharger_NoStripes.glb",
-   "def": "NeuralSupercharger",
-   "size": [
-    1.0,
-    2.0,
-    1.9
    ]
   },
   "BiosculpterPod": {
@@ -1786,16 +1347,6 @@
     0.38,
     0.22,
     0.45
-   ]
-  },
-  "MechRecharger": {
-   "kind": "building",
-   "file": "MechRecharger_NoStripes.glb",
-   "def": "MechRecharger",
-   "size": [
-    2.0,
-    1.0,
-    1.6
    ]
   },
   "Mech_Scorcher": {
@@ -1970,16 +1521,6 @@
     "Sphere"
    ]
   },
-  "HoldingPlatform": {
-   "kind": "building",
-   "file": "HoldingPlatform_NoStripes.glb",
-   "def": "HoldingPlatform",
-   "size": [
-    3,
-    3,
-    0.4
-   ]
-  },
   "MechBooster": {
    "kind": "building",
    "file": "MechBooster_NoStripes.glb",
@@ -1991,34 +1532,6 @@
    ],
    "parts": [
     "Dish"
-   ]
-  },
-  "GeneBank": {
-   "kind": "building",
-   "file": "GeneBank_NoStripes.glb",
-   "def": "GeneBank",
-   "size": [
-    2,
-    1,
-    1.3
-   ]
-  },
-  "Lectern": {
-   "kind": "building",
-   "def": "Lectern",
-   "size": [
-    1,
-    1,
-    1.2
-   ]
-  },
-  "Pew": {
-   "kind": "building",
-   "def": "Pew",
-   "size": [
-    3,
-    1,
-    1.0
    ]
   },
   "Skullspike": {
@@ -2339,16 +1852,6 @@
    ],
    "parts": [
     "Fluid"
-   ]
-  },
-  "SerumCentrifuge": {
-   "kind": "building",
-   "file": "SerumCentrifuge_NoStripes.glb",
-   "def": "SerumCentrifuge",
-   "size": [
-    2,
-    1,
-    1.1
    ]
   },
   "PsychicAnimalPulser": {
@@ -2710,15 +2213,6 @@
     0.18
    ]
   },
-  "Toolkit": {
-   "kind": "item",
-   "def": "Toolkit",
-   "size": [
-    0.56,
-    0.26,
-    0.3
-   ]
-  },
   "Tool_Hammer": {
    "kind": "gun",
    "from": "ToolkitTools_Build",
@@ -2830,24 +2324,6 @@
    "only": "Tool_MedKit",
    "originAt": "Tool_MedKit"
   },
-  "Bookcase": {
-   "kind": "building",
-   "def": "Bookcase",
-   "size": [
-    1.94,
-    0.94,
-    1.95
-   ]
-  },
-  "Book": {
-   "kind": "item",
-   "def": "Book",
-   "size": [
-    0.24,
-    0.17,
-    0.04
-   ]
-  },
   "GameOfUrBoard": {
    "kind": "building",
    "def": "GameOfUrBoard",
@@ -2855,15 +2331,6 @@
     0.94,
     0.94,
     0.72
-   ]
-  },
-  "AltarSmall": {
-   "kind": "building",
-   "def": "AltarSmall",
-   "size": [
-    0.94,
-    0.94,
-    1.05
    ]
   },
   "Ideogram": {
@@ -17872,17 +17339,6 @@
    }
   },
   {
-   "def": "ComponentIndustrial",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ComponentIndustrial",
-    "fbx": "assets/raw/codex/ComponentIndustrial/ComponentIndustrial_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ComponentIndustrial",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Hive",
    "credit": "Codex (our own model)",
    "art": {
@@ -17914,18 +17370,6 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Shell_HighExplosive",
     "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ComponentSpacer",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ComponentSpacer",
-    "fbx": "assets/raw/codex/ComponentSpacer/ComponentSpacer_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ComponentSpacer",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
    }
   },
   {
@@ -17962,17 +17406,6 @@
     "slotTextureDir": "assets/raw/codex/Grenade_EMP",
     "normalOpenGL": true,
     "emissiveStrength": 3.0
-   }
-  },
-  {
-   "def": "MedicineIndustrial",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MedicineIndustrial",
-    "fbx": "assets/raw/codex/MedicineIndustrial/MedicineIndustrial_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MedicineIndustrial",
-    "normalOpenGL": true
    }
   },
   {
@@ -18130,73 +17563,6 @@
    }
   },
   {
-   "def": "MealSurvivalPack",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MealSurvivalPack",
-    "fbx": "assets/raw/codex/MealSurvivalPack/MealSurvivalPack_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MealSurvivalPack",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Pemmican",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Pemmican",
-    "fbx": "assets/raw/codex/Pemmican/Pemmican_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Pemmican",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Beer",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Beer",
-    "fbx": "assets/raw/codex/Beer/Beer_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Beer",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MealNutrientPaste",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MealNutrientPaste",
-    "fbx": "assets/raw/codex/MealNutrientPaste/MealNutrientPaste_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MealNutrientPaste",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Kibble",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Kibble",
-    "fbx": "assets/raw/codex/Kibble/Kibble_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Kibble",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MedicineLumen",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MedicineLumen",
-    "fbx": "assets/raw/codex/MedicineLumen/MedicineLumen_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MedicineLumen",
-    "normalOpenGL": true,
-    "emissiveStrength": 3.0
-   }
-  },
-  {
    "def": "SculptureSmall",
    "credit": "Codex (our own model)",
    "art": {
@@ -18226,28 +17592,6 @@
     "fbx": "assets/raw/codex/SculptureGrand/SculptureGrand_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/SculptureGrand",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Column",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Column",
-    "fbx": "assets/raw/codex/Column/Column_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Column",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "FenceGate",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "FenceGate",
-    "fbx": "assets/raw/codex/FenceGate/FenceGate_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/FenceGate",
     "normalOpenGL": true
    }
   },
@@ -18353,61 +17697,6 @@
    }
   },
   {
-   "def": "Chocolate",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Chocolate",
-    "fbx": "assets/raw/codex/Chocolate/Chocolate_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Chocolate",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MedicineHerbal",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MedicineHerbal",
-    "fbx": "assets/raw/codex/MedicineHerbal/MedicineHerbal_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MedicineHerbal",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Jade",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Jade",
-    "fbx": "assets/raw/codex/Jade/Jade_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Jade",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SmokeleafJoint",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SmokeleafJoint",
-    "fbx": "assets/raw/codex/SmokeleafJoint/SmokeleafJoint_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SmokeleafJoint",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "PsychiteTea",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "PsychiteTea",
-    "fbx": "assets/raw/codex/PsychiteTea/PsychiteTea_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/PsychiteTea",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Ambrosia",
    "credit": "Codex (our own model)",
    "art": {
@@ -18430,50 +17719,6 @@
    }
   },
   {
-   "def": "Steel",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Steel",
-    "fbx": "assets/raw/codex/Steel/Steel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Steel",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Silver",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Silver",
-    "fbx": "assets/raw/codex/Silver/Silver_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Silver",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Gold",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Gold",
-    "fbx": "assets/raw/codex/Gold/Gold_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Gold",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "RawRice",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RawRice",
-    "fbx": "assets/raw/codex/RawRice/RawRice_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RawRice",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "RawCorn",
    "credit": "Codex (our own model)",
    "art": {
@@ -18481,39 +17726,6 @@
     "fbx": "assets/raw/codex/RawCorn/RawCorn_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/RawCorn",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GoJuice",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GoJuice",
-    "fbx": "assets/raw/codex/GoJuice/GoJuice_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GoJuice",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Neutroamine",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Neutroamine",
-    "fbx": "assets/raw/codex/Neutroamine/Neutroamine_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Neutroamine",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Penoxycyline",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Penoxycyline",
-    "fbx": "assets/raw/codex/Penoxycyline/Penoxycyline_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Penoxycyline",
     "normalOpenGL": true
    }
   },
@@ -18540,17 +17752,6 @@
    }
   },
   {
-   "def": "Cloth",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Cloth",
-    "fbx": "assets/raw/codex/Cloth/Cloth_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cloth",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Hay",
    "credit": "Codex (our own model)",
    "art": {
@@ -18558,28 +17759,6 @@
     "fbx": "assets/raw/codex/Hay/Hay_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Hay",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Plasteel",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Plasteel",
-    "fbx": "assets/raw/codex/Plasteel/Plasteel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Plasteel",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Uranium",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Uranium",
-    "fbx": "assets/raw/codex/Uranium/Uranium_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Uranium",
     "normalOpenGL": true
    }
   },
@@ -18683,50 +17862,6 @@
    }
   },
   {
-   "def": "Flake",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Flake",
-    "fbx": "assets/raw/codex/Flake/Flake_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Flake",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Yayo",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Yayo",
-    "fbx": "assets/raw/codex/Yayo/Yayo_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Yayo",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "WakeUp",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "WakeUp",
-    "fbx": "assets/raw/codex/WakeUp/WakeUp_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/WakeUp",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Luciferium",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Luciferium",
-    "fbx": "assets/raw/codex/Luciferium/Luciferium_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Luciferium",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Hops",
    "credit": "Codex (our own model)",
    "art": {
@@ -18734,28 +17869,6 @@
     "fbx": "assets/raw/codex/Hops/Hops_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Hops",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Composite",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Composite",
-    "fbx": "assets/raw/codex/Composite/Composite_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Composite",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Copper",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Copper",
-    "fbx": "assets/raw/codex/Copper/Copper_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Copper",
     "normalOpenGL": true
    }
   },
@@ -18778,39 +17891,6 @@
     "fbx": "assets/raw/codex/Strawberries/Strawberries_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Strawberries",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "DevilstrandCloth",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "DevilstrandCloth",
-    "fbx": "assets/raw/codex/DevilstrandCloth/DevilstrandCloth_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/DevilstrandCloth",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Synthread",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Synthread",
-    "fbx": "assets/raw/codex/Synthread/Synthread_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Synthread",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Hyperweave",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Hyperweave",
-    "fbx": "assets/raw/codex/Hyperweave/Hyperweave_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Hyperweave",
     "normalOpenGL": true
    }
   },
@@ -18848,39 +17928,6 @@
    }
   },
   {
-   "def": "MealSimple",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MealSimple",
-    "fbx": "assets/raw/codex/MealSimple/MealSimple_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MealSimple",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MealFine",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MealFine",
-    "fbx": "assets/raw/codex/MealFine/MealFine_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MealFine",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "WoodLog",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "WoodLog",
-    "fbx": "assets/raw/codex/WoodLog/WoodLog_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/WoodLog",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "RawBerries",
    "credit": "Codex (our own model)",
    "art": {
@@ -18888,17 +17935,6 @@
     "fbx": "assets/raw/codex/RawBerries/RawBerries_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/RawBerries",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MilkRaw",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MilkRaw",
-    "fbx": "assets/raw/codex/MilkRaw/MilkRaw_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MilkRaw",
     "normalOpenGL": true
    }
   },
@@ -19497,39 +18533,6 @@
    }
   },
   {
-   "def": "RoyalBed",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "RoyalBed",
-    "fbx": "assets/raw/codex/RoyalBed/RoyalBed_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/RoyalBed",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Throne",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Throne",
-    "fbx": "assets/raw/codex/Throne/Throne_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Throne",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GrandThrone",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GrandThrone",
-    "fbx": "assets/raw/codex/GrandThrone/GrandThrone_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GrandThrone",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "ShipLandingBeacon",
    "credit": "Codex (our own model)",
    "art": {
@@ -19537,28 +18540,6 @@
     "fbx": "assets/raw/codex/ShipLandingBeacon/ShipLandingBeacon_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/ShipLandingBeacon",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MealLavish",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MealLavish",
-    "fbx": "assets/raw/codex/MealLavish/MealLavish_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MealLavish",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ChunkSlagSteel",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ChunkSlagSteel",
-    "fbx": "assets/raw/codex/ChunkSlagSteel/ChunkSlagSteel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ChunkSlagSteel",
     "normalOpenGL": true
    }
   },
@@ -19684,17 +18665,6 @@
    }
   },
   {
-   "def": "AIPersonaCore",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "AIPersonaCore",
-    "fbx": "assets/raw/codex/AIPersonaCore/AIPersonaCore_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/AIPersonaCore",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "TechprofSubpersonaCore",
    "credit": "Codex (our own model)",
    "art": {
@@ -19702,17 +18672,6 @@
     "fbx": "assets/raw/codex/TechprofSubpersonaCore/TechprofSubpersonaCore_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TechprofSubpersonaCore",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Neurotrainer",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Neurotrainer",
-    "fbx": "assets/raw/codex/Neurotrainer/Neurotrainer_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Neurotrainer",
     "normalOpenGL": true
    }
   },
@@ -19739,17 +18698,6 @@
    }
   },
   {
-   "def": "Wastepack",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Wastepack",
-    "fbx": "assets/raw/codex/Wastepack/Wastepack_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Wastepack",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "GibbetCage",
    "credit": "Codex (our own model)",
    "art": {
@@ -19768,17 +18716,6 @@
     "fbx": "assets/raw/codex/ShipChunk/ShipChunk_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/ShipChunk",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "NeuralSupercharger",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "NeuralSupercharger",
-    "fbx": "assets/raw/codex/NeuralSupercharger/NeuralSupercharger_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/NeuralSupercharger",
     "normalOpenGL": true
    }
   },
@@ -19889,17 +18826,6 @@
     "fbx": "assets/raw/codex/Apparel_PackBroadshield/Apparel_PackBroadshield_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Apparel_PackBroadshield",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MechRecharger",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MechRecharger",
-    "fbx": "assets/raw/codex/MechRecharger/MechRecharger_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MechRecharger",
     "normalOpenGL": true
    }
   },
@@ -20214,17 +19140,6 @@
    }
   },
   {
-   "def": "HoldingPlatform",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "HoldingPlatform",
-    "fbx": "assets/raw/codex/HoldingPlatform/HoldingPlatform_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/HoldingPlatform",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "MechBooster",
    "credit": "Codex (our own model)",
    "art": {
@@ -20243,39 +19158,6 @@
     "fbx": "assets/raw/codex/MechBooster/MechBooster_Dish_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MechBooster",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GeneBank",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GeneBank",
-    "fbx": "assets/raw/codex/GeneBank/GeneBank_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GeneBank",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Lectern",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Lectern",
-    "fbx": "assets/raw/codex/Lectern/Lectern_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Lectern",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Pew",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Pew",
-    "fbx": "assets/raw/codex/Pew/Pew_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Pew",
     "normalOpenGL": true
    }
   },
@@ -20977,17 +19859,6 @@
     "fbx": "assets/raw/codex/InfiniteChemreactor/InfiniteChemreactor_Fluid_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/InfiniteChemreactor",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SerumCentrifuge",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SerumCentrifuge",
-    "fbx": "assets/raw/codex/SerumCentrifuge/SerumCentrifuge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SerumCentrifuge",
     "normalOpenGL": true
    }
   },
@@ -21802,17 +20673,6 @@
    "def": "Toolkit",
    "credit": "Codex (our own model)",
    "art": {
-    "name": "Toolkit",
-    "fbx": "assets/raw/codex/Toolkit/Toolkit_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Toolkit",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Toolkit",
-   "credit": "Codex (our own model)",
-   "art": {
     "name": "Tool_Hammer",
     "fbx": "assets/raw/codex/Tool_Hammer/Tool_Hammer_Game.fbx",
     "combine": true,
@@ -22041,28 +20901,6 @@
    }
   },
   {
-   "def": "Bookcase",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Bookcase",
-    "fbx": "assets/raw/codex/Bookcase/Bookcase_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Bookcase",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Book",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Book",
-    "fbx": "assets/raw/codex/Book/Book_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Book",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "GameOfUrBoard",
    "credit": "Codex (our own model)",
    "art": {
@@ -22070,17 +20908,6 @@
     "fbx": "assets/raw/codex/GameOfUrBoard/GameOfUrBoard_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/GameOfUrBoard",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "AltarSmall",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "AltarSmall",
-    "fbx": "assets/raw/codex/AltarSmall/AltarSmall_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/AltarSmall",
     "normalOpenGL": true
    }
   },

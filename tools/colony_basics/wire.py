@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts Astra's colony furniture, benches, machines and turrets (tools/colony_basics/pieces.json) in the older models' place
+"""Puts Astra's colony furniture, benches, machines, turrets and stored goods (tools/colony_basics/pieces.json) in the older models' place
 (docs/design/colony-basics.md). Safe to run again.
 
     python3 tools/colony_basics/wire.py
@@ -32,8 +32,10 @@ def art_list(pieces):
     for name, e in pieces.items():
         moving = e.get("parts", [])
         beside = [f"{name}_Wheel"] if "wheel" in e else []
-        entry = {"kind": "building", "keepOrigin": True, "turn": "none", "sharedSlots": SHARED, "lamps": False,
-                 "parts": moving + (["Wheel"] if beside else []) + [f"{name}__Frame"]}
+        item = e.get("kind") == "item"
+        frame = [] if item else [f"{name}__Frame"]
+        entry = {"kind": "item" if item else "building", "keepOrigin": True, "turn": "none", "sharedSlots": SHARED, "lamps": False,
+                 "parts": moving + (["Wheel"] if beside else []) + frame}
         if beside:
             entry["centreParts"] = beside
         if e.get("clear"):
@@ -45,9 +47,9 @@ def art_list(pieces):
         # Nanite draws no glass and no lamps: those models get plain far versions, like the pre-made buildings' ones.
         draw = {"nanite": False, "kit": True, "lods": [0.45, 0.18, 0.06]} if e.get("clear") or e.get("lamps") else {"nanite": True}
         credit = "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans"
-        buildings.append({"def": name, "credit": credit, "art": {
-            "name": name, "fbx": f"{folder}/{name}_Game.fbx", **look, **draw,
-            "partFbx": [f"{folder}/{p}_Game.fbx" for p in beside + [f"{name}__Frame"]], "partBoxCollision": True}})
+        beside = beside + frame
+        parts = {"partFbx": [f"{folder}/{p}_Game.fbx" for p in beside], "partBoxCollision": True} if beside else {}
+        buildings.append({"def": name, "credit": credit, "art": {"name": name, "fbx": f"{folder}/{name}_Game.fbx", **look, **draw, **parts}})
         for part in moving:
             buildings.append({"def": name, "credit": credit, "art": {
                 "name": f"{name}_{part}", "fbx": f"{folder}/{name}_{part}_Game.fbx", **look, "nanite": False, "kit": True}})
@@ -58,8 +60,10 @@ def drop_old(pieces):
     path = os.path.join(ROOT, "assets", "codex_art.json")
     with open(path) as f:
         art = json.load(f)
-    old = {b["art"]["name"] for b in art["buildings"] if b.get("def") in pieces and not b["def"].startswith("FT_")}
-    art["buildings"] = [b for b in art["buildings"] if b.get("def") not in pieces]
+    # Not the tools in hand, which name the toolkit as their def.
+    held = {k for k, v in art["prep"].items() if v.get("kind") == "gun"}
+    old = {b["art"]["name"] for b in art["buildings"] if b.get("def") in pieces and b["art"]["name"] not in held}
+    art["buildings"] = [b for b in art["buildings"] if b.get("def") not in pieces or b["art"]["name"] in held]
     still = {b["art"]["name"] for b in art["buildings"]}
     gone = [k for k, v in art["prep"].items() if (k in old or v.get("def") in pieces) and k not in still]
     for k in gone:
@@ -104,7 +108,8 @@ def wire_defs(pieces):
             if e.get("slots"):
                 block = set_key(block, "storeSlots", [{"name": f"Slot{i + 1:02d}", "at": [s["at"][0], -s["at"][1] + 0.0, s["at"][2]], "size": s["size"]}
                                                       for i, s in enumerate(e["slots"])])
-            block = set_key(block, "frameMesh", asset(name, f"{name}__Frame_Game"))
+            if e.get("kind") != "item":
+                block = set_key(block, "frameMesh", asset(name, f"{name}__Frame_Game"))
             block = set_key(block, "mesh", asset(name, f"SM_{name}")) if json.loads(block).get("mesh") != asset(name, f"SM_{name}") else block
             if name in FIRE:
                 block = set_key(block, "flame", {**json.loads(block)["flame"], "lift": FIRE[name][0]})

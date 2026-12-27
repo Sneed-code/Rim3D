@@ -219,7 +219,7 @@
  },
  {
   "defName": "Bookcase",
-  "visual": {"sound": {"play": "Page_Turn"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Bookcase/Bookcase__Frame_Game.Bookcase__Frame_Game", "sound": {"play": "Page_Turn"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Bookcase/SM_Bookcase.SM_Bookcase"
   },
   "researchPrerequisite": "ComplexFurniture",
@@ -354,7 +354,7 @@
  },
  {
   "defName": "AltarSmall",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/AltarSmall/AltarSmall__Frame_Game.AltarSmall__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/AltarSmall/SM_AltarSmall.SM_AltarSmall"
   },
   "parent": "StuffBuildingBase",

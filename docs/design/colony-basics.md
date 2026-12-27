@@ -1,7 +1,8 @@
-# The colony's own furniture, benches, machines and turrets
+# The colony's own furniture, benches, machines, turrets and stored goods
 
 sneed (2026-12-27): use Astra's spare allowance on the art the game still needs. The oldest and plainest models were the things the
 player builds first, so 110 of them were made again by Astra, with the same scanned materials as the pre-made buildings.
+A third round added 44 goods (metals, wood, cloth, parts, meals, drinks, medicine) and 14 pieces for the throne room, chapel and laboratory: 168 in all.
 
 | Where | What |
 |---|---|
@@ -15,12 +16,14 @@ player builds first, so 110 of them were made again by Astra, with the same scan
 - **Same name, same size, same place.** Each model keeps its def's name, footprint and height, seat and mattress heights, front to
   Blender -Y (the def's north), origin in the middle of its cells on the floor. Nothing in the sim changed.
 - **Half built:** `<Name>__Frame` is `visual.frameMesh`, shown while the thing is being built.
+- **Goods** (`"kind": "item"`) are one piece each, laid 3 to 6 times for a stack; no half-built look. The tools colonists hold name `Toolkit` as
+  their def in `codex_art.json` and stay as they are.
 - **Shelves** show their stacks: `visual.storeSlots` (six on the shelf, three on the small one).
 - **Moving parts** keep the old names and clips (tailor bench, both smithies, wood generator, power switch). The watermill's wheel is a
   `visual.rotor`.
 - **Pictures are shared.** A material is `FT_N_<what>`, the same slot and the same picture as in the pre-made buildings, in the same Unreal
   folder. Only screens and coals are a model's own.
-- **Glass and liquids** are four shared slots with their opacity in the picture (`FT_N_ClearGlass`, `ClearFluid`, `ThinFluid`, `RedFluid`).
+- **Glass and liquids** are shared slots with their opacity in the picture (`FT_N_ClearGlass`, `ClearFrosted`, `ClearAmber`, `ClearFluid`, `ThinFluid`, `RedFluid`).
   Those models can't be Nanite and get plain far versions; the rest are Nanite.
 - **Turrets** were modelled with the barrel to +X; `pack.py` turns them to face north at rest, as the game expects.
 - **Fire:** the torch and the two fire bowls have their flame and light at the new models' fuel (`FIRE` in `wire.py`).

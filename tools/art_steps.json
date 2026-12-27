@@ -259,7 +259,7 @@
     },
     {
       "name": "colony-basics-models",
-      "what": "Turn the furniture, benches, machines and turrets Astra remade (2026-12-27) into game files in Blender (docs/design/colony-basics.md)",
+      "what": "Turn the furniture, benches, machines, turrets and stored goods Astra remade (2026-12-27) into game files in Blender (docs/design/colony-basics.md)",
       "after": ["preset-pieces", "codex-models"],
       "inputs": ["tools/codex_prep.py", "assets/colony_basics_art.json"],
       "raw": ["{codex}/_colony_basics"],
@@ -928,7 +928,7 @@
     },
     {
       "name": "colony-basics-art",
-      "what": "The colony's own furniture, benches, machines and turrets",
+      "what": "The colony's own furniture, benches, machines, turrets and stored goods",
       "inputs": ["assets/colony_basics_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
       "after": ["lamp-art", "colony-basics-models", "prop-detail", "codex-art"],
       "raw": ["assets/raw/codex"],

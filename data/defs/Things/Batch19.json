@@ -1017,7 +1017,7 @@
  },
  {
   "defName": "SerumCentrifuge",
-  "visual": {"sound": {"loop": "Mach_GeneLab"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/SerumCentrifuge/SerumCentrifuge__Frame_Game.SerumCentrifuge__Frame_Game", "sound": {"loop": "Mach_GeneLab"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SerumCentrifuge/SM_SerumCentrifuge.SM_SerumCentrifuge"
   },
   "parent": "BuildingBase",

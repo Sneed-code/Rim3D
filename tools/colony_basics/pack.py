@@ -30,9 +30,11 @@ TURN = {"Turret_Mini", "Turret_Autocannon", "Turret_UraniumSlug", "Turret_Rocket
 SHARED = "CB_Textures"
 # See-through materials become shared ones with their opacity in the picture, as codex_prep.py wants a shared kit's: (slot, opacity, tint).
 CLEAR = {"FT_N_Glass": [("FT_N_ClearGlass", 0.09, (1, 1, 1))],
-         "FT_N_Fluid": [("FT_N_ClearFluid", 0.48, (1, 1, 1)), ("FT_N_ThinFluid", 0.19, (1, 1, 1)), ("FT_N_RedFluid", 0.48, (1, 0.39, 0.24))]}
+         "FT_N_Fluid": [("FT_N_ClearFluid", 0.48, (1, 1, 1)), ("FT_N_ThinFluid", 0.19, (1, 1, 1)), ("FT_N_RedFluid", 0.48, (1, 0.39, 0.24))],
+         "FT_N_AmberVessel": [("FT_N_ClearAmber", 0.35, (1, 1, 1))],
+         "FT_N_FrostedGlass": [("FT_N_ClearFrosted", 0.35, (1, 1, 1))]}
 # Of two reports with the same piece the later job counts: the remade guns and the finishing round.
-LAST = ("B8_finish", "B6R_guns")
+LAST = ("B8_finish", "B6R_guns", "E1R_fix")
 
 
 def edit(path, change):
@@ -55,6 +57,8 @@ def clear_slot(m):
 
 def clear_pictures(src, out):
     for name, made in CLEAR.items():
+        if not os.path.exists(os.path.join(src, f"T_{name}_BaseColor.png")):
+            continue
         for slot, alpha, tint in made:
             for kind in ("BaseColor", "Normal", "ORM"):
                 im = Image.open(os.path.join(src, f"T_{name}_{kind}.png")).convert("RGB").resize((1024, 1024), Image.LANCZOS)
@@ -130,6 +134,8 @@ def main():
             shutil.copyfile(glb, os.path.join(out, name, f))
         e = facts[name]
         row = {"size": e["size"]}
+        if not e.get("frame"):
+            row["kind"] = "item"  # what lies in stacks: no half-built look
         if e.get("clips"):
             row["parts"] = [p if isinstance(p, str) else p["name"] for p in e["parts"]]
         if clear:
