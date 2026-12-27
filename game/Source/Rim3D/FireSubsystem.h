@@ -165,6 +165,8 @@ private:
 		bool bLive = false;
 		/** A burning cell's map index (-1: a lamp or a body). */
 		int32 CellIndex = -1;
+		/** A burning person or animal: its thing in the sim (0: none). */
+		uint32 Thing = 0;
 		/** A lamp's or a burning pipe's own number, the same every frame. */
 		int64 FlameKey = 0;
 	};

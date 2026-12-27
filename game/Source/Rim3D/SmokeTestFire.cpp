@@ -48,6 +48,7 @@ namespace
 		int32 MaxNear = 0;
 		int32 MaxWildSpots = 0;  // the wild fire kit's
 		int32 MaxWildFlames = 0;
+		int32 MaxWildShapes = 0;
 		int32 MaxWildEmbers = 0;
 		float MaxWildNear = 0.0f;
 		int32 WildNearSteps = 0;
@@ -68,7 +69,7 @@ namespace
 			MaxFlames = MaxSmoke = MaxEmbers = MaxLights = MaxParticles = MaxFireCells = 0;
 			MaxLive = MaxNear = MaxMid = MaxFar = MaxClaims = MaxBodies = MaxTrees = MaxBurningTrees = 0;
 			MaxCells = 0;
-			MaxWildSpots = MaxWildFlames = MaxWildEmbers = 0;
+			MaxWildSpots = MaxWildFlames = MaxWildShapes = MaxWildEmbers = 0;
 			MaxWildNear = 0.0f;
 		}
 	};
@@ -143,6 +144,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 		{
 			State->MaxWildSpots = FMath::Max(State->MaxWildSpots, W->GetSpots());
 			State->MaxWildFlames = FMath::Max(State->MaxWildFlames, W->GetFlames());
+			State->MaxWildShapes = FMath::Max(State->MaxWildShapes, W->GetShapes());
 		}
 		if (const UWildFireSubsystem* K = GetWorld()->GetSubsystem<UWildFireSubsystem>())
 		{
@@ -175,10 +177,11 @@ void USmokeTestSubsystem::BuildFirePhases()
 		// The wild fire kit (docs/design/wild-fire.md) has the ground fire then. New (2026-12): these numbers are only written down.
 		if (WildOn())
 		{
-			Notes.Add(FString::Printf(TEXT("%s: wild fire: %d burning spot(s), %d single flame(s) and %d ember(s) at most; near fire shown %.2f; steps: near %d, stock %d, smoke %d"), Phase,
-				State->MaxWildSpots, State->MaxWildFlames, State->MaxWildEmbers, State->MaxWildNear, State->WildNearSteps, State->WildStockSteps, State->WildSmokeSteps));
+			Notes.Add(FString::Printf(TEXT("%s: wild fire: %d burning spot(s), %d single flame(s), %d burning shape(s) and %d ember(s) at most; near fire shown %.2f; steps: near %d, stock %d, smoke %d"), Phase,
+				State->MaxWildSpots, State->MaxWildFlames, State->MaxWildShapes, State->MaxWildEmbers, State->MaxWildNear, State->WildNearSteps, State->WildStockSteps, State->WildSmokeSteps));
 			PhaseNumbers.Add(TEXT("wildSpots"), State->MaxWildSpots);
 			PhaseNumbers.Add(TEXT("wildFlames"), State->MaxWildFlames);
+			PhaseNumbers.Add(TEXT("wildShapes"), State->MaxWildShapes);
 			PhaseNumbers.Add(TEXT("wildEmbers"), State->MaxWildEmbers);
 			PhaseNumbers.Add(TEXT("wildNearShown"), State->MaxWildNear);
 			PhaseNumbers.Add(TEXT("wildStockSteps"), State->WildStockSteps);
@@ -713,7 +716,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 			Fail(TEXT("fire_tree: the burning oak was never drawn as a burning tree"));
 		}
 		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
-		if (L && L->IsOn() && !L->IsArtMissing() && State->MaxTrees < 1)
+		if (!WildOn() && L && L->IsOn() && !L->IsArtMissing() && State->MaxTrees < 1)
 		{
 			Fail(TEXT("fire_tree: live fire is on but the burning tree got no simulation of its own"));
 		}

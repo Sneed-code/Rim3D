@@ -39,7 +39,12 @@ Spot.Lasts = 0.3f;          // 0.1 dry grass, gone at once; from 0.95 on it burn
 Fire->SetFires(this, {Spot});         // all that burns, of what you look after; say it again when it changes
 Fire->SetBurnt(this, BlackPatches);   // stays black
 Fire->SetFlame(this, 1, TorchHead, 30.0f, 12.0f);  // one flame by itself
+FWildFireShape Runner;                             // burns all over: a person, an animal, a trunk; bAir: a tree's crown
+Runner.Body = {Hips, Head, 20.0f, Velocity};       // a capsule; say it again every frame it moves
+Fire->SetShape(this, 2, Runner);                   // Burn = 0 puts it out
 ```
+
+Whatever is solid where a tall fire burns (a wall, a crate, a trunk) burns up its sides by itself: give the spot a `FlamesCm` higher than it.
 
 Left alone it asks the level for the ground (a trace down), what is solid (simple collision), who moves (pawns) and where the sun is.
 A game that knows better sets `Ground`, `Solids`, `SolidsKey`, `Bodies` and `SetDaylight`. `SetLights(0)` when the game has its own lights.
@@ -61,5 +66,6 @@ How it burns: the constants at the top of `Shaders/Private/WildFireSolver.ush`. 
 
 - Set anything alight: it draws what it is told. `AWildFireSource` has a simple spread of its own.
 - Fires on two storeys above each other share one map: the upper one wins there.
-- Burning people and trees: a moving body or a crown needs a simulation of its own.
+- More than 14 burning shapes round the eye worked out one by one, or 96 single flames at once: the nearest are drawn.
+- Explosions: flames that are flung out need a box that grows with them.
 - Shimmering hot air.

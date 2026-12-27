@@ -64,6 +64,8 @@ public:
 	bool IsReady();
 	/** One fireball of its own, as far as `RadiusM`, that goes off at `Heart` on storey `Level`; `Floor` is the ground under it (world cm). */
 	void Burst(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
+	/** The fire of an explosion or an incendiary: the same without the light and cinders, which a blast has of its own (BlastFluid.cpp). */
+	bool BurstBare(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	/** Where lightning goes in: a clap of plasma that is steam and dust a moment later. */
 	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
@@ -136,6 +138,7 @@ private:
 	void AddLight(FCloud& Cloud, float RadiusM);
 	void FlingCinders(const FVector& Foot, float RadiusM, float PerMetre);
 	void Drop(FCloud& Cloud);
+	void BurstAs(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level, bool bBare);
 	/** A live fire there: false where the graphics card can't, the material is missing, it is far off or enough of them burn already. */
 	/** Room for one more live one: two volumes to see it by. */
 	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material, bool bLow = false);

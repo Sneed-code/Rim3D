@@ -25,6 +25,8 @@ struct FWildFireCapsule
 	FVector3f B = FVector3f::ZeroVector;
 	float Fat = 0.2f;
 	FVector3f Speed = FVector3f::ZeroVector;
+	float Burn = 0.0f;   // how hard it burns all over
+	bool bAir = false;   // no body, only a place where something burns
 };
 
 /** What one of the boxes has to do this frame. */

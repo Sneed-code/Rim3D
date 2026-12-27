@@ -59,6 +59,16 @@ struct FWildFireBody
 	FVector Speed = FVector::ZeroVector;
 };
 
+/** Something that burns all over: a person, a tree's trunk, or (bAir) the space its crown fills. */
+struct FWildFireShape
+{
+	FWildFireBody Body;
+	/** 0 (going out) to 1 (all ablaze). */
+	float Burn = 1.0f;
+	/** Nothing solid: fire and air go through, and it burns in clumps all through it. */
+	bool bAir = false;
+};
+
 /** A box of cells the fire asks to have filled with what is solid in it. Each column's lowest cell lies on the ground there. */
 struct FWildFireSolidsBox
 {
@@ -112,6 +122,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wild Fire")
 	void SetFlame(const UObject* Owner, int64 Key, const FVector& Foot, float TallCm, float WideCm);
 
+	/** Something that burns all over, and may be on the move: its flames cling to it and trail behind. Said again it moves; a Burn of 0 puts it
+	 *  out. Close to the eye its fire is worked out round it, farther off a few flames stand for it. */
+	void SetShape(const UObject* Owner, int64 Key, const FWildFireShape& Shape);
+
 	/** Everything Owner has said is forgotten. */
 	UFUNCTION(BlueprintCallable, Category = "Wild Fire")
 	void Forget(const UObject* Owner);
@@ -152,6 +166,9 @@ public:
 	// --- For tests and screens ---
 	int32 GetBurning() const { return BurningCells; }
 	int32 GetFlames() const { return Flames.Num(); }
+	int32 GetShapes() const { return Shapes.Num(); }
+	/** Of those, how many the near fire was worked out round in the last frame. */
+	int32 GetShapesNear() const { return ShapesNear; }
 	int32 GetFlamesShown() const { return FlamesShown; }
 	int32 GetEmbers() const { return Embers.Num(); }
 	/** Steps worked out so far of the near fire, the stock and the smoke. */
@@ -181,8 +198,23 @@ private:
 		float WideCm = 0.0f;
 		float Shown = 0.0f;
 		float Turn = 0.0f;
+		/** How far its top trails behind, cm. */
+		FVector Lean = FVector::ZeroVector;
+		/** 1: the near fire has taken its place, it isn't drawn. */
+		float Hushed = 0.0f;
+		/** It hangs in branches or on a body: its foot is ragged. */
+		bool bLoose = false;
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
 		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+	};
+	struct FShape
+	{
+		FWildFireShape Said;
+		/** Of its flames' keys. */
+		int64 Number = 0;
+		FVector Trail = FVector::ZeroVector;   // its speed, eased, cm a second
+		float High = 0.0f;                     // metres its middle is over the ground
+		bool bFar = false;
 	};
 	struct FEmber
 	{
@@ -207,7 +239,9 @@ private:
 	void TendNear(const FVector3f& Eye, const FVector3f& Look, float Delta, FWildFireFrame& Frame);
 	void TendSmoke(const FVector3f& Eye, float Delta, FWildFireFrame& Frame);
 	void TendSolids(float Delta, FWildFireFrame& Frame);
-	void TendBodies(FWildFireFrame& Frame) const;
+	void TendBodies(FWildFireFrame& Frame);
+	void TendShapes(const FVector& Eye, float Delta);
+	float GroundUnder(const FVector3f& Field) const;
 	FWildFireFill LevelSolids(const FWildFireSolidsBox& Box) const;
 	void Draw(const FVector3f& Eye);
 	void DrawFlames(const FVector& Eye, float Delta);
@@ -249,6 +283,9 @@ private:
 	TPimplPtr<FGpu> Gpu;
 	TMap<TWeakObjectPtr<const UObject>, FOwned> Owned;
 	TMap<TPair<TWeakObjectPtr<const UObject>, int64>, FFlame> Flames;
+	TMap<TPair<TWeakObjectPtr<const UObject>, int64>, FShape> Shapes;
+	int64 LastShape = 0;
+	int32 ShapesNear = 0;
 	TArray<FEmber> Embers;
 	FRandomStream Random = FRandomStream(0x51F1);
 	bool bArtTried = false;

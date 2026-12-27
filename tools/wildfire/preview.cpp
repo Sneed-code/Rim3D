@@ -4,15 +4,19 @@
 // A scene, one thing a line, metres:
 //   burn x0 y0 x1 y1 arrives leaves flames lasts: that ground burns from then to then, flames that high (m), stuff that lasts (0 to 1)
 //   line y0 speed flames lasts x0 x1: a fire line along x that starts at y0 and goes that fast toward +y
-//   near x y (the middle of the near box; none: no near box) | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy
+//   near x y (the middle of the near box; none: no near box) | box x0 y0 z0 x1 y1 z1 | body ax ay az bx by bz fat vx vy [burns 0 to 1] [1: air goes through]: that is where it is at the first frame
+//   flame x y z tall wide leanx leany vx vy loose: one flame by itself (the kit's SetFlame), over the rest
 //   wind x y | sun x y z | day sunR sunG sunB skyR skyG skyB | bright b | clear c | warm seconds before the first frame | film seconds a-second
 //   eye x y z tx ty tz lens w h [depth.f32]: metres along the ray to the first solid thing (none: flat ground)
+//   distant 1: the near box is worked out but not drawn, as for an eye farther off
+//   smooth n: each picture is the mean of n, as the screen's own smoothing over the last frames has it; a depth with %d in its name is one a frame
 //   set name value: Steps, Rich, Lift, Whirl, Rough, Sooty, DarkSmoke
 //   again: with a third argument, only draws the last frame once more from what <out folder>/state holds, after a change to the look
 // Writes for each frame <n>.f32 (premultiplied rgb and cover), <n>.map (what KMap left: 1024 x 1024 x 4 bytes) and says how long a step took.
 #include "../../game/Plugins/WildFire/Source/WildFire/Public/WildFirePlan.h"
 #include "gpu.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -120,27 +124,31 @@ struct Box {
 };
 
 struct Burn { float x0, y0, x1, y1, from, to, tall, lasts; };
+struct Flame { float3 at; float tall, wide; float2 lean; float3 go; float loose, away; };
 struct Line { float y0, speed, tall, lasts, x0, x1; };
 
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
-    std::vector<Burn> burns; std::vector<Line> lines; std::vector<std::array<float, 6>> boxes; float warm = 20, film = 1, rate = 24, bright = 2.2f, clear = 1; bool close = false; float2 mid; float3 eye(0, -10, 1.7f), tgt(0, 0, 1.5f), sunL, skyL(0.01f, 0.012f, 0.018f); float lens = 28; int W = 640, H = 360; std::string depth; std::map<std::string, float*> knobs{{"Rich", &Rich}, {"Lift", &Lift}, {"Whirl", &Whirl}, {"Rough", &Rough}, {"Sooty", &Sooty}};
-    float steps = 300; knobs["Steps"] = &steps;
+    std::vector<Burn> burns; std::vector<Line> lines; std::vector<Flame> flames; std::vector<std::array<float, 6>> boxes; float warm = 20, film = 1, rate = 24, bright = 2.2f, clear = 1; bool close = false; float2 mid; float3 eye(0, -10, 1.7f), tgt(0, 0, 1.5f), sunL, skyL(0.01f, 0.012f, 0.018f); float lens = 28; int W = 640, H = 360; std::string depth; std::map<std::string, float*> knobs{{"Rich", &Rich}, {"Lift", &Lift}, {"Whirl", &Whirl}, {"Rough", &Rough}, {"Sooty", &Sooty}};
+    int smooth1 = 1; bool distant = false; float steps = 300; knobs["Steps"] = &steps;
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
     while (fgets(line, sizeof line, f)) {
-        float v[10] = {}; char what[32] = "", name[32] = "";
-        const int got = sscanf(line, "%31s %f %f %f %f %f %f %f %f %f %f", what, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9); const std::string w = what;
+        float v[12] = {}; char what[32] = "", name[32] = "";
+        const int got = sscanf(line, "%31s %f %f %f %f %f %f %f %f %f %f %f", what, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9, v + 10); const std::string w = what;
         if (w == "set" && sscanf(line, "%*s %31s %f", name, v) == 2 && knobs.count(name)) *knobs[name] = v[0];
         if (got < 2) continue;
         if (w == "burn") burns.push_back({v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]});
         if (w == "line") lines.push_back({v[0], v[1], v[2], v[3], v[4], v[5]});
         if (w == "near") { close = true; mid = float2(v[0], v[1]); }
         if (w == "box") boxes.push_back({v[0], v[1], v[2], v[3], v[4], v[5]});
-        if (w == "body") { bodies[Bodies].a = float4(v[0], v[1], v[2], v[6]); bodies[Bodies].b = float4(v[3], v[4], v[5], 0); bodies[Bodies++].c = float4(v[7], v[8], 0, 0); }
+        if (w == "body") { bodies[Bodies].a = float4(v[0], v[1], v[2], v[6]); bodies[Bodies].b = float4(v[3], v[4], v[5], v[9]); bodies[Bodies++].c = float4(v[7], v[8], 0, v[10]); }
+        if (w == "flame") flames.push_back({float3(v[0], v[1], v[2]), v[3], v[4], float2(v[5], v[6]), float3(v[7], v[8], 0), v[9], 0});
         if (w == "wind") Wind = float3(v[0], v[1], 0);
         if (w == "sun") Sun = normalize(float3(v[0], v[1], v[2]));
         if (w == "day") { sunL = float3(v[0], v[1], v[2]); skyL = float3(v[3], v[4], v[5]); }
+        if (w == "distant") distant = v[0] > 0;
+        if (w == "smooth") smooth1 = max(1, int(v[0]));
         if (w == "bright") bright = v[0];
         if (w == "clear") clear = v[0];
         if (w == "warm") warm = v[0];
@@ -169,11 +177,18 @@ int main(int argc, char** argv) {
         run2(MapTexels, [&](int2 p) { if (some[size_t(p.y / 16 * 64 + p.x / 16)]) KMap(p); }); std::swap(mapA.d, mapB.d); Fresh = 0;
         OutMap = &reachB; run2(ReachTexels, KReach); ReachIn = &reachB; OutMap = &reachA; run2(ReachTexels, KReachOver); MapIn = &mapA; ReachIn = &reachA;
     };
+    for (Flame& q : flames) q.away = length(q.at - eye);
+    std::sort(flames.begin(), flames.end(), [](const Flame& a, const Flame& b) { return a.away > b.away; });
     std::vector<float> stop(size_t(W) * size_t(H));
-    if (!depth.empty()) { FILE* d = fopen(depth.c_str(), "rb"); if (!d || fread(stop.data(), 4, stop.size(), d) != stop.size()) return 2; fclose(d); }
+    const auto deep = [&](int n) {
+        if (depth.empty()) return true;
+        std::string name = depth; if (const size_t at = name.find("%d"); at != std::string::npos) name.replace(at, 2, std::to_string(n)); else if (n > 0) return true;
+        FILE* d = fopen(name.c_str(), "rb"); const bool good = d && fread(stop.data(), 4, stop.size(), d) == stop.size(); if (d) fclose(d); return good;
+    };
     const float3 F = normalize(tgt - eye), R = normalize(cross(F, float3(0, 0, 1))), U = cross(R, F);
     const auto ray = [&](int x, int y) { const float k = 18.0f / lens; return normalize(F + R * (((float(x) + 0.5f) / float(W) * 2 - 1) * k) + U * ((1 - (float(y) + 0.5f) / float(H) * 2) * k * float(H) / float(W))); };
     // The map and the smoke go back a long way, the flames only seconds.
+    const std::vector<Body> stand(bodies, bodies + Bodies);
     float t = 0, nextStock = max(0.0f, warm - 3.6f), nextSmoke = max(0.0f, warm - 40.0f), nextTell = 0, nextMap = 0; int moment = 0, kept = 0, frame = 0; const float dt = 1.0f / 60.0f, last = warm + film;
     const auto state = [&](const char* how) {
         FILE* o = fopen((std::string(argv[2]) + "/state").c_str(), how); if (!o) return false;
@@ -191,19 +206,33 @@ int main(int argc, char** argv) {
         if (t >= nextMap) { const float every = fine ? 0.1f : 0.2f; spread(t, every); nextMap = t + every - 0.001f; }
         if (t >= nextSmoke) { smoke.step(WildFirePlan::SmokeStep * (fine ? 1.0f : 4.0f), t); nextSmoke += WildFirePlan::SmokeStep * (fine ? 1.0f : 4.0f); }
         if (fine && t >= nextStock) { stock.step(WildFirePlan::StockStep, t); moment = kept++ % WildFirePlan::Moments; stock.keep(stockB, moment); nextStock += WildFirePlan::StockStep; }
-        if (close && t >= warm - 2.5f) near1.step(dt, t);
+        if (close && t >= warm - 2.5f) {
+            for (int i = 0; i < Bodies; ++i) { const float3 go1 = float3(bodies[i].c.x, bodies[i].c.y, 0) * (t - warm); bodies[i].a = stand[size_t(i)].a + float4(go1.x, go1.y, 0, 0); bodies[i].b = stand[size_t(i)].b + float4(go1.x, go1.y, 0, 0); }
+            if (Bodies > 0) near1.opening();
+            near1.step(dt, t);
+        }
         t += go;
         }
         if (t < warm + float(frame) / rate) continue;
         if (!again) { smoke.show(smokeB); if (close) near1.show(nearB); state("wb");
         stock.say("stock"); smoke.say("smoke"); if (close) near1.say("near"); }
+        if (!deep(frame)) return 2;
         const Seen S{&nearB, &stockB, &smokeB, &mapA, &reachA, nullptr}; std::vector<float> out(size_t(W) * size_t(H) * 4);
         const auto from = std::chrono::steady_clock::now();
 #pragma omp parallel for schedule(dynamic, 4)
         for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
             const float3 way = ray(x, y); const size_t i = size_t(y) * size_t(W) + size_t(x); float s = stop[i]; if (depth.empty()) s = way.z < -0.0005f ? -eye.z / way.z : 1e5f;
-            const float4 c = WildFire(S, eye, way, s, float3(-250, -250, -1), float3(250, 250, 124), float2(near1.low.x, near1.low.y), close ? 1.0f : 0.0f, float2(smoke.low.x, smoke.low.y), MapLow, float(moment), saturate(length(Wind) / 3), t, steps, bright, clear, sunL, skyL, float3(0.16f, 0.15f, 0.145f), max(Sun.z, 0.0f));
-            for (int k = 0; k < 4; ++k) out[i * 4 + size_t(k)] = c.v[k];
+            float4 mean; for (int g = 0; g < smooth1; ++g) { const float now = t + 0.004f * float(g);
+            const float4 c = WildFire(S, eye, way, s, float3(-250, -250, -1), float3(250, 250, 124), float2(near1.low.x, near1.low.y), close && !distant ? 1.0f : 0.0f, float2(smoke.low.x, smoke.low.y), MapLow, float(moment), saturate(length(Wind) / 3), now, steps, bright, clear, sunL, skyL, float3(0.16f, 0.15f, 0.145f), max(Sun.z, 0.0f));
+            float4 all = c;
+            for (size_t n = 0; n < flames.size(); ++n) {  // as UWildFireSubsystem::DrawFlames has them, the farthest first
+                const Flame& q = flames[n]; const float m = q.tall / 2.3f, tall = q.tall * 2.4f, stretch = clamp(q.wide / max(q.tall * 0.52f, 0.01f), 0.6f, 2.5f), turn = 2.4f * float(n), cs = std::cos(turn), sn = std::sin(turn);
+                const auto in = [&](float3 u) { return float3(u.x * cs + u.y * sn, u.y * cs - u.x * sn, u.z); }; const float3 lean = in(float3(q.lean.x, q.lean.y, 0));
+                const float4 one = WildFlame(S, in(eye - q.at - q.go * (t - warm)), in(way), s, 0.26f * tall * max(stretch, 1.0f), tall, stretch, m < 0.54f ? 0.0f : m < 1.17f ? 1.0f : m < 2.5f ? 2.0f : 3.0f, std::floor(Hash(int3(int(n), 3, 1), 9) * 36), float(moment), now + float(n) * 7, bright, float2(lean.x, lean.y), 1, q.loose);
+                all = one + all * (1 - one.w);
+            }
+            mean = mean + all * (1.0f / float(smooth1)); }
+            for (int k = 0; k < 4; ++k) out[i * 4 + size_t(k)] = mean.v[k];
         }
         fprintf(stderr, "%d at %.2f s, drawn in %.1f s\n", frame, double(t), std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count());
         const auto save = [&](const char* end, const void* what, size_t bytes) { FILE* o = fopen((std::string(argv[2]) + "/" + std::to_string(1000 + frame) + end).c_str(), "wb"); if (o) { fwrite(what, 1, bytes, o); fclose(o); } };

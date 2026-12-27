@@ -55,11 +55,13 @@ float Pace(float3 q)
 	return Mode == 1 ? 1.0 / sqrt(StockScale(StockKind(q))) : 1.0;
 }
 
-// The first body that place is in, or -1. Bodies: what moves (people, animals, vehicles, things in flight), as capsules.
+// The first solid body that place is in, or -1. Bodies: what moves (people, animals, vehicles, things in flight), as capsules. Some of
+// them burn (BodyB.w, 0 to 1), and some are no more than a place where something burns, a tree's crown (BodyC.w: air goes through).
 int BodyAt(float3 m, float fat)
 {
 	for (int i = 0; i < Bodies; ++i)
 	{
+		if (BodyC(i).w > 0.5) { continue; }
 		float3 a = float3(BodyA(i).x, BodyA(i).y, BodyA(i).z);
 		float3 d = float3(BodyB(i).x, BodyB(i).y, BodyB(i).z) - a;
 		float t = saturate(dot(m - a, d) / max(dot(d, d), 0.0001));
@@ -224,6 +226,48 @@ float2 Burner(float3 m, int3 p)
 	return float2(s * saturate(len * 0.55 + 0.25), clamp(len * 0.30, 0.09, 0.9));
 }
 
+// What stands there and burns: how hard vapour comes out of it. A wall, a trunk or a crate in the fire burns on every side of it and along its
+// top, as high up as the flames there go; a burning body all over, and that goes with it as it runs; a crown in clumps of its leaves.
+float Clad(float3 m, int3 p, float over)
+{
+	float feed = 0.0;
+	for (int s = 0; s < 5; ++s)
+	{
+		int3 q = p + int3(s == 0 ? 1 : s == 1 ? -1 : 0, s == 2 ? 1 : s == 3 ? -1 : 0, s == 4 ? -1 : 0);
+		if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= Size.x || q.y >= Size.y || GET(OpenIn, q).w > 0.5) { continue; }
+		float3 n = Metres(q);
+		// The map's edges are ragged, a wall is thin: as high as it burns within a step of there.
+		float2 at = (float2(n.x, n.y) - MapLow) / MapTexel - float2(0.5, 0.5);
+		float len = max(max(TAP2(MapIn, at + float2(1.0, 1.0)).x, TAP2(MapIn, at + float2(-1.0, 1.0)).x), max(TAP2(MapIn, at + float2(1.0, -1.0)).x, TAP2(MapIn, at - float2(1.0, 1.0)).x));
+		if (len < 0.3 || BodyAt(n, 0.0) >= 0) { continue; }
+		// It eats its way up in patches, that wander.
+		float patch1 = Lumps(float3(m.x * 2.3, m.y * 2.3, m.z * 1.6 - Clock * 0.25), 34) * 0.6 + Lumps(float3(m.x * 6.7, m.y * 6.7, m.z * 5.1), 35) * 0.4;
+		float lick = Cloud(float3(m.x * 1.7, m.y * 1.7, m.z * 1.2 - Clock * 1.1), 36);
+		feed = max(feed, saturate((patch1 - 0.27) * 5.0) * saturate((lick - 0.31) * 4.5) * saturate((len * 1.05 - over) * 1.2) * 0.75);
+	}
+	for (int i = 0; i < Bodies; ++i)
+	{
+		float burn = BodyB(i).w;
+		if (burn <= 0.0) { continue; }
+		float3 a = float3(BodyA(i).x, BodyA(i).y, BodyA(i).z);
+		float3 d = float3(BodyB(i).x, BodyB(i).y, BodyB(i).z) - a;
+		float3 o = m - a;
+		float away = length(o - d * saturate(dot(o, d) / max(dot(d, d), 0.0001))) - BodyA(i).w;
+		bool airy = BodyC(i).w > 0.5;
+		// No crown is a ball: here it reaches farther, there not.
+		away += airy ? (Lumps(o * 0.9 + float3(float(i) * 5.1, 0.0, 0.0), 40) - 0.35) * 1.3 * BodyA(i).w : 0.0;
+		if (away > (airy ? 0.0 : 1.5 * Cell)) { continue; }
+		float net = airy ? 1.5 : 4.2;
+		// The faster it runs the more of its fire is torn off it, and the more air gets at it.
+		float fan = 1.0 + 0.35 * min(length(BodySpeed(i)), 6.0);
+		float clump = Lumps(o * net + float3(float(i) * 3.7, 0.0, 0.0), 37) * 0.65 + Lumps(o * (net * 2.4), 38) * 0.35;
+		float lick = Cloud(o * (airy ? 1.1 : 2.2) - float3(0.0, 0.0, Clock * 1.4), 39);
+		float s = saturate((clump - (airy ? 0.44 : 0.40)) * 5.0) * saturate((lick - 0.34) * 4.5);
+		feed = max(feed, burn * s * (airy ? 0.42 * saturate(away * -3.0) : 0.42 * fan));
+	}
+	return feed;
+}
+
 void KBurn(int3 p)
 {
 	float4 v = GET(VelIn, p);
@@ -260,6 +304,7 @@ void KBurn(int3 p)
 	{
 		float2 b = Burner(m, p);
 		float feed = b.x * saturate((b.y - over) / max(b.y, 0.01) * 2.0 + 0.25) * step(over, b.y + Cell);
+		feed = Mode == 0 ? max(feed, Clad(m, p, over)) : feed;
 		k.y += dt * feed * Rich;
 		k.x = max(k.x, 0.52 * saturate(feed * 3.0));
 		// Rich in the middle, where no air gets to it, it burns slowly; at the ragged edges at once.
@@ -271,7 +316,7 @@ void KBurn(int3 p)
 		// Heat goes by radiation, the fourth power: white is over at once, red lasts.
 		float t2 = k.x * k.x;
 		// Tongues that near the lid of the box go out before they touch it.
-		float lid = Mode == 0 ? smoothstep(0.55, 0.95, float(p.z) / float(Size.z)) : 0.0;
+		float lid = Mode == 0 ? smoothstep(0.62, 0.98, float(p.z) / float(Size.z) + 0.30 * (Lumps(float3(m.x * 1.1, m.y * 1.1, Clock * 0.7), 47) - 0.5)) : 0.0;
 		k.z *= exp(-2.5 * lid * dt);
 		k.x = max(0.0, k.x - min(k.x * 0.5, (0.7 * t2 * t2 + (1.5 + 5.0 * lid) * k.x) * dt));
 	}
@@ -597,10 +642,23 @@ void KReach(int2 p)
 		high = max(high, x);
 		sum += x;
 	}
+	// What burns as it stands or runs there is looked for as well, as high as it is.
+	float wide = MapTexel * float(n);
+	float2 m = MapLow + (float2(float(p.x), float(p.y)) + float2(0.5, 0.5)) * wide;
+	for (int b = 0; b < Bodies; ++b)
+	{
+		float2 mid = (float2(BodyA(b).x, BodyA(b).y) + float2(BodyB(b).x, BodyB(b).y)) * 0.5;
+		float far = max(abs(BodyA(b).x - BodyB(b).x), abs(BodyA(b).y - BodyB(b).y)) * 0.5 + BodyA(b).w + 0.5 * wide;
+		if (BodyB(b).w > 0.0 && max(abs(m.x - mid.x), abs(m.y - mid.y)) < far)
+		{
+			high = max(high, min(0.6 * (max(BodyA(b).z, BodyB(b).z) + BodyA(b).w), 2.4));
+		}
+	}
 	PUT2(OutMap, p, float4(high, sum / float(n * n), 0.0, 0.0));
 }
 
 // Flames lean and spread: a place has as much above it as any fire near enough to reach over. z: the same far wider, for long strides.
+// w: the highest right there.
 void KReachOver(int2 p)
 {
 	float2 own = float2(GET2(ReachIn, p).x, GET2(ReachIn, p).y);
@@ -619,5 +677,5 @@ void KReachOver(int2 p)
 		wide = max(wide, x);
 		if (d < 1.0 + 1.3 * x) { high = max(high, x); }
 	}
-	PUT2(OutMap, p, float4(high, own.y, wide, 0.0));
+	PUT2(OutMap, p, float4(high, own.y, wide, own.x));
 }

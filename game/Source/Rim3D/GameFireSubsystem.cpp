@@ -27,9 +27,20 @@
 namespace
 {
 	TAutoConsoleVariable<int32> GGameFireWild(TEXT("Fire.Wild"), 1,
-		TEXT("1: ground fire, torches and burnt ground are the wild fire kit's (docs/design/wild-fire.md); 0: each fire is a Niagara simulation of its own."), ECVF_Default);
+		TEXT("1: all fire is the wild fire kit's, and the fireballs of explosions are the fireball spell's live gas (docs/design/wild-fire.md); 0: each fire is a Niagara simulation of its own, as before."), ECVF_Default);
 
 	constexpr float GameFireTellSeconds = 0.15f;  // how often the kit hears what burns
+
+	// Kinds of burning shapes have numbers far apart.
+	int64 GameFireBodyKey(uint32 Thing)
+	{
+		return (1LL << 60) + static_cast<int64>(Thing);
+	}
+
+	int64 GameFireTreeKey(int32 Cell)
+	{
+		return (1LL << 61) + 2LL * static_cast<int64>(Cell);
+	}
 
 	float GameFireReach(const FWildFireSolidsBox& Box)
 	{
@@ -62,13 +73,13 @@ bool UGameFireSubsystem::IsOn() const
 // ---------------------------------------------------------------------------
 // What burns.
 
-void UGameFireSubsystem::AddCell(const FVector& Where, float Size, float Lasts, bool bUpstairs)
+void UGameFireSubsystem::AddCell(const FVector& Where, float Size, float Lasts, bool bUpstairs, float StandsM)
 {
 	FWildFireSpot& Spot = Spots.AddDefaulted_GetRef();
 	Spot.Where = Where;
 	Spot.WideCm = 100.0f;
 	Spot.Strength = FMath::Clamp(0.15f + 0.6f * Size, 0.0f, 1.0f);
-	Spot.FlamesCm = 100.0f * (0.7f + 1.3f * Size);
+	Spot.FlamesCm = 100.0f * FMath::Max(0.7f + 1.3f * Size, StandsM > 0.0f ? (StandsM + 1.0f) * FMath::Clamp(0.35f + 0.9f * Size, 0.0f, 1.3f) : 0.0f);
 	Spot.Lasts = Lasts;
 	Spot.bOnGround = !bUpstairs;
 }
@@ -92,6 +103,62 @@ void UGameFireSubsystem::AddFlame(int64 Key, const FVector& Foot, float TallCm, 
 		Wild->SetFlame(this, Key, Foot, TallCm, WideCm);
 		Flames.Add(Key);
 	}
+}
+
+void UGameFireSubsystem::AddShape(int64 Key, const FWildFireShape& Shape)
+{
+	UWildFireSubsystem* Wild = GetWorld()->GetSubsystem<UWildFireSubsystem>();
+	if (Wild && Shape.Burn > 0.0f)
+	{
+		Wild->SetShape(this, Key, Shape);
+		ShapesLit.Add(Key);
+	}
+}
+
+void UGameFireSubsystem::AddTree(int32 Cell, const FBox& Bounds, float TrunkCm, float Size, float Seconds)
+{
+	const FVector Wide = Bounds.GetSize();
+	const FVector Middle = Bounds.GetCenter();
+	const FVector Foot(Middle.X, Middle.Y, Bounds.Min.Z);
+	const float Hard = FMath::Clamp(0.35f + 0.6f * Size, 0.0f, 1.0f);
+	FWildFireShape Trunk;
+	Trunk.Body.FatCm = FMath::Clamp(TrunkCm, 8.0f, 90.0f);
+	Trunk.Body.A = Foot + FVector(0.0, 0.0, 20.0);
+	Trunk.Body.B = Foot + FVector(0.0, 0.0, FMath::Max(0.45 * Wide.Z, 40.0));
+	Trunk.Burn = Hard * FMath::Clamp(0.2f + Seconds / 3.0f, 0.0f, 1.0f);
+	AddShape(GameFireTreeKey(Cell), Trunk);
+	// Its leaves catch from below, a moment later.
+	FWildFireShape Crown;
+	const double Fat = FMath::Max(FMath::Min(0.40 * FMath::Min(Wide.X, Wide.Y), 0.28 * Wide.Z), 25.0);
+	Crown.Body.FatCm = static_cast<float>(Fat);
+	const double Under = FMath::Max(0.40 * Wide.Z + 0.6 * Fat, Fat);
+	const double Over = FMath::Max(Wide.Z - 1.1 * Fat, Under);
+	// A broad one lies across, each tree another way; a tall one stands.
+	const double Across = FMath::Max(0.5 * FMath::Min(Wide.X, Wide.Y) - 1.1 * Fat, 0.0);
+	const bool bBroad = 2.0 * Across > Over - Under;
+	const double Turn = 2.399963 * static_cast<double>(Cell % 1000);
+	const FVector Side = bBroad ? FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * Across : FVector::ZeroVector;
+	Crown.Body.A = Foot - Side + FVector(0.0, 0.0, bBroad ? FMath::Lerp(Under, Over, 0.35) : Under);
+	Crown.Body.B = Foot + Side + FVector(0.0, 0.0, bBroad ? FMath::Lerp(Under, Over, 0.65) : Over);
+	Crown.Burn = Hard * FMath::Clamp((Seconds - 1.5f) / 3.5f, 0.0f, 1.0f);
+	Crown.bAir = true;
+	AddShape(GameFireTreeKey(Cell) + 1, Crown);
+}
+
+bool UGameFireSubsystem::AddBody(uint32 Thing, float Size)
+{
+	FWildFireShape Shape;
+	Shape.Burn = FMath::Clamp(0.4f + Size, 0.0f, 1.0f);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const TObjectPtr<ASimPawnActor>* Pawn = Pawns ? Pawns->GetPawns().Find(Thing) : nullptr;
+	const TObjectPtr<ASimAnimalActor>* Animal = Animals ? Animals->GetAnimals().Find(Thing) : nullptr;
+	const bool bDrawn = Pawn && *Pawn ? PawnBody(**Pawn, Shape.Body) : Animal && *Animal ? AnimalBody(Thing, **Animal, Shape.Body) : false;
+	if (bDrawn)
+	{
+		AddShape(GameFireBodyKey(Thing), Shape);
+	}
+	return bDrawn;
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +262,7 @@ void UGameFireSubsystem::Hook(UWildFireSubsystem& Wild, const USimSubsystem& Sou
 	HookedOrigin = Source.GetWorldOrigin();
 	LastSpots.Reset();
 	FlamesTold.Reset();
+	ShapesTold.Reset();
 	Beasts.Reset();
 	SeenBurnt = ~0ULL;
 	bBurntShown = false;
@@ -212,6 +280,7 @@ void UGameFireSubsystem::Unhook()
 	HookedSim = nullptr;
 	LastSpots.Reset();
 	FlamesTold.Reset();
+	ShapesTold.Reset();
 	SpotsTold = 0;
 	if (UWildFireSubsystem* Wild = GetWorld() ? GetWorld()->GetSubsystem<UWildFireSubsystem>() : nullptr)
 	{
@@ -223,75 +292,84 @@ void UGameFireSubsystem::Unhook()
 	}
 }
 
+bool UGameFireSubsystem::PawnBody(const ASimPawnActor& Pawn, FWildFireBody& Out) const
+{
+	if (Pawn.IsHidden())
+	{
+		return false;
+	}
+	const double Big = Pawn.GetActorScale3D().Z;
+	Out.A = Pawn.GetActorLocation() + Pawn.GetActorUpVector() * (Big * 25.0);
+	Out.B = Pawn.GetActorLocation() + Pawn.GetActorUpVector() * (Big * 155.0);
+	if (FVector Lying; Pawn.GetRagdollPelvis(Lying))
+	{
+		Out.A = Lying - Pawn.GetActorForwardVector() * 60.0;
+		Out.B = Lying + Pawn.GetActorForwardVector() * 60.0;
+	}
+	Out.FatCm = static_cast<float>(22.0 * Big);
+	Out.Speed = Pawn.GetActorForwardVector() * static_cast<double>(Pawn.GetGroundSpeed());
+	return true;
+}
+
+bool UGameFireSubsystem::AnimalBody(uint32 Thing, const ASimAnimalActor& Animal, FWildFireBody& Out)
+{
+	const USceneComponent* Drawn = Animal.GetPosed();
+	if (!Drawn)
+	{
+		Drawn = Animal.GetBody();
+	}
+	if (Animal.IsHidden() || !Drawn)
+	{
+		return false;
+	}
+	// Along its longest side; its box holds the legs too, so the body is a good deal thinner.
+	const FVector Middle = Drawn->Bounds.Origin;
+	const FVector Half = Drawn->Bounds.BoxExtent;
+	const double Flat = FMath::Max(Half.X, Half.Y);
+	const bool bUpright = Half.Z > Flat;
+	const double Fat = FMath::Clamp(0.45 * FMath::Min3(Half.X, Half.Y, Half.Z), 8.0, 150.0);
+	const FVector Along = (bUpright ? FVector::UpVector : Animal.GetActorForwardVector()) * FMath::Max((bUpright ? Half.Z : Flat) - Fat, 0.0);
+	Out.A = Middle - Along;
+	Out.B = Middle + Along;
+	Out.FatCm = static_cast<float>(Fat);
+	// How fast it goes: from where it was the frame before, looked at once a frame however often it is asked for.
+	FBeast& Beast = Beasts.FindOrAdd(Thing);
+	if (Beast.Frame != GFrameCounter)
+	{
+		const double Since = GetWorld()->GetDeltaSeconds();
+		Beast.Speed = Beast.Frame + 1 == GFrameCounter && Since > 0.001 ? ((Middle - Beast.At) / Since).GetClampedToMaxSize(800.0) : FVector::ZeroVector;
+		Beast.At = Middle;
+		Beast.Frame = GFrameCounter;
+	}
+	Out.Speed = Beast.Speed;
+	return true;
+}
+
 void UGameFireSubsystem::GatherBodies(const FBox& Around, TArray<FWildFireBody>& Out)
 {
+	// Who burns is said to the kit by itself (AddBody).
 	if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
 	{
 		for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns->GetPawns())
 		{
-			const ASimPawnActor* Pawn = Pair.Value;
-			if (!Pawn || Pawn->IsHidden() || !Around.IsInside(Pawn->GetActorLocation()))
-			{
-				continue;
-			}
-			const double Big = Pawn->GetActorScale3D().Z;
 			FWildFireBody Body;
-			Body.A = Pawn->GetActorLocation() + Pawn->GetActorUpVector() * (Big * 25.0);
-			Body.B = Pawn->GetActorLocation() + Pawn->GetActorUpVector() * (Big * 155.0);
-			if (FVector Lying; Pawn->GetRagdollPelvis(Lying))
+			if (Pair.Value && !ShapesTold.Contains(GameFireBodyKey(Pair.Key)) && Around.IsInside(Pair.Value->GetActorLocation()) && PawnBody(*Pair.Value, Body))
 			{
-				Body.A = Lying - Pawn->GetActorForwardVector() * 60.0;
-				Body.B = Lying + Pawn->GetActorForwardVector() * 60.0;
+				Out.Add(Body);
 			}
-			Body.FatCm = static_cast<float>(22.0 * Big);
-			Body.Speed = Pawn->GetActorForwardVector() * static_cast<double>(Pawn->GetGroundSpeed());
-			Out.Add(Body);
 		}
 	}
-	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
-	if (!Animals)
+	if (const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>())
 	{
-		return;
+		for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals->GetAnimals())
+		{
+			FWildFireBody Body;
+			if (Pair.Value && !ShapesTold.Contains(GameFireBodyKey(Pair.Key)) && Around.IsInside(Pair.Value->GetActorLocation()) && AnimalBody(Pair.Key, *Pair.Value, Body))
+			{
+				Out.Add(Body);
+			}
+		}
 	}
-	const double Now = GetWorld()->GetTimeSeconds();
-	const double Since = Now - BeastsAt;
-	BeastsAt = Now;
-	TMap<uint32, FVector> Seen;
-	for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals->GetAnimals())
-	{
-		const ASimAnimalActor* Animal = Pair.Value;
-		if (!Animal || Animal->IsHidden() || !Around.IsInside(Animal->GetActorLocation()))
-		{
-			continue;
-		}
-		const USceneComponent* Drawn = Animal->GetPosed();
-		if (!Drawn)
-		{
-			Drawn = Animal->GetBody();
-		}
-		if (!Drawn)
-		{
-			continue;
-		}
-		// Along its longest side; its box holds the legs too, so the body is a good deal thinner.
-		const FVector Middle = Drawn->Bounds.Origin;
-		const FVector Half = Drawn->Bounds.BoxExtent;
-		const double Flat = FMath::Max(Half.X, Half.Y);
-		const bool bUpright = Half.Z > Flat;
-		const double Fat = FMath::Clamp(0.45 * FMath::Min3(Half.X, Half.Y, Half.Z), 8.0, 150.0);
-		const FVector Along = (bUpright ? FVector::UpVector : Animal->GetActorForwardVector()) * FMath::Max((bUpright ? Half.Z : Flat) - Fat, 0.0);
-		FWildFireBody Beast;
-		Beast.A = Middle - Along;
-		Beast.B = Middle + Along;
-		Beast.FatCm = static_cast<float>(Fat);
-		if (const FVector* Then = Beasts.Find(Pair.Key); Then && Since > 0.001)
-		{
-			Beast.Speed = ((Middle - *Then) / Since).GetClampedToMaxSize(800.0);
-		}
-		Seen.Add(Pair.Key, Middle);
-		Out.Add(Beast);
-	}
-	Beasts = MoveTemp(Seen);
 }
 
 // ---------------------------------------------------------------------------
@@ -350,8 +428,10 @@ void UGameFireSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const TArray<FWildFireSpot> Now = MoveTemp(Spots);
 	const TSet<int64> Lit = MoveTemp(Flames);
+	const TSet<int64> Clad = MoveTemp(ShapesLit);
 	Spots.Reset();
 	Flames.Reset();
+	ShapesLit.Reset();
 	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
 	UWildFireSubsystem* Wild = GetWorld()->GetSubsystem<UWildFireSubsystem>();
 	if (!Source || !Source->GetSim() || !Wild || !IsOn())
@@ -378,6 +458,25 @@ void UGameFireSubsystem::Tick(float DeltaTime)
 		}
 	}
 	FlamesTold = Lit;
+	for (const int64 Key : ShapesTold)
+	{
+		if (!Clad.Contains(Key))
+		{
+			Wild->SetShape(this, Key, FWildFireShape{FWildFireBody(), 0.0f, false});
+		}
+	}
+	ShapesTold = Clad;
+	// Animals nobody has asked for in a while.
+	if (Beasts.Num() > 64)
+	{
+		for (auto It = Beasts.CreateIterator(); It; ++It)
+		{
+			if (It.Value().Frame + 120 < GFrameCounter)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
 	SinceTold += DeltaTime;
 	if (SinceTold >= GameFireTellSeconds && (!Now.IsEmpty() || !LastSpots.IsEmpty()))
 	{

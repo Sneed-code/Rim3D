@@ -52,7 +52,9 @@ namespace
 	constexpr int32 WildFireFlamesDie = 9;         // seconds till the last tongue is gone once nothing burns
 	constexpr float WildFireSmokeDrifts = 70.0f;   // and the smoke
 	constexpr int32 WildFireMostEmbers = 500;
-	constexpr int32 WildFireMostFlames = 48;
+	constexpr int32 WildFireMostFlames = 96;       // single ones drawn at once, the nearest
+	constexpr int32 WildFireShapeFlames = 6;       // that stand for one burning shape at most
+	constexpr int32 WildFireMostShapes = 14;       // burning shapes among the near fire's bodies
 	constexpr int32 WildFireWarmSteps = 100;       // till the stock's four fires stand and all its moments are filled
 	constexpr float WildFireLightBlock = 6.0f;     // metres
 	constexpr float WildFireStrongestWind = 7.0f;  // metres a second: past that flames would only lie flat
@@ -211,8 +213,32 @@ void UWildFireSubsystem::SetFlame(const UObject* Owner, int64 Key, const FVector
 	Flame.WideCm = WideCm;
 }
 
+void UWildFireSubsystem::SetShape(const UObject* Owner, int64 Key, const FWildFireShape& Shape)
+{
+	const TPair<TWeakObjectPtr<const UObject>, int64> Name(Owner, Key);
+	FShape* Mine = Shapes.Find(Name);
+	if (!Mine)
+	{
+		if (Shape.Burn <= 0.0f)
+		{
+			return;
+		}
+		Mine = &Shapes.Add(Name);
+		Mine->Number = ++LastShape;
+		Mine->Trail = Shape.Body.Speed;
+	}
+	Mine->Said = Shape;
+}
+
 void UWildFireSubsystem::Forget(const UObject* Owner)
 {
+	for (TPair<TPair<TWeakObjectPtr<const UObject>, int64>, FShape>& Pair : Shapes)
+	{
+		if (Pair.Key.Key == Owner)
+		{
+			Pair.Value.Said.Burn = 0.0f;
+		}
+	}
 	bCellsNew |= Owned.Remove(Owner) > 0;
 	for (TPair<TPair<TWeakObjectPtr<const UObject>, int64>, FFlame>& Pair : Flames)
 	{
@@ -234,6 +260,8 @@ void UWildFireSubsystem::Clear()
 		}
 	}
 	Flames.Reset();
+	Shapes.Reset();
+	ShapesNear = 0;
 	Embers.Reset();
 	Burning.Reset();
 	Asked.Reset();
@@ -539,6 +567,23 @@ void UWildFireSubsystem::TendNear(const FVector3f& Eye, const FVector3f& Look, f
 			Best = FVector3f(Fire.X, Fire.Y, Fire.Z);
 		}
 	}
+	for (const TPair<TPair<TWeakObjectPtr<const UObject>, int64>, FShape>& Pair : Shapes)
+	{
+		const FVector3f A = ToField(Pair.Value.Said.Body.A);
+		const FVector3f B = ToField(Pair.Value.Said.Body.B);
+		const FVector3f Middle = (A + B) * 0.5f;
+		// A crown high over the box has nothing in it.
+		if (Pair.Value.High > 5.0f)
+		{
+			continue;
+		}
+		const float Away = FVector3f::Dist(FVector3f(Ahead.X, Ahead.Y, Eye.Z), FVector3f(Middle.X, Middle.Y, FMath::Clamp(Eye.Z, FMath::Min(A.Z, B.Z), FMath::Max(A.Z, B.Z) + 1.0f)));
+		if (Away < Nearest)
+		{
+			Nearest = Away;
+			Best = Middle;
+		}
+	}
 	const bool bWanted = GWildFireNear.GetValueOnGameThread() != 0 && Nearest < (bNearRuns ? WildFireNearEnds : WildFireNearStarts);
 	NearOn = FMath::Clamp(NearOn + (bWanted && NearRan > 0.7f ? Delta / 0.9f : bWanted ? 0.0f : -Delta / 0.6f), 0.0f, 1.0f);
 	if (!bWanted && NearOn <= 0.0f)
@@ -831,8 +876,103 @@ void UWildFireSubsystem::TendSolids(float Delta, FWildFireFrame& Frame)
 	}, UE::Tasks::ETaskPriority::BackgroundNormal);
 }
 
-void UWildFireSubsystem::TendBodies(FWildFireFrame& Frame) const
+float UWildFireSubsystem::GroundUnder(const FVector3f& Field) const
 {
+	if (GroundCells.Num() != WildFireAcross * WildFireAcross)
+	{
+		return Field.Z;
+	}
+	const int32 X = FMath::Clamp(FMath::FloorToInt32(Field.X) - MapLow.X, 0, WildFireAcross - 1);
+	const int32 Y = FMath::Clamp(FMath::FloorToInt32(Field.Y) - MapLow.Y, 0, WildFireAcross - 1);
+	return GroundCells[Y * WildFireAcross + X];
+}
+
+void UWildFireSubsystem::TendShapes(const FVector& Eye, float Delta)
+{
+	const auto NameOf = [this](const FShape& Shape, int32 I) { return TPair<TWeakObjectPtr<const UObject>, int64>(this, Shape.Number * (WildFireShapeFlames + 1) + I); };
+	const FVector3f Low = FVector3f(NearLow) * WildFirePlan::Near.Cell;
+	const float Wide = static_cast<float>(WildFirePlan::Near.X) * WildFirePlan::Near.Cell;
+	for (auto It = Shapes.CreateIterator(); It; ++It)
+	{
+		FShape& Shape = It.Value();
+		const FWildFireBody& Body = Shape.Said.Body;
+		const float Burn = It.Key().Key.IsValid() ? FMath::Clamp(Shape.Said.Burn, 0.0f, 1.0f) : 0.0f;
+		const FVector Middle = (Body.A + Body.B) * 0.5;
+		const double Away = FVector::Dist(Eye, Middle);
+		Shape.bFar = Away > (Shape.bFar ? 2600.0 : 3200.0);
+		Shape.Trail += (Body.Speed - Shape.Trail) * (1.0 - FMath::Exp(-6.0 * static_cast<double>(Delta)));
+		const FVector3f In = ToField(Middle);
+		Shape.High = bPlaced ? In.Z - GroundUnder(In) : 0.0f;
+		const double Fat = static_cast<double>(Body.FatCm);
+		const double Upright = FMath::Abs(Body.B.Z - Body.A.Z);
+		const double Span = FVector::Dist(Body.A, Body.B) + 2.0 * Fat;
+		const int32 Count = Burn <= 0.0f ? 0 : Shape.bFar ? 1 : Shape.Said.bAir ? WildFireShapeFlames : FMath::Clamp(FMath::RoundToInt32(Span / 55.0), 2, WildFireShapeFlames);
+		for (int32 I = 0; I <= WildFireShapeFlames; ++I)
+		{
+			// The last is the big one that stands for all of it from afar: another flame altogether, so that one fades into the other.
+			if (Shape.bFar ? Count == 0 || I != WildFireShapeFlames : I >= Count)
+			{
+				if (FFlame* Out = Flames.Find(NameOf(Shape, I)))
+				{
+					Out->TallCm = 0.0f;
+				}
+				continue;
+			}
+			// Always at the same places of it, or they would jump about.
+			FRandomStream Place(static_cast<int32>(Shape.Number * 97 + I * 7));
+			const double Along = (static_cast<double>(I) + 0.5) / static_cast<double>(Count);
+			const double Turn = 2.399963 * static_cast<double>(I) + static_cast<double>(Place.FRand());
+			const FVector Side(FMath::Cos(Turn), FMath::Sin(Turn), 0.0);
+			FVector Foot = FMath::Lerp(Body.A, Body.B, Along);
+			double Tall;
+			double Broad;
+			if (Shape.bFar)
+			{
+				Foot = Middle - FVector(0.0, 0.0, 0.5 * Upright + 0.9 * Fat);
+				Tall = FMath::Max(0.75 * (Upright + 2.0 * Fat), 1.6 * Fat);
+				Broad = Shape.Said.bAir ? 1.5 * Fat : 2.4 * Fat;
+			}
+			else if (Shape.Said.bAir)
+			{
+				Foot += Side * (Fat * 0.72 * FMath::Sqrt(Along)) - FVector(0.0, 0.0, Fat * (0.15 + 0.5 * static_cast<double>(Place.FRand())));
+				Tall = Fat * (0.9 + 0.5 * static_cast<double>(Place.FRand()));
+				Broad = 0.75 * Fat;
+			}
+			else
+			{
+				Foot += Side * (Fat * 0.5) - FVector(0.0, 0.0, Fat * 0.4);
+				Tall = FMath::Clamp(0.42 * Span, 35.0, 260.0) * (0.75 + 0.5 * static_cast<double>(Place.FRand()));
+				Broad = FMath::Max(2.0 * Fat, 0.4 * Tall);
+			}
+			Tall = FMath::Max(Tall * FMath::Sqrt(static_cast<double>(Burn)), 10.0);
+			const TPair<TWeakObjectPtr<const UObject>, int64> Name = NameOf(Shape, I);
+			const bool bNew = !Flames.Contains(Name);
+			FFlame& Flame = Flames.FindOrAdd(Name);
+			Flame.Turn = bNew ? Place.FRand() : Flame.Turn;
+			Flame.Foot = Foot;
+			Flame.TallCm = static_cast<float>(Tall);
+			Flame.WideCm = static_cast<float>(Broad);
+			Flame.bLoose = true;
+			// Hot gas climbs its own height in well under a second, and by then what it came from is somewhere else.
+			Flame.Lean = (Shape.Trail * (-0.28 * FMath::Sqrt(Tall * 0.01))).GetClampedToMaxSize2D(1.5 * Tall);
+			// Where the near fire is worked out round it, that is what is seen.
+			const FVector3f At = ToField(Foot);
+			const float Rim = FMath::Min(FMath::Min(At.X - Low.X, Low.X + Wide - At.X), FMath::Min(At.Y - Low.Y, Low.Y + Wide - At.Y));
+			const float Over = bPlaced ? At.Z - GroundUnder(At) : 0.0f;
+			// On somebody who runs a few stay: the wind of it tears the others off.
+			const float Most = Shape.Said.bAir ? 1.0f : 1.0f - 0.6f * FMath::Clamp(static_cast<float>(Shape.Trail.Size2D()) / 250.0f, 0.0f, 1.0f);
+			Flame.Hushed = bNearRuns ? Most * NearOn * FMath::SmoothStep(1.2f, 2.2f, Rim) * (1.0f - FMath::SmoothStep(2.8f, 3.8f, Over)) : 0.0f;
+		}
+		if (Burn <= 0.0f)
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void UWildFireSubsystem::TendBodies(FWildFireFrame& Frame)
+{
+	ShapesNear = 0;
 	if (!bNearRuns)
 	{
 		return;
@@ -842,6 +982,29 @@ void UWildFireSubsystem::TendBodies(FWildFireFrame& Frame) const
 	const FVector Corner = ToWorld(Low);
 	const FVector Size(static_cast<double>(Plan.X) * static_cast<double>(Plan.Cell) * 100.0, static_cast<double>(Plan.Y) * static_cast<double>(Plan.Cell) * 100.0, 0.0);
 	const FBox Around(FVector(Corner.X, Corner.Y, Origin.Z + static_cast<double>(LowestGround) * 100.0 - 200.0), FVector(Corner.X, Corner.Y, Origin.Z + static_cast<double>(HighestGround) * 100.0 + 800.0) + Size);
+	const FVector Middle = Around.GetCenter();
+	const auto Tell = [this, &Frame](const FWildFireBody& Body, float Burn, bool bAir)
+	{
+		// Heights in the box count from the ground under each.
+		const FVector3f A = ToField(Body.A);
+		const FVector3f Down(0.0f, 0.0f, GroundUnder(A));
+		Frame.Bodies.Add({A - Down, ToField(Body.B) - Down, Body.FatCm * 0.01f, FVector3f(Body.Speed * 0.01), Burn, bAir});
+	};
+	// What burns comes first, or it would go out in a crowd.
+	TArray<const FShape*> Lit;
+	for (const TPair<TPair<TWeakObjectPtr<const UObject>, int64>, FShape>& Pair : Shapes)
+	{
+		if (Pair.Value.Said.Burn > 0.0f && Around.ExpandBy(FVector(100.0, 100.0, 0.0)).IsInsideXY((Pair.Value.Said.Body.A + Pair.Value.Said.Body.B) * 0.5) && Pair.Value.High < 6.5f)
+		{
+			Lit.Add(&Pair.Value);
+		}
+	}
+	Lit.Sort([&Middle](const FShape& Left, const FShape& Right) { return FVector::DistSquared2D(Left.Said.Body.A, Middle) < FVector::DistSquared2D(Right.Said.Body.A, Middle); });
+	for (int32 I = 0; I < FMath::Min(Lit.Num(), WildFireMostShapes); ++I)
+	{
+		Tell(Lit[I]->Said.Body, FMath::Clamp(Lit[I]->Said.Burn, 0.0f, 1.0f), Lit[I]->Said.bAir);
+		++ShapesNear;
+	}
 	TArray<FWildFireBody> Near;
 	if (Bodies)
 	{
@@ -867,17 +1030,10 @@ void UWildFireSubsystem::TendBodies(FWildFireFrame& Frame) const
 			Near.Add(Body);
 		}
 	}
-	const FVector Middle = Around.GetCenter();
 	Near.Sort([&Middle](const FWildFireBody& Left, const FWildFireBody& Right) { return FVector::DistSquared2D(Left.A, Middle) < FVector::DistSquared2D(Right.A, Middle); });
-	for (int32 I = 0; I < FMath::Min(Near.Num(), FWildFireGpu::MostBodies); ++I)
+	for (int32 I = 0; I < Near.Num() && Frame.Bodies.Num() < FWildFireGpu::MostBodies; ++I)
 	{
-		// Heights in the box count from the ground under each.
-		const FWildFireBody& Body = Near[I];
-		const FVector3f A = ToField(Body.A);
-		const int32 X = FMath::Clamp(FMath::FloorToInt32(A.X) - MapLow.X, 0, WildFireAcross - 1);
-		const int32 Y = FMath::Clamp(FMath::FloorToInt32(A.Y) - MapLow.Y, 0, WildFireAcross - 1);
-		const FVector3f Down(0.0f, 0.0f, GroundCells[Y * WildFireAcross + X]);
-		Frame.Bodies.Add({A - Down, ToField(Body.B) - Down, Body.FatCm * 0.01f, FVector3f(Body.Speed * 0.01)});
+		Tell(Near[I], 0.0f, false);
 	}
 }
 
@@ -887,7 +1043,12 @@ void UWildFireSubsystem::TendBodies(FWildFireFrame& Frame) const
 void UWildFireSubsystem::Draw(const FVector3f& Eye)
 {
 	FBox2f Round(ForceInit);
-	const bool bFlames = SinceFire < static_cast<float>(WildFireFlamesDie) && FireBox.bIsValid;
+	const bool bFlames = SinceFire < static_cast<float>(WildFireFlamesDie) && (FireBox.bIsValid || ShapesNear > 0);
+	if (ShapesNear > 0)
+	{
+		const FVector2f Corner(static_cast<float>(NearLow.X) * WildFirePlan::Near.Cell, static_cast<float>(NearLow.Y) * WildFirePlan::Near.Cell);
+		Round += FBox2f(Corner, Corner + FVector2f(static_cast<float>(WildFirePlan::Near.X), static_cast<float>(WildFirePlan::Near.Y)) * WildFirePlan::Near.Cell);
+	}
 	const bool bSmoke = bSmokeRuns && GWildFireSmoke.GetValueOnGameThread() > 0.0f;
 	if (FireBox.bIsValid)
 	{
@@ -897,7 +1058,7 @@ void UWildFireSubsystem::Draw(const FVector3f& Eye)
 	{
 		Round += BurntBox.ExpandBy(2.0f);
 	}
-	float High = HighestGround + 1.0f + (bFlames ? 2.6f * Tallest + 1.0f : 0.0f);
+	float High = HighestGround + 1.0f + (bFlames ? 3.4f * FMath::Max(Tallest, ShapesNear > 0 ? 2.4f : 0.0f) + 1.0f : 0.0f);
 	if (bSmoke)
 	{
 		const FVector2f Low(static_cast<float>(SmokeLow.X) * WildFirePlan::Smoke.Cell, static_cast<float>(SmokeLow.Y) * WildFirePlan::Smoke.Cell);
@@ -942,6 +1103,7 @@ void UWildFireSubsystem::Draw(const FVector3f& Eye)
 void UWildFireSubsystem::DrawFlames(const FVector& Eye, float Delta)
 {
 	FlamesShown = 0;
+	TArray<TPair<double, FFlame*>> Seen;
 	for (auto It = Flames.CreateIterator(); It; ++It)
 	{
 		FFlame& Flame = It.Value();
@@ -958,8 +1120,22 @@ void UWildFireSubsystem::DrawFlames(const FVector& Eye, float Delta)
 			continue;
 		}
 		// Farther than a hundred times its height it is a few points of light, which the lamp's own glow stands for.
-		const bool bNear = FVector::Dist(Eye, Flame.Foot) < 12000.0 && FlamesShown < WildFireMostFlames;
-		if (!bNear)
+		const double Away = FVector::Dist(Eye, Flame.Foot);
+		if (Away < FMath::Clamp(static_cast<double>(Flame.TallCm) * 100.0, 12000.0, 40000.0) && Flame.Hushed < 0.99f)
+		{
+			Seen.Emplace(Away, &Flame);
+		}
+		else if (Mesh)
+		{
+			Mesh->SetVisibility(false);
+		}
+	}
+	Seen.Sort([](const TPair<double, FFlame*>& Left, const TPair<double, FFlame*>& Right) { return Left.Key < Right.Key; });
+	for (const TPair<double, FFlame*>& Pair : Seen)
+	{
+		FFlame& Flame = *Pair.Value;
+		UStaticMeshComponent* Mesh = Flame.Mesh.Get();
+		if (FlamesShown >= WildFireMostFlames)
 		{
 			if (Mesh)
 			{
@@ -983,19 +1159,27 @@ void UWildFireSubsystem::DrawFlames(const FVector& Eye, float Delta)
 			const float Tall = Flame.TallCm * 0.01f * 2.4f;
 			const float Stretch = FMath::Clamp(Flame.WideCm / FMath::Max(Flame.TallCm * 0.52f, 1.0f), 0.6f, 2.5f);
 			const float Wide = 0.26f * Tall * FMath::Max(Stretch, 1.0f);
-			Mesh->SetWorldTransform(FTransform(FRotator(0.0f, Flame.Turn * 360.0f, 0.0f), Flame.Foot + FVector(0.0, 0.0, static_cast<double>(Tall) * 50.0), FVector(2.0f * Wide, 2.0f * Wide, Tall)));
+			// Its box has room for the way it leans.
+			const FRotator Turned(0.0f, Flame.Turn * 360.0f, 0.0f);
+			const FVector Lean = Turned.UnrotateVector(FVector(Flame.Lean.X, Flame.Lean.Y, 0.0) * 0.01);
+			const FVector2f Off(static_cast<float>(Lean.X), static_cast<float>(Lean.Y));
+			const FVector Middle = Flame.Foot + Turned.RotateVector(FVector(Lean.X * 50.0, Lean.Y * 50.0, static_cast<double>(Tall) * 50.0));
+			Mesh->SetWorldTransform(FTransform(Turned, Middle, FVector(2.0f * Wide + FMath::Abs(Off.X), 2.0f * Wide + FMath::Abs(Off.Y), Tall)));
 			if (UMaterialInstanceDynamic* Own = Flame.Material.Get())
 			{
 				Own->SetScalarParameterValue(TEXT("Wide"), Wide);
 				Own->SetScalarParameterValue(TEXT("Tall"), Tall);
 				Own->SetScalarParameterValue(TEXT("Stretch"), Stretch);
+				Own->SetScalarParameterValue(TEXT("Loose"), Flame.bLoose ? 1.0f : 0.0f);
+				Own->SetVectorParameterValue(TEXT("Lean"), FLinearColor(Off.X, Off.Y, 0.0f));
 			}
 		}
 		if (UMaterialInstanceDynamic* Own = Flame.Material.Get())
 		{
 			Own->SetScalarParameterValue(TEXT("Moment"), static_cast<float>((Moment + WildFirePlan::Moments - 1) % WildFirePlan::Moments));
 			Own->SetScalarParameterValue(TEXT("Clock"), Clock + Flame.Turn * 50.0f);
-			Own->SetScalarParameterValue(TEXT("Bright"), GWildFireBright.GetValueOnGameThread() * Flame.Shown);
+			Own->SetScalarParameterValue(TEXT("Bright"), GWildFireBright.GetValueOnGameThread());
+			Own->SetScalarParameterValue(TEXT("There"), Flame.Shown * (1.0f - Flame.Hushed));
 		}
 		Mesh->SetVisibility(true);
 		++FlamesShown;
@@ -1206,7 +1390,7 @@ void UWildFireSubsystem::Tick(float DeltaTime)
 		}
 		return;
 	}
-	if ((Owned.IsEmpty() && Flames.IsEmpty() && Embers.IsEmpty() && !bShown && !bEmbersUp) || !EnsureScene())
+	if ((Owned.IsEmpty() && Flames.IsEmpty() && Shapes.IsEmpty() && Embers.IsEmpty() && !bShown && !bEmbersUp) || !EnsureScene())
 	{
 		return;
 	}
@@ -1225,10 +1409,16 @@ void UWildFireSubsystem::Tick(float DeltaTime)
 		{
 			First = !Pair.Value.Burning.IsEmpty() ? &Pair.Value.Burning[0] : !First && !Pair.Value.Burnt.IsEmpty() ? &Pair.Value.Burnt[0] : First;
 		}
-		if (First)
+		FVector Start = First ? First->Where : FVector::ZeroVector;
+		if (!First && !Shapes.IsEmpty())
+		{
+			const FWildFireBody& Body = Shapes.CreateConstIterator().Value().Said.Body;
+			Start = Body.A.Z < Body.B.Z ? Body.A : Body.B;
+		}
+		if (First || !Shapes.IsEmpty())
 		{
 			// The middle of a square metre, if it is one: then each spot fills just its own.
-			Origin = First->Where - FVector(50.0, 50.0, 0.0);
+			Origin = Start - FVector(50.0, 50.0, 0.0);
 			const FVector3f Eye = ToField(EyeAt);
 			MapLow = FIntPoint(FMath::RoundToInt32(Eye.X) - WildFireAcross / 2, FMath::RoundToInt32(Eye.Y) - WildFireAcross / 2);
 			MapMoved = FIntPoint::ZeroValue;
@@ -1247,6 +1437,7 @@ void UWildFireSubsystem::Tick(float DeltaTime)
 	{
 		LookForSun();
 	}
+	TendShapes(EyeAt, Delta);
 	FWildFireFrame Frame;
 	const FVector3f Eye = ToField(EyeAt);
 	if (bPlaced)
@@ -1260,7 +1451,7 @@ void UWildFireSubsystem::Tick(float DeltaTime)
 			bCellsNew = false;
 		}
 	}
-	SinceFire = BurningCells > 0 ? 0.0f : SinceFire + Delta;
+	SinceFire = BurningCells > 0 || !Shapes.IsEmpty() ? 0.0f : SinceFire + Delta;
 	const bool bIdle = SinceFire > WildFireSmokeDrifts && Flames.IsEmpty();
 	Clock = bIdle && Clock > 600.0f ? 0.0f : Clock + Delta;
 	if (Delta > 0.0f || !Frame.Cells.IsEmpty() || MapMoved != FIntPoint::ZeroValue || bFreshMap)

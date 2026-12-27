@@ -522,6 +522,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		++BurningPawns;
 		FEmitter Emitter;
 		Emitter.Position = Location;
+		Emitter.Thing = static_cast<uint32>(View.id);
 		Emitter.Size = 0.6f;
 		Emitter.Scale = 0.8f;
 		Emitter.SpreadCm = 22.0f;
@@ -626,6 +627,20 @@ bool UFireSubsystem::BurnTree(const USimSubsystem& Source, FEmitter& Emitter)
 	Emitter.HeightSpreadCm = static_cast<float>(Size.Z * 0.85);
 	Emitter.Size = FMath::Max(Emitter.Size, 0.8f);
 	Emitter.Scale = 1.5f;
+	if (UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>(); Wild && Wild->IsOn())
+	{
+		float TrunkX = 0.0f;
+		float TrunkY = 0.0f;
+		float TrunkWide = 0.15f;
+		float TrunkHigh = 0.0f;
+		Plants.trunkOf(Cell, TrunkX, TrunkY, TrunkWide, TrunkHigh);
+		// About its trunk, not the middle of its branches.
+		const FVector Stem = Look.Transform.GetLocation();
+		const double Round = FMath::Max(Size.X, Size.Y) * 0.5;
+		Wild->AddTree(Emitter.CellIndex, FBox(FVector(Stem.X - Round, Stem.Y - Round, Bounds.Min.Z), FVector(Stem.X + Round, Stem.Y + Round, Bounds.Max.Z)), 100.0f * TrunkWide, Emitter.Size, Burn.Burned);
+		Emitter.bLive = true;
+		return true;
+	}
 	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
 	Emitter.bLive = Live && Live->AddTreeFire(static_cast<uint64>(Emitter.CellIndex), Look.Mesh, Look.Transform, FMath::Min(1.75f, Emitter.Size));
 	return true;
@@ -645,8 +660,10 @@ void UFireSubsystem::BurnWild(UGameFireSubsystem& Wild, const USimSubsystem& Sou
 	// Grass flares up and is gone, a line of fire going over the ground; wood, goods and walls burn on for as long as the sim says.
 	const bool bPlant = Cell.level == 0 && Sim.map().inBounds(Cell) && Sim.plants().has(Cell);
 	const float Lasts = bTree || !bPlant || Sim.map().buildingAt(Cell) != colony::kNoEntity ? 1.0f : 0.3f;
+	// A wall burns up to its top.
+	const float Stands = Sim.map().inBounds(Cell) && Sim.map().buildingAt(Cell) != colony::kNoEntity && Sim.map().obstacleDm(Cell) == colony::kObstacleTallDm ? colony::Map::kLevelHeightM : 0.0f;
 	// Under a tree only what lies round it burns here, its own fire is higher up.
-	Wild.AddCell(Emitter.Position, bTree ? 0.5f * Emitter.Size : Emitter.Size, Lasts, Cell.level != 0);
+	Wild.AddCell(Emitter.Position, bTree ? 0.5f * Emitter.Size : Emitter.Size, Lasts, Cell.level != 0, Stands);
 }
 
 void UFireSubsystem::UpdateTrees(const USimSubsystem& Source, float Delta)
@@ -1380,7 +1397,14 @@ void UFireSubsystem::Tick(float DeltaTime)
 	{
 		const FEmitter Said = Emitter;
 		const bool bTree = BurnTree(*Source, Emitter);
-		if (Wild && !Emitter.Body.IsValid())
+		if (Wild && Emitter.Thing != 0)
+		{
+			// Whoever burns: the kit's flames cling to them; a few embers fly from here.
+			Wild->AddBody(Emitter.Thing, Emitter.Size);
+			Emitter.bLive = true;
+			continue;
+		}
+		if (Wild)
 		{
 			BurnWild(*Wild, *Source, Said, bTree);
 			if (!bTree)

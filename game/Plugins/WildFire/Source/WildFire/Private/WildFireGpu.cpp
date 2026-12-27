@@ -155,6 +155,7 @@ namespace
 		}
 
 		void Common(WildFirePlan::EBox Which);
+		void TellBodies();
 		void OpenAll(bool bWalls);
 		void Step(float Dt);
 		void Settle();
@@ -169,6 +170,18 @@ namespace
 		FRDGTextureRef Gas = nullptr;
 		FRDGTextureRef Open[WildFirePlan::Levels] = {};
 	};
+
+	void FWildFireRun::TellBodies()
+	{
+		Numbers.Bodies = FMath::Min(Frame.Bodies.Num(), FWildFireGpu::MostBodies);
+		for (int32 I = 0; I < Numbers.Bodies; ++I)
+		{
+			const FWildFireCapsule& Body = Frame.Bodies[I];
+			Numbers.BodyRows[I * 3] = FVector4f(Body.A, Body.Fat);
+			Numbers.BodyRows[I * 3 + 1] = FVector4f(Body.B, Body.Burn);
+			Numbers.BodyRows[I * 3 + 2] = FVector4f(Body.Speed, Body.bAir ? 1.0f : 0.0f);
+		}
+	}
 
 	void FWildFireRun::Common(WildFirePlan::EBox Which)
 	{
@@ -231,6 +244,7 @@ namespace
 			P.OutMap = Out(Next);
 		});
 		Map = Next;
+		TellBodies();
 		const FIntVector Coarse(WildFirePlan::ReachTexels, WildFirePlan::ReachTexels, 1);
 		const FRDGTextureRef High = Flat(Coarse.X, PF_FloatRGBA, TEXT("WildFire.High"));
 		Pass(EWildFireKernel::Reach, Coarse, [&](FWildFireParameters& P)
@@ -466,14 +480,7 @@ namespace
 		Numbers.Low = Work.Low;
 		if (bNear)
 		{
-			Numbers.Bodies = FMath::Min(Frame.Bodies.Num(), FWildFireGpu::MostBodies);
-			for (int32 I = 0; I < Numbers.Bodies; ++I)
-			{
-				const FWildFireCapsule& Body = Frame.Bodies[I];
-				Numbers.BodyRows[I * 3] = FVector4f(Body.A, Body.Fat);
-				Numbers.BodyRows[I * 3 + 1] = FVector4f(Body.B, 0.0f);
-				Numbers.BodyRows[I * 3 + 2] = FVector4f(Body.Speed, 0.0f);
-			}
+			TellBodies();
 		}
 		const bool bFresh = Work.bFresh || !Kept.Vel.IsValid();
 		const bool bMoved = Work.Shift != FIntVector::ZeroValue;

@@ -49,11 +49,11 @@ namespace
 
 	const TCHAR* const WildFireArtFlameCode = TEXT(
 		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
-		"float3 size = float3(2.0 * Wide, 2.0 * Wide, Tall);\n"
-		"float3 eye = float3(Eye.x, Eye.y, Eye.z + 50.0) / 100.0 * size;\n"
-		"float3 way = float3(Out.x, Out.y, Out.z + 50.0) / 100.0 * size - eye;\n"
+		"float3 size = float3(2.0 * Wide + abs(Lean.x), 2.0 * Wide + abs(Lean.y), Tall); float3 mid = float3(Lean.x * 0.5, Lean.y * 0.5, 0.0);\n"
+		"float3 eye = float3(Eye.x, Eye.y, Eye.z + 50.0) / 100.0 * size + mid;\n"
+		"float3 way = float3(Out.x, Out.y, Out.z + 50.0) / 100.0 * size + mid - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
-		"return WildFlame(StockCells, StockCellsSampler, eye, way / far1, stop, Wide, Tall, Stretch, Kind, Back, Moment, Clock, Bright);\n");
+		"return WildFlame(StockCells, StockCellsSampler, eye, way / far1, stop, Wide, Tall, Stretch, Kind, Back, Moment, Clock, Bright, Lean.xy, There, Loose);\n");
 
 	const TCHAR* const WildFireArtEmberCode = TEXT("return float4(WfGlow(0.25 + 1.35 * saturate(Heat)) * saturate(Heat * 3.0) * Bright, 1.0);\n");
 
@@ -282,6 +282,9 @@ namespace
 		WildFireArtScalar(Material, Custom, TEXT("Moment"), 0.0f);
 		WildFireArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
 		WildFireArtScalar(Material, Custom, TEXT("Bright"), 2.2f);
+		WildFireArtVector(Material, Custom, TEXT("Lean"), FLinearColor(0.0f, 0.0f, 0.0f));
+		WildFireArtScalar(Material, Custom, TEXT("There"), 1.0f);
+		WildFireArtScalar(Material, Custom, TEXT("Loose"), 0.0f);
 		WildFireArtOut(Material, Custom, true);
 		return WildFireArtFinish(Material);
 	}

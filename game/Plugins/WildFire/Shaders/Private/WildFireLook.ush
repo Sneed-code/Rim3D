@@ -24,6 +24,8 @@
 #define WF_MAP 512.0
 #define WF_ACROSS float2(8.0, 5.0)
 #define WF_MOMENTS 40.0
+// How far over their usual height the highest tongues are looked for. They end by themselves before that (WfEnd), each at another height.
+#define WF_LEAP 2.9
 
 float WfHash(float3 p)
 {
@@ -55,6 +57,14 @@ float WfScale(float kind)
 	return kind < 0.5 ? 0.36 : kind < 1.5 ? 0.80 : kind < 2.5 ? 1.70 : 3.60;
 }
 
+// How much heat a flame has lost, that far up (0 its foot, 1 where nothing may be left): it tapers and breaks up, here sooner, there later, and
+// where it does climbs with it. Nothing that burns ends along a line. w: a place in it, in flames' own lengths, that rises with them.
+float WfEnd(float up, float3 w)
+{
+	float n = 0.65 * WfLump(w) + 0.35 * WfLump(w * 2.7 + float3(9.1, 9.1, 9.1));
+	return 3.2 * smoothstep(0.0, 0.42, up - 0.25 - 0.62 * n);
+}
+
 // One of the stock's fires: o metres from the middle of its foot. Back: how many moments ago; Moment: the newest. x heat, y soot.
 float2 WfStock(WF_ONE_ARGS float kind, float3 o, float back, float Moment)
 {
@@ -71,18 +81,20 @@ float2 WfStock(WF_ONE_ARGS float kind, float3 o, float back, float Moment)
 	// What reaches the walls of its box thins out before them.
 	float lid = smoothstep(0.92, 0.35, u.z);
 	float side = min(min(o.x / (s * WF_STOCK) + 0.25, o.y / (s * WF_STOCK) + 0.25), min(0.25 - o.x / (s * WF_STOCK), 0.25 - o.y / (s * WF_STOCK)));
-	return float2(g.x * g.x * 2.5 * smoothstep(0.0, 0.035, side), g.y * g.y * 2.0 * lid * smoothstep(0.235, 0.09, length(float2(o.x, o.y)) / (s * WF_STOCK)));
+	// A leap that would touch the top of its box is over before, along no line.
+	float wave = 0.5 + 0.25 * sin(o.x / s * 5.1 + at * 0.7) + 0.25 * sin(o.y / s * 6.3 - at * 0.5);
+	return float2(g.x * g.x * 2.5 * smoothstep(0.0, 0.035, side) * smoothstep(0.97, 0.74, u.z + 0.16 * wave), g.y * g.y * 2.0 * lid * smoothstep(0.235, 0.09, length(float2(o.x, o.y)) / (s * WF_STOCK)));
 }
 
-// Every clump of flames that reaches there. Each kind stands on a net of its own, as wide as it is big, a little out of line.
-float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float Windy)
+// Every clump of flames that reaches there (high: the highest flame about there). Each kind stands on a net of its own, as wide as it is big, a little out of line.
+float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float Windy, float high, float T)
 {
 	float2 sum = float2(0.0, 0.0);
 	for (int kind = 0; kind < 4; ++kind)
 	{
 		float s = WfScale(float(kind));
 		float tall = 2.3 * s;
-		if (over > tall * 2.4) { continue; }
+		if (over > tall * 3.1) { continue; }
 		float net = 1.05 * s;
 		// The big ones lean far over: they are looked for in the squares all round, the small ones only in the nearest four.
 		int wide = kind > 1 ? 3 : 2;
@@ -95,6 +107,12 @@ float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float
 			float h3 = WfHash(float3(c.x, c.y, float(kind) * 7.0 + 3.0));
 			float2 at = (c + float2(0.5 + 0.7 * (h1 - 0.5), 0.5 + 0.7 * (h2 - 0.5))) * net;
 			float len = MAP((at - MapLow) / WF_MAP).x;
+			if (kind > 1 && high > 2.9)
+			{
+				// A burning wall is thinner than the net of the flames that are as high as it: they stand by it all the same.
+				float by = REACH((at - MapLow) / WF_MAP).w;
+				len = max(len, 0.9 * by * smoothstep(2.9, 3.7, by));
+			}
 			if (len < 0.05) { continue; }
 			// Which kind a fire that high is made of: the nearest one, and some of the next.
 			float ratio = len / tall;
@@ -111,6 +129,9 @@ float2 WfClumps(WF_ARGS float3 p, float over, float2 MapLow, float Moment, float
 			if (there <= 0.0) { continue; }
 			d = float2(d.x * cos(turn) - d.y * sin(turn), d.x * sin(turn) + d.y * cos(turn)) / grow;
 			float2 a = WfStock(WF_ONE_PASS float(kind), float3(d.x, d.y, over / grow), floor(frac(h1 * 7.3 + h3) * 37.0), Moment);
+			// It goes up in tongues, not as one round head.
+			float up = over / (grow * tall * 1.5);
+			if (a.x > 0.05 && up > 0.22) { a.x = max(0.0, a.x - WfEnd(up, float3(d.x, d.y, over / grow * 0.45) * (2.1 / s) + float3(h1 * 31.0, h2 * 31.0, 0.0 - T * 2.4 / sqrt(s)))); }
 			sum = float2(max(sum.x, a.x * there), sum.y + a.y * there);
 		}
 	}
@@ -164,16 +185,20 @@ float4 WildFire(WF_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 H
 		float2 uv = (float2(p.x, p.y) - MapLow) / WF_MAP;
 		float4 reach = REACH(uv);
 		float over = p.z - GROUND(uv).x;
-		// Flames go about twice as high now and then as they do on the average.
-		float top = reach.x * 2.2 + 0.25;
+		// Flames go two and three times as high now and then as they do on the average.
+		float top = reach.x * WF_LEAP + 0.25;
 		// Longer through empty air between the tongues, and the longer it has been under way: it has to get to the far side of the fire.
 		float spent = float(i) / Steps;
-		float fine = clamp(max(at * 0.006, reach.x * 0.022), 0.055, 0.45) * (1.0 + 0.5 * gap + 3.0 * spent * spent);
+		float fine = clamp(max(at * 0.006, reach.x * 0.022), 0.055, 0.45) * (1.0 + 0.45 * gap + 3.0 * spent * spent);
 		bool flames = reach.x > 0.05 && over < top && over > -0.3;
 		// How far one can go without missing a flame: down to them, or over to where there are some.
 		float wide = reach.z > 0.05 ? 1.8 : 9.0;
-		float down = over > reach.z * 2.2 + 0.3 ? (over - reach.z * 2.2 - 0.25) / max(-Way.z, 0.02) : 0.0;
+		float down = over > reach.z * WF_LEAP + 0.3 ? (over - reach.z * WF_LEAP - 0.25) / max(-Way.z, 0.02) : 0.0;
+		// High up only the odd tongue is left, and it is a big one.
+		fine *= 1.0 + 1.2 * saturate(over / top * 2.0 - 0.9);
 		pace = flames ? fine : clamp(max(down, wide), 0.4, 3.0 + at * 0.035);
+		// The last stride ends on what is solid there: thin flames cling to it.
+		pace = min(pace, max(to - at, 0.001));
 		p = p + Way * (pace * dice);
 		over += Way.z * pace * dice;
 		float here = at + pace * dice;
@@ -195,19 +220,21 @@ float4 WildFire(WF_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 H
 			float edge = min(min(n.x, 1.0 - n.x), min(n.y, 1.0 - n.y));
 			// Its walls are ragged and climb with the flames, so that nothing ends along a straight line.
 			edge += 0.11 * (WfLump(p * 0.8 - float3(0.0, 0.0, T * 1.6)) - 0.35) * saturate(edge * 20.0);
-			float mine = NearOn * smoothstep(0.03, 0.14, edge) * smoothstep(0.99, 0.86, n.z);
+			float mine = NearOn * smoothstep(0.03, 0.14, edge);
 			if (mine > 0.0)
 			{
 				float4 g = NEAR(n);
 				// Where one hands over to the other both are at full heat, or there would be a dark seam.
 				heat = g.x * g.x * 2.5 * saturate(2.0 * mine);
-				soot = g.y * g.y * 2.0 * mine;
+				// Nor along its lid: every tongue is over before, one at the height of a man, the next at the eaves.
+				if (heat > 0.02 && n.z > 0.22) { heat = max(0.0, heat - WfEnd(n.z, float3(p.x, p.y, p.z * 0.4) * 0.9 - float3(0.0, 0.0, T * 1.5))); }
+				soot = g.y * g.y * 2.0 * mine * smoothstep(0.98, 0.75, n.z);
 				lamp = g.z * g.z;
 				day = g.w;
 			}
 			if (mine < 1.0)
 			{
-				float2 c = WfClumps(WF_PASS r, o, MapLow, Moment, Windy);
+				float2 c = WfClumps(WF_PASS r, o, MapLow, Moment, Windy, reach.x, T);
 				heat = max(heat, c.x * saturate(2.0 - 2.0 * mine));
 				soot += c.y * (1.0 - mine);
 				lamp = lerp(0.8 * exp(-over / max(reach.x, 0.1)), lamp, soot > 0.0001 ? saturate(1.0 - c.y * (1.0 - mine) / soot) : 0.0);
@@ -215,6 +242,8 @@ float4 WildFire(WF_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 H
 			// Torn at the rim, never blurred: thin gas is dark, not dim.
 			float tear = WfLump(q * 2.1);
 			heat = max(0.0, heat - 0.34 * tear * saturate(1.3 - heat));
+			float size = max(reach.x, 0.4);
+			if (heat > 0.02 && over > 0.22 * top) { heat = max(0.0, heat - WfEnd(over / top, float3(p.x, p.y, p.z * 0.55) * (1.5 / size) - float3(0.0, 0.0, T * 1.3 / sqrt(size)))); }
 		}
 		float3 s = float3((p.x - SmokeLow.x) / WF_SMOKE.x, (p.y - SmokeLow.y) / WF_SMOKE.y, over / WF_SMOKE.z);
 		float pall = 0.0;
@@ -278,11 +307,13 @@ float4 WildFire(WF_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 H
 }
 
 // One flame by itself (a torch, a campfire, a burning barrel), seen from the middle of its foot: Tall metres of room for it, of which it fills less
-// than half most of the time, Wide to each side. Stretch: how much broader it is than it would be by itself.
-float4 WildFlame(WF_ONE_ARGS float3 Eye, float3 Way, float Stop, float Wide, float Tall, float Stretch, float Kind, float Back, float Moment, float T, float Bright)
+// than half most of the time, Wide to each side. Stretch: how much broader it is than it would be by itself. Lean: how far its top trails behind
+// what it burns on, which is on the move. There: 0 (gone) to 1. Loose: 1 for
+// one that hangs in branches or on a body, whose foot is ragged; 0 for one that stands on something.
+float4 WildFlame(WF_ONE_ARGS float3 Eye, float3 Way, float Stop, float Wide, float Tall, float Stretch, float Kind, float Back, float Moment, float T, float Bright, float2 Lean, float There, float Loose)
 {
-	float3 low = float3(0.0 - Wide, 0.0 - Wide, 0.0);
-	float3 high = float3(Wide, Wide, Tall);
+	float3 low = float3(min(Lean.x, 0.0) - Wide, min(Lean.y, 0.0) - Wide, 0.0);
+	float3 high = float3(max(Lean.x, 0.0) + Wide, max(Lean.y, 0.0) + Wide, Tall);
 	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
 	float3 a = (low - Eye) * inv;
 	float3 b = (high - Eye) * inv;
@@ -303,9 +334,14 @@ float4 WildFlame(WF_ONE_ARGS float3 Eye, float3 Way, float Stop, float Wide, flo
 		at += pace;
 		float3 q = p * (9.0 / Tall) - float3(0.0, 0.0, T * 5.0 / sqrt(Tall));
 		float3 push = float3(WfLump(q) - 0.5, WfLump(q + float3(17.3, 17.3, 17.3)) - 0.5, WfLump(q + float3(41.7, 41.7, 41.7)) - 0.5) * (Tall * 0.035);
+		float bend = p.z / Tall * sqrt(p.z / Tall);
+		p = float3(p.x - Lean.x * bend, p.y - Lean.y * bend, p.z);
 		float2 g = WfStock(WF_ONE_PASS Kind, float3((p.x + push.x) / Stretch, (p.y + push.y) / Stretch, max(p.z + push.z, 0.0)) / grow, Back, Moment);
-		float thickF = smoothstep(0.10, 0.75, g.x) * 13.0 / Tall;
-		float thickS = g.y * 3.0 / Tall;
+		float2 off = float2(p.x, p.y) / Wide;
+		float foot = p.z / Tall - Loose * (0.16 * WfLump(float3(p.x, p.y, 0.0) * (7.0 / Tall) + float3(Back, Back, T * 1.3)) + 0.44 * (off.x * off.x + off.y * off.y));
+		float held = There * lerp(1.0, smoothstep(0.0, 0.06, foot), Loose);
+		float thickF = held * smoothstep(0.10, 0.75, g.x) * 13.0 / Tall;
+		float thickS = held * g.y * 3.0 / Tall;
 		float thick = thickF + thickS;
 		if (thick <= 0.0005) { continue; }
 		float lit = left * (1.0 - exp(-thick * pace));
