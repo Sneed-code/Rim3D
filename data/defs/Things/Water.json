@@ -65,7 +65,7 @@
     "description": "Pumps floodwater out of the ground round it, five litres a second, and pipes it away. Needs power.",
     "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.3, "designationCategory": "Misc",
     "costs": { "Steel": 40, "ComponentIndustrial": 1 },
-    "visual": { "sound": {"loop": "Hum_Generator"}, "parts": [
+    "visual": { "sound": {"loop": "Mach_WaterPump"}, "parts": [
       {"shape": "box", "size": [0.6, 0.6, 0.15], "color": [0.25, 0.27, 0.3]},
       {"shape": "cylinder", "radius": 0.22, "height": 0.55, "at": [0, 0, 0.15], "color": [0.15, 0.35, 0.65]},
       {"shape": "cylinder", "radius": 0.06, "height": 0.6, "at": [0.25, 0, 0.3], "color": [0.2, 0.2, 0.2], "rot": [0, 90, 0]}

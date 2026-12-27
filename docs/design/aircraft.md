@@ -76,7 +76,7 @@ metres absolute), velocity (m per real second), yaw (radians, along +x is 0), pi
 
 `data/defs/Things/Aircraft.json`: `Gunship_Kestrel` (13.5 m long, 11.5 m wide, 1800 hp, 45% armour, cruise 24 m/s,
 patrol radius 50 m) and `Drone_Skyrider` (2.8 x 2.4 m, 350 hp, 14 m/s, boost 26, seat 0.95 m). Sounds `visual.sound.loop`
-(`Aircraft_FanLoop`, `Drone_FanLoop`), pitched with the fans' spin (USoundSubsystem).
+(`Craft_Gunship`, `Craft_Skyrider`, `Craft_Shuttle`), pitched with the fans' spin (USoundSubsystem).
 
 ## Unreal
 

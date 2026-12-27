@@ -13,6 +13,8 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "UiSounds.h"
+
 namespace ColonyHud
 {
 	inline ImVec4 Rgb(uint32 Hex, float Alpha = 1.0f)
@@ -288,6 +290,7 @@ namespace ColonyHud
 	inline void ApplyFrameStyle(float Scale)
 	{
 		InstallCanopyBars();
+		UiSounds::Install();
 		ImGuiStyle& Style = ImGui::GetStyle();
 		Style.FontScaleMain = 1.2f * Scale * TextSizeFactor() * TextGrow();
 		Style.WindowRounding = 0.0f;
