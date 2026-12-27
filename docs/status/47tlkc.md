@@ -17,6 +17,10 @@ sneed asked for photoreal people, many different natural faces, no bare scalp an
   (`RaceFaces.h`, `data/defs/Rules/RaceFaces.json`); clear skin instead of patches on their faces (`tools/races/skin.py`, the old sheets stay for
   the box off); face presets and a slider for how strongly the race shows. Art step: `race-parts` (horns and tusks follow the new face shapes; it
   runs after `creator-bodies` by itself) and `race-art`.
+- **Drow faces (12-27):** new head, eight faces of their own to choose from (four women, four men), random Drow lean to one of them, dark brows
+  (`RaceFaces.json`: names, seeds, presetValues, own, browShade). Any race can get the same by its row of numbers.
+- **Older fault fixed:** the slider "Eyes tilt down to up" worked the wrong way round for everybody, and the Impids' eyes drooped
+  (`tools/makehuman/creator.json`, `mh_races.py`); the Impids' cheekbones also bulged and are half as strong now: `creator-bodies` and `race-art` must run again.
 - **Older fault fixed:** with several head sliders at their end the crown came up to 16 mm through every hairstyle (`StrandHair.cpp`, the clamp on
   the head fit).
 - **Art steps:** `scan-skin-export` (four more faces), `creator-bodies` (24 new face shapes per body, wider eyebrow cards), `scan-skin-bake` (ten more

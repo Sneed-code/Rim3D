@@ -714,13 +714,14 @@ namespace
 		const colony::RealFaceRules& Rules = LifelikePeople::Faces();
 		float Mean[CreatorFaceShapeCount];
 		CreatorShapeMean(P, Mean);
+		const float Own = LifelikePeople::Race(P.Race).own;  // a race with faces of its own keeps a hint of the person's
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
 			if (!CreatorFaceShapes[f].bBody)
 			{
 				const float Peoples = FCString::Strcmp(CreatorFaceShapes[f].Key, TEXT("faceEyelid")) == 0 ? Rules.peoplesLids : Rules.peoples;
 				// CreatorShapeMean makes the peoples 1.35 times as distinct as their numbers, for want of real faces.
-				P.FaceShape[f] = FMath::Clamp(Mean[f] / 1.35f * Peoples + (P.FaceShape[f] - RolledMean[f]) * Rules.ownRoll + LifelikePeople::Slider(P.bFemale, CreatorFaceShapes[f].Key)
+				P.FaceShape[f] = FMath::Clamp((Mean[f] / 1.35f * Peoples + (P.FaceShape[f] - RolledMean[f]) * Rules.ownRoll + LifelikePeople::Slider(P.bFemale, CreatorFaceShapes[f].Key)) * Own
 					+ LifelikePeople::RaceSlider(P.Race, P.bFemale, CreatorFaceShapes[f].Key), -1.0f, 1.0f);
 			}
 			else
@@ -732,6 +733,33 @@ namespace
 		P.LegLength = FMath::Clamp(P.LegLength + colony::bodyFrameSlider(Rules, P.bFemale, Number, "legLength"), 0.9f, 1.15f);
 	}
 
+	/** The race's own faces on the sliders: how much of the first and of the second (-1 for none). */
+	void CreatorWearRaceFace(FCreatorPerson& P, int32 First, float FirstShare, int32 Second = -1, float SecondShare = 0.0f)
+	{
+		const colony::RaceFace& Theirs = LifelikePeople::Race(P.Race);
+		if (Theirs.presets[P.bFemale ? 0 : 1].empty())
+		{
+			return;
+		}
+		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
+		{
+			if (!CreatorFaceShapes[f].bBody)
+			{
+				const auto Key = StringCast<ANSICHAR>(CreatorFaceShapes[f].Key);
+				P.FaceShape[f] = FMath::Clamp(P.FaceShape[f] + colony::racePresetSlider(Theirs, P.bFemale, First, Key.Get()) * FirstShare
+					+ colony::racePresetSlider(Theirs, P.bFemale, Second, Key.Get()) * SecondShare, -1.0f, 1.0f);
+			}
+		}
+	}
+
+	/** The one of the race's own faces that the person of this number leans to. */
+	void CreatorLeanToRaceFace(FCreatorPerson& P, uint32 Number, float Strength = 1.0f)
+	{
+		float Share = 0.0f;
+		const int32 Face = colony::raceOwnPreset(LifelikePeople::Race(P.Race), P.bFemale, Number, Share);
+		CreatorWearRaceFace(P, Face, Share * Strength);
+	}
+
 	/** Somebody made by the randomizer outside a look (the gun range, the Debug creator): their own real face, the same way. */
 	void CreatorOwnFace(FCreatorPerson& P, int32 Seed)
 	{
@@ -741,6 +769,7 @@ namespace
 			CreatorShapeMean(P, RolledMean);
 			CreatorSoftenFace(P, RolledMean, CreatorFaceSeed(Seed));
 			P.RealFace = colony::realFace(LifelikePeople::Faces(), CreatorFaceSeed(Seed));
+			CreatorLeanToRaceFace(P, CreatorFaceSeed(Seed));
 		}
 	}
 
@@ -1518,9 +1547,10 @@ namespace
 		// A person's face sliders and peoples' faces are made for a person's head: on an animal's they drag its brow and jaw out of
 		// place. It has sliders of its own (KinSliders).
 		const bool bOwnFace = P.Kin.Kin <= 0;
+		const float EthKeep = IsLifelikeOn() ? LifelikePeople::Race(P.Race).own : 1.0f;
 		const float EthScale = !bOwnFace ? 0.0f : EthSum > 1.0f ? 1.0f / EthSum : 1.0f;
-		Set(TEXT("EthAfrican"), P.EthAfrican * EthScale);
-		Set(TEXT("EthAsian"), P.EthAsian * EthScale);
+		Set(TEXT("EthAfrican"), P.EthAfrican * EthScale * EthKeep);
+		Set(TEXT("EthAsian"), P.EthAsian * EthScale * EthKeep);
 		float Skull[CreatorFaceShapeCount];
 		CreatorSkullLimited(P.FaceShape, Skull);
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
@@ -1700,6 +1730,7 @@ namespace
 			P.Kind == ECreatorKind::Drow ? P.Hair[1] : FMath::Lerp(0.030f, P.Hair[1], 0.18f),
 			P.Kind == ECreatorKind::Drow ? P.Hair[2] : FMath::Lerp(0.027f, P.Hair[2], 0.18f)};
 		const FLinearColor LashTint = Linear(LashColour);
+		const float BrowShade = IsLifelikeOn() ? LifelikePeople::Race(P.Race).browShade : 1.0f;  // Drow: dark brows under platinum hair
 		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
@@ -1719,7 +1750,7 @@ namespace
 			}
 			if (Dynamic)
 			{
-				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? (P.bOwnBrowColour ? Linear(P.BrowColour) : HairColour * 0.8f) : WigColour)));
+				Dynamic->SetVectorParameterValue(TEXT("Tint"), bPubic ? PubicColour : (bLash ? LashTint : (bBrow ? (P.bOwnBrowColour ? Linear(P.BrowColour) : HairColour * (0.8f * BrowShade)) : WigColour)));
 				if (bBrow && Dynamic->Parent)
 				{
 					// Real brow hairs, or the body's own drawing when the box is off.
@@ -3603,15 +3634,18 @@ bool CreatorPeople::ApplyRandom(int32 Seed, bool bFemale, ASimPawnActor& Pawn)
 namespace
 {
 	/** A look's real face: its own number's, or the picked preset (blended with a second one), at the picked strength. */
-	colony::RealFaceWeights CreatorLookFace(const CreatorPeople::FLook& Look)
+	colony::RealFaceWeights CreatorLookFace(FCreatorPerson& P, const CreatorPeople::FLook& Look)
 	{
 		const colony::RealFaceRules& Rules = LifelikePeople::Faces();
 		const std::vector<colony::RealFacePreset>& Presets = Rules.presets[Look.bFemale ? 0 : 1];
-		const auto Picked = [&Look, &Presets](const TCHAR* Key)
+		const std::vector<colony::RaceFacePreset>& Theirs = LifelikePeople::Race(P.Race).presets[Look.bFemale ? 0 : 1];
+		const int32 Choices = static_cast<int32>(Theirs.empty() ? Presets.size() : Theirs.size());
+		const auto Picked = [&Look, Choices](const TCHAR* Key)
 		{
 			const int32 Index = FMath::RoundToInt(Look.Get(Key, -1.0f));
-			return Index >= 0 && Index < static_cast<int32>(Presets.size()) ? Index : -1;
+			return Index >= 0 && Index < Choices ? Index : -1;
 		};
+		const auto SeedOf = [&Presets, &Theirs](int32 Index) { return Theirs.empty() ? Presets[Index].seed : Theirs[Index].seed; };
 		const int32 First = Picked(CreatorPeople::FacePresetKey);
 		const int32 Second = Picked(CreatorPeople::FacePreset2Key);
 		if (First < 0 && Look.Seed < 0 && !Look.Values.Contains(CreatorPeople::FaceNumberKey))
@@ -3619,9 +3653,19 @@ namespace
 			return colony::RealFaceWeights{};  // the creator's untouched base person
 		}
 		const uint32 OwnNumber = static_cast<uint32>(FMath::Max(0.0f, Look.Get(CreatorPeople::FaceNumberKey, static_cast<float>(CreatorFaceSeed(Look.Seed)))));
-		const colony::RealFaceWeights A = colony::realFace(Rules, First >= 0 ? Presets[First].seed : OwnNumber);
-		const colony::RealFaceWeights B = Second >= 0 ? colony::realFace(Rules, Presets[Second].seed) : A;
-		return colony::blendFaces(A, B, Look.Get(CreatorPeople::FaceBlendKey, 0.5f), Look.Get(CreatorPeople::FaceStrengthKey, 1.0f));
+		const colony::RealFaceWeights A = colony::realFace(Rules, First >= 0 ? SeedOf(First) : OwnNumber);
+		const colony::RealFaceWeights B = Second >= 0 ? colony::realFace(Rules, SeedOf(Second)) : A;
+		const float Blend = Second >= 0 ? FMath::Clamp(Look.Get(CreatorPeople::FaceBlendKey, 0.5f), 0.0f, 1.0f) : 0.0f;
+		const float Strength = Look.Get(CreatorPeople::FaceStrengthKey, 1.0f);
+		if (IsLifelikeOn())
+		{
+			CreatorWearRaceFace(P, First, (1.0f - Blend) * Strength, Second, Blend * Strength);
+			if (First < 0)
+			{
+				CreatorLeanToRaceFace(P, OwnNumber, (1.0f - Blend) * Strength);
+			}
+		}
+		return colony::blendFaces(A, B, Blend, Strength);
 	}
 
 	FCreatorPerson CreatorLookPerson(const CreatorPeople::FLook& Look)
@@ -3656,7 +3700,7 @@ namespace
 		{
 			CreatorSoftenFace(P, RolledMean, CreatorFaceSeed(Look.Seed));
 		}
-		P.RealFace = CreatorLookFace(Look);
+		P.RealFace = CreatorLookFace(P, Look);
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
 			P.FaceShape[f] = FMath::Clamp(Look.Get(CreatorFaceShapes[f].Key, P.FaceShape[f]), -1.0f, 1.0f);
@@ -4199,14 +4243,20 @@ TArray<FString> CreatorPeople::SkinScanLabels(bool bFemale)
 	return Names;
 }
 
-int32 CreatorPeople::FacePresetCount(bool bFemale)
+int32 CreatorPeople::FacePresetCount(bool bFemale, int32 Race)
 {
-	return static_cast<int32>(LifelikePeople::Faces().presets[bFemale ? 0 : 1].size());
+	const std::vector<colony::RaceFacePreset>& Theirs = LifelikePeople::Race(Race).presets[bFemale ? 0 : 1];
+	return static_cast<int32>(Theirs.empty() ? LifelikePeople::Faces().presets[bFemale ? 0 : 1].size() : Theirs.size());
 }
 
-FString CreatorPeople::FacePresetLabel(bool bFemale, int32 Index)
+FString CreatorPeople::FacePresetLabel(bool bFemale, int32 Race, int32 Index)
 {
-	return Index >= 0 && Index < FacePresetCount(bFemale) ? FString(UTF8_TO_TCHAR(LifelikePeople::Faces().presets[bFemale ? 0 : 1][Index].name.c_str())) : FString();
+	if (Index < 0 || Index >= FacePresetCount(bFemale, Race))
+	{
+		return FString();
+	}
+	const std::vector<colony::RaceFacePreset>& Theirs = LifelikePeople::Race(Race).presets[bFemale ? 0 : 1];
+	return UTF8_TO_TCHAR((Theirs.empty() ? LifelikePeople::Faces().presets[bFemale ? 0 : 1][Index].name : Theirs[Index].name).c_str());
 }
 
 void CreatorPeople::RandomFace(FLook& Look)

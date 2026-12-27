@@ -297,11 +297,10 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
         CHECK(raceBrows(person, brows, true, seed).thickness == doctest::Approx(ownBrows(brows, true, seed).thickness));
     }
     CHECK(raceFaceSlider(*defs, "", false, "faceNoseLength") == 0.0f);
-    CHECK(raceFaceSlider(*defs, "Drow", false, "faceNoseLength") < 0.0f);
     for (const char* name : {"Imp", "Orc", "Drow", "Delver", "Ash", "War", "Frost"}) {
         CAPTURE(name);
         const RaceFace race = raceFace(*defs, name);
-        CHECK(race.real >= 0.8f);  // plainly different people
+        CHECK(race.real >= (race.presets[0].empty() ? 0.8f : 0.6f));  // plainly different people, by faces of the race's own too
         CHECK(race.real <= 1.25f);  // and none of them odd
         float least = 2.0f;
         float most = 0.0f;
@@ -337,4 +336,54 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
     CHECK(less.lip[3] == doctest::Approx(full.lip[3] * 0.5f));
     CHECK(less.lip[0] == doctest::Approx(full.lip[0]));
     CHECK(makeupOn(looks, 5, 1.0f, true, skin, 5, 0.5f).lip[3] >= looks.looks[5].worn.lip[3]);
+}
+
+TEST_CASE("Race faces: the Drow have clearly different faces of their own, and random ones lean to all of them") {
+    const std::shared_ptr<const DefDatabase> defs = faceTestDefs();
+    const RaceFace drow = raceFace(*defs, "Drow");
+    CHECK(drow.browShade < 0.1f);  // dark brows under platinum hair
+    CHECK(drow.own < 1.0f);
+    for (const bool female : {true, false}) {
+        CAPTURE(female);
+        const std::vector<RaceFacePreset>& presets = drow.presets[female ? 0 : 1];
+        CHECK(presets.size() >= 4);
+        if (presets.empty()) continue;
+        for (size_t a = 0; a < presets.size(); ++a) {
+            CAPTURE(presets[a].name);
+            CHECK(!presets[a].name.empty());
+            CHECK(presets[a].seed > 0);
+            CHECK(presets[a].sliders.size() >= 5);
+            for (size_t b = 0; b < a; ++b) {
+                float apart = 0.0f;
+                for (const RaceFacePreset* side : {&presets[a], &presets[b]}) {
+                    for (const auto& [key, value] : side->sliders) {
+                        const float other = racePresetSlider(drow, female, static_cast<int>(side == &presets[a] ? b : a), key.c_str());
+                        apart += std::abs(value - other) * (other == 0.0f ? 1.0f : 0.5f);
+                    }
+                }
+                CHECK(apart > 1.2f);  // nobody's twin
+            }
+        }
+        std::vector<int> leaning(presets.size(), 0);
+        for (uint32_t seed = 0; seed < 400; ++seed) {
+            float share = 0.0f;
+            const int face = raceOwnPreset(drow, female, seed, share);
+            CHECK(face >= 0);
+            CHECK(face < static_cast<int>(presets.size()));
+            if (face < 0 || face >= static_cast<int>(presets.size())) continue;
+            CHECK(share >= 0.6f);
+            CHECK(share <= 1.0f);
+            ++leaning[static_cast<size_t>(face)];
+        }
+        for (const int people : leaning) CHECK(people > 50);
+        CHECK(racePresetSlider(drow, female, -1, "faceJaw") == 0.0f);
+        CHECK(racePresetSlider(drow, female, 99, "faceJaw") == 0.0f);
+        CHECK(racePresetSlider(drow, female, 0, "no such slider") == 0.0f);
+    }
+    float share = 1.0f;
+    const RaceFace person = raceFace(*defs, "");
+    CHECK(raceOwnPreset(person, true, 5, share) == -1);  // people have the real faces to choose from
+    CHECK(share == 0.0f);
+    CHECK(person.own == 1.0f);
+    CHECK(person.browShade == 1.0f);
 }

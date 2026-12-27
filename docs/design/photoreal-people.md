@@ -122,6 +122,15 @@ row a race in `data/defs/Rules/RaceFaces.json` say how far each goes along:
 - `brows`, `browThickness`, `browFullness`, `browArch`, `makeup`: which brows and makeup its random people have. Drow women often wear smoky
   eyes and dark lips, others hardly any.
 - `sliders`: small moves on the face sliders, mostly shorter noses, so that a race's long nose and a person's own don't add up.
+- `names`, `seeds`, `presetKeys`, `presetValues`: faces of the race's own, women's and men's, shown in character creation instead of people's:
+  the number of a real face and what it puts on the face sliders on top of the race's head. Every random one leans 60 to 100 % to one of them
+  and keeps `own` of their own sliders and people's shapes. Only the Drow have them so far; another race needs only its row of numbers.
+- `browShade`: the brows' brightness, times the hair's. Drow: dark brows under platinum hair.
+
+**Drow heads** (`tools/makehuman/mh_races.py`): a clear brow, eyes that tilt up, high but smooth cheekbones, a short straight nose, a firm chin,
+slim ears up and back. MakeHuman's `eye-corner1` is the OUTER corner and `corner2` the inner one: the slider "Eyes tilt down to up", the
+Drow and the Impid had them the wrong way round, which made their eyes droop. Pushes on cheekbone and hollow add up with the real faces' own:
+keep them under about 0.3 cm, or the cheek bulges in a three-quarter view.
 
 Fixed by race and never by these: a Drow's red eyes, platinum hair and dark purple skin, horns, tusks, ears (`RaceArt.h`).
 

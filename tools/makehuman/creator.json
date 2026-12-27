@@ -817,18 +817,18 @@
         },
         "ShapeEyeTiltLo": {
           "targets": {
-            "l-eye-corner2-down": 0.8,
-            "r-eye-corner2-down": 0.8,
-            "l-eye-corner1-up": 0.4,
-            "r-eye-corner1-up": 0.4
+            "l-eye-corner1-down": 0.8,
+            "r-eye-corner1-down": 0.8,
+            "l-eye-corner2-up": 0.4,
+            "r-eye-corner2-up": 0.4
           }
         },
         "ShapeEyeTiltHi": {
           "targets": {
-            "l-eye-corner2-up": 0.8,
-            "r-eye-corner2-up": 0.8,
-            "l-eye-corner1-down": 0.4,
-            "r-eye-corner1-down": 0.4
+            "l-eye-corner1-up": 0.8,
+            "r-eye-corner1-up": 0.8,
+            "l-eye-corner2-down": 0.4,
+            "r-eye-corner2-down": 0.4
           }
         },
         "ShapeEyelidLo": {
@@ -6309,18 +6309,18 @@
         },
         "ShapeEyeTiltLo": {
           "targets": {
-            "l-eye-corner2-down": 0.8,
-            "r-eye-corner2-down": 0.8,
-            "l-eye-corner1-up": 0.4,
-            "r-eye-corner1-up": 0.4
+            "l-eye-corner1-down": 0.8,
+            "r-eye-corner1-down": 0.8,
+            "l-eye-corner2-up": 0.4,
+            "r-eye-corner2-up": 0.4
           }
         },
         "ShapeEyeTiltHi": {
           "targets": {
-            "l-eye-corner2-up": 0.8,
-            "r-eye-corner2-up": 0.8,
-            "l-eye-corner1-down": 0.4,
-            "r-eye-corner1-down": 0.4
+            "l-eye-corner1-up": 0.8,
+            "r-eye-corner1-up": 0.8,
+            "l-eye-corner2-down": 0.4,
+            "r-eye-corner2-down": 0.4
           }
         },
         "ShapeEyelidLo": {
