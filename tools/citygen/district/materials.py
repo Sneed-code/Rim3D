@@ -9,6 +9,8 @@ import os
 import bpy
 import numpy as np
 
+import street_set
+
 EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
@@ -306,11 +308,11 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False):
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False, cut=False):
     """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal.
     sheet: the far city's walls (wall_sheet.py). The instance's style, 0 to 7, picks one of eight rows, and blue in the ORM is window
     glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode.
-    live: the game can put a live picture on it (M_DistrictScreen)."""
+    live: the game can put a live picture on it (M_DistrictScreen). cut: the colour picture's alpha cuts it out."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     if sheet:
@@ -328,7 +330,9 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
             if plain:
                 i.image.colorspace_settings.name = "Non-Color"
         n.link(uv.outputs[0], i.inputs[0])
+        clear[f] = i.outputs[1]
         return i.outputs[0]
+    clear = {}
     s = n.new("ShaderNodeSeparateColor")
     n.link(picture(orm, True), s.inputs[0])
     bump = n.new("ShaderNodeNormalMap")
@@ -350,7 +354,7 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
         n.mat.cycles.emission_sampling = "NONE"
         return
     n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
-           **({"emit": picture(emissive, False), "strength": power} if emissive else {}))
+           **({"emit": picture(emissive, False), "strength": power} if emissive else {}), **({"alpha": clear[diff]} if cut else {}))
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
@@ -1321,6 +1325,7 @@ def build_all(night=1.0, wet=.6):
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
     picture_mat("ESTATESHEET", "T_EstateSheet_diff.jpg", "T_EstateSheet_orm.jpg", "T_EstateSheet_nor.jpg", False, None, .55 * night, .35, True)
+    street_set.build_materials(picture_mat)
     picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)

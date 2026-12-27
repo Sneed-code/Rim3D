@@ -258,6 +258,52 @@ static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key
     return out;
 }
 
+// A row of a list all districts share may name those it is "in", or those it is "notIn".
+static bool readIsOurs(const nlohmann::json& q, const std::string& own) {
+    const auto lists = [&](const char* key) {
+        const std::vector<std::string> names = readNames(q, key);
+        return std::find(names.begin(), names.end(), own) != names.end();
+    };
+    return (!q.contains("in") || lists("in")) && !lists("notIn");
+}
+
+static void readFurniture(const nlohmann::json& j, Rules& rules) {
+    const std::string own = rules.character.id.empty() ? "harbourside" : rules.character.id;
+    nlohmann::json mine = {{"kerbs", nlohmann::json::array()}};
+    const nlohmann::json rows = j.value("furniture", nlohmann::json::array());
+    for (const nlohmann::json& q : rows) {
+        if (readIsOurs(q, own)) {
+            mine["kerbs"].push_back(q);
+        }
+    }
+    rules.furniture = readThings(mine, "kerbs");
+    rules.better.clear();
+    const nlohmann::json better = j.value("better", nlohmann::json::array());
+    for (const nlohmann::json& q : better) {
+        if (!readIsOurs(q, own)) {
+            continue;
+        }
+        Better b;
+        b.old = readNames(q, "old");
+        b.by = q.value("by", "");
+        b.x = q.value("x", b.x);
+        b.y = q.value("y", b.y);
+        b.z = q.value("z", b.z);
+        b.turn = q.value("turn", b.turn);
+        b.each = q.value("each", b.each);
+        b.above = q.value("above", b.above);
+        b.share = q.value("share", b.share);
+        b.with = q.value("with", "");
+        b.withShare = q.value("withShare", b.withShare);
+        b.withY = q.value("withY", b.withY);
+        b.withZ = q.value("withZ", b.withZ);
+        b.withTurn = q.value("withTurn", b.withTurn);
+        if (!b.by.empty()) {
+            rules.better.push_back(std::move(b));
+        }
+    }
+}
+
 bool readDistricts(const std::string& text, Rules& rules) {
     const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
     if (!j.is_object() || !j.contains("characters") || !j.contains("buildings")) {
@@ -290,6 +336,7 @@ bool readDistricts(const std::string& text, Rules& rules) {
             }
         }
     }
+    readFurniture(j, rules);
     if (j.contains("rooms")) {
         readRooms(j["rooms"], rules);
     }
@@ -329,6 +376,7 @@ bool readDistricts(const std::string& text, Rules& rules) {
             ground.floor = g.value("floor", ground.floor);
             ground.inset = g.value("inset", ground.inset);
             ground.gate = g.value("gate", ground.gate);
+            ground.barrier = g.value("barrier", ground.barrier);
             ground.set = readThings(g, "set");
             ground.edge = readThings(g, "edge");
             ground.rows = readThings(g, "rows");

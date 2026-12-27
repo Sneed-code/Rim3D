@@ -183,10 +183,29 @@ struct Dressing {
     std::vector<std::string> people;
 };
 
+// A better piece for old ones, wherever the rules put those (CityDistrictFurniture.cpp).
+struct Better {
+    std::vector<std::string> old;
+    std::string by;
+    double x = 0.0;                // its origin against the old one's
+    double y = 0.0;
+    double z = 0.0;
+    double turn = 0.0;
+    double each = 0.0;             // the length of one, where the old piece is a wall stretched to any length
+    double above = -100.0;         // only those that stand at least this high: on a raised road
+    double share = 1.0;
+    std::string with;              // and what is fixed to some of them
+    double withShare = 0.0;
+    double withY = 0.0;
+    double withZ = 0.0;
+    double withTurn = 0.0;
+};
+
 // Open ground of one kind: a farmyard, a container yard, a garden.
 struct GroundRule {
     std::string floor;             // "commons", "paving" or a name of district_materials.json; empty: bare ground
     double inset = 1.5;            // from the ground's edge to the middle of what stands round it
+    bool barrier = false;          // an arm at its gate
     double gate = 6.0;             // left open in the front of the edge
     std::vector<Dressing> set;        // once, at its place
     std::vector<Dressing> edge;       // round the edge, one after another
@@ -290,6 +309,8 @@ struct Rules {
     int lotMax = 13;
     Character character;
     std::vector<Dressing> underRail;    // what is set up under the world railway's viaduct, on both sides of its middle
+    std::vector<Better> better;
+    std::vector<Dressing> furniture;    // along every kerb of this district, after everything else; empty: no signs and lights either
     std::map<std::string, BuildingRule> buildings;
     std::map<std::string, RoomFront> roomFronts;  // by the closed piece
     std::map<std::string, RoomTrade> roomTrades;

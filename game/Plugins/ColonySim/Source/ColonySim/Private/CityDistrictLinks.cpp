@@ -33,7 +33,7 @@ constexpr double kLinkStationEnd = kStationOwnM;  // from a station's middle to 
 constexpr double kLinkStationZ = 0.2;     // its rails over the street
 constexpr double kLinkLow = 1000.0;       // a metre too low over a raised road
 constexpr double kLinkBend = 70.0;        // the radius below which a bend costs
-constexpr const char* kLinkTall[] = {"_grown_", "Mangrove", "_Lamp", "StreetLamp", "_Mast", "Flag"};  // kinds of pieces that reach a viaduct
+constexpr const char* kLinkTall[] = {"_grown_", "Mangrove", "_Lamp", "StreetLamp", "StreetLight", "PedestrianLamp", "Pole_Utility", "SignalMast", "Sign_Overhead", "_Mast", "Flag"};  // kinds of pieces that reach a viaduct
 
 struct LinkSide {
     Vec2 at;
@@ -442,9 +442,7 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
     clearSeams(in, rules, out);
     const LinkCost cost(in, rules, ask.size);
     for (const auto& [name, info] : book) {
-        if (!ask.rails.empty()) {
-            std::copy(std::begin(info.box), std::end(info.box), std::begin(out.sizes[name].box));
-        }
+        std::copy(std::begin(info.box), std::end(info.box), std::begin(out.sizes[name].box));
     }
     for (const LinkAsk::Line& want : ask.rails) {
         if ((want.from < 0 && !want.station) || want.to < 0 || want.from == want.to) {

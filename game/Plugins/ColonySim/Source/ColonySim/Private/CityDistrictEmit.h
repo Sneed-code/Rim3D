@@ -80,6 +80,8 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).
 void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng);
+// Better pieces for old ones, signs and lights where streets meet, boulevards, roadworks, the kerbs (CityDistrictFurniture.cpp).
+void furnishStreets(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 // Opens some of the ground floors (CityRooms.cpp); on the finished district, last of all.
 void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& out, std::uint64_t seed);
 std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules);

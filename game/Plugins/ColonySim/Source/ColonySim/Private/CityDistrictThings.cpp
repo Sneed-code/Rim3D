@@ -128,6 +128,15 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
     }
     const double ex = hw - rule.inset;
     const double ey = hd - rule.inset;
+    if (rule.barrier && rule.gate * 0.5 + 0.6 < ex && detailAway(rules, plot.x, plot.y) < rules.detailRadius) {
+        const double at = rule.gate * 0.5 - 1.6;  // its post stands 1.9 m beside its origin
+        for (const double side : {1.0, -1.0}) {
+            if (free(side * (at + 1.9), -ey, 0.4)) {
+                e.piece("RD_Barrier_Arm", side * at, -ey, kDressGround, rng, side > 0.0 ? 0.0 : 180.0).lit = 1.0f;
+                taken.push_back({side * (at + 1.9), -ey, 0.4});
+            }
+        }
+    }
     for (const Dressing& t : rule.edge) {
         for (int side = 0; side < 4; ++side) {
             const double half = side % 2 == 0 ? ex : ey;

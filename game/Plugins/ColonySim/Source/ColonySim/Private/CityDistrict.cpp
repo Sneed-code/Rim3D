@@ -498,6 +498,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
     }
     dressUnderRailway(in, rules, packer, out, seed);
+    furnishStreets(in, rules, packer, out, seed);
     clearRailway(in, out);
     out.commons = in.commons;
     openRooms(out.commons, rules, out, seed);

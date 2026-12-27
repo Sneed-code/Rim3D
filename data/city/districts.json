@@ -47,6 +47,41 @@
   {"what": [""], "every": [4, 12], "at": 5.4, "room": 0.4, "people": ["walk"], "on": "land"},
   {"what": [""], "every": [5, 14], "at": 14.6, "room": 0.4, "people": ["walk", "walk"], "on": "land"}
  ],
+ "better": [
+  {"old": ["DX_StreetLamp"], "by": "RD_StreetLight_Single", "above": 2.0},
+  {"old": ["DX_StreetLamp", "ST_Lamp"], "by": "RD_StreetLight_Old"},
+  {"old": ["DX_UtilityPole"], "by": "RD_Pole_Utility", "with": "RD_Payphone_Wall", "withShare": 0.3, "withY": 0.34, "withZ": 1.35, "withTurn": 180},
+  {"old": ["DX_Barrier"], "by": "RD_Barrier_Jersey", "each": 1.96},
+  {"old": ["CC_Bollard"], "by": "RD_Bollard_Light"},
+  {"old": ["CC_Shelter"], "by": "RD_BusShelter"},
+  {"old": ["CC_TreeGrate"], "by": "CC_TreeGrate", "with": "RD_Tree_Guard", "withShare": 0.4, "withZ": 0.05},
+  {"old": ["SR_AC_A"], "by": "RD_AC_Unit_Wall", "y": -0.2},
+  {"old": ["trashbag", "UR_Bags", "SR_BagPile"], "by": "RD_Trash_Bags"},
+  {"old": ["power_box_01", "utility_box_01"], "by": "RD_Cabinet_Utility"}
+ ],
+ "furniture": [
+  {"what": ["RD_BusShelter"], "every": [110, 190], "at": 1.4, "room": 2.4, "lit": true, "light": "tube", "lightZ": 2.3, "kelvin": 3400, "watts": 30, "narrowest": 11, "people": ["stand", "chat"], "notIn": ["crown_centre", "highgarden"]},
+  {"what": ["RD_Kiosk_Info"], "every": [140, 260], "at": 1.0, "room": 0.8, "turn": 180, "lit": true, "narrowest": 8, "notIn": ["greenbelt", "drowned_coast"]},
+  {"what": ["RD_Hydrant"], "every": [45, 75], "at": 0.55, "room": 0.4},
+  {"what": ["RD_Bench_Steel"], "every": [34, 70], "at": 1.3, "room": 1.2, "in": ["harbourside", "stacks", "crown_centre", "docks"]},
+  {"what": ["RD_Bench_Concrete"], "every": [30, 60], "at": 1.3, "room": 1.2, "in": ["palatine", "highgarden", "furnace"]},
+  {"what": ["RD_Bin_Street"], "every": [32, 60], "at": 0.65, "room": 0.4},
+  {"what": ["RD_Bin_Recycle"], "every": [80, 150], "at": 0.75, "room": 0.9, "notIn": ["harbourside", "docks", "furnace"]},
+  {"what": ["RD_Mailbox"], "every": [120, 220], "at": 0.65, "room": 0.4, "turn": 180},
+  {"what": ["RD_Vending_Box"], "every": [70, 130], "at": 0.65, "room": 0.4, "turn": 180, "in": ["harbourside", "stacks", "crown_centre", "docks"]},
+  {"what": ["RD_BikeRack"], "every": [70, 130], "at": 0.9, "room": 1.2, "in": ["harbourside", "stacks", "crown_centre", "palatine"]},
+  {"what": ["RD_ParkingMeter"], "every": [6.5, 13], "at": 0.45, "room": 0.3, "turn": 180, "narrowest": 11.5, "in": ["harbourside", "stacks", "crown_centre"]},
+  {"what": ["RD_CCTV_Pole"], "every": [90, 160], "at": 0.6, "room": 0.4, "notIn": ["greenbelt", "drowned_coast"]},
+  {"what": ["RD_Planter_Concrete"], "every": [60, 120], "at": 1.1, "room": 0.9, "notIn": ["crown_centre", "docks", "greenbelt", "drowned_coast"]},
+  {"what": ["RD_Pipe_Steam"], "every": [60, 130], "at": 0.7, "room": 0.4, "in": ["harbourside", "stacks", "furnace"]},
+  {"what": ["RD_Dumpster"], "every": [55, 110], "from": "wall", "at": 0.8, "room": 1.1, "in": ["harbourside", "stacks", "furnace", "docks"]},
+  {"what": ["RD_Transformer_Box"], "every": [90, 170], "from": "wall", "at": 0.8, "room": 1.0, "in": ["harbourside", "stacks", "furnace", "docks"]},
+  {"what": ["RD_Cabinet_Utility"], "every": [40, 90], "from": "wall", "at": 0.4, "room": 0.7},
+  {"what": ["RD_Pallet_Stack"], "every": [40, 90], "from": "wall", "at": 0.7, "room": 0.8, "in": ["harbourside", "furnace", "docks"]},
+  {"what": ["RD_Crates_Market"], "every": [30, 70], "from": "wall", "at": 0.6, "room": 0.8, "in": ["harbourside", "stacks", "docks"]},
+  {"what": ["RD_Trash_Bags"], "every": [22, 50], "from": "wall", "at": 0.65, "room": 0.7, "in": ["harbourside", "stacks", "furnace", "docks"]},
+  {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]}
+ ],
  "characters": {
   "crown_centre": {
    "plots": {
@@ -928,6 +963,7 @@
   "refinery_yard": {
    "floor": "FU_GROUND",
    "inset": 2,
+   "barrier": true,
    "gate": 8,
    "set": [{"what": ["FU_Cracker"], "x": -0.4, "y": 0, "room": 8}, {"what": ["FU_Tank0"], "x": 0.5, "y": 0.1, "room": 7.6}],
    "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 2.0}],
@@ -940,6 +976,7 @@
   "power_yard": {
    "floor": "VN_BALLAST",
    "inset": 1.6,
+   "barrier": true,
    "gate": 6,
    "rows": [{"what": ["FU_Transformer"], "every": 8.5, "apart": 9, "room": 3.3}],
    "edge": [{"what": ["FU_Fence0"], "every": 6.02, "room": 0.9}],
@@ -948,6 +985,7 @@
   "works_yard": {
    "floor": "FU_GROUND",
    "inset": 2,
+   "barrier": true,
    "gate": 9,
    "set": [{"what": ["FU_Chimney"], "x": 0.68, "y": 0.5, "room": 3.4}, {"what": {"FU_Hopper": 1, "FU_Tank0": 1}, "x": -0.45, "y": 0.2, "room": 8}],
    "edge": [{"what": {"FU_Fence0": 1, "FU_Fence1": 1}, "every": 6.02, "room": 2.0}],
@@ -965,6 +1003,7 @@
   "box_yard": {
    "floor": "VN_SLAB",
    "inset": 2,
+   "barrier": true,
    "gate": 12,
    "set": [{"what": ["DO_Carrier"], "x": 0.1, "y": -0.5, "room": 6}, {"what": ["DO_Reefer"], "x": -0.6, "y": 0.7, "room": 6.2}],
    "rows": [{"what": {"DO_Stack0": 3, "DO_Stack1": 3, "DO_Stack2": 2}, "every": 13.2, "apart": 10.5, "room": 5.2, "share": 0.8}],

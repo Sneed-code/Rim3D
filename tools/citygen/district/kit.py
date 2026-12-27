@@ -1164,6 +1164,7 @@ def all_pieces():
     import core_kit
     import estate_far
     import street_kit
+    import street_set
     import palace_kit
     import stacks_kit
     import works_kit
@@ -1233,6 +1234,7 @@ def all_pieces():
         p["DX_FishTray%d" % i] = lambda i=i: fish_tray(i)
     for i in range(8):
         p["DX_Cloth%d" % i] = lambda i=i: cloth(i)
+    p.update(street_set.pieces())
     return p
 
 
