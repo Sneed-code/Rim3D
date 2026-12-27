@@ -8,7 +8,7 @@ import bpy, bmesh
 from mathutils import Vector, Matrix, Quaternion
 a = sys.argv[sys.argv.index('--') + 1:]; WK, SIM = a[0], a[1]; W, H, SPP = map(int, a[2:5]); FIRST, LAST, EVERY = map(int, a[5].split(',')); CAM = [float(x) for x in a[6].split(',')]; TO = [float(x) for x in a[7].split(',')]; LENS = float(a[8]); P = WK + '/ph/'; G = float(os.environ.get('GROUND', '0'))
 B = ctypes.CDLL(WK + '/bend.so'); F5 = ctypes.c_float * 5; F7 = ctypes.c_float * 7; B.lean.argtypes = [F5, ctypes.c_float, ctypes.c_float, F7, F5]; B.recoil.restype = ctypes.c_float; B.recoil.argtypes = [ctypes.c_float]
-bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.max_bounces = 4; s.cycles.diffuse_bounces = 2; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H; r.use_motion_blur = True; r.motion_blur_shutter = .5
+bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.max_bounces = 4; s.cycles.diffuse_bounces = 2; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H; r.use_motion_blur = False
 if 'THREADS' in os.environ: r.threads_mode = 'FIXED'; r.threads = int(os.environ['THREADS'])
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(x for x in nt.nodes if x.type == 'BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(P + 'sky.hdr'); nt.links.new(e.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .55
 su = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); su.data.energy = 1.5; su.data.angle = .02; su.data.color = (1, .92, .82); s.collection.objects.link(su); su.rotation_euler = Vector((.55, .45, -.62)).to_track_quat('-Z', 'Y').to_euler()
@@ -131,7 +131,7 @@ c = new(bpy.data.cameras.new('c')); s.camera = c; c.location = CAM; c.rotation_e
 # What glows round it lights what is near.
 lamp = new(bpy.data.lights.new('g', 'POINT')); lamp.data.shadow_soft_size = .7; lamp.data.color = (1, .62, .32)
 v = s.view_layers[0]; v.use_pass_z = True; r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; r.image_settings.color_depth = '16'; r.image_settings.exr_codec = 'ZIP'; os.makedirs(WK + '/plates', exist_ok=True)
-for f in range(FIRST, LAST + 1, EVERY):
+for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.environ else range(FIRST, LAST + 1, EVERY)):
     stand(f); fly('bit', bits, f); fly('item', items, f); lamp.data.energy = 260 * well[f][3] if f in well else 0.
     if W0: lamp.location = W0[:3]
     s.frame_set(1); r.filepath = f'{WK}/plates/{f:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', f, flush=True)
