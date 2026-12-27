@@ -1,4 +1,8 @@
 // Smoke test `fights` (task U11): shooting and fighting on screen, in the game, offscreen.
+//
+// The scene is held still so that nothing depends on who walks where: no trees, six drafted targets in a row 12 m east, one 12 m
+// west, the colonists drafted out of the way. (Left to themselves the targets stroll up to the shooter and behind them.)
+// Nothing is judged by the frame rate either: what must happen is waited for (Phase.Ready), and "limp" by how long it is wrong.
 #include "SmokeTest.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -22,8 +26,12 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <algorithm>
 #include <vector>
@@ -31,6 +39,13 @@
 namespace
 {
 	const FVector FightSmokeOrigin(300000.0, 0.0, 0.0);
+	constexpr int32 FightSmokeTargets = 6;      // in the row east; about three are used up before the ragdoll phase
+	constexpr int32 FightSmokeRange = 12;       // metres to the row, and to the one behind
+	constexpr int32 FightSmokeSide = 4;         // fighters a side in the firefight
+	constexpr int32 FightSmokeEnoughShots = 12;
+	constexpr int32 FightSmokeEnoughHeads = 5;
+	constexpr float FightSmokeMaxOff = 75.0f;   // degrees between the drawn body and its shot (the game turns it to within 50 first)
+	constexpr int64 FightSmokeLimpSteps = 45;   // a body may be drawn wrongly limp or standing this long (1.5 s), no longer
 
 	// How high a component is above its actor's feet (cm), whatever it hangs from (a held gun hangs from the hand bone).
 	double FightSmokeHeight(const USceneComponent& Component)
@@ -48,28 +63,33 @@ namespace
 	struct FFightSmokeState
 	{
 		colony::Entity Protagonist = colony::kNoEntity;
-		colony::Entity Dummy[3] = {colony::kNoEntity, colony::kNoEntity, colony::kNoEntity};
+		TArray<colony::Entity> Dummies;  // the row east, from left to right
+		colony::Entity Behind = colony::kNoEntity;
+		colony::Entity Rifle = colony::kNoEntity;  // the one on the ground for E
+		TSet<uint32> Known;
 		colony::Entity Target = colony::kNoEntity;
 		TArray<colony::Entity> Raiders;
 		TArray<colony::Entity> Defenders;
 		FVector2D Start = FVector2D::ZeroVector;
 
 		// Phase bookkeeping.
-		bool bEquipped = false;
-		bool bUsedEquipKey = false;
-		bool bCrouched = false;
-		bool bStoodUp = false;
-		bool bReloadTried = false;
+		int32 EquipStage = 0;
+		int64 StageStep = 0;
 		bool bReloadSeen = false;
-		bool bFired = false;
 		bool bPaused = false;
 		bool bFightSetUp = false;
-		double PausedAt = 0.0;
+		int64 HitStep = -1;  // the step at which a bullet was seen to hit
 		float TracerDistanceAtPause = 0.0f;
 		int32 TracersAtPause = 0;
 		int32 ParticlesAtPause = 0;
 		int32 BloodAtPause = 0;
-		bool bLeanAtPause = false;
+		bool bLeanSeen = false;
+		bool bFlashAtPause = false;
+		int32 LastShots = 0;
+		float WorstOff = 0.0f;  // the furthest the drawn body faced from a shot, degrees
+		// Who is drawn limp and shouldn't be, or the other way round: since which step, and in how many frames.
+		TMap<uint32, TPair<int64, int32>> WrongSince;
+		FString LimpFault;
 		int32 ShotsAtStart = 0;
 		int32 HitsAtStart = 0;
 		int32 PawnHitsAtStart = 0;
@@ -99,6 +119,12 @@ namespace
 	{
 		const colony::ThingView* View = FightSmokeFind(Bridge, Thing);
 		return View && !View->downed && !View->dead;
+	}
+
+	/** Whether a body should lie limp, by the game's own rule (UFightSubsystem::SyncPawns): a crawler doesn't, unless it is carried. */
+	bool FightSmokeLimp(const colony::ThingView& View)
+	{
+		return View.dead || (View.downed && (!View.crawling || View.carriedBy != colony::kNoEntity));
 	}
 
 	/** Items on the map made from this def. */
@@ -158,10 +184,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		return true;
 	};
 
-	// The first of the three dummies still standing.
+	// The first of the row still standing.
 	const auto PickTarget = [=]() -> colony::Entity
 	{
-		for (const colony::Entity Dummy : State->Dummy)
+		for (const colony::Entity Dummy : State->Dummies)
 		{
 			if (FightSmokeAlive(*Bridge(), Dummy))
 			{
@@ -183,6 +209,52 @@ void USmokeTestSubsystem::BuildFightsPhases()
 
 	const auto Snapshot = [=](colony::Entity Thing) { return FightSmokeFind(*Bridge(), Thing); };
 
+	// Every frame of a shooting phase: when a shot has gone, how far the drawn body faces from the one it was aimed at.
+	const auto WatchFacing = [=]()
+	{
+		const int32 Shots = Fight()->GetShotsSeen();
+		if (Shots == State->LastShots)
+		{
+			return;
+		}
+		State->LastShots = Shots;
+		const ASimPawnActor* Actor = Pawns()->FindPawn(State->Protagonist);
+		FVector Them;
+		if (Actor && Bridge()->GetBlendedLocation(State->Target, Them))
+		{
+			const double Way = (Them - Actor->GetActorLocation()).Rotation().Yaw;
+			State->WorstOff = FMath::Max(State->WorstOff, static_cast<float>(FMath::Abs(FRotator::NormalizeAxis(Actor->GetActorRotation().Yaw - Way))));
+		}
+	};
+
+	// Every frame of a phase where people go down. One frame wrong is no fault (the smoke looks before the fight's own tick), and
+	// somebody thrown or punted is limp for a moment though the sim has them up; what stays wrong is one.
+	const auto WatchLimp = [=]()
+	{
+		const int64 Now = Bridge()->GetSteps();
+		for (const colony::ThingView& Each : Bridge()->GetCurrentSnapshot().things)
+		{
+			const ASimPawnActor* Other = Each.category == colony::ThingCategory::Pawn ? Pawns()->FindPawn(Each.id) : nullptr;
+			if (!Other)
+			{
+				continue;
+			}
+			const uint32 Id = static_cast<uint32>(entt::to_integral(Each.id));
+			if (Other->IsRagdoll() == FightSmokeLimp(Each) || Other->IsPunted())
+			{
+				State->WrongSince.Remove(Id);
+				continue;
+			}
+			TPair<int64, int32>& Since = State->WrongSince.FindOrAdd(Id, TPair<int64, int32>(Now, 0));
+			++Since.Value;
+			if (State->LimpFault.IsEmpty() && Now - Since.Key > FightSmokeLimpSteps && Since.Value >= 4)
+			{
+				State->LimpFault = FString::Printf(TEXT("pawn #%u is %s%s%s in the sim but drawn %s for %lld steps"), Id, Each.dead ? TEXT("dead") : Each.downed ? TEXT("down") : TEXT("up"),
+					Each.crawling ? TEXT(", crawling") : TEXT(""), Each.knockedDown ? TEXT(", knocked over") : TEXT(""), Other->IsRagdoll() ? TEXT("limp") : TEXT("not limp"), Now - Since.Key);
+			}
+		}
+	};
+
 	const auto MarkBaselines = [=]()
 	{
 		UFightSubsystem* F = Fight();
@@ -201,11 +273,12 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->FireOrdersAtStart = F->GetFireOrders();
 		State->MaxTracers = 0;
 		State->MaxParticles = 0;
+		State->LastShots = State->ShotsAtStart;
+		State->WorstOff = 0.0f;
 	};
 
-	// 1. A sim with the Crashlanded start and three plain pawns standing 12 m east of the protagonist, who is
-	// taken over in third person.
-	AddPhase(TEXT("setup"), [=, this]()
+	// 1. A sim with the Crashlanded start, the trees out of the way, and the people and the rifle put where they are needed.
+	AddPhase(TEXT("start"), [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		UProtagonistSubsystem* P = Prot();
@@ -238,10 +311,76 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			return;
 		}
 		State->Start = FVector2D(Me->x, Me->y);
-		for (int32 I = 0; I < 3; ++I)
+		if (colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim()))
 		{
-			B->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{FMath::FloorToInt32(Me->x) + 12, FMath::FloorToInt32(Me->y) + (I - 1) * 4, 0}});
+			for (int32 Y = 0; Y < Options.MapSize; ++Y)
+			{
+				for (int32 X = 0; X < Options.MapSize; ++X)
+				{
+					const colony::CellPos C{X, Y, 0};
+					if (Sim->plants().has(C) && Sim->defs().get(Sim->plants().defAt(C)).defName() != "Plant_Grass")
+					{
+						Sim->plants().remove(C);
+					}
+				}
+			}
 		}
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			State->Known.Add(static_cast<uint32>(entt::to_integral(View.id)));
+		}
+		const colony::CellPos Here{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
+		for (int32 I = 0; I < FightSmokeTargets; ++I)
+		{
+			B->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{Here.x + FightSmokeRange, Here.y - FightSmokeTargets + 1 + I * 2, 0}});
+		}
+		B->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{Here.x - FightSmokeRange, Here.y, 0}});
+		B->Submit(colony::SpawnThingCommand{"Gun_BoltActionRifle", colony::CellPos{Here.x + 1, Here.y, 0}, 1});
+		B->StepOnce();
+		// Drafted at once, before anyone has walked off: they stand where they are.
+		int32 Parked = 0;
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			const bool bNew = !State->Known.Contains(static_cast<uint32>(entt::to_integral(View.id)));
+			// (`Me` points into the snapshot of before the step.)
+			if (View.category == colony::ThingCategory::Pawn && bNew && View.def.valid() && B->GetDefs()->get(View.def).defName() == "Human")
+			{
+				if (View.x < State->Start.X)
+				{
+					State->Behind = View.id;
+				}
+				else
+				{
+					State->Dummies.Add(View.id);
+				}
+				B->Submit(colony::DraftCommand{View.id, true});
+			}
+			else if (View.category == colony::ThingCategory::Pawn && View.id != State->Protagonist && B->GetSim()->colonistOf(View.id))
+			{
+				State->Defenders.Add(View.id);
+				B->Submit(colony::DraftCommand{View.id, true});
+				B->Submit(colony::MoveOrderCommand{View.id, colony::CellPos{Here.x - 4, Here.y + 10 + 2 * Parked++, 0}});
+			}
+			else if (View.category == colony::ThingCategory::Item && bNew && View.def.valid() && B->GetDefs()->get(View.def).defName() == "Gun_BoltActionRifle")
+			{
+				State->Rifle = View.id;
+			}
+		}
+		State->Dummies.Sort([&](colony::Entity L, colony::Entity R) { return Snapshot(L)->y < Snapshot(R)->y; });
+		Fight()->SetShowHitboxes(false);
+	}, 1.0f, 0.5f, nullptr, [=, this]()
+	{
+		if (State->Dummies.Num() != FightSmokeTargets || State->Behind == colony::kNoEntity || State->Rifle == colony::kNoEntity || State->Defenders.Num() < FightSmokeSide)
+		{
+			Fail(FString::Printf(TEXT("start: %d of %d targets in the row, %s behind, %s on the ground, %d colonists beside the protagonist"), State->Dummies.Num(), FightSmokeTargets,
+				State->Behind == colony::kNoEntity ? TEXT("nobody") : TEXT("one"), State->Rifle == colony::kNoEntity ? TEXT("no rifle") : TEXT("a rifle"), State->Defenders.Num()));
+		}
+	});
+
+	// 1b. The protagonist is taken over in third person, looking east.
+	AddPhase(TEXT("setup"), [=, this]()
+	{
+		UProtagonistSubsystem* P = Prot();
 		if (!P->EnterDirectMode(State->Protagonist))
 		{
 			Fail(TEXT("setup: could not take control of the protagonist"));
@@ -250,39 +389,30 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		P->GetBody()->SetFirstPerson(false);
 		P->GetBody()->Look(FRotator::NormalizeAxis(-P->GetBody()->GetYaw()), -5.0f - P->GetBody()->GetPitch());
 		P->GetBody()->SnapCamera();
-		Fight()->SetShowHitboxes(false);
-	}, 2.5f, 0.5f, nullptr, [=, this]()
+	}, 2.0f, 0.5f, nullptr, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
-		if (!B || !B->GetSim())
-		{
-			return;
-		}
-		int32 Found = 0;
-		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
-		{
-			if (View.category == colony::ThingCategory::Pawn && !B->GetSim()->colonistOf(View.id) && Found < 3)
-			{
-				State->Dummy[Found++] = View.id;
-			}
-		}
-		if (Found < 3)
-		{
-			Fail(FString::Printf(TEXT("setup: only %d of the 3 plain pawns exist"), Found));
-			return;
-		}
-		// Sorted by y so the middle one is straight ahead.
-		std::sort(State->Dummy, State->Dummy + 3, [&](colony::Entity L, colony::Entity R) { return Snapshot(L)->y < Snapshot(R)->y; });
-		for (const colony::Entity Dummy : State->Dummy)
-		{
-			if (!Pawns()->FindPawn(Dummy))
-			{
-				Fail(TEXT("setup: a plain pawn has no pawn actor"));
-			}
-		}
-		if (B->GetSim()->controlledPawn() != State->Protagonist || !Prot()->IsDirectMode())
+		const colony::ThingView* Me = Snapshot(State->Protagonist);
+		if (!Me || B->GetSim()->controlledPawn() != State->Protagonist || !Prot()->IsDirectMode())
 		{
 			Fail(TEXT("setup: the protagonist is not under direct control"));
+			return;
+		}
+		for (const colony::Entity Dummy : State->Dummies)
+		{
+			const colony::ThingView* View = Snapshot(Dummy);
+			if (!View || !Pawns()->FindPawn(Dummy))
+			{
+				Fail(TEXT("setup: a target has no pawn actor"));
+			}
+			else if (FMath::Abs(View->x - Me->x - FightSmokeRange) > 2.0f)
+			{
+				Fail(FString::Printf(TEXT("setup: a target stands %.1f m east of the protagonist, not %d: it walked off though drafted"), View->x - Me->x, FightSmokeRange));
+			}
+		}
+		if (!Me->weapon.valid())
+		{
+			Fail(TEXT("setup: the protagonist did not come out of the crash with a gun in hand"));
 		}
 		if (Fight()->GetShotsSeen() != 0 || Fight()->GetActiveTracers() != 0)
 		{
@@ -290,31 +420,16 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		}
 	});
 
-	// 2. E picks up a gun, the held gun appears, the crosshair finds a pawn, C crouches.
+	// 2. E picks up the rifle on the ground in place of the one in hand, the crosshair finds a pawn, C crouches and stands up again.
 	AddPhase(TEXT("equip_and_aim"), [=, this]()
 	{
-		USimSubsystem* B = Bridge();
-		const colony::ThingView* Me = Snapshot(State->Protagonist);
-		if (Me && Me->weapon.valid())
+		if (!Fight()->EquipNearest())
 		{
-			Fail(TEXT("equip_and_aim: the protagonist already holds a gun before E"));
+			Fail(TEXT("equip_and_aim: E found no gun though a rifle lies a metre away"));
 		}
-		State->bUsedEquipKey = Fight()->EquipNearest();
-		if (!State->bUsedEquipKey)
-		{
-			// The guns lie farther than 8 m from the crash site: give it the rifle by command and say so.
-			const TArray<colony::Entity> Rifles = FightSmokeItems(*B, "Gun_BoltActionRifle");
-			if (Rifles.IsEmpty())
-			{
-				Fail(TEXT("equip_and_aim: the Crashlanded start has no bolt-action rifle"));
-				return;
-			}
-			B->Submit(colony::EquipCommand{State->Protagonist, Rifles[0]});
-			Notes.Add(TEXT("equip_and_aim: no gun within 8 m of the protagonist, equipped the rifle by command"));
-		}
-		State->Target = State->Dummy[1];
-		State->bCrouched = false;
-		State->bStoodUp = false;
+		State->Target = State->Dummies.IsValidIndex(FightSmokeTargets / 2) ? State->Dummies[FightSmokeTargets / 2] : colony::kNoEntity;
+		State->EquipStage = 0;
+		State->StageStep = Bridge()->GetSteps();
 	}, 2.0f, 1.5f, [=, this]()
 	{
 		AimAt(State->Target);
@@ -324,26 +439,33 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			return;
 		}
 		UFightSubsystem* F = Fight();
-		if (PhaseTime >= 2.2f && !State->bCrouched)
+		const int64 Waited = Bridge()->GetSteps() - State->StageStep;
+		if (State->EquipStage == 0 && Waited >= 45)
 		{
-			State->bCrouched = true;
+			State->EquipStage = 1;
+			State->StageStep = Bridge()->GetSteps();
 			if (!F->ToggleCrouch())
 			{
 				Fail(TEXT("equip_and_aim: C (crouch) did nothing"));
 			}
 		}
-		if (PhaseTime >= 3.0f && !State->bStoodUp)
+		else if (State->EquipStage == 1 && Waited >= 45)
 		{
-			State->bStoodUp = true;
+			State->EquipStage = 2;
+			State->StageStep = Bridge()->GetSteps();
 			if (Me->stance != colony::Stance::Crouching)
 			{
-				Fail(TEXT("equip_and_aim: the sim does not have the protagonist crouching a second after C"));
+				Fail(TEXT("equip_and_aim: the sim does not have the protagonist crouching a second and a half after C"));
 			}
 			if (const UStaticMeshComponent* Gun = F->GetHeldGun(State->Protagonist); !Gun || FightSmokeHeight(*Gun) > 100.0)
 			{
 				Fail(TEXT("equip_and_aim: the held gun did not come down with the crouch"));
 			}
 			F->ToggleCrouch();
+		}
+		else if (State->EquipStage == 2 && Waited >= 45)
+		{
+			State->EquipStage = 3;
 		}
 	}, [=, this]()
 	{
@@ -354,6 +476,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		{
 			Fail(TEXT("equip_and_aim: the protagonist holds no gun after E"));
 			return;
+		}
+		if (FightSmokeItems(*B, "Gun_BoltActionRifle").Contains(State->Rifle))
+		{
+			Fail(TEXT("equip_and_aim: the rifle still lies on the ground after E"));
 		}
 		if (Me->stance != colony::Stance::Standing)
 		{
@@ -375,35 +501,39 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			Fail(TEXT("equip_and_aim: the crosshair gave no aim point"));
 			return;
 		}
-		// The crosshair must be on a pawn's body: the middle pawn, or a colonist who happens to stand in the line of sight.
+		// The crosshair must be on the body of the pawn it was turned to.
 		FVector Chest;
 		const bool bFound = Looked != colony::kNoEntity && B->GetBlendedLocation(Looked, Chest);
 		const double Gap = bFound ? FVector::Dist(Point, Chest + FVector(0.0, 0.0, 100.0)) : 1.0e9;
-		if (!bFound || Gap > 130.0)
+		if (Looked != State->Target || Gap > 130.0)
 		{
-			Fail(FString::Printf(TEXT("equip_and_aim: the crosshair found %s (%.0f cm from the middle of that pawn)"), bFound ? TEXT("a pawn") : TEXT("no pawn"), Gap));
+			Fail(FString::Printf(TEXT("equip_and_aim: the crosshair found %s (%.0f cm from the middle of that pawn)"), Looked == State->Target ? TEXT("its pawn") : bFound ? TEXT("another pawn") : TEXT("no pawn"), Gap));
 		}
-		Notes.Add(FString::Printf(TEXT("equip_and_aim: E %s; crosshair on %s"), State->bUsedEquipKey ? TEXT("picked up the gun") : TEXT("found none (command used)"),
-			Looked == State->Dummy[1] ? TEXT("the middle pawn") : TEXT("another pawn in the line of sight")));
+		Notes.Add(FString::Printf(TEXT("equip_and_aim: E picked up the rifle; crosshair %.0f cm from the middle of its pawn"), Gap));
 	});
+	Phases.Last().Ready = [=]() { return State->EquipStage == 3; };
 
-	// 3. Hold the trigger on the middle pawn: orders go to the sim, shots, flashes, tracers, impacts, wounds.
+	// 3. Hold the trigger on the row, one pawn after the other: orders go to the sim, shots, flashes, tracers, impacts, wounds.
 	AddPhase(TEXT("fire_at_pawn"), [=, this]()
 	{
 		MarkBaselines();
-		State->Target = State->Dummy[1];
-		State->bReloadTried = false;
+		State->Target = PickTarget();
 		State->bReloadSeen = false;
-	}, 0.3f, 14.0f, [=, this]()
+	}, 10.0f, 4.0f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		UFightSubsystem* F = Fight();
+		WatchFacing();
 		State->Target = FightSmokeAlive(*B, State->Target) ? State->Target : PickTarget();
 		if (State->Target == colony::kNoEntity)
 		{
 			return;
 		}
 		AimAt(State->Target);
+		if (F->GetShotsSeen() - State->ShotsAtStart >= FightSmokeEnoughShots)
+		{
+			return;  // enough, however long a slow PC makes this phase: the later ones need somebody standing
+		}
 		// Every frame is the trigger (a gun that runs dry reloads by itself, docs/design/reloading.md).
 		F->Fire();
 		State->MaxTracers = FMath::Max(State->MaxTracers, F->GetActiveTracers());
@@ -489,15 +619,17 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		{
 			Fail(FString::Printf(TEXT("fire_at_pawn: a hit was %.1f cm from the pawn's hitboxes and drawn body; %s"), F->GetMaxHitboxMissCm(), *F->DescribeWorstHit()));
 		}
-		// The shooter turned to face its target (the sim's facing, drawn).
-		if (const ASimPawnActor* Actor = Pawns()->FindPawn(State->Protagonist); Actor && FMath::Abs(FRotator::NormalizeAxis(Actor->GetActorRotation().Yaw)) > 45.0f)
+		// The shooter faces what it shoots at, judged at each shot against the pawn it was aimed at (not "east": the target moves on).
+		if (State->WorstOff > FightSmokeMaxOff)
 		{
-			Fail(FString::Printf(TEXT("fire_at_pawn: the shooter's yaw is %.0f after shooting east"), Actor->GetActorRotation().Yaw));
+			Fail(FString::Printf(TEXT("fire_at_pawn: the drawn body faced %.0f degrees away from the pawn it shot at"), State->WorstOff));
 		}
+		Notes.Add(FString::Printf(TEXT("fire_at_pawn: the drawn body faced at most %.0f degrees off its shots"), State->WorstOff));
 		Notes.Add(FString::Printf(TEXT("fire_at_pawn: %d shots, %d hits on pawns, %d impacts, %d flinches, %d wound decals, %d blood decals, hits within %.1f cm of the hitboxes, at most %d tracers and %d particles at once"),
 			Shots, PawnHits, F->GetImpacts() - State->ImpactsAtStart, F->GetHitReactions() - State->ReactionsAtStart, F->GetBodyDecals() - State->BodyDecalsAtStart,
 			F->GetGroundDecals() - State->GroundDecalsAtStart, F->GetMaxHitboxMissCm(), State->MaxTracers, State->MaxParticles));
 	});
+	Phases.Last().Ready = [=]() { return State->bReloadSeen && Fight()->GetShotsSeen() - State->ShotsAtStart >= 4 && Fight()->GetPawnHitsSeen() > State->PawnHitsAtStart; };
 
 	// 3b. Aim at the drawn head (docs/design/aiming.md "Shots go where the crosshair is"): the hits land on the head.
 	AddPhase(TEXT("head_shots"), [=, this]()
@@ -505,7 +637,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		MarkBaselines();
 		State->HitLogAtStart = Fight()->GetHitLog().Num();
 		State->Target = PickTarget();
-	}, 0.3f, 5.0f, [=, this]()
+	}, 6.0f, 1.0f, [=, this]()
 	{
 		UFightSubsystem* F = Fight();
 		UProtagonistSubsystem* P = Prot();
@@ -520,7 +652,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		const FRotator Wanted = (Head - Body->GetViewLocation()).Rotation();
 		Body->Look(FRotator::NormalizeAxis(Wanted.Yaw - Body->GetYaw()), Wanted.Pitch - Body->GetPitch());
 		Body->SnapCamera();
-		F->Fire();
+		if (F->GetHitLog().Num() - State->HitLogAtStart < FightSmokeEnoughHeads)
+		{
+			F->Fire();
+		}
 	}, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -552,7 +687,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		Notes.Add(FString::Printf(TEXT("head_shots: %d of %d hits on the head (%s)"), Heads, Hits, *Parts));
 		if (Hits < 2)
 		{
-			Fail(FString::Printf(TEXT("head_shots: only %d hits in 5 s aimed at a head from 12 m"), Hits));
+			Fail(FString::Printf(TEXT("head_shots: only %d hits aimed at a head from 12 m"), Hits));
 		}
 		else if (Heads * 10 < Hits * 7)
 		{
@@ -560,87 +695,113 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		}
 	});
 
-	// 4. One shot, frozen while its tracer is in the air: the screenshot shows the muzzle flash, the light and the streak.
-	AddPhase(TEXT("frozen_shot"), [=, this]()
+	Phases.Last().Ready = [=]() { return Fight()->GetHitLog().Num() - State->HitLogAtStart >= 3; };
+
+	// 3c. A shot at somebody right behind: the body turns round first, then shoots (sneed 2026-12-03). Only noted, not judged,
+	// until it has passed once on the PC.
+	AddPhase(TEXT("turn_and_shoot"), [=, this]()
 	{
-		State->Target = PickTarget();
-		State->bFired = false;
-		State->bPaused = false;
-		if (State->Target == colony::kNoEntity)
-		{
-			Fail(TEXT("frozen_shot: all three pawns are down already"));
-			return;
-		}
-		FVector Me, Them;
-		Bridge()->GetBlendedLocation(State->Protagonist, Me);
-		Bridge()->GetBlendedLocation(State->Target, Them);
-		// Over the shooter's right shoulder, looking along the shot.
-		const FVector Along = (Them - Me).GetSafeNormal2D();
-		const FVector Eye = Me - Along * 220.0 + FVector::CrossProduct(FVector::UpVector, Along) * 130.0 + FVector(0.0, 0.0, 170.0);
-		ViewFrom(Eye, (Me + Along * 700.0 + FVector(0.0, 0.0, 125.0) - Eye).Rotation());
-	}, 8.0f, 1.5f, [=, this]()
+		MarkBaselines();
+		State->Target = State->Behind;
+	}, 1.0f, 0.5f, [=, this]()
 	{
-		USimSubsystem* B = Bridge();
-		UFightSubsystem* F = Fight();
-		if (State->Target == colony::kNoEntity || State->bPaused)
+		WatchFacing();
+		if (FightSmokeAlive(*Bridge(), State->Target) && State->LastShots == State->ShotsAtStart)
 		{
-			return;
-		}
-		AimAt(State->Target);
-		if (!State->bFired)
-		{
-			State->bFired = F->Fire();
-			return;
-		}
-		const UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>();
-		// Once the streak is on its way and the flash is still up, stop the clock. (Not "well on its way": a target close by ends
-		// the streak within a few frames, so the first frames after it leaves the muzzle are all there is.)
-		if (F->GetActiveTracers() > 0 && Flash && Flash->GetLitNow() > 0 && F->GetTracers()[0].Distance > 60.0f)
-		{
-			State->bPaused = true;
-			State->TracersAtPause = F->GetActiveTracers();
-			State->ParticlesAtPause = F->GetActiveParticles();
-			State->TracerDistanceAtPause = F->GetTracers()[0].Distance;
-			B->SetSpeed(0);
-			State->PausedAt = PhaseTime;
+			AimAt(State->Target);
+			Fight()->Fire();
 		}
 	}, [=, this]()
 	{
+		const ASimPawnActor* Actor = Pawns()->FindPawn(State->Protagonist);
+		Notes.Add(FString::Printf(TEXT("turn_and_shoot (noted only): %d shot(s) at the pawn behind, the drawn body %.0f degrees off at the shot, its yaw %.0f now"),
+			State->LastShots - State->ShotsAtStart, State->WorstOff, Actor ? Actor->GetActorRotation().Yaw : 0.0));
+	});
+	Phases.Last().Ready = [=]() { return State->LastShots > State->ShotsAtStart; };
+
+	// 4. One shot, frozen while its tracer is in the air: the screenshot shows the muzzle flash, the light and the streak. It goes
+	// up over the row, so it flies for a third of a second (12 m take a bullet less than one slow frame), and the flash is held.
+	AddPhase(TEXT("frozen_shot"), [=, this]()
+	{
+		State->bPaused = false;
+		State->bFlashAtPause = false;
+		State->ShotsAtStart = Fight()->GetShotsSeen();
+		if (UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>())
+		{
+			Flash->SetHold(true);
+		}
+		FVector Me;
+		Bridge()->GetBlendedLocation(State->Protagonist, Me);
+		// Over the shooter's right shoulder, looking along the shot.
+		const FVector Along = FVector::ForwardVector;
+		const FVector Eye = Me - Along * 220.0 + FVector::CrossProduct(FVector::UpVector, Along) * 130.0 + FVector(0.0, 0.0, 170.0);
+		ViewFrom(Eye, (Me + Along * 700.0 + FVector(0.0, 0.0, 300.0) - Eye).Rotation());
+	}, 2.0f, 1.5f, [=, this]()
+	{
+		USimSubsystem* B = Bridge();
 		UFightSubsystem* F = Fight();
-		if (State->Target == colony::kNoEntity)
+		if (State->bPaused || !Prot()->IsDirectMode())
 		{
 			return;
 		}
-		if (!State->bFired)
+		const TArray<FFightTracer>& Tracers = F->GetTracers();
+		if (F->GetShotsSeen() > State->ShotsAtStart && F->GetActiveTracers() > 0 && Tracers.Num() > 0 && Tracers[0].Distance > 60.0f)
+		{
+			const UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>();
+			State->bPaused = true;
+			State->bFlashAtPause = Flash && Flash->GetLitNow() > 0;
+			State->TracersAtPause = F->GetActiveTracers();
+			State->ParticlesAtPause = F->GetActiveParticles();
+			State->TracerDistanceAtPause = Tracers[0].Distance;
+			B->SetSpeed(0);
+			return;
+		}
+		AProtagonistPawn* Body = Prot()->GetBody();
+		Body->Look(FRotator::NormalizeAxis(-Body->GetYaw()), 25.0f - Body->GetPitch());
+		Body->SnapCamera();
+		F->Fire();  // again when the gun is ready, should a frozen frame have swallowed the streak
+	}, [=, this]()
+	{
+		UFightSubsystem* F = Fight();
+		if (F->GetShotsSeen() == State->ShotsAtStart)
 		{
 			Fail(TEXT("frozen_shot: the shot was never fired"));
 		}
 		else if (!State->bPaused)
 		{
-			Fail(TEXT("frozen_shot: no moment with a tracer in the air and the flash still up (a muzzle flash lasts a tenth of a second)"));
+			Fail(TEXT("frozen_shot: no moment with a tracer in the air"));
 		}
 		else
 		{
-			if (F->GetActiveTracers() != State->TracersAtPause || F->GetTracers()[0].Distance != State->TracerDistanceAtPause)
+			if (F->GetActiveTracers() != State->TracersAtPause || F->GetTracers().Num() < 1 || F->GetTracers()[0].Distance != State->TracerDistanceAtPause)
 			{
 				Fail(TEXT("frozen_shot: the tracer moved while the game was paused"));
 			}
+			if (!State->bFlashAtPause)
+			{
+				Fail(TEXT("frozen_shot: a shot in the air and no muzzle flash lit, though flashes are held"));
+			}
 			Notes.Add(FString::Printf(TEXT("frozen_shot: paused with %d tracer(s) and %d particles up, the first tracer %.0f cm out"), State->TracersAtPause, State->ParticlesAtPause, State->TracerDistanceAtPause));
+		}
+		if (UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>())
+		{
+			Flash->SetHold(false);
 		}
 		Bridge()->SetSpeed(1);
 	});
+	Phases.Last().Ready = [=]() { return State->bPaused; };
 
 	// 5. Shoot until a bullet hits a pawn, frozen a moment later: blood, the flinch, the wound.
 	AddPhase(TEXT("frozen_hit"), [=, this]()
 	{
 		State->Target = PickTarget();
-		State->bFired = false;
 		State->bPaused = false;
-		State->PausedAt = 0.0;
+		State->bLeanSeen = false;
+		State->HitStep = -1;
 		State->PawnImpactsAtStart = Fight()->GetImpactsOfKind(colony::ProjectileHitKind::Pawn);
 		if (State->Target == colony::kNoEntity)
 		{
-			Fail(TEXT("frozen_hit: all three pawns are down already"));
+			Fail(TEXT("frozen_hit: every target is down already"));
 			return;
 		}
 		FVector Me, Them;
@@ -650,7 +811,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		const FVector Along = (Them - Me).GetSafeNormal2D();
 		const FVector Eye = Them - Along * 260.0 + FVector::CrossProduct(FVector::UpVector, Along) * 190.0 + FVector(0.0, 0.0, 150.0);
 		ViewFrom(Eye, (Them + FVector(0.0, 0.0, 105.0) - Eye).Rotation());
-	}, 14.0f, 1.5f, [=, this]()
+	}, 2.0f, 1.5f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		UFightSubsystem* F = Fight();
@@ -664,26 +825,27 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			return;
 		}
 		AimAt(State->Target);
-		if (F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn) > State->PawnImpactsAtStart && State->PausedAt == 0.0)
+		if (F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn) > State->PawnImpactsAtStart && State->HitStep < 0)
 		{
-			State->PausedAt = PhaseTime;  // the moment of the hit; stopped a tenth of a second later
+			State->HitStep = B->GetSteps();  // the moment of the hit; stopped a tenth of a second later
+		}
+		if (State->HitStep >= 0)
+		{
+			// The pawn that was hit flinches: seen in any frame since the hit.
+			for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns()->GetPawns())
+			{
+				State->bLeanSeen = State->bLeanSeen || (Pair.Value && Pair.Value->IsReacting());
+			}
 		}
 		// Blood in the air: the old simple particles, or the new blood's drops and mist when its assets are there.
 		UBloodSubsystem* NewBlood = F->GetWorld()->GetSubsystem<UBloodSubsystem>();
 		const int32 BloodInAir = F->GetParticlesOfKind(EFightParticle::Blood) +
 			(NewBlood && NewBlood->IsReady() ? NewBlood->GetActiveDrops() + NewBlood->GetActiveMist() : 0);
-		if (State->PausedAt > 0.0 && PhaseTime > State->PausedAt + 0.1 && BloodInAir > 0)
+		if (State->HitStep >= 0 && B->GetSteps() >= State->HitStep + 3 && BloodInAir > 0)
 		{
 			State->bPaused = true;
 			State->BloodAtPause = BloodInAir;
-			// The pawn that was hit flinches: the target, or whoever stood in the line of fire in front of it.
-			State->bLeanAtPause = false;
-			for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns()->GetPawns())
-			{
-				State->bLeanAtPause = State->bLeanAtPause || (Pair.Value && Pair.Value->IsReacting());
-			}
 			B->SetSpeed(0);
-			State->PausedAt = PhaseTime;
 			return;
 		}
 		F->Fire();
@@ -695,18 +857,19 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		}
 		if (!State->bPaused)
 		{
-			Fail(TEXT("frozen_hit: no shot hit a pawn in 14 s"));
+			Fail(TEXT("frozen_hit: no moment with a pawn hit and blood in the air"));
 		}
 		else
 		{
-			if (!State->bLeanAtPause)
+			if (!State->bLeanSeen)
 			{
-				Fail(TEXT("frozen_hit: the pawn that was hit is not flinching"));
+				Fail(TEXT("frozen_hit: the pawn that was hit never flinched"));
 			}
 			Notes.Add(FString::Printf(TEXT("frozen_hit: paused %d blood particles in the air, a pawn flinching"), State->BloodAtPause));
 		}
 		Bridge()->SetSpeed(1);
 	});
+	Phases.Last().Ready = [=]() { return State->bPaused || State->Target == colony::kNoEntity; };
 
 	// 5b. What the wounds look like: from the shooter's side, close to the pawn that was hit last.
 	AddPhase(TEXT("wounds"), [=, this]()
@@ -752,7 +915,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->Target = PickTarget();
 		if (State->Target == colony::kNoEntity)
 		{
-			Fail(TEXT("hitbox_view: all three pawns are down already"));
+			Fail(TEXT("hitbox_view: every target is down already"));
 			return;
 		}
 		Fight()->SetShowHitboxes(true);
@@ -818,7 +981,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->Target = PickTarget();
 		if (State->Target == colony::kNoEntity)
 		{
-			Fail(TEXT("ragdoll: all three pawns are down already"));
+			Fail(TEXT("ragdoll: every target is down already"));
 			return;
 		}
 		State->RagdollsAtStart = Fight()->GetRagdollsStarted();
@@ -827,9 +990,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		Bridge()->Submit(colony::DamagePawnCommand{State->Target, "Bullet", 400.0f, 0});
 		const FVector Eye = State->DummyLocation + FVector(0.0, 320.0, 110.0);
 		ViewFrom(Eye, (State->DummyLocation + FVector(0.0, 0.0, 40.0) - Eye).Rotation());
-	}, 4.0f, 2.0f, nullptr, [=, this]()
+		State->WrongSince.Reset();
+		State->LimpFault.Empty();
+	}, 4.0f, 2.0f, WatchLimp, [=, this]()
 	{
-		USimSubsystem* B = Bridge();
 		UFightSubsystem* F = Fight();
 		if (State->Target == colony::kNoEntity)
 		{
@@ -861,15 +1025,10 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		{
 			Fail(TEXT("ragdoll: no ragdoll counted"));
 		}
-		// Every pawn that is down is a ragdoll and every one that is up is not.
-		for (const colony::ThingView& Each : B->GetCurrentSnapshot().things)
+		// Everybody dead or out cold is limp, everybody up or crawling is not.
+		if (!State->LimpFault.IsEmpty())
 		{
-			const ASimPawnActor* Other = Each.category == colony::ThingCategory::Pawn ? Pawns()->FindPawn(Each.id) : nullptr;
-			if (Other && Other->IsRagdoll() != (Each.downed || Each.dead))
-			{
-				Fail(FString::Printf(TEXT("ragdoll: pawn #%u is %s in the sim but %s on screen"), static_cast<uint32>(entt::to_integral(Each.id)), (Each.downed || Each.dead) ? TEXT("down") : TEXT("up"),
-					Other->IsRagdoll() ? TEXT("limp") : TEXT("on its feet")));
-			}
+			Fail(TEXT("ragdoll: ") + State->LimpFault);
 		}
 		Notes.Add(FString::Printf(TEXT("ragdoll: pelvis %.0f cm above the ground after 6 s, slid %.0f cm"), HeightAboveGround, FVector::Dist2D(Pelvis, State->DummyLocation)));
 	});
@@ -882,18 +1041,33 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		MarkBaselines();
 		State->bFightSetUp = false;
 		B->SetSpeed(1);
-		// Rifles for everyone, and raiders 30 m east.
-		const colony::CellPos Here{FMath::FloorToInt32(State->Start.X), FMath::FloorToInt32(State->Start.Y) + 10, 0};
-		for (int32 I = 0; I < 7; ++I)
+		State->WrongSince.Reset();
+		State->LimpFault.Empty();
+		// The targets still about would stand in the line of fire.
+		State->Dummies.Add(State->Behind);
+		for (const colony::Entity Dummy : State->Dummies)
+		{
+			if (const colony::ThingView* View = Snapshot(Dummy); View && !View->dead)
+			{
+				B->Submit(colony::DestroyThingCommand{Dummy});
+			}
+		}
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			State->Known.Add(static_cast<uint32>(entt::to_integral(View.id)));
+		}
+		// Rifles for everyone, and raiders 30 m east of the colonists, who have stood drafted beside the range all along.
+		const colony::CellPos Here{FMath::FloorToInt32(State->Start.X), FMath::FloorToInt32(State->Start.Y) + 8, 0};
+		for (int32 I = 0; I < FightSmokeSide * 2; ++I)
 		{
 			B->Submit(colony::SpawnThingCommand{"Gun_AssaultRifle", colony::CellPos{Here.x - 3 + I, Here.y, 0}, 1});
 		}
-		for (int32 I = 0; I < 4; ++I)
+		for (int32 I = 0; I < FightSmokeSide; ++I)
 		{
-			B->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{FMath::FloorToInt32(State->Start.X) + 30, FMath::FloorToInt32(State->Start.Y) - 6 + I * 4, 0}});
+			B->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{Here.x + 26, Here.y + I * 4, 0}});
 		}
-		const FVector From = B->SimToWorld(static_cast<float>(State->Start.X), static_cast<float>(State->Start.Y), 0);
-		const FVector To = B->SimToWorld(static_cast<float>(State->Start.X) + 30.0f, static_cast<float>(State->Start.Y), 0);
+		const FVector From = B->SimToWorld(static_cast<float>(Here.x) - 4.0f, static_cast<float>(Here.y) + 6.0f, 0);
+		const FVector To = B->SimToWorld(static_cast<float>(Here.x) + 26.0f, static_cast<float>(Here.y) + 6.0f, 0);
 		SideCamera(From, To, 2600.0, 700.0);
 	}, 1.0f, 16.0f, [=, this]()
 	{
@@ -901,48 +1075,34 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		UFightSubsystem* F = Fight();
 		State->MaxTracers = FMath::Max(State->MaxTracers, F->GetActiveTracers());
 		State->MaxParticles = FMath::Max(State->MaxParticles, F->GetActiveParticles());
-		if (State->bFightSetUp || PhaseTime < 0.6f)
+		WatchLimp();
+		if (State->bFightSetUp)
 		{
 			return;
 		}
-		State->bFightSetUp = true;
-		// Who is who: the pawns that are neither colonists nor the three pawns of the earlier phases are the raiders.
+		// Who is who: the people who weren't there before are the raiders.
 		TArray<colony::Entity> Rifles = FightSmokeItems(*B, "Gun_AssaultRifle");
-		TArray<colony::Entity> Colonists;
+		TArray<colony::Entity> Raiders;
 		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
 		{
-			if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed)
+			if (View.category == colony::ThingCategory::Pawn && !State->Known.Contains(static_cast<uint32>(entt::to_integral(View.id))) && View.def.valid() &&
+				B->GetDefs()->get(View.def).defName() == "Human")
 			{
-				continue;
-			}
-			if (B->GetSim()->colonistOf(View.id))
-			{
-				if (View.id != State->Protagonist)
-				{
-					Colonists.Add(View.id);
-				}
-			}
-			else if (View.id != State->Dummy[0] && View.id != State->Dummy[1] && View.id != State->Dummy[2])
-			{
-				State->Raiders.Add(View.id);
+				Raiders.Add(View.id);
 			}
 		}
-		if (State->Raiders.Num() < 4 || Rifles.Num() < 7 || Colonists.Num() < 3)
+		if (Raiders.Num() < FightSmokeSide || Rifles.Num() < FightSmokeSide * 2 || State->Defenders.Num() < FightSmokeSide)
 		{
-			Fail(FString::Printf(TEXT("firefight: %d raiders, %d rifles and %d colonists to set up the fight with"), State->Raiders.Num(), Rifles.Num(), Colonists.Num()));
-			return;
+			return;  // not there yet: Ready waits, and the check below says so
 		}
-		int32 NextRifle = 0;
-		for (const colony::Entity Raider : State->Raiders)
+		State->bFightSetUp = true;
+		State->Raiders = Raiders;
+		State->Defenders.SetNum(FightSmokeSide);
+		for (int32 I = 0; I < FightSmokeSide; ++I)
 		{
-			B->Submit(colony::EquipCommand{Raider, Rifles[NextRifle++]});
-			B->Submit(colony::SetFactionCommand{Raider, 2});
-		}
-		for (int32 I = 0; I < 4 && I < Colonists.Num(); ++I)
-		{
-			State->Defenders.Add(Colonists[I]);
-			B->Submit(colony::EquipCommand{Colonists[I], Rifles[NextRifle < Rifles.Num() ? NextRifle++ : 0]});
-			B->Submit(colony::DraftCommand{Colonists[I], true});
+			B->Submit(colony::EquipCommand{Raiders[I], Rifles[I]});
+			B->Submit(colony::SetFactionCommand{Raiders[I], 2});
+			B->Submit(colony::EquipCommand{State->Defenders[I], Rifles[FightSmokeSide + I]});
 		}
 	}, [=, this]()
 	{
@@ -953,6 +1113,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		const int32 PawnHits = F->GetPawnHitsSeen() - State->PawnHitsAtStart;
 		if (!State->bFightSetUp)
 		{
+			Fail(TEXT("firefight: the raiders or their rifles never appeared"));
 			return;
 		}
 		if (Shots < 12)
@@ -984,14 +1145,9 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		{
 			Fail(TEXT("firefight: no impacts drawn"));
 		}
-		for (const colony::ThingView& Each : B->GetCurrentSnapshot().things)
+		if (!State->LimpFault.IsEmpty())
 		{
-			const ASimPawnActor* Other = Each.category == colony::ThingCategory::Pawn ? Pawns()->FindPawn(Each.id) : nullptr;
-			if (Other && Other->IsRagdoll() != (Each.downed || Each.dead))
-			{
-				Fail(TEXT("firefight: a pawn is limp but up, or on its feet but down"));
-				break;
-			}
+			Fail(TEXT("firefight: ") + State->LimpFault);
 		}
 		int32 Down = 0;
 		for (const colony::Entity Fighter : State->Raiders)
@@ -1007,4 +1163,5 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			F->GetGroundDecals() - State->GroundDecalsAtStart, F->GetLiveDecals(), State->MaxTracers, State->MaxParticles, 6, F->GetMaxHitboxMissCm()));
 		Notes.Add(FString::Printf(TEXT("hud frames drawn: %d (direct mode only)"), F->GetHudFramesDrawn()));
 	});
+	Phases.Last().Ready = [=]() { return State->bFightSetUp; };
 }
