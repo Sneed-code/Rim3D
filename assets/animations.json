@@ -1602,6 +1602,34 @@
       "loop": false,
       "comment": "Video mocap (grok_150_bag_club, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/BagClub/BagClub.fbx"
+    },
+    {
+      "name": "BagPinned",
+      "fbx": "game/Saved/Mocap/BagPinned/BagPinned.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_151_bag_pinned, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagPinned/BagPinned.fbx"
+    },
+    {
+      "name": "BagFists",
+      "fbx": "game/Saved/Mocap/BagFists/BagFists.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_152_bag_fists, 9.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagFists/BagFists.fbx"
+    },
+    {
+      "name": "BagSaw",
+      "fbx": "game/Saved/Mocap/BagSaw/BagSaw.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_153_bag_saw, 8.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagSaw/BagSaw.fbx"
+    },
+    {
+      "name": "ShieldLying",
+      "fbx": "game/Saved/Mocap/ShieldLying/ShieldLying.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_154_shield_lying, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShieldLying/ShieldLying.fbx"
     }
   ],
   "sets": [
