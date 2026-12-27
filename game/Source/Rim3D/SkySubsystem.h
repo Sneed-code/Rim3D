@@ -85,6 +85,8 @@ struct FLookConfig
 	float BrighterEV = 0.75f;
 	/** Under a roof the auto exposure may go this many stops below the target instead (rooms lit through windows). */
 	float IndoorBrighterEV = 3.0f;
+	/** The same under the trees of a forest by day (0 at night): the leaves keep out all but a few hundredths of the light. */
+	float CanopyBrighterEV = 3.5f;
 	/** Stops per second the indoor allowance eases in and out. */
 	float IndoorEase = 1.5f;
 	float DarkerEV = 0.25f;
@@ -334,6 +336,11 @@ public:
 	 * to the day outside (light.md): 1 at night, about 170 at a clear noon.
 	 */
 	float GetLampBoost() const { return FMath::Pow(2.0f, FMath::Clamp((State.ExposureEV - Look.MinEV) * 0.45f, 0.0f, 7.5f)); }
+	/** The darkest the eye may open up to under the open sky (EV100): further by day under trees, so a forest at noon isn't black. */
+	float GetOutdoorMinEV() const
+	{
+		return State.ExposureEV - FMath::Lerp(Look.BrighterEV, FMath::Max(Look.BrighterEV, Look.CanopyBrighterEV), CanopyShare * FMath::Clamp(State.Daylight, 0.0f, 1.0f));
+	}
 	/** The darkest the eye may open up to under a roof (EV100). */
 	float GetIndoorMinEV() const
 	{

@@ -226,6 +226,7 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(ExposureJson, TEXT("maxEV"), MaxEV);
 	LookNumber(ExposureJson, TEXT("brighterEV"), BrighterEV);
 	LookNumber(ExposureJson, TEXT("indoorBrighterEV"), IndoorBrighterEV);
+	LookNumber(ExposureJson, TEXT("canopyBrighterEV"), CanopyBrighterEV);
 	LookNumber(ExposureJson, TEXT("indoorEase"), IndoorEase);
 	LookNumber(ExposureJson, TEXT("darkerEV"), DarkerEV);
 	LookNumber(ExposureJson, TEXT("speedUp"), SpeedUp);
@@ -410,7 +411,9 @@ void USkySubsystem::WatchExposure(float RealDelta)
 	// Exposure = 1 / (1.2 * 2^EV100), the engine's own lens model.
 	const bool bSane = FMath::IsFinite(Seen) && Seen > 0.0f;
 	MeasuredExposureEV = bSane ? -FMath::Log2(Seen * 1.2f) : -99.0f;
-	const bool bStuck = !bSane || FMath::Abs(MeasuredExposureEV - State.ExposureEV) > SkyExposureHealEV;
+	// Stuck is far outside what the camera is allowed now: in a dim room it may rightly sit 8 stops under the open air.
+	const float Outside = FMath::Max(Exposure->Settings.AutoExposureMinBrightness - MeasuredExposureEV, MeasuredExposureEV - Exposure->Settings.AutoExposureMaxBrightness);
+	const bool bStuck = !bSane || Outside > SkyExposureHealEV;
 	ExposureStuckSeconds = bStuck ? ExposureStuckSeconds + RealDelta : 0.0f;
 	if (ExposureStuckSeconds > SkyExposureHealSeconds && ExposureHeals < SkyExposureMaxHeals)
 	{
@@ -1172,7 +1175,7 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 	if (Exposure)
 	{
 		FPostProcessSettings& P = Exposure->Settings;
-		P.AutoExposureMinBrightness = FMath::Lerp(State.ExposureEV - Look.BrighterEV, GetIndoorMinEV(), IndoorShare);
+		P.AutoExposureMinBrightness = FMath::Lerp(GetOutdoorMinEV(), GetIndoorMinEV(), IndoorShare);
 		P.AutoExposureMaxBrightness = State.ExposureEV + Look.DarkerEV;
 		// Under a roof the darkest corners are lifted a little more ("Light in pitch-black rooms" in Settings > Graphics).
 		static const IConsoleVariable* DarkSightVar = IConsoleManager::Get().FindConsoleVariable(TEXT("Look.DarkSight"));
