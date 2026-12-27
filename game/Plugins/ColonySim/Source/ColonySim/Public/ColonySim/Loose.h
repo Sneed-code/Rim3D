@@ -288,6 +288,7 @@ private:
     std::vector<int> strandOf_;  // by bone
     float owed_ = 0.0f;
     float calm_ = 0.0f;
+    float tired_ = 0.0f;  // since the body under it last moved
     bool begun_ = false;
 };
 

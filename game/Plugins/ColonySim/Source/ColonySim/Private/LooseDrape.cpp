@@ -15,6 +15,8 @@ constexpr float kDrapeAir = 1.6f;       // how fast the air stops it, per second
 constexpr float kDrapeThick = 0.012f;   // over the ground it lies on, and over a limb in it
 constexpr float kDrapeGives = 1.06f;    // how much wider than it was cut it can be pulled...
 constexpr float kDrapeFolds = 0.35f;    // ...and how narrow it folds
+constexpr float kDrapeTires = 0.8f;     // seconds on a body that lies still before it slows down...
+constexpr float kDrapeDone = 2.0f;      // ...and by when it has stopped: folds jammed under a limb would shiver for ever
 constexpr float kDrapeQuiet = 0.03f;    // metres a second: it lies
 
 V3 drapeLess(const V3& a, const V3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
@@ -173,7 +175,10 @@ const Pose* Drape::bone(size_t index) const {
 void Drape::tick(const Floor& floor) {
     const float keeps = std::exp(-kDrapeAir * kDrapeStep);
     float fastest = 0.0f;
+    std::vector<V3> from;
+    from.reserve(knots_.size());
     for (Knot& k : knots_) {
+        from.push_back(k.at);
         if (k.up < 0) continue;
         const V3 went = drapeLess(k.at, k.was);
         k.was = k.at;
@@ -237,6 +242,11 @@ void Drape::tick(const Floor& floor) {
             k.was.y += (k.at.y - k.was.y) * 0.6f;
             k.was.z = k.at.z;
         }
+        if (tired_ > kDrapeTires) {
+            const float still = std::min((tired_ - kDrapeTires) / (kDrapeDone - kDrapeTires), 1.0f);
+            k.at = drapeAlong(k.at, drapeLess(from[i], k.at), still);
+            k.was = drapeAlong(k.was, drapeLess(k.at, k.was), still);
+        }
         // (No knot flies: where a limb was thrown through it, it is only pushed aside.)
         const V3 went = drapeLess(k.at, k.was);
         const float l = drapeLong(went);
@@ -272,6 +282,7 @@ void Drape::step(float seconds, const std::vector<Pose>& parts, const Floor& flo
         begun_ = true;
         tick(floor);
     }
+    tired_ = moved ? 0.0f : tired_ + static_cast<float>(ticks) * kDrapeStep;
     if (moved) calm_ = 0.0f;
     turnBones(parts);
 }
