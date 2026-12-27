@@ -84,3 +84,9 @@ no side, the check looked only for those with one); and a town beside a river wa
 
 12-26: the smoke `flight` made its Serpentrix from a bare pawn, which can't become another people: `flight_arms` could never have passed. Fixed (they get looks first), its two carrying phases played through in the
 cloud: 336 steps in the air, 65 walking with somebody in both arms. New automatic check `bare-pawn` in `tools/check_lessons.py`.
+
+## 12-27: tested in two halves
+
+The first half, town life, is the pack `town` (docs/status/mks6fz-town.md) and goes to the PC right before this one, so what this pack adds is: melee 37qaqp, cloth olpy5e, voices hewip4, animal
+bodies ise5x4, casting and spells t608v0 and 4h55sp, race towns 5vezlm, Serpentrix and Buteos 4b78f7, wings at rest zapxou, lizard-kin klsapb, gore 65ojmo, eggs and stretching skin uvqf7f,
+face sliders qimiaf, and the long-game fixes fznncp-more. The town kit of 5vezlm (873 pieces) and its 69 sheets are swapped in after the town pack's test, right before this one's.
