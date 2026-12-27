@@ -31,6 +31,10 @@ easing at 2 stops a second up and 1.5 down. When the target moves more than 2 st
 `Sky.Hour` in a test) the camera is cut so it jumps there instead of easing over seconds. `Look.Exposure <EV>` holds a fixed
 exposure for tuning.
 
+Under the trees of a forest by day (camera within 12 m of the ground, `GetCanopyShare()`), it may go 3.5 stops brighter than the
+target (`canopyBrighterEV`): leaves keep out all but a few hundredths of the light, and with 0.75 of a stop a forest at noon was
+nearly black. It is only leave to open up: the picture's own brightness decides how far. Nights under trees stay as dark as before.
+
 Unlit materials would turn black at EV 15, so the blueprint and build ghost material (`M_BuildingGhost`) multiplies its colour by
 the inverse of the exposure: after pulling L1, delete `game/Content/Rim3D/Generated/Buildings/M_BuildingGhost.uasset` (the
 commandlet will not overwrite it) and rerun the `BuildingMaterials` commandlet (`assets/manifest.json`).

@@ -355,6 +355,8 @@ void USmokeTestSubsystem::BuildHudPhases()
 		Hud()->OpenTab(EHudTab::Build);
 		Orders()->SetOpenCategory(TEXT("Structure"));
 		Orders()->SelectBuilding(TEXT("Wall"));
+		// Every tile of Structure has a painted icon now, so none asks for a picture of its model: the test asks for one.
+		Orders()->GetTileIcon(Bridge()->GetSim()->defs().idOf("Things", "Wall"));
 	};
 	Structure.Verify = [=, this]()
 	{

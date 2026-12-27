@@ -352,6 +352,17 @@ namespace
 		return Resource && Resource->ReadPixels(Out) && Out.Num() == Target.SizeX * Target.SizeY;
 	}
 
+	/** The pictures are kept in linear light; as numbers on a screen or in a file they read far too dark (10 for what is seen as 56). */
+	void MugAsSeen(TArray<FColor>& Pixels)
+	{
+		for (FColor& P : Pixels)
+		{
+			const uint8 Alpha = P.A;
+			P = FLinearColor(P.R / 255.0f, P.G / 255.0f, P.B / 255.0f).ToFColor(true);
+			P.A = Alpha;
+		}
+	}
+
 	/** Share of the middle of the picture where somebody stands: what differs from the same picture of the empty studio.
 	 *  0 for a black shape (the black blanks sneed saw): neither is ever shown. */
 	float MugFilledShare(const TArray<FColor>& Empty, const TArray<FColor>& Taken)
@@ -451,6 +462,7 @@ UTexture* UColonyHudSubsystem::GetMugshotGrey(colony::Entity Pawn)
 			Small[Y * Out + X] = FColor(Grey, Grey, Grey, 255);
 		}
 	}
+	MugAsSeen(Small);
 	UTexture2D* Texture = UTexture2D::CreateTransient(Out, Out, PF_B8G8R8A8);
 	if (!Texture || !Texture->GetPlatformData() || Texture->GetPlatformData()->Mips.IsEmpty())
 	{
@@ -507,6 +519,7 @@ FString UColonyHudSubsystem::CheckMugshots() const
 		{
 			Wrong += FString::Printf(TEXT("%u's head could not be measured; "), Entry.Key);
 		}
+		MugAsSeen(Pixels);
 		const FVector Now = MugCorner(Pixels);
 		if (Now.GetMax() < 20.0)
 		{
@@ -537,6 +550,7 @@ int32 UColonyHudSubsystem::SaveMugshots(const FString& Dir)
 		{
 			continue;
 		}
+		MugAsSeen(Pixels);
 		for (FColor& P : Pixels)
 		{
 			P.A = 255;
