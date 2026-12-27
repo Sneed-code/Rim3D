@@ -392,16 +392,22 @@ bool FighterSystem::rideAway(Entity pawn, Fighter& f) {
     const bool out = f.hasSpot && (static_cast<float>(f.spot.x) + 0.5f - pos.x) * ax + (static_cast<float>(f.spot.y) + 0.5f - pos.y) * ay > 0.0f;
     if (out) {
         rideRoute(pawn, f);
-        if (f.walk == 1 || (f.walk == 2 && !mover.gaveUp && rideFightLeft(mover, pos.x, pos.y) > 6.0f)) {
+        // A short leg (the map's edge or a wall cuts it off) is ridden to half its length before the next is picked.
+        const float leg = rideFightDist(mover.fromX, mover.fromY, static_cast<float>(f.spot.x) + 0.5f, static_cast<float>(f.spot.y) + 0.5f);
+        if (f.walk == 1 || (f.walk == 2 && !mover.gaveUp && rideFightLeft(mover, pos.x, pos.y) > std::min(6.0f, 0.5f * leg))) {
             return true;
         }
     }
-    if (f.walk == 1) {
-        pathfinder_.cancel(f.path);
-        f.path = PathTicket{};
-        f.walk = 0;
-    }
-    mover.gaveUp = false;
+    // The way it was on (or waits for) is dropped only once there is a way out: hemmed in, the way past them that rideTo asked
+    // for would otherwise be cancelled every step, and it would stand waiting for it for good.
+    const auto drop = [&] {
+        if (f.walk == 1) {
+            pathfinder_.cancel(f.path);
+            f.path = PathTicket{};
+        }
+        mover.gaveUp = false;
+        f.hasSpot = true;
+    };
     ax /= len;
     ay /= len;
     static constexpr float kBends[7] = {0.0f, 0.4f, -0.4f, 0.8f, -0.8f, 1.2f, -1.2f};
@@ -415,10 +421,12 @@ bool FighterSystem::rideAway(Entity pawn, Fighter& f) {
             const CellPos cell = rideFightCell(std::clamp(pos.x + (ax * c - ay * s) * far, 1.0f, w), std::clamp(pos.y + (ax * s + ay * c) * far, 1.0f, h));
             const float cx = static_cast<float>(cell.x) + 0.5f;
             const float cy = static_cast<float>(cell.y) + 0.5f;
-            if (rideFightDist(cx, cy, pos.x, pos.y) < 4.0f || !riding_->straightClear(r, pos.x, pos.y, cx, cy)) {
+            // Really away from them: with its back to the map's edge a way along it can lead back towards them, and it rode to
+            // and fro on the spot, a new way every step.
+            if (rideFightDist(cx, cy, pos.x, pos.y) < 4.0f || (cx - pos.x) * ax + (cy - pos.y) * ay <= 0.0f || !riding_->straightClear(r, pos.x, pos.y, cx, cy)) {
                 continue;
             }
-            f.hasSpot = true;
+            drop();
             f.spot = cell;
             f.fireCell = cell;
             f.walk = 2;
@@ -433,11 +441,13 @@ bool FighterSystem::rideAway(Entity pawn, Fighter& f) {
         rideSinCos(bend, s, c);
         const float far = riding_->rules().breakAway;
         const CellPos cell = rideFightCell(std::clamp(pos.x + (ax * c - ay * s) * far, 1.0f, w), std::clamp(pos.y + (ax * s + ay * c) * far, 1.0f, h));
-        if (rideFightDist(static_cast<float>(cell.x), static_cast<float>(cell.y), pos.x, pos.y) < 8.0f || !riding_->openCell(cell) ||
+        const float cx = static_cast<float>(cell.x) + 0.5f;
+        const float cy = static_cast<float>(cell.y) + 0.5f;
+        if (rideFightDist(cx, cy, pos.x, pos.y) < 8.0f || (cx - pos.x) * ax + (cy - pos.y) * ay <= 0.0f || !riding_->openCell(cell) ||
             !map_.regions().canReach(cellOf(pos), cell)) {
             continue;
         }
-        f.hasSpot = true;
+        drop();
         f.spot = cell;
         f.fireCell = cell;
         f.path = pathfinder_.request(cellOf(pos), cell);
