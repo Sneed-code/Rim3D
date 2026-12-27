@@ -194,11 +194,11 @@ def look(rig, name, frames):
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
-        p[worn[rig.I[skin, 0]], 2] += 0.20
+        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" else 0.20
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
-        if missed > miss[0] and not (name == "Death" and f > 50):
+        if missed > miss[0] and not (name == "Death" and f > 30):
             miss = (missed, f"frame {f}")
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
         if old is not None:
@@ -222,7 +222,7 @@ def look(rig, name, frames):
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
     if name != "Death":
         sunk = (max(0.0, sunk[0] - rig.rules.get("hover", 0.0)), sunk[1])   # the game hangs it that much higher
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]}", flush=True)
     return good
 

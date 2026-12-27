@@ -151,6 +151,7 @@ class Runner:
         turn, shift = act.extra
         O = o + B @ (mid + shift - turn @ mid)
         B0, O0 = B, o
+        self.B0_ = B0
         B = B @ turn
         R = act.R.copy()
         bow, throw = math.degrees(lib.leg_bow(self.h)), float(np.clip(lib.leg_throw(self.h), -1.4, 1.4))
@@ -221,6 +222,9 @@ class Runner:
         b = [rig.at[k] for k in rig.limbs[name]]
         n = len(b)
         pts = J[b].copy()
+        if name.startswith("Arm") and "elbows" in rig.rules:   # which way its elbows go: out, behind, up (metres)
+            k = np.array(rig.rules["elbows"], float) * (1 if name.endswith("L") else -1, 1, 1)
+            pts[1:-1] += self.B0_ @ k
         buf = (ctypes.c_float * (3 * n))(*pts.ravel())
         self.lib.leg_bend_to(self.h, n, buf, A3(*wrist))
         new = np.array(buf, float).reshape(n, 3)

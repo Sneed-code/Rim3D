@@ -223,5 +223,244 @@ def lich_die(rig, t):
     return a
 
 
-CLIPS = {"Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "AttackBite": (lich_call, 2.9, 1.45), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)}}
-GO = {"Lich": lich_go}
+# ---------------------------------------------------------------- the ones with weapons in their hands
+# Each: how it holds what it has when nothing happens (its wrist, where the blade points, where the knuckles point), and its left hand: a board, the same shaft
+# further along (`gap`, metres towards the point), or nothing. Places are for one of 1.70 and grow with it.
+ARMED = {
+    "Skeleton": {"rest": ((-0.36, -0.24, 0.98), (-0.12, -0.72, 0.62), (0.1, -0.7, -0.7)), "board": (0.17, -0.36, 1.12), "nerves": 1.0},
+    "DeadGuard": {"rest": ((-0.30, -0.36, 0.935), (0.02, 0.03, 1.0), (0.4, -1, 0)), "gap": 0.40, "nerves": 0.6},
+    "DeadKnight": {"rest": ((-0.03, -0.42, 1.025), (0.0, -0.05, -1.0), (0.0, -1, 0)), "gap": -0.15, "nerves": 0.25},
+}
+
+
+def size(rig):
+    return rig.head[rig.at["Head"]][2] / 1.536
+
+
+def armed(a, spot, blade, knuckles, left=1.0, gap=None, board=None, turned=(0.0, -1.0, 0.0), loose=None):
+    """Both hands: the weapon in the right one; the left one on it too, behind its board, or `loose` somewhere (its wrist, fingers, thumb)."""
+    rig = a.rig
+    k, own = size(rig), ARMED[rig.who]
+    spot, blade = np.asarray(spot, float) * k, unit(np.asarray(blade, float))
+    a.own["ArmR"] = (1.0, spot, lay(rig, "R", knuckles, blade), 1.0)
+    gap = own.get("gap") if gap is None else gap
+    if loose is not None:
+        a.own["ArmL"] = (left, np.asarray(loose[0], float) * k, lay(rig, "L", loose[1], loose[2]), 0.0)
+        fingers(a, "L", 16, 26, 32, 36, 38)
+    elif "board" in own:
+        a.own["ArmL"] = (left, np.asarray(own["board"] if board is None else board, float) * k, lay(rig, "L", turned, (0.12, 0.0, 1.0)), 1.0)
+    else:
+        a.own["ArmL"] = (left, spot + blade * gap * k, lay(rig, "L", knuckles, blade), 1.0)
+
+
+def dead_idle(rig, t):
+    """Quite still, but nothing holds its bones up well: something slips, and is jerked back."""
+    a = Act(rig)
+    own, R = ARMED[rig.who], 8.0
+    n = own["nerves"]
+    slow = math.sin(TAU * t / 4)
+    slip = key(t, (0, 0), (1.5, 0), (2.7, 1), (2.76, -0.25), (2.86, 0), (5.2, 0), (6.6, -0.8), (6.66, 0.2), (6.76, 0), (R, 0)) * n
+    look = key(t, (0, 0), (0.9, 0), (1.0, -24), (3.4, -22), (3.5, 14), (5.9, 16), (6.0, 0), (R, 0))
+    a.body(up=-0.05 - 0.012 * abs(slip), left=0.008 * slow + 0.012 * slip, roll=1.4 * slip)
+    spine(a, 3 + 1.2 * slow, 0.12 * look, 5 * slip)
+    head(a, up=1 - 3 * abs(slip), turn=look, lean=16 * slip + 5 * n)
+    a.turn("Jaw", "X", 3 + 9 * abs(slip) + 6 * n * max(0.0, math.sin(TAU * 8 * t)) * bump(t, 3.5, 3.6, 4.0, 4.1))
+    spot, blade, kn = own["rest"]
+    planted = rig.who != "Skeleton"
+    armed(a, np.array(spot) + (np.array((0.004 * slow, 0, 0.0)) if planted else np.array((0, 0.01 * slow, -0.03 * slip + 0.008 * slow))), np.array(blade) + (0 if planted else np.array((0, 0, -0.12 * slip))), kn, board=np.array(own.get("board", (0, 0, 0))) + (0, 0, -0.05 * abs(slip) + 0.006 * slow))
+    if rig.who == "DeadGuard":
+        a.own["ArmL"] = (0.0,) + a.own["ArmL"][1:]
+        a.turn("ArmL_Upper", "Y", 14), a.turn("ArmL_Upper", "X", 3 * slow)
+    return a
+
+
+def dead_go(rig, u, fast):
+    a = Act(rig)
+    own, k = ARMED[rig.who], size(rig)
+    n, p, slow = own["nerves"], TAU * u, 1 - fast
+    w, drop = math.sin(p - 0.2), math.cos(2 * p - 0.5)
+    jolt = max(0.0, math.cos(2 * p - 0.2)) ** 6                # each step goes through all of it: bone on bone
+    a.body(left=0.026 * w, up=(-0.085 - 0.012 * drop - 0.012 * n * jolt + 0.02 * fast) * k, roll=2.2 * w, yaw=-6 * math.cos(p) * (1 + 0.6 * fast), pitch=-3 * slow - 15 * fast)
+    spine(a, 5 + 3 * jolt * n + 9 * fast, 11 * math.cos(p - 0.2), -3.5 * w)
+    head(a, up=4 - 5 * jolt * n + 20 * fast, turn=-6 * math.cos(p - 0.3), lean=(4 + 5 * w) * n)
+    a.turn("Jaw", "X", 3 + 7 * jolt * n + 12 * fast)
+    c = math.cos(p - 0.5)
+    if rig.who == "Skeleton":
+        spot = np.array((-0.36, -0.14 - 0.13 * c, 0.98 + 0.02 * drop)) * slow + np.array((-0.42, 0.10 - 0.10 * c, 1.12)) * fast
+        armed(a, spot, np.array((-0.15, -0.75, 0.45 - 0.15 * c)) * slow + np.array((-0.35, 0.55, 0.62 - 0.2 * c)) * fast, np.array((0.1, -0.6, -0.8)) * slow + np.array((0.2, -0.8, 0.5)) * fast, board=np.array((0.24, -0.30 + 0.07 * c, 1.06 + 0.015 * drop)) * slow + np.array((0.15, -0.36, 1.18)) * fast, turned=np.array((0.35, -1, 0)) * slow + np.array((0, -1, 0.1)) * fast)
+    elif rig.who == "DeadGuard":                              # the spear walks with it; running it is levelled
+        q, duty = (u + 0.02) % 1.0, 0.42
+        far = min(0.25, rig.rules["walk"] * getattr(rig, "round", 1.0) * duty / 2)
+        h = (q - duty) / (1 - duty)
+        e = h * h * (3 - 2 * h)
+        y, z, lean = (-0.36 - far + 2 * far * q / duty, 0.0, 0.16 - 0.36 * q / duty) if q < duty else (-0.36 + far - 2 * far * e, 0.07 * math.sin(math.pi * h), -0.20 + 0.36 * e)
+        spot = np.array((-0.32, y, 0.945 + z)) * slow + np.array((-0.27, 0.06 - 0.03 * c, 1.02 + 0.02 * drop)) * fast
+        armed(a, spot, np.array((0.02, lean, 1.0)) * slow + np.array((0.12, -1.0, 0.10)) * fast, np.array((0.4, -1, 0)) * slow + np.array((0.5, 0.05, -0.8)) * fast, left=fast, gap=0.46)
+        a.turn("ArmL_Upper", "X", (22 * c - 4) * slow), a.turn("ArmL_Upper", "Y", 14 * slow), a.turn("ArmL_Fore", "X", (10 * math.cos(p - 1.1) - 12) * slow)
+    else:                                                     # its sword on its shoulder; running it drags behind, both hands on it
+        spot = np.array((-0.27, -0.27, 1.17 + 0.012 * drop)) * slow + np.array((-0.36, -0.02, 0.93 + 0.02 * drop)) * fast
+        armed(a, spot, np.array((-0.10, 0.80, 0.55)) * slow + np.array((-0.42, 0.88, -0.12 + 0.05 * w)) * fast, np.array((0.15, -0.6, 0.8)) * slow + np.array((-0.2, -0.3, -1)) * fast, loose=(np.array((0.33, -0.06 + 0.17 * c, 0.86)) * slow + np.array((0.34, -0.26 + 0.12 * c, 1.02)) * fast, (0.0, -0.45 - 0.3 * c, -1), (-0.6, -0.8, 0.2)))
+    return a
+
+
+def blow(rig, t, long, hit, hold, ahead=0.12, turn=35.0, sink=0.06, bend=14.0, side=1.0, step=0.30, lead="L", **left):
+    """A cut or a thrust. `hold`: when, wrist, where the blade points, where the knuckles point. The hips go first, the back after them, the weapon last.
+    turn: how far it winds up, `side` 1 from its right; `left`: board, turned, gap or loose, each a list of (when, what)."""
+    a = Act(rig)
+    own = ARMED[rig.who]
+    spot, blade, kn = own["rest"]
+    hold = [(0, spot, blade, kn), *hold, (long, spot, blade, kn)]
+    wind, after = 0.60 * hit, hit + 0.10 * long
+    way = side * key(t, (0, 0), (wind, 1), (hit, -0.75), (after, -1.0), (after + 0.22 * long, -0.75), (long, 0))
+    hips = side * key(t, (0, 0), (wind * 0.8, 1), (hit * 0.88, -0.75), (after, -0.85), (long, 0))
+    a.body(ahead=key(t, (0, 0), (wind, -0.4 * ahead), (hit, ahead), (after + 0.15 * long, 0.85 * ahead), (long, 0)), up=-0.05 - key(t, (0, 0), (wind, 0.2 * sink), (hit, sink), (after + 0.15 * long, 0.8 * sink), (long, 0)), yaw=-0.40 * turn * hips, pitch=key(t, (0, 0), (wind, 2.5), (hit, -7), (long, 0)))
+    spine(a, 3 + key(t, (0, 0), (wind, -0.5 * bend), (hit, bend), (after, 1.1 * bend), (long, 0)), -turn * way, 0.12 * turn * way)
+    head(a, up=1 + key(t, (0, 0), (wind, 0.3 * bend), (hit, 0.6 * bend), (long, 0)), turn=1.0 * turn * way + 0.35 * turn * hips, lean=5 * own["nerves"] - 0.1 * turn * way)
+    a.turn("Jaw", "X", key(t, (0, 3), (wind, 8), (hit * 0.95, 26), (after, 12), (long, 3)))
+    k_ = size(rig)                                            # one foot goes with it, and comes back when it is over
+    foot = key(t, (0, 0), (wind, 0), (hit * 0.97, 1), (long - 0.42 * long * 0.8, 1), (long * 0.92, 0), (long, 0))
+    up = 0.10 * bump(t, wind, (wind + hit) / 2, (wind + hit) / 2 + 0.01, hit * 0.97) + 0.05 * bump(t, long * 0.664, long * 0.78, long * 0.80, long * 0.92)
+    if t < long * 0.95:
+        for s, k in SIDES:
+            q = 1 if s == lead else -0.35                     # the other one is already a little behind it
+            a.own[s] = (1.0, rig.head[rig.at[f"{s}_Hand"]] + np.array((k * 0.03 * foot, -step * q * foot, up * (s == lead) + 0.02 * (s != lead) * bump(t, 0.02, wind * 0.5, wind * 0.6, wind))) * k_, rot("Z", k * (4 if s == lead else 24) * foot), 0.0)
+    more = {k: key(t, *v) for k, v in left.items() if k in ("board", "turned", "gap", "left")}
+    if "loose" in left:
+        more["loose"] = tuple(key(t, *[(q[0], q[1 + i]) for q in left["loose"]]) for i in range(3))
+    armed(a, *(key(t, *[(q[0], q[1 + i]) for q in hold]) for i in range(3)), **more)
+    return a
+
+
+B0 = (0.17, -0.36, 1.12)
+
+
+def sk_chop(rig, t):
+    return blow(rig, t, 0.90, 0.29, [(0.10, (-0.38, -0.05, 1.30), (-0.2, 0.2, 1), (0, -1, 0.1)), (0.19, (-0.27, 0.10, 1.56), (0.1, 0.85, 0.45), (0, -0.4, 1)), (0.29, (-0.12, -0.56, 1.24), (0.10, -1, 0.25), (0, -0.25, -1)), (0.38, (0.02, -0.44, 0.92), (0.35, -0.8, -0.5), (0, 0.4, -1)), (0.60, (-0.05, -0.40, 0.92), (0.2, -0.9, -0.2), (0, -0.1, -1))],
+                ahead=0.16, turn=34, board=[(0, B0), (0.19, (0.10, -0.46, 1.20)), (0.32, (0.34, -0.10, 1.10)), (0.6, (0.30, -0.18, 1.10)), (0.9, B0)], turned=[(0, (0, -1, 0)), (0.32, (0.9, -0.6, 0)), (0.9, (0, -1, 0))])
+
+
+def sk_back(rig, t):
+    """The board first, in your face, and then the blade from behind it."""
+    return blow(rig, t, 1.05, 0.42, [(0.18, (-0.08, -0.20, 1.24), (0.9, 0.25, 0.35), (0.2, -1, 0)), (0.30, (0.10, -0.26, 1.26), (0.85, 0.55, 0.25), (0.6, -0.9, 0)), (0.42, (-0.24, -0.58, 1.20), (-0.05, -1, 0.05), (-1, 0, 0)), (0.52, (-0.50, -0.22, 1.16), (-0.95, -0.25, 0.1), (-0.4, 0.9, 0)), (0.72, (-0.46, -0.22, 1.10), (-0.7, -0.6, 0.2), (-0.5, 0.2, -0.4))],
+                ahead=0.17, turn=30, side=-1, bend=9, board=[(0, B0), (0.10, (0.20, -0.24, 1.18)), (0.20, (0.13, -0.62, 1.30)), (0.28, (0.17, -0.55, 1.28)), (0.44, (0.32, -0.12, 1.12)), (0.75, (0.28, -0.22, 1.10)), (1.05, B0)], turned=[(0, (0, -1, 0)), (0.20, (-0.1, -1, 0.1)), (0.44, (0.8, -0.7, 0)), (1.05, (0, -1, 0))])
+
+
+def sk_leap(rig, t):
+    """It throws all of itself after the point."""
+    a = blow(rig, t, 1.20, 0.40, [(0.24, (-0.34, 0.16, 1.18), (0.12, -1, 0.10), (0, -0.1, -1)), (0.40, (-0.10, -0.66, 1.26), (0.02, -1, 0.02), (0, -0.1, -1)), (0.52, (-0.10, -0.62, 1.20), (0.05, -1, -0.08), (0, -0.1, -1)), (0.80, (-0.26, -0.20, 1.02), (0, -1, 0.2), (0, -0.4, -1))],
+             ahead=0.34, turn=44, sink=0.16, bend=19, board=[(0, B0), (0.24, (0.08, -0.46, 1.22)), (0.40, (0.42, 0.06, 1.20)), (0.6, (0.38, -0.04, 1.12)), (1.2, B0)], turned=[(0, (0, -1, 0)), (0.40, (1, 0.1, 0.2)), (1.2, (0, -1, 0))])
+    return a
+
+
+def gd_thrust(rig, t, high=0.0):
+    z = 0.42 * high
+    fall = -0.42 * high
+    kn = (0.35, 0.05, -1)
+    return blow(rig, t, 1.0, 0.33, [(0.12, (-0.30, -0.10, 1.10 + 0.6 * z), (0.08, -0.7, 0.7 - 0.6 * high), kn), (0.22, (-0.30, 0.22, 1.10 + z), (0.16, -1, 0.05 + fall * 0.4), kn), (0.33, (-0.10, -0.40, 1.20 + 0.7 * z), (0.03, -1, 0.04 + fall), kn), (0.43, (-0.11, -0.37, 1.18 + 0.6 * z), (0.03, -1, 0.02 + fall), kn), (0.62, (-0.26, 0.02, 1.08 + 0.4 * z), (0.12, -1, 0.10), kn), (0.80, (-0.29, -0.20, 1.0), (0.08, -0.6, 0.7), (0.4, -0.6, -0.4))],
+                ahead=0.24, turn=30, sink=0.10, bend=10, gap=[(0, 0.40), (0.12, 0.48), (0.22, 0.52), (0.33, 0.30), (0.43, 0.30), (0.62, 0.42), (1.0, 0.40)], left=[(0, 0.0), (0.11, 1.0), (0.80, 1.0), (1.0, 0.0)])
+
+
+def gd_sweep(rig, t):
+    """The shaft round at knee height, all the length of it."""
+    return blow(rig, t, 1.25, 0.44, [(0.14, (-0.34, -0.20, 1.12), (-0.5, -0.5, 0.6), (0.6, -0.5, -0.4)), (0.28, (-0.28, 0.06, 1.10), (-0.95, 0.25, 0.05), (0.2, -0.8, -0.3)), (0.44, (-0.14, -0.50, 0.98), (-0.12, -1, -0.32), (1, 0, 0)), (0.56, (0.04, -0.46, 1.00), (0.92, -0.45, -0.20), (0.4, 0.9, 0)), (0.80, (-0.04, -0.44, 1.0), (0.7, -0.6, 0.25), (0.6, 0.4, -0.2)), (1.02, (-0.24, -0.30, 0.95), (0.2, -0.4, 0.9), (0.7, -0.5, 0))],
+                ahead=0.10, turn=48, sink=0.15, bend=12, gap=[(0, 0.40), (0.14, 0.40), (0.44, 0.34), (1.25, 0.40)], left=[(0, 0.0), (0.13, 1.0), (1.0, 1.0), (1.25, 0.0)])
+
+
+def kn_cleave(rig, t):
+    """From its shoulder down through whatever there is."""
+    return blow(rig, t, 1.40, 0.50, [(0.16, (-0.22, -0.34, 1.20), (-0.5, -0.4, 0.6), (0.3, -1, 0)), (0.33, (-0.22, -0.14, 1.58), (-0.15, 0.80, 0.62), (0, -0.5, 1)), (0.43, (-0.16, -0.34, 1.50), (-0.12, -0.2, 1), (0.1, -1, 0)), (0.50, (-0.04, -0.66, 1.18), (0.05, -1, 0.02), (0.25, 0, -1)), (0.60, (0.02, -0.62, 0.94), (0.45, -0.75, -0.42), (0.4, 0.4, -1)), (0.88, (0.0, -0.58, 0.96), (0.3, -0.8, -0.35), (0.3, 0.2, -1)), (1.14, (0.0, -0.40, 1.02), (0.0, -0.6, -0.8), (0.0, -0.8, 0.3))],
+                ahead=0.22, turn=40, sink=0.13, bend=22)
+
+
+def kn_sweep(rig, t):
+    """Flat, from the left, the whole of its reach: for more than one of you."""
+    return blow(rig, t, 1.45, 0.50, [(0.18, (0.10, -0.32, 1.16), (0.6, -0.5, 0.5), (0.2, -1, 0)), (0.35, (0.16, -0.32, 1.26), (0.85, 0.50, 0.15), (0.6, -0.8, 0)), (0.50, (-0.08, -0.62, 1.16), (0.02, -1, -0.02), (-1, 0, 0)), (0.60, (-0.34, -0.46, 1.10), (-0.92, -0.40, -0.05), (-0.4, 0.9, 0)), (0.92, (-0.32, -0.42, 1.06), (-0.85, -0.40, -0.10), (-0.4, 0.7, -0.3)), (1.18, (-0.14, -0.36, 1.04), (-0.3, -0.5, -0.8), (-0.2, -0.9, 0.2))],
+                ahead=0.17, turn=50, side=-1, sink=0.10, bend=9)
+
+
+def kn_fell(rig, t):
+    """Straight up, and straight down into the ground. The blow at 0.72 s."""
+    a = blow(rig, t, 2.0, 0.72, [(0.25, (-0.10, -0.38, 1.35), (-0.1, -0.3, 0.95), (0, -1, 0)), (0.52, (-0.08, -0.36, 1.76), (0.0, 0.75, 0.62), (0, -0.4, 1)), (0.63, (-0.05, -0.56, 1.66), (0, -0.25, 1), (0, -1, 0)), (0.72, (-0.04, -0.68, 0.84), (0, -0.93, -0.36), (0, 0, -1)), (0.80, (-0.04, -0.67, 0.82), (0, -0.92, -0.37), (0, 0, -1)), (1.25, (-0.04, -0.64, 0.84), (0, -0.92, -0.37), (0, 0, -1)), (1.65, (-0.04, -0.44, 0.98), (0, -0.6, -0.8), (0, -0.6, 0.5))],
+             ahead=0.26, turn=8, sink=0.22, bend=36)
+    return a
+
+
+def dead_hit(rig, t):
+    a = Act(rig)
+    own = ARMED[rig.who]
+    n = 0.5 + 0.5 * own["nerves"]
+    k = key(t, (0, 0), (0.05, 1), (0.15, -0.35), (0.24, 0.18), (0.40, 0)) * n
+    a.body(ahead=-0.08 * k, up=-0.05 - 0.03 * abs(k), pitch=4 * k, roll=3 * k, yaw=8 * k)
+    spine(a, 3 - 13 * k, 18 * k, 6 * k), head(a, up=1 - 8 * k, turn=34 * k, lean=5 * own["nerves"] - 24 * k)
+    a.turn("Jaw", "X", 3 + 24 * abs(k))
+    spot, blade, kn = own["rest"]
+    firm = 0.25 if rig.who != "Skeleton" else 1.0
+    armed(a, np.array(spot) + np.array((-0.10, 0.10, 0.06)) * k * firm, np.array(blade) + np.array((-0.3, 0.2, 0.2)) * k * firm, kn, board=np.array(own.get("board", (0, 0, 0))) + np.array((0.12, 0.10, 0.05)) * k)
+    if rig.who == "DeadGuard":
+        a.own["ArmL"] = (0.0,) + a.own["ArmL"][1:]
+        a.turn("ArmL_Upper", "Y", 14 - 26 * k), a.turn("ArmL_Fore", "X", -22 * abs(k))
+    return a
+
+
+def dead_roar(rig, t):
+    """None of them has any breath. One beats on its board, one on the ground with its spear, one lifts its sword and points it at you; and every jaw clacks."""
+    a = Act(rig)
+    who, own = rig.who, ARMED[rig.who]
+    on = bump(t, 0.1, 0.4, 1.7, 2.2)
+    beat = max(0.0, math.sin(TAU * 2.6 * (t - 0.3))) ** 1.5 * bump(t, 0.3, 0.5, 1.5, 1.7)
+    clack = max(0.0, math.sin(TAU * 7 * t)) * bump(t, 0.4, 0.5, 1.6, 1.8)
+    a.body(up=-0.05 - 0.05 * on + 0.02 * beat, ahead=0.05 * on, pitch=-4 * on)
+    spine(a, 3 + 9 * on - 4 * beat, 8 * on * math.sin(TAU * t / 1.4), 0)
+    head(a, up=1 + 13 * on + 4 * clack, turn=12 * on * math.sin(TAU * t / 1.1), lean=5 * own["nerves"] + 9 * on * math.sin(TAU * t / 0.7))
+    a.turn("Jaw", "X", 3 + 9 * on + 20 * clack)
+    spot, blade, kn = (np.array(q, float) for q in own["rest"])
+    mix = lambda x, y: x * (1 - on) + np.array(y, float) * on
+    if who == "Skeleton":
+        armed(a, mix(spot, (-0.20, -0.30 - 0.05 * beat, 1.20)), mix(blade, (0.70, -0.62 + 0.35 * (1 - beat), 0.35)), mix(kn, (0.5, 0.7, -0.4)), board=mix(np.array(B0), (0.28, -0.34, 1.16)))
+    elif who == "DeadGuard":
+        armed(a, spot + (0, 0, 0.13 * beat), blade, kn)
+        a.own["ArmL"] = (0.0,) + a.own["ArmL"][1:]
+        a.turn("ArmL_Upper", "Y", 14 - 30 * on), a.turn("ArmL_Fore", "X", -40 * on)
+    else:
+        out = bump(t, 0.35, 0.8, 1.6, 2.1)
+        up = bump(t, 0.05, 0.35, 0.45, 0.8)
+        s1 = spot * (1 - out) + np.array((-0.28, -0.52, 1.36)) * out + np.array((-0.22, 0.05, 0.22)) * up
+        armed(a, s1, unit(blade * (1 - out) * (1 - up) + np.array((-0.9, -0.3, 0.5)) * up + np.array((0.10, -1, 0.05 + 0.02 * clack)) * out), unit(kn * (1 - out) + np.array((0.1, 0.0, -1)) * out), left=1 - max(out, up))
+        a.turn("ArmL_Upper", "Y", 14 * on), a.turn("ArmL_Fore", "X", -14 * on)
+    return a
+
+
+def dead_die(rig, t):
+    """The strings are cut. It comes down in a heap, what it held with it."""
+    a = Act(rig)
+    k_ = size(rig)
+    late = 0.35 if rig.who == "DeadKnight" else 0.0
+    f = lambda a_, b_: float(np.clip((t - late - a_) / (b_ - a_), 0, 1)) ** 2
+    reel = key(t, (0, 0), (0.12, 1), (0.40 + late, 0.6), (0.7 + late, 0), (2.6, 0))
+    knees, trunk, skull = f(0.18, 0.60), f(0.26, 0.86), f(0.45, 0.95)
+    rattle = 0.024 * bump(t - late, 0.86, 0.91, 0.93, 1.02) + 0.010 * bump(t - late, 1.04, 1.08, 1.10, 1.17)
+    z = rig.head[rig.at["Body"]][2]
+    a.body(up=-0.05 - (z - 0.17 * k_) * knees + rattle, pitch=4 * reel + 16 * trunk, roll=3 * reel - 24 * trunk, yaw=6 * reel + 10 * trunk, ahead=-0.05 * reel - 0.16 * trunk)
+    spine(a, 3 - 10 * reel - 6 * trunk, 14 * reel + 14 * trunk, -48 * trunk)
+    head(a, up=-9 * reel - 8 * trunk - 6 * skull, turn=-22 * reel + 38 * skull, lean=12 * reel - 34 * skull)
+    a.turn("Jaw", "X", key(t, (0, 3), (0.12, 22), (0.5 + late, 12), (0.95 + late, 25), (1.1 + late, 14), (2.6, 15)))
+    for i, (s, k) in enumerate(SIDES):
+        h = rig.head[rig.at[f"{s}_Hand"]]
+        q = f(0.22 + 0.05 * i, 0.66 + 0.05 * i)
+        a.own[s] = (min(1.0, 3 * q), h + np.array((k * 0.10, -0.30 + 0.16 * i, 0.02)) * q * k_, rot("Z", k * 34 * q), 0.1 * q)
+    spot, blade, kn = (np.array(q, float) for q in ARMED[rig.who]["rest"])
+    T = late
+    down = (-0.58, -0.05, 0.075)
+    armed(a, key(t, (0, spot), (0.15 + T, spot + (-0.03, 0.02, 0.03)), (0.52 + T, (-0.45, -0.22, 0.66)), (0.88 + T, down), (2.6, down)), key(t, (0, blade), (0.15 + T, blade), (0.55 + T, (-0.4, -0.9, 0.35)), (0.90 + T, (-0.35, -1, 0.0)), (0.96 + T, (-0.35, -1, 0.05)), (1.03 + T, (-0.35, -1, 0.0)), (2.6, (-0.35, -1, 0.0))), key(t, (0, kn), (0.15 + T, kn), (0.7 + T, (1, -0.3, 0)), (2.6, (1, -0.35, 0))),
+          **({"board": key(t, (0, B0), (0.15, B0), (0.6, (0.42, -0.20, 0.45)), (0.92, (0.50, 0.02, 0.18)), (2.6, (0.50, 0.02, 0.17))), "turned": key(t, (0, (0, -1, 0)), (0.6, (0.5, -0.5, -0.6)), (0.92, (0.2, -0.1, -1)), (2.6, (0.2, -0.1, -1)))} if rig.who == "Skeleton" else
+             {"left": key(t, (0, 0.0 if rig.who == "DeadGuard" else 1.0), (0.2 + T, 0.3), (0.35 + T, 1), (2.6, 1)), "loose": (key(t, (0, spot + (0.05, 0, 0.1)), (0.2 + T, (0.28, -0.36, 1.05)), (0.9 + T, (0.48, 0.02, 0.10)), (2.6, (0.48, 0.02, 0.09))), key(t, (0, (0.2, -1, -0.2)), (0.9 + T, (0.5, -1, -0.05)), (2.6, (0.5, -1, -0.05))), (-1, -0.4, 0.2))}))
+    a.lies = t > 0.5 + late
+    return a
+
+
+COMMON = {"Idle": (dead_idle, 8.0), "Hit": (dead_hit, 0.40), "Roar": (dead_roar, 2.2), "Death": (dead_die, 2.6)}
+CLIPS = {"Skeleton": {**COMMON, "Attack": (sk_chop, 0.90, 0.29), "AttackL": (sk_back, 1.05, 0.42), "AttackBite": (sk_leap, 1.20, 0.40)},
+         "DeadGuard": {**COMMON, "Attack": (gd_thrust, 1.0, 0.33), "AttackL": (gd_sweep, 1.25, 0.44), "AttackBite": (lambda r, t: gd_thrust(r, t, 1.0), 1.0, 0.33)},
+         "DeadKnight": {**COMMON, "Attack": (kn_cleave, 1.40, 0.50), "AttackL": (kn_sweep, 1.45, 0.50), "AttackBite": (kn_fell, 2.0, 0.72)},
+         "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "AttackBite": (lich_call, 2.9, 1.45), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)}}
+GO = {"Lich": lich_go, "Skeleton": dead_go, "DeadGuard": dead_go, "DeadKnight": dead_go}

@@ -217,6 +217,24 @@ def metal(kind="gold"):
                  Normal=n.bump(b, 0.0008, 0.5, n.bump(scratch, 0.0004, -0.5, n.bump(dent, 0.0040, 0.35))))
 
 
+def mail():
+    """Rings through rings, brown where the damp got at them, some gone."""
+    mat = metal("steel")
+    n = N.__new__(N)
+    n.t, n.m = mat.node_tree, mat
+    n.p = next(x for x in n.t.nodes if x.type == "BSDF_PRINCIPLED")
+    n.at = n.new("ShaderNodeNewGeometry").outputs["Position"]
+    m = n.math
+    u, v = m("MULTIPLY", n.attr("M_u"), 150.0), m("MULTIPLY", n.attr("M_down"), 210.0)
+    row = m("FLOOR", v)
+    x = m("SUBTRACT", m("FRACT", m("ADD", u, m("MULTIPLY", row, 0.5))), 0.5)
+    y = m("SUBTRACT", m("FRACT", v), 0.5)
+    r = m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y)))
+    ring = n.ramp(m("ABSOLUTE", m("SUBTRACT", r, 0.40)), (0.05, 1.0), (0.17, 0.0))
+    was = n.p.inputs["Base Color"].links[0].from_socket
+    return n.set(Base_Color=n.mix(ring, (0.010, 0.008, 0.007), was), Normal=n.bump(ring, 0.0030, 1.0))
+
+
 def leather():
     n = N("leather")
     a, b = n.noise(12, 6, 0.7), n.noise(80, 5, 0.7)
@@ -251,7 +269,9 @@ def dead(kind, coat="crypt"):
         return cloth(coat, int(kind == "cloth2"))
     if kind == "gold":
         return metal(gilt)
-    if kind in ("steel", "iron", "mail"):
+    if kind == "mail":
+        return mail()
+    if kind in ("steel", "iron"):
         return metal("iron" if kind == "iron" else "steel")
     if kind == "leather":
         return leather()
@@ -268,4 +288,4 @@ def dead(kind, coat="crypt"):
 # body.py finds them here
 _all.SKIN.update(Troll=troll)
 WHO = {"Troll": lambda kind, coat="moor": eye(coat) if kind == "eye" else hard(kind, coat)}
-WHO.update({k: dead for k in ("Lich", "Wraith", "Skeleton", "DeadKnight", "DeadArcher")})
+WHO.update({k: dead for k in ("Lich", "Wraith", "Skeleton", "DeadKnight", "DeadGuard")})

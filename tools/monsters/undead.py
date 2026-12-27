@@ -448,12 +448,12 @@ class Dead:
         return a + t[:, None] * (z - a)
 
     # ---- hard shapes ----
-    def shell(self, kind, rows, thick, bone, bevel=0.0015, closed=False, cut=1, **marks):
-        """A plate: a net of points made `thick`, its edges broken by a bevel."""
+    def shell(self, kind, rows, thick, bone, bevel=0.0015, closed=False, cut=1, gone=None, few=0, **marks):
+        """A plate: a net of points made `thick`, its edges broken by a bevel. `gone`: a mask over its squares, for what is cut or broken out of it. `few`: triangles for the game."""
         rows = np.asarray(rows, float)
         nz, na = rows.shape[:2]
         idx = np.arange(nz * na).reshape(nz, na)
-        o = world("shell", rows.reshape(-1, 3), [(idx[j, i], idx[j, (i + 1) % na], idx[j + 1, (i + 1) % na], idx[j + 1, i]) for j in range(nz - 1) for i in range(na if closed else na - 1)])
+        o = world("shell", rows.reshape(-1, 3), [(idx[j, i], idx[j, (i + 1) % na], idx[j + 1, (i + 1) % na], idx[j + 1, i]) for j in range(nz - 1) for i in range(na if closed else na - 1) if gone is None or not gone[j][i]])
         s = o.modifiers.new("s", "SUBSURF")
         s.levels = s.render_levels = cut
         t = o.modifiers.new("t", "SOLIDIFY")
@@ -463,6 +463,11 @@ class Dead:
             s.levels = s.render_levels = cut - 1
             lp, lf, _ = tris_of(o)
             s.levels = s.render_levels = cut
+        if few and len(lf) > few:
+            d = o.modifiers.new("d", "DECIMATE")
+            d.ratio, d.use_collapse_triangulate = few / len(lf), True
+            lp, lf, _ = tris_of(o)
+            o.modifiers.remove(d)
         if bevel:
             b = o.modifiers.new("b", "BEVEL")
             b.width, b.segments, b.limit_method = bevel, 2, "ANGLE"
