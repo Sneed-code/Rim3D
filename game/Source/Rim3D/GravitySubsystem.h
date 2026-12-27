@@ -89,6 +89,8 @@ private:
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FDelegateHandle EventHandle;
 	TMap<uint32, FLook> Looks;
+	/** Those whose shutting is already heard: its sound begins before they shut. */
+	TSet<uint32> ShutHeard;
 	TMap<uint32, FLook> Seeds;
 	TArray<FSprung> Sprung;
 	TArray<colony::GravityWell> Before;

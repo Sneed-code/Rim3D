@@ -43,6 +43,7 @@ namespace
 	constexpr float GravityBall = 6.0f;      // metres round it the light is bent in; the look eases off to nothing there
 	constexpr float GravityWeight = 0.212f;  // so big the black is 2 x GravityWell::core wide
 	constexpr float GravitySeed = 0.075f;    // the one in the hands, times the real one
+	constexpr float GravityShutLead = 0.5f; // Spell_WellShut: seconds of drawing together before its crack
 	constexpr uint64 GravityHum = 0x47520000ull;
 	constexpr double GravityFar = 40000.0;   // cm: past it nothing bends that anybody could see
 
@@ -114,6 +115,7 @@ void UGravitySubsystem::Forget()
 	Seeds.Reset();
 	Sprung.Reset();
 	Before.Reset();
+	ShutHeard.Reset();
 	Flex.PutBack();
 }
 
@@ -198,9 +200,10 @@ void UGravitySubsystem::OnSimEvent(const colony::Event& Event)
 			Blast->AddSlamImpact(Ground, FVector::DownVector, 1.1f, Dust);
 		}
 	}
-	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+	USoundSubsystem* Sounds = bOpen ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr;  // the shutting: Tick, it begins earlier
+	if (Sounds)
 	{
-		Sounds->PlayCue(bOpen ? TEXT("Spell_WellOpen") : TEXT("Spell_WellShut"), At);
+		Sounds->PlayCue(TEXT("Spell_WellOpen"), At);
 	}
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (UShooterFeelSubsystem* Feel = PC && PC->PlayerCameraManager ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
@@ -361,6 +364,7 @@ void UGravitySubsystem::Tick(float DeltaTime)
 	const FVector Origin = Source->GetWorldOrigin();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
 	// Those that were there and are gone: what leant to them springs back.
 	for (const colony::GravityWell& Old : Before)
 	{
@@ -368,11 +372,14 @@ void UGravitySubsystem::Tick(float DeltaTime)
 		if (!bStill)
 		{
 			Sprung.Add({Old, 0.0f});
+			if (ShutHeard.Remove(Old.id) == 0 && Sounds)
+			{
+				Sounds->PlayCue(TEXT("Spell_WellShut"), Origin + FVector(Old.x, Old.y, Old.z) * 100.0);  // cut short
+			}
 		}
 	}
 	Before.Reset();
 	TArray<FGravityPuller> Pullers;
-	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
 	float AtEye = 0.0f;
 	for (const colony::GravityWell& Well : Now)
 	{
@@ -388,6 +395,13 @@ void UGravitySubsystem::Tick(float DeltaTime)
 			Look.bSeen = true;
 			DrawLook(Look, At, Well.core / 0.55f, Strong, Seconds, Well.spin, static_cast<float>(Well.seed % 97u) / 97.0f, 1.0f, 260.0f);
 			++Stats.WellFrames;
+		}
+		// The sound draws together for half a second before its crack, and that must fall on the moment it shuts.
+		const float Left = static_cast<float>(Well.life) / colony::gravity::kStepsASecond - Seconds;
+		if (Sounds && Pace > 0.0f && Left <= GravityShutLead * Pace && !ShutHeard.Contains(Well.id))
+		{
+			ShutHeard.Add(Well.id);
+			Sounds->PlayCue(TEXT("Spell_WellShut"), At);
 		}
 		if (Sounds && Pace > 0.0f && Strong > 0.02f)
 		{
