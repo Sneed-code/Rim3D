@@ -58,8 +58,7 @@
     "suits": "2026-12-26 730",
     "walls": "2026-12-27 main",
     "water": "2026-12-23 665",
-    "workshop": "2026-12-26 main (730)",
-    "carry": "2026-12-27 playtest trial"
+    "workshop": "2026-12-26 main (730)"
   },
   "failed": {
     "idle": "on main (730) twice, 12-26: walking feet slide 33 to 38 cm/s (25), a standing foot 22 to 27 cm in swings (3), the body jumps when hit; never passed"
