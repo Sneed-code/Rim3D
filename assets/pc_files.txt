@@ -4273,3 +4273,16 @@
 153644	{codex}/_backlog/Spell_Sounds_3/Spell_FlightSink/Spell_FlightSink_02.wav	amxbhh/Spell_Sounds_3.tar.gz
 67244	{codex}/_backlog/Spell_Sounds_3/Spell_FlightWarn/Spell_FlightWarn_01.wav	amxbhh/Spell_Sounds_3.tar.gz
 67244	{codex}/_backlog/Spell_Sounds_3/Spell_FlightWarn/Spell_FlightWarn_02.wav	amxbhh/Spell_Sounds_3.tar.gz
+33	{codex}/_backlog/Psychic_Sounds_1/DONE.txt	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_04.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_04.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_05.wav	vfyhgz/Psychic_Sounds_1.tar.gz

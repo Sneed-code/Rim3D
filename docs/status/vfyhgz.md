@@ -9,6 +9,6 @@ On top of amxbhh (chain lightning and flight), with the gravity thread's 19-slot
 - Shared files changed: `Abilities`, `Spells`, `SimSpells`, `Sim`, `Save`, `Snapshot`, `Fighters` (`shaken`, `bolt`), `Animals`/`AnimalFights` (`frighten`), `SimMotions`, `CastMotion`, `ArcaneFxSubsystem`,
   `SpellSubsystem`, `PawnActor`, `AnimalActor`, `SmokeTestSpells`, `SoundCues/Cues.json`, `check_defs.py`.
 - With the gravity branch: both add to `SpellSlots`, the ability kinds (11 is theirs, 12 ours) and `SpellStreak`/`ArcaneFx` lists. Keep both sides.
-- Needs art step `spell-art` again (the shader changed; no new step). Sounds: brief for Astra in project files vfyhgz/sounds; until then stand-in tones.
+- On the PC: sound set `Psychic_Sounds_1` (12 files by Astra, project files vfyhgz/Psychic_Sounds_1.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`; `spell-art` runs again by itself (the shader changed). Smoke `spells`.
 - Look at first on the PC: how bright it is at noon and at night, the change from standing to cowering, animals lying down, frames while the box fills the screen.
 - Film without the game: `tools/spellfilm` (`scream`).
