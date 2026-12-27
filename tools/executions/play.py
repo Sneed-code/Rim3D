@@ -146,7 +146,7 @@ class Kneel(Act):
         return None, g("neck_01") * .6 + g("head") * .4 + [0, 0, .05 * k]
 
     def reaching(s, t):
-        t = float(np.clip(t, 0, s.end - .034)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; other = "l" if s.side == "r" else "r"; axe = s.name == "axe1"; a, b = ((.15, .8), (5.1, 5.9)) if axe else ((1.0, 1.4) if s.name == "fists" else (1.0, 1.4), (s.a["hit"] + .15, s.a["hit"] + .6)); kn = float(ease(*a, t)) * (1 - float(ease(*b, t)))
+        t = float(np.clip(t, 0, s.end - .034)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; other = "l" if s.side == "r" else "r"; axe = s.name == "axe1"; a, b = ((.15, .8), (5.1, 5.9)) if axe else (s.a.get("down", (1.0, 1.4)), s.a.get("up", (s.a["hit"] + .15, s.a["hit"] + .6))); kn = float(ease(*a, t)) * (1 - float(ease(*b, t)))
         low = min(X[I["ball_" + d]][2] - s.K.flat[2 + "lr".index(d)] for d in "lr") * (1 - kn); X = X - [0, 0, min(0., low)]; go = np.array([0, 0, s.knee * kn])
         if abs(go[2]) > .001:
             f = X[I["foot_" + other]].copy(); X = X + go * (.5 if axe else 1); D, X = arm_to(D, X, other, f - X[I["foot_" + other]], LEG)
