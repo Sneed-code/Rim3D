@@ -18,3 +18,7 @@ does not share, aiming down the sights, new reloads and small natural recoil. De
 - **Never compiled in Unreal and never run on the PC.** New smoke `firstperson` has never passed on the PC; `protagonist`
   (its first person part is new) and the scripted gun range were changed to match.
 - Known: a grenade is thrown without an arm movement, as in third person. Melee uses the body's own swings.
+- Merged with the frontier pack (4dda0a61, with "swing where you click" and the flight spell: while that holds the body up the view
+  is from behind). All core tests passed on the merge before it, apart from the hospital and hangar ones the pack has fixed since.
+- For the PC: smokes `firstperson` and `protagonist` first. If a gun looks wrong there but right in `tools/first_person/look.py`,
+  look at `WeaponDrawFirstPerson.cpp` (where the gun is drawn), not at the holds.
