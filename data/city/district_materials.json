@@ -1390,6 +1390,101 @@
   ],
   "worn": 0.5
  },
+ "RM_FLOOR": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_FLOOR",
+  "palette": null,
+  "rough": 0.38,
+  "sid": "concrete_wall_007",
+  "spec": 0.4,
+  "strength": 0.3,
+  "tile": 1.7,
+  "tint": [
+   2.0,
+   1.88,
+   1.66
+  ],
+  "worn": 0.5
+ },
+ "RM_PAINT": {
+  "base": false,
+  "grime": 0.05,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_PAINT",
+  "palette": null,
+  "rough": 0.75,
+  "sid": "grey_plaster_03",
+  "spec": 0.4,
+  "strength": 0.4,
+  "tile": 1.8,
+  "tint": [
+   2.1,
+   2.0,
+   1.8
+  ],
+  "worn": 0.5
+ },
+ "RM_PLASTER": {
+  "base": false,
+  "grime": 0.22,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_PLASTER",
+  "palette": null,
+  "rough": 0.85,
+  "sid": "grey_plaster_03",
+  "spec": 0.4,
+  "strength": 0.6,
+  "tile": 2.2,
+  "tint": [
+   1.9,
+   1.64,
+   1.22
+  ],
+  "worn": 0.5
+ },
+ "RM_STEEL": {
+  "base": false,
+  "grime": 0.04,
+  "kind": "scan_mat",
+  "metal": 0.9,
+  "name": "RM_STEEL",
+  "palette": null,
+  "rough": 0.36,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 0.8,
+  "tint": [
+   1.45,
+   1.5,
+   1.55
+  ],
+  "worn": 0.5
+ },
+ "RM_WOOD": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_WOOD",
+  "palette": null,
+  "rough": 0.68,
+  "sid": "worn_planks",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 1.5,
+  "tint": [
+   1.05,
+   0.79,
+   0.57
+  ],
+  "worn": 0.5
+ },
  "ROOF": {
   "base": false,
   "grime": 0.8,

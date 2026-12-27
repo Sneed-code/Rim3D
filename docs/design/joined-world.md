@@ -120,7 +120,7 @@ Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined
 - Orders across several tiles go straight; a route by tile, then a path in each, is still to do.
 - The land follows the world map all the way round (tested on every seventh tile). A tile's own water table is its lowest water; rivers above it stand a fixed depth over their bed.
 - In hills the railway climbs steeper than its 2% where it must, so its two ends meet the neighbours' heights.
-- Thalassa's map is 384 m of its tile. The whole city needs about 7 tiles at 1 km.
+- Thalassa's districts fill their whole tiles (1,000 m): two of them touch along the side, and a boulevard runs on the line (`city-seams.md`).
 - 500 m tiles need a 500 m home map, or a home that covers four tiles.
 
 ## Try it

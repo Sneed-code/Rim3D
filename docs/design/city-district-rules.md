@@ -82,14 +82,14 @@ The city is wet and warm: plants grow where there is water, soil or nobody to pu
 - One town of every world is **Thalassa**: `cityTile` takes the best-fitting settlement (on the coast 8 points, tropical biome 4, the
   Concord's 2, flat 1; never a permanent enemy's or a faction with no townspeople). The world itself is not changed, so old saves
   load; only the name shown is (`Sim::placeName`).
-- A caravan or developer travel to that tile gets a flat 384 m map that `stampCity` turns into the district, its focus in the middle.
+- A caravan or developer travel to that tile gets a flat map of a whole tile (CityRules mapSize, 1,000 m) that `stampCity` turns into the district, its focus in the middle.
   Every building's floor plan and every piece's measured shape is solid (`SolidLayer`, owner `kCitySolids`: nothing topples or breaks
   it yet). Cells nobody fits in, water and closed yards are blocked for paths and sight. All other ground can be reached.
 - Nothing of it is saved: the map is stamped again when a game loads (about 2.4 s in the cloud, once per visit or load).
   A town map saved before this stays the old small base (it was not made flat).
 - `people` (60) of its people are living pawns. They start in the crowd places within 80 m of the square and walk from one to the next.
 - Arrival is where the square opens under the raised road. Unreal draws the same scene over the map (`UDistrictSubsystem::FollowMap`).
-- Not done: going into buildings, water, breaking things, people sitting or serving in their places, streets past the map's edge.
+- Not done: water, breaking things. Rooms, and people serving in them: `city-rooms.md`. Streets past the map's edge: `city-seams.md`.
 
 ## Big single places
 
