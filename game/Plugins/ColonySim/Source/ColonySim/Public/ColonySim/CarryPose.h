@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "ColonySim/Api.h"
@@ -9,9 +10,9 @@ namespace colony::carrypose {
 
 // A limp body on somebody's back (docs/design/pawn-carry.md), whatever the two bodies' sizes and builds.
 //
-// - `fitBacks` lays one drawn back flush on the other: it tips the carried body, slides it a little along the spine and
-//   lets its own back curl to the back under it, as a limp body does. Straight backs left a man's shoulder blades to hold
-//   the small of his back 4 to 5 cm off (PC runs of 2026-12-26).
+// - `fitBacks` lays one drawn back flush on the other: it tips the carried body and slides it a little along
+//   the spine, as one piece. (Its back also curled for a day: that closed 0.2 cm more over 36 pairs of bodies, but was
+//   never drawn as worked out, and the fits after it never caught up: PC runs of 2026-12-27.)
 // - `armAside` keeps the carrier's swinging elbows out of the legs that hang on its back.
 //
 // Plain geometry, no Unreal.
@@ -30,40 +31,41 @@ struct BackFitInput {
     std::vector<BackPoint> pack;     // the pack alone, empty without one
     std::vector<BackPoint> body;     // the carrier's back without the pack (only read with one)
     std::vector<BackPoint> carried;  // the carried back below its shoulders
-    // Joints of the carried spine (right is not used): the chest it tips about, and where its back bends.
-    BackPoint chest;
-    BackPoint waist;     // spine_01
-    BackPoint loins;     // spine_02
-    BackPoint shoulders; // spine_04
-    float curl = 0.0f;   // how far its back is curled already (degrees), so all fits together stay in range
-    float slide = 0.0f;  // and how far it has slid up already (cm)
+    BackPoint chest;                 // the carried chest joint it tips about (right is not used)
+    // Both heads as rounded lines (neck to head), and how near the two lines may come: thickness and some room to spare
+    // (0: not looked at). A body tipped far over a pack laid its head on the carrier's.
+    BackPoint head[2];               // the carrier's
+    BackPoint carriedHead[2];
+    float headApart = 0.0f;
+    float slide = 0.0f;              // how far it has slid up already (cm), so all fits together stay in range
 };
 
 struct BackFit {
     bool ok = false;
     // The move that lays it flush: turn about the carrier's right by `tilt` degrees at the chest (positive: the head
-    // towards the carrier), then `slide` cm up and `push` cm out; and the change of its curl (positive: bent forward).
+    // towards the carrier), then `slide` cm up and `push` cm out.
     float tilt = 0.0f;
-    float curl = 0.0f;
     float slide = 0.0f;
     float push = 0.0f;
     float gap = 0.0f;  // the mean gap then
     int cells = 0;
+    bool lies = false;  // it lies well already: the move would hardly better it
     // As it lies now, before the move: the press over all but the deepest 5% of the grid, the deepest, the mean gap (cm).
     float pressNow = 0.0f;
     float deepestNow = 0.0f;
     float gapNow = 0.0f;
+    float headShortNow = 0.0f;  // how much the heads lack to `headApart` (0: enough), now and after the move
+    float headShort = 0.0f;
 };
 
-inline constexpr float kCurlMost = 15.0f;   // degrees either way, all fits together
 inline constexpr float kSlideMost = 4.0f;   // cm up from where the shoulders were put
 inline constexpr float kTiltMost = 18.0f;   // degrees either way, one fit
-// How the curl is shared: the waist and the loins below the chest, the shoulders above it.
-inline constexpr float kCurlWaist = 0.35f;
-inline constexpr float kCurlLoins = 0.35f;
-inline constexpr float kCurlShoulders = 0.30f;
 
 COLONY_API BackFit fitBacks(const BackFitInput& in);
+
+// Both backs as short lines for a log, from the top down: the height, then how far out (mm) the carrier's back comes and,
+// after the bar, where the carried one begins, every 4 cm across from its left to its right ('.': nothing there).
+COLONY_API std::vector<std::string> backsText(const BackFitInput& in);
 
 // One of the carried body's hanging legs, and how near an arm bone's own line may come to its line.
 struct Limb {
