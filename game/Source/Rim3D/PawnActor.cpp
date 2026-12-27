@@ -1591,6 +1591,10 @@ void ASimPawnActor::StartJumpLanding(float Lead, float FrameSeconds)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
 	bJumpLanding = true;
+	if (USoundSubsystem* Sound = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr)
+	{
+		Sound->PlayCue(TEXT("Land_Soft"), GetActorLocation());
+	}
 	if (!Anim)
 	{
 		return;

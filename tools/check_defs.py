@@ -273,6 +273,19 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # machines, falls, food, clothes, news (Sound.cpp soundForEvent, docs/design/sound.md "The whole world sounds")
+    "Mach_StartUp", "Mach_WindDown", "Mach_OutOfFuel", "Rock_Break", "Foam_Pop", "Body_Fall_Soft", "Body_Fall_Hard", "Body_Fall_Giant",
+    "Drug_Pill", "Milk_Pail", "Hide_Shear", "Gear_On", "Gear_Off", "Cloth_On", "Work_Done", "Quest_New", "Quest_Done", "Quest_Failed", "Level_Up",
+    "Letter_Threat", "Letter_Bad", "Letter_Good", "Letter_Plain", "Letter_Death",
+    # vehicles, trains, wagons, craft, what a body does (UWorldSoundsSubsystem)
+    "Tyres_Dirt", "Tyres_Skid", "Vehicle_Bump", "Vehicle_CrashLight", "Vehicle_CrashHeavy", "Vehicle_Mount",
+    "Train_Engine_Idle", "Train_Engine_Run", "Train_Wheels", "Train_Horn", "Train_HornFar", "Train_Brake", "Train_AirRelease",
+    "Train_Couplers", "Train_Pass", "Train_Doors", "Wagon_Roll", "Wagon_Creak", "Harness_Jingle", "Mount_Shake",
+    "Craft_GearDown", "Craft_GearUp", "Craft_Touchdown", "Craft_Ramp", "Craft_FlyBy", "Ship_HullGroan",
+    "Land_Soft", "Land_Hard", "Climb_Grip", "Ladder_Step", "Vault", "Water_In", "Water_Out", "Water_Wade", "Swim_Stroke",
+    # the interface (UiSounds.cpp watches ImGui, UWorldSoundsSubsystem the player's commands)
+    "Ui_Click", "Ui_Back", "Ui_Tab", "Ui_Open", "Ui_Close", "Ui_Toggle", "Ui_Slider", "Ui_Deny", "Ui_Place", "Ui_Mark", "Ui_Cancel",
+    "Ui_Order", "Ui_Draft", "Ui_Undraft", "Ui_ItemLift", "Ui_ItemDrop", "Ui_Equip", "Ui_Coin", "Ui_Save", "Talent_Learned",
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
     "Focus_Beat", "Focus_Out",  # UFocusTimeSubsystem
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
@@ -452,6 +465,11 @@ def check_sound_cues(defs_by_kind):
                     if cue not in ("Impact", "Arrow", "Pila"):
                         problems.append(f"{file}: {kind} '{name}' visual.sound.impactSet must be Impact, Arrow or Pila")
                     continue
+                if slot == "feet":  # what kind of foot it walks on (soundFeetCue): Step_<feet>, or its _Hard and _Soft
+                    if cue != "None" and f"Step_{cue}" not in cues and not {f"Step_{cue}_Hard", f"Step_{cue}_Soft"} <= set(cues):
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.feet has no Step_{cue} cue")
+                    used.update({f"Step_{cue}", f"Step_{cue}_Hard", f"Step_{cue}_Soft"})
+                    continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
                     continue
                 if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
@@ -464,6 +482,11 @@ def check_sound_cues(defs_by_kind):
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
                     used.add(cue)
+    for name, (file, entry) in defs_by_kind.get("Letters", {}).items():  # a letter with a sound of its own (soundLetterCue)
+        cue = entry.get("sound", "none")
+        if cue != "none" and cue not in cues:
+            problems.append(f"{file}: Letters '{name}' sound names unknown SoundCues def '{cue}'")
+        used.add(cue)
     # A recipe's finishing sound (doneSound: the star port's machines, Sound.cpp RecipeDone).
     for name, (file, entry) in defs_by_kind.get("Recipes", {}).items():
         cue = entry.get("doneSound")

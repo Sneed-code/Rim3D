@@ -345,3 +345,45 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
 shot and every pellet's hit; a shotgun's 8 to 12 pellets into one body played that many flesh sounds at once (six at full
 volume, the same-cue cap), which buried the bang. `USoundSubsystem::HandlePlay` now plays one hit sound (Flesh_, Impact_
 and *_Flesh cues) for the same cue within 30 ms and 1.5 m of the last: the shot and one flesh hit are both heard.
+
+## The whole world sounds (sneed, 2026-12-27)
+
+"get it to do sounds we're missing too. good quality etc." About 175 cues for everything that was silent or a beep:
+`data/defs/SoundCues/World.json`. Astra makes the recordings (set `World_Sounds_4`, installed last by the art step
+`astra-gun-sounds`); a cue without files keeps its tone (`Sound.Tones`), a loop without files is silent.
+
+**Slots added:** `feet` (a kind of foot, not a cue: below), `engineIdle`, `engineRun`, `engineStart`, `engineStop` (ground
+vehicles; a craft with one `loop` keeps start and stop), `burn` (the starship's main engines), `turn`, `lock`, `wake`
+(gun mounts), `spring` (what a trap does), `enter`, `shut` (pods and caskets), `tick` (a monitor's blip, by its cue's `repeat`),
+`play` (a game or a book in use), `call` (a console buzzes when a trade ship calls), `dispense`, `take`, `eat` (drugs and
+drinks), `sheathe`; projectiles `snap` (a bullet within 1.5 m of the ears cracks). A `loop` cue with `"motor": true` belongs to a
+machine that is heard running up and down when its power comes and goes.
+
+- **Feet** (`soundFeetCue`): hooves and claws have a hard and a soft step by the ground, paws, heavy feet, giants and chitin
+  one each; water, mud and snow drown them out. No `feet`: a person's boots, the ground's own step. The player's own
+  character makes none (sneed).
+- **From events** (`Sound.cpp`): bodies falling (by weight and ground, 0.45 s after the knees give), rock breaking, foam,
+  drugs, clothes put on and torn off, milking and shearing, pods, motors, benches finishing. Laying a corpse down was a dying
+  cry; it is a soft weight now.
+- **From the snapshot** (`UWorldSoundsSubsystem`, `Sound.World 0` turns it off): engines (idle and pull are two loops traded
+  at equal power by the revs), tyres, skids, bumps and crashes, craft touching down, gear and ramps, passing over, trains (engine
+  at each end, wheels at the nearest car, brakes, doors, couplers, horn), wagons and harness, climbing, vaulting, landing, water,
+  a blade put away, gun mounts turning, games being played. Held loops go through `USoundSubsystem::HoldLoop`, called every
+  tick; letting go fades them.
+- `PlayCue` does not look at a cue's `cooldown` or `repeat`: whoever calls it keeps the time.
+
+### Letters
+
+Letters, quests and talent points have a short, quiet sound of paper, wood or a tap (sneed: no stingers, no alarms, no
+music). By the letter's kind; a letter def's own `sound` wins, `"none"` is silent (where the event already sounds).
+
+### Menus
+
+`UiSounds` watches ImGui once a frame and says click, tab, tick (sliders), toggle, open, close, back, drag, refused; orders
+sound by the command given (`USimSubsystem::OnCommandGiven`). No window has to do anything for it. All of it, and the letters,
+is under the slider **Menus and letters** in Settings > Sound. `Sound.Menus 0` turns the menus off.
+
+### Making and checking
+
+Briefs: one table row per sound, project files `9uah0v/sound-jobs/`. `tools/astra_sounds/check_sounds.py` measures what comes
+back (length, start, peak, loop seam, ringing); `pack_world.py` packs it and cuts late starts.

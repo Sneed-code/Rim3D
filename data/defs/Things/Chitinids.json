@@ -64,8 +64,7 @@
    "race.lifeStages"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"
@@ -136,8 +135,7 @@
    "race.lifeStages"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"
@@ -209,8 +207,7 @@
    "race.lifeStages"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"
@@ -295,8 +292,7 @@
    "everything: the queen of the great insect lair (sneed 2026-12-23, docs/design/insect-lair.md); numbers set above the chitinid ravager's"
   ],
   "visual": {
-   "sound": {
-    "idle": "Queen_Idle",
+   "sound": {"feet": "Chitin", "idle": "Queen_Idle",
     "hurt": "Queen_Hurt",
     "death": "Queen_Death",
     "burning": "Pawn_Burning"

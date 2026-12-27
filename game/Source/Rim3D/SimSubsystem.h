@@ -30,6 +30,7 @@ struct FSimPassing
 
 /** Called before every sim step, right before the commands queued so far are applied by it. */
 DECLARE_MULTICAST_DELEGATE(FSimBeforeStepSignature);
+DECLARE_MULTICAST_DELEGATE_OneParam(FSimCommandSignature, const colony::Command&);
 
 /** One connected world (docs/design/joined-world.md): the view went over the line between two tiles with the player's own
  *  colonist. Nothing moved in Unreal's world; the pawns that went along have new numbers on the new map. */
@@ -258,6 +259,8 @@ public:
 
 	/** Queues a command for the start of the next step. Returns its id (a CommandFailed event names it). */
 	uint64 Submit(colony::Command Command);
+	/** Every command handed in, before the sim has said whether it can be done (UWorldSoundsSubsystem: the tack, the chalk). */
+	FSimCommandSignature OnCommandGiven;
 	/** Before the first step (the new-game character screen): applies the submitted commands at once without
 	 *  stepping (colony::Sim::applyPregameCommands) and refreshes the snapshot. False once the game has stepped. */
 	bool ApplyPregameCommands();
