@@ -66,6 +66,10 @@ add_executable(cloth Tools/cloth/main.cpp Tools/cloth/worn.cpp)
 target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
 target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# Draws a great temple from a seed: as JSON for the pictures (tools/temple), or thousands of them to see that every one can be finished.
+add_executable(templeplan Tools/templeplan/main.cpp)
+target_link_libraries(templeplan PRIVATE colonysim)
+
 enable_testing()
 add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
@@ -76,6 +80,7 @@ target_compile_definitions(colonysim_tests PRIVATE COLONY_DATA_DIR="${CMAKE_CURR
 add_test(NAME unit COMMAND colonysim_tests)
 add_test(NAME townplan_sound COMMAND townplan all 1 --count 60)
 add_test(NAME siteplan_sound COMMAND siteplan all 1000 --count 1000)
+add_test(NAME templeplan_sound COMMAND templeplan 1 --count 1500)
 add_test(NAME simrun_smoke COMMAND simrun --seed 1 --size 64 --days 1 --png ${CMAKE_BINARY_DIR}/smoke.png)
 add_test(NAME simrun_regions COMMAND simrun --seed 1 --size 128 --days 0 --regions ${CMAKE_BINARY_DIR}/regions.png)
 add_test(NAME simrun_plants COMMAND simrun --seed 42 --size 256 --days 3 --check --png ${CMAKE_BINARY_DIR}/plants.png)

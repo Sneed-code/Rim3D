@@ -170,6 +170,7 @@ void Sim::adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool
         sim->buildSettlement(unbuilt);
         if (shipDeckAt(*world_, *defs_, tile) != nullptr) {
             sim->furnishShipDeck();
+            nameDrawnPlaces(tile, *sim);
         } else {
             buildAskedSites(tile, *sim);
         }
@@ -267,6 +268,7 @@ void Sim::furnishShipDeck() {
             }
         }
     }
+    furnishTiers();
     if (const Def* kind = SiteSystem::kindDef(*defs_, rules.kind); kind != nullptr) {
         SiteAsk ask;
         ask.kind = rules.kind;

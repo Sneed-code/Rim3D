@@ -138,7 +138,10 @@ private:
         if (flip_ && (f == "East" || f == "West")) {
             f = f == "East" ? "West" : "East";
         }
-        uses_.push_back({{"id", id}, {"thing", thing}, {"cell", spot(x, y)}, {"face", f}});
+        // Its lowest cell: on a mirrored plan that is its other end. How wide it is across the map, as its def has it.
+        const double front = thing == "GreatDoorInside" ? 4.0 : thing == "WhiteLatch" ? 1.0 : 2.0;
+        const double wide = f == "East" || f == "West" ? 1.0 : front;
+        uses_.push_back({{"id", id}, {"thing", thing}, {"cell", {templeRounded(flip_ ? mx(x) - wide : x), templeRounded(y)}}, {"face", f}});
     }
     void gate(const std::string& id, const std::string& thing, double x, double y, bool alongX, double width, double z, std::vector<std::string> keys, bool boss) {
         TempleJson row;
@@ -304,7 +307,7 @@ void TempleDrawing::porch(double a, double y0, double y1) {
         piece("GT_Column_A", a + s * 6.0, (y0 + y1) * 0.5, 0, pick(4) * 90.0);
         round(a + s * 6.0, (y0 + y1) * 0.5, 0.95, kTempleOrder);
     }
-    piece("GT_GreatDoor", a, y0, 0, 180);  // the doors one came in by, seen from inside
+    use("way_back", "GreatDoorInside", a - 2.0, y0, "North");  // the doors one came in by
 }
 
 void TempleDrawing::nave(TempleRoom& r, double a, int bays) {
@@ -585,8 +588,6 @@ void TempleDrawing::whiteRoom(TempleRoom& r) {
         }
     }
     piece("GT_WhiteRing", cx, cy, r.z, 0, "over");
-    piece("GT_WhiteCradle", cx, cy, r.z, 0);
-    round(cx, cy, 1.9, 3.0);
     lamp("white", cx, cy, r.z + 11.0, 2600.0, 26.0);
     for (int k = 0; k < 6; ++k) {
         const double way = (30.0 + 60.0 * k) * kTemplePi / 180.0;
@@ -865,7 +866,7 @@ TempleJson TempleDrawing::draw() {
             }
         }
     }
-    use("cradle", "WhiteCradle", gx - 1.0, wy - 3.0, "South");
+    use("cradle", "WhiteCradle", gx - 1.0, wy - 2.0, "South");  // two metres by four, the middle of the room
     use("way_out", "WhiteLatch", gx - kTempleWhiteRound + 2.0, wy + 3.0, "East");
 
     // ---- Straight back up: a stair to a chapel of the great hall, shut until the white room opens it ------------------------------------------------

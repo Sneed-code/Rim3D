@@ -670,7 +670,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckAt(*world_, *defs_, site_->tile) != nullptr) {
         shipDeck_ = std::make_unique<ShipDeck>();  // a ship's inside (ShipDeck.h)
         std::string why;
-        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile))) {
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile), world_->seed())) {
             shipDeck_.reset();
             setupErrors_.push_back("ship: " + why);
         }
@@ -5414,7 +5414,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "sites"); sites_->step(); }
-    { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); stepPassages(); }  // W5: in step with the colony's clock
     if (joined()) {
         SimLap lap(profile_, "joined");
         stepJoined();

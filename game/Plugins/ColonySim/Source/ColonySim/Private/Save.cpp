@@ -4516,6 +4516,9 @@ void saveSites(Ar& ar, SiteState& state) {
             ar.group("cell", [&] { saveCell(ar, g.cell); });
             ar.value("pawn", g.pawn);
             ar.value("gone", g.gone);
+            if (ar.sectionVersion() >= 5) {
+                ar.value("boss", g.boss);
+            }
         });
         ar.list("loot", s.loot, [&](SiteLoot& l) {
             ar.text("table", l.table);
@@ -4562,6 +4565,21 @@ void saveSites(Ar& ar, SiteState& state) {
                     ar.value("usedAt", u.usedAt);
                 }
             });
+        }
+        if (ar.sectionVersion() >= 5) {  // 5: gates, and guards who wait behind them
+            ar.list("gates", s.gates, [&](SiteGate& g) {
+                ar.text("id", g.id);
+                ar.text("thing", g.thing);
+                ar.group("cell", [&] { saveCell(ar, g.cell); });
+                ar.value("rot", g.rot);
+                ar.require(static_cast<int>(g.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+                ar.list("keys", g.keys, [&](std::string& key) { ar.text(nullptr, key); });
+                ar.value("guardian", g.guardian);
+                ar.value("open", g.open);
+                ar.value("entity", g.entity);
+            });
+            ar.text("behind", s.behind);
+            ar.value("nearM", s.nearM);
         }
     });
     ar.list("asked", state.asked, [&](SitePromise& p) {
@@ -7479,7 +7497,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
-    ar.section("sites", 4, [&] {  // places to explore (docs/design/explore-sites.md)
+    ar.section("sites", 5, [&] {  // places to explore (docs/design/explore-sites.md)
         saveSites(ar, d.sites);
         saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
         saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});
