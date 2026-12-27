@@ -262,3 +262,32 @@ the library `FT_N_*`). For these pieces the newer rules win over the text above:
 | `21_armoury` | bunker walls `M`, blast door `O`, vault door `W`, blast wall `I`; `slab` = flat turfed concrete roof instead of a pitched one; earth banks are solid props outside the walls |
 
 Player texts for these pieces are in `TELL` (kit.py). `solid`: full cover and impassable; `walk`: can be walked over.
+
+## Hospital and aircraft hangar (sneed 2026-12-27)
+
+Plans `22_hospital` and `23_hangar`, 76 new pieces: `FT_H_*` (hospital), `FT_A_*` (aircraft), in the batches FT_Hospital, FT_Ward, FT_Hangar and
+FT_Flight of `kit.py`. Briefs: `python3 tools/presets/big_briefs.py OUT_DIR` (ten jobs, H1 and A1 first, FIX last). Models, sheets, reports:
+`/mnt/project-files/8xpyfd/hh-briefs/`. The front of both plans is south in `plans.py`, north in the blueprint.
+
+| Building | Size | What it holds |
+|---|---|---|
+| Hospital | 32 x 23 cells with the drive, three storeys, roof deck | ground: lobby, emergency hall behind a lifting glass door, scanner, pharmacy, one operating room; first: two operating rooms, cybernetics ward, intensive care; second: wards; roof: 16 x 16 m landing pad |
+| Hangar | 44 x 37 cells with the pads, 6 m clear | two bays with a 14 x 6 m door, stand and 16 x 16 m pad each on one straight line; workshop, parts store, offices upstairs |
+
+- **Own walls.** `plan(own={...})`: the outer and inner walls are the building's own pieces on the bare ground (no plinth, no foot band). A wall sign may
+  name a piece per storey (`("#", 0)`), corners and tees are (ground, upper) pairs. A thin `WS_F_WallBase` goes under each upstairs wall.
+- **Wide roof.** `building.ceilingReach` on the hangar's walls: [structure-support.md](structure-support.md).
+- **Tall door.** `building.doorHead`: [doors.md](doors.md).
+- **Aircraft.** `aircraftStand` on `FT_A_Stand`: [air-traffic.md](air-traffic.md) rolls a craft from the pad to the stand and back. Pads are `building.landingPad` slabs,
+  the hospital's too. Largest craft: 17 x 14 x 4.9 m. The strip between stand and pad stays free of things.
+- **Repair.** `FT_A_MendBench` has `vehicleBay.reach` 34: "mend vehicle" for whatever is parked in the same room.
+- **The map ends at level 3**, so nothing can be laid on level 4: the stair cabin on the hospital's roof gets the colony's ordinary roof by itself.
+- **Making the data:** `python3 tools/presets/make_preset.py --big` writes only `data/defs/Things/FrontierBig.json`, the two blueprints, their research
+  unlocks and lines in `assets/codex_art.json`; the first 21 buildings stay as they are.
+
+### In towns
+
+A town preset in `TownRules.json` may name a blueprint (`"blueprint": "FT_Hospital"`): a plot of exactly its size is then built from that blueprint,
+turned to the plot's front (`raisePremade` in `SimTowns.cpp`), instead of from the preset's rooms. `modern_town_a` has both. Thalassa places them itself.
+
+Tests: `Tests/BigBuildingTests.cpp`.

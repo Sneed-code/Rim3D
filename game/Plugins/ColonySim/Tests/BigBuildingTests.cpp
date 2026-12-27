@@ -25,6 +25,7 @@
 
 #include <doctest.h>
 
+#include <cmath>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -186,7 +187,7 @@ TEST_CASE("Hangar: its walls hold a ceiling ten cells away, others six, and it f
 
 TEST_CASE("Hangar: the two doors open as whole pieces, the upper storey with the lower, and the bench mends a gunship in the bay") {
     const SavedBlueprint plan = bigBlueprint("FT_AircraftHangar");
-    Sim sim(SimSettings{5, 80, 0, 0, true}, bigDefs());
+    Sim sim(SimSettings{5, 160, 0, 0, true}, bigDefs());
     bigRaise(sim, plan);
     sim.step();
     const std::vector<Entity> doors = bigAll(sim, "FT_A_BigDoor");
@@ -220,20 +221,42 @@ TEST_CASE("Hangar: the two doors open as whole pieces, the upper storey with the
     const Recipe* mend = sim.jobs().bills().recipe(sim.defs().idOf("Recipes", "RepairVehicle"));
     BIG_REQUIRE(mend != nullptr);
     CHECK_FALSE(sim.starPorts().canWork(benches[0], *mend));
-    for (const Entity stand : stands) {
-        const Position at = sim.things().registry().get<Position>(stand);
+    // Two gunships come home hurt: down on the pads, rolled in one per bay, and the bench finds each.
+    std::vector<uint32_t> ids;
+    for (const float padX : {9.0f, 26.0f}) {
+        const float x = static_cast<float>(kBigCorner.x) + padX;
+        const float y = static_cast<float>(kBigCorner.y) + 29.0f;
         uint32_t id = 0;
         std::string why;
-        BIG_REQUIRE(sim.aircraft().spawn(sim.defs().idOf("Things", "Gunship_Kestrel"), at.x, at.y, 1.5707964f, 1, id, why));
-        const Aircraft* craft = sim.aircraft().find(id);
-        BIG_REQUIRE(craft != nullptr);
-        const_cast<Aircraft*>(craft)->z = sim.map().heightAt(craft->x, craft->y);  // rolled in: spawned here it stands on the roof
-        sim.aircraft().damage(id, craft->hp * 0.5f, kNoEntity);
-        sim.stepMany(10);
-        for (const Entity bench : benches) {
-            CHECK_MESSAGE(sim.starPorts().canWork(bench, *mend, &why), why);
-        }
-        CHECK(sim.starPorts().mendable(benches[0]) != nullptr);
+        BIG_REQUIRE(sim.aircraft().arrive(sim.defs().idOf("Things", "Gunship_Kestrel"), 140.0f, 140.0f, x, y, 0.0f, 1, id, why));
+        sim.aircraft().arrivedNew(id, x, y, 0);
+        sim.aircraft().damage(id, sim.aircraft().find(id)->hp * 0.4f, kNoEntity);
+        ids.push_back(id);
+    }
+    const auto parkedInside = [&](uint32_t id) {
+        const Aircraft* a = sim.aircraft().find(id);
+        return a != nullptr && a->phase == AircraftPhase::Parked && a->y < static_cast<float>(kBigCorner.y) + 19.0f;
+    };
+    for (int i = 0; i < 9000 && !(parkedInside(ids[0]) && parkedInside(ids[1])); ++i) {
+        sim.step();
+    }
+    std::vector<Entity> free = stands;
+    for (const uint32_t id : ids) {
+        CHECK(parkedInside(id));
+        const Aircraft* a = sim.aircraft().find(id);
+        BIG_REQUIRE(a != nullptr);
+        CHECK(std::fabs(a->z - sim.map().heightAt(a->x, a->y)) < 0.3f);  // on the floor, not on the roof
+        const size_t before = free.size();
+        std::erase_if(free, [&](Entity stand) {
+            const Position& at = sim.things().registry().get<Position>(stand);
+            return std::hypot(at.x - a->x, at.y - a->y) < 0.6f;
+        });
+        CHECK(free.size() + 1 == before);
+    }
+    for (const Entity bench : benches) {
+        std::string why;
+        CHECK_MESSAGE(sim.starPorts().canWork(bench, *mend, &why), why);
+        CHECK(sim.starPorts().mendable(bench) != nullptr);
     }
 }
 

@@ -924,7 +924,7 @@ def beds(spots, level):
 
 plan("22_hospital", "Hospital", "32 x 19 m, three storeys, 9 m to the roof deck, with a 16 x 16 m landing pad on it",
      "Emergency hall behind a lifting glass door, three operating rooms, body scanner, pharmacy, cybernetics ward, intensive care, two floors of beds, a pad on the roof.",
-     own={"walls": {("#", 0): ("FT_H_Base_A", "FT_H_Base_B"), "#": ("FT_H_Wall_A", "FT_H_Wall_B"), "g": "FT_H_Window", "w": "FT_H_WindowFin",
+     own={"walls": {("#", 0): ("FT_H_Base_A", "FT_H_Base_B"), "#": ("FT_H_Wall_A", "FT_H_Wall_B"), ("g", 0): "FT_H_WindowBase", "g": "FT_H_Window", "w": "FT_H_WindowFin",
                     "i": "FT_H_Inner", "j": "FT_H_InnerGlass", "D": "FT_H_DoorGlass", "R": "FT_H_DoorBay", "d": "FT_H_DoorIn"},
           "corner": ("FT_H_CornerBase", "FT_H_Corner"), "tee": ("FT_H_TeeBase", "FT_H_Tee"), "innerTee": ("FT_H_InnerTee", "FT_H_InnerTee"),
           "second": lambda i, j, along: (i + j) % 6 == 4,                # a downpipe or an air brick now and then

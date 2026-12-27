@@ -2612,6 +2612,7 @@
 "FT_H_Wall_A",
 "FT_H_Wall_B",
 "FT_H_Window",
+"FT_H_WindowBase",
 "FT_H_WindowFin",
 "HospitalBed",
 "PlantPot",
@@ -2677,7 +2678,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 0,
 "j": 7,
 "level": 0,
@@ -2695,7 +2696,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 0,
 "j": 8,
 "level": 0,
@@ -2785,7 +2786,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 0,
 "j": 13,
 "level": 0,
@@ -2875,7 +2876,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 0,
 "j": 18,
 "level": 0,
@@ -2893,7 +2894,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 0,
 "j": 19,
 "level": 0,
@@ -3037,7 +3038,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 2,
 "j": 4,
 "level": 0,
@@ -3091,7 +3092,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 2,
 "j": 22,
 "level": 0,
@@ -3109,7 +3110,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 3,
 "j": 4,
 "level": 0,
@@ -3163,7 +3164,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 3,
 "j": 22,
 "level": 0,
@@ -3433,7 +3434,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 6,
 "j": 4,
 "level": 0,
@@ -3505,7 +3506,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 7,
 "j": 4,
 "level": 0,
@@ -3559,7 +3560,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 7,
 "j": 22,
 "level": 0,
@@ -3631,7 +3632,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 8,
 "j": 22,
 "level": 0,
@@ -3901,7 +3902,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 11,
 "j": 4,
 "level": 0,
@@ -3955,7 +3956,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 11,
 "j": 22,
 "level": 0,
@@ -3973,7 +3974,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 12,
 "j": 4,
 "level": 0,
@@ -4027,7 +4028,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 12,
 "j": 22,
 "level": 0,
@@ -4045,7 +4046,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 13,
 "j": 4,
 "level": 0,
@@ -4423,7 +4424,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 16,
 "j": 22,
 "level": 0,
@@ -4495,7 +4496,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 17,
 "j": 22,
 "level": 0,
@@ -4711,7 +4712,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 20,
 "j": 22,
 "level": 0,
@@ -4891,7 +4892,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 21,
 "j": 22,
 "level": 0,
@@ -5287,7 +5288,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 25,
 "j": 22,
 "level": 0,
@@ -5359,7 +5360,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 26,
 "j": 22,
 "level": 0,
@@ -5503,7 +5504,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 28,
 "j": 22,
 "level": 0,
@@ -5575,7 +5576,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 29,
 "j": 22,
 "level": 0,
@@ -5719,7 +5720,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 31,
 "j": 7,
 "level": 0,
@@ -5737,7 +5738,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 31,
 "j": 8,
 "level": 0,
@@ -5827,7 +5828,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 31,
 "j": 13,
 "level": 0,
@@ -5917,7 +5918,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 31,
 "j": 18,
 "level": 0,
@@ -5935,7 +5936,7 @@
 }
 },
 {
-"piece": "FT_H_Window",
+"piece": "FT_H_WindowBase",
 "i": 31,
 "j": 19,
 "level": 0,

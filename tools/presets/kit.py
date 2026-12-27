@@ -664,6 +664,9 @@ P("FT_H_Corner", H, "wall", (1, 1), "Wall", "concrete", "hospital corner",
   "(so -X and -Y are outside). The arms continue FT_H_Wall_A outside and the cream panel inside. Used on every storey.", auto=True)
 P("FT_H_Tee", H, "wall", (1, 1), "Wall", "concrete", "hospital pier",
   "Where a partition meets the outer wall: outer wall along X (outside at -Y) with a concrete pier 0.5 m wide standing 0.12 m proud outside, and a partition arm 0.2 m thick to the +Y edge.", auto=True)
+P("FT_H_WindowBase", H, "wall", (1, 1), "Wall", "glass", "hospital base window",
+  "FT_H_Window for the ground floor: same frame, sashes, blind and heights, but the wall under and over the glass is FT_H_Base_A's board-marked "
+  "concrete with its string course, drip edge, splash and moss, so window and wall read as one storey.", parts=["Glass"], extra=_DAY)
 P("FT_H_CornerBase", H, "wall", (1, 1), "Wall", "concrete", "hospital base corner",
   "FT_H_Corner for the ground floor: the arms are FT_H_Base_A's board-marked concrete with its string course and drip edge at the same height going round the pier, and its splash and moss at the foot; inside as FT_H_Corner.", auto=True)
 P("FT_H_TeeBase", H, "wall", (1, 1), "Wall", "concrete", "hospital base pier",
@@ -908,6 +911,7 @@ TELL = {
     "FT_H_WindowFin": "Teak fins keep the noon sun off the beds.",
     "FT_H_Corner": "Ties the hospital's outer walls together.",
     "FT_H_Tee": "Ties the hospital's outer walls together.",
+    "FT_H_WindowBase": "Daylight and a view of who is being carried in.",
     "FT_H_CornerBase": "Ties the hospital's outer walls together.",
     "FT_H_TeeBase": "Ties the hospital's outer walls together.",
     "FT_H_InnerTee": "Ties the partitions together.",

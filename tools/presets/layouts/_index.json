@@ -152,6 +152,7 @@
   "FT_H_Wall_A",
   "FT_H_Wall_B",
   "FT_H_Window",
+  "FT_H_WindowBase",
   "FT_H_WindowFin",
   "FT_K_Berm",
   "FT_K_BermCorner",

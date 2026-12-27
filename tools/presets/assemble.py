@@ -60,11 +60,22 @@ def leaf_of(o):
 
 def tint(mesh, done={}):
     """The pieces carry moss, rain and paint tone as vertex colour: the picture multiplies it in, as the game does."""
+    if not mesh.color_attributes and not any(m and m.name.startswith("FT_N_Glass") for m in mesh.materials):
+        return
+    for mat in mesh.materials:
+        if mat and mat.name.startswith("FT_N_Glass") and "clear" not in mat:   # as the game's own glass: clear, with a reflection
+            nodes, links = mat.node_tree.nodes, mat.node_tree.links
+            out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+            mix, see, shine, edge = (nodes.new("ShaderNode" + k) for k in ("MixShader", "BsdfTransparent", "BsdfGlossy", "Fresnel"))
+            see.inputs[0].default_value, shine.inputs["Roughness"].default_value, edge.inputs[0].default_value = (0.86, 0.91, 0.89, 1), 0.04, 1.9
+            links.new(edge.outputs[0], mix.inputs[0]), links.new(see.outputs[0], mix.inputs[1]), links.new(shine.outputs[0], mix.inputs[2])
+            links.new(mix.outputs[0], out.inputs["Surface"])
+            mat["clear"] = 1
     if not mesh.color_attributes:
         return
     layer = mesh.color_attributes[0].name
     for k, mat in enumerate(mesh.materials):
-        if mat is None:
+        if mat is None or "clear" in mat:
             continue
         if (mat.name, layer) not in done:
             m = mat.copy()
@@ -244,9 +255,9 @@ def main():
     scene.world = world
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.7, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.75
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-    sun.data.energy, sun.data.angle = 3.2, 0.03
+    sun.data.energy, sun.data.angle, sun.data.color = 4.5, 0.01, (1.0, 0.93, 0.82)
     sun.rotation_euler = (math.radians(42), math.radians(8), math.radians(-28))
     scene.collection.objects.link(sun)
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
