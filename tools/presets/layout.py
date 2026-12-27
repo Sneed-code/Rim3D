@@ -140,7 +140,7 @@ def own_wall(own, g, out, i, j, lv):
     names = own["walls"].get((ch, lv)) or own["walls"][ch]
     if isinstance(names, str):
         return names, face
-    return names[1 if own["second"](i, j, bool(along_x)) else 0], face
+    return names[min(int(own["second"](i, j, bool(along_x))), len(names) - 1)], face
 
 
 def lamp_cells(g, W, D, gap):

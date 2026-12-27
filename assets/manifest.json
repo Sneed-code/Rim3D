@@ -100,6 +100,15 @@
       "reinstall": "python tools/terrain_textures.py, then \"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" C:\\Dev\\Rim3D\\game\\Rim3D.uproject -run=TerrainMaterials -unattended -nosplash -AllowCommandletRendering"
     },
     {
+      "name": "Hospital and hangar outside materials (Poly Haven, ambientCG)",
+      "source": "https://polyhaven.com: brick_wall_07, painted_plaster_wall, white_plaster_02, grey_plaster_02; https://ambientcg.com: PaintedMetal012; 2k JPG",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-27",
+      "installedTo": "mixed into T_FT_N_FaceBrick, WornRender and PaleSheet in Rim3D_Codex/textures/ (not in Git)",
+      "usedFor": "the outside of the hospital and the aircraft hangar (docs/design/preset-buildings.md)",
+      "reinstall": "copy them from the project files 8xpyfd/hh-briefs/textures/, or run tools/presets/outside_textures.py on the scans"
+    },
+    {
       "name": "Lab and grave model scans (ambientCG, MakeHuman)",
       "source": "https://ambientcg.com, the surfaces named in tools/lab_grave/lab.py and tools/worker_mechs/kit.py, 2k JPG; the shape under the wrapped bodies: MakeHuman's base.obj and default weights, https://github.com/makehumancommunity/makehuman",
       "licence": "CC0 (public domain), both",
