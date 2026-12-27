@@ -41,11 +41,21 @@ namespace
 			{FVector(3.0, 0.5, 0.3), FVector(14.0, 1.8, 0.9), FLinearColor(0.50f, 0.36f, 0.21f), Kind::Wood, 0.6f},
 			{FVector(2.0, 0.8, 0.4), FVector(7.0, 2.6, 0.9), FLinearColor(0.16f, 0.13f, 0.10f), Kind::Wood, 0.4f},
 		};
+		static const TArray<FHardBit> Bone = {
+			{FVector(1.2, 0.8, 0.4), FVector(5.0, 1.8, 0.9), FLinearColor(0.50f, 0.42f, 0.29f), Kind::Wood, 0.75f},
+			{FVector(0.8, 0.6, 0.4), FVector(2.4, 1.4, 1.0), FLinearColor(0.24f, 0.18f, 0.11f), Kind::Wood, 0.25f},
+		};
+		static const TArray<FHardBit> Shroud = {
+			{FVector(3.0, 1.5, 0.08), FVector(11.0, 4.5, 0.14), FLinearColor(0.030f, 0.030f, 0.036f), Kind::Cloth, 0.8f},
+			{FVector(3.0, 1.5, 0.08), FVector(7.0, 3.0, 0.12), FLinearColor(0.12f, 0.118f, 0.122f), Kind::Cloth, 0.2f},
+		};
 		static const TArray<FHardBit> Nothing;
 		switch (Stuff)
 		{
 			case EHardStuff::China: return China;
 			case EHardStuff::Wood: return Wood;
+			case EHardStuff::Bone: return Bone;
+			case EHardStuff::Shroud: return Shroud;
 			default: return Nothing;
 		}
 	}
@@ -123,7 +133,7 @@ namespace
 
 EHardStuff HardBreak::FromName(const FString& Name)
 {
-	return Name == TEXT("china") ? EHardStuff::China : Name == TEXT("wood") ? EHardStuff::Wood : EHardStuff::None;
+	return Name == TEXT("china") ? EHardStuff::China : Name == TEXT("wood") ? EHardStuff::Wood : Name == TEXT("bone") ? EHardStuff::Bone : Name == TEXT("shroud") ? EHardStuff::Shroud : EHardStuff::None;
 }
 
 EHardStuff HardBreak::Of(const colony::Def& Def)
@@ -152,7 +162,7 @@ void HardBreak::Burst(UWorld& World, EHardStuff Stuff, const FVector& At, const 
 	{
 		return;
 	}
-	const float Speed = Stuff == EHardStuff::Wood ? 420.0f : 520.0f;
+	const float Speed = Stuff == EHardStuff::China ? 520.0f : Stuff == EHardStuff::Shroud ? 260.0f : 420.0f;
 	HardScatter(World, HardBits(Stuff), At, Out, Count, Speed, 1.0f, FMath::Clamp(BodyScale, 0.6f, 2.0f));
 	if (UBlastFxSubsystem* Blast = World.GetSubsystem<UBlastFxSubsystem>())
 	{

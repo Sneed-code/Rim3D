@@ -39,13 +39,13 @@ belt = np.stack([np.sin(A) * r, 0.10 - np.cos(A) * r, high], 1)
 # the hide: two old pelts, one before and one behind, their edges torn, more slit than sewn at the sides
 q = np.random.RandomState(5)
 wob = gaussian_filter1d(q.normal(size=NA), 2.0, mode="wrap") * 1.6 + gaussian_filter1d(q.normal(size=NA), 7, mode="wrap") * 2.2
-front, back = np.exp(-(A / 0.86) ** 4), np.exp(-((np.abs(A) - math.pi) / 1.05) ** 4)
-long = 0.13 + 0.62 * front + 0.46 * back + 0.05 * wob
+front, back = np.exp(-(A / 1.02) ** 4), np.exp(-((np.abs(A) - math.pi) / 1.25) ** 4)
+long = 0.22 + 0.66 * front + 0.52 * back + 0.05 * wob
 long = np.maximum(long, 0.10)
 rest = np.stack([belt + np.stack([np.sin(A) * 0.09 * t, -np.cos(A) * 0.09 * t, -long * t], 1) for t in np.linspace(0, 1, NZ)])
 idx = np.arange(NA * NZ).reshape(NZ, NA)
 TORN = {int(c): int(d) for c, d in zip(q.choice(NA, 11, replace=False), q.randint(4, 13, 11))}                    # torn up from the hem
-quads = [(idx[j, i], idx[j, (i + 1) % NA], idx[j + 1, (i + 1) % NA], idx[j + 1, i]) for j in range(NZ - 1) for i in range(NA) if not (j > 5 and abs(abs(A[i]) - 1.20) < 0.035) and not (i in TORN and j > NZ - TORN[i])]
+quads = [(idx[j, i], idx[j, (i + 1) % NA], idx[j + 1, (i + 1) % NA], idx[j + 1, i]) for j in range(NZ - 1) for i in range(NA) if not (j > 5 and abs(abs(A[i]) - 1.36) < 0.035) and not (i in TORN and j > NZ - TORN[i])]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -77,7 +77,7 @@ m = cloth.modifiers.new("cloth", "CLOTH")
 s = m.settings
 s.quality, s.mass, s.vertex_group_mass = 6, 1.1, "pin"
 s.tension_stiffness = s.compression_stiffness = 40
-s.shear_stiffness, s.bending_stiffness, s.air_damping = 15, 3.0, 2.0
+s.shear_stiffness, s.bending_stiffness, s.air_damping = 25, 18.0, 2.0
 m.collision_settings.collision_quality, m.collision_settings.distance_min = 3, 0.008
 m.point_cache.frame_end = 45
 for fr in range(1, 46):

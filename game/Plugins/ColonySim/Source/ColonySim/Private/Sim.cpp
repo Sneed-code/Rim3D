@@ -7005,6 +7005,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         showWallRun(entity, view);
         showGaze(entity, view);
         view.lurks = haunts_->lurks(entity);
+        view.raises = haunts_->raises(entity);
         showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = thrown_->aboard(entity) != kNoEntity ? 0 : grab->step;  // with them aboard its grab is over: it runs

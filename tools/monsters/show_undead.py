@@ -22,7 +22,7 @@ def put(shape, coat, clay=False):
         marks = {k: g[k] for k in g.files if k.startswith("M_")}
         mesh("skin", g["P"], g["F"], plain("clay", (0.42, 0.39, 0.36), 0.5) if clay else look.troll(coat), marks)
     for k in map(str, g["kinds"]):
-        mat = plain(k, (0.45, 0.36, 0.26)) if clay and k != "eye" else look.eye(coat) if k == "eye" else look.hard(k, coat)
+        mat = plain(k, (0.45, 0.36, 0.26)) if clay and k != "eye" else look.dead(k, coat) if coat in look.DEAD else look.eye(coat) if k == "eye" else look.hard(k, coat)
         mesh(k, g[f"H_{k}_P"], g[f"H_{k}_F"], mat, {m[len(f"H_{k}_"):]: g[m] for m in g.files if m.startswith(f"H_{k}_M_")})
 
 

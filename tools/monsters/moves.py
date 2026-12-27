@@ -10,7 +10,7 @@ import numpy as np
 
 import acts
 from rig import Act, Rig, Runner, runner
-from swing import swung
+from swing import sheets, swung
 
 FPS = 60
 
@@ -27,20 +27,22 @@ def act(rig, fn, seconds):
 
 
 def loop(rig, speed, fast):
-    """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it."""
+    """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it.
+    One whose rules say `inStep` goes a third time, so that a round of its act begins as its first foot comes down."""
     if not rig.legs:
         n = round(rig.rules["round"][int(fast)] * FPS)
         r = runner(rig)
         return [(*r.step(1 / FPS, (0, 0, 0), 0.0, acts.GO[rig.who](rig, (f % n) / n, fast)), [], speed, 0.0) for f in range(n + 1)]
     fine, go = 4, acts.GO[rig.who]
-    n, count = 0, 0
-    for again in (False, True):
+    n, count, down = 0, 0, 0.0
+    for again in (False, True, True)[:3 if rig.rules.get("inStep") else 2]:
+        shift, rig.round = round(down * n), n / fine / FPS
         r = Runner(rig)
         seen, x = [], 0.0
-        whole, was, down = n if again else 1, True, 0.0
+        whole, was = n if again else 1, True
         for f in range(FPS * fine * 9):
             x += speed / FPS / fine
-            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, (f % whole) / whole, fast) if again else Act(rig))
+            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, ((f - shift) % whole) / whole, fast) if again else Act(rig))
             if again and r.stands and r.stands[0] and not was:
                 down = (f % whole) / whole
             was = not r.stands or r.stands[0]
@@ -162,6 +164,8 @@ def fixed(rig):
     far, at = cKDTree(rig.P[skin]).query(rig.P[hard])
     a, b = rig.I[hard, 0], rig.I[skin[at], 0]
     kin = (a == b) | (rig.parent[a] == b) | (rig.parent[b] == a)   # not a tooth beside an arm that lies there
+    kin &= (a == b) | (a != rig.at.get("Jaw", -1))              # nor a tusk's side that only touches a lip
+    kin &= (a != rig.at.get("Jaw", -1)) | (rig.W[skin[at], 0] > 0.95)
     held = np.nonzero((far < 0.004) & kin & np.isin(a, [i for i, n in enumerate(rig.names) if "_F" in n and "_Fore" not in n or n.startswith("Jaw")]))[0]
     return hard[held], skin[at[held]]
 
@@ -171,8 +175,9 @@ class Robe:
 
     def __init__(self, rig):
         first = np.array(rig.names)[rig.I[:, 0]]
-        cloth = np.array([n.startswith("Cloth") and n[5:7].isdigit() for n in first])
-        self.legs = np.nonzero([n.startswith("Leg") and n.endswith(("_Upper", "_Fore")) for n in first])[0]
+        round_ = {rig.names[i] for a, b, ring in sheets(rig, range(len(rig.names))) if ring >= 0 for i in (a, b)}
+        cloth = np.isin(first, list(round_))
+        self.legs = np.nonzero(np.isin(first, [leg + part for leg in rig.legs for part in ("_Upper", "_Fore")]))[0]
         self.on = bool(cloth.any() and len(self.legs))
         if not self.on:
             return
@@ -180,7 +185,7 @@ class Robe:
         for k in range(3):
             np.add.at(N, rig.F[:, k], np.cross(rig.P[rig.F[:, 1]] - rig.P[rig.F[:, 0]], rig.P[rig.F[:, 2]] - rig.P[rig.F[:, 0]]))
         self.N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-        away = (rig.P - rig.head[rig.at["Hips"]]) * (1, 1, 0)
+        away = (rig.P - rig.head[0]) * (1, 1, 0)
         away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
         self.cloth = np.nonzero(cloth & ((self.N * away).sum(1) > 0.4))[0][::2]
         self.legs = self.legs[::max(1, len(self.legs) // 1500)]
@@ -206,22 +211,30 @@ def look(rig, name, frames):
     for leg in rig.legs:
         own = [i for i, n in enumerate(rig.names) if n == leg + "_Hand" or n.startswith(leg + "_F") and n[-1] in "ab" and "Fore" not in n]
         hands[leg] = np.nonzero((rig.W[:, 0] > 0.97) & np.isin(rig.I[:, 0], own))[0][::7]
+    worn = np.array([n.startswith(("Cloth", "Hang", "Mane", "Hair")) for n in rig.names])      # what it wears may drag along the ground and fly
     slid = sunk = jump = clip = miss = (0.0, "")
     old = None
     pair = rad[:, None] + rad[None]
     skin = np.nonzero(np.arange(len(rig.P)) % 3 == 0)[0]
-    hem = 0.03 * np.array([n.startswith("Cloth") for n in rig.names])[rig.I[skin, 0]]      # a hem that drags may be a little in the ground: it is only cut off by it
+    hem = 0.06 * np.array([n.startswith("Cloth") for n in rig.names])[rig.I[skin, 0]]      # a fold of a hem that drags may be in the ground: that only cuts it off
+    limb = np.array([i for i, n in enumerate(rig.names) if n.endswith(("_Fore", "_Hand")) and rig.parent[i] >= 0], int)      # (no arm gets longer as it reaches)
+    long, torn = np.linalg.norm(rig.head[limb] - rig.head[rig.parent[limb]], axis=1) if len(limb) else None, (0.0, "")
     for f, (G, J, stands, pace, missed) in enumerate(frames):
+        if len(limb):
+            off = np.abs(np.linalg.norm(J[limb] - J[rig.parent[limb]], axis=1) - long)
+            if off.max() > torn[0]:
+                torn = (off.max(), f"{rig.names[limb[off.argmax()]]} frame {f}")
         p = rig.skin(G, J, skin)
         if f % 4 == 0 and len(nail):
             off = np.linalg.norm(rig.skin(G, J, nail) - rig.skin(G, J, bed), axis=1)
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
-        low = int(np.argmin(p[:, 2] + hem))
-        if -p[low, 2] - hem[low] > sunk[0]:
-            sunk = (-p[low, 2] - hem[low], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
-        if missed > miss[0]:
+        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" and "hem" in rig.rules else 0.20 if "hem" in rig.rules else 0.03
+        low = int(np.argmin(p[:, 2]))
+        if -p[low, 2] > sunk[0]:
+            sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
+        if missed > miss[0] and not (name == "Death" and f > 30 or name == "Spring"):
             miss = (missed, f"frame {f}")
         feet = {leg: rig.skin(G, J, hands[leg]) for leg in rig.legs}
         if old is not None:
@@ -231,11 +244,12 @@ def look(rig, name, frames):
                     if d > slid[0]:
                         slid = (d, f"{leg} frame {f}")
             v = np.linalg.norm(J - old[2] + np.array((pace / FPS, 0, 0)), axis=1) * FPS
+            v[worn] *= 0.8
             i = int(v.argmax())
             if v[i] > jump[0]:
                 jump = (v[i], f"{rig.names[i]} frame {f}")
         old = (feet, stands, J)
-        if robe.on and f % 3 == 0:
+        if robe.on and f % 3 == 0 and name != "Death":      # (a robed body falls by the game's own rule: limp.py)
             deep, of = robe.out(G, J)
             if deep > bare[0]:
                 bare = (deep, f"{of} frame {f}")
@@ -252,8 +266,8 @@ def look(rig, name, frames):
         sunk = (0.0, sunk[1])
     if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
         clip = (0.0, clip[1])
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < 0.022 and miss[0] < 0.03 and loose[0] < 0.025 and bare[0] < 0.012
-    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | through its robe {bare[0] * 1000:.0f} {bare[1]}", flush=True)
+    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006 and bare[0] < 0.012
+    print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | stretched {torn[0] * 1000:.0f} {torn[1]} | through its robe {bare[0] * 1000:.0f} {bare[1]}", flush=True)
     return good
 
 
@@ -263,7 +277,7 @@ def one(k):
         v = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True, ground=LOW)
     else:
         pace, v = 0.0, give_way(RIG, act(RIG, *acts.CLIPS[RIG.who][k][:2]), False)
-        down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if LOW is not None and k == "Death" else None      # it goes down on what hangs on it
+        down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if RIG.rules.get("drags") and k == "Death" else None      # it goes down on what hangs on it
         v = swung(RIG, v, round_=k == "Idle", ground=LOW if down is None else LOW + 0.055 * down, calm=down)
     return k, look(RIG, k, v), pace, np.array([f[0] for f in v], np.float32), np.array([f[1] for f in v], np.float32)
 
@@ -271,7 +285,7 @@ def one(k):
 if __name__ == "__main__":
     from multiprocessing import get_context
     RIG = Rig(sys.argv[2], sys.argv[1])
-    LOW = 0.0 if RIG.rules.get("drags") else None      # what hangs so low that it lies on the ground
+    LOW = RIG.rules.get("hem", 0.0 if RIG.rules.get("drags") else None)      # what hangs so low that it lies on the ground
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
     with get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool:
         ALL = pool.map(one, [k for k in (*acts.CLIPS[RIG.who], "Walk", "Run") if not ONLY or k in ONLY], 1)

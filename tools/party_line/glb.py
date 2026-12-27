@@ -99,8 +99,8 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
     P, F, UV, slot = rig.P, d["F"], d["UV"], d["slot"]
     N = normals(P, F)
     names, parent = rig.names, rig.parent
-    prims = []
-    for s in (0, 1):
+    prims, parts = [], ("Skin", "Hard", "Gear")[:int(slot.max()) + 1]      # (gear: what one of a kind wears, tools/monsters/wear_gear.py)
+    for s in range(len(parts)):
         tri = F[slot == s]
         v, back = np.unique(tri, return_inverse=True)
         w = rig.W[v] / rig.W[v].sum(1, keepdims=True)
@@ -140,7 +140,7 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
         clips.append(clip)
 
     images, materials = [], []
-    for part in ("Skin", "Hard"):
+    for part in parts:
         n = len(images)
         for data, mime in sheets(f"{stem}_{part}"):
             images.append({"bufferView": f.view(data), "mimeType": mime, "name": f"T_{name}_{part}_{('BaseColor', 'ORM', 'Normal', 'Glow')[len(images) - n]}"})
@@ -157,4 +157,4 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "wb") as h:
         h.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(f.blob)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(f.blob), b"BIN\0") + f.blob)
-    print("PACKED", out, os.path.getsize(out) >> 20, "MB", sum(int((slot == s).sum()) for s in (0, 1)), "triangles", [c["name"] for c in clips])
+    print("PACKED", out, os.path.getsize(out) >> 20, "MB", sum(int((slot == s).sum()) for s in range(len(parts))), "triangles", [c["name"] for c in clips])

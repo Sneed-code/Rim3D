@@ -756,6 +756,114 @@
    "kind": "creature",
    "lamps": false
   },
+  "Troll": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollBog": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollStone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollClay": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollWar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollRiver": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Lich": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Wraith": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Skeleton": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuard": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnight": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Clatter": {
    "kind": "creature",
    "lamps": false

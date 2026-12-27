@@ -250,7 +250,7 @@ public:
     // `parts`: where the body's parts are now (LooseWorld::partPose).
     void step(float seconds, const std::vector<Pose>& parts, const Floor& floor);
     bool any() const { return !knots_.empty(); }
-    bool still() const { return calm_ > 0.6f; }
+    bool still() const { return calm_ > 0.6f || lain_ > 2.5f; }
     // What moves this bone's skin now; null: it is no cloth.
     const Pose* bone(size_t index) const;
 
@@ -288,7 +288,7 @@ private:
     std::vector<int> strandOf_;  // by bone
     float owed_ = 0.0f;
     float calm_ = 0.0f;
-    float tired_ = 0.0f;  // since the body under it last moved
+    float lain_ = 0.0f;         // seconds since the body under it last moved: cloth jammed between limbs tires of trembling, as joints do
     bool begun_ = false;
 };
 
