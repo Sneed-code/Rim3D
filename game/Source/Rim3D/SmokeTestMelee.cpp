@@ -156,6 +156,7 @@ namespace
 		int32 LateAtStart = 0;
 		int32 LateSeen = 0;          // late blows counted so far (swing_flow, frame by frame)
 		int32 LateOnSlowFrames = 0;  // of those, the ones a slow frame explains (meleeSlowFrames switch)
+		bool bWoundUp = false;  // swing_windup: a blow has fallen without the wind-up having been seen
 		float BlowFrameSeconds = 0.0f;  // swing_blow: the frame length when the blow was seen
 		int32 UntimedAtStart = 0;
 		int32 StopsAtStart = 0;
@@ -744,6 +745,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		State->bSent = false;
 		State->bPaused = false;
 		State->bEnemyMade = false;
+		State->bWoundUp = false;
 		State->WindupZ = 0.0f;
 		B->SetSpeed(1);
 		MarkBaselines();
@@ -790,13 +792,21 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			}
 			return;
 		}
+		// A frozen frame ran the whole wind-up (PC 2026-12-28): the blow has fallen unseen, so once ready again it swings anew.
+		State->bWoundUp = State->bWoundUp || Me->meleePhase == colony::MeleePhase::Recovery;
+		if (State->bWoundUp && Me->meleePhase == colony::MeleePhase::Ready)
+		{
+			State->bWoundUp = !W->Swing();
+			return;
+		}
 		const FMeleeSwingTrack& Track = Actor->GetSwing();
 		float ToHit = 0.0f;
 		float Rate = 1.0f;
 		if (State->bSent && Actor->GetMotionClipToHit(ToHit, Rate))
 		{
-			// The swing is an attack clip the sim moves the body along: stop a little before its blow.
-			if (Me->meleePhase == colony::MeleePhase::Windup && ToHit > 0.0f && ToHit <= 0.15f)
+			// The swing is an attack clip the sim moves the body along: stop a little before its blow, and before the next
+			// frame could jump past it (a frame of 0.2 s stepped right over the last 0.15 s).
+			if (Me->meleePhase == colony::MeleePhase::Windup && ToHit > 0.0f && ToHit <= FMath::Max(0.15f, 1.5f * RecentFrameSeconds()))
 			{
 				State->bPaused = true;
 				State->bClipSwing = true;
@@ -829,13 +839,14 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		if (!State->bPaused)
 		{
-			Fail(TEXT("swing_windup: the swing never reached the top of its wind-up"));
+			Fail(FString::Printf(TEXT("swing_windup: the swing never reached the top of its wind-up (%d orders, %d swings seen, the sim %s)"), W->GetSwingOrders() - State->OrdersAtStart,
+				W->GetSwingsSeen() - State->SwingsAtStart, !Me ? TEXT("has no protagonist") : Me->meleePhase == colony::MeleePhase::Ready ? TEXT("ready") : TEXT("swinging")));
 			Bridge()->SetSpeed(1);
 			return;
 		}
-		if (W->GetSwingOrders() - State->OrdersAtStart != 1 || W->GetSwingsSeen() - State->SwingsAtStart < 1)
+		if (W->GetSwingOrders() - State->OrdersAtStart < 1 || W->GetSwingsSeen() - State->SwingsAtStart < 1)
 		{
-			Fail(FString::Printf(TEXT("swing_windup: %d swing orders and %d swings seen, expected 1 and at least 1"), W->GetSwingOrders() - State->OrdersAtStart, W->GetSwingsSeen() - State->SwingsAtStart));
+			Fail(FString::Printf(TEXT("swing_windup: %d swing orders and %d swings seen, expected at least 1 of each"), W->GetSwingOrders() - State->OrdersAtStart, W->GetSwingsSeen() - State->SwingsAtStart));
 		}
 		if (State->SwingPhaseAtPause != TEXT("at the enemy"))
 		{
@@ -859,6 +870,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			Notes.Add(FString::Printf(TEXT("swing_windup: stopped at the top of the wind-up, blade %.0f cm up, body leaning %.1f degrees"), State->WindupZ, State->WindupLean));
 		}
 	});
+	Phases.Last().Ready = [State]() { return State->bPaused; };
 
 	// 7. The blow lands: the game stops just after the hit moment.
 	AddPhase(TEXT("swing_blow"), [=, this]()
