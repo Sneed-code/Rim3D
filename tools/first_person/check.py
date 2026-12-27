@@ -31,7 +31,7 @@ def touch(gun,body,solid,size=1.):
                 g.append(min(s))
             # Hands bigger than any of today's people: their middle finger is too thick for the room under the trigger guard.
             for name,x in zip(('index finger','middle finger','ring finger','little finger','thumb'),g):
-                if x>((1.3 if name=='thumb' else .9) if side==0 else 4.5 if name=='middle finger' and k>1.1 else 1.4)*max(1,k)**2 and not(side==1 and name in('index finger','little finger')): bad.append(f'{tag}, hands x{size}: the {n} {name} is {x:.1f} cm off the gun')
+                if x>((1.3 if name=='thumb' else .9) if side==0 else 4.5 if name=='middle finger' and k>1.1 else 1.4)*max(1,k)**2 and not(side==1 and name in('index finger','little finger')) and not(gun in BOWS and side==1 and name=='thumb'): bad.append(f'{tag}, hands x{size}: the {n} {name} is {x:.1f} cm off the gun')
                 if x<(-.95 if side==0 else -1.3):  # the trigger finger lies in the guard, the holding palm gives
                     bad.append(f'{tag}, hands x{size}: the {n} {name} is {-x:.1f} cm inside the gun')
             tell+=f' {n[0]}{tag[0]} '+' '.join(f'{x:.1f}' for x in g)

@@ -29,6 +29,8 @@ class Gun:
         if '/uploads/' in glb(gun) and '_claude_concord' in glb(gun):  # these lie along glTF's z; the game's import turns them along x
             for o in [o for o in new if not o.parent]: o.matrix_world=Matrix.Rotation(math.pi/2,4,'Z')@o.matrix_world
             bpy.context.view_layer.update()
+        for o in new:
+            if o.name.startswith('Gauntlet_L'): o.location=(0,.34,0)  # as the game's own file of the pair has it
         rig=next((o for o in new if o.type=='ARMATURE'),None); mesh=[o for o in new if o.type=='MESH' and 'Icosphere' not in o.name]
         main=[o for o in mesh if rig and any(m.type=='ARMATURE' for m in o.modifiers)] or [o for o in mesh if not any(o.name.endswith(x) for x in('_Casing','_Mag','_MagEmpty','_Round'))]
         R=RELOADS.get(gun,{}); P=R.get('parts',{}); s.parts={}; dg=None
