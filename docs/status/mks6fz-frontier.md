@@ -19,7 +19,8 @@ The pack after wilds; at most about eight parts, then it is closed.
 - **9uah0v ecce1a578**: the missing sounds (docs/status/9uah0v.md). PC file 9uah0v/World_Sounds_4.tar.gz into Rim3D_Codex\_backlog, then astra-gun-sounds (one run for this set and Spell_Sounds_3).
   Mended here: a cue's name was held by reference while the list behind it grew (WorldSoundsSubsystem::Slot now gives a copy), and make_preset.py knows the new sounds of the
   pre-made buildings, or its next run would have dropped them. Compile first: UiSounds.cpp (ImGui's inner header).
-- **This pack is full.** Only the first person gun view and newer versions of its own parts still come here; everything else starts the next pack.
-- Coming: first person gun view (yvjma9; Caps Lock is for it, the powers window gets another key).
+- **This pack is full.** Only newer versions of its own parts still come here; everything else starts the next pack.
+- **yvjma9 ab8053ded**: first person view on Caps Lock with gun holds of its own (docs/status/yvjma9.md). No files to copy, no art step; powers and machines moved to Insert.
+  `firstperson` is new and never ran on the PC: it needs a pass on the compile copy before the PR. Read first: WeaponDrawFirstPerson.cpp, FMakeHumanViewNode, ProtagonistPawn.cpp.
 
-- **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls melee`.
+- **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls melee firstperson protagonist`.
