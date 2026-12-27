@@ -36,7 +36,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 12  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 13  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -360,6 +360,7 @@ def crashed(pr, why):
         log(f"PR {pr}: could not read or comment on GitHub ({ex})")
     editTodo(pr, failedSha=sha or "unknown")
     setStatus(pr, "failed", why)
+    tellVerdict(pr)
     event(f"PR {pr} FAILED: {why}, log {HOME / 'logs' / f'pr{pr}.log'}")
 
 
@@ -425,6 +426,40 @@ def comment(pr, cfg, note, extra, hint=None):
         prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg, {"body": body})
     except Exception as ex:  # noqa: BLE001
         log(f"could not comment on PR {pr}: {ex}")
+
+
+def tellTest(cfg, pr, sha, state, text):
+    """The commit status `pc-test`: tools/push_guard.py refuses a push to the branch while it is pending. A push during the test
+    threw 733's pass away (2026-12-26). If GitHub doesn't take a status, a comment at least warns the PR's thread."""
+    if not sha:
+        return
+    try:
+        prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/statuses/{sha}", cfg,
+                      dict(state=state, context="pc-test", description=text[:140]))
+        return
+    except Exception as ex:  # noqa: BLE001 - never a reason not to test
+        log(f"PR {pr}: could not tell GitHub that the test is {state}: {ex}")
+    if state == "pending":
+        try:
+            prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg,
+                          {"body": f"**PC test running** ({sha[:8]}): {text}. Don't push to this branch until the verdict is here."})
+        except Exception as ex:  # noqa: BLE001
+            log(f"could not comment on PR {pr}: {ex}")
+
+
+def tellVerdict(pr):
+    """After a round: the branch is free again, if it was shut. A PR still in line with this commit stays shut: it only waits for its
+    merge, or is tested again at once."""
+    try:
+        e = next((x for x in readTodo() if x["pr"] == pr), {})
+        sha, status = e.get("told") or "", e.get("status")
+        if not sha or status == "todo":
+            return
+        state, text = {"merged": ("success", "merged"), "failed": ("failure", "failed: push the fix")}.get(status, ("success", "not on test now"))
+        tellTest(prtest.warmCfg(QUEUE), pr, sha, state, text)
+        editTodo(pr, told="")
+    except Exception as ex:  # noqa: BLE001 - never a reason to lose a result
+        log(f"PR {pr}: could not tell GitHub how the test ended: {ex}")
 
 
 def earlyComment(pr, cfg, sha, note, log_file, then):
@@ -879,7 +914,15 @@ def badSmokes(specs, sha):
 
 
 def one(pr):
+    """One round of a PR's test. However it ends, GitHub is told whether the branch is free again."""
     pr = int(pr)
+    try:
+        return oneRound(pr)
+    finally:
+        tellVerdict(pr)
+
+
+def oneRound(pr):
     e = next(x for x in readTodo() if x["pr"] == pr)
     (HOME / f"pr{pr}.pid").write_text(str(os.getpid()))
     tag = f"pr{pr}"
@@ -938,6 +981,8 @@ def one(pr):
             return 0
         event(f"PR {pr}: fast lane (only numbers changed: no PC test)")
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
+    tellTest(cfg, pr, sha, "pending", "the PC tests this commit")  # not for a fast lane or a merge that waits: they come round every minute
+    editTodo(pr, told=sha)
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
     setup = marker.with_name("setup.txt")  # the PR commit merged here: an interrupted test goes on with its art steps
     missing = missingFiles(sha, branch, copy if setup.exists() else artSource(), tag)
@@ -1016,6 +1061,8 @@ def one(pr):
         earlyComment(pr, cfg, sha, note, alog, "The other art steps and the smokes run all the same, to show what else is wrong (some may only "
                      "miss that art), but no pass of this test is kept. Push the fix as soon as it is ready, don't wait for the end: the next "
                      "smoke isn't started then and the new test begins.")
+        tellTest(cfg, pr, sha, "failure", "an art step failed: push the fix")  # so the push must go through now
+        editTodo(pr, told="")
 
     with ArtSlot():
         waitDay("art steps")
@@ -1028,7 +1075,7 @@ def one(pr):
     if code != 0 and kept:
         log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
         setup.unlink(missing_ok=True)
-        return one(pr)
+        return oneRound(pr)
     if code != 0:
         # The smokes still run: 730's first test told of three art steps only, and its seven failing smokes came a round later.
         note = f"an art step failed (exit {code})"
