@@ -91,6 +91,7 @@ public:
     const std::vector<std::string>& kindNames() const { return names_; }
     const std::vector<std::string>& meshPaths() const { return paths_; }
     size_t pieceCount() const;  // all of them, shown or not
+    const std::vector<ProcPiece>& laid(int cx, int cy) const { return chunks_[slot(cx, cy)].all; }  // shown or not
     size_t shownCount() const;
 
 private:
