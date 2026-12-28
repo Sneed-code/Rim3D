@@ -429,7 +429,7 @@ void FrostSystem::crack(Frozen f, const char* what, float harm, size_t eventsBef
 void FrostSystem::step(size_t eventsBefore) {
     // What was in ice before this step's blast: harm done to it this step breaks it.
     const entt::registry& reg = things_.registry();
-    for (size_t i = 0; i < frozen_.size();) {
+    for (size_t i = 0; i < frozen_.size() && !things_.stopped();) {
         Frozen& f = frozen_[i];
         if (f.stepsLeft <= 0) {  // only chilled: it wears off
             f.dose -= 0.1f;
@@ -458,6 +458,10 @@ void FrostSystem::step(size_t eventsBefore) {
     }
     for (size_t i = 0; i < blasts_.size();) {
         ColdBlast& b = blasts_[i];
+        if (things_.still(b.caster)) {
+            ++i;
+            continue;
+        }
         ++b.age;
         blow(b, mouths_[i]);
         if (b.stream.over() && b.age > kFrostKeeps) {

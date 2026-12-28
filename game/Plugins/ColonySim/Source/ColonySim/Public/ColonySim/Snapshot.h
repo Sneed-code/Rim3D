@@ -1964,9 +1964,21 @@ struct Snapshot {
     GatheringView gathering;
     std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
-    // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
+    // Sim::time().ran(): one per step, real time. Use it, not gameSeconds, to tell whether a step has
     // run (with a day longer than 48 minutes the calendar stands still on some steps).
     int64_t steps = 0;
+    // Time stands still for everybody but the caster (abilities.md "Time stop"). `held`: the steps it has stood still in all, so
+    // steps - held is the world's own clock (what a frozen thing's started, until and so on are told in).
+    int64_t held = 0;
+    struct TimeStop {
+        bool on = false;
+        Entity caster = kNoEntity;  // none: on another map
+        int age = 0;                // steps
+        int life = 0;
+        float x = 0.0f, y = 0.0f, z = 0.0f;  // where it went out from
+        int level = 0;
+        std::vector<Entity> loosed;  // what the caster holds up or has thrown, and hasn't struck anything yet
+    } timeStop;
     int dayMinutes = 48;  // real minutes a game day lasts at 1x (docs/design/day-length.md)
     bool souls = false;   // Elden Ring style melee is on (SoulsRules enabled): Unreal shows the stamina bar
     int mapWidth = 0;

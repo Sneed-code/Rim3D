@@ -2110,11 +2110,11 @@ void UFightSubsystem::Tick(float DeltaTime)
 			SyncPawns();
 		}
 	}
-	HitMarkerSeconds = FMath::Max(0.0f, HitMarkerSeconds - DeltaTime);
+	HitMarkerSeconds = FMath::Max(0.0f, HitMarkerSeconds - Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime));
 	FlushBlastNumbers();
 	for (FFightDamageNumber& Number : DamageNumbers)
 	{
-		Number.Age += DeltaTime;
+		Number.Age += Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
 	}
 	DamageNumbers.RemoveAll([](const FFightDamageNumber& Number) { return Number.Age >= FightDamageNumberSeconds; });
 	for (auto It = AlertFlash.CreateIterator(); It; ++It)
@@ -2125,7 +2125,7 @@ void UFightSubsystem::Tick(float DeltaTime)
 			It.RemoveCurrent();
 		}
 	}
-	EquipMessageSeconds = FMath::Max(0.0f, EquipMessageSeconds - DeltaTime);
+	EquipMessageSeconds = FMath::Max(0.0f, EquipMessageSeconds - Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime));
 	DrawHitboxes();
 	DrawThrowPath();
 	DrawHud();
@@ -2169,7 +2169,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 	{
 		FFightTracer& Tracer = Tracers[Index];
 		// Game time, so a tracer frozen by the pause stays up however long the pause lasts.
-		Tracer.Age += GameDelta;
+		const float FlightDelta = Rim3DSlowTime::BodySeconds(GetWorld(), Tracer.Shooter, GameDelta);
+		Tracer.Age += FlightDelta;
 
 		// Share a lookup across the launch, arrow and streak paths. An impact may arrive before the first snapshot.
 		const colony::ProjectileView* Found = nullptr;
@@ -2228,7 +2229,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				// Fired and stopped inside one step: it never showed in a snapshot.
 				Tracer.bDirKnown = true;
 			}
-			else if (GameDelta > 0.0f && ++Tracer.Frames > 6)
+			else if (FlightDelta > 0.0f && ++Tracer.Frames > 6)
 			{
 				++TracersDropped;
 				Tracers.RemoveAtSwap(Index);
@@ -2254,7 +2255,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				// Out of the bow first: from the nocked point until the sim's arrow is past it.
 				if (!Tracer.bFollowed && FVector::DotProduct(At - Tracer.Start, Way) < 0.0)
 				{
-					Tracer.Distance += Tracer.Speed * GameDelta;
+					Tracer.Distance += Tracer.Speed * FlightDelta;
 					if (!ByArrowModel.IsValidIndex(Tracer.Model))
 					{
 						ByArrowModel.SetNum(ArrowModels.Num());
@@ -2275,7 +2276,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				}
 				else
 				{
-					Tracer.FollowOffset *= FMath::Exp(-FightArrowSettleRate * GameDelta);
+					Tracer.FollowOffset *= FMath::Exp(-FightArrowSettleRate * FlightDelta);
 				}
 				Tracer.bFollowed = true;
 				Tracer.Dir = Way;
@@ -2321,13 +2322,13 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		}
 		else
 		{
-			Tracer.Distance += Tracer.Speed * GameDelta;
+			Tracer.Distance += Tracer.Speed * FlightDelta;
 		}
 
 		if (Tracer.bBeam && Tracer.BeamLinger >= 0.0f)
 		{
 			// Landed: the whole line glows on and thins away.
-			Tracer.BeamLinger -= GameDelta;
+			Tracer.BeamLinger -= FlightDelta;
 			if (Tracer.BeamLinger <= 0.0f)
 			{
 				Tracers.RemoveAtSwap(Index);
@@ -2354,7 +2355,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracer.ArrivedShow = FightTracerMinShowSeconds - Tracer.Age;
 				SpawnImpact(Tracer);
 			}
-			Tracer.ArrivedShow -= GameDelta;
+			Tracer.ArrivedShow -= FlightDelta;
 			if (Tracer.ArrivedShow <= 0.0f || !ArrowModels.IsValidIndex(Tracer.Model))
 			{
 				Tracers.RemoveAtSwap(Index);
@@ -2435,7 +2436,8 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			}
 			continue;
 		}
-		const float Length = FMath::Clamp(Tracer.Speed * GameDelta * 1.5f, 150.0f, 1800.0f);
+		// (one that hangs in stopped time is drawn as long as it flew)
+		const float Length = FMath::Clamp(Tracer.Speed * Rim3DSlowTime::PlayerSeconds(GetWorld(), FlightDelta) * 1.5f, 150.0f, 1800.0f);
 		const float TailDistance = FMath::Max(0.0f, Tracer.Distance - Length);
 		const float Segment = Tracer.Distance - TailDistance;
 		if (Segment > 20.0f)
@@ -2846,15 +2848,16 @@ void UFightSubsystem::UpdateParticles(float GameDelta)
 	for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
 	{
 		FParticle& Particle = Particles[Index];
-		Particle.Age += GameDelta;
+		const float PieceDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Particle.Age, GameDelta);
+		Particle.Age += PieceDelta;
 		if (Particle.Age >= Particle.Life)
 		{
 			Particles.RemoveAtSwap(Index);
 			continue;
 		}
-		Particle.Velocity.Z -= Particle.Gravity * GameDelta;
-		Particle.Velocity *= FMath::Max(0.0f, 1.0f - Particle.Drag * GameDelta);
-		Particle.Position += Particle.Velocity * GameDelta;
+		Particle.Velocity.Z -= Particle.Gravity * PieceDelta;
+		Particle.Velocity *= FMath::Max(0.0f, 1.0f - Particle.Drag * PieceDelta);
+		Particle.Position += Particle.Velocity * PieceDelta;
 		const float T = Particle.Age / Particle.Life;
 		float Scale = Particle.SizeCm / 10.0f;
 		if (Particle.Kind == EFightParticle::Flash)
@@ -2974,7 +2977,8 @@ void UFightSubsystem::UpdateCasings(float GameDelta)
 	for (int32 Index = Casings.Num() - 1; Index >= 0; --Index)
 	{
 		FCasing& Case = Casings[Index];
-		Case.Age += GameDelta;
+		const float CaseDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Case.Age, GameDelta);
+		Case.Age += CaseDelta;
 		if (Case.Age >= Life)
 		{
 			Casings.RemoveAt(Index);
@@ -2982,9 +2986,9 @@ void UFightSubsystem::UpdateCasings(float GameDelta)
 		}
 		// Half the case's thickness, so it lies on the ground (the models are real size, the boxes a little smaller).
 		const float Radius = bCasingModels ? (Case.Kind == 2 ? 1.0f : Case.Kind == 1 ? 0.5f : 0.6f) : (Case.Kind == 2 ? 0.95f : 0.45f);
-		if (!Case.bRest && Bridge && GameDelta > 0.0f)
+		if (!Case.bRest && Bridge && CaseDelta > 0.0f)
 		{
-			const float Step = FMath::Min(GameDelta, 0.05f);
+			const float Step = FMath::Min(CaseDelta, 0.05f);
 			Case.Velocity.Z -= 980.0f * Step;
 			Case.Position += Case.Velocity * Step;
 			Case.Rotation = (Case.Rotation * FQuat::MakeFromEuler(Case.Spin * Step)).GetNormalized();
@@ -4038,7 +4042,7 @@ void UFightSubsystem::UpdatePlayerInput()
 					}
 				}
 			}
-			ChargeHeld += GetWorld()->GetDeltaSeconds();
+			ChargeHeld += Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds());
 			// forceSeconds 0 (the tech shotgun, sneed 2026-12-01 "holds like Cyberpunk"): a full charge is held as long as you like.
 			if (ForceAt > 0.0f && ChargeHeld >= ForceAt && Fire(ChargeHeld))
 			{
@@ -4066,7 +4070,7 @@ void UFightSubsystem::UpdatePlayerInput()
 			const float MinAt = static_cast<float>(ChargeDef->number("charge.minSeconds", 0.0));
 			if (!IsDown(PC, ERim3DAction::Attack) && ChargeHeld < MinAt && ChargeBridge->GetSpeed() != 0)
 			{
-				ChargeHeld += GetWorld()->GetDeltaSeconds();
+				ChargeHeld += Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds());
 			}
 			else if (!IsDown(PC, ERim3DAction::Attack))
 			{
@@ -4101,7 +4105,7 @@ void UFightSubsystem::UpdatePlayerInput()
 		if (LobShotLeft > 0.0f)
 		{
 			// Let go a moment before the gun can fire again, it still fires.
-			LobShotLeft = Fire() || bTurnShotPending ? 0.0f : LobShotLeft - GetWorld()->GetDeltaSeconds();
+			LobShotLeft = Fire() || bTurnShotPending ? 0.0f : LobShotLeft - Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds());
 		}
 	}
 	else

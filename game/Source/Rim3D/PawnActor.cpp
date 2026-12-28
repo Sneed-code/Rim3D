@@ -4234,7 +4234,7 @@ void ASimPawnActor::RefreshTraverseSetBack()
 	else
 	{
 		const UWorld* World = GetWorld();
-		TraverseLandCarry *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / 0.12f);
+		TraverseLandCarry *= FMath::Exp(-(World ? Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds()) : 0.0f) / 0.12f);
 	}
 	const FVector Missed(TraverseLandCarry.X - Pelvis.X, TraverseLandCarry.Y - Pelvis.Y, Margin + TraverseLandCarry.Z - Lowest);
 	// Always taken, however far: the sample's roll draws its hips metres off its root (7.4 m back and 8.5 m up where it is
@@ -4495,7 +4495,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// 0.1 s, so the blow still lands on its step; the sim's moment is whole steps, so a picture up to a step ahead is right.
 			// The montage moves on by this frame's time after this (the meshes tick after the pawns): where it will be drawn.
 			const UWorld* ClipWorld = GetWorld();
-			const float Ahead = ClipWorld ? ClipWorld->GetDeltaSeconds() * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
+			const float Ahead = ClipWorld ? Rim3DSlowTime::BodySeconds(ClipWorld, Thing, ClipWorld->GetDeltaSeconds()) * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
 			const float ShownAt = Anim->Montage_GetPosition(MotionMontage.Get());
 			if (Clip->kind == "Attack" && Now.motionRate == 0.0f)
 			{
@@ -4524,7 +4524,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// the gentle pace a third of what it lagged at the clip's start was still there when the sim's blow fell (smoke
 			// melee, PC 2026-12-28: a blow drawn 2.8 steps late with no slow frame near it). Never over less than two frames.
 			const float ToBlow = MotionClipHit > 0.0f ? (MotionClipHit - ShownTime) / Rate : 0.0f;
-			const float PullSeconds = ToBlow > 0.0f ? FMath::Clamp(ToBlow, FMath::Max(0.06f, ClipWorld ? ClipWorld->GetDeltaSeconds() * 2.0f : 0.0f), 0.25f) : 0.25f;
+			const float PullSeconds = ToBlow > 0.0f ? FMath::Clamp(ToBlow, FMath::Max(0.06f, ClipWorld ? Rim3DSlowTime::BodySeconds(ClipWorld, Thing, ClipWorld->GetDeltaSeconds()) * 2.0f : 0.0f), 0.25f) : 0.25f;
 			const float CatchUp = bAfterStop || ToBlow > 0.0f ? 0.6f : 0.3f;
 			MotionClipDrift = Drift;
 			if (FMath::Abs(Drift) > SnapDrift)
@@ -4540,13 +4540,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			}
 		}
 		MotionClipTime = Now.motionTime;
-		MotionClipShownFor += GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f;
+		MotionClipShownFor += GetWorld() ? Rim3DSlowTime::BodySeconds(GetWorld(), Thing, GetWorld()->GetDeltaSeconds()) : 0.0f;
 	}
 
 	// The set-back (MotionSetBack): estimated here for this frame's placement, then made exact once the body's pose for
 	// this frame has been worked out (RefreshMotionSetBack, from the anim instance after it evaluates).
 	const UWorld* World = GetWorld();
-	MotionOffset = MotionSetBack(World ? static_cast<double>(World->GetDeltaSeconds()) : 0.0);
+	MotionOffset = MotionSetBack(World ? static_cast<double>(Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds())) : 0.0);
 	const FAnimMontageInstance* Shown = PawnMontageShown(Anim, MotionMontage);
 	LegsClipWeight = Shown && !bMotionUpper ? Shown->GetWeight() : 0.0f;
 	if (!(Shown && MotionAsset.IsValid() && MotionPelvisBone != INDEX_NONE && !bMotionUpper) && !Asset)
@@ -4570,7 +4570,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 		}
 		else
 		{
-			UpperArmsKept = FMath::FInterpConstantTo(UpperArmsKept, KeptWant, World ? World->GetDeltaSeconds() : 0.0f, 1.0f / PawnMotionFollowBlendIn);
+			UpperArmsKept = FMath::FInterpConstantTo(UpperArmsKept, KeptWant, World ? Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds()) : 0.0f, 1.0f / PawnMotionFollowBlendIn);
 		}
 		if (!bReactShown)
 		{
@@ -5351,7 +5351,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	const colony::TraverseView& T = Now.traverse;
 	const colony::Sim* Sim = Bridge.GetSim();
 	const bool bOn = T.kind != TraverseKind::None && Anim && Sim && !bRagdoll;
-	UpdateJetFlames(T.kind == TraverseKind::Jet && !bRagdoll, GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f);
+	UpdateJetFlames(T.kind == TraverseKind::Jet && !bRagdoll, GetWorld() ? Rim3DSlowTime::BodySeconds(GetWorld(), Thing, GetWorld()->GetDeltaSeconds()) : 0.0f);
 	if (!bOn)
 	{
 		if (TraverseStarted >= 0)
@@ -5424,7 +5424,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		MixamoFadeMontage.Reset();
 		// What warp is left at the move's end eases out, every frame till it is gone, not in one frame.
 		const UWorld* World = GetWorld();
-		TraverseOffset *= FMath::Exp(-(World ? World->GetDeltaSeconds() : 0.0f) / FMath::Max(0.01f, GPawnTraverseEaseOut.GetValueOnGameThread()));
+		TraverseOffset *= FMath::Exp(-(World ? Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds()) : 0.0f) / FMath::Max(0.01f, GPawnTraverseEaseOut.GetValueOnGameThread()));
 		if (TraverseOffset.SizeSquared() < 0.01 || bRagdoll)
 		{
 			TraverseOffset = FVector::ZeroVector;
@@ -6019,7 +6019,7 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 	// How long the climb itself went on since it was last drawn: after a hitch the sim catches up several steps in one
 	// short frame, and corrections eased by that frame's length lagged behind the body (a foot 9 cm in the wall, PC test
 	// of PR 727, 2026-12-24).
-	const float FrameSeconds = FMath::Max(World ? World->GetDeltaSeconds() : 0.0f, Time - ClimbShownTime);
+	const float FrameSeconds = FMath::Max(World ? Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds()) : 0.0f, Time - ClimbShownTime);
 	ClimbShownTime = Time;
 	{
 		const float Target = Deepest > -1.0e5f ? FMath::Clamp(Part == 1 ? -Deepest : FMath::Min(0.0f, -Deepest), -40.0f, 40.0f) : 0.0f;
@@ -8286,7 +8286,7 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 				}
 				const double Want = colony::unclip::seatRise(Input.Body->Rig, Own, colony::unclip::Other{Back.Tubes.data(), static_cast<int>(Back.Tubes.size()), 1.0, nullptr},
 					BodyTubes::V(SeatUp), 1.5, 15.0);
-				SeatRiseCm = FMath::FInterpTo(SeatRiseCm, Want, static_cast<double>(World->GetDeltaSeconds()), 4.0);
+				SeatRiseCm = FMath::FInterpTo(SeatRiseCm, Want, static_cast<double>(Rim3DSlowTime::BodySeconds(World, Thing, World->GetDeltaSeconds())), 4.0);
 			}
 			Input.Others.push_back(MoveTemp(Back));
 		}

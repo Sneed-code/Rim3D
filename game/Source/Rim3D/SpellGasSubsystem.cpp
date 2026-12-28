@@ -23,6 +23,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "SpellFxData.h"
 #include "SpellGasShape.h"
 #include "WindSubsystem.h"
@@ -796,7 +797,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 	return true;
 }
 
-void USpellGasSubsystem::Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds)
+void USpellGasSubsystem::Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds, bool bOwnTime)
 {
 	FCloud* Cloud = Flights.Find(Key);
 	if (!Cloud)
@@ -817,6 +818,7 @@ void USpellGasSubsystem::Fly(uint32 Key, const FVector& At, const FVector& Going
 	Cloud->Power = Power;
 	Cloud->Flown = FlownSeconds;
 	Cloud->Seen = GFrameCounter;
+	Cloud->bOwnTime = bOwnTime;
 }
 
 void USpellGasSubsystem::SetFrame(UMaterialInstanceDynamic& Material, float Frame, int32 Frames, const FIntVector& Tiles, bool bRound)
@@ -878,7 +880,7 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 		FCloud& Cloud = Bursts[I];
 		if (Cloud.Live)
 		{
-			if (!TickLive(Cloud, *Source, Delta, Day))
+			if (!TickLive(Cloud, *Source, Rim3DSlowTime::EffectSeconds(GetWorld(), Cloud.Live->GetAge(), Delta), Day))
 			{
 				Drop(Cloud);
 				Bursts.RemoveAt(I);
@@ -898,8 +900,9 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 			continue;
 		}
 		// Whatever the frame rate, its first moment is on the screen.
-		Cloud.Age += bFirst ? FMath::Max(FMath::Min(Delta, 0.03f), 0.001f) : Delta;
-		Cloud.Clock += Delta;
+		const float BurstDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Cloud.Age, Delta);
+		Cloud.Age += bFirst ? FMath::Max(FMath::Min(BurstDelta, 0.03f), 0.001f) : BurstDelta;
+		Cloud.Clock += BurstDelta;
 		const float T = Cloud.bElectric ? 0.42f + Cloud.Age * 0.9f : Cloud.Age * Pace;
 		const float Half = spellgas::BurstHalf(T);
 		const float Tall = spellgas::BurstTall(T);
@@ -951,14 +954,16 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 		UStaticMeshComponent* Mesh = Cloud.Mesh.Get();
 		UMaterialInstanceDynamic* Material = Cloud.Material.Get();
 		const bool bFlies = Cloud.Seen + 1 >= GFrameCounter;
-		Cloud.Gone = bFlies ? 0.0f : Cloud.Gone + Delta * (Cloud.bBlown ? 5.0f : 1.0f);
+		// (its thrower's own time while all else stands still: Cloud.bOwnTime)
+		const float FlightDelta = Cloud.bOwnTime && Rim3DSlowTime::IsStopped(GetWorld()) ? (bFlies ? Rim3DSlowTime::OwnSeconds(GetWorld(), Delta) : Rim3DSlowTime::EffectSeconds(GetWorld(), Cloud.Gone, Delta)) : Delta;
+		Cloud.Gone = bFlies ? 0.0f : Cloud.Gone + FlightDelta * (Cloud.bBlown ? 5.0f : 1.0f);
 		if (!Mesh || !Material || Cloud.Gone > GasTailSeconds)
 		{
 			Drop(Cloud);
 			It.RemoveCurrent();
 			continue;
 		}
-		Cloud.Clock += Delta * (bFlies ? 1.0f : 0.35f);
+		Cloud.Clock += FlightDelta * (bFlies ? 1.0f : 0.35f);
 		const float Speed = FMath::Max(static_cast<float>(Cloud.Going.Size()) * 0.01f, 4.0f);
 		const FVector Ahead = Cloud.Going.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		// The tail lies along the way it came: straight behind, and lower by the square of how far behind, as it fell all the while.
@@ -989,7 +994,7 @@ void USpellGasSubsystem::Tick(float DeltaTime)
 		if (bFlies && static_cast<int32>(Cinders.size()) < GasMostCinders)
 		{
 			// The wind tears crumbs off it all the way.
-			ShedOwed = FMath::Min(ShedOwed + Delta * (12.0f + 55.0f * Cloud.Power) * GSpellCinders.GetValueOnGameThread(), 12.0f);
+			ShedOwed = FMath::Min(ShedOwed + FlightDelta * (12.0f + 55.0f * Cloud.Power) * GSpellCinders.GetValueOnGameThread(), 12.0f);
 			const FVector Middle = (Cloud.At - Source->GetWorldOrigin()) * 0.01;
 			const FVector3f Pace(Cloud.Going * 0.01);
 			for (; ShedOwed >= 1.0f; ShedOwed -= 1.0f)

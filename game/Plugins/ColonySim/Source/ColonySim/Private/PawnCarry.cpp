@@ -397,6 +397,7 @@ void PawnCarrier::step() {
     entt::registry& reg = things_.registry();
     std::vector<Entity> carriers(reg.view<HandCarry>().begin(), reg.view<HandCarry>().end());
     std::sort(carriers.begin(), carriers.end());
+    things_.dropStill(carriers);
     for (const Entity pawn : carriers) {
         HandCarry& c = reg.get<HandCarry>(pawn);
         const bool carrierOk = things_.spawned(pawn) && !health_.incapacitated(pawn) && reg.all_of<PlayerControl>(pawn);

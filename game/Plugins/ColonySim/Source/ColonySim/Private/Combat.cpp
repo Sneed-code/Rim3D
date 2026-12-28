@@ -3017,7 +3017,7 @@ bool CombatSystem::leadPointFrom(float fromX, float fromY, DefId weapon, Entity 
         return false;
     }
     const Mover* mover = reg.try_get<Mover>(target);
-    if (mover == nullptr) {
+    if (mover == nullptr || things_.still(target)) {
         return true;
     }
     // The bullet flies its first step in the step it is fired and the target moves at the start of
@@ -3744,6 +3744,9 @@ void CombatSystem::step(Rng& rng) {
     };
     std::vector<Turn> turns;
     for (const auto [pawn, posture, mover] : reg.view<Posture, const Mover>().each()) {
+        if (things_.still(pawn)) {
+            continue;
+        }
         const Shooter* s = reg.try_get<Shooter>(pawn);
         const Position* pos = reg.try_get<Position>(pawn);
         if (s != nullptr && pos != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) {
@@ -3789,6 +3792,7 @@ void CombatSystem::step(Rng& rng) {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         updateShooter(pawn, reg.get<Shooter>(pawn), rng);
     }
@@ -3799,6 +3803,7 @@ void CombatSystem::step(Rng& rng) {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (reg.any_of<Held, Thrown>(pawn)) {
             continue;  // in a beast's jaws or the air: ThrowSystem has it, and says when it lies still
@@ -3838,6 +3843,7 @@ void CombatSystem::step(Rng& rng) {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (--reg.get<Staggered>(pawn).stepsLeft <= 0) {
             reg.remove<Staggered>(pawn);
@@ -3849,6 +3855,7 @@ void CombatSystem::step(Rng& rng) {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         Poise& poise = reg.get<Poise>(pawn);
         poise.immuneLeft = std::max(0, poise.immuneLeft - 1);
@@ -3870,6 +3877,9 @@ void CombatSystem::step(Rng& rng) {
             continue;
         }
         Projectile& p = reg.get<Projectile>(shot);
+        if (things_.stopped() && (things_.still(p.launcher) || p.sinceBounce >= 0)) {
+            continue;  // hangs in the air while time stands still (abilities.md "Time stop")
+        }
         ++p.age;
         const CombatModel::Bullet& flying = *model_->bullet(p.def);
         if (flying.bounce.bounces()) {
@@ -5032,6 +5042,7 @@ void CombatSystem::stepBlocking() {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (apparelStats_->activeShield(reg, pawn) == kNoEntity || !things_.spawned(pawn) || health_.incapacitated(pawn) ||
             reg.any_of<KnockedDown, Stunned>(pawn)) {
@@ -5395,6 +5406,7 @@ void CombatSystem::stepHands() {
     }
     std::vector<Entity> pawns(view.begin(), view.end());
     std::sort(pawns.begin(), pawns.end());
+    things_.dropStill(pawns);
     for (const Entity pawn : pawns) {
         HandsFree& hands = reg.get<HandsFree>(pawn);
         Gear* gear = reg.try_get<Gear>(pawn);
@@ -5500,7 +5512,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why, 
 void CombatSystem::stepSwitches() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, change] : reg.view<WeaponSwitch>().each()) {
-        if (change.stepsLeft <= 0) {
+        if (change.stepsLeft <= 0 || things_.still(pawn)) {
             continue;
         }
         Gear* gear = reg.try_get<Gear>(pawn);
@@ -5672,6 +5684,9 @@ void CombatSystem::kickOf(Entity pawn, float& up, float& side) const {
 void CombatSystem::stepKicks() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, kick] : reg.view<RecoilKick>().each()) {
+        if (things_.still(pawn)) {
+            continue;
+        }
         ++kick.sinceShot;
         if (kick.sinceShot >= model_->kickReset) {
             kick.shots = 0;
@@ -5859,6 +5874,7 @@ void CombatSystem::stepRolls() {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         DodgeRoll& roll = reg.get<DodgeRoll>(pawn);
         roll.proof = false;

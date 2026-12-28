@@ -710,6 +710,7 @@ void ResonanceSystem::step() {
     // Stuns and effects run out.
     scratch_.assign(reg.view<Stunned>().begin(), reg.view<Stunned>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (--reg.get<Stunned>(pawn).stepsLeft <= 0) {
             reg.remove<Stunned>(pawn);
@@ -717,6 +718,7 @@ void ResonanceSystem::step() {
     }
     scratch_.assign(reg.view<ResonanceEffects>().begin(), reg.view<ResonanceEffects>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         ResonanceEffects& fx = reg.get<ResonanceEffects>(pawn);
         bool changed = false;
@@ -745,6 +747,7 @@ void ResonanceSystem::step() {
     // Strain falls (faster at higher levels and in pain), focus fades by its band.
     scratch_.assign(reg.view<Attunement>().begin(), reg.view<Attunement>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         Attunement& a = reg.get<Attunement>(pawn);
         if (!resoAlive(reg, pawn)) {
@@ -766,6 +769,7 @@ void ResonanceSystem::step() {
     // Casts wind up and go off; one that can't go on is dropped.
     scratch_.assign(reg.view<Casting>().begin(), reg.view<Casting>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (!reg.all_of<Casting>(pawn)) {
             continue;  // stunned by a power that went off earlier in this loop
@@ -796,6 +800,7 @@ void ResonanceSystem::step() {
         }
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     const std::vector<Entity> thinkers = scratch_;
     for (const Entity pawn : thinkers) {
         think(pawn);

@@ -17,6 +17,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
 #include "SpellGasSubsystem.h"
@@ -415,11 +416,11 @@ void UArcaneFxSubsystem::HoldShard(uint32 Caster, const FVector& Palm, const FVe
 	{
 		return;
 	}
-	DrawShard(Caster & ~ArcaneFlying, Palm + Toward * (0.25f * Half), Toward, Half, GetWorld()->GetDeltaSeconds());
+	DrawShard(Caster & ~ArcaneFlying, Palm + Toward * (0.25f * Half), Toward, Half, Rim3DSlowTime::BodySeconds(GetWorld(), static_cast<colony::Entity>(Caster & ~ArcaneFlying), GetWorld()->GetDeltaSeconds()));
 	// Its cold breath runs down off it.
 	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
 	{
-		if (Random.FRand() < GetWorld()->GetDeltaSeconds() * 9.0f * Grown)
+		if (Random.FRand() < Rim3DSlowTime::BodySeconds(GetWorld(), static_cast<colony::Entity>(Caster & ~ArcaneFlying), GetWorld()->GetDeltaSeconds()) * 9.0f * Grown)
 		{
 			Blast->AddEntrySmoke(Palm + Random.VRand() * (0.4 * static_cast<double>(Half)), FVector(Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(-8.0f, 8.0f), -26.0f), 4.0f, 15.0f, 0.8f, 0.16f, FLinearColor(0.78f, 0.90f, 1.0f), 0.0f);
 		}

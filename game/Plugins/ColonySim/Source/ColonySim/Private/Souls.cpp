@@ -501,7 +501,7 @@ bool MeleeSystem::hasThrust(Entity pawn) const {
 
 float MeleeSystem::awaySpeed(Entity pawn, Entity target) const {
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.valid(target) || !reg.all_of<Position>(pawn) || !reg.all_of<Position>(target)) {
+    if (!reg.valid(pawn) || !reg.valid(target) || things_.still(target) || !reg.all_of<Position>(pawn) || !reg.all_of<Position>(target)) {
         return 0.0f;
     }
     // A body driven away by the blow isn't fleeing. In particular the chase must not cut the very swing
@@ -1887,6 +1887,7 @@ void MeleeSystem::soulsStep() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     const float perStep = souls_.staminaMax / (souls_.regenSeconds * 30.0f);
     for (const Entity pawn : order_) {
         Stamina& s = reg.get<Stamina>(pawn);
@@ -1922,6 +1923,7 @@ void MeleeSystem::soulsStep() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         Melee& m = reg.get<Melee>(pawn);
         // The impaler draws its blade back out.
@@ -1992,7 +1994,7 @@ void MeleeSystem::soulsShieldRoom() {
     for (const Entity pawn : reg.view<Blocking>()) {
         order_.push_back(pawn);
     }
-    if (order_.empty()) {
+    if (order_.empty() || things_.stopped()) {
         return;
     }
     std::sort(order_.begin(), order_.end());
@@ -2136,7 +2138,7 @@ bool MeleeSystem::fightRoomClear(Entity pawn, float fromX, float fromY, float x,
 
 void MeleeSystem::soulsFightRoom() {
     entt::registry& reg = things_.registry();
-    if (souls_.fightRoom <= 0.0f) {
+    if (souls_.fightRoom <= 0.0f || things_.stopped()) {
         return;
     }
     order_.clear();
@@ -2667,7 +2669,7 @@ void MeleeSystem::swingWalk(Entity pawn, float dx, float dy) {
 // needs to reach it there, up to leadMost. Only until the line is fixed: a dodge after that gets away.
 void MeleeSystem::soulsLead(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
-    if (m.chargeSteps >= 0 || !swingWalks(pawn) || m.target == kNoEntity || !reg.valid(m.target) || !things_.spawned(m.target) ||
+    if (things_.still(m.target) || m.chargeSteps >= 0 || !swingWalks(pawn) || m.target == kNoEntity || !reg.valid(m.target) || !things_.spawned(m.target) ||
         !reg.all_of<Position>(m.target) || soulsDeadBody(reg, m.target) || health_.incapacitated(m.target)) {
         return;
     }
@@ -2832,6 +2834,7 @@ void MeleeSystem::soulsShoves() {
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         Melee& m = reg.get<Melee>(pawn);
         if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || soulsDeadBody(reg, pawn) ||

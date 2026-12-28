@@ -26,6 +26,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSceneColor.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionSceneTexture.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -167,6 +168,45 @@ namespace
 		"  Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n"
 		"OutUv = seen.Behind; OutBent = seen.Bent;\n"
 		"return seen.Look;\n");
+
+	// Time stop (TimeStopLook.ush), over the finished picture. Where a pixel lies in the world is worked out from its depth; `Middle` is where
+	// the front went out from, seen from the camera, `Centre` the same on the screen. The picture and the scene's depth are not laid out
+	// alike (one may be scaled up): KA and KG say how much of each a whole screen is. Whoever stopped time is marked in the custom stencil.
+	const TCHAR* const SpellArtTimeStopCode = TEXT(
+		"float2 vp = GetViewportUV(Parameters);\n"
+		"float2 a = GetDefaultSceneTextureUV(Parameters, 14);\n"
+		"float2 g = GetDefaultSceneTextureUV(Parameters, 1);\n"
+		"float2 per = 1.0 / max(abs(float2(ddx(vp.x), ddy(vp.y))), 1e-7);\n"
+		"float2 KA = abs(float2(ddx(a.x), ddy(a.y))) * per;\n"
+		"float2 KG = abs(float2(ddx(g.x), ddy(g.y))) * per;\n"
+		"float mine = 0.0;\n"
+		"for (int i = 0; i < 5; ++i)\n"
+		"{\n"
+		"  float2 t = g + (i == 0 ? float2(0.0, 0.0) : float2(i < 3 ? -0.5 : 0.5, (i & 1) != 0 ? -0.5 : 0.5)) * View.BufferSizeAndInvSize.zw;\n"
+		"  float st = floor(SceneTextureLookup(t, 25, false).r + 0.5);\n"
+		"  float deep = SceneTextureLookup(t, 1, false).r;\n"
+		"  mine += (st == 49.0 && SceneTextureLookup(t, 13, false).r <= deep + 12.0 + deep * 0.004) ? 0.2 : 0.0;\n"
+		"}\n"
+		"float depth = SceneTextureLookup(g, 1, false).r;\n"
+		"float3 at = mul(float4((vp * float2(2.0, -2.0) + float2(-1.0, 1.0)) * depth, depth, 1.0), View.ScreenToTranslatedWorld).xyz - View.TranslatedWorldCameraOrigin;\n"
+		"TsSeen seen = TimeStopSeen(length(at - Middle.xyz) * 0.01, Outer, Inner, Grey);\n"
+		"float wide = View.ViewSizeAndInvSize.x * View.ViewSizeAndInvSize.w;\n"
+		"float2 away = (vp - Centre.xy) * float2(wide, 1.0);\n"
+		"away = away / max(length(away), 0.02) / float2(wide, 1.0);\n"
+		"float still = 1.0 - mine;\n"
+		"float2 off = away * seen.Push * still;\n"
+		"float2 part = away * seen.Split * still;\n"
+		"float3 col = Scene.rgb;\n"
+		"if (abs(seen.Push) + seen.Split > 0.0002)\n"
+		"{\n"
+		"  float2 lo = a - vp * KA + 0.002 * KA;\n"
+		"  float2 hi = lo + 0.996 * KA;\n"
+		"  col.r = SceneTextureLookup(clamp(a + (off + part) * KA, lo, hi), 14, false).r;\n"
+		"  col.g = SceneTextureLookup(clamp(a + off * KA, lo, hi), 14, false).g;\n"
+		"  col.b = SceneTextureLookup(clamp(a + (off - part) * KA, lo, hi), 14, false).b;\n"
+		"}\n"
+		"col = lerp(col, TsWithout(col), seen.Grey * still);\n"
+		"return col + seen.Pale * still * (0.35 + 0.65 * col);\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -672,6 +712,36 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Dry"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 72.0f);
 		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** Time stop: one material over the whole finished picture (docs/design/abilities.md "Time stop: the look"). */
+	bool SpellArtTimeStop()
+	{
+		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_TimeStop"), SpellFxData::TimeStopFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return false;
+		}
+		Material->MaterialDomain = MD_PostProcess;
+		Material->BlendableLocation = BL_SceneColorAfterTonemapping;
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("TimeStop"), TEXT("/Plugin/LiveGas/Private/TimeStopLook.ush"), SpellArtTimeStopCode, CMOT_Float3, 0);
+		// The picture, and the scene textures the code looks up wired in, so the shader binds them.
+		const TPair<const TCHAR*, ESceneTextureId> Textures[] = {{TEXT("Scene"), PPI_PostProcessInput0}, {TEXT("UnusedDepth"), PPI_SceneDepth},
+			{TEXT("UnusedCustomDepth"), PPI_CustomDepth}, {TEXT("UnusedStencil"), PPI_CustomStencil}};
+		for (const TPair<const TCHAR*, ESceneTextureId>& One : Textures)
+		{
+			auto* Node = SpellArtNode<UMaterialExpressionSceneTexture>(Material, -900, -400 + 80 * Custom->Inputs.Num());
+			Node->SceneTextureId = One.Value;
+			SpellArtInput(Custom, One.Key, Node);
+		}
+		SpellArtVector(Material, Custom, TEXT("Middle"), FLinearColor(0.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Centre"), FLinearColor(0.5f, 0.5f, 0.0f));
+		SpellArtScalar(Material, Custom, TEXT("Outer"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Inner"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grey"), 1.0f);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Custom, TEXT(""), MP_EmissiveColor);
 		return SpellArtFinish(Material);
 	}
 
@@ -1262,6 +1332,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::SingularityFolder), false, true);
 		const bool bMade = SpellArtSingularity();
 		UE_LOG(LogSpellArt, Display, TEXT("Singularity art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-TimeStop")))
+	{
+		// The art step time-stop-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::TimeStopFolder), false, true);
+		const bool bMade = SpellArtTimeStop();
+		UE_LOG(LogSpellArt, Display, TEXT("Time stop art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

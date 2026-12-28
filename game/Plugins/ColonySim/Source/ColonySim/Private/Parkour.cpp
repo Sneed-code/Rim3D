@@ -1843,6 +1843,7 @@ void ParkourSystem::step(int64_t now) {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (Traverse* t = reg.try_get<Traverse>(pawn)) {
             if (t->started < now) {  // a move started this step (by a command) waits for the next
@@ -1856,6 +1857,7 @@ void ParkourSystem::step(int64_t now) {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (Hang* hang = reg.try_get<Hang>(pawn)) {
             hangStep(pawn, *hang, now);
@@ -1872,6 +1874,7 @@ void ParkourSystem::step(int64_t now) {
             }
         }
         std::sort(order_.begin(), order_.end());
+        things_.dropStill(order_);
         for (const Entity pawn : order_) {
             Mover& mover = reg.get<Mover>(pawn);
             const Position pos = reg.get<Position>(pawn);
@@ -1910,6 +1913,7 @@ void ParkourSystem::step(int64_t now) {
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (reg.any_of<Traverse, Perch, Hang, KnockedDown, Stunned, BodyMotion>(pawn) || health_.incapacitated(pawn)) {
             continue;
@@ -1939,6 +1943,7 @@ void ParkourSystem::step(int64_t now) {
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (reg.all_of<Hang>(pawn)) {
             letGoOfHang(pawn, now);
@@ -1946,7 +1951,7 @@ void ParkourSystem::step(int64_t now) {
             release(pawn);
         }
     }
-    if (cutOff_ && now % 60 == 0) {
+    if (cutOff_ && now % 60 == 0 && !things_.stopped()) {
         order_.clear();
         for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
             if (pos.level >= 1 && pos.level < Map::kLevels && mover.arrived() && !reg.any_of<PlayerControl, Traverse, Perch, Hang, KnockedDown, Thrown>(pawn) &&
@@ -1955,6 +1960,7 @@ void ParkourSystem::step(int64_t now) {
             }
         }
         std::sort(order_.begin(), order_.end());
+        things_.dropStill(order_);
         for (const Entity pawn : order_) {
             comeDown(pawn);
         }

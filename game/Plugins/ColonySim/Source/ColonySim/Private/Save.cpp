@@ -940,6 +940,11 @@ struct SaveData {
     FrostSystem::Saved frost;         // section "frost"
     VolcanoSystem::Saved volcano;     // section "volcano" (docs/design/volcano.md)
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
+    int64_t held = 0;                 // section "timestop" (docs/design/abilities.md "Time stop")
+    TimeStopState timeStop;
+    bool stopped = false;
+    Entity freed = kNoEntity;
+    std::vector<Entity> loosed;
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
@@ -6821,6 +6826,22 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.cyclones.next);
     });
+    ar.section("timestop", 1, [&] {  // docs/design/abilities.md "Time stop"
+        ar.value("held", d.held);
+        ar.value("caster", d.timeStop.caster);
+        ar.value("age", d.timeStop.age);
+        ar.value("life", d.timeStop.life);
+        ar.text("ability", d.timeStop.ability);
+        ar.value("x", d.timeStop.x);
+        ar.value("y", d.timeStop.y);
+        ar.value("z", d.timeStop.z);
+        ar.value("level", d.timeStop.level);
+        ar.value("stopped", d.stopped);
+        ar.value("freed", d.freed);
+        ar.list("loosed", d.loosed, [&](Entity& thing) { ar.value(nullptr, thing); });
+        ar.require(d.held >= 0 && d.timeStop.age >= 0 && d.timeStop.life >= 0 && std::isfinite(d.timeStop.x + d.timeStop.y + d.timeStop.z),
+                   "the save file has a bad time stop");
+    });
     ar.section("singularities", 1, [&] {  // docs/design/abilities.md "Singularity"
         ar.list("wells", d.gravity.wells, [&](GravityWell& w) {
             ar.value("id", w.id);
@@ -10349,6 +10370,11 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.cyclones = sim.cyclones_->save();
     d.volcano = sim.volcano_->save();
     d.gravity = sim.gravity_->save();
+    d.held = sim.time_.held;
+    d.timeStop = sim.timeStop_;
+    d.stopped = sim.things_->stopped();
+    d.freed = sim.things_->freed();
+    d.loosed = sim.things_->loosed();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -11205,6 +11231,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.frost_->restore(d.frost);
     sim.cyclones_->restore(d.cyclones);
     sim.gravity_->restore(d.gravity);
+    sim.time_.held = d.held;
+    sim.timeStop_ = d.timeStop;
+    if (d.stopped) {
+        sim.things_->stopFor(d.freed);
+        for (const Entity e : d.loosed) {
+            sim.things_->loosen(e);
+        }
+    }
     sim.spells_->restore(d.spells);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {

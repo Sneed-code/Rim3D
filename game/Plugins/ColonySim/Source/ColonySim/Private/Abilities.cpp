@@ -69,6 +69,7 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "Blink"     ? AbilityKind::Blink
                  : kind == "Twister"   ? AbilityKind::Twister
                  : kind == "Singularity" ? AbilityKind::Singularity
+                 : kind == "TimeStop"  ? AbilityKind::TimeStop
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;
@@ -921,6 +922,10 @@ void AbilitySystem::step(Rng& rng) {
             s = states_.erase(s);
             continue;
         }
+        if (things_.still(s->first)) {
+            ++s;
+            continue;
+        }
         s->second.mana = freeMana ? rules_.manaMost : std::min(rules_.manaMost, s->second.mana + rules_.manaPerSecond * kMindDt);
         for (auto& [name, left] : s->second.known) {
             (void)name;
@@ -933,6 +938,7 @@ void AbilitySystem::step(Rng& rng) {
     for (const MindGrip& g : grips_) {
         casters.push_back(g.caster);
     }
+    things_.dropStill(casters);
     for (const Entity caster : casters) {
         const MindGrip* found = gripOf(caster);
         if (found == nullptr) {
@@ -972,6 +978,7 @@ void AbilitySystem::step(Rng& rng) {
                 continue;
             }
         }
+        things_.loosen(g.what);
         combat_.needHands(caster);
         ++g.step;
         switch (g.phase) {

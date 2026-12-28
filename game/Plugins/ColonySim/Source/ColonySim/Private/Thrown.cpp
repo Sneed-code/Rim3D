@@ -1131,6 +1131,26 @@ void ThrowSystem::step(Rng& rng) {
             }
         }
     };
+    if (things_.stopped()) {
+        // Only whom the one time runs for has thrown, until they strike something (abilities.md "Time stop").
+        order_.clear();
+        for (const Entity e : reg.view<Thrown>()) {
+            if (!things_.hangs(e)) {
+                order_.push_back(e);
+            }
+        }
+        each([&](Entity e) {
+            if (!reg.all_of<Thrown>(e)) {
+                return;
+            }
+            flyStep(e, rng);
+            const Thrown* t = reg.valid(e) ? reg.try_get<Thrown>(e) : nullptr;
+            if (t == nullptr || t->bounces > 0 || t->last != kNoEntity) {
+                things_.hang(e);
+            }
+        });
+        return;
+    }
     order_.clear();
     for (const Entity e : reg.view<Grab>()) {
         if (reg.get<Grab>(e).step > 0) {

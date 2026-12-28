@@ -82,7 +82,7 @@ namespace
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		ToneLook::Variable, ToneLook::BrightnessVariable, ToneLook::ContrastVariable, ToneLook::ColourVariable,
 		TEXT("Look.Quality"), TEXT("Look.FineLight"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Look.TimeStopGrey"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
 
@@ -481,6 +481,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		if (ImGui::Checkbox("Light in pitch-black rooms (a soft glow around you when a roofed room has no light)##Gfx", &bDark))
 		{
 			GfxSetInt(TEXT("Look.DarkSight"), bDark ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// Time stop (sneed 2026-12-28: "have a toggle in options to make everything not go grey"): only the look, at once.
+	{
+		bool bGrey = GfxGetInt(TEXT("Look.TimeStopGrey"), 1) != 0;
+		if (ImGui::Checkbox("The world goes grey while you stop time (untick to keep its colours)##Gfx", &bGrey))
+		{
+			GfxSetInt(TEXT("Look.TimeStopGrey"), bGrey ? 1 : 0);
 			bChanged = true;
 		}
 	}

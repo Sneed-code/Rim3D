@@ -32,6 +32,8 @@ class Weather;
 class MovementSystem {
 public:
     void setDoors(const DoorNumbers& doors) { doors_ = doors; }
+    // Only this one moves, and only the doors it asks for open (time stands still for the rest, abilities.md "Time stop").
+    void setOnly(Entity pawn) { only_ = pawn; }
     // Walking slows in the dark (docs/design/light.md); null: it doesn't.
     void setLights(const Lights* lights) { lights_ = lights; }
     // Fast walkers and joggers walk faster, slowpokes slower (docs/design/traits.md).
@@ -147,6 +149,7 @@ private:
     std::vector<int> nextInBucket_;
     uint64_t heldUp_ = 0;
     uint64_t phased_ = 0;
+    Entity only_ = kNoEntity;
     DoorNumbers doors_;
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;

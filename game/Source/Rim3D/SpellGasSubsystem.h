@@ -69,7 +69,7 @@ public:
 	/** Where lightning goes in: a clap of plasma that is steam and dust a moment later. */
 	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
-	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds);
+	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds, bool bOwnTime = false);
 	/**
 	 * A blast of icy wind (docs/design/abilities.md, "Cone of cold") out of `Mouth` along `Way`, worked out live like a burst of fire,
 	 * round walls, things and people. `Floor`: the ground under who makes it. Returns its number; 0: too far off, or the graphics
@@ -116,6 +116,7 @@ private:
 		float Power = 1.0f;
 		float Flown = 0.0f;
 		float Gone = 0.0f;                  // seconds since a ball in flight was let go of
+		bool bOwnTime = false;              // thrown by the one who goes on while time is stopped
 		uint64 Seen = 0;
 		uint32 Number = 0;                  // of a blast of icy wind
 		bool bElectric = false;

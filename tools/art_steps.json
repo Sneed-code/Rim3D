@@ -415,6 +415,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Singularity", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "time-stop-art",
+      "what": "The time stop spell: the material that takes the colour out of all but its caster (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/TimeStopLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/TimeStop"],
+      "run": [{"commandlet": "SpellArt", "args": ["-TimeStop", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

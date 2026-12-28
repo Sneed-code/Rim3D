@@ -620,6 +620,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("player pawn");
 	Super::Tick(DeltaTime);
+	DeltaTime = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
 
 	double Right = 0.0;
 	double Forward = 0.0;

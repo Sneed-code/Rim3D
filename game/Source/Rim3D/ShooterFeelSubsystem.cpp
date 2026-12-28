@@ -19,6 +19,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/BoxElem.h"
 #include "PhysicsEngine/SphereElem.h"
+#include "SlowTime.h"
 #include "StaticMeshAttributes.h"
 
 #include <imgui.h>
@@ -1046,14 +1047,14 @@ const FCameraFeel& UShooterFeelSubsystem::GetCameraFeel()
 	if (FeelFrame != GFrameCounter)
 	{
 		FeelFrame = GFrameCounter;
-		Advance(GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f);
+		Advance(GetWorld() ? Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()) : 0.016f);  // the player's own head and hands
 	}
 	return Feel;
 }
 
 void UShooterFeelSubsystem::UpdateFlash(float DeltaTime)
 {
-	FlashAge += DeltaTime;
+	FlashAge += Rim3DSlowTime::EffectSeconds(GetWorld(), FlashAge, DeltaTime);
 	const float Life = 0.55f;
 	FlashIntensity = FlashAge < Life ? FlashPeak * FMath::Pow(1.0f - FlashAge / Life, 3.0f) : 0.0f;
 	for (int32 I = 0; I < FlashLights.Num(); ++I)
@@ -1082,15 +1083,16 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 	for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
 	{
 		FParticle& P = Particles[Index];
-		P.Age += DeltaTime;
+		const float PieceDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), P.Age, DeltaTime);
+		P.Age += PieceDelta;
 		if (P.Age >= P.Life)
 		{
 			Particles.RemoveAtSwap(Index);
 			continue;
 		}
-		P.Velocity.Z -= P.Gravity * DeltaTime;
-		P.Velocity *= FMath::Max(0.0f, 1.0f - (P.Kind == EBlastParticle::Spark ? 0.8f : 1.6f) * DeltaTime);
-		P.Position += P.Velocity * DeltaTime;
+		P.Velocity.Z -= P.Gravity * PieceDelta;
+		P.Velocity *= FMath::Max(0.0f, 1.0f - (P.Kind == EBlastParticle::Spark ? 0.8f : 1.6f) * PieceDelta);
+		P.Position += P.Velocity * PieceDelta;
 		const float T = P.Age / P.Life;
 		float Scale = P.SizeCm / 10.0f;
 		switch (P.Kind)
@@ -1128,27 +1130,31 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 			continue;
 		}
 		FVector At = FeelSimToWorld(Source, View.x, View.y, View.z);
+		bool bMoves = true;
 		for (const colony::ProjectileView& Old : Before.projectiles)
 		{
 			if (Old.id == View.id)
 			{
+				bMoves = Old.x != View.x || Old.y != View.y || Old.z != View.z;
 				At = FMath::Lerp(FeelSimToWorld(Source, Old.x, Old.y, Old.z), At, Alpha);
 				break;
 			}
 		}
 		// In flight, what it trails (the Projectiles def's visual.trail, sneed 2026-11-19): a rocket's smoke and flame, a
 		// molotov's burning rag, a launcher shell's thin puff. About one puff per 60th of a second whatever the frame rate.
-		if (View.fuse < 0 && DeltaTime > 0.0f && Source.GetSpeed() > 0)
+		// (in stopped time only what the free one threw or fired still moves)
+		const float TrailDelta = !Rim3DSlowTime::IsStopped(GetWorld()) ? DeltaTime : bMoves ? Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime) : 0.0f;
+		if (View.fuse < 0 && TrailDelta > 0.0f && Source.GetSpeed() > 0)
 		{
 			const std::string Trail = Source.GetDefs()->get(View.def).text("visual.trail");
-			const int32 Puffs = FMath::Clamp(FMath::FloorToInt32(DeltaTime * 60.0f + Random.FRand()), 0, 4);
+			const int32 Puffs = FMath::Clamp(FMath::FloorToInt32(TrailDelta * 60.0f + Random.FRand()), 0, 4);
 			const FVector Back = -FVector(View.vx, View.vy, View.vz).GetSafeNormal() * 25.0;
 			// With the blast art in, the trail is soft flipbook smoke and a flame at the nozzle (sneed 2026-11-22: the solid
 			// balls read as ultra low poly puffs).
 			UBlastFxSubsystem* TrailFx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
 			if (TrailFx && TrailFx->IsReady() && !Trail.empty())
 			{
-				TrailFx->AddTrail(At, Back.GetSafeNormal(), FString(UTF8_TO_TCHAR(Trail.c_str())), DeltaTime);
+				TrailFx->AddTrail(At, Back.GetSafeNormal(), FString(UTF8_TO_TCHAR(Trail.c_str())), TrailDelta);
 			}
 			else if (Trail == "rocket" && Puffs > 0)
 			{

@@ -602,6 +602,7 @@ void BodyMotionSystem::step() {
         return;
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         BodyMotion& m = reg.get<BodyMotion>(pawn);
         const MotionClip* c = clip(m.clip);
