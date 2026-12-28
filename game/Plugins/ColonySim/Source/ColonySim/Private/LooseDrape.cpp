@@ -1,6 +1,7 @@
 #include "ColonySim/Loose.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 // Worn cloth on a limp body (docs/design/loose-things.md, "Cloth on the dead").
@@ -15,6 +16,9 @@ constexpr float kDrapeAir = 1.6f;       // how fast the air stops it, per second
 constexpr float kDrapeThick = 0.012f;   // over the ground it lies on, and over a limb in it
 constexpr float kDrapeGives = 1.06f;    // how much wider than it was cut it can be pulled...
 constexpr float kDrapeFolds = 0.35f;    // ...and how narrow it folds
+constexpr float kDrapeLeash = 0.3f;    // how far off its legs' way it hangs and folds, as a share of how far it was from them
+constexpr float kDrapePulls = 0.12f;    // how much longer or shorter than it was cut a leg may pull it
+constexpr float kDrapeWeave = 0.085f;  // no hole in it is wider: a knee doesn't fit through
 constexpr float kDrapeQuiet = 0.03f;    // metres a second: it lies
 
 V3 drapeLess(const V3& a, const V3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
@@ -48,6 +52,30 @@ V3 drapeNearest(const V3& p, const V3& a, const V3& b) {
     const V3 ab = drapeLess(b, a);
     const float t = std::clamp(drapeDot(drapeLess(p, a), ab) / std::max(drapeDot(ab, ab), 1e-9f), 0.0f, 1.0f);
     return drapeAlong(a, ab, t);
+}
+
+// Two lines at their nearest: how far along each (0 to 1), and the way from the first to the second.
+struct DrapeNear {
+    float s = 0.0f, t = 0.0f;
+    V3 way;
+};
+
+DrapeNear drapeNearest(const V3& a, const V3& b, const V3& c, const V3& d) {
+    const V3 u = drapeLess(b, a);
+    const V3 v = drapeLess(d, c);
+    const V3 w = drapeLess(a, c);
+    const float uu = std::max(drapeDot(u, u), 1e-9f);
+    const float vv = std::max(drapeDot(v, v), 1e-9f);
+    const float uv = drapeDot(u, v);
+    const float uw = drapeDot(u, w);
+    const float vw = drapeDot(v, w);
+    const float flat = uu * vv - uv * uv;
+    DrapeNear r;
+    r.s = flat > 1e-6f * uu * vv ? std::clamp((uv * vw - uw * vv) / flat, 0.0f, 1.0f) : 0.5f;
+    r.t = std::clamp((uv * r.s + vw) / vv, 0.0f, 1.0f);
+    r.s = std::clamp((uv * r.t - uw) / uu, 0.0f, 1.0f);
+    r.way = drapeLess(drapeAlong(c, v, r.t), drapeAlong(a, u, r.s));
+    return r;
 }
 
 }  // namespace
@@ -130,6 +158,19 @@ Drape::Drape(const std::vector<Bone>& bones, const Limbs& limbs, const std::vect
             if (std::none_of(seams_.begin(), seams_.end(), [&seam](const Seam& s) { return s.a == seam.a && s.b == seam.b; })) seams_.push_back(seam);
         }
     }
+    // What hangs from two that are sewn together is sewn together too, down to the hem.
+    for (size_t at = 0; at < seams_.size(); ++at) {
+        const Seam over = seams_[at];
+        for (size_t a = 0; a < knots_.size(); ++a) {
+            if (knots_[a].up != over.a) continue;
+            for (size_t b = 0; b < knots_.size(); ++b) {
+                if (knots_[b].up != over.b) continue;
+                const Seam seam{static_cast<int>(std::min(a, b)), static_cast<int>(std::max(a, b)), drapeLong(drapeLess(knots_[a].made, knots_[b].made))};
+                if (seam.wide > 3.0f * over.wide) continue;
+                if (std::none_of(seams_.begin(), seams_.end(), [&seam](const Seam& s) { return s.a == seam.a && s.b == seam.b; })) seams_.push_back(seam);
+            }
+        }
+    }
     // What is in it: each bone's flesh as a rounded rod.
     for (size_t i = 0; i < n; ++i) {
         const std::vector<V3>& skin = bones[i].skin;
@@ -139,7 +180,7 @@ Drape::Drape(const std::vector<Bone>& bones, const Limbs& limbs, const std::vect
             for (size_t k = i + 1; k < n; ++k) {
                 const float l = drapeLong(drapeLess(bones[k].at, bones[i].at));
                 if (bones[k].parent != static_cast<int>(i) || limbs.drapes[k] != 0 || l < 0.2f) continue;
-                limbs_.push_back({limbs.partOf[i], bones[i].at, bones[k].at, l * 0.15f, {}, {}});
+                limbs_.push_back({limbs.partOf[i], bones[i].at, bones[k].at, l * 0.15f, {}, {}, {}});
                 break;
             }
             continue;
@@ -150,6 +191,15 @@ Drape::Drape(const std::vector<Bone>& bones, const Limbs& limbs, const std::vect
         limb.part = limbs.partOf[i];
         limb.a = bones[i].at;
         limb.b = drapeAlong(bones[i].at, drapeLess(middle, bones[i].at), 1.8f);
+        // It ends at its next joint, not past it: a knee that bends takes no piece of the thigh along.
+        for (size_t k = i + 1; k < n; ++k) {
+            if (bones[k].parent != static_cast<int>(i) || limbs.drapes[k] != 0) continue;
+            const V3 way = drapeLess(bones[k].at, bones[i].at);
+            const V3 mid = drapeLess(middle, bones[i].at);
+            if (drapeLong(way) < 0.2f || drapeDot(way, mid) < 0.9f * drapeLong(way) * drapeLong(mid)) continue;
+            limb.b = bones[k].at;
+            break;
+        }
         std::vector<float> off;
         off.reserve(skin.size());
         for (const V3& p : skin) off.push_back(drapeLong(drapeLess(p, drapeNearest(p, limb.a, limb.b))));
@@ -164,6 +214,122 @@ Drape::Drape(const std::vector<Bone>& bones, const Limbs& limbs, const std::vect
             k.room.push_back(std::min(limb.wide + kDrapeThick, drapeLong(drapeLess(k.made, drapeNearest(k.made, limb.a, limb.b)))));
         }
     }
+    wear(bones, limbs);
+    weave();
+}
+
+void Drape::weave() {
+    const auto made = [this](int a, int b, float t) {
+        const V3& from = knots_[static_cast<size_t>(a)].made;
+        return drapeAlong(from, drapeLess(knots_[static_cast<size_t>(b)].made, from), t);
+    };
+    const auto thread = [&](const Thread& t) {
+        for (const auto& ride : knots_[static_cast<size_t>(t.d)].rides) {
+            const Limb& l = limbs_[static_cast<size_t>(ride.first)];
+            const float far = drapeLong(drapeNearest(l.a, l.b, made(t.a, t.b, t.ab), made(t.c, t.d, t.cd)).way);
+            passes_.push_back({static_cast<int>(threads_.size()), ride.first, std::min(l.wide + kDrapeThick, far), 0});
+        }
+        threads_.push_back(t);
+    };
+    for (const Strand& s : strands_) thread({s.from, s.from, s.to, s.to, 0.0f, 0.0f});
+    for (const Seam& s : seams_) {
+        thread({s.a, s.a, s.b, s.b, 0.0f, 0.0f});
+        const int ua = knots_[static_cast<size_t>(s.a)].up;
+        const int ub = knots_[static_cast<size_t>(s.b)].up;
+        if (ua < 0 || ub < 0) continue;
+        const int across = static_cast<int>(std::max(knots_[static_cast<size_t>(s.a)].length, knots_[static_cast<size_t>(s.b)].length) / kDrapeWeave);
+        for (int k = 1; k <= across; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(across + 1);
+            thread({ua, s.a, ub, s.b, t, t});
+        }
+        const int down = static_cast<int>(s.wide / kDrapeWeave);
+        for (int k = 1; k <= down; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(down + 1);
+            thread({ua, ub, s.a, s.b, t, t});
+        }
+    }
+}
+
+// Pushes the threads clear of the limbs that are in the cloth.
+void Drape::part(const std::vector<float>& ground, bool look) {
+    for (Pass& p : passes_) {
+        if (look && p.rests > 0) --p.rests;
+        if (p.rests > 0) continue;
+        const Limb& l = limbs_[static_cast<size_t>(p.limb)];
+        const Thread& t = threads_[static_cast<size_t>(p.thread)];
+        const std::array<int, 4> of{t.a, t.b, t.c, t.d};
+        const auto knot = [&](size_t k) -> Knot& { return knots_[static_cast<size_t>(of[k])]; };
+        const V3 one = drapeAlong(knot(0).at, drapeLess(knot(1).at, knot(0).at), t.ab);
+        const V3 two = drapeAlong(knot(2).at, drapeLess(knot(3).at, knot(2).at), t.cd);
+        const DrapeNear now = drapeNearest(l.atA, l.atB, one, two);
+        const float far = drapeLong(now.way);
+        if (look) p.rests = static_cast<int>((far - p.room - 0.1f) / (18.0f * kDrapeStep));  // (each goes 9 m/s at the most)
+        if (far < 1e-5f || far >= p.room) continue;
+        std::array<float, 4> share{(1.0f - now.t) * (1.0f - t.ab), (1.0f - now.t) * t.ab, now.t * (1.0f - t.cd), now.t * t.cd};
+        float all = 0.0f;
+        float low = 1e9f;
+        for (size_t k = 0; k < 4; ++k) {
+            if (share[k] > 0.0f) low = std::min(low, knot(k).at.z - ground[static_cast<size_t>(of[k])]);
+            if (knot(k).up < 0) share[k] = 0.0f;
+            all += share[k] * share[k];
+        }
+        // Between a limb and the ground there is no room for it.
+        if (all < 0.02f || (now.way.z < 0.0f && low < 0.02f)) continue;
+        const float needs = std::min(p.room - far, 0.12f);
+        for (size_t k = 0; k < 4; ++k) knot(k).at = drapeAlong(knot(k).at, now.way, needs * share[k] / (far * std::max(all, 0.15f)));
+    }
+}
+
+// The limbs a cloth goes all the way round (the legs in a robe, the arm in a sleeve) take it along, as a trouser leg goes with its leg:
+// there they are always in it, however they fall. It hangs and folds freely only so far from there that it can't come to their other side.
+void Drape::wear(const std::vector<Bone>& bones, const Limbs& limbs) {
+    const auto below = [&](int part, int top) {
+        if (part == top) return false;
+        size_t at = 0;
+        while (at < bones.size() && limbs.partOf[at] != part) ++at;  // (its first bone)
+        for (int up = at < bones.size() ? static_cast<int>(at) : -1; up >= 0; up = bones[static_cast<size_t>(up)].parent) {
+            if (limbs.partOf[static_cast<size_t>(up)] == top) return true;
+        }
+        return false;
+    };
+    const auto away = [this](const Knot& k, size_t l) { return drapeLess(k.made, drapeNearest(k.made, limbs_[l].a, limbs_[l].b)); };
+    for (size_t l = 0; l < limbs_.size(); ++l) {
+        // Does the cloth beside it lie on all sides of it?
+        const V3 along = drapeLess(limbs_[l].b, limbs_[l].a);
+        V3 all;
+        float count = 0.0f;
+        for (const Knot& k : knots_) {
+            if (k.up < 0 || !below(limbs_[l].part, k.part)) continue;
+            const float t = drapeDot(drapeLess(k.made, limbs_[l].a), along) / std::max(drapeDot(along, along), 1e-9f);
+            const V3 way = away(k, l);
+            const float far = drapeLong(way);
+            if (t < -0.2f || t > 1.2f || far < 1e-4f) continue;
+            all = drapeAlong(all, way, 1.0f / far);
+            count += 1.0f;
+        }
+        if (count < 3.0f || drapeLong(all) > 0.6f * count) continue;
+        for (Knot& k : knots_) {
+            if (k.up < 0 || !below(limbs_[l].part, k.part)) continue;
+            const float far = drapeLong(away(k, l)) + 0.02f;
+            k.rides.push_back({static_cast<int>(l), 1.0f / (far * far * far * far)});
+        }
+    }
+    for (Knot& k : knots_) {
+        float all = 0.0f;
+        k.leash = 1e9f;
+        for (const auto& [l, share] : k.rides) {
+            all += share;
+            k.leash = std::min(k.leash, kDrapeLeash * drapeLong(away(k, static_cast<size_t>(l))));
+        }
+        for (auto& ride : k.rides) ride.second /= all;
+        k.extra = 1.0f;
+    }
+}
+
+V3 Drape::worn(const Knot& knot) const {
+    V3 to;
+    for (const auto& [l, share] : knot.rides) to = drapeAlong(to, drapePut(limbs_[static_cast<size_t>(l)].now, knot.made), share);
+    return to;
 }
 
 const Pose* Drape::bone(size_t index) const {
@@ -181,6 +347,11 @@ void Drape::tick(const Floor& floor) {
         k.at.z -= kDrapeFall * kDrapeStep * kDrapeStep;
     }
     const auto low = [&floor](const V3& p) { return floor(p.x, p.y, p.z) + kDrapeThick; };
+    for (Knot& k : knots_) {
+        if (k.rides.empty()) continue;
+        k.home = worn(k);
+        k.extra = std::min(k.extra * 0.9f, std::max(drapeLong(drapeLess(k.at, k.home)) - k.leash, 0.0f));
+    }
     std::vector<float> ground(knots_.size());
     for (size_t i = 0; i < knots_.size(); ++i) ground[i] = low(knots_[i].at);
     for (int pass = 0; pass < kDrapePasses; ++pass) {
@@ -216,6 +387,7 @@ void Drape::tick(const Floor& floor) {
                 k.at = drapeAlong(on, out, k.room[l] / far);
             }
         }
+        part(ground, pass == 0);
         // From the top down: it never gets longer than it was cut.
         for (size_t i = 0; i < knots_.size(); ++i) {
             Knot& k = knots_[i];
@@ -225,6 +397,16 @@ void Drape::tick(const Floor& floor) {
             const V3 way = drapeLess(k.at, up);
             const float l = drapeLong(way);
             if (l > 1e-5f) k.at = drapeAlong(up, way, k.length / l);
+            if (k.rides.empty()) continue;
+            const V3& home = k.home;
+            const V3 off = drapeLess(k.at, home);
+            const float far = drapeLong(off);
+            if (far <= k.leash + k.extra) continue;
+            k.at = drapeAlong(home, off, (k.leash + k.extra) / far);
+            const V3 pulled = drapeLess(k.at, up);
+            const float now = drapeLong(pulled);
+            const float most = std::clamp(now, k.length * (1.0f - kDrapePulls), k.length * (1.0f + kDrapePulls));
+            if (now > 1e-5f && now != most) k.at = drapeAlong(up, pulled, most / now);
         }
     }
     for (size_t i = 0; i < knots_.size(); ++i) {
@@ -266,8 +448,9 @@ void Drape::step(float seconds, const std::vector<Pose>& parts, const Floor& flo
             k.at = drapeAlong(k.at, way, share);
         }
         for (Limb& l : limbs_) {
-            const V3 a = drapePut(on(l.part), l.a);
-            const V3 b = drapePut(on(l.part), l.b);
+            l.now = on(l.part);
+            const V3 a = drapePut(l.now, l.a);
+            const V3 b = drapePut(l.now, l.b);
             l.atA = begun_ ? drapeAlong(l.atA, drapeLess(a, l.atA), share) : a;
             l.atB = begun_ ? drapeAlong(l.atB, drapeLess(b, l.atB), share) : b;
         }
