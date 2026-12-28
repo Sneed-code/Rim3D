@@ -976,6 +976,26 @@
    "kind": "creature",
    "lamps": false
   },
+  "MimicChestPainted": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrateSand": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrateNavy": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindleechUmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindHuskAshen": {
+   "kind": "creature",
+   "lamps": false
+  },
   "WidowFig": {
    "kind": "creature",
    "lamps": false

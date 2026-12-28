@@ -28,6 +28,6 @@ floating brain-eater of the old books is called a **mindleech** here. Data: `Thi
 ## Making them again
 
 `spider.py`, `mimic.py`, `slime.py`, `mindleech.py` then `drape.py` (shape), `body.py` (light mesh and sheets, about 18 minutes in the cloud), `moves.py` (every clip, checked), `finish.py`, `pack.py --art` (GLB,
-hitboxes, grips, sounds). `body.py --only-coats --coats ash` paints another colour on the same body. Looks: `look_den.py`. Movements: `acts_den.py`, `acts_leech.py`. Pictures and film: `film_den.py`.
+hitboxes, grips, sounds). `body.py --only-coats --coats ash` paints another colour on the same body; `recoat.py` only turns one colour of its sheet into another; `marks.py` draws the cuts, mould, mud and burns. Looks: `look_den.py`. Movements: `acts_den.py`, `acts_leech.py`. Pictures and film: `film_den.py`.
 
 Mimic, slime and spider bodies have no moving part that is a door or a building (sneed 2026-12-25: none of those).
