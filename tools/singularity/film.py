@@ -128,10 +128,7 @@ def fly(kind, ids, f):
 for l in range(1):
     bpy.ops.mesh.primitive_plane_add(size=400, location=(60, 60, G)); bpy.context.object.data.materials.append(GROUND)
 c = new(bpy.data.cameras.new('c')); s.camera = c; c.location = CAM; c.rotation_euler = (Vector(TO) - Vector(CAM)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = LENS; c.data.clip_end = 2000
-# What glows round it lights what is near.
-lamp = new(bpy.data.lights.new('g', 'POINT')); lamp.data.shadow_soft_size = .7; lamp.data.color = (1, .62, .32)
 v = s.view_layers[0]; v.use_pass_z = True; r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; r.image_settings.color_depth = '16'; r.image_settings.exr_codec = 'ZIP'; os.makedirs(WK + '/plates', exist_ok=True)
 for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.environ else range(FIRST, LAST + 1, EVERY)):
-    stand(f); fly('bit', bits, f); fly('item', items, f); lamp.data.energy = 260 * well[f][3] if f in well else 0.
-    if W0: lamp.location = W0[:3]
+    stand(f); fly('bit', bits, f); fly('item', items, f)
     s.frame_set(1); r.filepath = f'{WK}/plates/{f:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', f, flush=True)

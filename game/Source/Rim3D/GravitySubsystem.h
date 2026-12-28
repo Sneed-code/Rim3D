@@ -12,7 +12,6 @@
 class AActor;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
-class UPointLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USimSubsystem;
@@ -67,8 +66,6 @@ private:
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
 		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
-		TWeakObjectPtr<UPointLightComponent> Light;
-		float Clock = 0.0f;
 		bool bSeen = false;
 	};
 	/** One that is gone: what leant to it still swings. */
@@ -83,7 +80,7 @@ private:
 	void Forget();
 	static void Drop(FLook& Look);
 	/** `Unit`: metres one metre of the look is; `Strong` as gravity::strength. */
-	void DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela, float Heat = 1.0f);
+	void DrawLook(FLook& Look, const FVector& At, float Unit, float Strong);
 	void Creak(const USimSubsystem& Source, float Delta);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;

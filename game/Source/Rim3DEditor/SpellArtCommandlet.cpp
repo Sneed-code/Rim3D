@@ -155,18 +155,15 @@ namespace
 	#undef SPELL_ART_LAVA
 
 	// A singularity (SingularityLook.ush): the cube is BoxSize metres wide each way, its middle in the middle, and one metre of the look is Unit
-	// metres here. Besides what glows and what is black it says from where on the screen the bent light comes, and how much of it is bent.
+	// metres here. Out come where on the screen the bent light comes from, how much of it is bent, and how much is black.
 	const TCHAR* const SpellArtSingularityCode = TEXT(
-		"OutUv = float2(0.5, 0.5); OutBent = 0.0;\n"
-		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"if (Side > 0.0) { return float4(0.5, 0.5, 0.0, 0.0); }\n"
 		"float3 eye = Eye / 100.0 * BoxSize / Unit;\n"
 		"float3 way = Out / 100.0 * BoxSize / Unit - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
-		"SgSeen seen = SingularityLook(Grain, GrainSampler, float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, normalize(Axis), Spin, Strong, Clock, Seed, Heat, Dusty,\n"
-		"  Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n"
-		"OutUv = seen.Behind; OutBent = seen.Bent;\n"
-		"return seen.Look;\n");
+		"SgSeen seen = SingularityLook(float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, Strong, Steps, jitter);\n"
+		"return float4(seen.Behind, seen.Bent, seen.Black);\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -675,11 +672,10 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
-	/** A singularity: the black, what glows round it, and all that lies behind it seen bent (docs/design/abilities.md "Singularity"). */
+	/** A singularity: the black, and all that lies behind it seen bent (docs/design/abilities.md "Singularity"). */
 	bool SpellArtSingularity()
 	{
-		UVolumeTexture* Noise = SpellArtCycloneNoise(SpellFxData::SingularityFolder);
-		UMaterial* Material = Noise ? SpellArtNew(TEXT("M_Singularity"), BLEND_AlphaComposite, SpellFxData::SingularityFolder) : nullptr;
+		UMaterial* Material = SpellArtNew(TEXT("M_Singularity"), BLEND_AlphaComposite, SpellFxData::SingularityFolder);
 		if (!Material)
 		{
 			return false;
@@ -687,60 +683,27 @@ namespace
 		Material->bUseTranslucencyVertexFog = false;  // what is seen through it has its haze already
 		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("Singularity"), TEXT("/Plugin/LiveGas/Private/SingularityLook.ush"), SpellArtSingularityCode, CMOT_Float4, 0);
 		SpellArtRay(Material, Custom);
-		auto* Grain = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100);
-		Grain->ParameterName = TEXT("Grain");
-		Grain->Texture = Noise;
-		Grain->SamplerType = SAMPLERTYPE_LinearColor;
-		SpellArtInput(Custom, TEXT("Grain"), Grain);
 		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(12.0f, 12.0f, 12.0f));
-		SpellArtVector(Material, Custom, TEXT("Axis"), FLinearColor(0.21f, 0.21f, 1.0f));
-		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
-		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
-		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
-		SpellArtVector(Material, Custom, TEXT("Dirt"), FLinearColor(0.30f, 0.235f, 0.165f));
 		SpellArtScalar(Material, Custom, TEXT("Unit"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Weight"), 0.212f);
 		SpellArtScalar(Material, Custom, TEXT("Reach"), 6.0f);
-		SpellArtScalar(Material, Custom, TEXT("Spin"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
-		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
-		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
-		SpellArtScalar(Material, Custom, TEXT("Heat"), 1.0f);
-		SpellArtScalar(Material, Custom, TEXT("Dusty"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 90.0f);
-		FCustomOutput& Uv = Custom->AdditionalOutputs.AddDefaulted_GetRef();
-		Uv.OutputName = TEXT("OutUv");
-		Uv.OutputType = CMOT_Float2;
-		FCustomOutput& Bent = Custom->AdditionalOutputs.AddDefaulted_GetRef();
-		Bent.OutputName = TEXT("OutBent");
-		Bent.OutputType = CMOT_Float1;
-		Custom->RebuildOutputs();
-		// The picture so far, taken from where the bent light comes.
+		// The picture so far, taken from where the bent light comes. It gives no light of its own.
+		auto* From = SpellArtNode<UMaterialExpressionComponentMask>(Material, -300, 300);
+		From->Input.Connect(0, Custom);
+		From->R = From->G = 1;
+		From->B = From->A = 0;
 		auto* Scene = SpellArtNode<UMaterialExpressionSceneColor>(Material, -150, 300);
 		Scene->InputMode = EMaterialSceneAttributeInputMode::Coordinates;
-		Scene->Input.Connect(1, Custom);
-		// Its own glow through the inverse of the camera's exposure, as SpellArtOut has it; the picture so far is as bright as it is.
-		auto* Glow = SpellArtNode<UMaterialExpressionComponentMask>(Material, -200, 0);
-		Glow->Input.Connect(0, Custom);
-		Glow->R = Glow->G = Glow->B = 1;
-		Glow->A = 0;
-		auto* Unexposed = SpellArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, 0, 0);
-		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(Glow, TEXT(""), Unexposed, TEXT("LightValue")) &&
-			!UMaterialEditingLibrary::ConnectMaterialExpressions(Glow, TEXT(""), Unexposed, TEXT("LightValueInput")))
-		{
-			Unexposed->LightValueInput.Connect(0, Glow);
-		}
+		Scene->Input.Connect(0, From);
 		auto* Both = SpellArtNode<UMaterialExpressionCustom>(Material, 200, 100);
 		Both->Description = TEXT("SingularityOver");
 		Both->OutputType = CMOT_Float4;
-		Both->Code = TEXT("float open = 1.0 - saturate(Look.a);\nreturn float4(Glow.rgb + Scene.rgb * (Bent * open), 1.0 - open * (1.0 - saturate(Bent)));\n");
+		Both->Code = TEXT("float open = 1.0 - saturate(Seen.a);\nreturn float4(Scene.rgb * (Seen.b * open), 1.0 - open * (1.0 - saturate(Seen.b)));\n");
 		Both->Inputs.Reset();
-		SpellArtInput(Both, TEXT("Glow"), Unexposed);
-		SpellArtInput(Both, TEXT("Look"), Custom);
+		SpellArtInput(Both, TEXT("Seen"), Custom);
 		SpellArtInput(Both, TEXT("Scene"), Scene);
-		FCustomInput& BentIn = Both->Inputs.AddDefaulted_GetRef();
-		BentIn.InputName = TEXT("Bent");
-		BentIn.Input.Connect(2, Custom);
 		for (const bool bColor : {true, false})
 		{
 			auto* Part = SpellArtNode<UMaterialExpressionComponentMask>(Material, 450, bColor ? 50 : 200);

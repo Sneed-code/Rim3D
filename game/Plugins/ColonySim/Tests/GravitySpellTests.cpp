@@ -318,14 +318,10 @@ TEST_CASE("singularity: cast for 30 mana, open for eight seconds, saved in the m
     CHECK(shut - opened == 239);  // the step it opened in counts already
 }
 
-TEST_CASE("singularity: when it shuts its look goes on from where it was and is gone without a jump") {
-    CHECK(gravity::going(0.0f).strong == doctest::Approx(gravity::kSqueeze));
-    CHECK(gravity::going(0.0f).dust == doctest::Approx(1.0f));
-    CHECK(gravity::going(0.0f).heat == doctest::Approx(1.0f));
-    CHECK(gravity::going(0.3f).strong == 0.0f);
-    CHECK(gravity::going(0.3f).dust > 0.5f);
-    CHECK(gravity::going(gravity::kFades).dust == 0.0f);
-    for (float t = 0.0f; t < 1.4f; t += 1.0f / 30.0f) {
-        CHECK(gravity::going(t).dust - gravity::going(t + 1.0f / 30.0f).dust < 0.06f);
-    }
+TEST_CASE("singularity: when it shuts its look goes on from where it was and falls in on itself") {
+    CHECK(gravity::going(0.0f) == doctest::Approx(gravity::kSqueeze));
+    CHECK(gravity::going(0.1f) < gravity::kSqueeze);
+    CHECK(gravity::going(0.1f) > gravity::going(0.2f));
+    CHECK(gravity::going(0.239f) < 0.05f);
+    CHECK(gravity::going(gravity::kFades) == 0.0f);
 }

@@ -2,21 +2,17 @@
 
 // A singularity, looked at (docs/design/abilities.md "Singularity: the look"). The way from the eye is bent as light is bent round a
 // great weight: every step the ray falls a little to the middle, by the real rule for light, eased off to nothing at the edge of the
-// ball it is worked out in. So the black, the thin bright ring round it, the ring of what lies behind it and the far side of the disc
-// standing up over the top all come by themselves; nothing here is a picture. What goes round it is dust and splinters ground to
-// glowing powder. Metres and seconds, seen from its middle, z up. The material M_Singularity includes this file; tools/singularity/look.cpp
-// draws the previews with the same text.
+// ball it is worked out in. So the black and the rings of what lies behind it come by themselves; nothing here is a picture. It gives
+// no light and nothing glows round it (sneed 2026-12-28): it is black, and all that is seen near it is seen bent. Metres, seen from
+// its middle, z up. The material M_Singularity includes this file; tools/singularity/look.cpp draws the previews with the same text.
 //
-// SG_NOISE(q): the repeating block of CycloneNoise.h at q (1 = once across): soft lumps, billows.
 // SG_SCREEN(p): where a point is on the screen (x and y 0 to 1 from the top left; z metres straight ahead, 0 or less behind the eye).
 // SG_DEPTH(uv): metres straight ahead to the first solid thing there.
 
 // SgEye: the eye as below, and how many metres a metre of it is (a hand holds one a tenth as big).
 
 #ifndef SG_ARGS
-#define SG_ARGS Texture3D SgGrain, SamplerState SgGrainSampler, float4 SgEye,
-#define SG_PASS SgGrain, SgGrainSampler, SgEye,
-#define SG_NOISE(q) SgGrain.SampleLevel(SgGrainSampler, (q), 0.0).xy
+#define SG_ARGS float4 SgEye,
 float3 SgScreen(float3 Way, float Unit)
 {
 	float4 clip = mul(float4(Way * (100.0 * Unit) + ResolvedView.TranslatedWorldCameraOrigin, 1.0), ResolvedView.TranslatedWorldToClip);
@@ -29,43 +25,25 @@ float3 SgScreen(float3 Way, float Unit)
 
 struct SgSeen
 {
-	float4 Look;   // premultiplied colour, and how much of what lies behind it is covered
+	float Black;   // how much of what lies behind it never comes out
 	float2 Behind; // where on the screen what lies behind it is to be taken from
 	float Bent;    // 0: the way is as good as straight; 1: take it from there
 };
 
-// What goes round it winds up tighter and tighter; two copies carried a short way each take turns (as CyWound in CycloneLook.ush).
-float2 SgWound(SG_ARGS float Turn, float Ring, float Up, float Rate, float In, float Clock, float Times, float Fine, float Span, float Seed)
+/** Past the edge of the picture there is nothing to take: it folds back. */
+float2 sgFold(float3 at)
 {
-	float2 sum = float2(0.0, 0.0);
-	for (int k = 0; k < 2; ++k)
-	{
-		float run = Clock / Span + 0.5 * float(k);
-		float ph = frac(run);
-		float go = (ph - 0.5) * Span;
-		float jump = floor(run) * 0.37 + 0.21 * float(k) + Seed;
-		float3 q = float3((Turn - Rate * go) * Times, (Ring + In * go) * Fine, Up * Fine) + float3(jump, jump * 1.7, jump * 2.3);
-		sum = sum + SG_NOISE(q) * (1.0 - abs(2.0 * ph - 1.0));
-	}
-	return sum;
-}
-
-// How a glowing thing looks at `Hot` of its hottest: deep red, orange, straw, white with a breath of blue.
-float3 SgGlow(float Hot)
-{
-	float h = saturate(Hot);
-	float3 c = float3(1.0, 0.30 + 0.62 * h, 0.07 + 0.88 * h * h);
-	return c * (h * h * h);
+	float2 uv = float2(1.0 - abs(1.0 - abs(at.x)), 1.0 - abs(1.0 - abs(at.y)));
+	return float2(clamp(uv.x, 0.001, 0.999), clamp(uv.y, 0.001, 0.999));
 }
 
 // Eye: metres from its middle; Way one long, Ahead the way the camera looks; Stop: metres along the way to the first solid thing.
-// Weight: metres, the size of the point of no return (the black looks 2.6 times as wide); Reach: the ball it is worked out in. Axis: what it
-// all goes round. Strong 0 to 1.45: how hard it pulls now.
-SgSeen SingularityLook(SG_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float Weight, float Reach, float3 Axis, float Spin, float Strong, float Clock, float Seed,
-	float Heat, float Dusty, float Steps, float Jitter, float3 Sun, float3 SunLight, float3 SkyLight, float3 Dirt)
+// Weight: metres, the size of the point of no return (the black looks 2.6 times as wide); Reach: the ball it is worked out in.
+// Strong 0 to 1.45: how hard it pulls now.
+SgSeen SingularityLook(SG_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float Weight, float Reach, float Strong, float Steps, float Jitter)
 {
 	SgSeen o;
-	o.Look = float4(0.0, 0.0, 0.0, 0.0);
+	o.Black = 0.0;
 	o.Behind = float2(0.5, 0.5);
 	o.Bent = 0.0;
 	float b = dot(Eye, Way);
@@ -79,21 +57,12 @@ SgSeen SingularityLook(SG_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop,
 	float3 p = Eye + Way * from;
 	float3 v = Way;
 	float gone = from;
-	float3 sum = float3(0.0, 0.0, 0.0);
-	float keep = 1.0;
-	bool lost = false;
-	float3 east = normalize(cross(Axis, float3(0.0, 0.31, 0.95)));
-	float3 north = cross(Axis, east);
-	float inner = 2.7 * rs;
-	float outer = 3.6 * rs + 1.15 * saturate(Strong);
-	float side = dot(p, Axis);
+	float closest = 1000.0;
 	int most = int(Steps);
-	// Looked at right through its middle there is little dust before it, whatever hangs there: the black stays black.
-	float clear = lerp(0.06, 1.0, smoothstep(2.4 * rs, 7.0 * rs, length(cross(Eye, Way))));
 	for (int i = 0; i < most; ++i)
 	{
 		float r = length(p);
-		if (r < rs * 1.03) { lost = true; break; }
+		if (r < rs * 1.03) { closest = 0.0; break; }
 		// Small steps where it matters.
 		float go = clamp(0.17 * r, 0.05 * rs + 0.012, 0.6);
 		if (i == 0) { go *= 0.3 + 0.7 * Jitter; }
@@ -103,98 +72,67 @@ SgSeen SingularityLook(SG_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop,
 		float r2 = r * r;
 		v = normalize(v - p * (1.5 * rs * dot(h, h) / (r2 * r2 * r) * ease * go));
 		float3 next = p + v * go;
-		float now = dot(next, Axis);
-		// Through the disc: thin, so where it is crossed is all there is to know.
-		if (side * now < 0.0)
-		{
-			float3 at = lerp(p, next, side / (side - now));
-			float ring = length(at);
-			if (ring > inner * 0.8 && ring < outer)
-			{
-				float x = dot(at, east);
-				float y = dot(at, north);
-				float turn = atan2(y, x) / 6.2831853;
-				float pace = Spin * 0.62 / pow(max(ring, 0.25), 1.5);  // turns a second: the nearer the faster
-				float2 n = SgWound(SG_PASS turn + 0.16 * Spin * log(ring), ring, Seed, pace, 0.10, Clock, 1.0, 0.75, 1.5, Seed);
-				float2 m = SgWound(SG_PASS turn + 0.10 * Spin * log(ring), ring, Seed + 0.3, pace, 0.10, Clock + 0.4, 3.0, 2.6, 0.8, Seed + 0.4);
-				float t = saturate((ring - inner) / (outer - inner));
-				float edge = smoothstep(inner * 0.86, inner * 1.05, ring + (m.x - 0.5) * 0.05) * smoothstep(1.0, 0.45, t + (n.x - 0.5) * 0.7);
-				float fine = saturate(0.20 + 1.9 * (m.y - 0.38)) * (0.35 + 1.1 * n.y);
-				float thick = edge * saturate(fine * lerp(1.7, 0.85, t));
-				// What comes at the eye is brighter and whiter, what flies from it duller and redder.
-				float3 fly = cross(Axis, at) * (Spin / max(ring, 0.05));
-				float fast = 0.52 * sqrt(inner / max(ring, inner));
-				float shift = 1.0 / (1.0 + fast * dot(fly, v));
-				float hot = Heat * pow(inner / max(ring, inner), 1.15) * shift * (0.72 + 0.5 * m.y);
-				float3 lit = Dirt * (SunLight * (0.30 + 0.35 * abs(dot(Axis, Sun))) + SkyLight * 0.7) + SgGlow(hot) * (4.2 * shift * shift * shift);
-				sum += lit * (keep * thick);
-				keep *= 1.0 - thick * 0.94;
-			}
-		}
-		// The air: dust and grit drawn in from all round, in long threads that wind up as they fall.
 		float near = length(next);
-		if (near < 4.6 && near > rs * 1.5 && Dusty > 0.0)
-		{
-			float flat = abs(now) / (0.22 + 0.34 * near);
-			float body = exp(-flat * flat) * smoothstep(4.6, 2.2, near) * smoothstep(3.4 * rs, 9.0 * rs, near);  // none before the black: that stays black
-			if (body > 0.01)
-			{
-				float turn = atan2(dot(next, north), dot(next, east)) / 6.2831853;
-				float2 n = SgWound(SG_PASS turn + 0.42 * Spin * log(near), near, now, Spin * 0.22 / max(near, 0.4), 1.3, Clock, 2.0, 0.42, 1.0, Seed + 0.7);
-				float2 m = SgWound(SG_PASS turn + 0.42 * Spin * log(near), near, now, Spin * 0.22 / max(near, 0.4), 1.7, Clock + 0.3, 6.0, 1.3, 0.6, Seed + 0.2);
-				float lumps = saturate(n.y * 2.1 + m.y * 1.5 - 1.55);
-				float thick = 1.0 - exp(-Dusty * clear * min(Strong, 1.0) * body * lumps * lumps * go * (0.55 + 0.9 / near));
-				float warm = Heat * 0.62 * pow(inner / near, 1.3);
-				float3 lit = Dirt * (SunLight * 0.52 + SkyLight * 0.85) + SgGlow(warm) * 4.0;
-				sum += lit * (keep * thick);
-				keep *= 1.0 - thick;
-			}
-		}
-		side = now;
+		closest = min(closest, near);
 		p = next;
 		gone += go;
-		if (gone >= Stop - 0.0005 || (near > Reach && dot(p, v) > 0.0) || keep < 0.01) { break; }
+		if (gone >= Stop - 0.0005 || (near > Reach && dot(p, v) > 0.0)) { break; }
 	}
-	o.Look = float4(sum, 1.0 - keep);
-	if (lost)
-	{
-		o.Look.w = 1.0;  // nothing comes back
-		return o;
-	}
-	// What lies behind: on along the way it goes now, as far as there was to go, and then once more by how far it is there.
-	float left = min(max(Stop - gone, 0.0), 400.0);
-	float3 at = p + v * left;
-	float3 seen = SG_SCREEN(at);
+	// Light that comes nearer than half as far again as the point of no return never leaves; just outside it hardly any does.
+	// (What stops at a thing on this side of it was only on its way.)
+	o.Black = closest > 0.0 && gone >= Stop - 0.0005 ? 0.0 : 1.0 - smoothstep(1.48, 1.62, closest / rs);
+	if (o.Black >= 0.999) { return o; }
 	float3 plain = SG_SCREEN(Eye + Way * min(Stop, 400.0));
 	float bent = 1.0 - saturate(dot(v, Way));
-	if (seen.z > 0.05 && left > 0.0)
+	float3 seen = plain;
+	if (gone < Stop - 0.0005)
 	{
-		float2 uv = float2(clamp(seen.x, 0.001, 0.999), clamp(seen.y, 0.001, 0.999));
-		float there = min(SG_DEPTH(uv), 400.0);
-		float straight = dot(v, Ahead);
-		if (straight > 0.12)
+		// What lies behind: on along the way it goes now, in longer and longer steps, until it goes into something that is in the picture.
+		// Where that is has nothing to do with what stands at this place of the picture itself, or there would be a seam at the horizon.
+		// Light from behind the eye isn't in the picture: what lies as far to the other side stands in for it, so nothing jumps where it turns.
+		float3 on = v - Ahead * (2.0 * min(dot(v, Ahead), 0.0));
+		float last = 0.0;
+		float far = 0.35;
+		bool hit = false;
+		bool open = true;  // the step before stood in front of what is in the picture there
+		for (int k = 0; k < 26 && !hit; ++k)
 		{
-			float more = (there - dot(p - Eye, Ahead)) / straight;
-			if (more > 0.0)
+			seen = SG_SCREEN(p + on * far);
+			// A little past the edge of the picture counts too: there it folds back.
+			bool within = seen.z > 0.05 && abs(seen.x - 0.5) < 1.4 && abs(seen.y - 0.5) < 1.4;
+			float deep = within ? seen.z - SG_DEPTH(sgFold(seen)) : -1.0;
+			bool behind = deep > 0.0;
+			if (behind && open)
 			{
-				float3 again = SG_SCREEN(p + v * min(more, 400.0));
-				if (again.z > 0.05) { seen = again; }
+				// Somewhere in this step it went behind something: through its face, or only past its edge?
+				float near1 = last;
+				float far1 = far;
+				float3 face = seen;
+				for (int m = 0; m < 7; ++m)
+				{
+					float half1 = 0.5 * (near1 + far1);
+					float3 there = SG_SCREEN(p + on * half1);
+					if (there.z > SG_DEPTH(sgFold(there))) { far1 = half1; face = there; }
+					else { near1 = half1; }
+				}
+				float over = face.z - SG_DEPTH(sgFold(face));
+				hit = over < 0.12 + 0.06 * far1;
+				if (hit) { seen = face; }
 			}
+			else if (behind)
+			{
+				hit = deep < 0.5 + 0.3 * far;  // it comes out from behind a plank and is in the ground by now
+			}
+			open = !behind;
+			last = far;
+			far *= 1.32;
 		}
 	}
 	float inside = step(0.05, seen.z);
-	// Past the edge of the picture there is nothing to take: it folds back.
-	float2 uv = float2(1.0 - abs(1.0 - abs(seen.x)), 1.0 - abs(1.0 - abs(seen.y)));
-	uv = float2(clamp(uv.x, 0.001, 0.999), clamp(uv.y, 0.001, 0.999));
-	// Never something that stands before it: that isn't bent.
-	float mine = dot(p - Eye, Ahead);
-	float before = step(SG_DEPTH(uv), min(mine, dot(float3(0.0, 0.0, 0.0) - Eye, Ahead)) - 0.6);
-	o.Behind = lerp(uv, float2(plain.x, plain.y), before);
-	o.Bent = saturate(bent * 40000.0) * inside;
-	if (inside < 0.5)
-	{
-		// The light comes from behind the eye: the sky, as good as anything.
-		o.Look = float4(sum + SkyLight * (0.6 * keep), 1.0);
-	}
+	float2 uv = sgFold(seen);
+	// Hardly bent, it never takes something that stands before the hole: that would show a roof twice. Far in, a smear of it beats a gap.
+	float before = step(SG_DEPTH(uv), min(dot(p - Eye, Ahead), -dot(Eye, Ahead)) - 0.6) * step(bent, 0.012);
+	o.Behind = lerp(sgFold(plain), uv, inside * (1.0 - before));
+	o.Bent = saturate(bent * 40000.0);
 	return o;
 }
