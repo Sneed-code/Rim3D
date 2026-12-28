@@ -56,7 +56,8 @@ namespace
 		double MaxPelvisStepAfter = 0.0;   // their biggest one-frame move up or down then (cm)
 		FSmokePopMeter Pops;               // hips, head and feet from the jump to a second after the touchdown
 		float LastDelta = 0.0f;            // the frame before's length (s)
-		TArray<FVector> HipsAfter;         // seconds after the touchdown, the hips over the ground (cm), the frame's length (s), for 0.6 s
+		// Seconds after the touchdown, the hips over the ground (cm), the length of the frame that moved them there (s), for 0.6 s.
+		TArray<FVector> HipsAfter;
 		double MaxHeight = 0.0;
 		double LastPelvisZ = 0.0;
 		bool bHavePelvis = false;
@@ -197,7 +198,10 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			const double Step = FMath::Abs(Pelvis - State->LastPelvisZ);
 			State->MaxPelvisStepAfter = FMath::Max(State->MaxPelvisStepAfter, Step);
 			State->MaxPelvisSpeedAfter = FMath::Max(State->MaxPelvisSpeedAfter, Step / Moved);
-			State->HipsAfter.Add(FVector(State->Age - State->LandedAt, Pelvis - State->GroundZ, Moved));
+			// The time is the drawn body's own: the sum of the frames that moved it. Age is one frame ahead, by the length of
+			// the frame now beginning; one of 132 ms made an honest sink look as late as that (PC 2026-12-28, 22 fps).
+			const double Since = State->HipsAfter.Num() > 0 ? State->HipsAfter.Last().X + Moved : 0.0;
+			State->HipsAfter.Add(FVector(Since, Pelvis - State->GroundZ, Moved));
 		}
 		if (State->bLanded && State->Age - State->LandedAt <= 1.6f)
 		{
@@ -241,12 +245,16 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		const double Sink = State->HipsAfter.Num() > 0 ? State->HipsAfter[0].Y - Lowest : 0.0;
 		double HalfSunkAt = 0.0;
 		double LongestFrame = 0.0;  // on the way there
-		for (const FVector& At : State->HipsAfter)
+		const double Half = Lowest + 0.5 * Sink;
+		for (int32 I = 0; I < State->HipsAfter.Num(); ++I)
 		{
+			const FVector& At = State->HipsAfter[I];
 			LongestFrame = FMath::Max(LongestFrame, At.Z);
-			if (At.Y <= Lowest + 0.5 * Sink)
+			if (At.Y <= Half)
 			{
-				HalfSunkAt = At.X;
+				// Passed between two frames: at the moment the line between them says.
+				const FVector& Before = State->HipsAfter[FMath::Max(0, I - 1)];
+				HalfSunkAt = Before.Y > At.Y ? FMath::Lerp(Before.X, At.X, (Before.Y - Half) / (Before.Y - At.Y)) : At.X;
 				break;
 			}
 		}
