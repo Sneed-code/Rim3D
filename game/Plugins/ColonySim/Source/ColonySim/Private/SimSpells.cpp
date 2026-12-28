@@ -2,18 +2,27 @@
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Cyclone.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Gaze.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechMoves.h"
+#include "ColonySim/Melee.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Rifts.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Spells.h"
+#include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -45,7 +54,7 @@ void Sim::setUpSpells() {
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
         const size_t before = events_.size();
-        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t);
+        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
         // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
         for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
             if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
@@ -55,8 +64,25 @@ void Sim::setUpSpells() {
         return stops;
     });
     spells_->setFrost(frost_.get());
-    spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t) {
-        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t);
+    spells_->setFlung(flung_.get());
+    spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
+    spells_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
+    spells_->setHeld([this](Entity pawn) {
+        const entt::registry& reg = things_->registry();
+        return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || melee_->finisherOf(pawn) != nullptr || combat_->rollLocked(pawn) ||
+               reg.get<Mover>(pawn).climbing(reg.get<Position>(pawn).level);
+    });
+    spells_->setMoved([this](Entity pawn) {
+        coverTaker_->leave(pawn);
+        const entt::registry& reg = things_->registry();
+        if (reg.all_of<Fighter>(pawn)) {
+            fighters_->replan(pawn);
+        } else if (!reg.all_of<PlayerControl>(pawn)) {
+            jobs_->interrupt(pawn, "blinked");
+        }
+    });
+    spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t, bolt ? FieldFlyer::Shot : FieldFlyer::Burst);
     });
     spells_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     spells_->setMachineStun([this](float x, float y, float z, int level, float radius, int steps) {
@@ -66,6 +92,26 @@ void Sim::setUpSpells() {
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
         gaze_->warn(out);
+        // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
+        for (const CycloneStorm& c : cyclones_->storms()) {
+            if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {
+                continue;
+            }
+            GrenadeDanger d;
+            d.thrower = c.caster;
+            d.charged = true;
+            d.x = c.x + c.dirX * (c.core + c.travel);
+            d.y = c.y + c.dirY * (c.core + c.travel);
+            d.z = map_.heightAt(std::clamp(d.x, 0.5f, static_cast<float>(map_.width()) - 0.5f), std::clamp(d.y, 0.5f, static_cast<float>(map_.height()) - 0.5f), 0);
+            d.level = 0;
+            d.radius = cyclone::reachOf(c, cyclones_->rules().staggerSpeed);
+            d.stepsToBlast = 45;
+            d.age = 60;
+            d.seeX = c.x;
+            d.seeY = c.y;
+            d.seeZ = d.z + 3.0f;
+            out.push_back(d);
+        }
         const entt::registry& reg = things_->registry();
         // Telekinesis: something held up and aimed at them, and whatever has left the grip.
         for (const MindGrip& g : abilities_->grips()) {
@@ -175,7 +221,14 @@ void Sim::writeSpells(Snapshot& out) const {
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);
         view.secondsLeft = static_cast<float>(std::max(0, whole - done)) / kSpellSimSteps;
-        view.ball = bolt || cold || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
+        const bool holds = a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt;
+        view.ball = !holds || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
+        view.shot = c.shot;
+        if (a->kind == AbilityKind::Knell && c.phase == SpellPhase::Throw) {
+            view.phaseT = std::clamp(static_cast<float>(c.step) / static_cast<float>((n->shots - 1) * n->gap + n->throwSteps), 0.0f, 1.0f);
+            view.sinceShot = static_cast<float>(c.step - std::max(0, c.shot - 1) * n->gap) / kSpellSimSteps;
+        }
+        view.marks = c.marks;
         view.radius = spells_->radiusOf(*n, c.power);
         spells_->hand(c.caster, 0.0f, 0.0f, false, view.x, view.y, view.z);
         view.spotX = c.aimX;
@@ -208,6 +261,67 @@ void Sim::writeSpells(Snapshot& out) const {
         view.vz = b.vz;
         view.age = static_cast<float>(b.age) / kSpellSimSteps;
         out.spellBalls.push_back(view);
+    }
+    out.rifts.clear();
+    for (const Rift& rift : rifts_->all()) {
+        RiftView view;
+        view.id = rift.id;
+        view.def = defs_->idOf("Rifts", rift.def);
+        view.caster = rift.caster;
+        view.x = rift.x;
+        view.y = rift.y;
+        view.z = rift.z;
+        view.level = rift.level;
+        view.hole = rift.hole;
+        view.reach = rift.reach;
+        view.open = rifts_->openness(rift);
+        view.age = static_cast<float>(rift.age) / kSpellSimSteps;
+        view.shutting = rift.shutAt < 0 ? -1.0f : static_cast<float>(rift.age - rift.shutAt) / kSpellSimSteps;
+        out.rifts.push_back(view);
+    }
+    out.darkZones.clear();
+    out.blinks.clear();
+    for (const DarkZone& zone : spells_->zones()) {
+        const AbilityDef* a = abilities_->find(zone.ability);
+        const SpellNumbers* n = spells_->numbers(zone.ability);
+        if (a == nullptr || n == nullptr) {
+            continue;
+        }
+        DarkZoneView view;
+        view.id = zone.id;
+        view.caster = zone.caster;
+        view.ability = a->def;
+        view.x = zone.x;
+        view.y = zone.y;
+        view.z = zone.z;
+        view.radius = zone.radius;
+        view.level = zone.level;
+        view.age = static_cast<float>(zone.age) / kSpellSimSteps;
+        view.life = static_cast<float>(n->life) / kSpellSimSteps;
+        view.half = zone.half();
+        view.cells = zone.cells;
+        out.darkZones.push_back(std::move(view));
+    }
+    for (const BlinkSeen& seen : spells_->blinks()) {
+        BlinkView view;
+        view.id = seen.id;
+        view.caster = seen.caster;
+        view.age = static_cast<float>(seen.age) / kSpellSimSteps;
+        for (const BlinkWay::Point& p : seen.way.points) {
+            view.way.push_back(BlinkView::Point{p.x, p.y, p.z});
+        }
+        out.blinks.push_back(std::move(view));
+    }
+    out.chains.clear();
+    for (const ChainSeen& seen : spells_->chains()) {
+        ChainView view;
+        view.id = seen.id;
+        view.caster = seen.caster;
+        view.age = static_cast<float>(seen.age) / kSpellSimSteps;
+        for (const ChainSeen::Point& p : seen.points) {
+            view.points.push_back(ChainView::Point{p.thing, p.x, p.y, p.z, p.damage});
+        }
+        out.chains.push_back(std::move(view));
     }
     out.coldBlasts.clear();
     out.frozen.clear();
@@ -268,6 +382,26 @@ void Sim::showGaze(Entity entity, ThingView& view) const {
         look.y = look.burns ? e.endY : e.y;
         look.z = look.burns ? e.endZ : e.z;
         view.gazes.push_back(look);
+    }
+}
+
+void Sim::showClimber(Entity entity, ThingView& view) const {
+    const RiftClimber* c = things_->registry().try_get<RiftClimber>(entity);
+    if (c == nullptr) {
+        return;
+    }
+    view.rising.share = rifts_->shareOf(entity);
+    view.rising.rift = c->rift;
+    view.rising.x = c->x;
+    view.rising.y = c->y;
+    view.rising.dx = c->dx;
+    view.rising.dy = c->dy;
+    view.rising.away = c->away;
+    view.rising.way = c->way;
+    view.rising.floats = c->floats;
+    view.rising.falls = c->falls;
+    for (const Rift& rift : rifts_->all()) {
+        view.rising.hole = rift.id == c->rift ? rift.hole : view.rising.hole;
     }
 }
 

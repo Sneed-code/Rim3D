@@ -1,0 +1,12 @@
+{
+ "both-sides": {
+  "digest": "5bc14791bc",
+  "answer": "Read 12-26 by thread 90pglz: the 23 merged functions and every change of the game side and of the rules' older files against world. The railway and highway lines carry both sides (edgeZ of the joined world, the district's own height), a visited map gets village, highway size and district. One fault found and fixed in this patch: the world map kept marks of a place list that had changed.",
+  "proof": "commit:4ce39403c"
+ },
+ "lost-lines": {
+  "digest": "cd431ee012",
+  "answer": "Looked at 12-26 by thread 90pglz: 703 lines, 688 of them only an older form of a parent branch that world already had newer. Of the other 15 each is there with one more parameter (edgeZ, links, rules, the kept tile of the village). No line of world and none of the four branches is missing.",
+  "proof": "commit:4ce39403c"
+ }
+}

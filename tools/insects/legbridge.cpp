@@ -1,5 +1,6 @@
 // The game's own foot solver (ColonySim/LegGait.h) as a small library the Blender scripts call, so a film shows what the
-// game does. Built by gait.py: g++ -O2 -shared -fPIC legbridge.cpp LegGait.cpp StrikeDrive.cpp.
+// game does. Built by gait.py: g++ -O2 -shared -fPIC legbridge.cpp LegGait.cpp ClimbOut.cpp StrikeDrive.cpp.
+#include "ColonySim/ClimbOut.h"
 #include "ColonySim/LegGait.h"
 #include "ColonySim/StrikeDrive.h"
 
@@ -66,6 +67,19 @@ void leg_step(void* b, float seconds, const float* frame, int hold, float* drawn
         drawn[i * 3 + 2] = v[i].z;
     }
 }
+// One that climbs out of a hole (LegGait::climb): `hole` its middle, its radius, the way and depth it hangs at, the middle of the body.
+void leg_climb(void* b, float share, const float* stand, const float* hole, float* drawn) {
+    auto* s = static_cast<Bridge*>(b);
+    s->gait.climb(share, bridgeFrame(stand), {{hole[0], hole[1], hole[2]}, hole[3], hole[4], hole[5], hole[6]}, s->ground);
+    const LegFrame& f = s->gait.frame();
+    const LegVec v[4] = {f.at, f.forward, f.left, f.up};
+    for (int i = 0; i < 4; ++i) {
+        drawn[i * 3] = v[i].x;
+        drawn[i * 3 + 1] = v[i].y;
+        drawn[i * 3 + 2] = v[i].z;
+    }
+}
+float climb_turn(float share) { return climb::turnAt(share); }
 int leg_foot(void* b, int leg, float* at) {  // 1 when it came down in the last step, 2 in the air
     const LegFoot& f = static_cast<Bridge*>(b)->gait.foot(static_cast<size_t>(leg));
     at[0] = f.at.x;

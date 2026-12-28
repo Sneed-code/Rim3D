@@ -10,6 +10,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -132,6 +133,9 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
     if (reg.all_of<Gliding>(pawn)) {
         return true;  // under a glider or a parachute (gliders.md)
     }
+    if (reg.all_of<Levitating>(pawn)) {
+        return true;  // by a spell (Levitate.h)
+    }
     const Flight* f = reg.try_get<Flight>(pawn);
     if (f != nullptr && f->phase != FlightPhase::Ground) {
         return true;
@@ -192,6 +196,20 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("workBreath", r.workBreath);
         num("workTrip", r.workTrip);
         whole("preyMost", r.preyMost);
+        whole("crowSteps", r.crowSteps);
+        r.crowSteps = std::max(1, r.crowSteps);
+        num("crowNear", r.crowNear);
+        num("crowFar", r.crowFar);
+        num("crowLow", r.crowLow);
+        num("crowHigh", r.crowHigh);
+        num("fireArc", r.fireArc);
+        num("behindShare", r.behindShare);
+        num("flankShare", r.flankShare);
+        num("behindFrom", r.behindFrom);
+        num("flankFrom", r.flankFrom);
+        num("runOut", r.runOut);
+        whole("roundSteps", r.roundSteps);
+        num("dodgeBehind", r.dodgeBehind);
         r.stone = d->text("stone");
         r.cooldownMore = std::max(1, r.cooldownMore);
     }
@@ -1208,7 +1226,13 @@ void FlightSystem::contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& 
     if (f.attack == FlightAttack::Grab && !open(target)) {
         f.attack = f.blow = FlightAttack::Talons;  // back on their feet since she set out: they are struck like anybody else
     }
-    if (combat_.rollLocked(target) || (able && f.attack != FlightAttack::Grab && rng.unit() < std::clamp(0.02f * static_cast<float>(melee_.meleeSkill(target)), 0.0f, 0.35f))) {
+    // Who never saw it coming seldom gets out of the way.
+    float dodge = std::clamp(0.02f * static_cast<float>(melee_.meleeSkill(target)), 0.0f, 0.35f);
+    if (const Posture* them = reg.try_get<Posture>(target); them != nullptr) {
+        const float from = std::atan2(-f.vy, -f.vx);  // the way it came from
+        dodge *= std::fabs(flightWrap(from - std::atan2(them->facingY, them->facingX))) >= rules_.behindFrom ? rules_.dodgeBehind : 1.0f;
+    }
+    if (combat_.rollLocked(target) || (able && f.attack != FlightAttack::Grab && rng.unit() < dodge)) {
         tell(pawn, target, "dodged", 0.0f);
         return;
     }

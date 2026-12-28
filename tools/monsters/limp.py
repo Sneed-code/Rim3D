@@ -14,7 +14,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-SIM, WORK, OUT = sys.argv[1:4]
+SIM, WORK, OUT = sys.argv[1:4] if __name__ == "__main__" else (None, None, None)
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS, SECONDS, MOST = 24, 8.0, 40
 KIND = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -152,7 +152,7 @@ def script(m, name, kg, kind):
         b = next((kind_ for part, kind_ in limp if part in b), b)
         lines += [f"{b} {m.parents[i]} %.5f %.5f %.5f {len(p)}" % tuple(m.at[i])] + ["%.5f %.5f %.5f" % tuple(q) for q in p]
     starts = {"still": (m.pose("Idle", 0.0), (0, 0, 0)), "running": (m.pose("Run", 0.3), None), "lying": (m.pose("Death", 1.0), (0, 0, 0))}
-    front = m.at[[i for i, b in enumerate(m.names) if "Head" in b or b == "Front" or b.startswith("Front")]].mean(0) - m.at[0]
+    front = m.at[[i for i, b in enumerate(m.names) if "Head" in b or b in ("Front", "Crown") or b.startswith("Front")]].mean(0) - m.at[0]
     ahead = np.array([0, -1.0 if front[1] <= 0 else 1.0])
     for how, (M, v) in starts.items():
         v = (*(ahead * 4.5), 0) if v is None else v
@@ -224,4 +224,5 @@ def main():
     return 1 if bad else 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

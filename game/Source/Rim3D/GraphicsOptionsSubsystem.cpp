@@ -9,7 +9,9 @@
 
 #include "ColonyHudStyle.h"
 #include "HarpyArt.h"
+#include "LifelikePeople.h"
 #include "SkinDetailSubsystem.h"
+#include "ToneLook.h"
 
 #include <imgui.h>
 
@@ -22,6 +24,9 @@ namespace
 	TAutoConsoleVariable<int32> GGfxRayTracing(
 		TEXT("Gfx.RayTracing"), 1,
 		TEXT("1 lights the world with hardware ray tracing (Lumen on the RTX cores), 0 with Lumen's software tracing (the fallback)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GGfxBouncedLight(
+		TEXT("Gfx.BouncedLight"), 1,
+		TEXT("1 lights the world with Unreal's Lumen: global illumination and reflections (quality High or Epic); 0 without, faster and flatter."), ECVF_Default);
 	TAutoConsoleVariable<int32> GGfxUpscaler(
 		TEXT("Gfx.Upscaler"), 0, TEXT("0 Unreal's TSR (the default: the game is held back by the processor, not the graphics card), 1 NVIDIA DLSS (falls back to TSR when the plugin or card can't)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GGfxResolution(
@@ -61,11 +66,23 @@ namespace
 		{"Mist and haze", TEXT("Sky.Mist"), "morning mist and steam after rain; almost free"},
 	};
 
+	struct FGfxPictureSlider
+	{
+		const char* Label;
+		const TCHAR* Variable;
+	};
+	const FGfxPictureSlider GfxPictureSliders[] = {
+		{"Brightness##Gfx", TEXT("Look.Brightness")},
+		{"Contrast##Gfx", TEXT("Look.Contrast")},
+		{"Colour strength##Gfx", TEXT("Look.Colour")},
+	};
+
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
-		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		ToneLook::Variable, ToneLook::BrightnessVariable, ToneLook::ContrastVariable, ToneLook::ColourVariable,
+		TEXT("Look.Quality"), TEXT("Look.FineLight"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
 
@@ -129,7 +146,7 @@ void UGraphicsOptionsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Load();
 	const FConsoleVariableDelegate OnChange = FConsoleVariableDelegate::CreateWeakLambda(this, [this](IConsoleVariable*) { Apply(); });
-	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
+	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxBouncedLight, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
 	{
 		Var->AsVariable()->SetOnChangedCallback(OnChange);
 	}
@@ -153,7 +170,7 @@ void UGraphicsOptionsSubsystem::Deinitialize()
 {
 	FCoreDelegates::OnPostEngineInit.Remove(PostEngineInitHandle);
 	FModuleManager::Get().OnModulesChanged().Remove(ModulesChangedHandle);
-	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
+	for (TAutoConsoleVariable<int32>* Var : {&GGfxRayTracing, &GGfxBouncedLight, &GGfxUpscaler, &GGfxResolution, &GGfxFrameGeneration, &GGfxRayReconstruction})
 	{
 		Var->AsVariable()->SetOnChangedCallback(FConsoleVariableDelegate());
 	}
@@ -224,6 +241,12 @@ void UGraphicsOptionsSubsystem::Apply()
 	const bool bRayTracing = GGfxRayTracing.GetValueOnGameThread() != 0 && IsRayTracingAvailable();
 	GfxSetInt(TEXT("r.Lumen.HardwareRayTracing"), bRayTracing ? 1 : 0);
 
+	// Bounced light: Lumen for the light that walls, floors and sky throw on, and for reflections; off, a flat sky light and
+	// screen reflections. Lumen itself only runs at quality High or Epic.
+	const bool bBounced = GGfxBouncedLight.GetValueOnGameThread() != 0;
+	GfxSetInt(TEXT("r.DynamicGlobalIlluminationMethod"), bBounced ? 1 : 0);
+	GfxSetInt(TEXT("r.ReflectionMethod"), bBounced ? 1 : 2);
+
 	// Upscaler.
 	const bool bDlss = GGfxUpscaler.GetValueOnGameThread() == static_cast<int32>(EGfxUpscaler::Dlss) && IsDlssAvailable();
 	ActiveUpscaler = bDlss ? EGfxUpscaler::Dlss : EGfxUpscaler::Tsr;
@@ -273,6 +296,42 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Look.Quality"), Quality);
 		bChanged = true;
+	}
+
+	// The picture: the tone curve (docs/design/look.md "Tone curves") and three sliders over it; all of it at once, no restart.
+	{
+		int32 Tone = FMath::Clamp(GfxGetInt(ToneLook::Variable, ToneLook::Default), 0, 2);
+		ImGui::TextUnformatted("Picture");
+		ImGui::SameLine(110.0f * Scale * ColonyHud::TextGrow());
+		bool bTone = GfxRadio("Natural##GfxTone", Tone, 1);
+		ImGui::SameLine();
+		bTone |= GfxRadio("Film-like##GfxTone", Tone, 2);
+		ImGui::SameLine();
+		bTone |= GfxRadio("Unreal's look##GfxTone", Tone, 0);
+		if (bTone)
+		{
+			GfxSetInt(ToneLook::Variable, Tone);
+			bChanged = true;
+		}
+		for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+		{
+			int32 Amount = FMath::Clamp(GfxGetInt(Slider.Variable, 0), -ToneLook::SliderRange, ToneLook::SliderRange);
+			ImGui::SetNextItemWidth(260.0f * Scale);
+			if (ImGui::SliderInt(Slider.Label, &Amount, -ToneLook::SliderRange, ToneLook::SliderRange))
+			{
+				GfxSetInt(Slider.Variable, Amount);
+			}
+			bChanged |= ImGui::IsItemDeactivatedAfterEdit();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Reset sliders##GfxTone"))
+		{
+			for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+			{
+				GfxSetInt(Slider.Variable, 0);
+			}
+			bChanged = true;
+		}
 	}
 
 	// Ray tracing.
@@ -392,6 +451,30 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// Bounced light (sneed 2026-12-25: "does the game have global illumination ... option to toggle it off").
+	{
+		bool bBounced = GfxGetInt(TEXT("Gfx.BouncedLight"), 1) != 0;
+		if (ImGui::Checkbox("Bounced light, global illumination (daylight spreads into rooms and off walls; off is faster and flatter)##Gfx", &bBounced))
+		{
+			GfxSetInt(TEXT("Gfx.BouncedLight"), bBounced ? 1 : 0);
+			bChanged = true;
+		}
+		if (bBounced && GfxGetInt(TEXT("Look.Quality"), 2) < 2)
+		{
+			ImGui::TextColored(Grey, "Needs quality High or Epic: at Low and Medium there is none.");
+		}
+	}
+
+	// Finer bounced light and more room for textures (docs/design/clean-shade.md).
+	{
+		bool bFine = GfxGetInt(TEXT("Look.FineLight"), 1) != 0;
+		if (ImGui::Checkbox("Clean shade and sharp textures (less grain in dark corners, uses more of the graphics card)##Gfx", &bFine))
+		{
+			GfxSetInt(TEXT("Look.FineLight"), bFine ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
 	{
 		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
@@ -440,6 +523,15 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
+	// Lifelike people (docs/design/photoreal-people.md), also in the character screen; off is everybody exactly as before.
+	{
+		bool bLifelike = IsLifelikeOn();
+		if (ImGui::Checkbox("Lifelike people (real faces, living expressions, brow hairs, pores, no bare scalp; untick for before)##Gfx", &bLifelike))
+		{
+			GfxSetInt(LifelikeVariable, bLifelike ? 1 : 0);
+			bChanged = true;
+		}
+	}
 	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
 	{
 		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
@@ -484,6 +576,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
+		GfxSetInt(LifelikeVariable, 1);
 		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
 		GfxSetInt(SoftFlightVariable, 2);
 		GfxSetInt(TEXT("Pawns.RaceLooks"), 1);
@@ -492,7 +585,14 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			GfxSetInt(Part.Variable, Part.Default);
 		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
+		GfxSetInt(TEXT("Look.FineLight"), 1);
+		GfxSetInt(ToneLook::Variable, ToneLook::Default);
+		for (const FGfxPictureSlider& Slider : GfxPictureSliders)
+		{
+			GfxSetInt(Slider.Variable, 0);
+		}
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
+		GGfxBouncedLight.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxResolution.AsVariable()->Set(-1, ECVF_SetByCode);
 		for (const FGfxSkyPart& SkyPart : GfxSkyParts)

@@ -15,8 +15,8 @@ V = mathutils.Vector
 
 def library():
     out = os.path.join(tempfile.gettempdir(), "rim3d_legbridge.so")
-    src = [os.path.join(HERE, "legbridge.cpp"), os.path.join(SIM, "Private/LegGait.cpp"), os.path.join(SIM, "Private/StrikeDrive.cpp")]
-    dep = src + [os.path.join(SIM, "Public/ColonySim", h) for h in ("LegGait.h", "StrikeDrive.h")]
+    src = [os.path.join(HERE, "legbridge.cpp"), os.path.join(SIM, "Private/LegGait.cpp"), os.path.join(SIM, "Private/ClimbOut.cpp"), os.path.join(SIM, "Private/StrikeDrive.cpp")]
+    dep = src + [os.path.join(SIM, "Public/ColonySim", h) for h in ("LegGait.h", "ClimbOut.h", "StrikeDrive.h")]
     if not os.path.exists(out) or os.path.getmtime(out) < max(map(os.path.getmtime, dep)):
         subprocess.run(["g++", "-std=c++20", "-O2", "-shared", "-fPIC", "-I", os.path.join(SIM, "Public"), *src, "-o", out], check=True)
     lib = ctypes.CDLL(out)

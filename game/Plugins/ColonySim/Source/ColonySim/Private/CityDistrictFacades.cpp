@@ -429,13 +429,13 @@ void composeWalkup(const Lot& lot, Emit& e, Rng& rng) {
 
 }  // namespace
 
-void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
+void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_t seed) {
     Rng rng(seedFor(seed, lot.id));
     Emit e(out, Frame(lot.x, lot.y, lot.yaw));
     const std::string f = "@" + std::to_string(lot.finish);
     const double h = lot.height();
     if (lot.kind == LotKind::Far) {
-        farLot(lot, e, rng);
+        farLot(lot, rules, e, rng);
         return;
     }
     // The shell stands behind the dressed front: loggias are 1.4 m deep, shops 3 m.
@@ -515,7 +515,7 @@ Output wallSheet(std::uint64_t seed) {
             l.storeys = 4;
             l.finish = finish;
             l.joinLeft = l.joinRight = yaw == 0.0;
-            composeFacade(l, out, seed);
+            composeFacade(l, Rules{}, out, seed);
         };
         house("frame", LotKind::Frame, 0.0, 0.0, 0.0, 24);
         house("market", LotKind::Market, 24.0, 0.0, 0.0, 15);

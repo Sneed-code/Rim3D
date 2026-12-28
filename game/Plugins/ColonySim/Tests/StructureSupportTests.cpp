@@ -391,3 +391,46 @@ TEST_CASE("Structure: the pre-made vehicle workshop pastes as plans, the upstair
     CHECK(failed == 0);
     CHECK(sim->construction().deferredPlans().size() > 100);
 }
+
+TEST_CASE("Structure: a pre-made building placed again over itself snaps to it and brings back only what is missing") {
+    auto sim = structSim();
+    const SavedBlueprint workshop = structWorkshop();
+    STRUCT_REQUIRE(!workshop.parts.empty());
+    const CellPos corner{20, 20, 0};
+    CHECK(blueprintSnap(*sim, workshop, corner) == corner);  // nothing there: where the player points
+    for (const PlaceBlueprintCommand& command : blueprintCommands(workshop, corner)) {
+        sim->submit(command);
+    }
+    sim->step();
+    // Pointed three cells off, it finds the building, and everything planned (upstairs too) counts as there.
+    CHECK(blueprintSnap(*sim, workshop, CellPos{23, 18, 0}) == corner);
+    CHECK(blueprintSnap(*sim, workshop, CellPos{60, 60, 0}) == CellPos{60, 60, 0});
+    int gone = 0;
+    for (const BlueprintPart& part : workshop.parts) {
+        const bool floorResearch = part.floor;  // concrete waits for its research
+        if (!floorResearch && !blueprintPartStands(*sim, part, corner)) {
+            if (gone < 5) {
+                MESSAGE(part.def, " ", part.x, ",", part.y, ",", part.level);
+            }
+            ++gone;
+        }
+    }
+    CHECK(gone == 0);
+    // One wall piece is lost: it alone is missing, and planning it again brings it back.
+    const BlueprintPart* lost = nullptr;
+    for (const BlueprintPart& part : workshop.parts) {
+        if (part.level == 0 && !part.floor && part.sizeX == 1 && part.sizeY == 1) {
+            lost = &part;
+            break;
+        }
+    }
+    STRUCT_REQUIRE(lost != nullptr);
+    std::string error;
+    const CellPos at{corner.x + lost->x, corner.y + lost->y, 0};
+    CHECK(sim->construction().cancel(sim->construction().buildingSiteAt(at), error));
+    CHECK_FALSE(blueprintPartStands(*sim, *lost, corner));
+    CHECK(blueprintSnap(*sim, workshop, CellPos{18, 21, 0}) == corner);
+    sim->submit(PlaceBlueprintCommand{lost->def, lost->stuff, at, lost->rot});
+    sim->step();
+    CHECK(blueprintPartStands(*sim, *lost, corner));
+}

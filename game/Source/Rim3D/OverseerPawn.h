@@ -57,6 +57,8 @@ public:
 	void GoToGround();
 	/** Looks at the level above (+1) or below (-1), the focus rising or falling with it (Page Up, Page Down). */
 	void StepLevel(int32 Delta);
+	/** Looks at this storey (0 the ground), the roofs taken off (the Storey buttons by the date). */
+	void LookAtLevel(int32 Level);
 
 	/** What is under a screen point (viewport pixels). */
 	FSimPick PickAtScreenPosition(const FVector2D& ScreenPosition) const;
@@ -93,6 +95,7 @@ private:
 	USimSubsystem* GetBridge() const;
 	APlayerController* GetPlayerController() const;
 	void KeepFocusOnMap();
+	void TakeRoofsOff();
 	void PlaceBody();
 
 	UPROPERTY(VisibleAnywhere, Category = "Overseer")

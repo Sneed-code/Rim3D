@@ -1,5 +1,6 @@
 #include "SimWaterSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -188,7 +189,7 @@ void USimWaterSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Chunks.Reset();

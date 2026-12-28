@@ -15,12 +15,22 @@ the sim; what it plans goes in as ordinary `PlaceBlueprintCommand`s, which the s
 
 `BuildPlanner::menu()` gives the categories in RimWorld's order from `ConstructionRules`
 `architectCategories` (Structure, Production, Furniture, Power, Security, Misc, Floors, Joy, Ship,
-Temperature; any other category after them by name), labelled by `architectLabels` (Joy says
+Temperature), labelled by `architectLabels` (Joy says
 *Recreation*), empty categories left out. Each entry is a Things building with a
 `designationCategory` and `stats.workToBuild`, or a Terrain floor on the Floors menu that costs
 something (smoothed stone is made by smoothing rock, so it isn't on it). An entry has its label,
 footprint, whether it is made of a stuff, and **`locked`**: the research it still needs, in plain
 words, so the menu can show it greyed out instead of hiding it.
+
+**Six rows, always** (sneed 2026-12-25): the panel is as high as the search box and six rows of two category buttons
+(Orders, Zone and ten categories), whatever is open; longer lists scroll inside. Don't add an eleventh category: put new
+things in one there is (streets' furniture is in Misc, roads and their tools at the end of Structure).
+
+**Pieces of pre-made buildings are only in Blueprints** (sneed 2026-12-25): a def whose `designationCategory` is not in
+`architectCategories` (`BuildPlanner::blueprintOnly`: Workshop, StarPort, Robotics, the next kit's own name) never shows in the
+menu or its search. "Build copy" on one that stands works, and placing the blueprint again over a damaged building brings back
+what is missing ([blueprints.md](blueprints.md)). `tools/check_defs.py` fails when a kit's piece is on the menu, when a hidden
+piece is in no blueprint, and when there are more than ten categories.
 
 `stuffChoices(def)` lists the stuffs that fit with how many lie on the map (spawned stacks), the most
 first; `bestStuff` is the first. `onMap(item)` counts one item.
@@ -56,6 +66,9 @@ one smooth slanted wall ([building-draw.md](building-draw.md) "Diagonal walls").
 **Floors on Structure** (sneed 2026-11-30): `ConstructionRules` `floorsAlsoIn` ("Structure") puts every floor of the Floors
 menu at the end of that category too. **Icons**: a build tile shows the painted icon `build_<defname>` from
 `assets/ui/icons` when there is one (`build_wall_diagonal` for the diagonal tile), else its old drawing.
+Road tiles use `road_<kind>`, `road_crossing`, `road_repair`, `road_remove`. New ones are made by
+`tools/ui/render_build_icons.py` (Blender, small models with scanned textures), then `tools/ui/finish_build_icons.py`. A
+building without a painted icon shows a picture of its own model on a dark green sheet.
 
 ## Tools: windows
 

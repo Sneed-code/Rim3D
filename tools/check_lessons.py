@@ -5,6 +5,7 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   shared-pool      work handed to the engine's shared worker pool. Unreal's distance field builds hold it for 15 s and more:
                    use RimWork::Run (WorkPool.h).
   const-sim        USimSubsystem::GetSim() gives a const Sim; a plain reference or pointer to it doesn't compile.
+  merge-marker     a line of Git's left over from a merge (<<<<<<<, |||||||, =======, >>>>>>>): doesn't compile (12-26, a pack).
   world-subsystem  a world subsystem asked of the game instance (or the other way round): doesn't compile.
   new-include      an engine header nobody has compiled yet: it may not exist in our Unreal. Look for it in the engine
                    folder on the PC, then add it to tools/known_includes.txt.
@@ -17,8 +18,22 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
+  bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
+                   fails and nothing flies (`flight`, found in the cloud 2026-12-26). Give it PawnLooks first.
   stale-sim        a remembered sim (BuiltSim, LastSim) only asked whether it is null. After a new game or a loaded save it is
                    freed memory until this part's own next tick: compare it with the bridge's GetSim() (BuiltSimIsShown).
+  step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
+                   so the beginning is missed (a mech's blow with no clip of its own); a fast one runs none and begins it
+                   again. Compare with the view it was last drawn from (Since, AnimalActor.cpp).
+  wrong-frame      a PC test that judges how far something moved by this frame's length (or its sim steps). What it sees was
+                   drawn in the frame before, so after one long frame a sound move counts as a jump. Allow for the longer of
+                   the two: FMath::Max(Passed, State->LastPassed). Tests on main by 12-24 stay as they are.
+  slow-physics     MaxPhysicsDeltaTime missing in DefaultEngine.ini, or not the number in PhysicsClock.h: on a slow PC falling
+                   things run in slow motion while our clocks run on (dead machines "still standing").
+  lost-include     a file works with an engine class (Into->DrawLine) whose header neither it nor a header of ours includes: it
+                   compiles beside a neighbour that does and fails alone (OrdersSubsystem.cpp, ULineBatchComponent, 2026-12-27).
+  clip-rate        a clip's frame rate set from a number worked out: the engine takes only a multiple or a factor of the rate the
+                   clip has (43 a second was refused, art step heavy-walk, 2026-12-27). Keep its rate, set RateScale.
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -29,6 +44,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Base classes that the header of nearly every engine class brings along.
+ALWAYS_THERE = set("""Object Actor SceneComponent PrimitiveComponent MeshComponent SkinnedMeshComponent MaterialInterface MaterialInstance
+MaterialExpression Texture Skeleton SkeletalMeshComponent""".split())
 STRATEGIES = {"Assault", "Sappers", "DropPods", "Thieves", "Kidnappers", "Paratroopers", "Auto"}
 SHORT_PHASE_S = 4.0
 # The PC tests on main by 12-24: they pass, their phases stay as they are, and some of them run only by hand. Don't add to this list.
@@ -74,15 +92,25 @@ class Lessons:
 
     def run(self):
         for path in self.files:
+            self.mergeMarker(path)
             self.sharedPool(path)
             self.constSim(path)
             self.liveList(path)
             self.staleSim(path)
+            self.stepEdge(path)
+            self.wrongFrame(path)
         self.worldSubsystem()
         self.newInclude()
+        self.lostInclude()
+        self.clipRate()
         self.noApi()
+        self.slowPhysics()
         self.smokes()
         return sorted(set(self.found))
+
+    def mergeMarker(self, path):
+        for m in re.finditer(r"^(?:<{7} |\|{7}(?: |$)|={7}$|>{7} )", self.files[path], re.M):
+            self.report(path, lineOf(self.files[path], m.start()), "merge-marker", "a line left over from a merge")
 
     def sharedPool(self, path):
         if "Rim3DEditor" in path.parts:
@@ -129,6 +157,42 @@ class Lessons:
                 if inc not in names and inc.split("/")[-1] not in own and not inc.endswith(".generated.h"):
                     self.report(path, lineOf(text, m.start(1)), "new-include",
                                 f'"{inc}" was never compiled here: find it in the engine folder, then add it to tools/known_includes.txt')
+
+    def lostInclude(self):
+        known = self.root / "tools" / "known_includes.txt"
+        if not known.exists():
+            return
+        engine = {Path(n).stem: n for n in known.read_text(encoding="utf-8").split() if n.endswith(".h")}
+        includes = {p: re.findall(r'^\s*#\s*include\s*["<]([^">]+)', t, re.M) for p, t in self.files.items()}
+        own = {p.name: p for p in self.files}
+
+        def reached(path, seen):
+            for inc in includes[path]:
+                name = inc.split("/")[-1]
+                if name not in seen:
+                    seen.add(name)
+                    if name in own:
+                        reached(own[name], seen)
+            return seen
+
+        for path, code in self.code.items():
+            if path.suffix != ".cpp":
+                continue
+            there = None
+            for name in set(re.findall(r"\b[UA]([A-Z]\w+)\b", code)) & (engine.keys() - ALWAYS_THERE):
+                there = there or reached(path, {path.name})
+                if engine[name].split("/")[-1] in there:
+                    continue
+                m = re.search(rf"\b[UA]{name}::|\b(?:NewObject|Cast|CreateDefaultSubobject|LoadObject|TActorIterator|GetSubsystem|FindComponentByClass)<[UA]{name}>", code)
+                for v in re.finditer(rf"\b[UA]{name}\s*\*\s*(?:const\s+)?(\w+)", code):
+                    m = m or re.search(rf"\b{v.group(1)}\s*->", code[v.end():]) and v
+                if m:
+                    self.report(path, lineOf(code, m.start()), "lost-include", f'it needs #include "{engine[name]}"')
+
+    def clipRate(self):
+        for path, code in self.code.items():
+            for m in re.finditer(r"(?:\.|->)SetFrameRate\(\s*FFrameRate\(\s*(?!\d)", code):
+                self.report(path, lineOf(code, m.start()), "clip-rate", "the engine takes only a multiple or a factor of the clip's own rate: keep that, set RateScale")
 
     def noApi(self):
         """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,
@@ -212,6 +276,47 @@ class Lessons:
                 self.report(path, lineOf(self.code[path], m.start()), "stale-sim",
                             "a remembered sim may be freed: compare it with the bridge's GetSim(), not with null")
 
+    def stepEdge(self, path):
+        if path.name.startswith("SmokeTest"):
+            return
+        for m in re.finditer(r"!\s*Before->\w+|\bBefore->\w+\s*!=|!=\s*Before->|(?<!!)\bBefore->\w+\.empty\(\)", self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "step-edge",
+                        "Before is one step back, a frame may be several or none: compare with the view last drawn")
+
+    def wrongFrame(self, path):
+        test = re.fullmatch(r"SmokeTest(\w+)\.cpp", path.name)
+        if not test or test.group(1) in OLD_TESTS:
+            return
+        code = self.code[path]
+        # Names that hold this frame's length, and those that hold the sim's steps since the last look.
+        lengths = set(re.findall(r"\b(\w+)\s*=\s*(?:FMath::\w+\()?(?:GetWorld\(\)->)?GetDeltaSeconds\(\)", code))
+        length = r"(?:GetWorld\(\)->GetDeltaSeconds\(\)|(?<![\w>.])(?:" + "|".join(sorted(lengths) or ["$^"]) + r")\b)"
+        steps = r"(?:static_cast<\w+>\()?\(*\w+\s*-\s*\w+->\w*Steps?\b"
+        way = re.compile(r"(?:Dist\w*|Distance)\(|\.Size(?:2D)?\(\)|AngularDistance")
+        for m in re.finditer(r"[^;{}]+", code):
+            text = m.group(0)
+            limit = re.search(r"\d\.?\d*f?\s*\*\s*" + length, text)
+            judged = re.search(r"\b(?:Allowed|Limit|Worst\w*|\w*Jump\w*)\s*=", text) or re.search(r"\bif\s*\([^;]*[<>]", text)
+            pace = way.search(text) and re.search(r"/\s*(?:FMath::Max\([\d.f]+,\s*)?(?:" + length + "|" + steps + ")", text)
+            hit = pace or (limit if judged else None)
+            if hit:
+                self.report(path, lineOf(code, m.start() + hit.start()), "wrong-frame",
+                            "what a test sees was drawn in the frame before: measure by the longer of this frame and the last")
+
+    def slowPhysics(self):
+        clock = next((p for p in self.files if p.name == "PhysicsClock.h"), None)
+        ini = self.root / "game" / "Config" / "DefaultEngine.ini"
+        if clock is None or not ini.exists():
+            return
+        ours = re.search(r"MaxFrameSeconds\s*=\s*([\d.]+)f", self.code[clock])
+        text = ini.read_text(encoding="utf-8", errors="replace")
+        section = re.search(r"^\[/Script/Engine\.PhysicsSettings\][^\n]*\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+        have = {k: float(v) for k, v in re.findall(r"^(Max\w+)=([\d.]+)", section.group(1) if section else "", re.M)}
+        limit, substeps = have.get("MaxPhysicsDeltaTime", 1 / 30), have.get("MaxSubsteps", 6) * have.get("MaxSubstepDeltaTime", 1 / 60)
+        if ours is None or abs(limit - float(ours.group(1))) > 1e-4 or limit > substeps + 1e-4:
+            self.report(clock, 1, "slow-physics", f"MaxPhysicsDeltaTime is {limit:.3f} s in DefaultEngine.ini (nothing written: 0.033): "
+                        f"it must be MaxFrameSeconds and at most MaxSubsteps of a substep ({substeps:.3f} s)")
+
     def defNames(self):
         names = {}
         for folder in (self.root / "data" / "defs").glob("*"):
@@ -252,6 +357,10 @@ class Lessons:
             for m in re.finditer(r'\bStartStrategyRaidCommand\{"\w+",[^,}]*,[^,}]*,\s*"(\w+)"', code):
                 if m.group(1) not in STRATEGIES:
                     self.report(path, lineOf(code, m.start()), "smoke-name", f"there is no raid strategy '{m.group(1)}'")
+            for m in re.finditer(r"\bSetLineageCommand\{\s*([\w>.-]+)\s*,", code):
+                if re.search(re.escape(m.group(1)) + r"\s*=[^;=]*\bspawn\(", code[:m.start()]) and "PawnLooks" not in code:
+                    self.report(path, lineOf(code, m.start()), "bare-pawn",
+                                "a pawn made with things().spawn has no looks, so it can't become another people: give it PawnLooks first")
             for m in re.finditer(r"void\s+USmokeTestSubsystem::(Build(\w+)Phases)\s*\(", code):
                 if len(re.findall(r"(?<!::)\b" + m.group(1) + r"\s*\(\s*\)\s*;", everything)) < 2:
                     self.report(path, lineOf(code, m.start()), "smoke-map", f"{m.group(1)} is declared but never called")

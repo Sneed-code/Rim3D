@@ -3,6 +3,10 @@
 #include "CoreMinimal.h"
 #include "GoreStump.h"
 
+#include "ColonySim/Loose.h"
+
+#include "BodyShards.h"
+
 class AGoreGibActor;
 class UPoseableMeshComponent;
 class USkinnedMeshComponent;
@@ -52,6 +56,11 @@ public:
 	bool BreakOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
 	/** The same for a creature of flesh (the Guess): the piece is meat, slaps down and smears. It comes back so its raw end can be put on; null if nothing came off. */
 	AGoreGibActor* TearOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity);
+	/**
+	 * A body of stone, ice or staves comes apart (BodyShards.h): what hangs on these bones is cut into solid lumps of its own skin, thrown as `Fall` says
+	 * from `Middle` (the body's, world) and moved by the rule for loose things. Returns how many; OutAt: the middle of them.
+	 */
+	int32 Shatter(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const bodyshards::FFall& Fall, colony::loose::Kind Kind, const FVector& Middle, FVector& OutAt);
 	/** The open edge where `Bone` (and everything on it) comes off, as posed now: the body's side of it, or the piece's. Call it before the bone is hidden. */
 	bool MeasureCut(UPoseableMeshComponent& Posed, FName Bone, bool bOnPiece, FSimWreckCut& Out) const;
 	/** A hole of `RadiusCm` in the skin on `Bone`, on the side of it that faces `Toward` (world), following the body's curve. */

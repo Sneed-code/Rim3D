@@ -1,6 +1,7 @@
 #include "ColonySim/ItemInfo.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
@@ -8,6 +9,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Repair.h"
 #include "ColonySim/RoomStats.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -145,6 +147,11 @@ void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
                                      "", TipTone::White});
             }
         }
+        if (const int most = combat.ammoHolds(id); most > 0) {  // a launcher (docs/design/launcher-ammo.md)
+            const int left = combat.ammoLeft(thing);
+            tip.lines.push_back({"Ammo " + std::to_string(left < 0 ? most : left) + " of " + std::to_string(most),
+                                 itemTipCapital(defs.get(combat.ammoOf(id)).label()), left == 0 ? TipTone::Red : TipTone::White});
+        }
         const float accuracy = combat.rangedAccuracyFactor(thing);
         if (def.has("stats.accuracyShort")) {
             const auto pct = [&](const char* key) {
@@ -213,6 +220,16 @@ void itemTipApparel(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) 
     if (stats.isShield(def.id())) {
         tip.lines.push_back({"Block " + itemTipShort(stats.shieldBlock(reg, thing)), "Catch " + itemTipShort(100.0 * stats.catchChance(def.id())) + "%",
                              TipTone::White});
+    }
+    if (const BeltModel& belts = sim.belts(); belts.isBelt(def.id())) {
+        const BeltStats& b = belts.stats(def.id());
+        const float holds = belts.holds(def.id(), stats.qualityOf(reg, thing));
+        const BeltCharge* charge = reg.try_get<BeltCharge>(thing);
+        const float fill = charge != nullptr ? charge->fill : 1.0f;
+        tip.lines.push_back({"Stops " + itemTipNum(holds, 0) + " ranged damage", charge != nullptr && charge->broken ? "Broken" : itemTipNum(100.0 * fill, 0) + "%",
+                             charge != nullptr && charge->broken ? TipTone::Red : TipTone::White});
+        tip.lines.push_back({"Charges in " + itemTipShort(static_cast<double>(b.rechargeSteps) / kStepsPerRealSecondAt1x / 60.0) + " min", "", TipTone::White});
+        tip.lines.push_back({"Only while no gun is in hand", "", TipTone::White});
     }
     const float cold = stats.insulationCold(reg, thing);
     const float heat = stats.insulationHeat(reg, thing);

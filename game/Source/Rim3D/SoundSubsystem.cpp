@@ -21,6 +21,7 @@
 #include "Sound/SoundAttenuation.h"
 
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -29,6 +30,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
+#include "WideDoor.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
@@ -509,12 +511,16 @@ void USoundSubsystem::LoadCues()
 		}
 		else
 		{
-			// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
-			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
-			Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
-			// The war machines' sounds Astra made (tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`,
-			// which the sounds step cuts afresh).
-			Paths.Append(SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name)));
+			// Sounds Astra made for this cue (guns, blasts, fire, war machines: tools/astra_guns/install_sounds.py,
+			// tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`, which the sounds step cuts afresh)
+			// replace every older recording of it. Mixed in with them, one gun would fire with the voices of several.
+			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name));
+			if (Paths.Num() == 0)
+			{
+				// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
+				Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
+				Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
+			}
 			for (const FString& Path : Paths)
 			{
 				if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
@@ -640,6 +646,19 @@ UAudioComponent* USoundSubsystem::MakeComponent()
 	Component->RegisterComponent();
 	Components.Add(Component);
 	return Component;
+}
+
+void USoundSubsystem::ForgetThings()
+{
+	StepDistance.Reset();
+	WorkBeats.Reset();
+	FlyWatch.Reset();
+	LastStepPos.Reset();
+	DoorOpen.Reset();
+	NextCall.Reset();
+	NextMoan.Reset();
+	PawnVoices.Reset();
+	GroundStep.Reset();
 }
 
 void USoundSubsystem::ResetForSim()
@@ -1725,6 +1744,7 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 
 void USoundSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sound");
 	Now += DeltaTime;
 	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
 	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default
@@ -1775,8 +1795,16 @@ void USoundSubsystem::Tick(float DeltaTime)
 	if (SeenGeneration != Source->GetSimGeneration())
 	{
 		SeenGeneration = Source->GetSimGeneration();
-		LoadCues();
-		ResetForSim();
+		if (SeenLand == Source->GetLandGeneration())
+		{
+			ForgetThings();  // the next tile of one connected world: the wind, the rain and the birds play on
+		}
+		else
+		{
+			LoadCues();
+			ResetForSim();
+		}
+		SeenLand = Source->GetLandGeneration();
 	}
 	while (Voices.Num() < GetVoiceBudget())
 	{
@@ -2154,14 +2182,20 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 		const FVector Location = Source.SimToWorld(View.x, View.y, View.level) + FVector(0.0, 0.0, 100.0);
 		if (!Slots.Open.IsEmpty())
 		{
-			// A door opening from shut, and shutting again.
+			// A door opening from shut, and shutting again. A wide door is heard once, from its middle.
 			const uint32 Id = SoundEntityId(View.id);
 			Doors.Add(Id);
 			float& Was = DoorOpen.FindOrAdd(Id, View.doorOpen);
-			const FString* Cue = Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
-			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(Location, Ears) < FMath::Square(4000.0f))
+			FVector From = Location;
+			if (View.doorCount > 1 && WideDoor::IsFirst(View) && Source.GetSim())
 			{
-				PlayCue(*Cue, Location);
+				const FVector2f Mid = WideDoor::Middle(View, WideDoor::RunsAlongY(Source.GetSim()->map(), Snap, View));
+				From = Source.SimToWorld(Mid.X, Mid.Y, View.level) + FVector(0.0, 0.0, 100.0);
+			}
+			const FString* Cue = !WideDoor::IsFirst(View) ? nullptr : Was <= 0.05f && View.doorOpen > 0.05f ? &Slots.Open : (Was > 0.05f && View.doorOpen <= 0.05f ? &Slots.Close : nullptr);
+			if (Cue && !Cue->IsEmpty() && FVector::DistSquared(From, Ears) < FMath::Square(4000.0f))
+			{
+				PlayCue(*Cue, From);
 			}
 			Was = View.doorOpen;
 		}

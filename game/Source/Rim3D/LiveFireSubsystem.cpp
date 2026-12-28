@@ -15,7 +15,9 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
+#include "GameFireSubsystem.h"
 #include "SkySubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiveFire, Log, All);
@@ -193,6 +195,12 @@ ULiveFireSubsystem::FSim* ULiveFireSubsystem::FindLive(uint64 Key, bool bBody)
 
 bool ULiveFireSubsystem::AddGroundFire(const FVector& Base, float RadiusCm, float Strength)
 {
+	if (UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>(); Wild && Wild->IsOn())
+	{
+		// Fire on the ground is the wild fire kit's (docs/design/wild-fire.md); bodies, trees and bursts are simulated here.
+		Wild->AddPool(Base, RadiusCm, Strength);
+		return true;
+	}
 	if (!IsOn() || !EnsureSystems())
 	{
 		return false;
@@ -539,6 +547,7 @@ UNiagaraComponent* ULiveFireSubsystem::StartSim(UNiagaraSystem* System, const FV
 
 void ULiveFireSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("live fire");
 	Super::Tick(DeltaTime);
 	ClaimsLastFrame = ClaimsThisFrame;
 	ClaimsThisFrame = 0;

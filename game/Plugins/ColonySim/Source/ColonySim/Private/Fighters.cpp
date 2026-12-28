@@ -304,6 +304,9 @@ float FighterSystem::weaponRange(Entity pawn) const {
     if (gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) {
         return 0.0f;
     }
+    if (combat_.outOfAmmo(pawn, gear->weapon)) {
+        return 0.0f;  // a launcher with nothing left to fire (docs/design/launcher-ammo.md): it fights as if unarmed
+    }
     const DefId def = reg.get<Thing>(gear->weapon).def;
     const WeaponMods* mods = reg.try_get<WeaponMods>(gear->weapon);  // upgrade parts (P4)
     return def.value < range_.size() ? range_[def.value] * (mods != nullptr ? mods->range : 1.0f) : 0.0f;
@@ -619,6 +622,53 @@ void FighterSystem::replan(Entity pawn) {
 
 // ---- Each step ------------------------------------------------------------------------------
 
+FactionId FighterSystem::fightingSide(Entity e, bool& calm) const {
+    const entt::registry& reg = things_.registry();
+    const Animal* wildLife = reg.try_get<Animal>(e);
+    // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
+    // Visitors and traders (C23) are nobody's target either.
+    calm = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
+           reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
+    if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
+        // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
+        // others, its side, never saw it as an enemy (seed 42 of the year run).
+        return kWildFaction;
+    }
+    if (isBerserk(reg.try_get<MentalBreaker>(e))) {
+        // Nor a colonist gone berserk: on the rainforest start one beat four colonists to death in the barracks while
+        // the others stood by. Its friends fight it like any enemy now, and stop once it is down (the break ends).
+        return kWildFaction;
+    }
+    if (ResonanceSystem::frenzied(reg, e)) {
+        return kWildFaction;  // a frenzy power has it (resonance.md): friend and foe alike fight it
+    }
+    return sideOf(e);  // an ally of the player fights on its side
+}
+
+bool FighterSystem::foes(Entity one, Entity other) const {
+    const entt::registry& reg = things_.registry();
+    if (one == other || !reg.valid(one) || !reg.valid(other) || !reg.all_of<Thing>(other) || reg.all_of<Mount>(other)) {
+        return false;
+    }
+    bool calm = false;
+    const FactionId mine = sideOf(one);
+    if (reg.get<Thing>(other).category == ThingCategory::Pawn) {
+        const FactionId side = fightingSide(other, calm);
+        return !calm && side != mine;
+    }
+    if (!reg.all_of<Turret>(other) || reg.all_of<ConstructionSite>(other) || peace_) {
+        return false;
+    }
+    if (const HitPoints* hp = reg.try_get<HitPoints>(other); hp != nullptr && hp->current <= 0) {
+        return false;
+    }
+    const Rigged* rig = reg.try_get<Rigged>(other);
+    if (rig != nullptr && (rig->source == kNoEntity || !things_.spawned(rig->source))) {
+        return false;  // a dead or silent gun
+    }
+    return (rig == nullptr || alliedWithPlayer(rig->side) ? kPlayerFaction : rig->side) != mine;
+}
+
 void FighterSystem::step() {
     entt::registry& reg = things_.registry();
     // The lists of this step, emptied also when nobody fights: friendInLineNow asks them for a hunter or a colonist defending
@@ -654,30 +704,12 @@ void FighterSystem::step() {
         }
         PawnInfo p;
         p.pawn = e;
-        p.faction = sideOf(e);  // an ally of the player fights on its side
+        p.faction = fightingSide(e, p.animal);
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;
         p.able = h == nullptr || !h->downed;
         p.fighter = reg.all_of<Fighter>(e);
-        const Animal* wildLife = reg.try_get<Animal>(e);
-        // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
-        // Visitors and traders (C23) are nobody's target either.
-        p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-                   reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
-        if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
-            // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
-            // others, its side, never saw it as an enemy (seed 42 of the year run).
-            p.faction = kWildFaction;
-        }
-        if (isBerserk(reg.try_get<MentalBreaker>(e))) {
-            // Nor a colonist gone berserk: on the rainforest start one beat four colonists to death in the barracks while
-            // the others stood by. Its friends fight it like any enemy now, and stop once it is down (the break ends).
-            p.faction = kWildFaction;
-        }
-        if (ResonanceSystem::frenzied(reg, e)) {
-            p.faction = kWildFaction;  // a frenzy power has it (resonance.md): friend and foe alike fight it
-        }
         p.stance = p.able ? posture.stance : Stance::Prone;
         if (const Mover* mover = reg.try_get<Mover>(e)) {
             p.speed = std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy);
@@ -1058,7 +1090,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
     const float sightRange =
         rules_.sightRange * (weather_ != nullptr ? weather_->sightAt(CellPos{static_cast<int>(std::floor(self.x)), static_cast<int>(std::floor(self.y)), self.level}) : 1.0f);
     const float range2 = sightRange * sightRange;
-    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing, self.lift};
+    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing, self.lift, self.faction};
     const Posture& posture = reg.get<Posture>(pawn);
     const float cone = wide ? stealth_.alertedConeDegrees : stealth_.coneDegrees;
     size_t next = 0;  // walks f.known alongside pawns_, both in id order
@@ -1241,9 +1273,11 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
     return best;
 }
 
-bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target) {
+bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target, FactionId side) {
     ++sightChecks_;
-    return map_.cover().lineOfSight(Viewpoint::at(cell, stance), Viewpoint{target.x, target.y, target.level, target.stance, target.lift});
+    Viewpoint eye = Viewpoint::at(cell, stance);
+    eye.side = side;
+    return map_.cover().lineOfSight(eye, Viewpoint{target.x, target.y, target.level, target.stance, target.lift});
 }
 
 // The shot's own line clears the ground: from the muzzle to the target's chest, aimed kFightShotClearance low at
@@ -1478,7 +1512,7 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
             // a rifle colonist's 64 shots at a raider crouched behind a rise), so the ground is judged by how it stands now.
             PawnInfo shot = seen;
             shot.stance = target.stance;
-            if (seesFrom(options[i], stance, seen) &&
+            if (seesFrom(options[i], stance, seen, factionOf(pawn)) &&
                 shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot) &&
                 !friendInLine(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, seen)) {
                 c.fireCell = options[i];
@@ -2086,6 +2120,9 @@ void FighterSystem::chooseWeapon(Entity pawn, const Fighter& f) {
     const WeaponSlot* order = d <= meleeBand ? kClose : d <= sidearmBand ? kMiddle : kFar;
 
     const auto reach = [&](Entity item) {
+        if (combat_.outOfAmmo(pawn, item)) {
+            return 0.0f;
+        }
         const DefId def = reg.get<Thing>(item).def;
         const WeaponMods* mods = reg.try_get<WeaponMods>(item);
         return def.value < range_.size() ? range_[def.value] * (mods != nullptr ? mods->range : 1.0f) : 0.0f;
@@ -2101,7 +2138,7 @@ void FighterSystem::chooseWeapon(Entity pawn, const Fighter& f) {
     }
     if (!found) {
         // Nothing reaches: keep a gun already in the hands, else take the one that reaches furthest.
-        if (armed && hands != WeaponSlot::Melee) {
+        if (armed && hands != WeaponSlot::Melee && !combat_.outOfAmmo(pawn)) {
             return;
         }
         float best = 0.0f;
@@ -2217,7 +2254,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
     const PawnInfo* target = info(f.target);
     const bool canShoot = target != nullptr && f.canFire && !panicked(pawn, f);
     if (canShoot && phase == ShotPhase::Reloading &&
-        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.magazineSize(pawn)) &&
+        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.reloadTarget(pawn)) &&
         combat_.stopReload(pawn)) {
         return;  // shells loaded one at a time: enough of them in, and there is something to shoot at
     }
@@ -2231,7 +2268,8 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         // Checked from the middle of its cell, as the plan checked it: from where it happens to stand in the cell a
         // steep slope can hide what the middle sees, and the plan and this check then disagreed for good: a colonist
         // 6 m from a raider uphill held its fire for ten minutes with a shot planned at every plan (the year run, C25).
-        const Viewpoint eye = Viewpoint::at(here, f.fireStance);
+        Viewpoint eye = Viewpoint::at(here, f.fireStance);
+        eye.side = sideOf(pawn);
         const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
         const bool sees = map_.cover().lineOfSight(eye, targetEye);
         // Hidden only by smoke (sneed 2026-12-10: "pawns cannot see through it so they have to guess to shoot"): it fires
@@ -2293,7 +2331,7 @@ bool FighterSystem::backpedal(Entity pawn, Fighter& f) {
     if (combat_.shotReadyIn(pawn) <= 0 && now() >= f.reactUntil) {
         combat_.setStance(pawn, Stance::Standing);
         const Position& pos = things_.registry().get<Position>(pawn);
-        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing};
+        const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, sideOf(pawn)};
         if (map_.cover().lineOfSight(eye, Viewpoint{rusher->x, rusher->y, rusher->level, rusher->stance, rusher->lift}) &&
             !friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, *rusher) && fireAt(pawn, *rusher)) {
             return true;
@@ -2352,7 +2390,7 @@ bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
         return false;
     }
     ++sightChecks_;
-    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing},
+    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, sideOf(pawn)},
                                                            Viewpoint{machine.x, machine.y, 0, Stance::Standing})) {
         return false;
     }
@@ -2709,7 +2747,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
 // what is left is less than a volley. Friends close by don't all reload at once: while one of them does, the others
 // wait unless they are as good as dry.
 void FighterSystem::tacticalReload(Entity pawn, const Fighter& f, bool canShoot) {
-    const int size = combat_.magazineSize(pawn);
+    const int size = combat_.reloadTarget(pawn);
     if (size <= 1) {
         return;
     }

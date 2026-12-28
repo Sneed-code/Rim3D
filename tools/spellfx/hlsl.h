@@ -11,6 +11,9 @@ inline int3 operator+(int3 a, int3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}
 inline int3 operator-(int3 a, int3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 inline int3 operator*(int3 a, int k) { return {a.x * k, a.y * k, a.z * k}; }
 struct float2 { float x = 0, y = 0; float2() = default; float2(float a, float b) : x(a), y(b) {} };
+inline float2 operator+(float2 a, float2 b) { return {a.x + b.x, a.y + b.y}; }
+inline float2 operator-(float2 a, float2 b) { return {a.x - b.x, a.y - b.y}; }
+inline float2 operator*(float2 a, float k) { return {a.x * k, a.y * k}; }
 struct float3 { float x = 0, y = 0, z = 0; float3() = default; float3(float a, float b, float c) : x(a), y(b), z(c) {} };
 #define EACH3(op) \
     inline float3 operator op(float3 a, float3 b) { return {a.x op b.x, a.y op b.y, a.z op b.z}; } \
@@ -20,7 +23,7 @@ struct float3 { float x = 0, y = 0, z = 0; float3() = default; float3(float a, f
     inline float3& operator op##=(float3& a, float k) { a = a op k; return a; }
 EACH3(+) EACH3(-) EACH3(*) EACH3(/)
 typedef float V4 __attribute__((vector_size(16)));
-struct float4 { union { V4 v; struct { float x, y, z, w; }; }; float4() : v{0, 0, 0, 0} {} float4(V4 a) : v(a) {} float4(float a, float b, float c, float d) : v{a, b, c, d} {} };
+struct float4 { union { V4 v; struct { float x, y, z, w; }; }; float4() : v{0, 0, 0, 0} {} float4(V4 a) : v(a) {} float4(float a, float b, float c, float d) : v{a, b, c, d} {} float4(float3 a, float d) : v{a.x, a.y, a.z, d} {} };
 inline float4 operator+(float4 a, float4 b) { return a.v + b.v; }
 inline float4 operator-(float4 a, float4 b) { return a.v - b.v; }
 inline float4 operator*(float4 a, float k) { return a.v * k; }
@@ -43,6 +46,7 @@ inline float4 lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(float3 a) { return std::sqrt(dot(a, a)); }
 inline float length(float2 a) { return std::sqrt(a.x * a.x + a.y * a.y); }
+inline float3 cross(float3 a, float3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 inline float3 normalize(float3 a) { return a / length(a); }
 inline float frac(float a) { return a - std::floor(a); }
 inline float3 frac(float3 a) { return {frac(a.x), frac(a.y), frac(a.z)}; }
@@ -50,12 +54,13 @@ inline float3 floor(float3 a) { return {std::floor(a.x), std::floor(a.y), std::f
 inline float smoothstep(float a, float b, float x) { const float t = saturate((x - a) / (b - a)); return t * t * (3.0f - 2.0f * t); }
 inline float abs(float a) { return std::fabs(a); }
 inline float step(float a, float b) { return b >= a ? 1.0f : 0.0f; }
-using std::exp; using std::floor; using std::sqrt; using std::pow; using std::sin; using std::cos;
+using std::exp; using std::floor; using std::sqrt; using std::pow; using std::sin; using std::cos; using std::atan2;
 
 struct Volume {
     int3 n;
     std::vector<float4> d;
     explicit Volume(int k = 0) : n(k, k, k), d(static_cast<size_t>(k) * static_cast<size_t>(k) * static_cast<size_t>(k)) {}
+    explicit Volume(int3 k) : n(k), d(static_cast<size_t>(k.x) * static_cast<size_t>(k.y) * static_cast<size_t>(k.z)) {}
     size_t at(int x, int y, int z) const { return static_cast<size_t>(x + n.x * (y + n.y * z)); }
     float4 get(int3 p) const { return p.x < 0 || p.y < 0 || p.z < 0 || p.x >= n.x || p.y >= n.y || p.z >= n.z ? float4() : d[at(p.x, p.y, p.z)]; }
     float4 tap(float3 q) const {

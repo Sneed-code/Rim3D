@@ -104,7 +104,7 @@ def put_together(a):
         l = np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4)
         n = n / l
         nor.append(np.clip(np.stack([n[..., 0], n[..., 2], np.maximum(-n[..., 1], .15)], -1) * .5 + .5, 0, 1))
-        if row == 0:
+        if row == 0 and a.name == "WallSheet":
             out = 30.0 - z  # metres in front of the wall
             px = SIZE / WIDE
             cells = []
@@ -118,7 +118,7 @@ def put_together(a):
                 f.write("\n")
     for name, parts in (("diff", diff), ("orm", orm), ("nor", nor)):
         im = Image.fromarray((np.concatenate(parts) * 255 + .5).astype(np.uint8))
-        im.save(os.path.join(a.out, "T_WallSheet_%s.jpg" % name), quality=90, subsampling=0)
+        im.save(os.path.join(a.out, "T_%s_%s.jpg" % (a.name, name)), quality=90, subsampling=0)
         print(name, im.size)
 
 
@@ -130,14 +130,17 @@ def main():
     ap.add_argument("--row", type=int)
     ap.add_argument("--only", type=lambda t: [float(x) for x in t.split(",")], help="x0,x1 in metres: photograph a row's stretch again")
     ap.add_argument("--join", action="store_true", help="only put the photographed rows together again")
+    ap.add_argument("--wide", type=float, default=WIDE, help="metres across the picture; a row is an eighth of that high")
+    ap.add_argument("--name", default="WallSheet", help="the picture's name; only WallSheet also writes the table of bays")
     a = ap.parse_args()
+    globals().update(WIDE=a.wide, HIGH=a.wide / ROWS)
     os.makedirs(a.work, exist_ok=True)
     os.makedirs(a.out, exist_ok=True)
     if a.row is not None:
         return photograph(a, a.row)
     if not a.join:
         for row in range(ROWS):  # each in its own process: Blender does not give its memory back
-            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--walls", a.walls, "--out", a.out, "--work", a.work, "--row", str(row)], check=True)
+            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--walls", a.walls, "--out", a.out, "--work", a.work, "--wide", str(a.wide), "--row", str(row)], check=True)
     put_together(a)
 
 

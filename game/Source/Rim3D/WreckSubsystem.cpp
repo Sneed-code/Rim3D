@@ -1,5 +1,6 @@
 #include "WreckSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
 #include "GeometryCollection/GeometryCollection.h"
@@ -20,6 +21,8 @@
 #include "PhysicsEngine/BodySetup.h"
 
 #include "ColonySim/Defs.h"
+#include "PhysicsClock.h"
+
 #include "ColonySim/Events.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -27,6 +30,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FinishShared.h"
 #include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -151,7 +155,7 @@ void UWreckSubsystem::Teardown()
 	Wrecks.Reset();
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 }
@@ -474,6 +478,7 @@ bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre,
 		const FVector Start = Centre + Turn.RotateVector(Local);
 		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
 		Piece->SetStaticMesh(Meshes[I]);
+		FinishShared::Lay(*Piece, Def);
 		Piece->SetMobility(EComponentMobility::Movable);
 		Piece->SetCollisionProfileName(TEXT("PhysicsActor"));
 		Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
@@ -617,7 +622,7 @@ void UWreckSubsystem::Tick(float DeltaTime)
 	// Physics runs in real time; once the pieces have had time to fall they are frozen where they lie, and the floor goes.
 	for (FWreck& Ruin : Wrecks)
 	{
-		Ruin.Age += DeltaTime;
+		Ruin.Age += RimPhysics::FrameSeconds(DeltaTime);  // the time its pieces have had to fall
 		Ruin.FxThisFrame = 0;
 		if (Ruin.Broken.IsValid())
 		{

@@ -6,6 +6,7 @@
 
 #include <imgui.h>
 
+#include "ActionBar.h"
 #include "ColonyHudStyle.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -89,13 +90,13 @@ void UColonyHudSubsystem::DrawDevAbilitiesPage(USimSubsystem& Bridge, float Widt
 			Submit(std::move(Command));
 		};
 		ColonyHud::TextColored(ColonyHud::TextDim(), *FString::Printf(TEXT("For %s. A tick works at once."), *UProtagonistSubsystem::ColonistLabel(*Colony, Who)));
-		if (DevAbilitiesBox("free", TEXT("Abilities cost no psy"), TEXT("Everybody's abilities are free"), Abilities.freePsy))
+		if (DevAbilitiesBox("free", TEXT("Abilities cost no mana"), TEXT("Everybody's abilities are free"), Abilities.freeMana))
 		{
-			Options(!Abilities.freePsy, Abilities.noWait);
+			Options(!Abilities.freeMana, Abilities.noWait);
 		}
 		if (DevAbilitiesBox("nowait", TEXT("Abilities are ready again at once"), TEXT("No waiting between two uses"), Abilities.noWait))
 		{
-			Options(Abilities.freePsy, !Abilities.noWait);
+			Options(Abilities.freeMana, !Abilities.noWait);
 		}
 		const float Height = FMath::Min(ImGui::GetMainViewport()->Size.y * 0.55f, ImGui::GetFrameHeightWithSpacing() * 20.0f);
 		if (ImGui::BeginChild("##DevAbilities", ImVec2(Width, Height)))
@@ -105,7 +106,7 @@ void UColonyHudSubsystem::DrawDevAbilitiesPage(USimSubsystem& Bridge, float Widt
 			{
 				const std::string Key = "ability:" + Ability.defName;
 				const bool bOn = Abilities.knows(Who, Ability.defName);
-				if (DevAbilitiesBox(Key, FString::Printf(TEXT("%s (%d)"), UTF8_TO_TCHAR(Ability.label.c_str()), Ability.slot), UTF8_TO_TCHAR(Ability.description.c_str()), bOn))
+				if (DevAbilitiesBox(Key, FString::Printf(TEXT("%s (%s)"), UTF8_TO_TCHAR(Ability.label.c_str()), *Rim3DBar::KeyLabel(UTF8_TO_TCHAR(Key.c_str()))), UTF8_TO_TCHAR(Ability.description.c_str()), bOn))
 				{
 					Give(Key, !bOn);
 				}
@@ -130,7 +131,7 @@ void UColonyHudSubsystem::DrawDevAbilitiesPage(USimSubsystem& Bridge, float Widt
 					{
 						Label += FString::Printf(TEXT(" (learned, %d)"), Rank);  // the tick lifts it to the full rank meanwhile
 					}
-					if (DevAbilitiesBox(Key, Label, TEXT("At its full rank, no points spent. Moves go on keys 1 to 4 by their tree"), bOn))
+					if (DevAbilitiesBox(Key, Label, TEXT("At its full rank, no points spent. Those used with a key go on the action bar"), bOn))
 					{
 						Give(Key, !bOn);
 					}

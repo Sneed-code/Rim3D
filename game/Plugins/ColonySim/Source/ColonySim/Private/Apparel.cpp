@@ -149,7 +149,7 @@ ShieldRules ShieldRules::read(const DefDatabase& defs) {
 
 // ---- ApparelStats ---------------------------------------------------------------------------
 
-ApparelStats::ApparelStats(const DefDatabase& defs) {
+ApparelStats::ApparelStats(const DefDatabase& defs) : belts_(defs) {
     apparel_.resize(defs.size());
     stuff_.resize(defs.size());
     if (const Def* rules = defs.find("Rules", "QualityRules")) {
@@ -519,6 +519,12 @@ ApparelSystem::ApparelSystem(Things& things, CombatSystem& combat, HealthSystem&
         outfit.clothesInBag = def.flag("clothesInBag", false);
         outfit.upgradeQuality = def.flag("upgradeQuality", true);
         outfit.upgradeMaterial = def.flag("upgradeMaterial", true);
+        if (const Def* set = defs.find("LookSets", def.text("looks.women"))) {
+            outfit.women = lookOfSet(*set);
+        }
+        if (const Def* set = defs.find("LookSets", def.text("looks.men"))) {
+            outfit.men = lookOfSet(*set);
+        }
         outfits_.push_back(std::move(outfit));
     }
     if (outfits_.empty()) {
@@ -754,6 +760,32 @@ bool ApparelSystem::setUpgrades(uint32_t outfitId, bool quality, bool material, 
     return false;
 }
 
+bool ApparelSystem::setLook(uint32_t outfitId, bool female, const OutfitLook& look, std::string& error) {
+    for (OutfitPolicy& o : outfits_) {
+        if (o.id == outfitId) {
+            if (!lookValid(defs_, look, female, error)) {
+                return false;
+            }
+            (female ? o.women : o.men) = look;
+            return true;
+        }
+    }
+    error = "there is no such outfit";
+    return false;
+}
+
+OutfitLookView ApparelSystem::lookOf(Entity pawn) const {
+    if (!ownSide(pawn)) {
+        return {};
+    }
+    const OutfitPolicy* policy = outfit(outfitOf(pawn));
+    if (policy == nullptr) {
+        return {};
+    }
+    const OutfitLook& look = isFemale(pawn) ? policy->women : policy->men;
+    return look.any() ? lookView(defs_, look) : OutfitLookView{};
+}
+
 bool ApparelSystem::bagged(Entity pawn, DefId def) const {
     const OutfitPolicy* policy = outfit(outfitOf(pawn));
     if (policy == nullptr) {
@@ -846,6 +878,9 @@ float ApparelSystem::score(Entity item) const {
                   fills * (rules_.scoreSharp * m.pct[1] + rules_.scoreBlunt * m.pct[0] + rules_.scoreHeat * m.pct[2]) / 50.0f +
                   rules_.scoreInsulationPerDegree * (stats().insulationCold(reg, item) + stats().insulationHeat(reg, item));
     value *= rules_.scoreHpFloor + (1.0f - rules_.scoreHpFloor) * ApparelStats::condition(reg, item);
+    if (stats().belts().isBelt(reg.get<Thing>(item).def)) {
+        value += stats().belts().holds(reg.get<Thing>(item).def, stats().qualityOf(reg, item)) / 100.0f;  // the stronger belt
+    }
     if (reg.all_of<Tainted>(item)) {
         value -= rules_.taintedScorePenalty;
     }
@@ -884,7 +919,7 @@ Entity ApparelSystem::wornToRemove(Entity pawn) const {
         return kNoEntity;
     }
     for (const Entity piece : worn(pawn)) {
-        if (!allowed(*policy, piece)) {
+        if (!allowed(*policy, piece) && !things_.registry().all_of<ForcedWear>(piece)) {
             return piece;
         }
     }
@@ -933,14 +968,24 @@ Entity ApparelSystem::bestToWear(Entity pawn, const std::function<bool(Entity)>&
             stats().twoHanded(reg.get<Thing>(gear->weapon).def)) {
             continue;
         }
+        // Nor is a shield belt with a gun in them (docs/design/shield-belts.md).
+        if (stats().belts().isBelt(thing.def) && gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) &&
+            combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
+            continue;
+        }
         // Fight gear is weighed against what is in the bag, the rest against what is worn.
         const bool toBag = bagged(pawn, thing.def);
         const std::vector<Entity>& against = toBag ? bag : wearing;
         float gain = score(item) + upgradeBonus(*policy, item);
+        bool replacesForced = false;  // the player chose that piece: never swapped for a "better" one
         for (const Entity piece : against) {
             if ((!toBag || stats().isApparel(reg.get<Thing>(piece).def)) && conflicts(item, piece)) {
                 gain -= score(piece) + upgradeBonus(*policy, piece);
+                replacesForced = replacesForced || reg.all_of<ForcedWear>(piece);
             }
+        }
+        if (replacesForced) {
+            continue;
         }
         if (gain < rules_.minGain) {
             continue;
@@ -1016,6 +1061,16 @@ bool ApparelSystem::wearableBy(Entity pawn, Entity item, std::string* why) const
             *why = "nothing goes on a back with wings";
         }
         return false;
+    }
+    // Some clothes are cut for women or for men only (sneed 2026-12-02: "feminine clothes on women only and vice versa").
+    if (const Thing* cloth = reg.try_get<Thing>(item)) {
+        const std::string cut = defs_.get(cloth->def).text("apparel.gender");
+        if (!cut.empty() && (cut == "Female") != isFemale(pawn)) {
+            if (why != nullptr) {
+                *why = cut == "Female" ? "that is cut for women" : "that is cut for men";
+            }
+            return false;
+        }
     }
     const ApparelOwner* owner = reg.try_get<ApparelOwner>(item);
     if (owner == nullptr || owner->pawn == pawn || !reg.valid(owner->pawn) || ownSide(owner->pawn) ||
@@ -1111,7 +1166,7 @@ Entity ApparelSystem::wornToBag(Entity pawn) const {
     }
     const entt::registry& reg = things_.registry();
     for (const Entity piece : worn(pawn)) {
-        if (bagged(pawn, reg.get<Thing>(piece).def)) {
+        if (bagged(pawn, reg.get<Thing>(piece).def) && !reg.all_of<ForcedWear>(piece)) {
             return piece;
         }
     }
@@ -1161,6 +1216,7 @@ bool ApparelSystem::stow(Entity pawn, Entity item, std::string& error) {
     }
     gear->apparel.erase(at);
     gear->inventory.push_back(item);
+    reg.remove<ForcedWear>(item);  // off the body: no longer the player's pick
     return true;
 }
 
@@ -1415,6 +1471,9 @@ void ApparelSystem::step(int64_t now, Rng& rng, const std::vector<Event>& events
         const bool human = reg.all_of<PawnLooks>(pawn) || reg.all_of<Colonist>(pawn);
         const std::vector<Entity> pieces = worn(pawn);
         for (const Entity piece : pieces) {
+            if (stats().belts().isBelt(reg.get<Thing>(piece).def)) {
+                continue;  // RimWorld: a belt neither wears out nor is spoiled by a death
+            }
             wearDown(piece, ApparelStats::condition(reg, piece) * rng.range(rules_.deathHpLossMin, rules_.deathHpLossMax));
             if (human && reg.valid(piece) && reg.all_of<EquippedBy>(piece)) {
                 reg.emplace_or_replace<Tainted>(piece);
@@ -1438,7 +1497,7 @@ void ApparelSystem::step(int64_t now, Rng& rng, const std::vector<Event>& events
             }
             for (const Entity piece : worn(pawn)) {
                 const HitPoints* hp = reg.try_get<HitPoints>(piece);
-                if (hp != nullptr && hp->max > 0) {
+                if (hp != nullptr && hp->max > 0 && !stats().belts().isBelt(reg.get<Thing>(piece).def)) {
                     wearDown(piece, perHour / static_cast<float>(hp->max));
                 }
             }
@@ -1606,6 +1665,14 @@ void ApparelSystem::hashState(StateHasher& h) const {
         if (!o.upgradeQuality || !o.upgradeMaterial) {
             h.add(o.upgradeQuality);
             h.add(o.upgradeMaterial);
+        }
+        if (o.women.any() || o.men.any()) {
+            for (const OutfitLook* look : {&o.women, &o.men}) {
+                for (const LookPick& pick : look->picks) {
+                    h.add(pick.look.data(), pick.look.size());
+                    h.add(static_cast<int>(pick.colour));
+                }
+            }
         }
     }
 }

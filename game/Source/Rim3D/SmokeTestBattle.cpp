@@ -1,5 +1,6 @@
-// Scene `battle` (sneed 2026-12-03, docs/design/battlefield.md), on the title's Debug page: two hostile factions of 30
-// on a field with sandbag lines, barricades and ruined walls, from the overseer camera, to watch the combat AI. The
+// Scene `battle` (sneed 2026-12-03, docs/design/battlefield.md), on the title's Debug page: two hostile sides of 100,
+// every people of the game on both, on a field with sandbag lines, barricades and ruined walls, from the overseer camera,
+// to watch the combat AI. The
 // sim's setUpBattlefield lays out the field and makes the fighters like a random raid (half naked, half in gear up to
 // marine and cataphract armour, every fighter on a side with a different weapon), so every change to the game's
 // fighting, gear or bodies shows here too. A new seed every time: End starts a new battle. F10 back to the title.
@@ -158,9 +159,10 @@ void USmokeTestSubsystem::BuildBattlePhases()
 			Fail(FString::Printf(TEXT("battle: %s"), UTF8_TO_TCHAR(Error.c_str())));
 			return;
 		}
-		Notes.Add(FString::Printf(TEXT("battle: seed %llu, %d vs %d fighters (%d and %d naked, %d and %d in heavy armour), %d sandbags, %d barricades, %d ruin walls"),
+		Notes.Add(FString::Printf(TEXT("battle: seed %llu, %d vs %d fighters (%d and %d naked, %d and %d in heavy armour), %d sandbags, %d barricades, %d ruin walls; %d and %d peoples, %d and %d winged"),
 			static_cast<unsigned long long>(State->Seed), State->Counts.fighters[0], State->Counts.fighters[1], State->Counts.naked[0], State->Counts.naked[1],
-			State->Counts.armoured[0], State->Counts.armoured[1], State->Counts.sandbags, State->Counts.barricades, State->Counts.ruinWalls));
+			State->Counts.armoured[0], State->Counts.armoured[1], State->Counts.sandbags, State->Counts.barricades, State->Counts.ruinWalls,
+			State->Counts.races[0], State->Counts.races[1], State->Counts.winged[0], State->Counts.winged[1]));
 		// You: the gun range's player (the creator's woman, or -GunRangePlayerLook=<file>'s saved character), with the
 		// range's rack of every gun and melee weapon at your feet (number keys pick, as on the range), a jump pack, 300
 		// chemfuel and five frag grenades. Nobody aims at you; strays still hit.

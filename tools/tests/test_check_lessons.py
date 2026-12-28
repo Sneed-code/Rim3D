@@ -32,6 +32,24 @@ class CheckLessons(unittest.TestCase):
                                               "auto B = Async(EAsyncExecution::Thread, X);\nauto C = RimWork::Run(X);\n")
         self.assertEqual(self.codes(), [("A.cpp", 2, "shared-pool")])
 
+    def test_merge_marker(self):
+        self.write("game/Source/Rim3D/A.cpp", '#include "A.h"\n||||||| 15d585912\n#include "B.h"\n// ======= a line of our own\n')
+        self.assertEqual(self.codes(), [("A.cpp", 2, "merge-marker")])
+
+    def test_lost_include(self):
+        self.write("tools/known_includes.txt", "Components/LineBatchComponent.h\nEngine/World.h\n")
+        use = "void F(ULineBatchComponent* Into)\n{\n\tInto->DrawLine();\n}\n"
+        self.write("game/Source/Rim3D/A.cpp", '#include "Engine/World.h"\n' + use)
+        self.write("game/Source/Rim3D/B.cpp", '#include "Components/LineBatchComponent.h"\n' + use)
+        self.write("game/Source/Rim3D/Lines.h", '#include "Components/LineBatchComponent.h"\n')
+        self.write("game/Source/Rim3D/C.cpp", '#include "Lines.h"\n' + use)
+        self.write("game/Source/Rim3D/D.cpp", "void F(ULineBatchComponent* Into)\n{\n\tG(Into);\n}\n")  # passed on only
+        self.assertEqual(self.codes(), [("A.cpp", 2, "lost-include")])
+
+    def test_clip_rate(self):
+        self.write("game/Source/Rim3DEditor/A.cpp", "Controller.SetFrameRate(FFrameRate(30, 1), false);\nController.SetFrameRate(FFrameRate(PerSecond, 1), false);\n")
+        self.assertEqual(self.codes(), [("A.cpp", 2, "clip-rate")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
@@ -120,6 +138,48 @@ class CheckLessons(unittest.TestCase):
         self.assertIn(("FenceSubsystem.cpp", 3, "stale-sim"), self.codes())
         self.write("game/Source/Rim3D/FenceSubsystem.cpp", body % "Bridge->GetSim() != BuiltSim || BuiltSim == nullptr")
         self.assertNotIn("stale-sim", [c for _p, _l, c in self.codes()])
+
+    def test_step_edge(self):
+        body = "void AWolf::Draw(const FView& Now, const FView* %s)\n{\n\tif (Now.stunned && !%s->stunned) { Fall(); }\n}\n"
+        self.write("game/Source/Rim3D/Wolf.cpp", body % ("Before", "Before"))
+        self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
+        self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
+        self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
+        eyes = "void AWolf::Draw(const FView& Now, const FView* %s)\n{\n\tif (!Now.looks.empty() && %s->looks.empty()) { Rear(); }\n}\n"
+        self.write("game/Source/Rim3D/Wolf.cpp", eyes % ("Before", "Before"))
+        self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
+
+    def test_wrong_frame(self):
+        body = ("void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tconst float Passed = GetWorld()->GetDeltaSeconds();\n"
+                "\tconst float Moved = FVector::Dist(At, State->Last);\n\t%s\n}\n")
+        for bad in ("const float Allowed = 12.0f + 450.0f * Passed;", "if (Moved > 15.0f + 650.0f * GetWorld()->GetDeltaSeconds()) { Fail(); }",
+                    "State->Fastest = FMath::Max(State->Fastest, FVector::Dist(At, State->Last) / Passed);",
+                    "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(Steps - State->ClimberStep + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % bad)
+            self.assertIn(("SmokeTestAir.cpp", 6, "wrong-frame"), self.codes(), bad)
+        for good in ("const float Allowed = 12.0f + 450.0f * FMath::Max(Passed, State->LastPassed);", "State->Clock += Passed;",
+                     "State->Yaw = FMath::Clamp(Want, -90.0f * Passed, 90.0f * Passed);",
+                     "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % good)
+            self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()], good)
+        self.write("game/Source/Rim3D/SmokeTestHolsters.cpp", body % "const float Allowed = 12.0f + 450.0f * Passed;")
+        self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()])
+
+    def test_bare_pawn(self):
+        body = 'void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tA->Who = Sim->things().spawn("Human", C);\n%s\tB->Submit(colony::SetLineageCommand{A->Who, "Harpy"});\n}\n'
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "")
+        self.assertIn(("SmokeTestAir.cpp", 5, "bare-pawn"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "\tGive<colony::PawnLooks>(A->Who);\n")
+        self.assertNotIn("bare-pawn", [c for _p, _l, c in self.codes()])
+    def test_slow_physics(self):
+        head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"
+        self.write("game/Source/Rim3D/PhysicsClock.h", "constexpr float MaxFrameSeconds = 0.1f;\n")
+        self.write("game/Config/DefaultEngine.ini", head + "\n[Other]\nMaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
+        self.write("game/Config/DefaultEngine.ini", head + "MaxPhysicsDeltaTime=0.100000\n\n[Other]\n")
+        self.assertEqual(self.codes(), [])
+        self.write("game/Config/DefaultEngine.ini", head.replace("=16", "=4") + "MaxPhysicsDeltaTime=0.1\n")
+        self.assertEqual(self.codes(), [("PhysicsClock.h", 1, "slow-physics")])
 
     def test_the_game_is_clean(self):
         self.assertEqual(check_lessons.Lessons().run(), [])

@@ -71,6 +71,32 @@ namespace CreatorPeople
 	FString FaceShapeLabel(int32 Index);
 	FString FaceShapeKey(int32 Index);
 	void RandomFace(FLook& Look);
+	/** Faces of real people (docs/design/photoreal-people.md): named presets per sex, two of them blended (0 the first, 1 the second),
+	 *  and how strongly they show (0 the base's face, 1 as they are, up to 1.5). -1: none picked, the person's own (faceNumber). The
+	 *  face sliders go on top. */
+	inline const TCHAR* const FaceNumberKey = TEXT("faceNumber");
+	inline const TCHAR* const FacePresetKey = TEXT("facePreset");
+	inline const TCHAR* const FacePreset2Key = TEXT("facePreset2");
+	/** Makeup (colony::FaceLookRules::looks, 0 none), how much of it, how shiny the lips are, and whose scanned skin they wear. */
+	inline const TCHAR* const MakeupKey = TEXT("makeup");
+	inline const TCHAR* const RaceFeaturesKey = TEXT("raceFeatures");
+	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
+	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
+	inline const TCHAR* const SkinScanKey = TEXT("skinScan");
+	/** Eyebrows (colony::BrowStyle): the shape, then the sliders. Their colour is browR, browG, browB; without them the hair's. */
+	inline const TCHAR* const BrowShapeKey = TEXT("browShape");
+	inline const TCHAR* const BrowThicknessKey = TEXT("browThickness");
+	inline const TCHAR* const BrowFullnessKey = TEXT("browFullness");
+	inline const TCHAR* const BrowArchKey = TEXT("browArch");
+	/** Names for the creator's lists. */
+	TArray<FString> BrowShapeLabels();
+	TArray<FString> MakeupLabels();
+	TArray<FString> SkinScanLabels(bool bFemale);
+	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");
+	inline const TCHAR* const FaceStrengthKey = TEXT("faceStrength");
+	/** The faces to choose from: people's, or the race's own where it has some (RaceFaces.json). */
+	int32 FacePresetCount(bool bFemale, int32 Race);
+	FString FacePresetLabel(bool bFemale, int32 Race, int32 Index);
 	/** Whether a shape slider is a body one (shown under Build) rather than a face one. */
 	bool FaceShapeIsBody(int32 Index);
 	/** Random body shape sliders round the look's ethnicity's average (RandomFace does the face ones). */

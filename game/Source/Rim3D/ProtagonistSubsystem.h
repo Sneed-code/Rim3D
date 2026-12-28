@@ -16,6 +16,7 @@ class AProtagonistPawn;
 class APlayerController;
 class FNavigationConfig;
 class USimSubsystem;
+struct FSimCrossing;
 namespace colony { class Sim; }
 
 /**
@@ -77,7 +78,8 @@ public:
 	/** N: sleep where you stand (a bed is F while looking at it). Any of W, A, S, D, N or Esc wakes you. */
 	void SleepHere();
 	void WakeUp();
-	colony::Entity GetControlled() const { return Controlled; }
+	/** None while the bridge shows a map over the line (USimSubsystem::IsLookingBeyond): the same number is somebody else there. */
+	colony::Entity GetControlled() const;
 	AProtagonistPawn* GetBody() const;
 
 	/** The colonist marked as the protagonist, else the first colonist; kNoEntity if there are none. */
@@ -114,6 +116,8 @@ public:
 	int32 GetFocusBarFramesDrawn() const { return FocusBarFramesDrawn; }
 	/** Frames the top left health and stamina bars were drawn (Elden Ring style melee only); their last shares. */
 	int32 GetVitalsFramesDrawn() const { return VitalsFramesDrawn; }
+	/** Frames the worn shield belt's bar was drawn. */
+	int32 GetBeltBarFramesDrawn() const { return BeltBarFramesDrawn; }
 	float GetShownStamina() const { return ShownStamina; }
 	/** The world point the focus marker sits over (cm), false with no focus. */
 	bool GetFocusPoint(FVector& OutPoint) const;
@@ -144,6 +148,7 @@ private:
 	int32 UnstuckSkipMoves = 0;
 	void OnBeforeStep();
 	void OnSimEvent(const colony::Event& Event);
+	void OnCrossed(const FSimCrossing& Crossing);
 	void DrawHud(USimSubsystem& Bridge);
 	void UpdateFocus(APlayerController& PC, USimSubsystem& Bridge);
 	void DrawFocus(USimSubsystem& Bridge, float Top, float Scale);
@@ -181,6 +186,7 @@ private:
 	const colony::Sim* LastSim = nullptr;
 	FDelegateHandle BeforeStepHandle;
 	FDelegateHandle EventHandle;
+	FDelegateHandle CrossedHandle;
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	int32 HudFramesDrawn = 0;
 	int32 ReconcileCount = 0;
@@ -194,6 +200,7 @@ private:
 	int64 FocusCommandsSent = 0;
 	int32 FocusBarFramesDrawn = 0;
 	int32 VitalsFramesDrawn = 0;
+	int32 BeltBarFramesDrawn = 0;
 	float ShownStamina = 1.0f;
 	/** The bars' trails: what was lost shows pale for a moment, then runs down (Elden Ring). */
 	float HealthTrail = 1.0f;

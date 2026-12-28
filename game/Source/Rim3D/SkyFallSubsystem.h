@@ -62,7 +62,6 @@ private:
 	/** A piece of a cluster that shows something while it stands. */
 	struct FGlow
 	{
-		float DomeDebt = 0.0f;
 		float PlumeDebt = 0.0f;
 		float ArcDebt = 0.0f;
 	};

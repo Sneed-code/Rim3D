@@ -1,6 +1,7 @@
 #include "ColonySim/Defense.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
@@ -218,7 +219,7 @@ void DefenseSystem::collectPawns() {
 // ---- Turrets ---------------------------------------------------------------------------------
 
 // A pawn the turret may shoot: able, not a calm animal, not on the colony's side; within range and seen.
-bool DefenseSystem::canSee(const Position& pos, float height, Entity target, float range) const {
+bool DefenseSystem::canSee(const Position& pos, float height, Entity target, float range, FactionId side) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(target) || !reg.all_of<Position, Posture>(target)) {
         return false;
@@ -232,6 +233,9 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     float az = 0.0f;
     if (!combat_.aimPoint(target, ax, ay, az)) {
         return false;
+    }
+    if (map_.cover().darkAlong(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, side}, Viewpoint{tp.x, tp.y, tp.level, Stance::Crouching}) >= kSmokeSightMetres) {
+        return false;  // magical dark blinds a gun's eye too (abilities.md)
     }
     const TraceHit hit = combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + height, ax, ay, az, pos.level,
                                        kNoEntity, cellOf(pos), false);
@@ -272,7 +276,7 @@ Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRang
         if (d > range || d < minRange || d >= bestDistance) {
             continue;
         }
-        if (canSee(pos, height, p.pawn, range)) {
+        if (canSee(pos, height, p.pawn, range, side)) {
             best = p.pawn;
             bestDistance = d;
         }
@@ -316,7 +320,7 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
             return false;
         }
         const Position& tp = reg.get<Position>(turret.target);
-        return defenseDistance(pos.x, pos.y, tp.x, tp.y) >= gun.minRange && canSee(pos, info->muzzleHeight, turret.target, gun.range);
+        return defenseDistance(pos.x, pos.y, tp.x, tp.y) >= gun.minRange && canSee(pos, info->muzzleHeight, turret.target, gun.range, rig != nullptr ? rig->side : kPlayerFaction);
     };
     // Out of ammunition: it holds its fire (and its target) until colonists load it.
     const auto hasAmmo = [&]() {

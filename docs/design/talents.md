@@ -27,7 +27,7 @@ points, one talent point and one trait point; quests give the XP (5 to 80 by dif
 names the one it hangs in: cybernetics, biology, psy (magic) and engineering. Combat only at first; since 2026-12-23 also the body,
 sight and work. A test keeps the list of stats to ones something asks for.
 
-A Talents def has `tree`, `icon` (a file in `assets/ui/icons`), `description` (`{jump}` and `{nightVision}` become those keys), `stats` (`{stat: change to its
+A Talents def has `tree`, `icon` (a file in `assets/ui/icons`), `description` (`{jump}` becomes that key, `{key}` the talent's own on the action bar), `stats` (`{stat: change to its
 factor per rank}`; or one as `stat` and `perRank`), `column` and `row` (its place on the page; with all of a tree's set, moving a talent
 to another place or tree is only data), `maxRank`, `cost` (points per rank), optional `requires` (`{talent: rank}`, inside its own tree) and
 optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (plus what a working move adds), never below `minFactor`. Stats and who asks for them:
@@ -60,8 +60,8 @@ optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (
 | Tree | Talents (root first) |
 | --- | --- |
 | Cybernetics | TraceNanites, DarkVision; SteadyAim, DeadEye, HotStreak; QuickHands, Gunslinger, SkinPlating; move **Overclock** |
-| Biology | HighJump, Resilient, StrongBack; FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
-| Psy | Focus, SlowedTime, ClearMind; Foresight, OldReflexes*, ForceOfWill*; move **ForceWave** |
+| Biology | HighJump, Resilient, StrongBack, FocusedAim ("focus", below); FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
+| Psy | Focus (shown as "still mind"), SlowedTime, ClearMind; Foresight, OldReflexes*, ForceOfWill*; move **ForceWave** |
 | Engineering | DeepMagazines, ArmourPiercing, PractisedHands; HotLoads, PiercingRounds, OpeningShot; RecoilBrace, ShapedCharges, Demolition; move **FieldBarrier** |
 
 \* Locked by the story. FastBuilder, MasterBuilder, PackMule, Haggler and SilverTongue are gone; an old save that had them
@@ -96,7 +96,7 @@ that tree instead of `requires`. Every number is a list by rank (a short list ke
 before the body, `HealthSystem::hitPart`), `radius` and `knockSeconds` (enemies in sight are knocked down, machines stunned;
 friends are left alone, walls stop it), `sound` (a SoundCues def).
 
-| Move | Default key | What it does by rank |
+| Move | Slot | What it does by rank |
 | --- | --- | --- |
 | Overclock (Cybernetics) | 1 | 8/10/12 s: guns ready 25/35/45% sooner, 30/40/50% less stray, swaps at once. Every 60/50/40 s |
 | AdrenalSurge (Biology) | 2 | mends 25/35/50%; 8/10/12 s: 15/20/25% faster, melee 20/30/40% harder. Every 90/80/70 s |
@@ -107,10 +107,26 @@ friends are left alone, walls stop it), `sound` (a SoundCues def).
 `setMoveHook` (not saved, set by the Sim).
 
 On screen (`UTalentMovesSubsystem`): a tile a learned move under the health and stamina bars, with its key, the wait and what is
-left of its time; the screen's edges glow while one works; the barrier has a bar; ForceWave throws up a ring of dust. The
-keys are the actions `TalentMove1..4`, in the order of `TalentRules.trees`. On foot, a number key that has a learned move no longer
+left of its time; the screen's edges glow while one works; the barrier has a bar; ForceWave throws up a ring of dust. Their
+keys are the action bar's (controls.md). On foot, a number key that has a learned move no longer
 sets the game speed (`USimSubsystem::HandleKey`); until then, and in the overseer view, it does. Console: `Talents.Bar 0|1`.
 Smoke: `profile` learns Overclock on the page and uses it.
+
+## Focus
+
+sneed, 2026-12-26: "slows time while aiming (like the gta focus) to help aim". Def `FocusedAim`, biology, 1 point. Its key (5 at first) switches
+it on and off while you aim a gun or a bow. The world goes 80% slower, you with it, but the view, the gun coming up and the body
+turning after the crosshair keep up with your hand. It ends when the aim is let go, on the key again, when it is used up, when she is down or
+stunned, or without a ranged weapon in hand. No wait: 25% goes a second, and 30 seconds fill it from empty; what is left can be used at any time.
+
+A def with a `toggle` block instead of `move`: `drain` (share a second of the **player's** time; 0.25 is 4 s in all), `refill` (seconds),
+`worldSpeed`, `sound`. It hangs among the ordinary talents and counts as a rank of its tree. ClearMind fills it sooner. Sim: `TalentSystem::useMove`
+starts it, `AbilityAction::EndMove` ends it, `TalentMoveState.spent` is saved. A slowed world runs fewer steps a second, so
+the sim uses up `drain / (30 x worldSpeed)` a step.
+
+On screen `UFocusTimeSubsystem`: less colour, the edges close in, a line under the crosshair for what is left (red in the last second), a slow
+heartbeat (`tools/make_focus_sounds.py`), all sound deeper. **Anything that slows the world goes through `Rim3DSlowTime`** (`SlowTime.h`): focus and the knell's marking both
+do, the slowest wins, and what follows the player's hand takes its frame time from `OwnSeconds`. Smoke: `mind`, last phase.
 
 ## Story talents
 

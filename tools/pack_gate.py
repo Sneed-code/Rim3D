@@ -2,16 +2,30 @@
 """The gate before a pack's slot on the PC (sneed, 2026-12-25): the mistakes that failed a test before and that only a look can judge,
 narrowed down to the few lines THIS pack adds. What a script can judge alone is in check_lessons.py, pack_files.py and tools/tests.
 
-  python tools/pack_gate.py --base origin/main [--ref HEAD]
+  python tools/pack_gate.py --base origin/main [--ref HEAD] --smokes "<those asked for by hand>"
+  python tools/pack_gate.py --ref origin/<branch of the PR on test>      (only: which fixes for known fails are missing there)
 
-Every line it prints wants one look; the ticks go in the pack's docs/status note. A line marked FAIL is a mistake for certain (exit code 1).
+A fix for a fail seen on the PC goes into the PR on test, between its runs, and into every pack behind it the same day, with a line in
+tools/known_fixes.json. The list is read from every branch, so a pack that never heard of a fix still fails here (730, 2026-12-26: Unreal's
+crash hit a second time while its fix waited in the next pack).
+
+A smoke runs on a pack only if it has passed on the PC with main as it is (tools/smoke_passes.json), whether the changed files start it or
+somebody asks for it: 733 lost its test on 2026-12-26 to two extras that were broken long before it.
+
+Every line it prints wants one look. A line marked FAIL keeps the pack out of the line (exit code 1). It ends with tools/gate_rules.py: every
+pre-flight rule, and the written answers with proof that a script can't replace (docs/setup/pack-gate.md).
 """
 
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "pcqueue"))
+import prtest  # noqa: E402
 
 ASSET = (r"U(?:Texture\w*|MaterialI\w+|StaticMesh|SkeletalMesh|AnimSequence|SoundBase|SoundWave|GroomAsset|PhysicsAsset)")
 # (what, which files, which added lines)
@@ -58,6 +72,42 @@ def looks(lines):
     return out
 
 
+def knownFixes(refs):
+    """Every fix for a fail seen on the PC that any of these branches lists."""
+    out = {}
+    for ref in refs:
+        try:
+            for fix in json.loads(git("show", f"{ref}:tools/known_fixes.json") or "[]"):
+                out[(fix["file"], fix["has"])] = fix
+        except ValueError:
+            print(f"FAIL {ref}: tools/known_fixes.json can't be read")
+    return sorted(out.values(), key=lambda f: f["lesson"])
+
+
+def missingFixes(fixes, read):
+    """The ones whose mark isn't in this tree; "if": only where the file has that text at all."""
+    return [f for f in fixes if f["has"] not in read(f["file"]) and f.get("if", "") in read(f["file"])]
+
+
+def unprovenSmokes(names, record, onMain):
+    """[(smoke, why it may not run on a pack)]: no pass on main since the record's day, or new and never tried in the cloud."""
+    out = []
+    for name in names:
+        when = record["passed"].get(name, "")
+        if name in record["failed"]:
+            out.append((name, "fails on main: " + record["failed"][name]))
+        elif name not in onMain:
+            if not record["new"].get(name):
+                out.append((name, "NEW, and no word of its sim half in the cloud"))
+        elif when[:10] < record["since"]:
+            out.append((name, f"last pass {when}, main has changed much since" if when else "no pass on the PC known"))
+    return out
+
+
+def smokeNames(text):
+    return set(re.findall(r'TestName == TEXT\("(\w+)"\)', text))
+
+
 def changedKeys(a, b, at=""):
     """Where two versions of a def differ; new keys count too."""
     if isinstance(a, dict) and isinstance(b, dict):
@@ -96,13 +146,27 @@ def longestElseIf(code):
 
 
 def main(argv=None):
+    import gate_rules  # it uses this file's functions
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", required=True)
+    ap.add_argument("--base", help="what the pack is built on; without it only the known fixes are checked")
     ap.add_argument("--ref", default="HEAD")
+    ap.add_argument("--smokes", default="", help="more than those the pack's note asks for by hand, as for backlog.py add")
+    ap.add_argument("--pr", type=int, default=0, help="the PR this runs on in GitHub's checks (.github/workflows/sim.yml, job gate)")
     a = ap.parse_args(argv)
+    bad = 0
+    refs = [a.ref, *git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main", "refs/remotes/origin/claude/*mks6fz*").split()]
+    fixes = knownFixes(refs)
+    for fix in missingFixes(fixes, lambda path: git("show", f"{a.ref}:{path}")):
+        bad += 1
+        print(f"FAIL a fix for a known fail is missing here: lesson {fix['lesson']}, {fix['what']} ({fix['file']})")
+    print(f"{len(fixes)} fixes for known fails, {bad} missing")
+    if not fixes:
+        print("FAIL no list of known fixes found (git fetch origin?)")
+        bad += 1
+    if not a.base:
+        return 1 if bad else 0
     base = git("merge-base", a.base, a.ref).strip()
     files = [f for f in git("diff", "--name-only", base, a.ref).splitlines()]
-    bad = 0
     last = None
     for what, path, at, text in looks(added(base, a.ref)):
         if what != last:
@@ -126,7 +190,19 @@ def main(argv=None):
                 print(f"FAIL {f}: {n} else-ifs in one chain (MSVC stops at 128)")
     new = [f for f in git("diff", "--name-only", "--diff-filter=A", base, a.ref).splitlines()]
     print("\nnew PC tests (run each one's sim half in the cloud): " + (", ".join(p.split("SmokeTest")[-1][:-4] for p in new if "/SmokeTest" in p) or "none"))
+    hub = "game/Source/Rim3D/SmokeTest.cpp"
+    noted = gate_rules.Gate(a.base, a.ref).notedSmokes() or []
+    specs = prtest.ptSmokesFor(files, json.loads(git("show", f"{a.ref}:tools/pcqueue/smoke_map.json"))) + shlex.split(a.smokes) + noted
+    names = list(dict.fromkeys(prtest.ptSmokeName(s) for s in specs))
+    onMain, here = smokeNames(git("show", f"origin/main:{hub}")), smokeNames(git("show", f"{a.ref}:{hub}"))
+    record = json.loads(git("show", f"{a.ref}:tools/smoke_passes.json"))
+    print(f"\nsmokes ({len(names)}): " + " ".join(n + ("" if n in onMain else " (NEW)") for n in names))
+    unproven = [(n, "does not exist here") for n in names if n not in here] + unprovenSmokes([n for n in names if n in here], record, onMain)
+    for name, why in unproven:
+        bad += 1
+        print(f"FAIL smoke {name}: {why}. Run it on main first, or take it off and say why in the status note")
     print("new art commandlets (which pictures or models may rightly be missing?): " + (", ".join(p.split("/")[-1][:-4] for p in new if p.endswith("Commandlet.cpp")) or "none"))
+    bad += gate_rules.check(a.base, a.ref, pr=a.pr)
     return 1 if bad else 0
 
 

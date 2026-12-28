@@ -1,5 +1,6 @@
 #include "RoadSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "DrawDebugHelpers.h"
@@ -14,6 +15,7 @@
 #include <imgui_internal.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "OrdersSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
@@ -57,6 +59,11 @@ namespace
 	 *  road (it is firm ground, docs/design/smooth-ground.md), the land's curve beside it. */
 	double RdGround(const colony::Map& Map, double X, double Y)
 	{
+		const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), 0};
+		if (Map.inBounds(Cell) && Map.onHighway(Cell) && Map.hasDeck(Cell))
+		{
+			return static_cast<double>(Map.deckHeight(Cell));  // a highway's paving runs on over its bridges (Highway.h)
+		}
 		return static_cast<double>(Map.landHeight(static_cast<float>(X), static_cast<float>(Y)));
 	}
 
@@ -127,6 +134,12 @@ namespace
 			if (!Map->inBounds(C))
 			{
 				return true;
+			}
+			if (Map->onHighway(C))
+			{
+				const colony::Terrain Ground = Map->terrain(C);
+				const bool bWater = Ground == colony::Terrain::Water || Ground == colony::Terrain::ShallowWater;
+				return Cells.Contains(Map->index(C)) || (bWater && !Map->hasDeck(C));  // a bridge blown away leaves a gap
 			}
 			return Cells.Contains(Map->index(C)) || Map->hasDeck(C);
 		}
@@ -354,7 +367,7 @@ void URoadSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	Meshes.Reset();
@@ -1193,7 +1206,9 @@ void URoadSubsystem::DrawToolContents(float Scale)
 				{
 					ImGui::TextUnformatted(Info->footpath ? "Path:" : "Pavements:");
 					ImGui::PushID("RoadPavement");
-					const FString Default = UTF8_TO_TCHAR(Core.defs().get(Info->footpath ? Roads.defaultSurface(Info->def) : Roads.defaultPavement(Info->def)).defName().c_str());
+					// A track has no pavement unless one is picked: its default is none, not a def to look up (the crash of 2026-12-25).
+					const colony::DefId DefaultPavement = Info->footpath ? Roads.defaultSurface(Info->def) : Roads.defaultPavement(Info->def);
+					const FString Default = DefaultPavement.valid() ? FString(UTF8_TO_TCHAR(Core.defs().get(DefaultPavement).defName().c_str())) : FString();
 					for (const colony::RoadSurfaceInfo& S : Roads.surfaces())
 					{
 						if (!S.pavement)
@@ -1212,7 +1227,7 @@ void URoadSubsystem::DrawToolContents(float Scale)
 					if (!Info->footpath)
 					{
 						ImGui::SameLine();
-						if (ColonyHud::Button(TEXT("None"), bNoPavement, ImVec2(0.0f, 0.0f)))
+						if (ColonyHud::Button(TEXT("None"), bNoPavement || (Pavement.IsEmpty() && Default.IsEmpty()), ImVec2(0.0f, 0.0f)))
 						{
 							bNoPavement = true;
 						}
@@ -1227,10 +1242,12 @@ void URoadSubsystem::DrawToolContents(float Scale)
 		}
 		(void)Scale;
 	}
+	++ToolFrames;
 }
 
 void URoadSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("road");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || !GetWorld())

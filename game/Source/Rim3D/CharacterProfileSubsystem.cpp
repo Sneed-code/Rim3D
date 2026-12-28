@@ -15,6 +15,7 @@
 #include "CharacterProfileCanvas.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "HudIcons.h"
 #include "InventoryPanelSubsystem.h"
@@ -23,8 +24,9 @@
 #include "KeyBindings.h"
 #include "PawnActor.h"
 #include "ProtagonistSubsystem.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
-#include "TalentMovesSubsystem.h"
+#include "ActionBar.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
@@ -489,6 +491,7 @@ void UCharacterProfileSubsystem::HoldInput(bool bWant)
 
 void UCharacterProfileSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("character profile");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	UWorld* World = GetWorld();
@@ -873,6 +876,11 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 	}
 	const float Blood = FMath::Clamp(Sim.health().blood(View.id) / 3000.0f, 0.0f, 1.0f);
 	Gauge(GaugeTop, TEXT("Blood"), Blood, FString::Printf(TEXT("%.0f%%"), Blood * 100.0f), ColonyHud::Bad());
+	if (View.beltHolds > 0.0f)
+	{
+		GaugeTop += 52.0f;
+		Gauge(GaugeTop, TEXT("Shield"), View.beltFill, ShieldBeltText::Charge(View, false), View.beltUp ? ImVec4(0.30f, 0.66f, 1.0f, 1.0f) : ImVec4(0.32f, 0.42f, 0.52f, 1.0f));
+	}
 
 	C.Text(1062.0f, CpTop, 22.0f, ColonyHud::Accent(), TEXT("PROTECTION"), 1.0f);
 	const colony::Gear* Gear = Reg.try_get<colony::Gear>(View.id);
@@ -928,7 +936,13 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 			continue;
 		}
 		C.Icon(ItemIconTile::Get(World, Def), X + (W - 100.0f) * 0.5f, Y + 26.0f, 100.0f);
-		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - 24.0f));
+		// A launcher's ammo stands beside its name (docs/design/launcher-ammo.md).
+		const int32 Ammo = View.carriedAmmo[Slot];
+		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - (Ammo >= 0 ? 62.0f : 24.0f)));
+		if (Ammo >= 0)
+		{
+			C.Text(X + W - 12.0f, Y + H - 36.0f, 24.0f, Ammo > 0 ? ColonyHud::TextMain() : ColonyHud::TextFaint(), FString::Printf(TEXT("%d"), Ammo), 1.0f);
+		}
 		CpSmallButton(C, Bench, X + W - 70.0f, Y + 34.0f, 62.0f, 27.0f, TEXT("Bench"));
 		if (Bench.bHovered)
 		{
@@ -976,7 +990,9 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		FCpCanvas Bag = C;
 		Bag.Draw = ImGui::GetWindowDrawList();
 		Bag.Origin = ImGui::GetCursorScreenPos();
-		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled, Across) * Across);
+		// What belongs to the story sits behind the rest, edged: it can't be dropped, sold or lost (docs/design/story.md).
+		const int32 QuestThings = static_cast<int32>(Snap.questItems.size());
+		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled + QuestThings, Across) * Across);
 		for (int32 Index = 0; Index < Boxes; ++Index)
 		{
 			const float X = (Index % Across) * (Cell + Gap);
@@ -1003,6 +1019,23 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 					SendInventory("Drop", Item.item, bShift && Item.count > 1 ? 1 : 0);
 				}
 				++Stats.BagCells;
+			}
+			else if (Index < Filled + QuestThings && Sim.defs().find("QuestItems", Snap.questItems[static_cast<size_t>(Index - Filled)].name))
+			{
+				const std::string& Its = Snap.questItems[static_cast<size_t>(Index - Filled)].name;
+				const FCpClick Click = CpItemBox(Bag, World, Sim, "##quest", Sim.defs().idOf("QuestItems", Its), 1, -1, X, Y, Cell);
+				Bag.Edge(X, Y, Cell, Cell, ColonyHud::Ember());
+				if (Click.bHovered)
+				{
+					const colony::Def& What = *Sim.defs().find("QuestItems", Its);
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+					ImGui::TextUnformatted(What.label().c_str());
+					ImGui::TextUnformatted(What.text("text").c_str());
+					ImGui::TextUnformatted("Part of your story: it can't be dropped, sold or lost.");
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
 			}
 			else
 			{
@@ -1414,7 +1447,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		{
 			// Used with a key, unlike the rest, and how often.
 			Page2.Text(X + CardWide - 10.0f, Y + 10.0f, 18.0f, ColonyHud::Ember(),
-				FString::Printf(TEXT("Move, key %s"), *Rim3DKeys::GetKeyLabel(UTalentMovesSubsystem::ActionOf(TreeIndex))), 1.0f);
+				FString::Printf(TEXT("Move, key %s"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str()))), 1.0f);
 			const int32 Steps = static_cast<int32>(Def.count("move.cooldown"));
 			if (Steps > 0)
 			{
@@ -1432,7 +1465,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		Page2.Text(TextLeft + MaxRank * Block + 4.0f, Y + 31.0f, 17.0f, ColonyHud::TextDim(), FString::Printf(TEXT("%d/%d"), Rank, MaxRank));
 		FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
 		About.ReplaceInline(TEXT("{jump}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Jump));
-		About.ReplaceInline(TEXT("{nightVision}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NightVision));
+		About.ReplaceInline(TEXT("{key}"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str())));
 		Page2.Text(X + 10.0f, Y + 56.0f, 16.0f, ColonyHud::TextDim(), About, 0.0f, CardWide - 18.0f);
 		if (bLocked)
 		{

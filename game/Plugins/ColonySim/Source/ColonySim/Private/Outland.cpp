@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 
 namespace colony {
 
@@ -23,7 +24,6 @@ constexpr int kOutlandMaxRepaths = 4;
 constexpr size_t kOutlandHeartPeople = 40;  // so many colonists are asked where the colony is
 constexpr float kOutlandPocketOutM = 3.0f;   // how far past the edge somebody shut in there walks first
 constexpr int64_t kOutlandPocketEvery = 60;  // seconds
-constexpr int kOutlandEdgeSearch = 60;      // cells along the edge searched for a walkable one
 constexpr uint8_t kOutlandGiveUpSteps = 240; // 8 s at 1x with no way forward: it gives up and stands
 
 // The turns tried, in order, when the straight way is shut (degrees either side, nearest first).
@@ -132,6 +132,11 @@ void outlandRoundCorner(const Map& map, const Position& pos, int sides, float& t
     tx = bestX;
     ty = bestY;
 }
+
+constexpr int kOutlandEdgeSearch = 60;  // cells along the nearest side before a nearer cell on another side counts
+constexpr float kOutlandProbeM = 0.5f;  // how far ahead a walker feels
+// Metres along a thing's side before it turns back and tries the other way round: each time further, then it gives up.
+constexpr float kOutlandFollowM[] = {120.0f, 400.0f, 1200.0f};
 
 }  // namespace
 
@@ -259,7 +264,7 @@ CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos inside) const {
         const int along = (s == 0 || s == 2) ? cx : cy;
         const int length = (s == 0 || s == 2) ? w : h;
         bool found = false;
-        for (int off = 0; off <= kOutlandEdgeSearch * (k == 0 ? 1 : 8) && !found; ++off) {
+        for (int off = 0; off < length && !found; ++off) {
             for (const int sign : {1, -1}) {
                 const int a = along + sign * off;
                 if (a < 0 || a >= length) {
@@ -267,7 +272,7 @@ CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos inside) const {
                 }
                 const CellPos c = s == 0 ? CellPos{a, 0, 0} : s == 1 ? CellPos{w - 1, a, 0} : s == 2 ? CellPos{a, h - 1, 0} : CellPos{0, a, 0};
                 if (map_.walkable(c) && (inside.x < 0 || map_.regions().canReach(c, inside))) {
-                    if (k == 0) {
+                    if (k == 0 && off <= kOutlandEdgeSearch) {
                         return c;
                     }
                     // Of the other sides the nearest one: with the whole north side rock everybody went in at the east.
@@ -286,6 +291,31 @@ CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos inside) const {
         }
     }
     return best;
+}
+
+bool OutlandSystem::send(Entity pawn, float x, float y) {
+    entt::registry& reg = things_.registry();
+    if (!reg.all_of<Position, Mover>(pawn) || reg.all_of<Outing>(pawn) || health_.incapacitated(pawn) || (busy_ && busy_(pawn)) ||
+        map_.outerLand() == nullptr || !offMap(map_, x, y)) {
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    Outing o;
+    o.tx = x;
+    o.ty = y;
+    o.leg = OutingLeg::Out;
+    if (!offMap(map_, pos.x, pos.y)) {
+        o.leg = OutingLeg::ToEdge;
+        o.edge = edgeCellToward(x, y, cellOf(pos));
+        if (o.edge.x < 0) {
+            return false;
+        }
+    }
+    Mover& mover = reg.get<Mover>(pawn);
+    mover.path.clear();
+    mover.next = 0;
+    reg.emplace<Outing>(pawn, o);
+    return true;
 }
 
 bool OutlandSystem::order(Entity pawn, float x, float y, std::string& error) {
@@ -373,6 +403,7 @@ void OutlandSystem::startHome(Entity pawn, Outing& o, CellPos cell) {
     o.walk = 0;
     o.repaths = 0;
     o.blocked = 0;
+    o.follow = 0;
     if (offMap(map_, pos.x, pos.y)) {
         o.leg = OutingLeg::Home;
         o.edge = homeEdge(pawn, o, cell.x >= 0 ? static_cast<float>(cell.x) + 0.5f : pos.x, cell.x >= 0 ? static_cast<float>(cell.y) + 0.5f : pos.y);
@@ -483,6 +514,105 @@ bool OutlandSystem::steer(Entity pawn, float tx, float ty, float speed, CellPos 
     return false;
 }
 
+bool OutlandSystem::free(float x, float y) const {
+    return swimmerFitsAt(map_, x, y, kPawnRadius, 0) && (offMap(map_, x, y) || map_.walkable(cellOf(Position{x, y, 0})));
+}
+
+bool OutlandSystem::guide(Entity pawn, Outing& o, float tx, float ty, float speed, CellPos home) {
+    entt::registry& reg = things_.registry();
+    Position& pos = reg.get<Position>(pawn);
+    Mover& mover = reg.get<Mover>(pawn);
+    constexpr float kPi = 3.14159265f;
+    const float dx = tx - pos.x;
+    const float dy = ty - pos.y;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    const float stepLen = std::min(speed, d);
+    mover.vx = 0.0f;
+    mover.vy = 0.0f;
+    if (d < 1.0e-4f || stepLen <= 0.0f) {
+        return true;
+    }
+    if (!free(pos.x, pos.y)) {
+        // Set down right against something: nothing is open from there, it squeezes out first.
+        o.follow = 0;
+        return steer(pawn, tx, ty, speed, home);
+    }
+    // On the map only over ground it can get home from, as steer.
+    const auto freeAt = [&](float x, float y) {
+        return free(x, y) && (home.x < 0 || offMap(map_, x, y) || map_.regions().canReach(cellOf(Position{x, y, 0}), home));
+    };
+    const auto open = [&](float angle) {
+        const float probe = std::max(stepLen, std::min(kOutlandProbeM, d));
+        return freeAt(pos.x + std::cos(angle) * stepLen, pos.y + std::sin(angle) * stepLen) &&
+               freeAt(pos.x + std::cos(angle) * probe, pos.y + std::sin(angle) * probe);
+    };
+    const auto go = [&](float angle) {
+        mover.vx = std::cos(angle) * stepLen;
+        mover.vy = std::sin(angle) * stepLen;
+        pos.x += mover.vx;
+        pos.y += mover.vy;
+        return true;
+    };
+    const float base = std::atan2(dy, dx);
+    if (o.follow == 0) {
+        // What stands near by it goes round the shortest way, cell by cell. Only from a place with no way nearer to where it is
+        // going (a long wall, a lake, a bay in the rock) does it follow the thing's side, below.
+        bool clear = true;
+        for (float at = kOutlandLookStepM; at <= std::min(d, kOutlandLookM) && clear; at += kOutlandLookStepM) {
+            clear = freeAt(pos.x + dx / d * at, pos.y + dy / d * at);
+        }
+        float ax = tx;
+        float ay = ty;
+        if (!clear && outlandWayRound(map_, pos, tx, ty, ax, ay)) {
+            return steer(pawn, tx, ty, speed, home);
+        }
+    }
+    if (open(base) && (o.follow == 0 || d < o.hitM - 0.3f)) {
+        o.follow = 0;
+        o.turns = 0;
+        return go(base);
+    }
+    if (o.follow == 0) {
+        // The way round that turns less.
+        o.follow = 1;
+        for (int k = 1; k <= 9; ++k) {
+            const float turn = static_cast<float>(k) * kPi / 9.0f;
+            if (open(base + turn)) {
+                break;
+            }
+            if (open(base - turn)) {
+                o.follow = -1;
+                break;
+            }
+        }
+        o.turns = 0;
+        o.heading = base;
+        o.hitM = d;
+        o.followed = 0.0f;
+    }
+    if (o.followed > kOutlandFollowM[o.turns]) {
+        if (o.turns + 1 >= static_cast<int>(std::size(kOutlandFollowM))) {
+            return false;
+        }
+        ++o.turns;
+        o.follow = static_cast<int8_t>(-o.follow);
+        o.heading += kPi;
+        o.followed = 0.0f;
+    }
+    // From the thing's side outward: the first way that is open keeps it at hand. Toward it no sharper than a circle of a
+    // stride's width, so it goes round a corner instead of turning on the spot where the side falls away.
+    const float inward = std::min(stepLen / 0.6f, kPi * 0.5f);
+    for (int k = 0; k < 18; ++k) {
+        const float angle = o.heading + static_cast<float>(o.follow) * (static_cast<float>(k) * kPi / 9.0f - inward);
+        if (open(angle)) {
+            o.heading = std::remainder(angle, 2.0f * kPi);
+            o.followed += stepLen;
+            return go(angle);
+        }
+    }
+    return false;
+}
+
 void OutlandSystem::walkPath(Entity pawn, Outing& o, CellPos goal, bool& arrived, bool& failed) {
     entt::registry& reg = things_.registry();
     const Position& pos = reg.get<Position>(pawn);
@@ -549,7 +679,14 @@ void OutlandSystem::walkOut(Entity pawn, Outing& o, float speed) {
         ty = (left & 4) != 0 ? -kOutlandPocketOutM : (left & 8) != 0 ? static_cast<float>(map_.height()) + kOutlandPocketOutM : pos.y;
     }
     outlandRoundCorner(map_, pos, outlandSides(map_, tx, ty), tx, ty);
-    if (steer(pawn, tx, ty, speed)) {
+    const bool on = guide(pawn, o, tx, ty, speed);
+    float nextX = o.tx;
+    float nextY = o.ty;
+    outlandRoundCorner(map_, pos, outlandSides(map_, nextX, nextY), nextX, nextY);
+    if (nextX != tx || nextY != ty) {
+        o.follow = 0;  // round the corner: what it followed was in the way of the last place it made for
+    }
+    if (on) {
         o.blocked = 0;
     } else if (++o.blocked >= kOutlandGiveUpSteps) {
         o.leg = OutingLeg::Waiting;  // no way on: it stands where it got to
@@ -574,11 +711,20 @@ void OutlandSystem::walkHome(Entity pawn, Outing& o, float speed) {
         o.repaths = 0;
         return;
     }
-    outlandRoundCorner(map_, pos, (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0), ex, ey);
-    if (steer(pawn, ex, ey, speed, o.edge)) {
+    const int sides = (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0);
+    float nextX = ex;
+    float nextY = ey;
+    outlandRoundCorner(map_, pos, sides, ex, ey);
+    const bool on = guide(pawn, o, ex, ey, speed, o.edge);
+    outlandRoundCorner(map_, pos, sides, nextX, nextY);
+    if (nextX != ex || nextY != ey) {
+        o.follow = 0;
+    }
+    if (on) {
         o.blocked = 0;
     } else if (++o.blocked >= kOutlandGiveUpSteps) {
         // Shut out at this edge cell: try the one nearest from where it now stands, a little along.
+        o.follow = 0;
         o.blocked = 0;
         o.edge = homeEdge(pawn, o, pos.x + (pos.y < 0.0f || pos.y >= static_cast<float>(map_.height()) ? 8.0f : 0.0f),
                                 pos.y + (pos.x < 0.0f || pos.x >= static_cast<float>(map_.width()) ? 8.0f : 0.0f));
@@ -714,6 +860,13 @@ void OutlandSystem::hashState(StateHasher& h) const {
         h.add(o.edge.y);
         h.add(o.cell.x);
         h.add(o.cell.y);
+        if (o.follow != 0) {
+            h.add(static_cast<int>(o.follow));
+            h.add(static_cast<int>(o.turns));
+            h.add(o.heading);
+            h.add(o.hitM);
+            h.add(o.followed);
+        }
     }
 }
 

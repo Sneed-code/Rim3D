@@ -10,7 +10,7 @@
       "flesh": { "friction": 0.75, "bounce": 0.07, "rolls": 2.6, "grips": 0.35, "density": 1000, "squash": 0.075, "wobbleHz": 7.5, "wobbleFade": 6.5, "flop": 0.32 },
       "cloth": { "friction": 0.80, "bounce": 0.02, "rolls": 5.0, "grips": 0.6, "density": 200, "squash": 0.12, "wobbleHz": 4.5, "wobbleFade": 9.0, "flop": 0.45 }
     },
-    "fullAwake": 24, "maxAwake": 64, "maxThings": 900,
+    "fullAwake": 80, "maxAwake": 120, "maxThings": 900,
     "fullMetres": 14, "nearMetres": 45, "maxSpeed": 14,
     "shotNs": 0.55, "shotMaxNs": 40, "blowNs": 1.6, "kickNs": 14, "blastNs": 1300,
     "footForce": 260, "leash": 0.36,

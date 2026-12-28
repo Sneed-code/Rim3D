@@ -1284,8 +1284,9 @@ def bake_mode(base, work):
     covered = cover[..., 0] > 0.9
     hit = maps["coverage"] > 0.99
     seam_w_tex = np.clip(maps["seam"], 0, 1)[..., None]
-    if "color" in maps:
-        scan = srgb_to_linear(maps["color"])
+    def compose_colour(baked, path):
+        """The scan's colours (sRGB, baked onto the base's layout) brought to the base's tone and written."""
+        scan = srgb_to_linear(baked)
         # The face's colour map and the body's are two textures: the face is brought to the body's tone where they meet
         # (a band either side of the neck seam), so no ring shows; its own variation stays.
         part = maps["part"]
@@ -1349,7 +1350,26 @@ def bake_mode(base, work):
             scan = fill_missed(scan, hit, size)
             own = match_uncovered(own, scan, covered, maps["below"] > 0.5, size)
             scan = scan * cover + own * (1 - cover)
-        save_png(linear_to_srgb(scan), os.path.join(folder, out + ".png"), True)
+        save_png(linear_to_srgb(scan), path, True)
+
+    if "color" in maps:
+        compose_colour(maps["color"], os.path.join(folder, out + ".png"))
+        # Other people's skins (docs/design/photoreal-people.md "Real skins"): another face, on the other body map by turns, lined
+        # up and joined the same way. Only their colours: the fine relief is sharper in the shared maps. Not beside the FBX, so
+        # the body itself isn't made again for them. A face this MetaHuman version doesn't have is left out.
+        for number, person in enumerate([] if MH_DNA else CONFIG.get("skins", {}).get(base, [])):
+            b = texture_path(CONFIG["bodyMaps"][(number + 1) % len(CONFIG["bodyMaps"])])
+            if not os.path.exists(b):
+                b = texture_path(cfg["body"]["color"])
+            h = texture_path(f"synth:{person}:albedo")
+            if not os.path.exists(h):
+                log(f"skin {person}: no such face, left out")
+                continue
+            folder_out = os.path.join(SCAN, "skins", base)
+            os.makedirs(folder_out, exist_ok=True)
+            baked = bake_pass(target, source, [bake_material(person + "B", b, "color"), bake_material(person + "H", h, "color")], "color", size, info, "sRGB")
+            compose_colour(baked, os.path.join(folder_out, person + ".png"))
+            log("skin", person, "baked")
     if "normal" in maps:
         # Only the scan's surface detail: the tilt the MetaHuman's shape alone gives (where it doesn't lie exactly on
         # the base, e.g. the neck seam where the face was scaled to the base's) is taken off, texel by texel.

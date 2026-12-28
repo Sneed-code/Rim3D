@@ -892,6 +892,29 @@ Entity RaidSystem::paratrooper(uint32_t squadId, const std::string& kindName, Ce
     return kNoEntity;
 }
 
+Entity RaidSystem::joinSquad(uint32_t squadId, const std::string& kindName) {
+    for (Squad& squad : state_.squads) {
+        PawnKind kind;
+        std::string ignored;
+        if (squad.id != squadId || !readPawnKind(kindName, defs_.find("Factions", squad.faction), kind, ignored)) {
+            continue;
+        }
+        const std::vector<CellPos> cells = cellsFrom(squad.entry, squad.members.size() + 1);  // the last is one nobody stands on
+        const size_t before = squad.members.size();
+        if (!cells.empty()) {
+            enlistRaider(squad, kind, cells.back());
+        }
+        if (squad.members.size() == before) {
+            return kNoEntity;
+        }
+        const Entity pawn = squad.members.back();
+        std::sort(squad.members.begin(), squad.members.end());
+        ++squad.started;
+        return pawn;
+    }
+    return kNoEntity;
+}
+
 void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) {
     entt::registry& reg = things_.registry();
     uint64_t seed = 0;
@@ -912,9 +935,11 @@ void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) 
         coldDresser_(pawn);
     }
     giveDefaultShield(pawn, cell, squad.faction);
+    giveShieldBelt(pawn, cell, squad.faction, kind.combatPower, seed);
     if (kind.troops.any()) {
         outfitTroop(things_, health_, defs_, kind.troops, seed, pawn);
     }
+    markChief(reg, pawn, defs_.find("Factions", squad.faction), kind.defName);
     squad.nerve = kind.troops.nerve;
     const bool siege = squad.strategy == RaidStrategy::Siege;
     Fighter& f = fighters_.enlist(pawn, "raiding");
@@ -1282,7 +1307,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
 }
 
 Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper,
-                              const TroopSpec* troops, uint64_t* seed) {
+                              const TroopSpec* troops, uint64_t* seed, const std::string& people) {
     entt::registry& reg = things_.registry();
     const Entity pawn = things_.spawn(race, cell);
     if (pawn == kNoEntity || !reg.all_of<Mover, Posture>(pawn)) {
@@ -1292,7 +1317,7 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
     // A whole person, made like a colonist; raiders who won't fight are made again.
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
     const Def* kindDef = defs_.find("PawnKinds", kind);
-    const std::string lineage = troopLineage(defs_, squad.faction, kindDef);
+    const std::string lineage = people.empty() ? troopLineage(defs_, squad.faction, kindDef) : people;
     Colonist person;
     for (uint64_t tries = 0; tries < 20; ++tries) {
         std::string ignored;
@@ -1395,6 +1420,41 @@ void RaidSystem::giveDefaultShield(Entity pawn, CellPos cell, const std::string&
     giveGear(pawn, cell, "Apparel_ShieldMedium", neolithic ? "WoodLog" : "Steel");
 }
 
+void RaidSystem::giveShieldBelt(Entity pawn, CellPos cell, const std::string& faction, float power, uint64_t seed) {
+    const entt::registry& reg = things_.registry();
+    const Def* rules = defs_.find("Rules", "RaidRules");
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (rules == nullptr || !rules->has("belts") || gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon) ||
+        combat_.isGun(reg.get<Thing>(gear->weapon).def) || power < static_cast<float>(rules->number("belts.minPower", 0.0))) {
+        return;
+    }
+    const Def* factionDef = defs_.find("Factions", faction);
+    const std::string tech = factionDef != nullptr ? factionDef->text("techLevel") : std::string();
+    if (tech == "Neolithic" || tech == "Medieval") {
+        return;
+    }
+    Rng rng(splitMix64(seed ^ 0x5B317ULL));
+    // Somebody with both hands on the weapon has no shield on the arm: more of those have a belt.
+    const bool shield = combat_.apparelStats().activeShield(reg, pawn) != kNoEntity;
+    if (rng.unit() >= static_cast<float>(rules->number(shield ? "belts.chanceWithShield" : "belts.chance", 0.0))) {
+        return;
+    }
+    float total = 0.0f;
+    const size_t kinds = rules->count("belts.kinds");
+    for (size_t i = 0; i < kinds; ++i) {
+        total += static_cast<float>(rules->number(("belts.kinds." + std::to_string(i) + ".weight").c_str(), 1.0));
+    }
+    float roll = rng.unit() * total;
+    for (size_t i = 0; i < kinds; ++i) {
+        const std::string at = "belts.kinds." + std::to_string(i);
+        roll -= static_cast<float>(rules->number((at + ".weight").c_str(), 1.0));
+        if (roll < 0.0f || i + 1 == kinds) {
+            giveGear(pawn, cell, rules->text((at + ".thing").c_str()), std::string());
+            return;
+        }
+    }
+}
+
 uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
                                    CellPos target, std::string& error) {
     const Def* factionDef = defs_.find("Factions", faction);
@@ -1425,7 +1485,7 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
     const std::string race = "Human";
     for (size_t i = 0; i < fighters.size(); ++i) {
         const CellPos cell = cells[i];
-        const Entity pawn = makeRaider(race, cell, squad, "Skirmisher", false);
+        const Entity pawn = makeRaider(race, cell, squad, "Skirmisher", false, nullptr, nullptr, fighters[i].lineage);
         if (pawn == kNoEntity) {
             continue;
         }
@@ -1435,7 +1495,9 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
         for (const SkirmishWear& wear : fighters[i].apparel) {
             giveGear(pawn, cell, wear.thing, wear.stuff);
         }
-        giveDefaultShield(pawn, cell, faction);
+        if (!lineageFlies(defs_, fighters[i].lineage)) {
+            giveDefaultShield(pawn, cell, faction);  // nothing on the arm of one that flies
+        }
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = true;
         f.squad = squad.id;
@@ -3034,7 +3096,7 @@ bool RaidSystem::canSee(Entity watcher, Entity pawn) const {
     }
     const Posture* posture = reg.try_get<Posture>(pawn);
     const Stance stance = posture != nullptr ? posture->stance : Stance::Standing;
-    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing, rideLift(reg, watcher)}, Viewpoint{b.x, b.y, b.level, stance, rideLift(reg, pawn)});
+    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing, rideLift(reg, watcher), fighters_.sideOf(watcher)}, Viewpoint{b.x, b.y, b.level, stance, rideLift(reg, pawn)});
 }
 
 bool RaidSystem::colonyMiddle(float& x, float& y) const {

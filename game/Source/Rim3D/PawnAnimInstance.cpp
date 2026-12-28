@@ -21,10 +21,9 @@
 #include "PoseSearch/PoseSearchResult.h"
 #include "PoseSearch/PoseSearchSchema.h"
 #include "PoseSearch/PoseSearchTrajectoryLibrary.h"
+#include "ColonySim/FootPlant.h"
 #if WITH_EDITOR
 #include "PoseSearch/PoseSearchDerivedData.h"
-
-#include "ColonySim/FootPlant.h"
 #endif
 
 namespace

@@ -39,6 +39,23 @@ helmet the head, a bulky suit all of it (`UpdateKinCover`).
 **In a crowd:** the parts have four levels of detail (about 100, 55, 15 and 5 percent of the points); far off only the skin's coat and
 the outline of ears and tail are left.
 
+## The head's size
+
+sneed 2026-12-26: the snake and lizard heads looked too small for their shoulders, mostly the snake's. A real reptile's skull is low, so on a person's
+body it was about half as tall as a person's head. One rule, women and men alike (`KinHeadSize`, `KinNeckSize` in `KinArt.h`):
+
+| Kin | Head | Neck, across only |
+|---|---|---|
+| Serpentrix | 1.30 | 1.20 |
+| Lizard-kin | 1.18 | 1.10 |
+| Any other | 1 | 1 |
+
+It is done on the skeleton (`FMakeHumanSuitNode`), not in the art: the head bone is scaled about its own joint and the neck across its length, so the shape
+stays the approved one and no model or art step changes. All on the head bone grows with it by itself: eyes, jaw, teeth, tongue, frill, crest, face
+shapes, hats. What measures the head asks the bone how thick it is drawn (`BodyTubes::Thickness`): shots (`DrawnHit`), the no-clipping tubes, the arms' own
+room round the skull, soft contact, the cut-off head's cap, and the gap in a kiss (`GetMuzzleReach`). Under a closed helmet the head is the pawn's own, at
+its own size; a softer head (`kinMuzzle`) grows by that much less. A new kin whose face has a person's height keeps 1.
+
 ## Settings
 
 `KinArt.h` lists the kins, sliders and colours once; the character screens, the saved look (`kin=Panther;kinBase=...`) and

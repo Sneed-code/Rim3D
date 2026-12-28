@@ -15,6 +15,7 @@ import sys
 import bpy
 import numpy as np
 import xatlas
+from PIL import Image, ImageDraw
 from scipy.sparse import coo_matrix, diags, identity
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -24,6 +25,7 @@ import look  # noqa: E402
 import look_den  # noqa: E402
 import look_undead  # noqa: E402
 import made_of  # noqa: E402
+import stuff  # noqa: E402
 
 P = argparse.ArgumentParser()
 P.add_argument("who"), P.add_argument("folder"), P.add_argument("--sheet", type=int, default=4096), P.add_argument("--tris", type=int, default=60000)
@@ -37,7 +39,8 @@ MARKS = ["M_" + str(m) for m in G["marks"]]
 STIFF = A.who in made_of.SKIN and "B" in G.files or "P" not in G.files      # hard pieces, not flesh
 G = {k: G[k] for k in G.files}
 PIECE = look_undead.WHO.get(A.who) or ((lambda k, coat="": look_den.part(A.who, k, coat)) if A.who in look_den.WHO else look.hard)      # its hard parts, by kind and coat
-MADE = lambda k: made_of.HARD[k]() if A.who in made_of.WHO else PIECE(k)
+MADE = lambda k: stuff.made(A.who, k) if A.who in stuff.WHO else made_of.HARD[k]() if A.who in made_of.WHO else PIECE(k)
+LARGE = {"Hogshead": ("timber", "hoop")}
 BONES = A.who in look_undead.WHO and "P" not in G              # bones stand in for the skin, and all of it says itself how it hangs and what is left of it for the game
 if BONES:
     KINDS.remove("bone")
@@ -50,9 +53,24 @@ elif "P" not in G:
     G["P"], G["F"], MARKS = G[f"H_{top}_P"], G[f"H_{top}_F"], [k[len(f"H_{top}_"):] for k in G if k.startswith(f"H_{top}_M_")]
     G.update({k: G[f"H_{top}_{k}"] for k in MARKS})
     G["PI"], G["PW"] = G[f"H_{top}_I"], G[f"H_{top}_W"]
-    SKIN = made_of.HARD[top]
+    SKIN = lambda: MADE(top)
+    # What is as large as its most common piece shares the great sheet with it: beams and hoops came out blurred and jagged among the pegs.
+    OF_PIECE = [np.zeros(len(G["F"]), np.int32)]
+    for k in LARGE.get(A.who, ()):
+        KINDS.remove(k)
+        n, f, g = len(G["P"]), G[f"H_{k}_F"], G["F"]
+        wide = max(f.shape[1], g.shape[1])
+        f, g = (np.pad(q, ((0, 0), (0, wide - q.shape[1])), constant_values=-1) for q in (f, g))
+        G["F"] = np.concatenate([g, np.where(f >= 0, f + n, -1)])
+        G["P"] = np.concatenate([G["P"], G[f"H_{k}_P"]])
+        G["PI"], G["PW"] = np.concatenate([G["PI"], G[f"H_{k}_I"]]), np.concatenate([G["PW"], G[f"H_{k}_W"]])
+        own = [m[len(f"H_{k}_"):] for m in G if m.startswith(f"H_{k}_M_")]
+        for m in dict.fromkeys(MARKS + own):
+            G[m] = np.concatenate([G[m] if m in MARKS else np.zeros(n, np.float32), G[f"H_{k}_{m}"] if m in own else np.zeros(len(G["P"]) - n, np.float32)])
+        MARKS = list(dict.fromkeys(MARKS + own))
+        OF_PIECE.append(np.full(len(f), len(OF_PIECE), np.int32))
 else:
-    SKIN = made_of.SKIN.get(A.who) or (lambda coat="": look_den.part(A.who, "skin", coat)) if A.who in look_den.WHO else made_of.SKIN.get(A.who) or look.SKIN[A.who]
+    SKIN = stuff.SKIN.get(A.who) or made_of.SKIN.get(A.who) or (lambda coat="": look_den.part(A.who, "skin", coat)) if A.who in look_den.WHO else made_of.SKIN.get(A.who) or look.SKIN[A.who]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
@@ -96,6 +114,10 @@ def arrays(o):
 # ---- a lighter mesh: the triangles go where things are thin ----
 HP = stood(G["P"])
 high = made("high", HP, G["F"], SKIN(), MARKS)
+for k in LARGE.get(A.who, ()):
+    high.data.materials.append(MADE(k))
+if A.who in LARGE:
+    high.data.polygons.foreach_set("material_index", np.concatenate(OF_PIECE))
 thin = [i for i in range(len(NAME)) if SIZE[i].min() < 0.024]
 spots = np.concatenate([HEAD[thin] * (1 - t) + TAIL[thin] * t for t in np.linspace(0, 1, 5)])
 keep = np.clip(1.2 - cKDTree(spots).query(HP)[0] / 0.05, 0, 1) * 0.6 + 0.15
@@ -121,9 +143,13 @@ for k, o in zip(KINDS, hards):
     if f"H_{k}_W" in G:                                    # it says itself how it hangs
         for q in range(4):
             np.add.at(hold, (np.arange(len(p)), G[f"H_{k}_I"][:, q].astype(int)), G[f"H_{k}_W"][:, q])
+    if k == "petal":                                        # each is a sheet of 4 rows of 3: thinned like the rest they shrink to specks, so they keep foot, sides and tip
+        q = (np.arange(0, len(p), 12)[:, None] + (1, 6, 8, 10)).ravel()
+        p, b, own, hold = p[q], b[q], own[q], hold[q]
+        f = (np.arange(0, len(p), 4)[:, None, None] + ((0, 2, 1), (1, 2, 3))).reshape(-1, 3)
     most = int(G[f"H_{k}_TRIS"]) if f"H_{k}_TRIS" in G else 0   # how many triangles its shape asks for
-    if most and len(f) > most or not most and A.hard_tris and len(f) > 3000:                       # small things there are thousands of
-        all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS)
+    if k != "petal" and (most and len(f) > most or not most and A.hard_tris and len(f) > 3000):       # small things there are thousands of
+        all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS if i != "petal")
         fewer = o.modifiers.new("less", "DECIMATE")
         fewer.ratio, fewer.use_collapse_triangulate = most / len(f) if most else min(1.0, max(A.hard_tris / all_, 7000 / len(f))), True        # (a coin or a helmet keeps its shape beside a whole skeleton)
         q, f = arrays(o)
@@ -141,6 +167,8 @@ for k, o in zip(KINDS, hards):
     hp.append(p), hf.append(f + n), hb.append(b), hn.append(own + parts), hw.append(hold)
     n += len(p)
     parts += int(G[f"H_{k}_N"].max()) + 1
+if not hp:                                                 # nothing but its first piece: a grain in the middle of it, so there are always two sheets
+    hp, hf, hb, hn, hw = [HEAD[0] + 0.002 * np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)])], [np.array([(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])], [np.zeros(4, int)], [np.zeros(4, int)], [np.zeros((4, len(NAME)), np.float32)]
 hardP, hardF, hardB, hardN, hardW = (np.concatenate(q) for q in (hp, hf, hb, hn, hw))
 HARD_SHEET = A.hard_sheet or A.sheet // 2
 
@@ -358,27 +386,51 @@ def flat(name, p, f, uv):
 INPUT = {"BaseColor": "Base Color", "Rough": "Roughness", "Metal": "Metallic", "Glow": "Emission Color"}
 
 
+def metal(o):
+    all_ = [next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"] for m in o.data.materials]
+    return any(i.is_linked or i.default_value > 0 for i in all_)
+
+
+def pixels(im):
+    a = np.empty(len(im.pixels), np.float32)
+    im.pixels.foreach_get(a)
+    return a.reshape(im.size[1], im.size[0], 4)
+
+
+def covered(low, side):
+    """The pixels that a body's faces use."""
+    uv = np.empty(len(low.data.loops) * 2, np.float32)
+    low.data.uv_layers[0].data.foreach_get("uv", uv)
+    pic = Image.new("1", (side, side))
+    draw = ImageDraw.Draw(pic)
+    for t in (uv.reshape(-1, 6) * side - 0.5).tolist():
+        draw.polygon(t, fill=1)
+    return np.array(pic)
+
+
 def bake(srcs, low, node, tag, size, far, only=(), more=()):
     """`more`: other (sources, light mesh, its node, reach) on the same sheet: cloth and bones thinned a lot lie further from what they are painted from."""
+    missed = None
     turns = [(srcs, low, node, far), *more]
     srcs = [s for q in turns for s in q[0]]
-    glows = any(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs)
+    glows = any(next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].is_linked for s in srcs for m in s.data.materials)
     for what, kind in (("BaseColor", "EMIT"), ("Rough", "EMIT"), ("Metal", "EMIT"), ("Glow", "EMIT"), ("Normal", "NORMAL"), ("AO", "AO")):
-        if what == "Metal" and not any((lambda i: i.is_linked or i.default_value > 0)(next(x for x in s.data.materials[0].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Metallic"]) for s in srcs) or what == "Glow" and not glows:
+        if what == "Metal" and not any(metal(s) for s in srcs) or what == "Glow" and not glows:
             continue
         if only and what not in only:
             continue
         path = f"{A.folder}/T_{A.who}_{tag}_{what}.png"
         if A.go_on and os.path.exists(path):
             continue
-        side = size // 2 if what in ("AO", "Glow") else size
+        quick = A.who in stuff.WHO                              # twenty-seven of them: one look a texel, and the soft shade a quarter the size
+        side = size // (4 if quick and what == "AO" and size > 2048 else 2) if what in ("AO", "Glow") else size
         im = bpy.data.images.new(f"{tag}_{what}", side, side, float_buffer=what == "Normal")
         im.colorspace_settings.name = "sRGB" if what in ("BaseColor", "Glow") else "Non-Color"
         for q in turns:
             q[2].image = im
         undo = []
         if kind == "EMIT":
-            for m in {s.data.materials[0] for s in srcs}:
+            for m in {m for s in srcs for m in s.data.materials}:
                 t = m.node_tree
                 p = next(x for x in t.nodes if x.type == "BSDF_PRINCIPLED")
                 out = next(x for x in t.nodes if x.type == "OUTPUT_MATERIAL")
@@ -399,16 +451,38 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
                     e.inputs[1].default_value = p.inputs["Emission Strength"].default_value / look.GLOW
                 t.links.new(e.outputs[0], out.inputs[0])
                 undo.append((t, p, out, e))
-        SC.cycles.samples = 16 if what == "AO" else 2
-        for k, (from_, onto, _, reach) in enumerate(turns):
-            for s in bpy.data.objects:
-                s.hide_render = s not in from_ and s is not onto
-                s.select_set(s in from_ or s is onto)
-            bpy.context.view_layer.objects.active = onto
-            bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.2, margin=8 if len(turns) == 1 else 3, normal_space="TANGENT", use_clear=k == 0)
+        SC.cycles.samples = 16 if what == "AO" else 1 if quick else 2
+
+        def run(times=1.0):
+            for k, (from_, onto, _, reach) in enumerate(turns):
+                for s in bpy.data.objects:
+                    s.hide_render = s not in from_ and s is not onto
+                    s.select_set(s in from_ or s is onto)
+                bpy.context.view_layer.objects.active = onto
+                bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=reach * times, max_ray_distance=reach * times * 2.2, margin=8 if len(turns) == 1 else 3, normal_space="TANGENT", use_clear=k == 0)
+        run()
+        if quick:                                                # theirs are thinned out, so they lie farther off
+            near = pixels(im)
+            if what == "BaseColor":                                 # where a thinned-out face lies too far from what it stands for, that patch is looked up again from farther off
+                missed = (near[..., :3].max(2) <= 0) & np.any([covered(q[1], side) for q in turns], 0)
+                missed = missed if missed.sum() > 200 else None
+            if missed is not None:
+                run(6.0)
+                again, here = pixels(im), missed
+                if side != len(missed):
+                    by = len(missed) // side
+                    here = missed[:side * by, :side * by].reshape(side, by, side, by).any((1, 3))
+                near[here] = again[here]
+                im.pixels.foreach_set(near.ravel())
+                im.update()
         for t, p, out, e in undo:
             t.links.new(p.outputs[0], out.inputs[0])
             t.nodes.remove(e)
+        if what == "AO" and tag.endswith("Hard") and {"leaf", "petal"} & {s.name for s in srcs}:   # leaves and petals let light through: a crown isn't black inside
+            a = pixels(im)
+            a[..., :3] = 0.5 + 0.5 * a[..., :3]
+            im.pixels.foreach_set(a.ravel())
+            im.update()
         im.filepath_raw, im.file_format = path, "PNG"
         im.save()
         print("baked", tag, what, flush=True)
@@ -416,10 +490,11 @@ def bake(srcs, low, node, tag, size, far, only=(), more=()):
 
 skin, skin_node = flat("Low_Skin", lowP[sm], sf, suv)
 FAR = {"hide": 0.010, "rope": 0.006, "bone": 0.005, "cloth": 0.010, "cloth2": 0.010, "shroud": 0.010, "void": 0.003, "metal": 0.006, "leather": 0.008, "gold": 0.0025, "steel": 0.004, "iron": 0.0025, "wood": 0.004, "tooth": 0.002}
+NEAR = 0.0025 if A.who in stuff.WHO else 0.0006                # theirs are thinned out, so they lie farther off
 kind_of = np.concatenate([np.full(len(q), i) for i, q in enumerate(hp)])[km0]
 kits = []
-for reach in sorted({FAR.get(k, 0.0006) for k in KINDS}):
-    mine = [i for i, k in enumerate(KINDS) if FAR.get(k, 0.0006) == reach]
+for reach in sorted({FAR.get(k, NEAR) for k in KINDS}):
+    mine = [i for i, k in enumerate(KINDS) if FAR.get(k, NEAR) == reach]
     f = kf0[np.isin(kind_of[kf0[:, 0]], mine)]
     kits.append(([hards[i] for i in mine], *flat(f"Low_Hard{len(kits)}", hardP[km0], f, kuv0), reach))
 

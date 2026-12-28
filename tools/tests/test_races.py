@@ -65,12 +65,21 @@ class Races(unittest.TestCase):
                         self.assertGreater(len(rows), 50)
                         self.assertEqual({len(r) for r in rows}, {4})
 
+    def test_named_faces_are_the_head_shapes(self):
+        """RaceFaces.json names the faces that mh_races.py makes, in its order."""
+        faces = json.loads(read("data", "defs", "Rules", "RaceFaces.json"))[0]
+        for name in self.kinds:
+            for base, side in (("CreatorFemale", "women"), ("CreatorMale", "men")):
+                named = faces.get(name, {}).get(side, {}).get("names", [])
+                made = [m for m in self.bases[base]["morphs"] if name and m.startswith("Race%sFace" % name)]
+                self.assertEqual(made, ["Race%sFace%d" % (name, i) for i in range(len(named))], name + " " + side)
+
     def test_every_race_has_its_sheet_and_its_pieces(self):
         steps = {s["name"]: s for s in json.loads(read("tools", "art_steps.json"))["steps"]}
         for name, (file, _, _, fur) in self.kinds.items():
             if not name:
                 continue
-            for sheet in ["T_Race" + name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
+            for sheet in ["T_Race" + name, "T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
                 self.assertGreater(os.path.getsize(os.path.join(ROOT, "assets", "mh_races", sheet + ".png")), 100000)
             made = [m for m in steps["race-parts"]["makes"] if "_%s_" % file in m]
             grown = os.path.exists(os.path.join(ROOT, "assets", "mh_races", "parts_%s_f.npz" % file))

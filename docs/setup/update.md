@@ -74,6 +74,8 @@ runs when its fingerprint changed, when a step it comes `after` ran in this upda
 missing. A step `coveredBy` another is done by that one when both would run (the full `MakeHumanArt` run also makes the
 garments). A step that failed is not tried again on the same inputs (`--force <step>` does). Logs go to
 `game/Saved/ArtSteps/logs/<step>.log`.
+  `rawNamedIn` (`{<raw folder>: <repo JSON>}`) does the same for one of several raw folders: only the subfolders the JSON
+  names in its paths. A step must use one of the two for `assets/raw/codex` and `{codex}`, which every pack writes to.
 
 ```
 python tools/update.py --list        what would run now, and why

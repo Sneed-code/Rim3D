@@ -28,7 +28,7 @@ are buildable in the base now; generated cities ("places to go") come later and 
   junctions) in vertex colour; junction areas ear-clipped. Holes are cut where cells are broken.
 - Kit pieces placed by ISM: drain grates on the kerb face every 25 m both sides, manholes every 45 m, crater pieces in
   craters, patches on repaired cells.
-- Orders: Roads tab (one tile per kind, zebra crossing, repair, remove). Click to drop points, Enter or right click
+- Orders: Build menu, at the end of Structure (one tile per kind, zebra crossing, repair, remove). Click to drop points, Enter or right click
   finishes, the strip shows surface and pavement choices.
 - Smoke test `roads` (phases setup, junction, street, crossroads, crater, repaired).
 
@@ -37,7 +37,7 @@ are buildable in the base now; generated cities ("places to go") come later and 
 - RD_Kit (41 kerb/drain/manhole/crater/patch/paint pieces), RD_Street (24 street furniture), RD_Furniture (23 more),
   RD_Sounds (143 WAVs, 39 cues). Totals: 113 min, 328,544 tokens.
 - `tools/roads/make_entries.py` writes `assets/codex_art.json` entries (art names `RD_K_`, `RD_S_`, `RD_F_`), the 47
-  street prop defs `data/defs/Things/StreetProps.json` (build menu category Street, breakable with `breakAs`, lights
+  street prop defs `data/defs/Things/StreetProps.json` (build menu category Misc, breakable with `breakAs`, lights
   and signals need Electricity and power) and cue folders. Material maps are shared (`sharedSlots RoadKit_Textures`),
   so 88 models don't carry 88 copies of 4K textures.
 - A prop's `visual.sound.hit` plays when it is shot (pole, sign plate, cast iron, sheet steel, concrete, plastic) and

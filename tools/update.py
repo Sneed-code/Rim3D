@@ -27,6 +27,7 @@ import atexit
 import ctypes
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import queue
@@ -63,6 +64,8 @@ def consolePython(exe=None):
 
 
 ROOT = Path(__file__).resolve().parent.parent
+OWN_SOURCE = Path(__file__).resolve().read_bytes()  # what runs now; a pull may bring a newer one (newer_self)
+OWN_TAG = hashlib.sha1(OWN_SOURCE.replace(b"\r\n", b"\n")).hexdigest()[:12]
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
 STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
@@ -255,6 +258,11 @@ def commandlet_sources(name, source_dirs=SOURCE_DIRS, root=ROOT):
     """The commandlet's own .cpp/.h and the project headers it includes (followed inside the editor module; a header
     of the game module is counted but not followed, so a commandlet does not depend on half the game)."""
     editor = source_dirs[0]
+    if not (editor / f"{name}Commandlet.cpp").exists():
+        # A plugin's own: its editor module, and the public headers beside it.
+        for path in sorted((root / "game" / "Plugins").glob(f"*/Source/*/Private/{name}Commandlet.cpp")):
+            editor = path.parent
+            source_dirs = [editor, *sorted(editor.parents[1].glob("*/Public"))]
     found = []
     todo = [editor / f"{name}Commandlet.cpp", editor / f"{name}Commandlet.h"]
     while todo:
@@ -300,6 +308,22 @@ def raw_subdirs(step, root=ROOT):
     return names
 
 
+def raw_named(step, folder, root=ROOT):
+    """A step's "rawNamedIn": {<raw folder>: <repo json>}: of that raw folder it reads only the subfolders the JSON names in
+    its paths ("<raw folder>/<Name>/..."). Many steps write their models side by side in assets/raw/codex, afresh each time
+    they run: a step that listed the whole folder ran again after any of them (50 minutes in PR 733's test, 2026-12-26).
+    With "rawSubdirsFrom" beside it the step reads both lists. None = list everything (also when the file can't be read or
+    names none)."""
+    file = (step.get("rawNamedIn") or {}).get(folder)
+    if not file:
+        return None
+    try:
+        text = (Path(root) / file).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return set(re.findall(re.escape(folder) + r'/([^/"]+)', text)) or None
+
+
 def raw_listing(folders, root=ROOT, only=None):
     """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
     only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
@@ -341,8 +365,11 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     found.update({k: v for k, v in (blobs or {}).items() if k in found})
     for path, blob in sorted(found.items()):
         h.update(f"{path} {blob}\n".encode())
-    for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
-        h.update((row + "\n").encode())
+    only = raw_subdirs(step, root)
+    for folder in step.get("raw", []):
+        named = raw_named(step, folder, root)
+        for row in raw_listing([folder], root, only if named is None else named | (only or set())):
+            h.update((row + "\n").encode())
     return h.hexdigest()
 
 
@@ -391,7 +418,8 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
         if lacking:
             out.append((step, "wait", "needs " + ", ".join(lacking)))
             continue
-        if name not in forced and stamp.get("failed") == prints[name] and not triggers:
+        # A newer update.py may be the very fix (2026-12-26: five steps failed on the old one's fault and were never tried again).
+        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers:
             out.append((step, "failed", f"failed last time on these inputs (see its log; --force {name} to retry)"))
             continue
         running.add(name)
@@ -1356,7 +1384,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     stamp_done(stamps, s)
         else:
             failed.append(name)
-            stamps.setdefault(name, {})["failed"] = fingerprint(step)
+            stamps.setdefault(name, {}).update(failed=fingerprint(step), failedBy=OWN_TAG)
         save_stamps(stamps)
 
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
@@ -1458,18 +1486,37 @@ def main(argv=None):
         if game_running():
             say("Unreal or the game is open: close it first, then run this again")
             return 2
-        return run_update(args)
+        return run_update(args, argv)
     finally:
         release_lock()
 
 
-def run_update(args):
+def newer_self():
+    """The update.py the pull just brought, loaded, or None when it is the one that runs. PR 730's own game update
+    (2026-12-26) went on with the old one in memory: it couldn't fill in {codex} for commandlets, four art steps failed."""
+    me = Path(__file__).resolve()
+    if me.read_bytes() == OWN_SOURCE:
+        return None
+    spec = importlib.util.spec_from_file_location("rim3d_update_new", me)
+    new = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = new
+    spec.loader.exec_module(new)
+    new.game_running = game_running  # tools/prline/upd.py puts its own in place
+    return new
+
+
+def run_update(args, argv=None):
     if not args.no_pull:
         got = pull(args.main)
         if got == REFUSED:
             return 3
         if not got and current_branch() != "main":
             return 2
+        new = newer_self()
+        if new is not None:
+            say("the pull brought a newer update.py: going on with that one")
+            release_lock()
+            return new.main(list(sys.argv[1:] if argv is None else argv) + ["--no-pull"])
     if not args.no_build and not args.build:
         why = build_up_to_date()
         if why is None:

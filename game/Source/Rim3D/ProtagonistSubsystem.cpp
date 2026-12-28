@@ -1,4 +1,5 @@
 #include "ProtagonistSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
@@ -36,6 +37,7 @@
 #include "SimPicking.h"
 #include "PowersPanelSubsystem.h"
 #include "RideDraw.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "SkySubsystem.h"
@@ -147,6 +149,7 @@ void UProtagonistSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		BridgeSource = Bridge;
 		BeforeStepHandle = Bridge->OnBeforeStep.AddUObject(this, &UProtagonistSubsystem::OnBeforeStep);
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &UProtagonistSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &UProtagonistSubsystem::OnCrossed);
 	}
 	Collection.InitializeDependency<UOverseerSubsystem>();
 	Collection.InitializeDependency<USimPawnSubsystem>();
@@ -177,8 +180,10 @@ void UProtagonistSubsystem::Deinitialize()
 	{
 		Bridge->OnBeforeStep.Remove(BeforeStepHandle);
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
 	}
 	Body = nullptr;
+	LastSim = nullptr;
 	if (FSlateApplication::IsInitialized() && PreviousNavigation.IsValid())
 	{
 		FSlateApplication::Get().SetNavigationConfig(PreviousNavigation.ToSharedRef());
@@ -479,8 +484,9 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
-	// Under a glider: the keys steer it (UGliderSubsystem sends that), nothing here moves the body.
-	if (const colony::ThingView* Flyer = Bridge->GetCurrentSnapshot().find(Controlled); Flyer && Flyer->gliding.on)
+	// Under a glider, or held up by the flight spell: the keys steer it (UGliderSubsystem and ULevitateSubsystem send that), nothing
+	// here moves the body.
+	if (const colony::ThingView* Flyer = Bridge->GetCurrentSnapshot().find(Controlled); Flyer && (Flyer->gliding.on || Flyer->levitation.on))
 	{
 		(void)Body->TakeJumpRequest();
 		(void)Body->TakePushIntent();
@@ -605,8 +611,33 @@ void UProtagonistSubsystem::OnBeforeStep()
 	++MovesSent;
 }
 
+colony::Entity UProtagonistSubsystem::GetControlled() const
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	return Bridge && Bridge->IsLookingBeyond() ? colony::kNoEntity : Controlled;
+}
+
+void UProtagonistSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	const colony::Entity Now = Crossing.NowOf(Controlled);
+	if (!bDirect || bDead || !Bridge || Now == colony::kNoEntity || !IsValid(Body.Get()))
+	{
+		return;  // the next Tick sees another sim and takes over whoever the player has there
+	}
+	// In stride: no new body, no new camera, no key let go (docs/design/joined-world.md).
+	Controlled = Now;
+	GaitSentFor = Now;
+	LastSim = Bridge->GetSim();
+	Body->CarryOver(Now, Crossing.ShiftM);
+}
+
 void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = BridgeSource.Get(); Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn: its thing numbers are other things here
+	}
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
 	// The protagonist dying is the death screen instead (docs/design/protagonist.md "Death"): the view stays on the body.
@@ -814,6 +845,7 @@ void UProtagonistSubsystem::UpdateBuildUi(APlayerController& PC)
 
 void UProtagonistSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("protagonist");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())
@@ -911,7 +943,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
-			View->hang.on || View->cover.on || View->gliding.on);
+			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
@@ -1902,17 +1934,36 @@ void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float 
 	const float HealthHeight = 12.0f * Scale;
 	Bar(Top, HealthHeight, Health, HealthTrail, IM_COL32(170, 28, 24, 255), IM_COL32(230, 200, 120, 220));
 	Bar(Top + HealthHeight + 6.0f * Scale, 9.0f * Scale, Stamina, StaminaTrail, IM_COL32(48, 150, 60, 255), IM_COL32(200, 230, 150, 200));
+	float Next = Top + HealthHeight + 21.0f * Scale;
+	// A worn shield belt: what it can still stop, or how long until it is back (docs/design/shield-belts.md).
+	if (Me->beltHolds > 0.0f)
+	{
+		Bar(Next, 7.0f * Scale, FMath::Clamp(Me->beltFill, 0.0f, 1.0f), 0.0f, Me->beltUp ? IM_COL32(76, 168, 255, 255) : IM_COL32(74, 98, 122, 255), 0);
+		const FString Charge = ShieldBeltText::Charge(*Me, true);
+		Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, Next - 5.0f * Scale), Me->beltBroken ? IM_COL32(255, 176, 120, 230) : IM_COL32(200, 228, 255, 230), TCHAR_TO_UTF8(*Charge));
+		Next += 16.0f * Scale;
+		++BeltBarFramesDrawn;
+	}
 	// The machine under you that burns chemfuel: its tank, red when it is nearly dry (docs/design/oil.md).
 	for (const colony::AircraftView& Machine : Snap.aircraft)
 	{
 		if (Me->riding != 0 && Machine.id == Me->riding && Machine.fuel >= 0.0f)
 		{
 			const float Tank = FMath::Clamp(Machine.fuel, 0.0f, 1.0f);
-			const float TankTop = Top + HealthHeight + 21.0f * Scale;
+			const float TankTop = Next;
+			Next += 16.0f * Scale;
 			Bar(TankTop, 9.0f * Scale, Tank, 0.0f, Tank < 0.15f ? IM_COL32(200, 40, 24, 255) : IM_COL32(205, 135, 40, 255), 0);
 			Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, TankTop - 4.0f * Scale), IM_COL32(255, 255, 255, 220), Tank > 0.0f ? "Fuel" : "Out of fuel");
 			break;
 		}
+	}
+	// By a train, or on one (docs/design/railway.md "Riding"): the key that gets on and off, and that it only opens at a stop.
+	if (const UAircraftSubsystem* const Rides = GetWorld()->GetSubsystem<UAircraftSubsystem>(); Rides && Rides->IsByTrain())
+	{
+		const bool bAboard = Me->riding != 0;
+		const FString Hint = FString::Printf(TEXT("%s: %s"), *Rim3DKeys::GetDisplayName(bAboard ? ERim3DAction::Dismount : ERim3DAction::Interact),
+			bAboard ? TEXT("get off, at a stop") : TEXT("get on the train"));
+		Draw->AddText(ImVec2(Left, Next), IM_COL32(255, 255, 255, 230), TCHAR_TO_UTF8(*Hint));
 	}
 	++VitalsFramesDrawn;
 }

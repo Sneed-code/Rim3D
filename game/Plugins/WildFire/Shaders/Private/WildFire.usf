@@ -1,0 +1,154 @@
+// The kernels of WildFireSolver.ush as compute shaders, one a permutation (EWildFireKernel in WildFireGpu.cpp, in the same order).
+#include "/Engine/Public/Platform.ush"
+
+int3 Size;
+int3 Shift;
+int Mode;
+int Fresh;
+int Bodies;
+int Turn;
+int MapTexels;
+int ReachTexels;
+float Cell;
+float Dt;
+float Way;
+float Whirl;
+float Rough;
+float Lift;
+float Rich;
+float Sooty;
+float Dark;
+float Clock;
+float MapTexel;
+float3 Low;
+float3 Wind;
+float3 Sun;
+float2 MapLow;
+float2 CellsLow;
+float3 Box;   // cells of the box's finest grid each way: every volume is read through it
+float4 BodyRows[72];
+
+Texture3D<float4> Walls;
+Texture3D<float4> OpenIn;
+Texture3D<float4> VelIn;
+Texture3D<float4> GasIn;
+Texture3D<float4> VelFrom;
+Texture3D<float4> GasFrom;
+Texture3D<float4> VelOn;
+Texture3D<float4> GasOn;
+Texture3D<float4> VelBack;
+Texture3D<float4> GasBack;
+Texture3D<float4> CurlIn;
+Texture3D<float4> WantIn;
+Texture3D<float4> LampIn;
+Texture2D<float4> MapIn;
+Texture2D<float4> ReachIn;
+Texture2D<float4> CellsIn;
+StructuredBuffer<uint> Bytes;
+SamplerState Between;
+RWTexture3D<float4> OutA;
+RWTexture3D<float4> OutB;
+RWTexture3D<float> OutR;
+RWTexture3D<float> Press;
+RWTexture2D<float4> OutMap;
+
+#define BodyA(i) BodyRows[(i) * 3]
+#define BodyB(i) BodyRows[(i) * 3 + 1]
+#define BodyC(i) BodyRows[(i) * 3 + 2]
+#define GET(t, p) t[p]
+#define TAP(t, q) t.SampleLevel(Between, ((q) + 0.5) / Box, 0)
+#define TAPL(t, q) t.SampleLevel(Between, ((q) + 0.5) / (Box / 4.0), 0)
+#define GET2(t, p) t[p]
+#define TAP2(t, q) TapFlat(t, q)
+#define PUT(t, p, v) t[p] = (v)
+#define PUT2(t, p, v) t[p] = (v)
+#define GETP(p) Press[p]
+#define PUTP(p, v) Press[p] = (v)
+#define OUT(t) out t
+
+float4 TapFlat(Texture2D<float4> Flat, float2 q)
+{
+	float w;
+	float h;
+	Flat.GetDimensions(w, h);
+	return Flat.SampleLevel(Between, (q + 0.5) / float2(w, h), 0);
+}
+
+#include "/Plugin/WildFire/Private/WildFireSolver.ush"
+
+// What is said to be solid, a byte a cell, of a box that was Shift cells away from where this one is now.
+void KWalls(int3 p)
+{
+	int3 o = p + Shift;
+	bool known = o.x >= 0 && o.y >= 0 && o.z >= 0 && o.x < Size.x && o.y < Size.y && o.z < Size.z;
+	uint i = uint(o.x + Size.x * (o.y + Size.y * o.z));
+	uint b = known ? (Bytes[i >> 2u] >> ((i & 3u) * 8u)) & 255u : 0u;
+	OutR[p] = b > 127u ? 1.0 : 0.0;
+}
+
+// What the game says of each square metre, four bytes each.
+void KCells(int2 p)
+{
+	uint b = Bytes[uint(p.x) + uint(Size.x) * uint(p.y)];
+	OutMap[p] = float4(float(b & 255u), float((b >> 8u) & 255u), float((b >> 16u) & 255u), float(b >> 24u)) / 255.0;
+}
+
+#if WILDFIRE_WHICH == 0
+#define WILDFIRE_KERNEL KOpen
+#elif WILDFIRE_WHICH == 1
+#define WILDFIRE_KERNEL KOpenDown
+#elif WILDFIRE_WHICH == 2
+#define WILDFIRE_KERNEL KMove
+#elif WILDFIRE_WHICH == 3
+#define WILDFIRE_KERNEL KCarry
+#elif WILDFIRE_WHICH == 4
+#define WILDFIRE_KERNEL KPutRight
+#elif WILDFIRE_WHICH == 5
+#define WILDFIRE_KERNEL KCurl
+#elif WILDFIRE_WHICH == 6
+#define WILDFIRE_KERNEL KBurn
+#elif WILDFIRE_WHICH == 7
+#define WILDFIRE_KERNEL KWant
+#elif WILDFIRE_WHICH == 8
+#define WILDFIRE_KERNEL KSmooth
+#elif WILDFIRE_WHICH == 9
+#define WILDFIRE_KERNEL KLeft
+#elif WILDFIRE_WHICH == 10
+#define WILDFIRE_KERNEL KDown
+#elif WILDFIRE_WHICH == 11
+#define WILDFIRE_KERNEL KUp
+#elif WILDFIRE_WHICH == 12
+#define WILDFIRE_KERNEL KSettle
+#elif WILDFIRE_WHICH == 13
+#define WILDFIRE_KERNEL KLamp
+#elif WILDFIRE_WHICH == 14
+#define WILDFIRE_KERNEL KGlow
+#elif WILDFIRE_WHICH == 15
+#define WILDFIRE_KERNEL KShow
+#elif WILDFIRE_WHICH == 16
+#define WILDFIRE_KERNEL KKeep
+#elif WILDFIRE_WHICH == 17
+#define WILDFIRE_KERNEL KWalls
+#elif WILDFIRE_WHICH == 18
+#define WILDFIRE_KERNEL KCells
+#elif WILDFIRE_WHICH == 19
+#define WILDFIRE_KERNEL KMap
+#elif WILDFIRE_WHICH == 20
+#define WILDFIRE_KERNEL KReach
+#elif WILDFIRE_WHICH == 21
+#define WILDFIRE_KERNEL KReachOver
+#endif
+
+#if WILDFIRE_WHICH < 18
+[numthreads(8, 8, 4)]
+void MainCS(uint3 Id : SV_DispatchThreadID)
+{
+	WILDFIRE_KERNEL(int3(Id));
+}
+#else
+[numthreads(8, 8, 1)]
+void MainCS(uint3 Id : SV_DispatchThreadID)
+{
+	WILDFIRE_KERNEL(int2(Id.xy));
+}
+#endif

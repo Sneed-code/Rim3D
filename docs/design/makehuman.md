@@ -462,13 +462,18 @@ there: nothing is deleted and the set's IK rig and retargeter are reused. New Mi
 `mixamo_prep.py` on a folder holding only them (same target rig), copy the prepared FBX next to the others and add
 them to `mixamo.json`, then `-Clips -Only=...` (how the punches went in, 2026-11-17).
 
-## MetaHuman mesh (sneed 2026-12-16)
+## MetaHuman mesh (sneed 2026-12-16, same person since 2026-12-25)
 
 "in the make a pawn thing you'll have a option to use our current body and then a new one metahuman mesh body so i
-can tick and compare." The creator's METAHUMAN MESH tick box (look key `mhMesh`, default off) turns on one creator
-morph, `MetaHumanHead`: our head moved onto a real MetaHuman's head (Ada on women, Taro on men, from Epic's public DNA
-files). The vertex layout stays MakeHuman's, so every face slider, the Face_MH_ shapes, the face rig, hair fitting and
-gore keep working on it; below the neck the body is unchanged (anatomy, clothes).
+can tick and compare." The creator's METAHUMAN MESH tick box (look key `mhMesh`, default off) keeps the SAME PERSON
+(face, sliders, age, skin, eyes, brows, lashes, hair, beard) and puts their head on MetaHuman's fine mesh
+(`SK_MH_<base>MH`, next section), with a MetaHuman body type's form below it.
+
+Until 2026-12-25 it also turned on the morph `MetaHumanHead` (Ada's head shape on women, Taro's on men) and their baked
+face skin. sneed: "the meta-human mesh just made the face and old asian eyeless face and messed up hair". Cause: it
+showed another person on purpose, and that head was lined up by the middle of the eye asset instead of the eyeball, so it
+stood 6 to 8 mm in front of the person's own eyes, brows and hair. **The game now always leaves `MetaHumanHead` at 0**;
+the morph only serves the build, to find which MetaHuman point belongs where on our head:
 
 - `tools/makehuman/mh_headmesh.py` wraps the MetaHuman head onto ours (nricp with eyelid-edge landmarks, then a
   Laplacian settle that keeps the eye sockets, ears and lids tidy, fading out down the neck between 5.95 and 6.35 dm),
@@ -477,8 +482,8 @@ gore keep working on it; below the neck the body is unchanged (anatomy, clothes)
 - `mh_export.mhmesh_target` places that onto the base as it stands after the macros (a similarity on the landmarks,
   so any height, weight or age works) and loads it as the `MetaHumanHead` target (`{mhmesh}/<name>` in
   `creator.json`).
-- The face skin comes from a second scan bake on the MetaHuman's own head (`scanned-skin.md`).
-- Smoke: `newgame_mhmesh_<woman|man>_<front|three|side>_<ours|mh>` close-ups, which also check the morph weight.
+- The second scan bake on the MetaHuman's own head (`scanned-skin.md`) is no longer shown.
+- Smoke: `newgame_mhmesh_<woman|man>_<front|three|side>_<ours|mh>` close-ups, which also check the mesh, the person's own shape and skin, and the way back.
 
 ### MetaHuman-layout head and body form (2026-12-16, thread 214sx3)
 
@@ -486,17 +491,14 @@ The `MetaHumanHead` morph alone leaves our ~13-point eyelids and MakeHuman's hea
 now wears a second mesh, `SK_MH_<base>MH`, whose head is the MetaHuman's own (24k points), and the body takes a
 MetaHuman body type's form.
 
-- **Head** (`tools/makehuman/mh_headtopo.py`). `ensure` reads Ada or Taro (`creator.json` `mhHeadTopology`) from Epic's
-  public DNA into `game/Saved/MakeHuman/_mhhead/<name>.npz` (never in Git). At the end of the base build
-  (`mh_export.py`, `cfg["mh_head_topology"]`) the body object's head is swapped: the MetaHuman head is lined up on our eyes
-  and teeth, both meshes are cut along real edge rings round the neck (the MetaHuman's ring ~14 MetaHuman-cm under the
-  eyes, ours the ring wholly under it), a zipper band of triangles joins them, and our neck is pulled onto the
-  MetaHuman's surface (fully at the ring, fading over 7 cm). Every MetaHuman point takes, from the spot on our
-  (MetaHumanHead-shaped) head it lands on: skin weights, texture place in our skin layout (so the scanned skin,
-  pigment, wrinkles and markings all work; faces torn over one of our texture seams take one triangle's places), and
-  every morph. `Face_MH_` shapes are the MetaHuman rig's own on the face, fading to the carried ones down the neck. The
-  `MetaHumanHead` key stays (its base is the point minus the carried move), so with it at 1 the head is exactly the
-  MetaHuman's and nothing at runtime changes. Written as a second FBX, `<Name>MH/<Name>MH.fbx`.
+- **Head** (`tools/makehuman/mh_headtopo.py`; how it works is in its header). `ensure` reads Ada or Taro (`creator.json`
+  `mhHeadTopology`) from Epic's public DNA into `game/Saved/MakeHuman/_mhhead/<name>.npz` (never in Git). At the end of
+  the base build (`mh_export.py`, `cfg["mh_head_topology"]`) the MetaHuman head is lined up on our head while ours wears
+  `MetaHumanHead`, then settled onto it surface to surface; both are cut round the neck and joined by a band of
+  triangles. Every MetaHuman point takes from its spot on our head: its place on the person's own shape, skin weights,
+  texture place, and every morph (sliders, races, expressions, the face rig). Round the nose and above the lids the
+  folds are ours, or each would show twice. Points with no spot on our skin (ear folds, mouth, nostrils, behind the
+  lids) follow those round them. Written as a second FBX, `<Name>MH/<Name>MH.fbx`.
 - **Import** (`MakeHumanArtCommandlet`, `assets/makehuman.json` `variantOf`): the variant goes on the base's skeleton
   with the base's materials (by slot name) and physics asset.
 - **Pawn** (`ASimPawnActor::SetMetaHumanHeadMesh`, from `CreatorApply`): loads `<base>MH` with the base's retargeter,

@@ -1,5 +1,6 @@
 #include "PanelsSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 
 #include "Engine/World.h"
@@ -34,6 +35,7 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
@@ -512,6 +514,13 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::TravelPointFound:
 			AddAlert(TEXT("Fast travel"), TEXT("TravelPointFound"), FString::Printf(TEXT("%s: you can fast travel here from the world map now."), *PCapital(Event.message)), 3);
 			break;
+		case colony::EventType::MountCall:
+			// The rest of it is only on the screen (UMountCallSubsystem): that one is lost, and how long until another comes, is kept.
+			if (Event.part == 5)
+			{
+				AddAlert(TEXT("Your mount is lost"), TEXT("MountLost"), PCapital(Event.message) + TEXT("."), 1);
+			}
+			break;
 		case colony::EventType::SiteClaimed:
 		{
 			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.
@@ -776,6 +785,7 @@ bool UPanelsSubsystem::SetThermostat(colony::Entity Building, float Celsius, boo
 
 void UPanelsSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("panels");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())
@@ -1253,6 +1263,12 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			if (Recipe && Recipe->minSkill > 0 && !Recipe->skill.empty())
 			{
 				PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("   needs %s %d"), UTF8_TO_TCHAR(Recipe->skill.c_str()), Recipe->minSkill));
+			}
+			// Bills for machines wait for one in their place (star-port.md, vehicle-workshop.md): say what is missing.
+			std::string WaitsFor;
+			if (Recipe && !bDone && !Bill.suspended && !Sim.starPorts().canWork(View.id, *Recipe, &WaitsFor))
+			{
+				PTextColored(ImVec4(0.95f, 0.8f, 0.4f, 1.0f), FString::Printf(TEXT("   waiting: %s"), UTF8_TO_TCHAR(WaitsFor.c_str())));
 			}
 
 			// Mode, count, pause, remove.

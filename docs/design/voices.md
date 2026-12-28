@@ -110,6 +110,9 @@ Cries (idle, hurt, effort, death) are named in the def; everything that belongs 
 
 ## Things that have no throat (sneed 2026-12-25)
 
+`python3 tools/sounds/monsters_stone.py --raw FOLDER` makes the nine of [golems.md](golems.md) and `Hit_Stone|Iron|Clay|Ice|Glass` the same way, by one table of what each is made of (`STUFF`: what is struck,
+what breaks, what drags, what runs through it, the small bits, the weight). `<Name>_Break` is played when the dead body comes apart (the def's `visual.sound.break`).
+
 `python3 tools/sounds/monsters_hard.py --raw FOLDER` makes `Clatter_*`, `WidowFig_*` and `Hit_China|Wood` (98 files, 21 cues) from
 `assets/sound_monsters_hard.json` and the wood and thuds of the three before. None of them has a voice: what they say is said with what they are made of. The Clatter's roar is every
 plate it has, shaken, and then silence; the Widow Fig pulls roots out of wet ground. Loudness is set per piece, so leaves are kept 5 dB

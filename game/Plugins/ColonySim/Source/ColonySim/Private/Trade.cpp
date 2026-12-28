@@ -8,6 +8,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Economy.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -666,6 +667,9 @@ Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::
         return kNoEntity;
     }
     const Entity pawn = visit.members.front();
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     return pawn;
 }
@@ -893,6 +897,7 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     if (soldier) {
         outfitTroop(things_, health_, defs_, troops, base, pawn);
     }
+    markChief(reg, pawn, defs_.find("Factions", visit.faction), kind.def != nullptr ? kind.def->defName() : std::string());
     // Walking as a fighter in the Flee mode: it never looks for enemies or shoots, it only goes to its goal. A settlement's
     // defender fights, from a post in its base.
     Fighter& f = fighters_.enlist(pawn, defending ? "defending" : "visiting");
@@ -1137,6 +1142,9 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     std::sort(visit.members.begin(), visit.members.end());
     visit.started = static_cast<int>(visit.members.size());
     id = visit.id;
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     const Visit& added = state_.visits.back();
     emit(EventType::VisitArrived, added.id, added.trader, static_cast<float>(kind), added.faction);
@@ -1396,6 +1404,10 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         }
         bringPeople(visit.traderKind, bring);
     }
+    // One of them is who leads them, if the story isn't done with that person.
+    if (const std::string chief = factionDef->text("chief.kind"); !chief.empty() && chiefWanted_ && chiefWanted_(faction)) {
+        bring.back().first = chief;
+    }
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
         KindInfo info;
@@ -1420,6 +1432,12 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
     if (cells.size() < bring.size()) {
         error = "no room in the settlement for its people";
         return false;
+    }
+    for (size_t i = 0, post = 0; i < bring.size() && post < posts_.size(); ++i) {  // who works in a shop is there already (wander)
+        if (bring[i].second == VisitorRole::Visitor) {
+            const CellPos at = posts_[post++].cell;
+            cells[i] = map_.inBounds(at) && map_.walkable(at) ? at : cells[i];
+        }
     }
     visit.id = state_.nextVisit;
     spawnGroup(visit, bring, infos, cells, defending);
@@ -1452,7 +1470,7 @@ void TradeSystem::townControl(uint32_t id) {
     }
 }
 
-Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error) {
+Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind) {
     Visit* visit = nullptr;
     for (Visit& v : state_.visits) {
         if (v.id == id) {
@@ -1470,8 +1488,13 @@ Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, s
     std::vector<std::pair<std::string, VisitorRole>> bring;
     KindInfo info;
     if (!pickKinds(*factionDef, guard || defending ? guardList : villagerList, guard ? VisitorRole::Guard : VisitorRole::Visitor, 1,
-                   bring, error) ||
-        !readKind(bring.front().first, info, error)) {
+                   bring, error)) {
+        return kNoEntity;
+    }
+    if (!kind.empty()) {
+        bring.front().first = kind;
+    }
+    if (!readKind(bring.front().first, info, error)) {
         return kNoEntity;
     }
     const size_t before = visit->members.size();
@@ -1685,6 +1708,9 @@ std::string TradeSystem::orbitalBlocker(Entity negotiator) const {
 
 CellPos TradeSystem::dropSpot(const Visit& visit) const {
     if (visit.kind == VisitKind::Orbital) {
+        if (CellPos zone; landing_ != nullptr && landing_->goodsSpot(zone)) {
+            return zone;  // the player said where things come down (air-traffic.md)
+        }
         const std::vector<Entity> beacons = tradeBeacons();
         if (!beacons.empty()) {
             return things_.registry().get<Footprint>(beacons.front()).origin;
@@ -2246,6 +2272,7 @@ void TradeSystem::leave(Visit& visit) {
 void TradeSystem::wander(Visit& visit) {
     entt::registry& reg = things_.registry();
     visit.nextWander = now() + rules_.wanderEverySeconds;
+    size_t post = 0;
     for (const Entity m : visit.members) {
         const Visitor* v = reg.try_get<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
@@ -2256,7 +2283,10 @@ void TradeSystem::wander(Visit& visit) {
         }
         CellPos goal;
         bool found = false;
-        if (visit.kind == VisitKind::Settlement) {
+        if (visit.kind == VisitKind::Settlement && v->role == VisitorRole::Visitor && post < posts_.size()) {
+            goal = posts_[post++].cell;  // works there: goes nowhere else
+            found = map_.inBounds(goal) && map_.walkable(goal);
+        } else if (visit.kind == VisitKind::Settlement) {
             found = settlementCell(visit, goal);
         } else {
             const float angle = rng_.unit() * 6.2831853f;
@@ -2268,6 +2298,24 @@ void TradeSystem::wander(Visit& visit) {
             f->hasGoal = true;
             f->goal = goal;
             fighters_.replan(m);
+        }
+    }
+}
+
+void TradeSystem::keepPosts(const Visit& visit) {
+    entt::registry& reg = things_.registry();
+    for (const Entity m : visit.members) {
+        Posture* const posture = things_.spawned(m) && !health_.incapacitated(m) ? reg.try_get<Posture>(m) : nullptr;
+        if (posture == nullptr) {
+            continue;
+        }
+        const CellPos at = cellOf(reg.get<Position>(m));
+        for (const Post& p : posts_) {
+            if (p.cell.x == at.x && p.cell.y == at.y && p.cell.level == at.level) {
+                const float yaw = p.yaw * 3.14159265f / 180.0f;
+                posture->facingX = std::cos(yaw);
+                posture->facingY = std::sin(yaw);
+            }
         }
     }
 }
@@ -2364,6 +2412,9 @@ void TradeSystem::step(const std::vector<Event>& events) {
                 } else {
                     if (t >= visit.nextWander && visit.range > 0) {
                         wander(visit);
+                    }
+                    if (!posts_.empty() && t % 10 == 0) {
+                        keepPosts(visit);
                     }
                     if (t >= visit.restockAt) {
                         visit.restockAt = t + static_cast<int64_t>(rules_.settlementRestockDays * static_cast<float>(kSecondsPerDay));

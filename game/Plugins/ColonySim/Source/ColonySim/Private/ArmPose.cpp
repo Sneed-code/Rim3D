@@ -355,8 +355,8 @@ int bodyCapsules(const BodyBones& b, Capsule* out, int maxCount) {
     put(b.chest, b.head, kBodyNeckRadius * w);
     const V3 along = normal(sub(b.head, b.neck));
     if (length(along) > 0.5) {
-        const V3 skull = add(b.head, mul(along, kBodyHeadUp * w));
-        put(skull, add(skull, mul(along, 0.08 * w)), kBodyHeadRadius * w);
+        const V3 skull = add(b.head, mul(along, kBodyHeadUp * w * b.headSize));
+        put(skull, add(skull, mul(along, 0.08 * w * b.headSize)), kBodyHeadRadius * w * b.headSize);
     }
     if (b.bLegs) {
         put(b.hipL, b.hipR, kBodyHipRadius * w);

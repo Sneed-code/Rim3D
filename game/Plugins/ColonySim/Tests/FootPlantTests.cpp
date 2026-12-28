@@ -1,5 +1,6 @@
 // Feet that hold and step under a fight's clips (docs/design/melee-feet.md).
 #include "ColonySim/FootPlant.h"
+#include "ColonySim/FootSlide.h"
 
 #include <doctest.h>
 
@@ -149,4 +150,81 @@ TEST_CASE("Planted feet: a knee bends toward the toes wherever the foot is held,
         plant.step(in, kPlantTestDt, true);
         CHECK(plant.knee(0).x > 0.3f);
     }
+}
+
+namespace {
+
+FootSlide plantTestJudge() {
+    FootSlide judge;  // in cm
+    judge.ankleStands = 9.0f;
+    judge.ballStands = 2.0f;
+    return judge;
+}
+
+}  // namespace
+
+TEST_CASE("A drawn foot's slide: real steps are no slide, at any frame rate") {
+    for (const auto& [metres, seconds] : {std::pair{0.24f, 0.1f}, std::pair{0.4f, 0.4f}, std::pair{0.9f, 0.7f}, std::pair{-0.6f, 0.3f}}) {
+        for (const float fps : {20.1f, 30.0f, 60.0f, 120.0f}) {
+            CAPTURE(metres);
+            CAPTURE(fps);
+            FootPlant plant;
+            plant.begin(plantTestStand(0.0f), nullptr);
+            FootSlide judge[2] = {plantTestJudge(), plantTestJudge()};
+            float most = 0.0f;
+            for (float t = 1.0f / fps; t < seconds + 0.5f; t += 1.0f / fps) {
+                const FootPlantIn in = plantTestStand(metres * std::min(1.0f, t / seconds));
+                plant.step(in, 1.0f / fps, true);
+                for (int s = 0; s < 2; ++s) {
+                    const LegVec ankle = plant.ankle(s);
+                    const LegVec ball = ankle + (in.ball[s] - in.ankle[s]);
+                    most = std::max(most, judge[s].step(ankle * 100.0f, ball * 100.0f, plant.held(s), 1.0f / fps));
+                }
+            }
+            CHECK(plant.steps() >= 2);
+            CHECK(most < 2.0f);
+        }
+    }
+}
+
+TEST_CASE("A drawn foot's slide: along the ground it counts, whatever is reported") {
+    for (const bool reported : {false, true}) {
+        FootSlide flat = plantTestJudge();
+        FootSlide toes = plantTestJudge();  // the heel up, dragged on the ball
+        FootSlide air = plantTestJudge();
+        float slid[3] = {0.0f, 0.0f, 0.0f};
+        for (int i = 0; i <= 20; ++i) {
+            const float x = static_cast<float>(i);
+            slid[0] = flat.step({x, 0.0f, 9.0f}, {x + 13.0f, 0.0f, 2.0f}, reported, kPlantTestDt);
+            slid[1] = toes.step({x, 0.0f, 14.0f}, {x + 11.0f, 0.0f, 2.0f}, reported, kPlantTestDt);
+            slid[2] = air.step({x, 0.0f, 14.0f}, {x + 13.0f, 0.0f, 7.0f}, false, kPlantTestDt);
+        }
+        CHECK(slid[0] == doctest::Approx(20.0f));
+        CHECK(slid[1] == doctest::Approx(20.0f));
+        CHECK(slid[2] == 0.0f);
+    }
+}
+
+TEST_CASE("A drawn foot's slide: rolling over the ball and turning on the heel are none") {
+    FootSlide roll = plantTestJudge();
+    FootSlide turn = plantTestJudge();
+    float rolled = 0.0f;
+    float turned = 0.0f;
+    for (int i = 0; i <= 30; ++i) {
+        const float a = static_cast<float>(i) * 0.03f;
+        rolled = roll.step({13.0f - 13.0f * std::cos(a), 0.0f, 9.0f + 13.0f * std::sin(a)}, {13.0f, 0.0f, 2.0f}, false, kPlantTestDt);
+        turned = turn.step({0.0f, 0.0f, 9.0f}, {13.0f * std::cos(a), 13.0f * std::sin(a), 2.0f}, false, kPlantTestDt);
+    }
+    CHECK(rolled < 0.1f);
+    CHECK(turned < 0.1f);
+}
+
+TEST_CASE("A drawn foot's slide: a frame too long to see a step in is counted, not judged, unless the foot is said to be down") {
+    FootSlide judge = plantTestJudge();
+    judge.step({0.0f, 0.0f, 9.0f}, {13.0f, 0.0f, 2.0f}, false, 0.2f);
+    CHECK(judge.step({30.0f, 0.0f, 9.0f}, {43.0f, 0.0f, 2.0f}, false, 0.2f) == 0.0f);
+    CHECK(judge.unseen == 1);
+    FootSlide held = plantTestJudge();
+    held.step({0.0f, 0.0f, 9.0f}, {13.0f, 0.0f, 2.0f}, true, 0.2f);
+    CHECK(held.step({30.0f, 0.0f, 9.0f}, {43.0f, 0.0f, 2.0f}, true, 0.2f) == doctest::Approx(30.0f));
 }

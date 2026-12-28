@@ -127,6 +127,57 @@ private:
     bool narrow_ = false;
 };
 
+// The two wings of somebody down or dead (flight.md "Limp"): nothing holds them any more. Each hangs from the back by its own weight,
+// arm, wrist and the outermost and innermost feather (or finger), trails behind in a fall, is flung about as the body rolls, and
+// lies down on the ground there is; what is between them follows. Only elbow, wrist and shoulder stop it. Moved in the map's own
+// frame turned as FlightPose.h's is (right-handed, z up).
+class COLONY_API WingLimp {
+public:
+    struct Body {
+        PoseTurn back;                   // how the chest is turned from standing upright and facing -y
+        std::array<PoseVec, 2> root{};   // where the two wings grow, left and right, metres
+        PoseVec ground;                  // a point of the ground under it...
+        PoseVec up{0.0f, 0.0f, 1.0f};    // ...and which way that faces
+        float size = 1.0f;               // of the wings, times the model's
+    };
+    bool on() const { return on_; }
+    // From the wings as they were shown last (left, right; the right one as if it were a left one).
+    void start(const Body& body, const std::array<WingPose, 2>& shown, WingKind kind);
+    // It gets up, is picked up or carried off: whatever has the wings now takes them over little by little (`over`).
+    void leave() { leaves_ = on_; }
+    void stop() { on_ = leaves_ = false; }
+    // True while anything moved: the wings need drawing again.
+    bool step(const Body& body, float dt);
+    void pose(std::array<WingPose, 2>& out) const;
+    // The same over what the wings would otherwise be, as much of it as is left.
+    void over(std::array<WingPose, 2>& wings) const;
+
+private:
+    static constexpr size_t kPoints = 5;  // root, elbow, wrist, the end of the outermost guide and of the innermost
+    struct Wing {
+        std::array<PoseVec, kPoints> at{};
+        std::array<PoseVec, kPoints> was{};
+    };
+    void hold(Wing& wing, size_t side, const PoseVec& root, const PoseTurn& back, const Body& body, bool ends) const;
+
+    void solve(float dt);
+
+    std::array<Wing, 2> wing_{};
+    std::array<WingPose, 2> shown_{};
+    bool placed_ = false;
+    float lain_ = 0.0f;    // seconds since its owner came to rest
+    std::array<WingPose, 2> from_{};  // the wings as they were, eased out of
+    Body last_;
+    WingKind kind_ = WingKind::Feather;
+    WingPose slack_;       // the shape its joints are loose about
+    float eased_ = 0.0f;   // 0 to 1, out of that
+    float still_ = 0.0f;   // seconds it has lain still
+    float left_ = 0.0f;    // 0 to 1, how much of them something else has taken over
+    bool first_ = true;
+    bool on_ = false;
+    bool leaves_ = false;
+};
+
 // ---- Tails
 
 inline constexpr int kTailBones = 7;

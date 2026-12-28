@@ -237,6 +237,30 @@
     "role": "medical"
    },
    {
+    "id": "hospital",
+    "preset": "22_hospital",
+    "rect": [
+     143,
+     44,
+     23,
+     32
+    ],
+    "facing": "E",
+    "role": "medical"
+   },
+   {
+    "id": "hangar",
+    "preset": "23_hangar",
+    "rect": [
+     110,
+     180,
+     44,
+     37
+    ],
+    "facing": "N",
+    "role": "work"
+   },
+   {
     "id": "apt_a",
     "preset": "02_apartments",
     "rect": [
@@ -529,7 +553,7 @@
     "rect": [
      72,
      182,
-     80,
+     34,
      46
     ]
    },
@@ -580,16 +604,6 @@
      48,
      14,
      36
-    ]
-   },
-   {
-    "kind": "park",
-    "name": "park",
-    "rect": [
-     140,
-     48,
-     22,
-     26
     ]
    }
   ],

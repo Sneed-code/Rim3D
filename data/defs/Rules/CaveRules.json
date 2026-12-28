@@ -246,6 +246,19 @@
    ],
    "footChance": 0.72
   },
+  "dug": {
+   "about": "The same rough rock over the ceilings and floors of what is dug out: tunnels, rooms and the old mines (ours, DugRock.cpp, docs/design/cave-kit.md). headM: rock never hangs lower than this over the floor; mineHeadM: the same over an old mine's timber sets.",
+   "ceilings": ["Cave_Ceiling_A", "Cave_Ceiling_C"],
+   "floors": ["Cave_Floor_A", "Cave_Floor_B"],
+   "feet": ["Cave_Foot_A", "Cave_Foot_B"],
+   "pebbles": ["Cave_Pebbles_A", "Cave_Pebbles_B"],
+   "headM": 3.25,
+   "mineHeadM": 3.65,
+   "floorUp": 1.0,
+   "footChance": 0.6,
+   "pebbleChance": 0.05,
+   "dampM": 11
+  },
   "lighting": {
    "about": "Unreal Engine lighting & fog rules for caves and mines. Distances in metres, temperatures in Kelvin.",
    "entranceDarknessFalloffM": 8.0,

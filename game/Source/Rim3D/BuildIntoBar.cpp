@@ -11,6 +11,7 @@
 
 #include <imgui.h>
 
+#include "ColonySim/BuildPlanner.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
@@ -76,11 +77,15 @@ namespace
 		{
 			Add(Selected, true, nullptr);
 		}
+		// A piece of a pre-made building goes only into a wall of such a building: ordinary walls aren't offered star port or
+		// robotics parts (sneed 2026-12-25: those are only in Blueprints).
+		const bool bOldOfKit = colony::BuildPlanner::blueprintOnly(Defs, Old);
 		// Everything that goes into it, in def order (doors before autodoors, coolers before vents).
 		for (const colony::DefId Id : Defs.idsOfKind("Things"))
 		{
 			const colony::Def& Def = Defs.get(Id);
-			if (Id != Selected && !Def.text("designationCategory").empty() && Sim.construction().canReplace(Id, Selected))
+			if (Id != Selected && !Def.text("designationCategory").empty() && Sim.construction().canReplace(Id, Selected) &&
+				(!colony::BuildPlanner::blueprintOnly(Defs, Def) || (bOldOfKit && Def.text("designationCategory") == Old.text("designationCategory"))))
 			{
 				Add(Id, false, nullptr);
 			}

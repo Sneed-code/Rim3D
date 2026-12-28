@@ -4,6 +4,7 @@
 #include "Engine/Texture2D.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
+#include "HAL/FileManager.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
@@ -29,6 +30,7 @@
 #include "MakeHumanArt.h"
 #include "PawnLooks.h"
 #include "SkinDetailSubsystem.h"
+#include "LifelikePeople.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSkinRules, Log, All);
 
@@ -39,7 +41,8 @@ namespace
 
 	// The rules, once per pixel. Everything here is a ratio or a mask on the person's own skin colour, so one set of
 	// textures serves everybody. Areas and mirrors: tools/makehuman/skin_rules.py (HAND, FOOT, *_MIRROR).
-	const TCHAR* const SkinRulesCode = TEXT(R"HLSL(
+	const TCHAR* const SkinRulesCode = TEXT("#define SKIN_RIM (1.0 - saturate(abs(dot(normalize(Parameters.TangentToWorld[2]), Parameters.CameraVector))))")
+TEXT(R"HLSL(
 OutNormal = N;
 if (Muscle > 0.001) OutNormal = normalize(float3(N.xy + MuscleN.xy * Muscle, N.z));
 OutRough = R;
@@ -52,6 +55,60 @@ OutSpec = S;
 #define SKIN_WARM(x) lerp(float3(1.0, 1.0, 1.0), float3(1.07, 0.97, 0.90), saturate((SKIN_LUM(x) - 0.32) * 4.0))
 #define SKIN_CAP(x) min(1.0, (0.34 + (max(SKIN_LUM(x), 0.34) - 0.34) * 0.45) / max(SKIN_LUM(x), 0.34))
 #define SKIN_LIGHT(x) ((x) * SKIN_WARM(x) * SKIN_CAP(x))
+// No bare scalp under a hairstyle: the skin carries the dense roots a groom has no strands for, and fine baby hairs over
+// the hairline (tools/makehuman/scalp_sheet.py: AREA, MIRROR). At every distance, or partings would open as you walk away.
+[branch] if (Lifelike > 0.5 && Scalp + Stubble > 0.01 && UV.x > 0.60)
+{
+  float2 half1 = (float2(UV.x, UV.y < 0.5166 ? 1.0332 - UV.y : UV.y) - float2(0.6000, 0.5166)) / 0.4000;
+  [branch] if (half1.y < 1.0)
+  {
+    float4 roots = Texture2DSampleGrad(ScalpMap, View.MaterialTextureBilinearClampedSampler, half1, DX / 0.4000, DY / 0.4000);
+    float dense = saturate(roots.r * 0.92 + roots.g * 0.75) * Scalp;
+    Base = lerp(Base, lerp(HairColour * 0.55, Base * HairColour * 1.5, 0.25), dense);
+    Skin = lerp(Skin, HairColour * 0.6, roots.r * 0.92 * Scalp);
+    OutRough = R = lerp(R, 0.62, dense);
+    // A shaved beard's shadow: the roots under the skin, cooler than it, and specks of them close up.
+    float beard = roots.b * Stubble;
+    float speck = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 31.0, DX * 31.0, DY * 31.0).r;
+    Base = lerp(Base, lerp(Base * float3(0.60, 0.66, 0.74), HairColour, 0.18), beard * (0.55 + 0.75 * saturate(speck * 1.6 - 0.2)));
+  }
+}
+// Makeup and lips (tools/makehuman/makeup_sheet.py: AREA): where each colour goes is one sheet, which colour and how much is
+// the person's own. Lips are never dry skin: everybody's hold a little shine.
+float lips = 0.0, sheen = 0.0;
+[branch] if (Lifelike > 0.5 && UV.x > 0.78 && UV.x < 0.93)
+{
+  float2 face = (float2(UV.x, UV.y < 0.5166 ? 1.0332 - UV.y : UV.y) - float2(0.7800, 0.5166)) / 0.1500;
+  [branch] if (face.y < 0.995)
+  {
+    // The outer corner of the eye: skin pictures carry a painted or baked shadow there that reads as a smudge. What is darker
+    // than the temple beside it is brought most of the way up to it; the lids' own fold still shades it.
+    float2 beside = (face * 0.1500 + float2(0.7800, 0.5166) - float2(0.8382, 0.5672)) / float2(0.0062, 0.0090);
+    float heal = saturate(1.25 - dot(beside, beside) * 1.25);
+    [branch] if (heal > 0.0)
+    {
+      float2 temple = float2(0.8377, UV.y < 0.5166 ? 0.4532 : 0.5800);
+      float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, temple, 6).rgb;
+      float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 4).rgb;
+      Base *= lerp(1.0, clamp(clear / max(here, 0.001), 1.0, 2.5), heal * 0.8);
+    }
+    float4 paint = Texture2DSampleGrad(MakeupMap, View.MaterialTextureBilinearClampedSampler, face, DX / 0.1500, DY / 0.1500);
+    // Powder lets the skin through; pencil and lipstick cover it.
+    Base = lerp(Base, lerp(ShadowColour.rgb, Base * ShadowColour.rgb * 2.0, 0.35), paint.r * ShadowColour.a * 0.85);
+    Base = lerp(Base, ShadowColour.rgb * 0.12 + 0.004, paint.g * Liner * 0.92);
+    Base *= 1.0 + paint.b * Blush * (float3(1.03, 0.60, 0.62) - 1.0);
+    lips = paint.a;
+    float light = SKIN_LUM(Base) / max(SKIN_LUM(Skin), 0.02);
+    // On dark skin the lower lip is often a good deal pinker than the upper one; lipstick (a high alpha) evens that out.
+    float dark = saturate((0.42 - SKIN_LUM(Skin)) / 0.30) * saturate((0.90 - LipColour.a) * 10.0);
+    LipColour.rgb *= lerp(1.0, float3(1.34, 1.02, 1.08), smoothstep(0.9060, 0.9140, UV.x) * dark);
+    Base = lerp(Base, LipColour.rgb * lerp(1.0, saturate(light), 0.6), lips * LipColour.a);
+    Skin = lerp(Skin, LipColour.rgb, lips * LipColour.a);
+    sheen = lips * Gloss;
+    OutRough = R = lerp(lerp(R, 0.50, 0.5 * paint.r * ShadowColour.a), lerp(0.42, 0.24, Gloss), lips);
+    OutSpec = S = lerp(S, 0.5, lips);
+  }
+}
 // Fine detail only close up: how much of the texture one pixel spans (0.002 is about 2 m away, 0.005 about 5 m).
 float span = max(length(DX), length(DY));
 float shown = span > 0.0 ? 1.0 - smoothstep(0.002, 0.005, span) : 0.0;
@@ -95,6 +152,53 @@ clean = lerp(clean, Skin * 0.4 + float3(0.40, 0.235, 0.17) * 0.6, palm * deep * 
 float3 c = lerp(Base, clean, own * 0.88);
 c *= 1.0 - mottle * lerp(0.45, 1.0, own) * float3(0.09, 0.38, 0.34);
 c *= 1.0 + slow * float3(0.03, 0.0, -0.07);
+// A face is not one colour or one shine: yellower and drier over the forehead, cooler round the mouth and jaw, thin bluish skin
+// under the eyes, red wings of the nose; moist on top of the cheekbones, down the nose and on the lids. Soft, and broken up by
+// the same mottling, so no area has an edge. Measured on the shared sheet; x runs down the face, y out from its middle.
+float moist = 0.0, thin = 0.0;
+[branch] if (Lifelike > 0.5 && UV.x > 0.76 && UV.x < 0.96 && abs(UV.y - 0.5166) < 0.12)
+{
+  float2 f = float2(UV.x, abs(UV.y - 0.5166));
+  float brow = saturate(1.0 - smoothstep(0.800, 0.822, f.x)) * (1.0 - smoothstep(0.050, 0.095, f.y));
+  float jaw = smoothstep(0.885, 0.915, f.x) * (1.0 - smoothstep(0.050, 0.100, f.y));
+  float2 u = (f - float2(0.8470, 0.0300)) / float2(0.0075, 0.0170);
+  thin = saturate(1.0 - dot(u, u));
+  float2 w = (f - float2(0.8830, 0.0135)) / float2(0.0085, 0.0085);
+  float wing = saturate(1.0 - dot(w, w));
+  float broken = 1.0 + 0.6 * big + 0.4 * little;
+  float pale = 1.0 - 0.55 * deep;
+  c *= 1.0 + brow * broken * pale * (float3(1.012, 1.005, 0.930) - 1.0);
+  c *= 1.0 + jaw * broken * pale * (1.0 - lips) * (float3(0.965, 0.985, 0.985) - 1.0);
+  c *= 1.0 + thin * broken * pale * (float3(0.950, 0.915, 0.950) - 1.0);
+  c *= 1.0 + wing * broken * pale * Flush * (float3(1.00, 0.80, 0.78) - 1.0);
+  float2 h = (f - float2(0.8530, 0.0520)) / float2(0.0110, 0.0210);
+  float2 n = (f - float2(0.8640, 0.0000)) / float2(0.0220, 0.0050);
+  moist = max(saturate(1.0 - dot(h, h)), 0.8 * saturate(1.0 - dot(n, n))) * (1.0 - lips);
+}
+// The last step to skin: a grain of tiny colour differences between the pores, and the pores themselves, each a dark
+// reddish dot, large and many on the nose and inner cheeks, small elsewhere. Only within about a metre.
+float near = shown * (span > 0.0 ? 1.0 - smoothstep(0.0004, 0.0012, span) : 0.0);
+float pore = 0.0;
+[branch] if (near > 0.01 && Lifelike > 0.5)
+{
+  float grain = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 37.0 + spot * 3.3, DX * 37.0, DY * 37.0).a * 2.0 - 1.0;
+  float dot1 = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 19.0 + spot * 1.9, DX * 19.0, DY * 19.0).r;
+  pore = saturate((dot1 - 0.62 + 0.45 * body.b) * 2.6) * (0.30 + 0.70 * body.b) * (1.0 - nail) * (1.0 - palm) * near;
+  c *= 1.0 + grain * near * (1.0 - 0.4 * deep) * float3(0.045, 0.085, 0.080);
+  c *= 1.0 + pore * lerp(0.55, 0.40, deep) * (float3(0.74, 0.52, 0.46) - 1.0);
+  // A real face's own relief: pores, the creases of the lips, the lines beside nose and mouth (tools/makehuman/face_relief.py).
+  float2 real = (float2(UV.x, UV.y < 0.5166 ? 1.0332 - UV.y : UV.y) - float2(0.7000, 0.5166)) / 0.2600;
+  [branch] if (all(real > 0.0) && all(real < 0.995))
+  {
+    float4 fine = Texture2DSampleGrad(ReliefMap, View.MaterialTextureBilinearClampedSampler, real, DX / 0.2600, DY / 0.2600);
+    float much = near * (1.0 - 0.35 * deep * (1.0 - lips)) * lerp((0.75 + 0.35 * Age) * (1.0 - 0.45 * thin) * (1.0 + 0.30 * body.b), 1.25, lips);
+    bump += (fine.rg * 2.0 - 1.0) * float2(1.0, UV.y < 0.5166 ? -1.0 : 1.0) * much;
+    // Wet lips shine on the ridges between the creases, not in them: many small glints, never one smooth blob.
+    float ridge = saturate((fine.b - 0.40) * 5.0);
+    R = lerp(R, lerp(0.42, lerp(0.46, 0.17, ridge), Gloss), lips * near);
+    c *= 1.0 + saturate((0.5 - fine.b) * 2.4) * much * lerp(0.50, 0.35, deep) * (float3(0.70, 0.50, 0.45) - 1.0);
+  }
+}
 
 // Blood near the surface: fingertips, knuckles, elbows, knees, ears, nose, cheeks; and the veins, faint and blue.
 float3 red = lerp(float3(1.0, 0.62, 0.60), lerp(float3(0.70, 0.54, 0.50), float3(0.90, 0.68, 0.66), palm), deep);
@@ -155,10 +259,17 @@ float wet = 0.0;
 float keep = 1.0 - own * (0.55 + 0.4 * nail) * shown;
 OutNormal = normalize(float3(OutNormal.xy * keep + bump * (1.0 + 0.45 * Age * (1.0 - nail)) * shown, OutNormal.z));
 // Shine is uneven too: oil on the nose, forehead and cheeks, dry palms, smooth nails, wet inner lips.
-float rough = R - Oil * 0.12 * body.b * (1.0 - own) + (0.03 * palm + 0.07 * deep) * own - little * 0.05 + slow * 0.04;
-rough = lerp(lerp(rough, 0.28 + 0.12 * own2, nail), 0.24, wet);
+float rough = R - Oil * 0.12 * body.b * (1.0 - own) * (1.0 - lips) + (0.03 * palm + 0.07 * deep) * own - little * 0.05 + slow * 0.04;
+rough += pore * 0.10 - moist * 0.13 * (0.8 + 0.4 * little);
+rough = lerp(lerp(rough, 0.28 + 0.12 * own2, nail), 0.24, wet * (1.0 - sheen));
 OutRough = lerp(R, rough, shown);
 OutSpec = lerp(S, 0.5, max(nail, wet) * shown);
+// Down too fine to see one by one lights up where skin turns away from the eye: the soft edge a face has and a doll hasn't.
+if (Lifelike > 0.5)
+{
+  float rim = SKIN_RIM;
+  c *= 1.0 + rim * rim * rim * 0.30 * (1.0 - lips) * (1.0 - nail) * (1.0 - 0.4 * deep);
+}
 c = lerp(Base, c, shown);
 return SKIN_LIGHT(c);
 )HLSL");
@@ -291,6 +402,9 @@ return SKIN_LIGHT(c);
 		UTexture2D* HandM = nullptr;
 		UTexture2D* Body = nullptr;
 		UTexture2D* Tile = nullptr;
+		UTexture2D* Scalp = nullptr;
+		UTexture2D* Makeup = nullptr;
+		UTexture2D* Relief = nullptr;
 		UMaterialParameterCollection* Switch = nullptr;
 	};
 
@@ -358,6 +472,11 @@ return SKIN_LIGHT(c);
 		Switch->ParameterName = SkinDetailOnParam;
 		Switch->ParameterId = Textures.Switch->GetParameterId(SkinDetailOnParam);
 		SkinRulesAdd(Main, TEXT("On"), Switch);
+		auto* Lifelike = SkinRulesNode<UMaterialExpressionCollectionParameter>(Material, TEXT("Lifelike"), -3000, 4800);
+		Lifelike->Collection = Textures.Switch;
+		Lifelike->ParameterName = LifelikeOnParam;
+		Lifelike->ParameterId = Textures.Switch->GetParameterId(LifelikeOnParam);
+		SkinRulesAdd(Main, TEXT("Lifelike"), Lifelike);
 		int32 Y = 5150;
 		const auto AddMap = [&](const TCHAR* Input, const TCHAR* Parameter, UTexture2D* Texture)
 		{
@@ -372,13 +491,23 @@ return SKIN_LIGHT(c);
 		AddMap(TEXT("HandM"), TEXT("SkinHandMasks"), Textures.HandM);
 		AddMap(TEXT("BodyMap"), TEXT("SkinBodyMasks"), Textures.Body);
 		AddMap(TEXT("TileMap"), TEXT("SkinTile"), Textures.Tile);
+		AddMap(TEXT("ScalpMap"), TEXT("SkinScalpRoots"), Textures.Scalp);
+		AddMap(TEXT("MakeupMap"), TEXT("SkinMakeup"), Textures.Makeup);
+		AddMap(TEXT("ReliefMap"), TEXT("SkinRelief"), Textures.Relief);
 		// Per person, set on the pawn's own skin instance by CreatorApply (SmokeTestCreator.cpp). These are for anyone else.
 		UMaterialExpressionScalarParameter* AgeParameter = nullptr;
+		const FString LifelikeScalpName = LifelikeScalpParam.ToString();
+		const FString LifelikeStubbleName = LifelikeStubbleParam.ToString();
+		const FString LifelikeLinerName = LifelikeLinerParam.ToString();
+		const FString LifelikeBlushName = LifelikeBlushParam.ToString();
+		const FString LifelikeGlossName = LifelikeGlossParam.ToString();
 		const struct { const TCHAR* Input; const TCHAR* Parameter; float Default; } Scalars[] = {
 			{TEXT("Freckles"), TEXT("SkinFreckles"), 0.10f}, {TEXT("Moles"), TEXT("SkinMoles"), 0.30f}, {TEXT("Veins"), TEXT("SkinVeins"), 0.40f},
 			{TEXT("Hair"), TEXT("SkinBodyHair"), 0.15f}, {TEXT("Flush"), TEXT("SkinFlush"), 0.90f}, {TEXT("Dirt"), TEXT("SkinNailDirt"), 0.15f},
 			{TEXT("Age"), TEXT("SkinAge"), 0.0f}, {TEXT("Seed"), TEXT("SkinSeed"), 0.37f}, {TEXT("Oil"), TEXT("SkinOil"), 0.40f},
-			{TEXT("Muscle"), TEXT("MuscleDefinition"), 0.0f}};
+			{TEXT("Muscle"), TEXT("MuscleDefinition"), 0.0f}, {TEXT("Scalp"), *LifelikeScalpName, 0.0f},
+			{TEXT("Stubble"), *LifelikeStubbleName, 0.0f},
+			{TEXT("Liner"), *LifelikeLinerName, 0.0f}, {TEXT("Blush"), *LifelikeBlushName, 0.0f}, {TEXT("Gloss"), *LifelikeGlossName, 0.35f}};
 		for (const auto& Scalar : Scalars)
 		{
 			auto* Parameter = SkinRulesNode<UMaterialExpressionScalarParameter>(Material, Scalar.Input, -3000, Y);
@@ -395,6 +524,15 @@ return SKIN_LIGHT(c);
 		HairColour->ParameterName = TEXT("SkinHairColour");
 		HairColour->DefaultValue = FLinearColor(0.045f, 0.027f, 0.016f);
 		SkinRulesAdd(Main, TEXT("HairColour"), HairColour);
+		// Makeup: a colour each, and how much of it in the alpha (none until somebody wears it). The whole colour goes in.
+		for (const auto& Paint : {TPair<const TCHAR*, FName>(TEXT("ShadowColour"), LifelikeShadowParam), TPair<const TCHAR*, FName>(TEXT("LipColour"), LifelikeLipParam)})
+		{
+			Y += 160;
+			auto* Colour = SkinRulesNode<UMaterialExpressionVectorParameter>(Material, Paint.Key, -3000, Y);
+			Colour->ParameterName = Paint.Value;
+			Colour->DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			SkinRulesAdd(Main, Paint.Key, Colour, 5);  // RGBA, after RGB, R, G, B and A
+		}
 		// Muscle relief by body (docs/design/skin-rules.md "Muscle relief"): flat until a base brings its own.
 		auto* Muscle = SkinRulesNode<UMaterialExpressionTextureSampleParameter2D>(Material, TEXT("MuscleN"), -3000, Y + 200);
 		Muscle->ParameterName = TEXT("MuscleNormal");
@@ -451,7 +589,8 @@ return SKIN_LIGHT(c);
 		return bSaved;
 	}
 
-	/** The "New skin detail" tick box as the material reads it (USkinDetailSubsystem sets it): on unless told otherwise. */
+	/** The "New skin detail" and "Lifelike people" tick boxes as the material reads them (USkinDetailSubsystem sets them): on unless
+	 *  told otherwise. */
 	UMaterialParameterCollection* SkinRulesSwitch()
 	{
 		auto* Collection = LoadObject<UMaterialParameterCollection>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, SkinDetailCollectionName), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -460,17 +599,20 @@ return SKIN_LIGHT(c);
 			UPackage* Package = CreatePackage(*(FString(MakeHumanFolder) / SkinDetailCollectionName));
 			Collection = NewObject<UMaterialParameterCollection>(Package, SkinDetailCollectionName, RF_Public | RF_Standalone);
 		}
-		if (!Collection->GetParameterId(SkinDetailOnParam).IsValid())
+		for (const FName& Box : {SkinDetailOnParam, LifelikeOnParam})
 		{
-			FCollectionScalarParameter& Parameter = Collection->ScalarParameters.AddDefaulted_GetRef();
-			Parameter.ParameterName = SkinDetailOnParam;
-			Parameter.DefaultValue = 1.0f;
-			Collection->PostEditChange();
+			if (!Collection->GetParameterId(Box).IsValid())
+			{
+				FCollectionScalarParameter& Parameter = Collection->ScalarParameters.AddDefaulted_GetRef();
+				Parameter.ParameterName = Box;
+				Parameter.DefaultValue = 1.0f;
+				Collection->PostEditChange();
+			}
 		}
 		return SkinRulesSave(Collection) ? Collection : nullptr;
 	}
 
-	UTexture2D* SkinRulesTexture(const FString& File, const FString& Name, TextureCompressionSettings Compression, TextureGroup Group)
+	UTexture2D* SkinRulesTexture(const FString& File, const FString& Name, TextureCompressionSettings Compression, TextureGroup Group, bool bColour = false)
 	{
 		TArray64<uint8> Bytes;
 		FImage Image;
@@ -488,7 +630,7 @@ return SKIN_LIGHT(c);
 		Texture->PreEditChange(nullptr);
 		Texture->Source.Init(Image);
 		Texture->SetModernSettingsForNewOrChangedTexture();
-		Texture->SRGB = false;
+		Texture->SRGB = bColour;
 		Texture->CompressionSettings = Compression;
 		Texture->LODGroup = Group;
 		Texture->PostEditChange();
@@ -514,8 +656,12 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 	Textures.HandM = SkinRulesTexture(Drawn / TEXT("hand_m.png"), TEXT("T_MH_SkinRules_HandM"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Body = SkinRulesTexture(Drawn / TEXT("body.png"), TEXT("T_MH_SkinRules_Body"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Tile = SkinRulesTexture(Drawn / TEXT("tile.png"), TEXT("T_MH_SkinRules_Tile"), TC_BC7, TEXTUREGROUP_Character);
+	Textures.Scalp = SkinRulesTexture(Drawn / TEXT("scalp.png"), TEXT("T_MH_SkinRules_Scalp"), TC_BC7, TEXTUREGROUP_Character);
+	Textures.Makeup = SkinRulesTexture(Drawn / TEXT("makeup.png"), TEXT("T_MH_SkinRules_Makeup"), TC_BC7, TEXTUREGROUP_Character);
+	Textures.Relief = SkinRulesTexture(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/people_skin/relief.png"))),
+		TEXT("T_MH_SkinRules_Relief"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Switch = SkinRulesSwitch();
-	if (!Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
+	if (!Textures.Scalp || !Textures.Makeup || !Textures.Relief || !Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
 	{
 		return 1;
 	}
@@ -565,6 +711,41 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 				Failures += SkinRulesSave(Skin) ? 0 : 1;
 				UE_LOG(LogSkinRules, Display, TEXT("Muscle relief on %s"), *SkinName);
 			}
+		}
+	}
+	// Other people's scanned skins (tools/makehuman/scan_skin_blend.py, "skins" in assets/scan_skin.json): the base's 4K skin with
+	// another colour picture. They are brought to the same tone when baked, so everything else holds, the average too.
+	for (const TCHAR* ScanBase : {TEXT("CreatorFemale"), TEXT("CreatorMale")})
+	{
+		auto* Whole = LoadObject<UMaterialInstanceConstant>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanSkinName(ScanBase) + TEXT("4K")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		const FString ScanDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("ScanSkin/skins") / ScanBase);
+		TArray<FString> Scans;
+		IFileManager::Get().FindFiles(Scans, *(ScanDir / TEXT("*.png")), true, false);
+		if (!Whole || Scans.IsEmpty())
+		{
+			UE_LOG(LogSkinRules, Warning, TEXT("%s: no other people's skins (the art step scan-skin-bake makes them); everybody wears the one"), ScanBase);
+			continue;
+		}
+		for (const FString& ScanFile : Scans)
+		{
+			const FString ScanName = FPaths::GetBaseFilename(ScanFile);
+			const FString InstanceName = MakeHumanSkinName(ScanBase) + LifelikeSkinSuffix(ScanName);
+			UTexture2D* ScanColour = SkinRulesTexture(ScanDir / ScanFile, FString::Printf(TEXT("T_%s_Skin4K_%s"), ScanBase, *ScanName), TC_Default, TEXTUREGROUP_Character, true);
+			auto* Scanned = LoadObject<UMaterialInstanceConstant>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, InstanceName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!Scanned)
+			{
+				Scanned = NewObject<UMaterialInstanceConstant>(CreatePackage(*(FString(MakeHumanFolder) / InstanceName)), *InstanceName, RF_Public | RF_Standalone);
+			}
+			if (!ScanColour || !Scanned)
+			{
+				++Failures;
+				continue;
+			}
+			Scanned->SetParentEditorOnly(Whole);
+			Scanned->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(PawnLooksParamBaseColor), ScanColour);
+			Scanned->PostEditChange();
+			Failures += SkinRulesSave(Scanned) ? 0 : 1;
+			UE_LOG(LogSkinRules, Display, TEXT("Scanned skin %s"), *InstanceName);
 		}
 	}
 	UE_LOG(LogSkinRules, Display, TEXT("Skin rules in %s, %d failure(s)"), *Material->GetName(), Failures);

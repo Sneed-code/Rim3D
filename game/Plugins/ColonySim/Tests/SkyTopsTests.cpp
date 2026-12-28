@@ -567,6 +567,24 @@ TEST_CASE("sky tops: a craft that isn't for work is left alone") {
     CHECK(s.until(4000, [&] { return s.sat(worker); }) >= 0);
 }
 
+TEST_CASE("sky tops: a craft with a dry tank is left alone until it is filled") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Drone_Skyrider", job));
+    Aircraft* craft = const_cast<Aircraft*>(s.sim->aircraft().find(job.craft));
+    TOPS_REQUIRE(s.sim->aircraft().burnsFuel(*craft));
+    craft->fuel = 0.0f;
+    s.fell(job.stem);
+    const Entity worker = s.colonist(s.beside(job.home, 1), false);
+    CHECK_FALSE(s.until(2500, [&] { return s.sat(worker); }) >= 0);
+    CHECK(s.sim->workFlights().flown() == 0);
+    CHECK(s.sim->stats().failedJobs == 0);
+    const_cast<AircraftSystem&>(s.sim->aircraft()).addFuel(job.craft, 1.0e6f);
+    CHECK(s.until(4000, [&] { return s.sat(worker); }) >= 0);
+    CHECK(s.until(6000, [&] { return s.reg().get<Position>(worker).level == Map::kSkyLevel && !s.sat(worker); }) >= 0);
+}
+
 TEST_CASE("sky tops: two share the shuttle up and home, and a save on the way plays on the same") {
     TopsStage s;
     TOPS_REQUIRE(s.sim != nullptr);

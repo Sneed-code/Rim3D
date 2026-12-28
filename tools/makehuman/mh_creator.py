@@ -101,6 +101,8 @@ def target_path(name):
         return os.path.join(REPO, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
     if name.startswith("{mhrig}/"):
         return os.path.join(REPO, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
+    if name.startswith("{people}/"):
+        return os.path.join(REPO, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
     if name.startswith("{faceunits}/") and os.environ.get("FACEUNITS_DIR"):
         import faceunits
         return faceunits.find(os.environ["FACEUNITS_DIR"], name.split("/", 1)[1])
@@ -128,7 +130,8 @@ def make_linear(base, linear, morphs, plain_npz):
         training = []
         for name, change in base["morphs"].items():
             one = single_target(change)
-            if one and not change.get("linear") and os.path.exists(morphs.get(name, "")):
+            # (Not from the real faces' ways: they move the whole head a little, and the map was checked without them.)
+            if one and not name.startswith("Real") and not change.get("linear") and os.path.exists(morphs.get(name, "")):
                 training.append((morphs[name], linear_morphs.read_target(one[0]) * one[1]))
         lmap = linear_morphs.LinearMap(log=lambda *a: print("  ", *a)).fit(plain_npz, training)
         for variant, _work, name in linear:
@@ -237,6 +240,10 @@ def main():
         for name, change in sided.items():
             morphs[name] = {"path": morph_file(morphs[change["from"]]), "side": change["side"]}
         cfg["morphs"] = morphs
+        # Face shapes carry the teeth instead of stretching them (mh_mouth.carry_teeth, in the base's own build).
+        singles = {name: single_target(change) for name, change in base["morphs"].items() if name.startswith("Face_")}
+        cfg["face_targets"] = {name: [one[0], one[1]] for name, one in singles.items() if one}
+        cfg["work"] = work
         # The MetaHuman head mesh body beside the base (mh_headtopo.py): its head prepared from the DNA file here (system
         # Python), welded on in the base's own Blender build.
         if base.get("mhHeadTopology"):

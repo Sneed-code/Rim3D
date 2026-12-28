@@ -378,6 +378,16 @@ public:
         CellPos cell;
     };
     std::vector<WorkHereOption> workHereOptions(Entity pawn, CellPos cell);
+    // The "Wear" line of that menu (sneed 2026-12-11, RimWorld's forced apparel): workHereOptions offers task
+    // "Wear <defName>" for each kind of apparel at the cell the pawn may put on (a shelf holds several), and orderWorkHere
+    // with that task (or just "Wear": the first that fits) walks there and puts it on;
+    // the piece is then ForcedWear (its outfit never takes it off or swaps it). Fails when there is none or it can't.
+    static constexpr const char* kWearTask = "Wear";
+    static bool isWearTask(const std::string& task) { return task == kWearTask || task.rfind("Wear ", 0) == 0; }
+    bool orderWear(Entity pawn, CellPos cell, const std::string& task, std::string& error);
+    // "Load <defName>": ammo or grenades lying there that the pawn has room for (docs/design/launcher-ammo.md).
+    static constexpr const char* kLoadTask = "Load";
+    static bool isLoadTask(const std::string& task) { return task == kLoadTask || task.rfind("Load ", 0) == 0; }
     // A drafted pawn told to do one job on `target` (DraftOrderCommand, sneed 2026-12-05): the first work any of its
     // enabled work types offers on that target that makes a job of `type` (Rescue, CapturePrisoner, TendPatient) starts at
     // once. Fails when there is none (no bed, no medicine, can't reach it, someone else has it).
@@ -474,6 +484,9 @@ public:
     // beds a pawn picks first whatever the distance (a harem woman: the beds in her man's room).
     void setBeforeFindBed(std::function<void(Entity)> before) { beforeFindBed_ = std::move(before); }
     void setBedPreferred(std::function<bool(Entity, Entity)> preferred) { bedPreferred_ = std::move(preferred); }
+    // Called just before a deconstructed building comes down (sneed 2026-12-11: it falls to pieces as if destroyed; the
+    // Sim sends the wreck's look, without rubble or a second refund).
+    void setBeforeDeconstruct(std::function<void(Entity)> before) { beforeDeconstruct_ = std::move(before); }
     const NeedRules& needRules() const { return rules_; }
     // Whether a cell is indoors decides where a pawn can stroll or watch the clouds (Recreation); without rooms
     // everywhere is outdoors.
@@ -481,6 +494,12 @@ public:
     void setTemperature(TemperatureSystem* temperature) { temperature_ = temperature; }
     // Places nobody goes to warm up or cool down: a ruin with its guards still in it (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
+    // A cyclone (docs/design/cyclone.md): `gale` says whether a cell is in the open under it or in its way, `shelter` whether one
+    // keeps the wind out, the strong kind only with `strong`. Nobody goes out to work in the first; whoever is there seeks the second.
+    void setGale(std::function<bool(CellPos)> gale, std::function<bool(CellPos, bool strong)> shelter) {
+        gale_ = std::move(gale);
+        galeShelter_ = std::move(shelter);
+    }
     void setResearch(ResearchSystem* research) { research_ = research; }
     // Scanners and deep drills (DeepJobs.cpp, docs/design/deep-mining.md). Without it they are never worked.
     void setDeepResources(DeepResources* deep) { deep_ = deep; }
@@ -530,6 +549,12 @@ public:
     // Things at a place to explore that are used once (SiteSystem::usable, SiteSystem::use): the prompt, and the doing.
     using UsableThing = std::function<bool(Entity pawn, Entity thing, std::string& label, std::string& error)>;
     void setUsable(UsableThing ask, std::function<bool(Entity, Entity, std::string&)> act) { usable_ = std::move(ask); useThing_ = std::move(act); }
+    // Ammo (Sim, docs/design/launcher-ammo.md): the kinds a pawn lacks, how many of one it has room for, and taking them.
+    void setAmmo(std::function<std::vector<DefId>(Entity)> wanted, std::function<int(Entity, DefId)> room, std::function<bool(Entity, Entity, std::string&)> take) {
+        ammoWanted_ = std::move(wanted);
+        ammoRoom_ = std::move(room);
+        takeAmmo_ = std::move(take);
+    }
     void setGearWorkFactor(std::function<float(Entity)> f) { gearWorkFactor_ = std::move(f); }
     // What a department's head adds to research (which doesn't count gear); every other work has it in the gear factor.
     void setLeadFactor(std::function<float(Entity)> f) { leadFactor_ = std::move(f); }
@@ -948,6 +973,11 @@ private:
     // A colonist with no Mineaxe in its bag fetches the best one lying about (docs/design/work-tools.md): an EquipWeapon
     // job with `count` kJobsTakeTool, which puts it in the bag instead of the hands.
     bool findLooseTool(Entity pawn, Job& out);
+    // Ammo from a stockpile for a launcher that has fired or a belt that has thrown (docs/design/launcher-ammo.md): an
+    // EquipWeapon job with `count` kJobsTakeAmmo.
+    bool findAmmo(Entity pawn, Job& out);
+    bool ammoStocked(DefId ammo) const;
+    bool orderLoad(Entity pawn, CellPos cell, const std::string& task, std::string& error);
     bool findLooseGlider(Entity pawn, Job& out);
     StepResult warmWait(Entity pawn, Job& job, std::string& why);
     bool thinkWork(Entity pawn, Job& out);
@@ -1289,6 +1319,8 @@ private:
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
+    std::function<bool(CellPos)> gale_;
+    std::function<bool(CellPos, bool)> galeShelter_;
     std::function<bool(const Position&)> dangerNear_;
     std::function<bool(Entity)> cutOff_;
     std::function<bool(const Position&)> liveWire_;
@@ -1318,12 +1350,16 @@ private:
     std::function<Entity(Entity)> partnerOf_;
     std::function<bool()> emergency_;
     std::function<void(Entity)> beforeFindBed_;
+    std::function<void(Entity)> beforeDeconstruct_;
     std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;
     UsableThing usable_;
     std::function<bool(Entity, Entity, std::string&)> useThing_;
     std::function<float(Entity)> gearWorkFactor_;
+    std::function<std::vector<DefId>(Entity)> ammoWanted_;
+    std::function<int(Entity, DefId)> ammoRoom_;
+    std::function<bool(Entity, Entity, std::string&)> takeAmmo_;
     std::function<float(Entity)> leadFactor_;
     const TalentSystem* talents_ = nullptr;  // build speed and carrying capacity (docs/design/talents.md)
     RecreationRules recreation_;

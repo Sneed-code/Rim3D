@@ -1,5 +1,6 @@
 #include "GlassHouseSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -9,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "LevelsSubsystem.h"
 #include "LooseSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -274,7 +276,7 @@ void UGlassHouseSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	LevelMeshes.Reset();
@@ -782,6 +784,10 @@ void UGlassHouseSubsystem::ApplyVisibility(bool bForce)
 
 void UGlassHouseSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (GetClass() != StaticClass())
+	{
+		return;  // the one that draws the next tile ahead (JoinedAhead.h) breaks no windows
+	}
 	if (Event.type != colony::EventType::WindowBroken || GGlassHousesShards.GetValueOnGameThread() == 0 ||
 		GGlassHousesEnable.GetValueOnGameThread() == 0)
 	{
@@ -946,6 +952,7 @@ void UGlassHouseSubsystem::TickShards(float DeltaTime)
 
 void UGlassHouseSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("glass house");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Sim = Bridge.Get();
 	if (!Sim || !Sim->GetSim() || GGlassHousesEnable.GetValueOnGameThread() == 0 || !GetWorld())

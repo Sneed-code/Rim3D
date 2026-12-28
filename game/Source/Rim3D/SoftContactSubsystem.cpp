@@ -1,11 +1,13 @@
 #include "SoftContactSubsystem.h"
 
+#include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "FrameCost.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -67,7 +69,7 @@ void USoftContactSubsystem::AddBodyCapsules(const USkeletalMeshComponent* Mesh, 
 		FCapsule& C = Out.AddDefaulted_GetRef();
 		C.A = Mesh->GetSocketLocation(Bone.From);
 		C.B = Mesh->GetSocketLocation(Bone.To);
-		C.Radius = Bone.Radius;
+		C.Radius = Bone.Radius * static_cast<float>(BodyTubes::Thickness(*Mesh, Bone.From));
 		C.Owner = Mesh;
 	}
 }
@@ -116,6 +118,7 @@ void USoftContactSubsystem::AddAttachedCapsules(const USkeletalMeshComponent* Me
 
 void USoftContactSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("soft contact");
 	UWorld* World = GetWorld();
 	if (!World || bTableMissing)
 	{

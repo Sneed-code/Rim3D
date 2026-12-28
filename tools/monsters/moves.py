@@ -3,26 +3,32 @@
   python3 tools/monsters/moves.py <PorchLight|Cradle|Undertow> <folder with Body.npz> [clip ...]     writes Moves.npz, exits 1 if a clip isn't clean
 
 Close by, the game plants the feet itself with the same solver (LegPlant), over whatever ground there is."""
+import math
 import os
 import sys
 
 import numpy as np
 
 import acts
+import recorded
 from rig import Act, Rig, Runner, runner
 from swing import sheets, swung
 
 FPS = 60
+STIFF = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # golems.md and its kin
 
 
-def act(rig, fn, seconds):
+AIR = ("Fly", "Glide", "Hover", "Dive")                    # flown: no ground under them (acts_wing.py)
+
+
+def act(rig, fn, seconds, air=False):
     out = []
-    r = runner(rig)
-    for f in range(-30, round(seconds * FPS) + 1):
+    r = runner(rig, lambda x, y: -9.0) if air else runner(rig)
+    for f in range(-240 if air else -30, round(seconds * FPS) + 1):  # (in the air its legs take a while to find that there is nothing under them)
         a = fn(rig, max(f, 0) / FPS)
         G, J = r.step(1 / FPS, (0, 0, 0), 0.0, a, hold=True)
         if f >= 0:
-            out.append((G, J, list(r.stands), 0.0, r.missed))
+            out.append((G, J + (0, 0, 9.0 * air), list(r.stands), 0.0, r.missed))
     return out
 
 
@@ -33,6 +39,15 @@ def loop(rig, speed, fast):
         n = round(rig.rules["round"][int(fast)] * FPS)
         r = runner(rig)
         return [(*r.step(1 / FPS, (0, 0, 0), 0.0, acts.GO[rig.who](rig, (f % n) / n, fast)), [], speed, 0.0) for f in range(n + 1)]
+    own = recorded.of(rig).get("Run" if fast else "Walk")
+    if own:
+        n, r = round(own.long * FPS), runner(rig)
+        print(f"  {own.what['from']} {own.take_at[0]:.2f} to {own.take_at[1]:.2f} s: a person at {own.person:.1f} m/s, steps {own.ahead:.2f} times as long for its legs, a round of {own.long:.2f} s", flush=True)
+        out = []
+        for f in range(-20, n + 1):
+            G, J = r.step(1 / FPS, (0, 0, 0), 0.0, acts.going(rig, (f % n) / n, fast))
+            out.append((G, J, list(r.stands), speed, r.missed))
+        return out[20:]
     fine, go = 4, acts.GO[rig.who]
     n, count, down = 0, 0, 0.0
     for again in (False, True, True)[:3 if rig.rules.get("inStep") else 2]:
@@ -157,6 +172,44 @@ def give_way(rig, frames, round_):
     return [(g[f], j[f], *frames[f][2:]) for f in range(count)]
 
 
+def off_the_ground(rig, frames):
+    """Those of stone and the like: an arm that would go into the ground lifts about its shoulder, and what is still under comes up as a whole."""
+    skin = np.arange(0, len(rig.P), 2)
+    own = rig.I[skin, 0]
+    arms = [rig.at[chain[0]] for name, chain in rig.limbs.items() if name not in rig.legs and name != "Neck"]
+    under = [[i] + rig.all_below(i) for i in arms]
+    G, J = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
+    count = len(frames)
+
+    def soft(x):                                            # early and late enough, and never less than it needs
+        w = np.max([np.pad(x, 5, "edge")[k:k + count] for k in range(11)], 0)
+        return np.convolve(np.pad(w, 5, "edge"), np.hanning(13)[1:-1] / 6.0, "valid")
+    low = np.array([[-np.min(rig.skin(G[f], J[f], skin[np.isin(own, u)])[:, 2], initial=1.0) for u in under] for f in range(count)]).reshape(count, len(under))
+    for k, u in enumerate(under):
+        if low[:, k].max() < 0.005:
+            continue
+        for _ in range(3):
+            by = np.zeros(count)
+            axes = np.zeros((count, 3))
+            for f in range(count):
+                p = rig.skin(G[f], J[f], skin[np.isin(own, u)])
+                q = p[p[:, 2].argmin()] - J[f, u[0]]
+                axes[f] = np.cross(q, (0, 0, 1))
+                flat = np.linalg.norm(axes[f])
+                by[f] = min(0.5, max(0.0, 0.002 - p[:, 2].min()) / max(flat, 0.15))
+                axes[f] /= max(flat, 1e-6)
+            by = soft(by)
+            for f in np.nonzero(by > 1e-5)[0]:
+                x, y, z = axes[f]
+                K = np.array(((0, -z, y), (z, 0, -x), (-y, x, 0)))
+                R = np.eye(3) + math.sin(by[f]) * K + (1 - math.cos(by[f])) * K @ K
+                J[f, u], G[f, u] = J[f, u[0]] + (J[f, u] - J[f, u[0]]) @ R.T, R @ G[f, u]
+    deep = np.array([-min(0.0, rig.skin(G[f], J[f], skin)[:, 2].min()) for f in range(count)])
+    if deep.max() > 0.012:
+        J[:, :, 2] += soft(np.maximum(0, deep - 0.003))[:, None]
+    return [(G[f], J[f], *frames[f][2:]) for f in range(count)]
+
+
 def fixed(rig):
     """Nails, claws and teeth: their points that sit in the skin at rest, and the skin each sits in."""
     from scipy.spatial import cKDTree
@@ -239,7 +292,8 @@ def look(rig, name, frames):
         if old is not None:
             for i, leg in enumerate(rig.legs):
                 if stands and stands[i] and old[1][i]:
-                    d = np.linalg.norm(feet[leg] + np.array((pace / FPS, 0, 0)) - old[0][leg], axis=1).max() if len(feet[leg]) else 0
+                    d = np.linalg.norm(feet[leg] + np.array((pace / FPS, 0, 0)) - old[0][leg], axis=1) if len(feet[leg]) else np.zeros(1)
+                    d = d.min() if name in recorded.of(rig) else d.max()     # (a person's foot rolls over its toes)
                     if d > slid[0]:
                         slid = (d, f"{leg} frame {f}")
             v = np.linalg.norm(J - old[2] + np.array((pace / FPS, 0, 0)), axis=1) * FPS
@@ -259,13 +313,15 @@ def look(rig, name, frames):
         w = np.unravel_index(deep.argmax(), deep.shape)
         if deep[w] > clip[0]:
             clip = (deep[w], f"{rig.names[keep[w[0]]]} in {rig.names[keep[w[1]]]} frame {f}")
+    if name in AIR:
+        slid = sunk = miss = (0.0, "")
     if name != "Death":
         sunk = (max(0.0, sunk[0] - rig.rules.get("hover", 0.0)), sunk[1])   # the game hangs it that much higher
     if name in rig.rules.get("sits", ()):                  # flat on its floor: what is under that is out of sight
         sunk = (0.0, sunk[1])
     if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
         clip = (0.0, clip[1])
-    good = slid[0] < 0.006 and sunk[0] < 0.014 and jump[0] < 45 and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006 and bare[0] < 0.012
+    good = slid[0] < 0.006 * max(1.0, rig.P[:, 2].max() / 3.5) and sunk[0] < 0.014 and jump[0] < rig.rules.get("fastest", 45) and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006 and bare[0] < 0.012
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | stretched {torn[0] * 1000:.0f} {torn[1]} | through its robe {bare[0] * 1000:.0f} {bare[1]}", flush=True)
     return good
 
@@ -275,7 +331,9 @@ def one(k):
         pace, fast = RIG.rules[k.lower()], float(k == "Run")
         v = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True, ground=LOW)
     else:
-        pace, v = 0.0, give_way(RIG, act(RIG, *acts.CLIPS[RIG.who][k][:2]), False)
+        pace, v = 0.0, give_way(RIG, act(RIG, *acts.clips(RIG)[k][:2], k in AIR), False)
+        if RIG.who in STIFF and k not in AIR:
+            v = off_the_ground(RIG, v)
         down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if RIG.rules.get("drags") and k == "Death" else None      # it goes down on what hangs on it
         v = swung(RIG, v, round_=k == "Idle", ground=LOW if down is None else LOW + 0.055 * down, calm=down)
     return k, look(RIG, k, v), pace, np.array([f[0] for f in v], np.float32), np.array([f[1] for f in v], np.float32)
@@ -287,7 +345,7 @@ if __name__ == "__main__":
     LOW = RIG.rules.get("hem", 0.0 if RIG.rules.get("drags") else None)      # what hangs so low that it lies on the ground
     PATH, ONLY = os.path.join(sys.argv[2], "Moves.npz"), sys.argv[3:]
     with get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool:
-        ALL = pool.map(one, [k for k in (*acts.CLIPS[RIG.who], "Walk", "Run") if not ONLY or k in ONLY], 1)
+        ALL = pool.map(one, [k for k in (*acts.clips(RIG), "Walk", "Run") if not ONLY or k in ONLY], 1)
     HAD = dict(np.load(PATH)) if ONLY and os.path.exists(PATH) else {}
     PACES = dict(zip((str(n) for n in HAD.get("names", [])), HAD.get("paces", [])))
     for k, _, pace, G_, J_ in ALL:

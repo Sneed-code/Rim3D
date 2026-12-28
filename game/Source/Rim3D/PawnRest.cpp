@@ -459,7 +459,8 @@ void ASimPawnActor::UpdateRestPose(const USimSubsystem& Bridge, const colony::Th
 		{
 			bMoved = WingsAtRest.step(Room, Rules, DeltaTime);
 		}
-		if (bMoved && FlightWeight <= 0.0f)
+		const bool bHangs = UpdateLimpWings(Now, DeltaTime);
+		if (bHangs || (bMoved && !WingsLimp.on() && FlightWeight <= 0.0f))
 		{
 			PoseHarpyWings();
 		}

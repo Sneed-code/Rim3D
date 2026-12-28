@@ -3,24 +3,36 @@
 // spot. Seen: the fire in the hand and in the air, the burst and what burns after it, the arcs before the bolt, and the bolt.
 // Then Cone of cold: two people and a stack of crates stand downwind of it. Seen: the wind worked out live, ice on the people and on what stands
 // there, bodies held stiff; one is struck and its ice comes apart, the other thaws by itself, and neither body jumps on the way.
+// Then the four of 2026-12-26: a knell knocks somebody away, a frostbolt shuts them in ice, a starless maw opens and closes, and a blink puts the
+// main character somewhere else at once, with the body that is drawn there in the same frame and no other jump.
+// Last a void rift (docs/design/void-rift.md) opens by the developer menu's event in front of them, and something climbs out of it. Seen: its miasma
+// worked out live, the hands on the edge, and a body that comes up and stands without a jump.
 // Each phase waits for what must have happened, never for a number of frames.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
+#include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
+#include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
+#include "ProtagonistPawn.h"
+#include "RiftFxSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SpellGasSubsystem.h"
+#include "SpellSightSubsystem.h"
 #include "SpellSubsystem.h"
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/DevEvents.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -44,12 +56,43 @@ namespace
 		FVector2D ColdAt[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
 		FVector LastHead[2] = {FVector::ZeroVector, FVector::ZeroVector};
 		bool bHaveHead[2] = {false, false};
+		float LastFrame = 0.0f;       // seconds of the frame before: a pose seen now was made with its length
 		float WorstJump = 0.0f;       // cm of a head in one frame, past what a running body does in that time
 		float WorstStiffDrift = 0.0f; // cm of a head while the body is shut in ice
 		bool bWasStiff[2] = {false, false};
 		FFrostStats FrostBefore;
 		int32 ColdBefore = 0;
 		bool bStruck = false;
+
+		// The four of 2026-12-26.
+		FArcaneStats ArcaneBefore;
+		colony::Entity Target = colony::kNoEntity;
+		FVector2D TargetAt = FVector2D::ZeroVector;
+		FVector2D BlinkFrom = FVector2D::ZeroVector;
+		int32 MawBefore = 0;
+		int32 FrozenSeen = 0;
+
+		// The rift: the first that climbs out, and how its drawn body went.
+		int32 RiftFramesBefore = 0;
+		colony::Entity Climber = colony::kNoEntity;
+		FVector ClimberAt = FVector::ZeroVector;
+		int64 ClimberStep = -1;
+		int64 ClimberSpan = 0;      // the sim's steps between the last two looks at it
+		float ClimberFrom = 0.0f;   // cm over the edge of the hole where it was first and last seen
+		float ClimberTo = 0.0f;
+		float ClimberJump = 0.0f;   // cm in one step of the sim, at worst
+		bool bClimberOut = false;
+		float Behind = 0.0f;  // metres between the drawn body and the sim's after the blink, at worst
+		bool bAway = false;
+
+		// Chain lightning and flight (2026-12-27).
+		FLightningBoltStats ChainBefore;
+		FLevitateStats FloatBefore;
+		colony::Entity Struck[3] = {colony::kNoEntity, colony::kNoEntity, colony::kNoEntity};
+		FVector2D RoseFrom = FVector2D::ZeroVector;
+		float FloatBehind = 0.0f;  // metres between the drawn feet and the sim's in the air, at worst
+		bool bWasAloft = false;
+		bool bTouchedDown = false;
 	};
 
 	/** The head of the body that is drawn. */
@@ -78,6 +121,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	const auto Lightning = [this]() { return GetWorld()->GetSubsystem<ULightningBoltSubsystem>(); };
 	const auto Gas = [this]() { return GetWorld()->GetSubsystem<USpellGasSubsystem>(); };
 	const auto Frost = [this]() { return GetWorld()->GetSubsystem<UFrostSubsystem>(); };
+	const auto Arcane = [this]() { return GetWorld()->GetSubsystem<UArcaneFxSubsystem>(); };
 
 	FPhase Setup;
 	Setup.Name = TEXT("spells_setup");
@@ -87,9 +131,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		if (!B || !P || !Spells() || !Lightning() || !Gas() || !Frost())
+		if (!B || !P || !Spells() || !Lightning() || !Gas() || !Frost() || !Arcane())
 		{
-			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem, USpellGasSubsystem or UFrostSubsystem did not start"));
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem, USpellGasSubsystem, UFrostSubsystem or UArcaneFxSubsystem did not start"));
 			return;
 		}
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
@@ -123,7 +167,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -305,7 +349,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			if (State->bHaveHead[Index])
 			{
 				const float Moved = static_cast<float>(FVector::Distance(Head, State->LastHead[Index]));
-				State->WorstJump = FMath::Max(State->WorstJump, Moved - 700.0f * GetWorld()->GetDeltaSeconds());
+				State->WorstJump = FMath::Max(State->WorstJump, Moved - 700.0f * FMath::Max(GetWorld()->GetDeltaSeconds(), State->LastFrame));
 				if (bNowStiff && State->bWasStiff[Index])
 				{
 					State->WorstStiffDrift = FMath::Max(State->WorstStiffDrift, Moved);
@@ -315,6 +359,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			State->bHaveHead[Index] = true;
 			State->bWasStiff[Index] = bNowStiff;
 		}
+		State->LastFrame = GetWorld()->GetDeltaSeconds();
 	};
 	const auto ColdBodies = [=, this](const TCHAR* Phase)
 	{
@@ -489,4 +534,493 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		ColdBodies(TEXT("spells_cold_thaw"));
 	};
 	Phases.Add(MoveTemp(Thaw));
+
+	FPhase Knell;
+	Knell.Name = TEXT("spells_knell");
+	Knell.WarmupSeconds = 0.1f;
+	Knell.MeasureSeconds = 0.6f;
+	Knell.ScreenshotAt = 0.05f;
+	Knell.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_knell: the protagonist is gone"));
+			return;
+		}
+		// To the side, clear of what the other spells left.
+		const colony::CellPos At{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y) - 8, Me->level};
+		State->TargetAt = FVector2D(At.x + 0.5, At.y + 0.5);
+		Bridge()->Submit(colony::SpawnThingCommand{"Human", At, 1});
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(State->TargetAt, FVector2D(View.x, View.y)) < 0.6)
+			{
+				State->Target = View.id;
+			}
+		}
+		Spells()->CastForTest(10, FVector(State->TargetAt.X, State->TargetAt.Y, Me->z + 1.1));
+		// All three for one: each has to find them where the last one threw them.
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Spells()->MarkForTest(State->Target);
+		}
+	};
+	Knell.Ready = [=]() { return Arcane()->GetStats().Pulses >= State->ArcaneBefore.Pulses + 3; };
+	Knell.Verify = [=, this]()
+	{
+		const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Target);
+		const double Moved = Whom ? FVector2D::Distance(State->TargetAt, FVector2D(Whom->x, Whom->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("pulses"), Arcane()->GetStats().Pulses - State->ArcaneBefore.Pulses);
+		PhaseNumbers.Add(TEXT("streakFrames"), Arcane()->GetStats().StreakFrames - State->ArcaneBefore.StreakFrames);
+		PhaseNumbers.Add(TEXT("targetMoved"), Moved);
+		if (State->Target == colony::kNoEntity)
+		{
+			Fail(TEXT("spells_knell: nobody was made to knock down"));
+		}
+		else if (Arcane()->GetStats().Pulses < State->ArcaneBefore.Pulses + 3)
+		{
+			Fail(TEXT("spells_knell: three pulses never flew"));
+		}
+		else if (Arcane()->GetStats().StreakFrames == State->ArcaneBefore.StreakFrames)
+		{
+			Fail(TEXT("spells_knell: the pulses left nothing in the air (M_SpellStreak, art step spell-art)"));
+		}
+		else if (Arcane()->GetStats().Bursts == State->ArcaneBefore.Bursts || Arcane()->GetStats().Gathers == State->ArcaneBefore.Gathers)
+		{
+			Fail(TEXT("spells_knell: no black smoke about the caster, or no burst where a pulse struck"));
+		}
+		else if (Whom && Moved < 0.5)
+		{
+			Fail(TEXT("spells_knell: whoever was struck stayed where they were"));
+		}
+	};
+	Phases.Add(MoveTemp(Knell));
+
+	FPhase Shard;
+	Shard.Name = TEXT("spells_frostbolt");
+	Shard.WarmupSeconds = 1.5f;  // the knell's end
+	Shard.MeasureSeconds = 1.0f;
+	Shard.ScreenshotAt = 0.05f;
+	Shard.Setup = [=]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->bAway = false;
+		State->FrozenSeen = 0;
+	};
+	Shard.Ready = [=]()
+	{
+		if (!State->bAway)
+		{
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Target);
+			if (Me && Spells()->GetStats().CommandsSent > 0 && !Spells()->IsBodyCasting(State->Me))
+			{
+				const FVector At = Whom ? FVector(Whom->x, Whom->y, Whom->z + (Whom->downed || Whom->knockedDown ? 0.25 : 1.1)) : FVector(State->TargetAt.X, State->TargetAt.Y, Me->z);
+				Spells()->CastForTest(11, At);
+				Spells()->ReleaseForTest();
+				State->bAway = true;
+			}
+		}
+		return Arcane()->GetStats().Bolts > State->ArcaneBefore.Bolts;
+	};
+	Shard.OnFrame = [=]() { State->FrozenSeen = FMath::Max(State->FrozenSeen, static_cast<int32>(Bridge()->GetCurrentSnapshot().coldBlasts.size())); };
+	Shard.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("shardFrames"), Arcane()->GetStats().ShardFrames - State->ArcaneBefore.ShardFrames);
+		PhaseNumbers.Add(TEXT("coldBursts"), State->FrozenSeen);
+		if (Arcane()->GetStats().Bolts == State->ArcaneBefore.Bolts)
+		{
+			Fail(TEXT("spells_frostbolt: no splinter ever flew"));
+		}
+		else if (Arcane()->GetStats().ShardFrames == State->ArcaneBefore.ShardFrames)
+		{
+			Fail(TEXT("spells_frostbolt: the splinter was not drawn (M_SpellIce, art step spell-art)"));
+		}
+		if (State->FrozenSeen == 0)
+		{
+			Fail(TEXT("spells_frostbolt: no cold burst out of it where it struck"));
+		}
+	};
+	Phases.Add(MoveTemp(Shard));
+
+	FPhase Maw;
+	Maw.Name = TEXT("spells_maw");
+	Maw.WarmupSeconds = 1.0f;
+	Maw.MeasureSeconds = 1.5f;
+	Maw.ScreenshotAt = 1.2f;
+	Maw.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->MawBefore = Gas()->GetStats().MawFrames;
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_maw: the protagonist is gone"));
+			return;
+		}
+		Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y) - 12, Me->level}, 1});
+		Spells()->CastForTest(12, FVector(Me->x, Me->y - 12.0, Me->z));
+	};
+	Maw.Ready = [=]() { return Arcane()->GetStats().Maws > State->ArcaneBefore.Maws; };
+	Maw.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("mawFrames"), Arcane()->GetStats().MawFrames - State->ArcaneBefore.MawFrames);
+		const USpellSightSubsystem* Sight = GetWorld()->GetSubsystem<USpellSightSubsystem>();
+		PhaseNumbers.Add(TEXT("mawPeople"), Sight ? Sight->GetPeople() : 0);
+		PhaseNumbers.Add(TEXT("mawBuilt"), Sight ? Sight->GetBuilt() : 0);
+		PhaseNumbers.Add(TEXT("mawLiveFrames"), Gas()->GetStats().MawFrames - State->MawBefore);
+		if (Arcane()->GetStats().Maws == State->ArcaneBefore.Maws)
+		{
+			Fail(TEXT("spells_maw: the dark never opened"));
+		}
+		else if (!Sight || Sight->GetPeople() == 0)
+		{
+			Fail(TEXT("spells_maw: nobody in the dark was outlined for its caster (M_MawOutline, art step mind-art)"));
+		}
+		else if (Gas()->GetStats().MawFrames == State->MawBefore)
+		{
+			Fail(TEXT("spells_maw: the black was not worked out and drawn live (Plugins/LiveGas, M_SpellInk)"));
+		}
+	};
+	Phases.Add(MoveTemp(Maw));
+
+	FPhase Blink;
+	Blink.Name = TEXT("spells_blink");
+	Blink.WarmupSeconds = 0.1f;
+	Blink.MeasureSeconds = 0.5f;
+	Blink.ScreenshotAt = 0.02f;
+	Blink.Setup = [=, this]()
+	{
+		State->ArcaneBefore = Arcane()->GetStats();
+		State->Behind = 0.0f;
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_blink: the protagonist is gone"));
+			return;
+		}
+		State->BlinkFrom = FVector2D(Me->x, Me->y);
+		Spells()->CastForTest(6, FVector(Me->x, Me->y + 12.0, Me->z));
+	};
+	Blink.Ready = [=]() { return Arcane()->GetStats().Blinks > State->ArcaneBefore.Blinks; };
+	Blink.OnFrame = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const AProtagonistPawn* Body = P ? P->GetBody() : nullptr;
+		if (Me && Body && Arcane()->GetStats().Blinks > State->ArcaneBefore.Blinks)
+		{
+			State->Behind = FMath::Max(State->Behind, static_cast<float>(FVector2D::Distance(Body->GetSimPosition(), FVector2D(Me->x, Me->y))));
+		}
+	};
+	Blink.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const double Went = Me ? FVector2D::Distance(State->BlinkFrom, FVector2D(Me->x, Me->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("blinkMetres"), Went);
+		PhaseNumbers.Add(TEXT("bodyBehind"), State->Behind);
+		if (Arcane()->GetStats().Blinks == State->ArcaneBefore.Blinks)
+		{
+			Fail(TEXT("spells_blink: nobody blinked"));
+		}
+		else if (Went < 6.0)
+		{
+			Fail(FString::Printf(TEXT("spells_blink: only %.1f m further"), Went));
+		}
+		else if (State->Behind > 1.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_blink: the body that is drawn stayed %.1f m behind"), State->Behind));
+		}
+	};
+	Phases.Add(MoveTemp(Blink));
+
+	const auto Levitate = [this]() { return GetWorld()->GetSubsystem<ULevitateSubsystem>(); };
+	FPhase Chain;
+	Chain.Name = TEXT("spells_chain");
+	Chain.WarmupSeconds = 0.8f;  // the blink's end
+	Chain.MeasureSeconds = 0.6f;
+	Chain.ScreenshotAt = 0.03f;
+	Chain.Setup = [=, this]()
+	{
+		State->ChainBefore = Lightning()->GetStats();
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("spells_chain: the protagonist is gone"));
+			return;
+		}
+		// Three raiders in a crooked row, each within ten metres of the last, away from what still burns.
+		const FIntPoint Stands[3] = {FIntPoint(-6, 0), FIntPoint(-10, 4), FIntPoint(-15, 0)};
+		const int32 X = FMath::FloorToInt32(Me->x);
+		const int32 Y = FMath::FloorToInt32(Me->y);
+		const FVector Aim(X + Stands[0].X + 0.5, Y + Stands[0].Y + 0.5, Me->z + 1.1);
+		for (const FIntPoint& Stand : Stands)
+		{
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X + Stand.X, Y + Stand.Y, Me->level}, 1});
+		}
+		Bridge()->StepOnce();
+		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Struck[I] == colony::kNoEntity
+					&& FVector2D::Distance(FVector2D(X + Stands[I].X + 0.5, Y + Stands[I].Y + 0.5), FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Struck[I] = View.id;
+					Bridge()->Submit(colony::SetFactionCommand{View.id, 2});
+				}
+			}
+		}
+		Bridge()->StepOnce();
+		Spells()->CastForTest(14, Aim);
+	};
+	Chain.Ready = [=]() { return Lightning()->GetStats().Chains > State->ChainBefore.Chains && Lightning()->GetStats().BodyArcs > State->ChainBefore.BodyArcs; };
+	Chain.Verify = [=, this]()
+	{
+		const FLightningBoltStats& Seen = Lightning()->GetStats();
+		int32 Hurt = 0;
+		for (const colony::Entity One : State->Struck)
+		{
+			const colony::ThingView* Whom = One != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(One) : nullptr;
+			Hurt += One != colony::kNoEntity && (!Whom || Whom->dead || Whom->pain > 0.0f || Whom->downed) ? 1 : 0;
+		}
+		PhaseNumbers.Add(TEXT("chains"), Seen.Chains - State->ChainBefore.Chains);
+		PhaseNumbers.Add(TEXT("chainHops"), Seen.ChainHops - State->ChainBefore.ChainHops);
+		PhaseNumbers.Add(TEXT("chainFrames"), Seen.ChainFrames - State->ChainBefore.ChainFrames);
+		PhaseNumbers.Add(TEXT("bodyArcs"), Seen.BodyArcs - State->ChainBefore.BodyArcs);
+		PhaseNumbers.Add(TEXT("chainHurt"), Hurt);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Chains == State->ChainBefore.Chains)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): no chain lightning struck"));
+		}
+		else if (Seen.ChainHops - State->ChainBefore.ChainHops < 3)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): it didn't leap on to all three"));
+		}
+		else if (Seen.BodyArcs == State->ChainBefore.BodyArcs)
+		{
+			Notes.Add(TEXT("CHAIN CHECK (record only): nothing crawled over whoever was struck"));
+		}
+	};
+	Phases.Add(MoveTemp(Chain));
+
+	FPhase Fly;
+	Fly.Name = TEXT("spells_flight");
+	Fly.WarmupSeconds = 1.0f;  // the bolt's end
+	Fly.MeasureSeconds = 3.0f;
+	Fly.ScreenshotAt = 2.4f;
+	Fly.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Levitate())
+		{
+			Fail(TEXT("spells_flight: the protagonist is gone, or ULevitateSubsystem did not start"));
+			return;
+		}
+		State->FloatBefore = Levitate()->GetStats();
+		State->RoseFrom = FVector2D(Me->x, Me->y);
+		Levitate()->SetScripted(FVector(0.0, 0.7, 0.25), false);
+		Spells()->CastForTest(15, FVector(Me->x, Me->y, Me->z));
+	};
+	const auto WatchFloat = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		const UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		const AProtagonistPawn* Body = P ? P->GetBody() : nullptr;
+		if (!Me || !Body)
+		{
+			return;
+		}
+		State->bTouchedDown |= State->bWasAloft && !Me->levitation.on;
+		State->bWasAloft |= Me->levitation.on;
+		if (Me->levitation.on)
+		{
+			State->FloatBehind = FMath::Max(State->FloatBehind, static_cast<float>(FVector2D::Distance(Body->GetSimPosition(), FVector2D(Me->x, Me->y))));
+		}
+	};
+	Fly.OnFrame = WatchFloat;
+	Fly.Ready = [=]()
+	{
+		const ULevitateSubsystem* Air = Levitate();
+		return Air && Air->GetStats().Highest > 1.5f && Air->GetStats().MostTilt > 6.0f;
+	};
+	Fly.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Levitate())
+		{
+			return;
+		}
+		const FLevitateStats& Seen = Levitate()->GetStats();
+		const double Went = Me ? FVector2D::Distance(State->RoseFrom, FVector2D(Me->x, Me->y)) : 0.0;
+		PhaseNumbers.Add(TEXT("floatFrames"), Seen.BodyFrames - State->FloatBefore.BodyFrames);
+		PhaseNumbers.Add(TEXT("floatBits"), Seen.BitFrames - State->FloatBefore.BitFrames);
+		PhaseNumbers.Add(TEXT("floatHighest"), Seen.Highest);
+		PhaseNumbers.Add(TEXT("floatTilt"), Seen.MostTilt);
+		PhaseNumbers.Add(TEXT("floatMetres"), Went);
+		if (!State->bWasAloft)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the spell never lifted its caster"));
+		}
+		else if (Seen.Highest < 1.0f || Went < 1.0)
+		{
+			Notes.Add(FString::Printf(TEXT("FLIGHT CHECK (record only): only %.1f m up and %.1f m along"), Seen.Highest, Went));
+		}
+		else if (Seen.BodyFrames == State->FloatBefore.BodyFrames)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the drawn body was not hung in the air"));
+		}
+	};
+	Phases.Add(MoveTemp(Fly));
+
+	FPhase Land;
+	Land.Name = TEXT("spells_flight_land");
+	Land.WarmupSeconds = 0.0f;
+	Land.MeasureSeconds = 2.0f;
+	Land.ScreenshotAt = 0.6f;
+	Land.Setup = [=]()
+	{
+		if (ULevitateSubsystem* Air = Levitate())
+		{
+			Air->ClearScripted();
+		}
+		colony::AbilityCommand Down;
+		Down.action = colony::AbilityAction::Land;
+		Down.pawn = State->Me;
+		Down.key = "Flight";
+		Bridge()->Submit(Down);
+	};
+	Land.OnFrame = WatchFloat;
+	Land.Ready = [=]() { return State->bTouchedDown; };
+	Land.Verify = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		PhaseNumbers.Add(TEXT("floatBehind"), State->FloatBehind);
+		PhaseNumbers.Add(TEXT("touchedDown"), State->bTouchedDown ? 1 : 0);
+		if (!State->bTouchedDown)
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): they never came down again"));
+		}
+		else if (Me && (Me->downed || Me->knockedDown))
+		{
+			Notes.Add(TEXT("FLIGHT CHECK (record only): the end of the spell threw them down; it has to set them on their feet"));
+		}
+		if (State->FloatBehind > 1.0f)
+		{
+			Notes.Add(FString::Printf(TEXT("FLIGHT CHECK (record only): the body that is drawn was %.1f m behind"), State->FloatBehind));
+		}
+	};
+	Phases.Add(MoveTemp(Land));
+
+	const auto Rifts = [this]() { return GetWorld()->GetSubsystem<URiftFxSubsystem>(); };
+	FPhase Rift;
+	Rift.Name = TEXT("spells_rift");
+	Rift.WarmupSeconds = 0.5f;
+	Rift.MeasureSeconds = 1.0f;
+	Rift.ScreenshotAt = 0.1f;
+	Rift.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Rifts())
+		{
+			Fail(TEXT("spells_rift: the protagonist is gone, or URiftFxSubsystem did not start"));
+			return;
+		}
+		State->RiftFramesBefore = Gas()->GetStats().RiftFrames;
+		colony::DevEventCommand Call;
+		Call.key = "incident:VoidRift";
+		Call.points = 300.0f;
+		Call.wish.hasCell = true;
+		Call.wish.cell = colony::CellPos{FMath::FloorToInt32(Me->x) + 14, FMath::FloorToInt32(Me->y), 0};
+		Bridge()->Submit(Call);
+	};
+	Rift.OnFrame = [=, this]()
+	{
+		const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
+		if (State->Climber == colony::kNoEntity)
+		{
+			for (const colony::ThingView& View : Now.things)
+			{
+				if (View.rising.share >= 0.0f && View.rising.share < 0.5f && !View.rising.falls && !View.dead)
+				{
+					State->Climber = View.id;
+					break;
+				}
+			}
+		}
+		const colony::ThingView* View = State->Climber != colony::kNoEntity ? Now.find(State->Climber) : nullptr;
+		const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+		const ASimAnimalActor* Body = View && Animals ? Animals->FindAnimal(State->Climber) : nullptr;
+		if (!State->bClimberOut && State->Climber != colony::kNoEntity && (!View || View->dead))
+		{
+			// Killed on its way (a stray flame, a colonist's shot): the next one that climbs out is watched instead.
+			State->Climber = colony::kNoEntity;
+			State->ClimberStep = -1;
+			State->ClimberSpan = 0;
+			return;
+		}
+		if (!View || !Body || State->bClimberOut)
+		{
+			return;
+		}
+		const FVector At = Body->GetActorLocation();
+		const int64 Steps = Now.steps;
+		if (State->ClimberStep < 0)
+		{
+			State->ClimberFrom = static_cast<float>(At.Z - Bridge()->SimToWorld(View->rising.x, View->rising.y, View->level).Z);
+		}
+		else
+		{
+			// By the sim's steps, whatever the frame rate; the blend may be one step ahead of them. The body stands where the frame
+			// before drew it, so after a long frame its way belongs to that frame's steps: the longer of the two counts.
+			const int64 Span = Steps - State->ClimberStep;
+			State->ClimberJump = FMath::Max(State->ClimberJump, static_cast<float>(FVector::Dist(At, State->ClimberAt)) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));
+			State->ClimberSpan = Span;
+		}
+		State->ClimberAt = At;
+		State->ClimberStep = Steps;
+		if (View->rising.share < 0.0f)
+		{
+			State->bClimberOut = true;
+			State->ClimberTo = static_cast<float>(At.Z - Bridge()->SimToWorld(View->x, View->y, View->level).Z);
+		}
+	};
+	Rift.Ready = [=]() { return State->bClimberOut; };
+	Rift.Verify = [=, this]()
+	{
+		const FRiftStats& Seen = Rifts()->GetStats();
+		const int32 Live = Gas()->GetStats().RiftFrames - State->RiftFramesBefore;
+		PhaseNumbers.Add(TEXT("rifts"), Seen.Rifts);
+		PhaseNumbers.Add(TEXT("riftClimbers"), Seen.Climbers);
+		PhaseNumbers.Add(TEXT("riftGrips"), Seen.Grips);
+		PhaseNumbers.Add(TEXT("riftLiveFrames"), Live);
+		PhaseNumbers.Add(TEXT("climberFromCm"), State->ClimberFrom);
+		PhaseNumbers.Add(TEXT("climberToCm"), State->ClimberTo);
+		PhaseNumbers.Add(TEXT("climberCmAStep"), State->ClimberJump);
+		if (Seen.Rifts == 0)
+		{
+			Fail(TEXT("spells_rift: no rift opened"));
+		}
+		else if (Live == 0)
+		{
+			Fail(TEXT("spells_rift: its miasma was not worked out and drawn live (Plugins/LiveGas, M_SpellMiasma, art step spell-art)"));
+		}
+		else if (!State->bClimberOut)
+		{
+			Fail(TEXT("spells_rift: nothing climbed out of it"));
+		}
+		else if (State->ClimberFrom > -40.0f || FMath::Abs(State->ClimberTo) > 15.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_rift: the body came from %.0f cm and ended at %.0f cm; it has to come up out of the ground and stand on it"), State->ClimberFrom, State->ClimberTo));
+		}
+		else if (State->ClimberJump > 45.0f)
+		{
+			Fail(FString::Printf(TEXT("spells_rift: the body jumped %.0f cm in one step"), State->ClimberJump));
+		}
+	};
+	Phases.Add(MoveTemp(Rift));
 }

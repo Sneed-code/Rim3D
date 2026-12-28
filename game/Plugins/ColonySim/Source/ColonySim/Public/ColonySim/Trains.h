@@ -8,6 +8,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Railway.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <utility>
@@ -94,6 +95,7 @@ struct TrainCar {
     RailPose pose;       // its middle
     bool head = false;   // a driving car
     bool flipped = false;  // it faces the city
+    bool off = false;      // in a tunnel or high on its piers: nobody on the ground meets it
 };
 
 struct TrainView {
@@ -105,6 +107,14 @@ struct TrainView {
     float speed = 0.0f;  // metres a real second, never below 0
     float s = 0.0f;      // metres along the route, of its middle
     std::vector<TrainCar> cars;  // from the city's end to the other
+};
+
+struct TrainSeat {
+    RailPose pose;       // the hips of whoever sits there
+    float speed = 0.0f;  // metres a real second along pose.dir, below 0 towards the city
+    float s = 0.0f;      // metres along the route
+    int route = 0;
+    bool standing = false;
 };
 
 // A train that stands on a map longer than its timetable says, or stopped where it has no business to: something lay on the
@@ -121,6 +131,15 @@ struct HeldTrain {
 
 class COLONY_API TrainSystem {
 public:
+    static constexpr int kSeatsACar = 12;
+    // A train as a rider's `craft` (Riding.h kTrainCraft), the same on every tile.
+    static uint32_t craftOf(const TrainView& v) { return 0x40000000u + static_cast<uint32_t>(v.line * 256 + v.number); }
+    int seats() const { return std::min(254, rules_.cars * kSeatsACar); }
+    // Where seat 1.. of a train is now; false when that train is not on this map.
+    bool seatAt(uint32_t craft, int seat, TrainSeat& out) const;
+    // The standing train whose side is within `reach` metres of a place, and the seat nearest to it; 0 for none.
+    uint32_t standingBy(float x, float y, float reach, int& seat) const;
+
     TrainSystem(Map& map, const World& world, int tile, const RailLayout& layout, const RailRules& rules, const GameTime& time);
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
@@ -135,6 +154,11 @@ public:
     bool stopShort(int line, bool outward, float& s) const;
     // The trains the timetable has near this tile, even while something is on the line and none comes.
     void due(std::vector<TrainPass>& out) const;
+    // The place nearest to `s` metres along the line's way here where a whole train stands on open ground.
+    float openNear(int line, float s) const {
+        const int r = routeOf(line);
+        return r < 0 ? s : layout_.routes[static_cast<size_t>(r)].openNear(s, rules_.trainM() * 0.5f);
+    }
     // Metres along its route of a pass, and of its stop or the tile's middle.
     float along(const TrainPass& pass) const;
     // It brakes to a stand at `stopAt` along its route (or where it is, if that is behind it).
@@ -168,6 +192,7 @@ private:
     void due(std::vector<TrainPass>& out, int64_t steps) const;
     void lineClear();
     void solids();
+    float along(const RailRoute& route, float past, float& pace) const;
     float sideOf(const RailRoute& route, float s, bool outward) const;
     int routeOf(int line) const { return line >= 0 && line < static_cast<int>(routeOfLine_.size()) ? routeOfLine_[static_cast<size_t>(line)] : -1; }
     void show(int line, int number, bool outward, bool standing, float s, float speed);

@@ -48,6 +48,13 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
         return false;
     }
     entt::registry& reg = things_.registry();
+    if (rideOnTrain(reg.get<Rider>(pawn).craft)) {
+        if (f.walk != 0) {
+            stop(pawn, f);  // it was on its way to the train
+        }
+        f.hasSpot = false;
+        return true;  // it sits and waits
+    }
     std::string ignored;
     const auto getOff = [&] {
         stop(pawn, f);
@@ -84,6 +91,11 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
     }
     if (f.mode == FightMode::Flee) {
         rideRoute(pawn, f);  // off the map as fast as the horse goes (planGoal picked where)
+        // A guest that has got where it was going gets off; at the map's edge it is on its way out.
+        const float edge = std::min(std::min(pos.x, pos.y), std::min(static_cast<float>(map_.width()) - pos.x, static_cast<float>(map_.height()) - pos.y));
+        if (f.walk == 0 && f.hasSpot && mover.arrived() && edge > kRideFightEdgeM && reg.all_of<OwnRide>(pawn)) {
+            return getOff();
+        }
         return true;
     }
     const PawnInfo* target = info(f.target);
@@ -133,6 +145,11 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
         return true;
     }
     const float d = rideFightDist(pos.x, pos.y, tx, ty);
+    // A mount is for getting there: they fight on foot, unless this is a mounted attack, the player said so, or the machine is the weapon.
+    const bool stays = f.drafted || reg.get<Rider>(pawn).stay || !riding_->shootsOwnGun(pawn);
+    if (!stays && !f.fallingBack && d <= std::max(riding_->rules().fightOff, riding_->rules().approachShare * range)) {
+        return getOff();
+    }
     if (range <= 0.0f) {
         // A blade or bare hands: the horse only brings it there.
         if (d <= riding_->rules().meleeOff || target->level != 0) {

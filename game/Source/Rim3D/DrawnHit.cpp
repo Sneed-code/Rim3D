@@ -1,5 +1,6 @@
 #include "DrawnHit.h"
 
+#include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
 
 namespace
@@ -101,8 +102,10 @@ namespace
 		const FVector Up = (Head - Neck).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		const FVector TorsoUp = (Neck - Spine).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		// Head: from just over the skull's base to the crown (the bone sits where the neck meets the skull).
-		Out.Add({Head + Up * (4.0 * K), Head + Up * (13.0 * K), 9.5 * K, "head"});
-		Out.Add({Neck, Head, 5.5 * K, "neck"});
+		// As big as it is drawn (a Serpentrix's is bigger than it was made).
+		const double HeadK = K * BodyTubes::Thickness(Mesh, TEXT("head"));
+		Out.Add({Head + Up * (4.0 * HeadK), Head + Up * (13.0 * HeadK), 9.5 * HeadK, "head"});
+		Out.Add({Neck, Head, 5.5 * K * BodyTubes::Thickness(Mesh, TEXT("neck_01")), "neck"});
 		// Torso: hips to the base of the neck, its round top kept under the chin.
 		Out.Add({Pelvis, Spine, 14.0 * K, "torso"});
 		Out.Add({Spine, Neck - TorsoUp * (12.0 * K), 14.5 * K, "torso"});

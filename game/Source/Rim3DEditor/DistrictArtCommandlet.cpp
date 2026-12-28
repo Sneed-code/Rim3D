@@ -438,7 +438,7 @@ namespace
 		"int pickAt = (int)fmod(round(Style), max(Colours, 1.0));\n"
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 c = scan * Tint.rgb * Vertex.rgb;\n"
-		"float chips = smoothstep(0.52, 0.62, Noise.Rough(p * 2.2));\n"
+		"float chips = smoothstep(Worn + 0.02, Worn + 0.12, Noise.Rough(p * 2.2));\n"
 		"c = lerp(c, lerp(paints[pickAt] * Vertex.rgb * (0.55 + 0.9 * dot(scan, 0.333)), c, chips), Painted);\n"
 		"c *= 0.86 + 0.28 * frac(Seed * 7.31);\n"
 		// Where the top layer is gone, the second scan shows.
@@ -564,6 +564,7 @@ namespace
 			Code.Vector(*FString::Printf(TEXT("Paint%d"), I), FLinearColor::White);
 		}
 		Code.Scalar(TEXT("Colours"), 1.0f);
+		Code.Scalar(TEXT("Worn"), 0.5f);  // how little of the paint is gone: 1 none
 		Code.Scalar(TEXT("Painted"), 0.0f);
 		Code.Scalar(TEXT("Tile"), 2.0f);
 		Code.Scalar(TEXT("Fine"), 1.0f);
@@ -607,7 +608,7 @@ namespace
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 hue = lerp(Colour.rgb, paints[pickAt], Painted);\n"
 		"float3 base = float3(0.6, 0.5, 0.35);\n"
-		"float bright = lerp(1.0, Lit, UseLit);\n"
+		"float bright = lerp(1.0, min(Lit, 1.0), UseLit);\n"
 		"float film = 0.0;\n"
 		// A tower's panes: soft corners, a bar, each room brightest under its own lamp.
 		"if (Cells > 0.5) {\n"
@@ -706,7 +707,7 @@ namespace
 		"else if (Paper > 0.5) { shade = lerp(1.25, 0.35, saturate(abs(UV.y - 0.48) / 0.55)) * lerp(0.45, 1.0, saturate(abs(sin(UV.y * 40.8)) / 0.35)); }\n"
 		"OutBase = base;\n"
 		"OutRough = Paper > 4.5 && Paper < 5.5 ? 0.05 + 0.3 * film : 0.25;\n"
-		"return hue * Vertex.rgb * Strength * on * shade * bright * Night;\n");
+		"return hue * Vertex.rgb * Strength * on * shade * bright * (Lit > 1.5 ? 1.0 : Night);\n");
 
 	UMaterial* DistrictArtGlowMaster()
 	{
@@ -832,12 +833,12 @@ namespace
 		"OutRough = lerp(Rough, o.g, HasOrm);\n"
 		"OutMetal = lerp(0.0, o.b, HasMetal);\n"
 		"OutMask = d.a;\n"
-		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * Lit * Night;\n"
+		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * min(Lit, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
 		"if (Rows > 0.5) {\n"
 		"  float3 cell = float3(floor(UV.x * 25.6), floor((Position.z / 100.0 - GroundZ - 0.6) / 3.0), floor(Seed * 97.0));\n"
 		"  float room = frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
 		"  float3 lamp = lerp(float3(1.0, 0.5, 0.2), float3(1.0, 0.74, 0.46), frac(room * 31.7));\n"
-		"  OutGlow = lamp * step(room, 0.2) * o.b * (0.25 + 9.0 * dot(d.rgb, 0.333)) * Glow * Lit * Night;\n"
+		"  OutGlow = lamp * step(room, 0.2) * o.b * (0.25 + 9.0 * dot(d.rgb, 0.333)) * Glow * min(Lit, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
 		"  OutMetal = 0.0;\n"
 		"}\n"
 		"return lerp(Colour.rgb, d.rgb, HasDiff) * Vertex.rgb * (0.88 + 0.24 * frac(Seed * 7.31));\n");
@@ -917,7 +918,7 @@ namespace
 		"live = stuck > 0.9988 ? float3(0.0, 0.0, 0.0) : stuck < 0.0004 ? float3(1.0, 0.1, 0.05) : live;\n"
 		"float dirt = saturate(1.7 * Noise.Value(float3(UV * float2(46.0, 5.0), 1.0)) + 0.8 * Noise.Value(float3(UV * 21.0, 7.0)) - 1.25);\n"
 		"live *= tone * lerp(1.0, dot_, fine) * (1.0 - 0.45 * dirt);\n"
-		"OutGlow = lerp(still, live, LiveOn) * Glow * Lit * lerp(Day, 1.0, Night);\n"
+		"OutGlow = lerp(still, live, LiveOn) * Glow * min(Lit, 1.0) * lerp(Lit > 1.5 ? 1.0 : Day, 1.0, Night);\n"
 		"return d.rgb * Vertex.rgb;\n");
 
 	UMaterial* DistrictArtScreenMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
@@ -1156,12 +1157,14 @@ namespace
 			Row.TryGetStringField(TEXT("second"), Second);
 			FLinearColor Tint = DistrictArtColourField(Row, TEXT("tint"), FLinearColor::White);
 			float Tile = DistrictArtNumberField(Row, TEXT("tile"), 1.0f);
+			float Dirt = 1.0f;  // of what the years leave on a wall; washed stone shows less
 			if (Kind == TEXT("plaster"))
 			{
 				const TArray<TSharedPtr<FJsonValue>>& Finish = Root.GetArrayField(TEXT("finishes"))[Row.GetIntegerField(TEXT("i"))]->AsArray();
 				Scan = Finish[0]->AsString();
 				Second = Finish[1]->AsString();
 				DistrictArtColour(Finish[2]->AsArray(), Tint);
+				Dirt = Finish.Num() > 3 ? static_cast<float>(Finish[3]->AsNumber()) : 1.0f;
 				Tile = 3.0f;
 			}
 			else if (Kind == TEXT("tower_shell"))
@@ -1205,13 +1208,13 @@ namespace
 			Set(TEXT("Fine"), DistrictArtNumberField(Row, TEXT("fine"), 1.0f));
 			Set(TEXT("RoughScale"), DistrictArtNumberField(Row, TEXT("rough"), 0.85f));
 			Set(TEXT("Metal"), DistrictArtNumberField(Row, TEXT("metal"), 0.0f));
-			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f));
+			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f) * Dirt);
 			const bool bOld = Kind == TEXT("stained_concrete") || Kind == TEXT("tower_shell");
 			const bool bWall = bOld || Kind == TEXT("plaster");
 			Paint(TEXT("UnderTint"), DistrictArtColourField(Row, TEXT("under"), FLinearColor(0.8f, 0.72f, 0.6f)));
-			Set(TEXT("Spall"), bWall ? 1.0f : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
-			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f : 0.25f));
-			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f : 0.0f));
+			Set(TEXT("Spall"), bWall ? Dirt : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
+			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f * Dirt : 0.25f));
+			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f * Dirt : 0.0f));
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);
 			const bool bGround = Kind == TEXT("ground");
 			Set(TEXT("Wet"), bGround ? DistrictArtNumberField(Row, TEXT("wet"), 0.6f) : 0.0f);
@@ -1237,6 +1240,7 @@ namespace
 			}
 			Set(TEXT("Colours"), static_cast<float>(Count));
 			Set(TEXT("Painted"), 1.0f);
+			Set(TEXT("Worn"), DistrictArtNumberField(Row, TEXT("worn"), 0.5f));
 		}
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
 		Look.Failures += DistrictArtSave(Out) ? 0 : 1;

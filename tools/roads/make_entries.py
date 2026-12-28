@@ -5,7 +5,7 @@
 <_roads folder> is Rim3D_Codex/_roads (RD_Kit, RD_Street, RD_Furniture, RD_Sounds from tools/roads/run_astra.ps1).
 Writes, from each run's pieces.json:
   assets/codex_art.json      a "prep" and a "buildings" entry per model, RD_K_/RD_S_/RD_F_<Piece> (own origin kept)
-  data/defs/Things/StreetProps.json   the street props as buildable, breakable buildings (Street tab)
+  data/defs/Things/StreetProps.json   the street props as buildable, breakable buildings (Misc tab)
   data/defs/SoundCues/Cues.json       a cue per Astra sound (tone placeholder until the WAVs load)
 With --copy it also copies <run>/pieces/<Piece>.glb to Rim3D_Codex/<Prefix><Piece>/<Prefix><Piece>.glb (on the PC)
 and the WAVs to game/Content/Rim3D/Sounds/cues/<Cue>/.
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = {"RD_Kit": "RD_K_", "RD_Street": "RD_S_", "RD_Furniture": "RD_F_"}
 CREDIT = "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)"
 
-# The props built from the Street tab. Numbers are ours (RimWorld has no street furniture): costs by the metal in them,
+# The props built from the Misc tab. Numbers are ours (RimWorld has no street furniture): costs by the metal in them,
 # work and hit points by their size, like the lamps and the sandbags.
 #   piece: (label, size, costs, hp, work, beauty, passability, fill, breakAs, material, hit, wrecked, extra)
 LAMP_WARM = [1.0, 0.86, 0.66]
@@ -164,7 +164,7 @@ def main():
              "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
              "visual": {"mesh": f"/Game/Rim3D/Generated/Buildings/{name}/SM_{name}.SM_{name}", "breakAs": break_as,
                         "sound": {"material": material}},
-             "size": size, "costs": costs, "passability": passability, "fillPercent": fill, "designationCategory": "Street",
+             "size": size, "costs": costs, "passability": passability, "fillPercent": fill, "designationCategory": "Misc",
              "stats": {"maxHitPoints": hp, "workToBuild": float(work), "flammability": 0.4 if break_as in ("wood", "soft", "plastic", "rubber") else 0.0,
                        "beauty": beauty},
              "building": {"solid": False},

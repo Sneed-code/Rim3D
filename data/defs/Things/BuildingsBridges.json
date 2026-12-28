@@ -35,5 +35,14 @@
     "building": { "bridge": "Ancient" }, "mapFeature": true,
     "ours": ["everything"],
     "note": "Laid by map generation where the railway crosses water, as high as the line lies (docs/design/railway.md). Not built by anyone; can be blown up and repaired. While a cell of it is gone no train comes."
+  },
+  {
+    "defName": "HighwayBridge", "parent": "BuildingBase", "label": "highway bridge",
+    "visual": {"parts": [{"shape": "box", "size": [0, 0, 0.7], "at": [0, 0, -0.7], "color": [0.52, 0.51, 0.48]}]},
+    "passability": "Standable", "fillPercent": 0,
+    "stats": { "maxHitPoints": 1200, "flammability": 0 },
+    "building": { "bridge": "Ancient" }, "mapFeature": true,
+    "ours": ["everything"],
+    "note": "Laid by map generation where a highway crosses water, as high as the road lies; the paving is drawn over it (docs/design/home-atlas.md). Not built by anyone; can be blown up and repaired."
   }
 ]

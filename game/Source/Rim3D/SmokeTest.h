@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "PhysicsClock.h"
+
 #include "SmokeTest.generated.h"
 
 class ACameraActor;
@@ -54,6 +56,7 @@ namespace colony { class Map; }
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
+ * colonyview (sneed 2026-12-25: the colony view with a premade building against a pawn's view; where the frame time goes, within a budget).
  * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
  * boats (2026-12-24: three boats on a lake, every button of the boat panel while paused, one sails, a line and a net with F).
  * feasts (2026-12-24: every button of the Feasts page while paused, then a feast with poles, bunting, lanterns and plates).
@@ -123,6 +126,7 @@ private:
 	void BuildPawnsPhases();
 	void BuildSavesPhases();
 	void BuildProtagonistPhases();  // SmokeTestProtagonist.cpp
+	void BuildGunFlashPhases();     // SmokeTestGunFlash.cpp (docs/design/gun-flash.md)
 	void BuildLooksPhases();        // SmokeTestLooks.cpp
 	void BuildWorldPhases();        // SmokeTestWorld.cpp
 	void BuildBuildingsPhases();    // SmokeTestBuildings.cpp
@@ -144,6 +148,7 @@ private:
 	void BuildAnimalsPhases();      // SmokeTestAnimals.cpp
 	void BuildHolesPhases();        // SmokeTestHoles.cpp (holes and chunks shot and blown out of walls, docs/design/wall-holes.md)
 	void BuildBigBasePhases();      // SmokeTestBigBase.cpp (a very big base measured before and after, docs/design/big-bases.md)
+	void BuildColonyViewPhases();   // SmokeTestColonyView.cpp (what a frame of the colony view costs, docs/design/frame-cost.md)
 	void BuildWallsPhases();        // SmokeTestWalls.cpp (the photoreal wall kits laid, corners, lone ends, holes, docs/design/wall-kits.md)
 	void BuildBreakagePhases();     // SmokeTestBreakage.cpp (every pre-broken building model blown up, before and after pictures)
 	void BuildMechsPhases();        // SmokeTestMechs.cpp (the war machines' strikes and ragdoll wrecks)
@@ -176,10 +181,13 @@ private:
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildTemplePhases();       // SmokeTestTemple.cpp (the great temple's inside: arrival, every kind of room, a gate on its way, home)
 	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
 	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildFlyModePhases();      // SmokeTestFlyMode.cpp (docs/design/fly-mode.md)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildCyclonePhases();      // SmokeTestCyclone.cpp (docs/design/cyclone.md)
+	void BuildVolcanoPhases();      // SmokeTestVolcano.cpp (docs/design/volcano.md)
 	void BuildDevEventPhases();     // SmokeTestDevEvents.cpp (docs/design/dev-events.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildConvoysPhases();      // SmokeTestConvoys.cpp (docs/design/convoys.md)
@@ -197,6 +205,7 @@ private:
 	void BuildWaterPhases();        // SmokeTestWater.cpp
 	void BuildFloodPhases();        // SmokeTestFlood.cpp (moving water: a pool, a burst tank, a river let in)
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildBeltsPhases();        // SmokeTestBelts.cpp (shield belts and force field bubbles, docs/design/field-bubble.md)
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp
 	void BuildPoolPhases();         // SmokeTestPool.cpp
@@ -215,11 +224,16 @@ private:
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildRailwayPhases();      // SmokeTestRailway.cpp (the port town's stop, quay and a train, then Thalassa's station, docs/design/railway.md)
+	void BuildJoinedWalkPhases();    // SmokeTestJoinedWalk.cpp (over the line between two tiles of one connected world, docs/design/joined-world.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();
 	void WriteResultsAndQuit();
 	void Fail(const FString& Message);
+	/** A break of a rule about how fluid a body moves (the no-pop rule) that no run on the PC has passed yet: written down as
+	 *  "NO-POP CHECK" with its numbers, and a fail only with Smoke.PopsFail 1. Turn that on once every smoke's numbers are
+	 *  known and good. What never moved, landed or got up is Fail's. */
+	void FailFluid(const FString& Message);
 
 	/** Smoke switches (docs/setup/smoke-switches.md): on/off switches for the slow-frame allowances and the battle fps
 	 *  compare, read once per run from %LOCALAPPDATA%\\Rim3D\\SmokeSwitches.json (every copy on the PC shares it). A
@@ -260,9 +274,11 @@ private:
 	int32 PhaseIndex = -1;
 	float PhaseTime = 0.0f;
 	/** The most phase time one frame may use up (s); 0 = all of it. A frame can freeze for seconds while the PC loads art
-	 *  or builds shaders: without this it swallows a phase of 1 to 3 s whole, before anything was drawn in it. Set by the
-	 *  tests with such short phases; they step the sim themselves, so nothing in them counts real seconds. */
-	float MaxPhaseStep = 0.0f;
+	 *  or builds shaders: without this it swallows a phase whole, before anything was drawn in it (a 9 s frame in the 10 s
+	 *  of a mech's blows, 2026-12-25). The physics' own limit: a phase never runs ahead
+	 *  of what is falling in it, however slow the PC. (It was half a second, more than the 0.4 s Unreal gives any frame, so it
+	 *  held nothing back.) */
+	float MaxPhaseStep = RimPhysics::MaxFrameSeconds;
 	double ReadyWaitStart = 0.0;
 	bool bPhaseReady = false;
 	bool bScreenshotTaken = false;

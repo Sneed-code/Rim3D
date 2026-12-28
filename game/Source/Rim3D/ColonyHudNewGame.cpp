@@ -30,6 +30,7 @@
 #include "HudIcons.h"
 #include "KinArt.h"
 #include "ItemIconTile.h"
+#include "LifelikePeople.h"
 #include "OverseerSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "PawnActor.h"
@@ -1915,6 +1916,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		Look.bFemale = bFemale;
 		Look.Values.Remove(TEXT("breasts"));
 		Look.Values.Remove(TEXT("hairStyle"));
+		Look.Values.Remove(CreatorPeople::FacePresetKey);  // the presets are per sex
+		Look.Values.Remove(CreatorPeople::FacePreset2Key);
 		bSend = true;
 	};
 	const float Half = (ImGui::GetContentRegionAvail().x - Gap) * 0.5f;
@@ -2033,6 +2036,74 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			CreatorPeople::RandomBuild(Look);
 			bLive = bSend = true;
 		}
+	}
+	// Faces of real people (docs/design/photoreal-people.md): one preset or two blended, how strongly, the sliders below on top.
+	if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f)
+	{
+		const int32 FaceRace = FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f));
+		const auto PickFace = [&Look, &Full, &bLive, &bSend, FaceRace](const char* Id, const TCHAR* Key, const TCHAR* None)
+		{
+			const int32 FaceNow = FMath::RoundToInt(Full.Get(Key, -1.0f));
+			const FString FaceShown = FaceNow >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceRace, FaceNow) : FString(None);
+			ImGui::SetNextItemWidth(-1.0f);
+			if (ImGui::BeginCombo(Id, TCHAR_TO_UTF8(*FaceShown)))
+			{
+				for (int32 Choice = -1; Choice < CreatorPeople::FacePresetCount(Look.bFemale, FaceRace); ++Choice)
+				{
+					const FString ChoiceLabel = Choice >= 0 ? CreatorPeople::FacePresetLabel(Look.bFemale, FaceRace, Choice) : FString(None);
+					if (ImGui::Selectable(TCHAR_TO_UTF8(*ChoiceLabel), Choice == FaceNow))
+					{
+						Look.Values.Add(Key, static_cast<float>(Choice));
+						bLive = bSend = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		};
+		NgLabel(TEXT("Face"));
+		PickFace("##facePreset", CreatorPeople::FacePresetKey, TEXT("Their own"));
+		NgLabel(TEXT("Blended with"));
+		PickFace("##facePreset2", CreatorPeople::FacePreset2Key, TEXT("Nobody"));
+		if (Full.Get(CreatorPeople::FacePreset2Key, -1.0f) >= 0.0f)
+		{
+			Slider(TEXT("More like the first or the second"), CreatorPeople::FaceBlendKey, 0.0f, 1.0f);
+		}
+		Slider(TEXT("How strongly the face shows"), CreatorPeople::FaceStrengthKey, 0.0f, 1.5f);
+		if (Full.Get(TEXT("race"), 0.0f) > 0.5f)
+		{
+			Slider(TEXT("How strongly their race shows"), CreatorPeople::RaceFeaturesKey, 0.3f, 1.2f);
+		}
+		const auto PickNamed = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TArray<FString>& Names)
+		{
+			const int32 WornNow = FMath::RoundToInt(Full.Get(Key, 0.0f));
+			ImGui::SetNextItemWidth(-1.0f);
+			if (ImGui::BeginCombo(Id, Names.IsValidIndex(WornNow) ? TCHAR_TO_UTF8(*Names[WornNow]) : ""))
+			{
+				for (int32 Choice = 0; Choice < Names.Num(); ++Choice)
+				{
+					if (ImGui::Selectable(TCHAR_TO_UTF8(*Names[Choice]), Choice == WornNow))
+					{
+						Look.Values.Add(Key, static_cast<float>(Choice));
+						bLive = bSend = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		};
+		NgLabel(TEXT("Whose skin (real scans)"));
+		PickNamed("##skinScan", CreatorPeople::SkinScanKey, CreatorPeople::SkinScanLabels(Look.bFemale));
+		NgLabel(TEXT("Eyebrows"));
+		PickNamed("##browShape", CreatorPeople::BrowShapeKey, CreatorPeople::BrowShapeLabels());
+		Slider(TEXT("Thin to thick brows"), CreatorPeople::BrowThicknessKey, 0.45f, 1.6f);
+		Slider(TEXT("Sparse to full brows"), CreatorPeople::BrowFullnessKey, 0.3f, 1.5f);
+		Slider(TEXT("Flat to arched brows"), CreatorPeople::BrowArchKey, -1.0f, 1.0f);
+		NgLabel(TEXT("Makeup"));
+		PickNamed("##makeup", CreatorPeople::MakeupKey, CreatorPeople::MakeupLabels());
+		if (Full.Get(CreatorPeople::MakeupKey, 0.0f) > 0.5f)
+		{
+			Slider(TEXT("How much makeup"), CreatorPeople::MakeupAmountKey, 0.0f, 1.5f);
+		}
+		Slider(TEXT("Lip shine"), CreatorPeople::LipGlossKey, 0.0f, 1.0f);
 	}
 	DrawPeopleExpressions(Sim, Picked, Scale, Full.Get(TEXT("mhFace"), 0.0f) > 0.5f);
 	// The fine sliders, folded (35 of them): the face's parts, then the build's.
@@ -2197,6 +2268,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		const auto Pick = [&Look, &bLive, &bSend, bLeather](int32 Race, bool bAsCat)
 		{
 			Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+			Look.Values.Remove(CreatorPeople::FacePresetKey);  // each race numbers faces of its own
+			Look.Values.Remove(CreatorPeople::FacePreset2Key);
 			Look.Values.Add(TEXT("cat"), bAsCat ? 1.0f : 0.0f);
 			Look.Values.Add(TEXT("kin"), 0.0f);
 			if (bLeather)
@@ -2430,6 +2503,19 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Swatches(TEXT("Hair colour"), TEXT("hair"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
+	// Eyebrows go with the hair until they get a colour of their own.
+	if (IsLifelikeOn())
+	{
+		Swatches(TEXT("Eyebrow colour"), TEXT("brow"), NgHairSwatches, static_cast<int32>(UE_ARRAY_COUNT(NgHairSwatches)), Full);
+		if (Look.Values.Contains(TEXT("browR")) && ImGui::Button("As the hair##brow"))
+		{
+			for (const TCHAR* BrowKey : {TEXT("browR"), TEXT("browG"), TEXT("browB")})
+			{
+				Look.Values.Remove(BrowKey);
+			}
+			bLive = bSend = true;
+		}
+	}
 	// Natural colour on top (sneed 2026-12-08, t2: "natural hair color and accepts dyes"): the MetaHuman hair material's own
 	// sun-lightened ends and streaks, and a dye. A colour setting on every style, no new hair (StrandHair.h FStrandHairTint).
 	Slider(TEXT("Sun-lightened ends"), TEXT("hairOmbre"), 0.0f, 1.0f);
@@ -2553,7 +2639,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		MhTick("##mhFace", TEXT("mhFace"), TEXT("METAHUMAN EXPRESSIONS"), TEXT("Moods in play use MetaHuman's own emotion animations (calm, angry, afraid, happy, sad, surprised) instead of the recorded actors', and the expression list below starts with them. Untick for the old ones."), 0.0f);
 		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. On by default (sneed 2026-12-10). Untick for the old shapes."), 1.0f);
 		MhTick("##mhRig", TEXT("mhRig"), TEXT("FULL METAHUMAN FACE RIG"), TEXT("MetaHuman's whole face rig on this head: its 175 face controls instead of ARKit's 52 shapes, the 397 corrective shapes MetaHuman adds when controls act together (lips pressed with the jaw open, a smile with the mouth open, the cheek under a squint), the true arcs of the jaw and lids, and every control MetaHuman's own expressions move (lip rolls, nasolabial lines, more). Closest to a real MetaHuman. Off by default (sneed 2026-12-14): tick to compare with the face shapes above."), 0.0f);
-		MhTick("##mhMesh", TEXT("mhMesh"), TEXT("METAHUMAN MESH"), TEXT("A real MetaHuman head (Ada on women, Taro on men: its own mesh, face skin and face shapes) welded onto this body, and the body shaped like a MetaHuman body on our own skeleton. Every slider still changes it. Untick to compare with our own."), 0.0f);
+		MhTick("##mhMesh", TEXT("mhMesh"), TEXT("METAHUMAN MESH"), TEXT("The same person on MetaHuman's much finer head mesh: rounder eyelids, lips, nostrils and ears, with this face, skin, eyes and hair, and the body shaped like a MetaHuman body. Every slider still changes it. Untick to compare with our own."), 0.0f);
 		// The new skin (sneed 2026-12-23: "tickbox options so i can see before after"): one switch for everybody, live and
 		// kept with the settings, where the same box is; not part of this person's look.
 		bool bSkinDetail = IsSkinDetailOn();
@@ -2574,6 +2660,23 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		ImGui::AlignTextToFramePadding();
 		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW SKIN DETAIL"));
 		ColonyHud::Tip(SkinDetailTip);
+		// Lifelike people (sneed 2026-12-26: "make sure its toggle so if its worse we can go back ... lets me se before & after").
+		bool bLifelike = IsLifelikeOn();
+		const TCHAR* const LifelikeTip = TEXT("Faces built from scans of real people, a resting face that is alive and a little uneven, real brow hairs, pores, and hair roots instead of bare scalp. For everybody at once, and the same box is in Settings. Untick to see the same person as before.");
+		if (ImGui::Checkbox("##lifelike", &bLifelike))
+		{
+			SetLifelikeOn(bLifelike);
+			bLive = true;
+			if (const UGraphicsOptionsSubsystem* Options = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Options->Save();
+			}
+		}
+		ColonyHud::Tip(LifelikeTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("LIFELIKE PEOPLE"));
+		ColonyHud::Tip(LifelikeTip);
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
@@ -3157,6 +3260,15 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 				const colony::Def* Lineage = Defs->find("Lineages", Race.Lineage);
 				const bool bOpen = FCStringAnsi::Strcmp(Race.Lineage, "Baseline") == 0;
 				const FString Label = bOpen ? FString(Race.Fallback) : (Lineage ? NgCapital(Lineage->label()) : FString(Race.Fallback));
+				// The race's painted portrait (assets/ui/icons/race_<lineage>.png) as high as its button, just left of it.
+				if (UTexture* Portrait = HudIcons::Get(TEXT("race_") + FString(ANSI_TO_TCHAR(Race.Lineage)).ToLower(), 36.0f * FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f)))
+				{
+					const float Side = FMath::Max(ImGui::GetFrameHeight(), 36.0f * FMath::Max(1.0f, ImGui::GetFontSize() / 20.0f));
+					const ImVec2 PortraitAt = ImGui::GetCursorScreenPos();
+					HudIcons::Draw(ImGui::GetWindowDrawList(), Portrait, ImVec2(PortraitAt.x + Side * 0.5f, PortraitAt.y + Side * 0.5f), Side, !bOpen);
+					ImGui::Dummy(ImVec2(Side, Side));
+					ImGui::SameLine(0.0f, Gap * 0.5f);
+				}
 				ImGui::BeginDisabled(!bOpen);
 				NgButton(bOpen ? Label : FString::Printf(TEXT("%s  (locked)"), *Label), bOpen);
 				ImGui::EndDisabled();

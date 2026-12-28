@@ -42,6 +42,10 @@ public:
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
+	/** The sim fires a robot's gun from where its barrel is with the turret straight ahead. The same barrel as it is drawn,
+	 *  turned and raised, for the flash (docs/design/gun-flash.md); false when no robot is there. */
+	bool FindMuzzle(const FVector& SimMuzzle, FVector& Out) const;
+
 	// --- For the smoke test ---
 	int32 GetDrawn() const { return Robots.Num(); }
 	int32 GetInstances() const { return InstancesDrawn; }
@@ -82,7 +86,6 @@ private:
 		float RingDegrees = 0.0f;    // lift rings and ducts, leant right over
 		float GearDegrees = 0.0f;
 		float SizeM = 1.0f;          // about how big: how large its flames, bursts and flashes are
-		bool bEnergy = false;        // a charge weapon: a blue-white flash, fins that open
 		FString AlertCue;            // the def's visual.sound slots
 		FString ServoCue;
 		FString HitCue;

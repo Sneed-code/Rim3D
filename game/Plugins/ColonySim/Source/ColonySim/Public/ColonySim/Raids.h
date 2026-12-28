@@ -526,6 +526,7 @@ public:
     struct SkirmishFighter {
         std::string weapon;
         std::vector<SkirmishWear> apparel;
+        std::string lineage;  // Lineages defName; empty: its faction's own people
     };
     // A squad of `faction` set down one pawn to each of `cells`, armed and dressed as `fighters` says (one to each cell, in
     // order), every pawn a whole person made as a raider is (traits, looks), fighting as an Assault raid that goes for
@@ -587,6 +588,8 @@ public:
     // One of a squad's people out of a craft overhead, enlisted and armed; kNoEntity when it is all over and it stays in its seat.
     bool dropping(uint32_t squad) const;  // its craft are on their way over
     Entity paratrooper(uint32_t squad, const std::string& kind, CellPos cell);
+    // One more of the squad where it came in, over and above what its points paid for (a chief who leads it).
+    Entity joinSquad(uint32_t squad, const std::string& kind);
     void disembark(const Shuttle& lander);
     void landerLost(const Shuttle& lander);
 
@@ -621,13 +624,16 @@ private:
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
     // looks, faction and Raider; kNoEntity if it can't stand there.
     Entity makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper, const TroopSpec* troops = nullptr,
-                      uint64_t* seed = nullptr);
+                      uint64_t* seed = nullptr, const std::string& people = std::string());
     // Puts a thing (a weapon or apparel; `stuff` empty: made of none) on `pawn`, or destroys it if it can't be equipped.
     bool atHome(const Squad& squad, Entity pawn) const;
     void giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff);
     // A fighter holding a one-handed melee weapon with no shield gets a medium shield on its arm (sneed 2026-12-10: "the
     // default will be for pawns to wield a shield with 1 hand melee weapon"): wood for a neolithic faction, steel otherwise.
     void giveDefaultShield(Entity pawn, CellPos cell, const std::string& faction);
+    // A shield belt for some who come with a melee weapon (RaidRules `belts`, docs/design/shield-belts.md): `power` its
+    // kind's combat power, `seed` its own, so that nothing else about the raid changes.
+    void giveShieldBelt(Entity pawn, CellPos cell, const std::string& faction, float power, uint64_t seed);
     // F12.
     bool pickWayIn(const std::string& faction, int edge, CellPos target, CellPos& entry);
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);

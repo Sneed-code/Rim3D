@@ -1,0 +1,16 @@
+# Pack "frontier" (12-27), on mks6fz-wilds
+
+The pack after wilds; at most about eight parts, then it is closed.
+
+- **amxbhh f0837275c**: chain lightning and flight spells (docs/status/amxbhh.md). PC file amxbhh/Spell_Sounds_3.tar.gz into Rim3D_Codex\_backlog, then art step astra-gun-sounds.
+  `spells` has three new phases that only record. The action bar has 17 slots (keys ' and Backspace). Joined by hand: KeyBindings.h (both slots before CallMount), pc_files.txt.
+- **fkwbfi 20b65e33b**: the great temple, chapter 6 (docs/status/fkwbfi.md). Unzip fkwbfi/temple_raw.zip (158 MB) into assets/raw, then temple-kit-models and temple-kit-art.
+  Joined with the wild fire kit: each bowl's flame has a number of its own (FireSubsystem.cpp), else all bowls would share one flame. Smokes `temple` (new, never on the PC) `aboard fire devtravel`.
+- **hc9jzp 89c83f9ab**: the 18 pre-made buildings (docs/status/hc9jzp.md). No files to copy. New art step preset-pieces (internet, 10 min), then stuff-textures, surface-materials,
+  codex-models, codex-art, building-detail, build-look, solid-shapes. Joined with 8xpyfd: `make_preset.py` alone writes the 21 buildings and leaves hospital and hangar as they are
+  (their FT_H_ and FT_A_ pieces are finished models: no finishes, no window rule); those two are written by `make_preset.py --big tools/presets/pieces/buildings_22_23.json`.
+- **esyscu f64eb937e**: Thalassa's streets join up, 52 open rooms, Astra's street pieces, gentle railway slopes (h2nkh6 is in it). To the PC, on top of the packs of le650g, dhl24z and the
+  railway: h2nkh6/city-district-add/part-24-0.bin and esyscu/city-district-add part-23-0 and part-25-0 to 4 (118 MB); then district-art once. Look: `devtravel` to Thalassa (docs/status/esyscu.md).
+- Coming: first person gun view (yvjma9; Caps Lock is for it, the powers window gets another key).
+
+- **Smokes to add by hand:** `spells temple aboard fire devtravel buildings levels walls`.

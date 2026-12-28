@@ -82,10 +82,13 @@ struct WorkFlightsSaved {
     Entity fetched = kNoEntity;   // ...this one
 };
 
+class AirTraffic;
+
 class COLONY_API WorkFlights : public WayOver {
 public:
     WorkFlights(Things& things, Map& map, AircraftSystem& aircraft, HealthSystem& health, JobSystem& jobs, const GameTime& time);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setTraffic(const AirTraffic* traffic) { traffic_ = traffic; }
     // Puts a pawn on its feet beside (x, y), at the height it is let out.
     void setPutDown(std::function<void(Entity, float x, float y, float z)> putDown) { putDown_ = std::move(putDown); }
 
@@ -150,6 +153,7 @@ private:
     HealthSystem& health_;
     JobSystem& jobs_;
     const GameTime& time_;
+    const AirTraffic* traffic_ = nullptr;
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, float, float, float)> putDown_;
     WorkFlightsSaved saved_;

@@ -16,6 +16,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, "tools", "presets"))
+from light_door import hung, with_extras  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tools", "workshop"))
 import make_preset as ws  # noqa: E402  (load_pieces' kept folder is the workshop's; this passes its own files)
 
@@ -187,7 +189,7 @@ def main():
         sizes[inst["piece"]] = inst["size"]
     defs = [make_def(n, kinds[n], sizes[n], pieces.get(n)) for n in sorted(kinds)]
     with open(os.path.join(ROOT, "data", "defs", "Things", "StarPort.json"), "w") as f:
-        f.write("[\n" + ",\n".join("  " + json.dumps(d) for d in defs) + "\n]\n")
+        f.write("[\n" + ",\n".join("  " + json.dumps(with_extras(d)) for d in defs) + "\n]\n")
 
     # The blueprint: the ground's concrete, then the ground pieces, then the roof and what stands on it.
     order = {"pad": 0, "kerb": 0, "apron": 0, "floor": 1, "wall": 2, "door": 3, "prop": 4}
@@ -199,6 +201,7 @@ def main():
             e["level"] = inst["level"]
         e["rot"], e["sizeX"], e["sizeY"] = rot, sx, sy
         out.append(e)
+    out += hung("StarPort")
     blueprint = {"format": "rim3d-blueprint", "version": 2, "name": "Star port", "sizeX": W, "sizeY": D,
                  "research": RESEARCH, "parts": out}
     with open(os.path.join(ROOT, "data", "blueprints", "StarPort.json"), "w") as f:

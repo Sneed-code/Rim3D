@@ -38,6 +38,8 @@ class Rng;
 class FlightSystem;
 struct Flight;
 struct FlightSpec;
+enum class FlightAimKind : uint8_t;
+enum class FlightAttack : uint8_t;
 class StateHasher;
 class Things;
 class GazeSystem;
@@ -324,6 +326,17 @@ struct FighterMachine {
 
 class COLONY_API FighterSystem {
 public:
+    // Whom a flyer has its gun or bow up for (docs/design/flight.md "Aiming on the wing"), for whoever draws it: where they are
+    // from it, metres. Not on: nobody it can aim at from here.
+    struct FlyAim {
+        bool on = false;
+        FlightAimKind kind{};
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+    };
+    FlyAim flyAim(Entity pawn) const;
+
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
                   Pathfinder& pathfinder, const DefDatabase& defs, const GameTime& time);
     ~FighterSystem();
@@ -437,6 +450,11 @@ public:
     bool alliedWithPlayer(FactionId faction) const;
     // The side a pawn fights on: kPlayerFaction for the player's pawns and its allies', else its faction.
     FactionId sideOf(Entity pawn) const;
+    // The side a pawn is on in a fight right now: a mad animal's, a berserk's and a frenzied one's is the wild. `calm`: nobody
+    // means it any harm (a calm animal, a prisoner, a visitor, a sleeping machine).
+    FactionId fightingSide(Entity pawn, bool& calm) const;
+    // Whether fighters on the first one's side would fight the second, a pawn or a turret.
+    bool foes(Entity one, Entity other) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // Drafts a colonist of the player (its job ends, it fights) or lets it go back to work.
@@ -558,7 +576,7 @@ private:
     void see(Entity pawn, Fighter& f, const PawnInfo& self);
     Entity chooseTarget(Entity pawn, const Fighter& f, const PawnInfo& self) const;
     bool fireOption(Entity pawn, CellPos cell, const PawnInfo& target, float range, float tx, float ty, Candidate& c);
-    bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target);
+    bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target, FactionId side);
     bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const;
     bool fireAt(Entity pawn, const PawnInfo& target);
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
@@ -609,6 +627,10 @@ private:
     // One that hurts with a look hangs back and looks (FighterGaze.cpp).
     bool gazeStep(Entity pawn, Fighter& f, Rng& rng);
     void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
+    void flyAbout(Entity pawn, const Flight& flight, const FlightSpec& spec, float x, float y);
+    float flyNeed(Entity pawn, const Flight& flight) const;
+    bool flyUnseen(Entity pawn, const Fighter& f, const Flight& flight, FlightAttack attack);
+    bool flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height);
     bool flyRest(Entity pawn);
     bool flyArmed(Entity pawn, const FlightSpec& spec) const;
     void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);

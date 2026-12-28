@@ -620,7 +620,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
     switch (e.type) {
         case EventType::ShotFired: {
             const Def* gun = soundDef(db, e.def);
-            const std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            // A charged gun let go early (under half a charge) has its own smaller shot, `shotTap`.
+            if (const std::string tap = gun != nullptr ? soundSlot(*gun, "shotTap") : std::string();
+                !tap.empty() && e.amount < 0.5f && db.find("SoundCues", tap) != nullptr) {
+                cue = tap;
+            }
             out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             // A firearm throws its spent case, which tinkles on the ground half a second later (the gun's `shell`).
             const std::string shell = gun != nullptr ? soundSlot(*gun, "shell") : std::string();
@@ -760,7 +765,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::LightningStrike: out.push_back(soundAt("Lightning_Strike", e.x, e.y, e.z)); break;
         case EventType::TalentMoveUsed: {
             const Def* talent = soundDef(db, e.def);
-            const std::string cue = talent != nullptr ? talent->text("move.sound") : std::string();
+            const std::string cue = talent != nullptr ? talent->text(talent->has("toggle") ? "toggle.sound" : "move.sound") : std::string();
             if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundOn(cue, e.thing));
             break;
         }
@@ -813,6 +818,20 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             const std::string cue = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), slot, "");
             if (cue.empty()) break;
             if (e.type == EventType::DomeBlocked) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            } else {
+                out.push_back(soundOn(cue, e.thing));
+            }
+            break;
+        }
+        // A shield belt's bubble (shield-belts.md): the belt's own slots.
+        case EventType::BeltBlocked:
+        case EventType::BeltBroken:
+        case EventType::BeltRaised: {
+            const char* slot = e.type == EventType::BeltBlocked ? "fieldHit" : e.type == EventType::BeltBroken ? "fieldDown" : "fieldUp";
+            const std::string cue = soundSlotOr(soundDef(db, e.def), slot, "");
+            if (cue.empty()) break;
+            if (e.type == EventType::BeltBlocked) {
                 out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             } else {
                 out.push_back(soundOn(cue, e.thing));

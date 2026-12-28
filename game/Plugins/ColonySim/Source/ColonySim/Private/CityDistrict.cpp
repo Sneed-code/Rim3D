@@ -338,6 +338,15 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     addMarketLanes(in, rules);
     addRingwayCommons(in, rules);
     clearVenues(in);
+    std::vector<std::vector<Vec2>> rings;  // the plan's tiles overlap: the same river comes with each of them
+    for (std::vector<Vec2>& ring : in.water) {
+        if (std::none_of(rings.begin(), rings.end(), [&](const std::vector<Vec2>& r) {
+                return r.size() == ring.size() && std::equal(r.begin(), r.end(), ring.begin(), [](const Vec2& a, const Vec2& b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) < 0.01; });
+            })) {
+            rings.push_back(std::move(ring));
+        }
+    }
+    in.water = std::move(rings);
     Output out;
     out.closedRoutes = closeRamps(in);
     const bool ringway = std::any_of(in.commons.begin(), in.commons.end(), [](const Commons& c) { return c.ringway; });
@@ -353,27 +362,52 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             yard.finish = static_cast<int>(seedFor(seed, yard.id) % static_cast<std::uint64_t>(kFinishes));
         }
     }
+    const bool grand = !rules.character.id.empty();
+    const std::vector<Site> sites = packer.estates();
     out.lots = packer.pack();
     packer.ring(out.lots);
-    overgrowLots(in, rules, out, seed);
+    if (!grand) {
+        overgrowLots(in, rules, out, seed);
+    }
+    for (const Site& s : sites) {
+        raiseBuilding(s, out, seed);
+    }
+    for (const Site& s : rowSites(out.lots, rules)) {
+        raiseBuilding(s, out, seed);
+    }
+    bridgeSites(sites, in, rules, out, seed);
+    dressShore(in, rules, packer, out, seed);
     for (const Lot& l : out.gardens) {
         dressGarden(l, out, seed);
     }
     for (const Lot& l : out.lots) {
-        composeFacade(l, out, seed);
+        if (l.kind != LotKind::Estate) {
+            composeFacade(l, rules, out, seed);
+        }
     }
     if (out.slaveMarket.built) {
         dressSlaveMarket(out.slaveMarket.lot, out, seed);
     }
     int order = 0;
+    if (grand || rules.wholeTile > 0.0 || !rules.ways.empty()) {  // of a small map nobody ever saw the river
+        layWater(in, rules, out, order);
+        if (!rules.character.base.empty()) {
+            out.base = rules.character.base;
+        }
+    }
     for (const Street& s : in.streets) {
         if (s.kind == "Expressway" || s.kind == "Edge") {
             continue;
         }
         const bool market = s.kind == "Market";
-        out.ribbons.push_back({market ? "paving" : "asphalt", static_cast<float>(s.width), order++, s.points});
+        const bool highway = s.width >= 12.0 && s.id.rfind(kLinkRoadId, 0) == 0;  // asphalt whatever the district paves with
+        out.ribbons.push_back({market ? "paving" : highway ? "ASPHALT" : grand && !rules.character.road.empty() ? rules.character.road : "asphalt", static_cast<float>(s.width), order++, s.points});
         if (market) {
             dressMarket(s, in, rules, packer, out, seed);
+        } else if (highway && rules.character.street == "track") {
+            dressCauseway(s, in, rules, packer, out, seed);
+        } else if (!rules.character.street.empty()) {
+            dressAvenue(s, in, rules, packer, out, seed);
         } else {
             dressStreet(s, in, rules, packer, out, seed);
         }
@@ -398,14 +432,58 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"commons", 8.0f, order++, {f.at(mid, 0.0), f.at(mid, 6.0)}});
         out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
-    growGreen(in, rules, packer, out, seed);
+    if (grand) {
+        for (const Site& s : sites) {
+            const auto court = rules.character.grounds.find(s.court.type);
+            if (s.court.w > 0.0 && court != rules.character.grounds.end()) {
+                dressGround(s.court, court->second, in, rules, out, seed, order);
+            }
+        }
+        for (const Plot& p : in.plots) {
+            auto own = rules.character.plots.find(p.type);
+            if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) != 0 && underRailway(in, p)) {
+                own = rules.character.plots.find("Yard");  // the railway took the house: open ground, used as such
+            }
+            if (own != rules.character.plots.end() && own->second.rfind("ground:", 0) == 0 &&
+                detailAway(rules, p.x, p.y) < rules.detailRadius * 1.35) {
+                const std::string kind = own->second.substr(7);
+                if (const auto rule = rules.character.grounds.find(kind); rule != rules.character.grounds.end()) {
+                    dressGround(p, rule->second, in, rules, out, seed, order);
+                } else {
+                    dressSquare(p, kind, in, rules, out, seed, order);
+                }
+            }
+        }
+    } else {
+        growGreen(in, rules, packer, out, seed);
+    }
     dressVenues(in, out, seed);
+    for (const DeckSpan& d : in.deckEnds) {
+        if (std::find(out.closedRoutes.begin(), out.closedRoutes.end(), d.route) != out.closedRoutes.end()) {
+            continue;
+        }
+        Rng rng(seedFor(seed, "deckend" + std::to_string(static_cast<int>(d.x)) + "." + std::to_string(static_cast<int>(d.y))));
+        Emit e(out, Frame(d.x, d.y, d.yaw));
+        const int walls = std::max(1, static_cast<int>(d.width / 4.0));
+        for (int i = 0; i < walls; ++i) {
+            e.piece("DX_Barrier", 0.0, ((i + 0.5) / walls - 0.5) * d.width, d.z, rng, 90.0).sx = static_cast<float>(d.width / walls - 0.05);
+        }
+    }
     if (!ringway) {
         alignVistas(in);
     }
     int spire = 0;
     // Skyline: towers keep their plot. Under about 60 storeys they are plain high-rises.
     for (const Plot& p : in.plots) {
+        if (std::any_of(sites.begin(), sites.end(), [&](const Site& q) { return q.id == p.id; })) {
+            continue;
+        }
+        if (p.storeys < 60 && underRailway(in, p)) {
+            continue;
+        }
+        if (grand && p.storeys < 60 && detailAway(rules, p.x, p.y) < rules.detailRadius) {
+            continue;  // no room for its own building: rather a gap than a picture of one where people walk
+        }
         if (p.storeys <= 15) {  // the streets are lined with houses out to the ring's edge
             continue;
         }
@@ -413,13 +491,17 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         Emit e(out, Frame(p.x, p.y, p.yaw));
         if (p.storeys >= 60) {
             const double h = rules.spireStorey * p.storeys;
-            const double r = std::clamp(h / 380.0, 0.45, 1.08);
-            e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
+            const double r = spireScale(p, rules);
+            e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, std::min(h / 380.0, 2.0 * r)).lit = 1.0f;
         } else if (const int storeys = std::min(p.storeys, packer.sightCap(p.x, p.y)); storeys > 4) {
-            farPlot(p, storeys, out, seed);
+            farPlot(p, storeys, rules, out, seed);
         }
     }
+    dressUnderRailway(in, rules, packer, out, seed);
+    furnishStreets(in, rules, packer, out, seed);
+    clearRailway(in, out);
     out.commons = in.commons;
+    openRooms(out.commons, rules, out, seed);
     return out;
 }
 

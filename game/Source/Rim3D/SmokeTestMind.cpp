@@ -1,17 +1,22 @@
 // Smoke test `mind` (docs/design/abilities.md; sneed 2026-12-24): the main character on a flat map is given telekinesis by the
 // developer's tick, lifts a slab of steel and slams it into the ground, then lifts a person, drags them sideways and up
 // for a moment and throws them at a heap of steel. Seen: the bar, the thing in the air, the bent air, the arm, and the blows. Each phase waits for what must have
-// happened, never for a number of frames.
+// happened, never for a number of frames. Last, focus slows the world while a rifle is aimed.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
 
 #include "AbilitySubsystem.h"
+#include "FocusTimeSubsystem.h"
+#include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -38,6 +43,10 @@ namespace
 		bool bDragged = false;
 		FVector DragFrom = FVector::ZeroVector;  // metres
 		float DragWent = 0.0f;
+		bool bFocusAsked = false;
+		double FocusAt = 0.0;
+		double FocusFor = 0.0;
+		float SlowestPace = 1.0f;
 	};
 
 	const colony::MindGripView* MindSmokeGrip(const USimSubsystem& Bridge, colony::Entity Me)
@@ -267,4 +276,76 @@ void USmokeTestSubsystem::BuildMindPhases()
 	};
 	AddThrow(TEXT("mind_slam"), false);
 	AddThrow(TEXT("mind_person"), true);
+
+	// Focus (talents.md): a rifle in hand and aimed, the world goes at a fifth till the charge is gone, then on as before.
+	FPhase Focus;
+	Focus.Name = TEXT("mind_focus");
+	Focus.WarmupSeconds = 1.0f;
+	Focus.MeasureSeconds = 3.0f;
+	Focus.ScreenshotAt = 0.4f;
+	Focus.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::ThingView* Me = B->GetCurrentSnapshot().find(State->Me);
+		if (!Me)
+		{
+			Fail(TEXT("mind_focus: the protagonist is gone"));
+			return;
+		}
+		colony::AbilityCommand Tick;
+		Tick.action = colony::AbilityAction::Grant;
+		Tick.pawn = State->Me;
+		Tick.key = "talent:FocusedAim";
+		B->Submit(Tick);
+		B->Submit(colony::SpawnThingCommand{"Gun_AssaultRifle", colony::CellPos{FMath::FloorToInt32(Me->x) - 1, FMath::FloorToInt32(Me->y), Me->level}, 1});
+		B->StepOnce();
+		const colony::DefId Rifle = B->GetSim()->defs().idOf("Things", "Gun_AssaultRifle");
+		for (const colony::ThingView& View : B->GetCurrentSnapshot().things)
+		{
+			if (View.def == Rifle)
+			{
+				B->Submit(colony::EquipCommand{State->Me, View.id});
+				break;
+			}
+		}
+		GetWorld()->GetSubsystem<UProtagonistSubsystem>()->GetBody()->SetScriptedAim(true);
+	};
+	Focus.OnFrame = [=, this]()
+	{
+		const UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+		UFocusTimeSubsystem* Slow = GetWorld()->GetSubsystem<UFocusTimeSubsystem>();
+		if (!Slow || !P->GetBody())
+		{
+			return;
+		}
+		if (!State->bFocusAsked && P->GetBody()->IsAimHeld() && P->GetBody()->GetAimBlend() > 0.95f)
+		{
+			State->bFocusAsked = Slow->Toggle();
+			State->FocusAt = FPlatformTime::Seconds();
+		}
+		if (Slow->IsOn())
+		{
+			State->SlowestPace = FMath::Min(State->SlowestPace, UGameplayStatics::GetGlobalTimeDilation(GetWorld()));
+			State->FocusFor = FPlatformTime::Seconds() - State->FocusAt;
+		}
+	};
+	// The charge has run out by itself, however long the frames were.
+	Focus.Ready = [=, this]() { return GetWorld()->GetSubsystem<UFocusTimeSubsystem>()->GetStats().Started > 0; };
+	Focus.Verify = [=, this]()
+	{
+		const UFocusTimeSubsystem* Slow = GetWorld()->GetSubsystem<UFocusTimeSubsystem>();
+		const FFocusTimeStats& Stats = Slow->GetStats();
+		PhaseNumbers.Add(TEXT("focusSeconds"), State->FocusFor);
+		PhaseNumbers.Add(TEXT("slowestPace"), State->SlowestPace);
+		if (!State->bFocusAsked || Stats.Started != 1 || Stats.Ended != 1 || Slow->IsOn())
+		{
+			Fail(FString::Printf(TEXT("mind_focus: asked %d, started %d times, ended %d times"), State->bFocusAsked ? 1 : 0, Stats.Started, Stats.Ended));
+		}
+		else if (!FMath::IsNearlyEqual(State->SlowestPace, 0.2f, 0.01f) || !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), 1.0f, 0.01f))
+		{
+			Fail(FString::Printf(TEXT("mind_focus: the world went at %.2f of its pace, wanted 0.20, and goes at %.2f now"), State->SlowestPace, UGameplayStatics::GetGlobalTimeDilation(GetWorld())));
+		}
+		GetWorld()->GetSubsystem<UProtagonistSubsystem>()->GetBody()->ClearScriptedAim();
+	};
+	Phases.Add(MoveTemp(Focus));
 }

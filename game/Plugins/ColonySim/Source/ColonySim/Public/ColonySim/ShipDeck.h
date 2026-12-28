@@ -4,6 +4,9 @@
 // stamped again when a game loads. The doors are real doors, and the guards, the loot and "cleared" are a site's (Sites.h).
 // Unreal draws the same plan (UImperialDeckSubsystem).
 //
+// The great temple (docs/design/great-temple.md) is such a place as well: its plan is drawn from the world's seed (TempleGen.h)
+// instead of read from a file, and it has gates, things to use, traps and guards who wait behind the gates.
+//
 // The colony's own starship has such a deck too (docs/design/starship.md "Inside"): three heights joined by stairs, nobody on guard.
 #pragma once
 
@@ -11,6 +14,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,12 +31,16 @@ inline constexpr Entity kShipSolids = static_cast<Entity>(0xFFFFDu);
 // Whose deck: the names of their Rules defs.
 inline constexpr const char* kImperialDeck = "ShipDeckRules";
 inline constexpr const char* kStarshipDeck = "StarshipDeckRules";
+inline constexpr const char* kTempleDeck = "TempleDeckRules";
+inline constexpr const char* kDrawnTemple = "great_temple";  // the `plan` that is no file
 
-// The numbers (ShipDeckRules and StarshipDeckRules in data/defs/Rules). All ours.
+// The numbers (ShipDeckRules, StarshipDeckRules and TempleDeckRules in data/defs/Rules). All ours.
 struct ShipDeckRules {
     std::string plan;    // data/ships/<plan>.json; empty: there is no ship to go aboard
     std::string name;    // what the ship is called
     std::string kind;    // its SiteKinds def: whose guards, what is found there; empty: nobody and nothing
+    std::vector<std::string> kinds;  // or one PlaceKinds def for each tier of its rooms, the outermost first
+    std::string trap;    // the Things def of what lies hidden in the floor
     std::string door;    // the Things def of a door leaf
     float points = 0.0f;  // the guards' threat points
     float glow = 0.8f;   // the light of its lamps, 0 to 1
@@ -44,6 +52,7 @@ struct ShipDeckRoom {
     std::string role;
     CellRect rect;
     int depth = 0;  // rooms from the hangar
+    int tier = 0;   // which of the rules' `kinds` guards it
 };
 
 struct ShipDeckDoor {
@@ -63,8 +72,26 @@ struct ShipDeckThing {
     Rot4 face = Rot4::North;
 };
 
+// Shut until everything in `keys` has been used, or until the guardian (PlaceKinds `guardian`) has fallen.
+struct ShipDeckGate {
+    std::string id;
+    std::string def;  // Things
+    CellPos cell;     // its lowest cell
+    Rot4 face = Rot4::North;
+    std::vector<std::string> keys;  // ids of uses
+    bool guardian = false;
+};
+
+struct ShipDeckUse {
+    std::string id;
+    std::string def;  // a Things def with `use`
+    CellPos cell;     // its lowest cell
+    Rot4 face = Rot4::North;
+};
+
+
 struct ShipDeck {
-    std::string rules;  // kImperialDeck or kStarshipDeck
+    std::string rules;  // kImperialDeck, kStarshipDeck or kTempleDeck
     std::string plan;
     std::string name;
     CellPos arrival;  // in the hangar, by the way out
@@ -73,6 +100,10 @@ struct ShipDeck {
     std::vector<CellPos> posts;  // where guards stand, the innermost last
     std::vector<ShipDeckLoot> loot;
     std::vector<ShipDeckThing> furniture;
+    std::vector<ShipDeckGate> gates;
+    std::vector<ShipDeckUse> uses;
+    std::vector<CellPos> traps;
+    std::vector<CellPos> clues;  // where something can be read
     int openCells = 0;
     int shapes = 0;
 };
@@ -84,16 +115,23 @@ COLONY_API int shipDeckTile(const World& world, const DefDatabase& defs);
 // The tile whose map is the colony's own starship's inside, wherever the ship is: open water nobody can visit, far from the other's.
 COLONY_API int starshipDeckTile(const World& world, const DefDatabase& defs);
 
+// The tile whose map is the great temple's inside: open water nobody can visit, neither ship's.
+COLONY_API int templeDeckTile(const World& world, const DefDatabase& defs);
+
 // Which ship's deck a tile's map is: the name of its rules, or null.
 COLONY_API const char* shipDeckAt(const World& world, const DefDatabase& defs, int tile);
 
 // How many metres each way the deck's map is; 0 when its plan can't be read.
 COLONY_API int shipDeckMapSize(const DefDatabase& defs, const char* which = kImperialDeck);
 
-// Turns a flat map into the ship's deck. False, with the reason, when the plan can't be read or doesn't fit.
-COLONY_API bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error, const char* which = kImperialDeck);
+// The plan as text, the same JSON whether it is a file or drawn: Unreal places the great temple's pieces from it. Empty if there is none.
+COLONY_API std::string shipDeckPlanText(const DefDatabase& defs, const char* which, uint64_t worldSeed);
 
-// The deck as a place to explore: guards at its posts, loot in its rooms, the bridge the deepest. In map cells.
-COLONY_API SitePlan shipDeckSite(const ShipDeck& deck, const Map& map);
+// Turns a flat map into the ship's deck; `worldSeed` is what a drawn plan is drawn from. False, with the reason, when the plan can't be read or doesn't fit.
+COLONY_API bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error, const char* which = kImperialDeck, uint64_t worldSeed = 0);
+
+// The deck as a place to explore: guards at its posts, loot in its rooms, the bridge the deepest. In map cells. `tier`: only the rooms
+// guarded together (-1: all); its `rooms` are empty when there is none of that tier.
+COLONY_API SitePlan shipDeckSite(const ShipDeck& deck, const Map& map, int tier = -1);
 
 }  // namespace colony

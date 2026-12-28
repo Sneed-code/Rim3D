@@ -19,7 +19,8 @@ class UProceduralMeshComponent;
 class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class Sim; }
+class UGameFireSubsystem;
+namespace colony { class Sim; struct LightSource; }
 
 /** What a pooled light is doing now (smoke test `fire`, docs/design/fire-draw.md). */
 enum class EFireLightKind : uint8
@@ -136,6 +137,8 @@ private:
 		bool bFlicker = false;
 		/** An electric lamp under the open sky: its light comes on at dusk with its glass (ULampSubsystem). */
 		bool bDuskOnly = false;
+		/** Under a roof: it shines brighter by day, when the eye is used to the sun (USkySubsystem::GetLampBoost). */
+		bool bUnderRoof = false;
 		float FlameLiftCm = 0.0f;
 		float FlameSize = 0.0f;
 		float FlameScale = 1.0f;
@@ -162,6 +165,10 @@ private:
 		bool bLive = false;
 		/** A burning cell's map index (-1: a lamp or a body). */
 		int32 CellIndex = -1;
+		/** A burning person or animal: its thing in the sim (0: none). */
+		uint32 Thing = 0;
+		/** A lamp's or a burning pipe's own number, the same every frame. */
+		int64 FlameKey = 0;
 	};
 
 	/** A tree that is burning or burnt (docs/design/live-fire.md "Burning trees"): drawn by its own copy, which wears the
@@ -205,6 +212,8 @@ private:
 	UInstancedStaticMeshComponent* MakeInstanced(UStaticMesh* Mesh);
 	UStaticMesh* MakeMesh(UMaterialInterface* Material, int32 Shape, float X, float Y, float Z, const FLinearColor& Color);
 	void ReadLamps(const colony::Sim& Sim, const USimSubsystem& Bridge);
+	/** One lamp built into ceiling tiles (LightSource with no building). */
+	void ReadCeilingLamp(const colony::Sim& Sim, const USimSubsystem& Source, const colony::LightSource& Light);
 	void SyncFires(const USimSubsystem& Bridge);
 	void GatherEmitters(const USimSubsystem& Bridge, TArray<FEmitter>& Out);
 	void Emit(const TArray<FEmitter>& Emitters, float Delta, const FVector& Camera);
@@ -217,6 +226,8 @@ private:
 	void ResetFire();
 	/** The burning tree in a fire cell, if there is one: its live fire, its copy and char. True: it is a tree. */
 	bool BurnTree(const USimSubsystem& Source, FEmitter& Emitter);
+	/** Hands a fire that is no body to the wild fire kit (docs/design/wild-fire.md). */
+	void BurnWild(UGameFireSubsystem& Wild, const USimSubsystem& Source, const FEmitter& Emitter, bool bTree) const;
 	void UpdateTrees(const USimSubsystem& Source, float Delta);
 	void ClearTrees();
 

@@ -211,6 +211,10 @@ The waist push goes straight out from the body's upright centre line (rest pose)
 are sewn panels with split normals at the seams, and pushed along those the seams opened into thin lines of bare skin
 (seen on the tank top under the bust and down the sides in the first PC check).
 
+### Drawn as something else (sneed, 2026-12-26)
+
+An outfit can have its clothes drawn as other garments; the thirteen casual ones are made by rules. [casual-clothes.md](casual-clothes.md).
+
 ### Tucked in (sneed, 2026-12-06)
 
 "Some clothes still clip: shirts go over pants. This woman is larger, heavy set, with larger buttocks, so make this fix

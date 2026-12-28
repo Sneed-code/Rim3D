@@ -85,6 +85,7 @@ TEST_CASE("Inside view: a body in the vat is drawn in four stages, where the vat
         const Position& at = reg.get<Position>(p.building);
         CHECK(std::hypot(p.x - at.x, p.y - at.y) == doctest::Approx(0.285f));
         CHECK(p.z == doctest::Approx(0.45f));
+        CHECK(p.scale == doctest::Approx(1.0f));
         CHECK(reg.get<Footprint>(p.building).rect().contains(CellPos{static_cast<int>(p.x), static_cast<int>(p.y), 0}));
     }
     CHECK(pieces[0].yaw == doctest::Approx(0.0f));

@@ -20,6 +20,7 @@
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
+#include "ColonySim/RaceFaces.h"
 #include "ColonySim/RestPose.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
@@ -72,6 +73,9 @@ public:
 	 *  shows only at full detail. */
 	/** `DrawnInterval`: seconds between poses of the MakeHuman body that copies the hidden one (0 every frame). */
 	void SetDetail(ESimPawnDetail InDetail, float TickInterval, float DrawnInterval = 0.0f);
+	/** Whether reflections and bounced light see it: every body there is costs its share each frame, however far. */
+	void SetInRays(bool bIn);
+	bool IsInRays() const { return bInRays; }
 
 	/** Plays the short animation for what the pawn did (picked up, put down). */
 	void PlayAction(colony::PawnAction Action);
@@ -365,8 +369,8 @@ public:
 	const FKinLook& GetKin() const { return Kin; }
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
 	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
-	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
-	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. Features: how strongly the head is the race's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0, float Features = 1.0f, const colony::RaceFaceWeights& Faces = {});
 	int32 GetRace() const { return Race; }
 	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
 	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
@@ -380,6 +384,9 @@ public:
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How far it has its gun or bow up on the wing (0 on the ground or when it aims at nobody), and the way that points in the
+	 *  world: X along the barrel, Z up for the weapon (docs/design/flight.md, "Aiming on the wing"). */
+	float GetFlightAim(FQuat& OutFrame) const;
 	/** How much of the body the egg-laying pose has, 0 to 1 (docs/design/egg-laying.md). */
 	float GetEggWeight() const { return EggWeight; }
 	/** How high the bed she lays on carries her now (cm). */
@@ -503,6 +510,9 @@ public:
 	static constexpr float kDodgeSeconds = 0.35f;
 
 	colony::Entity GetThing() const { return Thing; }
+	/** The same person under another number (a joined tile's own sim, FSimCrossing), in the clothes it has on: `NewApparelKey` is
+	 *  the new map's key for them. */
+	void Renumber(colony::Entity NewThing, uint64 NewApparelKey) { Thing = NewThing; ApparelKey = NewApparelKey != 0 ? NewApparelKey : ApparelKey; }
 	ESimPawnDetail GetDetail() const { return Detail; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
 	USimPawnAnimInstance* GetAnim() const;
@@ -677,6 +687,9 @@ private:
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
 	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
 	colony::WingRest WingsAtRest;
+	/** Down or dead nothing holds the wings: they hang, trail and lie by their own weight (docs/design/flight.md "Limp"). */
+	colony::WingLimp WingsLimp;
+	bool UpdateLimpWings(const colony::ThingView& Now, float DeltaTime);
 	bool bRestWings = false;      // ...and they have been folded once
 	TWeakObjectPtr<const USkeletalMesh> TailBindFrom;  // the mesh whose tail the pose moves, and the body it is on...
 	TWeakObjectPtr<const USkeletalMesh> TailBindBody;
@@ -787,6 +800,9 @@ private:
 	void UpdateKinCover();
 	int32 Race = 0;                               // RaceArt.h's RaceKinds
 	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	float RaceFeatures = 1.0f;
+	colony::RaceFaceWeights RaceFaces = {};
+	bool bRaceLifelike = true;  // the skin sheet that is on (RaceSheetName)
 	TWeakObjectPtr<const USkeletalMesh> RaceBody;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
 	UPROPERTY(Transient)
@@ -831,6 +847,7 @@ private:
 	bool bAppliedBuilds = true;
 	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
 	bool bAppliedRaces = true;
+	bool bAppliedLifelike = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -1149,7 +1166,7 @@ public:
 	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
 	void SetMetaHumanShapes(bool bOn);
 	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
-	/** The character screen's "MetaHuman mesh" tick box: the body with a real MetaHuman head mesh welded on at the neck
+	/** The character screen's "MetaHuman mesh" tick box: the body with MetaHuman's head mesh, in the person's own shape, welded on at the neck
 	 *  (SK_MH_<base>MH, tools/makehuman/mh_headtopo.py) in place of the base's own, when it is imported; the same
 	 *  skeleton, morphs and materials, so everything else stays as it is. Changing it puts the body on afresh. */
 	void SetMetaHumanHeadMesh(bool bOn);
@@ -1335,6 +1352,7 @@ private:
 
 	colony::Entity Thing = colony::kNoEntity;
 	ESimPawnDetail Detail = ESimPawnDetail::Full;
+	bool bInRays = true;
 	float CruiseSpeed = 400.0f;
 	float Yaw = 0.0f;
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames
@@ -1359,6 +1377,9 @@ private:
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
 	bool bBedApproach = false;
+	/** Asleep, and on which level, as it was last drawn. */
+	bool bDrawnAsleep = false;
+	int32 DrawnLevel = 0;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

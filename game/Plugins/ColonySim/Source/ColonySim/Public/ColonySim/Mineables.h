@@ -62,6 +62,7 @@ public:
     bool place(CellPos c, DefId def);
     // The rare ores on the floating rocks (docs/design/sky-rocks.md), once the map is made.
     void placeSkyOres(const DefDatabase& defs);
+    void placeVolcano(const DefDatabase& defs);
     // The walls of the insect lair and what the hive put in it (docs/design/insect-lair.md "Everything breaks"), once the
     // map is made. What stands on the floor or hangs over it (`mineable.standing`) is in the cell with the open ground round
     // it: broken, the cell is free, and its terrain never was rock.
@@ -69,6 +70,9 @@ public:
     // A column of dripstone standing in a cave.
     void placeColumn(CellPos c, const DefDatabase& defs);
     bool isStanding(DefId def) const;
+    // How far what stands on a volcano reaches from the middle of its cell, metres.
+    static constexpr float kObsidianRadius = 0.42f;
+    static constexpr float kBoulderRadius = 0.45f;
 
     // Deals damage. When the hit points reach 0 the cell is mined: the layer forgets it and the
     // terrain becomes RoughStone (regions and cover are told). Returns true if it was mined.
@@ -97,6 +101,12 @@ public:
     std::vector<MineableRecord> records() const;
     // `cavesKept` false: a save from before the lair's walls and what stands in caves could break; those stay whole.
     bool restore(const std::vector<MineableRecord>& records, bool cavesKept = true);
+
+    // As Plants: the rock is now as the seed makes it, and from here on it is known which cells changed. changes gives
+    // those that have rock (or ore) and those dug out, false if not known; restoreChanges puts them on a layer fresh from the seed.
+    void beginNatural() { touched_.assign(kind_.size(), false); }
+    bool changes(std::vector<MineableRecord>& rock, std::vector<uint32_t>& dug) const;
+    bool restoreChanges(const std::vector<MineableRecord>& rock, const std::vector<uint32_t>& dug);
 
 private:
     struct Kind {
@@ -139,6 +149,7 @@ private:
     DefId nestEarth_;
     size_t count_ = 0;
     uint64_t hash_ = 0;
+    std::vector<bool> touched_;  // empty: not known (an older save)
 };
 
 }  // namespace colony

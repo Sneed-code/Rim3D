@@ -330,6 +330,7 @@ struct FMakeHumanHandGoal
 	FVector RollPoint = FVector::ZeroVector;  // a point on the shaft in the hand goal's own space
 	FVector Pole = FVector::ZeroVector; // component-space direction the elbow points; zero: naturally down and out
 	bool bWeaponGrip = false;           // a hand pinned by HoldDraw, with continuous chest and elbow turns
+	bool bGun = false;                  // that weapon is a gun: its butt sits in the shoulder, which then stays as the clip has it
 	bool bFixedGrip = false;            // a cup or a side handle cannot slide along a fore-end
 	float TuckWeight = 0.0f;           // blend the natural pole towards ElbowPoint, keeping wrist and obstacle checks
 	bool bElbowPoint = false;           // instead, a component-space point the elbow bends towards
@@ -446,6 +447,10 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
 	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
 	colony::BodyPose Build;
+	// A race whose head is drawn bigger than its art (KinHeadSize in KinArt.h): the head, and how much thicker the neck under it.
+	FBoneReference Neck, Head;
+	float HeadSize = 1.0f;
+	float NeckSize = 1.0f;
 	// The legs keep the clip's footfalls whatever their length: the feet stay where the motion puts them, the hips go as high
 	// as both legs allow and the knees take up the rest. A harpy's foot (docs/design/harpies.md) stands on its toes, the heel
 	// Suit.sole up; its toes and back claw are longer than a human foot, so they are kept from dipping into the ground.
@@ -470,6 +475,60 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 				 FTransform (&LegT)[2][3], FTransform (&BallT)[2], FVector& Lift) const;
 	bool FitsLegs() const { return bHarpyFeet || LegLength != 1.0f || ShinLength != 1.0f; }
 	bool HasLengths() const { return LegLength != 1.0f || ShinLength != 1.0f || ArmLength != 1.0f; }
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
+/** Something beside a body its swinging arms keep out of: a line in a bone's space and how near an arm's own line may come. */
+struct FMakeHumanArmBar
+{
+	FVector A = FVector::ZeroVector;
+	FVector B = FVector::ZeroVector;
+	double Room = 0.0;
+};
+
+/**
+ * Nobody hunches (docs/design/weapon-hold.md "Shoulders hang", colony::arm::letShoulderHang): a shoulder a recording pulls
+ * up higher than its own arm asks for is let down, and the arm reaches the same place from there, so the hands and what they
+ * hold never move. Straight after the retarget, before suits, seats and the arm solver. Pawns.ShouldersHang 0: as recorded.
+ */
+USTRUCT()
+struct FMakeHumanShoulderNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Chest;                                      // the bone the collarbones hang from
+	FBoneReference Clavicle[2], Upper[2], Lower[2], Hand[2];   // 0 left, 1 right
+	float Weight = 1.0f;                                       // 0 with a gun in the hands
+
+	/** The bones by name, and how the collarbones stand at rest. False where this skeleton lacks one. */
+	bool Setup(const FReferenceSkeleton& Ref);
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+
+private:
+	FVector UpInChest = FVector::UpVector;  // the body's up at rest, in the chest bone's space
+	double Rest[2] = {0.0, 0.0};            // degrees each collarbone points up at rest
+};
+
+/**
+ * Arms that give way to what rides on the back (docs/design/pawn-carry.md, colony::carrypose::armAside): the arms swing as
+ * their clip has them, and where an elbow would go through a carried body's leg the whole arm turns at the shoulder, outward
+ * and a little ahead, by just enough. After the arm solver. Off without bars.
+ */
+USTRUCT()
+struct FMakeHumanArmsAsideNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Upper[2], Lower[2], Hand[2];  // 0 left, 1 right
+	FBoneReference Rider;                        // the bone the bars are held on
+	TArray<FMakeHumanArmBar> Bars;               // in its space
+	FVector Ahead = FVector::ForwardVector;      // the chest's front, in its space
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -551,6 +610,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
 	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
+	FMakeHumanShoulderNode Shoulders;  // hunched recordings let down (straight after the retarget)
 	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanFeetNode Feet;         // feet on a ladder's treads or the stones by a pool (never while in a seat)
@@ -558,6 +618,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	FPawnCastNode Casting;                 // casting: arms, back, hips and head over all of that (docs/design/abilities.md "The body in it")
 	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
+	FMakeHumanArmsAsideNode ArmsAside;  // elbows out of the legs of somebody carried on the back
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
 
@@ -690,6 +751,9 @@ public:
 	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
 	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
 	colony::cast::Pose CastPose;
+	/** How it hangs in the air while the flight spell holds it up (ULevitateSubsystem), under the casting; an empty pose lets it go. */
+	void SetFloatPose(const colony::cast::FloatPose& InPose) { FloatPose = InPose; }
+	colony::cast::FloatPose FloatPose;
 	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
 	const FUnclipInput& GetUnclip() const { return UnclipInput; }
 	/** Whether a body there is near enough to the camera for the rule. */
@@ -725,6 +789,12 @@ public:
 	TArray<FMakeHumanArmsNode::FBodyProp> BodyProps;
 	/** How deep (cm) an arm still went into its held weapon after the last solve, and with its elbow the natural way. */
 	bool GetArmClip(bool bRight, float& OutClip, float& OutNatural, int32& OutTubes, FVector& OutShoulder, FVector& OutFirstTube) const;
+	/** What the swinging arms keep out of and the chest's front, both held on the upper chest bone (spine_05, else spine_03, in
+	 *  its space); Alpha 0 lets the arms swing freely again (FMakeHumanArmsAsideNode). */
+	void SetArmsAside(float Alpha, const FVector& Ahead = FVector::ForwardVector, const TArray<FMakeHumanArmBar>& Bars = TArray<FMakeHumanArmBar>());
+	float ArmsAsideAlpha = 0.0f;
+	FVector ArmsAsideAhead = FVector::ForwardVector;
+	TArray<FMakeHumanArmBar> ArmsAsideBars;
 	/** The worn suit's body (FMakeHumanSuitNode), from the next animation update on; a default SuitBody is no suit. */
 	void SetSuitBody(const colony::SuitBody& InSuit) { SuitBody = InSuit; }
 	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
@@ -739,6 +809,14 @@ public:
 	/** The build's joints, hands and feet (FMakeHumanSuitNode). */
 	void SetBodyPose(const colony::BodyPose& InPose) { BodyPose = InPose; }
 	colony::BodyPose BodyPose;
+	/** The head's size, and the neck's thickness, times what the body was made with (FMakeHumanSuitNode). */
+	void SetHeadSize(float InHead, float InNeck)
+	{
+		HeadSize = FMath::Clamp(InHead, 0.7f, 1.6f);
+		NeckSize = FMath::Clamp(InNeck, 0.7f, 1.6f);
+	}
+	float HeadSize = 1.0f;
+	float NeckSize = 1.0f;
 	float LegLength = 1.0f;
 	float ShinLength = 1.0f;
 	float ArmLength = 1.0f;
@@ -753,11 +831,13 @@ public:
 	float ToesForwardCm = 0.0f;
 	float ClawBehindCm = 1.0f;
 	/** Flying on its own wings (FPawnFlightNode): how much of the body the flight pose has, 0 none .. 1 all of it. */
-	void SetFlight(float Weight, const colony::FlightPose& Pose)
+	void SetFlight(float Weight, const colony::FlightPose& Pose, float Aim = 0.0f)
 	{
 		FlightWeight = Weight;
 		FlightPose = Pose;
+		FlightAim = Aim;
 	}
+	float FlightAim = 0.0f;  // ...and how far its hands are on a weapon it aims meanwhile
 	float FlightWeight = 0.0f;
 	colony::FlightPose FlightPose;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the

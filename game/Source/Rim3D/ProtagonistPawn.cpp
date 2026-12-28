@@ -1,4 +1,5 @@
 #include "ProtagonistPawn.h"
+#include "FrameCost.h"
 #include "GroundMarkerSubsystem.h"
 #include "AbilitySubsystem.h"
 
@@ -21,6 +22,7 @@
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "StarshipSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
@@ -33,6 +35,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
@@ -84,8 +87,14 @@ namespace
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
 	constexpr double ProtagonistMinCameraHeight = 30.0;
+	// In a tunnel or cave it stays this far over the floor (cm): the ceiling's rock hangs down to 3.25 m (CaveRules "dug").
+	constexpr double ProtagonistUnderRock = 305.0;
+	constexpr float ProtagonistUnderRockEase = 12.0f;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
+	/** On a train the camera stands this far off, over the carriages (cm; docs/design/railway.md "Riding"): there is no room inside. */
+	constexpr float ProtagonistTrainArm = 1300.0f;
+	constexpr double ProtagonistTrainLift = 180.0;
 	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
 	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
@@ -132,6 +141,7 @@ namespace
 	constexpr double ProtagonistFollowTeleport = 500.0;
 	// The engine's default vignette, which the pulses add to.
 	constexpr float ProtagonistBaseVignette = 0.4f;
+	constexpr int32 ProtagonistBlurFps = 60;
 	// Walking through one of its own sword swings the feet only shuffle (not a glide).
 	constexpr float ProtagonistSwingShuffleSpeed = 0.9f;  // m/s: the feet through a sword attack (60% of the old 1.5 m/s walk)
 	// Elden Ring's fight camera (sneed 2026-11-29: "the camera as I fight feels wrong, it's not like Elden Ring"), with
@@ -271,7 +281,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -457,7 +467,7 @@ void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
 		return;
 	}
 	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
-	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || bClimbing || bSimLed)
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || bClimbing || bSimLed)
 	{
 		return;
 	}
@@ -513,6 +523,14 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	SnapCamera();
 }
 
+void AProtagonistPawn::CarryOver(colony::Entity NewThing, const FVector2D& ShiftM)
+{
+	Thing = NewThing;
+	Position += ShiftM;
+	JetTarget += ShiftM;
+	SteerStairs = colony::kNoEntity;
+}
+
 void AProtagonistPawn::SetScriptedInput(double Right, double Forward, bool bWalk, bool bSprint)
 {
 	bScripted = true;
@@ -524,6 +542,7 @@ void AProtagonistPawn::SetScriptedInput(double Right, double Forward, bool bWalk
 
 void AProtagonistPawn::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("player pawn");
 	Super::Tick(DeltaTime);
 
 	double Right = 0.0;
@@ -667,9 +686,11 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			&& !(View->shield.valid() && !View->shieldSlung);
 	}
 	bAimHeld = bWantAim;
-	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, DeltaTime, ProtagonistAimBlendPerSecond);
+	// The view and the gun coming up keep up with the hand however slow the world is (focus).
+	const float OwnDelta = Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime);
+	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, OwnDelta, ProtagonistAimBlendPerSecond);
 	RollFollow = FMath::FInterpConstantTo(RollFollow, bRollingNow ? 1.0f : 0.0f, DeltaTime, ProtagonistRollFollowPerSecond);
-	CameraDelta = DeltaTime;
+	CameraDelta = OwnDelta;
 	UpdateCamera();
 	CameraDelta = 0.0f;
 }
@@ -1045,6 +1066,14 @@ void AProtagonistPawn::SetSimPosition(const FVector2D& SimPosition)
 	Velocity = FVector2D::ZeroVector;
 }
 
+void AProtagonistPawn::BlinkTo(const FVector2D& SimPosition, int32 InLevel)
+{
+	Position = SimPosition;
+	Level = InLevel;
+	bClimbing = false;
+	SnapCamera();
+}
+
 void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
 {
 	if (bInSimLed && !bSimClimbing)
@@ -1209,6 +1238,11 @@ void AProtagonistPawn::UpdateCamera()
 			EffectiveArm = ArmLength * ProtagonistStarshipArm;
 			Location = ShipMiddle + FVector(0.0, 0.0, ProtagonistStarshipLift) - Look.Vector() * EffectiveArm;
 		}
+		if (const colony::ThingView* const Passenger = Bridge->GetCurrentSnapshot().find(Thing); Passenger && colony::rideOnTrain(Passenger->riding))
+		{
+			EffectiveArm = FMath::Max(ArmLength * 2.0f, ProtagonistTrainArm);
+			Location = Pivot + FVector(0.0, 0.0, ProtagonistTrainLift) - Look.Vector() * EffectiveArm;
+		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
@@ -1243,7 +1277,19 @@ void AProtagonistPawn::UpdateCamera()
 			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-			Location.Z = FMath::Max(Location.Z, GroundZ + ProtagonistMinCameraHeight);
+			// Under a mountain: not up in the ceiling's rock, nor lower than what it looks at. Eased, so nothing jumps at a mouth.
+			const auto UnderRock = [&Map](const FVector& P)
+			{
+				const colony::CellPos Cell{FMath::FloorToInt32(P.X), FMath::FloorToInt32(P.Y), 0};
+				return Map.onGround(Cell) && Map.roof(Cell) == colony::Roof::Thick && Map.terrain(Cell) != colony::Terrain::Rock;
+			};
+			float WantDrop = 0.0f;
+			if (UnderRock(Local) && UnderRock(PivotM) && Pivot.Z < GroundZ + colony::Map::kRockBlockM * 100.0)  // and not over the mountain
+			{
+				WantDrop = static_cast<float>(FMath::Max(0.0, Location.Z - FMath::Max(GroundZ + ProtagonistUnderRock, Pivot.Z)));
+			}
+			RockOverDrop = FMath::FInterpTo(RockOverDrop, WantDrop, CameraDelta, ProtagonistUnderRockEase);
+			Location.Z = FMath::Max(Location.Z - RockOverDrop, GroundZ + ProtagonistMinCameraHeight);
 		}
 	}
 	// A scoped gun (the bolt-action rifle) fully aimed: straight to the scope, never a first-person view of the arms or
@@ -1295,6 +1341,9 @@ void AProtagonistPawn::UpdateCamera()
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
 			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
+			// Unreal blurs as if a frame lasted 1/30 s, whatever the real frame rate; this is half of that.
+			PostProcess.bOverride_MotionBlurTargetFPS = true;
+			PostProcess.MotionBlurTargetFPS = ProtagonistBlurFps;
 			PostProcess.bOverride_VignetteIntensity = true;
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;

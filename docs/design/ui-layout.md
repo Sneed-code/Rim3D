@@ -18,7 +18,7 @@ https://claude.ai/artifact/QXsccQCbcwoBLcugZisa6N. sneed will add more as they s
 Full width along the bottom, like RimWorld. Left to right:
 
 **Build** (RimWorld's Architect; the word is Build) · Work · Schedule · Assign · Animals · Mechs ·
-Wildlife · Research · Quests · World · **Storage** (new; was "Inventory"). Far right: the speed buttons (pause, 1, 2,
+Wildlife · Research · Quests · World · **Storage** (new; was "Inventory") · Blueprint · Colony · Character · Mounts. Far right: the speed buttons (pause, 1, 2,
 3), then the Factions and Menu icons. Keys and Tutorial (the learning helper) are entries of the Menu (sneed 2026-11-25). The date, time and weather sit just
 above the right end of the bar.
 
@@ -65,6 +65,7 @@ one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Y
 | Animals | tame animals |
 | Mechs | robots |
 | Wildlife | wild animals on the map |
+| Mounts | your own mounts, and what else you could ride ([mount-calls.md](mount-calls.md)) |
 | Research | RimWorld's format (tree, info panel on the left, active project bar), in our own look |
 | Quests | Available / Active / Historical, made to look better |
 | World | the world map |
@@ -84,12 +85,28 @@ one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Y
 The colonist bar at the top left uses **mugshots**: a picture of each pawn's face in their current
 clothes, made once and remade when the window closes or their look changes (not live).
 
-Since 2026-12-03 (sneed: "the mugshots update, it should not do this ... the pose is the same always, clothing changes
-make it vary or anything else"): a picture is kept until the pawn's look really changes: the look's own content (creator
-look, hair, beard, marks), worn apparel, hidden gear or a lost limb. It was hashed by the look's index in the snapshot,
-which moves whenever anyone arrives, leaves or dies, so every picture was taken again and again, often mid-job. A kept
-picture also needs the head up and straight ahead (within 12 degrees of level and of the body's forward; Hawk's was taken
-looking down at her sowing): until then a first stand-in shows.
+**Every picture is taken the same way** (`ColonyHudMugshots.cpp`; sneed 2026-12-26: they "are still bad and vary and have
+different angles"). The pawn in the world is never photographed. A photo double, a second pawn actor with the same looks and
+clothes, stands far under the map in one still pose with its face at rest, and:
+- camera, lights and backdrop are fastened to the **head bone's own axes**, so the face is straight on whatever the pose, build or skeleton;
+- the head is **measured on the drawn skin** (`MugMeasureHead`): the eyes are at the middle of the picture, and the larger of chin to crown
+  and nose to nape is 72% of it. Ears or horns above that move the camera back by up to 30%; hats and hair never do;
+- the studio's distances and lights **scale with that measure**, so every head gets the same light.
+
+A new race needs nothing here, as long as its look goes on by the creator look and its eyes stay the body's eye slot. A picture is
+taken again only when the look or what is worn changes and has held still for a second (not wear and tear); a blank or black one is
+never shown. One takes about 2 seconds, one at a time, newcomers first. Console: `Hud.RetakeMugshots`, `Hud.SaveMugshots`
+(to Saved/Mugshots), `Hud.MugshotLight`, `Hud.MugshotExposure`. Smoke `hud`: phases `hud_mugshots` and `hud_mugshots_steady`.
+
+## Item labels and taking things down
+
+- Hold **Alt** in the overseer view: every item lying on the map gets a small label with what it is (stuff, name and
+  stack count), gold-edged for gear, red for forbidden things (sneed 2026-12-11; `Overseer.ItemLabels 1` keeps them on).
+- A building being **deconstructed** loses its hit points as the work goes (sim), shows a red bar with its hit points
+  and rising orange numbers for what it loses, and falls to pieces at the end like a destroyed one (the wreck's look,
+  without rubble or leftovers: the usual refund drops).
+- A selected colonist's right-click menu on clothes or armour lying on the ground offers **Wear ...**: the colonist walks
+  over and puts it on, and its outfit leaves that piece on (forced apparel, until it comes off).
 
 ## Not decided yet
 
@@ -192,6 +209,10 @@ painted `build_<defname>` icon (sheets bld00-bld19; a building without one falls
 `crop_<name>` icon in the growing zone's crop picker (`Plant_Rice` is `crop_rice`; else the picture of its harvest), and
 the roof area and blueprint area tools theirs (`order_roof_area`, `order_no_roof_area`, `order_clear_roof_area`,
 `order_blueprint_area`).
+Since 2026-12-26 (4x4 sheets `fur1` to `gun`, 16 icons a picture) every talent has its own `talent_<defname>` and every ability its own
+`ability_<defname>` icon (the `icon` field of the def), every lineage a portrait `race_<defname>` (left of its button on the companions screen),
+every faction that trades or raids at least `faction_<defname>_1`, and the furniture, ship, oil, pipe, pole, pool, fishing and street
+buildings a `build_<defname>` icon. Weapons, armour with a model, turrets and explosive traps keep the picture of their own model.
 
 Each faction also shows its last three goodwill changes with why and the day ("Lately: -19 a caravan called (day 3)"),
 from the sim's goodwill log (`comms-console.md`). Build tiles fill their rows evenly (27 tiles: 9, 9, 9, not 13, 13, 1).

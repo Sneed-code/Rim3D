@@ -19,6 +19,7 @@ if not os.path.isabs(cfg["out"]):
 # {mh_user}: the MakeHuman user data folder (assets you made or downloaded); {mh_system}: MakeHuman's own install.
 # Override with the MH_USER_DATA and MH_SYSTEM_DATA environment variables.
 places = {
+    "repo": repo,
     "mh_user": os.environ.get("MH_USER_DATA", os.path.expanduser("~/OneDrive/Documents/makehuman/v1py3/data")),
     "mh_system": os.environ.get("MH_SYSTEM_DATA", os.path.join(os.environ.get("LOCALAPPDATA", ""), "makehuman-community", "makehuman", "data")),
     "codex": os.environ.get("MH_CHARACTERS", os.path.expanduser("~/Documents/Codex/2026-10-25/dow/outputs")),
@@ -198,6 +199,9 @@ try:
             # "{races}/m_orc_head": a race's head, ears, body, hands or feet (mh_races.py, in Git).
             elif name.startswith("{races}/"):
                 path = os.path.join(repo, "assets", "mh_races", name.split("/", 1)[1] + ".target.gz")
+            # "{people}/00": one way real people's faces differ (people_faces.py, in Git).
+            elif name.startswith("{people}/"):
+                path = os.path.join(repo, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -399,6 +403,11 @@ try:
         # The character's left: one-sided morphs (mh_creator "side") keep their change on one side of the middle line.
         thigh = rig.data.bones.get("thigh_l")
         left_sign = 1.0 if thigh is None or thigh.head_local.x >= 0 else -1.0
+        if cfg.get("face_targets") and cfg.get("parts", {}).get("Teeth"):
+            import mh_mouth
+            stem_teeth = os.path.splitext(os.path.basename(cfg["parts"]["Teeth"]))[0].lower()
+            teeth = next(o for o in export if o != rig and stem_teeth in o.name.lower())
+            cfg["morphs"] = mh_mouth.carry_teeth(teeth, cfg["parts"]["Teeth"], cfg["morphs"], cfg["face_targets"], cfg["work"], log=log)
         add_morphs([o for o in export if o != rig], cfg["morphs"], left_sign=left_sign, log=log)
         if cfg.get("builds"):
             from mh_build_keys import joints_carry

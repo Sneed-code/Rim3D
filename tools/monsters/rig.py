@@ -102,6 +102,7 @@ class Act:
         self.rig = rig
         self.R, self.T = rig.rest()
         self.extra, self.own = (np.eye(3), np.zeros(3)), {}
+        self.down = {}                                    # legs an act has whose foot carries just now
         self.falls, self.limp = None, 0.0                 # for what flies: how long it has been coming down, how slack its stalks hang
         self.lies = False                                 # it is coming down: what hangs on it is held up by the ground
 
@@ -177,7 +178,7 @@ class Runner:
             if much > 0:
                 wrist = wrist * (1 - much) + (O0 + B0 @ np.asarray(own[0])) * much
                 H = blend(H, B0 @ own[1], much)
-                curl, stands = curl * (1 - much) + own[2] * much, False
+                curl, stands = curl * (1 - much) + own[2] * much, much >= 1 and act.down.get(leg, False)
                 tips = wrist + (rig.tips[leg] - rig.head[rig.at[rig.limbs[leg][-1]]]) @ H.T
                 over = (1 - H[2, 2]) / 2 * 2.2 * max((rig.size[c].max() for _, c, _ in rig.fingers[leg]), default=0.0)      # a foot that lies on its back lies on its toes' thickness
                 wrist = wrist + (0, 0, max(0.0, max(self.ground(x, y) + 0.004 + over - z for x, y, z in tips)))
@@ -270,10 +271,11 @@ class Runner:
         G[i], J[i] = H, new[-1]
         rig.below(i, R, T, G, J)
         near, far = (rig.rules["carry"]["fingerNear"], rig.rules["carry"]["fingerFar"]) if name in rig.legs or "grip" not in rig.rules else rig.rules["grip"]      # a hand shuts further than a foot
-        for a, c, axis in rig.fingers[name]:
-            G[a] = H @ rot(axis, curl * near) @ R[a]
+        for q, (a, c, axis) in enumerate(rig.fingers[name]):
+            shut = float(curl[q]) if np.ndim(curl) else curl       # an act may give each finger and toe its own
+            G[a] = H @ rot(axis, shut * near) @ R[a]
             J[a] = J[i] + H @ (rig.head[a] - rig.head[i])
-            G[c] = G[a] @ rot(axis, curl * far) @ R[c]
+            G[c] = G[a] @ rot(axis, shut * far) @ R[c]
             J[c] = J[a] + G[a] @ (rig.head[c] - rig.head[a])
 
 

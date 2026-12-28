@@ -44,6 +44,7 @@ struct VenueSite {
 void dressStadium(VenueSite& s);
 void dressGarrison(VenueSite& s);
 void dressStation(VenueSite& s);
+void dressPreset(VenueSite& s);
 
 // Streets end at a venue's ground, and no tower stands on it.
 void clearVenues(Input& in);

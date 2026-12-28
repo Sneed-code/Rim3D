@@ -17,6 +17,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FrameCost.h"
 #include "IsmDiff.h"
 #include "LooseSubsystem.h"
 #include "SimSubsystem.h"
@@ -336,6 +337,7 @@ void UThingJoltSubsystem::DropSpawned(const colony::Snapshot& Snapshot)
 
 void UThingJoltSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("thing jolt");
 	Super::Tick(DeltaTime);
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;

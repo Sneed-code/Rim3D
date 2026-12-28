@@ -28,7 +28,7 @@ struct Position;
 // beast's grab, a vehicle that runs someone down and a rider thrown off all give a body a speed; from there it flies, strikes
 // walls, furniture, people and the ground, bounces, slides, is hurt by how hard it struck each, lies there and gets up.
 
-enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight, Mind, Blow };  // Blow: struck by something that flew
+enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight, Mind, Blow, Wind };  // Blow: struck by something that flew
 
 // On a body in the air or still tumbling. Its Position moves with it. Every field is saved.
 struct Thrown {
@@ -207,6 +207,7 @@ private:
         float kg = 0.0f;
         Entity driver = kNoEntity;
         bool beast = false;
+        bool alone = false;  // nobody at the wheel: on its way to somebody by itself
     };
     float strike(const Ram& a, Entity pawn, Rng& rng);
     void near(const Ram& ram, float reach, Entity skip);

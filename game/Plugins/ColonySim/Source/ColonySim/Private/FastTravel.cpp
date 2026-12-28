@@ -348,6 +348,35 @@ void Sim::putAt(Entity pawn, CellPos cell) {
     }
 }
 
+// From one map onto another: its hands empty, the game told of it, the map it came from let go in a while if only a journey made it.
+Entity Sim::enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error) {
+    CellPos landed;
+    const Entity arrived = walkAcross(t.tile, t.pawn, toTile, spot, landed, error);
+    if (arrived == kNoEntity) {
+        t.from->applyCommand(ControlPawnCommand{t.pawn}, 0);
+        return arrived;
+    }
+    if (&map == this) {
+        dev_.homeX = -1;  // developer travel's way back is used up
+        dev_.homeY = -1;
+        if (!godMode_.on) {
+            godModeTakeWeapons();
+        }
+    }
+    for (DevMap& m : dev_.maps) {
+        m.leftAt = m.tile == t.tile ? time_.steps : m.leftAt;
+    }
+    std::erase_if(dev_.maps, [&](const DevMap& m) { return m.tile == toTile; });
+    Event e;
+    e.type = EventType::OtherMapEntered;
+    e.count = 0;  // no caravan
+    e.amount = static_cast<float>(&map == this ? -1 : toTile);
+    e.cell = spot;
+    e.message = &map == this ? std::string() : placeName(toTile);
+    events_.push_back(std::move(e));
+    return arrived;
+}
+
 bool Sim::travelToPoint(uint32_t point, std::string& error) {
     error = fastTravelProblem(point);
     if (!error.empty()) {
@@ -382,30 +411,10 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
         t.from->jobs_->interrupt(t.pawn, "travelled away");
         t.from->jobs_->putDown(t.pawn);
     } else {
-        CellPos landed;
-        arrived = walkAcross(t.tile, t.pawn, toTile, spot, landed, error);
+        arrived = enterMap(t, *map, toTile, spot, error);
         if (arrived == kNoEntity) {
-            t.from->applyCommand(ControlPawnCommand{t.pawn}, 0);
             return false;
         }
-        if (map == this) {
-            dev_.homeX = -1;  // developer travel's way back is used up
-            dev_.homeY = -1;
-            if (!godMode_.on) {
-                godModeTakeWeapons();
-            }
-        }
-        for (DevMap& m : dev_.maps) {
-            m.leftAt = m.tile == t.tile ? time_.steps : m.leftAt;
-        }
-        std::erase_if(dev_.maps, [&](const DevMap& m) { return m.tile == toTile; });
-        Event e;
-        e.type = EventType::OtherMapEntered;
-        e.count = 0;  // no caravan
-        e.amount = static_cast<float>(map == this ? -1 : toTile);
-        e.cell = spot;
-        e.message = map == this ? std::string() : placeName(toTile);
-        events_.push_back(std::move(e));
     }
     map->putAt(arrived, spot);
     map->applyCommand(ControlPawnCommand{arrived}, 0);  // the player walks on, in third person

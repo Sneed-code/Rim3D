@@ -541,6 +541,49 @@ TEST_CASE("BodyLife: a kin's ears and tail show how it feels") {
     CHECK(animalEarsFor(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f) == doctest::Approx(0.0f));
 }
 
+TEST_CASE("BodyLife: a back with somebody on it holds still, and moves again when it is free") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t other = f.add(24.5f, 26.5f);
+    const size_t light = f.add(20.5f, 23.5f);
+    f.view(me).breathing = true;
+    f.view(me).capacityKg = 40.0f;
+    f.view(me).loadKg = 40.0f;
+    f.run(20.0f);
+    CHECK(f.pose(me).lean > 5.0f);
+    CHECK(f.pose(me).braced == 0.0f);
+    float breath = 0.0f;
+    for (int i = 0; i < 180; ++i) {
+        f.run(1.0f / 60.0f);
+        breath = std::max(breath, f.pose(me).breath);
+    }
+    CHECK(breath > 1.0f);
+    // Picked up: within a second nothing rounds the back any more, however hard it breathes and whatever it hauls. Walking,
+    // so it does not stoop to get its breath back either: it leans no more than somebody walking along with nothing (the
+    // weather's part).
+    f.view(me).carryingPawn = f.bodies[other].id;
+    f.bodies[me].vx = 1.2f;
+    f.bodies[light].vx = 1.2f;
+    f.run(1.0f);
+    CHECK(f.pose(me).braced > 0.99f);
+    float lean = 0.0f;
+    float shiver = 0.0f;
+    breath = 0.0f;
+    for (int i = 0; i < 180; ++i) {
+        f.run(1.0f / 60.0f);
+        breath = std::max(breath, f.pose(me).breath);
+        lean = std::max(lean, std::fabs(f.pose(me).lean - f.pose(light).lean));
+        shiver = std::max(shiver, std::fabs(f.pose(me).shiver));
+    }
+    CHECK(breath < 0.05f);
+    CHECK(lean < 0.1f);
+    CHECK(shiver < 0.05f);
+    f.view(me).carryingPawn = kNoEntity;
+    f.run(3.0f);
+    CHECK(f.pose(me).braced < 0.01f);
+    CHECK(f.pose(me).lean > 5.0f);
+}
+
 TEST_CASE("PlantTouch: grass parts round a walker and closes behind it, with no jumps") {
     PlantTouch touch;
     std::vector<PlantToucher> bodies{{7, 10.0f, 10.0f, 0.0f, 0.5f, 1.8f}};

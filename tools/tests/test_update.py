@@ -39,12 +39,29 @@ class ArtStepsFile(unittest.TestCase):
         # WetLook goes over every material, so it comes last; BuildLook makes twins of what it left.
         self.assertEqual(names[-2:], ["wet-look", "build-look"])
 
+    def test_steps_that_read_every_building_come_after_all_who_make_one(self):
+        # PR 730, 2026-12-26: from zero, breakables ran before the ships' steps and four of its models were not there yet.
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "breakage"))
+        import breakcore
+        steps = {s["name"]: s for s in update.load_steps()}
+        folders = {mesh.split(".")[0].rsplit("/", 1)[0].replace("/Game/", "game/Content/", 1) for _, mesh, _ in breakcore.building_models(breakcore.load_defs())}
+        for name in ("solid-shapes", "breakables"):
+            before, todo = set(), [name]
+            while todo:
+                for earlier in steps[todo.pop()].get("after", []):
+                    if earlier not in before:
+                        before.add(earlier)
+                        todo.append(earlier)
+            for folder in sorted(folders):
+                makers = {n for n, s in steps.items() if any((folder + "/").startswith(m.rstrip("/") + "/") for m in s.get("makes", []))}
+                self.assertFalse(makers - before, f"{name} reads models of {folder}: put {sorted(makers - before)} in its \"after\"")
+
     def test_every_commandlet_exists(self):
         for step in update.load_steps():
             for command in step["run"]:
                 if "commandlet" in command:
                     sources = update.commandlet_sources(command["commandlet"])
-                    self.assertIn(f"game/Source/Rim3DEditor/{command['commandlet']}Commandlet.cpp", sources, step["name"])
+                    self.assertTrue(any(source.endswith(f"/{command['commandlet']}Commandlet.cpp") for source in sources), step["name"])
 
     def test_check_steps_catches_mistakes(self):
         self.assertTrue(update.check_steps([{"name": "a", "after": ["b"], "run": [{"python": []}]}, {"name": "b", "run": [{"python": []}]}]))
@@ -87,8 +104,10 @@ class Planner(unittest.TestCase):
 
     def test_failed_on_same_inputs_is_not_retried(self):
         stamps = done(PRINTS)
-        stamps["blood"] = {"failed": "blood-v1"}
+        stamps["blood"] = {"failed": "blood-v1", "failedBy": update.OWN_TAG}
         self.assertEqual(decisions(stamps)["blood"], "failed")
+        stamps["blood"]["failedBy"] = "an older update.py"
+        self.assertEqual(decisions(stamps)["blood"], "run")
         self.assertEqual(decisions(stamps, forced=["blood"])["blood"], "run")
         self.assertEqual(decisions(stamps, dict(PRINTS, blood="blood-v2"))["blood"], "run")
 
@@ -200,6 +219,45 @@ class Fingerprints(unittest.TestCase):
         (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
         self.assertNotEqual(before, update.fingerprint(step, repo))
 
+    def test_raw_named_in_sees_only_the_folders_its_list_names(self):
+        repo, _, _ = self._codex()
+        for d in ("Mine", "Other"):
+            (repo / "assets" / "raw" / "codex" / d).mkdir(parents=True)
+        (repo / "assets" / "raw" / "own").mkdir()
+        (repo / "assets" / "animals.json").write_text('{"file": "assets/raw/codex/Mine/Mine.glb"}', encoding="utf-8")
+        step = {"name": "a", "raw": ["assets/raw/codex", "assets/raw/own"], "rawNamedIn": {"assets/raw/codex": "assets/animals.json"}, "run": []}
+        before = update.fingerprint(step, repo)
+        (repo / "assets" / "raw" / "codex" / "Other" / "a.fbx").write_bytes(b"x")
+        self.assertEqual(before, update.fingerprint(step, repo))
+        (repo / "assets" / "raw" / "codex" / "Mine" / "Mine.glb").write_bytes(b"x")
+        mine = update.fingerprint(step, repo)
+        self.assertNotEqual(before, mine)
+        (repo / "assets" / "raw" / "own" / "sub").mkdir()
+        (repo / "assets" / "raw" / "own" / "sub" / "b.fbx").write_bytes(b"x")  # the step's other folders are listed whole
+        self.assertNotEqual(mine, update.fingerprint(step, repo))
+        (repo / "assets" / "animals.json").unlink()
+        gone = update.fingerprint(step, repo)
+        (repo / "assets" / "raw" / "codex" / "Other" / "c.fbx").write_bytes(b"x")
+        self.assertNotEqual(gone, update.fingerprint(step, repo))  # can't tell what it reads: rerun, never skip
+
+    def test_nobody_lists_a_shared_folder_whole(self):
+        """assets/raw/codex and {codex} hold everybody's models: a step that lists one whole runs again after any other step (or a
+        new pack's files) wrote there. And what a step says it reads must hold every folder its own list names."""
+        import json
+        import re
+        root = Path(__file__).resolve().parents[2]
+        steps = json.loads((root / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+        for step in steps:
+            for folder in ("assets/raw/codex", "{codex}"):
+                if folder not in step.get("raw", []):
+                    continue
+                names = (update.raw_named(step, folder, root) or set()) | (update.raw_subdirs(step, root) or set())
+                self.assertTrue(names, f"{step['name']} lists all of {folder}: say what it reads (rawSubdirsFrom or rawNamedIn)")
+                if folder != "{codex}" and "rawSubdirsFrom" in step:
+                    text = (root / step["rawSubdirsFrom"]["file"]).read_text(encoding="utf-8")
+                    named = {n for n in re.findall(r'assets/raw/codex/([^/"]+)/', text) if not n.startswith("<")}
+                    self.assertEqual(set(), named - names, step["name"])
+
     def test_cache_skip_from_a_list_that_cannot_be_read_keeps_nothing(self):
         repo, _, _ = self._codex()
         step = {"name": "a", "cacheDirs": ["out"], "cacheSkipFrom": ["assets/art.json"]}
@@ -293,7 +351,7 @@ class Running(unittest.TestCase):
         self.addCleanup(setattr, update, "run_logged", old)
         code, stamps = self.run_with(1)
         self.assertEqual(code, 1)
-        self.assertEqual(stamps["bodies"], {"failed": "after-blender"})
+        self.assertEqual(stamps["bodies"], {"failed": "after-blender", "failedBy": update.OWN_TAG})
 
     def test_creator_bodies_are_outputs(self):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
@@ -520,7 +578,7 @@ class SideBySide(unittest.TestCase):
         code, stamps, ran = self.run_all(steps, forced=decisions)
         self.assertEqual(code, 1)
         self.assertNotIn(("start", "import"), self.events)
-        self.assertEqual(stamps, {"bake": {"failed": "bake-fp"}})
+        self.assertEqual(stamps, {"bake": {"failed": "bake-fp", "failedBy": update.OWN_TAG}})
 
     def test_low_ram_runs_one_at_a_time(self):
         update.free_ram_gb = lambda: 6.0  # 6 GB free, 4 kept: no room for a second 3 GB Blender
@@ -543,8 +601,8 @@ class SideBySide(unittest.TestCase):
         deps = update.step_deps(steps)
         self.assertIn("creator-bodies", deps["hair-grow"])
         self.assertIn("title-art", deps["title-planet"])
-        # only the quick installs first (machines, workers, guns, polished redos)
-        self.assertEqual(deps["codex-models"], {"astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
+        # only the quick installs first (machines, workers, guns, polished redos, pre-made buildings)
+        self.assertEqual(deps["codex-models"], {"preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
         self.assertEqual(deps["cobra-bake"], set())
         unreal = [s["name"] for s in steps if update.uses_unreal(s)]
         for before, after in zip(unreal, unreal[1:]):
@@ -718,6 +776,37 @@ class PlayFolderOnMain(unittest.TestCase):
         update.PLAY_FOLDER = str(Path(self.dir.name) / "elsewhere")
         update.pull(force_main=True)
         self.assertEqual(update.current_branch(), "main")
+
+
+class NewerSelf(unittest.TestCase):
+    """PR 730's game update (2026-12-26) pulled a newer update.py and went on with the old one: four art steps failed."""
+
+    def test_a_pull_that_brings_a_newer_update_py_goes_on_with_it(self):
+        import importlib.util
+        old = (Path(update.__file__)).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "tools" / "update.py"
+            file.parent.mkdir()
+            file.write_text(old, encoding="utf-8")
+            spec = importlib.util.spec_from_file_location("update_before_pull", file)
+            running = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = running
+            spec.loader.exec_module(running)
+            running.game_running = lambda: False
+            running.update = running.build_up_to_date = lambda *a: self.fail("the old update.py went on")
+            newer = old.replace('if __name__ == "__main__":', "def update(args):\n    return (41, args.no_pull, args.offline, game_running())\n\n\n"
+                                "def build_up_to_date():\n    return None\n\n\nif __name__ == \"__main__\":")
+
+            def pull(force_main=False):
+                file.write_text(newer, encoding="utf-8")
+                return True
+
+            running.pull = pull
+            self.assertEqual(running.main(["--offline"]), (41, True, True, False))
+            self.assertFalse(running.LOCK_FILE.exists())
+
+    def test_the_same_update_py_just_goes_on(self):
+        self.assertIsNone(update.newer_self())
 
 
 class ArtCache(unittest.TestCase):

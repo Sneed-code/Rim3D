@@ -16,6 +16,7 @@
 #include "Animation/PoseSnapshot.h"
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
+#include "LifelikePeople.h"
 #include "CrowdTiming.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
@@ -51,7 +52,9 @@
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "PhysicsClock.h"
 #include "RideDraw.h"
+#include "SlowTime.h"
 #include "AircraftSubsystem.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
@@ -205,6 +208,23 @@ namespace
 	{
 		// A finisher holds the body where it knelt too (sneed 2026-11-20).
 		return ((View.motionClip.valid() || View.motionPush) && !View.motionFreeFeet) || View.meleeFinisher != 0;
+	}
+	// Which way somebody the flight spell holds up faces (docs/design/abilities.md "Flight"); false: as it was, or as its fight has it.
+	bool PawnFloatFacing(const UWorld* World, colony::Entity Thing, const colony::ThingView& Now, const FVector& Going, float& OutYaw)
+	{
+		const USpellSubsystem* Spells = World ? World->GetSubsystem<USpellSubsystem>() : nullptr;
+		if (Spells && Spells->GetFacing(Thing, OutYaw))
+		{
+			return true;
+		}
+		if (Now.focusTarget != colony::kNoEntity || Now.fighting || Going.Size2D() < 60.0)
+		{
+			return false;
+		}
+		const UProtagonistSubsystem* Protagonist = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+		const AProtagonistPawn* Player = Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing ? Protagonist->GetBody() : nullptr;
+		OutYaw = Player ? Player->GetYaw() : static_cast<float>(Going.Rotation().Yaw);
+		return true;
 	}
 	// The player's own colonist aiming a gun (held right mouse, or shooting from the hip) in third person.
 	bool PawnAimsThirdPerson(const UWorld* World, colony::Entity Thing, const colony::ThingView& Now)
@@ -427,14 +447,17 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Hands-on sleep reserves the bed and moves the sim directly to its slot before the night skip. If
 	// the approach is visible, take the last steps there before blending onto the mattress.
 	const bool bAtBed = Now.asleep && Now.seat != colony::kNoEntity && !Now.downed && !Now.dead;
-	if (!bAtBed || !bPlaced || !Before || Before->level != Now.level || bRagdoll)
+	// Told from the body's last drawing, not the sim's last step: a slow frame runs several, and it would jump onto the bed.
+	if (!bAtBed || !bPlaced || DrawnLevel != Now.level || bRagdoll)
 	{
 		bBedApproach = false;
 	}
-	else if (!Before->asleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
+	else if (!bDrawnAsleep && FVector::Dist2D(Location, GetActorLocation()) < 500.0)
 	{
 		bBedApproach = true;
 	}
+	bDrawnAsleep = Now.asleep;
+	DrawnLevel = Now.level;
 	if (bBedApproach)
 	{
 		Location = FMath::VInterpConstantTo(GetActorLocation(), Location, DeltaTime * Speed, 180.0f);
@@ -466,7 +489,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector SimToLocal = FVector::ZeroVector;
 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f && !Now.onPole &&
-		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now))
+		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now) && !Now.levitation.on)
 	{
 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
 		{
@@ -519,6 +542,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		Velocity = (Location - GetActorLocation()) / TravelDt;
 		Velocity.Z = 0.0;
+	}
+	const FVector FloatVelocity = Velocity;
+	if (Now.levitation.on)
+	{
+		Velocity = FVector::ZeroVector;  // held up by the flight spell: its legs hang, they don't walk (ULevitateSubsystem has the body)
 	}
 	GroundSpeed = Velocity.Size2D();
 	// Fight-room and shield separation move Position directly, even with an idle Mover. Do not turn
@@ -593,6 +621,12 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.gliding.yaw) * Alpha);
 		bHoldFacing = true;
 	}
+	else if (float FloatYaw = 0.0f; Now.levitation.on && !bRagdoll && PawnFloatFacing(GetWorld(), Thing, Now, FloatVelocity, FloatYaw))
+	{
+		// Held up by the flight spell: the player's own comes round with the view as it sets off, and goes sideways and back like that.
+		Yaw = bTeleported ? FloatYaw : FMath::FixedTurn(Yaw, FloatYaw, PawnTurnRate * 0.6f * TurnDt * FMath::Max(Speed, 1));
+		bHoldFacing = true;
+	}
 	else if (Now.atGraveside && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// At a funeral: standing still, facing the grave (docs/design/burials.md).
@@ -623,7 +657,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// The player's colonist aiming a gun: the body turns with the view and strafes, as in any over-the-shoulder
 		// shooter (PC run 11: standing still it kept its old facing and the rifle pointed off to the side of the view).
 		const float Wanted = Aimer->GetYaw();
-		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		const float AimTurnDt = Rim3DSlowTime::OwnSeconds(GetWorld(), TurnDt);  // the body follows the player's aim, not the slowed world
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * AimTurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
 	else if (Now.focusTarget != colony::kNoEntity && Now.rollPhase == 0 && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
@@ -1033,6 +1068,20 @@ void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval, float
 	if (MakeHumanMesh && !FMath::IsNearlyEqual(MakeHumanMesh->GetComponentTickInterval(), MeshInterval))
 	{
 		MakeHumanMesh->SetComponentTickInterval(MeshInterval);
+	}
+}
+
+void ASimPawnActor::SetInRays(bool bIn)
+{
+	if (bInRays == bIn)
+	{
+		return;
+	}
+	bInRays = bIn;
+	TInlineComponentArray<USkeletalMeshComponent*> Meshes(this);
+	for (USkeletalMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetVisibleInRayTracing(bIn);
 	}
 }
 
@@ -1755,7 +1804,8 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
 	const bool bBuilds = CreatorPeople::BuildsOn();
 	const bool bRaces = CreatorPeople::RaceLooksOn();
-	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces)
+	const bool bLifelike = IsLifelikeOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike)
 	{
 		return;
 	}
@@ -1769,6 +1819,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	{
 		bAppliedBuilds = bBuilds;
 		bAppliedRaces = bRaces;
+		bAppliedLifelike = bLifelike;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -2399,6 +2450,13 @@ namespace
 		}
 		if (Fits.IsEmpty())
 		{
+			if (!Piece.RealCuts.IsEmpty())
+			{
+				FSimWornPiece Real = Piece;  // the look isn't made for this body: what is really worn
+				Real.Cuts = MoveTemp(Real.RealCuts);
+				Real.RealCuts.Reset();
+				return PawnGarmentCut(Pawns, Base, Real);
+			}
 			return FString();
 		}
 		// For pictures: -CreatorCut=Bowler,PatrolCap picks a cut with one of those garments wherever a piece has one.
@@ -2805,6 +2863,17 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 				StyleGarment(WornMeshes[I], Piece);
 				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
+				// A garment on the skin that ends above the legwear (a sports bra, a cropped top) or has none under it (a dress)
+				// has no waistband to go over, so it isn't pushed out at the waist.
+				const FString* CutOf = GarmentCuts.Find(Piece.Item);  // (one of several garments may go over the next: "VikingTunic+VikingPants")
+				const USkeletalMeshComponent* Top = Piece.Puff <= 0.0f && Piece.PuffWaist > 0.0f && CutOf && !CutOf->Contains(TEXT("+")) ? Cast<USkeletalMeshComponent>(WornMeshes[I]) : nullptr;
+				if (const USkeletalMesh* TopMesh = Top ? Top->GetSkeletalMeshAsset() : nullptr)
+				{
+					if (static_cast<float>(TopMesh->GetImportedBounds().GetBox().Min.Z) > WaistTopCm)
+					{
+						WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, 0.0f);
+					}
+				}
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
 				if (Layer > 0 && Cast<USkeletalMeshComponent>(WornMeshes[I]))
@@ -3609,6 +3678,23 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		Library.AddNamedCurves(PawnExpressionPain, Pain, Curves);
 		Library.AddNamedCurves(PawnExpressionAngry, Angry, Curves);
 	}
+	// Alive at rest, and never the same on both sides (docs/design/photoreal-people.md). Not on the dead or the sleeping, nor on
+	// an animal's head; a face shown in the viewer only gets the unevenness.
+	if (IsLifelikeOn() && Kin.Kin <= 0 && !(Now.dead && !bPreview))
+	{
+		colony::LivingFaceInput Own;
+		Own.person = FCrc::StrCrc32(*GetName());
+		Own.seconds = static_cast<float>(FMath::Fmod(GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, 3600.0));
+		Own.rest = Now.rest;
+		Own.mood = Now.mood;
+		Own.afraid = FMath::Max3(EyeLife.lidWide, Pain, Angry);
+		const colony::LivingFace Living = colony::livingFace(LifelikePeople::Rest(), Own);
+		LifelikePeople::Uneven(Library, Living, Curves);
+		if (!bPreview && !Now.asleep && !(Now.downed && !Now.downedAwake))
+		{
+			LifelikePeople::AddRest(Library, Living, (1.0f - Fight) * (bKissingNow ? 0.0f : 1.0f), Curves);
+		}
+	}
 	// Lip sync: whatever voice clip this pawn is playing moves its mouth, over the face's own (PawnLipSync.h).
 	LipSyncShare = 0.0f;
 	if (!bPreview && !Now.dead && GPawnLipSync.GetValueOnGameThread() != 0)
@@ -4327,10 +4413,10 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			float FollowBlend = PawnMotionFollowBlendIn;
 			if (bFollows && Clip->kind == "Attack" && MotionClipDef != MAX_uint32)
 			{
-				if (const colony::MotionClip* Before = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); Before && Before->kind == "Attack")
+				if (const colony::MotionClip* LastClip = Sim->combat().motion().clip(colony::DefId{MotionClipDef}); LastClip && LastClip->kind == "Attack")
 				{
-					const bool bCarriesOn = Before->anim == Clip->anim && FMath::Abs(Before->from + Before->seconds - Clip->from) < 0.05f;
-					if (Before->def != Clip->def || bSameLayer)
+					const bool bCarriesOn = LastClip->anim == Clip->anim && FMath::Abs(LastClip->from + LastClip->seconds - Clip->from) < 0.05f;
+					if (LastClip->def != Clip->def || bSameLayer)
 					{
 						FollowBlend = bCarriesOn ? PawnMotionCarryOnBlendIn : PawnMotionFlowBlendIn;
 					}
@@ -6195,7 +6281,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || bBedApproach || Now.motionPush || Now.motionClip.valid() || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && !Now.levitation.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -7373,7 +7459,8 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	{
 		return;
 	}
-	const FVector Accel = (Want - Velocity) * TetherGrip;
+	// (Held for the whole frame: never more than takes it to that speed within it, or it swings to and fro at 10 fps.)
+	const FVector Accel = (Want - Velocity) * FMath::Min(TetherGrip, 1.0 / static_cast<double>(RimPhysics::FrameSeconds(DeltaTime)));
 	// On every part alike (the pelvis alone, pulling a whole body against the ground's grip, barely moved it: PC round 5).
 	Body->AddForceToAllBodiesBelow(FVector(Accel.X, Accel.Y, 0.0), TEXT("pelvis"), true, true);
 	++RagdollTethers;

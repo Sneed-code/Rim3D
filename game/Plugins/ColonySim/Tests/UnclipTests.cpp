@@ -297,3 +297,19 @@ TEST_CASE("Unclip: the same poses give the same answer") {
     CHECK(a[5].at.x == b[5].at.x);
     CHECK(a[5].at.y == b[5].at.y);
 }
+
+TEST_CASE("Unclip: a bone drawn larger carries larger tubes") {
+    Frame f{{1.0, 2.0, 3.0}, {0, 1, 0}, {-1, 0, 0}, {0, 0, 1}};
+    f.size = 1.3;
+    const V3 at = unclip::toWorld(f, {0.1, 0.2, 0.3});
+    CHECK(arm::length(arm::sub(at, f.at)) == doctest::Approx(1.3 * arm::length(V3{0.1, 0.2, 0.3})));
+    const V3 back = unclip::toLocal(f, at);
+    CHECK(back.x == doctest::Approx(0.1));
+    CHECK(back.y == doctest::Approx(0.2));
+    CHECK(back.z == doctest::Approx(0.3));
+    const std::vector<Tube> drawn = unclip::place({unclip::BoneTube{0, Tube{{0, 0, 0}, {0, 0, 0.1}, 0.05, 0.04}}}, {f});
+    CHECK(drawn.size() == 1);
+    CHECK(drawn[0].ra == doctest::Approx(0.065));
+    CHECK(drawn[0].rb == doctest::Approx(0.052));
+    CHECK(drawn[0].b.z == doctest::Approx(3.13));
+}
