@@ -1770,6 +1770,13 @@
       "loop": false,
       "comment": "Video mocap (grok_124_marshal_aircraft, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/MarshalAircraft/MarshalAircraft.fbx"
+    },
+    {
+      "name": "ClearRubble",
+      "fbx": "game/Saved/Mocap/ClearRubble/ClearRubble.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_127_clear_rubble, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClearRubble/ClearRubble.fbx"
     }
   ],
   "sets": [
