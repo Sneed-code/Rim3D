@@ -6,3 +6,4 @@ animal-wild-prep animal-coat(cache) cliff-scans-models terrain-props-models wire
 skin-rules metahuman-eyes hair-grooms codex-models animal-art animal-ragdolls gun-art suit-art concord-art codex-art rock-kit-art rock-kit-look cliff-scans-art cliff-scans-look terrain-props-art
 power-art blood-art codex-fx solid-shapes breakables district-art building-detail wet-look build-look
 No art step and no file one reads changed from there to commit 45963686ef4d99ff36d1641a5256109e9bdebef3.
+Nor from there to commit 1c06c24e890e2590172249ee21d7737f64d8c3b6.
