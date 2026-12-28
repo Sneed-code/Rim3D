@@ -14,3 +14,4 @@ On top of h7utny (singularity, the shared cooldown rule, 25 bar slots). sneed as
 - Burning chunks: one that lay on a floor or roof that is gone, or struck a wall, falls on down to what is under it (`meteorSettle`, tested).
 - Sounds: Astra's `Meteor_Sounds_1` (10 cues, 28 files, project files `uwq14l/`), not on the PC yet: unpack into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`. Nobody has heard them in the game; `Spell_MeteorCrackle` is quiet, so it is held at 1.9 times.
 - Films: `tools/meteor` (`film_sim`, `film.py`, `comp.py`, `mix.py` for the sound; `rock` in place of the point looked at follows it down).
+- Checks 2026-12-28: all 397 unit test files, the 50 long runs, check_defs, uecheck, simcheck (395 files) and the shader compile check pass.
