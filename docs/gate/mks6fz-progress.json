@@ -15,8 +15,23 @@
   "answer": "Played where a number a test needs changed: Concord (landers: envoy, trader and assault lander all come, 4 shots, a wreck), FrayCompact and Pirate (allies: one contingent, 16 marked friends, 18 raiders; hud's +100 makes an ally from 10), Errand_Hunt (3 choices, state 2 after the first, Offer now brings one), Story_PlaceToStand (chapter 1 with 3 steps), RemnantCluster (1 cluster falls), Electricity (wires: 5 stand), SteadyAim (three ranks, Overclock and dark vision bought). trade: goodwill starts at 10, 60 less is -50 and so hostile; a gift isn't refused for that (Trade.cpp asks for a powered console and the ship) and the ship stays; trade_gift is off the list all the same. Only looks, sounds and reload times: all guns; fights stops after 12 shots and gunflash fires 3 from a rifle, below any magazine; gunflash's row of six only holds flashes. Fuel: every vehicle starts with a full tank (Aircraft.h, fuel -1), which lasts at least 25 minutes of full power. Chemfuel looks different, burns the same. BulkGoods brings 250 to 400 steel, the test wants 40. Construction only gained the mending of wires; handson sets the skill, wires the priority."
  },
  "scene": {
-  "digest": "8414b3b879",
+  "digest": "ad5c9d6a46",
   "proof": "log:docs/gate/logs/progress-scenes.txt",
-  "answer": "Played on this pack's data: DevEvents (raid, lander, cluster come and clear), DevTravel with its two new phases (home and back by fast travel: the main character stands there, the visited town is the first point, its people stay in peace), Fights (four kinds of shot, the raid at the end), GunFlash (three shots in 90 steps), Oil (65 pipes flow, a leak), Profile (1,000 experience buy the five talents), Quests (Brutal makes raids harder at once, 33 against 19, the game is paused there; the list shows chapter 1), Railway (port, harbour, train, station), Wires (5 wires, the climb). FlyMode has no scene, its limits are 'at least'. GunRange: the new step only presses reload for guns the range hands out; it fails only when no reload at all was drawn."
+  "answer": "Played on this pack's data: DevEvents (raid, lander, cluster come and clear), DevTravel with its two new phases (home and back by fast travel: the main character stands there, the visited town is the first point, its people stay in peace), Fights (four kinds of shot, the raid at the end), GunFlash (three shots in 90 steps), Oil (65 pipes flow, a leak), Profile (1,000 experience buy the five talents), Quests (Brutal makes raids harder at once, 33 against 19, the game is paused there; the list shows chapter 1), Railway (port, harbour, train, station), Wires (5 wires, the climb). FlyMode has no scene, its limits are 'at least'. GunRange: the new step only presses reload for guns the range hands out; it fails only when no reload at all was drawn. 12-28, after the trial on the PC: Wires picks its tool a phase after the game starts, Fights heals its target and kills it with 110 damage (both played in the cloud and passed on the PC)."
+ },
+ "art-run": {
+  "digest": "65e40454c9",
+  "proof": "log:docs/gate/logs/progress-art.txt",
+  "answer": "All ran on the PC with its real files on 12-28, none failed: 45 made, 4 from the art cache. wire-art, astra-guns, astra-polish and astra-gun-sounds are new, codex-models, district-art and wet-look changed. pack_files.py found no model or picture missing. After it hud, oil, wires, railway, melee, fights and carry were looked at on this art."
+ },
+ "compiled": {
+  "digest": "4ca16d4658",
+  "proof": "log:docs/gate/logs/progress-compiled.txt",
+  "answer": "Built in Unreal on the PC on 12-28 with exactly this code, 0 errors."
+ },
+ "files-there": {
+  "digest": "b2b0baed9f",
+  "proof": "log:docs/gate/logs/progress-files.txt",
+  "answer": "pack_files.py on the PC on 12-28: 0 missing."
  }
 }

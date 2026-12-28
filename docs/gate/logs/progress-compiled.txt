@@ -1,0 +1,3 @@
+commit 45963686ef4d99ff36d1641a5256109e9bdebef3
+PC build of the progress pack in C:\Dev\Rim3D-base733, 2026-12-28 8:15pm QLD, 1 job, 0 errors (whole log on the PC: results\progress-trial-compile5.txt)
+Result: Succeeded
