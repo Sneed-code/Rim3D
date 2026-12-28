@@ -110,6 +110,11 @@ namespace Rim3DSlowTime
 		return World && State.bStopped && State.World.Get() == World;
 	}
 
+	colony::Entity GetFree(const UWorld* World)
+	{
+		return IsStopped(World) ? SlowTimeState().Free : colony::kNoEntity;
+	}
+
 	bool IsFree(const UWorld* World, colony::Entity Thing)
 	{
 		return Thing != colony::kNoEntity && IsStopped(World) && SlowTimeState().Free == Thing;

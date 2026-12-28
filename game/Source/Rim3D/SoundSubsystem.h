@@ -59,6 +59,19 @@ public:
 	/** A one-shot that has handed its last sample to the audio device (a loop never is). */
 	bool IsDone() const { return !bLoop && (!Clip || Cursor.load() >= Clip->Samples.Num()); }
 
+	/**
+	 * How fast it turns, like a record under a hand: 0 runs it down to nothing where it is, 1 lets it come up to speed again from there. Eased
+	 * over a third of a second as it is played; at once (`bNow`) for one that starts out held. For stopped time.
+	 */
+	void SetTurning(float Share, bool bNow = false)
+	{
+		Turning = Share;
+		if (bNow)
+		{
+			Turn = Share;
+		}
+	}
+
 	/** Samples handed to the audio device so far (the smoke test calls OnGeneratePCMAudio itself). */
 	int64 GetSamplesOut() const { return SamplesOut.load(); }
 
@@ -68,6 +81,12 @@ private:
 	bool bWide = false;
 	std::atomic<int64> Cursor{0};
 	std::atomic<int64> SamplesOut{0};
+	std::atomic<float> Turning{1.0f};
+	/** The audio thread's own: how fast it turns now, and how far it is between two frames. */
+	float Turn = 1.0f;
+	double Between = 0.0;
+
+	void GenerateBent(int16* Out, int32 NumSamples);
 };
 
 /** One thing being played or waiting for a voice, for the smoke test and the debug readout. */
@@ -285,6 +304,10 @@ private:
 		colony::SoundVoice VoiceKind = colony::SoundVoice::None;
 		float TargetGain = 1.0f;
 		bool bDead = false;
+		/** Held with the world while time is stopped (docs/design/abilities.md "Time stop: the sound"). */
+		bool bStill = false;
+		/** What the free one starts farther off begins, and then hangs with the rest: this many real seconds are left of its beginning (below 0: it goes on). */
+		float HangsIn = -1.0f;
 		/** Kept alive by the snapshot (machines, beds), not by events: stops when a scan no longer sees it. */
 		bool bScanned = false;
 		bool bSeen = false;
@@ -361,6 +384,9 @@ private:
 	void PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, const FVector& Location);
 	/** Stops a sound with a fade (40 ms: no click), leaving its voice to finish the fade. */
 	void CutSound(int32 Index, float FadeSeconds = 0.04f);
+	/** Stopped time: what sounds in the world runs down and waits, and comes up to speed again when time goes on. */
+	void UpdateStoppedTime(float OwnDelta);
+	bool IsFreeSound(const FSound& Sound) const;
 	void UpdateLovin();
 	void UpdateBirds(const colony::Sim& Sim, const colony::Snapshot& Snap);
 	void UpdateScape(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta);
@@ -487,6 +513,8 @@ private:
 	/** When anyone last shouted in anger or gasped in fear. */
 	double LastMoodAnyone = -1.0e9;
 	double Now = 0.0;
+	bool bTimeStopped = false;
+	colony::Entity StoppedFree = colony::kNoEntity;  // for whom it isn't
 
 	// Snapshot-driven sounds, by entity number.
 	TMap<uint32, float> StepDistance;

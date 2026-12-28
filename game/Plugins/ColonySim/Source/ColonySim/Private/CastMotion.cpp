@@ -78,6 +78,7 @@ constexpr double kBlinkAfter = 0.16;
 constexpr double kChainAfter = 0.22;
 constexpr double kRiseAfter = 0.20;
 constexpr double kCrushAfter = 0.32;
+constexpr double kHaltAfter = 0.24;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -93,6 +94,7 @@ double followed(const Input& last) {
         case Kind::Chain: return last.swing > 0.2f ? kChainAfter : 0.0;
         case Kind::Rise: return last.swing > 0.3f ? kRiseAfter : 0.0;
         case Kind::Crush: return last.swing > 0.3f ? kCrushAfter : 0.0;
+        case Kind::Halt: return last.swing > 0.3f ? kHaltAfter : 0.0;
     }
     return 0.0;
 }
@@ -509,6 +511,30 @@ void Motion::rise(const Input& in) {
     trunk(go > 0.5 ? -7.0 : 5.0 * ground, 0.0, 0.0, go > 0.5 ? -8.0 : 6.0 * ground, 0.0, 4.0 * load, 4.0 * load, 0.070 * ground, 9.0);
 }
 
+// Time stop: the left hand goes up before the face, open, the palm to the world, and the fingers spread as if they felt it running by
+// between them. Then they shut on it and wrench it round and in, the shoulder and the hips behind it: held. The other hand keeps the
+// weapon, or hangs out low and spread when there is none.
+void Motion::halt(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const bool shuts = in.swing >= 0.0f || !in.on;
+    const double feels = part(in.power, 0.0, 0.8);
+    const double comes = part(for_, 0.0, 0.22);
+    if (!shuts) {
+        const V3 stirs = mul(noise(7.0, 1), 0.012 * feels);
+        aimArm(0, add(mix({0.58, 0.06, -0.12}, {0.80, 0.12, 0.10}, feels), stirs), {1.0, 0.10, -0.10}, mix({0.45, 0.0, 0.85}, {0.10, -0.12, 1.0}, feels), {0.05, -0.75, -0.65}, comes, 4.0, 11.0);
+    } else {
+        // Shut in the first third, drawn in and round in the rest.
+        const double held = in.on ? 1.0 : 1.0 - 0.5 * part(since_, 0.08, kHaltAfter);
+        const V3 shake = mul(noise(24.0, 2), 0.010 * held);
+        aimArm(0, add({0.50, 0.16, 0.02}, shake), {-0.35, 0.90, -0.10}, {0.55, 0.05, 0.83}, {-0.05, -0.85, -0.55}, 1.0, 74.0, 19.0);
+    }
+    if (!in.armed) {
+        aimArm(1, shuts ? V3{0.02, 0.40, -0.72} : V3{0.12, 0.34, -0.74}, {0.15, -0.35, -0.90}, {0.45, 0.50, -0.70}, {-0.65, 0.70, 0.0}, 0.75 * comes, shuts ? 40.0 : 12.0, 9.0);
+    }
+    trunk(shuts ? 3.0 : 5.0 * feels, shuts ? 9.0 * calm : -7.0 * feels * calm, 0.0, 2.0 * feels, 0.0, shuts ? 4.0 : 6.0 * feels, 0.0, (shuts ? 0.050 : 0.020 * feels) * calm, shuts ? 14.0 : 9.0);
+}
+
 // The singularity: something that won't be pressed together is pressed together. The hands close on it from both sides before the
 // breastbone, slower and slower, arms, shoulders and back all behind them and shaking; then it gives, and both go out after it toward
 // where it opens, fingers spread, held there a moment as if by a rope.
@@ -586,6 +612,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Chain: chain(now); break;
                 case Kind::Rise: rise(now); break;
                 case Kind::Crush: crush(now); break;
+                case Kind::Halt: halt(now); break;
             }
         } else {
             rest(5.2);

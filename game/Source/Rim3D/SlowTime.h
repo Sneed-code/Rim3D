@@ -28,6 +28,8 @@ namespace Rim3DSlowTime
 	 */
 	RIM3D_API void SetStop(UWorld* World, bool bStopped, colony::Entity Free, float Pace);
 	RIM3D_API bool IsStopped(const UWorld* World);
+	/** For whom time goes on while it is stopped; nobody otherwise. */
+	RIM3D_API colony::Entity GetFree(const UWorld* World);
 	/** Whether this one goes on while all else stands still. */
 	RIM3D_API bool IsFree(const UWorld* World, colony::Entity Thing);
 	/** A frame's seconds for one body, what it wears and holds: its own while time is stopped for it, else the world's. */

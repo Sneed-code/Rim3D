@@ -19,7 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
-constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush};
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Halt};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -56,8 +56,8 @@ Input castCourse(Kind kind, double t) {
     } else if (kind == Kind::Blink) {
         in.swing = static_cast<float>(t / 0.3);
         in.on = t < 0.3;
-    } else if (kind == Kind::Chain || kind == Kind::Rise) {
-        const double gathers = kind == Kind::Chain ? 0.4 : 0.5, goes = kind == Kind::Chain ? 0.4 : 0.33;
+    } else if (kind == Kind::Chain || kind == Kind::Rise || kind == Kind::Halt) {
+        const double gathers = kind == Kind::Chain ? 0.4 : kind == Kind::Halt ? 0.6 : 0.5, goes = kind == Kind::Chain ? 0.4 : 0.33;
         in.power = static_cast<float>(std::min(1.0, t / gathers));
         in.swing = t > gathers ? static_cast<float>((t - gathers) / goes) : -1.0f;
         in.on = t < gathers + goes;
