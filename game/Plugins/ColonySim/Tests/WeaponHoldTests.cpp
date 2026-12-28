@@ -317,6 +317,12 @@ TEST_CASE("Weapon hold: every held weapon has a place on the body, and the hands
             const bool sighted = aimed->point == HoldPlacePoint::Sight && aimed->anchor == HoldAnchor::Head;
             const bool shouldered = aimed->point == HoldPlacePoint::Stock && aimed->anchor == HoldAnchor::Shoulder;
             CHECK((sighted || shouldered));
+            // Within the arm's reach: a grip hangs at most 38 cm under its anchor, a stock at most 20 cm under the shoulder. The
+            // Concord rotary cannon (44 and 40) hung below both hands in every pose (PC 2026-12-28); the test drew it only then.
+            CHECK(holdPlaceFor(hold, false, false, false)->at.z >= -38.0f);
+            if (shouldered) {
+                CHECK(aimed->at.z >= -20.0f);
+            }
             CHECK(holdPlaceFor(hold, true, true, false)->point == HoldPlacePoint::Sight);
         } else {
             CHECK(holdPlaceFor(hold, false, false, true) != nullptr);
