@@ -3,7 +3,10 @@ rust, grain and trim left as they are. Seconds instead of a bake.
 
   python3 tools/monsters/recoat.py <who> <folder with its sheets> [<coat> ...]
 
+  python3 tools/monsters/recoat.py <who> <folder> --lift      nothing blacker than soot (check_surfaces.py "dark"): what is darker is brought up to it, on all its colour sheets
+
 Writes T_<who>_<coat>_Hard_BaseColor.png (and _Skin_ where the coat has a skin of its own) for pack.py --coat. A new one: a row below."""
+import glob
 import os
 import sys
 
@@ -28,8 +31,21 @@ def turned(sheet, was, now, near, most):
     return sheet * (1 - much) + now * np.clip(light / was.sum(), 0, 2.6) * much
 
 
+def lifted(sheet, least=0.026):
+    """No darker than soot, softly: what is a little lighter hardly changes, and its own colour stays."""
+    light = (sheet @ np.array((0.2126, 0.7152, 0.0722), np.float32))[..., None]
+    up = np.sqrt(light * light + least * least)
+    much = np.clip(light / least, 0, 1)
+    return np.where(sheet.max(2, keepdims=True) > 1e-4, sheet * (up / np.maximum(light, 1e-4)) * much + (sheet * 0.5 + up * 0.75) * (1 - much), sheet)
+
+
 if __name__ == "__main__":
     who, folder = sys.argv[1:3]
+    if "--lift" in sys.argv:
+        for file in sorted(glob.glob(os.path.join(folder, f"T_{who}_*BaseColor.png"))):
+            sheet = lifted((cv2.imread(file, cv2.IMREAD_COLOR).astype(np.float32)[..., ::-1] / 255) ** 2.2)
+            cv2.imwrite(file, (np.clip(sheet, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)[..., ::-1])
+        sys.exit()
     for coat in sys.argv[3:] or COATS[who]:
         for tag, turns in COATS[who][coat].items():
             own = cv2.imread(os.path.join(folder, f"T_{who}_{tag}_BaseColor.png"), cv2.IMREAD_COLOR)[..., ::-1]
