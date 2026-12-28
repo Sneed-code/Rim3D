@@ -9,6 +9,7 @@
 #include "SkySubsystem.h"
 #include "WaterfallSubsystem.h"
 
+#include "ColonySim/Falls.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Sim.h"
