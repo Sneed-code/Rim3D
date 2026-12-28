@@ -194,6 +194,11 @@ def rounds(at, P, R, want=None):
     return best
 
 
+def ours(rig, b):
+    """What a body calls this bone: its legs may be L_ or LegL_, its hips are whatever all else hangs on."""
+    return b if b in rig.at else "Leg" + b if "Leg" + b in rig.at else rig.names[0] if b == "Body" else None
+
+
 class Moves:
     """One recording on one body: `act(t)`, seconds on its own clock."""
 
@@ -230,7 +235,8 @@ class Moves:
                 line = np.tile(hips[pad] * (1, 1, 0), (len(hips), 1))
         Y = level(np.full(1, way))[0]
         put = lambda q: (q - line - (0, 0, floor)) @ Y.T
-        tall = rig.head[rig.at["L_Upper"], 2]
+        own = lambda b: ours(rig, b)
+        tall = rig.head[rig.at[own("L_Upper")], 2]
         self.size = k = tall / ease.leg / 1.06
         slow = what.get("slow", math.sqrt(k))
         self.pace = what.get("pace", rig.rules[kind.lower()] if self.goes else 0.0) if self.goes else 0.0
@@ -238,11 +244,11 @@ class Moves:
         self.ahead, self.person = ahead, v
         scale = np.array((k * what.get("astride", 0.9), k * ahead, k))
         # How each bone is turned from how it stands at ease.
-        names = [b for b in FOLLOWS if b in rig.at and not b.endswith("_Toe") and not (b[:2] in ("L_", "R_") and (b.endswith("_Hand") or b[:2] + "Mid" in rig.at))]
+        names = [b for b in FOLLOWS if own(b) and not b.endswith("_Toe") and not (b[:2] in ("L_", "R_") and (b.endswith("_Hand") or own(b[:2] + "Mid")))]
         D = {b: calm(Y @ R[cut, j(b)], 1.2) @ ease.R[b].T for b in names}
         feet = {}
         for s in "LR":
-            if f"{s}_Hand" not in rig.at:
+            if not own(f"{s}_Hand"):
                 continue
             H = calm(Y @ R[cut, j(s + "_Hand")], 0.8) @ ease.R[s + "_Hand"].T
             T = calm(Y @ R[cut, j(s + "_Toe")], 0.8) @ ease.R[s + "_Toe"].T
@@ -250,7 +256,7 @@ class Moves:
             ankle = put(P[cut, j(s + "_Hand")])
             high = np.maximum(0, np.minimum(toe[:, 2], ankle[:, 2] - ease.ankle * 0.8))
             on &= high < 0.05 * ease.leg
-            feet[s] = [H, T, (toe - (*(ease.foot[s][0][:2]), 0)) * scale, on, high * k * what.get("lift", 1.0)]
+            feet[own(f"{s}_Hand")[:-5]] = [H, T, (toe - (*(ease.foot[s][0][:2]), 0)) * scale, on, high * k * what.get("lift", 1.0)]
         body = (put(hips) - (0, 0, ease.high)) * scale
         body[:, 1] = (put(hips)[:, 1] - put(hips)[pad:pad + n, 1].mean() * self.goes) * k
         # A round runs into itself: its end is laid over what came before its beginning.
@@ -335,20 +341,20 @@ class Moves:
         out = Act(rig)
         mix = lambda q: q[a] * (1 - k) + q[b] * k if q.ndim == 2 or q.ndim == 1 else blend(q[a], q[b], k)
         much, lean = what.get("much", {}), what.get("lean", 0.0)
-        G = {"Body": weigh(mix(self.D["Body"]), much.get("Body", 1.0))}
-        out.extra = G["Body"], mix(self.body) + (0, 0, -what.get("low", 0.0))
+        G = {rig.names[0]: weigh(mix(self.D["Body"]), much.get("Body", 1.0))}
+        out.extra = G[rig.names[0]], mix(self.body) + (0, 0, -what.get("low", 0.0))
         for q in self.names[1:]:
-            i = rig.at[q]
+            i = rig.at[ours(rig, q)]
             up = rig.parent[i]
             while rig.names[up] not in G and rig.parent[up] >= 0:
                 up = rig.parent[up]
-            top = G.get(rig.names[up], G["Body"])
+            top = G.get(rig.names[up], G[rig.names[0]])
             g = weigh(mix(self.D[q]), much.get(q, much.get(q[:3], 1.0)))
             if lean and not q.startswith(("Arm", "L_", "R_")):
                 g = rot("X", lean * (0.4 if q in ("Head", "Crown") else 1.0)) @ g
             if q.startswith("Arm") and what.get("wide") and not q.endswith("Clav"):
                 g = g @ rot("Y", (-1 if q[3] == "L" else 1) * what["wide"])
-            G[q] = g
+            G[rig.names[i]] = g
             out.R[i] = top.T @ g
         near = rig.rules["carry"].get("fingerNear", 0)
         for s, f in self.feet.items():

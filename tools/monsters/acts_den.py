@@ -333,7 +333,7 @@ def mimic_go(rig, u, fast):
     a = Act(rig)
     w = TAU * u
     lid(a, 34 + 14 * math.sin(2 * w) - 6 * fast, 1.0)
-    a.body(up=0.02 + 0.035 * (1 + fast) * math.sin(2 * w), pitch=(3 + 4 * fast) * math.sin(2 * w + 1.2), roll=(4 - fast) * math.sin(w), yaw=3 * math.sin(w + 0.7))
+    a.body(up=0.02 - 0.03 * fast + 0.035 * (1 + fast) * math.sin(2 * w), pitch=(3 + 4 * fast) * math.sin(2 * w + 1.2), roll=(4 - fast) * math.sin(w), yaw=3 * math.sin(w + 0.7))
     line = LINES["loll"] * (1 - 0.4 * fast) + LINES["taste"] * 0.4 * fast
     n = np.arange(len(line)) / (len(line) - 1)
     line = line + 0.10 * n[:, None] * np.stack([np.sin(w - 4 * n), 0.4 * np.sin(2 * w - 4 * n), 0.7 * np.sin(2 * w - 3 * n + 1)], 1)

@@ -221,6 +221,30 @@ def go(rig, u, fast):
     return a
 
 
+def over(a, kind, u, t):
+    """Its body goes and stands as a recorded person's does (recorded.py). What no person has is laid over that: feelers, a hem that billows, hands
+    held up before it that only half swing with its steps, and a head that tilts after what you think."""
+    p = TAU * u
+    if kind == "Idle":
+        b, calm = math.sin(TAU * t / 4), bump(t, 4.6, 5.5, 6.9, 7.8)
+        head(a, up=key(t, (0, 0), (2.0, -4), (3.4, 3), (5.4, -5), (8.0, 0)), turn=key(t, (0, 0), (1.2, 2), (2.3, 15), (4.0, 13), (4.9, -14), (6.7, -11), (8.0, 0)), lean=key(t, (0, 0), (2.5, -7), (4.0, -5), (5.2, 8), (6.8, 6), (8.0, 0)))
+        eyes(a, jerk(t, 1.0, 2, 5) * 12, jerk(t, 1.7, 4, 9) * 6), breath(a, b)
+        hand(a, "L", (0, "raised"), (3.0, "raised"), (4.2, "steeple"), (6.6, "steeple"), (8.0, "raised"), t=t, flow=1 - 0.7 * calm)
+        hand(a, "R", (0, "offer"), (3.1, "offer"), (4.3, "steeple"), (6.5, "steeple"), (8.0, "offer"), t=t, flow=1 - 0.7 * calm)
+        feel(a, t, ahead=4 + 6 * calm, curl=10 + 24 * calm, spread=4 * b, much=1.0, quick=0.25)
+        return a
+    fast = float(kind == "Run")
+    head(a, up=3 + 9 * fast), eyes(a, 2 * math.sin(p))
+    much = a.rig.rules.get("holds", 0.7)                                   # how much its hands stay where it holds them, against how a person's swing
+    for s, k in SIDES:
+        hand(a, s, (0, "reach" if fast else "raised" if k > 0 else "offer"), much=much, t=0, flow=0)
+        m, spot, lie, grip = a.own[f"Arm{s}"]
+        a.own[f"Arm{s}"] = (m, spot + (0.010 * math.sin(p), 0.035 * k * math.cos(p - 0.4), 0.014 * math.cos(2 * p - 0.6 * k)), rot("X", 5 * k * math.sin(p)) @ lie, grip + 0.15 * math.sin(p - k))
+    feel(a, u, ahead=2 + 26 * fast, curl=8 + 10 * fast, spread=6 * fast, much=0.9 + 0.4 * fast, quick=1.0)
+    billow(a, out=5 * fast, back=9 + 7 * fast)
+    return a
+
+
 def rake(rig, t):
     """A long hand comes over and down across you. Lands at 0.34 s, 1.1 long."""
     a = Act(rig)
@@ -349,3 +373,4 @@ def die(rig, t):
 ACTS = {"Idle": (idle, 8.0), "Attack": (rake, 1.1, 0.34), "AttackL": (blast, 1.7, 0.62), "AttackBite": (lash, 1.0, 0.36), "AttackGrab": (grab, 3.8), "Hit": (hit, 0.5), "Roar": (roar, 2.6), "Death": (die, 3.4)}
 CLIPS = {k: ACTS for k in LEECHES}
 GO = {k: go for k in LEECHES}
+OVER = {k: over for k in LEECHES}

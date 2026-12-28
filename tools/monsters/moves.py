@@ -8,11 +8,13 @@ import os
 import sys
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 
 import acts
 import recorded
 from rig import Act, Rig, Runner, runner
 from swing import sheets, swung
+from weight import borne, heavy
 
 FPS = 60
 STIFF = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # golems.md and its kin
@@ -21,11 +23,32 @@ STIFF = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slag
 AIR = ("Fly", "Glide", "Hover", "Dive")                    # flown: no ground under them (acts_wing.py)
 
 
-def act(rig, fn, seconds, air=False):
+def act(rig, fn, seconds, air=False, sits=False):
+    done = heavy(rig, [fn(rig, f / FPS) for f in range(round(seconds * FPS) + 1)], 1 / FPS, round_=False)
+    if "weight" in rig.rules and rig.legs and not (air or sits):                      # its weight may not swing it into the floor, nor a leg it has for itself
+        of = np.array([next((k + 1 for k, leg in enumerate(rig.legs) if rig.names[i].startswith(leg)), 0) for i in rig.I[:, 0]])
+        parts = [np.flatnonzero(of == k)[::3] for k in range(len(rig.legs) + 1)]
+        for _ in range(2):
+            seen = _played(rig, done, air)
+            for k, part in enumerate(parts):
+                up = np.maximum(0.0, 0.004 - np.array([rig.skin(G, J, part)[:, 2].min() for G, J, *_ in seen]))
+                if up.max() < 0.006:
+                    continue
+                up = gaussian_filter1d(maximum_filter1d(up, 9), 2.5, mode="nearest")
+                for a, u in zip(done, up):
+                    if not k:
+                        a.body(up=u)
+                    elif rig.legs[k - 1] in a.own:
+                        much, spot, *o = a.own[rig.legs[k - 1]]
+                        a.own = {**a.own, rig.legs[k - 1]: (much, np.asarray(spot) + (0, 0, u), *o)}
+    return _played(rig, done, air)
+
+
+def _played(rig, done, air):
     out = []
     r = runner(rig, lambda x, y: -9.0) if air else runner(rig)
-    for f in range(-240 if air else -30, round(seconds * FPS) + 1):  # (in the air its legs take a while to find that there is nothing under them)
-        a = fn(rig, max(f, 0) / FPS)
+    for f in range(-240 if air else -30, len(done)):  # (in the air its legs take a while to find that there is nothing under them)
+        a = done[max(f, 0)]
         G, J = r.step(1 / FPS, (0, 0, 0), 0.0, a, hold=True)
         if f >= 0:
             out.append((G, J + (0, 0, 9.0 * air), list(r.stands), 0.0, r.missed))
@@ -34,11 +57,13 @@ def act(rig, fn, seconds, air=False):
 
 def loop(rig, speed, fast):
     """Runs until its steps repeat and takes one round of them. Twice: once to learn how long a round is, then with the body in time with it.
-    One whose rules say `inStep` goes a third time, so that a round of its act begins as its first foot comes down."""
+    One whose rules say `inStep` goes a third time, so that a round of its act begins as its first foot comes down; one with `weight` too (weight.py), for
+    by then it is known which feet carry it when."""
     if not rig.legs:
         n = round(rig.rules["round"][int(fast)] * FPS)
         r = runner(rig)
-        return [(*r.step(1 / FPS, (0, 0, 0), 0.0, acts.GO[rig.who](rig, (f % n) / n, fast)), [], speed, 0.0) for f in range(n + 1)]
+        done = heavy(rig, [acts.GO[rig.who](rig, f / n, fast) for f in range(n)], 1 / FPS, round_=True)
+        return [(*r.step(1 / FPS, (0, 0, 0), 0.0, done[f % n]), [], speed, 0.0) for f in range(n + 1)]
     own = recorded.of(rig).get("Run" if fast else "Walk")
     if own:
         n, r = round(own.long * FPS), runner(rig)
@@ -47,22 +72,32 @@ def loop(rig, speed, fast):
         for f in range(-20, n + 1):
             G, J = r.step(1 / FPS, (0, 0, 0), 0.0, acts.going(rig, (f % n) / n, fast))
             out.append((G, J, list(r.stands), speed, r.missed))
-        return out[20:]
+        out = out[20:]
+        on = [q[2] for q in out]                                           # (the moment it comes down or leaves is neither)
+        return [(*q[:2], [all(on[(f + o) % n][k] for o in ((-2, -1, 0, 1, 2) if fast else (-1, 0, 1))) for k in range(len(q[2]))], *q[3:]) for f, q in enumerate(out)]
     fine, go = 4, acts.GO[rig.who]
-    n, count, down = 0, 0, 0.0
-    for again in (False, True, True)[:3 if rig.rules.get("inStep") else 2]:
+    n, count, down, on = 0, 0, 0.0, None
+    for again in (False, True, True)[:3 if rig.rules.get("inStep") or "weight" in rig.rules else 2]:
         shift, rig.round = round(down * n), n / fine / FPS
         r = Runner(rig)
         seen, x = [], 0.0
         whole, was = n if again else 1, True
+        done = heavy(rig, [go(rig, ((f - shift) % whole) / whole, fast) for f in range(whole)], 1 / FPS / fine, round_=True) if again else [Act(rig)]
+        if on is not None:
+            for a, (ahead, left, up, pitch, roll) in zip(done, borne(rig, *on, 1 / FPS / fine, fast)):
+                a.body(ahead=ahead, left=left, up=up, pitch=pitch, roll=roll)
         for f in range(FPS * fine * 9):
             x += speed / FPS / fine
-            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, go(rig, ((f - shift) % whole) / whole, fast) if again else Act(rig))
+            G, J = r.step(1 / FPS / fine, (x, 0, 0), 0.0, done[f % whole])
             if again and r.stands and r.stands[0] and not was:
                 down = (f % whole) / whole
             was = not r.stands or r.stands[0]
             if f > FPS * fine * 5:
                 seen.append((G, J - (x, 0, 0), list(r.stands), r.missed))
+        if again and "weight" in rig.rules:                                    # by where each foot is in the round: (does it carry, where is it)
+            hands = [rig.at[rig.limbs[leg][-1]] for leg in rig.legs]
+            last = sorted(((FPS * fine * 5 + 1 + k) % whole, k) for k in range(len(seen) - whole, len(seen)))
+            on = [seen[k][2] for _, k in last], np.stack([seen[k][1][hands] for _, k in last])[..., [1, 0, 2]] * (1, -1, 1)
         ends = [rig.at[b] for leg in rig.legs for b in rig.limbs[leg][1:]]
         J = np.array([q[1][ends] for q in seen])
         if again:
@@ -331,7 +366,7 @@ def one(k):
         pace, fast = RIG.rules[k.lower()], float(k == "Run")
         v = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True, ground=LOW)
     else:
-        pace, v = 0.0, give_way(RIG, act(RIG, *acts.clips(RIG)[k][:2], k in AIR), False)
+        pace, v = 0.0, give_way(RIG, act(RIG, *acts.clips(RIG)[k][:2], k in AIR, k in RIG.rules.get("sits", ())), False)
         if RIG.who in STIFF and k not in AIR:
             v = off_the_ground(RIG, v)
         down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if RIG.rules.get("drags") and k == "Death" else None      # it goes down on what hangs on it

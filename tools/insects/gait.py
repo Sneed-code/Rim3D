@@ -1,5 +1,6 @@
 """Walks a rigged creature in Blender with the game's own foot solver (legbridge.cpp), over any ground."""
 import ctypes
+import hashlib
 import json
 import math
 import os
@@ -14,11 +15,14 @@ V = mathutils.Vector
 
 
 def library():
-    out = os.path.join(tempfile.gettempdir(), "rim3d_legbridge.so")
     src = [os.path.join(HERE, "legbridge.cpp"), os.path.join(SIM, "Private/LegGait.cpp"), os.path.join(SIM, "Private/ClimbOut.cpp"), os.path.join(SIM, "Private/StrikeDrive.cpp")]
     dep = src + [os.path.join(SIM, "Public/ColonySim", h) for h in ("LegGait.h", "ClimbOut.h", "StrikeDrive.h")]
-    if not os.path.exists(out) or os.path.getmtime(out) < max(map(os.path.getmtime, dep)):
-        subprocess.run(["g++", "-std=c++20", "-O2", "-shared", "-fPIC", "-I", os.path.join(SIM, "Public"), *src, "-o", out], check=True)
+    was = hashlib.sha1(b"".join(open(p, "rb").read() for p in dep)).hexdigest()[:12]
+    out = os.path.join(tempfile.gettempdir(), f"rim3d_legbridge_{was}.so")
+    if not os.path.exists(out):                                            # (put in place whole: several may want it at once)
+        own = f"{out}.{os.getpid()}"
+        subprocess.run(["g++", "-std=c++20", "-O2", "-shared", "-fPIC", "-I", os.path.join(SIM, "Public"), *src, "-o", own], check=True)
+        os.replace(own, out)
     lib = ctypes.CDLL(out)
     lib.leg_new.restype = ctypes.c_void_p
     lib.leg_rough.restype = lib.leg_size.restype = ctypes.c_float
