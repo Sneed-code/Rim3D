@@ -122,6 +122,25 @@ namespace
 	uint64 SoundKey(ESoundKey Kind, uint64 Id) { return (static_cast<uint64>(Kind) << 56) | (Id & 0x00FFFFFFFFFFFFFFull); }
 	uint32 SoundEntityId(colony::Entity E) { return static_cast<uint32>(E); }
 	uint64 SoundCellId(const colony::CellPos& C) { return static_cast<uint64>(C.x & 0xFFFF) | (static_cast<uint64>(C.y & 0xFFFF) << 16) | (static_cast<uint64>(C.level & 0xFF) << 32); }
+	// Who makes a sound, for cues with an older voice beside the new one: never 0, which is nobody in particular.
+	uint64 SoundBySource(uint64 Id) { return Id + 1; }
+
+	/** Whoever is followed; else the spot, so a door keeps its voice. A blow is a new one each time. */
+	uint64 SoundSourceOf(const FString& Cue, const FVector& At, bool bEverywhere, colony::Entity Follow)
+	{
+		if (Follow != colony::kNoEntity)
+		{
+			return SoundBySource(SoundEntityId(Follow));
+		}
+		if (bEverywhere || Cue.StartsWith(TEXT("Hit_")) || Cue.StartsWith(TEXT("Impact_")) || Cue.StartsWith(TEXT("Melee_")) || Cue.StartsWith(TEXT("Block_")))
+		{
+			return 0;
+		}
+		const uint32 X = static_cast<uint32>(FMath::RoundToInt32(At.X / 100.0));
+		const uint32 Y = static_cast<uint32>(FMath::RoundToInt32(At.Y / 100.0));
+		return SoundBySource((static_cast<uint64>(X) << 32) | Y);
+	}
+
 	uint64 SoundNameId(const FString& Name) { return GetTypeHash(Name); }
 
 	TAutoConsoleVariable<float>& SoundGroupVar(ESoundMix Group)
@@ -483,9 +502,11 @@ void USoundSubsystem::LoadCues()
 	}
 	// The cut files are read once; a new sim only brings new cue numbers.
 	TMap<FString, TArray<TSharedPtr<const FSoundClip>>> Files;
+	TMap<FString, TArray<TSharedPtr<const FSoundClip>>> OldFiles;
 	for (TPair<FString, FCue>& Old : Cues)
 	{
 		Files.Add(Old.Key, Old.Value.Clips);
+		OldFiles.Add(Old.Key, Old.Value.OldClips);
 	}
 	const bool bFirst = Cues.Num() == 0;
 	Cues.Reset();
@@ -509,37 +530,44 @@ void USoundSubsystem::LoadCues()
 		Cue.FarFromM = static_cast<float>(Def.number("farFrom", 0.0));
 		Cue.RepeatS = static_cast<float>(Def.number("repeat", 0.0));
 		Cue.EveryS = FVector2f(static_cast<float>(Def.number("every.0", 0.0)), static_cast<float>(Def.number("every.1", 0.0)));
+		Cue.OldShare = static_cast<float>(Def.number("older", 0.0));
 		Cue.Tone = SoundMakeTone(UTF8_TO_TCHAR(Def.text("tone.wave", "sine").c_str()), static_cast<float>(Def.number("tone.hz", 440.0)),
 			static_cast<float>(Def.number("tone.seconds", 0.2)), Cue.bLoop, GetTypeHash(Cue.Name));
 		if (const TArray<TSharedPtr<const FSoundClip>>* Have = Files.Find(Cue.Name); Have && !bFirst)
 		{
 			Cue.Clips = *Have;
+			Cue.OldClips = OldFiles.FindRef(Cue.Name);
 		}
 		else
 		{
 			// Sounds Astra made for this cue (guns, blasts, fire, war machines: tools/astra_guns/install_sounds.py,
 			// tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`, which the sounds step cuts afresh)
 			// replace every older recording of it. Mixed in with them, one gun would fire with the voices of several.
-			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name));
-			if (Paths.Num() == 0)
+			// `older` keeps those as another voice of their own (sneed 2026-12-28: "ok to have as alternative").
+			const auto LoadInto = [](const TArray<FString>& Paths, TArray<TSharedPtr<const FSoundClip>>& Into)
+			{
+				for (const FString& Path : Paths)
+				{
+					if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
+					{
+						Into.Add(Clip);
+					}
+					else
+					{
+						UE_LOG(LogTemp, Warning, TEXT("Sound: %s is not a 16-bit PCM WAV, skipped"), *Path);
+					}
+				}
+			};
+			LoadInto(SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name)), Cue.Clips);
+			if (Cue.Clips.Num() == 0 || Cue.OldShare > 0.0f)
 			{
 				// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
-				Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
+				TArray<FString> Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
 				Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
-			}
-			for (const FString& Path : Paths)
-			{
-				if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
-				{
-					Cue.Clips.Add(Clip);
-				}
-				else
-				{
-					UE_LOG(LogTemp, Warning, TEXT("Sound: %s is not a 16-bit PCM WAV, skipped"), *Path);
-				}
+				LoadInto(Paths, Cue.Clips.Num() == 0 ? Cue.Clips : Cue.OldClips);
 			}
 		}
-		FileCount += Cue.Clips.Num();
+		FileCount += Cue.Clips.Num() + Cue.OldClips.Num();
 		const std::string Also = Def.text("alsoPlays");
 		if (!Also.empty())
 		{
@@ -873,20 +901,23 @@ float USoundSubsystem::VoicePitchOf(colony::Entity Thing) const
 	return colony::soundVoicePitch(*Source->GetDefs(), PersonOf(Thing).lineage, GenderOf(Thing), Height, SoundEntityId(Thing));
 }
 
-TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
+TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue, uint64 By)
 {
-	if (Cue.Clips.Num() > 0)
+	const bool bOld = Cue.OldClips.Num() > 0 && colony::soundOlderTake(TCHAR_TO_UTF8(*Cue.Name), By != 0 ? By : static_cast<uint64>(Random.GetUnsignedInt()), Cue.OldShare);
+	const TArray<TSharedPtr<const FSoundClip>>& Takes = bOld ? Cue.OldClips : Cue.Clips;
+	if (Takes.Num() > 0)
 	{
 		// Never the same take twice in a row.
-		const int32 Count = Cue.Clips.Num();
-		const bool bSkipLast = Count > 1 && Cue.LastClip >= 0 && Cue.LastClip < Count;
+		int32& LastTake = bOld ? Cue.LastOldClip : Cue.LastClip;
+		const int32 Count = Takes.Num();
+		const bool bSkipLast = Count > 1 && LastTake >= 0 && LastTake < Count;
 		int32 Pick = Random.RandHelper(bSkipLast ? Count - 1 : Count);
-		if (bSkipLast && Pick >= Cue.LastClip)
+		if (bSkipLast && Pick >= LastTake)
 		{
 			++Pick;
 		}
-		Cue.LastClip = Pick;
-		return Cue.Clips[Pick];
+		LastTake = Pick;
+		return Takes[Pick];
 	}
 	const int32 Tones = GSoundTones.GetValueOnGameThread();
 	if (Tones >= 2 || (Tones >= 1 && !Cue.bLoop))
@@ -896,7 +927,7 @@ TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
 	return nullptr;
 }
 
-int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay)
+int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay, uint64 By)
 {
 	FSound Sound;
 	Sound.Cue = &Cue;
@@ -904,7 +935,7 @@ int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool b
 	Sound.Location = Location;
 	Sound.Follow = Follow;
 	Sound.bEverywhere = bEverywhere || Cue.RangeM <= 0.0f;
-	Sound.Clip = PickClip(Cue);
+	Sound.Clip = PickClip(Cue, By != 0 ? By : SoundSourceOf(Cue.Name, Location, bEverywhere, Follow));
 	Sound.StartedAt = Now;
 	Sound.Pitch = Cue.bLoop || Cue.Group == ESoundMix::Ambience ? 1.0f : Random.FRandRange(0.95f, 1.05f);
 	++PlaysTotal;
@@ -2106,7 +2137,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 					}
 					if (const FCue* Cue = Step.IsEmpty() ? nullptr : FindCue(Step))
 					{
-						const int32 Index = AddSound(*Cue, Location + FVector(0.0, 0.0, 10.0), false, colony::kNoEntity, 0);
+						const int32 Index = AddSound(*Cue, Location + FVector(0.0, 0.0, 10.0), false, colony::kNoEntity, 0, 0.0, SoundBySource(SoundEntityId(View.id)));
 						Sounds[Index].Gain = (bAnimal ? FMath::Clamp(View.bodySize, 0.3f, 1.5f) : 1.0f) * StepGain;
 					}
 				}
@@ -2567,7 +2598,7 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	Voice.BusyUntil = 0.0;
 	Sound.Voice = VoiceIndex;
 	FIntPoint& Voiced = VoicedCounts.FindOrAdd(Sound.Cue->Name);
-	const bool bFromFile = Sound.Clip.IsValid() && Sound.Cue->Clips.Contains(Sound.Clip);
+	const bool bFromFile = Sound.Clip.IsValid() && (Sound.Cue->Clips.Contains(Sound.Clip) || Sound.Cue->OldClips.Contains(Sound.Clip));
 	Voiced.X += 1;
 	Voiced.Y += bFromFile ? 1 : 0;
 	UE_CLOG(GSoundDebug.GetValueOnGameThread() >= 1, LogTemp, Log, TEXT("Sound: %s playing (%s) %.0f m away, volume %.2f"), *Sound.Cue->Name,

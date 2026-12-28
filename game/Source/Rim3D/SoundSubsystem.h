@@ -252,6 +252,10 @@ private:
 		TSharedPtr<const FSoundClip> Tone;
 		/** The clip played last: the next one is always another. */
 		mutable int32 LastClip = INDEX_NONE;
+		/** Older recordings kept beside Astra's as another voice (`older`: the share of people and things that have it). */
+		TArray<TSharedPtr<const FSoundClip>> OldClips;
+		float OldShare = 0.0f;
+		mutable int32 LastOldClip = INDEX_NONE;
 	};
 
 	/** Something that should be heard: a one-shot until its clip ends, or a loop until stopped. */
@@ -375,7 +379,7 @@ private:
 	colony::SoundPerson PersonOf(colony::Entity Thing) const;
 	/** How high this one speaks within its race: by its height, and a little of its own. */
 	float VoicePitchOf(colony::Entity Thing) const;
-	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0);
+	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0, uint64 By = 0);
 	void UpdateWorkBeats(const colony::Snapshot& Snap);
 	void UpdateFlybys(const colony::Snapshot& Snap, const USimSubsystem& Source);
 	/** The pawn the player walks as in direct mode (its own steps are not heard), else none. */
@@ -408,7 +412,8 @@ private:
 	colony::DefId DefOfEntity(colony::Entity Thing) const;
 	bool EntityLocation(colony::Entity Thing, FVector& Out) const;
 	float GroupVolume(ESoundMix Group) const;
-	TSharedPtr<const FSoundClip> PickClip(const FCue& Cue);
+	/** One of the cue's takes. `By` is who or what makes the sound (0: nobody in particular), for cues with an older voice too. */
+	TSharedPtr<const FSoundClip> PickClip(const FCue& Cue, uint64 By = 0);
 	const FDefSounds& SoundsOfDef(colony::DefId Def);
 	FString StepCueAt(const colony::Sim& Sim, const colony::CellPos& Cell);
 
