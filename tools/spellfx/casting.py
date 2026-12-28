@@ -43,7 +43,7 @@ def spell(name,t,begin=.6,stop=None):
         if q<.9: return dict(kind=k,on=1,power=q/.9)
         return dict(kind=k,on=1,power=1,swing=(q-.9)/.4) if q<1.3 else dict(off,kind=k)
     if name in ('shock','ring','breath'):
-        k,a,b=dict(shock=(11,.75,.533),ring=(12,.5,.467),breath=(13,.45,.8))[name]
+        k,a,b=dict(shock=(11,.75,.533),ring=(12,.5,.467),breath=(13,.55,.8))[name]
         if q<a: return dict(kind=k,on=1,power=q/a)
         return dict(kind=k,on=1,power=1,swing=(q-a)/b) if q<a+b else dict(off,kind=k)
     if name=='chain':
@@ -67,7 +67,7 @@ def spell(name,t,begin=.6,stop=None):
     a=.5*math.sin((q-.6)*1.5)*ease((q-.6)/.8); up=-.25+.45*ease((q-.3)/1.4); way=np.array([math.cos(a),math.sin(a),up]); way/=np.linalg.norm(way)
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
-LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,shock=4.3,ring=4.2,breath=4.4)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,shock=4.3,ring=4.2,breath=4.8)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

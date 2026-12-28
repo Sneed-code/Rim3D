@@ -18,7 +18,7 @@ def frame(i):
     g = f'{WK}/gas_{SPELL}/{1000 + int(round(t * FPS))}.liv'
     if t >= 0 and SPELL != 'shock' and os.path.exists(g):
         k = 18 / lens; a, b = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h * 2); (z * np.sqrt(1 + (a * k) ** 2 + (b * k * h / w) ** 2)).astype('f4').tofile(T + '.z')
-        open(T + '.txt', 'w').write(' '.join(map(str, [w, h, *eye, *to, lens, .12 + .75 * ease(.15, 1.3, t), 7, *SUN, *LIGHT, *SKY, U['reach'], .6, .2])))
+        open(T + '.txt', 'w').write(' '.join(map(str, [w, h, *eye, *to, lens, .12 + .75 * ease(.15, 1.3, t), 5 if SPELL == 'blast' else 6, *SUN, *LIGHT, *SKY, U['reach'], .6, .2])))
         subprocess.run([WK + '/look', T + '.txt', g, T + '.o', T + '.z'], check=True, env={**os.environ, 'FLAME': 'ring' if SPELL == 'blast' else 'breath'}); q = np.fromfile(T + '.o', 'f4').reshape(h, w, 4); c = c * (1 - q[..., 3:]) + q[..., :3]
     for e in ('.z', '.c', '.txt', '.o'):
         if os.path.exists(T + e): os.remove(T + e)

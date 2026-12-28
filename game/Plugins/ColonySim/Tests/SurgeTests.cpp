@@ -333,14 +333,18 @@ TEST_CASE("dragon's breath: a short breath, then fire out of the mouth that burn
     CHECK(took <= 20);
     SURGE_REQUIRE(s.sim->surge().all().size() == 1);
     const Surge& breath = s.sim->surge().all().front();
-    CHECK(breath.z - s.sim->map().heightAt(40.5f, 40.5f) > 1.35f);  // the mouth
-    CHECK(breath.z - s.sim->map().heightAt(40.5f, 40.5f) < 1.75f);
+    CHECK(breath.z - s.sim->map().heightAt(40.5f, 40.5f) > 1.15f);  // the mouth, crouched
+    CHECK(breath.z - s.sim->map().heightAt(40.5f, 40.5f) < 1.55f);
     CHECK(breath.stream.parcels().size() > 30);
-    s.steps(40);
-    MESSAGE("hurt ", s.hurt(foe), " at ", s.x(foe));
+    float driven = 0.0f;  // as far as the wall at 47; they come back from there by themselves
+    for (int i = 0; i < 40; ++i) {
+        s.steps(1);
+        driven = std::max(driven, s.x(foe));
+    }
+    MESSAGE("hurt ", s.hurt(foe), " driven to ", driven);
     CHECK(s.hurt(foe) > 10.0f);
     CHECK(s.sim->fire().pawnBurning(foe));
-    CHECK(s.x(foe) > 45.0f);
+    CHECK(driven > 46.0f);
     CHECK(s.hurt(aside) == doctest::Approx(0.0f));
     CHECK(s.hurt(beyond) == doctest::Approx(0.0f));
     CHECK(s.hurt(s.caster) == doctest::Approx(0.0f));

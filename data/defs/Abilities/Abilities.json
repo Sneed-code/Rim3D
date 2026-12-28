@@ -162,7 +162,7 @@
     "source": "sneed 2026-12-28: \"a very short cast and you draw a depe breath then breath out creating a quick cone of fire infront of you ignitin everything with force as well. 30 mana, the range isn't big\". 20 s as the dearer spells. Reach (as the cone of cold), length of the breath, force and burns are ours.",
     "kind": "DragonBreath", "slot": 19, "bar": 23, "icon": "ability_dragonsbreath",
     "mana": 30, "range": 8, "breakBlow": 12,
-    "spell": {"charge": 0.45, "throwSteps": 24, "windUp": 0.7,
+    "spell": {"charge": 0.55, "throwSteps": 24, "windUp": 0.7,
               "surge": {"kind": "Breath", "reach": 8, "mouth": 0.07, "wide": 1.9, "speed": 30, "seconds": 0.7, "parcels": 320, "rise": 2.5, "push": 10, "lift": 0.2, "fling": 7,
                         "damage": [30, 0], "damageDef": "Burn", "penetration": 0.15, "touch": 0.55, "knock": 22, "burn": 2, "ignite": 0.45, "alight": 0.6}},
     "ours": ["range", "breakBlow", "spell"]

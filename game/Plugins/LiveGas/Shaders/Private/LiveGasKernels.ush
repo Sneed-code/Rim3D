@@ -359,7 +359,7 @@ void KBurn(int3 p)
 		float gulp = Cloud(float3(0.0, 0.0, Clock * 9.0 - s * 0.55), Seed + 11);
 		float3 q = o * (1.0 / max(lane, 0.2)) - way * (Clock * 7.0);
 		float torn = Cloud(q, Seed + 12);
-		float in1 = saturate((JetAt.w * (0.8 + 0.5 * torn) - r) / (0.35 * JetAt.w) + 0.5) * saturate(s / Cell + 1.0) * saturate((JetAt.w * 3.0 - s) / (Cell * 2.0));
+		float in1 = saturate((JetAt.w * (0.8 + 0.5 * torn) - r) / (0.35 * JetAt.w) + 0.5) * saturate(s / Cell + 0.5) * saturate((JetAt.w * 3.0 - s) / (Cell * 2.0));
 		if (in1 > 0.0)
 		{
 			float hard = JetWay.w * (0.75 + 0.5 * gulp);
@@ -406,7 +406,7 @@ void KBurn(int3 p)
 			v.y = lerp(v.y, out1.y * hard, draw);
 			v.z = lerp(v.z, hard * 0.16 * saturate(o.z), draw * 0.6);
 			float rich = in1 * saturate(fine * 2.4 - 0.55);
-			k.y = max(k.y, rich * (2.6 - 0.9 * saturate(JetAt.w / (4.5 * Scale))));
+			k.y = max(k.y, rich * (1.55 - 0.75 * saturate(JetAt.w / (4.5 * Scale))));
 			k.x = max(k.x, rich * 1.7);
 		}
 	}
@@ -418,6 +418,13 @@ void KBurn(int3 p)
 		float hold = exp(-Dt * 26.0 * past);
 		v.x *= hold;
 		v.y *= hold;
+		// A ring that has run its way is a skin of flame and no ball: with air on both sides of it, it is gone in half a second.
+		if (JetAt.w > 0.8 && JetWay.w > -0.1)
+		{
+			k.y *= exp(-Dt * 5.0);
+			k.x *= exp(-Dt * 1.5);
+			k.z *= exp(-Dt * 1.1);
+		}
 	}
 	// Hot gas rises, heavy smoke and dust hold it down.
 	if (p.z > 0)

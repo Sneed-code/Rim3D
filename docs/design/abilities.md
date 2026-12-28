@@ -338,7 +338,7 @@ Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
 
 | | Shockwave | Blast wave | Dragon's breath |
 |---|---|---|---|
-| Cast | 0.75 s, held back while the foot is up | 0.5 s | 0.45 s |
+| Cast | 0.75 s, held back while the foot is up | 0.5 s | 0.55 s |
 | Goes | 26 m, 34 degrees to each side | 5 m all round | 8 m, 1.9 m to each side at its end, for 0.7 s |
 | Does | throws, 10 blunt right by it, a fifth of its force left at its end | 30 to 16 burn, throws, lights whoever and whatever burns | 30 burn, drives back, lights |
 
@@ -347,6 +347,7 @@ Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
   `FlungSystem`. What is built, glass and trees meet the shockwave as a storm (`WindMeets.h`, the rule `CycloneSystem` uses too), with `load` as its pressure. Walls stop all three. The breath runs in parcels, as the cone of cold does, so it splashes and rolls round corners.
 - **Shockwave and breath ask nobody whose side they are on.** The blast wave does so only when told to: Ctrl and its key, or the tick box on the action bar page (`AbilityAction::Spare`). Then own people, animals, buildings and goods are left alone, and own ground doesn't catch. Off at first; saved with the game.
 - **The body**: `CastMotion`, kinds `Shock`, `Ring`, `Breath`. The mouth opens with the roar and the breath (`USpellSubsystem::GetOpenMouth`, `ASimPawnActor`).
+  The breath (sneed 2026-12-28): clenched fists forward as they breathe in, then a slight crouch with both arms flung back while the fire comes, and a long smooth recovery. The fire starts 8 cm **in front of the lips** of the drawn head, a kin's muzzle counted (`USurgeSubsystem::MouthOf`), never in the head.
 - **On screen**, `USurgeSubsystem`. The shockwave's front bends what is seen through it, whitens for its first metres and carries earth off the ground (`SurgeLook.ush`, art step `surge-art`); gusts go with it for grass, hair, cloth and smoke
   (`UWindSubsystem::Blow`). Ring and breath are live gas (`FLiveGasFlame`): the fire is driven outwards or out of the drawn mouth and does the rest itself.
 - Console: `Surge.Steps`. Films without the game: `tools/spellfilm` (`shock`, `blast`, `breath`) and `tools/surge`.

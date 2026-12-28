@@ -80,7 +80,7 @@ constexpr double kRiseAfter = 0.20;
 constexpr double kCrushAfter = 0.32;
 constexpr double kShockAfter = 0.24;
 constexpr double kRingAfter = 0.22;
-constexpr double kBreathAfter = 0.24;
+constexpr double kBreathAfter = 0.60;
 constexpr double kStampHigh = 0.38;   // of the leg: the knee comes up to the hip
 constexpr double kStampAhead = 0.20;  // and the foot down this far before where it stood
 constexpr double kStampFall = 0.17;   // seconds; it lands as the shockwave goes
@@ -674,8 +674,8 @@ void Motion::ring(const Input& in) {
     drive(0.045 * held * calm, 0.0, -14.0 * held, 17.0);
 }
 
-// A dragon's breath: the chest fills until the shoulders are up and back and the elbows stand out; then hips, back and neck throw the
-// head forward over a step, arms swept behind, and they stay leant into it until the breath is out.
+// A dragon's breath: the clenched fists come forward as the chest fills and leans back; then a short crouch, the head goes forward and both
+// arms are flung out behind while the fire comes; and one long rise out of it, the arms coming home last.
 void Motion::breath(const Input& in) {
     const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
     const double calm = 1.0 - 0.45 * run;
@@ -683,27 +683,34 @@ void Motion::breath(const Input& in) {
     const V3 way = normal(in.way);
     const double turned = yawOf(way);
     const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
-    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.45f) ? 0.42 : 0.0, 0.26);
-    if (in.on && in.swing < 0.0f) {
-        const double full = part(in.power, 0.0, 0.85);
+    const bool out = in.swing >= 0.0f;
+    stepOut(still > 0.5 && (in.on ? out || in.power > 0.6f : since_ < 0.45 * kBreathAfter) ? 0.42 : 0.0, 0.26);
+    if (in.on && !out) {
+        const double full = part(in.power, 0.0, 0.8);
+        const double tight = part(in.power, 0.35, 1.0);  // the fists shake with it
+        const V3 shake = mul(noise(24.0, 1), 0.010 * tight);
         for (int arm = 0; arm < 2; ++arm) {
             const double own = arm == 1 ? 1.0 : -1.0;
-            aimArm(arm, mix({0.16, own * 0.16, -0.76}, {0.12, own * 0.30, -0.56}, full), {-0.2, -own * 0.9, 0.2}, {0.75, -own * 0.25, -0.45}, {-0.75, own * 0.75, 0.05}, part(for_, 0.0, 0.20), 18.0 + 34.0 * full, 13.0);
+            const V3 hand = mix({0.40, own * 0.10, -0.46}, {0.70, own * 0.03, -0.03}, full);
+            aimArm(arm, add(hand, mul(shake, own)), {0.05, -own * 0.95, -0.15}, {0.90, -own * 0.10, 0.35}, {-0.12, own * 0.72, -0.65}, part(for_, 0.0, 0.16), 34.0 + 40.0 * full, 17.0);
         }
-        trunk(-17.0 * full, 0.35 * turned, 0.0, -0.6 * raised - 13.0 * full, 0.7 * turned, 13.0 * full, 13.0 * full, 0.020 * full * calm, 12.0);
-        drive(-0.050 * full * calm, 0.0, -15.0 * full, 12.0);
+        trunk(-19.0 * full, 0.35 * turned, 0.0, -0.6 * raised - 10.0 * full, 0.7 * turned, 11.0 * full, 11.0 * full, 0.015 * full * calm, 13.0);
+        drive(-0.055 * full * calm, 0.0, 9.0 * full, 13.0);
         return;
     }
-    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
     const double held = in.on ? 1.0 : 1.0 - part(since_, 0.0, kBreathAfter);
-    const double empty = part(gone, 0.55, 1.0);  // the chest falls in as it runs out
-    const V3 shake = mul(noise(29.0, 2), 0.010 * held);
+    const double arms = in.on ? 1.0 : 1.0 - part(since_, 0.12, kBreathAfter);  // they come home after the back is up
+    const V3 shake = mul(noise(29.0, 2), 0.012 * held);
     for (int arm = 0; arm < 2; ++arm) {
         const double own = arm == 1 ? 1.0 : -1.0;
-        aimArm(arm, add(mix({-0.46, own * 0.36, -0.56}, {-0.22, own * 0.28, -0.74}, empty), mul(shake, own)), {-0.3, -own * 0.6, 0.6}, {-0.35, own * 0.25, -0.85}, {-0.55, own * 0.8, 0.1}, 0.5 + 0.5 * held, 30.0, 20.0);
+        // From the chest down past the hips and up behind, the elbows outward all the way.
+        const Stop swept[] = {{0.0, {0.40, own * 0.24, -0.52}}, {0.065, {0.0, own * 0.38, -0.78}}, {0.16, {-0.80, own * 0.44, -0.24}}, {1.0, {-0.74, own * 0.46, -0.34}}};
+        const V3 hand = mix({-0.10, own * 0.20, -0.90}, along(swept, in.on ? in.swing : 1.0), arms);
+        const double back = in.on ? part(in.swing, 0.0, 0.17) : 1.0;
+        aimArm(arm, add(hand, mul(shake, own)), {0.10, -own * 0.90, -0.40}, mix({0.05, own * 0.05, -1.0}, mix({0.70, own * 0.10, -0.60}, {-0.88, own * 0.40, -0.25}, back), arms), mix({-0.15, own * 0.85, -0.45}, {-0.25, own * 0.90, 0.25}, back), arms, 74.0 * mix(0.3, 1.0, arms), in.on ? 25.0 : 13.0);
     }
-    trunk((25.0 + 7.0 * empty - 0.25 * raised) * mix(0.35, 1.0, held) * mix(1.0, 0.8, run) + 1.2 * sway(clock_ * 27.0, 4) * held, 0.35 * turned, 0.0, -0.95 * raised * held - 2.0, 0.7 * turned, 4.0, 4.0, (0.040 + 0.020 * empty) * calm, 19.0);
-    drive((mix(0.06, 0.21, still)) * held, 20.0 * still * held, mix(-12.0, 6.0, empty) * held, 17.0);
+    trunk((29.0 - 0.25 * raised) * held * mix(1.0, 0.8, run) + 1.2 * sway(clock_ * 27.0, 4) * held, 0.35 * turned * held, 0.0, (-0.95 * raised - 2.0) * held, 0.7 * turned * held, 5.0 * held, 5.0 * held, 0.165 * held * calm, in.on ? 21.0 : 12.0);
+    drive(mix(0.05, 0.15, still) * held, 18.0 * still * held, -13.0 * held, in.on ? 18.0 : 11.0);
 }
 
 const Pose& Motion::step(const Input& in, float seconds) {

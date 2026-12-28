@@ -39,6 +39,7 @@ namespace
 	constexpr float SurgeGust = 4.5f;         // metres from one push of the wind to the next
 	constexpr float SurgeSettles = 1.8f;      // seconds its dust hangs there once it is spent
 	constexpr float SurgeThins = 0.88f;       // of its reach: from there its front fades to nothing
+	constexpr double SurgeBeforeLipsCm = 8.0;  // a fire that is breathed out starts this far in front of the lips
 	constexpr uint64 SurgeLoop = 0x53520000ull;
 
 	uint32 SurgeId(colony::Entity Thing) { return static_cast<uint32>(entt::to_integral(Thing)); }
@@ -158,9 +159,11 @@ FVector USurgeSubsystem::MouthOf(const FLook& Look, const FVector& Origin) const
 	const USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
 	if (Mesh && Mesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
 	{
-		// The lips are a hand's breadth before the head's joint, and a little over it.
-		const double Size = Actor->GetActorScale3D().Z;
-		return Mesh->GetSocketLocation(TEXT("head")) + (Way * 13.0 + FVector(0.0, 0.0, 2.0)) * Size;
+		// The lips are 13 cm before the head's joint and 3 under it (measured on the bodies, 11 to 13 cm), a muzzle's length further on
+		// the kin. The fire starts a little before them, never in the head.
+		const double Size = Mesh->GetComponentScale().GetAbsMax();
+		const FVector Up = (FVector::UpVector - Way * Way.Z).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		return Mesh->GetSocketLocation(TEXT("head")) + Way * (13.0 * Size + Actor->GetMuzzleReach() + SurgeBeforeLipsCm) - Up * (3.0 * Size);
 	}
 	return Origin + FVector(Look.View.x, Look.View.y, Look.View.z) * 100.0;
 }

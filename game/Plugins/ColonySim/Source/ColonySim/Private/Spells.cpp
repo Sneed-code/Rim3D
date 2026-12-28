@@ -237,11 +237,9 @@ bool SpellSystem::surgeFrom(const SpellCast& c, const AbilityDef& a, float& x, f
     }
     const Position& at = things_.registry().get<Position>(c.caster);
     if (a.kind == AbilityKind::DragonBreath) {
-        // The mouth, thrust forward: over the breastbone the hands' place is reckoned from.
-        const float size = combat_.hitboxScale(c.caster);
-        x = at.x + (x - at.x) * 0.75f;
-        y = at.y + (y - at.y) * 0.75f;
-        z += 0.27f * size;
+        // In front of the lips. Crouched and bent forward as they breathe out (CastMotion), the mouth is half a metre ahead of the
+        // hips and hardly over where the breastbone was.
+        z += 0.08f * combat_.hitboxScale(c.caster);
         return true;
     }
     // Out of the ground under the foot, or all round them.

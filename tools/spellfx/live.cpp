@@ -3,6 +3,7 @@
 // A scene, one thing a line, metres, the burst at x y z of "heart":
 //   cold x y z dx dy dz speed radius: icy wind out of there, that way (then `reach` is how far it goes, 8)
 //   flame x y z dx dy dz speed mouth wide seconds: fire breathed out of there that way (`reach` far)
+//   lips t x y z: where the mouth is by then (as many as wanted, in order)
 //   ring x y z speed slows: a ring of fire that runs out from there to `reach` (ColonySim/SurgeFront.h)
 //   ink x y z shuts: a starless maw there on the floor, `reach` wide, that shuts after so many seconds
 //   miasma x y throat opens shuts: a void rift there (`reach` is how far its miasma lies), `throat` wide once it has opened, that shuts after so many seconds
@@ -59,7 +60,7 @@ template <class F> static void run(int n, F f) {
 int main(int argc, char** argv) {
     if (argc < 3) return 1;
     const float perSecond = argc > 5 ? std::strtof(argv[5], nullptr) : 30.0f, seconds = argc > 3 ? std::strtof(argv[3], nullptr) : 3.0f, reach = argc > 4 ? std::strtof(argv[4], nullptr) : 4.5f;
-    bool cold = false, ink = false, flame = false, ring = false; float wide = 1.9f, blows = 0.7f; colony::SurgeShape shape; float throat = 1, opens = 2; std::vector<float4> hills; float3 lie(0, 1, 1); std::vector<std::vector<Mark>> tracks; float shuts = 1e9f; std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
+    bool cold = false, ink = false, flame = false, ring = false; float wide = 1.9f, blows = 0.7f; colony::SurgeShape shape; float throat = 1, opens = 2; std::vector<float4> hills, lips; float3 lie(0, 1, 1); std::vector<std::vector<Mark>> tracks; float shuts = 1e9f; std::vector<Solid> solids; Heart = float3(0, 0, 0.5f);
     FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     char line[400];
     while (fgets(line, sizeof line, f)) {
@@ -77,6 +78,7 @@ int main(int argc, char** argv) {
         if (w == "track" && !tracks.empty()) tracks.back().push_back({v[0], v[1], v[2], v[3], v[4]});
         if (w == "go") Goes = float3(v[0], v[1], v[2]);
         if (w == "shove") for (int k = 0; k < 3; ++k) shove[k] = v[k];
+        if (w == "lips") lips.push_back(float4(v[0], v[1], v[2], v[3]));
         if (w == "wind") Wind = float3(v[0], v[1], 0);
         if (w == "sun") Sun = float3(v[0], v[1], v[2]);
         if (w == "seed") Seed = int(v[0]);
@@ -130,7 +132,8 @@ int main(int argc, char** argv) {
         if (cold) { const float owed = std::max(float(frame) / perSecond - t, 0.001f), usual = LiveGasPlan::Cold::StepAt(t); Dt = owed / float(std::max(1, int(owed / usual + 0.749f))); JetWay.w = LiveGasPlan::Cold::SpeedAt(t, jet); if (t < LiveGasPlan::Cold::Blows) { JetAt.x += Goes.x * Dt; JetAt.y += Goes.y * Dt; JetAt.z += Goes.z * Dt; } }
         if (flame || ring) {
             const float owed = std::max(float(frame) / perSecond - t, 0.001f), usual = LiveGasPlan::Flame::StepAt(t); Dt = owed / float(std::max(1, int(owed / usual + 0.749f))); Blow = 0; Rough = 0.35f;
-            if (flame) { JetWay.w = t < blows ? LiveGasPlan::Flame::SpeedAt(t, jet, blows) : 0.0f; Ring = float3(wide, 0, 1); if (t < blows) { JetAt.x += Goes.x * Dt; JetAt.y += Goes.y * Dt; } }
+            if (flame) { JetWay.w = t < blows ? LiveGasPlan::Flame::SpeedAt(t, jet, blows) : 0.0f; Ring = float3(wide, 0, 1); if (t < blows) { JetAt.x += Goes.x * Dt; JetAt.y += Goes.y * Dt; }
+                for (size_t i = 0; i < lips.size(); ++i) if (lips[i].x <= t || i == 0) { const float4 a = lips[i], b = lips[std::min(i + 1, lips.size() - 1)]; const float u = b.x > a.x ? saturate((t - a.x) / (b.x - a.x)) : 0.0f; JetAt.x = a.y + (b.y - a.y) * u; JetAt.y = a.z + (b.z - a.z) * u; JetAt.z = a.w + (b.w - a.w) * u; } }
             else { const float r = colony::surge::frontAt(shape, t + Dt); JetAt.w = r; JetWay = float4(0, 0, 0, r < reach - 0.01f ? -colony::surge::speedAt(shape, r) : 0.0f); Ring = float3(r + 0.6f, JetWay.w < 0 ? 0.8f : 0.0f, 1); }
         }
         if (ink) { Dt = LiveGasPlan::Ink::StepFor(t, std::max(float(frame) / perSecond - t, 0.001f), 6); if (Dt <= 0) Dt = std::max(float(frame) / perSecond - t, 0.001f); JetAt = float4(Heart.x, Heart.y, Heart.z, LiveGasPlan::Ink::WideAt(t, reach)); JetWay = float4(0, 0, 0, t < shuts ? 1.0f : 0.0f); }
