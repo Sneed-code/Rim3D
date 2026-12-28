@@ -1,5 +1,6 @@
 commit 68d2e201a4dca51162e56a999411738d87ea859b
 Sim halves of progress's new and changed PC tests, and of older ones whose defs changed, played in the cloud on this commit's sim and data, 2026-12-27 8pm QLD.
+And in commit 214954c3d8d543ef1f26239b62445d127c1033db: since then only the hold numbers of Gun_ConcordRotaryCannon changed (where the drawn hands stand, nothing the sim plays), and the PC tests Jump, Melee and NewGame came in from main as they passed on the PC in PR 735.
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp and mbb1ej/fights.cpp
 
 == devev2

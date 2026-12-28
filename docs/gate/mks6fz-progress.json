@@ -5,9 +5,9 @@
   "proof": "commit:a740ef8c6"
  },
  "lost-lines": {
-  "digest": "afdd078a70",
-  "answer": "Every line looked at 12-26 by thread 90pglz. Data: compared value by value over every merge (jsonmerge.py): no weapon, talent, faction or quest value is lost; the lines differ because both sides' values now stand in one line. Left out on purpose: district_files.json keeps main's newer list plus the railway's files; ConcordDeserters points became effort (raid scaling); fallSafe moved into Falls.h; combatGunOf's old form. (12-27: today's list was compared with the one answered here, by running the rule on a740ef8c6: 377 of its 378 lines are the same. The new one is carry's entry in smoke_passes.json, moved from passed to new on purpose: its depth is measured differently here and it must pass once on this pack's build.)",
-  "proof": "commit:a740ef8c6"
+  "digest": "bc5286d229",
+  "answer": "Every line looked at 12-26 by thread 90pglz. Data: compared value by value over every merge (jsonmerge.py): no weapon, talent, faction or quest value is lost; the lines differ because both sides' values now stand in one line. Left out on purpose: district_files.json keeps main's newer list plus the railway's files; ConcordDeserters points became effort (raid scaling); fallSafe moved into Falls.h; combatGunOf's old form. (12-27: today's list was compared with the one answered here, by running the rule on a740ef8c6: 377 of its 378 lines are the same. The new one is carry's entry in smoke_passes.json, moved from passed to new on purpose: its depth is measured differently here and it must pass once on this pack's build.) (12-28, after 735: the whole list compared with the one answered here: nothing else is new than the rotary cannon's line from both sides; the merged line has progress's sound and 735's hold.)",
+  "proof": "commit:214954c3d"
  },
  "old-rule": {
   "digest": "b04a314e06",
