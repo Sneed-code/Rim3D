@@ -7,7 +7,7 @@ thrown by how the body moves, pulled down by its own weight, kept out of the leg
 A name that begins with a star stands for how the name of a piece of cloth ends: "*_5", its hem.
 
 hz, damp: its spring and how soon it is still (1: at once). most: degrees from where the body holds it. hang: how much of its weight pulls it straight down.
-sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much. `ground` (swung): how high the floor is, one height or one for each frame."""
+sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much, seams: its panels hold together sideways (a narrow robe; a wide torn cloak trembles with it). `ground` (swung): how high the floor is, one height or one for each frame."""
 import re
 
 import numpy as np
@@ -92,6 +92,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
         if not own:
             continue
         two = np.array(sorted({(o[0], o[1]) for o in own}))
+        two = two[[bool(get(idx[a], "seams", False)) for a, _ in two]]
         seams[lv] = (two[:, 0], two[:, 1], np.linalg.norm(rig.tail[idx[two[:, 0]]] - rig.tail[idx[two[:, 1]]], axis=1), np.maximum(np.bincount(two.ravel(), minlength=len(idx)), 1)[:, None])
         qa, qb = (np.array([o[k] for o in own]) for k in (0, 1))
         u, t = (np.array([o[k] for o in own]) for k in (2, 3))
