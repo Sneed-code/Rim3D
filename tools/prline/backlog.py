@@ -36,9 +36,14 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 13  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 14  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
-ACTIONS = 4  # compile jobs
+ACTIONS = 4  # compile jobs at most
+# RAM counted per compile job, and what stays free (sneed 2026-12-27: "like 1gb or something so its not 99%"). With 3.5 GB a
+# job, four ran in 32 GB beside sneed's programs: Save.cpp 9.1, Replay.cpp 5.7 and two more, memory 98% full. Those two side by
+# side take 15 GB and a third 4, so at least this stays free: 1.7 GB with 2 jobs, 2.8 with 3, 3.9 with 4.
+JOB_GB = 5.0
+KEEP_GB = 6.5
 NO_START = datetime.time(22, 45)
 RESUME = datetime.time(9, 0)
 NOWIN = 0x08000000
@@ -933,7 +938,7 @@ def oneRound(pr):
     os.environ["TMP"] = os.environ["TEMP"] = str(tmp)
     cfg = prtest.warmCfg(QUEUE)
     copy = Path(rf"C:\Dev\Rim3D-{tag}")
-    cfg.update(dir=str(copy), maxActions=ACTIONS, gbPerAction=3.5)
+    cfg.update(dir=str(copy), maxActions=ACTIONS, gbPerAction=JOB_GB, reserveGb=KEEP_GB)
     warm = prtest.Warm(QUEUE, cfg)
     warm.out = RESULTS
 
