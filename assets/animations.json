@@ -1763,6 +1763,13 @@
       "loop": false,
       "comment": "Video mocap (grok_125_drag_crate, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DragCrate/DragCrate.fbx"
+    },
+    {
+      "name": "MarshalAircraft",
+      "fbx": "game/Saved/Mocap/MarshalAircraft/MarshalAircraft.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_124_marshal_aircraft, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MarshalAircraft/MarshalAircraft.fbx"
     }
   ],
   "sets": [
