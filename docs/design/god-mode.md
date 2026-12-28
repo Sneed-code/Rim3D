@@ -26,6 +26,11 @@ F10 (the game menu) has **God mode: on / off**, and Developer options has the sa
   go up. The ground under it is dug flat first. Plans that wait for something (support under an upper floor, an old floor
   to come up, the storey under a stacked wall) wait as they would for builders; a wall under a door's plan comes down at
   once. A plan that can't stand when it is done gives nothing back.
+- **Crops are full grown at once** (sneed 2026-12-25; before, sown crops took 5 seconds): every growing zone cell, planters
+  included, holds the zone's crop ripe, sown or not. Changing the crop swaps the plants, a harvested cell fills again, and
+  wild plants or trees in the zone go. Season, temperature, light, power and poor soil are ignored and frost kills nothing;
+  tree crops still need open sky and a gap between them. At most 1,000 cells a step, so a huge zone fills over a moment.
+  Cells on fire or under a building's plan are left alone.
 - **Make instantly** on every bill (and beside Add bill) in a work building's bills panel: `GodModeCommand` `Make`
   puts one run of the recipe's products beside the bench at once, made of a common stuff it takes (steel, cloth, wood)
   with the quality of a level 20 crafter, using nothing up and leaving the bill as it was. Recipes with no products
@@ -34,8 +39,8 @@ F10 (the game menu) has **God mode: on / off**, and Developer options has the sa
   you (`AircraftCommand` Spawn). Vehicles have no blueprint or recipe yet, so this is how to get one.
 
 **Off**: the research is exactly as it was before (projects finished while it was on are undone), and every weapon god
-mode gave that still exists is taken away, wherever it is (bag, hands, belt, ground). Buildings built and things made
-stay.
+mode gave that still exists is taken away, wherever it is (bag, hands, belt, ground). Buildings built, things made
+and crops grown stay.
 
 The switches "Can't be hurt" and "Nobody turns hostile" and instant travel, on the same menu page: [dev-travel.md](dev-travel.md).
 

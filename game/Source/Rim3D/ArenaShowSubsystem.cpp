@@ -2,6 +2,7 @@
 
 #include "CreatorPeople.h"
 #include "DistrictSubsystem.h"
+#include "FrameCost.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
@@ -213,6 +214,7 @@ void UArenaShowSubsystem::Deinitialize()
 
 void UArenaShowSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("arena show");
 	Super::Tick(DeltaTime);
 	UWorld* const World = GetWorld();
 	const UDistrictSubsystem* const District = World->GetSubsystem<UDistrictSubsystem>();

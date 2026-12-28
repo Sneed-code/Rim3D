@@ -1,4 +1,5 @@
 #include "GroundMarkerSubsystem.h"
+#include "FrameCost.h"
 
 #include "Components/DecalComponent.h"
 #include "DrawDebugHelpers.h"
@@ -185,6 +186,7 @@ void UGroundMarkerSubsystem::Draw(FName Key, const FVector& Centre, float Radius
 
 void UGroundMarkerSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("ground marker");
 	Super::Tick(DeltaTime);
 	Shown = 0;
 	for (TPair<FName, FMarker>& Pair : Markers)

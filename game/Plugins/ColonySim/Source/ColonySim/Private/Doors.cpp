@@ -36,4 +36,17 @@ void setDoorSight(Map& map, const Footprint& footprint, bool open) {
     }
 }
 
+void setDoorPassage(Map& map, Entity door, const Footprint& footprint, Passage passage) {
+    const CellRect rect = footprint.rect();
+    if (map.passage(CellPos{rect.minX, rect.minY, rect.level}) == passage) {
+        return;
+    }
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            const CellPos c{x, y, rect.level};
+            map.setBuilding(c, door, passage, map.obstacleDm(c));
+        }
+    }
+}
+
 }  // namespace colony

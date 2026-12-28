@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/RoofShell.h"
 
 #include <cstdint>
 #include <string>
@@ -20,8 +21,9 @@ class Things;
 // Pitched roofs (sneed 2026-12-07, docs/design/pitched-roofs.md): a slanted roof of wood shingles or terracotta tiles
 // built on a ceiling (an upper floor, so never on the ground level). Dragged out like a floor; every cell is its own
 // roof tile (a building: built, damaged and repaired on its own, and clicked on its own), and touching tiles of one
-// kind on one level make one roof whose slope follows the whole roof's size: a gable's ridge runs along its longer
-// side, a lean-to slopes the way it was turned. Cosmetic, but sacrificial: shells that land on it burst on the roof.
+// kind on one level make one roof whose slope follows the whole roof's shape (RoofPlan, RoofShell.h): a gable's ridge
+// runs along its longer side, an L or T gets a gable for each wing, a very irregular shape a hipped roof, and a lean-to
+// slopes the way it was turned. Cosmetic, but sacrificial: shells that land on it burst on the roof.
 //
 // - **Collapse**: when 51% of the ceiling cells under a roof are gone, the whole roof falls.
 // - **Gaps** are planned again (blown-out tiles, and the ceiling under them first) while repair is on for the roof:
@@ -95,6 +97,10 @@ public:
     const std::vector<PitchedRoof>& roofs() const { return roofs_; }
     const PitchedRoof* roofAt(CellPos c) const;
     PitchedRoofShape shapeAt(CellPos c) const;
+    // What the roof is drawn from (buildPitchedRoof): its cells, the walls below and beside it, the tiles that are missing.
+    RoofPitchedInput shellOf(const PitchedRoof& roof) const;
+    // A wall, door or column that carries a ceiling stands on the cell.
+    bool wallAt(CellPos c) const;
     // A built roof tile over (x, y) on `fromLevel` or above: its level and the roof's surface height there (metres
     // above sea level). Shells burst on it.
     bool coverAt(float x, float y, int fromLevel, int& level, float& z) const;
@@ -109,6 +115,8 @@ public:
 private:
     void collapse(size_t index);
     void mergeInto(PitchedRoof& into, const PitchedRoof& from);
+    RoofPitch pitchOf(const PitchedRoof& roof) const;
+    const RoofPlan& planOf(size_t index) const;
 
     Map& map_;
     Things& things_;
@@ -123,6 +131,10 @@ private:
     int nextId_ = 1;
     uint64_t changes_ = 0;
     uint64_t collapses_ = 0;
+    // How each roof rises, worked out when first asked for after a change (by index into roofs_).
+    mutable std::vector<RoofPlan> plans_;
+    mutable std::vector<uint8_t> planned_;
+    mutable uint64_t plansAt_ = 0;
 };
 
 }  // namespace colony

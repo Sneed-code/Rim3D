@@ -1,5 +1,6 @@
 #include "OverseerPawn.h"
 
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -63,6 +64,26 @@ APlayerController* AOverseerPawn::GetPlayerController() const
 	return Cast<APlayerController>(GetController());
 }
 
+void AOverseerPawn::LookAtLevel(int32 Level)
+{
+	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
+	{
+		TakeRoofsOff();
+		Levels->SetViewLevel(Level);
+		KeepFocusOnMap();
+	}
+}
+
+void AOverseerPawn::TakeRoofsOff()
+{
+	// With the roofs on every storey is there: take them off to look at one.
+	UOverseerSubsystem* RoofsOver = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (RoofsOver && RoofsOver->AreRoofsShown())
+	{
+		RoofsOver->ToggleRoofs();
+	}
+}
+
 void AOverseerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -84,6 +105,7 @@ void AOverseerPawn::StepLevel(int32 Delta)
 {
 	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
 	{
+		TakeRoofsOff();
 		Levels->StepViewLevel(Delta);
 		KeepFocusOnMap();
 	}
@@ -91,6 +113,7 @@ void AOverseerPawn::StepLevel(int32 Delta)
 
 void AOverseerPawn::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("overseer camera");
 	Super::Tick(DeltaTime);
 
 	if (APlayerController* PC = GetPlayerController())

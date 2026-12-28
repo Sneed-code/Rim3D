@@ -118,6 +118,8 @@ struct BodyLifePose {
     float breath = 0.0f;     // the chest: up and back while it breathes in
     float shoulders = 0.0f;  // up
     float shiver = 0.0f;     // a quick turn of the chest one way and back
+    float braced = 0.0f;     // 0 to 1: somebody is on its back, which holds still as one piece: it leans from the hips only
+                             // and the look is the neck's and the head's alone
 };
 
 class COLONY_API BodyLife {
@@ -166,6 +168,7 @@ private:
         float slope = 0.0f, wind = 0.0f, windSide = 0.0f, load = 0.0f;
         float duck = 0.0f, duckWant = 0.0f, duckHold = 0.0f, nerve = 1.0f;
         float on = 0.0f;  // 0 to 1: how much of it all shows
+        float braced = 0.0f;
         float unseen = 0.0f;
         std::vector<Seen> seen;
     };

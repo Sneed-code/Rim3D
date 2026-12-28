@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "FrameCost.h"
 #include "LampShared.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
@@ -34,6 +35,7 @@ TStatId ULampSubsystem::GetStatId() const
 
 void ULampSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("lamp");
 	Super::Tick(DeltaTime);
 	UntilLook -= DeltaTime;
 	if (UntilLook > 0.0f)

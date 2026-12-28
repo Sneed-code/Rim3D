@@ -1,7 +1,7 @@
 {
   "source": "ambientCG (https://ambientcg.com) and Poly Haven (https://polyhaven.com), all CC0, 2k JPG colour, DirectX normal and roughness maps",
   "swap": "To use other textures set a surface's \"source\" to \"local\" and put <surface>_color, <surface>_normal (DirectX) and <surface>_rough (.jpg or .png) in game/Content/ThirdParty/StuffTextures/, then run the SurfaceMaterials commandlet again. A stuff def names its surface in visual.surface (docs/design/building-draw.md).",
-  "fields": "source: ambientcg, polyhaven or local. id: the texture's name on that site (ids: Poly Haven names tried in order, the first that downloads is used). tileMetres: metres one repeat covers. tint: multiplies the colour (sRGB, as picked in a paint program). saturation: 1 as it is, 0 grey. roughness: multiplies the roughness map. metallic: 0 stone or wood, 1 bare metal.",
+  "fields": "source: ambientcg, polyhaven, repo (a sheet made here, id its path without _color.jpg) or local. id: the texture's name on that site (ids: Poly Haven names tried in order, the first that downloads is used). tileMetres: metres one repeat covers. tint: multiplies the colour (sRGB, as picked in a paint program). saturation: 1 as it is, 0 grey. roughness: multiplies the roughness map. metallic: 0 stone or wood, 1 bare metal.",
   "surfaces": {
     "wood":      {"source": "polyhaven", "id": "wood_planks", "ids": ["wood_planks", "brown_planks_03", "weathered_brown_planks", "old_planks_02"], "tileMetres": 2.0, "tint": [1.0, 0.94, 0.86], "saturation": 1.1, "roughness": 1.0, "metallic": 0.0,
                  "why": "sneed 2026-11-25: wooden walls looked like sandstone (ambientCG WoodSiding008 is pale painted siding); now Poly Haven's brown wood planks, warmed a little"},
@@ -53,6 +53,12 @@
                        "why": "city roads (ktyar9): no painted lines, the game draws its own markings"},
     "road_gravel":     {"source": "ambientcg", "id": "Gravel022", "tileMetres": 2.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.8, "roughness": 1.0, "metallic": 0.0},
     "path_concrete":   {"source": "ambientcg", "id": "Concrete046", "tileMetres": 3.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.5, "roughness": 1.0, "metallic": 0.0},
-    "path_slabs":      {"source": "ambientcg", "id": "PavingStones144", "tileMetres": 2.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.6, "roughness": 1.0, "metallic": 0.0}
+    "path_slabs":      {"source": "ambientcg", "id": "PavingStones144", "tileMetres": 2.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.6, "roughness": 1.0, "metallic": 0.0},
+    "roof_shingles":   {"source": "repo", "id": "assets/textures/roofs/roof_shingles", "tileMetres": 1.6, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0,
+                       "why": "roofs (docs/design/roof-shell.md): a sheet of single shingles cut from three wood scans by tools/roofs/shingle_sheet.py"},
+    "roof_tiles":      {"source": "polyhaven", "id": "clay_roof_tiles_03", "tileMetres": 2.6, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0},
+    "roof_timber":     {"source": "ambientcg", "id": "Wood066", "tileMetres": 1.4, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 0.0},
+    "roof_sheet":      {"source": "ambientcg", "id": "CorrugatedSteel005", "tileMetres": 2.5, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 1.0},
+    "roof_metal":      {"source": "ambientcg", "id": "Metal032", "tileMetres": 1.0, "tint": [1.0, 1.0, 1.0], "saturation": 1.0, "roughness": 1.0, "metallic": 1.0}
   }
 }

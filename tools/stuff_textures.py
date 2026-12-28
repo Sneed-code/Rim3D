@@ -8,9 +8,10 @@ commandlet then imports them and makes one material per surface (assets/manifest
 A surface with "source": "local" is never downloaded: put <surface>_color, _normal and _rough (.jpg or .png) there yourself.
 Each download leaves <surface>.source beside the files naming where it came from, so a surface whose source or id
 changes in the list is downloaded again (wood went from ambientCG's WoodSiding008 to Poly Haven planks, 2026-11-25).
+A surface with "source": "repo" is a sheet made here (id: its path without _color.jpg), copied from the repo.
 A Poly Haven surface may list "ids": the first that downloads is used.
 """
-import io, json, urllib.request, zipfile
+import io, json, urllib.request, zipfile, zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,7 +51,18 @@ def polyhaven(surface, info):
     raise RuntimeError(f"no Poly Haven texture for {surface}: " + "; ".join(errors))
 
 
+def repo(surface, info):
+    for _, name in KINDS:
+        (DEST / f"{surface}_{name}.jpg").write_bytes((ROOT / f"{info['id']}_{name}.jpg").read_bytes())
+    return info["id"]
+
+
 def stamp_of(info):
+    if info["source"] == "repo":  # copied again when the sheet changes
+        crc = 0
+        for _, name in KINDS:
+            crc = zlib.crc32((ROOT / f"{info['id']}_{name}.jpg").read_bytes(), crc)
+        return f"repo:{info['id']}:{crc:08x}"
     return f"{info['source']}:{info['id']}"
 
 
@@ -67,7 +79,7 @@ def main():
         old = stamp.read_text(encoding="utf-8").strip() if stamp.exists() else ("ambientcg:" + info["id"] if have else "")
         if have and old == stamp_of(info):
             continue
-        got = {"ambientcg": ambientcg, "polyhaven": polyhaven}[info["source"]](surface, info)
+        got = {"ambientcg": ambientcg, "polyhaven": polyhaven, "repo": repo}[info["source"]](surface, info)
         stamp.write_text(stamp_of(info), encoding="utf-8")
         print("downloaded", surface, info["source"], got)
 

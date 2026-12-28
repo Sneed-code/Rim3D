@@ -1,5 +1,6 @@
 #include "ShooterFeelSubsystem.h"
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -1291,6 +1292,7 @@ void UShooterFeelSubsystem::UpdateDebris(float DeltaTime)
 
 void UShooterFeelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("shooter feel");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim())

@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Commands.h"
@@ -68,6 +69,7 @@ USimSubsystem* UQuestTuningSubsystem::GetBridge() const
 
 void UQuestTuningSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("quest tuning");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetColonySim() || Bridge->IsTitleBackdrop() || ContentGeneration == Bridge->GetSimGeneration())

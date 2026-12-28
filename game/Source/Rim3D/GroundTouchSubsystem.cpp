@@ -18,6 +18,7 @@
 #include "ColonySim/Snapshot.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "GroundSurfaceSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -144,6 +145,7 @@ void UGroundTouchSubsystem::OnWorkBeat(colony::Entity Who)
 
 void UGroundTouchSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("ground touch");
 	Super::Tick(DeltaTime);
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;

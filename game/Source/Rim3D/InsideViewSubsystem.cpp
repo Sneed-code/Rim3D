@@ -1,5 +1,6 @@
 #include "InsideViewSubsystem.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -87,6 +88,7 @@ void UInsideViewSubsystem::Clear()
 
 void UInsideViewSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("inside view");
 	Super::Tick(DeltaTime);
 	Waited += DeltaTime;
 	if (Waited < InsideViewLookSeconds)

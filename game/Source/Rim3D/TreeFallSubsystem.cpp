@@ -13,6 +13,7 @@
 #include "ColonySim/Sim.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 #include "TerrainSubsystem.h"
@@ -307,6 +308,7 @@ void UTreeFallSubsystem::Land(FFall& Fall)
 
 void UTreeFallSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("tree fall");
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim())
 	{

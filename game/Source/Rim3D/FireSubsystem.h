@@ -19,7 +19,7 @@ class UProceduralMeshComponent;
 class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class Sim; }
+namespace colony { class Sim; struct LightSource; }
 
 /** What a pooled light is doing now (smoke test `fire`, docs/design/fire-draw.md). */
 enum class EFireLightKind : uint8
@@ -136,6 +136,8 @@ private:
 		bool bFlicker = false;
 		/** An electric lamp under the open sky: its light comes on at dusk with its glass (ULampSubsystem). */
 		bool bDuskOnly = false;
+		/** Under a roof: it shines brighter by day, when the eye is used to the sun (USkySubsystem::GetLampBoost). */
+		bool bUnderRoof = false;
 		float FlameLiftCm = 0.0f;
 		float FlameSize = 0.0f;
 		float FlameScale = 1.0f;
@@ -205,6 +207,8 @@ private:
 	UInstancedStaticMeshComponent* MakeInstanced(UStaticMesh* Mesh);
 	UStaticMesh* MakeMesh(UMaterialInterface* Material, int32 Shape, float X, float Y, float Z, const FLinearColor& Color);
 	void ReadLamps(const colony::Sim& Sim, const USimSubsystem& Bridge);
+	/** One lamp built into ceiling tiles (LightSource with no building). */
+	void ReadCeilingLamp(const colony::Sim& Sim, const USimSubsystem& Source, const colony::LightSource& Light);
 	void SyncFires(const USimSubsystem& Bridge);
 	void GatherEmitters(const USimSubsystem& Bridge, TArray<FEmitter>& Out);
 	void Emit(const TArray<FEmitter>& Emitters, float Delta, const FVector& Camera);

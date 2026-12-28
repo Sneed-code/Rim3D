@@ -10,6 +10,7 @@
 namespace colony {
 
 class DefDatabase;
+class Sim;
 struct Snapshot;
 
 // Saved blueprints (sneed 2026-12-05, docs/design/blueprints.md): a copy of a piece of the colony's buildings (walls,
@@ -56,6 +57,15 @@ COLONY_API SavedBlueprint turnBlueprint(const SavedBlueprint& blueprint, int qua
 
 // The plans to paste the blueprint with its lowest corner at `corner` (level from it), in the parts' order.
 COLONY_API std::vector<PlaceBlueprintCommand> blueprintCommands(const SavedBlueprint& blueprint, CellPos corner);
+
+// Placing a blueprint again over the same building brings back what it lost (sneed 2026-12-25: the pieces of pre-made
+// buildings are only in Blueprints). True when this part stands or is planned already with the box's lowest corner at
+// `corner`: the paste leaves it out.
+COLONY_API bool blueprintPartStands(const Sim& sim, const BlueprintPart& part, CellPos corner);
+// The corner that fits this blueprint over the same building, if one stands (whole or damaged) within `reach` cells of
+// `corner`: at least two fifths of its ground-level buildings (and four) stand there, more
+// than two of the same kind built wall to wall share. Else `corner` itself.
+COLONY_API CellPos blueprintSnap(const Sim& sim, const SavedBlueprint& blueprint, CellPos corner, int reach = 4);
 
 // The file format: a small JSON object ("format": "rim3d-blueprint", version 1). Reading checks every field and fails
 // with `error` in plain words, leaving `out` as it was.

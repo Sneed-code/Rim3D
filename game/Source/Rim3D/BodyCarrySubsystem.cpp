@@ -22,7 +22,12 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/ArmPose.h"
+#include "ColonySim/CarryPose.h"
 #include "ColonySim/Snapshot.h"
+
+#include <string>
+#include <vector>
 
 static TAutoConsoleVariable<int32> GBodyCarry(TEXT("Pawns.CarryOnBack"), 1,
 	TEXT("1: a carried downed pawn or corpse rides on its carrier's back, back to back, glued there; 0: left where it lies."));
@@ -52,15 +57,20 @@ namespace
 	constexpr float BodyCarryChestFront = 15.0f;
 	constexpr float BodyCarryWristDown = 19.0f;
 	constexpr float BodyCarryWristIn = 0.75f;
-	// How far the backs press into each other where they meet hardest (cm; flesh gives that much), over all but the
-	// deepest 5% of the grid (a shoulder blade's tip, a strap): so they lie flush, with no daylight between.
-	constexpr float BodyCarryFitMargin = -1.6f;
-	constexpr float BodyCarryFitDeepShare = 0.05f;
-	constexpr float BodyCarryFitPackMargin = -1.1f;  // -0.5 left 9 cm of gap, -1.6 pressed 4.4 cm into it (PC runs 15, 16)
-	// Moves of the fit after it has settled (it then holds still: the carried body never shifts on the back).
-	constexpr int32 BodyCarryFitSettle = 3;
-	/** The measured fit may tip the carried body this far either way about the carrier's side axis (degrees). */
-	constexpr int32 BodyCarryFitTilt = 18;
+	// At most this many fits move the body, a third of a second apart, until it lies well (then it holds still: it never
+	// shifts on the back). One fit tips it 20 degrees at most, and some pairs need twice that.
+	constexpr int32 BodyCarryFitSettle = 12;
+	constexpr int32 BodyCarryLiesInRow = 3;
+	constexpr int32 BodyCarryLiesInRowPack = 2;  // it sways more there, and three in a row hardly ever came
+	// Held, it gives way outward if the back under it presses this much too deep: 2 mm a look, 4 mm in all (never seen).
+	constexpr float BodyCarryHeldTooDeep = 0.4f;
+	constexpr float BodyCarryHeldStep = 0.2f;
+	constexpr float BodyCarryHeldMost = 0.4f;
+	constexpr float BodyCarryFitSeconds = 0.3f;
+	/** And at least this many looks before it is done: the carrier is still straightening from the lift at the first. */
+	constexpr int32 BodyCarryFitFewest = 3;
+	/** How many times one carry writes both backs to the log. */
+	constexpr int32 BodyCarryBacksWritten = 3;
 	/** From the lifted pose and place to the glued one (s). */
 	constexpr float BodyCarryGlueSeconds = 0.35f;
 
@@ -78,6 +88,12 @@ namespace
 	constexpr float BodyCarryFootClear = 9.0f;
 	/** And this far behind its pelvis (cm), level: its buttocks and the hands at its sides. */
 	constexpr float BodyCarryHipsBehind = 16.0f;
+	/** The carrier's elbows give way to the legs on its back: a thigh's, a shin's and an arm's radius (cm at a 1.0 body), and
+	 *  this much room between them. */
+	constexpr float BodyCarryThighRadius = 7.0f;
+	constexpr float BodyCarryShinRadius = 5.0f;
+	constexpr float BodyCarryArmRadius = 4.5f;
+	constexpr float BodyCarryArmRoom = 2.5f;
 	/** Balls round the carrier's shins, feet and forearms that the carried knees and feet keep out of (cm). */
 	constexpr float BodyCarryLimbBall = 16.0f;
 	// Limp hanging arms (Pawns.CarryHoldWrists 0): how far out behind the carrier's back the wrists hang, cm.
@@ -88,6 +104,9 @@ namespace
 	constexpr float BodyCarrySideOffset = 0.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
 	constexpr float BodyCarryFootPoint = 25.0f;
+	/** A head and neck as a rounded line this thick (cm at a 1.0 body), and the room two heads keep: they sway a little. */
+	constexpr float BodyCarryHeadRadius = 9.0f;
+	constexpr float BodyCarryHeadRoom = 3.0f;
 	constexpr float BodyCarryHeadBack = -20.0f;
 	constexpr float BodyCarryHeadRoll = 30.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
@@ -743,7 +762,7 @@ bool UBodyCarrySubsystem::MakePose(const ASimPawnActor& Carried, const TArray<FT
 	return true;
 }
 
-bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
+bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& OutSlide, bool& bOutLies)
 {
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
 	ASimPawnActor* Carried = Carry.Carried.Get();
@@ -783,159 +802,85 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove)
 	{
 		return false;
 	}
-	// A grid over the backs (up the spine by across it): in each cell the carrier's back is its furthest point behind, the
-	// carried back its nearest. Bone units; 2 cm by 3 cm cells.
-	const double CellH = 2.0 / Seat.UnitCm;
-	const double CellS = 3.0 / Seat.UnitCm;
-	constexpr int32 RowsH = 90;
-	constexpr int32 RowsS = 24;
-	const double LowH = -110.0 / Seat.UnitCm;
-	const double LowS = -36.0 / Seat.UnitCm;
-	const auto CellOf = [&](const FVector& P, int32& OutCell) -> bool
+	// In the carrier's own frame (cm up its spine, to its right, out behind it), the plain rule finds the move.
+	const double Unit = Seat.UnitCm;
+	const auto PointOf = [&](const FVector& P)
 	{
-		const int32 H = FMath::FloorToInt32((FVector::DotProduct(P, Seat.Up) - LowH) / CellH);
-		const int32 S = FMath::FloorToInt32((FVector::DotProduct(P, Seat.Right) - LowS) / CellS);
-		if (H < 0 || H >= RowsH || S < 0 || S >= RowsS)
-		{
-			return false;
-		}
-		OutCell = H * RowsS + S;
-		return true;
+		return colony::carrypose::BackPoint{static_cast<float>(FVector::DotProduct(P, Seat.Up) * Unit), static_cast<float>(FVector::DotProduct(P, Seat.Right) * Unit),
+			static_cast<float>(FVector::DotProduct(P, BackDir) * Unit)};
 	};
-	TArray<float> MineBack;
-	MineBack.Init(-1.0e9f, RowsH * RowsS);
-	for (const FVector& P : Mine)
+	const auto Fill = [&](const TArray<FVector>& From, std::vector<colony::carrypose::BackPoint>& To)
 	{
-		int32 Cell;
-		if (CellOf(P, Cell))
+		To.reserve(static_cast<size_t>(From.Num()));
+		for (const FVector& P : From)
 		{
-			MineBack[Cell] = FMath::Max(MineBack[Cell], static_cast<float>(FVector::DotProduct(P, BackDir)));
+			To.push_back(PointOf(P));
 		}
-	}
-	// With a pack on, the carried back lies on the pack: the gap that counts is where the pack is (around and above it the
-	// carrier's back is a pack's depth away, out of a back's reach).
-	TArray<bool> PackCell;
-	PackCell.Init(false, RowsH * RowsS);
-	bool bPackCells = false;
+	};
+	const auto Joint = [&](FName Bone)
+	{
+		const FName Name = Body->GetBoneIndex(Bone) != INDEX_NONE ? Bone : BodyCarryChest;
+		return SeatWorld.InverseTransformPosition(Body->GetBoneLocation(Name));
+	};
+	// The carried body's chest is the pivot for a small tip about the carrier's side axis, so both backs lie flat together.
+	const FVector Pivot = Joint(BodyCarryChest);
+	colony::carrypose::BackFitInput In;
+	Fill(Mine, In.carrier);
+	Fill(Theirs, In.carried);
 	if (PackPoints.Num() > 0)
 	{
-		// Only where the pack stands proud of the carrier's back (not its straps lying on it).
-		TArray<float> BodyBack;
-		BodyBack.Init(-1.0e9f, RowsH * RowsS);
-		for (const FVector& P : MineBody)
-		{
-			int32 Cell;
-			if (CellOf(P, Cell))
-			{
-				BodyBack[Cell] = FMath::Max(BodyBack[Cell], static_cast<float>(FVector::DotProduct(P, BackDir)));
-			}
-		}
-		const float Proud = 3.0f / Seat.UnitCm;
-		for (const FVector& P : PackPoints)
-		{
-			int32 Cell;
-			if (FVector::DotProduct(P, Seat.Up) >= Seat.PelvisHeight && CellOf(P, Cell) &&
-				static_cast<float>(FVector::DotProduct(P, BackDir)) > BodyBack[Cell] + Proud && MineBack[Cell] <= static_cast<float>(FVector::DotProduct(P, BackDir)) + 0.01f)
-			{
-				PackCell[Cell] = true;
-				bPackCells = true;
-			}
-		}
+		PackPoints.RemoveAllSwap([&](const FVector& P) { return FVector::DotProduct(P, Seat.Up) < Seat.PelvisHeight; });
+		Fill(PackPoints, In.pack);
+		Fill(MineBody, In.body);
 	}
-	// The carried body's chest is the pivot for a small tip about the carrier's side axis, so both backs lie flat together.
-	const FVector Pivot = SeatWorld.InverseTransformPosition(Body->GetBoneLocation(BodyCarryChest));
-	// A pack is hard: the back only rests on it (it gives nothing to press into).
-	const double Margin = (bPackCells ? BodyCarryFitPackMargin : BodyCarryFitMargin) / Seat.UnitCm;
-	const double Middle = 13.0 / Seat.UnitCm;
-	TArray<float> TheirBack;
-	TArray<float> Depths;
-	float DeepestNow = 0.0f;
-	float BestScore = TNumericLimits<float>::Max();
-	FTransform Best = FTransform::Identity;
-	float BestGap = 0.0f;
-	int32 BestCells = 0;
-	float NowOverlap = 0.0f;
-	float NowGap = 0.0f;
-	for (int32 Tilt = -BodyCarryFitTilt; Tilt <= BodyCarryFitTilt; ++Tilt)
+	In.chest = PointOf(Pivot);
+	// Both heads as they are drawn: a body tipped over a pack must not lay its head on the carrier's.
+	const USkeletalMeshComponent* CarrierMesh = HoldDraw::VisibleMesh(*Carrier);
+	const USkeletalMeshComponent* CarriedMesh = HoldDraw::VisibleMesh(*Carried);
+	const FName HeadBone(TEXT("head"));
+	if (CarrierMesh && CarriedMesh && CarrierMesh->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && CarrierMesh->GetBoneIndex(HeadBone) != INDEX_NONE &&
+		CarriedMesh->GetBoneIndex(BodyCarryNeck) != INDEX_NONE && CarriedMesh->GetBoneIndex(HeadBone) != INDEX_NONE)
 	{
-		const FQuat Q(Seat.Right, FMath::DegreesToRadians(static_cast<double>(Tilt)));
-		TheirBack.Init(1.0e9f, RowsH * RowsS);
-		for (const FVector& P0 : Theirs)
-		{
-			const FVector P = Pivot + Q.RotateVector(P0 - Pivot);
-			int32 Cell;
-			if (CellOf(P, Cell))
-			{
-				TheirBack[Cell] = FMath::Min(TheirBack[Cell], static_cast<float>(FVector::DotProduct(P, BackDir)));
-			}
-		}
-		// The move out (or in) that leaves the nearest cell Margin apart; then how far apart the backs are on average down
-		// the middle, where they face each other.
-		Depths.Reset();
-		for (int32 C = 0; C < RowsH * RowsS; ++C)
-		{
-			if (MineBack[C] > -1.0e8f && TheirBack[C] < 1.0e8f)
-			{
-				Depths.Add(MineBack[C] - TheirBack[C]);
-			}
-		}
-		const int32 Cells = Depths.Num();
-		if (Cells < 12)
-		{
-			continue;
-		}
-		Depths.Sort([](float L, float R) { return L > R; });
-		const double Deepest = Depths[0];
-		const double Worst = Depths[FMath::Min(Cells - 1, FMath::FloorToInt32(Cells * BodyCarryFitDeepShare))];
-		const double Push = Margin + Worst;
-		double GapSum = 0.0;
-		int32 GapCells = 0;
-		for (int32 Pass = bPackCells ? 0 : 1; Pass < 2 && GapCells < 6; ++Pass)
-		{
-			// Over the pack (pass 0); down the middle of the back without one, or if the pack and the back hardly meet.
-			GapSum = 0.0;
-			GapCells = 0;
-			for (int32 C = 0; C < RowsH * RowsS; ++C)
-			{
-				const double Across = LowS + (static_cast<double>(C % RowsS) + 0.5) * CellS;
-				if (MineBack[C] > -1.0e8f && TheirBack[C] < 1.0e8f && (Pass == 0 ? PackCell[C] : FMath::Abs(Across) < Middle))
-				{
-					GapSum += TheirBack[C] + Push - MineBack[C];
-					++GapCells;
-				}
-			}
-		}
-		const float Gap = GapCells > 0 ? static_cast<float>(GapSum / GapCells) : 1.0e6f;
-		if (Tilt == 0)
-		{
-			NowOverlap = static_cast<float>(Worst * Seat.UnitCm);
-			DeepestNow = static_cast<float>(Deepest * Seat.UnitCm);
-			NowGap = static_cast<float>((GapCells > 0 ? GapSum / GapCells - Push : 0.0) * Seat.UnitCm);
-		}
-		const float Score = Gap + 0.03f * FMath::Abs(static_cast<float>(Tilt)) / Seat.UnitCm;
-		if (Score < BestScore)
-		{
-			BestScore = Score;
-			Best = FTransform(Q, Pivot - Q.RotateVector(Pivot) + BackDir * Push);
-			BestGap = Gap * Seat.UnitCm;
-			BestCells = Cells;
-		}
+		const auto Spot = [&](const USkeletalMeshComponent& Mesh, FName Bone) { return PointOf(SeatWorld.InverseTransformPosition(Mesh.GetSocketLocation(Bone))); };
+		In.head[0] = Spot(*CarrierMesh, BodyCarryNeck);
+		In.head[1] = Spot(*CarrierMesh, HeadBone);
+		In.carriedHead[0] = Spot(*CarriedMesh, BodyCarryNeck);
+		In.carriedHead[1] = Spot(*CarriedMesh, HeadBone);
+		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + BodyCarryHeadRoom;
 	}
-	if (BestScore == TNumericLimits<float>::Max())
+	In.slide = Carry.Slide;
+	const colony::carrypose::BackFit Fit = colony::carrypose::fitBacks(In);
+	if (!Fit.ok)
 	{
 		return false;
 	}
+	const FQuat Q(Seat.Right, FMath::DegreesToRadians(static_cast<double>(Fit.tilt)));
+	OutMove = FTransform(Q, Pivot - Q.RotateVector(Pivot) + BackDir * (Fit.push / Unit) + Seat.Up * (Fit.slide / Unit));
+	bOutLies = Fit.lies;
+	Carry.PushNow = Fit.pushNow;
+	OutSlide = Carry.Slide + Fit.slide;
 	// For the test: how the backs sit as they are drawn now (before this move): the deepest overlap (below 0: apart) and
 	// the mean gap down the middle.
 	Carry.Stats.bMeasured = true;
-	Carry.Stats.Overlap = NowOverlap;
-	Carry.Stats.Deepest = DeepestNow;
+	Carry.Stats.Overlap = Fit.pressNow;
+	Carry.Stats.Deepest = Fit.deepestNow;
 	++Carry.Stats.Measures;
-	Carry.Stats.MeanGap = NowGap;
-	Carry.Stats.Cells = BestCells;
-	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells, pack %.1f cm"),
-		Carry.Fits, NowOverlap, DeepestNow, NowGap, BestGap, BestCells, Carry.PackDepth * Seat.UnitCm);
-	OutMove = Best;
+	Carry.Stats.MeanGap = Fit.gapNow;
+	Carry.Stats.Cells = Fit.cells;
+	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm; deepest at %.0f up, %.0f right, on the %s"),
+		Carry.Fits, Fit.pressNow, Fit.deepestNow, Fit.gapNow, Fit.gap, Fit.cells, Fit.tilt, OutSlide,
+		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm,
+		Fit.deepUp, Fit.deepRight, Fit.deepOnPack ? TEXT("pack") : TEXT("body"));
+	// The shapes themselves, a few times a carry: once it lies still, and again where it is drawn much worse than it could lie.
+	const bool bFirstHeld = Carry.bFitDone && Carry.BacksWritten == 0;
+	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && (Fit.gapNow - Fit.gap > 2.0f || Fit.deepestNow > 4.0f)))
+	{
+		++Carry.BacksWritten;
+		for (const std::string& Line : colony::carrypose::backsText(In))
+		{
+			UE_LOG(LogTemp, Display, TEXT("BodyCarry backs %d, %s"), Carry.Fits, UTF8_TO_TCHAR(Line.c_str()));
+		}
+	}
 	return true;
 }
 
@@ -1046,7 +991,12 @@ bool UBodyCarrySubsystem::Glue(FCarry& Carry)
 	Carry.Rel = Carry.RelStart;
 	Carry.GlueBlend = 0.0f;
 	Carry.Fits = 0;
+	Carry.LiesInRow = 0;
+	Carry.HeldOut = 0.0f;
 	Carry.FitClock = 0.25f;
+	Carry.Slide = 0.0f;
+	Carry.bFitDone = false;
+	Carry.BacksWritten = 0;
 	Carry.bSway = false;
 	Carry.SeatFrames = 0;
 	Carry.bGlued = true;
@@ -1079,6 +1029,7 @@ void UBodyCarrySubsystem::Unglue(FCarry& Carry)
 		}
 	}
 	SetHands(Carry, 0.0f);
+	SetArmsAside(Carry, 0.0f);
 	Carry.bPrevWant = false;
 }
 
@@ -1173,6 +1124,47 @@ void UBodyCarrySubsystem::SetHands(FCarry& Carry, float Alpha)
 	}
 }
 
+void UBodyCarrySubsystem::SetArmsAside(FCarry& Carry, float Alpha)
+{
+	const ASimPawnActor* Carrier = Carry.Carrier.Get();
+	const ASimPawnActor* Carried = Carry.Carried.Get();
+	const USkeletalMeshComponent* Mesh = Carrier ? HoldDraw::VisibleMesh(*Carrier) : nullptr;
+	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	const USkeletalMeshComponent* Seen = Carried ? HoldDraw::VisibleMesh(*Carried) : nullptr;
+	TArray<FMakeHumanArmBar> Bars;
+	if (Alpha > 0.0f && Carry.bGlued && Seen && Carry.SeatMesh.Get() == Mesh && GBodyCarryHoldWrists.GetValueOnGameThread() == 0)
+	{
+		// The hanging legs as they are drawn, held in the seat bone's space: they ride on that bone, so there they are this
+		// frame's however fast the carrier moves.
+		const FTransform SeatWorld = Mesh->GetSocketTransform(Carry.SeatBone);
+		const float Theirs = Carried->GetBodyScale();
+		const float Arm = BodyCarryArmRadius * Carrier->GetBodyScale() + BodyCarryArmRoom;
+		const struct
+		{
+			FName From;
+			FName To;
+			float Radius;
+		} Legs[] = {{TEXT("thigh_l"), TEXT("calf_l"), BodyCarryThighRadius}, {TEXT("calf_l"), TEXT("foot_l"), BodyCarryShinRadius},
+			{TEXT("thigh_r"), TEXT("calf_r"), BodyCarryThighRadius}, {TEXT("calf_r"), TEXT("foot_r"), BodyCarryShinRadius}};
+		for (const auto& Leg : Legs)
+		{
+			if (Seen->GetBoneIndex(Leg.From) == INDEX_NONE || Seen->GetBoneIndex(Leg.To) == INDEX_NONE)
+			{
+				continue;
+			}
+			FMakeHumanArmBar& Bar = Bars.AddDefaulted_GetRef();
+			Bar.A = SeatWorld.InverseTransformPosition(Seen->GetSocketLocation(Leg.From));
+			Bar.B = SeatWorld.InverseTransformPosition(Seen->GetSocketLocation(Leg.To));
+			Bar.Room = (Leg.Radius * Theirs + Arm) / Carry.Seat.UnitCm;
+		}
+	}
+	Anim->SetArmsAside(Bars.Num() > 0 ? Alpha : 0.0f, Carry.Seat.Front, Bars);
+}
+
 void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDelta)
 {
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
@@ -1198,7 +1190,12 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		{
 			Carry.RelTarget = GuessRel(Carry, *Carried, SeatWorld, RestCS);
 		}
+		Carry.Slide = 0.0f;
 		Carry.Fits = 0;
+		Carry.LiesInRow = 0;
+		Carry.HeldOut = 0.0f;
+		Carry.bFitDone = false;
+		Carry.BacksWritten = 0;
 		Carry.FitClock = 0.3f;
 	}
 
@@ -1210,7 +1207,8 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 	}
 	else
 	{
-		Carry.Rel = BodyCarryBlend(Carry.Rel, Carry.RelTarget, 1.0f - FMath::Exp(-12.0f * RealDelta));
+		const float Ease = 1.0f - FMath::Exp(-12.0f * RealDelta);
+		Carry.Rel = BodyCarryBlend(Carry.Rel, Carry.RelTarget, Ease);
 	}
 	const float E = BodyCarryEase(Carry.GlueBlend);
 	Carried->SetGluedRelative(Carry.Rel);
@@ -1335,6 +1333,7 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		Anchor->SetWorldTransform(Chest, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	SetHands(Carry, E);
+	SetArmsAside(Carry, E);
 
 	// Measure the backs once it has settled, again to make sure, and every few seconds after (a pack, a carrier's change).
 	if (Carry.GlueBlend >= 1.0f && RealDelta > 0.0f)
@@ -1343,23 +1342,40 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 		const bool bSettled = FVector::Dist(Carry.Rel.GetLocation(), Carry.RelTarget.GetLocation()) < 0.05 &&
 							  Carry.Rel.GetRotation().AngularDistance(Carry.RelTarget.GetRotation()) < 0.002;
 		FTransform Move;
+		float Slide = 0.0f;
+		bool bLies = false;
 		if (Carry.FitClock <= 0.0f && bSettled)
 		{
-			if (FitBacks(Carry, Move))
+			const bool bFits = FitBacks(Carry, Move, Slide, bLies);
+			if (bFits && Carry.bFitDone && Carry.PushNow > BodyCarryHeldTooDeep && Carry.HeldOut < BodyCarryHeldMost - 0.01f)
+			{
+				Carry.HeldOut += BodyCarryHeldStep;
+				Carry.RelTarget = Carry.Rel * FTransform(-Carry.Seat.Front * (BodyCarryHeldStep / Carry.Seat.UnitCm));
+			}
+			else if (bFits && !Carry.bFitDone)
 			{
 				// Only while it settles (and again after a pack goes on or off): then it is glued and holds still, and the
-				// later fits only measure (the carrier's stride changes its back by millimetres; following that shifted it).
-				if (Carry.Fits < BodyCarryFitSettle)
+				// later fits only measure (the carrier's stride changes its back a little; following that shifted it). Moved as
+				// one piece, what is drawn next is what the fit worked out, so each fit starts nearer than the last.
+				if (bLies)
 				{
+					++Carry.LiesInRow;
+					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= (Carry.PackDepth > 0.0f ? BodyCarryLiesInRowPack : BodyCarryLiesInRow);
+				}
+				else
+				{
+					Carry.LiesInRow = 0;
+					Carry.Slide = Slide;
 					Carry.RelTarget = Carry.Rel * Move;
 				}
 			}
 			++Carry.Fits;
-			Carry.FitClock = Carry.Fits < 3 ? 0.5f : 1.0f;  // after settling, a measure a second (it no longer moves)
+			Carry.bFitDone = Carry.bFitDone || Carry.Fits >= BodyCarryFitSettle;
+			Carry.FitClock = Carry.bFitDone ? 1.0f : BodyCarryFitSeconds;
 		}
 	}
 	Carry.Stats.PackDepth = Carry.PackDepth * Carry.Seat.UnitCm;
-	Carry.Stats.bSettled = Carry.Fits >= BodyCarryFitSettle && FVector::Dist(Carry.Rel.GetLocation(), Carry.RelTarget.GetLocation()) < 0.01 &&
+	Carry.Stats.bSettled = Carry.bFitDone && FVector::Dist(Carry.Rel.GetLocation(), Carry.RelTarget.GetLocation()) < 0.01 &&
 						   Carry.Rel.GetRotation().AngularDistance(Carry.RelTarget.GetRotation()) < 0.0005;
 	if (ChestIndex != INDEX_NONE)
 	{

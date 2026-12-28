@@ -111,7 +111,7 @@ bool UWeaponDrawSubsystem::IsThrowClip(const colony::ThingView& View) const
 }
 
 void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingView& View, FDisplayed& Shown, const colony::WeaponHold& Hold, bool bShow,
-									  bool bInHands, bool bControlled, float Size, float PilaDelta, FTransform& World, bool& bOutHideHand)
+									  bool bBackShown, bool bInHands, bool bControlled, float Size, float PilaDelta, FTransform& World, bool& bOutHideHand)
 {
 	bOutHideHand = false;
 	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
@@ -176,7 +176,7 @@ void UWeaponDrawSubsystem::UpdatePila(ASimPawnActor& Actor, const colony::ThingV
 	// The stock: one fewer while the pawn has one in its hand (taken off the back by the draw).
 	const bool bHandHasOne = bCurrent && bInHands && !bHidden;
 	const int32 Stock = Shown.PilaBack.Num();
-	const int32 Showing = !bShow ? 0 : FMath::Max(0, Stock - (bHandHasOne || !bCurrent ? 1 : 0));
+	const int32 Showing = !bShow || !bBackShown ? 0 : FMath::Max(0, Stock - (bHandHasOne || !bCurrent ? 1 : 0));
 	Shown.PilaBackShown = Showing;
 	PilaBackShownNow += Showing;
 	for (int32 i = 0; i < Stock; ++i)

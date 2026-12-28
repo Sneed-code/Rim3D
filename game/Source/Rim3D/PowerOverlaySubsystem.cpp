@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
@@ -195,6 +196,7 @@ void UPowerOverlaySubsystem::SetTemperatureView(bool bOn)
 
 void UPowerOverlaySubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("power overlay");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim() || !IsOverseerActive())

@@ -28,7 +28,8 @@
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json"],
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+                 "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
@@ -104,7 +105,7 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -362,6 +363,14 @@
       "run": [{"commandlet": "AnimalBody", "args": ["-nullrhi"]}]
     },
     {
+      "name": "heavy-walk",
+      "what": "Make the elephant's and the rhinoceros' own slow, heavy walk from their skeletons (docs/design/big-animals.md)",
+      "inputs": ["game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "game/Plugins/ColonySim/Source/ColonySim/Private/HeavyWalk.cpp", "assets/animal_art.json"],
+      "raw": ["game/Content/AfricanAnimalsPack/Elephant", "game/Content/AfricanAnimalsPack/Rhinoceros"],
+      "makes": ["game/Content/Rim3D/Generated/HeavyWalk"],
+      "run": [{"commandlet": "HeavyWalk", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "animal-coat", "cacheDirs": ["assets/raw/coat"],
       "what": "Clean the horse's coat, give it short hair and a new mane and tail (docs/design/animals.md)",
       "inputs": ["tools/animals/coat.py", "assets/animal_art.json"],
@@ -400,6 +409,7 @@
       "inputs": ["assets/animal_art.json"],
       "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "rawNamedIn": {"assets/raw/codex": "assets/animal_art.json"},
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -471,7 +481,7 @@
       "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
-      "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "skin-rules",
@@ -645,6 +655,8 @@
       "inputs": ["assets/codex_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
       "after": ["lamp-art", "codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
+      "rawNamedIn": {"assets/raw/codex": "assets/codex_art.json"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
     },
@@ -661,6 +673,7 @@
       "after": ["rock-kit-install"],
       "inputs": ["tools/rockkit/rock_prep.py", "tools/codex_prep.py", "assets/rock_kit.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/rock_kit.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/rock_prep.py", "--", "{codex}"]}]
     },
@@ -670,6 +683,7 @@
       "inputs": ["assets/rock_kit.json"],
       "after": ["rock-kit-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/rock_kit.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/rock_kit.json", "-nullrhi"]}]
     },
@@ -692,6 +706,7 @@
       "inputs": ["assets/cliff_scans_art.json"],
       "after": ["cliff-scans-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/cliff_scans_art.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cliff_scans_art.json", "-nullrhi"]}]
     },
@@ -716,6 +731,7 @@
       "after": ["terrain-props-install"],
       "inputs": ["tools/rockkit/props_prep.py", "tools/codex_prep.py", "assets/terrain_props_art.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/terrain_props_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/props_prep.py", "--", "{codex}"]}]
     },
@@ -725,6 +741,7 @@
       "inputs": ["assets/terrain_props_art.json"],
       "after": ["terrain-props-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/terrain_props_art.json", "key": "prep"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/terrain_props_art.json", "-nullrhi"]}]
     },
@@ -766,6 +783,8 @@
       "what": "Codex special effects (sparks, arcs, plasma, magnetic field, psychic wave)",
       "after": ["codex-models"],
       "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
+      "rawNamedIn": {"assets/raw/codex": "assets/codex_art.json"},
       "makes": ["game/Content/Rim3D/Generated/Fx"],
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },

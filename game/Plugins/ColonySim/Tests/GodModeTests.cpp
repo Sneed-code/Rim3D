@@ -5,7 +5,9 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -163,4 +165,79 @@ TEST_CASE("Make instantly puts one run of a bill's product beside the bench, onl
     sim.submit(GodModeCommand{GodModeAction::Make, kNoEntity, bench, "CookMealSimple"});
     sim.step();
     CHECK(godFailed(sim));
+}
+
+TEST_CASE("In god mode a growing zone is full of its ripe crop at once, unsown, and fills again") {
+    const auto defs = godDefs();
+    Sim sim(SimSettings{13, 48, 0, 0, true}, defs);
+    const DefId potato = defs->idOf("Things", "Plant_Potato");
+    const DefId corn = defs->idOf("Things", "Plant_Corn");
+    const DefId oak = defs->idOf("Things", "Plant_TreeOak");
+    GOD_REQUIRE(potato.valid() && corn.valid() && oak.valid());
+    std::string error;
+    const GrowingZoneId id = sim.farming().createZone(CellRect{10, 10, 8, 8, 0}, potato, error);
+    GOD_REQUIRE(id != kNoGrowingZone);
+    const std::vector<CellPos> cells = sim.farming().find(id)->cells;
+    GOD_REQUIRE(cells.size() > 20);
+    const auto ripe = [&](DefId crop) {
+        return std::count_if(cells.begin(), cells.end(), [&](CellPos c) { return sim.plants().mature(c) && sim.plants().defAt(c) == crop; });
+    };
+    const auto all = static_cast<std::ptrdiff_t>(cells.size());
+    const CellPos c = cells.front();
+    sim.plants().remove(c);
+    GOD_REQUIRE(sim.plants().place(c, oak, 1.0f));  // a wild tree in the way
+    sim.step();
+    CHECK(ripe(potato) == 0);  // god mode is off
+    sim.submit(GodModeCommand{GodModeAction::On, kNoEntity, kNoEntity, {}});
+    sim.step();
+    CHECK(ripe(potato) == all);
+    CHECK(std::any_of(sim.events().begin(), sim.events().end(), [&](const Event& e) { return e.type == EventType::PlantSown && e.cell == c; }));
+    sim.step();
+    CHECK(std::none_of(sim.events().begin(), sim.events().end(), [](const Event& e) { return e.type == EventType::PlantSown; }));  // nothing left to do
+    // Harvested or half grown: ripe again in a step. Another crop takes its place.
+    sim.plants().remove(cells[1]);
+    sim.plants().setGrowth(cells[2], 0.2f);
+    sim.step();
+    CHECK(ripe(potato) == all);
+    CHECK(sim.farming().setCrop(id, corn, error));
+    sim.step();
+    CHECK(ripe(corn) == all);
+    // Trees keep their gaps.
+    CHECK(sim.farming().setCrop(id, oak, error));
+    sim.step();
+    sim.step();
+    CHECK(ripe(oak) > 4);
+    CHECK(ripe(oak) <= 16);
+    CHECK(sim.farming().setCrop(id, potato, error));
+    sim.step();
+    CHECK(ripe(potato) == all);
+    // Off: what grew stays, a harvested cell stays empty.
+    sim.submit(GodModeCommand{GodModeAction::Off, kNoEntity, kNoEntity, {}});
+    sim.step();
+    sim.plants().remove(cells[1]);
+    sim.step();
+    CHECK(ripe(potato) == all - 1);
+    CHECK_FALSE(sim.plants().has(cells[1]));
+}
+
+TEST_CASE("In god mode a huge growing zone fills over a few steps, not all in one") {
+    const auto defs = godDefs();
+    Sim sim(SimSettings{13, 256, 0, 0, true}, defs);
+    const DefId rice = defs->idOf("Things", "Plant_Rice");
+    std::string error;
+    const GrowingZoneId id = sim.farming().createZone(CellRect{0, 0, 256, 256, 0}, rice, error);
+    GOD_REQUIRE(id != kNoGrowingZone);
+    const std::vector<CellPos> cells = sim.farming().find(id)->cells;
+    GOD_REQUIRE(cells.size() > 10000);
+    const auto ripe = [&] {
+        return static_cast<size_t>(std::count_if(cells.begin(), cells.end(), [&](CellPos c) { return sim.plants().mature(c) && sim.plants().defAt(c) == rice; }));
+    };
+    sim.submit(GodModeCommand{GodModeAction::On, kNoEntity, kNoEntity, {}});
+    sim.step();
+    CHECK(ripe() > 0);
+    CHECK(ripe() <= 1000);
+    for (size_t i = 0; i <= cells.size() / 1000 + 2; ++i) {
+        sim.step();
+    }
+    CHECK(ripe() == cells.size());
 }

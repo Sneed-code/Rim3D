@@ -5,6 +5,7 @@
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "EntryFxSubsystem.h"
+#include "FrameCost.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -381,6 +382,7 @@ void USkyFallSubsystem::DrawClusters(USimSubsystem& Bridge, const colony::Snapsh
 
 void USkyFallSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("sky fall");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!Bridge || !Bridge->GetSim())
