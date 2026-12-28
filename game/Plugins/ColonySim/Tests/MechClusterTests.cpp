@@ -443,15 +443,15 @@ TEST_CASE("Clusters: the low shield stops bullets, the high shield stops shells,
     CHECK(sim->shieldStops(70.5f, 40.5f, ground + 1.0f, 40.5f, 40.5f, ground + 1.0f, kNoEntity, 1.0f, 500.0f, t));
     CHECK(t == doctest::Approx(1.0f / 3.0f).epsilon(0.02));  // 20 m out
     CHECK(reg.get<EnergyShield>(low).downLeft == 0);          // no shot wears it down
-    CHECK_FALSE(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 40.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, true));
+    CHECK_FALSE(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 40.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, FieldFlyer::Shell));
     const Entity high = clusterPut(*sim, "RemnantHighShield", CellPos{45, 40, 0}, 1);
     CLUSTER_REQUIRE(high != kNoEntity);
     sim->stepMany(60);
-    CHECK(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 45.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, true));
+    CHECK(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 45.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, FieldFlyer::Shell));
     // An EMP shell takes it down for 18 seconds.
     sim->empBurst(45.5f, 40.5f, ground, 0, 3.0f, 30, kNoEntity, kPlayerFaction);
     CHECK(reg.get<EnergyShield>(high).downLeft > 500);
-    CHECK_FALSE(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 45.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, true));
+    CHECK_FALSE(sim->shieldStops(70.5f, 40.5f, ground + 60.0f, 45.5f, 40.5f, ground, kNoEntity, 1.0f, 50.0f, t, FieldFlyer::Shell));
     sim->stepMany(545);
     CHECK(reg.get<EnergyShield>(high).downLeft == 0);
 }

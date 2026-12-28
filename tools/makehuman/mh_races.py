@@ -19,7 +19,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import mh_builds
-from mh_long_ears import long_ears
 
 OUT = os.path.join(HERE, "..", "..", "assets", "mh_races")
 PARTS = ("head", "body", "hands", "feet")   # hands and feet apart: gloves and shoes are made for the pawn's own
@@ -36,8 +35,9 @@ def push(at, size, move):
 
 
 # ---------------------------------------------------------------- the races
-# "targets": MakeHuman's own, by part. "bones": pushes on the head in the order they are done. "ears": mh_long_ears.py's
-# settings. "f": what is different on a woman ("soft": how much of the pushes she has).
+# MakeHuman's "eye-corner1" is the outer corner, "corner2" the inner one.
+# "targets": MakeHuman's own, by part. "bones": pushes on the head in the order they are done. "ears": MakeHuman's
+# too, a part of their own. "f": what is different on a woman ("soft": how much of the pushes she has).
 RACES = {
     # A brute's skull: brow ridge right across, low sloping forehead, deep small eyes, flat broad nose, the lower jaw heavier than the
     # upper and in front of it, cheekbones wide; bull neck, thick hands and feet.
@@ -84,12 +84,12 @@ RACES = {
     "imp": {
         "head": {"head-invertedtriangular": 0.9, "head-scale-depth-decr": 0.3, "chin-triangle": 1.0, "chin-width-decr": 0.9,
                  "chin-bones-decr": 0.8, "chin-prominent-incr": 0.5, "nose-point-width-decr": 0.7, "nose-scale-horiz-decr": 0.35,
-                 "nose-hump-incr": 0.45, "nose-point-down": 0.35, "nose-flaring-incr": 0.35, "nose-scale-depth-incr": 0.2,
+                 "nose-hump-incr": 0.35, "nose-point-down": 0.15, "nose-flaring-incr": 0.35,
                  "mouth-scale-horiz-incr": 0.75, "mouth-lowerlip-volume-decr": 0.4, "mouth-upperlip-volume-decr": 0.4,
-                 "mouth-angles-up": 0.35, "forehead-temple-incr": 0.5, "eyebrows-angle-up": 0.6,
-                 **both("cheek-bones-incr", 1.0), **both("cheek-volume-decr", 0.9), **both("cheek-inner-decr", 0.6),
-                 **both("cheek-trans-up", 0.4), **both("eye-height2-decr", 0.4), **both("eye-scale-incr", 0.6), **both("eye-corner2-up", 1.0),
-                 **both("eye-corner1-down", 0.35), **both("ear-shape-pointed", 0.7), **both("ear-scale-incr", 0.5)},
+                 "mouth-angles-up": 0.35, "forehead-temple-incr": 0.5, "eyebrows-angle-down": 0.3,
+                 **both("cheek-bones-incr", 0.25), **both("cheek-volume-decr", 0.4), **both("cheek-inner-decr", 0.3),
+                 **both("cheek-trans-up", 0.4), **both("eye-height2-decr", 0.4), **both("eye-scale-incr", 0.6), **both("eye-corner1-up", 1.0),
+                 **both("eye-corner2-down", 0.35)},
         "body": {"neck-scale-horiz-decr": 0.6, "neck-scale-depth-decr": 0.3, "torso-scale-depth-decr": 0.3,
                  **both("lowerarm-scale-horiz-decr", 0.4), **both("lowerleg-scale-horiz-decr", 0.4), "measure-waist-circ-decr": 0.5},
         "hands": {**both("hand-fingers-length-incr", 1.0), **both("hand-fingers-diameter-decr", 0.45), **both("hand-scale-incr", 0.25)},
@@ -101,42 +101,129 @@ RACES = {
             push((3.6, 2.6, 7.2), (1.3, 1.6, 1.2), (0.25, -0.40, 0.42)),
             push((0, 0.3, 4.6), (0.9, 1.6, 2.0), (0, 0.22, 0)),             # hollow between them
             push((4.4, 1.6, 2.2), (1.3, 1.8, 0.8), (0.25, -0.40, 0.35)),    # brows flying up and out
-            push((5.8, 3.4, -1.6), (1.6, 2.2, 0.9), (0.55, -0.45, 0.35)),   # cheekbones high and sharp
-            push((4.6, 3.2, -5.2), (1.6, 2.4, 1.6), (-0.65, 0.35, 0)),      # the cheek under them hollow
+            push((5.8, 3.4, -1.6), (1.6, 2.2, 0.9), (0.22, -0.40, 0.35)),   # cheekbones high and sharp
+            push((4.6, 3.2, -5.2), (1.6, 2.4, 1.6), (-0.38, 0.20, 0)),      # the cheek under them hollow
             push((5.6, 7.4, -7.2), (2.2, 3.2, 2.6), (-0.60, 0, 0.45)),      # a slight jaw
             push((0, 0.8, -10.8), (1.3, 2.2, 1.5), (0, -0.75, -0.85)),      # a chin like a point
             push((0, 0.6, -6.4), (3.0, 2.6, 2.0), (0, -0.25, 0)),
         ],
-        "ears": {"length": 0.082, "up": 38.0, "back": 42.0, "slim": 0.30},
+        "ears": {**both("ear-shape-pointed", 2.2), **both("ear-wing-incr", 1.6), **both("ear-scale-incr", 0.5)},
         "f": {"soft": 0.8, "head": {"mouth-lowerlip-volume-decr": 0.0, "mouth-upperlip-volume-decr": 0.0, "nose-hump-incr": 0.2},
               "builds": {"Thin": 0.55, "Muscular": 0.35}},
         "builds": {"Thin": 0.65, "Muscular": 0.5},
     },
-    # Long and fine: a narrow head with high cheekbones over hollow cheeks, a straight thin nose, large eyes set aslant, a long
-    # neck, long hands, and ears a hand's length, swept back.
+    # Fine but strong: a long oval with high broad cheekbones over cheeks that are flat, not starved, a straight short nose with a fine
+    # bridge, almond eyes set deep and a little aslant under a clear brow, full lips, a clean jaw and a firm chin, a long neck, long hands,
+    # and ears a hand's length, up and out past the hair. Who is broad, lean, soft or hard among them is RaceFaces.json's faces, not here.
     "drow": {
-        "head": {"head-oval": 0.5, "head-scale-horiz-decr": 0.35, "head-scale-vert-incr": 0.25, "chin-width-decr": 0.55,
-                 "chin-triangle": 0.35, "chin-prominent-incr": 0.25, "chin-bones-decr": 0.35, "nose-point-width-decr": 0.6,
-                 "nose-scale-horiz-decr": 0.6, "nose-width1-decr": 0.4, "nose-width2-decr": 0.5, "nose-hump-decr": 0.2,
-                 "nose-flaring-decr": 0.3, "nose-greek-incr": 0.35, "mouth-lowerlip-volume-incr": 0.45,
-                 "mouth-upperlip-volume-incr": 0.45, "mouth-cupidsbow-incr": 0.5, "mouth-scale-horiz-decr": 0.15,
-                 "eyebrows-angle-up": 0.45, **both("eye-height1-decr", 0.5), **both("eye-height2-decr", 0.9), **both("eye-height3-decr", 0.7),
-                 **both("cheek-bones-incr", 0.8), **both("cheek-volume-decr", 0.75), **both("cheek-trans-up", 0.6),
-                 **both("eye-scale-incr", 0.2), **both("eye-corner2-up", 0.9), **both("eye-corner1-down", 0.2),
-                 **both("ear-shape-pointed", 0.8)},
-        "body": {"neck-scale-horiz-decr": 0.7, "neck-scale-depth-decr": 0.4, "torso-scale-depth-decr": 0.25,
+        "head": {"head-oval": 0.2, "head-scale-horiz-decr": 0.2, "chin-width-decr": 0.35, "chin-triangle": 0.2,
+                 "chin-prominent-incr": 0.30, "nose-scale-vert-decr": 0.6, "nose-scale-depth-decr": 0.5, "nose-point-width-decr": 0.8, "nose-greek-incr": 0.2,
+                 "nose-scale-horiz-decr": 0.45, "nose-width1-decr": 0.35, "nose-width2-decr": 0.45, "nose-hump-decr": 0.5,
+                 "nose-flaring-decr": 0.3, "nose-point-up": 0.5, "mouth-lowerlip-volume-incr": 0.2,
+                 "mouth-upperlip-volume-incr": 0.15, "mouth-cupidsbow-incr": 0.4, "mouth-scale-horiz-incr": 0.3,
+                 "eyebrows-angle-down": 0.1, "mouth-trans-up": 0.35, **both("eye-height1-decr", 0.2), **both("eye-height2-decr", 0.15),
+                 **both("cheek-trans-up", 0.15),
+                 "chin-bones-incr": 0.35, **both("eye-scale-incr", 0.7), **both("eye-corner1-up", 0.55), **both("eye-corner2-down", 0.15), **both("eye-trans-in", 0.15)},
+        "body": {"neck-scale-horiz-decr": 0.5, "neck-scale-depth-decr": 0.3, "torso-scale-depth-decr": 0.25,
                  "measure-waist-circ-decr": 0.4, **both("lowerarm-scale-horiz-decr", 0.3)},
         "hands": {**both("hand-fingers-length-incr", 0.9), **both("hand-fingers-diameter-decr", 0.6)},
         "feet": {**both("foot-scale-horiz-decr", 0.5)},
         "bones": [
-            push((4.4, 1.4, 2.4), (1.4, 1.8, 0.8), (0.10, -0.30, 0.12)),    # the brow's outer end high
-            push((5.7, 3.2, -1.7), (1.8, 2.4, 1.2), (0.30, -0.38, 0.20)),   # cheekbones
-            push((4.7, 3.4, -5.0), (1.6, 2.6, 1.7), (-0.55, 0.30, 0)),      # hollow under them
-            push((5.8, 7.6, -7.0), (2.4, 3.4, 2.8), (-0.40, 0, 0.15)),      # a fine jaw
-            push((0, 0.8, -10.6), (1.8, 2.4, 1.6), (0, -0.30, -0.35)),
+            push((3.0, 0.2, 2.2), (2.2, 1.8, 0.9), (0, -0.25, 0.05)),       # a clear brow over the eye,
+            push((4.6, 1.6, 2.4), (1.4, 1.8, 0.8), (0.08, -0.25, 0.28)),    # its outer end high
+            push((5.8, 3.2, -1.9), (2.2, 2.6, 1.6), (0.0, -0.12, 0.12)),   # cheekbones, over full cheeks
+            push((6.0, 7.4, -7.0), (2.0, 3.0, 2.0), (0.0, 0, -0.10)),       # the jaw's corner to be seen
+            push((0, 0.4, -9.8), (2.2, 2.4, 1.5), (0, -0.28, -0.10)),       # a firm chin
         ],
-        "ears": {"length": 0.104, "up": 27.0, "back": 58.0, "slim": 0.34},
-        "f": {"soft": 0.85, "builds": {"Thin": 0.35, "Muscular": 0.25}},
+        "ears": {**both("ear-shape-pointed", 2.0), **both("ear-wing-incr", 0.8)},
+        # Fitted, not set by eye: each face's eyes, lips, nose, cheeks and jaw to a table of measures against the face's
+        # height (docs/design/photoreal-people.md "Drow heads"). No push here may dent a cheek.
+        # Fitted, not set by eye: each face's eyes, lips, nose, cheeks and jaw to a table of measures against the face's
+        # height (docs/design/photoreal-people.md "Drow heads"). No push here may dent a cheek.
+        # Fitted, not set by eye: each face's eyes, lips, nose, cheeks and jaw to a table of measures against the face's
+        # height (docs/design/photoreal-people.md "Drow heads"). No push here may dent a cheek.
+        # Fitted, not set by eye: each face's eyes, lips, nose, cheeks and jaw to a table of measures against the face's
+        # height (docs/design/photoreal-people.md "Drow heads"). No push here may dent a cheek.
+        "faces": {
+            "f": [
+                # a soft oval: calm wide-set eyes, a straight nose, a small full mouth, a fine chin
+                {"head": {"head-diamond": 0.57, "head-invertedtriangular": 0.37, "head-fat-decr": 0.28, "chin-height-incr": 0.34,
+                          "chin-bones-decr": 0.19, "chin-triangle": 0.16, "nose-scale-vert-incr": 0.86, "mouth-scale-horiz-decr": 0.36,
+                          "mouth-scale-vert-incr": 0.14, "mouth-upperlip-height-incr": 0.14, "mouth-lowerlip-height-incr": 0.39,
+                          "mouth-upperlip-volume-incr": 0.14, "mouth-lowerlip-volume-incr": 0.08, "mouth-trans-down": 0.21,
+                          "eyebrows-trans-up": 0.12, **both("eye-scale-incr", 0.27), **both("eye-trans-out", 0.72),
+                          **both("eye-height2-decr", 0.45), **both("eye-corner1-down", 0.16), **both("eye-corner2-up", 0.41)},
+                 "bones": []},
+                # angular: level brows, a longer nose, wider lips, a clearer jaw
+                {"head": {"eyebrows-angle-down": 0.12, "head-square": 0.15, "head-diamond": 0.39, "head-invertedtriangular": 0.34,
+                          "head-fat-decr": 0.09, "chin-width-decr": 0.09, "chin-height-incr": 0.22, "chin-bones-decr": 0.05,
+                          "chin-triangle": 0.15, "nose-scale-vert-incr": 0.96, "nose-scale-horiz-incr": 0.11, "nose-width3-incr": 0.16,
+                          "mouth-scale-horiz-decr": 0.22, "mouth-scale-vert-incr": 0.09, "mouth-upperlip-height-incr": 0.21,
+                          "mouth-lowerlip-height-incr": 0.28, "mouth-upperlip-volume-incr": 0.22, "mouth-lowerlip-volume-incr": 0.06,
+                          "mouth-trans-down": 0.41, "eyebrows-trans-down": 0.54, **both("eye-scale-decr", 0.22),
+                          **both("eye-trans-out", 0.71), **both("eye-height2-decr", 0.29), **both("eye-corner1-down", 0.35),
+                          **both("eye-corner2-up", 0.44)},
+                 "bones": []},
+                # a heart: broad cheekbones over a small chin, eyes a little aslant, a thin nose
+                {"head": {"eyebrows-angle-down": 0.35, "chin-triangle": 0.4, "head-oval": 0.14, "head-diamond": 0.55,
+                          "head-invertedtriangular": 0.85, "chin-width-decr": 0.21, "chin-height-decr": 0.97, "chin-bones-decr": 0.19,
+                          "nose-scale-vert-incr": 0.66, "mouth-scale-horiz-decr": 0.28, "mouth-upperlip-height-decr": 0.57,
+                          "mouth-lowerlip-height-incr": 0.24, "mouth-lowerlip-volume-incr": 0.13, "eyebrows-trans-up": 0.28,
+                          **both("cheek-volume-incr", 0.35), **both("eye-trans-out", 0.77), **both("eye-height2-decr", 0.75),
+                          **both("eye-corner1-up", 0.29), **both("eye-corner2-down", 0.41)},
+                 "bones": []},
+                # round-boned: a wider nose, full lips, eyes far apart
+                {"head": {"eyebrows-angle-down": 0.1, "head-oval": 0.05, "head-round": 0.19, "head-square": 0.12, "head-diamond": 0.42,
+                          "head-invertedtriangular": 0.46, "head-fat-incr": 0.14, "chin-height-decr": 0.64, "nose-scale-vert-decr": 0.1,
+                          "nose-scale-horiz-incr": 0.18, "nose-width3-incr": 0.23, "nose-width3-decr": 0.16, "mouth-scale-vert-incr": 0.25,
+                          "mouth-upperlip-height-incr": 0.15, "mouth-lowerlip-height-incr": 0.43, "mouth-upperlip-volume-incr": 0.17,
+                          "mouth-lowerlip-volume-incr": 0.16, "eyebrows-trans-up": 0.35, **both("cheek-volume-incr", 0.11),
+                          **both("eye-scale-decr", 0.11), **both("eye-trans-out", 0.76), **both("eye-height2-decr", 0.76),
+                          **both("eye-corner1-down", 0.16), **both("eye-corner2-up", 0.33)},
+                 "bones": []},
+            ],
+            "m": [
+                # broad: a heavy level brow, a straight nose, a deep square jaw
+                {"head": {"head-fat-decr": 0.06, "nose-point-up": 0.3, "chin-prominent-incr": 0.3, "chin-height-incr": 0.4,
+                          "head-rectangular": 0.3, "chin-width-incr": 0.07, "nose-scale-vert-incr": 0.24, "nose-scale-horiz-incr": 0.14,
+                          "nose-width3-incr": 0.19, "mouth-scale-vert-incr": 0.1, "mouth-upperlip-height-incr": 0.4,
+                          "mouth-lowerlip-height-decr": 0.07, "mouth-trans-down": 0.16, "eyebrows-trans-down": 1.0,
+                          **both("cheek-bones-incr", 0.2), **both("eye-scale-incr", 0.15), **both("eye-trans-out", 0.59),
+                          **both("eye-height2-decr", 0.11), **both("eye-corner1-up", 0.24), **both("eye-corner2-down", 0.44)},
+                 "bones": [push((6.0, 7.4, -7.2), (1.8, 2.8, 1.8), (0.25, 0, -0.2)), push((0, 0.4, -9.8), (2.4, 2.4, 1.6), (0, -0.3, -0.1)), push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.2, -0.1))]},
+                # lean: high bones, a long chin, narrow eyes
+                {"head": {"head-fat-decr": 0.12, "nose-point-up": 0.25, "chin-height-incr": 0.35, "head-rectangular": 0.25,
+                          "chin-prominent-incr": 0.3, "chin-width-incr": 0.33, "nose-scale-vert-incr": 0.26, "nose-scale-horiz-incr": 0.11,
+                          "nose-width3-incr": 0.17, "mouth-scale-vert-incr": 0.07, "mouth-upperlip-height-incr": 0.54,
+                          "mouth-lowerlip-height-decr": 0.2, "mouth-trans-down": 0.07, "eyebrows-trans-down": 0.92,
+                          **both("cheek-bones-incr", 0.35), **both("eye-trans-out", 0.39), **both("eye-height2-decr", 0.5),
+                          **both("eye-corner1-up", 0.25), **both("eye-corner2-up", 0.18)},
+                 "bones": [push((6.0, 7.4, -7.2), (1.8, 2.8, 1.8), (0.25, 0, -0.2)), push((0, 0.4, -9.8), (2.4, 2.4, 1.6), (0, -0.3, -0.1)), push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.2, -0.1))]},
+                # fine and young: a smooth oval, big eyes, a softer mouth
+                {"head": {"head-fat-decr": 0.12, "nose-point-up": 0.4, "chin-prominent-incr": 0.2, "eyebrows-angle-down": 0.1,
+                          "head-age-decr": 0.3, "chin-height-incr": 0.15, "chin-triangle": 0.09, "nose-scale-vert-incr": 0.38,
+                          "nose-scale-horiz-incr": 0.14, "nose-width3-incr": 0.2, "mouth-scale-horiz-incr": 0.37,
+                          "mouth-scale-vert-incr": 0.07, "mouth-upperlip-height-incr": 0.3, "mouth-lowerlip-height-incr": 0.08,
+                          "mouth-lowerlip-volume-incr": 0.11, "mouth-trans-down": 0.27, "eyebrows-trans-down": 1.0,
+                          **both("cheek-bones-incr", 0.2), **both("eye-scale-incr", 0.76), **both("eye-trans-out", 0.77),
+                          **both("eye-corner2-down", 0.16)},
+                 "bones": [push((0, 0.4, -9.8), (2.4, 2.4, 1.6), (0, -0.3, -0.1)), push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.2, -0.1))]},
+                # weathered: a long head, an arched nose, thin lips, a cleft chin
+                {"head": {"head-fat-decr": 0.05, "nose-point-up": 0.1, "chin-prominent-incr": 0.4, "head-rectangular": 0.5,
+                          "nose-hump-incr": 0.5, "chin-cleft-incr": 0.4, "chin-height-incr": 0.3, "chin-width-incr": 0.32,
+                          "chin-triangle": 0.1, "nose-scale-vert-incr": 0.95, "nose-scale-horiz-incr": 0.27, "nose-width3-incr": 0.42,
+                          "nose-width3-decr": 0.19, "mouth-scale-horiz-incr": 0.45, "mouth-upperlip-height-decr": 0.59,
+                          "mouth-lowerlip-height-decr": 0.1, "mouth-trans-down": 0.55, "eyebrows-trans-down": 1.0,
+                          **both("cheek-bones-incr", 0.1), **both("eye-trans-out", 0.07), **both("eye-height2-decr", 0.5),
+                          **both("eye-corner1-up", 0.18), **both("eye-corner2-down", 0.37)},
+                 "bones": [push((6.0, 7.4, -7.2), (1.8, 2.8, 1.8), (0.25, 0, -0.2)), push((0, 0.4, -9.8), (2.4, 2.4, 1.6), (0, -0.3, -0.1)), push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.2, -0.1))]},
+            ],
+        },
+        "f": {"soft": 0.8, "head": {"head-scale-horiz-decr": 0.55, "mouth-trans-up": 0.15, "eyebrows-angle-down": 0.05, "chin-width-decr": 0.6, "chin-triangle": 0.35, "chin-prominent-incr": 0.2, "nose-point-up": 0.3, "chin-bones-incr": 0.0,
+                                   "nose-scale-vert-decr": 0.1, "nose-scale-depth-decr": 0.12, "nose-hump-decr": 0.35,
+                                   **both("eye-height2-decr", 0.2), "forehead-scale-vert-decr": 0.25, **both("cheek-volume-incr", 0.3),
+                                   **both("eye-height1-decr", 0.0), **both("eye-scale-incr", 0.55), "chin-height-decr": 0.35}, "builds": {"Thin": 0.35, "Muscular": 0.25},
+              "body": {"neck-scale-horiz-decr": 0.8, "neck-scale-depth-decr": 0.45}},
         "builds": {"Thin": 0.35, "Muscular": 0.4},
     },
     # Miners of the deep: short, broad, heavy-boned; a wide low face, big pale eyes, small ears, shovel hands.
@@ -291,16 +378,26 @@ def shapes(human, race, sex):
     q = pushed(head, p + out["head"], r["bones"], r.get("soft", 1.0))
     before = q.copy()        # the long ears are a part of their own: a hat that comes down over them takes them off
     if r.get("ears"):
-        joint = p[human.joint_verts["head"]].mean(0)
-        skin = q[:mh_builds.SKIN]
-        q[:mh_builds.SKIN] = long_ears(skin, np.array([joint[0], joint[1], joint[2] + out["head"][human.joint_verts["head"]].mean(0)[2]]), **r["ears"])
+        # MakeHuman's own pointed ear, further than its slider goes: it moves the ear alone, so nothing of the skull comes along.
+        q += mh_builds.metres(sum(human.target(name, w) for name, w in r["ears"].items()))
     out["ears"] = q - before
     out["head"] = before - p
+    # Faces of the race's own: whole heads that differ, each on top of the race's.
+    # Only the face: the skull above the brow and behind the ears stays the race's, and with it the fit of hair and hats.
+    at = head.to(before)
+    under = 1.0 - np.clip((at[:, 2] - 2.6) / 4.4, 0, 1)
+    under *= 1.0 - np.clip((at[:, 1] - 8.5) / 4.0, 0, 1)
+    under = under * under * (3 - 2 * under)
+    for i, face in enumerate(r.get("faces", {}).get(sex, [])):
+        d = mh_builds.metres(sum(human.target(name, w) for name, w in face["head"].items()))
+        out["face%d" % i] = (pushed(head, before + d, face["bones"]) - before) * under[:, None]
     # Nothing of the head's reaches the shoulders, and the body's ends under the jaw.
     neck, top = p[human.joint_verts["neck_01"]].mean(0)[2], p[human.joint_verts["head"]].mean(0)[2]
     fade = np.clip((p[:, 2] - neck) / (top - neck), 0, 1)
     fade = np.where(np.abs(p[:, 0]) > 0.16, 0.0, fade * fade * (3 - 2 * fade))
-    out["head"] *= fade[:, None]
+    for part in out:
+        if part == "head" or part.startswith("face"):
+            out[part] *= fade[:, None]
     return out
 
 

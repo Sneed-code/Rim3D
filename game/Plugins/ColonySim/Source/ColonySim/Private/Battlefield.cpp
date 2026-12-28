@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
@@ -72,8 +73,11 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
     Rng rng(seed ^ 0xBA77'1EF1'E1D0'0001ULL, 7);
     const Map& map = sim.map();
     const int distance = std::max(20, static_cast<int>(rules->integer("sideDistance", 76)));
-    // A bigger battle than the rules' (perSide): the front grows with the square root of the numbers, so a big one is also
+    // A bigger battle than the side the rules' numbers are for: the front grows with the square root of the numbers, so a big one is also
     // a denser one, and the cover on it and the gear dealt out grow with it.
+    if (perSide <= 0) {
+        perSide = static_cast<int>(rules->integer("perSide", 0));
+    }
     const int usual = std::max(1, static_cast<int>(rules->integer("sides.0.count", 30)));
     const double more = perSide > 0 ? static_cast<double>(perSide) / static_cast<double>(usual) : 1.0;
     const auto scaled = [](int64_t n, double by) { return static_cast<int>(std::lround(static_cast<double>(n) * by)); };
@@ -87,6 +91,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
         return "the map is too small for the battlefield";
     }
     counts.middle = mid;
+    counts.front = front;
     counts.centre[0] = CellPos{ax - kBattleSpawnDepth / 2, mid.y, 0};
     counts.centre[1] = CellPos{bx + kBattleSpawnDepth / 2, mid.y, 0};
 
@@ -201,6 +206,15 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
     if (weapons.empty()) {
         return "BattlefieldRules lists no weapons";
     }
+    // People of every race on both sides, as many of each as it comes out, dealt out like the weapons: so winged people come with
+    // bows, guns and blades alike.
+    std::vector<std::string> peoples;
+    for (size_t i = 0; i < rules->count("lineages"); ++i) {
+        peoples.push_back(rules->textAt("lineages", i));
+        if (defs.find("Lineages", peoples.back()) == nullptr) {
+            return "BattlefieldRules names no such lineage: " + peoples.back();
+        }
+    }
     for (int side = 0; side < 2; ++side) {
         const std::string sideBase = "sides." + std::to_string(side);
         const std::string faction = rules->text((sideBase + ".faction").c_str());
@@ -240,10 +254,17 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
         battleShuffle(order, rng);
         std::vector<std::string> arms = weapons;
         battleShuffle(arms, rng);
+        std::vector<std::string> born = peoples;
+        battleShuffle(born, rng);
+        counts.races[side] = std::min(count, static_cast<int>(born.size()));
         std::vector<RaidSystem::SkirmishFighter> dealt;
         for (size_t i = 0; i < order.size(); ++i) {
             RaidSystem::SkirmishFighter f = fighters[order[i]];
             f.weapon = arms[i % arms.size()];
+            if (!born.empty()) {
+                f.lineage = born[i % born.size()];
+                counts.winged[side] += lineageFlies(defs, f.lineage) ? 1 : 0;
+            }
             counts.naked[side] += f.apparel.empty() ? 1 : 0;
             counts.armoured[side] += armoured[order[i]] ? 1 : 0;
             dealt.push_back(std::move(f));
@@ -293,9 +314,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
 }
 
 Entity addBattlefieldPlayer(Sim& sim, uint64_t seed, const BattlefieldCounts& counts) {
-    const Def* rules = sim.defs().find("Rules", "BattlefieldRules");
-    const int front = std::max(10, static_cast<int>(rules != nullptr ? rules->integer("frontWidth", 48) : 48));
-    const CellPos at{counts.middle.x, counts.middle.y + front / 2 + kBattlePlayerOff, counts.middle.level};
+    const CellPos at{counts.middle.x, counts.middle.y + counts.front / 2 + kBattlePlayerOff, counts.middle.level};
     const Entity player = sim.addProtagonist(at, seed ^ 0x9E37'79B9'7F4A'7C15ULL);
     if (player != kNoEntity) {
         sim.things().registry().emplace_or_replace<NobodysTarget>(player);

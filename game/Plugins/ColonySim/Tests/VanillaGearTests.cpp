@@ -136,7 +136,7 @@ TEST_CASE("Vanilla gear: every gun, melee weapon, armor piece and belt is define
         CHECK_MESSAGE(defs.find("Things", name) != nullptr, name);
     }
     // Everything that can be made has a recipe that makes it; what is traded for only (the ultratech
-    // swords, hammer and the two big launchers) does not.
+    // swords and hammer) does not. The two rocket launchers can be made here (docs/design/launcher-ammo.md).
     std::vector<std::string> made;
     for (const DefId id : defs.idsOfKind("Recipes")) {
         const Def& recipe = defs.get(id);
@@ -151,13 +151,13 @@ TEST_CASE("Vanilla gear: every gun, melee weapon, armor piece and belt is define
                              "Gun_BoltActionRifle", "Gun_AssaultRifle", "Gun_HeavySMG", "Gun_LMG", "Gun_Minigun", "Gun_SniperRifle",
                              "Gun_ChargeRifle", "Gun_ChargeLance", "Gun_ShortBow", "Gun_RecurveBow", "Gun_Greatbow", "Gun_Pila",
                              "Gun_EMPLauncher", "Gun_IncendiaryLauncher", "Gun_SmokeLauncher", "Grenade_Frag", "Grenade_EMP",
-                             "Grenade_Molotov", "Apparel_FlakVest", "Apparel_FlakPants", "Apparel_FlakJacket", "Apparel_SimpleHelmet",
+                             "Gun_DoomsdayLauncher", "Gun_TripleRocketLauncher", "Grenade_Molotov", "Apparel_FlakVest", "Apparel_FlakPants", "Apparel_FlakJacket", "Apparel_SimpleHelmet",
                              "Apparel_FlakHelmet", "Apparel_PlateArmor", "Apparel_MarineArmor", "Apparel_MarineHelmet",
                              "Apparel_ReconArmor", "Apparel_ReconHelmet", "Apparel_CataphractArmor", "Apparel_CataphractHelmet",
                              "Apparel_ShieldBelt", "Apparel_SmokepopPack", "Apparel_FirefoamPopPack", "ComponentSpacer"}) {
         CHECK_MESSAGE(isMade(name), name);
     }
-    for (const char* name : {"Melee_Monosword", "Melee_Plasmasword", "Melee_Zeushammer", "Gun_DoomsdayLauncher", "Gun_TripleRocketLauncher"}) {
+    for (const char* name : {"Melee_Monosword", "Melee_Plasmasword", "Melee_Zeushammer"}) {
         CHECK_MESSAGE(!isMade(name), name);
     }
 }

@@ -120,3 +120,9 @@ can also ask for people held there (`SiteAsk` captives) and change how many guar
 with that role, with clear floor in front and to its left, and never mirrors such a plan. The main character walks up and uses
 it (`HandsOnKind::Use`), or a right click sends her; the site sends `SiteThingUsed`. It can't be taken apart, and comes back if it is
 lost. `use.becomes` on the thing's def names what stands there 90 game seconds after it was used.
+
+## Gates, and guards who wait behind them
+
+A place on a map of its own (`ShipDeck.h`) may have `gates`: each goes when every thing in its `keys` has been used, or when its guardian is
+dead (`SiteGate`, event `SiteGateOpened`). Nothing else opens or breaks it. A PlaceKind's `behind` names a gate: until it is open nobody of
+that part of the place is on the map. First used by the great temple ([great-temple.md](great-temple.md)).

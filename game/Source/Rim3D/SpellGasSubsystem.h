@@ -33,6 +33,10 @@ struct FSpellGasStats
 	int32 LiveSteps = 0;     // steps worked out for them
 	int32 ColdBlasts = 0;    // blasts of icy wind
 	int32 ColdFrames = 0;    // frames x such blasts on the screen
+	int32 Maws = 0;          // starless maws that were worked out live
+	int32 Rifts = 0;         // of void rifts, worked out live
+	int32 RiftFrames = 0;    // frames x those on the screen
+	int32 MawFrames = 0;     // frames x such maws on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
 
@@ -60,6 +64,8 @@ public:
 	bool IsReady();
 	/** One fireball of its own, as far as `RadiusM`, that goes off at `Heart` on storey `Level`; `Floor` is the ground under it (world cm). */
 	void Burst(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
+	/** The fire of an explosion or an incendiary: the same without the light and cinders, which a blast has of its own (BlastFluid.cpp). */
+	bool BurstBare(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	/** Where lightning goes in: a clap of plasma that is steam and dust a moment later. */
 	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
@@ -72,6 +78,24 @@ public:
 	uint32 Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level);
 	/** Its hands move; `bBlows` false: broken off. What is out goes on by itself. */
 	void MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows);
+	/**
+	 * A starless maw (docs/design/abilities.md) over `Floor`, `ReachM` each way: black that is worked out live, stops at walls, creeps
+	 * through doors and is stirred by whoever walks in it. Returns its number, for ShutMaw; 0 as for Blow.
+	 */
+	uint32 OpenMaw(const FVector& Floor, float ReachM, int32 Level);
+	/** Each frame it stands: `bOwn`, the player's side sees through it, darkly. False: it is not there (any more). */
+	bool KeepMaw(uint32 Number, bool bOwn);
+	void ShutMaw(uint32 Number);
+	/**
+	 * The miasma of a void rift (docs/design/void-rift.md): `HoleM` metres from its middle to its edge once it is open, lying out to `ReachM`
+	 * over the ground there and round whatever stands on it. `Seed`, a small number, is the shape of its edge. 0 when it can't be worked out here.
+	 */
+	uint32 OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed);
+	/** Each frame it is open: how far, 0 to 1. False: it is not there (any more). */
+	bool KeepRift(uint32 Number, float Open);
+	void ShutRift(uint32 Number);
+	/** What sun and sky are worth on the screen now, and where the sun stands, for a material that lights itself. */
+	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	const FSpellGasStats& GetStats() const { return Stats; }
 
 protected:
@@ -97,6 +121,7 @@ private:
 		bool bElectric = false;
 		bool bBlown = false;                // of a ball in flight: its burst has caught its tail
 		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
+		float See = 1.0f;                   // a starless maw: 1, seen through darkly; 0, black
 		int32 Slot = INDEX_NONE;            // of LiveLook and LiveMore
 		int32 Level = 0;
 		float Reach = 1.0f;                 // metres
@@ -105,6 +130,7 @@ private:
 		float NextLook = 0.0f;              // its age when the solids are looked over again
 		int32 SolidsUpTo = 0;               // boxes that have theirs
 		std::vector<colony::FireBlock> Solids;  // metres, the sim's
+		TMap<uint32, FVector> Beasts;       // of a miasma: where the middle of each creature in it was, a frame ago
 	};
 
 	bool EnsureScene();
@@ -112,17 +138,22 @@ private:
 	void AddLight(FCloud& Cloud, float RadiusM);
 	void FlingCinders(const FVector& Foot, float RadiusM, float PerMetre);
 	void Drop(FCloud& Cloud);
+	void BurstAs(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level, bool bBare);
 	/** A live fire there: false where the graphics card can't, the material is missing, it is far off or enough of them burn already. */
 	/** Room for one more live one: two volumes to see it by. */
-	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material);
+	bool TakeSlot(FCloud& Cloud, const FVector& Where, UMaterialInterface* Material, bool bLow = false);
+	/** Adds it, in place of the oldest when there are enough; never of a rift, which stands for a minute and more. */
+	void AddBurst(FCloud&& Cloud);
+	/** The ground at (X, Y), metres of the sim, on that level: a storey is flat. */
+	float GroundOf(const USimSubsystem& Source, const FCloud& Cloud, float X, float Y) const;
 	bool StartLive(FCloud& Cloud, const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level);
 	void GatherSolids(FCloud& Cloud, const USimSubsystem& Source) const;
 	void FillBox(FCloud& Cloud, const USimSubsystem& Source, int32 Stage) const;
+	/** Animals and monsters in a miasma or on their way out of it, for the vapour to go round and be dragged along by. */
+	void GatherClimbers(FCloud& Cloud, float Delta, TArray<TPair<float, FLiveGasBody>>& Near) const;
 	/** One frame of it; false when it is over. */
 	bool TickLive(FCloud& Cloud, const USimSubsystem& Source, float Delta, float Day);
 	FVector ToSun() const;
-	/** What sun and sky are worth on the screen now, for the smoke. */
-	void SetDaylight(UMaterialInstanceDynamic& Material, const FQuat& Box) const;
 	static void SetFrame(UMaterialInstanceDynamic& Material, float Frame, int32 Frames, const FIntVector& Tiles, bool bRound);
 
 	void DrawCinders(const USimSubsystem& Source, float Delta);
@@ -149,6 +180,10 @@ private:
 	TObjectPtr<UMaterialInterface> LiveMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> ColdMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> InkMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> MiasmaMaterial;
 	uint32 LastBlow = 0;
 	/** What the live fires are seen by, two volumes each; kept for the next one. */
 	UPROPERTY(Transient)
@@ -156,6 +191,8 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextureRenderTargetVolume>> LiveMore;
 	TArray<bool> LiveTaken;
+	/** Which of them are a miasma's, which has a box of its own shape. */
+	TArray<bool> LiveLow;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> CinderMaterial;
 	UPROPERTY(Transient)

@@ -52,3 +52,8 @@ Tests: `Tests/RaceTownTests.cpp`. In the game: title, Debug, one scene for each 
 
 - Never compiled or seen in Unreal.
 - The race's own strengths for the kin (panther, wolf, fox, lizard) are still open: they fight as well as their `troops` say, not because of their race.
+
+## One village of the story's
+
+Bask (faction `LowWater`, main quest three, [story.md](story.md)): lizard-kin who left the Sluice Board and build as it does. Always the smallest
+size (`townTier` 0 in Factions), on the world only once the story asks for it, enemies for good.

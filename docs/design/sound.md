@@ -293,6 +293,10 @@ sneed: realistic free sounds for every weapon (each gun its own: pistol, rifle, 
   CC0 or CC-BY only. They download without an account as the site's HQ previews
   (`python tools/sound_assets.py --freesound`); CC-BY authors go into `CREDITS.txt`. Picks were made by title and
   description, not by ear: bad ones get swapped in `assets/sound_picks.json` after a listen.
+- **Astra's sounds win** (2026-12-26): a cue with files in `ThirdParty/Sounds/astra/<Cue>/` plays only those, the older recordings
+  are left out. Guns, blasts, fire: `tools/astra_guns/pack_sounds.py` and `install_sounds.py`. `alsoPlays` adds another
+  cue's files to the random pick; it does not play both.
+- `shotTap` on a charged gun: its shot when let go under half a charge (`ShotFired.amount`).
 - The cloud cannot reach Freesound; the download runs on the PC.
 
 ### What plays (sim, `Sound.cpp`)

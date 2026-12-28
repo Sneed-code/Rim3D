@@ -189,7 +189,8 @@ enum class EventType : uint8_t {
     BuildingWrecked,  // a building was shot, blown or battered to pieces (docs/design/destruction.md): `thing` the building
                       // (a ThingDestroyed follows; forget its id), `def` its def, `cell` its footprint origin, `count` and
                       // `part` its footprint size (rotation applied), (x, y, z) its middle on the ground in metres,
-                      // `message` its stuff's defName ("" if none), `amount` 1 if it was finished, 0 a frame
+                      // `message` its stuff's defName ("" if none), `amount` 1 if it was finished, 0 a frame;
+                      // `action` Deconstruct if a builder took it down (it falls apart, but leaves no rubble)
     PawnGibbed,       // a corpse with nothing left on it but the trunk burst into gibs (docs/design/body-health.md part F,
                       // "Trunks burst"): `thing` the body (it stays as a record; Unreal hides it and throws the gibs),
                       // `amount` the damage piled past 0 that burst it, `cell` where it lay
@@ -236,6 +237,7 @@ enum class EventType : uint8_t {
     StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
     PersonaSpoke,    // the ship's persona said something (docs/design/persona.md): `def` its Personas def, `message` the id of its words there
                      // (personaWords), `count` 1 when it spoke up by itself, 0 when it was asked
+    StoryScene,      // a scene of the story starts where the main character `thing` stands: `def` its Scenes def (docs/design/scenes.md)
     // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
     // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
     // `cell` is then 0, 0.
@@ -243,6 +245,7 @@ enum class EventType : uint8_t {
     SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
     SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
     SiteThingUsed,   // the main character used a quest's thing there: `thing` it, `target` who, `message` the key, "/" and its id
+    SiteGateOpened,  // a gate of a place went up: `message` the key, "/" and the gate's id, `cell` where it stood
     SiteCleared,     // the deepest room was reached and no guard is left standing
     SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
     // Quests that use the world (docs/design/world-quests.md).
@@ -292,6 +295,8 @@ enum class EventType : uint8_t {
     // out at somebody), "captive" (`thing` was brought to it) or "freed".
     NestNews,
     ColonistStranded,  // `thing` is on a floating rock at `cell` with no way down (docs/design/sky-rocks.md "Stranded")
+    TileCrossed,     // one connected world (docs/design/joined-world.md): the pawn that was `target` on the map of tile `count` (-1 the
+                     // colony's) walked on as `thing` on the map of tile `amount`, at `cell`; the same person, in stride
     // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
     // "leaves"; `cell` where its middle is.
     Train,
@@ -319,10 +324,19 @@ enum class EventType : uint8_t {
                      // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
                      // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
                      // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
-                     // `target` and `def` what is in the ice
+                     // `target` and `def` what is in the ice. Chain lightning: "chain" (from the hand), "shock" (each it runs through), "ground" (nobody
+                     // there). Flight (Levitate.h): "rises", "warns", "sinks", "lands" and "falls" (knocked senseless in the air)
     EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
+    // Shield belts (docs/design/shield-belts.md): `thing` the wearer, `target` the belt, `def` its def.
+    BeltBlocked,  // the field stopped something at (x, y, z): `amount` the damage, `count` the % of charge left
+    BeltBroken,   // it ran out, or an EMP or lightning burst it; (x, y, z) what did it
+    BeltRaised,   // the field came up: the hands are free of guns again, or it is charged again; `amount` how full, 0 to 1
     Gaze,       // a look that hurts (docs/design/onlooker.md): `thing` who looks, `count` which of its eyes, `part` the RayKind (Gaze.h), (x, y, z) where
                 // the line ends, `message` "aim" (`amount` real seconds until it burns), "beam" (`amount` how long), "land" (on something solid) or "hit" (`target`)
+    MountCall,  // the player's own mount (docs/design/mount-calls.md): `thing` who called, `target` the animal, `count` its CallRecord::id, `message` in
+                // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
+    Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
+                // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -473,7 +487,7 @@ struct Event {
     // centre, `cell` its cell; hurt pawns and destroyed buildings follow as their own events.
     // PawnKnockedDown: `thing` the pawn, `amount` the steps it stays down, (x, y, z) where it landed.
     // ShotFired: `thing` the shooter, `def` its gun's Things def, `target` the projectile, (x, y, z)
-    // the muzzle. ProjectileHit: `thing` the projectile (forget its id), `def` its Projectiles def,
+    // the muzzle, `amount` how far a charged gun was charged (0 to 1). ProjectileHit: `thing` the projectile (forget its id), `def` its Projectiles def,
     // `hit` what stopped it, `target` the pawn or building hit, `part` the body part hit (index as
     // above), `amount` the damage dealt after armor, (x, y, z) where. Metres, z above sea level.
     float x = 0.0f;

@@ -170,6 +170,8 @@ public:
     const FireLayer& layer() const { return layer_; }
     // The layer of a save's fires, before the fires themselves are put back: a half-done path search is redone on it.
     void layerFrom(const FireSaved& saved);
+    // Lava runs or glows there (VolcanoSystem): in the same layer, for the same readers. Loading a save leaves it alone.
+    void setMolten(int index, bool on);
     // Every fire by cell index, in cell order.
     const std::map<int, FireCell>& all() const { return fires_; }
     // Goes up whenever a fire starts, is put out or changes size (sizes are rounded to hundredths for this).

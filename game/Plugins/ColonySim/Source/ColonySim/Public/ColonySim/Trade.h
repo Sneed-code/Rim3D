@@ -276,6 +276,8 @@ public:
     // Shuttles (docs/design/landing.md): with them, some visitor groups and caravans come and go by shuttle, and walking
     // visits gather at the landing zone when there is one. Without (null) everyone walks.
     void setLanding(LandingSystem* landing) { landing_ = landing; }
+    // Called with the people of a visit who come in from the edge of the map: they may have come on something (riding.md).
+    void setRides(std::function<void(const std::vector<Entity>&, const std::string&)> rides) { rides_ = std::move(rides); }
     // A visit's shuttle touched down: its passengers step out of the door. The landing system calls it.
     void shuttleLanded(const Shuttle& shuttle);
 
@@ -330,6 +332,12 @@ public:
     // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
     // them again when it is made. Empty: a settlement's people walk about at random.
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
+    // Where some of them work: the first of its ordinary people stand there for good, facing `yaw` (degrees). From the Sim as well.
+    struct Post {
+        CellPos cell;
+        float yaw = 0.0f;
+    };
+    void setPosts(std::vector<Post> posts) { posts_ = std::move(posts); }
     void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
@@ -340,7 +348,10 @@ public:
     // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
     void townControl(uint32_t id);
     // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
-    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error);
+    // `kind`: a PawnKinds def of its own instead (the village's chief).
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string());
+    // Whether a settlement of this faction is to have its chief in it (Sim::shareStory).
+    void setChiefWanted(std::function<bool(const std::string& faction)> wanted) { chiefWanted_ = std::move(wanted); }
     // A visit's trader stock and silver, set from outside (a town's offers).
     void setVisitStock(uint32_t id, std::vector<TradeLine> stock, int silver);
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
@@ -553,6 +564,8 @@ private:
     Rng& rng_;
     uint64_t seed_;
     std::vector<CellPos> crowdPlaces_;
+    std::vector<Post> posts_;
+    void keepPosts(const Visit& visit);  // who works there looks at whoever comes in
     TradeRules rules_;
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;
@@ -566,9 +579,11 @@ private:
     bool peace_ = false;
     std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
+    std::function<void(const std::vector<Entity>&, const std::string&)> rides_;
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;
     TradeSystem* owner_ = nullptr;
+    std::function<bool(const std::string&)> chiefWanted_;
 };
 
 }  // namespace colony

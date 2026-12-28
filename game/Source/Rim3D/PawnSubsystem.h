@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "BeyondBodies.h"
 #include "PawnAnimInstance.h"
 
 #include "ColonySim/Entity.h"
@@ -11,6 +12,8 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 
+struct FSimCrossing;
+struct FSimPassing;
 class UMaterialInstanceDynamic;
 
 #include "PawnSubsystem.generated.h"
@@ -142,6 +145,8 @@ struct FSimWornPiece
 	/** The cuts a MakeHuman body can wear this piece as (`visual.cuts`, docs/design/clothes-draw.md "MakeHuman bodies"):
 	 *  each one or more garment names joined by '+'; the pawn draws one of them, picked by the item. */
 	TArray<FString> Cuts;
+	/** Drawn as an outfit's look (ColonySim/OutfitLook.h): the cuts of what is really worn, for a body the look isn't made for. */
+	TArray<FString> RealCuts;
 	/** A rigid model worn on a MakeHuman body's head in place of a cut (`visual.headProp`, the Neon cowboy hat): its static
 	 *  mesh, where its bottom middle sits from the head bone in the body's rest pose (cm, the body's own axes), a turn about
 	 *  up (degrees) and a size. Empty: the cuts are drawn. */
@@ -221,11 +226,16 @@ public:
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+	static void AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector);
 
 	/** Removes every pawn actor; they come back next frame (with the current look). */
 	void RemoveAll();
 
+	/** The pawn of the map the bridge shows (the drawn one, or one over the line inside an FSimBeyondLook). */
 	ASimPawnActor* FindPawn(colony::Entity Thing) const;
+	/** One of another joined map, null if it isn't drawn. */
+	ASimPawnActor* FindBeyond(int32 Tile, colony::Entity Thing) const;
+	int32 GetBeyondCount() const;
 	/** Draws the pawn with these looks instead of the sim's (smoke tests' showcases; later the character creator's preview). */
 	void SetLooksOverride(colony::Entity Thing, const FSimPawnLooks& Looks);
 	void ClearLooksOverrides() { LooksOverrides.Reset(); }
@@ -303,6 +313,10 @@ private:
 	TMap<int32, TObjectPtr<UAnimSequence>> MotionClips;  // by take; null: tried and missing
 	void LoadAssets();
 	void OnSimEvent(const colony::Event& Event);
+	void OnCrossed(const FSimCrossing& Crossing);
+	void OnPassed(const FSimPassing& Passing);
+	/** Every pawn of the map the bridge shows, onto the bodies in Pawns. */
+	void DrawShown(USimSubsystem& Bridge, float DeltaTime);
 	void AssignDetail(const FVector& CameraLocation);
 
 	UPROPERTY()
@@ -319,6 +333,10 @@ private:
 		FString CreatorText;
 	};
 	TMap<uint32, TUniquePtr<FLooksMemo>> LooksMemos;
+	/** The same for the maps over the line. While one of them is drawn its lists are in Pawns and LooksMemos (bBodiesSwapped). */
+	TBeyondBodies<TObjectPtr<ASimPawnActor>> BeyondPawns;
+	TBeyondBodies<TUniquePtr<FLooksMemo>> BeyondMemos;
+	bool bBodiesSwapped = false;
 	void WorkOutLooks(const colony::PawnLooksView& View, const colony::DefDatabase* Defs, bool bRandomPeople, FLooksMemo& Out) const;
 	TMap<uint32, TArray<FString>> ApparelPreviews;
 	/** The character screen hides the landing pods its people sit in (they stand on the spot there, crash-landing.md). */
@@ -392,6 +410,8 @@ private:
 	bool bMetaHumansShown = false;
 	const colony::Sim* LastSim = nullptr;
 	FDelegateHandle EventHandle;
+	FDelegateHandle CrossedHandle;
+	FDelegateHandle PassedHandle;
 	TWeakObjectPtr<USimSubsystem> EventSource;
 	FSimPawnDetailCounts DetailCounts;
 	int32 ActionEvents = 0;

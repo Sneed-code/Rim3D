@@ -137,20 +137,80 @@ OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDa
     if (def == nullptr) {
         return s;
     }
-    s.tileSpanM = def->number("outlook.tileSpanM", s.tileSpanM);
-    s.reliefScale = def->number("outlook.reliefScale", s.reliefScale);
-    s.regionFullM = def->number("outlook.regionFullM", s.regionFullM);
-    s.regionFadeM = def->number("outlook.regionFadeM", s.regionFadeM);
-    s.hillRampM = def->number("outlook.hillRampM", s.hillRampM);
-    s.distantRangeM = def->number("outlook.distantRangeM", s.distantRangeM);
-    s.worldReach = static_cast<int>(def->integer("outlook.worldReach", s.worldReach));
-    s.elevationShare = def->number("outlook.elevationShare", s.elevationShare);
-    s.peakScale = def->number("outlook.peakScale", s.peakScale);
-    s.ridgeM = def->number("outlook.ridgeM", s.ridgeM);
-    s.rangeSolid = def->number("outlook.rangeSolid", s.rangeSolid);
-    s.riverWanderM = def->number("outlook.riverWanderM", s.riverWanderM);
-    s.strayTiles = def->number("outlook.strayTiles", s.strayTiles);
+    // The land's own numbers, then those the atlas changes for its start.
+    const Def* atlas = world->generator() == World::kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr;
+    for (const Def* from : {def, atlas}) {
+        if (from == nullptr) {
+            continue;
+        }
+        s.tileSpanM = from->number("outlook.tileSpanM", s.tileSpanM);
+        s.reliefScale = from->number("outlook.reliefScale", s.reliefScale);
+        s.regionFullM = from->number("outlook.regionFullM", s.regionFullM);
+        s.regionFadeM = from->number("outlook.regionFadeM", s.regionFadeM);
+        s.hillRampM = from->number("outlook.hillRampM", s.hillRampM);
+        s.distantRangeM = from->number("outlook.distantRangeM", s.distantRangeM);
+        s.worldReach = static_cast<int>(from->integer("outlook.worldReach", s.worldReach));
+        s.elevationShare = from->number("outlook.elevationShare", s.elevationShare);
+        s.peakScale = from->number("outlook.peakScale", s.peakScale);
+        s.ridgeM = from->number("outlook.ridgeM", s.ridgeM);
+        s.rangeSolid = from->number("outlook.rangeSolid", s.rangeSolid);
+        s.riverWanderM = from->number("outlook.riverWanderM", s.riverWanderM);
+        s.strayTiles = from->number("outlook.strayTiles", s.strayTiles);
+    }
     return s;
+}
+
+void OuterLand::copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell) {
+    const int w = width_;
+    const int h = height_;
+    const size_t cells = static_cast<size_t>(w) * static_cast<size_t>(h);
+
+    // The map as it is now.
+    mapGround_.assign(cells, 0.0f);
+    mapWater_.assign(cells, kOuterNaN);
+    mapKind_.assign(cells, 0);
+    mapFertility_.assign(cells, 1.0f);
+    mapRockTop_.assign(cells, 0.0f);
+    if (treeCell != nullptr) {
+        treeCell->assign(cells, 0);
+    }
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const CellPos c{x, y, 0};
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+            const Terrain t = map.terrain(c);
+            mapRockTop_[i] = t == Terrain::Rock ? map.rockHeight(c) : 0.0f;
+            mapGround_[i] = map.groundHeight(c) + mapRockTop_[i];
+            const float surface = map.waterSurface(c);
+            const bool wet = t == Terrain::Water || t == Terrain::ShallowWater;
+            mapWater_[i] = wet ? surface : kOuterNaN;
+            mapKind_[i] = static_cast<uint8_t>(wet                             ? 4
+                                               : t == Terrain::Sand           ? 1
+                                               : t == Terrain::Rock           ? 2
+                                               : t == Terrain::RoughStone || t == Terrain::Mud ? 3
+                                                                                : 0);
+            if (plants) {
+                mapFertility_[i] = plants->fertility(c);
+                if (treeCell != nullptr) {
+                    (*treeCell)[i] = plants->isTree(c) ? 1 : 0;
+                }
+            }
+        }
+    }
+}
+
+void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z) {
+    settings_ = parent.settings_;
+    width_ = map.width();
+    height_ = map.height();
+    seed_ = parent.seed_;
+    plain_ = parent.plain_;
+    seaLevel_ = parent.seaLevel_;
+    parent_ = &parent;
+    parentX_ = x;
+    parentY_ = y;
+    parentZ_ = z;
+    copyMap(map, plants, nullptr);
 }
 
 void OuterLand::setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
@@ -162,34 +222,8 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
     railExits_ = map.railExits();
     const int w = width_;
     const int h = height_;
-    const size_t cells = static_cast<size_t>(w) * static_cast<size_t>(h);
-
-    // The map as it is now.
-    mapGround_.assign(cells, 0.0f);
-    mapWater_.assign(cells, kOuterNaN);
-    mapKind_.assign(cells, 0);
-    mapFertility_.assign(cells, 1.0f);
-    std::vector<uint8_t> treeCell(cells, 0);
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const CellPos c{x, y, 0};
-            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
-            const Terrain t = map.terrain(c);
-            mapGround_[i] = map.groundHeight(c) + (t == Terrain::Rock ? map.rockHeight(c) : 0.0f);
-            const float surface = map.waterSurface(c);
-            const bool wet = t == Terrain::Water || t == Terrain::ShallowWater;
-            mapWater_[i] = wet ? surface : kOuterNaN;
-            mapKind_[i] = static_cast<uint8_t>(wet                             ? 4
-                                               : t == Terrain::Sand           ? 1
-                                               : t == Terrain::Rock           ? 2
-                                               : t == Terrain::RoughStone || t == Terrain::Mud ? 3
-                                                                                : 0);
-            if (plants) {
-                mapFertility_[i] = plants->fertility(c);
-                treeCell[i] = plants->isTree(c) ? 1 : 0;
-            }
-        }
-    }
+    std::vector<uint8_t> treeCell;
+    copyMap(map, plants, &treeCell);
 
     // The edge, side by side. Cell (along, depth) of a side in map cells.
     const auto cellOf = [w, h](int side, int along, int depth, int& cx, int& cy) {
@@ -363,6 +397,9 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
         mapHills_ = static_cast<float>(start.hilliness);
         bool anySea = false;
         const int reach = std::clamp(settings_.worldReach, 1, kWorldReach);
+        for (std::vector<float>* values : {&elevation_, &hills_, &rain_, &temperature_}) {
+            values->assign(static_cast<size_t>(kWorldSide) * static_cast<size_t>(kWorldSide), 0.0f);
+        }
         for (int dy = -reach; dy <= reach; ++dy) {
             for (int dx = -reach; dx <= reach; ++dx) {
                 const int wx = ((sx + dx) % world->width() + world->width()) % world->width();
@@ -376,6 +413,10 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
                 temperature_[k] = t.temperature;
                 anySea = anySea || t.water;
             }
+        }
+        if (anySea && map.coast().on) {
+            // A map with a shore: the sea out there is the map's own sea, at its level, whatever its edges' hills say.
+            plain_ = static_cast<float>(map.waterTable() + startElevation_ * settings_.reliefScale);
         }
         if (anySea) {
             seaLevel_ = static_cast<float>(plain_ - startElevation_ * settings_.reliefScale);
@@ -402,7 +443,23 @@ void OuterLand::tileValues(double tx, double ty, float& elevation, float& hills,
     const int iy1 = std::min(iy + 1, kWorldReach + reach);
     const double ax = outerSmooth(0.0, 1.0, fx - bx);
     const double ay = outerSmooth(0.0, 1.0, fy - by);
-    const auto mix = [&](const std::array<float, kWorldSide * kWorldSide>& v) {
+    if (settings_.rowShift != 0.0) {
+        // One connected world: every other row of tiles lies half a tile over, as on the world map.
+        const auto row = [&](const std::vector<float>& v, int r) {
+            const double at = std::clamp(tx - (((r - kWorldReach) & 1) != 0 ? settings_.rowShift : 0.0), -static_cast<double>(reach), static_cast<double>(reach));
+            const double left = std::floor(at);
+            const int c = std::clamp(static_cast<int>(left) + kWorldReach, 0, kWorldReach + reach);
+            const int c1 = std::min(c + 1, kWorldReach + reach);
+            return outerLerp(v[static_cast<size_t>(r * kWorldSide + c)], v[static_cast<size_t>(r * kWorldSide + c1)], outerSmooth(0.0, 1.0, at - left));
+        };
+        const auto rows = [&](const std::vector<float>& v) { return outerLerp(row(v, iy), row(v, iy1), ay); };
+        elevation = rows(elevation_);
+        hills = rows(hills_);
+        rain = rows(rain_);
+        temperature = rows(temperature_);
+        return;
+    }
+    const auto mix = [&](const std::vector<float>& v) {
         const float a = v[static_cast<size_t>(iy * kWorldSide + ix)];
         const float b = v[static_cast<size_t>(iy * kWorldSide + ix1)];
         const float c = v[static_cast<size_t>(iy1 * kWorldSide + ix)];
@@ -579,7 +636,8 @@ bool OuterLand::regionAt(double x, double y, double outside, Far& out, double& s
     // 4 m block, eased in over a metre of hill), its lakes at the water table, beaches round them.
     const MapGenLand g = region_.at(x, y);
     out = Far{};
-    out.ground = g.ground + std::max(kOuterRockTopM * g.rock, g.mountainM);
+    out.rockTop = std::max(kOuterRockTopM * g.rock, g.mountainM);
+    out.ground = g.ground + out.rockTop;
     out.rock = g.rock;
     const float above = g.ground - g.waterTable;
     out.sand = static_cast<float>(outerSmooth(1.6, 0.6, above));
@@ -606,9 +664,116 @@ OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     p.rock = kind == 2 ? 1.0f : 0.0f;
     p.gravel = kind == 3 ? 1.0f : 0.0f;
     p.fertility = mapFertility_[i];
+    p.rockTop = mapRockTop_[i];
     p.trees = 0.0f;
     p.outside = 0.0f;
     return p;
+}
+
+constexpr double kValleyBlock = 250.0;
+
+void OuterLand::setGates(std::vector<RouteGate> gates, std::vector<RouteValley> valleys) {
+    gates_ = std::move(gates);
+    valleys_ = std::move(valleys);
+    valleyFrom_.clear();
+    valleyList_.clear();
+    valleyWide_ = valleyHigh_ = 0;
+    if (valleys_.empty()) {
+        return;
+    }
+    double x0 = 1.0e12, y0 = 1.0e12, x1 = -1.0e12, y1 = -1.0e12;
+    for (const RouteValley& v : valleys_) {
+        const double r = v.reach;
+        x0 = std::min(x0, std::min<double>(v.x0, v.x1) - r);
+        y0 = std::min(y0, std::min<double>(v.y0, v.y1) - r);
+        x1 = std::max(x1, std::max<double>(v.x0, v.x1) + r);
+        y1 = std::max(y1, std::max<double>(v.y0, v.y1) + r);
+    }
+    valleyX_ = x0;
+    valleyY_ = y0;
+    valleyWide_ = static_cast<int>((x1 - x0) / kValleyBlock) + 1;
+    valleyHigh_ = static_cast<int>((y1 - y0) / kValleyBlock) + 1;
+    std::vector<std::vector<uint32_t>> in(static_cast<size_t>(valleyWide_) * static_cast<size_t>(valleyHigh_));
+    for (size_t k = 0; k < valleys_.size(); ++k) {
+        const RouteValley& v = valleys_[k];
+        const auto block = [](double at, double from) { return static_cast<int>((at - from) / kValleyBlock); };
+        for (int by = block(std::min(v.y0, v.y1) - v.reach, y0); by <= block(std::max(v.y0, v.y1) + v.reach, y0); ++by) {
+            for (int bx = block(std::min(v.x0, v.x1) - v.reach, x0); bx <= block(std::max(v.x0, v.x1) + v.reach, x0); ++bx) {
+                if (bx >= 0 && by >= 0 && bx < valleyWide_ && by < valleyHigh_) {
+                    in[static_cast<size_t>(by) * static_cast<size_t>(valleyWide_) + static_cast<size_t>(bx)].push_back(static_cast<uint32_t>(k));
+                }
+            }
+        }
+    }
+    for (const std::vector<uint32_t>& list : in) {
+        valleyFrom_.push_back(static_cast<uint32_t>(valleyList_.size()));
+        valleyList_.insert(valleyList_.end(), list.begin(), list.end());
+    }
+    valleyFrom_.push_back(static_cast<uint32_t>(valleyList_.size()));
+}
+
+// The land comes down to the lines that go through it. Where it lies lower already nothing changes.
+void OuterLand::valleyOn(double x, double y, OuterLandPoint& p) const {
+    const int bx = static_cast<int>(std::floor((x - valleyX_) / kValleyBlock));
+    const int by = static_cast<int>(std::floor((y - valleyY_) / kValleyBlock));
+    if (bx < 0 || by < 0 || bx >= valleyWide_ || by >= valleyHigh_) {
+        return;
+    }
+    const size_t block = static_cast<size_t>(by) * static_cast<size_t>(valleyWide_) + static_cast<size_t>(bx);
+    double share = 0.0;
+    double sum = 0.0;
+    double of = 0.0;
+    double bare = 0.0;
+    for (uint32_t i = valleyFrom_[block]; i < valleyFrom_[block + 1]; ++i) {
+        const RouteValley& v = valleys_[valleyList_[i]];
+        const double ax = v.x1 - v.x0;
+        const double ay = v.y1 - v.y0;
+        const double t = std::clamp(((x - v.x0) * ax + (y - v.y0) * ay) / std::max(1.0e-6, ax * ax + ay * ay), 0.0, 1.0);
+        const double d = std::hypot(x - v.x0 - ax * t, y - v.y0 - ay * t);
+        if (d >= v.reach) {
+            continue;
+        }
+        const double near = 1.0 - outerSmooth(v.floor, v.reach, d);
+        const double weight = near / ((d + 4.0) * (d + 4.0));  // the nearest line's height, and between two something between
+        share = std::max(share, near);
+        sum += weight * (v.z0 + (v.z1 - v.z0) * t);
+        of += weight;
+        bare = std::max(bare, 1.0 - outerSmooth(v.floor * 0.4, v.floor * 1.5, d));
+    }
+    if (of <= 0.0) {
+        return;
+    }
+    share *= outerSmooth(2.0, 120.0, p.outside);  // the colony's own map stays as it is
+    if (settings_.volcano.on) {
+        share *= 1.0 - settings_.volcano.at(static_cast<float>(x), static_cast<float>(y)).own;
+    }
+    // Its floor rolls a little, as the plain does.
+    const double low = sum / of + (outerFbm(seed_ + 51, x / 90.0, y / 90.0, 3) - 0.55) * 2.0;
+    const float down = static_cast<float>(share * std::max(0.0, static_cast<double>(p.ground) - low));
+    if (down <= 0.0f) {
+        return;
+    }
+    p.ground -= down;
+    p.rockTop = std::max(0.0f, p.rockTop - down);
+    p.rock *= static_cast<float>(1.0 - bare * share);
+    p.snow *= static_cast<float>(1.0 - bare * share);
+    // A river in it comes down with its bed; the sea does not.
+    if (!(p.waterLevel <= seaLevel_ + 0.01f)) {
+        p.waterLevel -= down;  // NaN stays NaN
+    }
+    if (!(p.shoreLevel <= seaLevel_ + 0.01f)) {
+        p.shoreLevel -= down;
+    }
+}
+
+const RouteGate* OuterLand::gateAt(double x, double y, bool rail) const {
+    constexpr double kNear = 6.0;
+    for (const RouteGate& g : gates_) {
+        if (g.rail == rail && std::fabs(g.x - x) < kNear && std::fabs(g.y - y) < kNear) {
+            return &g;
+        }
+    }
+    return nullptr;
 }
 
 // The railway runs on past the edge on its own bank or in its own cutting, then fades into the land.
@@ -618,11 +783,11 @@ void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
         const double dy = y - e.y;
         const double ahead = dx * e.dirX + dy * e.dirY;
         const double side = std::fabs(dy * e.dirX - dx * e.dirY);
-        if (ahead < -1.0 || ahead > 1100.0 || side > 60.0) {
+        if (ahead < -1.0 || ahead > settings_.railGoneM || side > 60.0) {
             continue;
         }
         const double out = std::max(0.0, side - 5.0);
-        const double keep = 1.0 - outerSmooth(700.0, 1100.0, ahead);
+        const double keep = 1.0 - outerSmooth(settings_.railFullM, settings_.railGoneM, ahead);
         const float low = static_cast<float>(e.ground - out / 1.6);
         const float high = static_cast<float>(e.ground + std::max(0.0, out - 2.5) / 1.6);
         p.ground = outerLerp(p.ground, std::clamp(p.ground, low, high), keep);
@@ -636,10 +801,74 @@ void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
     }
 }
 
+void OuterLand::volcanoOn(double x, double y, OuterLandPoint& p) const {
+    const VolcanoShape::Here h = settings_.volcano.at(static_cast<float>(x), static_cast<float>(y));
+    if (h.own <= 0.0f && h.rise <= 0.0f) {
+        return;
+    }
+    // Its foot runs out before the map's edge: there the land is the map's.
+    const float in = static_cast<float>(outerSmooth(2.0, 70.0, p.outside));
+    const float own = h.own * in;
+    p.ground = outerLerp(p.ground, settings_.volcano.ground, own) + h.rise * in;
+    p.rock *= 1.0f - own;
+    p.rockTop *= 1.0f - own;
+    p.sand *= 1.0f - own;
+    p.snow *= 1.0f - own;
+    p.gravel = std::max(p.gravel, h.bare * in);
+    p.lavaRock = std::max(p.lavaRock, h.bare * in * (1.0f + h.stain));
+    p.glass = h.glass - h.cinder * (1.0f - h.glass);
+    p.trees *= 1.0f - h.bare * in;
+    if (p.hasWater() && p.waterLevel < p.ground + 0.02f) {
+        p.waterLevel = kOuterNaN;
+    }
+    if (own > 0.5f) {
+        p.shore = 1.0e6f;
+        p.shoreLevel = kOuterNaN;
+    }
+}
+
 OuterLandPoint OuterLand::at(double x, double y) const {
     OuterLandPoint p = landAt(x, y);
+    if (parent_ == nullptr && settings_.volcano.on && p.outside > 0.0f) {
+        volcanoOn(x, y, p);
+    }
     if (!railExits_.empty() && p.outside > 0.0f) {
         railOn(x, y, p);
+    }
+    const OuterLandSettings::Flat& flat = settings_.flat;
+    if (flat.size > 0.0 && p.outside > 0.0f) {
+        const double dx = std::max({flat.x - x, 0.0, x - flat.x - flat.size});
+        const double dy = std::max({flat.y - y, 0.0, y - flat.y - flat.size});
+        const double d = std::sqrt(dx * dx + dy * dy);
+        if (d < flat.lowReach && !std::isnan(seaLevel_) && p.ground > seaLevel_) {
+            const float share = outerLerp(flat.lowShare, 1.0f, outerSmooth(0.0, flat.lowReach, d));
+            p.ground = seaLevel_ + (p.ground - seaLevel_) * share;
+            if (p.waterLevel > seaLevel_) {
+                p.waterLevel = seaLevel_ + (p.waterLevel - seaLevel_) * share;
+            }
+            if (p.rockTop > seaLevel_) {
+                p.rockTop = seaLevel_ + (p.rockTop - seaLevel_) * share;
+            }
+        }
+        double level = d;  // to the nearest of the squares
+        for (const std::array<double, 2>& more : flat.also) {
+            const double mx = std::max({more[0] - x, 0.0, x - more[0] - flat.size});
+            const double my = std::max({more[1] - y, 0.0, y - more[1] - flat.size});
+            level = std::min(level, std::sqrt(mx * mx + my * my));
+        }
+        if (level < flat.rim) {
+            const double t = 1.0 - outerSmooth(0.0, flat.rim, level);
+            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, level));
+            p.ground = outerLerp(p.ground, flat.height, t);
+            p.rock = outerLerp(p.rock, 0.0f, bare);
+            p.trees = outerLerp(p.trees, 0.0f, bare);
+            if (p.waterLevel < p.ground + 0.02f) {
+                p.waterLevel = kOuterNaN;
+            }
+        }
+    }
+    if (!valleys_.empty() && p.outside > 0.0f) {
+        valleyOn(x, y, p);
     }
     return p;
 }
@@ -653,6 +882,14 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
     }
     if (x >= 0.0 && y >= 0.0 && x < width_ && y < height_) {
         return mapPoint(static_cast<int>(x), static_cast<int>(y));
+    }
+    if (parent_ != nullptr) {
+        OuterLandPoint out = parent_->at(x + parentX_, y + parentY_);
+        out.outside = static_cast<float>(outsideDistance(x, y));
+        out.ground -= parentZ_;
+        out.waterLevel -= parentZ_;  // NaN stays NaN
+        out.shoreLevel -= parentZ_;
+        return out;
     }
     double outside = 0.0;
     int side = 0;
@@ -670,6 +907,7 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
         }
         f.ground = outerLerp(f.ground, region.ground, t);
         f.rock = outerLerp(f.rock, region.rock, t);
+        f.rockTop = outerLerp(f.rockTop, region.rockTop, t);
         f.sand = outerLerp(f.sand, region.sand, t);
         f.snow = outerLerp(f.snow, 0.0f, t);
         f.fertility = outerLerp(f.fertility, region.fertility, t);
@@ -685,6 +923,7 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
     p.sand = outerLerp(n.sand, f.sand, wc);
     p.rock = outerLerp(n.rock, f.rock, wc);
     p.gravel = outerLerp(n.gravel, 0.0f, wc);
+    p.rockTop = std::max(0.0f, outerLerp(kOuterRockTopM * n.rock, f.rockTop, w));
     p.snow = static_cast<float>(f.snow * w);
     p.fertility = outerLerp(n.fertility, f.fertility, wc);
     p.trees = outerLerp(n.trees, f.trees, wc);
@@ -692,6 +931,7 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
     p.waterLevel = kOuterNaN;
     p.shoreLevel = kOuterNaN;
 
+    const float open = p.ground;  // before a river's banks are laid
     // A river or lake that meets the edge runs on, wandering and narrowing to nothing.
     if (outside < settings_.riverReachM && n.waterDist < settings_.riverWanderM + 30.0) {
         const double wander = (outerFbm(seed_ + 31 + static_cast<uint64_t>(side), outside / 260.0, 0.5, 3) - 0.5) * 2.0 *
@@ -733,8 +973,11 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
             }
         }
     }
-    // A lake of the map's country (its water table), clear of the map's own edge band.
-    if (lakeLevel == lakeLevel && !p.hasWater() && p.ground < lakeLevel && outside > blend) {
+    // A lake of the map's country (its water table), clear of the map's own edge band, or running on from water at the edge
+    // (else a bar of dry sand lay across it where the band ends).
+    const bool lakeRunsOn = n.water > 0.5f && open < lakeLevel;
+    if (lakeLevel == lakeLevel && !p.hasWater() && (lakeRunsOn || (p.ground < lakeLevel && outside > blend))) {
+        p.ground = std::min(p.ground, lakeRunsOn ? open : p.ground);
         p.waterLevel = lakeLevel;
         p.trees = 0.0f;
     }
@@ -749,6 +992,9 @@ OuterLandPoint OuterLand::landAt(double x, double y) const {
 bool OuterLand::treeAt(int cellX, int cellY, uint32_t* variant) const {
     if (width_ <= 0 || (cellX >= 0 && cellY >= 0 && cellX < width_ && cellY < height_)) {
         return false;
+    }
+    if (parent_ != nullptr) {
+        return parent_->treeAt(cellX + parentX_, cellY + parentY_, variant);
     }
     // Only the middle cell of each block can hold a tree.
     const auto floorDiv = [](int v, int d) { return v >= 0 ? v / d : -((-v + d - 1) / d); };

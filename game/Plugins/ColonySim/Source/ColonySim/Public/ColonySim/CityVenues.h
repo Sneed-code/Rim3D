@@ -20,10 +20,16 @@ struct VenueInfo {
     double halfGate = 0.0;    // the way in through the front; the street before it stays free this far either side
 };
 
+inline constexpr double kStationOwnM = 80.0;  // so far from its middle, either way, the big station's line is its own, level with the street
+
 // Every type there is, with the ground it needs. The front looks along local -Y, as everywhere in the city.
 COLONY_API const std::vector<VenueInfo>& venueTypes();
 // Null when there is no such type.
 COLONY_API const VenueInfo* findVenue(const std::string& type);
+// The ground a venue takes: its type's, or its own blueprint's (type "Preset"). False when there is no such type.
+COLONY_API bool venueGround(const Venue& v, VenueInfo& info);
+// Takes out the pre-made buildings (Venue::preset) whose blueprint isn't there; `there` by the blueprints' names.
+COLONY_API void keepPresets(Input& in, const std::vector<std::string>& there);
 // True when a point lies on a venue's ground, `slack` metres more on every side.
 COLONY_API bool onVenue(const Venue& v, double x, double y, double slack = 0.0);
 

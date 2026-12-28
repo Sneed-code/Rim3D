@@ -1,0 +1,17 @@
+{
+ "both-sides": {
+  "digest": "4168cef9e3",
+  "answer": "Read 12-26 by thread 90pglz: every change of the Unreal side against the pack before it (5,000 lines, all 75 merged functions among it) and every line the simulation's merged functions took or brought. One fault of joining found and fixed in this patch: the goods wagons of a train stayed hanging in the picture of the map left behind (URailwaySubsystem::Hide).",
+  "proof": "commit:5b94bbde3"
+ },
+ "lost-lines": {
+  "digest": "c927fbe873",
+  "answer": "Looked at 12-26 by thread 90pglz, all 52: older forms of lines that now carry both sides' change (guide and edgeCellToward take the home cell, linkOtherMap takes the tile and shares story and economy, trains' along returns the pace, mined cells keep caves and changes, RimWork::Run with the horizon's shape). Nothing of either side is missing.",
+  "proof": "commit:5b94bbde3"
+ },
+ "clock": {
+  "digest": "21df15c786",
+  "answer": "Looked at 12-26 by thread 90pglz: joinedwalk times each picture with the wall clock on purpose, that is what it measures. The camera's way is now judged by the longer of two frames, and a picture that stands still is only written down until it has been good once on the PC (docs/setup/record-only-checks.md).",
+  "proof": "commit:5b94bbde3"
+ }
+}

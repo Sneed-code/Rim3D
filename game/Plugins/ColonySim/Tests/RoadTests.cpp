@@ -462,3 +462,18 @@ TEST_CASE("Roads: the roads smoke's block, bomb and repair work in the sim (game
     sim.step();
     CHECK(sim.roads().craters().empty());
 }
+
+TEST_CASE("Roads: every kind has a surface; a kind with no pavement of its own reads as none, never as a wild def") {
+    Sim sim(SimSettings{5, 64, 0, 0, true}, roadsDefs());
+    bool none = false;
+    for (const RoadKindInfo& kind : sim.roads().kinds()) {
+        CHECK(sim.roads().defaultSurface(kind.def).valid());
+        const DefId pavement = sim.roads().defaultPavement(kind.def);
+        none = none || !pavement.valid();
+        CHECK(sim.defs().get(pavement).defName().empty() == !pavement.valid());
+    }
+    CHECK(none);  // the track
+    CHECK(sim.defs().get(DefId{}).defName().empty());
+    CHECK_FALSE(sim.defs().get(DefId{}).has("label"));
+    CHECK(sim.defs().get(DefId{}).number("size", 3.0) == 3.0);
+}

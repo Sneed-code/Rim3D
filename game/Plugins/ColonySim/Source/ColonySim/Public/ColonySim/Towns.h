@@ -103,6 +103,7 @@ struct TownPresetInfo {
     TownSiteKind kind = TownSiteKind::Housing;
     int beds = 0;
     int guardPosts = 0;
+    std::string blueprint;                 // data/blueprints/<name>.json: the real building, where its plot fits it
     bool open = false;                     // a roof on posts: no walls, no door, nothing put in it but what its plan says
     float buildWork = 0.0f;                // game seconds of construction to put it back up (T9)
     std::map<std::string, int> buildCost;  // materials to put it back up

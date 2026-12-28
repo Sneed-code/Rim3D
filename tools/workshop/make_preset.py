@@ -19,6 +19,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "presets"))
+from light_door import with_extras  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = 16
 ROT = {"S": "N", "E": "W", "N": "S", "W": "E"}  # the blueprint file's N, E, S, W
@@ -54,6 +56,8 @@ DOORS = {
     "WS_D_PersonInterior": {"motion": "hinge", "hingeX": -0.37},
     "WS_D_Office": {"motion": "hinge", "hingeX": -0.37},
 }
+# The benches that mend the vehicles parked in the bay.
+BAY_BENCHES = {"WS_P_ToolBench"}
 RAILED = {"WS_F_DeckGrate", "WS_F_DeckPlate"}
 
 
@@ -155,6 +159,13 @@ def make_def(name, kind, size, entry):
         d["building"] = {"solid": False}
         d["ours"] = ["costs", "stats", "fillPercent", "building.solid: no measured shape yet (the kit's models are new; measure with SolidShapes later)"]
         d["notes"] = "Set dressing of the workshop kit: no work done at it yet."
+        if name in BAY_BENCHES:
+            # No interactionCell: the kit's benches stand with that side to the wall, so it is worked from any free side.
+            d.update({"workGiver": "DoBillsSmithy", "vehicleBay": {"reach": 18}})
+            d["ours"].append("vehicleBay")
+            d["notes"] = ("Vehicles parked in its room, within vehicleBay.reach metres, are mended by its bills "
+                          "(docs/design/vehicle-workshop.md 'Mending vehicles').")
+            visual["sound"] = {"work": "SP_Fab_Work"}
     visual["parts"] = [box]
     d["visual"] = visual
     return d
@@ -185,7 +196,7 @@ def main():
         sizes[inst["piece"]] = inst["size"]
     defs = [make_def(n, kinds[n], sizes[n], pieces.get(n)) for n in sorted(kinds)]
     with open(os.path.join(ROOT, "data", "defs", "Things", "Workshop.json"), "w") as f:
-        f.write("[\n" + ",\n".join("  " + json.dumps(d) for d in defs) + "\n]\n")
+        f.write("[\n" + ",\n".join("  " + json.dumps(with_extras(d)) for d in defs) + "\n]\n")
 
     # The blueprint: per level, the ground's concrete first, then ceilings (floors), then what stands on them.
     order = {"floor": 0, "wall": 1, "door": 2, "stairs": 3, "prop": 4}

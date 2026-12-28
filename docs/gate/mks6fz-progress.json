@@ -1,0 +1,12 @@
+{
+ "both-sides": {
+  "digest": "6281e0f40d",
+  "answer": "Read 12-26 by thread 90pglz, all functions on the list whole, against both parents (movement, aircraft, combat and reload, raids, narrator, settlements, sites, trade, errands, quests, world, build planner, orders, snapshot, stepOnce, Save and Replay). The carrying fix (BodyLife, MakeHumanAnimInstance) too. Both changes are in each and work together: vehicleFuelStep and the busy block stand once, combatGunOf takes the pawn and holds both the talent magazine and the reload.",
+  "proof": "commit:a740ef8c6"
+ },
+ "lost-lines": {
+  "digest": "86397ec7ae",
+  "answer": "Every line looked at 12-26 by thread 90pglz. Data: compared value by value over every merge (jsonmerge.py): no weapon, talent, faction or quest value is lost; the lines differ because both sides' values now stand in one line. Left out on purpose: district_files.json keeps main's newer list plus the railway's files; ConcordDeserters points became effort (raid scaling); fallSafe moved into Falls.h; combatGunOf's old form.",
+  "proof": "commit:a740ef8c6"
+ }
+}

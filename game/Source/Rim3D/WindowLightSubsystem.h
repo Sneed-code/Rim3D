@@ -10,6 +10,7 @@
 class AActor;
 class URectLightComponent;
 class USimSubsystem;
+namespace colony { class Sim; }
 
 /**
  * Daylight through windows (docs/design/windows.md "Drawing"): the sim lets the sky's light into a roofed room through each
@@ -17,6 +18,10 @@ class USimSubsystem;
  * roofed room on the other get a rect light the size of the opening, just inside the wall and facing into the room, as bright
  * as a patch of sky (`Windows.LightCd` candelas times the sim's sky glow now, so it follows the day and the weather). The
  * nearest `Windows.ShadowLights` cast shadows. Cosmetic only.
+ *
+ * The same for the glass of the premade buildings (Lights::daylight: glazed and louvred walls on any storey, skylights,
+ * light.md): panes side by side share one light as long as they are, a skylight's faces down. And for a door standing open
+ * to the day, as wide as the whole door and as bright as it is open (`Windows.DoorShare` of a window's).
  *
  * Console: Windows.Lights (0 off), Windows.MaxLights, Windows.ShadowLights, Windows.LightCd.
  */
@@ -36,7 +41,28 @@ public:
 	int32 GetShining() const { return Shining; }
 
 private:
+	/** One light wanted: a window, a run of panes or an open door. */
+	struct FOpening
+	{
+		FVector Position = FVector::ZeroVector;
+		FVector Inward = FVector::ForwardVector;
+		uint64 Key = 0;
+		float WidthCm = 70.0f;
+		float HeightCm = 110.0f;
+		float ReachCm = 1000.0f;
+		/** Times a plain window's candelas. */
+		float Bright = 1.0f;
+	};
+
 	void Teardown();
+	/** The panes of the sim's Lights::daylight, side by side ones joined; read again when the sim's light layer was. */
+	void ReadPanes(const colony::Sim& Sim, const USimSubsystem& Source);
+	void AddOpenDoors(const colony::Sim& Sim, const USimSubsystem& Source, TArray<FOpening>& Out) const;
+
+	TArray<FOpening> Panes;
+	const colony::Sim* PanesSim = nullptr;
+	uint64 PanesRebuild = ~0ULL;
+	FVector PanesOrigin = FVector::ZeroVector;
 
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;

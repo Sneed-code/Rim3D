@@ -119,6 +119,7 @@ Film readFilm(const Def& def) {
     film.name = def.defName();
     film.label = def.label();
     film.skipHold = static_cast<float>(def.number("skipHoldSeconds", 0.6));
+    film.loose = def.flag("loose");
     film.aspect = static_cast<float>(def.number("aspect", 2.39));
     for (const std::string& key : def.keys("speakers")) {
         const std::string at = "speakers." + key;
@@ -144,7 +145,13 @@ Film readFilm(const Def& def) {
     }
     for (size_t i = 0; i < def.count("actor.parts"); ++i) {
         const std::string at = filmPath("actor.parts", i) + ".";
-        film.parts.push_back(FilmPart{def.text((at + "part").c_str()), def.text((at + "mesh").c_str()), def.text((at + "parent").c_str()), filmVec(def, at + "pivot")});
+        FilmPart part{def.text((at + "part").c_str()), def.text((at + "mesh").c_str()), def.text((at + "parent").c_str()), filmVec(def, at + "pivot"), false, false};
+        part.own = def.has((at + "at").c_str());
+        part.held = def.flag((at + "held").c_str());
+        if (part.own) {
+            part.pivot = filmVec(def, at + "at");
+        }
+        film.parts.push_back(std::move(part));
     }
     for (size_t i = 0; i < def.count("shots"); ++i) {
         const std::string base = filmPath("shots", i);
@@ -201,7 +208,7 @@ std::vector<std::string> filmProblems(const Film& film) {
     if (film.shots.empty()) {
         out.push_back("the scene has no shots");
     }
-    static const char* const kDoing[] = {"kneel", "stand", "hand", "handDown", "dust", "sound", "feel"};
+    static const char* const kDoing[] = {"kneel", "stand", "hand", "grip", "handDown", "dust", "sound", "feel"};
     static const char* const kEases[] = {"even", "soft", "settle", "gather"};
     for (const FilmShot& shot : film.shots) {
         const auto tell = [&](const std::string& what) { out.push_back("shot \"" + shot.name + "\": " + what); };

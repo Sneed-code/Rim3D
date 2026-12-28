@@ -39,6 +39,7 @@ namespace
 		float Deepest = 0.0f;  // cm into the seat or bed, once settled
 		TMap<int32, float> Settled;  // seconds at rest
 		bool bReady = false;
+		float LastSeconds = 0.0f;  // the pose seen now was made in the frame before, over that frame's length
 		// The eggs
 		TMap<int32, FVector> Hips;  // against the actor, a frame ago
 		float EggFastest = 0.0f;    // cm a second
@@ -60,7 +61,9 @@ void USmokeTestSubsystem::BuildRestPhases()
 	const auto Watch = [=, this](colony::PawnPosture Wanted)
 	{
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
-		const float Seconds = GetWorld()->GetDeltaSeconds();
+		const float Now = GetWorld()->GetDeltaSeconds();
+		const float Seconds = FMath::Max(Now, State->LastSeconds);
+		State->LastSeconds = Now;
 		int32 Packed = 0;
 		int32 Laid = 0;
 		for (int32 I = 0; Pawns && State->bReady && I < State->People.Num(); ++I)
@@ -308,7 +311,9 @@ void USmokeTestSubsystem::BuildRestPhases()
 	Egg.OnFrame = [=, this]()
 	{
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
-		const float Seconds = GetWorld()->GetDeltaSeconds();
+		const float Now = GetWorld()->GetDeltaSeconds();
+		const float Seconds = FMath::Max(Now, State->LastSeconds);
+		State->LastSeconds = Now;
 		State->Eggs = 0;
 		for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
 		{

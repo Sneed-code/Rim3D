@@ -20,6 +20,8 @@ class ATitleStage;
 
 class AActor;
 class USceneCaptureComponent2D;
+class UStaticMeshComponent;
+class ASimPawnActor;
 class USimSubsystem;
 class UTexture;
 class UTextureRenderTarget2D;
@@ -56,6 +58,8 @@ enum class EHudTab : uint8
 	Colony,
 	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
 	Character,
+	/** Your own mounts, and what else you could ride (UMountCallSubsystem; sneed 2026-12-27). */
+	Mounts,
 	Count
 };
 
@@ -179,6 +183,12 @@ public:
 	void ClearDevEvents(uint32 Only);
 	void ClearDevEnemies();
 	const FString& GetDevEventSaid() const { return DevEventSaid; }
+	/** A twister (false) or a cyclone set down where the player looks, as the storm sliders say, off at once and the way they look. */
+	bool MakeDevStorm(bool bWide);
+	void SetDevStormForTest(float Core, float Peak, float Travel) { DevStormCore = Core; DevStormPeak = Peak; DevStormTravel = Travel; }
+	/** The volcano wakes up, or (true) the ground cracks open where the player looks, as the lava sliders say. */
+	bool MakeDevLava(bool bFissure);
+	void SetDevLavaForTest(float Power, float Rate) { DevLavaPower = Power; DevLavaRate = Rate; }
 	void SetDevEventChoicesForTest(const FString& Faction, const FString& Way, int32 Place)
 	{
 		DevEventFaction = Faction;
@@ -245,6 +255,15 @@ public:
 	UTexture* GetMugshot(colony::Entity Pawn) const;
 	/** The same picture in black and white, for a colonist who died (made once, from the last colour picture). */
 	UTexture* GetMugshotGrey(colony::Entity Pawn);
+	/** Takes every colonist's picture again; the old ones stay up meanwhile (console Hud.RetakeMugshots; smoke test `hud`). */
+	void RetakeMugshots();
+	/** Writes every mugshot as <Dir>/<name>.png (console Hud.SaveMugshots; smoke test `hud`). Returns how many. */
+	int32 SaveMugshots(const FString& Dir);
+	/** A picture is being taken now, or one is still due. */
+	bool IsMugshotBusy() const { return MugshotJobKey != 0 || bMugshotsDue; }
+	int32 GetMugshotCount() const;
+	/** What is not alike in the pictures (none yet, a head not measured, another backdrop or light); empty when all are. */
+	FString CheckMugshots() const;
 
 	// ---- Work groups (the Work tab) -----------------------------------------------------------
 	/** Puts a colonist in a work group (SetWorkGroupCommand); an empty name takes it out. */
@@ -283,13 +302,16 @@ private:
 		TObjectPtr<UTextureRenderTarget2D> Target;
 		/** Black and white, once dead (GetMugshotGrey). */
 		TObjectPtr<UTexture2D> Grey;
+		/** The look and clothes it was taken of (MugSignature). */
 		uint64 Signature = 0;
-		double MadeAt = 0.0;
-		/** Taken standing still and upright with the body built and settled: a stand-in shot (taken early, walking,
-		 *  bent over a job) is taken again once they are (sneed 2026-11-27: Moss's and Chip's were off). */
-		bool bSettled = false;
-		/** Real time the pawn was first seen (its body and hair need a moment to build and settle). */
-		double FirstSeen = 0.0;
+		/** The look it should have now, and since when (real time): a new picture waits until the look holds still. */
+		uint64 Wanted = 0;
+		double WantedSince = 0.0;
+		/** Real time before which a picture that came out blank is not tried again. */
+		double RetryAt = 0.0;
+		int32 Failures = 0;
+		/** Framed by the head as drawn (always, but in a cooked build). */
+		bool bMeasured = false;
 	};
 
 	USimSubsystem* GetBridge() const;
@@ -312,6 +334,10 @@ private:
 	/** The events page, and what can be chosen for the event picked on it (ColonyHudDevEvents.cpp). */
 	void DrawDevEventsPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	void DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width);
+	/** Size, wind and pace of a storm, and of those that are on (docs/design/cyclone.md). */
+	void DrawDevStorms(bool bWide, float Width);
+	/** Strength, lava, bombs and ash of the volcano, or a crack's lava and length (docs/design/volcano.md). */
+	void DrawDevLava(bool bFissure, float Width);
 	/** The map cell in the middle of the view. False: off the map. */
 	bool DevEventLookCell(int32& OutX, int32& OutY) const;
 	char DevEventSearch[64] = {};
@@ -321,6 +347,16 @@ private:
 	int32 DevEventPlace = 0;   // 0 anywhere, 1 to 4 north, east, south, west, 5 where the player looks
 	float DevEventSize = 1.0f; // times the usual
 	bool bDevEventStart = true;
+	float DevStormCore = -1.0f;    // metres from the eye's middle to the hardest wind; under 0 the usual, as the next two
+	float DevStormPeak = -1.0f;    // metres a second
+	float DevStormTravel = -1.0f;  // metres a second
+	float DevLavaPower = 1.0f;     // the volcano's strength, 1 a proper eruption
+	float DevLavaRate = -1.0f;     // cubic metres a second; under 0 the usual, as the next three
+	float DevLavaBombs = -1.0f;    // thrown a minute
+	float DevLavaAsh = -1.0f;      // 0 to 1
+	float DevLavaLength = -1.0f;   // metres of a crack
+	float DevLavaWarn = 10.0f;     // seconds of rumbling first
+	float DevLavaMinutes = 5.0f;   // real minutes it goes on
 	FString DevEventSaid;      // what came of the last one
 	bool bDevEventFailed = false;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
@@ -393,6 +429,8 @@ private:
 	void DrawInventoryTab(USimSubsystem& Bridge, float Scale);
 	// The Colony tab (ColonyHudColony.cpp).
 	void DrawColonyTab(USimSubsystem& Bridge, float Scale);
+	/** ColonyHudMounts.cpp. */
+	void DrawMountsTab(USimSubsystem& Bridge, float Scale);
 	void DrawColonyOverview(const colony::Sim& Sim, const colony::ColonyReport& Report, float Scale);
 	void DrawDepartmentPage(const colony::Sim& Sim, const colony::Department& Department, float Scale);
 	void DrawStockPage(const colony::Sim& Sim, float Scale);
@@ -401,7 +439,13 @@ private:
 	void PlaceTabWindow(float Scale, float Width, float MaxHeightShare = 0.7f) const;
 
 	void UpdateHoverCell(USimSubsystem& Bridge);
+	/** The mugshots (ColonyHudMugshots.cpp): picks who needs a picture; builds, poses and photographs the double. */
 	void UpdateMugshots(USimSubsystem& Bridge);
+	void TickMugshotJob(USimSubsystem& Bridge);
+	bool EnsureMugshotStudio();
+	void EndMugshotJob();
+	/** Ends any picture under way and forgets every picture (a new game, or leaving). */
+	void ResetMugshots();
 	void LoadPrefs();
 	void SavePrefs() const;
 
@@ -539,6 +583,23 @@ private:
 	TObjectPtr<AActor> MugshotActor;
 	UPROPERTY()
 	TObjectPtr<USceneCaptureComponent2D> MugshotCapture;
+	/** The sheet behind the head. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> MugshotBackdrop;
+	/** The photo double: a copy of the colonist, never the living pawn, so no job, walk, sleep, wound or time of day gets
+	 *  into a picture. */
+	UPROPERTY()
+	TObjectPtr<ASimPawnActor> MugshotDouble;
+	/** Each picture is taken here first, and into the colonist's own only once it is not blank. */
+	UPROPERTY()
+	TObjectPtr<UTextureRenderTarget2D> MugshotScratch;
+	uint32 MugshotJobKey = 0;
+	double MugshotJobStarted = 0.0;
+	double MugshotJobReadyAt = 0.0;
+	int32 MugshotJobFrames = 0;
+	int32 MugshotJobTries = 0;
+	bool bMugshotPosed = false;
+	bool bMugshotsDue = false;
 	double NextMugshotCheck = 0.0;
 
 	FHudStats Stats;

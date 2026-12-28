@@ -1,5 +1,6 @@
 #include "InsideViewSubsystem.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -87,6 +88,7 @@ void UInsideViewSubsystem::Clear()
 
 void UInsideViewSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("inside view");
 	Super::Tick(DeltaTime);
 	Waited += DeltaTime;
 	if (Waited < InsideViewLookSeconds)
@@ -126,8 +128,8 @@ void UInsideViewSubsystem::Draw(const colony::Sim& Core)
 	{
 		const float Height = InsideViewBase(Core, Piece.building) + Piece.z;
 		Batches.FindOrAdd(FName(UTF8_TO_TCHAR(Piece.mesh.c_str())))
-			.Add(FTransform(FRotator(0.0, Piece.yaw, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, Height * 100.0)));
-		const float Numbers[4] = {Piece.x, Piece.y, Height, Piece.yaw};
+			.Add(FTransform(FRotator(0.0, Piece.yaw, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, Height * 100.0), FVector(Piece.scale)));
+		const float Numbers[5] = {Piece.x, Piece.y, Height, Piece.yaw, Piece.scale};
 		Sum = CityHash64WithSeed(reinterpret_cast<const char*>(Numbers), sizeof(Numbers), Sum);
 		Sum = CityHash64WithSeed(Piece.mesh.c_str(), static_cast<uint32>(Piece.mesh.size()), Sum);
 	}

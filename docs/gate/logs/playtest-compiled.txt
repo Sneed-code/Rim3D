@@ -1,0 +1,3 @@
+commit fa36380ba6f956c0dc2cb042555907c0c4ecda50
+PC build of the playtest pack in C:\Dev\Rim3D-packcompile, ended 2026-12-27 5:08pm QLD, 0 errors
+Result: Succeeded

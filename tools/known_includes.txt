@@ -55,6 +55,7 @@ Components/LocalFogVolumeComponent.h
 Components/MeshComponent.h
 Components/PointLightComponent.h
 Components/PoseableMeshComponent.h
+Components/LineBatchComponent.h
 Components/PostProcessComponent.h
 Components/PrimitiveComponent.h
 Components/RectLightComponent.h
@@ -81,6 +82,7 @@ Dom/JsonObject.h
 Dom/JsonValue.h
 DrawDebugHelpers.h
 DynamicMesh/DynamicMesh3.h
+DynamicRHI.h
 Engine/AssetUserData.h
 Engine/BlueprintGeneratedClass.h
 Engine/Canvas.h
@@ -283,6 +285,7 @@ Misc/Parse.h
 Misc/Paths.h
 Misc/QueuedThreadPool.h
 Misc/ScopeExit.h
+Misc/ScopeLock.h
 Misc/SecureHash.h
 Modules/ModuleManager.h
 NiagaraComponent.h
@@ -324,6 +327,7 @@ ProceduralMeshComponent.h
 ProfilingDebugging/CpuProfilerTrace.h
 ProfilingDebugging/CsvProfiler.h
 RHI.h
+RHIStats.h
 ReferenceSkeleton.h
 RenderCore.h
 RenderUtils.h

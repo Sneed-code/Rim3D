@@ -1,5 +1,7 @@
 #include "ColonySim/WorkFlights.h"
 
+#include "ColonySim/AirTraffic.h"
+
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
@@ -36,6 +38,8 @@ constexpr int kCraftStrandedTell = 300;    // stuck this long, the player is tol
 constexpr int kCraftEmptyWait = 1800;      // an empty skyrider flies itself home after this long with nobody about
 constexpr float kCraftOver = 8.0f;         // metres it keeps over the rocks it crosses
 constexpr float kCraftHealthy = 0.4f;      // share of its hit points it must have
+constexpr float kCraftFuelUp = 0.2f;       // share of its tank it must hold to be sent up: there, back, and some over
+constexpr float kCraftFuelHome = 0.02f;    // ...and to be flown home
 constexpr float kCraftSkyHigh = 1.0e6f;
 constexpr float kCraftPi = 3.14159265f;
 
@@ -57,6 +61,10 @@ bool WorkFlights::suits(const Aircraft& a) const {
 }
 
 bool WorkFlights::free(const Aircraft& a) const {
+    const float fuel = aircraft_.fuelShare(a);  // below 0: it burns none
+    if (fuel >= 0.0f && fuel < (levelOf(a) == Map::kSkyLevel ? kCraftFuelHome : kCraftFuelUp)) {
+        return false;  // it would run dry on the way, or never lift, and people would get in and out of it for ever
+    }
     return suits(a) && a.workUse && a.rider == kNoEntity && (a.phase == AircraftPhase::Parked || a.phase == AircraftPhase::Settling) &&
            a.hp >= kCraftHealthy * aircraft_.spec(a.def)->maxHp && !aircraft_.grounded(a.id);
 }
@@ -153,11 +161,9 @@ bool WorkFlights::padFits(CellPos c, int radius, uint32_t self, bool stood) cons
             return false;  // another rock over it, or ground laid by hand it would sink into
         }
     }
-    for (const Aircraft& a : aircraft_.all()) {
-        if (a.id != self && a.phase != AircraftPhase::Flying && craftLen(a.x - x, a.y - y) < static_cast<float>(radius + radiusOf(a)) &&
-            std::fabs(a.z - map_.heightAt(x, y, c.level)) < 10.0f) {
-            return false;
-        }
+    const float across = 2.0f * static_cast<float>(radius);
+    if (traffic_ != nullptr && traffic_->occupied(CraftBox{x, y, 0.0f, across, across}, c.level, self)) {
+        return false;
     }
     for (const WorkFlight& f : saved_.flights) {
         if (f.craft != self && f.pad.level == c.level && craftLen(static_cast<float>(f.pad.x - c.x), static_cast<float>(f.pad.y - c.y)) < static_cast<float>(2 * radius + 2)) {
@@ -816,6 +822,7 @@ void WorkFlights::step() {
             if (f.stage == WorkFlightStage::Flying) {
                 const std::array<float, 3>& next = f.way[static_cast<size_t>(f.next)];
                 aircraft_.ferryTo(f.craft, next[0], next[1], next[2]);
+                aircraft_.keepPlace(f.craft, static_cast<float>(f.pad.x) + 0.5f, static_cast<float>(f.pad.y) + 0.5f, f.yaw, f.pad.level);
             }
         }
         ++i;
@@ -834,7 +841,8 @@ void WorkFlights::sync() {
         if (pos == nullptr) {
             continue;
         }
-        const bool down = a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Spooling;
+        const bool down = a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Spooling ||
+                          a->phase == AircraftPhase::Taxiing;
         pos->x = a->x;
         pos->y = a->y;
         pos->level = down ? levelOf(*a) : 0;

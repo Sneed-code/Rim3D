@@ -44,7 +44,7 @@ class, then the parts add up.
 - Armour goes over clothing: one head, one chest, one legs piece. Suits (plate, recon, marine,
   cataphract) cover chest and legs and count twice. The flak vest and flak jacket are the same piece.
 - Head: only the better of the hat and the helmet counts, per damage class.
-- Other gear (shield belt, pop packs) has no mitigation.
+- Other gear (shield belts, `shield-belts.md`; pop packs) has no mitigation.
 - A shield on the arm counts once, like a chest piece; slung behind a two-handed weapon, not at all
   ([shields.md](shields.md)).
 - Last, the creature's own `naturalMitigation` (mechanoids, chitinids; animals have none yet).

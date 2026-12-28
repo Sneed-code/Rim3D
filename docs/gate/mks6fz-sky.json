@@ -1,0 +1,12 @@
+{
+ "both-sides": {
+  "digest": "968beec036",
+  "answer": "Read 12-26 by thread 90pglz against both parents: all 58 functions on the Unreal side whole, and every added or taken line of the simulation's merged functions (Raids, Combat, Movement, Flight, Lights, Cover, Parkour, Map, Narrator, Aircraft, Sim). Append-only lists (Save, Replay, snapshot, hash) checked by count and by the online save tests. Two faults of joining found and fixed in this patch: craft used for work with an empty tank (WorkFlights::free), and Page Up from the insect lair (OverseerPawn StepLevel).",
+  "proof": "commit:003f776f1"
+ },
+ "lost-lines": {
+  "digest": "b18c44284c",
+  "answer": "All 693 lines looked at 12-26 by thread 90pglz: older forms of lines that now carry both sides' change (rideLift became liftOf with the level, readPawnKind takes the faction, thing marks end at DestroyNest, raid ways list in describe(), art steps' inputs and after lists as unions checked by set). Values in data compared with jsonmerge.py: 4 differ, all replaced on purpose (sound cues, newer district parts, wider DevTravel paths). One stale text fixed: settings.world's generator goes to 4.",
+  "proof": "commit:003f776f1"
+ }
+}

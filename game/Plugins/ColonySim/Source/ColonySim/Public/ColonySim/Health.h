@@ -432,6 +432,8 @@ public:
     // (as dismemberment picks by the part struck). True if it came off. Never the head or torso, the dead (their
     // blasts pile past 0 in applyHit) or the protagonist.
     bool blastTear(Entity pawn, int part, float amount);
+    // Somebody takes the head of a dead body along (docs/design/story.md): it is off, and no piece of it lies about.
+    void takeHead(Entity pawn);
     // Whether the body burst into gibs (kSeveredTrunk): nothing is left of it to hit, carry or draw.
     bool gibbed(Entity pawn) const;
     // The pieces lying about, by id; how many game days one lies before it is gone.

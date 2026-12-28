@@ -99,7 +99,7 @@ bool givenUp(const Lot& l, const Input& in, const Rules& rules, const SlaveYard&
         return false;
     }
     const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
-    if (std::hypot(mid.x - rules.focus.x, mid.y - rules.focus.y) > rules.detailRadius - 15.0) {
+    if (detailAway(rules, mid.x, mid.y) > rules.detailRadius - 15.0) {
         return false;
     }
     const Box box = Box::fromCentre(mid.x, mid.y, l.yaw, l.w * 0.5 + 8.0, l.d * 0.5 + 8.0);
@@ -196,7 +196,7 @@ void dressGarden(const Lot& lot, Output& out, std::uint64_t seed) {
 
 void growGreen(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
     const double reach = rules.detailRadius + 10.0;
-    const auto near = [&](double x, double y, double limit) { return std::hypot(x - rules.focus.x, y - rules.focus.y) < limit; };
+    const auto near = [&](double x, double y, double limit) { return detailAway(rules, x, y) < limit; };
     GroundThings things;
     std::vector<Instance> pipes;
     for (const auto& [name, list] : out.pieces) {

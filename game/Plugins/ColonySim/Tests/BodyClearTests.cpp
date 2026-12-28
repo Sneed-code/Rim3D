@@ -64,6 +64,24 @@ TEST_CASE("Body clear: the body's tubes cover chest, neck, skull, hips, thighs")
     CHECK(bodyCapsules(b, items, kBodyMaxCapsules) == 9);
 }
 
+TEST_CASE("Body clear: a bigger head takes more room above the same neck") {
+    Capsule made[kBodyMaxCapsules];
+    Capsule grown[kBodyMaxCapsules];
+    BodyBones b = bcBody();
+    const int n = bodyCapsules(b, made, kBodyMaxCapsules);
+    b.headSize = 1.3;
+    CHECK(bodyCapsules(b, grown, kBodyMaxCapsules) == n);
+    int larger = 0;
+    for (int i = 0; i < n; ++i) {
+        if (grown[i].radius > made[i].radius) {
+            ++larger;
+            CHECK(grown[i].radius == doctest::Approx(1.3 * made[i].radius));
+            CHECK(bcLen(grown[i].a, b.head) == doctest::Approx(1.3 * bcLen(made[i].a, b.head)));
+        }
+    }
+    CHECK(larger == 1);
+}
+
 TEST_CASE("Body clear: arms that don't clip are left exactly as animated") {
     BcShape s;
     bcFill(s, bcBody());

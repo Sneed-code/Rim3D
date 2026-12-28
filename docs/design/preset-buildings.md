@@ -15,9 +15,10 @@ writes the defs and the blueprint, and the PC imports the result. This kit is bi
 | File | What |
 |---|---|
 | `tools/presets/kit.py` | every kit piece: batch, kind, footprint, game def it copies (`base`), material, label, what to model, moving parts, storage slots |
-| `tools/presets/plans.py` | the 18 floor plans as text grids (one per level, north at the top), rooms, furniture, roofs, roof fittings, zones |
+| `tools/presets/plans.py` | the 21 floor plans as text grids (one per level, north at the top), rooms, furniture, roofs, roof fittings, zones |
 | `tools/presets/layout.py` | checks the plans and writes `layouts/<id>.json` (every piece instance with cell, level, facing and Blender transform); `--png` draws `plans/<id>.png` and `plans/contact_sheet.jpg` |
 | `tools/presets/make_preset.py` | kit + layouts + Astra's `pieces.json` → `data/defs/Things/FrontierTropical.json`, `Terrain/FrontierTropical.json`, `SoundCues/FrontierTropical.json`, research unlocks, `data/blueprints/FT_*.json`, `assets/codex_art.json` entries |
+| `tools/presets/assemble.py` | puts a building together in Blender from the finished pieces for a look, stored weapons included |
 | `tools/presets/sounds.py` | the sound cue list (what each sounds like, loop or not, volume, range) |
 | `tools/presets/make_briefs.py` | writes the Astra briefs in `tools/codex_assets/astra/presets/` from kit.py and sounds.py |
 | `tools/presets/run_ft.ps1` | PC job: one Astra batch run (pcqueue), then a note pushed to the branch |
@@ -208,8 +209,43 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 - **Brewery:** RimWorld has no electric brewery (beer is the fermenting barrel). `FT_P_BrewKettle` is set dressing
   until we decide; the barrels next to it do the work.
 - **FT floor surfaces:** `visual.floorSurface` names the kit's floor textures.
-- **Moving kit parts** (`visual.kitParts`): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
+- **Moving kit parts** (`visual.kitParts`; drawn where they rest since 12-26, nothing moves them yet): louvre blades open and shut; fans, turbine cowl, wind rotor and lathe chuck
   spin; the searchlight head sweeps; the hammock swings; the flag waves; the crane hook hangs.
+
+## See-through and tinted pieces (12-26)
+The 47 pieces of buildings 19 to 21 carry vertex colours that count, and glass, liquid and ice whose opacity differs from
+piece to piece. `make_preset.py` marks them in `assets/codex_art.json`:
+- `prep.tinted`: `codex_prep.py` keeps the vertex colours (white where a part has none) and gives each see-through material
+  of the piece a slot of its own, `<Piece>_<material>`, with Astra's opacity in the colour map's alpha.
+- `vertexTint: "FT_N_"`: GunArt multiplies the slots with this in their name by the vertex colours (parameter `VertexTint`).
+- `nanite: false, kit: true, lods`: for pieces with a see-through material (`seeThrough` in `tools/presets/pieces/`).
+- `visual.glassOwn`: the piece's `_Glass` part keeps its own glass instead of the windows'.
+The GLBs name their pictures as `../textures/...`: copy `textures/` to `Rim3D_Codex/textures/` beside the piece folders.
+
+## Finishes, roofs and windows (sneed 2026-12-27: too bland, no bars)
+One kit, many buildings: a **finish** is the same piece in other materials, by rule, no new model. All of it is in `tools/presets/finishes.py`.
+- `BUILDINGS` gives each building its wall and its roof: stores in sheet metal, homes in boards and plaster, what must hold in stone, the HQ in brick.
+  A new building: one line there, then `make_preset.py`.
+- `make_preset.py` writes a child def for each piece and finish in use (`FT_W_Pier_BrickDark`): `parent`, `building.sameShapeAs` (its solid shape) and
+  `visual.finish` {material slot: material}. `FinishShared.h` lays it on buildings, sites, upper floors and the pieces of a wreck.
+- The wall pictures are Poly Haven scans laid over 4 m as the kit's own render is (u = x / 4, v = height / 4 + 0.1), with streaks from under the
+  eaves. Steel and wood are the kit's own pictures in dark grey, oxide and weathered brown. The step `preset-pieces` makes them on the PC (4K,
+  needs internet). Their materials come from a sample board, `finishes.glb` (def `FT_X_Board`): a new finish needs its square on it.
+- Roofs: `visual.roofSheet` of the wall under a roof picks its sheet (`roof_sheet_worn`, `_rust`, `_dark` in `assets/stuff_textures.json`); the gable
+  is the wall's own material (`UPitchedRoofSubsystem::SideOf`).
+- Windows: plain glass everywhere; slats only in `LOUVRES`. Pieces with `FT_Glass` are `seeThrough`, so they aren't Nanite.
+- Verandas: a post at the ends and every third cell, the rail alone between (`FT_W_RailLow`, cut by `codex_prep.py` "cutAbove"). One ceiling
+  lamp in 16 cells is a lamp (`...Dark` has none).
+
+## Standing on the land
+- All ground under one roof has one height (0.5 m plinth; a gatehouse with a gate under it: 0), because a storey stands 3 m over the ground under each
+  cell. `make_preset.py` `ground_of`; `docs/design/earthworks.md`.
+- A wall's band under the floor is a part of its own (`visual.footMesh`), drawn on the ground storey only.
+- Cables under the buildings are planned with them (`conduits_of`); a power conduit lies on slopes.
+
+## Look at one without Unreal
+`tools/presets/look/built.cpp` lets the sim build a blueprint and writes where everything stands; `look/draw.py` renders that in Blender with the
+finishes, roofs and glass. How to build and run them is at the top of each file. It is not the game's light.
 
 ## Pipeline (the Astra build thread)
 1. **Run the batches** through pcqueue, one at a time:
@@ -219,7 +255,7 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
    - The job folder is `Rim3D_Codex\_presets\<Batch>\` with the brief, `_ft_shared.md`, concepts and layouts.
 2. **After each model batch:**
    - copy its `pieces.json` to `tools/presets/pieces/<Batch>.json`;
-   - copy its GLBs to `Rim3D_Codex\<Piece>\<Piece>.glb`;
+   - its GLBs and pictures go to their places by the art step `preset-pieces` (`install_pieces.py`), without safety colours;
    - run `python3 tools/presets/make_preset.py`. This writes defs only for delivered pieces, and a blueprint only
      once all its pieces exist;
    - run the art steps codex-models and codex-art, then solid-shapes;
@@ -237,3 +273,52 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 - In game, each building next to its concept picture reads as the same building.
 - Every part takes damage, breaks into chunks with sound, and repairs.
 - Storage shows what it holds.
+
+## Buildings 19 to 21 (sneed 2026-12-26)
+
+Ideas and pictures: `/mnt/project-files/lgi1a3/`. Same pipeline and prefix; 47 new pieces (variants included) in the batches FT_Armoury, FT_Grow
+and FT_Boats at the end of `kit.py`. Briefs: `python3 tools/presets/new_briefs.py OUT_DIR` (seven jobs, `A1_racks` first: it makes
+the library `FT_N_*`). For these pieces the newer rules win over the text above: no safety colours, no pre-fractured chunks.
+
+| Plan | What is new in it |
+|---|---|
+| `19_growhall` | a hall two storeys high (level 1 has walls but no floor, the roof sits on level 2), catwalk cells `q` and `J` with their own rails, control room with a deck on top, wall lights because hanging lamps need a ceiling right above |
+| `20_boathouse` | `Slipway` and `Jetty` come from the boats branch (`external` in kit.py): the blueprint is written only once the game has them; the front seven rows stand in the water |
+| `21_armoury` | bunker walls `M`, blast door `O`, vault door `W`, blast wall `I`; `slab` = flat turfed concrete roof instead of a pitched one; earth banks are solid props outside the walls |
+
+Player texts for these pieces are in `TELL` (kit.py). `solid`: full cover and impassable; `walk`: can be walked over.
+
+## Hospital and aircraft hangar (sneed 2026-12-27)
+
+Plans `22_hospital` and `23_hangar`, 84 new pieces: `FT_H_*` (hospital), `FT_A_*` (aircraft), in the batches FT_Hospital, FT_Ward, FT_Hangar and
+FT_Flight of `kit.py`. Briefs: `python3 tools/presets/big_briefs.py OUT_DIR` (ten jobs, H1 and A1 first, FIX last). Models, sheets, reports:
+`/mnt/project-files/8xpyfd/hh-briefs/`. The front of both plans is south in `plans.py`, north in the blueprint.
+
+| Building | Size | What it holds |
+|---|---|---|
+| Hospital | 32 x 23 cells with the drive, three storeys, roof deck | ground: lobby, emergency hall behind a lifting glass door, scanner, pharmacy, one operating room; first: two operating rooms, cybernetics ward, intensive care; second: wards; roof: 16 x 16 m landing pad |
+| Hangar | 44 x 37 cells with the pads, 6 m clear | two bays with a 14 x 6 m door, stand and 16 x 16 m pad each on one straight line; workshop, parts store, offices upstairs |
+
+- **Outside (sneed 12-27: no bars on the windows, no bland walls, no all-green hangar).** `tools/presets/outside.py` lays it over Astra's pieces without
+  Blender; what shows inside stays. Hospital: brick on a concrete foot, render with shadow joints and a concrete band at every floor, brick under the
+  windows, plain panes with curtains or blinds, hoods on the sunny side, downpipes where the wall is plain on every storey (`PIPES`). Hangar: pale sheet on
+  a dark concrete base, slate blue trim and door foot, milky upper door, bay numbers painted on the folds. Stains are vertex colour and start at a band, a sill or
+  the ground. Walls come as halves of a 2 m pattern (`_A`, `_C`), so nothing repeats every metre. Materials: `outside_textures.py`. Start again from Astra's
+  own files (`hh-briefs/astra-outside/` over `pieces/`), run `mend_doubles.py` on the results, then `collect_pieces.py` and `make_preset.py --big`.
+- **Own walls.** `plan(own={...})`: the outer and inner walls are the building's own pieces on the bare ground (no plinth, no foot band). A wall sign may
+  name a piece per storey (`("#", 0)`), corners and tees are (ground, upper) pairs. A thin `WS_F_WallBase` goes under each upstairs wall.
+- **Wide roof.** `building.ceilingReach` on the hangar's walls: [structure-support.md](structure-support.md).
+- **Tall door.** `building.doorHead`: [doors.md](doors.md).
+- **Aircraft.** `aircraftStand` on `FT_A_Stand`: [air-traffic.md](air-traffic.md) rolls a craft from the pad to the stand and back. Pads are `building.landingPad` slabs,
+  the hospital's too. Largest craft: 17 x 14 x 4.9 m. The strip between stand and pad stays free of things.
+- **Repair.** `FT_A_MendBench` has `vehicleBay.reach` 34: "mend vehicle" for whatever is parked in the same room.
+- **The map ends at level 3**, so nothing can be laid on level 4: the stair cabin on the hospital's roof gets the colony's ordinary roof by itself.
+- **Making the data:** `python3 tools/presets/make_preset.py --big` writes only `data/defs/Things/FrontierBig.json`, the two blueprints, their research
+  unlocks and lines in `assets/codex_art.json`; the first 21 buildings stay as they are.
+
+### In towns
+
+A town preset in `TownRules.json` may name a blueprint (`"blueprint": "FT_Hospital"`): a plot of exactly its size is then built from that blueprint,
+turned to the plot's front (`raisePremade` in `SimTowns.cpp`), instead of from the preset's rooms. `modern_town_a` has both. Thalassa places them itself.
+
+Tests: `Tests/BigBuildingTests.cpp`.

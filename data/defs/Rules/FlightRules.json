@@ -8,6 +8,8 @@
     "dropHeight": 7.0, "dropSteps": 390, "gripSteps": 30, "armsSteps": 78, "laySteps": 48, "gripSlowSteps": 300, "gripSlow": 0.5, "struggle": 0.10, "letGo": 14.0,
     "falterDamage": 10.0, "falterSteps": 24, "fallDamage": 26.0, "wingShareFolded": 0.15, "wingShareSpread": 0.55,
     "cooldown": 150, "cooldownMore": 120, "tired": 0.22, "rested": 0.75, "landClear": 14.0, "preyMost": 2,
+    "crowSteps": 80, "crowNear": 0.3, "crowFar": 1.25, "crowLow": 0.55, "crowHigh": 1.35, "fireArc": 1.6,
+    "behindShare": 0.45, "flankShare": 0.35, "behindFrom": 2.1, "flankFrom": 1.05, "runOut": 1.7, "roundSteps": 300, "dodgeBehind": 0.3,
     "workBreath": 0.8, "workTrip": 500,
     "stone": "Gun_DroppedStone",
     "ours": ["everything"]

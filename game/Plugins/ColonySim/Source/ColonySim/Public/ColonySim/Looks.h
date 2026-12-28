@@ -82,6 +82,8 @@ struct PawnLooks {
 // Makes the looks of a pawn of this gender and lineage from `seed` alone, with its own random
 // stream. Needs the Rules def LooksRules and the lineage's Lineages def; without them it fills in
 // plain defaults (an average body, mid skin) and returns false with the reason in `error`.
+// Whether its people have wings that carry them (a gene with a `flight` block, docs/design/flight.md).
+COLONY_API bool lineageFlies(const DefDatabase& defs, const std::string& lineage);
 // Whether a lineage has women only (Lineages `womenOnly`).
 COLONY_API bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage);
 // The lineage of a faction's person: the pawn kind's own `lineage`, else the faction's (a people of one race), else none.

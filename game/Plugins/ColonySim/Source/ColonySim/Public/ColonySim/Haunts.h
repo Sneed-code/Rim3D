@@ -54,6 +54,8 @@ public:
     bool raises(Entity e) const;
     // Up and at whoever is near.
     void wake(Entity e);
+    // Sends one just come at them: it hunts for `side`, toward `goal` first.
+    void rouse(Entity made, FactionId side, CellPos goal);
     // Those of `race.splits` that died in these events get up again as smaller ones (step does this for each step's own).
     void comeApart(const std::vector<Event>& events, size_t from);
     // What one with `race.raises.held` called up falls down with it (step does this too).
@@ -66,7 +68,6 @@ private:
     bool edge(CellPos to, uint64_t pick, int side, CellPos& out) const;
     // Where one lies in wait: among trees (`race.ambush.where` "trees"), or else on open ground.
     bool waitingPlace(const Def& monster, CellPos near, uint64_t pick, CellPos& out) const;
-    void rouse(Entity made, FactionId side, CellPos goal);
     void lookAbout();
     // Which step of its calling it is at, from the clock alone (0: it begins); -1 when it has no reason to call.
     int calls(Entity e) const;

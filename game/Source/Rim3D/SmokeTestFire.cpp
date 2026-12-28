@@ -7,6 +7,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "FireSubsystem.h"
+#include "GameFireSubsystem.h"
 #include "LiveFireSubsystem.h"
 #include "SimSubsystem.h"
 
@@ -45,6 +46,14 @@ namespace
 		// Live 3D fire (live-fire.md): simulations at once by tier, cells, fires it took over, bodies.
 		int32 MaxLive = 0;
 		int32 MaxNear = 0;
+		int32 MaxWildSpots = 0;  // the wild fire kit's
+		int32 MaxWildFlames = 0;
+		int32 MaxWildShapes = 0;
+		int32 MaxWildEmbers = 0;
+		float MaxWildNear = 0.0f;
+		int32 WildNearSteps = 0;
+		int32 WildStockSteps = 0;
+		int32 WildSmokeSteps = 0;
 		int32 MaxMid = 0;
 		int32 MaxFar = 0;
 		int32 MaxClaims = 0;
@@ -60,6 +69,8 @@ namespace
 			MaxFlames = MaxSmoke = MaxEmbers = MaxLights = MaxParticles = MaxFireCells = 0;
 			MaxLive = MaxNear = MaxMid = MaxFar = MaxClaims = MaxBodies = MaxTrees = MaxBurningTrees = 0;
 			MaxCells = 0;
+			MaxWildSpots = MaxWildFlames = MaxWildShapes = MaxWildEmbers = 0;
+			MaxWildNear = 0.0f;
 		}
 	};
 
@@ -129,6 +140,20 @@ void USmokeTestSubsystem::BuildFirePhases()
 		State->MaxLights = FMath::Max(State->MaxLights, HeldLights);
 		State->MaxParticles = FMath::Max(State->MaxParticles, F->GetParticleTotal());
 		State->MaxFireCells = FMath::Max(State->MaxFireCells, F->GetFireCells());
+		if (const UGameFireSubsystem* W = GetWorld()->GetSubsystem<UGameFireSubsystem>())
+		{
+			State->MaxWildSpots = FMath::Max(State->MaxWildSpots, W->GetSpots());
+			State->MaxWildFlames = FMath::Max(State->MaxWildFlames, W->GetFlames());
+			State->MaxWildShapes = FMath::Max(State->MaxWildShapes, W->GetShapes());
+		}
+		if (const UWildFireSubsystem* K = GetWorld()->GetSubsystem<UWildFireSubsystem>())
+		{
+			State->MaxWildEmbers = FMath::Max(State->MaxWildEmbers, K->GetEmbers());
+			State->MaxWildNear = FMath::Max(State->MaxWildNear, K->GetNearShown());
+			State->WildNearSteps = static_cast<int32>(K->GetNearSteps());
+			State->WildStockSteps = static_cast<int32>(K->GetStockSteps());
+			State->WildSmokeSteps = static_cast<int32>(K->GetSmokeSteps());
+		}
 		if (const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>())
 		{
 			State->MaxLive = FMath::Max(State->MaxLive, L->GetSims());
@@ -142,8 +167,25 @@ void USmokeTestSubsystem::BuildFirePhases()
 	};
 	// One line of live fire numbers for a phase (and into its result), and whether live fire is drawing (then the old
 	// flames are not expected).
+	const auto WildOn = [this]()
+	{
+		const UGameFireSubsystem* W = GetWorld()->GetSubsystem<UGameFireSubsystem>();
+		return W && W->IsOn();
+	};
 	const auto LiveNote = [=, this](const TCHAR* Phase) -> bool
 	{
+		// The wild fire kit (docs/design/wild-fire.md) has the ground fire then. New (2026-12): these numbers are only written down.
+		if (WildOn())
+		{
+			Notes.Add(FString::Printf(TEXT("%s: wild fire: %d burning spot(s), %d single flame(s), %d burning shape(s) and %d ember(s) at most; near fire shown %.2f; steps: near %d, stock %d, smoke %d"), Phase,
+				State->MaxWildSpots, State->MaxWildFlames, State->MaxWildShapes, State->MaxWildEmbers, State->MaxWildNear, State->WildNearSteps, State->WildStockSteps, State->WildSmokeSteps));
+			PhaseNumbers.Add(TEXT("wildSpots"), State->MaxWildSpots);
+			PhaseNumbers.Add(TEXT("wildFlames"), State->MaxWildFlames);
+			PhaseNumbers.Add(TEXT("wildShapes"), State->MaxWildShapes);
+			PhaseNumbers.Add(TEXT("wildEmbers"), State->MaxWildEmbers);
+			PhaseNumbers.Add(TEXT("wildNearShown"), State->MaxWildNear);
+			PhaseNumbers.Add(TEXT("wildStockSteps"), State->WildStockSteps);
+		}
 		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
 		const bool bOn = L && L->IsOn() && !L->IsArtMissing();
 		Notes.Add(FString::Printf(TEXT("%s: live 3D fire %s: %d simulation(s) at most (near %d, mid %d, far %d, bodies %d), %.2f M cells, %d fire spot(s) taken over"),
@@ -153,7 +195,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 		PhaseNumbers.Add(TEXT("liveMid"), State->MaxMid);
 		PhaseNumbers.Add(TEXT("liveFar"), State->MaxFar);
 		PhaseNumbers.Add(TEXT("liveCellsM"), State->MaxCells / 1.0e6);
-		return bOn && State->MaxClaims > 0;
+		return (bOn && State->MaxClaims > 0) || WildOn();
 	};
 
 	// 1. A campfire and a torch (with fuel), a standing lamp on a generator's wire and one with no power, at night.
@@ -331,7 +373,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 			Fail(FString::Printf(TEXT("fire_burning: %d cells drawn with sizes %.2f, the sim has %d with %.2f"), F->GetFireCells(), F->GetFireSizeSum(), static_cast<int32>(Sim->fire().count()), SimSum));
 		}
 		const bool bLive = LiveNote(TEXT("fire_burning"));
-		if (bLive ? State->MaxNear < 1 : (State->MaxFlames < 40 || State->MaxEmbers < 2 || State->MaxSmoke < 5))
+		if (WildOn() ? false : bLive ? State->MaxNear < 1 : (State->MaxFlames < 40 || State->MaxEmbers < 2 || State->MaxSmoke < 5))
 		{
 			Fail(FString::Printf(TEXT("fire_burning: %d flames, %d embers and %d smoke puffs at most, %d near live fires"), State->MaxFlames, State->MaxEmbers, State->MaxSmoke, State->MaxNear));
 		}
@@ -409,7 +451,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 		{
 			Fail(FString::Printf(TEXT("fire_pawn: %d burning pawns drawn, pawn light %d"), F->GetBurningPawns(), bPawnLight));
 		}
-		if (LiveNote(TEXT("fire_pawn")) && State->MaxBodies < 1)
+		if (LiveNote(TEXT("fire_pawn")) && State->MaxClaims > 0 && State->MaxBodies < 1)
 		{
 			Fail(TEXT("fire_pawn: live fire is on but the burning body has no simulation of its own"));
 		}
@@ -674,7 +716,7 @@ void USmokeTestSubsystem::BuildFirePhases()
 			Fail(TEXT("fire_tree: the burning oak was never drawn as a burning tree"));
 		}
 		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
-		if (L && L->IsOn() && !L->IsArtMissing() && State->MaxTrees < 1)
+		if (!WildOn() && L && L->IsOn() && !L->IsArtMissing() && State->MaxTrees < 1)
 		{
 			Fail(TEXT("fire_tree: live fire is on but the burning tree got no simulation of its own"));
 		}

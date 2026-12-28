@@ -5,11 +5,15 @@
 
 #include "ColonySim/Entity.h"
 
+#include "BeyondBodies.h"
 #include "MachineRig.h"
 
 #include "AnimalSubsystem.generated.h"
 
 class ASimAnimalActor;
+class USimSubsystem;
+struct FSimCrossing;
+struct FSimPassing;
 class UAnimSequence;
 class USkeletalMesh;
 namespace colony { class Sim; struct ThingView; }
@@ -40,6 +44,14 @@ struct FSimMechSounds
 	TArray<FName> FxBones;
 	bool IsEmpty() const { return ByRole.IsEmpty() && States.IsEmpty(); }
 	const FString* State(const TCHAR* Key) const { return States.Find(FName(Key)); }
+};
+
+/** A limb that is on fire for as long as the creature lives: from one bone's joint to another's (none: straight up from it). */
+struct FSimLiveFlame
+{
+	FName Bone;
+	FName To;
+	float FatCm = 15.0f;  // half as thick as it is, at the model's own size
 };
 
 /** One place of a mouth that drool hangs from: the tip of a tooth, the chin under the lip. */
@@ -124,6 +136,7 @@ struct FSimAnimalModel
 	FLinearColor LampColour = FLinearColor::White;
 	float LampCandela = 0.0f;
 	float LampReachM = 0.0f;
+	bool bLampSteady = false;  // a fire in its belly: it only goes out when it dies
 	/** Its eyes that look about by themselves (`gaze` in the art table, docs/design/onlooker.md), in the order of its def's
 	 *  `gaze.eyes`, and the great one in the middle. */
 	TArray<FName> GazeEyes;
@@ -133,6 +146,11 @@ struct FSimAnimalModel
 	/** Where its drool hangs from (`drool` in the art table, docs/design/drool.md), and how wet its mouth is while it is after nobody. */
 	TArray<FSimDroolPlace> Drool;
 	float DroolRest = 0.5f;
+	/** What it is made of besides its body (`live` in the art table, docs/design/elementals.md): limbs that burn, and bones that lightning
+	 *  leaps between, so many times a second. */
+	TArray<FSimLiveFlame> LiveFlames;
+	TArray<FName> LiveArcs;
+	float LiveArcsASecond = 0.0f;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
@@ -198,12 +216,16 @@ class RIM3D_API USimAnimalSubsystem : public UTickableWorldSubsystem
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	static void AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector);
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
 	void RemoveAll();
 
+	/** The animal of the map the bridge shows (the drawn one, or one over the line inside an FSimBeyondLook). */
 	ASimAnimalActor* FindAnimal(colony::Entity Thing) const;
+	int32 GetBeyondCount() const;
 	const TMap<uint32, TObjectPtr<ASimAnimalActor>>& GetAnimals() const { return Animals; }
 	const FSimAnimalDetailCounts& GetDetailCounts() const { return DetailCounts; }
 
@@ -226,16 +248,28 @@ private:
 	/** The model of that name, loaded on first use; null if it isn't imported (the log says so once). */
 	const FSimAnimalModel* LoadModel(FName ModelName);
 	void AssignDetail(const FVector& CameraLocation);
+	void OnCrossed(const FSimCrossing& Crossing);
+	void OnPassed(const FSimPassing& Passing);
+	/** Every animal of the map the bridge shows, onto the bodies in Animals. */
+	void DrawShown(USimSubsystem& Bridge, float DeltaTime);
 	/** Its saddle, bridle and reins, and (for a model without `rider`) where the saddle says its rider sits. */
 	void LoadTack(const FString& Name, FSimAnimalModel& Model);
 
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimAnimalActor>> Animals;
+	/** The same for the maps over the line. While one of them is drawn its list is in Animals (bBodiesSwapped). */
+	TBeyondBodies<TObjectPtr<ASimAnimalActor>> BeyondAnimals;
+	bool bBodiesSwapped = false;
+	TWeakObjectPtr<USimSubsystem> EventSource;
+	FDelegateHandle CrossedHandle;
+	FDelegateHandle PassedHandle;
 
 	TMap<FName, FSimAnimalArt> Art;
 	TMap<FName, float> LengthsCm;
 	/** Per model from the art table's `imports`: yaw, walkCm, gallopCm. */
 	TMap<FName, FVector3f> ImportLooks;
+	/** `heavyWalk.walkCm` by model: the speed of the walk the HeavyWalk commandlet makes for it. */
+	TMap<FName, float> HeavyWalkCm;
 	/** Imports whose size is measured on the posed skeleton (`"fit": "pose"`). */
 	TSet<FName> FitFromPose;
 	/** Imports with `"recentre": true`. */
@@ -243,6 +277,7 @@ private:
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
 	TMap<FName, FSimAnimalModel> ImportDrools;  // only those two fields are set
+	TMap<FName, FSimAnimalModel> ImportLives;   // only LiveFlames, LiveArcs and LiveArcsASecond
 	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
 	TSet<FName> ImportGazeHands;
 	/** Models with `tack`. */

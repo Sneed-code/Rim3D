@@ -186,6 +186,54 @@ bool Cover::skySight(const Viewpoint& from, const Viewpoint& to) const {
     return !map_.skyRocks().hit(from.x + dx * trim, from.y + dy * trim, z0 + dz * trim, to.x - dx * trim, to.y - dy * trim, z1 - dz * trim);
 }
 
+float Cover::darkAlong(const Viewpoint& from, const Viewpoint& to) const {
+    float total = 0.0f;
+    for (const DarkBall& d : darks_) {
+        if ((d.side != 0 && d.side == from.side) || (from.level != d.level && to.level != d.level)) {
+            continue;
+        }
+        const float dx = to.x - from.x;
+        const float dy = to.y - from.y;
+        const float z0 = map_.heightAt(from.x, from.y, Map::footLevel(from.level)) + from.lift + eyeHeight(from.stance);
+        const float z1 = map_.heightAt(to.x, to.y, Map::footLevel(to.level)) + to.lift + eyeHeight(to.stance);
+        const float dz = z1 - z0;
+        const float a = dx * dx + dy * dy + dz * dz;
+        if (a < 1.0e-4f) {
+            continue;
+        }
+        // The stretch of the line inside the ball, then what of it lies in cells the dark got to.
+        const float ox = from.x - d.x;
+        const float oy = from.y - d.y;
+        const float oz = z0 - d.z;
+        const float b = ox * dx + oy * dy + oz * dz;
+        const float c = ox * ox + oy * oy + oz * oz - d.radius * d.radius;
+        const float root = b * b - a * c;
+        if (root <= 0.0f) {
+            continue;
+        }
+        const float s = std::sqrt(root);
+        const float t0 = std::max(0.0f, (-b - s) / a);
+        const float t1 = std::min(1.0f, (-b + s) / a);
+        const float length = std::sqrt(a) * (t1 - t0);
+        if (length <= 0.0f) {
+            continue;
+        }
+        const int pieces = std::max(1, static_cast<int>(std::ceil(length / 0.4f)));
+        const int middleX = static_cast<int>(std::floor(d.x));
+        const int middleY = static_cast<int>(std::floor(d.y));
+        const int wide = 2 * d.half + 1;
+        for (int i = 0; i < pieces; ++i) {
+            const float t = t0 + (t1 - t0) * (static_cast<float>(i) + 0.5f) / static_cast<float>(pieces);
+            const int cx = static_cast<int>(std::floor(from.x + dx * t)) - middleX + d.half;
+            const int cy = static_cast<int>(std::floor(from.y + dy * t)) - middleY + d.half;
+            if (cx >= 0 && cy >= 0 && cx < wide && cy < wide && d.cells[static_cast<size_t>(cy * wide + cx)] != 0) {
+                total += length / static_cast<float>(pieces);
+            }
+        }
+    }
+    return total;
+}
+
 float Cover::smokeAlong(const Viewpoint& from, const Viewpoint& to) const {
     if (gas_ == nullptr || !gas_->hasSmoke() || from.level != 0 || to.level != 0) {
         return 0.0f;
@@ -227,7 +275,7 @@ float Cover::smokeAlong(const Viewpoint& from, const Viewpoint& to) const {
 }
 
 bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool throughSmoke) const {
-    if (!throughSmoke && smokeAlong(from, to) >= kSmokeSightMetres) {
+    if (!throughSmoke && (smokeAlong(from, to) >= kSmokeSightMetres || darkAlong(from, to) >= kSmokeSightMetres)) {
         ++sightQueries_;
         return false;
     }

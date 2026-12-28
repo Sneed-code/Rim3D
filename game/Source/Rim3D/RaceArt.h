@@ -59,8 +59,8 @@ inline const FRaceKind RaceKinds[] = {
 		{0.1f, 0.085f, 0.075f, 1.0f}, {0.62f, 0.42f, 0.14f, 1.0f}, {0.115f, 0.1f, 0.075f, 1.0f}, false, false},
 	{TEXT("Drow"), TEXT("drow"), TEXT("Drow"), {0.99f, 1.04f}, {-0.35f, -0.35f}, {0.25f, 0.4f}, {0.0f, 0.0f},
 		{{0.0f, 0.9645f, 1.0f, 1.4378f, 1.0f}, {0.0f, 0.9702f, 1.0f, 1.3486f, 1.0f}},
-		{0.325f, 0.285f, 0.345f, 1.0f}, {0.165f, 0.135f, 0.185f, 1.0f}, {0.455f, 0.415f, 0.475f, 1.0f}, {1.3f, 0.8f, 1.02f, 1.0f}, 0.6f, 1.1f,
-		{0.9f, 0.885f, 0.86f, 1.0f}, {0.74f, 0.055f, 0.05f, 1.0f}, {0.17f, 0.13f, 0.18f, 1.0f}, false, false},
+		{0.31f, 0.29f, 0.325f, 1.0f}, {0.14f, 0.128f, 0.155f, 1.0f}, {0.44f, 0.425f, 0.46f, 1.0f}, {1.22f, 0.86f, 1.0f, 1.0f}, 0.6f, 1.1f,
+		{0.9f, 0.885f, 0.86f, 1.0f}, {0.64f, 0.23f, 0.23f, 1.0f}, {0.17f, 0.13f, 0.18f, 1.0f}, false, false},
 	{TEXT("Delver"), TEXT("delver"), TEXT("Delver"), {0.8f, 0.84f}, {0.2f, 0.25f}, {0.45f, 0.7f}, {0.7f, 0.9f},
 		{{0.0118f, 1.0896f, 1.3321f, 0.9954f, 1.1037f}, {0.0118f, 1.0754f, 1.2627f, 1.0f, 1.0868f}},
 		{0.62f, 0.59f, 0.575f, 1.0f}, {0.36f, 0.33f, 0.32f, 1.0f}, {0.7f, 0.68f, 0.66f, 1.0f}, {1.22f, 0.78f, 0.74f, 1.0f}, 0.8f, 1.05f,
@@ -99,7 +99,8 @@ inline const FRaceCoat RaceCoat[] = {
 
 inline FString RacePartsName(int32 Race, const FString& Base) { return FString::Printf(TEXT("SK_Race%s_%s"), RaceKinds[Race].Name, *Base); }
 /** The skin's masks: R dark, G blood, B pale, A height (tools/races/skin.py); and a furred race's own two (fur.py). */
-inline FString RaceSheetName(int32 Race) { return FString::Printf(TEXT("T_Race%s"), RaceKinds[Race].Name); }
+/** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
+inline FString RaceSheetName(int32 Race, bool bLifelike = true) { return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, bLifelike ? TEXT("") : TEXT("Before")); }
 inline FString RaceFurName(int32 Race) { return FString::Printf(TEXT("T_Race%sFur"), RaceKinds[Race].Name); }
 inline FString RaceCoatName(int32 Race) { return FString::Printf(TEXT("T_Race%sCoat"), RaceKinds[Race].Name); }
 /** Whether a race has pieces of its own on top of its shape (a Warbred has none). */

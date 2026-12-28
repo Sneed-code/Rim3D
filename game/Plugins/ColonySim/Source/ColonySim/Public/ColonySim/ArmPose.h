@@ -181,6 +181,7 @@ struct BodyBones {
     V3 breastL;     // optional breast balls (centre and radius; radius 0 for none)
     V3 breastR;
     double breastRadius = 0.0;
+    double headSize = 1.0;  // times the head this body was made with
 };
 
 // Shares of the shoulder width (joint to joint) that size the body's tubes: a chest wider than deep (two tubes side by

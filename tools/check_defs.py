@@ -138,6 +138,14 @@ REFERENCES = [
     ("Quests", "then[]", "Quests"),
     ("Quests", "logs[]", "StoryLogs"),
     ("Quests", "doneLogs[]", "StoryLogs"),
+    ("Quests", "steps[].logs[]", "StoryLogs"),
+    ("Quests", "steps[].gives", "QuestItems"),
+    ("Quests", "steps[].scene", "Scenes"),
+    ("Quests", "itemsTurn[].from", "QuestItems"),
+    ("Quests", "itemsTurn[].to", "QuestItems"),
+    ("Quests", "village.faction", "Factions"),
+    ("QuestItems", "quest", "Quests"),
+    ("Factions", "chief.kind", "PawnKinds"),
     ("Quests", "steps[].things[]", "Things"),
     ("Quests", "steps[].clues[]", "StoryLogs"),
     ("Quests", "sites[].clues[]", "StoryLogs"),
@@ -151,6 +159,8 @@ REFERENCES = [
     ("Scenarios", "story", "Quests"),
     ("Incidents", "hediff", "Hediffs"),
     ("Incidents", "faction", "Factions"),
+    ("Incidents", "rift.def", "Rifts"),
+    ("Rifts", "monsters{}", "Things"),
     ("Rules", "defaultNarrator", "Narrators"),
     ("Rules", "defaultDifficulty", "Difficulties"),
     ("Rules", "minIncidentChanceFactorByNarrator{}", "Narrators"),
@@ -189,6 +199,11 @@ REFERENCES = [
     ("Scenarios", "colonistApparel[].stuff", "Things"),
     ("Outfits", "allowed[]", "Things"),
     ("Outfits", "disallowed[]", "Things"),
+    ("Outfits", "looks.women", "LookSets"),
+    ("Outfits", "looks.men", "LookSets"),
+    ("LookSets", "upper.look", "ClothingLooks"),
+    ("LookSets", "lower.look", "ClothingLooks"),
+    ("LookSets", "outer.look", "ClothingLooks"),
     ("Lineages", "genes[]", "Genes"),
     ("Genes", "aptitudes{}", "Skills"),
     ("Scenarios", "lineageWeights{}", "Lineages"),
@@ -259,12 +274,26 @@ def mech_sound_cues():
 
 EVENT_CUES = {
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Focus_Beat", "Focus_Out",  # UFocusTimeSubsystem
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
     # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
     "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
     "Spell_BoltAir", "Spell_Fizzle", "Spell_ColdBreath", "Spell_ColdBlast", "Spell_IceForm", "Spell_IceBreak", "Spell_IceCrack", "Lightning_Strike",
+    # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
+    "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
+    "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
+    # chain lightning and flight (USpellSubsystem, ULevitateSubsystem)
+    "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
+    # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
+    "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
+    # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
+    "Spell_TwisterCall", "Spell_TwisterHold", "Cyclone_TouchDown", "Cyclone_Roar", "Cyclone_Howl",
+    # the volcano and lava (ULavaSubsystem, docs/design/volcano.md)
+    "Volcano_Rumble", "Volcano_Roar", "Volcano_Blast", "Volcano_Bomb", "Volcano_Crack", "Lava_Flow", "Lava_Steam",
     # looks that hurt (Sound.cpp, docs/design/onlooker.md)
     "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
+    # calling your own horse (UMountCallSubsystem, docs/design/mount-calls.md)
+    "Player_Whistle",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
@@ -446,13 +475,27 @@ def check_sound_cues(defs_by_kind):
             used.add(cue)
     # A talent move's sound (move.sound, Sound.cpp TalentMoveUsed).
     for name, (file, entry) in defs_by_kind.get("Talents", {}).items():
-        cue = (entry.get("move") or {}).get("sound")
+        cue = (entry.get("move") or entry.get("toggle") or {}).get("sound")
         if cue is None:
             continue
         if cue not in cues:
             problems.append(f"{file}: Talents '{name}' move.sound names unknown SoundCues def '{cue}'")
         else:
             used.add(cue)
+    # What is used with a key has a slot of the action bar to start in, each its own (ActionBar.h kBarSlots).
+    homes = {}
+    for kind in ("Talents", "Abilities"):
+        for name, (file, entry) in defs_by_kind.get(kind, {}).items():
+            home = entry.get("bar")
+            if home is None:
+                if kind == "Abilities" or "move" in entry or "toggle" in entry:
+                    problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
+                continue
+            if not isinstance(home, int) or not 1 <= home <= 17:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 17")
+            elif home in homes:
+                problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
+            homes[home] = name
     # The living soundscape's layers and calls (docs/design/soundscape.md).
     for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
         if name != "Soundscape":
@@ -622,6 +665,68 @@ def check_solid_shapes(defs_by_kind):
     return problems
 
 
+# The Build menu has six rows of two buttons: Orders, Zone and ten categories (sneed 2026-12-25).
+MENU_CATEGORIES = 10
+# A Things file with at least this many pieces, most of them used by one blueprint, is a pre-made building's kit.
+KIT_PIECES = 10
+
+
+def inherited(kind_defs, name, field):
+    """The field of a def, or of the nearest parent that has it."""
+    seen = set()
+    while name in kind_defs and name not in seen:
+        seen.add(name)
+        entry = kind_defs[name][1]
+        if field in entry:
+            return entry[field]
+        name = entry.get("parent")
+    return None
+
+
+def check_build_menu(defs_by_kind, blueprints):
+    """Pieces of pre-made buildings are only in Blueprints, never in the Build menu (docs/design/build-menu.md).
+
+    A category that isn't in ConstructionRules architectCategories hides its pieces from the menu, so such a piece must
+    be in a blueprint (else nobody can build it), and a kit's file may not mix pieces of the menu with the blueprint's."""
+    problems = []
+    rules = next(((path, entry) for path, entry in defs_by_kind.get("Rules", {}).values() if "architectCategories" in entry), None)
+    if rules is None:
+        return problems
+    path, entry = rules
+    menu = entry["architectCategories"]
+    if len(menu) > MENU_CATEGORIES:
+        problems.append(f"{path}: {len(menu)} architectCategories, but the Build menu has room for {MENU_CATEGORIES} "
+                        "(put the new things in a category there is)")
+    used_in = {}
+    for file in sorted(blueprints.glob("*.json")):
+        for part in json.loads(file.read_text(encoding="utf-8")).get("parts", []):
+            used_in.setdefault(part["def"], set()).add(file.name)
+            finish_of = (defs_by_kind.get("Things", {}).get(part["def"]) or (None, {}))[1]
+            if "finish" in finish_of.get("visual", {}):      # the same piece in other materials
+                used_in.setdefault(finish_of["parent"], set()).add(file.name)
+    for kind in ("Things", "Terrain"):
+        kind_defs = defs_by_kind.get(kind, {})
+        by_file = {}
+        for name, (file, piece) in kind_defs.items():
+            category = inherited(kind_defs, name, "designationCategory")
+            if category and piece.get("abstract") is not True:
+                by_file.setdefault(file, []).append((name, category))
+        for file, pieces in by_file.items():
+            for name, category in pieces:
+                if category not in menu and name not in used_in:
+                    problems.append(f"{file}: {kind} '{name}' can't be built: its category '{category}' isn't on the Build menu "
+                                    "and no blueprint in data/blueprints uses it")
+            for blueprint in sorted({b for name, _ in pieces for b in used_in.get(name, ())}):
+                share = sum(blueprint in used_in.get(name, ()) for name, _ in pieces)
+                if len(pieces) < KIT_PIECES or share * 2 <= len(pieces):
+                    continue
+                for name, category in pieces:
+                    if category in menu:
+                        problems.append(f"{file}: {kind} '{name}' is in the kit of {blueprint} but on the Build menu under "
+                                        f"'{category}': give it the kit's own category, which is not in architectCategories")
+    return problems
+
+
 def main() -> int:
     problems = []
     defs_by_kind = {}
@@ -683,6 +788,9 @@ def main() -> int:
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:
         problems.extend(check_solid_shapes(defs_by_kind))
+
+    if CHECK_REFERENCES and "Rules" in defs_by_kind:
+        problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)

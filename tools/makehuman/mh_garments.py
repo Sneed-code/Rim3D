@@ -26,7 +26,8 @@ import mh_kin  # noqa: E402
 from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
-SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
+# (Real00 on: the ways real faces differ. They stop above the neck and move the scalp under a hat by a millimetre at most.)
+SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital", "Real")
 # A race's ears and its bare hands and feet (off under gloves and shoes): only its head (collars) and body reach the clothes.
 SKIP_RACE = ("Ears", "Hands", "Feet")
 # Settings that only matter for the body's own export (and cost time).
@@ -47,7 +48,7 @@ def garments_for(base, spec):
             # Made on the body by a rule of ours (the harpies' scraps: tools/harpy/scraps.py) instead of fitted to it.
             sheets = {k: os.path.join(REPO, v) for k, v in g.get("sheets", {}).items()}
             if all(os.path.isfile(f) for f in sheets.values()):
-                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets})
+                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets, **{k: g[k] for k in ("cover", "rough") if k in g}})
             else:
                 print("garments: no sheets for", g["name"], sheets)
     return out

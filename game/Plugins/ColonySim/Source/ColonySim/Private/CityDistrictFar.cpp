@@ -44,13 +44,49 @@ void farHouse(Emit& e, double x, double y, double w, double d, int storeys, int 
         .style = static_cast<float>(finish);
 }
 
+// The estates' far models: rows of 6 m bays with courses of 12 m over a 6 m walk, and high-rises 30 m wide with courses over 18 m.
+constexpr std::array<int, 4> kEstateBays = {2, 3, 4, 5};
+constexpr std::array<int, 3> kEstateCourses = {1, 2, 3};
+constexpr std::array<int, 6> kEstateTall = {2, 4, 7, 11, 16, 24};
+constexpr double kEstateFoot = 30.0;
+constexpr double kEstateFarStorey = 4.0;
+
+double estateRowHeight(int courses) { return 6.0 + 12.0 * courses; }
+double estateTowerHeight(int courses) { return 18.0 + 12.0 * courses; }
+
+// The part of the city a street or plot belongs to is in its name: "CC.X0@1292,2304" or "B3.CC.spire2".
+const FarLook* farLookOf(const std::string& id, const Rules& rules) {
+    for (std::size_t from = 0; from < id.size();) {
+        const std::size_t to = std::min(id.find('.', from), id.size());
+        if (const auto it = rules.looks.find(id.substr(from, to - from)); it != rules.looks.end()) {
+            return &it->second;
+        }
+        from = to + 1;
+    }
+    return nullptr;
+}
+
+void estateFarRow(Emit& e, const FarLook& look, double x, double y, double w, double d, int storeys, int finish, double turn, Rng& rng) {
+    const double high = kEstateFarStorey * storeys;
+    const int bays = nearestSize(kEstateBays, w, [](int b) { return 6.0 * b; });
+    const int courses = nearestSize(kEstateCourses, high, estateRowHeight);
+    e.piece("CC_FarRow" + std::to_string(bays) + "x" + std::to_string(courses), x, y, 0.0, rng, turn, w / (6.0 * bays), d / kFarDeep,
+            high / estateRowHeight(courses))
+        .style = static_cast<float>(look.square[static_cast<std::size_t>(finish) % look.square.size()]);
+}
+
 }  // namespace
 
-void farLot(const Lot& lot, Emit& e, Rng& rng) {
+void farLot(const Lot& lot, const Rules& rules, Emit& e, Rng& rng) {
+    if (const FarLook* const look = farLookOf(lot.id, rules)) {
+        estateFarRow(e, *look, lot.w * 0.5, lot.d * 0.5, lot.w, lot.d, std::clamp(lot.storeys, 4, 12), lot.finish, 0.0, rng);
+        return;
+    }
     farHouse(e, lot.w * 0.5, lot.d * 0.5, lot.w, lot.d, lot.storeys, lot.finish, 0.0, rng);
 }
 
-void farPlot(const Plot& plot, int storeys, Output& out, std::uint64_t seed) {
+void farPlot(const Plot& plot, int storeys, const Rules& rules, Output& out, std::uint64_t seed) {
+    const FarLook* const look = farLookOf(plot.id, rules);
     Rng rng(seedFor(seed, plot.id + ".far"));
     Emit e(out, Frame(plot.x, plot.y, plot.yaw));
     const int nx = std::max(1, static_cast<int>(std::lround(plot.w / 32.0)));  // a big plot holds a whole estate
@@ -64,6 +100,21 @@ void farPlot(const Plot& plot, int storeys, Output& out, std::uint64_t seed) {
             const int finish = pick(rng, kFinishes);
             const double turn = chance(rng, 0.5) ? 180.0 : 0.0;
             const int tall = std::max(2, static_cast<int>(storeys * (nx * ny > 1 ? 0.7 + 0.4 * rng.unit() : 1.0)));
+            if (look != nullptr) {
+                if (tall < 9 || std::min(w, d) < 14.0) {
+                    estateFarRow(e, *look, cx, cy, std::min(w, 30.0), std::min(d, 14.0), std::clamp(tall, 4, 12), finish, turn, rng);
+                    continue;
+                }
+                const bool curved = !look->round.empty() && chance(rng, look->roundChance);
+                const std::vector<int>& rows = curved ? look->round : look->square;
+                const double top = kEstateFarStorey * tall;
+                const int step = nearestSize(kEstateTall, top, estateTowerHeight);
+                const auto index = std::find(kEstateTall.begin(), kEstateTall.end(), step) - kEstateTall.begin();
+                e.piece((curved ? "CC_FarRound" : "CC_FarTower") + std::to_string(index), cx, cy, 0.0, rng, turn, w / kEstateFoot, d / kEstateFoot,
+                        top / estateTowerHeight(step))
+                    .style = static_cast<float>(rows[static_cast<std::size_t>(finish) % rows.size()]);
+                continue;
+            }
             if (tall < 8 || std::min(w, d) < 14.0) {
                 farHouse(e, cx, cy, std::min(w, 18.0), std::min(d, 14.0), std::min(tall, 29), finish, turn, rng);
                 continue;

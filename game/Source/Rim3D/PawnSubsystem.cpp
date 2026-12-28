@@ -18,6 +18,7 @@
 
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FrameCost.h"
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
@@ -37,6 +38,9 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Snapshot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimPawns, Log, All);
@@ -68,6 +72,11 @@ namespace
 	TAutoConsoleVariable<int32> GPawnsFarBodies(
 		TEXT("Pawns.FarBodiesSlow"), 0,
 		TEXT("1 poses the bodies of pawns past Pawns.NearDistance 8 times a second, like the hidden animation they copy; 0 every frame."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GPawnsBigCrowd(
+		TEXT("Pawns.BigCrowd"), 100,
+		TEXT("With this many people or more, those past Pawns.NearDistance are posed 8 times a second (flyers in the air every frame) and ")
+		TEXT("left out of ray tracing; 0 never (docs/design/crowd-fps.md)."), ECVF_Default);
 
 	constexpr float PawnNearTickInterval = 1.0f / 20.0f;
 	constexpr float PawnFarTickInterval = 1.0f / 8.0f;
@@ -154,6 +163,8 @@ void USimPawnSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (USimSubsystem* Bridge = Collection.InitializeDependency<USimSubsystem>())
 	{
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &USimPawnSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &USimPawnSubsystem::OnCrossed);
+		PassedHandle = Bridge->OnPassed.AddUObject(this, &USimPawnSubsystem::OnPassed);
 		EventSource = Bridge;
 	}
 }
@@ -163,9 +174,13 @@ void USimPawnSubsystem::Deinitialize()
 	if (USimSubsystem* Bridge = EventSource.Get())
 	{
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
+		Bridge->OnPassed.Remove(PassedHandle);
 	}
 	// The world is going away and takes the actors with it.
 	Pawns.Reset();
+	BeyondPawns.Maps.Reset();
+	LastSim = nullptr;
 	Super::Deinitialize();
 }
 
@@ -409,6 +424,10 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 	Mix(View.apparelCount);
 	Mix(View.swimwear ? 2u : View.hideGear ? 1u : 0u);
 	Mix(View.eggBare ? 1u : 0u);
+	for (size_t Slot = 0; Slot < View.look.looks.size(); ++Slot)
+	{
+		Mix((static_cast<uint64>(View.look.looks[Slot].value) << 8) | View.look.colours[Slot]);
+	}
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
 		if (const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I))
@@ -468,16 +487,25 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		bool bKeep = false;
 	};
 	TArray<FPawnCoverInfo> Cover;
+	// What its outfit has them drawn as (docs/design/casual-clothes.md "Looks"): the same pieces, unless a look is chosen.
+	std::vector<colony::DefId> WornDefs;
 	for (uint32 I = 0; I < View.apparelCount; ++I)
 	{
-		const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, I);
+		const colony::ApparelView* WornPiece = PawnApparelAt(Snapshot, View, I);
+		WornDefs.push_back(WornPiece ? WornPiece->def : colony::DefId{});
+	}
+	const colony::Def* LookRules = View.look.any() ? Defs->find("Rules", "LookRules") : nullptr;
+	for (const colony::DrawnGarment& Drawn : colony::drawnGarments(*Defs, WornDefs, View.look))
+	{
+		const colony::ApparelView* Piece = PawnApparelAt(Snapshot, View, Drawn.piece);
 		if (!Piece || !Piece->def.valid() || Piece->def.value >= Defs->size())
 		{
 			continue;
 		}
 		const colony::Def& Def = Defs->get(Piece->def);
 		FSimWornPiece Worn;
-		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item));
+		const colony::Def* Look = Drawn.look.valid() && Drawn.look.value < Defs->size() ? &Defs->get(Drawn.look) : nullptr;
+		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item)) ^ (Drawn.second ? 0x80000000u : 0u);  // one worn piece, two garments
 		Worn.Def = Piece->def.value;
 		Worn.Stuff = Piece->stuff.value;
 		Worn.Wear = PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare));
@@ -499,6 +527,12 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			bUnderShell = bUnderShell || Def.textAt("apparel.layers", L) != "Shell";
 			Worn.bHeadwear = Worn.bHeadwear || Def.textAt("apparel.layers", L) == "Overhead";
 		}
+		if (Look)
+		{
+			const std::string Covers = Look->text("covers");
+			bOverTorso = Covers != "Lower";
+			bOverLegs = Covers == "Both" || Covers == "Lower";
+		}
 		Worn.bCoversCrotch = bOverLegs && bUnderShell;
 		if (View.eggBare && bOverLegs && !bOverTorso)
 		{
@@ -509,6 +543,10 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			for (size_t G = 0; G < Def.count("apparel.bodyPartGroups"); ++G)
 			{
 				Info.Groups.Add(UTF8_TO_TCHAR(Def.textAt("apparel.bodyPartGroups", G).c_str()));
+			}
+			if (Look && bOverTorso && bOverLegs)
+			{
+				Info.Groups.Add(TEXT("Legs"));  // a dress drawn on a shirt: armour hides it only if it covers the legs too
 			}
 			Info.Rank = LayerRank;
 			Info.bArmour = Def.text("gear.kind") == "Armour";
@@ -531,13 +569,19 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
 		}
-		Worn.Tear = PawnTearOf(Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
+		Worn.Tear = PawnTearOf(Look ? *Look : Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
 		if (Def.count("visual.wornColor") >= 3)
 		{
 			Worn.bFixedColour = true;
 			Worn.FixedColour = FLinearColor(FColor(FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 0, 1.0), 0.0, 1.0) * 255.0),
 				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 1, 1.0), 0.0, 1.0) * 255.0),
 				FMath::RoundToInt32(FMath::Clamp(Def.numberAt("visual.wornColor", 2, 1.0), 0.0, 1.0) * 255.0)));
+		}
+		if (Drawn.colour > 0 && LookRules && Drawn.colour <= LookRules->count("colours"))
+		{
+			const std::string Dye = "colours." + std::to_string(Drawn.colour - 1) + ".color";
+			Worn.bFixedColour = true;
+			Worn.FixedColour = VisualMesh::ReadColor(*LookRules, Dye.c_str(), FLinearColor::White);
 		}
 		// MakeHuman bodies: the cuts this piece can be drawn as ("visual.cuts": ["Garment", "Top+Trousers", ...]).
 		const size_t CutCount = Def.count("visual.cuts");
@@ -547,6 +591,19 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			if (!Cut.empty())
 			{
 				Worn.Cuts.Add(UTF8_TO_TCHAR(Cut.c_str()));
+			}
+		}
+		if (Look)
+		{
+			Worn.RealCuts = MoveTemp(Worn.Cuts);
+			Worn.Cuts.Reset();
+			for (size_t C = 0; C < Look->count("visual.cuts"); ++C)
+			{
+				Worn.Cuts.Add(UTF8_TO_TCHAR(Look->textAt("visual.cuts", C).c_str()));
+			}
+			if (Drawn.second)
+			{
+				Worn.RealCuts.Reset();  // the other half brings the whole piece back
 			}
 		}
 		for (size_t M = 0; M < Def.count("visual.suit.meshes"); ++M)
@@ -594,6 +651,15 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 			{
 				Worn.Meshes.Add(MoveTemp(Mesh));
 			}
+		}
+		if (Drawn.second)
+		{
+			// The legwear half of a one-piece: only a garment, the rest is on the first half already.
+			Worn.SuitMeshes.Reset();
+			Worn.SuitHides.Reset();
+			Worn.HeadProp.Reset();
+			Worn.BackProp.Reset();
+			Worn.Meshes.Reset();
 		}
 		Out.Pieces.Add(MoveTemp(Worn));
 	}
@@ -911,8 +977,43 @@ void USimPawnSubsystem::ClearApparelPreview(colony::Entity Thing)
 
 ASimPawnActor* USimPawnSubsystem::FindPawn(colony::Entity Thing) const
 {
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (Bridge && Bridge->IsLookingBeyond() && !bBodiesSwapped)
+	{
+		return FindBeyond(Bridge->GetViewedTile(), Thing);
+	}
 	const TObjectPtr<ASimPawnActor>* Found = Pawns.Find(PawnKey(Thing));
 	return Found ? Found->Get() : nullptr;
+}
+
+ASimPawnActor* USimPawnSubsystem::FindBeyond(int32 Tile, colony::Entity Thing) const
+{
+	const TMap<uint32, TObjectPtr<ASimPawnActor>>* const Map = BeyondPawns.Maps.Find(Tile);
+	const TObjectPtr<ASimPawnActor>* const Found = Map ? Map->Find(PawnKey(Thing)) : nullptr;
+	return Found ? Found->Get() : nullptr;
+}
+
+int32 USimPawnSubsystem::GetBeyondCount() const
+{
+	int32 Count = 0;
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : BeyondPawns.Maps)
+	{
+		Count += Map.Value.Num();
+	}
+	return Count;
+}
+
+void USimPawnSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+	USimPawnSubsystem* const This = CastChecked<USimPawnSubsystem>(InThis);
+	for (TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : This->BeyondPawns.Maps)
+	{
+		for (TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Map.Value)
+		{
+			Collector.AddReferencedObject(Pair.Value, InThis);
+		}
+	}
+	Super::AddReferencedObjects(InThis, Collector);
 }
 
 void USimPawnSubsystem::RemoveAll()
@@ -926,6 +1027,14 @@ void USimPawnSubsystem::RemoveAll()
 	}
 	Pawns.Reset();
 	LooksMemos.Reset();
+	BeyondPawns.Clear([](TObjectPtr<ASimPawnActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	});
+	BeyondMemos.Maps.Reset();
 	DetailCounts = FSimPawnDetailCounts();
 }
 
@@ -1019,8 +1128,54 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 	}
 }
 
+void USimPawnSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// The bodies of the ones who walked over stay as they are, hair, clothes and stride: only their numbers are new. Making a
+	// person's body again is the longest single thing a crossing could do (docs/design/joined-world.md).
+	// So do the ones who stayed behind: they are the ones seen over the line now, and the ones seen there before are here.
+	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
+	BeyondPawns.Cross(Pawns, Crossing);
+	BeyondMemos.Cross(LooksMemos, Crossing);
+	for (const TPair<colony::Entity, colony::Entity>& P : Crossing.Pawns)
+	{
+		if (const TObjectPtr<ASimPawnActor>* const Drawn = Pawns.Find(PawnKey(P.Value)); Drawn && IsValid(*Drawn))
+		{
+			const colony::ThingView* const View = Now.find(P.Value);
+			(*Drawn)->Renumber(P.Value, View ? ApparelKey(Now, *View) : 0);
+		}
+	}
+	LastSim = Bridge->GetSim();
+}
+
+void USimPawnSubsystem::OnPassed(const FSimPassing& Passing)
+{
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (!Bridge || Bridge->GetSim() != LastSim)
+	{
+		return;
+	}
+	const int32 Shown = Bridge->GetViewedTile();
+	BeyondPawns.Pass(Pawns, Shown, Passing);
+	BeyondMemos.Pass(LooksMemos, Shown, Passing);
+	const TObjectPtr<ASimPawnActor>* const Here = Passing.ToTile == Shown ? Pawns.Find(PawnKey(Passing.Now)) : nullptr;
+	ASimPawnActor* const Body = Here ? Here->Get() : (Passing.ToTile == Shown ? nullptr : FindBeyond(Passing.ToTile, Passing.Now));
+	if (IsValid(Body))
+	{
+		Body->Renumber(Passing.Now, 0);
+	}
+}
+
 void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr; Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn
+	}
 	if (Event.type != colony::EventType::PawnAction)
 	{
 		return;
@@ -1036,6 +1191,7 @@ void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 
 void USimPawnSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("people");
 	RIM_CROWD_SCOPE(PawnTick);
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())
@@ -1067,15 +1223,56 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		}
 	}
 
+	DrawShown(*Bridge, DeltaTime);
+	// Whoever is over the line, on the joined maps beside this one (docs/design/joined-world.md "Who is over the line").
+	const auto Drop = [](TObjectPtr<ASimPawnActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	};
+	BeyondPawns.Trim(*Bridge, Drop);
+	BeyondMemos.Trim(*Bridge, [](TUniquePtr<FLooksMemo>&) {});
+	for (const int32 Tile : Bridge->GetBeyondTiles())
+	{
+		const FSimBeyondLook Look(*Bridge, Tile);
+		if (!Look.IsOpen())
+		{
+			continue;
+		}
+		Swap(Pawns, BeyondPawns.Maps.FindOrAdd(Tile));
+		Swap(LooksMemos, BeyondMemos.Maps.FindOrAdd(Tile));
+		bBodiesSwapped = true;
+		DrawShown(*Bridge, DeltaTime);
+		bBodiesSwapped = false;
+		Swap(Pawns, BeyondPawns.Maps.FindOrAdd(Tile));
+		Swap(LooksMemos, BeyondMemos.Maps.FindOrAdd(Tile));
+	}
+
+	FVector Camera = FVector::ZeroVector;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		Camera = PC->PlayerCameraManager->GetCameraLocation();
+	}
+	AssignDetail(Camera);
+}
+
+void USimPawnSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
+{
+	USimSubsystem* const Bridge = &Source;
+	const bool bBeyond = Bridge->IsLookingBeyond();
+	const bool bMetaHumans = bMetaHumansShown;
 	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
 	const colony::Snapshot& Before = Bridge->GetPreviousSnapshot();
 	const colony::DefDatabase* Defs = Bridge->GetDefs().get();
 	USimAnimalSubsystem* Machines = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	// The levels above the one the overseer looks at are cut away (docs/design/levels-draw.md).
 	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
+	const ULevelsSubsystem* CutLevels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
 	const UColonyHudSubsystem* PregameHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	const bool bPregame = PregameHud && PregameHud->IsPregameColony();
-	if (UBuildingSubsystem* PodBuildings = GetWorld()->GetSubsystem<UBuildingSubsystem>())
+	if (UBuildingSubsystem* PodBuildings = bBeyond ? nullptr : GetWorld()->GetSubsystem<UBuildingSubsystem>())
 	{
 		if (bPregame)
 		{
@@ -1113,6 +1310,10 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
+		if (bBeyond && !Bridge->IsInBeyondSight(View))
+		{
+			continue;
+		}
 		const uint32 Key = PawnKey(View.id);
 		Seen.Add(Key);
 		TObjectPtr<ASimPawnActor>& Pawn = Pawns.FindOrAdd(Key);
@@ -1134,8 +1335,11 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
-		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
-		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
+		// Nor somebody upstairs of the building that is open to look into.
+		const bool bOverOpen = CutLevels && CutLevels->HasOpened() && Bridge->GetSim() &&
+			CutLevels->IsOpened(FMath::FloorToInt32(View.y) * Bridge->GetSim()->map().width() + FMath::FloorToInt32(View.x), View.level);
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || bOverOpen || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		if (const FSimPawnLooks* Override = bBeyond ? nullptr : LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);
 		}
@@ -1163,7 +1367,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			}
 		}
 		// Worn clothes (U16): rebuilt only when what is worn, or how torn it is, changed.
-		if (const TArray<FString>* Preview = ApparelPreviews.Find(PawnKey(View.id)); Preview && Defs)
+		if (const TArray<FString>* Preview = bBeyond ? nullptr : ApparelPreviews.Find(PawnKey(View.id)); Preview && Defs)
 		{
 			// The character screen's "clothes on": made-up pieces in a snapshot of their own, so they take exactly the
 			// path real clothes take (MakeApparel), keyed apart from anything the pawn really wears.
@@ -1222,13 +1426,6 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			It.RemoveCurrent();
 		}
 	}
-
-	FVector Camera = FVector::ZeroVector;
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
-	{
-		Camera = PC->PlayerCameraManager->GetCameraLocation();
-	}
-	AssignDetail(Camera);
 }
 
 void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
@@ -1239,6 +1436,16 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 	{
 		ByDistance.Emplace(FVector::DistSquared(Pair.Value->GetActorLocation(), CameraLocation), Pair.Value.Get());
 	}
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : BeyondPawns.Maps)
+	{
+		for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Map.Value)
+		{
+			if (IsValid(Pair.Value))
+			{
+				ByDistance.Emplace(FVector::DistSquared(Pair.Value->GetActorLocation(), CameraLocation), Pair.Value.Get());
+			}
+		}
+	}
 	ByDistance.Sort([](const TPair<double, ASimPawnActor*>& A, const TPair<double, ASimPawnActor*>& B)
 	{
 		return A.Key < B.Key;
@@ -1247,7 +1454,9 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 	const int32 FullCount = FMath::Max(0, GPawnsFullDetail.GetValueOnGameThread());
 	const double Near = FMath::Square(GPawnsNearDistance.GetValueOnGameThread() * 100.0);
 	const bool bShow = GPawnsShowDetail.GetValueOnGameThread() != 0;
-	const float FarBodyInterval = GPawnsFarBodies.GetValueOnGameThread() != 0 ? PawnFarTickInterval : 0.0f;
+	const int32 BigCrowd = GPawnsBigCrowd.GetValueOnGameThread();
+	const bool bBigCrowd = BigCrowd > 0 && ByDistance.Num() >= BigCrowd;
+	const float FarBodyInterval = bBigCrowd || GPawnsFarBodies.GetValueOnGameThread() != 0 ? PawnFarTickInterval : 0.0f;
 	DetailCounts = FSimPawnDetailCounts();
 	for (int32 i = 0; i < ByDistance.Num(); ++i)
 	{
@@ -1267,10 +1476,13 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 		}
 		else
 		{
-			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval, FarBodyInterval);
+			// Wings beat too wide a way for 8 poses a second.
+			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval, Pawn->GetFlightWeight() > 0.0f ? 0.0f : FarBodyInterval);
 			++DetailCounts.Far;
 			Mark = FColor::Red;
 		}
+		// Out a little later than back in, so that nobody at the edge goes in and out all the time.
+		Pawn->SetInRays(!bBigCrowd || i < FullCount || ByDistance[i].Key < Near * (Pawn->IsInRays() ? 1.3 : 1.0));
 		if (bShow)
 		{
 			DrawDebugPoint(GetWorld(), Pawn->GetActorLocation() + FVector(0.0, 0.0, 220.0), 12.0f, Mark);

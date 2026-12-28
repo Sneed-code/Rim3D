@@ -75,7 +75,7 @@ bool Procgen::shapeLand(Map& map, Mineables& mineables, Plants& plants, TerrainD
         return false;
     }
     dress_.start(map.width(), map.height());
-    carveCaves(map, mineables);
+    carveCaves(map, mineables, terrain);
     planRuins(map);
     terrain.refresh(map);  // the rock kit's pieces and the ground cover, on the land as it is now
     growForest(map, plants, terrain, biome);
@@ -123,7 +123,7 @@ void Procgen::planRuins(Map& map) {
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
         const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);  // the insect lair's hole
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest || map.onRailway(c) || map.onHighway(c) ? 1 : 0;
         // No ruin where the map's plan keeps the ground free.
         grid.roadMask_[i] = map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) ? 1 : 0;
     }
@@ -306,7 +306,7 @@ void Procgen::buildRuins(Map& map, Things& things, Plants& plants, Floors& floor
 
 // ---- Caves and mines --------------------------------------------------------------------------------------------------
 
-void Procgen::carveCaves(Map& map, Mineables& mineables) {
+void Procgen::carveCaves(Map& map, Mineables& mineables, const TerrainDress& terrain) {
     const Def* def = defs_.find("Rules", "CaveRules");
     const Def* props = defs_.find("Rules", "CaveProps");
     caves::CaveRules rules;
@@ -390,6 +390,12 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             map.setThickRoof(c, false);  // daylight: a cenote, a skylight, a quarry
         }
     }
+    // What the caves and mines already have; the rest of what is dug out gets its rock by DugRock's rule.
+    std::vector<uint8_t> has(cells, 0);
+    for (size_t i = 0; i < cells; ++i) {
+        const caves::CaveZone z = out.cellZone_[i];
+        has[i] = z == caves::CaveZone::NaturalTunnel || z == caves::CaveZone::Chamber || z == caves::CaveZone::RiverCave || z == caves::CaveZone::SeaCave ? DugRockHas::kCave : uint8_t{0};
+    }
     for (const caves::CaveChunk& chunk : out.chunks_) {
         for (const caves::CavePiece& p : chunk.pieces_) {
             const caves::PropDef& kind = rules.props_[p.kind_];
@@ -405,10 +411,18 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             piece.z = p.z_;
             piece.yawDeg = p.yawDeg_;
             const CellPos own{static_cast<int>(std::floor(p.x_)), static_cast<int>(std::floor(p.y_)), 0};
+            if (map.inBounds(own)) {
+                has[static_cast<size_t>(map.index(own))] |= kind.kind_.rfind("Mine_Timber", 0) == 0 ? DugRockHas::kTimber
+                                                            : kind.kind_.rfind("Mine_Rail", 0) == 0   ? DugRockHas::kRail
+                                                                                                     : uint8_t{0};
+            }
             const bool stone = kind.kind_.rfind("Cave_", 0) == 0;
             piece.hold = p.blocksWalk_ ? (stone ? ProcPiece::Hold::Column : ProcPiece::Hold::Fixed)
                          : map.inBounds(own) && map.roof(own) != Roof::None ? ProcPiece::Hold::Cave
                                                                             : ProcPiece::Hold::Ground;
+            if (kind.group_ == "cave_ceiling") {
+                piece.hold = ProcPiece::Hold::Ceiling;
+            }
             if (kind.kind_.rfind("Cave_Wall", 0) == 0 || kind.kind_.rfind("Cliff_", 0) == 0) {
                 // The rock behind it: its back is its +y.
                 const float turn = p.yawDeg_ * 0.0174533f;
@@ -434,6 +448,7 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             }
         }
     }
+    dress_.setDugRock(readDugRock(*def, *props), std::move(has), seed_, &terrain);
     for (const caves::HiveSpot& spot : out.hiveSpots_) {
         hives_.emplace_back(spot.cellX_, spot.cellY_);
     }
@@ -495,7 +510,7 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
         // No jungle under a mountain or in a cave or on the railway.
         const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
-        in.footprintMask[i] = map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
+        in.footprintMask[i] = map.roof(c) != Roof::None || nest || map.onRailway(c) || map.onHighway(c) ? 1 : 0;
     }
     if (map.plan() != nullptr) {
         in.open.resize(cells);

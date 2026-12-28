@@ -98,3 +98,9 @@ modules load (`OnModulesChanged`).
 Toward the SFM look, separate tasks: skin shading (subsurface profile tuning, specular and sheen on MetaHuman and MPFB skin),
 a cinematic camera (depth of field, a soft key and rim light for close-ups in the creator and the protagonist view), and a
 "photo mode" that holds the game and renders at native resolution with ray reconstruction.
+
+## Bounced light (sneed 2026-12-25)
+
+"Bounced light, global illumination" (`Gfx.BouncedLight`, on): Lumen for global illumination and reflections, or neither
+(a flat sky light and screen-space reflections): faster, flatter. Below quality High there is none either way, and the window
+says so. What it does for rooms: [light.md](light.md).

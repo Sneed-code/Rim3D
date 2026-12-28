@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -87,6 +88,7 @@ struct Viewpoint {
     int level = 0;
     Stance stance = Stance::Standing;
     float lift = 0.0f;  // metres its feet are over the ground: on the wing (flight.md)
+    uint32_t side = 0;  // the watcher's faction (0: none): a dark of their own side doesn't blind them
 
     static Viewpoint at(CellPos c, Stance stance = Stance::Standing) {
         return Viewpoint{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level, stance};
@@ -96,6 +98,16 @@ struct Viewpoint {
 // Ours (sneed 2026-12-10): how much full smoke hides a pawn. A metre and a half: someone standing in the cloud next to you
 // is seen, one behind the screen or deep inside it is not.
 inline constexpr float kSmokeSightMetres = 1.5f;
+
+// Magical dark (Spells.h, docs/design/abilities.md "Starless maw"): a ball of it, in the cells it got to.
+struct DarkBall {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float radius = 0.0f;
+    int level = 0;
+    uint32_t side = 0;       // sees through it
+    int half = 0;            // cells to the edge of the square round it
+    std::vector<uint8_t> cells;
+};
 
 class COLONY_API Cover {
 public:
@@ -127,6 +139,9 @@ public:
     bool lineOfSight(const Viewpoint& from, const Viewpoint& to, bool throughSmoke = false) const;
     // Metres of full smoke the straight line from `from` to `to` crosses (0 without gas).
     float smokeAlong(const Viewpoint& from, const Viewpoint& to) const;
+    // Metres of dark it crosses. As much of it hides as of smoke (lineOfSight; `throughSmoke` leaves it out too).
+    float darkAlong(const Viewpoint& from, const Viewpoint& to) const;
+    void setDarks(std::vector<DarkBall> darks) { darks_ = std::move(darks); }
     // The gas layer whose smoke hides things (the sim sets it; none in bare map tests).
     void setGas(const Gas* gas) { gas_ = gas; }
 
@@ -149,6 +164,7 @@ private:
 
     const Map& map_;
     const Gas* gas_ = nullptr;
+    std::vector<DarkBall> darks_;
     bool built_ = false;
     std::vector<uint8_t> coverDm_;  // kDir8Count per cell, in decimetres
     std::vector<CellPos> dirty_;

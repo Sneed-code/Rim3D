@@ -39,7 +39,10 @@ State 12-24 5:50pm QLD: every file of points 1 and 3 to 6 is on the PC and check
 **Joined up here:** who may be with whom has one check, `SocialSystem::romanceAllowed` (from `j1te75`); `rppb7h`'s concubine rules (free adults only) sit on top of it.
 Caimans eat out of the fish stock people catch from (`Sim::wireWaters`).
 
-**Smokes besides those of the changed files:** profile quests hud panels world sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee trade_gift sites devtravel spells mind feel convoys railway trade buildings duel fights hurt motion handson clothes gore sound animals_close screens. By hand: frame rate on a hillside with
+**Smokes to add by hand:** `profile quests hud panels sky fire water roads levels horizon load animals pool oil boats feasts scenes insectlair melee devtravel spells mind feel convoys railway buildings motion clothes gore screens rest`.
+
+Not asked for until each has a pass on main (pr-lessons 43): `fights hurt handson trade sound world`; `sites` and `animals_close` are no smokes, `duel` never ends. Five smokes only write down what
+they measure for now: docs/setup/record-only-checks.md. By hand: frame rate on a hillside with
 "Smooth ground" Off, Low and High, stutter while sprinting and driving; the forest's edge from 2 m and 10 m.
 
 12-25: `fznncp-more` 1a2f1611d (47 fixes from long games). Blasts reach cloth by the wind only (`UWindSubsystem::Blow`); `UClothSubsystem::Blast` is gone, it would have pushed twice.
@@ -78,3 +81,6 @@ tails of `zapxou` f05642ed). Art steps `kin-parts`, `kin-art` and `creator-bodie
 and `harpy-art` run again, once for all the races' branches here. Smoke `rest`; `creator` is a play mode without an end, never in the line.
 Two faults of the game found by a caravan's visit to a town (seed 42) and fixed: the town fell asleep round its visitors after an hour, so they could never leave (most colonists carry
 no side, the check looked only for those with one); and a town beside a river was levelled lower than its water and flooded (fixed in the pack progress).
+
+12-26: the smoke `flight` made its Serpentrix from a bare pawn, which can't become another people: `flight_arms` could never have passed. Fixed (they get looks first), its two carrying phases played through in the
+cloud: 336 steps in the air, 65 walking with somebody in both arms. New automatic check `bare-pawn` in `tools/check_lessons.py`.

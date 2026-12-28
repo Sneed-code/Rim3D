@@ -717,9 +717,9 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* t
         return false;
     }
     const size_t n = static_cast<size_t>(nx * ny);
-    DefId floors[3];
+    DefId floors[4];
     int k = 0;
-    for (const char* name : {"PackedDirt", "Flagstone", "BrokenAsphalt"}) {
+    for (const char* name : {"PackedDirt", "Flagstone", "BrokenAsphalt", "RoadAsphalt"}) {
         floors[k++] = defs_.idOf("Terrain", name);
     }
     std::vector<uint8_t> cost(n, 0);  // 0: closed
@@ -738,7 +738,7 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* t
                     shut += closed ? 1 : 0;
                     trees += trunks != nullptr && trunks[static_cast<size_t>(map_.index(c))] != 0 ? 1 : 0;
                     const DefId floor = floors_.at(c);
-                    if (floor.valid() && (floor == floors[0] || floor == floors[1] || floor == floors[2])) {
+                    if (floor.valid() && (floor == floors[0] || floor == floors[1] || floor == floors[2] || floor == floors[3])) {
                         ++on;
                         stands += closed ? 1 : 0;
                     }
@@ -939,7 +939,7 @@ bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* t
         int on = 0;
         const auto onStreet = [&](CellPos c) {
             const DefId floor = floors_.at(c);
-            return floor.valid() && (floor == floors[0] || floor == floors[1] || floor == floors[2]);
+            return floor.valid() && (floor == floors[0] || floor == floors[1] || floor == floors[2] || floor == floors[3]);
         };
         for (int j = 0; street && j < kConvoyNode * kConvoyNode; ++j) {
             const CellPos c{bx + j % kConvoyNode, by + j / kConvoyNode, 0};
@@ -1186,7 +1186,9 @@ void ConvoySystem::lookForTrains() {
                    static_cast<float>(splitMix64(static_cast<uint64_t>(load->id) * 0x9E3779B97F4A7C15ULL ^ static_cast<uint64_t>(tile_)) >> 40) /
                            static_cast<float>(1ULL << 24) <
                        rules_.trainAmbushChance) {
-            stop = trains_->along(p) - p.s;  // the middle of the map
+            TrainPass middle = p;
+            middle.s = 0.0f;
+            stop = trains_->openNear(p.line, trains_->along(middle));  // the middle of the map, on open ground
         } else {
             continue;
         }

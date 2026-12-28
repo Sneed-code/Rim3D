@@ -1,11 +1,13 @@
 #include "SnowSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -75,7 +77,7 @@ void USnowSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Chunks.Reset();
@@ -308,6 +310,7 @@ void USnowSubsystem::SyncAll()
 
 void USnowSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("snow");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || GSnowEnable.GetValueOnGameThread() == 0)

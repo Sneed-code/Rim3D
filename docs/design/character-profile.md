@@ -38,7 +38,7 @@ Everything is laid out on a 1920 x 1080 page scaled to the screen (`FCpCanvas`) 
 
 ## Room for later
 
-- Other resources (psy and so on): the gauges under Condition on the Gear page are a list, one line each.
+- Other resources (mana and so on): the gauges under Condition on the Gear page are a list, one line each.
 - More talents or trees: only data (`data/defs/Talents`, `TalentRules.trees`).
 
 ## Drawing details

@@ -178,6 +178,22 @@ TEST_CASE("loose: a knock moves a thing by its weight") {
     CHECK(w.middle(huge).y == 0.0f);
 }
 
+TEST_CASE("loose: a gale takes what is light, by its weight, and a breeze takes nothing") {
+    for (const float frame : {1.0f / 60.0f, 0.1f}) {
+        LooseWorld w(looseRules());
+        const auto s = looseBox(0.15f, 0.15f, 0.15f);
+        const Id light = w.add(looseThing(s, 2.0f, {0.0f, 0.0f, 0.15f}));
+        const Id huge = w.add(looseThing(s, 400.0f, {10.0f, 0.0f, 0.15f}));
+        CHECK(w.gale([](const V3&) { return V3{3.0f, 0.0f, 0.0f}; }, frame) == 0);
+        CHECK(w.still(light));
+        CHECK(w.gale([](const V3&) { return V3{0.0f, 55.0f, 6.0f}; }, frame) == 1);
+        CHECK(!w.still(light));
+        CHECK(w.still(huge));
+        looseRun(w, light);
+        CHECK(w.middle(light).y > 0.02f);
+    }
+}
+
 TEST_CASE("loose: a bullet takes the first thing on its line, and only a hit counts") {
     LooseWorld w(looseRules());
     const auto s = looseHead();
@@ -319,6 +335,42 @@ TEST_CASE("loose: a pile holds itself up and falls when its foot is kicked away"
     for (int i = 0; i < 600; ++i) w.step(1.0f / 60.0f);
     CHECK(w.middle(pile[2]).z < 0.75f);
     for (const Id id : pile) CHECK(w.still(id));
+}
+
+TEST_CASE("loose: a body that falls to lumps comes down as a heap and lies: nothing shivers against its neighbours") {
+    LooseWorld w(looseRules());
+    std::vector<Id> ids;
+    std::vector<V3> was, before;
+    // They start inside one another, as lumps cut out of one body do.
+    for (int i = 0; i < 48; ++i) {
+        colony::loose::Lump t;
+        const float size = 0.34f + 0.05f * static_cast<float>(i % 5);
+        t.shape = looseBox(size, size * 0.8f, size * 0.7f);
+        t.kind = Kind::Stone;
+        t.kg = 900.0f * size * size * size;
+        t.at = {0.3f * static_cast<float>(i % 4), 0.3f * static_cast<float>(i / 4 % 3), 0.3f + 0.4f * static_cast<float>(i / 12)};
+        ids.push_back(w.add(t));
+        w.fling(ids.back(), {0.1f * static_cast<float>(i % 3 - 1), 0.0f, 0.0f}, {0.3f, 0.2f * static_cast<float>(i % 2), 0.0f});
+        was.push_back(w.middle(ids.back()));
+        before.push_back({});
+    }
+    int turnedRound = 0;
+    for (int f = 0; f < 300; ++f) {
+        w.step(1.0f / 60.0f);
+        for (size_t i = 0; i < ids.size(); ++i) {
+            const V3 at = w.middle(ids[i]);
+            const V3 now{(at.x - was[i].x) * 60.0f, (at.y - was[i].y) * 60.0f, (at.z - was[i].z) * 60.0f};
+            const V3& then = before[i];
+            const bool both = std::min(now.x * now.x + now.y * now.y + now.z * now.z, then.x * then.x + then.y * then.y + then.z * then.z) > 0.0009f;
+            turnedRound += both && now.x * then.x + now.y * then.y + now.z * then.z < 0.0f ? 1 : 0;
+            was[i] = at;
+            before[i] = now;
+        }
+    }
+    int still = 0;
+    for (const Id id : ids) still += w.still(id) ? 1 : 0;
+    CHECK(still == 48);
+    CHECK(turnedRound < 48 * 5);
 }
 
 TEST_CASE("loose: a thing the sim owns never leaves its place") {

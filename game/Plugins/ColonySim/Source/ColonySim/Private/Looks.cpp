@@ -261,6 +261,17 @@ const char* bodyTypeName(BodyType body) {
     return kLooksBodyNames[std::min<size_t>(static_cast<size_t>(body), 3)];
 }
 
+bool lineageFlies(const DefDatabase& defs, const std::string& lineage) {
+    const Def* def = lineage.empty() ? nullptr : defs.find("Lineages", lineage);
+    for (size_t i = 0; def != nullptr && i < def->count("genes"); ++i) {
+        const Def* gene = defs.find("Genes", def->textAt("genes", i));
+        if (gene != nullptr && gene->has("flight.glideSpeed")) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage) {
     return !lineage.empty() && looksWomenOnly(defs.find("Lineages", lineage));
 }

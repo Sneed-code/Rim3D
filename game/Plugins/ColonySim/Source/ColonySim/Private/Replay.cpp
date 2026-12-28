@@ -21,6 +21,9 @@ namespace colony {
 
 namespace {
 
+// An outfit's look in a replay (SetOutfitLookCommand), by LookSlot.
+const char* const kReplayLookKeys[kLookSlotCount][2] = {{"upper", "upperColour"}, {"lower", "lowerColour"}, {"outer", "outerColour"}};
+
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 using ReplayJson = nlohmann::json;
 using ReplayOrderedJson = nlohmann::ordered_json;  // writing: keys stay in the order set
@@ -154,6 +157,16 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(draftOrder->pawn);
         j["target"] = entt::to_integral(draftOrder->target);
         j["order"] = static_cast<int>(draftOrder->order);
+        return j;
+    }
+    if (const auto* call = std::get_if<MountCallCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(call->action);
+        j["mount"] = call->mount;
+        j["tile"] = call->tile;
+        j["animal"] = entt::to_integral(call->animal);
+        j["craft"] = call->craft;
+        j["viewX"] = call->viewX;
+        j["viewY"] = call->viewY;
         return j;
     }
     if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
@@ -300,6 +313,36 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(god->pawn);
         j["building"] = entt::to_integral(god->building);
         j["recipe"] = god->recipe;
+        return j;
+    }
+    if (const auto* storm = std::get_if<CycloneCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(storm->action);
+        j["id"] = storm->id;
+        j["kind"] = storm->kind;
+        j["x"] = storm->x;
+        j["y"] = storm->y;
+        j["dirX"] = storm->dirX;
+        j["dirY"] = storm->dirY;
+        j["core"] = storm->core;
+        j["peak"] = storm->peak;
+        j["travel"] = storm->travel;
+        j["seconds"] = storm->seconds;
+        j["crosses"] = storm->crosses;
+        return j;
+    }
+    if (const auto* volcano = std::get_if<VolcanoCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(volcano->action);
+        j["power"] = volcano->power;
+        j["lava"] = volcano->lava;
+        j["bombs"] = volcano->bombs;
+        j["ash"] = volcano->ash;
+        j["warn"] = volcano->warn;
+        j["seconds"] = volcano->seconds;
+        j["x"] = volcano->x;
+        j["y"] = volcano->y;
+        j["dirX"] = volcano->dirX;
+        j["dirY"] = volcano->dirY;
+        j["length"] = volcano->length;
         return j;
     }
     if (const auto* devEvent = std::get_if<DevEventCommand>(&logged.command)) {
@@ -993,6 +1036,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["outfit"] = c.outfit;
                         j["armourInBag"] = c.armourInBag;
                         j["clothesInBag"] = c.clothesInBag;
+                    } else if constexpr (std::is_same_v<Type, SetOutfitLookCommand>) {
+                        j["outfit"] = c.outfit;
+                        j["female"] = c.female;
+                        for (size_t slot = 0; slot < c.look.picks.size(); ++slot) {
+                            j[kReplayLookKeys[slot][0]] = c.look.picks[slot].look;
+                            j[kReplayLookKeys[slot][1]] = static_cast<int>(c.look.picks[slot].colour);
+                        }
                     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
                         j["pawn"] = entt::to_integral(c.pawn);
                         j["hide"] = c.hide;
@@ -1025,7 +1075,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, CycloneCommand> || std::is_same_v<Type, MountCallCommand> || std::is_same_v<Type, VolcanoCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2778,6 +2828,63 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "MountCall") {
+            MountCallCommand c;
+            int action = 0;
+            uint32_t animal = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "mount", c.mount, where) || !r.integer(j, "tile", c.tile, where) ||
+                !r.integer(j, "animal", animal, where) || !r.integer(j, "craft", c.craft, where) || !r.number(j, "viewX", c.viewX, where) ||
+                !r.number(j, "viewY", c.viewY, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(MountCallAction::Forget)) {
+                return r.fail(where + ".action must be 0 (call), 1 (send away), 2 (pick) or 3 (forget)");
+            }
+            c.action = static_cast<MountCallAction>(action);
+            c.animal = static_cast<Entity>(animal);
+            out.command = c;
+            return true;
+        }
+        if (type == "Cyclone") {
+            CycloneCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "id", c.id, where) || !r.integer(j, "kind", c.kind, where) ||
+                !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.number(j, "dirX", c.dirX, where) || !r.number(j, "dirY", c.dirY, where) ||
+                !r.number(j, "core", c.core, where) || !r.number(j, "peak", c.peak, where) || !r.number(j, "travel", c.travel, where) ||
+                !r.number(j, "seconds", c.seconds, where) || !r.flag(j, "crosses", c.crosses, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(CycloneAction::End)) {
+                return r.fail(where + ".action must be 0 (make), 1 (change) or 2 (end)");
+            }
+            c.action = static_cast<CycloneAction>(action);
+            out.command = c;
+            return true;
+        }
+        if (type == "Volcano") {
+            VolcanoCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) ||
+                !r.number(j, "power", c.power, where) ||
+                !r.number(j, "lava", c.lava, where) ||
+                !r.number(j, "bombs", c.bombs, where) ||
+                !r.number(j, "ash", c.ash, where) ||
+                !r.number(j, "warn", c.warn, where) ||
+                !r.number(j, "seconds", c.seconds, where) ||
+                !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) ||
+                !r.number(j, "dirX", c.dirX, where) ||
+                !r.number(j, "dirY", c.dirY, where) ||
+                !r.number(j, "length", c.length, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(VolcanoAction::Freeze)) {
+                return r.fail(where + ".action must be 0 (erupt) to 4 (freeze)");
+            }
+            c.action = static_cast<VolcanoAction>(action);
+            out.command = c;
+            return true;
+        }
         if (type == "DevEvent") {
             DevEventCommand c;
             int action = 0;
@@ -2874,6 +2981,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "armourInBag", c.armourInBag, where) ||
                 !r.flag(j, "clothesInBag", c.clothesInBag, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SetOutfitLook") {
+            SetOutfitLookCommand c;
+            if (!r.integer(j, "outfit", c.outfit, where) || !r.flag(j, "female", c.female, where)) {
+                return false;
+            }
+            for (size_t slot = 0; slot < c.look.picks.size(); ++slot) {
+                int colour = 0;
+                if (!r.text(j, kReplayLookKeys[slot][0], c.look.picks[slot].look, where) || !r.integer(j, kReplayLookKeys[slot][1], colour, where)) {
+                    return false;
+                }
+                if (colour < 0 || colour > 255) {
+                    return r.fail(where + " has a bad clothing colour");
+                }
+                c.look.picks[slot].colour = static_cast<uint8_t>(colour);
             }
             out.command = std::move(c);
             return true;
@@ -3282,6 +3407,9 @@ std::string writeReplay(const Replay& replay) {
         world["height"] = s.world.height;
         world["startTile"] = s.world.startTile;
         world["generator"] = s.world.generator;
+        if (s.world.joined) {
+            world["joined"] = 1;
+        }
         settings["world"] = world;
     }
 
@@ -3374,8 +3502,13 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
             !r.integer(*world, "generator", s.world.generator, at)) {
             return false;
         }
+        int joined = 0;
+        if (!r.integer(*world, "joined", joined, at)) {
+            return false;
+        }
+        s.world.joined = joined != 0;
         if (!worldSettingsValid(s.world)) {
-            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 3, startTile -1 or a tile of the world");
+            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 4, startTile -1 or a tile of the world");
         }
     }
 

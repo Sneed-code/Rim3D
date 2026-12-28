@@ -1,4 +1,5 @@
 #include "InventoryPanelSubsystem.h"
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Components/PointLightComponent.h"
@@ -339,6 +340,10 @@ void UInventoryPanelSubsystem::UpdateIcons()
 		}
 		bWeaponArt = Mesh != nullptr;
 	}
+	if (!Mesh && IconBridge && IconBridge->GetDefs() && IconBridge->GetDefs()->get(Def).kind() == "QuestItems")
+	{
+		Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(IconBridge->GetDefs()->get(Def).text("mesh").c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 	if (!Mesh)
 	{
 		if (UBuildingSubsystem* Buildings = World->GetSubsystem<UBuildingSubsystem>())
@@ -546,6 +551,7 @@ void UInventoryPanelSubsystem::UpdateCursor(bool bWant)
 
 void UInventoryPanelSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("inventory panel");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim() || GInventoryShowUi.GetValueOnGameThread() == 0)
@@ -644,6 +650,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 	Stats.WornRows = 0;
 	Stats.WeaponRows = 0;
 	Stats.BagCells = 0;
+	Stats.QuestItems = 0;
 
 	// Title: whose inventory, and Close.
 	FString Name = InvLabel(Sim, View->def);
@@ -692,7 +699,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 		bool bLeft = false;
 		bool bRight = false;
 	};
-	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel, int32 Quality = -1) -> FBoxClick
+	const auto Box = [&](const char* Id, colony::DefId Def, int32 Count, float Condition, float Size, const TCHAR* EmptyLabel, int32 Quality = -1, int32 ShowFrom = 2) -> FBoxClick
 	{
 		FBoxClick Out;
 		const ImVec2 Min = ImGui::GetCursorScreenPos();
@@ -718,7 +725,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 				Draw->AddText(nullptr, 0.0f, ImVec2(Min.x + 3.0f * Scale, Min.y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextMain()), Short.Get(), nullptr, Size - 6.0f * Scale);
 				ImGui::PopClipRect();
 			}
-			if (Count > 1)
+			if (Count >= ShowFrom)
 			{
 				const FTCHARToUTF8 N(*FString::Printf(TEXT("%d"), Count));
 				const ImVec2 TextSize = ImGui::CalcTextSize(N.Get());
@@ -889,7 +896,7 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			const colony::DefId Def = View->carried[Slot];
 			ImGui::SetCursorScreenPos(ImVec2(DollOrigin.x + Slot * (Cell + Gap) * 1.33f, WeaponTop));
 			ImGui::PushID(200 + Slot);
-			const FBoxClick Click = Box("##weapon", Def, 1, -1.0f, Cell * 1.25f, WeaponSlots[Slot], View->carriedQuality[Slot]);
+			const FBoxClick Click = Box("##weapon", Def, View->carriedAmmo[Slot], -1.0f, Cell * 1.25f, WeaponSlots[Slot], View->carriedQuality[Slot], 0);  // a launcher's ammo in the corner
 			if (Def.valid())
 			{
 				++Stats.WeaponRows;
@@ -1053,6 +1060,37 @@ void UInventoryPanelSubsystem::DrawWindow(USimSubsystem& Bridge, colony::Entity 
 			ImGui::SameLine();
 		}
 		InvTextColored(InvGrey, TEXT("Drag things between the bag and the outfit."));
+		// ---- Things of the story: hers for good, whatever happens (docs/design/story.md "Quest items").
+		if (!Snap.questItems.empty())
+		{
+			ImGui::SeparatorText("Quest items");
+			for (size_t Index = 0; Index < Snap.questItems.size(); ++Index)
+			{
+				const colony::DefId Its = Sim.defs().idOf("QuestItems", Snap.questItems[Index].name);
+				if (!Its.valid())
+				{
+					continue;
+				}
+				if (Index % InvGridSide != 0)
+				{
+					ImGui::SameLine(0.0f, Gap);
+				}
+				ImGui::PushID(static_cast<int>(Index) + 200000);
+				const colony::Def& What = Sim.defs().get(Its);
+				if (Box("##quest", Its, 1, -1.0f, Cell, nullptr).bHovered)
+				{
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+					ImGui::TextUnformatted(What.label().c_str());
+					ImGui::TextUnformatted(What.text("text").c_str());
+					InvTextColored(InvGrey, TEXT("Part of your story: it can't be dropped, sold or lost."));
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
+				ImGui::PopID();
+				++Stats.QuestItems;
+			}
+		}
 		ImGui::EndTable();
 	}
 	ImGui::End();

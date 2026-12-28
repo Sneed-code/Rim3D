@@ -18,6 +18,7 @@ on the build by it. Per exported mesh:
 LinearMap.fit checks itself on training builds it was not fitted on (every sixth): the body must come out within
 HOLD_MM; otherwise it raises and mh_creator builds the linear morphs in Blender after all.
 """
+import gzip
 import os
 
 import numpy as np
@@ -37,7 +38,7 @@ SUM_ROW = 1.0         # weight of the weights-sum-to-1 row, relative to the poin
 def read_target(path, n=BASE_VERTS):
     """A MakeHuman .target file as a dense delta on the base mesh (n x 3, decimetres)."""
     d = np.zeros((n, 3))
-    with open(path, encoding="utf-8") as f:
+    with (gzip.open(path, "rt", encoding="utf-8") if str(path).endswith(".gz") else open(path, encoding="utf-8")) as f:
         for line in f:
             if not line.strip() or line.startswith("#"):
                 continue

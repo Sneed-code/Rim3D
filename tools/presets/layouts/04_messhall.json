@@ -1837,6 +1837,7 @@
 "FT_U_Ceiling",
 "FT_W_Block_A",
 "FT_W_Block_B",
+"FT_W_Cooler",
 "FT_W_Hatch",
 "FT_W_Inner",
 "FT_W_Louvre",
@@ -2713,12 +2714,12 @@
 }
 },
 {
-"piece": "FT_D_Inner",
+"piece": "FT_W_Inner",
 "i": 9,
 "j": 7,
 "level": 0,
 "face": "S",
-"kind": "door",
+"kind": "wall",
 "size": [
 1,
 1
@@ -2785,12 +2786,12 @@
 }
 },
 {
-"piece": "FT_W_Inner",
+"piece": "FT_D_Inner",
 "i": 10,
 "j": 7,
 "level": 0,
 "face": "S",
-"kind": "wall",
+"kind": "door",
 "size": [
 1,
 1
@@ -3415,7 +3416,7 @@
 }
 },
 {
-"piece": "FT_W_Block_A",
+"piece": "FT_W_Cooler",
 "i": 17,
 "j": 11,
 "level": 0,
@@ -7340,7 +7341,7 @@
 },
 {
 "piece": "FT_P_MessTable",
-"i": 5,
+"i": 6,
 "j": 4,
 "level": 0,
 "face": "S",
@@ -7350,7 +7351,7 @@
 2
 ],
 "blender": {
-"x": -2.0,
+"x": -1.0,
 "y": -1.5,
 "z": 0.0,
 "rotZ": 0
@@ -7358,7 +7359,7 @@
 },
 {
 "piece": "FT_P_MessBench",
-"i": 5,
+"i": 6,
 "j": 6,
 "level": 0,
 "face": "S",
@@ -7368,7 +7369,7 @@
 1
 ],
 "blender": {
-"x": -2.0,
+"x": -1.0,
 "y": 0.0,
 "z": 0.0,
 "rotZ": 0
@@ -7376,7 +7377,7 @@
 },
 {
 "piece": "FT_P_MessBench",
-"i": 5,
+"i": 6,
 "j": 3,
 "level": 0,
 "face": "N",
@@ -7386,7 +7387,7 @@
 1
 ],
 "blender": {
-"x": -2.0,
+"x": -1.0,
 "y": -3.0,
 "z": 0.0,
 "rotZ": 180
@@ -7394,7 +7395,7 @@
 },
 {
 "piece": "FT_P_MessTable",
-"i": 10,
+"i": 11,
 "j": 4,
 "level": 0,
 "face": "S",
@@ -7404,7 +7405,7 @@
 2
 ],
 "blender": {
-"x": 3.0,
+"x": 4.0,
 "y": -1.5,
 "z": 0.0,
 "rotZ": 0
@@ -7412,7 +7413,7 @@
 },
 {
 "piece": "FT_P_MessBench",
-"i": 10,
+"i": 11,
 "j": 6,
 "level": 0,
 "face": "S",
@@ -7422,7 +7423,7 @@
 1
 ],
 "blender": {
-"x": 3.0,
+"x": 4.0,
 "y": 0.0,
 "z": 0.0,
 "rotZ": 0
@@ -7430,7 +7431,7 @@
 },
 {
 "piece": "FT_P_MessBench",
-"i": 10,
+"i": 11,
 "j": 3,
 "level": 0,
 "face": "N",
@@ -7440,7 +7441,7 @@
 1
 ],
 "blender": {
-"x": 3.0,
+"x": 4.0,
 "y": -3.0,
 "z": 0.0,
 "rotZ": 180
@@ -7772,7 +7773,7 @@
 },
 {
 "piece": "FT_P_CeilingLight",
-"i": 9,
+"i": 10,
 "j": 3,
 "level": 0,
 "face": "S",
@@ -7783,7 +7784,7 @@
 1
 ],
 "blender": {
-"x": 0.5,
+"x": 1.5,
 "y": -3.0,
 "z": 0.0,
 "rotZ": 0
@@ -7791,7 +7792,7 @@
 },
 {
 "piece": "FT_P_CeilingLight",
-"i": 14,
+"i": 15,
 "j": 3,
 "level": 0,
 "face": "S",
@@ -7802,7 +7803,7 @@
 1
 ],
 "blender": {
-"x": 5.5,
+"x": 6.5,
 "y": -3.0,
 "z": 0.0,
 "rotZ": 0
@@ -7810,7 +7811,7 @@
 },
 {
 "piece": "FT_P_CeilingFan",
-"i": 9,
+"i": 10,
 "j": 4,
 "level": 0,
 "face": "S",
@@ -7821,7 +7822,7 @@
 1
 ],
 "blender": {
-"x": 0.5,
+"x": 1.5,
 "y": -2.0,
 "z": 0.0,
 "rotZ": 0
@@ -7889,11 +7890,11 @@
 "rows": {
 "0": [
 "mmmm#ww##ll#ll#ll#",
-"mvvv#...i.....pee#",
+"mvvv#...i.....peeQ",
 "mvvv#...d.....Cee#",
 "mvvv#...i.....ppp#",
 "mvvv#...i........#",
-"mvvv#iiiidiiiiiHH#",
+"mvvv#iiiiidiiiiHH#",
 "mvvv#............#",
 "mvvv#............#",
 "mvvvD............#",

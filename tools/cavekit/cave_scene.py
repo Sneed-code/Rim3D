@@ -47,16 +47,15 @@ class Cave:
 
     def ground(self, x, y):
         """The floor's height at a world place, smooth between cells (metres, from the scene's zero)."""
-        gx, gy = x + self.x0 - 0.5, y + self.y0 - 0.5
+        gx, gy = x + self.x0, y + self.y0  # a cell's height is that of its first corner (Map::landHeight)
         ix, iy = math.floor(gx), math.floor(gy)
         fx, fy = gx - ix, gy - iy
         total = weight = 0.0
         for dx, wx in ((0, 1 - fx), (1, fx)):
             for dy, wy in ((0, 1 - fy), (1, fy)):
-                if not self.rock(ix + dx, iy + dy):
-                    w = wx * wy + 1e-6
-                    total += w * self.cell(ix + dx, iy + dy)[0]
-                    weight += w
+                w = wx * wy + 1e-6
+                total += w * self.cell(ix + dx, iy + dy)[0]
+                weight += w
         return total / weight - self.base if weight else 0.0
 
     def shell(self, material):

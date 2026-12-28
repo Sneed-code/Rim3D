@@ -6,6 +6,10 @@
 //   acceleration against the actor (so the actor's own travel is not counted, but the clips' set-back is);
 // - a sliding foot while standing: the feet must stay where they were planted through the standing idle, through a
 //   drift from one standing idle to another, and through a small standing turn (the upper body twists over them);
+//   under a whole-body blow the feet step, so there each foot must stay put from the moment it is down until it is
+//   lifted, the same few cm. Down is what is DRAWN: heel or ball at its standing height, whatever the foot rule reports
+//   (colony::FootSlide). More lenient than for a standing pawn in this: a foot in the air is not judged, the end of the
+//   foot that moves least counts (feet roll and turn), and a frame over 0.05 s counts only for a foot reported down;
 // - a standing pawn not on one of the standing idles, or no drift to another idle in 50 s of standing;
 // - planted feet sliding while walking and stopping: a foot on the ground moving faster than it should (the numbers are
 //   reported for tuning as well).
@@ -27,6 +31,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/FootSlide.h"
 #include "ColonySim/Sim.h"
 
 namespace
@@ -80,6 +85,8 @@ namespace
 		float WalkLock = 0.0f;  // the walking foot lock's weight, and the feet it holds
 		int32 WalkFeetHeld = 0;
 		int32 WalkHeldMask = 0;  // which feet the walking lock holds fully (bit 0 left, bit 1 right)
+		bool bFightFeet = false;  // a whole-body clip has the legs: its feet hold and step (colony::FootPlant)
+		int32 FightHeldMask = 0;  // and which of them are down (the same bits)
 	};
 
 	struct FIdleSmokeState
@@ -100,6 +107,11 @@ namespace
 		FVector Planted[IdleSmokeFeetCount];
 		double MaxStandDrift = 0.0;
 		FString MaxStandDriftAt;
+		// Feet under a blow, left and right, and where the feet stood before it (their heights are the ground's).
+		colony::FootSlide FightSlide[2];
+		bool bStoodKnown = false;
+		FVector Stood[IdleSmokeFeetCount];
+		int32 FightFrames = 0;
 		int32 Frames = 0;
 		int32 StandingFrames = 0;
 		int32 OffIdleFrames = 0;  // standing idle, but not one of the standing idles
@@ -145,6 +157,8 @@ namespace
 		Out.WalkLock = Anim ? Anim->GetStats().WalkLock : 0.0f;
 		Out.WalkFeetHeld = Anim ? Anim->GetStats().WalkFeetHeld : 0;
 		Out.WalkHeldMask = Anim ? Anim->GetStats().WalkHeldMask : 0;
+		Out.bFightFeet = Anim && Anim->GetStats().bFeetPlanted;
+		Out.FightHeldMask = Anim ? Anim->GetStats().PlantHeldMask : 0;
 	}
 }
 
@@ -258,6 +272,43 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			State->OffIdleFrames += IsIdle(Now.Playing) ? 0 : 1;
 			State->MaxTwist = FMath::Max(State->MaxTwist, FMath::Abs(Now.TwistDegrees));
 		}
+		// Under a blow the feet step where it takes them, so where they stood before counts no more; but a foot that is
+		// drawn on the ground stays put until it is lifted.
+		if (Now.bFightFeet)
+		{
+			++State->FightFrames;
+			if (!State->bStoodKnown)
+			{
+				Fail(FString::Printf(TEXT("%s: a blow before the pawn ever stood: its feet can't be judged"), *PhaseName()));
+				State->bStoodKnown = true;  // said once
+			}
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 Heel = Side;
+				const int32 Toes = Side + 2;
+				// From where the foot stood, in cm: world places are too far out for floats.
+				const auto From = [&](int32 Foot)
+				{
+					const FVector Off = Now.World[IdleSmokeFeetFirst + Foot] - State->Stood[Heel];
+					return colony::LegVec{static_cast<float>(Off.X), static_cast<float>(Off.Y), static_cast<float>(Off.Z)};
+				};
+				colony::FootSlide& Slide = State->FightSlide[Side];
+				Slide.ankleStands = 0.0f;
+				Slide.ballStands = static_cast<float>(State->Stood[Toes].Z - State->Stood[Heel].Z);
+				const double Slid = Slide.step(From(Heel), From(Toes), (Now.FightHeldMask & (1 << Side)) != 0, GetWorld()->GetDeltaSeconds());
+				if (Slid > State->MaxStandDrift)
+				{
+					State->MaxStandDrift = Slid;
+					State->MaxStandDriftAt = FString::Printf(TEXT("%s, on the ground under a blow (reported %s), in phase %s at %.2f s"), IdleSmokeBones[IdleSmokeFeetFirst + Heel].Name,
+						(Now.FightHeldMask & (1 << Side)) != 0 ? TEXT("down") : TEXT("lifted"), *PhaseName(), PhaseTime);
+				}
+			}
+			State->bPlanted = false;
+			State->PlantedFor = 0.0;
+			return;
+		}
+		State->FightSlide[0].lift();
+		State->FightSlide[1].lift();
 		if (!Now.bStandingIdle || bPivotLimit)
 		{
 			State->bPlanted = false;
@@ -274,8 +325,10 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			for (int32 i = 0; i < IdleSmokeFeetCount; ++i)
 			{
 				State->Planted[i] = Now.World[IdleSmokeFeetFirst + i];
+				State->Stood[i] = State->Planted[i];
 			}
 			State->bPlanted = true;
+			State->bStoodKnown = true;
 			return;
 		}
 		for (int32 i = 0; i < IdleSmokeFeetCount; ++i)
@@ -322,6 +375,10 @@ void USmokeTestSubsystem::BuildIdlePhases()
 	{
 		PhaseNumbers.Add(TEXT("maxStandFootDriftCm"), State->MaxStandDrift);
 		PhaseNumbers.Add(TEXT("standingFrames"), State->StandingFrames);
+		PhaseNumbers.Add(TEXT("blowFrames"), State->FightFrames);
+		PhaseNumbers.Add(TEXT("blowFootFramesTooLongToJudge"), State->FightSlide[0].unseen + State->FightSlide[1].unseen);
+		State->FightFrames = 0;
+		State->FightSlide[0].unseen = State->FightSlide[1].unseen = 0;
 		PhaseNumbers.Add(TEXT("maxTwistDegrees"), State->MaxTwist);
 		if (State->MaxStandDrift > IdleSmokeStandDrift)
 		{
@@ -672,6 +729,7 @@ void USmokeTestSubsystem::BuildIdlePhases()
 	{
 		FPhase Phase;
 		Phase.Name = TEXT("swings");
+		const TSharedRef<bool> bSentHome = MakeShared<bool>(false);
 		Phase.Setup = [=]() { State->Step = 0; };
 		Phase.WarmupSeconds = 0.0f;
 		Phase.MeasureSeconds = 9.0f;
@@ -686,8 +744,9 @@ void USmokeTestSubsystem::BuildIdlePhases()
 			// Back home first (2.5 s), then a jab, a cross 0.35 s later (while the jab still plays), and a hook at 2 s after.
 			const double Times[3] = {2.5, 2.85, 4.5};
 			const TCHAR* const Clips[3] = {TEXT("Motion_Unarmed_Jab"), TEXT("Motion_Unarmed_Cross"), TEXT("Motion_Unarmed_Hook")};
-			if (State->Step == 0 && PhaseTime < 0.1f)
+			if (!*bSentHome)  // (by a flag: a first frame over 0.1 s skipped it)
 			{
+				*bSentHome = true;
 				B->Submit(colony::MoveOrderCommand{State->Pawn, Cell(0, 0)});
 			}
 			if (State->Step < 3 && PhaseTime >= Times[State->Step])

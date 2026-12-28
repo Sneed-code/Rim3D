@@ -4,10 +4,11 @@ black in pictures (docs/design/micro-surfaces.md).
 
   python3 tools/check_doubles.py <model.glb or folder> [...]
 
-Says how many square centimetres of a model lie double. The town kit mends its own (tools/towns/kit.py, `apart`); anything
+Says how many square centimetres of a model lie double. The town kit mends its own (`apart`); anything
 over 4 cm2 that shows is a fault.
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -73,6 +74,17 @@ def doubles(tris):
     return found
 
 
+def matrix_of(node):
+    if "matrix" in node:
+        return np.array(node["matrix"], float).reshape(4, 4).T
+    x, y, z, w = node.get("rotation", (0, 0, 0, 1))
+    m = np.eye(4)
+    m[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(node.get("scale", (1, 1, 1)))
+    m[:3, 3] = node.get("translation", (0, 0, 0))
+    return m
+
+
 def read(path):
     raw = path.read_bytes()
     size = struct.unpack("<I", raw[12:16])[0]
@@ -85,11 +97,70 @@ def read(path):
         width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
         return np.frombuffer(blob, kind, a["count"] * width, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, width)
     out = []
-    for m in j.get("meshes", []):
-        for p in m["primitives"]:
+
+    def walk(k, above):   # parts stand where their node puts them; the half-built look (`__Frame`) and the broken pieces (`__C01`) are never drawn with the rest
+        node = j["nodes"][k]
+        if re.search(r"__(Frame|C\d+)", node.get("name", "")):
+            return
+        here = above @ matrix_of(node)
+        for p in j["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:
             if "indices" in p:
-                out.append(get(p["attributes"]["POSITION"])[get(p["indices"]).reshape(-1)].reshape(-1, 3, 3).astype(np.float64))
+                at = get(p["attributes"]["POSITION"]) @ here[:3, :3].T + here[:3, 3]
+                out.append(at[get(p["indices"]).reshape(-1)].reshape(-1, 3, 3).astype(np.float64))
+        for c in node.get("children", []):
+            walk(c, here)
+
+    for k in j["scenes"][j.get("scene", 0)]["nodes"] if j.get("scenes") else range(len(j.get("nodes", []))):
+        walk(k, np.eye(4))
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
+
+
+def apart(bm):
+    """No two faces lie in one another: what was drawn twice goes, and a side that lies in another part's side comes out of it by a
+    millimetre. Two such faces flicker in the game and come out black in pictures.
+    For a mesh in Blender (bmesh), while a kit builds it."""
+    import bmesh
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    for _ in range(6):
+        bm.faces.ensure_lookup_table()
+        bm.verts.index_update()
+        tris = np.array([[v.co[:] for v in f.verts] for f in bm.faces], np.float64)
+        found = doubles(tris) if len(tris) else []
+        if not found:
+            return
+        part = {}
+        for v in bm.verts:
+            if v in part:
+                continue
+            part[v], todo = v.index, [v]
+            while todo:
+                for e in todo.pop().link_edges:
+                    for w in e.verts:
+                        if w not in part:
+                            part[w] = v.index
+                            todo.append(w)
+        twice, ways = set(), {}
+        for i, j, _area in found:
+            i, j = min(i, j), max(i, j)
+            if all(min(np.abs(p - q).max() for q in tris[i]) < 5e-5 for p in tris[j]):
+                twice.add(j)
+                continue
+            f, g = bm.faces[i], bm.faces[j]
+            a, b = part[f.verts[0]], part[g.verts[0]]
+            if a != b:
+                late = g if b > a else f
+                have = ways.setdefault(max(a, b), [])
+                side = (late.normal.copy(), late.normal.dot(late.verts[0].co))
+                if all(n.dot(side[0]) < 0.999 or abs(d - side[1]) > 0.0003 for n, d in have):
+                    have.append(side)
+        if not twice and not ways:
+            return
+        for v, p in part.items():
+            at = v.co.copy()
+            for n, d in ways.get(p, ()):
+                if abs(n.dot(at) - d) < 0.0006:
+                    v.co += n * 0.001
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in twice], context="FACES")
 
 
 def main():

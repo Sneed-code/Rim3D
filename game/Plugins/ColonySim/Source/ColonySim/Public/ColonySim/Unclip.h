@@ -27,6 +27,7 @@ struct Frame {
     V3 x{1.0, 0.0, 0.0};
     V3 y{0.0, 1.0, 0.0};
     V3 z{0.0, 0.0, 1.0};
+    double size = 1.0;  // a bone drawn larger than it was made (a big head, big hands): the tubes on it grow with it
 };
 COLONY_API V3 toWorld(const Frame& f, const V3& local);
 COLONY_API V3 toLocal(const Frame& f, const V3& world);

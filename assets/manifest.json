@@ -74,7 +74,7 @@
     },
     {
       "name": "Photoreal decor (Poly Haven)",
-      "source": "https://polyhaven.com, models listed in assets/polyhaven_models.json (fancy_picture_frame_01/02, hanging_picture_frame_03, sofa_02, Ottoman_01, Chandelier_01, hanging_industrial_lamp, industrial_wall_lamp, vintage_grandfather_clock_01, wall_clock, ornate_mirror_01), 2k glTF downloaded and turned into GLBs by tools/polyhaven_models.py",
+      "source": "https://polyhaven.com, models listed in assets/polyhaven_models.json (fancy_picture_frame_01/02, hanging_picture_frame_03, sofa_02, Ottoman_01, Chandelier_01, hanging_industrial_lamp, industrial_wall_lamp, vintage_grandfather_clock_01, wall_clock, ornate_mirror_01, wooden_military_crate, old_military_crate), 2k glTF downloaded and turned into GLBs by tools/polyhaven_models.py",
       "licence": "CC0 (public domain)",
       "version": "as downloaded 2026-12-11",
       "installedTo": "sneed's Rim3D_Codex folder (<name>/<name>.glb), then assets/raw/codex/<name>/ and game/Content/Rim3D/Generated/Buildings/<name>/ by the codex-models and codex-art steps (none in Git)",
@@ -98,6 +98,15 @@
       "installedTo": "files in game/Content/ThirdParty/TerrainTextures/ and the made textures and material (M_Terrain, MI_Terrain) in game/Content/Rim3D/Generated/Terrain/ (neither in Git)",
       "usedFor": "the ground, sand, gravel and rock of the runtime terrain (docs/design/terrain.md); Megascans can replace them by setting a layer to \"local\" in the list. Since U13 the material has a Wetness input (the rain makes the ground dark and shiny, docs/design/sky.md): run the commandlet again after pulling U13, or the ground just stays dry",
       "reinstall": "python tools/terrain_textures.py, then \"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" C:\\Dev\\Rim3D\\game\\Rim3D.uproject -run=TerrainMaterials -unattended -nosplash -AllowCommandletRendering"
+    },
+    {
+      "name": "Hospital and hangar outside materials (Poly Haven, ambientCG)",
+      "source": "https://polyhaven.com: brick_wall_07, painted_plaster_wall, white_plaster_02, grey_plaster_02; https://ambientcg.com: PaintedMetal012; 2k JPG",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-27",
+      "installedTo": "mixed into T_FT_N_FaceBrick, WornRender and PaleSheet in Rim3D_Codex/textures/ (not in Git)",
+      "usedFor": "the outside of the hospital and the aircraft hangar (docs/design/preset-buildings.md)",
+      "reinstall": "copy them from the project files 8xpyfd/hh-briefs/textures/, or run tools/presets/outside_textures.py on the scans"
     },
     {
       "name": "Lab and grave model scans (ambientCG, MakeHuman)",
@@ -657,6 +666,51 @@
       "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
       "usedFor": "docs/design/convoys.md",
       "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "ICT-FaceKit (USC Institute for Creative Technologies): the main ways scanned real faces differ",
+      "source": "https://github.com/ICT-VGL/ICT-FaceKit",
+      "licence": "MIT, Copyright (c) 2020 USC Institute for Creative Technologies (the notice is in every file and in assets/people_faces/LICENSE.txt)",
+      "version": "FaceXModel identity shapes 0 to 23",
+      "installedTo": "assets/people_faces/*.target.gz (in Git, 0.7 MB), wrapped onto the MakeHuman head by tools/makehuman/people_faces.py",
+      "usedFor": "docs/design/photoreal-people.md: real face shapes for every person",
+      "reinstall": "already in Git; to make them again: git clone the kit and run tools/makehuman/people_faces.py --kit <folder>"
+    },
+    {
+      "name": "Infinite, 3D Head Scan by Lee Perry-Smith (www.triplegangers.com): the fine relief of a real face",
+      "source": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith",
+      "licence": "Creative Commons Attribution 3.0 Unported: name the author wherever the game names its sources (the notice is in assets/people_skin/LICENSE.txt)",
+      "version": "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg",
+      "installedTo": "assets/people_skin/relief.png (in Git, 4 MB), moved onto the MakeHuman head by tools/makehuman/face_relief.py",
+      "usedFor": "docs/design/photoreal-people.md: pores, lip creases and fine lines close up",
+      "reinstall": "already in Git; to make it again: download the folder and run tools/makehuman/face_relief.py"
+    },
+    {
+      "name": "MakeHuman eyebrow cards 001 and 002, made wider",
+      "source": "https://github.com/makehumancommunity/makehuman-assets (base/eyebrows)",
+      "licence": "CC0",
+      "version": "makehuman-data 1.1.1",
+      "installedTo": "assets/people_brows/ (in Git, 0.3 MB), widened by tools/makehuman/brow_card.py",
+      "usedFor": "docs/design/photoreal-people.md: the surface the eyebrows are drawn on",
+      "reinstall": "already in Git; to make them again: run tools/makehuman/brow_card.py"
+    },
+    {
+      "name": "Lava's crust, packed from ambientCG Lava005 and Poly Haven rock_face_03",
+      "source": "https://ambientcg.com/a/Lava005 (displacement), https://polyhaven.com/a/rock_face_03 (displacement)",
+      "licence": "CC0",
+      "version": "2026-12-26",
+      "installedTo": "assets/textures/lava_skin.png (in Git, 1.8 MB), packed by tools/volcano/textures.py",
+      "usedFor": "docs/design/volcano.md: the ropes, plates and grain of cooling lava",
+      "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
+    },
+    {
+      "name": "The volcano's rock, packed from Poly Haven rocks_ground_08, dark_rock and rock_ground and ambientCG Rock035",
+      "source": "https://polyhaven.com/a/rocks_ground_08, https://polyhaven.com/a/dark_rock, https://polyhaven.com/a/rock_ground, https://ambientcg.com/a/Rock035",
+      "licence": "CC0",
+      "version": "2026-12-27",
+      "installedTo": "assets/textures/volcano_rock_0.png to _2.png (in Git, 9.9 MB), packed by tools/volcano/textures.py --rock",
+      "usedFor": "docs/design/volcano.md: lava rock, obsidian and cinder",
+      "reinstall": "already in Git; to make them again: tools/volcano/textures.py <folder> --rock"
     },
     {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"}
   ]

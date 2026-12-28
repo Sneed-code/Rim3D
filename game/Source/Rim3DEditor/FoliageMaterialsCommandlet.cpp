@@ -56,8 +56,25 @@ namespace
 	// length is the instance's scale), H its height in cm unscaled. Returns the offset in world cm.
 	const TCHAR* const FolWindCode = TEXT(
 		"float s = A.z * Amount;\n"
-		"if (s <= 0.0001) return float3(0, 0, 0);\n"
 		"float2 dir = A.xy;\n"
+		// A twister or a cyclone near by (UWindSubsystem, the shape is ColonySim/CycloneWind.h's): StormA its middle, core and end in world
+		// cm, StormB how hard it blows (as A.z is counted), which way round, and how wide a kind it is. Plants lie down round it.
+		"if (StormB.x > 0.001 && Amount > 0.0) {\n"
+		"  float2 sd = O.xy - StormA.xy;\n"
+		"  float sr = max(length(sd), 1.0);\n"
+		"  float ss = sr / max(StormA.z, 1.0);\n"
+		"  float se = StormA.w / max(StormA.z, 1.0);\n"
+		"  if (ss < se) {\n"
+		"    float st = saturate((ss - 1.0) / max(se - 1.0, 0.01));\n"
+		"    float sw1 = ss <= 1.0 ? ss * ss * (3.0 - 2.0 * ss) : lerp(1.0 / ss, 1.0 / sqrt(ss), StormB.z) * (1.0 - st * st);\n"
+		"    float si = 0.42 * saturate((ss - 0.8) / 0.6);\n"
+		"    float2 sn = sd / sr;\n"
+		"    float2 sv = dir * s + (float2(-sn.y, sn.x) * StormB.y * sqrt(1.0 - si * si) - sn * si) * (StormB.x * sw1 * Amount);\n"
+		"    s = min(length(sv), 6.0);\n"
+		"    dir = sv / max(length(sv), 0.0001);\n"
+		"  }\n"
+		"}\n"
+		"if (s <= 0.0001) return float3(0, 0, 0);\n"
 		"float2 side = float2(-dir.y, dir.x);\n"
 		"if (Strand > 0.5) {\n"
 		"  float sg = saturate(0.5 + 0.5 * sin(dot(P.xy, dir) * B.x - A.w));\n"
@@ -239,6 +256,7 @@ namespace
 	UMaterialParameterCollection* FolWindCollection()
 	{
 		FolCollection(TEXT("MPC_Wind"), {TEXT("ClothGo")}, FLinearColor(0.0f, 0.0f, 1.0f, 0.0f));
+		FolCollection(TEXT("MPC_Wind"), {TEXT("StormA"), TEXT("StormB")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 		return FolCollection(TEXT("MPC_Wind"), {TEXT("WindA"), TEXT("WindB")}, FLinearColor(0.0f, 1.0f, 0.6f, 0.0f));
 	}
 
@@ -268,6 +286,8 @@ namespace
 		FolInput(Wind, TEXT("T"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTime::StaticClass(), -800, Y + 120));
 		FolInput(Wind, TEXT("A"), FolCollectionParam(Material, Collection, TEXT("WindA"), Y + 180));
 		FolInput(Wind, TEXT("B"), FolCollectionParam(Material, Collection, TEXT("WindB"), Y + 240));
+		FolInput(Wind, TEXT("StormA"), FolCollectionParam(Material, Collection, TEXT("StormA"), Y + 840));
+		FolInput(Wind, TEXT("StormB"), FolCollectionParam(Material, Collection, TEXT("StormB"), Y + 900));
 		// The plant's up axis in the world: its length is the instance's scale (plants are scaled to their fit height).
 		auto* UpConst = Cast<UMaterialExpressionConstant3Vector>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionConstant3Vector::StaticClass(), -1000, Y + 300));
 		UpConst->Constant = FLinearColor(0.0f, 0.0f, 1.0f);

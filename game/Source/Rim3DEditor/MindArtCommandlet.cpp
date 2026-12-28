@@ -66,6 +66,43 @@ namespace
 		"float cover = inside ? (mark < 41.5 ? 0.0 : 0.05) : saturate(edge) * strong * lerp(1.0, 0.45, behind);\n"
 		"return lerp(Scene.rgb, tint, cover);\n");
 
+	// In the black of a starless maw (nothing in the scene's depth, so only solid things hide anybody): a bright line round each,
+	// a glow outside it that fades, and a breath of the colour over the shape, more towards its rim.
+	const TCHAR* const MindArtMawCode = TEXT(
+		"float2 uv = GetDefaultSceneTextureUV(Parameters, 1);\n"
+		"float2 px = View.BufferSizeAndInvSize.zw * Thickness;\n"
+		"float st = floor(SceneTextureLookup(uv, 25, false).r + 0.5);\n"
+		"bool inside = st > 44.5 && st < 48.5;\n"
+		"float mark = inside ? st : 0.0;\n"
+		"float line1 = 0.0;\n"
+		"float glow = 0.0;\n"
+		"float solid = step(SceneTextureLookup(uv, 1, false).r + 25.0, SceneTextureLookup(uv, 13, false).r);\n"
+		"float hidden = inside ? solid : 1.0;\n"
+		"for (int ring = 0; ring < 3; ++ring)\n"
+		"{\n"
+		"  float wide = ring == 0 ? 1.0 : (ring == 1 ? 2.6 : 5.0);\n"
+		"  for (int i = 0; i < 8; ++i)\n"
+		"  {\n"
+		"    float a = 6.2831853 * (i + 0.33 * ring) / 8.0;\n"
+		"    float2 nuv = uv + float2(cos(a), sin(a)) * px * wide;\n"
+		"    float nst = floor(SceneTextureLookup(nuv, 25, false).r + 0.5);\n"
+		"    bool there = nst > 44.5 && nst < 48.5;\n"
+		"    if (there != inside || (there && nst != st))\n"
+		"    {\n"
+		"      if (ring == 0) { line1 += 0.25; } else { glow += ring == 1 ? 0.07 : 0.03; }\n"
+		"    }\n"
+		"    if (there && !inside)\n"
+		"    {\n"
+		"      mark = max(mark, nst);\n"
+		"      hidden = min(hidden, step(SceneTextureLookup(nuv, 1, false).r + 25.0, SceneTextureLookup(nuv, 13, false).r));\n"
+		"    }\n"
+		"  }\n"
+		"}\n"
+		"if (mark < 1.0) { return Scene.rgb; }\n"
+		"float3 tint = mark < 45.5 ? float3(1.0, 0.13, 0.08) : (mark < 46.5 ? float3(0.20, 1.0, 0.34) : (mark < 47.5 ? float3(1.0, 0.80, 0.16) : float3(0.72, 0.78, 0.84)));\n"
+		"float cover = saturate(saturate(line1) * 0.95 + glow * 0.8 + (inside ? 0.05 : 0.0)) * lerp(1.0, 0.30, hidden);\n"
+		"return lerp(Scene.rgb, tint, cover);\n");
+
 	// The way the bent air's surface faces, in the world: at rest straight at the eye (no bending at all). Heat haze: soft noise in
 	// three sizes, streaming slowly round and up; nothing at the rim of the sphere, so its edge never shows.
 	const TCHAR* const MindArtFieldCode = TEXT(
@@ -171,16 +208,16 @@ namespace
 		return bSaved && !bErrors;
 	}
 
-	bool MindArtOutline()
+	bool MindArtOutline(const TCHAR* Name, const TCHAR* Code)
 	{
-		UMaterial* Material = MindArtNew(TEXT("M_MindOutline"));
+		UMaterial* Material = MindArtNew(Name);
 		if (!Material)
 		{
 			return false;
 		}
 		Material->MaterialDomain = MD_PostProcess;
 		Material->BlendableLocation = BL_SceneColorAfterTonemapping;
-		UMaterialExpressionCustom* Custom = MindArtCustom(Material, TEXT("MindOutline"), CMOT_Float3, MindArtOutlineCode);
+		UMaterialExpressionCustom* Custom = MindArtCustom(Material, TEXT("MindOutline"), CMOT_Float3, Code);
 		// The scene's colour, and the other scene textures wired in so the shader binds them for SceneTextureLookup.
 		MindArtInput(Custom, TEXT("Scene"), MindArtScene(Material, PPI_PostProcessInput0, -200));
 		MindArtInput(Custom, TEXT("UnusedDepth"), MindArtScene(Material, PPI_SceneDepth, -100));
@@ -311,7 +348,8 @@ int32 UMindArtCommandlet::Main(const FString& Params)
 {
 	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(MindArtData::Folder), false, true);
 	int32 Failures = 0;
-	Failures += MindArtOutline() ? 0 : 1;
+	Failures += MindArtOutline(TEXT("M_MindOutline"), MindArtOutlineCode) ? 0 : 1;
+	Failures += MindArtOutline(TEXT("M_MawOutline"), MindArtMawCode) ? 0 : 1;
 	Failures += MindArtField() ? 0 : 1;
 	Failures += MindArtGuide() ? 0 : 1;
 	UE_LOG(LogMindArt, Display, TEXT("Mind art done, %d failures"), Failures);

@@ -21,6 +21,7 @@ namespace
 	};
 
 	const TCHAR* const KeyBindSection = TEXT("Rim3D.Keys");
+	const TCHAR* const KeyBindBarGroup = TEXT("Action bar");  // Rim3DBar::DrawPage shows these
 
 	// Shown in this order on the Controls page, by group.
 	const TArray<FKeyBindRow>& KeyBindRows()
@@ -59,16 +60,25 @@ namespace
 			{ERim3DAction::EndFocus, TEXT("EndFocus"), TEXT("Lock on / let go"), TEXT("Fighting"), EKeys::V},
 			{ERim3DAction::UsePower, TEXT("UsePower"), TEXT("Use the chosen resonance power at the crosshair"), TEXT("Fighting"), EKeys::LeftAlt},
 			{ERim3DAction::NextPower, TEXT("NextPower"), TEXT("Next resonance power"), TEXT("Fighting"), EKeys::Comma},
-			{ERim3DAction::TalentMove1, TEXT("TalentMove1"), TEXT("Talent move: cybernetics"), TEXT("Fighting"), EKeys::One},
-			{ERim3DAction::TalentMove2, TEXT("TalentMove2"), TEXT("Talent move: biology"), TEXT("Fighting"), EKeys::Two},
-			{ERim3DAction::TalentMove3, TEXT("TalentMove3"), TEXT("Talent move: psy"), TEXT("Fighting"), EKeys::Three},
-			{ERim3DAction::TalentMove4, TEXT("TalentMove4"), TEXT("Talent move: engineering"), TEXT("Fighting"), EKeys::Four},
-			{ERim3DAction::NightVision, TEXT("NightVision"), TEXT("Night vision on / off (the dark vision talent)"), TEXT("Fighting"), EKeys::Five},
-			{ERim3DAction::Ability0, TEXT("Ability0"), TEXT("Telekinesis: aim, and again to let go"), TEXT("Fighting"), EKeys::Zero},
-			{ERim3DAction::Ability7, TEXT("Ability7"), TEXT("Cone of cold: a blast of icy wind the way you look, a moment after"), TEXT("Fighting"), EKeys::Seven},
-			{ERim3DAction::Ability8, TEXT("Ability8"), TEXT("Fireball: let it swell in your hand, and again to put it out"), TEXT("Fighting"), EKeys::Eight},
-			{ERim3DAction::Ability9, TEXT("Ability9"), TEXT("Thunderbolt: pick the spot, and again to leave it"), TEXT("Fighting"), EKeys::Nine},
+			{ERim3DAction::ActionSlot1, TEXT("ActionSlot1"), TEXT("Action bar slot 1"), KeyBindBarGroup, EKeys::One},
+			{ERim3DAction::ActionSlot2, TEXT("ActionSlot2"), TEXT("Action bar slot 2"), KeyBindBarGroup, EKeys::Two},
+			{ERim3DAction::ActionSlot3, TEXT("ActionSlot3"), TEXT("Action bar slot 3"), KeyBindBarGroup, EKeys::Three},
+			{ERim3DAction::ActionSlot4, TEXT("ActionSlot4"), TEXT("Action bar slot 4"), KeyBindBarGroup, EKeys::Four},
+			{ERim3DAction::ActionSlot5, TEXT("ActionSlot5"), TEXT("Action bar slot 5"), KeyBindBarGroup, EKeys::Five},
+			{ERim3DAction::ActionSlot6, TEXT("ActionSlot6"), TEXT("Action bar slot 6"), KeyBindBarGroup, EKeys::Six},
+			{ERim3DAction::ActionSlot7, TEXT("ActionSlot7"), TEXT("Action bar slot 7"), KeyBindBarGroup, EKeys::Seven},
+			{ERim3DAction::ActionSlot8, TEXT("ActionSlot8"), TEXT("Action bar slot 8"), KeyBindBarGroup, EKeys::Eight},
+			{ERim3DAction::ActionSlot9, TEXT("ActionSlot9"), TEXT("Action bar slot 9"), KeyBindBarGroup, EKeys::Nine},
+			{ERim3DAction::ActionSlot10, TEXT("ActionSlot10"), TEXT("Action bar slot 10"), KeyBindBarGroup, EKeys::Zero},
+			{ERim3DAction::ActionSlot11, TEXT("ActionSlot11"), TEXT("Action bar slot 11"), KeyBindBarGroup, EKeys::Hyphen},
+			{ERim3DAction::ActionSlot12, TEXT("ActionSlot12"), TEXT("Action bar slot 12"), KeyBindBarGroup, EKeys::Equals},
+			{ERim3DAction::ActionSlot13, TEXT("ActionSlot13"), TEXT("Action bar slot 13"), KeyBindBarGroup, EKeys::LeftBracket},
+			{ERim3DAction::ActionSlot14, TEXT("ActionSlot14"), TEXT("Action bar slot 14"), KeyBindBarGroup, EKeys::RightBracket},
+			{ERim3DAction::ActionSlot15, TEXT("ActionSlot15"), TEXT("Action bar slot 15"), KeyBindBarGroup, EKeys::Slash},
+			{ERim3DAction::ActionSlot16, TEXT("ActionSlot16"), TEXT("Action bar slot 16"), KeyBindBarGroup, EKeys::Apostrophe},
+			{ERim3DAction::ActionSlot17, TEXT("ActionSlot17"), TEXT("Action bar slot 17"), KeyBindBarGroup, EKeys::BackSpace},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
+			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
@@ -77,7 +87,7 @@ namespace
 			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
 			{ERim3DAction::FlyMode, TEXT("FlyMode"), TEXT("Fly anywhere, through everything (on / off)"), TEXT("View"), EKeys::F4},
-			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
+			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Colony view: roofs on, or off to see inside (Page Up and Page Down pick the storey)"), TEXT("View"), EKeys::Backslash},
 			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
 			{ERim3DAction::QuestList, TEXT("QuestList"), TEXT("Quest list on the right side (show / hide)"), TEXT("View"), EKeys::Semicolon},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
@@ -99,6 +109,15 @@ namespace
 			}
 		}
 		return nullptr;
+	}
+
+	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot17; }
+
+	/** Its key is read while walking about, so one that the action bar has as well would do two things at once. */
+	bool KeyBindOnFoot(const FKeyBindRow& Row)
+	{
+		return FCString::Strcmp(Row.Group, TEXT("Riding")) != 0 && FCString::Strcmp(Row.Group, TEXT("Free hand")) != 0 &&
+			Row.Action != ERim3DAction::ToggleRoofs && Row.Action != ERim3DAction::ToggleResources;
 	}
 
 	TMap<ERim3DAction, FKey>& KeyBindCurrent()
@@ -237,6 +256,15 @@ namespace
 		FSlateApplication::Get().RegisterInputPreProcessor(GKeyBindCapture, 0);
 	}
 
+	void KeyBindStore(const FKeyBindRow& Row, const FKey& Key)
+	{
+		KeyBindCurrent().Add(Row.Action, Key);
+		if (GConfig)
+		{
+			GConfig->SetString(KeyBindSection, Row.Id, *Key.GetFName().ToString(), GGameUserSettingsIni);
+		}
+	}
+
 	bool KeyBindQuiet()
 	{
 		return GKeyBindCapture.IsValid() || GFrameCounter <= GKeyBindCaptureEndFrame + 2;
@@ -300,10 +328,20 @@ namespace Rim3DKeys
 		{
 			return;
 		}
-		KeyBindCurrent().Add(Action, Key);
+		const FKey Old = Get(Action);
+		if (Old != Key && KeyBindOnFoot(*Row))
+		{
+			for (const FKeyBindRow& Other : KeyBindRows())
+			{
+				if (Other.Action != Action && (KeyBindIsSlot(Action) || KeyBindIsSlot(Other.Action)) && KeyBindOnFoot(Other) && Get(Other.Action) == Key)
+				{
+					KeyBindStore(Other, Old);
+				}
+			}
+		}
+		KeyBindStore(*Row, Key);
 		if (GConfig)
 		{
-			GConfig->SetString(KeyBindSection, Row->Id, *Key.GetFName().ToString(), GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}
@@ -312,7 +350,11 @@ namespace Rim3DKeys
 	{
 		for (const FKeyBindRow& Row : KeyBindRows())
 		{
-			Set(Row.Action, Row.Default);
+			KeyBindStore(Row, Row.Default);
+		}
+		if (GConfig)
+		{
+			GConfig->Flush(false, GGameUserSettingsIni);
 		}
 	}
 
@@ -521,6 +563,29 @@ namespace Rim3DKeys
 		return GKeyBindCapture.IsValid();
 	}
 
+	void DrawKeyButton(ERim3DAction Action, float Scale)
+	{
+		if (GKeyBindCapture.IsValid() && GKeyBindCapture->bDone)
+		{
+			KeyBindStopCapture();
+		}
+		const FKeyBindRow* Row = KeyBindFind(Action);
+		if (!Row)
+		{
+			return;
+		}
+		const bool bWaiting = GKeyBindCapture.IsValid() && GKeyBindCapture->Action == Action;
+		const FString Label = (bWaiting ? FString(TEXT("press a key...")) : GetKeyLabel(Action)) + TEXT("##") + Row->Id;
+		if (ImGui::Button(KeyBindUtf8(Label).c_str(), ImVec2(160.0f * Scale, 0.0f)) && !GKeyBindCapture.IsValid())
+		{
+			KeyBindStartCapture(Action);
+		}
+		if (Get(Action) != Row->Default && ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("Default: %s", KeyBindUtf8(Row->Default.GetDisplayName().ToString()).c_str());
+		}
+	}
+
 	void DrawControlsPage(float Scale)
 	{
 		if (GKeyBindCapture.IsValid() && GKeyBindCapture->bDone)
@@ -570,6 +635,10 @@ namespace Rim3DKeys
 			ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthFixed, 170.0f * Scale);
 			for (const FKeyBindRow& Row : KeyBindRows())
 			{
+				if (KeyBindIsSlot(Row.Action))
+				{
+					continue;  // on the action bar's own list, with what sits in them
+				}
 				if (LastGroup != Row.Group)
 				{
 					LastGroup = Row.Group;
@@ -581,16 +650,7 @@ namespace Rim3DKeys
 				ImGui::TableSetColumnIndex(0);
 				ImGui::TextUnformatted(KeyBindUtf8(Row.Name).c_str());
 				ImGui::TableSetColumnIndex(1);
-				const bool bWaiting = GKeyBindCapture.IsValid() && GKeyBindCapture->Action == Row.Action;
-				const FString Label = (bWaiting ? FString(TEXT("press a key...")) : GetKeyLabel(Row.Action)) + TEXT("##") + Row.Id;
-				if (ImGui::Button(KeyBindUtf8(Label).c_str(), ImVec2(160.0f * Scale, 0.0f)) && !GKeyBindCapture.IsValid())
-				{
-					KeyBindStartCapture(Row.Action);
-				}
-				if (Get(Row.Action) != Row.Default && ImGui::IsItemHovered())
-				{
-					ImGui::SetTooltip("Default: %s", KeyBindUtf8(Row.Default.GetDisplayName().ToString()).c_str());
-				}
+				DrawKeyButton(Row.Action, Scale);
 			}
 			ImGui::EndTable();
 		}

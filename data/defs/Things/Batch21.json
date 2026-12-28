@@ -1,6 +1,7 @@
 [
  {
   "defName": "Vehicle_Motorcycle",
+  "callable": true,
   "label": "motorcycle",
   "source": "Rim3D",
   "description": "A colony-built trail motorcycle: fast and nimble over open ground, it leans into the turns. Turn too hard at speed and it slides out from under its rider.",

@@ -5,6 +5,7 @@
 #include "BoneControllers/AnimNode_SkeletalControlBase.h"
 
 #include "ColonySim/CastMotion.h"
+#include "ColonySim/FloatMotion.h"
 #include "ColonySim/Unclip.h"
 
 #include <vector>
@@ -15,7 +16,8 @@ struct FReferenceSkeleton;
 
 /**
  * Casting laid over whatever a body does (docs/design/abilities.md "The body in it"): the arms, shoulders, back, hips and head
- * of colony::cast, the same code as the cloud's previews and clipping check. The feet stay where the animation has them. Runs after
+ * of colony::cast, the same code as the cloud's previews and clipping check. The feet stay where the animation has them, unless the flight
+ * spell holds the body up. Runs after
  * the arms' own goals and before the no-clipping rule, and only while there is a pose.
  */
 USTRUCT()
@@ -24,6 +26,7 @@ struct FPawnCastNode : public FAnimNode_SkeletalControlBase
 	GENERATED_BODY()
 
 	colony::cast::Pose Pose;
+	colony::cast::FloatPose Float;  // held up in the air by the flight spell: laid on first, the casting over it
 	FVector Up = FVector::UpVector;  // the body's axes in component space
 	FVector Forward = FVector(0.0, 1.0, 0.0);
 	FVector Right = FVector(-1.0, 0.0, 0.0);

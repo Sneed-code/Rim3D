@@ -300,7 +300,7 @@ void FSimLegPlant::PlaceHand(UPoseableMeshComponent& Posed, int32 L, const FTran
 	}
 }
 
-void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful, const FTransform& Stand)
+void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful, const FTransform& Stand, const FSimClimbOut* Climb)
 {
 	Gait.setCareful(bCareful);
 	// The solver works in floats, in the world's cm: from the world's origin that is fine to a few hundredths of a mm per km.
@@ -312,7 +312,17 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 		return true;
 	};
 	const colony::LegFrame Body = LegPlantFrame(Actor, Origin);
-	if (bTeleported)
+	if (Climb)
+	{
+		colony::LegGait::Hole Hole;
+		Hole.at = LegPlantToSolver(Climb->Hole - Origin);
+		Hole.radius = Climb->RadiusCm;
+		Hole.way = Climb->WayCm;
+		Hole.depth = Climb->DepthCm;
+		Hole.middle = Climb->MiddleCm;
+		Gait.climb(Climb->Share, Body, Hole, Height);
+	}
+	else if (bTeleported)
 	{
 		Gait.reset(Body, Height);
 	}
@@ -320,7 +330,7 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	{
 		Gait.step(FMath::Min(GameDelta, 0.25f), Body, Height, bHold);
 	}
-	if (bFollows)
+	if (bFollows && !Climb)
 	{
 		// Where the clip has the feet now, in the body's own space.
 		const FTransform Even = Posed.GetRelativeTransform() * Actor;

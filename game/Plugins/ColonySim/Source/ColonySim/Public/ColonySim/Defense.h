@@ -208,7 +208,7 @@ private:
     const std::vector<ArmedTrap>& armedTraps() const;
     void stepTurret(Entity building, Turret& turret, Rng& rng);
     Entity pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const;
-    bool canSee(const Position& pos, float height, Entity target, float range) const;
+    bool canSee(const Position& pos, float height, Entity target, float range, FactionId side) const;
     void stepTraps(Rng& rng);
     void spring(Entity trap, Entity victim, Rng& rng);
     void learn(Trap& trap, FactionId faction);

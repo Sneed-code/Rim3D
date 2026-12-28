@@ -1,0 +1,17 @@
+{
+ "clock": {
+  "digest": "b338540e57",
+  "answer": "The two lines in SmokeTestMind.cpp only write down how long the focus lasted, no check depends on them: the phase ends on the sim's own count (UFocusTimeSubsystem Started, Ready). Read at 8 frames a second as well: the knell phase could miss a pulse that flies and strikes between two frames, ArcaneFx now draws and counts it from the sim's events.",
+  "proof": "commit:9f2bbf3ea"
+ },
+ "both-sides": {
+  "digest": "e936a28335",
+  "answer": "Read the hunks of both sides for each of the 26 functions. Save, Bridge, Sound and Sim only add their own part side by side (sections only grow in version); setUpSpells keeps allies' sides and tells shots from bursts at a field; DrawFromSim aims the eyes inside the branch that a fallen body skips; PinWeapon joins flight aim and slowed time in different variables; the smoke lists only grow.",
+  "proof": "commit:9f2bbf3ea"
+ },
+ "lost-lines": {
+  "digest": "e5d9afad15",
+  "answer": "Abilities.json and Talents.json: each dropped line lives on joined with the other side's half (the bar slot of one, the icon of the other, 'still mind' kept because the new talent is called focus). SimSpells.cpp: setDomes got the shot or burst flag. AnimalActor.cpp: only a line break. art_steps.json: only the describing text.",
+  "proof": "commit:9f2bbf3ea"
+ }
+}

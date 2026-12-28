@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace colony {
@@ -23,11 +24,16 @@ struct WorldSite;
 
 inline constexpr float kRailStepM = 2.0f;     // a point of a route every so many metres
 inline constexpr float kRailTrackM = 2.1f;    // each of the two tracks runs this far from the middle of the line
+inline constexpr float kRailOverBedM = 0.2f;  // the top of the rails over the ballast's
 inline constexpr float kRailPlatformM = 3.8f; // where a platform's edge begins, from the middle of the line
 
 struct RailRules {
     float curveM = 120.0f;       // the tightest curve on a big map, metres of radius
-    float grade = 0.02f;         // the steepest slope
+    float grade = 0.02f;         // the steepest slope where the land lets it
+    float steepGrade = 0.04f;    // and in hills, anywhere: the rest is dug, banked, bridged or bored
+    float viaductM = 6.0f;       // this far over the land it stands on piers, not on a bank
+    float tunnelM = 11.0f;       // this far under it, it goes through a tunnel, not a cutting
+    float cutRun = 0.55f;        // metres out a metre up: the sides of a deep cutting, near a tunnel's mouth
     float bedHalfM = 4.8f;       // half the width of the ballast
     float clearHalfM = 8.0f;     // no rock, tree or wall nearer to the middle than this
     float bridgeLiftM = 1.3f;    // the rails over the water's surface
@@ -47,7 +53,7 @@ struct RailRules {
     float carTonnes = 40.0f;
     double headwayHours = 3.0;   // a train leaves for each last town this often
     double dwellMinutes = 15.0;  // of the calendar: how long it stands at a stop
-    static RailRules read(const DefDatabase& defs);
+    COLONY_API static RailRules read(const DefDatabase& defs);
     float trainM() const { return carM * static_cast<float>(cars); }
     float platformLengthM() const { return trainM() + 16.0f; }
 };
@@ -58,12 +64,27 @@ struct RailPose {
     float slope = 0.0f;                  // metres up a metre along
 };
 
+// How the line lies at a point of a route.
+enum RailWay : uint8_t {
+    kRailOnGround = 0,
+    kRailBridged = 1,  // over water, just clear of it: a cell of it broken and no train runs
+    kRailTunnel = 2,   // under the hill: nothing of it is on this map's ground
+    kRailHigh = 3,     // on piers high over land or water: one goes about under it
+};
+// The wall round a tunnel's mouth (VN_RW_Portal): half its width, its height over the rails, and how far past the line's last open
+// point the hill begins.
+inline constexpr float kRailMouthHalfM = 13.0f;
+inline constexpr float kRailMouthHighM = 11.0f;
+inline constexpr float kRailMouthM = 1.0f;
+inline bool railCarried(uint8_t way) { return way == kRailBridged || way == kRailHigh; }
+inline bool railOffGround(uint8_t way) { return way == kRailTunnel || way == kRailHigh; }
+
 // One way trains go through the map. `from` is the side towards the city, `to` the one away from it; -1: the line ends here.
 struct RailRoute {
     int from = -1;
     int to = -1;
     std::vector<float> x, y, z;   // the middle of the line, a point every kRailStepM; z the top of the rails
-    std::vector<uint8_t> deck;    // 1 where it is carried: over water, or on a viaduct
+    std::vector<uint8_t> deck;    // RailWay a point: 0 on the ground
     int ownFrom = 0;              // the points no route before this one has: what is laid and drawn for it
     int ownTo = 0;
     float stopAt = -1.0f;         // metres along: where the middle of a standing train is; below 0 it doesn't stop
@@ -72,6 +93,10 @@ struct RailRoute {
     // At `s` metres along, `side` metres to the right of the way to the end (map y grows to the right of x). Past the ends
     // the line goes straight on.
     COLONY_API RailPose at(float s, float side = 0.0f) const;
+    // How the line lies there (RailWay); past the ends as at them.
+    COLONY_API uint8_t wayAt(float s) const;
+    // The place nearest to `s` with open ground under the line for `half` metres either way, `s` itself if there is none.
+    COLONY_API float openNear(float s, float half) const;
 };
 
 enum class RailGround : uint8_t { None, Bed, Platform, Slope };
@@ -99,12 +124,15 @@ struct RailLayout {
     bool city = false;
     bool port = false;
     bool viaduct = false;            // carried above the streets: nothing of it is on the ground
+    std::vector<std::array<float, 2>> piers;  // on a viaduct: where they stand, x and y (the city keeps those places free)
     std::vector<uint8_t> ground;     // RailGround a ground cell; empty on a viaduct
     int width = 0;
     std::vector<CellPos> bridges;    // cells of water it crosses: each needs its deck, or no train runs
     CellPos town{-1, -1, 0};         // room kept for the town beside the line, its corner; x -1 for none
     int townSize = 0;
     RailHarbour harbour;             // a port has one, where its shore has room
+
+    bool onward = false;             // the next tiles lay their own line where this one ends (one connected world)
 
     bool any() const { return !routes.empty(); }
     RailGround groundAt(CellPos c) const {
@@ -114,11 +142,25 @@ struct RailLayout {
 };
 
 // Plans the line over a map: nothing is changed. `townSize` metres a side are kept free beside it for the town (0: no town).
-COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize);
+// `edgeZ` gives the height of the rails where the line leaves the map (one connected world: the next tile asks for the same).
+COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,
+                                  const std::function<float(float, float)>& edgeZ = {});
+// One connected world, where a map is smaller than its tile (the city): the line runs on past the edge to where the next tile's
+// begins. `dir` is the side it leaves by, (x, y, z) the place there and (dirX, dirY) the way out of the tile; `ground` the
+// height of the land outside. The nearer end of a line that ends here is taken for it. Nothing of the map is changed.
+COLONY_API void joinRailway(RailLayout& layout, int dir, float x, float y, float z, float dirX, float dirY,
+                            const std::function<float(float, float)>& ground, const RailRules& rules);
 // Shapes the ground: embankments, cuttings through rock, the level bed. Before plants and ore are put on the map.
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.
 COLONY_API int layRailway(Map& map, Things& things, Plants& plants, Floors& floors, const RailLayout& layout);
+
+// For other ways planned as the railway is, in the same wide curves and with their own rules (Highway.h). From one side of the map to
+// another, clear of a `keepSize` square at `keep` (0: none); `cost` is what it went through. False: no way.
+COLONY_API bool railLineAcross(const Map& map, const RailRules& rules, int fromSide, float fromCross, int toSide, float toCross, CellPos keep, int keepSize,
+                               bool keepMiddle, RailRoute& out, int64_t& cost, const std::function<float(float, float)>& edgeZ = {});
+// From one side to the nearest point of `onto`; without it to the edge of the square, or to the map's middle.
+COLONY_API bool railLineTo(const Map& map, const RailRules& rules, int fromSide, float fromCross, CellPos keep, int keepSize, const RailRoute* onto, RailRoute& out, const std::function<float(float, float)>& edgeZ = {});
 
 // Where the roads of a map with a station come to it: behind the platform on the town's side, and at the back of the quay.
 COLONY_API std::vector<std::array<float, 2>> railRoadEnds(const RailLayout& layout, const RailRules& rules);

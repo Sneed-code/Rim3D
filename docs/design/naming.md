@@ -137,6 +137,8 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
+| (none: the lizard-kin village of main quest three, and its leader) | | Bask, Marl "Longnoon" (sneed 2026-12-25 gave the story, the names are ours) | `LowWater`, `StoryChief` |
+| (none: the voice on the radio, never named, never a he or a she) | | the unknown station, the stranger | |
 | stellarch (title) | | exarch | |
 | royal tribute collector | | tithe collector | |
 | tribute (to the Empire) | | tithe | |
@@ -185,6 +187,12 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
 | (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
+
+## Mana
+
+What spells and powers of the mind cost is called **mana**, everywhere: bars, tooltips, icon labels, data, code and docs (sneed,
+2026-12-26: "change psy to mana as a rule for the game to keep it simple"). The word "psy" is left only as the name of one of the four
+talent trees, and as the key in old save files.
 
 ## Words to stay away from in game text
 

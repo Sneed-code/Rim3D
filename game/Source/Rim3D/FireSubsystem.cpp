@@ -1,7 +1,10 @@
 #include "FireSubsystem.h"
+#include "FrameCost.h"
+#include "GreatTempleSubsystem.h"
 #include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
+#include "GameFireSubsystem.h"
 #include "LiveFireSubsystem.h"
 
 #include "BlastFxData.h"
@@ -28,6 +31,7 @@
 
 #include "OilSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
 #include "VisualMesh.h"
@@ -70,6 +74,7 @@ namespace
 
 	// Lights, in candelas (the engine's default exposure puts a clear noon at 10 lux): a lamp at full glow, and a fire.
 	constexpr float FireLampCandelas = 40.0f;
+	constexpr float FireCeilingLampDropCm = 45.0f;  // under the ceiling, clear of its beams
 	constexpr float FireCellCandelas = 10.0f;
 	constexpr float FireCandelasPerSize = 3.5f;
 	constexpr float FireCandelasMax = 60.0f;
@@ -109,9 +114,14 @@ namespace
 		return H;
 	}
 
+	// How bright a fire is just now: it swells and sinks without a beat, and gutters now and then.
 	float FireNoise(float T, float Seed)
 	{
-		return 0.82f + 0.12f * FMath::Sin(T * 13.0f + Seed * 50.0f) + 0.06f * FMath::Sin(T * 31.0f + Seed * 17.0f);
+		const float At = Seed * 311.0f;
+		const float Slow = FMath::PerlinNoise1D(T * 1.7f + At);
+		const float Quick = FMath::PerlinNoise1D(T * 6.3f + At * 1.7f);
+		const float Lick = FMath::PerlinNoise1D(T * 15.0f + At * 2.3f);
+		return FMath::Clamp(0.82f + 0.16f * Slow + 0.13f * Quick + 0.07f * Lick, 0.5f, 1.15f);
 	}
 }
 
@@ -350,6 +360,11 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 		Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
 		float LiftM = 1.0f;
 		FVector2D BackCells = FVector2D::ZeroVector;  // a wall-mounted lamp's light and flame sit at its wall, not mid-cell
+		if (Light.building == colony::kNoEntity)
+		{
+			ReadCeilingLamp(Sim, Source, Light);
+			continue;
+		}
 		if (Registry.valid(Light.building))
 		{
 			if (const colony::Thing* Thing = Registry.try_get<colony::Thing>(Light.building); Thing && Thing->def.valid() && Thing->def.value < Defs.size())
@@ -385,11 +400,40 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 		}
 		const FVector Ground = Source.SimToWorld(Light.cell.x + 0.5f + static_cast<float>(BackCells.X), Light.cell.y + 0.5f + static_cast<float>(BackCells.Y), Light.cell.level);
 		Lamp.bDuskOnly = !Lamp.bFlicker && Sim.map().inBounds(Light.cell) && Sim.map().roof(Light.cell) == colony::Roof::None;
+		Lamp.bUnderRoof = Sim.map().inBounds(Light.cell) && Sim.map().roof(colony::CellPos{Light.cell.x, Light.cell.y, 0}) != colony::Roof::None;
 		Lamp.Position = Ground + FVector(0.0, 0.0, LiftM * 100.0);
 		Lamp.FlamePosition = Ground + FVector(0.0, 0.0, Lamp.FlameLiftCm);
 		Lamps.Add(Lamp);
 	}
 	LampSources = Lamps.Num();
+}
+
+void UFireSubsystem::ReadCeilingLamp(const colony::Sim& Sim, const USimSubsystem& Source, const colony::LightSource& Light)
+{
+	// Lamps built into the ceiling's own tiles (a premade hall's): one light for the tiles side by side, hung just under them,
+	// reaching the floor however high the hall is.
+	const colony::Def& Def = Sim.defs().get(Light.def);
+	const colony::Map& Map = Sim.map();
+	int32 Storeys = 1;
+	for (int32 Level = Light.cell.level; Level > 0 && !Map.upperFloor(colony::CellPos{Light.cell.x, Light.cell.y, Level}); --Level)
+	{
+		++Storeys;
+	}
+	const float HeightCm = static_cast<float>(Storeys) * colony::Map::kLevelHeightM * 100.0f;
+	FLamp Lamp;
+	Lamp.Key = (3ULL << 60) | (static_cast<uint64>(Light.cell.level) << 48) | (static_cast<uint64>(static_cast<uint32>(Light.cell.y)) << 24) |
+		static_cast<uint64>(static_cast<uint32>(Light.cell.x));
+	Lamp.Color = VisualMesh::ReadColor(Def, "glower.color", FLinearColor(1.0f, 0.93f, 0.8f));
+	Lamp.RadiusCm = FMath::Max(Light.radius * 100.0f, HeightCm + 500.0f);
+	Lamp.Glow = Light.glow * FMath::Max(1.0f, 0.6f * FMath::Square(static_cast<float>(Storeys)));
+	Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
+	Lamp.bUnderRoof = true;
+	// The span's middle: `cell` is it, rounded down.
+	const FVector Under = Source.SimToWorld(static_cast<float>(Light.cell.x) + (Light.spanX % 2 == 0 ? 1.0f : 0.5f),
+		static_cast<float>(Light.cell.y) + (Light.spanY % 2 == 0 ? 1.0f : 0.5f), Light.cell.level);
+	Lamp.Position = Under + FVector(0.0, 0.0, colony::Map::kLevelHeightM * 100.0 - FireCeilingLampDropCm);
+	Lamp.FlamePosition = Lamp.Position;
+	Lamps.Add(Lamp);
 }
 
 void UFireSubsystem::SyncFires(const USimSubsystem& Source)
@@ -445,11 +489,13 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.Scale = Lamp.FlameScale;
 		Emitter.SpreadCm = FMath::Max(2.5f, Lamp.FlameSize * 22.0f);
 		Emitter.bSmoke = Lamp.FlameSize > 0.3f;
+		Emitter.FlameKey = static_cast<int64>(Lamp.Key);
 		Out.Add(Emitter);
 	}
 	// Burning oil and gas out of broken pipes, and the refinery's flare up on its mast (docs/design/oil.md).
 	if (const UOilSubsystem* Oil = GetWorld()->GetSubsystem<UOilSubsystem>())
 	{
+		int64 OilKey = 1LL << 62;
 		for (const FOilFlame& Flame : Oil->GetFlames())
 		{
 			FEmitter Emitter;
@@ -458,6 +504,23 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 			Emitter.Scale = Flame.Scale;
 			Emitter.SpreadCm = Flame.SpreadCm;
 			Emitter.bSmoke = Flame.bSmoke;
+			Emitter.FlameKey = OilKey++;
+			Out.Add(Emitter);
+		}
+	}
+	// The bronze bowls of the great temple near the camera (docs/design/great-temple.md).
+	if (const UGreatTempleSubsystem* Temple = GetWorld()->GetSubsystem<UGreatTempleSubsystem>())
+	{
+		for (const FTempleFlame& Flame : Temple->GetFlames())
+		{
+			FEmitter Emitter;
+			Emitter.Position = Flame.Position;
+			Emitter.Size = Flame.Size;
+			Emitter.Scale = 0.8f;
+			Emitter.SpreadCm = Flame.SpreadCm;
+			Emitter.bSmoke = false;  // a clean flame: seventy bowls would fill the hall with smoke
+			// One number per bowl, told from its place: which bowls burn changes as the camera goes through the hall.
+			Emitter.FlameKey = (3LL << 60) + static_cast<int64>(GetTypeHash(FIntVector(FMath::RoundToInt32(Flame.Position.X), FMath::RoundToInt32(Flame.Position.Y), FMath::RoundToInt32(Flame.Position.Z))));
 			Out.Add(Emitter);
 		}
 	}
@@ -476,6 +539,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		++BurningPawns;
 		FEmitter Emitter;
 		Emitter.Position = Location;
+		Emitter.Thing = static_cast<uint32>(View.id);
 		Emitter.Size = 0.6f;
 		Emitter.Scale = 0.8f;
 		Emitter.SpreadCm = 22.0f;
@@ -580,9 +644,43 @@ bool UFireSubsystem::BurnTree(const USimSubsystem& Source, FEmitter& Emitter)
 	Emitter.HeightSpreadCm = static_cast<float>(Size.Z * 0.85);
 	Emitter.Size = FMath::Max(Emitter.Size, 0.8f);
 	Emitter.Scale = 1.5f;
+	if (UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>(); Wild && Wild->IsOn())
+	{
+		float TrunkX = 0.0f;
+		float TrunkY = 0.0f;
+		float TrunkWide = 0.15f;
+		float TrunkHigh = 0.0f;
+		Plants.trunkOf(Cell, TrunkX, TrunkY, TrunkWide, TrunkHigh);
+		// About its trunk, not the middle of its branches.
+		const FVector Stem = Look.Transform.GetLocation();
+		const double Round = FMath::Max(Size.X, Size.Y) * 0.5;
+		Wild->AddTree(Emitter.CellIndex, FBox(FVector(Stem.X - Round, Stem.Y - Round, Bounds.Min.Z), FVector(Stem.X + Round, Stem.Y + Round, Bounds.Max.Z)), 100.0f * TrunkWide, Emitter.Size, Burn.Burned);
+		Emitter.bLive = true;
+		return true;
+	}
 	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
 	Emitter.bLive = Live && Live->AddTreeFire(static_cast<uint64>(Emitter.CellIndex), Look.Mesh, Look.Transform, FMath::Min(1.75f, Emitter.Size));
 	return true;
+}
+
+void UFireSubsystem::BurnWild(UGameFireSubsystem& Wild, const USimSubsystem& Source, const FEmitter& Emitter, bool bTree) const
+{
+	if (Emitter.CellIndex < 0)
+	{
+		// About as high as the cones it had: a torch a forearm, a campfire to the hip, a pyre over a man's head.
+		const float Tall = 100.0f * FMath::Clamp(0.15f + 1.75f * Emitter.Size * FMath::Sqrt(Emitter.Scale), 0.25f, 3.5f);
+		Wild.AddFlame(Emitter.FlameKey, Emitter.Position, Tall, FMath::Max(2.0f * Emitter.SpreadCm, 0.3f * Tall));
+		return;
+	}
+	const colony::Sim& Sim = *Source.GetSim();
+	const colony::CellPos Cell = Sim.map().cellAt(Emitter.CellIndex);
+	// Grass flares up and is gone, a line of fire going over the ground; wood, goods and walls burn on for as long as the sim says.
+	const bool bPlant = Cell.level == 0 && Sim.map().inBounds(Cell) && Sim.plants().has(Cell);
+	const float Lasts = bTree || !bPlant || Sim.map().buildingAt(Cell) != colony::kNoEntity ? 1.0f : 0.3f;
+	// A wall burns up to its top.
+	const float Stands = Sim.map().inBounds(Cell) && Sim.map().buildingAt(Cell) != colony::kNoEntity && Sim.map().obstacleDm(Cell) == colony::kObstacleTallDm ? colony::Map::kLevelHeightM : 0.0f;
+	// Under a tree only what lies round it burns here, its own fire is higher up.
+	Wild.AddCell(Emitter.Position, bTree ? 0.5f * Emitter.Size : Emitter.Size, Lasts, Cell.level != 0, Stands);
 }
 
 void UFireSubsystem::UpdateTrees(const USimSubsystem& Source, float Delta)
@@ -830,6 +928,8 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 
 	const ULampSubsystem* LampSystem = GetWorld()->GetSubsystem<ULampSubsystem>();
 	const float Dusk = LampSystem ? LampSystem->GetNight() : 1.0f;
+	const USkySubsystem* SkyNow = GetWorld()->GetSubsystem<USkySubsystem>();
+	const float RoofBoost = SkyNow ? SkyNow->GetLampBoost() : 1.0f;
 	for (const FLamp& Lamp : Lamps)
 	{
 		const float Burns = Lamp.bDuskOnly ? Dusk : 1.0f;
@@ -843,7 +943,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 		Candidate.Slot.Position = Lamp.Position;
 		Candidate.Slot.Color = Lamp.Color;
 		Candidate.Slot.RadiusCm = Lamp.RadiusCm;
-		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
+		Candidate.Slot.Intensity = FireLampCandelas * Lamp.Glow * Scale * Burns * (Lamp.bUnderRoof ? RoofBoost : 1.0f) * (Lamp.bFlicker ? FireNoise(static_cast<float>(Time), Lamp.Seed) : 1.0f);
 		Candidate.Distance = FVector::Dist(Lamp.Position, Camera);
 		Candidates.Add(Candidate);
 	}
@@ -1232,6 +1332,7 @@ void UFireSubsystem::SyncGround()
 
 void UFireSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("fire");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetSim() || GFireEnable.GetValueOnGameThread() == 0)
@@ -1299,9 +1400,39 @@ void UFireSubsystem::Tick(float DeltaTime)
 	// burning tree burns as a whole tree, its flames off its own trunk and crown (sneed 2026-12-14: a burning tree was only
 	// an orange glow on its bark).
 	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+	UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>();
+	Wild = Wild && Wild->IsOn() ? Wild : nullptr;
+	if (Wild)
+	{
+		Wild->ShowBurnt();
+	}
+	if (ScorchMarks && ScorchMarks->IsVisible() == (Wild != nullptr))
+	{
+		ScorchMarks->SetVisibility(!Wild);
+	}
 	for (FEmitter& Emitter : Emitters)
 	{
-		if (BurnTree(*Source, Emitter))
+		const FEmitter Said = Emitter;
+		const bool bTree = BurnTree(*Source, Emitter);
+		if (Wild && Emitter.Thing != 0)
+		{
+			// Whoever burns: the kit's flames cling to them; a few embers fly from here.
+			Wild->AddBody(Emitter.Thing, Emitter.Size);
+			Emitter.bLive = true;
+			continue;
+		}
+		if (Wild)
+		{
+			BurnWild(*Wild, *Source, Said, bTree);
+			if (!bTree)
+			{
+				// Its flames, smoke and embers are the kit's; a lamp keeps its few embers from here.
+				Emitter.bLive = true;
+				Emitter.Size = Emitter.CellIndex >= 0 ? 0.0f : Emitter.Size;
+				continue;
+			}
+		}
+		if (bTree)
 		{
 			continue;
 		}

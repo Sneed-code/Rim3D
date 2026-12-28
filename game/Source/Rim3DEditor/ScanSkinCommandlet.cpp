@@ -320,9 +320,24 @@ namespace
 			return 1;
 		}
 		int32 Failures = 0;
+		TArray<FString> Names;
 		for (const TSharedPtr<FJsonValue>& Value : *Presets)
 		{
-			const FString Name = Value->AsString();
+			Names.Add(Value->AsString());
+		}
+		// Faces that not every version of the plugin has: left out without a failure.
+		const int32 Needed = Names.Num();
+		const TArray<TSharedPtr<FJsonValue>>* MorePresets = nullptr;
+		if (Config->TryGetArrayField(TEXT("faceSynthMore"), MorePresets))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *MorePresets)
+			{
+				Names.Add(Value->AsString());
+			}
+		}
+		for (int32 NameIndex = 0; NameIndex < Names.Num(); ++NameIndex)
+		{
+			const FString& Name = Names[NameIndex];
 			const FString ColorFile = ScanSkinOutDir() / FString::Printf(TEXT("face_%s_albedo.png"), *Name);
 			const FString NormalFile = ScanSkinOutDir() / FString::Printf(TEXT("face_%s_normal.png"), *Name);
 			if (!bForce && IFileManager::Get().FileSize(*ColorFile) > 0 && IFileManager::Get().FileSize(*NormalFile) > 0)
@@ -333,7 +348,7 @@ namespace
 			if (!Preset)
 			{
 				UE_LOG(LogScanSkin, Warning, TEXT("Preset %s did not load"), *Name);
-				++Failures;
+				Failures += NameIndex < Needed ? 1 : 0;
 				continue;
 			}
 			const FMetaHumanCharacterSkinProperties& Skin = Preset->SkinSettings.Skin;

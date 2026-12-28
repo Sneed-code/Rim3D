@@ -522,7 +522,7 @@ TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
     }
     CHECK(db.find("SoundCues", "Shot_Rifle")->number("range") > db.find("SoundCues", "Shot_Pistol")->number("range"));
     // Astra's gun sounds (sneed 2026-12-15, data/defs/SoundCues/GunsAstra.json): each shot turns into its own distant
-    // version far off and starts its own outdoor tail.
+    // version far off. Its files hold their own outdoor tail: `alsoPlays` would mix bare tails into the gun's shots.
     for (const DefId id : db.idsOfKind("SoundCues")) {
         const Def* c = &db.get(id);
         const std::string name = c->defName();
@@ -531,8 +531,7 @@ TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
         }
         const std::string gun = name.substr(8);
         CHECK_MESSAGE(c->text("far") == "AG_ShotDistant_" + gun, name);
-        CHECK_MESSAGE(c->text("alsoPlays") == "AG_ShotTailOut_" + gun, name);
-        CHECK_MESSAGE(db.find("SoundCues", "AG_ShotTailOut_" + gun) != nullptr, name);
+        CHECK_MESSAGE(c->text("alsoPlays").empty(), name);
     }
     CHECK(db.find("SoundCues", "Explosion_Blast")->number("range") > db.find("SoundCues", "Shot_Rifle")->number("range"));
 }
@@ -572,6 +571,16 @@ TEST_CASE("sound: every gun sounds like itself") {
         CHECK_MESSAGE(std::find(seen.begin(), seen.end(), cue) == seen.end(), g << " shares " << cue);
         seen.push_back(cue);
     }
+
+    // The tech shotgun: a tap has its own smaller shot, a charged one the full blast; both vent after.
+    Event coil;
+    coil.type = EventType::ShotFired;
+    coil.thing = static_cast<Entity>(3);
+    coil.def = db.idOf("Things", "Gun_TechShotgun");
+    CHECK(soundTestPlay(db, coil).at(0).cue == "AG_ShotTap_TechShotgun");
+    coil.amount = 1.0f;
+    CHECK(soundTestPlay(db, coil).at(0).cue == "AG_Shot_TechShotgun");
+    CHECK(soundTestPlay(db, coil).back().cue == "AG_TechShotgun_Vent");
 
     // A firearm's spent case tinkles half a second later; a bow throws none.
     Event shot;

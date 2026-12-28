@@ -58,7 +58,7 @@
         "madeBy": {"city": 2.2, "Spacer": 2, "Modern": 1.2, "Neolithic": 0.02, "Medieval": 0.05}},
       {"id": "clothes", "label": "clothes and armour", "uses": 90, "days": 40, "words": ["Apparel"],
         "madeBy": {"city": 1.4, "Neolithic": 0.8, "rail": 1.2}},
-      {"id": "arms", "label": "weapons", "uses": 100, "days": 40, "words": ["Weapons", "MeleeWeapons"], "prefix": ["Shell_", "Grenade_", "WeaponPart_"],
+      {"id": "arms", "label": "weapons", "uses": 100, "days": 40, "words": ["Weapons", "MeleeWeapons"], "prefix": ["Shell_", "Grenade_", "Ammo_", "WeaponPart_"],
         "madeBy": {"city": 1.2, "Neolithic": 0.6, "Modern": 1.5, "Spacer": 1.3}},
       {"id": "sundries", "label": "furnishings and oddments", "uses": 110, "days": 80, "rest": true,
         "madeBy": {"city": 1.5, "port": 1.4, "Neolithic": 0.8}}

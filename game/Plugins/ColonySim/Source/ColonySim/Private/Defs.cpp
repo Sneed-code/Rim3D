@@ -209,6 +209,11 @@ void defsHashText(StateHasher& h, const std::string& text) { h.add(text.data(), 
 
 DefDatabase::DefDatabase() : lookup_(new Lookup()), contentHash_(defsEmptyHash()) {}
 DefDatabase::~DefDatabase() = default;
+
+const Def& DefDatabase::missing() {
+    static const Def none;
+    return none;
+}
 DefDatabase::DefDatabase(DefDatabase&&) noexcept = default;
 DefDatabase& DefDatabase::operator=(DefDatabase&&) noexcept = default;
 
@@ -413,7 +418,7 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
             }
         }
     }
-    for (const char* kind : {"Personas", "Quests", "Scenes", "StoryLogs"}) {
+    for (const char* kind : {"Personas", "QuestItems", "Quests", "Scenes", "StoryLogs"}) {
         const auto list = raws.find(kind);
         if (list == raws.end()) continue;
         for (DefsRaw& raw : list->second) {

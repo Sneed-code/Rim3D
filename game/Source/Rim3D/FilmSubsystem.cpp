@@ -20,6 +20,7 @@
 #include "ColonyHudSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "FreeHandSubsystem.h"
+#include "HoldDraw.h"
 #include "MakeHumanAnimInstance.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -198,26 +199,41 @@ bool UFilmSubsystem::IsFilming(const UWorld* World)
 	return Films && Films->bPlaying;
 }
 
+bool UFilmSubsystem::HandsFull(const UWorld* World, colony::Entity Pawn)
+{
+	const UFilmSubsystem* Films = World ? World->GetSubsystem<UFilmSubsystem>() : nullptr;
+	return Films && Films->bPlaying && Films->Film.loose && Films->Watcher == Pawn;
+}
+
 void UFilmSubsystem::OnSimEvent(const colony::Event& Event)
 {
 	const USimSubsystem* Bridge = BridgeSource.Get();
-	if (Event.type != colony::EventType::SiteThingUsed || !Bridge || !Bridge->GetSim() || bPlaying)
+	if (!Bridge || !Bridge->GetSim() || bPlaying)
 	{
 		return;
 	}
-	const colony::ThingView* Used = Bridge->GetCurrentSnapshot().find(Event.thing);
-	if (!Used || !Used->def.valid())
+	if (Event.type == colony::EventType::StoryScene)
+	{
+		NextScene = UTF8_TO_TCHAR(Event.message.c_str());
+		NextThing = colony::kNoEntity;
+		NextWatcher = Event.thing;
+	}
+	else if (Event.type == colony::EventType::SiteThingUsed)
+	{
+		const colony::ThingView* Used = Bridge->GetCurrentSnapshot().find(Event.thing);
+		const std::string Scene = Used && Used->def.valid() ? Bridge->GetSim()->defs().get(Used->def).text("use.scene") : std::string();
+		if (Scene.empty())
+		{
+			return;
+		}
+		NextScene = UTF8_TO_TCHAR(Scene.c_str());
+		NextThing = Event.thing;
+		NextWatcher = Event.target;
+	}
+	else
 	{
 		return;
 	}
-	const std::string Scene = Bridge->GetSim()->defs().get(Used->def).text("use.scene");
-	if (Scene.empty())
-	{
-		return;
-	}
-	NextScene = UTF8_TO_TCHAR(Scene.c_str());
-	NextThing = Event.thing;
-	NextWatcher = Event.target;
 	NextIn = FilmDipSeconds;
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (PC && PC->PlayerCameraManager)
@@ -234,6 +250,12 @@ bool UFilmSubsystem::PlayNamed(const FString& Scene)
 	{
 		return false;
 	}
+	const colony::Entity Body = Protagonist->HasBodyInHand() ? Protagonist->GetControlled() : Protagonist->FindProtagonist();
+	const colony::Def* Asked = Scene.IsEmpty() ? nullptr : Bridge->GetSim()->defs().find("Scenes", TCHAR_TO_UTF8(*Scene));
+	if (Asked && Asked->flag("loose"))
+	{
+		return Play(Scene, colony::kNoEntity, Body);
+	}
 	for (const colony::ThingView& One : Bridge->GetCurrentSnapshot().things)
 	{
 		if (!One.def.valid() || One.category != colony::ThingCategory::Building)
@@ -244,8 +266,7 @@ bool UFilmSubsystem::PlayNamed(const FString& Scene)
 		const FString Its = UTF8_TO_TCHAR(Named.c_str());
 		if (!Its.IsEmpty() && (Scene.IsEmpty() || Its.Equals(Scene, ESearchCase::IgnoreCase)))
 		{
-			const colony::Entity Who = Protagonist->HasBodyInHand() ? Protagonist->GetControlled() : Protagonist->FindProtagonist();
-			return Play(Its, One.id, Who);
+			return Play(Its, One.id, Body);
 		}
 	}
 	UE_LOG(LogFilm, Warning, TEXT("No thing on this map has the scene '%s'"), *Scene);
@@ -261,7 +282,7 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	{
 		Finish(true, true);
 	}
-	if (!Bridge || !Bridge->GetSim() || !PC || !Bridge->GetCurrentSnapshot().find(InThing))
+	if (!Bridge || !Bridge->GetSim() || !PC)
 	{
 		return false;
 	}
@@ -272,7 +293,7 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 		return false;
 	}
 	Film = colony::readFilm(*Def);
-	if (Film.shots.empty() || Film.seconds <= 0.0f)
+	if (Film.shots.empty() || Film.seconds <= 0.0f || !Bridge->GetCurrentSnapshot().find(Film.loose ? InWatcher : InThing))
 	{
 		return false;
 	}
@@ -280,7 +301,7 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	{
 		UE_LOG(LogFilm, Warning, TEXT("%s: %s"), *Scene, UTF8_TO_TCHAR(Problem.c_str()));
 	}
-	Thing = InThing;
+	Thing = Film.loose ? colony::kNoEntity : InThing;
 	Watcher = InWatcher;
 	// Tools, windows and the other cameras go first: they belong to the view that is left.
 	if (UFlyModeSubsystem* Fly = World->GetSubsystem<UFlyModeSubsystem>(); Fly && Fly->IsOn())
@@ -305,7 +326,14 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	}
 	bPlacesRead = false;
 	Places = colony::FilmPlaces{};
-	ReadRoom();
+	if (Film.loose)
+	{
+		ReadGround();
+	}
+	else
+	{
+		ReadRoom();
+	}
 	MakeStage();
 	if (!Camera)
 	{
@@ -334,6 +362,8 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	SkipHeld = 0.0f;
 	bReaching = false;
 	Reach = 0.0f;
+	bGrip = false;
+	FistMiss = FVector::ZeroVector;
 	LineNow = nullptr;
 	LinesShown = 0;
 	Bridge->SetSpeed(0);
@@ -451,6 +481,60 @@ void UFilmSubsystem::ReadRoom()
 	}
 }
 
+void UFilmSubsystem::ReadGround()
+{
+	const USimSubsystem& Bridge = *BridgeSource;
+	const colony::Map& Map = Bridge.GetSim()->map();
+	const colony::ThingView& Her = *Bridge.GetCurrentSnapshot().find(Watcher);
+	Hidden.Reset();
+	bMirrored = false;
+	constexpr float FilmHerX = 1.5f;  // where she stands on every stage
+	const auto Free = [&](float X, float Y, const FVector& Way, float Far) -> float
+	{
+		float Out = 0.0f;
+		while (Out < Far && Map.walkable(colony::CellPos{FMath::FloorToInt32(X + Way.X * (Out + 0.4f)), FMath::FloorToInt32(Y + Way.Y * (Out + 0.4f)), Her.level}))
+		{
+			Out += 0.4f;
+		}
+		return Out;
+	};
+	const ASimPawnActor* Actor = FindWatcher();
+	const float Facing = Actor ? Actor->GetDrawnYaw() : 0.0f;
+	float Best = -1.0f;
+	FVector Turned = FVector::ForwardVector;
+	// The way she looks already if there is room for the camera there; else the way with the most.
+	for (int32 Turn = 0; Turn < 8 && Best < 3.6f; ++Turn)
+	{
+		const FVector Way = FRotator(0.0, Facing + 45.0f * Turn, 0.0).Vector();
+		const FVector Across(-Way.Y, Way.X, 0.0);
+		const float Before = Free(Her.x, Her.y, Way, 3.0f);
+		const float AtX = Her.x + static_cast<float>(Way.X) * FMath::Min(Before, 1.0f);
+		const float AtY = Her.y + static_cast<float>(Way.Y) * FMath::Min(Before, 1.0f);
+		const float Room = Before + 0.5f * (Free(AtX, AtY, Across, 1.4f) + Free(AtX, AtY, -Across, 1.4f));
+		if (Room > Best)
+		{
+			Best = Room;
+			Turned = Way;
+		}
+	}
+	Ahead = -Turned;
+	Side = FVector(Ahead.Y, -Ahead.X, 0.0);
+	Origin = Bridge.SimToWorld(Her.x, Her.y, Her.level) + Turned * (FilmHerX * 100.0);
+	FVector Stands;
+	if (Bridge.GetBlendedLocation(Watcher, Stands))
+	{
+		Origin.Z = Stands.Z;
+	}
+	const float Before = Free(Her.x, Her.y, Turned, 4.0f);
+	const float CentreX = Her.x + static_cast<float>(Turned.X) * FMath::Min(Before, 1.0f);
+	const float CentreY = Her.y + static_cast<float>(Turned.Y) * FMath::Min(Before, 1.0f);
+	Stage = colony::FilmStage{};
+	Stage.backX = FilmHerX - FMath::Max(Before, 1.2f);
+	Stage.frontX = FilmHerX + FMath::Max(Free(Her.x, Her.y, Ahead, 3.0f), 0.6f);
+	Stage.openY = FMath::Max(Free(CentreX, CentreY, Side, 4.0f), 0.9f);
+	Stage.nearY = -FMath::Max(Free(CentreX, CentreY, -Side, 4.0f), 0.9f);
+}
+
 void UFilmSubsystem::MakeStage()
 {
 	UWorld* World = GetWorld();
@@ -487,6 +571,7 @@ void UFilmSubsystem::MakeStage()
 		FPart Made;
 		Made.Name = UTF8_TO_TCHAR(Part.name.c_str());
 		Made.bJaw = Part.name == "Jaw";
+		Made.bHeld = Part.held;
 		Made.Pitch = "pose:" + Part.name + ":pitch";
 		Made.Yaw = "pose:" + Part.name + ":yaw";
 		Made.Roll = "pose:" + Part.name + ":roll";
@@ -502,7 +587,7 @@ void UFilmSubsystem::MakeStage()
 		Drawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Drawn->SetMobility(EComponentMobility::Movable);
 		Drawn->SetupAttachment(Made.Joint);
-		Drawn->SetRelativeLocation(-Pivot);
+		Drawn->SetRelativeLocation(Part.own ? FVector::ZeroVector : -Pivot);
 		Drawn->RegisterComponent();
 		Parts.Add(MoveTemp(Made));
 	}
@@ -521,7 +606,7 @@ void UFilmSubsystem::MakeStage()
 	};
 	MachineLight = MakeLight(900.0f, 14.0f, true);
 	FillLight = MakeLight(500.0f, 40.0f, false);
-	if (!bAllThere)
+	if (!bAllThere && !Film.loose)
 	{
 		Hidden.Remove(Thing);  // no moving copy: the thing itself plays the part, still
 		if (!Film.parts.empty())
@@ -602,10 +687,18 @@ void UFilmSubsystem::DoCue(const colony::FilmCue& Cue)
 	{
 		Actor->SetLiveFace(true, Cue.value.empty() ? NAME_None : FName(UTF8_TO_TCHAR(Cue.value.c_str())), false);
 	}
-	else if (Cue.what == "hand" || Cue.what == "handDown")
+	else if (Cue.what == "hand" || Cue.what == "grip" || Cue.what == "handDown")
 	{
-		bReaching = Cue.what == "hand";
+		bReaching = Cue.what != "handDown";
+		bGrip = Cue.what == "grip" || (bGrip && Cue.what == "handDown");
+		Reach = Cue.what == "grip" ? 1.0f : Reach;  // it had it before the picture came up
 	}
+}
+
+bool UFilmSubsystem::FindFist(FTransform& Out) const
+{
+	const ASimPawnActor* Actor = FindWatcher();
+	return Actor && HoldDraw::BladeFrame(HoldDraw::VisibleMesh(*Actor), true, Out);
 }
 
 void UFilmSubsystem::ReachOut(float DeltaTime)
@@ -623,8 +716,26 @@ void UFilmSubsystem::ReachOut(float DeltaTime)
 	if (Reach > 0.0f && Place != Film.places.end())
 	{
 		Goal.Alpha = FMath::SmoothStep(0.0f, 1.0f, Reach);
-		Goal.Target = FTransform(Mesh->GetComponentTransform().InverseTransformPosition(StageToWorld(Place->at)));
-		Goal.bBow = true;
+		const FVector Want = StageToWorld(Place->at);
+		FTransform Fist;
+		FQuat Wrist = FQuat::Identity;
+		if (bGrip && FindFist(Fist))
+		{
+			// The goal is the wrist's; what hangs there hangs from the fist. The back of the hand up, knuckles away from her.
+			const FTransform Hand = Mesh->GetSocketTransform(TEXT("hand_r"));
+			const FQuat Shut = FRotationMatrix::MakeFromXZ(-Side, (-Ahead + FVector(0.0, 0.0, -0.35)).GetSafeNormal()).ToQuat();
+			Wrist = Shut * (Hand.GetRotation().Inverse() * Fist.GetRotation()).Inverse();
+			if (bReaching && Reach >= 1.0f)
+			{
+				FistMiss = (FistMiss + (Want - Fist.GetLocation()) * FMath::Min(1.0f, DeltaTime * 8.0f)).GetClampedToMaxSize(18.0);
+			}
+		}
+		const FTransform& Body = Mesh->GetComponentTransform();
+		Goal.Target = FTransform(Body.InverseTransformRotation(Wrist), Body.InverseTransformPosition(Want + FistMiss));
+		Goal.bRotation = bGrip;
+		Goal.bBow = !bGrip;
+		Goal.bCurl = bGrip;
+		Goal.bClearTorso = bGrip;
 	}
 	Anim->SetFreeHandGoal(true, Goal);
 }
@@ -666,6 +777,11 @@ void UFilmSubsystem::MoveParts()
 		const float Out = colony::filmTrack(Film, Part.Out.c_str(), Seconds);
 		Part.Joint->SetRelativeLocation(Part.Rest + FilmToModel(colony::FilmVec{Out < 50.0f ? Out : 0.0f, 0.0f, Rise}));
 		Part.Joint->SetVisibility(Out < 50.0f, true);
+		FTransform Fist;
+		if (Part.bHeld && Reach > 0.0f && FindFist(Fist))
+		{
+			Part.Joint->SetWorldLocation(Fist.GetLocation());  // it hangs there, whatever the hand does
+		}
 	}
 	// The machine's light: a beat with every word it says, blue while it is ill, white when it is let be.
 	const float Light = colony::filmTrack(Film, "light", Seconds, 0.0f);
@@ -895,6 +1011,7 @@ void UFilmSubsystem::Finish(bool bSkipped, bool bGiveBack)
 		Actor->SetFreeHandKneel(false);
 		Actor->SetLiveFace(true);
 		bReaching = false;
+		bGrip = false;
 		ReachOut(FilmReachSeconds);  // the hand back at its side
 	}
 	Parts.Reset();

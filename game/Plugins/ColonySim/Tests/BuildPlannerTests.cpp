@@ -358,3 +358,30 @@ TEST_CASE("Build planner: the spawn menu lists every building A to Z, buildable 
     sim.step();
     CHECK(sim.things().registry().view<const Thing>().size() == before + 1);
 }
+
+TEST_CASE("Build planner: the pieces of pre-made buildings are never on the menu, only in blueprints") {
+    Sim sim = buildPlanSim();
+    const DefDatabase& defs = sim.defs();
+    const BuildPlanner planner(sim);
+    const std::vector<BuildMenuCategory> menu = planner.menu();
+    // Orders and Zone plus these fill the six rows of two the menu has (sneed 2026-12-25): a new category needs a home in one
+    // of the others.
+    CHECK(menu.size() <= 10);
+    for (const BuildMenuCategory& c : menu) {
+        for (const char* kit : {"Robotics", "StarPort", "Workshop", "Street", "Roads", "Frontier"}) {
+            CHECK_MESSAGE(c.name != kit, c.name);
+        }
+        for (const BuildMenuEntry& e : c.entries) {
+            CHECK_MESSAGE(!BuildPlanner::blueprintOnly(defs, defs.get(defs.idOf(e.floor ? "Terrain" : "Things", e.defName))), e.defName);
+        }
+    }
+    const std::vector<BuildMenuEntry> pieces = planner.blueprintPieces();
+    CHECK(pieces.size() > 100);
+    for (const BuildMenuEntry& e : pieces) {
+        CHECK_MESSAGE(buildPlanFind(menu, e.defName) == nullptr, e.defName);
+    }
+    // Street furniture is built piece by piece: it is on the menu, under Misc.
+    std::string category;
+    BUILDPLAN_REQUIRE(buildPlanFind(menu, "StreetBenchSteel", &category) != nullptr);
+    CHECK(category == "Misc");
+}

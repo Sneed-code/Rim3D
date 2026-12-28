@@ -146,19 +146,19 @@ def window(m, x0, x1, z0, z1, y, panes=2, rise=0.0, r=.05, frame="FRAME", glass=
                     m.tube([(q, y - .018, z), (q, y - .018, z + .07)], .008, "STEEL", 6)
 
 
-def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
+def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02, col=(1, 1, 1)):
     """A box with its vertical and top edges broken, so light catches them."""
     if LOD >= 2 or min(x1 - x0, y1 - y0, z1 - z0) < 2.2 * b:
-        m.box(x0, x1, y0, y1, z0, z1, mat)
+        m.box(x0, x1, y0, y1, z0, z1, mat, col)
         return
     p = lambda o, z: [(x0 + o, y0, z), (x1 - o, y0, z), (x1, y0 + o, z), (x1, y1 - o, z), (x1 - o, y1, z), (x0 + o, y1, z), (x0, y1 - o, z), (x0, y0 + o, z)]
     lo, hi = p(b, z0), p(b, z1 - b)
     q = [(x + (b if x < (x0 + x1) / 2 else -b), y + (b if y < (y0 + y1) / 2 else -b), z1) for x, y, _ in hi]
     for a, c in ((lo, hi), (hi, q)):
         for k in range(8):
-            m.face([a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k]], mat)
-    m.face(q, mat)
-    m.face([(x0 + b, y0, z0), (x0, y0 + b, z0), (x0, y1 - b, z0), (x0 + b, y1, z0), (x1 - b, y1, z0), (x1, y1 - b, z0), (x1, y0 + b, z0), (x1 - b, y0, z0)], mat)
+            m.face([a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k]], mat, col)
+    m.face(q, mat, col)
+    m.face([(x0 + b, y0, z0), (x0, y0 + b, z0), (x0, y1 - b, z0), (x0 + b, y1, z0), (x1 - b, y1, z0), (x1, y1 - b, z0), (x1, y0 + b, z0), (x1 - b, y0, z0)], mat, col)
 
 
 def sill(m, x0, x1, z, y, out=.1, mat="CONC", brackets=0):

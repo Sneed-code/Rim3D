@@ -561,8 +561,14 @@ TEST_CASE("Convoys: robbers who can't catch a truck go home") {
     sim.stepMany(400);
     std::string error;
     CONVOY_NEED(sim.convoys().ambush(id, error));
+    // Once it is over, only a robber who lies there knocked out is still remembered, so that he runs when he gets up.
+    const auto over = [&]() {
+        const Convoy* c = sim.convoys().find(id);
+        return c == nullptr || (c->phase == ConvoyPhase::Lost && c->spoils.empty() &&
+                                std::all_of(c->gang.begin(), c->gang.end(), [&](Entity e) { return !sim.things().spawned(e) || sim.health().incapacitated(e); }));
+    };
     int steps = 0;
-    while (steps < 30000 && sim.convoys().find(id) != nullptr) {
+    while (steps < 30000 && !over()) {
         sim.step();
         ++steps;
     }

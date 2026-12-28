@@ -444,6 +444,8 @@ def lengthen_tops(body, garments, overlap=0.07, band=0.12, min_gap=0.008, log=pr
 
     info = []
     for g in garments:
+        if g.data.attributes.get(OWN_SHARE) is not None:
+            continue  # cut to its own length on purpose: a cropped top, a dress
         pts = [g.matrix_world @ v.co for v in g.data.vertices]
         kinds = [kind_at(p) for p in pts]
         n = max(len(pts), 1)
@@ -536,6 +538,8 @@ def follow_soft_bones(rig, body, garments, near=0.03, far=0.08, log=print):
             soft[v.index] = bary @ body_soft[tris[idx]]
             dist[v.index] = d
         share = jiggle_follow_share(dist, near, far)
+        if _own_share(g) is not None:
+            share = share * (1.0 - _own_share(g))
         groups = [vg for vg in g.vertex_groups if vg.name in deform and vg.name not in bones]
         gindex = {vg.index: k for k, vg in enumerate(groups)}
         own = np.zeros((n, len(groups)))
@@ -644,6 +648,8 @@ def follow_skin_weights(rig, body, garments, near=0.03, far=0.07, log=print):
             skin[v.index, :len(names)] = bary @ body_w[tris[idx]]
             dist[v.index] = d
         share = garment_follow_weight(dist, near, far)
+        if _own_share(g) is not None:
+            share = share * (1.0 - _own_share(g))
         new = skin_weight_mix(own, skin, share)
         groups = [g.vertex_groups.get(name) for name in bones]
         changed = 0
@@ -2988,11 +2994,28 @@ def fit_garments(basemesh, proxy, garments, place=lambda p: p, log=print):
     return out
 
 
+OWN_SHARE = "rim3d_own"
+
+
+def _own_share(g):
+    """How much each point of a garment keeps its own weights and fit instead of the skin's (make_rule_garments); None: not said."""
+    import numpy as np
+    a = g.data.attributes.get(OWN_SHARE)
+    if a is None:
+        return None
+    out = np.zeros(len(g.data.vertices), dtype=np.float32)
+    a.data.foreach_get("value", out)
+    return np.clip(out.astype(np.float64), 0.0, 1.0)
+
+
 def make_rule_garments(rig, body, garments, log=print):
     """Garments made on the body by a rule instead of fitted to it ({"name", "rule": a Python file, "sheets": {"color",
     "normal"}}; tools/harpy/scraps.py): the rule measures this body and gives the same points in the same order for every
     body, so the variants' morphs line up like any garment's. What hangs (`hang` 0 to 1) moves with the hips and both
-    thighs together; follow_skin_weights and follow_skin_morphs see to the rest."""
+    thighs together; follow_skin_weights and follow_skin_morphs see to the rest. A rule with NAMED makes several garments
+    and is told which. A garment may say itself what carries each point ("weights": {bone: per point}) and how much of
+    that it keeps against the skin's ("own", 0 to 1): a skirt hangs from the hips though a thigh is near
+    (tools/clothes/shape.py). "cover": false in the garment's entry: it hides no skin."""
     import importlib.util
     import numpy as np
     out = []
@@ -3020,7 +3043,7 @@ def make_rule_garments(rig, body, garments, log=print):
             mesh.loops.foreach_get("vertex_index", corner)
             skin = np.zeros((len(mesh.vertices), 2))
             skin[corner[::-1]] = at.reshape(-1, 2)[::-1]
-        made = rule.build(pts / unit, tris, joints, np.array(_arm_skin(body)), skin)
+        made = rule.build(pts / unit, tris, joints, np.array(_arm_skin(body)), skin, *([g["name"]] if getattr(rule, "NAMED", False) else []))
         data = bpy.data.meshes.new("G_" + g["name"])
         data.from_pydata((made["p"] * unit).tolist(), [], made["f"])
         data.update()
@@ -3052,7 +3075,17 @@ def make_rule_garments(rig, body, garments, log=print):
         data.materials.append(mat)
         side = np.clip(0.5 + made["p"][:, 0] / 0.16, 0.0, 1.0)
         thighs = 0.62 * made["hang"]
-        for bone, w in (("pelvis", 1.0 - thighs), ("thigh_l", thighs * side), ("thigh_r", thighs * (1.0 - side))):
+        carried = {"pelvis": 1.0 - thighs, "thigh_l": thighs * side, "thigh_r": thighs * (1.0 - side)}
+        if made.get("weights"):
+            carried = dict(made["weights"])
+            carried["pelvis"] = carried.get("pelvis", 0.0) + np.maximum(1.0 - sum(carried.values()), 0.0)
+        if "own" in made:
+            data.attributes.new(OWN_SHARE, "FLOAT", "POINT").data.foreach_set("value", np.asarray(made["own"], dtype=np.float32))
+        if not g.get("cover", True):
+            obj["rim3d_no_cover"] = True
+        if g.get("rough"):
+            obj["rim3d_rough"] = float(g["rough"])
+        for bone, w in carried.items():
             group = obj.vertex_groups.new(name=bone)
             for i in np.nonzero(w > 0.002)[0]:
                 group.add([int(i)], float(w[i]), "REPLACE")
@@ -3139,6 +3172,8 @@ def follow_skin_morphs(body, garments, near=0.03, far=0.07, log=print):
         bary = np.stack([1 - b1 - b2, b1, b2], axis=1)
         offset = pts - spot
         w = garment_follow_weight(np.linalg.norm(offset, axis=1), near, far)
+        if _own_share(g) is not None:
+            w = w * (1.0 - _own_share(g))
         inv = np.linalg.inv(rot)
         changed = 0
         for key in gk.key_blocks[1:]:
@@ -3169,6 +3204,8 @@ def export_garments(rig, garments, out_dir, log=print):
         manifest = write_materials([obj], folder)
         for entry in manifest.values():
             entry["garment"] = True
+            if obj.get("rim3d_rough"):
+                entry["rough"] = round(float(obj["rim3d_rough"]), 3)
         with open(os.path.join(folder, "materials.json"), "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=1)
         bpy.ops.object.select_all(action="DESELECT")
@@ -3336,6 +3373,8 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
         if len(out) >= 27:  # bits 27-30 are the artificial limbs' (mh_limbs.limb_cover_bits), 31 the crotch
             log("garment cover: more than 27 covering garments;", g.name, "left out")
             break
+        if g.get("rim3d_no_cover"):
+            continue
         # Headwear never hides skin: a brim or visor is far from the face, and the scalp is under the hair anyway.
         lowest = min((g.matrix_world @ v.co).z for v in g.data.vertices) if g.data.vertices else 0.0
         if lowest > head_line:

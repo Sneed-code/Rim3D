@@ -45,6 +45,8 @@ window bank facing the pad.
     while the pad is free; done, the machine stands parked in the pad's middle, the player's.
   - repair a machine: worked only while a damaged machine of the player's stands on the pad; mends a quarter of its
     hit points.
+    Several there: the worst damaged first. The vehicle workshop's tool benches mend by the same rule
+    (`StarPortSystem::mendable`, `docs/design/vehicle-workshop.md`).
   The gate is `BillSystem::setGate`; the finish hook `BillSystem::setFinisher`. Numbers are ours (RimWorld has no
   aircraft), marked in the defs.
 - The blueprint is locked in the blueprint library until Flying machines is researched.

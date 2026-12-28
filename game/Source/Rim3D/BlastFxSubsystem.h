@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Events.h"
+#include "ColonySim/GunFlash.h"
 
 #include "BlastFxSubsystem.generated.h"
 
@@ -87,6 +88,8 @@ public:
 	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
 	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	/** A heavy hand or claw that comes down on the edge of a hole: a slap of dust and a few clods, thrown along `Way`. */
+	void SpawnGripDust(const FVector& At, const FVector& Way);
 	/**
 	 * Something heavy striking the ground from the sky (docs/design/mech-clusters.md "The landing"): earth thrown out in uneven
 	 * tongues, a skirt of dust that rolls out low and thins at its edge, and a slower cloud that stands over the place and
@@ -100,8 +103,10 @@ public:
 	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
 	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.
 	void SpawnMissileLaunch(const FVector& Pad, const FVector& TrenchOut);
-	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
-	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
+	/** Any gun's flash (docs/design/gun-flash.md; call UGunFlashSubsystem::Fire, which adds its light): burning gas for powder,
+	 *  a burst of its own colour for energy. `bHeld` keeps it up until ReleaseGunFlashes, for a still picture. */
+	bool SpawnGunFlash(const FVector& Muzzle, const FVector& Direction, const colony::draw::GunFlashLook& Look, bool bHeld = false);
+	void ReleaseGunFlashes();
 
 	/** The Codex effects (batch 19, FxArtData.h), in the order of FxArtData::Names. */
 	enum class EFx : uint8
@@ -120,10 +125,6 @@ public:
 	 */
 	bool SpawnFx(EFx Kind, const FVector& At, float SizeCm, float Seconds, const FLinearColor& Tint = FLinearColor::White, float Bright = 1.0f,
 		const FVector& Axis = FVector::ZeroVector, float Stretch = 1.0f);
-	/** A bullet turned aside by a magnetic field (a seraph's): a flash of the field where it was met, arcs crackling. */
-	void AddFieldRipple(const FVector& At, const FVector& Dir);
-	/** A magnetic field standing round `Centre` this frame (`RadiusCm`): the shimmering bubble, called each frame it is up. */
-	void AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt);
 	/** A ring of heat shimmer running out through the air, nothing painted: the shove of a mind (docs/design/abilities.md). */
 	void AddHazeRing(const FVector& At, float FromCm, float ToCm, float Seconds, float Strong);
 	/** Grit and dust leaving the ground round `Ground` this frame, slowly up and inward, as if it weighed nothing (abilities.md). */
@@ -270,6 +271,8 @@ private:
 		FVector Axis = FVector::ZeroVector;
 		/** 1: a flame tongue of a fire, 2: a fire's smoke (counted for the smoke test). */
 		uint8 Source = 0;
+		/** Frames it is drawn in before it may end, however slow they come (gun flashes). */
+		int32 Hold = 0;
 		FLinearColor Tint = FLinearColor(0.1f, 0.1f, 0.1f);
 	};
 

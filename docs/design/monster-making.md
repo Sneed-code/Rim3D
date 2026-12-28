@@ -31,6 +31,9 @@ trunk). The first that fits counts. `limp.py <film_sim> <work> <out.jpg> <model.
 code: it fails if the body stays up, never lies still or sinks in, and draws one grey sheet. A second or two a monster, no scene and no Blender. A limb that
 stands up in the end wants a freer joint.
 
+## Out of a rift
+
+Any monster can climb out of a void rift: one line of data and a check that takes seconds, [void-rift.md](void-rift.md) "Climbing out".
 Joints of note: `slack` (a spider's leg folds up under it, or it stands on its legs dead), `drape` (worn cloth: [loose-things.md](loose-things.md) "Cloth on the dead").
 `carry.melts`: it never falls limp, its own `Death` clip runs it out flat (the slimes).
 
@@ -54,6 +57,20 @@ light on that bone, and `ASimAnimalActor::DrawLamp` turns both out while it stri
 The Clatter and the Widow Fig: `pieces.py` builds a body from pieces that never bend, `made_of.py` is its glazes and bark, `acts_hard.py` its movements, `show_hard.py` its
 pictures. Differences: each piece hangs on one bone, whole (`body.py` does this by itself when a shape has no flesh); movement has the stuff in it, so china ticks from hold to hold, wood comes
 round late.
+
+## Stone ones
+
+Golems, the gargoyle, the walking tree and the elementals ([golems.md](golems.md)): two legs or none, three looks each, a look being a shape and a paint of its own (`LOOK=basalt`). Baked one folder per look, then
+`pack.py <Who> <folder of the first look> <out.glb> --art`, and `pack.py <Who> <folder of a look, with the first one's Moves.npz> <out.glb> --coat basalt`. Their bumps go in as JPEG, or 27 models weigh 2 GB.
+
+Before `moves.py`, `ankles.py <Who> <folder>` once: what sticks out low on a shin (an icicle, a root) goes with the foot, nothing sits under the ground, no face lies on another, skin that grew together where two limbs
+only touch is cut and closed, and a leaf hangs on one bough. Then `unbaked.py <folder>`: a black patch where the bake found nothing gets
+the paint from right beside it (`--look` only counts; more than 1% means the bake's distance is too short).
+
+## A quick look
+
+`quick.py turn <Who> <folder> <out.jpg> [clip:seconds ...]` and `quick.py film <Who> <folder> <out folder>` draw a baked monster with its own pictures, on the processor, about a second a frame: the
+movements the game will play, the coming apart (`BodyShards.h`) or the limp fall (`limp.py`) and the live fire. It is not the game's picture: its light is simpler. `g++ -O3 -std=c++20 -fopenmp quick.cpp` first.
 
 ## Floating ones
 

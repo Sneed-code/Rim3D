@@ -1,5 +1,6 @@
 #include "OverseerPawn.h"
 
+#include "FrameCost.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -64,6 +65,30 @@ APlayerController* AOverseerPawn::GetPlayerController() const
 	return Cast<APlayerController>(GetController());
 }
 
+void AOverseerPawn::LookAtLevel(int32 Level)
+{
+	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
+	{
+		if (bRaised)
+		{
+			GoToGround();  // down from the floating rocks
+		}
+		TakeRoofsOff();
+		Levels->SetViewLevel(Level);
+		KeepFocusOnMap();
+	}
+}
+
+void AOverseerPawn::TakeRoofsOff()
+{
+	// With the roofs on every storey is there: take them off to look at one.
+	UOverseerSubsystem* RoofsOver = GetWorld() ? GetWorld()->GetSubsystem<UOverseerSubsystem>() : nullptr;
+	if (RoofsOver && RoofsOver->AreRoofsShown())
+	{
+		RoofsOver->ToggleRoofs();
+	}
+}
+
 void AOverseerPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -85,13 +110,13 @@ void AOverseerPawn::StepLevel(int32 Delta)
 {
 	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
 	{
-		if (const USimSubsystem* Bridge = GetBridge(); Delta > 0 && Bridge && Bridge->GetSim() && Bridge->GetSim()->map().hasSkyLevel())
+		if (const USimSubsystem* Bridge = GetBridge(); Delta > 0 && Levels->GetViewLevel() != colony::Map::kDeepLevel && Bridge && Bridge->GetSim() && Bridge->GetSim()->map().hasSkyLevel())
 		{
-			// Over the highest storey anybody has built, and the empty one above it that may be built next: the floating rocks.
+			// (From the insect lair one step up is the ground, StepViewLevel.) Over the highest storey anybody has built, and the empty one above it that may be built next: the floating rocks.
 			int32 Highest = 0;
 			for (const colony::CellPos& Floor : Bridge->GetSim()->map().upperFloorCells())
 			{
-				Highest = FMath::Max(Highest, Floor.level);
+				Highest = Floor.level < colony::Map::kLevels ? FMath::Max(Highest, Floor.level) : Highest;  // not those laid on a floating rock
 			}
 			if (Levels->GetViewLevel() >= FMath::Min(Highest + 1, colony::Map::kLevels - 1))
 			{
@@ -104,6 +129,7 @@ void AOverseerPawn::StepLevel(int32 Delta)
 			GoToGround();
 			return;
 		}
+		TakeRoofsOff();
 		Levels->StepViewLevel(Delta);
 		KeepFocusOnMap();
 	}
@@ -177,6 +203,7 @@ void AOverseerPawn::Raise(double Metres)
 
 void AOverseerPawn::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("overseer camera");
 	Super::Tick(DeltaTime);
 
 	if (APlayerController* PC = GetPlayerController())

@@ -1,6 +1,7 @@
 // Towns on a map (towns step 2 and the town people's wiring, docs/design/town-ai.md): Sim::stampTown lays a town layout
 // out on the map and makes its people; Sim::stepTowns runs the town brain and walks the pawns to their plans.
 #include "ColonySim/Bills.h"
+#include "ColonySim/Blueprints.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
@@ -27,6 +28,7 @@
 #include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Husbandry.h"
 
@@ -39,8 +41,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -388,6 +392,66 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         const std::string own = t != look.end() && t->is_object() ? simTownText(*t, kind.c_str()) : std::string();
         return own.empty() ? simTownText(look, plain) : own;
     };
+    // A pre-made blueprint put up whole on its plot (the hospital, the aircraft hangar), its front to the plot's facing: every
+    // storey's floors first, then what stands on them. False if there is none, or the plot is another size.
+    const auto raisePremade = [&](const std::string& name, const TownSite& s) {
+        if (name.empty() || defs_->dataRoot().empty() || origin.level != 0) {
+            return false;
+        }
+        std::ifstream file(defs_->dataRoot() + "/blueprints/" + name + ".json", std::ios::binary);
+        std::ostringstream text;
+        text << file.rdbuf();
+        SavedBlueprint plan;
+        std::string why;
+        if (!file || !blueprintFromJson(text.str(), plan, why)) {
+            return false;
+        }
+        const char front = s.facing.empty() ? 'S' : s.facing[0];  // a blueprint is drawn with its front to the north
+        plan = turnBlueprint(plan, front == 'E' ? 1 : front == 'S' ? 2 : front == 'W' ? 3 : 0);
+        if (plan.sizeX != s.w || plan.sizeY != s.h) {
+            return false;
+        }
+        for (int level = 0; level < Map::kLevels; ++level) {
+            for (const bool storeyFloors : {true, false}) {
+                for (const BlueprintPart& part : plan.parts) {
+                    if (part.level != level) {
+                        continue;
+                    }
+                    const CellPos at{origin.x + s.x + part.x, origin.y + s.y + part.y, origin.level + level};
+                    if (part.floor) {
+                        if (storeyFloors) {
+                            lay(at, part.def, part.stuff);
+                        }
+                        continue;
+                    }
+                    const DefId def = defs_->idOf("Things", part.def);
+                    if (!def.valid() || defs_->get(def).flag("building.upperFloor") != storeyFloors) {
+                        continue;
+                    }
+                    if (storeyFloors) {
+                        if (upperFloors_->lay(at)) {
+                            map_.setUpperFloorStyle(at, def);
+                        }
+                        continue;
+                    }
+                    const DefId of = part.stuff.empty() ? DefId{} : defs_->idOf("Things", part.stuff);
+                    const Entity made = things_->spawn(def, at, 1, part.rot);
+                    if (made == kNoEntity) {
+                        continue;
+                    }
+                    if (of.valid()) {
+                        reg.emplace_or_replace<BuiltOf>(made, BuiltOf{of});
+                    }
+                    if (const int hp = construction_->maxHitPoints(def, of); hp > 0) {
+                        reg.emplace_or_replace<HitPoints>(made, HitPoints{hp, hp});
+                    }
+                    built.push_back(made);
+                }
+                rooms_->update();
+            }
+        }
+        return true;
+    };
     std::vector<CellPos> shedRoofs;
     for (const TownSite& s : spec.sites) {
         const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, origin.level};
@@ -421,6 +485,9 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             continue;
         }
         const std::string purpose = townPurposeOf(s.preset);
+        if (known != rules.presets.end() && raisePremade(known->second.blueprint, s)) {
+            continue;
+        }
         if (open) {
             // On posts, which stand among the plan's things: only its floor, and its roof once they are up.
             const std::string floor = styled ? styleOf("floorOf", "floor", "Shed") : std::string();
@@ -1069,8 +1136,18 @@ std::map<std::string, int> Sim::townMapStock(uint32_t townId) const {
     const entt::registry& reg = things_->registry();
     for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
         (void)e;
-        if (stack.count > 0 && area.contains(cellOf(pos))) {
+        if (const CellPos at = cellOf(pos); stack.count > 0 && at.level >= area.level && area.contains(CellPos{at.x, at.y, area.level})) {  // every storey
             out[defs_->get(thing.def).defName()] += stack.count;
+        }
+    }
+    // What its people have in their arms on the way from one store to another is still the town's.
+    for (const auto [e, worker, carrying] : reg.view<const TownWorker, const Carrying>().each()) {
+        (void)e;
+        if (worker.town != townId || !reg.valid(carrying.thing)) {
+            continue;
+        }
+        if (const StackCount* stack = reg.try_get<StackCount>(carrying.thing); stack != nullptr && stack->count > 0) {
+            out[defs_->get(reg.get<Thing>(carrying.thing).def).defName()] += stack->count;
         }
     }
     return out;
@@ -1126,7 +1203,8 @@ void Sim::townStockToMap(uint32_t townId, const std::map<std::string, int>& chan
         std::vector<Entity> stacks;
         for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
             (void)stack;
-            if (thing.def == def && area.contains(cellOf(pos))) stacks.push_back(e);
+            const CellPos at = cellOf(pos);
+            if (thing.def == def && at.level >= area.level && area.contains(CellPos{at.x, at.y, area.level})) stacks.push_back(e);
         }
         std::sort(stacks.begin(), stacks.end());
         for (int pass = 0; pass < 2 && left > 0; ++pass) {
@@ -1303,12 +1381,19 @@ TownPlan townPlanFor(const World& world, const DefDatabase& defs, int settlement
     // The world and the tile decide its size and its streets: it is the same town at every visit.
     const uint64_t seed = splitMix64(world.seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
     int largest = townTierFor(defs, style, seed);
+    if (world.generator() == World::kHomeGenerator) {  // set by hand: as big as the map says
+        const int top = townTiers(defs, style) - 1;
+        largest = home.kind >= PlaceKind::Town ? top : home.kind == PlaceKind::Village ? std::min(1, top) : 0;
+    }
     if (const Def* faction = defs.find("Factions", home.faction); faction != nullptr && (faction->has("hideouts") || faction->has("homes"))) {
         // Peoples with places of their own: the first is their one full town, the others are outposts.
         const std::vector<WorldSettlement>& all = world.settlements();
         const bool first = std::none_of(all.begin(), all.begin() + settlement, [&](const WorldSettlement& s) { return s.faction == home.faction; });
         const int top = townTiers(defs, style) - 1;
         largest = first ? top : std::min(largest, top - 1);
+    }
+    if (const Def* faction = defs.find("Factions", home.faction); faction != nullptr && faction->has("townTier")) {
+        largest = std::clamp(static_cast<int>(faction->integer("townTier", 0)), 0, townTiers(defs, style) - 1);  // always this size
     }
     // Round the town on an island comes the rim, and the rock leans out under it.
     const int most = townInTheAir(defs, style) ? room * 4 / 5 : room;
@@ -1344,6 +1429,15 @@ std::string Sim::townLayoutOf(int settlement) const {
     const TownRules rules = TownRules::read(*defs_);
     static constexpr const char* kHilliness[] = {"Flat", "SmallHills", "LargeHills", "Mountainous", "Impassable"};
     const std::vector<WorldSettlement>& all = world_->settlements();
+    const WorldSettlement& asked = all[static_cast<size_t>(settlement)];
+    if (world_->generator() == World::kHomeGenerator) {  // the map itself says which are towns
+        const Def* own = defs_->find("Factions", asked.faction);
+        const auto it = own == nullptr ? rules.worldLayouts.end() : rules.worldLayouts.find(own->text("techLevel", "Industrial"));
+        if (asked.kind < PlaceKind::Town || it == rules.worldLayouts.end() || it->second.empty() || !townStyleOf(*defs_, asked.faction).empty()) {
+            return std::string();
+        }
+        return it->second[static_cast<size_t>(splitMix64(world_->seed() ^ 0x746F776E73ULL ^ (static_cast<uint64_t>(settlement) << 24)) % it->second.size())];
+    }
     // The settlements that can be towns: a faction whose tech level has layouts, on ground flat enough.
     struct Pick {
         uint64_t order = 0;

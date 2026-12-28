@@ -1,5 +1,6 @@
 #include "TerrainDressSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -17,6 +18,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Modules/ModuleManager.h"
 
+#include "FrameCost.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Sim.h"
@@ -159,7 +161,7 @@ void UTerrainDressSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Regions.Reset();
@@ -173,6 +175,7 @@ void UTerrainDressSubsystem::Reset()
 
 void UTerrainDressSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("terrain dress");
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const int32 Enable = GDressEnable.GetValueOnGameThread();

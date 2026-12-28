@@ -1116,6 +1116,14 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target, bool wires) const
     if (tooHotToWork(pawn, target)) {
         return true;
     }
+    // Out in the open under a cyclone or in its way (docs/design/cyclone.md): it waits until the storm is past.
+    if (gale_) {
+        const Position* there = target.thing != kNoEntity && things_.registry().valid(target.thing) ? things_.registry().try_get<Position>(target.thing) : nullptr;
+        const CellPos at = there != nullptr ? cellOf(*there) : target.cell;
+        if ((there != nullptr || target.thing == kNoEntity) && map_.inBounds(at) && gale_(at)) {
+            return true;
+        }
+    }
     // A forbidden item or body (the player's Allow button): the colony's own pawns leave it alone.
     if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<Forbidden>(target.thing)) {
         const Faction* side = things_.registry().try_get<Faction>(pawn);
@@ -2410,10 +2418,52 @@ std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, C
         o.cell = jobsCandidateCell(reg, c);
         options.push_back(std::move(o));
     }
+    // Ammo for a launcher it carries, or grenades with room on the belt: "Load ..." (docs/design/launcher-ammo.md).
+    if (ammoRoom_ && map_.inBounds(cell)) {
+        for (const Entity item : things_.itemsAt(cell)) {
+            const Thing* thing = reg.try_get<Thing>(item);
+            if (thing == nullptr || ammoRoom_(pawn, thing->def) <= 0) {
+                continue;
+            }
+            WorkHereOption o;
+            o.task = std::string(kLoadTask) + " " + defs_.get(thing->def).defName();
+            if (std::any_of(options.begin(), options.end(), [&](const WorkHereOption& had) { return had.task == o.task; })) {
+                continue;
+            }
+            o.target = item;
+            o.targetDef = thing->def;
+            o.cell = cell;
+            options.push_back(std::move(o));
+        }
+    }
+    // Clothes and armour lying there: "Wear ..." (forced apparel).
+    if (apparel_ != nullptr && map_.inBounds(cell)) {
+        for (const Entity item : things_.itemsAt(cell)) {
+            const Thing* thing = reg.try_get<Thing>(item);
+            if (thing == nullptr || !apparel_->stats().isApparel(thing->def) || !apparel_->wearableBy(pawn, item)) {
+                continue;
+            }
+            WorkHereOption o;
+            o.task = std::string(kWearTask) + " " + defs_.get(thing->def).defName();
+            if (std::any_of(options.begin(), options.end(), [&](const WorkHereOption& had) { return had.task == o.task; })) {
+                continue;
+            }
+            o.target = item;
+            o.targetDef = thing->def;
+            o.cell = cell;
+            options.push_back(std::move(o));
+        }
+    }
     return options;
 }
 
 bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, const std::string& task) {
+    if (isWearTask(task)) {
+        return orderWear(pawn, cell, task, error);
+    }
+    if (isLoadTask(task)) {
+        return orderLoad(pawn, cell, task, error);
+    }
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
         error = "that isn't a pawn who works";
@@ -3407,14 +3457,28 @@ JobSystem::StepResult JobSystem::deconstructWork(Entity pawn, Job& job, std::str
         why = "the pawn left its place beside the building";
         return StepResult::Failed;
     }
+    const float work = construction_.deconstructWork(job.thing);
+    HitPoints* hp = reg.try_get<HitPoints>(job.thing);
     if (job.walk == 0) {
         job.walk = 2;
         pawnDid(pawn, PawnAction::Deconstruct, job.thing);
+        // Taken apart, it loses its hit points as the work goes (sneed 2026-12-11: its damage shows): one already part
+        // way down carries on from there instead of starting over.
+        if (hp != nullptr && hp->max > 0 && work > 0.0f) {
+            job.progress = work * (1.0f - std::clamp(static_cast<float>(hp->current) / static_cast<float>(hp->max), 0.0f, 1.0f));
+        }
     }
     job.progress += constructionSpeed(pawn) * static_cast<float>(construction_.numbers().deconstructWorkPerSecond);
     learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
-    if (job.progress < construction_.deconstructWork(job.thing)) {
+    if (hp != nullptr && hp->max > 0 && work > 0.0f) {
+        const float left = std::max(0.0f, 1.0f - job.progress / work);
+        hp->current = std::min(hp->current, std::max(1, static_cast<int>(std::ceil(static_cast<float>(hp->max) * left))));
+    }
+    if (job.progress < work) {
         return StepResult::Running;
+    }
+    if (beforeDeconstruct_) {
+        beforeDeconstruct_(job.thing);
     }
     if (!construction_.deconstruct(job.thing)) {
         why = "it couldn't take the building down";

@@ -236,7 +236,7 @@ bool AircraftSystem::robotClear(const Aircraft& a, const AircraftSpec& s, float 
             if (boundW_ > 0.0f && (x < 1.0f || y < 1.0f || x > boundW_ - 1.0f || y > boundH_ - 1.0f)) {
                 return false;
             }
-            if (groundAt(x, y) - a.z > s.stepUp + at * 0.35f) {
+            if (rollGround(a, x, y, true) - a.z > s.stepUp + at * 0.35f) {
                 return false;
             }
         }
@@ -250,7 +250,7 @@ void AircraftSystem::robotRoll(Aircraft& a, const AircraftSpec& s) {
     if (a.phase == AircraftPhase::Parked) {
         a.phase = AircraftPhase::Flying;  // switched on: a guard never sleeps
         a.phaseStep = now_;
-        a.z = groundAt(a.x, a.y);
+        a.z = rollGround(a, a.x, a.y);
     }
     robotWatch(a, s);
     robotFight(a, s, limp);
@@ -339,7 +339,7 @@ void AircraftSystem::robotRoll(Aircraft& a, const AircraftSpec& s) {
     const float y = a.y + ny * speed * kBotDt;
     const float half = s.wheelBase * 0.5f;
     const float ahead = speed >= 0.0f ? half : -half;
-    const float gAhead = groundAt(x + nx * ahead, y + ny * ahead);
+    const float gAhead = rollGround(a, x + nx * ahead, y + ny * ahead);
     const bool offMap = boundW_ > 0.0f && (x < 1.0f || y < 1.0f || x > boundW_ - 1.0f || y > boundH_ - 1.0f);
     if (offMap || (std::fabs(speed) > 0.01f && gAhead - a.z > s.stepUp)) {
         speed = 0.0f;
@@ -349,11 +349,11 @@ void AircraftSystem::robotRoll(Aircraft& a, const AircraftSpec& s) {
     }
     // It rides over things: up and down at a rate, tipped by the ground and by its own starting and stopping.
     const float side = s.trackWidth * 0.5f;
-    const float gf = groundAt(a.x + nx * half, a.y + ny * half);
-    const float gb = groundAt(a.x - nx * half, a.y - ny * half);
-    const float gl = groundAt(a.x - ny * side, a.y + nx * side);
-    const float gr = groundAt(a.x + ny * side, a.y - nx * side);
-    const float g = groundAt(a.x, a.y);
+    const float gf = rollGround(a, a.x + nx * half, a.y + ny * half);
+    const float gb = rollGround(a, a.x - nx * half, a.y - ny * half);
+    const float gl = rollGround(a, a.x - ny * side, a.y + nx * side);
+    const float gr = rollGround(a, a.x + ny * side, a.y - nx * side);
+    const float g = rollGround(a, a.x, a.y);
     a.z = botApproach(a.z, g, std::max(0.5f, std::fabs(a.z - g) * 6.0f) * kBotDt);
     const float slope = botDeg(std::atan2(std::clamp(gf - gb, -0.6f, 0.6f), s.wheelBase));
     const float surge = std::clamp((speed - before) / kBotDt * 0.9f, -5.0f, 5.0f);
@@ -436,12 +436,19 @@ void AircraftSystem::droneFly(Aircraft& a, const AircraftSpec& s) {
         wantYaw = std::atan2(vy, vx);
     } else {
         // Home to its post, and down.
+        const bool waits = traffic_ != nullptr && !a.cleared;
+        float waitZ = 0.0f;
+        if (waits) {
+            holdAt(a, s, goX, goY, waitZ, wantYaw);  // somebody stands on its post
+        }
         const float gx = goX - a.x;
         const float gy = goY - a.y;
         const float gd = std::sqrt(gx * gx + gy * gy);
         const float fast = std::sqrt(a.vx * a.vx + a.vy * a.vy);
         wantZ = std::max(ground, groundAt(goX, goY)) + std::min(s.cruiseHeight, std::max(s.liftHeight, gd * 0.35f));
-        if (gd < 0.8f && fast < 1.2f) {
+        if (waits) {
+            wantZ = waitZ;
+        } else if (gd < 0.8f && fast < 1.2f) {
             a.phase = AircraftPhase::Landing;
             a.phaseStep = now_;
             return;
@@ -467,6 +474,10 @@ void AircraftSystem::droneFly(Aircraft& a, const AircraftSpec& s) {
             vx += ox / d * (room - d) * 2.0f;
             vy += oy / d * (room - d) * 2.0f;
         }
+    }
+    if (traffic_ != nullptr) {
+        float speed = most;
+        keepApart(a, s, vx, vy, wantZ, speed);
     }
     // Something tall ahead: up in time.
     const float soon = groundAt(a.x + a.vx * 0.9f, a.y + a.vy * 0.9f);

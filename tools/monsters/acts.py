@@ -461,12 +461,51 @@ GO = {"PorchLight": porch_go, "Cradle": cradle_go, "Undertow": tow_go}
 
 import acts_den  # noqa: E402
 import acts_float  # noqa: E402
+import acts_golem  # noqa: E402
 import acts_hard  # noqa: E402
+import acts_wing  # noqa: E402
 import acts_leech  # noqa: E402
 import acts_troll  # noqa: E402
 import acts_undead  # noqa: E402
 
-for more in (acts_hard, acts_float, acts_den, acts_leech, acts_troll, acts_undead):
+for more in (acts_hard, acts_float, acts_golem, acts_wing, acts_den, acts_leech, acts_troll, acts_undead):
     more.key, more.jerk = key, jerk
     CLIPS.update(more.CLIPS)
     GO.update(more.GO)
+
+
+class Stand:
+    """How one that was made up here stands about, for what people did for it (recorded.py) to begin and end in."""
+
+    def __init__(self, rig):
+        self.rig = rig
+
+    def act(self, t, act):
+        a = CLIPS[self.rig.who]["Idle"][0](self.rig, t)
+        for s in "LR":
+            a.own.setdefault(s, (1.0, self.rig.head[self.rig.at[f"{s}_Hand"]], np.eye(3), 0.0))
+            a.down.setdefault(s, True)
+        return a
+
+
+def clips(rig):
+    """Every clip of a body: (what it does at a time, seconds, when it strikes). What people did for it (recorded.py) goes before what was made up here."""
+    import recorded
+    out = dict(CLIPS[rig.who])
+    idle = recorded.of(rig).get("Idle") or Stand(rig)
+    for k, m in recorded.of(rig).items():
+        if not m.goes:
+            out[k] = (lambda r, t, m=m: m.act(t % m.long, Act) if m.what["again"] else m.once(t, Act, idle), m.long, *([m.what["land"]] if "land" in m.what else []))
+    return out
+
+
+def going(rig, u, fast):
+    """On its way: `u` of a round of two steps, `fast` from its walk to its run."""
+    import recorded
+    from film import mixed
+    m = recorded.of(rig)
+    if "Walk" not in m or "Run" not in m:
+        return GO[rig.who](rig, u, fast)
+
+    one = lambda k: m[k].act(u % 1.0 * m[k].long, Act)
+    return one("Run" if fast else "Walk") if fast in (0, 1) else mixed(one("Walk"), one("Run"), fast)

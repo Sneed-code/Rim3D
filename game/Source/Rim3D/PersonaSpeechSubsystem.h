@@ -12,7 +12,8 @@ class USimSubsystem;
 /**
  * What the ship's persona says by itself, on the screen for as long as it takes to read (docs/design/persona.md): its name and its
  * words low in the middle, in both views, one after the other. All of it is on its page of the profile as well
- * (UCharacterProfileSubsystem), so nothing is lost by looking away. Console: Persona.UI 0|1.
+ * (UCharacterProfileSubsystem), so nothing is lost by looking away. A call over the radio (a StoryLogs def of kind "call") is
+ * shown the same way, one speaker after the other; it is in the log book as well. Console: Persona.UI 0|1.
  */
 UCLASS()
 class RIM3D_API UPersonaSpeechSubsystem : public UTickableWorldSubsystem
@@ -33,12 +34,14 @@ protected:
 
 private:
 	void OnSimEvent(const colony::Event& Event);
+	void HearCall(const std::string& Text);
 
 	struct FSpeechLine
 	{
 		FString Name;
 		FString Text;
 		float Seconds = 0.0f;
+		bool bPersona = true;  // else somebody on the radio
 	};
 	TArray<FSpeechLine> Waiting;
 	float Into = 0.0f;

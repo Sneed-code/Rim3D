@@ -71,6 +71,18 @@ public:
     float skyRockX = -1.0f;       // where the biggest hangs, map metres; under 0 the seed finds a place
     float skyRockY = -1.0f;
 
+    // The sea on one side, drawn where this place wants it (docs/design/coast-farms.md has the shape's numbers); on a map with
+    // none of its own the world tile and the TerrainRules decide. All of it goes with the map's size but the beach's width.
+    struct Shore {
+        bool on = false;
+        float deg = -90.0f;     // which way the sea lies: 0 east, 90 south, -90 north
+        float away = 0.0f;      // from the map's middle to the mean shoreline, metres
+        float bayM = 0.0f, baySpanM = 1.0f;    // how far bays and headlands shift it, and how wide they are
+        float coveM = 0.0f, coveSpanM = 1.0f;
+        float beachMinM = 0.0f, beachMaxM = 0.0f;
+        float rockyShare = 0.0f;  // of the shore that is rough stone, not sand
+    } shore;
+
 private:
     static float shareIn(const PlanArea& a, float x, float y);
 

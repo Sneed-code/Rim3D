@@ -15,7 +15,14 @@
     "StarshipDockSlab",
     "StarshipCrane"
    ],
-   "Recipes": ["MakeStarHullPlate", "MakeStarHeatTile", "Starship_Frame", "Starship_Plating", "Starship_Fuel", "Starship_Mend"]
+   "Recipes": [
+    "MakeStarHullPlate",
+    "MakeStarHeatTile",
+    "Starship_Frame",
+    "Starship_Plating",
+    "Starship_Fuel",
+    "Starship_Mend"
+   ]
   },
   "unverified": [
    "baseCost",
@@ -36,7 +43,10 @@
     "CryptosleepCasket",
     "ShipCryptosleepCasket"
    ],
-   "Recipes": ["MakeCryoFluid", "Starship_Inside"]
+   "Recipes": [
+    "MakeCryoFluid",
+    "Starship_Inside"
+   ]
   },
   "unverified": [
    "baseCost",
@@ -56,7 +66,10 @@
    "Things": [
     "ShipReactor"
    ],
-   "Recipes": ["MakeStarFuelRod", "Starship_Reactor"]
+   "Recipes": [
+    "MakeStarFuelRod",
+    "Starship_Reactor"
+   ]
   },
   "unverified": [
    "baseCost",
@@ -76,7 +89,10 @@
    "Things": [
     "ShipEngine"
    ],
-   "Recipes": ["MakeStarTurbopump", "Starship_Engines"]
+   "Recipes": [
+    "MakeStarTurbopump",
+    "Starship_Engines"
+   ]
   },
   "unverified": [
    "baseCost",
@@ -96,7 +112,9 @@
    "Things": [
     "ShipComputerCore"
    ],
-   "Recipes": ["Starship_Computer"]
+   "Recipes": [
+    "Starship_Computer"
+   ]
   },
   "unverified": [
    "baseCost",

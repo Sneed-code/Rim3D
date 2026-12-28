@@ -21,6 +21,14 @@ enum class ESpellLook : uint8
 	Storm = 2,
 	/** No spell: anything thrown or lobbed by hand or gun (UFightSubsystem::DrawThrowPath). Plain chalk dashes, a scuffed ring. */
 	Throw = 3,
+	/** Frostbolt: a straight line of rime with needles off it, feathers of ice where it strikes. */
+	Frost = 4,
+	/** Starless maw: only the ground, where the light goes out of it. */
+	Maw = 5,
+	/** Blink: threads that run ahead over the floor the way feet would go, and the place they will stand. */
+	Blink = 6,
+	/** Knell: bows of trembling air, and rings round whoever a pulse is for. */
+	Knell = 7,
 };
 
 /** One spell's aim this frame. Leave out what it has none of: no Line, no RadiusCm (nothing where it lands), no TargetCm. */

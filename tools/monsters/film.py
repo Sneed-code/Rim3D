@@ -16,8 +16,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import acts  # noqa: E402
-from moves import FPS, give_way, look  # noqa: E402
-from rig import Act, Rig, Runner, blend  # noqa: E402
+from moves import FPS, STIFF, give_way, look, off_the_ground  # noqa: E402
+from rig import Act, Rig, blend, runner  # noqa: E402
 
 STOPS = {"PorchLight": (12, 30, 0.45, 18), "Cradle": (8, 14, 0.35, 12), "Undertow": (6, 14, 0.25, 8),
          "Clatter": (22, 30, 0.6, 30), "WidowFig": (4, 6, 0.5, 5)}   # how hard it stops and sets off (m/s2), its turning
@@ -85,10 +85,11 @@ SHOTS = {
 def plan(who, folder):
     rig = Rig(folder, who)
     brake, push, turns, snap = STOPS[who]
-    moves = np.load(folder + "/Moves.npz")
+    moves, clips = np.load(folder + "/Moves.npz"), acts.clips(rig)
+    goes = "Walk" in rig.rules.get("moves", {})
     out, good = {}, True
     for name, s in SHOTS[who].items():
-        r = Runner(rig)
+        r = runner(rig)
         p, v, yaw, spin, u, fast = np.array(s.start[:2], float), np.zeros(2), math.radians(s.start[2]), 0.0, 0.0, 0.0
         frames, moved = [], []
         round_ = {k: (len(moves[k + "_J"]) - 1) / FPS for k in ("Walk", "Run")}
@@ -109,13 +110,16 @@ def plan(who, folder):
             spin += float(np.clip(np.clip(off * 7, -most * turns, most * turns) - spin, -snap / FPS, snap / FPS))
             yaw += spin / FPS
             fast += (min(1.0, speed / rig.rules["run"]) - fast) * 0.12
-            u += (1 / FPS) / (round_["Run"] * fast + round_["Walk"] * (1 - fast)) if speed > 0.1 else 0
-            own = mixed(acts.CLIPS[who]["Idle"][0](rig, t + 60), acts.GO[who](rig, u % 1.0, fast), min(1.0, fast * 2.5))
+            if goes:                                           # recorded steps are as long as they are: it takes as many as the way needs
+                u += speed / FPS / (rig.rules["run"] * round_["Run"] * fast + rig.rules["walk"] * round_["Walk"] * (1 - fast))
+            else:
+                u += (1 / FPS) / (round_["Run"] * fast + round_["Walk"] * (1 - fast)) if speed > 0.1 else 0
+            own = mixed(clips["Idle"][0](rig, t + 60), acts.going(rig, u % 1.0, fast), min(1.0, fast * 2.5))
             i = max(0, sum(q[0] <= t for q in s.does) - 1)
 
             def doing(i, t):
                 at, clip = s.does[i]
-                return acts.CLIPS[who][clip][0](rig, min(max(0.0, t - at), acts.CLIPS[who][clip][1] if clip != "Idle" else 1e9)) if clip else own
+                return clips[clip][0](rig, min(max(0.0, t - at), clips[clip][1] if clip != "Idle" else 1e9)) if clip else own
             a, k = doing(i, t), min(1.0, max(0.0, t - s.does[i][0]) / 0.16)
             if i and k < 1:
                 a = mixed(doing(i - 1, t), a, k * k * (3 - 2 * k))
@@ -123,6 +127,8 @@ def plan(who, folder):
             if f >= 0:
                 frames.append((G, J, list(r.stands), 0.0, r.missed))
         frames = give_way(rig, frames, False)
+        if who in STIFF:
+            frames = off_the_ground(rig, frames)
         good &= look(rig, name, frames)
         out[name + "_G"], out[name + "_J"] = (np.array([q[n] for q in frames], np.float32) for n in (0, 1))
         out[name + "_S"] = np.array([q[2] for q in frames])

@@ -57,7 +57,10 @@ private:
 		FVector Scale = FVector::OneVector;
 	};
 
+protected:
 	void Teardown();
+
+private:
 	void EnsureActor();
 	void Rebuild();
 	void ApplyVisibility(bool bForce);

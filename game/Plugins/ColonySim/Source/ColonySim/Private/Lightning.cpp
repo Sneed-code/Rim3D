@@ -185,4 +185,173 @@ BoltStrand lightningArc(uint64_t seed, float x0, float y0, float z0, float x1, f
     return strand;
 }
 
+std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz, float full) {
+    std::vector<BoltStrand> out;
+    const BoltVec a{ax, ay, az}, b{bx, by, bz};
+    const float left = std::clamp(full, 0.0f, 1.0f);
+    const float strays = 0.40f + 0.60f * left * left;
+    const BoltVec way = b - a;
+    const float length = boltLen(way);
+    if (length < 0.05f) {
+        return out;
+    }
+    Rng same(seed);
+    Rng own(seed * 0x9e3779b97f4a7c15ull + static_cast<uint64_t>(stroke + 1) * 0x2545f4914f6cdd1dull);
+    const float finest = std::clamp(length * 0.012f, 0.02f, 0.06f);
+    // The big bends: where they are is the leap's own, a hand's breadth off each time.
+    std::vector<BoltVec> bends{a};
+    const int count = length > 2.5f ? 4 : 3;
+    for (int i = 1; i < count; ++i) {
+        const float u = (static_cast<float>(i) + same.range(-0.22f, 0.22f)) / static_cast<float>(count);
+        const BoltVec big = boltAside(same, way) * (length * same.range(0.05f, 0.13f) * strays);
+        bends.push_back(a + way * u + big + boltAside(own, way) * (length * own.range(0.01f, 0.05f) * strays));
+    }
+    bends.push_back(b);
+    const auto run = [&](Rng& rng, const std::vector<BoltVec>& through, float rough) {
+        std::vector<BoltVec> points{through.front()};
+        for (size_t i = 0; i + 1 < through.size(); ++i) {
+            boltSplit(rng, through[i], through[i + 1], rough, finest, 0.0f, 8, points);
+        }
+        return points;
+    };
+    const auto strand = [&](const std::vector<BoltVec>& points, int depth, auto&& width, float from, float to) {
+        BoltStrand s;
+        s.depth = depth;
+        s.points.reserve(points.size());
+        for (size_t k = 0; k < points.size(); ++k) {
+            const float share = static_cast<float>(k) / static_cast<float>(points.size() - 1);
+            BoltStrand::Point q;
+            q.x = points[k].x;
+            q.y = points[k].y;
+            q.z = points[k].z;
+            q.width = width(share);
+            q.at = from + (to - from) * share;
+            s.points.push_back(q);
+        }
+        out.push_back(std::move(s));
+    };
+    const std::vector<BoltVec> channel = run(own, bends, 0.17f);
+    // As thick all along as the current is, but for a waver.
+    const float waver = own.range(0.0f, 6.28f);
+    strand(channel, 0, [&](float u) { return 0.86f + 0.14f * std::sin(waver + u * 11.0f); }, 0.0f, 1.0f);
+    // Beside it, parting from it and coming back: the other ways the air gave.
+    const int beside = 1 + (left > 0.65f ? 1 : 0) + (own.range(0.0f, 1.0f) < 0.5f * left ? 1 : 0);
+    for (int i = 0; i < beside; ++i) {
+        const float leaves = i == 0 ? 0.0f : own.range(0.0f, 0.45f);
+        const float back = i == 0 ? 1.0f : std::min(1.0f, leaves + own.range(0.35f, 0.7f));
+        const auto on = [&](float u) { return channel[static_cast<size_t>(u * static_cast<float>(channel.size() - 1))]; };
+        std::vector<BoltVec> through{on(leaves)};
+        for (int k = 1; k <= 3; ++k) {
+            const float u = leaves + (back - leaves) * 0.25f * static_cast<float>(k);
+            through.push_back(on(u) + boltAside(own, way) * (length * own.range(0.015f, 0.06f) * strays));
+        }
+        through.push_back(on(back));
+        const float thin = own.range(0.16f, 0.32f);
+        strand(run(own, through, 0.20f), 1, [&](float) { return thin; }, leaves, back);
+    }
+    // Branches: on and outward, most of them short, each forked once or twice.
+    const int branches = std::clamp(static_cast<int>((2.5f + length * own.range(0.7f, 1.1f)) * left * left), 2, 11);
+    for (int i = 0; i < branches; ++i) {
+        const float u = std::clamp((static_cast<float>(i) + own.range(0.1f, 0.9f)) / static_cast<float>(branches), 0.03f, 0.95f);
+        const BoltVec root = channel[static_cast<size_t>(u * static_cast<float>(channel.size() - 1))];
+        const float small = own.range(0.0f, 1.0f);
+        const float reach = std::min(1.9f, length * (0.07f + 0.27f * small * small)) * strays;
+        const BoltVec ahead = way * (1.0f / length);
+        BoltVec to = ahead * own.range(0.35f, 1.0f) + boltAside(own, way) * own.range(0.45f, 1.0f);
+        to = to * (reach / std::max(1.0e-4f, boltLen(to)));
+        const std::vector<BoltVec> limb = run(own, {root, root + to}, 0.21f);
+        const float thick = 0.22f + 0.24f * small;
+        const float end = std::min(1.0f, u + reach / length);
+        strand(limb, 2, [&](float v) { return thick * (1.0f - v * v); }, u, end);
+        const int twigs = small > 0.35f ? 2 : 1;
+        for (int k = 0; k < twigs && limb.size() > 4; ++k) {
+            const float v = own.range(0.25f, 0.75f);
+            const BoltVec from = limb[static_cast<size_t>(v * static_cast<float>(limb.size() - 1))];
+            BoltVec twig = to * own.range(0.4f, 0.9f) + boltAside(own, to) * (reach * own.range(0.4f, 0.8f));
+            twig = twig * own.range(0.35f, 0.65f);
+            strand(run(own, {from, from + twig}, 0.22f), 2, [&](float w) { return 0.55f * thick * (1.0f - w * w); }, u + (end - u) * v, end);
+        }
+    }
+    return out;
+}
+
+LeapBeat leapBeat(uint64_t seed, float age) {
+    LeapBeat out;
+    if (age < 0.0f || age >= kLeapSeconds) {
+        return out;
+    }
+    Rng rng(seed ^ 0xd1b54a32d192ed03ull);
+    const int strokes = 4 + (rng.range(0.0f, 1.0f) < 0.45f ? 1 : 0);
+    float when = 0.0f, bright = 1.0f, last = 0.0f;
+    for (int i = 0; i < strokes; ++i) {
+        const float since = age - when;
+        if (since >= 0.0f) {
+            // There at once, gone in a few hundredths; a thinner current runs on after it, trembling.
+            const float tremble = 0.75f + 0.25f * std::sin(since * 390.0f + static_cast<float>(i) * 2.1f);
+            out.stroke = i;
+            out.lit = bright * (0.74f * std::exp(-since / 0.034f) + 0.26f * tremble * std::exp(-since / 0.10f));
+            out.side = out.lit * (i == 0 ? 1.0f : 0.55f);
+        }
+        last = when;
+        when += rng.range(0.055f, 0.125f);
+        bright = rng.range(0.50f, 0.90f) * (1.0f - 0.11f * static_cast<float>(i));
+    }
+    out.cool = age < last ? 1.0f : std::clamp(1.0f - (age - last) / 0.42f, 0.0f, 1.0f);
+    if (age > last + 0.45f) {
+        out = LeapBeat{};
+    }
+    return out;
+}
+
+std::vector<LeapArc> leapArcs(uint64_t seed, float age, float strong, const std::vector<LeapLimb>& limbs) {
+    std::vector<LeapArc> out;
+    if (limbs.empty() || age < 0.0f || age >= kLeapArcSeconds) {
+        return out;
+    }
+    const float left = 1.0f - age / kLeapArcSeconds;
+    const float beats = age * 17.0f;
+    const uint64_t beat = static_cast<uint64_t>(beats);
+    const float into = beats - static_cast<float>(beat);
+    const int count = static_cast<int>(std::ceil((3.0f + 10.0f * std::clamp(strong, 0.0f, 1.0f)) * left * left + 1.0f));
+    const auto skin = [&](Rng& rng, const LeapLimb& l, float u) {
+        const BoltVec a{l.ax, l.ay, l.az}, b{l.bx, l.by, l.bz};
+        return a + (b - a) * u + boltAside(rng, b - a) * (l.radius * 1.08f);
+    };
+    for (int i = 0; i < count; ++i) {
+        // Every other one stays for two beats, so that they don't all change at once.
+        const uint64_t own = (i % 2 == 0 ? beat : beat / 2 + 977u) * 7919u + static_cast<uint64_t>(i) * 104729u + seed * 31u;
+        Rng rng(own);
+        if (rng.range(0.0f, 1.0f) < 0.25f) {
+            continue;  // it comes and goes
+        }
+        const size_t on = std::min(limbs.size() - 1, static_cast<size_t>(rng.range(0.0f, static_cast<float>(limbs.size()))));
+        const BoltVec from = skin(rng, limbs[on], rng.range(0.0f, 1.0f));
+        // On to the nearest of a few places: along the same limb or over to the next.
+        BoltVec to = from;
+        float near = 1.0e9f;
+        for (int k = 0; k < 6; ++k) {
+            const size_t at = k < 2 ? on : std::min(limbs.size() - 1, static_cast<size_t>(rng.range(0.0f, static_cast<float>(limbs.size()))));
+            const BoltVec place = skin(rng, limbs[at], rng.range(0.0f, 1.0f));
+            const float far = boltLen(place - from);
+            const float odd = std::abs(far - 0.34f);  // neither a dot nor right across them
+            if (odd < near) {
+                near = odd;
+                to = place;
+            }
+        }
+        LeapArc arc;
+        arc.ax = from.x;
+        arc.ay = from.y;
+        arc.az = from.z;
+        arc.bx = to.x;
+        arc.by = to.y;
+        arc.bz = to.z;
+        arc.bright = std::sqrt(left) * rng.range(0.35f, 1.0f) * (1.0f - 0.55f * (i % 2 == 0 ? into : 0.5f * (into + static_cast<float>(beat % 2))));
+        arc.wide = rng.range(0.012f, 0.026f);
+        arc.seed = static_cast<uint32_t>(own);
+        out.push_back(arc);
+    }
+    return out;
+}
+
 }  // namespace colony

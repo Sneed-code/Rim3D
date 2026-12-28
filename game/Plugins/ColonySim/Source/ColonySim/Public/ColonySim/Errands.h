@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -38,6 +39,16 @@ struct QuestGuest {
     bool leaving = false;  // on the way off the map, for good
     int64_t since = 0;     // when they set off
 };
+
+// The head of a faction the story is about (`chief` of its Factions def, docs/design/story.md): on that person, dead or alive,
+// whether they were met at home in their village or came along on a raid. Saved.
+struct StoryChief {
+    std::string faction;     // Factions defName
+    bool headTaken = false;  // off the body, by the player's people
+};
+
+// Makes `pawn` its faction's chief when it is of that kind (`chief.kind`): its name, and the mark.
+COLONY_API void markChief(entt::registry& reg, Entity pawn, const Def* faction, const std::string& kind);
 
 // What was drawn for one errand. Every field is saved.
 struct Errand {

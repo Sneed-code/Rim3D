@@ -44,8 +44,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                              const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), health_(health), thrown_(thrown), flung_(flung), defs_(defs), time_(time) {
     if (const Def* r = defs.find("Rules", "AbilityRules")) {
-        rules_.psyMost = std::max(1.0f, static_cast<float>(r->number("psyMost", 100.0)));
-        rules_.psyPerSecond = std::max(0.0f, static_cast<float>(r->number("psyPerSecond", 1.0)));
+        rules_.manaMost = std::max(1.0f, static_cast<float>(r->number("manaMost", 100.0)));
+        rules_.manaPerSecond = std::max(0.0f, static_cast<float>(r->number("manaPerSecond", 1.0)));
     }
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
@@ -56,9 +56,19 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         a.description = def.text("description");
         a.slot = static_cast<int>(def.number("slot", 0.0));
         const std::string kind = def.text("kind");
-        a.kind = kind == "Fireball" ? AbilityKind::Fireball : kind == "Thunderbolt" ? AbilityKind::Thunderbolt : kind == "ColdCone" ? AbilityKind::ColdCone : AbilityKind::Telekinesis;
+        a.kind = kind == "Fireball"    ? AbilityKind::Fireball
+                 : kind == "Thunderbolt" ? AbilityKind::Thunderbolt
+                 : kind == "ColdCone"  ? AbilityKind::ColdCone
+                 : kind == "Knell"     ? AbilityKind::Knell
+                 : kind == "Frostbolt" ? AbilityKind::Frostbolt
+                 : kind == "DarkZone"  ? AbilityKind::DarkZone
+                 : kind == "Blink"     ? AbilityKind::Blink
+                 : kind == "Twister"   ? AbilityKind::Twister
+                 : kind == "ChainLightning" ? AbilityKind::ChainLightning
+                 : kind == "Levitation" ? AbilityKind::Levitation
+                                       : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
-        num("psy", a.psy);
+        num("mana", a.mana);
         num("cooldown", a.cooldown);
         num("range", a.range);
         num("maxKg", a.maxKg);
@@ -115,7 +125,7 @@ bool AbilitySystem::grant(Entity pawn, const std::string& ability, std::string& 
     }
     const auto fresh = states_.try_emplace(pawn);
     if (fresh.second) {
-        fresh.first->second.psy = rules_.psyMost;
+        fresh.first->second.mana = rules_.manaMost;
     }
     fresh.first->second.known.try_emplace(ability, 0);
     return true;
@@ -286,7 +296,7 @@ bool AbilitySystem::canGrab(Entity caster, const AbilityDef& a, Entity what, flo
     }
     float x = 0.0f, y = 0.0f, z = 0.0f;
     middleOf(what, x, y, z);
-    const float footZ = map_.heightAt(a0.x, a0.y, Map::footLevel(a0.level));
+    const float footZ = map_.heightAt(a0.x, a0.y, Map::footLevel(a0.level)) + combat_.liftOf(caster);
     if (mindLen(x - a0.x, y - a0.y, z - footZ - kMindChest) > a.range) {
         why = "out of range";
         return false;
@@ -361,7 +371,7 @@ void AbilitySystem::aim(Entity caster, float wx, float wy, float wz, float ax, f
         }
         const AbilityDef* a = find(g.ability);
         const Position& at = reg.get<Position>(caster);
-        const float cz = map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + kMindChest;
+        const float cz = map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + combat_.liftOf(caster) + kMindChest;
         float dx = wx - at.x;
         float dy = wy - at.y;
         float dz = wz - cz;
@@ -509,8 +519,8 @@ bool AbilitySystem::ready(Entity pawn, const AbilityDef& a, std::string& why) co
         why = "they are casting already";
     } else if (!noWait && known->second > 0) {
         why = "not yet";
-    } else if (!freePsy && s->psy < a.psy) {
-        why = "not enough psy";
+    } else if (!freeMana && s->mana < a.mana) {
+        why = "not enough mana";
     } else {
         return true;
     }
@@ -519,15 +529,15 @@ bool AbilitySystem::ready(Entity pawn, const AbilityDef& a, std::string& why) co
 
 void AbilitySystem::pay(Entity pawn, const AbilityDef& a) {
     const auto s = states_.find(pawn);
-    if (s != states_.end() && !freePsy) {
-        s->second.psy = std::max(0.0f, s->second.psy - a.psy);
+    if (s != states_.end() && !freeMana) {
+        s->second.mana = std::max(0.0f, s->second.mana - a.mana);
     }
 }
 
 void AbilitySystem::giveBack(Entity pawn, const AbilityDef& a) {
     const auto s = states_.find(pawn);
-    if (s != states_.end() && !freePsy) {
-        s->second.psy = std::min(rules_.psyMost, s->second.psy + a.psy);
+    if (s != states_.end() && !freeMana) {
+        s->second.mana = std::min(rules_.manaMost, s->second.mana + a.mana);
     }
 }
 
@@ -588,7 +598,7 @@ void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
         // All three go by where it would come to rest, so that a fast one slows down in time.
         const float ox = g.x + g.vx / kMindLed - c.x;
         const float oy = g.y + g.vy / kMindLed - c.y;
-        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - kMindChest;
+        const float oz = g.z + g.vz / kMindLed - map_.heightAt(c.x, c.y, Map::footLevel(c.level)) - combat_.liftOf(g.caster) - kMindChest;
         const float off = std::max(0.01f, mindLen(ox, oy, oz));
         const float out = (gx * ox + gy * oy + gz * oz) / off;
         const float near = kMindClose + half;
@@ -905,7 +915,7 @@ void AbilitySystem::step(Rng& rng) {
             s = states_.erase(s);
             continue;
         }
-        s->second.psy = freePsy ? rules_.psyMost : std::min(rules_.psyMost, s->second.psy + rules_.psyPerSecond * kMindDt);
+        s->second.mana = freeMana ? rules_.manaMost : std::min(rules_.manaMost, s->second.mana + rules_.manaPerSecond * kMindDt);
         for (auto& [name, left] : s->second.known) {
             (void)name;
             left = noWait ? 0 : std::max(0, left - 1);
@@ -951,7 +961,7 @@ void AbilitySystem::step(Rng& rng) {
                 g.vz = b->vz;
             }
             const Position& at = reg.get<Position>(caster);
-            if (mindLen(g.x - at.x, g.y - at.y, g.z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - kMindChest) > a->farthest + 6.0f) {
+            if (mindLen(g.x - at.x, g.y - at.y, g.z - map_.heightAt(at.x, at.y, Map::footLevel(at.level)) - combat_.liftOf(g.caster) - kMindChest) > a->farthest + 6.0f) {
                 end(g, g.vx, g.vy, g.vz, "broken");
                 continue;
             }
@@ -1059,14 +1069,14 @@ void AbilitySystem::forget(Entity pawn) {
 }
 
 void AbilitySystem::hashState(StateHasher& h) const {
-    if (states_.empty() && grips_.empty() && !freePsy && !noWait) {
+    if (states_.empty() && grips_.empty() && !freeMana && !noWait) {
         return;
     }
-    h.add(freePsy);
+    h.add(freeMana);
     h.add(noWait);
     for (const auto& [pawn, s] : states_) {
         h.add(static_cast<uint64_t>(entt::to_integral(pawn)));
-        h.add(s.psy);
+        h.add(s.mana);
         for (const auto& [name, left] : s.known) {
             h.add(name.data(), name.size());
             h.add(left);
@@ -1097,7 +1107,7 @@ AbilitySystem::Saved AbilitySystem::save() const {
     Saved out;
     out.states.assign(states_.begin(), states_.end());
     out.grips = grips_;
-    out.freePsy = freePsy;
+    out.freeMana = freeMana;
     out.noWait = noWait;
     return out;
 }
@@ -1116,7 +1126,7 @@ void AbilitySystem::restore(const Saved& saved) {
         }
     }
     grips_ = saved.grips;
-    freePsy = saved.freePsy;
+    freeMana = saved.freeMana;
     noWait = saved.noWait;
 }
 

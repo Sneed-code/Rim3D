@@ -46,4 +46,37 @@ COLONY_API BoltShape lightningBolt(uint64_t seed, float height, float lean, cons
 // One crooked arc between two points, `rough` how far it strays (0.2 a spark over the ground, 0.35 round a hand).
 COLONY_API BoltStrand lightningArc(uint64_t seed, float x0, float y0, float z0, float x1, float y1, float z1, float rough, float finest);
 
+// Lightning that leaps from one body to the next (chain lightning, docs/design/abilities.md): the channel, hair-thin ones that run
+// beside it, and side branches that die in the air. It strikes several times within half a second and never twice the same way: the
+// big bends stay about where they were, everything finer is new. Depth 0 the channel, 1 those beside it, 2 the branches. Strands
+// start at a; `at` runs 0 to 1 from a to b. `full` is how much of the current is left in it, 1 for the first leap: a weaker one runs
+// straighter and with less beside it, so that it can be told which way it went.
+COLONY_API std::vector<BoltStrand> lightningLeap(uint64_t seed, int stroke, float ax, float ay, float az, float bx, float by, float bz, float full = 1.0f);
+
+// How a leap burns `age` seconds after it began.
+struct LeapBeat {
+    int stroke = -1;     // which way it runs now; under 0 before it began and once nothing of it is left
+    float lit = 0.0f;    // the channel, 0 to 1
+    float side = 0.0f;   // its branches: brightest in the first stroke
+    float cool = 0.0f;   // what is left of the hot gas in its path after the last one, 1 to 0
+};
+COLONY_API LeapBeat leapBeat(uint64_t seed, float age);
+constexpr float kLeapSeconds = 0.95f;  // and nothing of it is left
+
+// What it leaves on whoever it ran through: small arcs that crawl over them and jump from limb to limb, fewer and fainter till they
+// are gone. A limb is a rod with a skin round it; anything without limbs is one rod.
+struct LeapLimb {
+    float ax = 0.0f, ay = 0.0f, az = 0.0f, bx = 0.0f, by = 0.0f, bz = 0.0f;
+    float radius = 0.08f;
+};
+struct LeapArc {
+    float ax = 0.0f, ay = 0.0f, az = 0.0f, bx = 0.0f, by = 0.0f, bz = 0.0f;
+    float bright = 0.0f;  // 0 to 1
+    float wide = 0.02f;   // metres, half
+    uint32_t seed = 0;    // for lightningArc
+};
+constexpr float kLeapArcSeconds = 1.4f;
+// `strong` 0 to 1: how hard it was struck.
+COLONY_API std::vector<LeapArc> leapArcs(uint64_t seed, float age, float strong, const std::vector<LeapLimb>& limbs);
+
 }  // namespace colony

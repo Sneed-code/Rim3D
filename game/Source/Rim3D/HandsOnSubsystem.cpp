@@ -15,6 +15,7 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "FightSubsystem.h"
 #include "KeyBindings.h"
@@ -27,6 +28,7 @@
 #include "TerrainDraw.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -210,7 +212,8 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 		const bool bBed = View.category == colony::ThingCategory::Building && !bSite && View.def.valid() &&
 			Sim->defs().get(View.def).flag("building.bed");
 		// A dead animal: F butchers it where it lies (sneed 2026-12-10). A low, wide box round where it fell.
-		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && View.lifeStage >= 0;
+		// So is somebody's body the story wants something of (docs/design/story.md).
+		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && (View.lifeStage >= 0 || View.questBody);
 		FBox Box;
 		if (bCarcass)
 		{
@@ -277,7 +280,22 @@ bool UHandsOnSubsystem::IsLooseWeapon(const USimSubsystem& Bridge, colony::Entit
 		return false;
 	}
 	const colony::Def& Def = Bridge.GetDefs()->get(Item->def);
-	return Def.text("equipmentType") == "Primary" && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
+	// A crate of ammo or a grenade is taken the same way, into the launcher or on the belt, while there is room for it
+	// (docs/design/launcher-ammo.md); else it is only picked up like any other thing.
+	const bool bLoads = Bridge.GetSim() && Bridge.GetSim()->isAmmo(Item->def) && Bridge.GetSim()->ammoRoom(Pawn, Item->def) > 0;
+	return (bLoads || Def.text("equipmentType") == "Primary") && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
+}
+
+uint32 UHandsOnSubsystem::WaitingCall(const USimSubsystem& Bridge)
+{
+	for (const colony::QuestView& Quest : Bridge.GetCurrentSnapshot().quests)
+	{
+		if (!Quest.scene.empty())
+		{
+			return Quest.id;
+		}
+	}
+	return 0;
 }
 
 void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
@@ -327,6 +345,15 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 			WorkKind = Plan.kind;
 			bWorkSeen = false;
 			WorkSentStep = Bridge.GetCurrentSnapshot().steps;
+		}
+		else if (const uint32 Call = Target.Thing == colony::kNoEntity ? WaitingCall(Bridge) : 0; Call != 0)
+		{
+			// Nothing in front of her, and somebody of the story waits for an answer.
+			colony::QuestCommand Answer;
+			Answer.action = "scene";
+			Answer.quest = Call;
+			Bridge.Submit(Answer);
+			++Stats.CommandsSent;
 		}
 		else if (Target.bValid && !Target.bGround)
 		{
@@ -545,6 +572,7 @@ void UHandsOnSubsystem::UpdateBuilding(USimSubsystem& Bridge, APlayerController*
 
 void UHandsOnSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("hands on");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();
 	UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
@@ -900,9 +928,19 @@ void UHandsOnSubsystem::DrawWorldLabel(USimSubsystem& Bridge, float Scale)
 		Name = FString::Printf(TEXT("%s x%d"), *Name, Item->stackCount);
 	}
 	const FString Key = Rim3DKeys::GetKeyLabel(ERim3DAction::Interact);
+	const bool bCrate = Bridge.GetSim()->isAmmo(Item->def) && !Bridge.GetSim()->explosives().isThrown(Item->def);
+	if (Item->ammoLeft >= 0)
+	{
+		Name += FString::Printf(TEXT(" (%d)"), Item->ammoLeft);  // a launcher lying there: what is left in it
+	}
 	FString Text;
 	bool bCan = false;
-	if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
+	if (bCrate && IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()))
+	{
+		Text = FString::Printf(TEXT("%s   Load %s"), *Key, *Name);
+		bCan = true;
+	}
+	else if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
 	{
 		Text = FString::Printf(TEXT("%s   Pick up %s"), *Key, *Name);
 		bCan = true;

@@ -2,7 +2,9 @@
 // of theirs in the air (bodies in the flight pose, wings open), their attack from it, and a Serpentrix carrying somebody in its arms.
 #include "SmokeTest.h"
 
+#include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "KinArt.h"
 #include "NestSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -14,6 +16,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Plants.h"
@@ -50,8 +53,19 @@ namespace
 		float WorstJump = 0.0f; // cm over what the frame's time allows, of the held hips against the carrier's
 		float Farthest = 0.0f;  // held hips from the carrier's chest while in the air, cm
 		FVector LastApart = FVector::ZeroVector;
+		float LastPassed = 0.0f;  // the frame before: a pose seen now was made with its length
 		bool bLast = false;
+		double HeadSize = 0.0;  // the carrier's head as drawn, times its art
 	};
+
+	/** Somebody put on the map as a bare thing has no looks: no body of its own is drawn, and it can't become another people. */
+	void FlightSmokeGiveLooks(colony::Sim& Sim, colony::Entity Who)
+	{
+		colony::PawnLooks Looks;
+		std::string Error;
+		colony::generateLooks(Sim.defs(), 7, false, "Baseline", Looks, Error);
+		Sim.things().registry().emplace_or_replace<colony::PawnLooks>(Who, std::move(Looks));
+	}
 }
 
 void USmokeTestSubsystem::BuildFlightPhases()
@@ -261,6 +275,8 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			Fail(TEXT("flight_arms: nobody to carry or be carried"));
 			return;
 		}
+		FlightSmokeGiveLooks(*Sim, Arms->Carrier);
+		FlightSmokeGiveLooks(*Sim, Arms->Prey);
 		B->Submit(colony::SetLineageCommand{Arms->Carrier, "Serpentrix"});
 	};
 	Carry.OnFrame = [=, this]()
@@ -357,13 +373,18 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			return;
 		}
 		++Arms->HeldFrames;
+		if (const USkeletalMeshComponent* Drawn = Bearer->GetMakeHumanMesh())
+		{
+			Arms->HeadSize = BodyTubes::Thickness(*Drawn, TEXT("head"));
+		}
 		if (Arms->bLast)
 		{
 			// They are gathered up in under a second, and swing round with the carrier as it turns.
-			const float Allowed = 12.0f + 450.0f * Passed;
+			const float Allowed = 12.0f + 450.0f * FMath::Max(Passed, Arms->LastPassed);
 			Arms->WorstJump = FMath::Max(Arms->WorstJump, static_cast<float>(FVector::Dist(Apart, Arms->LastApart)) - Allowed);
 		}
 		Arms->LastApart = Apart;
+		Arms->LastPassed = Passed;
 		Arms->bLast = true;
 		if (Air.aloft(Arms->Carrier))
 		{
@@ -379,6 +400,12 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		PhaseNumbers.Add(TEXT("armsHighestM"), Arms->Highest);
 		PhaseNumbers.Add(TEXT("armsFarthestCm"), Arms->Farthest);
 		PhaseNumbers.Add(TEXT("armsWorstJumpCm"), Arms->WorstJump);
+		PhaseNumbers.Add(TEXT("armsHeadSize"), static_cast<float>(Arms->HeadSize));
+		// In flight as on the ground a Serpentrix's head is as big as its kin's (KinArt.h; a softer head a little less).
+		if (Arms->HeldFrames > 0 && (Arms->HeadSize < 1.0 + 0.6 * (KinHeadSize(KinSerpentrix) - 1.0) || Arms->HeadSize > KinHeadSize(KinSerpentrix) + 0.02))
+		{
+			Fail(FString::Printf(TEXT("flight_arms: the Serpentrix's head is drawn at %.2f times its size, not %.2f"), Arms->HeadSize, KinHeadSize(KinSerpentrix)));
+		}
 		if (Arms->HeldFrames == 0 || Arms->AloftFrames == 0)
 		{
 			Fail(FString::Printf(TEXT("flight_arms: held for %d frames, %d of them in the air"), Arms->HeldFrames, Arms->AloftFrames));
@@ -429,6 +456,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		std::string Error;
 		for (const colony::Entity Who : {Front->Carrier, Front->Prey})
 		{
+			FlightSmokeGiveLooks(*Sim, Who);
 			Sim->fighters().setFaction(Who, colony::kPlayerFaction, Error);
 			Sim->jobs().addWorker(Who);
 		}
@@ -465,9 +493,10 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		if (Front->bLast)
 		{
 			// Over the ground: as fast as a walk and a lift together, no faster.
-			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * Passed));
+			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max(Passed, Front->LastPassed)));
 		}
 		Front->LastApart = Hips;
+		Front->LastPassed = Passed;
 		Front->bLast = true;
 		if (By->carryPhase == 2)
 		{

@@ -94,13 +94,13 @@ void unclipAxes(const std::vector<V3>& p, const V3& mid, V3 (&axis)[3]) {
     }
 }
 
-Tube unclipPlace(const Tube& t, const Frame& f) { return Tube{toWorld(f, t.a), toWorld(f, t.b), t.ra, t.rb}; }
+Tube unclipPlace(const Tube& t, const Frame& f) { return Tube{toWorld(f, t.a), toWorld(f, t.b), t.ra * f.size, t.rb * f.size}; }
 
 }  // namespace
 
-V3 toWorld(const Frame& f, const V3& v) { return add(f.at, add(mul(f.x, v.x), add(mul(f.y, v.y), mul(f.z, v.z)))); }
+V3 toWorld(const Frame& f, const V3& v) { return add(f.at, mul(add(mul(f.x, v.x), add(mul(f.y, v.y), mul(f.z, v.z))), f.size)); }
 V3 toLocal(const Frame& f, const V3& world) {
-    const V3 d = sub(world, f.at);
+    const V3 d = mul(sub(world, f.at), 1.0 / f.size);
     return V3{dot(d, f.x), dot(d, f.y), dot(d, f.z)};
 }
 

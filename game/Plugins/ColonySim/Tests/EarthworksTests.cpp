@@ -355,3 +355,22 @@ TEST_CASE("Stuck: the unstuck order puts a pawn on the nearest clear spot") {
     CHECK(std::abs(at.x - 20) <= 2);
     CHECK(std::abs(at.y - 20) <= 2);
 }
+
+TEST_CASE("Earthworks: a wall planned on ground that is planned to a height keeps that height") {
+    auto sim = earthSim(0.0f);
+    Map& map = sim->editMap();
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 0; x < 48; ++x) {
+            map.setGroundHeight(CellPos{x, y, 0}, 2.0f);
+        }
+    }
+    sim->submit(LevelEarthCommand{CellRect{10, 10, 6, 6, 0}, 250});
+    sim->step();
+    EARTH_REQUIRE(map.levelBase(CellPos{12, 12, 0}) == doctest::Approx(2.5f));
+    sim->submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{12, 12, 0}, Rot4::North});
+    sim->submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{10, 10, 0}, Rot4::North});
+    sim->step();
+    CHECK(map.levelBase(CellPos{12, 12, 0}) == doctest::Approx(2.5f));
+    CHECK(map.levelBase(CellPos{10, 10, 0}) == doctest::Approx(2.5f));
+    CHECK(map.earthTarget(12 * map.width() + 12) == doctest::Approx(2.5f));
+}

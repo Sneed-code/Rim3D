@@ -1,0 +1,3 @@
+commit 4d42a8fecb0950040ccfedace2352054d0753072
+tools/pack_files.py on the PC against the art the line uses, C:\Dev\Rim3D, 2026-12-27 12:14pm QLD:
+0 missing for 4d42a8fecb0950040ccfedace2352054d0753072

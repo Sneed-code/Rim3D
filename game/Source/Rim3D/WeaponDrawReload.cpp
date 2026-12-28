@@ -127,7 +127,7 @@ void UWeaponDrawSubsystem::UpdateReloadDraw(ASimPawnActor& Actor, const colony::
 		Draw.Seconds = static_cast<float>(View.reloadTotal) / WeaponReloadStepsPerSecond;
 		if (Draw.Plan)
 		{
-			GunReloads::Expand(*Draw.Plan, View.magazineSize - View.rounds, Draw.Steps, Draw.Seconds);
+			GunReloads::Expand(*Draw.Plan, (View.reloadTarget > 0 ? View.reloadTarget : View.magazineSize) - View.rounds, Draw.Steps, Draw.Seconds);
 		}
 		Draw.Share = FMath::Clamp(1.0f - static_cast<float>(View.reloadLeft) / static_cast<float>(View.reloadTotal), 0.0f, 1.0f);
 		Draw.Time = -1.0f;

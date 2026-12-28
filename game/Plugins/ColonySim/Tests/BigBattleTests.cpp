@@ -82,9 +82,11 @@ TEST_CASE("Big battles: the battlefield takes as many a side as asked, and the r
     const BigBattle big = bigBattle(5, 100);
     CHECK(big.counts.fighters[0] == 100);
     CHECK(big.counts.fighters[1] == 100);
+    const BigBattle small = bigBattle(5, 30);
+    CHECK(small.counts.fighters[0] == 30);
+    CHECK(big.counts.sandbags > small.counts.sandbags);
     const BigBattle usual = bigBattle(5, 0);
-    CHECK(usual.counts.fighters[0] == 30);
-    CHECK(big.counts.sandbags > usual.counts.sandbags);
+    CHECK(usual.counts.fighters[0] == static_cast<int>(bigBattleDefs()->find("Rules", "BattlefieldRules")->integer("perSide", 0)));
 }
 
 TEST_CASE("Big battles: an army under one order spreads its thinking over the steps, sets off as one and plays as a team") {

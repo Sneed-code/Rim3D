@@ -7,6 +7,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/WeaponSlot.h"
 
 #include <cstdint>
@@ -158,6 +159,12 @@ struct Shooter {
 // is full. It stays with the gun when the gun is dropped and picked up again.
 struct Magazine {
     int rounds = 0;
+};
+
+// On a launcher (a gun with an `ammo` block) once it has been fired: the rounds left with it, the loaded ones
+// included. Without one it is full, as it was made. It stays with the weapon whoever holds it (docs/design/launcher-ammo.md).
+struct WeaponAmmo {
+    int left = 0;
 };
 
 // On a gun item with upgrade parts fitted (P4, docs/design/repair.md): the factors the parts together put on the
@@ -444,6 +451,8 @@ public:
     // Cooldown bursts: asked before each shot of a fighter's burst at a pawn (`shooter`, `target`), the first too (after
     // its aim); true holds the rest of the burst (a friend stepped into the line). Unset: never.
     void setHoldFire(std::function<bool(Entity, Entity)> hook) { holdFire_ = std::move(hook); }
+    // Pawns the movement turns by its own rule (a heavy animal, docs/design/big-animals.md): they don't face the way they move.
+    void setOwnTurn(std::function<bool(Entity)> turns) { ownTurn_ = std::move(turns); }
     // A pawn's body size in RimWorld's units (a man is 1) for the stagger rule; unset: 1 for everyone.
     void setBodySize(std::function<float(Entity)> size) { bodySize_ = std::move(size); }
     // How well the pawn performs, 1 normally (an Exhausted pawn 0.75, NeedsSystem::performanceFactor): aim, cooldown,
@@ -584,6 +593,28 @@ public:
     int roundsLeft(Entity pawn) const;
     int magazineSize(Entity pawn) const;
     bool reloading(Entity pawn) const;
+    // The rounds a reload of the gun in its hands would end with: its magazine, or what is left of a launcher's ammo.
+    int reloadTarget(Entity pawn) const;
+
+    // Launchers' ammo (docs/design/launcher-ammo.md). What a weapon def holds in all (0: its spare magazines never run
+    // out) and the item that fills it; what is left with a weapon item (-1: never runs out). A machine feeds any gun
+    // from its own body, so for one `outOfAmmo` is never true.
+    int ammoHolds(DefId weapon) const;
+    DefId ammoOf(DefId weapon) const;
+    int ammoLeft(Entity weapon) const;
+    bool outOfAmmo(Entity pawn, Entity weapon) const;
+    bool outOfAmmo(Entity pawn) const;  // the weapon in its hands
+    // The weapons on the pawn (hands, body, bag) that lack rounds `ammo` fills, and how many rounds they lack.
+    int ammoMissing(Entity pawn, DefId ammo) const;
+    // The kinds of ammo the weapons in its hands and on its body lack.
+    std::vector<DefId> ammoWanted(Entity pawn) const;
+    // Fills the pawn's launchers from a crate (`item`, a stack of rounds), the one in its hands first. What doesn't fit
+    // stays in the crate; an empty crate is gone. False, with the reason, if nothing went in.
+    bool loadAmmo(Entity pawn, Entity item, std::string* why = nullptr);
+    // The same from a crate in its own bag. False if there is none to use.
+    bool loadAmmoFromBag(Entity pawn);
+    // Every launcher on the pawn full again (the gun range, god mode).
+    void fillAmmo(Entity pawn);
     // Ends an aimed shot still in its warm-up (a fighter that has to dodge). Nothing mid-burst.
     void cancelAim(Entity pawn);
 
@@ -649,6 +680,10 @@ public:
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    // A shot flying off the map's edge, as it is just past it (one connected world). Unset: it is gone there.
+    void setOverEdge(std::function<void(const Projectile&)> over) { overEdge_ = std::move(over); }
+    // A shot that came in over the edge from another map; its shooter isn't on this one.
+    void receive(Projectile shot);
     // A magnetic field round a pawn (the remnant seraph, docs/design/monsters.md "Seraph"): asked for every bullet about
     // to hit `target`, fired from (fromX, fromY); true turns it aside (no damage, a Field hit). Unset: never.
     void setFieldDeflect(std::function<bool(Entity target, float fromX, float fromY, uint64_t seed)> deflect) {
@@ -662,12 +697,24 @@ public:
     uint64_t airHits() const { return airHits_; }
     // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
     void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
-    // Energy shield domes (MechWarfare.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
+    // Energy shield domes (MechWarfare.h) and belts' bubbles (ShieldBelt.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
-    // shot's `damage` itself. Unset: none.
-    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> test) {
+    // shot's `damage` itself; the bool: it bursts there. Unset: none.
+    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
+    // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
+    void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
+    // Something hurled (Flung.h) that meets a belt's bubble on this stretch: who wears it, and where on the way.
+    void setBubbleTest(std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> test) { bubbleTest_ = std::move(test); }
+    Entity bubbleAhead(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const {
+        return bubbleTest_ ? bubbleTest_(x0, y0, z0, x1, y1, z1, by, maxT, t) : kNoEntity;
+    }
+    // How high the top of a pawn's head is over the ground under it, standing upright, and how high it is carried (a horse, a leap).
+    float standsTall(Entity pawn) const;
+    float carriedHigh(Entity pawn) const { return liftOf(pawn); }
+    BeltResult beltStops(const BeltHit& hit) const { return beltTest_ ? beltTest_(hit) : BeltResult::None; }
     // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
     // Drums lying about (Oil.h): the first one a shot's way this step meets, and what it does to it.
     void setBarrels(std::function<bool(float, float, float, float, float, float, float&, Entity&)> test, std::function<void(Entity, float)> hit) {
@@ -762,6 +809,9 @@ public:
     // `amount` times StructureDamageRules' factor off it (sneed 2026-11-20: melee whole, shots half; docs/design/
     // structure-damage.md). Destroys what reaches 0. Returns the hit points taken (0 for something that can't be hurt).
     int damageStruck(const TraceHit& hit, float amount, bool melee);
+    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
+    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
+    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     // Breaks the glass of a window wall at (x, y, z), `by` who or what did it (docs/design/windows.md). Event
     // WindowBroken. False if it has no window or the glass is already gone.
     bool breakWindow(Entity wall, float x, float y, float z, Entity by = kNoEntity);
@@ -878,9 +928,6 @@ private:
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
-    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
-    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
-    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     Things& things_;
     Map& map_;
     HealthSystem& health_;
@@ -890,11 +937,14 @@ private:
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
-    std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
+    std::function<void(const Projectile&)> overEdge_;
+    std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<BeltResult(const BeltHit&)> beltTest_;
+    std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
     uint64_t airHits_ = 0;
@@ -921,6 +971,7 @@ private:
     std::function<void(Entity, Entity)> harmHook_;
     std::function<void(const Explosion&)> blastHook_;
     std::function<float(Entity)> bodySize_;
+    std::function<bool(Entity)> ownTurn_;
     // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.
     mutable std::vector<float> defBodyRadius_;
     std::function<float(Entity)> performance_;

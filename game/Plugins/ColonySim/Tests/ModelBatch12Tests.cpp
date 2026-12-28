@@ -34,7 +34,7 @@ TEST_CASE("models batch 12: defs name their Codex models and helmets are head pr
     CHECK(meshOf("Apparel_Pants") == model("ClothesFoldedPants"));
     CHECK(meshOf("Apparel_CowboyHat") == model("CowboyHat"));
     // The child's own visual keys (cuts) survive next to the inherited mesh.
-    CHECK(def("Apparel_TShirt")->count("visual.cuts") == 5);
+    CHECK(def("Apparel_TShirt")->count("visual.cuts") == 7);
 
     for (const char* name : {"Apparel_MarineHelmet", "Apparel_ReconHelmet", "Apparel_CataphractHelmet", "Apparel_SimpleHelmet",
                              "Apparel_FlakHelmet"}) {

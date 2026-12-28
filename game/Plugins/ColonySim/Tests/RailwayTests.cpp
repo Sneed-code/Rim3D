@@ -287,6 +287,9 @@ TEST_CASE("railway: over a visited town's map the line is level, gently curved, 
         }
         // The town, and everything else that stands, is off the line.
         for (float s = 1.0f; s < r.length() - 1.0f; s += 1.0f) {
+            if (railOffGround(r.wayAt(s)) || railOffGround(r.wayAt(s - 2.0f)) || railOffGround(r.wayAt(std::min(s + 2.0f, r.length() - 1.0f)))) {
+                continue;  // under a hill, or high over the land
+            }
             for (const float side : {-3.4f, 0.0f, 3.4f}) {
                 const RailPose p = r.at(s, side);
                 const CellPos c{static_cast<int>(p.x), static_cast<int>(p.y), 0};

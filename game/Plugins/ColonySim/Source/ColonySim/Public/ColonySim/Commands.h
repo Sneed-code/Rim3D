@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/GearChoice.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Designations.h"
@@ -1053,7 +1054,8 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// chapter `kind`, "advanceStory" does every step of the one under way and "advanceStep" only the current one (dev commands); "scene" takes
+// the call the quest `quest` waits with (QuestView::scene). "start" is the "Start now" of an
 // accepted quest: it is under way from now on and no event comes on top of it.
 // The ship's persona (docs/design/persona.md): "ask" the topic `kind`, "heard" its page has been looked at, "givePersona" `kind` (dev).
 struct QuestCommand {
@@ -1181,6 +1183,14 @@ struct GearChoiceCommand {
     WeaponSlot slot = WeaponSlot::Primary;
     uint32_t value = 0;
     uint32_t flags = 0;
+};
+
+// How the clothes of an outfit's women (or men) are drawn (OutfitLook.h, docs/design/casual-clothes.md "Looks"). Fails on an
+// unknown outfit, look or colour, and on a look not cut for them.
+struct SetOutfitLookCommand {
+    uint32_t outfit = 0;
+    bool female = true;
+    OutfitLook look;
 };
 
 // The look-only switch: `hide` true stops a pawn's clothes and armour being drawn; they still count.
@@ -1382,6 +1392,22 @@ struct RideCommand {
     bool on = true;
 };
 
+// The player's own mount (docs/design/mount-calls.md), sent to the colony's sim whichever map the player is on. Call: the one of
+// `mount` (CallView::id), or a body that isn't one of theirs yet (`animal` or `craft` on `tile`: it becomes one), or neither: the last
+// one. Call: it comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on the map); with neither, one
+// that stands right beside them is sent away instead, and one they sit on becomes theirs. Pick: the key calls that one from now on.
+// Forget: it is no longer one of theirs. Fails with the reason in words.
+enum class MountCallAction : uint8_t { Call, SendAway, Pick, Forget };
+struct MountCallCommand {
+    MountCallAction action = MountCallAction::Call;
+    uint32_t mount = 0;
+    int tile = -1;              // of `animal` or `craft` (CallView::tile)
+    Entity animal = kNoEntity;
+    uint32_t craft = 0;
+    float viewX = 0.0f;
+    float viewY = 0.0f;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1479,8 +1505,9 @@ struct PrioritizeWorkCommand {
 // (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid). Upright (docs/design/solids.md)
 // sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
-// fails for anything that isn't part of a glass house.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DestroyNest };
+// fails for anything that isn't part of a glass house. DoorAuto/DoorStayOpen/DoorStayShut tell a door, with every door
+// beside it in the same row (docs/design/doors.md), what to do; fails for anything that isn't the colony's own door.
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut, DestroyNest };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
@@ -1562,6 +1589,42 @@ struct DevEventCommand {
     uint32_t record = 0;
 };
 
+// Twisters and cyclones from the developer panel (docs/design/cyclone.md). Make: a storm of `kind` (CycloneKind) with its
+// middle at (x, y), or coming in over the map's edge when it `crosses`, travelling along (dirX, dirY); Change: another
+// size, wind, pace or course for storm `id` while it is on; End: it dies down (id 0: all of them). A number under 0 is the
+// kind's own (Make) or stays as it is (Change); a course of (0, 0) likewise.
+enum class CycloneAction : uint8_t { Make, Change, End };
+struct CycloneCommand {
+    CycloneAction action = CycloneAction::Make;
+    uint32_t id = 0;
+    int kind = 0;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 0.0f, dirY = 0.0f;
+    float core = -1.0f;     // metres from the middle to the hardest wind
+    float peak = -1.0f;     // metres a second
+    float travel = -1.0f;   // metres a second
+    float seconds = -1.0f;  // real seconds it lasts, when it doesn't cross the map
+    bool crosses = false;
+};
+
+// The volcano and lava from the developer panel (docs/design/volcano.md). Erupt: after `warn` real seconds of rumbling, for `seconds`;
+// Change: its strength, lava, bombs and ash while it is awake; End: it dies down; Fissure: the ground cracks open at (x, y) along
+// (dirX, dirY), `length` metres, giving `lava` cubic metres a second for `seconds`; Freeze: every crack shuts and all lava is rock at
+// once. A number under 0 is the rules' own, or stays as it is.
+enum class VolcanoAction : uint8_t { Erupt, Change, End, Fissure, Freeze };
+struct VolcanoCommand {
+    VolcanoAction action = VolcanoAction::Erupt;
+    float power = -1.0f;    // 0.2 to 3; 1 is a proper eruption
+    float lava = -1.0f;     // cubic metres a second
+    float bombs = -1.0f;    // thrown a minute
+    float ash = -1.0f;      // 0 to 1
+    float warn = -1.0f;
+    float seconds = -1.0f;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 1.0f, dirY = 0.0f;
+    float length = -1.0f;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1601,14 +1664,17 @@ struct WaterOrderCommand {
 };
 
 // Abilities of the mind (docs/design/abilities.md). Grant and Take are the developer's: `key` "ability:X", "talent:X" or
-// "power:X" given at once and taken back; Options: x 1 for no psy cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
+// "power:X" given at once and taken back; Options: x 1 for no mana cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
 // with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
 // a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go;
 // Drag (`open`) takes it slowly the way (x, y, z), at most 1 long, and without `open` leaves it hanging where it is.
 // Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
-// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut };
-inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::PutOut); }
+// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing. Mark, after Cast, gives the next of its
+// pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
+// that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
+// the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Land); }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;
@@ -1806,7 +1872,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand>;
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

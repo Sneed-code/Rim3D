@@ -15,6 +15,7 @@
 #include "ColonySim/WorkTools.h"
 
 #include "BlastFxSubsystem.h"
+#include "FrameCost.h"
 #include "HoldDraw.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -539,6 +540,7 @@ UAnimSequence* UWorkToolSubsystem::ClipFor(const colony::ThingView& View, EWork 
 
 void UWorkToolSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("work tool");
 	USimSubsystem* Bridge = BridgeSource.Get();
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	TSet<TWeakObjectPtr<ASimPawnActor>> Working;

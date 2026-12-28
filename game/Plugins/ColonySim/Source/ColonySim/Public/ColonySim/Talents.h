@@ -24,6 +24,7 @@ struct Event;
 // talent (the Talents defs). A talent changes one or more stats by so much per rank, and the systems that use a stat ask
 // `statFactor` (a share) or `statAdded` (an amount, metres say). Some only count at the
 // right moment (`when`), and each tree has one move: a talent used with a key (UseTalentMoveCommand).
+// A `toggle` is used with a key too, but hangs among the other talents.
 // Unreal does not include this header: it reads `Snapshot::talents`.
 
 // A talent that is used, not just had: the def's `move`. Every list holds a value for each rank; the last one goes on for
@@ -36,6 +37,14 @@ struct TalentMove {
     std::vector<double> barrier;      // damage swallowed before any reaches her
     std::vector<double> radius;       // enemies this near (metres) and in sight are thrown off their feet
     std::vector<double> knockSeconds;  // and stay down this long
+
+    // A move that is switched on and off instead (the def's `toggle`; focus): no wait, but it uses up a charge while it is on, which
+    // fills again while it is off. `drain` is the share a second and in the player's own seconds: the world, and with it the sim,
+    // goes at `worldSpeed` meanwhile. It ends by itself when the charge is gone, when she can't act, and without a gun or bow in hand.
+    bool toggle = false;
+    double drain = 0.25;
+    double refill = 30.0;     // seconds from empty to full
+    double worldSpeed = 1.0;  // 0.2: the world is slowed by 80%
 
     static double at(const std::vector<double>& list, int rank);
 };
@@ -57,7 +66,7 @@ struct TalentDef {
     std::vector<std::pair<std::string, int>> needs;  // talent and the rank it needs, sorted by name
     int treeRanks = 0;   // ranks of other talents in the same tree it needs
     TalentWhen when = TalentWhen::Always;
-    bool isMove = false;  // `move` is used, `stat` is empty
+    bool isMove = false;  // `move` (or `toggle`) is used, `stat` is empty
     TalentMove move;
     std::string story;   // a story quest that must be done first ("" for none): she remembers it only then
 };
@@ -92,6 +101,7 @@ struct TalentMoveState {
     int active = 0;
     int cooldown = 0;
     int cooldownFrom = 0;  // what `cooldown` started at
+    float spent = 0.0f;    // of a toggle's charge: 0 full, 1 empty. While it is on, `active` is 1
 };
 
 // One pawn's talents: the saved state.
@@ -164,6 +174,8 @@ public:
     // Uses a move she has learned: its cooldown and time start, and what happens at once is done by the hook (setMoveHook).
     // Sends TalentMoveUsed. Fails when it isn't learned or a move, isn't back yet, or she can't act.
     bool useMove(Entity pawn, const std::string& talent, std::vector<Event>& events, std::string& error);
+    // Switches off a move that is a toggle. False: it isn't on (nothing wrong with that: it may have ended by itself just now).
+    bool endMove(Entity pawn, const std::string& talent);
     // The healing and the throwing of a move, done by the sim, which has the systems for it.
     struct MoveEffect {
         float heal = 0.0f;
@@ -203,6 +215,8 @@ private:
     std::function<void(Entity, const MoveEffect&)> moveHook_;
 
     bool counts(const TalentState& s, TalentWhen when) const;
+    bool canAct(Entity pawn) const;
+    bool holdsRanged(Entity pawn) const;  // a gun or a bow in the hands
 };
 
 }  // namespace colony

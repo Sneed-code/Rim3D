@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -79,6 +81,7 @@ Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
         generate(defs);
         placeSkyOres(defs);
         placeLair(defs);
+        placeVolcano(defs);
     }
 }
 
@@ -253,6 +256,28 @@ void Mineables::placeSkyOres(const DefDatabase& defs) {
     }
 }
 
+// The obsidian and the boulders on a volcano (volcano.md): where its shape says, on bare ground.
+void Mineables::placeVolcano(const DefDatabase& defs) {
+    const VolcanoShape& v = map_.volcano();
+    if (!v.on) {
+        return;
+    }
+    const DefId rock = defs.idOf("Things", "Rock_LavaBoulder"), glass = defs.idOf("Things", "Ore_Obsidian");
+    const int reach = static_cast<int>(v.reach()) + 1, mx = static_cast<int>(v.x), my = static_cast<int>(v.y);
+    for (int y = std::max(0, my - reach); y <= std::min(map_.height() - 1, my + reach); ++y) {
+        for (int x = std::max(0, mx - reach); x <= std::min(map_.width() - 1, mx + reach); ++x) {
+            const CellPos c{x, y, 0};
+            if (map_.terrain(c) != Terrain::RoughStone || map_.hasStandingSolid(c)) {
+                continue;
+            }
+            const int what = v.stands(x, y);
+            if (what != 0 && place(c, what == 2 ? glass : rock)) {
+                map_.setStandingSolid(c, what == 2 ? kObsidianRadius : kBoulderRadius);
+            }
+        }
+    }
+}
+
 DefId Mineables::defAt(CellPos c) const {
     if (!map_inBounds(c)) {
         return DefId{};
@@ -285,6 +310,9 @@ uint64_t Mineables::cellHash(size_t i) const {
 }
 
 void Mineables::set(size_t i, uint8_t kind, uint16_t hp) {
+    if (!touched_.empty()) {
+        touched_[i] = true;
+    }
     if (kind_[i] != 0) {
         hash_ ^= cellHash(i);
         --count_;
@@ -459,10 +487,57 @@ std::vector<MineableRecord> Mineables::records() const {
     return out;
 }
 
+bool Mineables::changes(std::vector<MineableRecord>& rock, std::vector<uint32_t>& dug) const {
+    if (touched_.empty()) {
+        return false;
+    }
+    for (size_t i = 0; i < touched_.size(); ++i) {
+        if (!touched_[i]) {
+            continue;
+        }
+        if (kind_[i] != 0) {
+            rock.push_back(MineableRecord{static_cast<int>(i), kinds_[static_cast<size_t>(kind_[i]) - 1].def, hp_[i]});
+        } else {
+            dug.push_back(static_cast<uint32_t>(i));
+        }
+    }
+    return true;
+}
+
+bool Mineables::restoreChanges(const std::vector<MineableRecord>& rock, const std::vector<uint32_t>& dug) {
+    // The seed's layer with the changes in it, restored as a whole: one place knows how lair walls and columns open.
+    std::vector<MineableRecord> all(kind_.size());
+    for (const MineableRecord& r : records()) {
+        all[static_cast<size_t>(r.cell)] = r;
+    }
+    std::vector<bool> changed(kind_.size(), false);
+    for (const uint32_t cell : dug) {
+        if (cell >= kind_.size()) {
+            return false;
+        }
+        all[cell].hitPoints = 0;
+        changed[cell] = true;
+    }
+    for (const MineableRecord& r : rock) {
+        if (r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || r.hitPoints == 0) {
+            return false;
+        }
+        all[static_cast<size_t>(r.cell)] = r;
+        changed[static_cast<size_t>(r.cell)] = true;
+    }
+    all.erase(std::remove_if(all.begin(), all.end(), [](const MineableRecord& r) { return r.hitPoints == 0; }), all.end());
+    if (!restore(all, true)) {
+        return false;
+    }
+    touched_ = std::move(changed);
+    return true;
+}
+
 bool Mineables::restore(const std::vector<MineableRecord>& records, bool cavesKept) {
     // Rock cells with no record were mined (when the map has rock types at all, else the rock is
     // plain solid ground that was never in the layer); cells with one are rock (a test may have
     // placed it).
+    touched_.clear();  // where these came from isn't known
     std::vector<uint8_t> wasRock(kind_.size(), 0);  // 1 plain rock, 2 a wall of the lair, 3 something standing
     for (size_t i = 0; i < kind_.size(); ++i) {
         const CellPos c = cellOfIndex(i);

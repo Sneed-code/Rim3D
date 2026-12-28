@@ -140,6 +140,7 @@ namespace
 		float AllDownFor = 0.0f;
 		float Clock = 0.0f;
 		float GrenadesNextCheck = 0.0f; // the belt is topped up when empty (sneed 2026-11-19)
+		float AmmoNextCheck = 0.0f;
 		bool bGrenadesSpawned = false;
 		// The scripted tour.
 		int32 Step = 0;
@@ -733,6 +734,29 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				State->bGrenadesSpawned = false;
 				State->GrenadesNextCheck = State->Clock + 2.0f;
+			}
+		}
+
+		// A launcher shot empty (docs/design/launcher-ammo.md): a crate of its ammo is laid at your feet and loaded from.
+		if (State->bControlled && PlayerView && !PlayerView->dead && PlayerView->ammoHolds > 0 && PlayerView->ammoLeft <= 0 && State->Clock >= State->AmmoNextCheck)
+		{
+			State->AmmoNextCheck = State->Clock + 0.5f;
+			const colony::DefId Crate = B->GetSim()->combat().ammoOf(PlayerView->weapon);
+			const colony::ThingView* Near = nullptr;
+			for (const colony::ThingView& View : Snapshot.things)
+			{
+				if (Crate.valid() && View.def == Crate && FMath::Abs(View.x - PlayerView->x) <= 3.0f && FMath::Abs(View.y - PlayerView->y) <= 3.0f)
+				{
+					Near = &View;
+				}
+			}
+			if (Near)
+			{
+				B->Submit(colony::EquipCommand{State->Player, Near->id});
+			}
+			else if (Crate.valid())
+			{
+				B->Submit(colony::SpawnThingCommand{B->GetDefs()->get(Crate).defName(), colony::CellPos{FMath::FloorToInt32(PlayerView->x), FMath::FloorToInt32(PlayerView->y), 0}, PlayerView->ammoHolds});
 			}
 		}
 

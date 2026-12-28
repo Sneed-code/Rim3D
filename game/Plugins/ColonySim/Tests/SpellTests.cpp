@@ -152,11 +152,11 @@ Entity spellTestArm(SpellScene& s, Entity pawn, const char* weapon) {
 TEST_CASE("Fireball: swells in the hand, is held two seconds at most, and burns what it comes down on") {
     SpellScene s = spellTestScene();
     const Entity foe = s.spawn("Human", 60.5f, 40.5f);
-    const float psy = s.sim->abilities().state(s.caster)->psy;
+    const float mana = s.sim->abilities().state(s.caster)->mana;
     s.order(AbilityAction::Cast, "Fireball", 60.5f, 40.5f);
     s.sim->step();
     SPELL_REQUIRE(s.sim->spells().castOf(s.caster) != nullptr);
-    CHECK(s.sim->abilities().state(s.caster)->psy < psy - 38.0f);
+    CHECK(s.sim->abilities().state(s.caster)->mana < mana - 38.0f);
     const int full = s.until(EventType::Spell, "full", 90);
     CHECK(full > 40);
     CHECK(full < 60);
@@ -195,22 +195,22 @@ TEST_CASE("Fireball: let go early it is smaller; put out it costs nothing; a stu
     free.y = 1.0f;  // no waiting
     s.sim->submit(free);
     s.steps(3);
-    float psy = s.sim->abilities().state(s.caster)->psy;
+    float mana = s.sim->abilities().state(s.caster)->mana;
     s.order(AbilityAction::Cast, "Fireball", 58.5f, 40.5f);
     s.steps(20);
     s.order(AbilityAction::PutOut, "Fireball", 0, 0);
     s.steps(2);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
-    CHECK(s.sim->abilities().state(s.caster)->psy >= psy - 0.1f);
+    CHECK(s.sim->abilities().state(s.caster)->mana >= mana - 0.1f);
 
-    psy = s.sim->abilities().state(s.caster)->psy;
+    mana = s.sim->abilities().state(s.caster)->mana;
     s.order(AbilityAction::Cast, "Fireball", 58.5f, 40.5f);
     s.steps(20);
     s.sim->things().registry().emplace_or_replace<Stunned>(s.caster, Stunned{20});
     s.steps(2);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
     CHECK(s.sim->spells().balls().empty());
-    CHECK(s.sim->abilities().state(s.caster)->psy < psy - 35.0f);
+    CHECK(s.sim->abilities().state(s.caster)->mana < mana - 35.0f);
 }
 
 TEST_CASE("Fireball: the way shown is the way it flies, over a low wall too") {

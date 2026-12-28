@@ -16,6 +16,8 @@ wide to structure walls etc."
 - A ceiling (upper floor) reaches `ceilingSupportCells` (6) from a holder on the level below as before, but less from one
   that hangs: `6 - span`. A blast that takes out a wall can therefore drop the walls hanging off it, then the floors they
   held, then what stood on those, in a chain, all in one step.
+- **`building.ceilingReach`** on a holder's def takes the place of `ceilingSupportCells` for the ceilings it holds (the hangar's walls: 10, so a hall 19 m
+  deep needs no column). Same rule otherwise: less by the span, and the roof falls with its walls. Tests: `BigBuildingTests.cpp`.
 - A wall, door or column **planned** upstairs waits (builders bring nothing) until it would be held
   (`Construction::waitingForSupport`).
 

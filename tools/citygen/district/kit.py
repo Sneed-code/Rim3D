@@ -111,6 +111,9 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront")):
+            import mend
+            mend.mend(self)
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
         me.materials.clear()
@@ -123,6 +126,8 @@ class Mesh:
         import weather
         # The venues (VN_*) bake their own weather into their colours, and the far city wears photographs of old walls; twice would be too much.
         aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith(("VN_", "DX_House", "DX_Slab")) else weather.kept(self, detail.wear)
+        if name.startswith("RM_"):  # indoors: edges get rubbed bare, but nothing drips on the walls
+            aged = [[w if w >= detail.WORN else detail.NOTHING for w in f] for f in aged]
         for f, c, u, w in zip(self.f, self.c, self.uv, aged):
             each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
@@ -1156,7 +1161,16 @@ def unit(mat, base=True):
 
 def all_pieces():
     import commons_kit  # these use this module's Mesh
+    import core_kit
+    import estate_far
+    import street_kit
+    import street_set
+    import palace_kit
+    import stacks_kit
+    import works_kit
+    import shore_kit
     import landmarks
+    import room_kit
     import slave_market
     import venue_garrison
     import rail_kit
@@ -1201,6 +1215,15 @@ def all_pieces():
     p.update(far_kit.pieces(Mesh))
     p.update(green_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
+    p.update(core_kit.PIECES)
+    LEVELLED.update(core_kit.PIECES)
+    p.update(estate_far.pieces(Mesh))
+    LEVELLED.update(estate_far.pieces(Mesh))
+    p.update(street_kit.PIECES)
+    LEVELLED.update(street_kit.PIECES)
+    for more in (stacks_kit, palace_kit, works_kit, shore_kit, room_kit):
+        p.update(more.PIECES)
+        LEVELLED.update(more.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison, venue_station, rail_kit):
         for name, make in place.PIECES.items():
@@ -1211,6 +1234,7 @@ def all_pieces():
         p["DX_FishTray%d" % i] = lambda i=i: fish_tray(i)
     for i in range(8):
         p["DX_Cloth%d" % i] = lambda i=i: cloth(i)
+    p.update(street_set.pieces())
     return p
 
 

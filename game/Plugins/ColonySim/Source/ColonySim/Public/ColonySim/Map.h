@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/MapPlan.h"
+#include "ColonySim/VolcanoShape.h"
 
 #include <array>
 #include <algorithm>
@@ -128,6 +129,13 @@ struct MapSettings {
     // wading shelf, then the slope down to the sea.
     bool coastReefs = true;
     MapWorldRiver worldRiver{};
+    // A tile of the joined world (docs/design/joined-world.md): the ground is this land's, with the map's corner at
+    // (landX, landY) on it, and nothing above applies. Borrowed for generation only.
+    const OuterLand* land = nullptr;
+    int landX = 0;
+    int landY = 0;
+    // A volcano stands on it (docs/design/volcano.md), over whatever the generator has made there. A joined tile's comes with `land`.
+    VolcanoShape volcano{};
     std::shared_ptr<const MapPlan> plan{};  // the hand-planned map, for the one start location; null on every other map
 };
 
@@ -239,15 +247,18 @@ private:
 // Where it burns on the ground, for finding a way round (fire.md "Going round a fire"). Kept by Fire, cell by cell.
 struct FireLayer {
     static constexpr uint8_t kAlight = 0x80;
+    static constexpr uint8_t kMolten = 0x40;  // lava, or rock still glowing (docs/design/volcano.md): nobody walks there if there is any other way
+    static constexpr float kMoltenCost = 4000.0f;
     // RimWorld's path cost of a cell with a fire and of one beside a fire (each), 1000 and 150 ticks, over the 13 of a step.
     static constexpr float kAlightCost = 1000.0f / 13.0f;
     static constexpr float kBesideCost = 150.0f / 13.0f;
     std::vector<uint8_t> cells;  // by cell index: kAlight, plus how many of its neighbours are alight
     size_t alight = 0;
+    size_t molten = 0;
     uint64_t changes = 0;
     float cost(size_t index) const {
         const uint8_t c = cells[index];
-        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
+        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + ((c & kMolten) != 0 ? kMoltenCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
     }
 };
 
@@ -285,6 +296,8 @@ public:
     int levels() const { return levels_; }
     // The floating rocks: empty() on a map without them.
     const SkyRocks& skyRocks() const { return *sky_; }
+    // The volcano this land was made with, in this map's metres (volcano.md); its middle may lie far off the map.
+    const VolcanoShape& volcano() const { return volcano_; }
     bool hasSkyLevel() const { return !skyTerrain_.empty(); }
     // The insect lair: empty() on a map without one.
     const InsectLair& lair() const { return *lair_; }
@@ -432,7 +445,7 @@ public:
     size_t trunkCount() const { return trunkCount_; }
     // The fires' layer, null while nothing is alight; and a number that goes up with every fire that starts or goes out.
     void setFireLayer(const FireLayer* layer) { fireLayer_ = layer; }
-    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight > 0 ? fireLayer_ : nullptr; }
+    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight + fireLayer_->molten > 0 ? fireLayer_ : nullptr; }
     uint64_t fireChanges() const { return fireLayer_ != nullptr ? fireLayer_->changes : 0; }
     // Steps out of a ground cell too tight between trunks for a walker (Movement.h refreshTrunkSteps): bit d for the step
     // to the neighbour (kStepDx[d], kStepDy[d]). Null while there are none. The pathfinder makes them dear.
@@ -471,6 +484,9 @@ public:
     // that changes what can be walked or seen through. Does not touch the ground height. Ground
     // level only: upper floors are laid with setUpperFloor.
     void setTerrain(CellPos c, Terrain terrain);
+    // The ground's height at a cell's corner is another from now on, for good (lava that has gone hard: volcano.md). Saved, as
+    // whole centimetres, with the ground building has levelled.
+    void raiseGround(CellPos c, float metres);
     // Sets a ground cell's height in metres (tests that need a hill; the map generator makes the real ones). Cover is told.
     void setGroundHeight(CellPos c, float metres);
     // Height in metres at any point of a level: THE ground, the one everything stands on and the terrain mesh is drawn
@@ -508,6 +524,11 @@ public:
     // Whoever puts something on a new map keeps off it.
     void setRailGround(std::vector<uint8_t> ground);
     bool onRailway(CellPos c) const { return c.level == 0 && !railGround_.empty() && railGround_[static_cast<size_t>(index(c))] != 0; }
+    // On the ballast or a platform, not only beside it.
+    bool onRailBed(CellPos c) const { return onRailway(c) && railGround_[static_cast<size_t>(index(c))] < 3; }
+    // The same for a highway (Highway.cpp): its paving and the shoulders beside it.
+    void setHighwayGround(std::vector<uint8_t> ground);
+    bool onHighway(CellPos c) const { return c.level == 0 && !highwayGround_.empty() && highwayGround_[static_cast<size_t>(index(c))] != 0; }
     void setOuterLand(const OuterLand* outer, float reachM) {
         outer_ = outer;
         outerReach_ = reachM;
@@ -542,6 +563,8 @@ public:
     bool setUpperFloorStyle(CellPos c, DefId style);
     // Every upper floor, by level then row, and how many times one was laid or taken up.
     std::vector<CellPos> upperFloorCells() const;
+    // Every cell upstairs with a building in it, in the same order: a wall's upper storey has no floor under it.
+    std::vector<CellPos> upperBuildingCells() const;
     uint64_t upperFloorChanges() const { return upperFloorChanges_; }
     // Hash of the upper floors, for Sim::stateHash; cheap, it only visits chunks that exist.
     uint64_t upperFloorHash() const;
@@ -802,8 +825,16 @@ public:
         } else if (const UpperChunk* chunk = upperChunk(c)) {
             stored = chunk->roof[upperSlot(c)];
         }
-        return stored == Roof::None && floorAbove(c) ? Roof::Thin : stored;
+        return stored == Roof::None && (floorAbove(c) || covered(c)) ? Roof::Thin : stored;
     }
+
+    // A ground cell under something that is no building of the game: a room in one of the city's houses (CityGround.h). It counts
+    // as roofed for rain, light and shells; Rooms has nothing to do with it, and it isn't saved.
+    void setCovered(CellPos c) {
+        covers_.resize(roof_.size(), 0);
+        covers_[static_cast<size_t>(index(c))] = 1;
+    }
+    bool covered(CellPos c) const { return !covers_.empty() && c.level == 0 && covers_[static_cast<size_t>(index(c))] != 0; }
 
     // The mountain's thick roof over a ground cell (M3, docs/design/roofs.md): generation puts it over
     // all rock; it stays when the rock is mined out, held up by rock and walls within the roof support
@@ -889,6 +920,9 @@ private:
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;
     void carveRivers();
+    void raiseVolcano(const VolcanoShape& shape);  // JoinedGround.cpp
+    VolcanoShape volcano_;
+    void cutFromLand(const OuterLand& land, int landX, int landY);  // JoinedGround.cpp
     void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();
     void shapeCoast();
@@ -922,6 +956,7 @@ private:
     size_t trunkCount_ = 0;
     std::vector<uint8_t> fence_;  // per ground cell, 1 under a fence or fence gate; empty until the first
     std::vector<Roof> roof_;
+    std::vector<uint8_t> covers_;  // setCovered; empty where there is none
     int chunksX_ = 0;
     int chunksY_ = 0;
     // Upper-level chunks, level 1 first then row order; empty until the first is needed, and a
@@ -936,6 +971,7 @@ private:
     std::vector<float> deckWant_;   // per ground cell: setDeckHeight; empty until the first
     std::vector<MapRailExit> railExits_;
     std::vector<uint8_t> railGround_;
+    std::vector<uint8_t> highwayGround_;
     size_t deckCount_ = 0;
     std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
     std::vector<PoolFloor> pools_;

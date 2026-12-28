@@ -41,7 +41,7 @@ TEST_CASE("film: every scene in the data can be played: lines fit, are readable,
             CHECK(false);
         }
     }
-    CHECK(scenes >= 1);
+    CHECK(scenes >= 3);
     const Film film = filmCore();
     CHECK(film.shots.size() == 9);
     CHECK(film.seconds == doctest::Approx(104.0f));
@@ -135,4 +135,30 @@ TEST_CASE("film: what is wrong with a scene is said in words") {
     CHECK(problems.size() == 5);
     CHECK(std::any_of(problems.begin(), problems.end(), [](const std::string& p) { return p.find("runs over the end") != std::string::npos; }));
     CHECK(std::any_of(problems.begin(), problems.end(), [](const std::string& p) { return p.find("moon") != std::string::npos; }));
+}
+
+TEST_CASE("film: a scene that plays wherever she stands: what she holds is in front of her, and its trap opens on the word") {
+    const Def* def = filmDefs().find("Scenes", "TheChip");
+    CHECK(def != nullptr);
+    if (def == nullptr) {
+        return;
+    }
+    const Film film = readFilm(*def);
+    CHECK(film.loose);
+    CHECK_FALSE(filmCore().loose);
+    CHECK(film.parts.size() == 3);
+    CHECK(film.speaker("you") == nullptr);
+    for (const FilmPart& part : film.parts) {
+        CHECK(part.own);
+        CHECK(part.held == part.parent.empty());
+        CHECK(part.pivot.x > 0.3f);  // between her and the middle of the stage: she stands at 1.5
+        CHECK(part.pivot.x < 1.5f);
+    }
+    // The chip is in the head until she presses, and in her hand after.
+    CHECK(filmTrack(film, "pose:Slot:rise", film.shots[4].start + 4.0f) == doctest::Approx(0.0f));
+    CHECK(filmTrack(film, "pose:Slot:rise", film.shots[4].start + 10.0f) > 0.01f);
+    CHECK(filmTrack(film, "pose:Chip:out", film.shots[4].start) > 50.0f);
+    CHECK(filmTrack(film, "pose:Chip:out", film.shots[5].start + 0.1f) == doctest::Approx(0.0f));
+    CHECK(filmTrack(film, "pose:Head:out", film.shots[5].start + 0.1f) > 50.0f);
+    CHECK(filmTrack(film, "fade", film.seconds) == doctest::Approx(1.0f));
 }

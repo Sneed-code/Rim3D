@@ -109,8 +109,9 @@ TEST_CASE("every world has one town that is the big city, on the coast, and no e
 
 TEST_CASE("the district becomes ground to walk on: open square, solid buildings, places for people") {
     MapSettings settings;
-    settings.width = 384;
-    settings.height = 384;
+    const int side = CityRules::read(*cityDefs()).mapSize;
+    settings.width = side;
+    settings.height = side;
     settings.flat = true;
     Map map(settings);
     CityGround city;
@@ -120,8 +121,8 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     MESSAGE("stamped in " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << " ms, " << city.shapes << " shapes, "
                           << city.blockedCells << " cells blocked, " << city.places.size() << " places");
     CHECK(city.shapes > 1000);
-    CHECK(city.blockedCells > 384 * 384 / 5);
-    CHECK(city.blockedCells < 384 * 384 * 4 / 5);
+    CHECK(city.blockedCells > side * side / 5);
+    CHECK(city.blockedCells < side * side * 4 / 5);
 
     // The way in: 45 m straight on over the square from where one arrives.
     Regions& regions = map.regions();
@@ -144,8 +145,8 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     // All open ground hangs together: nobody can land in a courtyard with no way out.
     int open = 0;
     int reached = 0;
-    for (int y = 0; y < 384; ++y) {
-        for (int x = 0; x < 384; ++x) {
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
             const CellPos c{x, y, 0};
             if (map.walkable(c)) {
                 ++open;
@@ -155,7 +156,7 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     }
     MESSAGE(reached << " of " << open << " open cells can be reached, " << near << " places near the square");
     CHECK(reached == open);
-    CHECK(open > 384 * 384 / 2);
+    CHECK(open > side * side / 2);
 
     // The slave market: a dealer, four guards and ten stalls, each on ground of its own that one can walk to.
     CITY_NEED(city.arena.present());  // the stadium's bouts (docs/design/arena.md)
@@ -179,8 +180,8 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     CityGround second;
     CITY_NEED(stampCity(*cityDefs(), twin, second, error));
     int different = 0;
-    for (int y = 0; y < 384; ++y) {
-        for (int x = 0; x < 384; ++x) {
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
             const CellPos c{x, y, 0};
             different += map.walkable(c) != twin.walkable(c) || map.solids().cellState(c) != twin.solids().cellState(c) ? 1 : 0;
         }
@@ -200,7 +201,7 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     Sim* map = colony.otherMap(tile);
     CITY_NEED(map != nullptr);
     CITY_NEED(map->city() != nullptr);
-    CHECK(map->map().width() == 384);
+    CHECK(map->map().width() == CityRules::read(*cityDefs()).mapSize);
     CHECK(map->plants().count() == 0);
     const Entity hero = cityHero(*map);
     CITY_NEED(hero != kNoEntity);
