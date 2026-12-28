@@ -195,6 +195,9 @@ struct DugWork {
                 }
                 p.x = cx - (away < 0.5f ? 0.0f : ox / away * back);
                 p.y = cy - (away < 0.5f ? 0.0f : oy / away * back);
+                if (!map.inBounds({static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0})) {
+                    continue;  // off the map: a piece is shown or hidden by the cell it lies in
+                }
                 const DugPlane plane = dugPlane(map, p.x, p.y);
                 const float reach = 0.5f * r.pieceM * size * small;
                 const float head = near(p.x, p.y, reach, DugRockHas::kTimber) ? r.mineHeadM : r.headM;

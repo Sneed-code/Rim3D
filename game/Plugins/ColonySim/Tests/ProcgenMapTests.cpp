@@ -239,6 +239,16 @@ TEST_CASE("Procgen: a loaded game has the same rock over a tunnel dug before it 
         sim.step();  // some of the map's chunks each
     }
     CHECK(sim.procgen()->dress().pieceCount() > bare);
+    int off = 0;  // pieces pushed over the map's edge, whose cell there is none to ask about
+    const ProcDress& laid = sim.procgen()->dress();
+    for (int cy = 0; cy < laid.chunksY(); ++cy) {
+        for (int cx = 0; cx < laid.chunksX(); ++cx) {
+            for (const ProcPiece& p : laid.laid(cx, cy)) {
+                off += map.inBounds({static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0}) ? 0 : 1;
+            }
+        }
+    }
+    CHECK(off == 0);
     const auto restored = loadSim(saveSim(sim), procgenTestDefs());
     INFO(restored.error);
     PROCGEN_REQUIRE(restored.sim != nullptr);
