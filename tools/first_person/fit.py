@@ -171,7 +171,7 @@ def high(solid,h,spot,base,k,fore):
             w=[(0,float(np.degrees(np.arctan2(l@n,l@f))),float(np.degrees(np.arctan2(l@np.cross(f,n),l@f)))) for l in fore]; bend=strain(w,.05,32)
             for up in np.arange(-1.5,6.1,.75):
                 for on in(-3.,-2.,-1.,0,1.,2.):
-                    want=f*on*k+s*up-n*7*k; at=lay(h,solid,at0+want,M,k,most=9.*k); c=bend+.5*(6-up)*.6
+                    want=f*on*k+s*up-n*7*k; at=lay(h,solid,at0+want,M,k,most=9.*k); c=bend+.9*(6-up)
                     root=at+M@(h.f[0][0]-h.palm); d=np.linalg.norm(goal-root); c+=1.5*max(0,d-long_*.93)**2+.5*max(0,long_*.62-d)**2+2*max(0,root[2]-goal[2]-2.*k)**2
                     for q,r in((h.t[1]*.5+h.f[0][0]*.5,.8),(h.t[0]*.4+h.f[0][0]*.6,.9)):
                         g=solid.gap(at+M@(q-h.palm))-r*k; c+=2.5*min(3.,abs(g))+(6*g*g if g<-.3 else 0)
@@ -189,13 +189,21 @@ def ahead(gun,h,q,M,at,up):
     for z in(0,-.6,.6,-1.2):
         g=ray(gun,(root[0]+.86*long_,-20,web[2]+up+z),(0,1,0))
         if g is not None and g[1]<0: q['press']=[float(v) for v in g]; return
+UNDER=2.4  # how far the second hand's web lies below the first one's
+UP=.4
+TH=3.
+def along(solid,h,q,M,at,up):
+    """The second hand's thumb: pointing ahead, against whatever is there, the gun or the first hand's thumb."""
+    root=at+M@(h.t[0]-h.palm); web=at+M@(h.t[1]*.5+h.f[0][0]*.5-h.palm); long_=sum(np.linalg.norm(h.t[j+1]-h.t[j]) for j in range(3)); p=np.array([root[0]+.86*long_,root[1]-6,max(web[2]+up,solid.web[2]-1.8)])
+    while p[1]<0 and solid.gap(p)>.1: p[1]+=.1
+    q['press']=[float(v) for v in p]
 class Flesh:
     """The gun with a hand already on it: the other hand closes on both."""
     def __init__(s,gun,h,shape,M,at,k):
         s.gun,s.t=gun,gun.t; c=[]; at=np.array(at,float); go=lambda p:at+M@(p-h.palm); x=h.F[:,0]
         for i in range(4):
             P,_=h.finger(i,shape['bend'][3*i:3*i+3],shape['aside'][i],M,at); c+=[(P[j],P[j+1],RAD[i][j]*k) for j in range(3)]; c.append((go(h.w+h.across*(1.3-.85*i)*k+x*1.2*k),go(h.f[i][0]),1.2*k))
-        P,_=h.thumb(np.array(shape['thumb'],float).reshape(3,2),M,at); c+=[(P[j],P[j+1],TRAD[j]*k) for j in range(3)]; c.append((go(h.w-x*7*k),go(h.w),2.2*k))
+        P,_=h.thumb(np.array(shape['thumb'],float).reshape(3,2),M,at); c+=[(P[j],P[j+1],TRAD[j]*k) for j in range(3)]; c.append((go(h.w-x*7*k),go(h.w),2.2*k)); s.web=go(h.t[1]*.5+h.f[0][0]*.5)
         s.a=np.array([v[0] for v in c]); s.d=np.array([v[1] for v in c])-s.a; s.r=np.array([v[2] for v in c]); s.n=(s.d**2).sum(1)
     def hand(s,p):
         t=np.clip(((p-s.a)*s.d).sum(1)/s.n,0,1); return float((np.sqrt(((p-s.a-s.d*t[:,None])**2).sum(1))-s.r).min())
@@ -204,20 +212,22 @@ def pair(solid,h,spot,base,k,bent):
     """The other hand on a pistol: its palm fills the side of the grip that the first hand leaves free, its fingers lie over that hand's fingers,
     the index finger up under the trigger guard, the thumb ahead along the frame. `solid` is a Flesh; `guard` the guard's underside."""
     p=np.array(spot['point'],float); base['aside']=list(SIDE); tries=[]; gx,gz=spot['guard']; best=None
-    for side in(-16,-8,0,8):  # which way the palm looks: 0 straight at the gun's side, below it half back at the shooter
+    for side in(-8,0,8):  # which way the palm looks: 0 straight at the gun's side, below it half back at the shooter
         a=math.radians(side)
         for down in(0,12,24,36):  # the fingers point ahead and this far down
             for tip in(0,14):
                 n=np.array([math.sin(a),math.cos(a)*math.cos(math.radians(tip)),math.sin(math.radians(tip))]); f=np.array([math.cos(math.radians(down)),0,-math.sin(math.radians(down))]); f=f-n*(f@n); f/=np.linalg.norm(f); M,at0=h.place(p,f,n)
-                for on in(-6,-4.5,-3,-1.5):
+                for on in spot.get('on',(-6,-4.5,-3,-1.5,0)):
                     # as high as the guard lets the index finger's root
                     root=M@(h.f[0][0]-h.palm); z=gz-RAD[0][0]*k-.1-root[2]
-                    for low in(0,.9):
-                        want=np.array([p[0]+on,p[1],0])-n*8*k; want[2]=z-low+n[2]*-0.; want=want-p; at=lay(h,solid,at0+want,M,k,most=11.*k); c=.25*low; J=[]
+                    for low in(0,.9,1.8,2.7,3.6):
+                        want=np.array([p[0]+on,p[1],0])-n*8*k; want[2]=z-low+n[2]*-0.; want=want-p; at=lay(h,solid,at0+want,M,k,most=11.*k); c=.25*low+.9*max(0,on+3); J=[]
                         for i in range(4):
-                            B=close(h,solid,i,M,at,k,1,base['aside'][i]); P,T=h.finger(i,B,base['aside'][i],M,at); J.append(P)
-                            c+=.8*sum(min(3.,abs(seg(solid,P[j],P[j+1],RAD[i][j]*k,4,.3))) for j in range(3))+(5 if B[0]>80 else 0)
-                        for q in(J[0][1],J[0][2],J[0][3]): c+=2.*max(0,q[2]+RAD[0][1]*k-gz-.1)+.8*max(0,gz-q[2]-2.2)
+                            B=close(h,solid,i,M,at,k,1,base['aside'][i]); P,T=h.finger(i,B,base['aside'][i],M,at); J.append(P); g=[seg(solid,P[j],P[j+1],RAD[i][j]*k,4,.3) for j in range(3)]
+                            c+=.8*sum(min(3.,abs(v)) for v in g)+(5 if B[0]>80 else 0)
+                        for q in(J[0][1],J[0][2],J[0][3]): c+=2.*max(0,q[2]+RAD[0][1]*k-gz-.1)+.4*max(0,gz-q[2]-2.6)
+                        web=at+M@(h.t[1]*.5+h.f[0][0]*.5-h.palm); c+=8*max(0,web[2]+UNDER*k-solid.web[2])  # under the first hand's thumb, not over it: the same grip on every handgun
+                        c+=(0 if spot.get('beside') else TH)*sum(min(3.,max(0,solid.gap(at+M@(h.t[0]*(1-t)+h.t[1]*t-h.palm))-1.15*k)) for t in(.3,.65,1.))  # no hole beside the thumb's root
                         c+=snug(solid,h,M,at,k,6.); tries.append((c,side,down,on,f,n,want,at))
     tries.sort(key=lambda t:t[0])
     for c,side,down,on,f,n,want,at in tries:
@@ -225,7 +235,7 @@ def pair(solid,h,spot,base,k,bent):
         for sw in(-16,-4,8,20,32):
             w=bent(at-p,f,n,sw); e=c+strain(w)+.004*abs(sw)
             if best is None or e<best[0]: best=(e,dict(spot,fingers=[round(float(v),3) for v in f],palm=[round(float(v),3) for v in n],want=list(want),swing=sw),side,down,on,w,c,h.place(p,f,n)[0],at)
-    q=best[1]; q.update(lay=True,close=1); ahead(solid.gun,h,q,best[7],best[8],-.6); q['say']=f'second hand turned {best[2]} {best[3]} {best[4]:.1f}, wrist '+' '.join('%.0f/%.0f/%.0f'%w[:3] for w in best[5])+f', flesh {best[6]:.1f} of {best[0]:.1f}'; return q,solid
+    q=best[1]; q.update(lay=True,close=1); (ahead(solid.gun,h,q,best[7],best[8],-.6) if spot.get('beside') else along(solid,h,q,best[7],best[8],UP)); q['say']=f'second hand turned {best[2]} {best[3]} {best[4]:.1f}, wrist '+' '.join('%.0f/%.0f/%.0f'%w[:3] for w in best[5])+f', flesh {best[6]:.1f} of {best[0]:.1f}'; return q,solid
 class Both:
     """The smoothed fore-end over the real one: no finger falls into a slot, none goes into a fin that stands out."""
     def __init__(s,soft,real): s.a,s.b,s.t=soft,real,soft.t
