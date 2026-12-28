@@ -1106,6 +1106,25 @@ namespace
 		return Read.Num() > 2;
 	}
 
+	/** -TakeOut: one material as it was before the wet look, for a commandlet that makes another material from it. */
+	bool WetLookTakeOut(const FString& PackageName)
+	{
+		UMaterial* Material = LoadObject<UMaterial>(nullptr, *(PackageName + TEXT(".") + FPackageName::GetShortName(PackageName)), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Material || !WetLookAlreadyDone(Material))
+		{
+			UE_LOG(LogWetLook, Display, TEXT("%s: %s"), *PackageName, Material ? TEXT("has no wet look to take out") : TEXT("not made yet"));
+			return true;
+		}
+		if (!WetLookUnwrap(Material) && !WetLookClearLeftovers(Material))
+		{
+			UE_LOG(LogWetLook, Error, TEXT("%s: could not take the wet look out"), *PackageName);
+			return false;
+		}
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		UE_LOG(LogWetLook, Display, TEXT("%s: wet look taken out"), *PackageName);
+		return WetLookSave(Material);
+	}
+
 	bool WetLookSkipped(const FString& PackageName)
 	{
 		for (const TCHAR* Folder : WetLookSkipFolders)
@@ -1129,6 +1148,11 @@ UWetLookCommandlet::UWetLookCommandlet()
 
 int32 UWetLookCommandlet::Main(const FString& Params)
 {
+	FString TakeOut;
+	if (FParse::Value(*Params, TEXT("TakeOut="), TakeOut))
+	{
+		return WetLookTakeOut(TakeOut) ? 0 : 1;
+	}
 	const bool bListOnly = Params.Contains(TEXT("-List"));
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	UMaterialParameterCollection* Collection = WetLookCollection(Tools);
@@ -1205,6 +1229,14 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		}
 		if (WetLookSkipped(Name))
 		{
+			// The bodies' skin is made from M_PawnSkin. Made while that wore the grain, it took the grain's colour for its normal:
+			// every face dark and blotchy (PR 735, 2026-12-28).
+			const UMaterial* Body = Name.Contains(TEXT("/MakeHuman")) ? Cast<UMaterial>(Asset.GetAsset()) : nullptr;
+			if (Body && WetLookFind(Body, TEXT("Micro")))
+			{
+				UE_LOG(LogWetLook, Error, TEXT("%s has the close-up grain in it, which people's skin must not have: run art step makehuman-bodies again"), *Name);
+				++Failed;
+			}
 			++Skipped;
 			continue;
 		}

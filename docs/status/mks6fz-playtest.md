@@ -46,3 +46,9 @@ PC runs of d526269f0, pictures looked at), but in `pack_run` one look in five or
 backs meet over 110 cells instead of 80, so probably the carrier's hips swing into the measured part; whether it touches for real isn't known. The test writes "KNOWN FAULT" there and
 does not fail (up to 5.5 cm; deeper fails); the limit is unchanged, press, mean gap, head and limbs with a pack still fail, and everything without a pack passed in all five runs. On the final code (fa36380ba) carry passed four of four runs, with one KNOWN FAULT line of 4.0 cm. **Likely a slip of the measuring, not of the body:** it is always the pack's top edge (19 cm up, 2 cm right or left), where the carried back is so steep that 4 cm of slope lie in one 2 cm row; a skin point on the row's border counts in one look and not in the next. Mend it by comparing at the exact place there. Also give the gaps more room: up to 7.7 of 8.0 cm on a pack, 4.3 of 4.5 without. Next step: read the "deepest at"
 and "BodyCarry backs" lines, now written for every such look, mend it, and take the branch "KNOWN FAULT" out of SmokeTestCarry.cpp.
+
+**PR 735's first PC test (12-27/28): 37 of 42 smokes passed, five fails, all mended here.**
+- `hud`: a real fault, every face dark and blotchy. The bodies' skin was made from `M_PawnSkin` while that wore the close-up grain (`docs/design/skin-rules.md`, last section). Found by swapping the
+  built files one by one. The step `makehuman-bodies` runs again, then skin-rules, blood-art, wet-look.
+- `gunrange`: the Concord rotary cannon hung below the arms' reach, never held in a test before; fitted anew, `WeaponHoldTests` checks every gun.
+- `newgame`, `melee`, `jump`: the tests went wrong at 20 frames a second. The PC's build governor held the test game to one thread; it leaves it 6 now (sneed's yes).
