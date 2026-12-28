@@ -210,7 +210,7 @@ void UGravitySubsystem::OnSimEvent(const colony::Event& Event)
 	}
 }
 
-void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong)
+void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Clock)
 {
 	UStaticMeshComponent* Mesh = Look.Mesh.Get();
 	if (!Mesh)
@@ -246,6 +246,7 @@ void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, flo
 	Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(static_cast<float>(Side), static_cast<float>(Side), static_cast<float>(Side)));
 	Material->SetScalarParameterValue(TEXT("Unit"), Unit);
 	Material->SetScalarParameterValue(TEXT("Weight"), GravityWeight);
+	Material->SetScalarParameterValue(TEXT("Clock"), Clock);
 	Material->SetScalarParameterValue(TEXT("Reach"), GravityBall);
 	// It draws together as it shuts: a little bigger, not half as big again.
 	Material->SetScalarParameterValue(TEXT("Strong"), Strong < 1.0f ? Strong : 1.0f + 0.25f * (Strong - 1.0f));
@@ -260,7 +261,7 @@ void UGravitySubsystem::HoldSeed(uint32 Caster, const FVector& Palm, float Grown
 	}
 	FLook& Look = Seeds.FindOrAdd(Caster);
 	Look.bSeen = true;
-	DrawLook(Look, Palm, GravitySeed * (0.35f + 0.65f * Grown), FMath::Min(1.0f, Grown * 1.6f));
+	DrawLook(Look, Palm, GravitySeed * (0.35f + 0.65f * Grown), FMath::Min(1.0f, Grown * 1.6f), FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds()), 600.0f));
 	++Stats.SeedFrames;
 }
 
@@ -354,7 +355,7 @@ void UGravitySubsystem::Tick(float DeltaTime)
 		{
 			FLook& Look = Looks.FindOrAdd(Well.id);
 			Look.bSeen = true;
-			DrawLook(Look, At, Well.core / 0.55f, Strong);
+			DrawLook(Look, At, Well.core / 0.55f, Strong, Seconds);
 			++Stats.WellFrames;
 		}
 		// The sound draws together for half a second before its crack, and that must fall on the moment it shuts.
@@ -390,7 +391,7 @@ void UGravitySubsystem::Tick(float DeltaTime)
 			// It falls in on itself.
 			FLook& Look = Looks.FindOrAdd(Old.Well.id);
 			Look.bSeen = true;
-			DrawLook(Look, At, Old.Well.core / 0.55f, Strong);
+			DrawLook(Look, At, Old.Well.core / 0.55f, Strong, Life + Old.Seconds);
 		}
 		if (FVector::DistSquared(Eye, At) < FMath::Square(GravityFar))
 		{

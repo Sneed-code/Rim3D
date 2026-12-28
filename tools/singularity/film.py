@@ -23,7 +23,7 @@ def mat(n, size, value=1., sat=1., own=True, metal=0.):
     L(hs.outputs[0], b.inputs['Base Color']); L(t('rough', 'Non-Color'), b.inputs['Roughness']); bu = N.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .8; bu.inputs['Distance'].default_value = .02; L(t('disp', 'Non-Color'), bu.inputs['Height']); L(bu.outputs[0], b.inputs['Normal']); return m
 
 
-WOOD = mat('weathered_brown_planks', 1.6, 1.5, .9); BEAM = mat('old_planks_02', 1.8, .8, .75); STONE = mat('stone_brick_wall_001', 5., .95, .8); GROUND = mat('brown_mud_leaves_01', 3., 1., 1., own=False); STEEL = mat('metal_plate', 1.2, .9, .8, metal=.8); CLOTH = mat('denim_fabric', .6); GRIT = mat('brown_mud_leaves_01', .35, 1.1)
+WOOD = mat('weathered_brown_planks', 1.6, 1.5, .9); BEAM = mat('old_planks_02', 1.8, .8, .75); STONE = mat('stone_brick_wall_001', 5., .95, .8); GROUND = mat('brown_mud_leaves_01', 3., 1., 1., own=False); STEEL = mat('metal_plate', 1.2, .9, .8, metal=.8); CLOTH = mat('denim_fabric', .6, .5, .1); GRIT = mat('brown_mud_leaves_01', .35, 1.1)
 MESH = {}
 
 
@@ -117,7 +117,7 @@ def fly(kind, ids, f):
             hx, hy, hz = v[10:13]; k = v[0]
             if kind == 'bit' and k == 4: me = grit(v[1] % 24)
             elif kind == 'bit': me = box({0: WOOD, 1: BEAM, 2: STONE, 3: BEAM}[k], hx, hy, hz, .004 if k < 2 else .02)
-            else: me = box({0: BEAM, 1: STEEL, 2: CLOTH, 3: STONE}[k], *[max(.05, q) for q in (hx, hy, hz)], .02)
+            else: me = box({0: BEAM, 1: BEAM, 2: WOOD, 3: STONE}[k], *[max(.05, q) for q in (hx, hy, hz)], .02)
             o = OBJ[kind, i] = new(me); o.rotation_mode = 'QUATERNION'
         o.hide_render = False
         for key, g in ((0, max(f - 1, min(path))), (2, min(f + 1, max(path)))):  # half a frame's way is blurred
@@ -125,8 +125,13 @@ def fly(kind, ids, f):
         left = max(.02, min(1., 1.6 * v[2])); o.scale = (left,) * 3 if v[0] != 4 or kind != 'bit' else tuple(left * q for q in v[10:13])
 
 
-for l in range(1):
-    bpy.ops.mesh.primitive_plane_add(size=400, location=(60, 60, G)); bpy.context.object.data.materials.append(GROUND)
+bpy.ops.mesh.primitive_plane_add(size=400, location=(60, 60, G)); bpy.context.object.data.materials.append(GROUND)
+if 'LINES' in os.environ:  # paving and a long fence with tall posts, so that it shows how the picture bends
+    PAVE = mat('stone_brick_wall_001', 5., 1.1, .6, own=False)
+    me = bpy.data.meshes.new('pave'); me.from_pydata([(30, 40, 0), (90, 40, 0), (90, 73, 0), (30, 73, 0)], [], [(0, 1, 2, 3)]); me.materials.append(PAVE); new(me).location = (0, 0, G + .004)
+    for k in range(200): new(box(WOOD, .096, .022, 1.7)).location = (40 + .2 * k, 73, G + 1.7)
+    for k in range(17): new(box(BEAM, .12, .12, 3.4)).location = (40 + 2.5 * k, 72.8, G + 3.4)
+    for z in (.5, 1.7, 3.2, 6.6): new(box(BEAM, 20., .05, .09)).location = (60, 72.7, G + z)
 c = new(bpy.data.cameras.new('c')); s.camera = c; c.location = CAM; c.rotation_euler = (Vector(TO) - Vector(CAM)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = LENS; c.data.clip_end = 2000
 v = s.view_layers[0]; v.use_pass_z = True; r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; r.image_settings.color_depth = '16'; r.image_settings.exr_codec = 'ZIP'; os.makedirs(WK + '/plates', exist_ok=True)
 for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.environ else range(FIRST, LAST + 1, EVERY)):

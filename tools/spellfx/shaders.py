@@ -68,7 +68,7 @@ RWTexture2D<float4> Out; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
 {
 	float3 v = float3(id) * 0.01 + P.xyz;
-	SgSeen o = SingularityLook(float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, P.w, 90.0, 0.5);
+	SgSeen o = SingularityLook(float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, P.w, 90.0, P.z, 0.5);
 	Out[id.xy] = float4(o.Behind, o.Bent, o.Black);
 }''')
 sys.exit(bad > 0)

@@ -162,7 +162,7 @@ namespace
 		"float3 way = Out / 100.0 * BoxSize / Unit - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
-		"SgSeen seen = SingularityLook(float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, Strong, Steps, jitter);\n"
+		"SgSeen seen = SingularityLook(float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, Strong, Steps, Clock, jitter);\n"
 		"return float4(seen.Behind, seen.Bent, seen.Black);\n");
 
 	template <typename T>
@@ -688,7 +688,8 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Weight"), 0.212f);
 		SpellArtScalar(Material, Custom, TEXT("Reach"), 6.0f);
 		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
-		SpellArtScalar(Material, Custom, TEXT("Steps"), 90.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 32.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
 		// The picture so far, taken from where the bent light comes. It gives no light of its own.
 		auto* From = SpellArtNode<UMaterialExpressionComponentMask>(Material, -300, 300);
 		From->Input.Connect(0, Custom);

@@ -1,7 +1,7 @@
 // Draws a singularity with the game's own look (Plugins/LiveGas/Shaders/Private/SingularityLook.ush):
 //   g++ -O3 -march=native -ffast-math -fopenmp -fsingle-precision-constant -std=c++20 tools/singularity/look.cpp -o look
 //   ./look view.txt scene.rgb depth.f32 out.rgb     scene and out: w x h x 3 floats; depth: metres straight ahead, w x h floats
-// view, all in one row: w h | eye x y z | look x y z | lens (mm, 36 wide) | middle x y z | weight reach strength steps | finer samples each way (1, 2)
+// view, all in one row: w h | eye x y z | look x y z | lens (mm, 36 wide) | middle x y z | weight reach strength steps clock | finer samples each way (1, 2)
 #include "../spellfx/hlsl.h"
 
 #include <cstdio>
@@ -24,7 +24,7 @@ static float3 sceneAt(float2 uv) {
 
 int main(int argc, char** argv) {
     if (argc < 5) return 1;
-    float v[17]; FILE* f = fopen(argv[1], "r"); if (!f) return 1;
+    float v[18]; FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     for (float& x : v) if (fscanf(f, "%f", &x) != 1) { fprintf(stderr, "a short view\n"); return 1; }
     fclose(f);
     W = int(v[0]); H = int(v[1]); const size_t n = size_t(W) * size_t(H); Depth.resize(n); Scene.resize(n * 3);
@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
     f = fopen(argv[3], "rb"); if (!f || fread(Depth.data(), 4, n, f) != n) return 1; fclose(f);
     const float3 mid(v[9], v[10], v[11]), eye(v[2], v[3], v[4]), to(v[5], v[6], v[7]);
     F = normalize(to - eye); R = normalize(float3(F.y, -F.x, 0)); U = cross(R, F); Kx = 18.0f / v[8]; Ky = Kx * float(H) / float(W); Eye0 = eye - mid;
-    const int S = int(v[16]); std::vector<float> out(n * 3);
+    const int S = int(v[17]); std::vector<float> out(n * 3);
 #pragma omp parallel for schedule(dynamic, 4)
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
         const size_t o = size_t(y) * size_t(W) + size_t(x); float3 c;
@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
             const float sx = float(x) + (float(q % S) + 0.5f) / float(S), sy = float(y) + (float(q / S) + 0.5f) / float(S);
             const float3 ray = F + R * ((sx / float(W) * 2 - 1) * Kx) + U * ((1 - sy / float(H) * 2) * Ky); const float l = length(ray); const float3 way = ray / l;
             const float jitter = frac(52.9829189f * frac(0.06711056f * sx * float(S) + 0.00583715f * sy * float(S)));
-            const SgSeen s = SingularityLook(Eye0, way, F, Depth[o] * l, v[12], v[13], v[14], v[15], jitter);
+            const SgSeen s = SingularityLook(Eye0, way, F, Depth[o] * l, v[12], v[13], v[14], v[15], v[16], jitter);
             const float3 plain = float3(Scene[o * 3], Scene[o * 3 + 1], Scene[o * 3 + 2]);
             c += lerp(plain, sceneAt(s.Behind), s.Bent) * (1 - s.Black);
         }

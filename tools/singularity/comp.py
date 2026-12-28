@@ -18,7 +18,7 @@ for f in sorted(os.listdir(WK + '/plates')):
     if k:
         x, y, up, strong = k[:4]; t = f'{OUT}/t'; np.ascontiguousarray(c).tofile(t + '.c'); np.ascontiguousarray(z).tofile(t + '.z')
         size = strong if strong < 1 else 1 + .25 * (strong - 1)
-        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *TO, LENS, x, y, up, .212, 6., size, 90, 2])))
+        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *TO, LENS, x, y, up, .212, 6., size, 32, (n - min(well)) / 30, 2])))
         subprocess.run([LOOK, t + '.txt', t + '.c', t + '.z', t + '.o'], check=True); c = np.fromfile(t + '.o', 'f4').reshape(h, w, 3)
     c = np.clip(c * EXP, 0, None); hot = np.clip(np.minimum(c, 12) - 1., 0, None); s = w / 1280
     c = c + sum(q * np.stack([gaussian_filter(hot[..., i], r * s) for i in range(3)], -1) for q, r in ((.10, 4), (.06, 14), (.035, 48)))  # the camera's own bloom
