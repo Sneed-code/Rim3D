@@ -116,7 +116,8 @@ TEST_CASE("CarryPose: the push takes up exactly what the start was off") {
     const BackFit out = fitBacks(carryPair(kCarryBroad, kCarryBroad, 5.0f));
     CHECK(in.ok);
     CHECK(out.ok);
-    CHECK(out.pressNow == doctest::Approx(in.pressNow - 5.0f).epsilon(0.02));
+    CHECK(out.pushNow == doctest::Approx(in.pushNow - 5.0f).epsilon(0.02));  // straight out
+    CHECK(out.pressNow < in.pressNow - 1.0f);                                 // by the shortest way out
     CHECK(out.gapNow == doctest::Approx(in.gapNow + 5.0f).epsilon(0.02));
     CHECK(out.push == doctest::Approx(in.push - 5.0f).epsilon(0.1));
 }
@@ -274,7 +275,8 @@ TEST_CASE("CarryPose: two steep backs that only touch are not deep, and a real s
             }
             const BackFit fit = fitBacks(pair);
             CHECK(fit.ok);
-            CHECK(fit.deepestNow == doctest::Approx(deep).epsilon(0.02));
+            // By the shortest way out: 3 cm straight out of a surface that falls away by 58 degrees are 1.6 cm of flesh.
+            CHECK(fit.deepestNow == doctest::Approx(deep / std::sqrt(1.0f + slope * slope)).epsilon(0.02));
             CHECK(std::fabs(fit.pressNow) < 0.05f);
             if (deep > 0.0f) {
                 CHECK(std::fabs(fit.deepUp + 20.0f) < 2.1f);

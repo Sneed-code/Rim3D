@@ -31,7 +31,8 @@ constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.
 constexpr float kCarryDeepShare = 0.05f;
 // And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
 constexpr float kCarryDeepest = 2.6f;  // walking, the carrier's back comes up to 1.5 cm further out at a spot (PC, 12-27)
-constexpr float kCarryDeepestPack = 1.0f;  // a hard pack's edge goes up to 2.6 cm deeper while running (PC, 12-27)
+// Just clear of a hard pack where it comes nearest: running drives the edge at its top 3 cm and more further in (PC, 12-28).
+constexpr float kCarryDeepestPack = -0.5f;
 // A surface is read off the points this near (cm).
 constexpr double kCarryNear = 2.5;
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
@@ -119,7 +120,9 @@ private:
 
 // How far out a surface lies just at (up, right): a small plane through the points around it, the nearest counting most.
 // False where too few are near to tell.
-bool carrySurfaceAt(const CarryBuckets& surface, float up, float right, float& back) {
+// `upright` is what share of a way straight out the shortest way out of the surface is: 1 on a level one, 0.4 on one that
+// falls away by 66 degrees.
+bool carrySurfaceAt(const CarryBuckets& surface, float up, float right, float& back, float& upright) {
     const int cell = carryCell(up, right);
     if (cell < 0) return false;
     const int row = cell / kCarryCols;
@@ -159,6 +162,7 @@ bool carrySurfaceAt(const CarryBuckets& surface, float up, float right, float& b
     const double slopeUp = (ub * rr - rb * ur) / det;
     const double slopeRight = (rb * uu - ub * ur) / det;
     back = static_cast<float>(mb - slopeUp * mu - slopeRight * mr);
+    upright = static_cast<float>(1.0 / std::sqrt(1.0 + slopeUp * slopeUp + slopeRight * slopeRight));
     return true;
 }
 
@@ -221,7 +225,7 @@ public:
         for (const int c : order_) {
             float& depth = depth_[static_cast<size_t>(c)];
             if (depths_.size() > skip && depths_[skip] >= depth) break;
-            depth = depthIn(static_cast<size_t>(c));
+            depth = depthIn(static_cast<size_t>(c), false);
             depths_.insert(std::upper_bound(depths_.begin(), depths_.end(), depth, std::greater<float>()), depth);
             if (depths_.size() > skip + 1) depths_.pop_back();
         }
@@ -250,15 +254,25 @@ public:
 
     bool onPack() const { return onPack_; }
 
-    void deepest(BackFit& out) const {
+    // How deep the two are in each other as they were laid last, by the shortest way out: over a pack's top edge the body
+    // falls away by up to 70 degrees, and 6 cm straight out are 2 cm of flesh there.
+    void sunk(BackFit& out) {
         float most = -kCarryNone;
+        depths_.clear();
         for (size_t c = 0; c < static_cast<size_t>(kCarryCells); ++c) {
-            if (!both(c) || depth_[c] <= most) continue;
-            most = depth_[c];
+            if (!both(c)) continue;
+            const float in = depthIn(c, true);
+            depths_.push_back(in);
+            if (in <= most) continue;
+            most = in;
             out.deepUp = kCarryLowUp + (static_cast<float>(c / static_cast<size_t>(kCarryCols)) + 0.5f) * 2.0f;
             out.deepRight = kCarryLowRight + (static_cast<float>(c % static_cast<size_t>(kCarryCols)) + 0.5f) * 3.0f;
             out.deepOnPack = pack_[c] != 0;
         }
+        if (depths_.empty()) return;
+        std::sort(depths_.begin(), depths_.end(), std::greater<float>());
+        out.deepestNow = depths_[0];
+        out.pressNow = depths_[std::min(depths_.size() - 1, static_cast<size_t>(static_cast<float>(depths_.size()) * kCarryDeepShare))];
     }
 
 private:
@@ -271,16 +285,25 @@ private:
     // How deep the two are in each other in a cell, compared at the same places. The furthest point of the one against the
     // nearest of the other, wherever in the cell they are, says too much where the backs are steep: a body tipped 58 degrees
     // over a pack's top edge falls 3 cm within a cell, and lying just on it counted as that deep (PC runs of 2026-12-27).
-    float depthIn(size_t cell) const {
+    // Straight out from the carrier, or (`shortest`) by the shortest way out.
+    float depthIn(size_t cell, bool shortest) const {
         const float most = mine_[cell] - theirs_[cell];
         float found = -kCarryNone;
+        float back = 0.0f;
+        float upright = 1.0f;
         for (int i = carrier_.first[cell]; i < carrier_.first[cell + 1]; ++i) {
             const BackPoint& p = carrier_.points[static_cast<size_t>(i)];
-            float back = 0.0f;
-            if (!carrySurfaceAt(carried_, p.up, p.right, back)) return most;  // (can't tell: the careful answer)
-            found = std::max(found, p.back - back);
+            if (!carrySurfaceAt(carried_, p.up, p.right, back, upright)) continue;
+            found = std::max(found, std::min(p.back - back, most) * (shortest ? upright : 1.0f));
         }
-        return std::min(found > -kCarryNone ? found : most, most);
+        if (found > -kCarryNone) return found;
+        // At the rim of the carried back too few of its points are near: the other way round then.
+        for (int i = carried_.first[cell]; i < carried_.first[cell + 1]; ++i) {
+            const BackPoint& p = carried_.points[static_cast<size_t>(i)];
+            if (!carrySurfaceAt(carrier_, p.up, p.right, back, upright)) continue;
+            found = std::max(found, std::min(back - p.back, most) * (shortest ? upright : 1.0f));
+        }
+        return found > -kCarryNone ? found : most;  // (can't tell: the careful answer)
     }
     bool both(size_t cell) const { return mine_[cell] > -kCarryNone && theirs_[cell] < kCarryNone; }
 
@@ -306,10 +329,8 @@ BackFit fitBacks(const BackFitInput& in) {
     const std::vector<BackPoint> thin = carryThin(in.carried, -1.0f);
     const CarryLie now = measure.lie(in.carried, in.chest, 0.0f, 0.0f);
     if (!now.ok) return out;
-    out.pressNow = now.press;
     out.pushNow = now.push;
-    measure.deepest(out);  // (of the measure just made)
-    out.deepestNow = now.deepest;
+    measure.sunk(out);  // (as it was just laid)
     out.gapNow = now.gap - now.push;
 
     // What the heads lack once the body is moved so.
