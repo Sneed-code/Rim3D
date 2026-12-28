@@ -127,7 +127,7 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 		float shade = exp(-1.9 * Size / (wide * wide) * chord / flat2 * 1.15) * 0.85 + 0.15 * exp(-0.4 * chord / wide);
 		float lit = saturate(0.55 + 0.45 * (dot(q, Up) / wide) + 0.5 * (n - 0.5));
 		float3 tone = lerp(float3(0.085, 0.078, 0.072), float3(0.36, 0.345, 0.33), saturate(past / 3.2));
-		float3 smoke = tone * (SunLight * (shade * 0.85) + SkyLight * lit) + float3(0.95, 0.34, 0.08) * (Bright * 0.55 * exp(-past / 0.42) * (1.0 - 0.6 * n));
+		float3 smoke = tone * (SunLight * (shade * 0.85) + SkyLight * lit) + float3(0.95, 0.26, 0.04) * (Bright * 0.30 * exp(-past / 0.30) * (1.0 - 0.8 * n));
 		float gone = exp(-(soot + 0.32 * d * exp(-past / 0.10) / wide * 2.0) * go);
 		light += (smoke * (1.0 - exp(-soot * go)) + fire * go) * left;
 		left *= gone;
@@ -157,7 +157,7 @@ float4 MeteorEarth(float3 Eye, float3 Way, float Stop, float T, float Room, floa
 	float fall = 4.905 * T * T;
 	float fast = 11.5 * sqrt(Room);         // metres a second the quickest of it leaves with, near the middle
 	float tall = min(0.40 * fast * fast / 9.81 * 1.25, fast * T) + 0.5;
-	float out1 = Room * 1.3 + fast * 0.80 * T;
+	float out1 = Room * 1.3 + fast * 1.05 * T;
 	// A flat drum round all of it.
 	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
 	float3 a = (float3(-out1, -out1, -0.5 * Room) - Eye) * inv;
@@ -183,28 +183,41 @@ float4 MeteorEarth(float3 Eye, float3 Way, float Stop, float T, float Room, floa
 		// Uneven all round: rays of it, and more the way the rock was going.
 		float ray = LgLump(float3(cs * 3.1 + 7.0, sn * 3.1 + 3.0, Seed * 9.0)) * 0.55 + LgLump(float3(cs * 8.3 + 1.0, sn * 8.3 + 5.0, Seed * 9.0 + 4.0)) * 0.45;
 		float on = cs * Lean.x + sn * Lean.y;
-		float slope = 1.32 - 0.38 * on + 0.55 * (ray - 0.5);   // how steeply it left, as rise over run
-		float flown = (p.z + fall) / slope;                     // how far out it has come
-		if (flown < 0.0) { continue; }
-		float born = ring - flown;                             // and from where
-		float speed = flown * sqrt(1.0 + slope * slope) / T;
-		float u = born / (Room * (0.72 + 0.56 * ray));
-		// The nearer the middle the faster; every place throws a spread of speeds.
-		float usual = fast * (1.0 - 0.80 * saturate(u)) * (0.62 + 0.80 * ray) * (1.0 + 0.30 * on);
-		float share = smoothstep(-0.10, 0.12, u) * smoothstep(1.12, 0.80, u) * smoothstep(1.12 * usual, 0.72 * usual, speed) * smoothstep(0.02 * fast, 0.16 * usual, speed);
-		if (share <= 0.002) { continue; }
-		// Which grains: lumps, clods and threads of the numbers they were thrown with.
-		float3 who = float3(cs * 9.0 + Seed * 31.0, sn * 9.0, speed * 0.62 + u * 1.7);
-		float lump = LgLump(who * float3(1.0, 1.0, 1.0)) * 0.36 + LgLump(who * float3(2.6, 2.6, 2.1) + float3(5.0, 2.0, 8.0)) * 0.30 + LgLump(who * float3(6.5, 6.5, 4.6) + float3(1.0, 7.0, 3.0)) * 0.20
-			+ LgLump(who * float3(15.0, 15.0, 9.0) + float3(6.0, 1.0, 9.0)) * 0.14;
-		float torn = 0.34 + 0.20 * saturate(T / 1.2);
-		float d = smoothstep(torn, torn + 0.20, lump) * share;
+		float d = 0.0;
+		float dust = 0.0;
+		float lump = 0.0;
+		// Two sheets of it: one flung wide, one that goes nearly straight up out of the middle.
+		for (int sheet = 0; sheet < 2; ++sheet)
+		{
+			float slope = max(1.02 - 0.34 * on + 1.5 * (ray - 0.5), 0.40) * (sheet == 0 ? 1.0 : 2.7);   // how steeply it left, as rise over run
+			float flown = (p.z + fall) / slope;                     // how far out it has come
+			float born = ring - flown;                             // and from where
+			float speed = flown * sqrt(1.0 + slope * slope) / T;
+			float u = born / (Room * (0.72 + 0.56 * ray)) * (sheet == 0 ? 1.0 : 1.7);
+			// The nearer the middle the faster; every place throws a spread of speeds.
+			float usual = fast * (1.0 - 0.72 * saturate(u)) * (0.30 + 1.45 * ray) * (1.0 + 0.30 * on);
+			float share = smoothstep(-0.10, 0.12, u) * smoothstep(1.12, 0.80, u) * smoothstep(1.12 * usual, 0.60 * usual, speed) * smoothstep(0.02 * fast, 0.16 * usual, speed);
+			if (flown < 0.0 || share <= 0.002) { continue; }
+			// Which grains: lumps, clods and threads of the numbers they were thrown with.
+			float3 who = float3(cs * 9.0 + Seed * 31.0 + 13.0 * float(sheet), sn * 9.0, speed * 0.62 + u * 1.7);
+			float grain = LgLump(who) * 0.36 + LgLump(who * float3(2.6, 2.6, 2.1) + float3(5.0, 2.0, 8.0)) * 0.30 + LgLump(who * float3(6.5, 6.5, 4.6) + float3(1.0, 7.0, 3.0)) * 0.20
+				+ LgLump(who * float3(15.0, 15.0, 9.0) + float3(6.0, 1.0, 9.0)) * 0.14;
+			float torn = 0.42 + 0.12 * saturate(T / 1.0);
+			float solid = smoothstep(torn, torn + 0.20, grain) * share;
+			// What is fine hangs between the clods, and the air slows it: it stays low.
+			dust += share * smoothstep(0.25, 0.65, grain) * smoothstep(1.0 * usual, 0.2 * usual, speed);
+			lump = max(lump, solid * smoothstep(torn - 0.02, 0.78, grain) + 0.35 * share * grain);
+			d += solid;
+		}
+		d = min(d, 1.0) * smoothstep(tall, 0.75 * tall, p.z);
+		dust = min(dust, 1.0) * smoothstep(tall, 0.6 * tall, p.z);
+		if (d + dust <= 0.002) { continue; }
 		// The same earth over more and more air.
 		float swell = (Room + 0.45 * fast * T) / Room;
-		float thick = 17.0 * d / (swell * swell) * (Water > 0.5 ? 0.55 : 1.0);
+		float thick = (17.0 * d + 1.5 * dust * saturate(T * 5.0)) / pow(swell, 1.7) * (Water > 0.5 ? 0.55 : 1.0);
 		float open = saturate(0.42 + 0.58 * dot(Sun, normalize(float3(p.x, p.y, 0.6 * p.z + 0.3))));
-		float3 tone = Dirt * (0.30 + 0.95 * lump);
-		float3 seen = tone * (SunLight * (0.30 + 0.70 * open) * (1.0 - 0.45 * d) + SkyLight * 0.8);
+		float3 tone = Dirt * (0.10 + 1.25 * lump + 0.75 * dust / (dust + 6.0 * d + 0.01));
+		float3 seen = tone * (SunLight * (0.16 + 0.70 * open) * (1.0 - 0.35 * d) + SkyLight * 0.8);
 		// The fire inside lights its inner side.
 		seen += tone * FireLight * exp(-ring / (1.2 * Room)) * 1.1;
 		float keep = exp(-thick * go);

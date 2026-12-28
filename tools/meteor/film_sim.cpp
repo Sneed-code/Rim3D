@@ -4,6 +4,7 @@
 // Out: "wall id x y level stuff", "roof x y", "floor x y level", "land x0 y0 step n" + n rows of n heights (metres; again when the ground changed),
 // "frame n", "rock x y z dx dy dz speed half age fall struck crater", "lump i x y z half down", "gone id", "off x y", "hole x y level", "tell what x y z",
 // "fire x y level size", "bit id kind look x y z qw qx qy qz hx hy hz".
+#include "ColonySim/Construction.h"
 #include "ColonySim/CycloneDebris.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -57,7 +58,7 @@ int main(int argc, char** argv) {
         std::vector<CellPos> roof;
         for (int level = 0; level < storeys; ++level) for (int y = y0; y < y0 + deep; ++y) for (int x = x0; x < x0 + wide; ++x) {
             const CellPos c{x, y, level};
-            if (level > 0 && sim.map().setUpperFloor(c, true)) { floors.insert({x, y, level}); std::fprintf(out, "floor %d %d %d\n", x, y, level); }
+            if (level > 0 && const_cast<Map&>(sim.map()).setUpperFloor(c, true)) { floors.insert({x, y, level}); std::fprintf(out, "floor %d %d %d\n", x, y, level); }
             const bool door = stuffNo == 1 && y == y0 && x == x0 + 2;
             if ((x == x0 || y == y0 || x == x0 + wide - 1 || y == y0 + deep - 1) && !door) wall(c, stuffNo);
             if (level == storeys - 1) roof.push_back(c);

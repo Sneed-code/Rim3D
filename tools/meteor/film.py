@@ -98,6 +98,7 @@ def lay(z, broken):
     if broken: zz += (d < 8) * (rn.normal(size=d.shape) * .035 + .05 * np.sin(XX * 3.1 + YY) * np.sin(YY * 2.7 - XX)) * np.clip(1.5 - d / 6, 0, 1)
     m = zz.shape[0]; v = np.stack([XX, YY, zz], -1).reshape(-1, 3); i = np.arange(m * m).reshape(m, m); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); me = bpy.data.meshes.new('land'); me.from_pydata(v.tolist(), [], f.tolist()); me.materials.append(GROUND); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); c = me.color_attributes.new('burn', 'FLOAT_COLOR', 'POINT')
     if broken: q = np.stack([np.clip((6.6 + 1.6 * ray - d) / 1.8, 0, 1), np.clip((11 + 3.5 * ray - d) / 7, 0, 1), np.clip((3.2 - d) / 2.4, 0, 1), np.ones_like(d)], -1); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
+    else: q = np.tile([0., 0., 0., 1.], (d.size, 1)); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
     return new(me)
 
 
@@ -167,5 +168,5 @@ for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.en
     for i, g in enumerate(GROUNDS): g.hide_render = (i == 1) != (t >= 0) if len(GROUNDS) > 1 else False
     body.hide_render = not k or t >= 0; lamp.data.energy = 0.
     if k and t < 0: body.location = k[:3]; body.scale = (k[7],) * 3; body.rotation_euler = (f * .4, f * .17, 0); lamp.location = [k[i] - 3 * k[3 + i] for i in range(3)]; lamp.data.energy = 90000.
-    if t >= 0: lamp.location = (HIT[0], HIT[1], HIT[2] + 2 + 4 * min(1, t * 1.5)); lamp.data.energy = 170000 * min(1, (t + .02) / .06) * math.exp(-t / .5) + 1500 * math.exp(-t / 5); GLOW.outputs[0].default_value = 14 * math.exp(-t / 5)
+    if t >= 0: lamp.location = (HIT[0], HIT[1], HIT[2] + 2 + 4 * min(1, t * 1.5)); lamp.data.energy = 70000 * min(1, (t + .02) / .06) * math.exp(-t / .5) + 1500 * math.exp(-t / 5); GLOW.outputs[0].default_value = 14 * math.exp(-t / 5)
     s.frame_set(1); r.filepath = f'{WK}/plates/{f:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', f, flush=True)

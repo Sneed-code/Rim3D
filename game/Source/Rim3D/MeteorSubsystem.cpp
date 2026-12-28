@@ -441,7 +441,7 @@ void UMeteorSubsystem::DrawEarth(const USimSubsystem& Source, FLook& Look)
 	// The drum MeteorEarth looks in, the same sums.
 	const double Fast = 11.5 * FMath::Sqrt(static_cast<double>(Room));
 	const double Tall = FMath::Min(0.50 * Fast * Fast / 9.81, Fast * static_cast<double>(Look.Since)) + 0.5;
-	const double Out = 1.3 * static_cast<double>(Room) + 0.80 * Fast * static_cast<double>(Look.Since);
+	const double Out = 1.3 * static_cast<double>(Room) + 1.05 * Fast * static_cast<double>(Look.Since);
 	const FVector Size(2.0 * Out, 2.0 * Out, Tall + 0.5 * static_cast<double>(Room));
 	const FVector Middle(0.0, 0.0, 0.5 * (Tall - 0.5 * static_cast<double>(Room)));
 	DrawBox(Look.Earth, EarthMaterial, FTransform(FQuat::Identity, Source.GetWorldOrigin() + (Look.Hit + Middle) * 100.0, Size), true);
