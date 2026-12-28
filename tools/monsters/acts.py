@@ -482,7 +482,7 @@ class Stand:
 
     def act(self, t, act):
         a = CLIPS[self.rig.who]["Idle"][0](self.rig, t)
-        for s in "LR":
+        for s in (s for s in "LR" if f"{s}_Hand" in self.rig.at):
             a.own.setdefault(s, (1.0, self.rig.head[self.rig.at[f"{s}_Hand"]], np.eye(3), 0.0))
             a.down.setdefault(s, True)
         return a

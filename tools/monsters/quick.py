@@ -3,6 +3,7 @@
   quick.py turn <who> <folder> <out.jpg> [clip:second,...]      the body from four sides, close up, and in those moments of its movements
   quick.py film <who> <folder> <out folder> [picture,picture,...]   runs up, strikes, cries, dies and comes apart: pictures and Sounds.json
                                                                 (film_hard.py sound puts films together)
+  quick.py crowd <who> <folder,folder,...> <out.jpg> [clip:second] [how many]     that many of them side by side, each as its own number makes it (vary, marks)
 QUICK, BREAKUP (environment): quick.cpp and breakup.cpp, built. SCANS: see show.py. MAN: a person for size, made once by quick_man.py."""
 import json
 import math
@@ -91,7 +92,7 @@ def boxed(P, F, size=1.0):
 
 
 class Stage:
-    def __init__(self, who, folder, size=(960, 540), finer=2, deep=False, stand=(0, 0)):
+    def __init__(self, who, folder, size=(960, 540), finer=2, deep=False, stand=(0, 0), more=()):
         self.size, self.deep, sheets = size, deep, paints(who, folder)
         sheets.append(scan("brown_mud_leaves_01", (1.45, 1.42, 1.34), 2048, 0.55))
         sheets.append(scan(RAW.get(who, "rock_surface")))
@@ -102,6 +103,8 @@ class Stage:
                 sheets.append((d["picture"], None, None, None))
                 self.man += part(d["P"] + (*stand, 0), d["F"], d["UV"], len(sheets) - 1)
         self.people = len(sheets) - 4
+        self.first = len(sheets)
+        sheets += more
         self.file = f"/tmp/quick_{who}_{os.getpid()}.bin"
         with open(self.file, "wb") as o:
             np.array([*size, finer, len(sheets)], "i4").tofile(o)
@@ -181,6 +184,81 @@ def look_round(who, folder, out, moments):
     n = 5 if len(row) % 5 == 0 or len(row) > 5 else len(row)
     rows = [np.concatenate(row[i:i + n] + [np.zeros_like(row[0])] * (n - len(row[i:i + n])), 1) for i in range(0, len(row), n)]
     Image.fromarray(np.concatenate(rows)).save(out, quality=90)
+
+
+def marked(skin, file, look, much, tint):
+    """A skin's pictures with its own colour and its own share of the marks, as M_BodyMarks lays them on."""
+    colour, orm, normal, glow = skin
+    n = colour.shape[0]
+    here = np.asarray(Image.open(file).resize((n, n), Image.BILINEAR), np.float32) / 255 * np.asarray(much, np.float32)
+    kinds = np.asarray(look["colours"], np.float32)
+    w = here * here + 1e-5
+    w /= w.sum(2, keepdims=True)
+    cover = (here * kinds[:, 3]).max(2)[..., None]
+    own = (np.asarray(colour, np.float32) / 255) ** 2.2 * np.asarray(tint, np.float32)
+    own = own * (1 - cover) + (w @ kinds[:, :3]) * cover
+    rough = np.asarray(orm, np.float32) / 255
+    rough[..., 1:2] = rough[..., 1:2] * (1 - cover) + (w @ np.asarray(look["rough"], np.float32))[..., None] * cover
+    rough[..., 2:3] *= 1 - cover
+    if normal is not None:
+        deep = here @ np.asarray(look["deep"], np.float32)
+        slope = np.stack([np.roll(deep, -1, 1) - np.roll(deep, 1, 1), np.roll(deep, 1, 0) - np.roll(deep, -1, 0)], -1) * 1.6
+        q = np.asarray(normal, np.float32) / 127.5 - 1
+        q[..., :2] += slope
+        normal = np.clip((q / np.linalg.norm(q, axis=2, keepdims=True) + 1) * 127.5, 0, 255).astype(np.uint8)
+    return np.clip(np.clip(own, 0, 1) ** (1 / 2.2) * 255, 0, 255).astype(np.uint8), (rough * 255).astype(np.uint8), normal, glow
+
+
+def built(rig, G, J, build):
+    """The pose with some of its parts bigger or smaller and all that hangs on them with them, as ASimAnimalActor::ApplyBuild does it."""
+    at, big = np.array(J, float), np.ones(len(rig.names))
+    for i, p in enumerate(rig.parent):
+        if p >= 0:
+            at[i], big[i] = at[p] + (J[i] - J[p]) * big[p], big[p]
+        big[i] *= build.get(i, 1.0)
+    out = np.zeros_like(rig.P)
+    for k in range(rig.I.shape[1]):
+        b = rig.I[:, k]
+        out += rig.W[:, k, None] * (np.einsum("nij,nj->ni", G[b], (rig.P - rig.head[b]) * big[b, None]) + at[b])
+    return out
+
+
+def crowd(who, folders, out, moment="Idle:0.5", many="5"):
+    """No two alike: `vary` and `marks` of assets/animal_art.json, drawn from a number for each as the game does from its id."""
+    from rig import Rig
+    art = json.load(open(HERE + "/../../assets/animal_art.json"))
+    folders, T, many = folders.split(","), TALL[who], int(many)
+    entry = next(d for d in art["defs"] if d["def"] == who)
+    vary, look = entry["vary"], next(d for d in art["imports"] if d["model"] == who)["marks"]
+    small = 2.6 / T                                              # (in this light a far row lies in haze: all are drawn as big as a man)
+    sheets, parts, wide = [], [], 2.6 * 0.94
+    name, second = moment.split(":")
+    for k in range(many):
+        R, folder = np.random.default_rng(int(T * 100) + k), folders[k % len(folders)]
+        rig, moves = Rig(folder, who), np.load(folder + "/Moves.npz")
+        build = {}
+        for key, span in vary.get("build", {}).items():
+            one = R.uniform(*span)
+            for i, n in enumerate(rig.names):
+                if n.startswith(key.rstrip("*")) and not (rig.parent[i] >= 0 and rig.names[rig.parent[i]].startswith(key.rstrip("*"))):
+                    build[i] = R.uniform(*span) if key.endswith("*") else one
+        f = min(int((float(second) + 0.9 * k) * 60), len(moves[name + "_G"]) - 1)
+        p = built(rig, moves[name + "_G"][f].astype(float), moves[name + "_J"][f].astype(float), build) * R.uniform(*vary["size"]) * small
+        a, b, mix = (*(np.array(vary["tint"][R.integers(len(vary["tint"]))]) for _ in range(2)), R.random())
+        tint = a + (b - a) * mix
+        half = [tuple(None if im is None else np.asarray(Image.fromarray(im).resize((2048, 2048), Image.BOX)) for im in s) for s in paints(who, folder)[:2]]
+        sheets += [marked(half[0], f"{folder}/T_{who}_Marks.png", look, [R.uniform(*q) for q in vary["marks"]], tint), half[1]]
+        if "glow" in vary:
+            hot = R.uniform(*vary["glow"])
+            sheets[-2:] = [(*s[:3], None if s[3] is None else np.clip(s[3] * hot, 0, 255).astype(np.uint8)) for s in sheets[-2:]]
+        parts.append((placed(p, math.radians(-90), ((k - (many - 1) / 2) * wide, 0, 0)), rig.F, rig.d["UV"], rig.d["slot"]))
+    s = Stage(who, folders[0], (320 * many + 120, 640), more=sheets)
+    s.people = 0
+    far = wide * many * 0.98
+    drawn = [part(p, F, UV, s.first + 2 * k + slot) for k, (p, F, UV, slot) in enumerate(parts)]
+    pic = s.shot((far * 0.12, -far * 1.22, 1.3), (0, 0, 1.15), 40, drawn, man=False, reach=wide * many * 0.7)
+    s.close()
+    Image.fromarray(pic).save(out, quality=91)
 
 
 def limply(b):
@@ -436,5 +514,7 @@ def flames(b, laid, out, eye, to, size, G, J, n, yaw, at, goes, count):
 if __name__ == "__main__":
     if sys.argv[1] == "turn":
         look_round(*sys.argv[2:5], sys.argv[5].split(",") if len(sys.argv) > 5 else [])
+    elif sys.argv[1] == "crowd":
+        crowd(*sys.argv[2:])
     else:
         film_of(*sys.argv[2:5], {int(q) for q in sys.argv[5].split(",")} if len(sys.argv) > 5 else None)

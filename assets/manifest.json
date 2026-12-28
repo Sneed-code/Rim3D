@@ -563,6 +563,24 @@
       "reinstall": "unzip serpentrix_pack.zip at the repo root, or run leather_paint.py and build_leather.py again"
     },
     {
+      "name": "100STYLE motion capture (walks, runs and standing in a hundred moods)",
+      "source": "Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases (zenodo.org/records/8127870); as GLB from huggingface.co/datasets/codepawl/100style-glb",
+      "licence": "CC BY 4.0: credit the authors",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (moves, from) are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
+      "name": "CMU motion capture: monsters' blows, roars and runs",
+      "source": "mocap.cs.cmu.edu, subjects 02, 09, 14, 35, 56, 79, 80, 104, 120, 124 and 143; as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (\"cmu ...\") are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
       "name": "CMU motion capture: a front kick and a sword cut",
       "source": "mocap.cs.cmu.edu, subject 135 take 04 and subject 02 take 08",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
