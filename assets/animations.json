@@ -1756,6 +1756,13 @@
       "loop": false,
       "comment": "Video mocap (grok_135_climb_wall, 4.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ClimbWall/ClimbWall.fbx"
+    },
+    {
+      "name": "DragCrate",
+      "fbx": "game/Saved/Mocap/DragCrate/DragCrate.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_125_drag_crate, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DragCrate/DragCrate.fbx"
     }
   ],
   "sets": [
