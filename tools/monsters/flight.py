@@ -157,7 +157,7 @@ class Trailing(Air):
             last, was = self.after(last, 1.8 - 0.2 * i, 0.4), wag
             wag = self.after(wag, 1.5, 0.45)
             own[f"tail{i}"], own[f"side{i}"] = np.clip(150 * (up - last), -14, 14), np.clip(was - wag + 0.25 * wag, -16, 16)
-        self.fold, self.high = fold, 13.0 if m.pace > 4 else 0.0            # at a run its heels come up behind: the tail is held over them
+        self.fold, self.high = fold, 18.0 if m.pace > 4 else 0.0            # at a run its heels come up behind: the tail is held over them
 
     def on(self, a, t, much=1.0):
         q = self.at(t)
