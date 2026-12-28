@@ -220,7 +220,7 @@ void Sim::writeSpells(Snapshot& out) const {
         view.phase = static_cast<uint8_t>(c.phase);
         view.power = c.power;
         const bool bolt = a->kind == AbilityKind::Thunderbolt;
-        const bool cold = a->kind == AbilityKind::ColdCone;
+        const bool cold = a->kind == AbilityKind::ColdCone || spellSurges(a->kind);
         const int whole = bolt || c.phase == SpellPhase::Charge ? n->charge : c.phase == SpellPhase::Hold ? n->hold : n->throwSteps;
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);

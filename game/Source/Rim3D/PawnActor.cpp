@@ -3715,6 +3715,20 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 		}
 	}
+	// A roar, or fire breathed out (docs/design/abilities.md "Shockwave", "Dragon's breath"): the whole face goes with the mouth.
+	if (const USpellSubsystem* Spells = !bPreview && !Now.dead && GetWorld() ? GetWorld()->GetSubsystem<USpellSubsystem>() : nullptr)
+	{
+		if (const float Open = Spells->GetOpenMouth(Now.id); Open > 0.01f)
+		{
+			const TPair<const TCHAR*, float> Roar[] = {{TEXT("jawOpen"), 0.95f}, {TEXT("browDownLeft"), 0.75f}, {TEXT("browDownRight"), 0.75f}, {TEXT("noseSneerLeft"), 0.55f}, {TEXT("noseSneerRight"), 0.55f},
+				{TEXT("mouthStretchLeft"), 0.30f}, {TEXT("mouthStretchRight"), 0.30f}, {TEXT("eyeSquintLeft"), 0.35f}, {TEXT("eyeSquintRight"), 0.35f}};
+			for (const TPair<const TCHAR*, float>& Part : Roar)
+			{
+				Channel(Curves, Part.Key) = FMath::Max(Channel(Curves, Part.Key), Part.Value * Open);
+			}
+			Channel(Curves, TEXT("mouthClose")) *= 1.0f - Open;
+		}
+	}
 	// Where the eyes look, and the lids with them.
 	FPawnEyes Eyes = FPawnEyes::Take(Library, Curves);
 	Eyes.Yaw = Eyes.Yaw * (1.0f - EyeLife.eyesOn) + EyeLife.eyeYaw;

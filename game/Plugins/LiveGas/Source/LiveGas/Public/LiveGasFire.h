@@ -39,6 +39,22 @@ struct FLiveGasBlast
 	float Speed = 46.0f;   // metres a second as it comes out
 };
 
+/**
+ * Fire that is driven, in place of a burst: breathed out of a mouth, or a ring that runs out over the ground from whoever stands in its
+ * middle (docs/design/abilities.md "Dragon's breath", "Blast wave"). Metres, seen from its place.
+ */
+struct FLiveGasFlame
+{
+	bool bRing = false;
+	FVector3f Mouth = FVector3f(0.0f, 0.0f, 1.5f);   // a ring: the foot it runs out from
+	FVector3f Way = FVector3f::ForwardVector;
+	float HalfWide = 0.07f;   // the mouth...
+	float WideAtEnd = 1.9f;   // ...and the cone at its reach
+	float Speed = 30.0f;      // metres a second as it comes out
+	float Seconds = 0.7f;     // a breath lasts
+	float Slows = 0.5f;       // a ring: the share of its speed it still has at its reach
+};
+
 /** Living black that stands over a spot until it is shut, in place of a burst (docs/design/abilities.md "Starless maw"). */
 struct FLiveGasInk
 {
@@ -82,6 +98,8 @@ public:
 	FLiveGasFire(const FLiveGasInk& Ink, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	/** The same for the miasma of a void rift, `ReachM` wide each way. It has one box, and lasts until Shut and a little over. */
 	FLiveGasFire(const FLiveGasMiasma& Miasma, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for a breath or a ring of fire that goes `ReachM` far. It has one box from first to last. */
+	FLiveGasFire(const FLiveGasFlame& Flame, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	~FLiveGasFire();
 	UE_NONCOPYABLE(FLiveGasFire);
 
@@ -112,8 +130,10 @@ public:
 	/** Seconds since it was shut; below 0: it stands open. */
 	float GetShutAge() const { return ShutAt < 0.0f ? -1.0f : Age - ShutAt; }
 	bool IsCold() const { return bCold; }
+	bool IsFlame() const { return bFlame; }
+	const FLiveGasFlame& GetFlame() const { return Flame; }
 	/** How many boxes it is worked out in, one after the other. */
-	int32 GetBoxes() const { return bCold || bInk || bMiasma ? 1 : LiveGasPlan::Stages; }
+	int32 GetBoxes() const { return bCold || bInk || bMiasma || bFlame ? 1 : LiveGasPlan::Stages; }
 	const FLiveGasBlast& GetBlast() const { return Blast; }
 	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
 	void MoveMouth(const FVector3f& Mouth, bool bBlows);
@@ -144,6 +164,8 @@ private:
 	bool bCold = false;
 	bool bInk = false;
 	bool bMiasma = false;
+	bool bFlame = false;
+	FLiveGasFlame Flame;
 	FLiveGasMiasma Miasma;
 	float Open = 0.0f;
 	float ShutAt = -1.0f;

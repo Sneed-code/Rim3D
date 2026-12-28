@@ -66,6 +66,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
+#include "SpellSubsystem.h"
 #include "TradePanelSubsystem.h"
 #include "WorldScreenSubsystem.h"
 
@@ -1997,6 +1998,14 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Action bar"));
 	Rim3DBar::DrawPage(Scale);
+	if (USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>(); Spells && Spells->KnowsBlastWave())
+	{
+		bool bSpares = Spells->IsSparing();
+		if (ImGui::Checkbox("Blast wave leaves my own people and things alone (or Ctrl and its key)", &bSpares))
+		{
+			Spells->ToggleSpare();
+		}
+	}
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Playing as a pawn (click a key to change it)"));
 	Rim3DKeys::DrawControlsPage(Scale);

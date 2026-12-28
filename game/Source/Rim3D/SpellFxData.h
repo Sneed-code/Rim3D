@@ -31,6 +31,9 @@ namespace SpellFxData
 	/** A singularity (art step singularity-art, SingularityLook.ush), in a folder of its own as well. */
 	inline const TCHAR* const SingularityFolder = TEXT("/Game/Rim3D/Generated/Singularity");
 	inline const TCHAR* const SingularityMaterial = TEXT("/Game/Rim3D/Generated/Singularity/M_Singularity.M_Singularity");
+	/** A shockwave (art step surge-art, SurgeLook.ush), likewise. */
+	inline const TCHAR* const SurgeFolder = TEXT("/Game/Rim3D/Generated/Surge");
+	inline const TCHAR* const SurgeMaterial = TEXT("/Game/Rim3D/Generated/Surge/M_Surge.M_Surge");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

@@ -138,7 +138,7 @@
     "source": "sneed 2026-12-28: \"the caster does a quick raise of the right foot arms up then a stomp and roar - then a sonic boom blasts in a cone as shockwave with full physics with alot of force pushing everything back. the shockwave weakens the further it goes but its large (and is like wind)\", 20 mana, 10 s as the cheaper spells. Reach, width, speed, force and the little harm are ours.",
     "kind": "Shockwave", "slot": 17, "bar": 21, "icon": "ability_shockwave",
     "mana": 20, "range": 26, "breakBlow": 12,
-    "spell": {"charge": 0.6, "throwSteps": 16, "windUp": 0.35,
+    "spell": {"charge": 0.75, "throwSteps": 16, "windUp": 0.15,
               "surge": {"kind": "Shock", "reach": 26, "half": 34, "speed": 62, "slows": 0.45, "far": 0.2, "full": 2.5, "push": 15, "lift": 0.26, "fling": 11,
                         "damage": [10, 0], "damageDef": "Blunt", "load": 5200}},
     "ours": ["range", "breakBlow", "spell"]

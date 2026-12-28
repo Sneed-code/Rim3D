@@ -89,6 +89,11 @@ public:
 	/** The bar's tile of a spell: its key, whether it is chosen, how long it can still be held. False: not a spell. */
 	bool FillTile(int32 Slot, FAbilityTile& Tile) const;
 
+	/** The blast wave's setting (Ctrl and its key, or the action bar's page): it leaves the player's own people and things alone, or not. */
+	void ToggleSpare();
+	bool IsSparing() const;
+	bool KnowsBlastWave() const;
+
 	/** For the smoke test: cast that slot's spell at a point (metres), and let go of the fire, as the mouse would. */
 	void CastForTest(int32 Slot, const FVector& At);
 	void ReleaseForTest();
@@ -104,6 +109,8 @@ public:
 	void CastWith(colony::Entity Caster, const colony::cast::Input& In);
 	/** Its body still moves for a cast, or for the end of one. */
 	bool IsBodyCasting(colony::Entity Caster) const;
+	/** How far a roar or a breath of fire has the mouth open, 0 to 1 (ASimPawnActor's face). */
+	float GetOpenMouth(colony::Entity Caster) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -130,6 +137,7 @@ private:
 		colony::cast::Input In;
 		FVector Before = FVector::ZeroVector;    // the body, for its speed
 		FVector Hand = FVector::ZeroVector;      // the drawn right hand, from the body
+		float Mouth = 0.0f;                      // how far it is open
 		bool bFed = false;
 		bool bSeen = false;
 	};

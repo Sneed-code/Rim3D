@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush };
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Shock, Ring, Breath };
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -64,6 +64,8 @@ struct Pose {
     float push = 0.0f;      // how far the hips drive ahead of the feet, of the leg
     float step = 0.0f;      // how far the left foot has stepped ahead, of the leg,
     float lift = 0.0f;      // and how high it is off the ground on its way
+    float stepRight = 0.0f;  // the right foot's own step ahead,
+    float liftRight = 0.0f;  // and how high it is off the ground: a knee drawn up to stamp
     float heel = 0.0f;      // degrees the right heel comes up as that leg drives
     float reach = 0.0f;     // degrees both shoulders come forward
     V3 orb;                 // the middle of the fire from the right shoulder
@@ -90,6 +92,7 @@ private:
     void drive(double push, double heel, double reach, double rate);
     void stepOut(double to, double seconds);
     void walkStep(double dt);
+    void stampStep(double dt);
     void rest(double rate);
     void fire(const Input& in);
     void storm(const Input& in);
@@ -102,6 +105,9 @@ private:
     void chain(const Input& in);
     void rise(const Input& in);
     void crush(const Input& in);
+    void shock(const Input& in);
+    void ring(const Input& in);
+    void breath(const Input& in);
     V3 noise(double pace, int which) const;
 
     // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.
@@ -113,6 +119,12 @@ private:
     Spring s_[Count];
     Glide ahead_, lift_;
     double stepTo_ = 0.0, stepLong_ = 0.3, stepLeft_ = 0.0;
+    // The right foot: drawn up, held, stamped down; or set back where it was.
+    enum class Stamp { Down, Up, Fall, Back };
+    void stamp(Stamp to, double seconds);
+    Glide aheadRight_, liftRight_;
+    Stamp stamp_ = Stamp::Down;
+    double stampLong_ = 0.3, stampLeft_ = 0.0, stampFrom_ = 0.0;
     Pose pose_;
     Input last_;
     double clock_ = 0.0;

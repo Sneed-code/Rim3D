@@ -41,6 +41,9 @@ struct TraceHit;
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
 
+// The three that rush away from their caster (Surge.h): cast in one go, the way being what matters.
+inline bool spellSurges(AbilityKind kind) { return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath; }
+
 // The `spell` block of an Abilities def. Pairs go from the smallest fireball to the full one.
 struct SpellNumbers {
     int charge = 45;           // steps to full size, or until the lightning

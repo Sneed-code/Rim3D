@@ -29,6 +29,7 @@
 #include "SpellGasSubsystem.h"
 #include "SpellSightSubsystem.h"
 #include "SpellSubsystem.h"
+#include "SurgeSubsystem.h"
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
@@ -102,6 +103,12 @@ namespace
 		FGravityStats WellBefore;
 		FVector WellAt = FVector::ZeroVector;
 		int32 MostFlying = 0;
+
+		// Shockwave, blast wave and dragon's breath (2026-12-28).
+		FSurgeStats SurgeBefore;
+		colony::Entity Blown = colony::kNoEntity;
+		FVector2D BlownFrom = FVector2D::ZeroVector;
+		float BlownFar = 0.0f;  // metres it was thrown, at most
 	};
 
 	/** The head of the body that is drawn. */
@@ -176,7 +183,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1032,6 +1039,85 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Rift));
+
+	const auto Surge = [this]() { return GetWorld()->GetSubsystem<USurgeSubsystem>(); };
+	struct FSurgePart
+	{
+		const TCHAR* Name;
+		int32 Slot;
+	};
+	const auto SurgeWent = [](const FSurgeStats& Seen, int32 Slot) { return Slot == 17 ? Seen.Shocks : Slot == 18 ? Seen.Rings : Seen.Breaths; };
+	for (const FSurgePart& Part : {FSurgePart{TEXT("spells_shock"), 17}, FSurgePart{TEXT("spells_blast"), 18}, FSurgePart{TEXT("spells_breath"), 19}})
+	{
+		FPhase Rush;
+		Rush.Name = Part.Name;
+		Rush.WarmupSeconds = 1.2f;  // the last one's fire goes out
+		Rush.MeasureSeconds = 1.6f;
+		Rush.ScreenshotAt = Part.Slot == 17 ? 0.95f : 0.8f;
+		Rush.Setup = [=, this]()
+		{
+			State->Blown = colony::kNoEntity;
+			State->BlownFar = 0.0f;
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (!Me || !Surge())
+			{
+				Fail(FString::Printf(TEXT("%s: the protagonist is gone, or USurgeSubsystem did not start"), Part.Name));
+				return;
+			}
+			State->SurgeBefore = Surge()->GetStats();
+			const int32 X = FMath::FloorToInt32(Me->x) + 3;
+			const int32 Y = FMath::FloorToInt32(Me->y);
+			const FVector Aim(X + 0.5, Y + 0.5, Me->z + 1.1);
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X, Y, Me->level}, 1});
+			Bridge()->StepOnce();
+			for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(FVector2D(Aim.X, Aim.Y), FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Blown = View.id;
+					State->BlownFrom = FVector2D(View.x, View.y);
+				}
+			}
+			if (State->Blown != colony::kNoEntity)
+			{
+				Bridge()->Submit(colony::SetFactionCommand{State->Blown, 2});
+				Bridge()->StepOnce();
+			}
+			Spells()->CastForTest(Part.Slot, Aim);
+		};
+		Rush.OnFrame = [=, this]()
+		{
+			const colony::ThingView* Whom = State->Blown != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(State->Blown) : nullptr;
+			State->BlownFar = Whom ? FMath::Max(State->BlownFar, static_cast<float>(FVector2D::Distance(State->BlownFrom, FVector2D(Whom->x, Whom->y)))) : State->BlownFar;
+		};
+		Rush.Ready = [=]() { return Surge() && SurgeWent(Surge()->GetStats(), Part.Slot) > SurgeWent(State->SurgeBefore, Part.Slot); };
+		Rush.Verify = [=, this]()
+		{
+			const FSurgeStats& Seen = Surge()->GetStats();
+			PhaseNumbers.Add(TEXT("surgeFrames"), Seen.ShockFrames - State->SurgeBefore.ShockFrames);
+			PhaseNumbers.Add(TEXT("surgeFront"), Seen.MostFront);
+			PhaseNumbers.Add(TEXT("surgeLive"), Seen.LiveFires - State->SurgeBefore.LiveFires);
+			PhaseNumbers.Add(TEXT("surgeThrownM"), State->BlownFar);
+			// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+			if (SurgeWent(Seen, Part.Slot) == SurgeWent(State->SurgeBefore, Part.Slot))
+			{
+				Notes.Add(FString::Printf(TEXT("SURGE CHECK (record only): %s never went off"), Part.Name));
+			}
+			else if (Part.Slot == 17 && Seen.ShockFrames == State->SurgeBefore.ShockFrames)
+			{
+				Notes.Add(TEXT("SURGE CHECK (record only): the shockwave was not drawn (M_Surge, art step surge-art)"));
+			}
+			else if (Part.Slot != 17 && Seen.LiveFires == State->SurgeBefore.LiveFires)
+			{
+				Notes.Add(FString::Printf(TEXT("SURGE CHECK (record only): the fire of %s was not worked out live (Plugins/LiveGas)"), Part.Name));
+			}
+			else if (State->BlownFar < 1.0f)
+			{
+				Notes.Add(FString::Printf(TEXT("SURGE CHECK (record only): %s didn't throw the raider before it"), Part.Name));
+			}
+		};
+		Phases.Add(MoveTemp(Rush));
+	}
 
 	// Last: it tears down what stands near.
 	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };

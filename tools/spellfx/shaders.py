@@ -73,4 +73,19 @@ RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
 	SgSeen o = SingularityLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, normalize(P.xyz), P.z, P.w, Q.x, Q.y, Q.z, Q.w, 90.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz);
 	Out[id.xy] = o.Look + float4(o.Behind, o.Bent, 0.0);
 }''')
+build('surge', '''
+float4 AtScreen(float3 p) { return float4(p, 1.0); }
+#define SU_ARGS Texture3D SuGrain, SamplerState SuGrainSampler, float4 SuEye,
+#define SU_PASS SuGrain, SuGrainSampler, SuEye,
+#define SU_NOISE(q) SuGrain.SampleLevel(SuGrainSampler, (q), 0.0).xy
+#define SU_SCREEN(p) AtScreen((p) - SuEye.xyz).xyz
+#define SU_DEPTH(uv) (uv.x * 9.0)
+''' + read('SurgeLook.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	float3 v = float3(id) * 0.01 + P.xyz;
+	SuSeen o = SurgeLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, normalize(P.xy), P.x, P.y, P.z, P.w, Q.x, 60.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz);
+	Out[id.xy] = o.Look + float4(o.Behind, o.Bent, 0.0);
+}''')
 sys.exit(bad > 0)

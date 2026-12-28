@@ -42,9 +42,6 @@ float spellLen(float x, float y, float z) { return std::sqrt(x * x + y * y + z *
 
 int spellSteps(double seconds) { return std::max(0, static_cast<int>(std::lround(seconds * static_cast<double>(kSpellSteps)))); }
 
-
-bool spellSurges(AbilityKind kind) { return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath; }
-
 }  // namespace
 
 SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, Fire& fire, const DefDatabase& defs)

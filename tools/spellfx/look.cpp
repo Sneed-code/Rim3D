@@ -34,7 +34,8 @@ int main(int argc, char** argv) {
     std::vector<float> depth(size_t(w) * size_t(h), 1000.0f);
     if (argc > 4) { f = fopen(argv[4], "rb"); if (!f || fread(depth.data(), 4, depth.size(), f) != depth.size()) return 1; fclose(f); }
     const float3 F = normalize(to - eye), R = normalize(float3(F.y, -F.x, 0)), U(R.y * F.z - R.z * F.y, R.z * F.x - R.x * F.z, R.x * F.y - R.y * F.x); const float k = 18.0f / v[8];
-    const LiveGasPlan::FVeil veil = LiveGasPlan::VeilAt(head[4], reach, windX, windY);
+    LiveGasPlan::FVeil veil = LiveGasPlan::VeilAt(head[4], reach, windX, windY); float grain = LiveGasPlan::GrainOf(reach);
+    if (const char* driven = std::getenv("FLAME")) { const float wide = head[3] * 128.0f; veil = {head[0] + wide / 2, head[1] + wide / 2, 0.5f * wide, wide}; grain = LiveGasPlan::Flame::GrainOf(reach, driven[0] == 'r'); }  // FLAME=ring or breath
     std::vector<float4> out(size_t(w) * size_t(h));
 #pragma omp parallel for schedule(dynamic, 4)
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
@@ -44,7 +45,7 @@ int main(int argc, char** argv) {
         if (flat) { namespace M = LiveGasPlan::Miasma; out[o] = LiveMiasma(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 256.0f, head[3] * 32.0f, also[0], also[1], also[2], also[3], M::Grain, head[4], 110.0f, normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19])); continue; }
         if (ink) { out[o] = LiveInk(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, LiveGasPlan::Ink::GrainOf(reach), head[4], 120.0f, see, 0.0f, normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19])); continue; }
         if (cold) { namespace C = LiveGasPlan::Cold; out[o] = LiveCold(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, float3(cx, cy, cz), C::GoneAt(head[4]), C::RushAt(head[4]), C::GrainOf(reach), head[4], 110.0f, normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19])); continue; }
-        out[o] = LiveGas(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, float4(veil.MidX, veil.MidY, veil.Rim, veil.Top), LiveGasPlan::GrainOf(reach), head[4], 110.0f, v[9], v[10], normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19]), float3(0.07f, 0.068f, 0.066f), float3(0.42f, 0.33f, 0.24f));
+        out[o] = LiveGas(eye, way, stop, float3(head[0], head[1], head[2]), head[3] * 128.0f, float4(veil.MidX, veil.MidY, veil.Rim, veil.Top), grain, head[4], 110.0f, v[9], v[10], normalize(float3(v[11], v[12], v[13])), float3(v[14], v[15], v[16]), float3(v[17], v[18], v[19]), float3(0.07f, 0.068f, 0.066f), float3(0.42f, 0.33f, 0.24f));
     }
     f = fopen(argv[3], "wb"); if (!f) return 1; fwrite(out.data(), 16, out.size(), f); fclose(f);
 }

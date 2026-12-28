@@ -3631,6 +3631,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		Casting.Pose.push *= Stands;
 		Casting.Pose.step *= Stands;
 		Casting.Pose.lift *= Stands;
+		Casting.Pose.stepRight *= Stands;
+		Casting.Pose.liftRight *= Stands;
 		Casting.Pose.heel *= Stands;
 		for (colony::cast::ArmPose& Arm : Casting.Pose.arm)
 		{
