@@ -129,6 +129,15 @@ namespace Rim3DKeys
 	 *  (colony::SwingMove). USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API int32 GetSwingMove();
 	RIM3D_API void SetSwingMove(int32 Mode);
+	/** Shooting slows you down (sneed 2026-12-28; saved, off by default): each shot of your own gun or bow brings you down to
+	 *  a share of your running pace, until a moment after the last one (docs/design/gait.md "Shooting slows you down"). */
+	RIM3D_API bool IsShotSlowEnabled();
+	RIM3D_API void SetShotSlowEnabled(bool bEnabled);
+	/** How much of the running pace a shot takes, 0.1 to 0.95 (0.75), and the seconds after the last one, 0.1 to 2 (0.4). */
+	RIM3D_API float GetShotSlowShare();
+	RIM3D_API void SetShotSlowShare(float Share);
+	RIM3D_API float GetShotSlowSeconds();
+	RIM3D_API void SetShotSlowSeconds(float Seconds);
 	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
 	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API bool IsRecoveryTurnLockEnabled();

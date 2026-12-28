@@ -489,6 +489,63 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsShotSlowEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("ShootingSlowsYou"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetShotSlowEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("ShootingSlowsYou"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetShotSlowShare()
+	{
+		float Value = 0.75f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("ShootingSlowShare"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.1f, 0.95f);
+	}
+
+	void SetShotSlowShare(float Share)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("ShootingSlowShare"), FMath::Clamp(Share, 0.1f, 0.95f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetShotSlowSeconds()
+	{
+		float Value = 0.4f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("ShootingSlowSeconds"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.1f, 2.0f);
+	}
+
+	void SetShotSlowSeconds(float Seconds)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("ShootingSlowSeconds"), FMath::Clamp(Seconds, 0.1f, 2.0f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsRecoveryTurnLockEnabled()
 	{
 		bool bEnabled = true;
@@ -664,6 +721,28 @@ namespace Rim3DKeys
 			{
 				ImGui::SetTooltip("%s", MoveTips[Mode]);
 			}
+		}
+		bool bShotSlow = IsShotSlowEnabled();
+		if (ImGui::Checkbox("Shooting slows you down (guns and bows, first and third person)", &bShotSlow))
+		{
+			SetShotSlowEnabled(bShotSlow);
+		}
+		if (bShotSlow)
+		{
+			ImGui::Indent();
+			ImGui::PushItemWidth(260.0f * Scale);
+			int32 SlowPercent = FMath::RoundToInt32(GetShotSlowShare() * 100.0f);
+			if (ImGui::SliderInt("How much slower than running", &SlowPercent, 10, 95, "%d%%"))
+			{
+				SetShotSlowShare(static_cast<float>(SlowPercent) / 100.0f);
+			}
+			float SlowSeconds = GetShotSlowSeconds();
+			if (ImGui::SliderFloat("Full speed comes back after the last shot", &SlowSeconds, 0.1f, 2.0f, "%.1f seconds"))
+			{
+				SetShotSlowSeconds(SlowSeconds);
+			}
+			ImGui::PopItemWidth();
+			ImGui::Unindent();
 		}
 		bool bTurnLock = IsRecoveryTurnLockEnabled();
 		if (ImGui::Checkbox("Commit to attacks: locked on, no turning from the hit until the attack's recovery ends (you and enemies)", &bTurnLock))

@@ -4110,6 +4110,10 @@ void UFightSubsystem::UpdatePlayerInput()
 		if (!bBuilding && IsDown(PC, ERim3DAction::Attack))
 		{
 			Fire();
+			if (AProtagonistPawn* const Shooter = Protagonist->GetBody())
+			{
+				Shooter->KeepShotSlow();
+			}
 		}
 	}
 	// A shot waiting for the body to turn goes as soon as it faces the crosshair (or the wait is up).

@@ -181,6 +181,14 @@ public:
 	static void SetWalkToggle(bool bOn);
 	/** The speed the keys ask for now (walk, run or sprint, slowed by the ground), metres per second; 0 with none held. */
 	float GetTargetSpeed() const { return TargetSpeed; }
+	/** Its own gun or bow went off: with "Shooting slows you down" on, the pace drops until a moment after the last shot
+	 *  (docs/design/gait.md). */
+	void NoteOwnShot();
+	/** The trigger is still held on a gun that goes on by itself: the pause between two bursts isn't the end of shooting. */
+	void KeepShotSlow();
+	bool IsShotSlowed() const { return ShotSlowLeft > 0.0f; }
+	/** Tests: the setting on with its usual numbers, whatever is saved. */
+	void ScriptShotSlow(bool bOn) { bScriptedShotSlow = bOn; }
 	/** Space: the body jumps (an arc and the jump animations on the pawn actor; the sim keeps it on the ground). */
 	bool Jump();
 
@@ -211,6 +219,12 @@ private:
 	/** The sprint key was held with a swing (a heavy attack): its release doesn't switch sprint. */
 	bool bSprintKeyChorded = false;
 	float TargetSpeed = 0.0f;
+	/** Seconds of the slowing after a shot still to go; runs on below 0 (how long ago it ended). */
+	float ShotSlowLeft = -10.0f;
+	float ShotSlowSeconds = 0.4f;
+	/** The most the feet do meanwhile, as a share of the running pace. */
+	float ShotSlowPace = 1.0f;
+	bool bScriptedShotSlow = false;
 	FVector2D Position = FVector2D::ZeroVector;  // sim metres
 	int32 Level = 0;
 	bool bClimbing = false;
