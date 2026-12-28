@@ -36,9 +36,9 @@ float MtRough(float3 q)
 }
 
 // Eye: from the rock's middle (or, once it has burst, from where that was). Go: the way it went, one long; Side and Rise: two ways square to it.
-// Pace: metres a second. Track: metres it has flown since it was first seen. Since: seconds since it burst, 0 while it falls.
+// Up: the way up. Pace: metres a second. Track: metres it has flown since it was first seen. Since: seconds since it burst, 0 while it falls.
 // Wind: metres a second. Thin: 1 while it is new, 0 when all of the smoke has gone.
-float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, float3 Rise, float Pace, float Size, float Track, float Since, float Thin, float Seed,
+float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, float3 Rise, float3 Up, float Pace, float Size, float Track, float Since, float Thin, float Seed,
 	float3 Wind, float Steps, float Jitter, float Bright, float3 Sun, float3 SunLight, float3 SkyLight)
 {
 	float along = dot(Way, Go);
@@ -99,21 +99,23 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 		float3 air = float3(place * 0.16 / Size + Seed * 17.0, x * grow * 1.5 / Size + slow, y * grow * 1.5 / Size - slow);
 		float stretch = lerp(0.42, 2.3 * grow, saturate(past * 1.6));
 		float n = MtRough(float3(air.x * stretch * 3.0, air.y * 1.35, air.z * 1.35));
-		float edge = 1.0 - r / wide;
-		float d = saturate((edge + (n - 0.52) * 1.75) * 2.6);
+		// Swollen here, pinched there, more so the older it is; and it wanders off its line.
+		float knot = LgLump(float3(place * 0.055 / Size, Seed * 11.0, 0.35 * past)) - 0.5;
+		float edge = 1.0 - r / wide + knot * 0.9 * saturate(past / 1.5);
+		float d = saturate((edge - 0.12 + (n - 0.52) * lerp(1.9, 2.7, saturate(past / 1.2))) * 2.6);
 		float front = smoothstep(-0.2 * Size, 0.8 * Size, s);
 		if (s < 0.0 && Since <= 0.0) { d = 0.0; }
 		// How hot: the heart of it for longer than its skin, in clots.
 		float clot = smoothstep(0.34, 0.74, LgLump(float3(air.x * 2.2 * stretch, air.y * 1.1, air.z * 1.1) + float3(4.0, 9.0, 2.0)));
-		float hot = exp(-past / 0.17) * (1.9 + 0.5 * n) * saturate(1.25 - 0.75 * r / wide) + 0.95 * exp(-past / 0.55) * clot * saturate(1.2 - 1.25 * r / wide);
-		float3 fire = LgGlow(hot) * (d * Bright * 7.0 / wide);
+		float hot = (0.55 * exp(-past / 0.035) + 0.85 * exp(-past / 0.16)) * (1.0 + 0.9 * n) * saturate(1.25 - 0.75 * r / wide) + 0.95 * exp(-past / 0.55) * clot * saturate(1.2 - 1.25 * r / wide);
+		float3 fire = LgGlow(hot) * (d * Bright * 0.62 / wide);
 		// Ahead of the rock and round its shoulders the air itself glows.
 		float skin = length(p) - Size;
-		float cap = MtBand(skin - 0.10 * Size, 0.16 * Size) * smoothstep(1.5 * Size, -0.4 * Size, s) * (Since <= 0.0 ? 1.0 : 0.0);
-		fire += float3(1.35, 0.92, 0.52) * (cap * Bright * 15.0 / Size * (0.55 + 0.9 * n));
+		float cap = MtBand(skin - 0.06 * Size, 0.13 * Size) * smoothstep(0.75 * Size, -0.55 * Size, s) * (Since <= 0.0 ? 1.0 : 0.0);
+		fire += float3(1.35, 0.92, 0.52) * (cap * Bright * 0.62 / Size * (0.2 + 1.6 * n));
 		// Sparks drawn out into needles.
 		float needle = LgLump(float3(place * 0.34 / Size, x * grow * 9.0 / Size, y * grow * 9.0 / Size) + float3(Seed * 5.0, 0.0, 0.0));
-		fire += float3(1.5, 0.62, 0.16) * (smoothstep(0.84, 0.95, needle) * exp(-past / 0.75) * smoothstep(1.35, 0.7, r / wide) * front * Bright * 5.0 / wide);
+		fire += float3(1.5, 0.62, 0.16) * (smoothstep(0.90, 0.97, needle) * exp(-past / 0.55) * smoothstep(1.35, 0.7, r / wide) * front * Bright * 2.6 / wide);
 		// Soot: thick at first, the same amount spread wider and wider.
 		float soot = d * front * smoothstep(0.015, 0.16, past) * 2.9 * Size / (wide * wide) * 1.55 * Thin * (0.55 + 0.9 * n);
 		// The sun has to come through the smoke on that side; what is still hot inside shines through from within.
@@ -123,9 +125,9 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 		float bs = (x * sx + y * sy) / flat2;
 		float chord = -bs + sqrt(max(bs * bs + wide * wide * 1.05 - r * r, 0.0));
 		float shade = exp(-1.9 * Size / (wide * wide) * chord / flat2 * 1.15) * 0.85 + 0.15 * exp(-0.4 * chord / wide);
-		float up = saturate(0.55 + 0.45 * (dot(q, float3(0.0, 0.0, 1.0)) / wide) + 0.5 * (n - 0.5));
+		float lit = saturate(0.55 + 0.45 * (dot(q, Up) / wide) + 0.5 * (n - 0.5));
 		float3 tone = lerp(float3(0.085, 0.078, 0.072), float3(0.36, 0.345, 0.33), saturate(past / 3.2));
-		float3 smoke = tone * (SunLight * (shade * 0.85) + SkyLight * up) + float3(0.95, 0.34, 0.08) * (Bright * 0.55 * exp(-past / 0.42) * (1.0 - 0.6 * n));
+		float3 smoke = tone * (SunLight * (shade * 0.85) + SkyLight * lit) + float3(0.95, 0.34, 0.08) * (Bright * 0.55 * exp(-past / 0.42) * (1.0 - 0.6 * n));
 		float gone = exp(-(soot + 0.32 * d * exp(-past / 0.10) / wide * 2.0) * go);
 		light += (smoke * (1.0 - exp(-soot * go)) + fire * go) * left;
 		left *= gone;
@@ -134,13 +136,26 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 	return float4(light, 1.0 - left);
 }
 
+// What glows on the rock and on the lumps off it. P: a place on it, in half widths of it. Heat: 1 while it falls, 0 when it is cold. Cracks that are
+// open right down to the melt, wider the hotter it is, and at first a skin that is all but white.
+float3 MeteorGlow(float3 P, float Heat)
+{
+	float3 q = P * 2.3 + (float3(LgLump(P * 3.1), LgLump(P * 3.1 + float3(7.0, 1.0, 4.0)), LgLump(P * 3.1 + float3(2.0, 9.0, 6.0))) - 0.5) * 1.3;
+	float wide1 = 1.0 - abs(2.0 * LgLump(q) - 1.0);
+	float fine = 1.0 - abs(2.0 * LgLump(q * 2.7 + float3(5.0, 3.0, 8.0)) - 1.0);
+	float crack = max(smoothstep(0.97 - 0.13 * Heat, 1.0, wide1), 0.75 * smoothstep(0.985 - 0.10 * Heat, 1.0, fine));
+	float skin = saturate(Heat - 0.55) * (0.4 + 1.1 * LgLump(q * 1.6 + float3(1.0, 6.0, 2.0)));
+	float hot = saturate(Heat * 1.25) * (0.35 + 0.95 * crack) * saturate(crack * 3.0) + skin * 0.75;
+	return LgGlow(hot) * (Heat * (0.4 + 4.0 * crack));
+}
+
 // Eye: from where it struck, z up. T: seconds since. Room: half the hollow, metres. Lean: the way it came along the ground, as long as it was slanted
 // (0 straight down, 1 flat). Water: 1: what it threw up is water.
 float4 MeteorEarth(float3 Eye, float3 Way, float Stop, float T, float Room, float3 Lean, float Seed, float Steps, float Jitter, float3 Sun, float3 SunLight,
 	float3 SkyLight, float3 Dirt, float3 FireLight, float Water)
 {
 	float fall = 4.905 * T * T;
-	float fast = 6.2 * sqrt(Room);          // metres a second the quickest of it leaves with, near the middle
+	float fast = 11.5 * sqrt(Room);         // metres a second the quickest of it leaves with, near the middle
 	float tall = min(0.40 * fast * fast / 9.81 * 1.25, fast * T) + 0.5;
 	float out1 = Room * 1.3 + fast * 0.80 * T;
 	// A flat drum round all of it.
@@ -173,24 +188,25 @@ float4 MeteorEarth(float3 Eye, float3 Way, float Stop, float T, float Room, floa
 		if (flown < 0.0) { continue; }
 		float born = ring - flown;                             // and from where
 		float speed = flown * sqrt(1.0 + slope * slope) / T;
-		float u = born / Room;
+		float u = born / (Room * (0.72 + 0.56 * ray));
 		// The nearer the middle the faster; every place throws a spread of speeds.
 		float usual = fast * (1.0 - 0.80 * saturate(u)) * (0.62 + 0.80 * ray) * (1.0 + 0.30 * on);
 		float share = smoothstep(-0.10, 0.12, u) * smoothstep(1.12, 0.80, u) * smoothstep(1.12 * usual, 0.72 * usual, speed) * smoothstep(0.02 * fast, 0.16 * usual, speed);
 		if (share <= 0.002) { continue; }
 		// Which grains: lumps, clods and threads of the numbers they were thrown with.
 		float3 who = float3(cs * 9.0 + Seed * 31.0, sn * 9.0, speed * 0.62 + u * 1.7);
-		float lump = LgLump(who * float3(1.0, 1.0, 1.0)) * 0.45 + LgLump(who * float3(2.6, 2.6, 2.1) + float3(5.0, 2.0, 8.0)) * 0.33 + LgLump(who * float3(6.5, 6.5, 4.6) + float3(1.0, 7.0, 3.0)) * 0.22;
-		float torn = 0.36 + 0.24 * saturate(T / 1.1);
+		float lump = LgLump(who * float3(1.0, 1.0, 1.0)) * 0.36 + LgLump(who * float3(2.6, 2.6, 2.1) + float3(5.0, 2.0, 8.0)) * 0.30 + LgLump(who * float3(6.5, 6.5, 4.6) + float3(1.0, 7.0, 3.0)) * 0.20
+			+ LgLump(who * float3(15.0, 15.0, 9.0) + float3(6.0, 1.0, 9.0)) * 0.14;
+		float torn = 0.34 + 0.20 * saturate(T / 1.2);
 		float d = smoothstep(torn, torn + 0.20, lump) * share;
 		// The same earth over more and more air.
 		float swell = (Room + 0.45 * fast * T) / Room;
-		float thick = 5.2 * d / (swell * swell) * (Water > 0.5 ? 0.55 : 1.0);
+		float thick = 17.0 * d / (swell * swell) * (Water > 0.5 ? 0.55 : 1.0);
 		float open = saturate(0.42 + 0.58 * dot(Sun, normalize(float3(p.x, p.y, 0.6 * p.z + 0.3))));
-		float3 tone = Dirt * (0.62 + 0.75 * lump);
+		float3 tone = Dirt * (0.30 + 0.95 * lump);
 		float3 seen = tone * (SunLight * (0.30 + 0.70 * open) * (1.0 - 0.45 * d) + SkyLight * 0.8);
 		// The fire inside lights its inner side.
-		seen += tone * FireLight * exp(-ring / (1.6 * Room)) * 1.6;
+		seen += tone * FireLight * exp(-ring / (1.2 * Room)) * 1.1;
 		float keep = exp(-thick * go);
 		light += seen * ((1.0 - keep) * left);
 		left *= keep;

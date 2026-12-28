@@ -78,6 +78,7 @@ constexpr double kBlinkAfter = 0.16;
 constexpr double kChainAfter = 0.22;
 constexpr double kRiseAfter = 0.20;
 constexpr double kCrushAfter = 0.32;
+constexpr double kHaulAfter = 0.42;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -93,6 +94,7 @@ double followed(const Input& last) {
         case Kind::Chain: return last.swing > 0.2f ? kChainAfter : 0.0;
         case Kind::Rise: return last.swing > 0.3f ? kRiseAfter : 0.0;
         case Kind::Crush: return last.swing > 0.3f ? kCrushAfter : 0.0;
+        case Kind::Haul: return last.swing > 0.3f ? kHaulAfter : 0.0;
     }
     return 0.0;
 }
@@ -547,6 +549,50 @@ void Motion::crush(const Input& in) {
     drive(0.090 * held * calm, 14.0 * still * held, 12.0 * held, 14.0);
 }
 
+// The meteor: something huge and far away is torn loose and hauled down. Both arms go up past the face as far as they reach, the eyes with
+// them; the hands close on it, it doesn't want to come, the back arches and the knees give; then it comes, and arms, shoulders and
+// back all go down after it, one foot out, and the fists open towards the ground it is meant for.
+void Motion::haul(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    const double turned = yawOf(normal(in.way));
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double up = part(p, 0.0, 0.62);
+        const double grip = part(p, 0.42, 0.66);
+        const double strain = part(p, 0.60, 1.0);
+        const V3 shake = mul(noise(15.0, 1), 0.002 + 0.017 * strain);
+        static constexpr Stop kWay[] = {{0.0, {0.26, 0.10, -0.72}}, {0.35, {0.60, 0.05, -0.20}}, {0.70, {0.52, 0.06, 0.62}}, {1.0, {0.24, 0.06, 0.93}}};
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            V3 hand = along(kWay, arm == 1 ? up : 0.94 * up);  // never quite together
+            hand.y *= own;
+            hand = add(hand, {0.05 * strain, own * 0.02 * strain, -0.15 * strain});
+            aimArm(arm, add(hand, mul(shake, own)), mix({0.2, -own * 0.3, -0.9}, {0.95, 0.0, 0.30}, up), mix({0.85, 0.0, -0.4}, mix({0.10, own * 0.12, 1.0}, {-0.40, own * 0.10, 0.90}, grip), up),
+                   mix({-0.4, own * 0.85, -0.3}, {0.35, own * 0.90, -0.25}, up), part(for_, 0.0, 0.32), mix(8.0, 66.0, grip), 11.0);
+        }
+        trunk(mix(5.0, -11.0, up) - 4.0 * strain, 0.45 * turned + 1.4 * sway(clock_ * 11.0, 3) * strain, 0.0, mix(4.0, -34.0, up), 0.7 * turned, 16.0 * up, 16.0 * up, (0.012 + 0.055 * strain) * calm, 9.0);
+        drive(-0.020 * strain * calm, 0.0, 10.0 * strain, 10.0);
+        return;
+    }
+    stepOut(still > 0.5 ? 0.32 : 0.0, 0.24);
+    const double s = in.on ? std::clamp(static_cast<double>(in.swing), 0.0, 1.0) : 1.0;
+    const double back = in.on ? 0.0 : part(since_, 0.12, kHaulAfter);
+    static constexpr Stop kDown[] = {{0.0, {0.34, 0.08, 0.74}}, {0.28, {0.72, 0.09, 0.34}}, {0.55, {0.74, 0.12, -0.36}}, {1.0, {0.40, 0.24, -0.74}}};
+    const double open = part(s, 0.45, 0.80);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        V3 hand = along(kDown, s);
+        hand.y *= own;
+        aimArm(arm, mix(hand, {0.28, own * 0.16, -0.82}, back), mix({0.75, 0.0, -0.55}, {0.35, -own * 0.10, -0.90}, open), mix({0.35, 0.0, 0.90}, {0.80, own * 0.35, -0.25}, open), {-0.35, own * 0.90, 0.05}, 1.0,
+               mix(66.0, 6.0, open), 20.0);
+    }
+    const double held = 1.0 - 0.8 * back;
+    trunk(mix(-6.0, 34.0, part(s, 0.05, 0.60)) * held, 0.40 * turned, 0.0, mix(-24.0, 2.0, part(s, 0.1, 0.6)) * held, 0.7 * turned, 5.0, 5.0, 0.085 * calm * held, 15.0);
+    drive(0.085 * held * calm, 16.0 * still * held, 10.0 * held, 13.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -586,6 +632,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Chain: chain(now); break;
                 case Kind::Rise: rise(now); break;
                 case Kind::Crush: crush(now); break;
+                case Kind::Haul: haul(now); break;
             }
         } else {
             rest(5.2);

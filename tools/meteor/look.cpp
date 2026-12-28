@@ -1,6 +1,6 @@
 // Draws a falling meteor's trail and the earth it throws up with the game's own look (Plugins/LiveGas/Shaders/Private/MeteorLook.ush):
 //   g++ -O3 -march=native -ffast-math -fopenmp -fsingle-precision-constant -std=c++20 tools/meteor/look.cpp -o look
-//   ./look view.txt depth.f32 out.rgba      out: w x h x 4 floats, premultiplied; depth: metres along each ray
+//   ./look view.txt depth.f32 trail.rgba [earth.rgba]      out: w x h x 4 floats, premultiplied; depth: metres along each ray
 // view, all in one row: w h | eye x y z | look x y z | lens (mm, 36 wide) | sun x y z | sunlight r g b | skylight r g b | dirt r g b | wind x y |
 //   rock x y z | way x y z | speed size track since thin seed bright | hollow lean-x lean-y seconds since it struck (0: no earth) | firelight r g b | finer
 #include "../spellfx/hlsl.h"
@@ -26,22 +26,20 @@ int main(int argc, char** argv) {
     const float3 eye = V(2), F = normalize(V(5) - eye), R = normalize(float3(F.y, -F.x, 0)), U = cross(R, F), sun = normalize(V(9)), sunL = V(12), sky = V(15), dirt = V(18), wind(v[21], v[22], 0), rock = V(23), go = normalize(V(26));
     const float kx = 18.0f / v[8], ky = kx * float(H) / float(W);
     const float3 side = normalize(abs(go.z) > 0.95f ? cross(go, float3(1, 0, 0)) : cross(go, float3(0, 0, 1))), rise = cross(side, go);
-    std::vector<float4> out(n);
+    std::vector<float4> out(n), earth(n);
 #pragma omp parallel for schedule(dynamic, 4)
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
-        const size_t o = size_t(y) * size_t(W) + size_t(x); float4 sum;
+        const size_t o = size_t(y) * size_t(W) + size_t(x); float4 sum, soil;
         for (int q = 0; q < S * S; ++q) {
             const float sx = float(x) + (float(q % S) + 0.5f) / float(S), sy = float(y) + (float(q / S) + 0.5f) / float(S);
             const float3 way = normalize(F + R * ((sx / float(W) * 2 - 1) * kx) + U * ((1 - sy / float(H) * 2) * ky));
             const float j = frac(52.9829189f * frac(0.06711056f * sx * float(S) + 0.00583715f * sy * float(S)));
-            float4 c = MeteorTrail(eye - rock, way, depth[o], go, side, rise, v[29], v[30], v[31], v[32], v[33], v[34], wind, 48, j, v[35], sun, sunL, sky);
-            if (v[38 + 0] > 0.0f) {
-                const float4 e = MeteorEarth(eye - rock, way, depth[o], v[38], v[36], float3(v[37], 0, 0), v[34], 72, j, sun, sunL, sky, dirt, V(39), 0.0f);
-                c = e + c * (1.0f - e.w);
+            sum = sum + MeteorTrail(eye - rock, way, depth[o], go, side, rise, float3(0, 0, 1), v[29], v[30], v[31], v[32], v[33], v[34], wind, 48, j, v[35], sun, sunL, sky);
+            if (v[38] > 0.0f) {
+                soil = soil + MeteorEarth(eye - rock, way, depth[o], v[38], v[36], float3(v[37], 0, 0), v[34], 72, j, sun, sunL, sky, dirt, V(39), 0.0f);
             }
-            sum = sum + c;
         }
-        out[o] = sum / float(S * S);
+        out[o] = sum / float(S * S); earth[o] = soil / float(S * S);
     }
-    f = fopen(argv[3], "wb"); if (!f) return 1; fwrite(out.data(), 16, n, f); fclose(f);
+    for (int i = 3; i < argc && i < 5; ++i) { f = fopen(argv[i], "wb"); if (!f) return 1; fwrite((i == 3 ? out : earth).data(), 16, n, f); fclose(f); }
 }
