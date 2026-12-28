@@ -1265,12 +1265,21 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		ShotPhase.WarmupSeconds = Shot.Value;
 		ShotPhase.MeasureSeconds = 0.5f;
 		const FString ShotName = Shot.Key;
+		// Every frame of the film, and only while it plays: on a slow PC it is over before the second picture, and the line
+		// rightly shows in the overseer view after it (PC 2026-12-28). One frame is let go: the film may start after the line's own tick.
+		const TSharedRef<int32> EdgeSeen = MakeShared<int32>(0);
+		ShotPhase.OnFrame = [=, this]()
+		{
+			const UCrashIntroSubsystem* Film = GetWorld()->GetSubsystem<UCrashIntroSubsystem>();
+			const UHorizonSubsystem* Horizon = GetWorld()->GetSubsystem<UHorizonSubsystem>();
+			*EdgeSeen += Film && Film->IsPlaying() && Horizon && Horizon->IsEdgeLineShown() ? 1 : 0;
+		};
 		ShotPhase.Verify = [=, this]()
 		{
 			const UCrashIntroSubsystem* Intro = GetWorld()->GetSubsystem<UCrashIntroSubsystem>();
-			if (const UHorizonSubsystem* Horizon = GetWorld()->GetSubsystem<UHorizonSubsystem>(); Horizon && Horizon->IsEdgeLineShown())
+			if (*EdgeSeen > 1)
 			{
-				Fail(TEXT("newgame_intro: the map's edge line shows in the landing film"));
+				Fail(FString::Printf(TEXT("%s: the map's edge line shows in the landing film (%d frames)"), *ShotName, *EdgeSeen));
 			}
 			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: playing %d, %d impacts, %.1f s"), *ShotName, Intro && Intro->IsPlaying() ? 1 : 0,
 				Intro ? Intro->GetImpacts() : 0, Intro ? Intro->GetSeconds() : 0.0f);

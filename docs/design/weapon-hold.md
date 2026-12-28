@@ -472,3 +472,11 @@ at its style's `places.rest` with the hand pinned to it; the hand often fell sho
 the rest is reached, the main hand is let go to the rest stance's own clip (the melee axe idle, a fist hanging at the side)
 and the weapon rides in that fist by its grip (`HandFree` with the rest, WeaponDrawSubsystem::PinWeapon), so it is always
 in the hand; an attack or a block takes it straight back up in both hands.
+
+## The Concord rotary cannon (2026-12-28)
+
+Its first places (grip 44 cm under the armpit, stock 40 cm under the shoulder) were never tried in the game: both hands fell
+short of it by up to 15 cm in every pose (gunrange on the PC). Now it is carried before the belly by its two handles (`Chest`, like the
+other big guns) and aimed with its back end low on the shoulder. Fitted in the cloud with the game's own arm solver: in none of
+604 looks (ready, aimed, looking up and down, turning) does a hand leave its handle. `WeaponHoldTests` keeps every gun's grip
+within the arm's reach.
