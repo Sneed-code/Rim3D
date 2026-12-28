@@ -84,7 +84,9 @@ folds (the troll); `undead.py` uses the bones themselves, each a stiff piece on 
 ## Before you believe a body
 
 - Run every clip again after the last `body.py`: a changed shape moves the joints, and old clips then pull the parts from one another. `moves.py` says `stretched` when an arm gets longer than it is made.
+- `torn.py` after `body.py` and the moves (then `apart.py`): a sleeve grown onto the robe beside it stretches into strips when the arm goes up; it finds them in every move, cuts them and closes the edges.
 - `apart.py` after `body.py`: rags of a hem that ended up in one plane.
+- Cloth: run `moves.py` and read `through its robe` and `fastest`: a `Cloth` bone at 16 m/s in Idle is trembling. `"seams": true` in a swing rule ties the panels of a narrow robe together; a wide open cloak trembles with it.
 - Look at one frame of every blow with the real sheets on. A white body means a glow sheet with something in it that has no light.
 - `carry.limp`: arms are `upperarm`, `elbow`, `hand`; legs `thigh`, `knee`, `foot`. A leg that is an arm to the rule lets a heavy body squat for ever.
 - The painting is the slow part: 20 to 40 minutes for each body with 4K sheets, and nothing else heavy beside it.
