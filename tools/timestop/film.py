@@ -15,7 +15,7 @@ from cast import who
 from pose import I, fk, place
 from rule import Solid
 a = sys.argv[sys.argv.index('--') + 1:]; WK, W, H, SPP = a[0], int(a[1]), int(a[2]), int(a[3]); P = WK + '/ph/'
-FPS = 24; BEGIN, STOP, RUNS, END = .5, 1.1, 6.1, 8.2; N = int(END * FPS); T = np.arange(N) / FPS; ease = C.ease
+FPS = 24; BEGIN, STOP, RUNS, END = .5, 1.6, 6.6, 8.6; N = int(END * FPS); T = np.arange(N) / FPS; ease = C.ease
 CAM, TO, LENS = (-2.1, -5.9, 1.75), (1.55, .5, 1.02), 33.
 
 
@@ -28,7 +28,7 @@ def pace(t):
 fine = np.arange(int(END * 960) + 2) / 960; WORLD = np.concatenate([[0], np.cumsum([pace(t) / 960 for t in fine])])[:-1]; world = lambda t: float(np.interp(t, fine, WORLD)); HOLD = world(STOP + .2)
 
 # ---- whoever stops it, in their own seconds
-WAY = np.array([(0, 0), (.42, -.75), (1.35, -1.22), (2.35, -1.12), (3.0, -.55)], float); OFF, PACE = 1.85, 1.3
+WAY = np.array([(0, 0), (.42, -.75), (1.35, -1.22), (2.35, -1.12), (3.0, -.55)], float); OFF, PACE = 2.75, 1.4
 
 
 def spline():

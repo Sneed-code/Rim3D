@@ -167,7 +167,7 @@ namespace
 		"return float4(seen.Behind, seen.Bent, seen.Black);\n");
 
 	// Time stop (TimeStopLook.ush), over the finished picture. Where a pixel lies in the world is worked out from its depth; `Middle` is where
-	// the front went out from, seen from the camera, `Centre` the same on the screen. The picture and the scene's depth are not laid out
+	// the bent space has its middle, seen from the camera, `Centre` the same on the screen. The picture and the scene's depth are not laid out
 	// alike (one may be scaled up): KA and KG say how much of each a whole screen is. Whoever stopped time is marked in the custom stencil.
 	const TCHAR* const SpellArtTimeStopCode = TEXT(
 		"float2 vp = GetViewportUV(Parameters);\n"
@@ -186,24 +186,42 @@ namespace
 		"}\n"
 		"float depth = SceneTextureLookup(g, 1, false).r;\n"
 		"float3 at = mul(float4((vp * float2(2.0, -2.0) + float2(-1.0, 1.0)) * depth, depth, 1.0), View.ScreenToTranslatedWorld).xyz - View.TranslatedWorldCameraOrigin;\n"
-		"TsSeen seen = TimeStopSeen(length(at - Middle.xyz) * 0.01, Outer, Inner, Grey);\n"
+		"float far1 = max(length(at), 1.0);\n"
+		"TsSeen seen = TimeStopSeen(Middle.xyz * -0.01, at / far1, far1 * 0.01, Field, Strong, Clock);\n"
 		"float wide = View.ViewSizeAndInvSize.x * View.ViewSizeAndInvSize.w;\n"
 		"float2 away = (vp - Centre.xy) * float2(wide, 1.0);\n"
-		"away = away / max(length(away), 0.02) / float2(wide, 1.0);\n"
-		"float still = 1.0 - mine;\n"
-		"float2 off = away * seen.Push * still;\n"
-		"float2 part = away * seen.Split * still;\n"
-		"float3 col = Scene.rgb;\n"
-		"if (abs(seen.Push) + seen.Split > 0.0002)\n"
+		"away = away / max(length(away), 0.05);\n"
+		"float2 round1 = float2(-away.y, away.x) / float2(wide, 1.0);\n"
+		"away = away / float2(wide, 1.0);\n"
+		"float2 off = away * seen.Out + round1 * seen.Round;\n"
+		"float2 part = away * seen.Split;\n"
+		"float2 lo = a - vp * KA;\n"
+		"float3 own = Scene.rgb;\n"
+		"float3 col = own;\n"
+		"if (abs(seen.Out) + abs(seen.Round) + seen.Split > 0.0002 && mine < 0.99)\n"
 		"{\n"
-		"  float2 lo = a - vp * KA + 0.002 * KA;\n"
-		"  float2 hi = lo + 0.996 * KA;\n"
-		"  col.r = SceneTextureLookup(clamp(a + (off + part) * KA, lo, hi), 14, false).r;\n"
-		"  col.g = SceneTextureLookup(clamp(a + off * KA, lo, hi), 14, false).g;\n"
-		"  col.b = SceneTextureLookup(clamp(a + (off - part) * KA, lo, hi), 14, false).b;\n"
+		// Never a second one of them beside themselves: a look that is bent on to them goes to the nearest place that isn't them.
+		"  bool found = floor(SceneTextureLookup(g + (TsOn(vp + off) - vp) * KG, 25, false).r + 0.5) != 49.0;\n"
+		"  float2 first = off;\n"
+		"  for (int k = 1; k <= 20 && !found; ++k)\n"
+		"  {\n"
+		"    for (int d = 0; d < 4 && !found; ++d)\n"
+		"    {\n"
+		"      float2 q = first + float2(d == 0 ? 1.0 : d == 1 ? -1.0 : 0.0, d == 2 ? wide : d == 3 ? -wide : 0.0) * 0.004 * float(k);\n"
+		"      if (floor(SceneTextureLookup(g + (TsOn(vp + q) - vp) * KG, 25, false).r + 0.5) != 49.0)\n"
+		"      {\n"
+		"        off = q;\n"
+		"        found = true;\n"
+		"      }\n"
+		"    }\n"
+		"  }\n"
+		"  col.r = SceneTextureLookup(lo + TsOn(vp + off + part) * KA, 14, false).r;\n"
+		"  col.g = SceneTextureLookup(lo + TsOn(vp + off) * KA, 14, false).g;\n"
+		"  col.b = SceneTextureLookup(lo + TsOn(vp + off - part) * KA, 14, false).b;\n"
 		"}\n"
-		"col = lerp(col, TsWithout(col), seen.Grey * still);\n"
-		"return col + seen.Pale * still * (0.35 + 0.65 * col);\n");
+		"col = lerp(col, TsWithout(col), Grey);\n"
+		"col += seen.Pale * (0.35 + 0.65 * col);\n"
+		"return lerp(col, own, mine);\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -735,9 +753,10 @@ namespace
 		}
 		SpellArtVector(Material, Custom, TEXT("Middle"), FLinearColor(0.0f, 0.0f, 0.0f));
 		SpellArtVector(Material, Custom, TEXT("Centre"), FLinearColor(0.5f, 0.5f, 0.0f));
-		SpellArtScalar(Material, Custom, TEXT("Outer"), 0.0f);
-		SpellArtScalar(Material, Custom, TEXT("Inner"), 0.0f);
-		SpellArtScalar(Material, Custom, TEXT("Grey"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Field"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grey"), 0.0f);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Custom, TEXT(""), MP_EmissiveColor);
 		return SpellArtFinish(Material);
 	}

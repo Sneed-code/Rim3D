@@ -284,7 +284,7 @@ TEST_CASE("time stop: a fireball bursts, whoever it throws hangs in the air unti
     s.sim->submit(AbilityCommand{AbilityAction::Options, kNoEntity, "", kNoEntity, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false});
     s.sim->step();
     STOP_REQUIRE(s.stop());
-    for (int i = 0; i < 15; ++i) {
+    for (int i = 0; i < 30; ++i) {  // they are set down first
         s.sim->step();
     }
     s.order(AbilityAction::Cast, "Fireball", 50.5f, 40.5f, s.ground(50.5f, 40.5f) + 0.5f);
@@ -330,7 +330,7 @@ TEST_CASE("time stop: what the mind throws flies until it strikes") {
     s.sim->submit(AbilityCommand{AbilityAction::Options, kNoEntity, "", kNoEntity, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false});
     s.sim->step();
     STOP_REQUIRE(s.stop());
-    for (int i = 0; i < 15; ++i) {
+    for (int i = 0; i < 30; ++i) {  // they are set down first
         s.sim->step();
     }
     s.order(AbilityAction::Grab, "Telekinesis", 0.0f, 0.0f, 0.0f, crate);
@@ -428,4 +428,24 @@ TEST_CASE("time stop: a recorded game plays the same, and one saved in the middl
     const ReplayCheck same = checkReplay(recorded, again);
     CHECK(same.compared > 0);
     CHECK(same.firstMismatch < 0);
+}
+
+TEST_CASE("time stop: whoever casts it shouts once, with the arms flung out, before time stops") {
+    StopScene s;
+    s.order(AbilityAction::Cast, "TimeStop", 0.0f, 0.0f, 0.0f);
+    int shouts = 0, at = 0, stopped = 0;
+    for (int i = 1; i <= 60; ++i) {
+        s.sim->step();
+        if (s.told("shout")) {
+            ++shouts;
+            at = i;
+        }
+        if (stopped == 0 && s.told("stop")) {
+            stopped = i;
+        }
+    }
+    CHECK(shouts == 1);
+    CHECK(stopped > 0);
+    CHECK(at > 10);
+    CHECK(at + 10 < stopped);
 }

@@ -75,7 +75,7 @@ build('timestop', read('TimeStopLook.ush').replace('#pragma once', '') + '''
 RWTexture2D<float4> Out; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
 {
-	TsSeen o = TimeStopSeen(P.x * float(id.x), P.y, P.z, P.w);
-	Out[id.xy] = float4(TsWithout(Q.xyz) * o.Grey + o.Push, o.Split + o.Pale);
+	TsSeen o = TimeStopSeen(P.xyz, normalize(Q.xyz), P.x * float(id.x), P.y, P.z, P.w);
+	Out[id.xy] = float4(TsWithout(Q.xyz) + o.Out + o.Round, o.Split + o.Pale);
 }''')
 sys.exit(bad > 0)

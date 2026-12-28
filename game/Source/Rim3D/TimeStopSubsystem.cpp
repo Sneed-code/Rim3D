@@ -20,8 +20,10 @@
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spells.h"
 
 namespace
 {
@@ -33,12 +35,29 @@ namespace
 	constexpr float TimeStopStartsAt = 0.35f;  // from this pace
 	constexpr float TimeStopLast = 0.9f;       // Spell_StopLast: the ticking that comes back begins that long before time does
 	constexpr uint64 TimeStopHush = 0x7157000000000000ull;
-	constexpr float TimeStopFrontOver = 1.1f;  // by then a front has been over all there is to see
+	constexpr float TimeStopFieldMost = 16.0f;  // metres: how far space is bent as time stops,
+	constexpr float TimeStopTrembles = 0.55f;   // seconds in which that lets go,
+	constexpr float TimeStopEases = 0.40f;      // and after time runs again; it gathers as long before that
+	constexpr float TimeStopAgain = 0.6f;       // that hard then
 
-	/** How far a front has got, metres: a wave you can follow with the eye close by, and over the hills in a second. */
-	float TimeStopFront(float Seconds)
+	/** The bent space round them. */
+	struct FTimeStopField
 	{
-		return FMath::Max(0.02f, 26.0f * Seconds + 520.0f * Seconds * Seconds * Seconds);
+		float Metres = 0.0f;
+		float Strong = 0.0f;
+	};
+
+	/** While it is called, by how far that is. */
+	FTimeStopField TimeStopGathers(float Power)
+	{
+		const float Grown = FMath::SmoothStep(0.0f, 1.0f, FMath::Clamp((Power - 0.08f) / 0.92f, 0.0f, 1.0f));
+		return {1.2f + (TimeStopFieldMost - 1.2f) * FMath::Pow(Grown, 1.4f), FMath::SmoothStep(0.05f, 0.85f, Power)};
+	}
+
+	/** After it let go, by seconds. */
+	FTimeStopField TimeStopLetsGo(float Seconds, float Lasts, float Strong)
+	{
+		return {TimeStopFieldMost + 34.0f * Seconds, Strong * FMath::Square(FMath::Max(1.0f - Seconds / Lasts, 0.0f))};
 	}
 }
 
@@ -248,6 +267,36 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 			Sounds->PlayCue(TEXT("Spell_StopLast"), Ear);
 		}
 	}
+	// How space is bent round them now.
+	FTimeStopField Bent;
+	Clock = FMath::Fmod(Clock + Own, 600.0f);
+	if (bOn)
+	{
+		Bent = TimeStopLetsGo(StoppedFor, TimeStopTrembles, 1.0f);
+		const float Left = static_cast<float>(Now.timeStop.life - Now.timeStop.age) / 30.0f;
+		if (Bent.Strong <= 0.0f && Left < TimeStopEases)
+		{
+			Bent = {TimeStopFieldMost, TimeStopAgain * FMath::SmoothStep(0.0f, 1.0f, 1.0f - Left / TimeStopEases)};
+		}
+	}
+	else if (RunsFor < TimeStopEases)
+	{
+		Bent = TimeStopLetsGo(RunsFor, TimeStopEases, TimeStopAgain);
+	}
+	for (const colony::SpellCastView& Spell : Now.spellCasts)
+	{
+		if (!bOn && Spell.kind == static_cast<uint8>(colony::AbilityKind::TimeStop) && Spell.phase == static_cast<uint8>(colony::SpellPhase::Charge))
+		{
+			Free = Spell.caster;
+			Bent = TimeStopGathers(Spell.power);
+			if (FVector At; Source->GetBlendedLocation(Free, At))
+			{
+				Middle = At + FVector(0.0, 0.0, 130.0);
+			}
+		}
+	}
+	Field = Bent.Metres;
+	Bend = Bent.Strong;
 	float Pace = 1.0f;
 	if (bOn)
 	{
@@ -260,7 +309,7 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 	}
 	Stats.SlowestPace = FMath::Min(Stats.SlowestPace, Pace);
 	Rim3DSlowTime::SetStop(GetWorld(), bOn, Free, Pace);
-	const bool bShown = bOn || RunsFor < TimeStopFrontOver;
+	const bool bShown = bOn || Bend > 0.0f;
 	if (bShown)
 	{
 		MarkFree();
@@ -283,7 +332,7 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 
 void UTimeStopSubsystem::Show()
 {
-	const bool bShown = bOn || RunsFor < TimeStopFrontOver;
+	const bool bShown = bOn || Bend > 0.0f;
 	if (bShown && !EnsureScene())
 	{
 		return;
@@ -310,10 +359,17 @@ void UTimeStopSubsystem::Show()
 			Spot = FVector2D(FMath::Clamp(Pixel.X / Wide, -0.5, 1.5), FMath::Clamp(Pixel.Y / High, -0.5, 1.5));
 		}
 	}
-	const FVector From = Middle - Eye;
+	FVector From = Middle - Eye;
+	if (From.SizeSquared() < FMath::Square(150.0) && PC && PC->PlayerCameraManager)
+	{
+		From = PC->PlayerCameraManager->GetCameraRotation().Vector() * 260.0;  // seen out of their own eyes: it has its middle before them
+		Spot = FVector2D(0.5, 0.5);
+	}
 	Look->SetVectorParameterValue(TEXT("Middle"), FLinearColor(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(From.Z)));
 	Look->SetVectorParameterValue(TEXT("Centre"), FLinearColor(static_cast<float>(Spot.X), static_cast<float>(Spot.Y), 0.0f));
-	Look->SetScalarParameterValue(TEXT("Outer"), TimeStopFront(bOn ? StoppedFor : 10.0f));
-	Look->SetScalarParameterValue(TEXT("Inner"), bOn ? 0.0f : TimeStopFront(RunsFor));
-	Look->SetScalarParameterValue(TEXT("Grey"), GTimeStopGrey.GetValueOnGameThread() != 0 ? 1.0f : 0.0f);
+	Look->SetScalarParameterValue(TEXT("Field"), FMath::Max(Field, 0.5f));
+	Look->SetScalarParameterValue(TEXT("Strong"), Bend);
+	Look->SetScalarParameterValue(TEXT("Clock"), Clock);
+	// All of the world at once, and back at once (sneed 2026-12-28).
+	Look->SetScalarParameterValue(TEXT("Grey"), bOn && GTimeStopGrey.GetValueOnGameThread() != 0 ? 1.0f : 0.0f);
 }

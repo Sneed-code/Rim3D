@@ -38,7 +38,7 @@ struct Input {
     bool both = false;        // or both
                               // (knell: `swing` is how far it is from one pulse to the next, `left` the hand the last came out of)
     bool more = false;        // another pulse is still to come
-    bool armed = false;       // something in their hands: blinking leaves the arms alone, stopping time the right one
+    bool armed = false;       // something in their hands: blinking leaves the arms alone, stopping time gathers with the left one only
     float speed = 0.0f;       // how fast the body itself moves, m/s
 };
 
@@ -66,6 +66,8 @@ struct Pose {
     float lift = 0.0f;      // and how high it is off the ground on its way
     float heel = 0.0f;      // degrees the right heel comes up as that leg drives
     float reach = 0.0f;     // degrees both shoulders come forward
+    float air = 0.0f;       // 0 to 1: the feet have left the ground and the legs hang loose,
+    float rise = 0.0f;      // with the body that much higher, of the leg
     V3 orb;                 // the middle of the fire from the right shoulder
     COLONY_API bool any() const;
 };
@@ -84,10 +86,11 @@ private:
         double rate = 9.0;
     };
     enum Channel { Hand = 0, Palm = 3, Fingers = 6, Pole = 9, Weight = 12, Curl, PerArm };
-    enum Trunk { Bend = 2 * PerArm, Twist, Lean, Nod, Look, Heed, RaiseL, RaiseR, Sink, Push, Heel, Reach, Count };
+    enum Trunk { Bend = 2 * PerArm, Twist, Lean, Nod, Look, Heed, RaiseL, RaiseR, Sink, Push, Heel, Reach, Air, Rise, Count };
     void aimArm(int side, const V3& hand, const V3& palm, const V3& fingers, const V3& pole, double weight, double curl, double rate);
     void trunk(double bend, double twist, double lean, double nod, double look, double raiseL, double raiseR, double sink, double rate);
     void drive(double push, double heel, double reach, double rate);
+    void float_(double air, double rise, double rate);
     void stepOut(double to, double seconds);
     void walkStep(double dt);
     void rest(double rate);

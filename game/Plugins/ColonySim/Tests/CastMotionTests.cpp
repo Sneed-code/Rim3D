@@ -57,7 +57,7 @@ Input castCourse(Kind kind, double t) {
         in.swing = static_cast<float>(t / 0.3);
         in.on = t < 0.3;
     } else if (kind == Kind::Chain || kind == Kind::Rise || kind == Kind::Halt) {
-        const double gathers = kind == Kind::Chain ? 0.4 : kind == Kind::Halt ? 0.6 : 0.5, goes = kind == Kind::Chain ? 0.4 : 0.33;
+        const double gathers = kind == Kind::Chain ? 0.4 : kind == Kind::Halt ? 1.1 : 0.5, goes = kind == Kind::Chain ? 0.4 : kind == Kind::Halt ? 0.9 : 0.33;
         in.power = static_cast<float>(std::min(1.0, t / gathers));
         in.swing = t > gathers ? static_cast<float>((t - gathers) / goes) : -1.0f;
         in.on = t < gathers + goes;
@@ -227,12 +227,13 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
         Motion m;
         double moved = 0.0;
         double slid[2] = {0.0, 0.0};
+        double high[2] = {0.0, 0.0};
         V3 was[2];
         for (int i = 0; i < 420; ++i) {
             const Pose& p = m.step(castCourse(kind, i / 60.0), kCastFrame);
             std::vector<Frame> bones = body.rest;
             rig.apply(p, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);
-            if (kind != Kind::Frost && kind != Kind::Chain && kind != Kind::Crush) {
+            if (kind != Kind::Frost && kind != Kind::Chain && kind != Kind::Crush && kind != Kind::Halt) {
                 for (const char* name : {"foot_l", "foot_r", "ball_l", "ball_r"}) {
                     const size_t b = static_cast<size_t>(body.find(name));
                     CHECK(length(sub(bones[b].at, body.rest[b].at)) < 0.005);
@@ -243,6 +244,7 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
                     const size_t b = static_cast<size_t>(body.find(side == 0 ? "ball_l" : "ball_r"));
                     const V3 off = sub(bones[b].at, body.rest[b].at);
                     CHECK(off.z > -0.005);
+                    high[side] = std::max(high[side], off.z);
                     if (std::max(off.z, was[side].z) < 0.01) {
                         slid[side] += std::hypot(off.x - was[side].x, off.y - was[side].y);
                     }
@@ -257,6 +259,9 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
         }
         CHECK(slid[0] < 0.03);
         CHECK(slid[1] < 0.03);
+        if (kind == Kind::Halt) {
+            CHECK(std::min(high[0], high[1]) > 0.10);  // time stop: off the ground, and down again
+        }
         CHECK(moved > 0.04);  // the whole body is in it
         CHECK(m.over());
         std::vector<Frame> bones = body.rest;

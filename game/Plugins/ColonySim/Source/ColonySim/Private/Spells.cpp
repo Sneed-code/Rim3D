@@ -835,6 +835,9 @@ void SpellSystem::step(Rng& rng) {
         if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (a->kind == AbilityKind::TimeStop && c.step == n->charge / 2) {
+                    tell("shout", caster, c.ability, x, y, z, level, 0.0f);  // as the arms fly open; heard in their own voice
+                }
                 if (c.step >= n->charge) {
                     c.phase = SpellPhase::Throw;
                     c.step = 0;

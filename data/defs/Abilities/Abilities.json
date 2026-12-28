@@ -141,7 +141,7 @@
     "bar": 20,
     "icon": "ability_time_stop",
     "mana": 50, "cooldown": 90, "range": 1, "breakBlow": 12,
-    "spell": {"charge": 0.6, "throwSteps": 10, "life": 5},
+    "spell": {"charge": 1.1, "throwSteps": 27, "life": 5},
     "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps"]
   }
 ]

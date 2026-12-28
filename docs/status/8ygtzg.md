@@ -2,7 +2,7 @@
 
 On top of h7utny (the singularity, the cooldown rule and the frontier pack 5bbb3984). No PR: for a later pack. How it works: [abilities.md](../design/abilities.md), "Time stop".
 
-- Done: rules, key (Num 4, bar 20), body motion (`Halt`: an open hand that shuts on time; the weapon stays in the other hand), look with its tick box in the settings, bent sound, five cues, painted icon, one smoke phase (`spells_time_stop`, it only records).
+- Done: rules, key (Num 4, bar 20), body motion (`Halt`, second round, as sneed asked: arms flung wide, off the ground, a shout, down again), a huge ball of bent space, the grey at once, with its tick box in the settings, bent sound, five cues, painted icon, one smoke phase (`spells_time_stop`, it only records).
 - **Never compiled or seen in Unreal.**
 - sneed's numbers: 50 mana, 90 s, 5 s. All others are ours.
 - New: `SimTimeStop.cpp`, `TimeStopSpellTests.cpp`, `TimeStopSubsystem`, `TimeStopLook.ush`, `tools/timestop`.

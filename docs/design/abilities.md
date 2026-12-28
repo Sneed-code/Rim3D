@@ -334,7 +334,7 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
 ## Time stop
 
 sneed, 2026-12-28: 50 mana, 90 seconds to wait, "freezes time for 5 sec with sound distortion you can act everything else freezes ... literally everything stops including explosions, except what you do. your projectiles etc
-move until it hits something so you'd see the beginning of an explosion". Slot 21, bar 20 (Num 4). The charge (0.6 s) is ours.
+move until it hits something so you'd see the beginning of an explosion". Slot 21, bar 20 (Num 4). The charge (1.1 s) and the way down after it (0.9 s, before they cast again) are ours.
 
 - **Rules** (`SimTimeStop.cpp`, `StopFor` in `Things.h`). `Clock::steps` stands still and `held` counts instead, so no timer anywhere runs on; `ran()` is both. Each system asks `Things` who is stopped:
   only the caster walks, shoots, strikes, reloads, casts. What leaves their hands flies until it touches something. Damage is done at once; what follows from it (falling, flying off, burning, bleeding) waits
@@ -347,15 +347,18 @@ move until it hits something so you'd see the beginning of an explosion". Slot 2
 - **The world's clock** (`Rim3DSlowTime::SetStop`, run by `UTimeStopSubsystem`): Unreal's own clock comes to rest in 0.14 s, so water, leaves, flames, cloth and physics stop by themselves, and is eased up again in
   0.22 s. The caster's body and all that hangs on it run in real seconds (`BodySeconds`), the player's view and hands too (`PlayerSeconds`).
 - **Any new effect** takes its frame from `EffectSeconds(World, Age, Delta)`: what the caster begins in stopped time runs at full pace for 0.07 s, runs down by 0.26 s and hangs there: the first moment of a burst, a flash, a splash.
-- **Grey** (`TimeStopLook.ush`, material `M_TimeStop`, art step `time-stop-art`): a front goes out from the caster over ground, walls and sky, pushes the picture aside as it passes and takes the colour with it. Whoever
-  cast it, what they wear and hold keep theirs (custom stencil 49). When time runs a second front brings the colour back from where they stand. Settings > Graphics has a tick box for the grey (`Look.TimeStopGrey`); it is only
-  the look, the front still passes.
+- **The cast** (`Motion::halt`; sneed: "like dio. that put their arms out float a bit and shout then go back on the ground"): drawn together, fists before the chest, for the first 0.45 s; then all of it opens, arms flung wide,
+  chest up, and they float a third of a leg's length off the ground; time stops while they hang there, and they are set down with knees that give. The shout is the caster's own race's angry shout (event `shout`, half way through the charge).
+- **The bent space** (`TimeStopLook.ush`, material `M_TimeStop`, art step `time-stop-art`; sneed: "theres a huge distortion field as its cast"): a ball that swells to 16 m round the caster from the moment the arms open. Land, sky and people behind it are
+  drawn in, turned and pushed about in waves; its rim is a lens. It is gone 0.4 s after time has stopped. In first person its middle lies ahead of the eye. The caster (custom stencil 49) is never bent, nor seen twice.
+- **Grey**: the whole picture at once, the moment time stops, and its colours back at once when it runs (sneed: "instantly rather than a pulse out"). Whoever cast it, what they wear and hold keep theirs. Settings > Graphics has a tick box for the
+  grey (`Look.TimeStopGrey`); the bent space stays either way.
 - Films without the game: `tools/timestop/film.py` and `comp.py`, with the same shader text.
 
 ### Time stop: the sound
 
 Every sound that is playing runs down like a tape brought to a halt (0.42 s), hangs silent and is spun up again (0.26 s), music too (`USoundSubsystem::UpdateStoppedTime`). What the caster does sounds as always; a sound that
-begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (0.6 s, before it), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
+begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (1.1 s, all through the charge), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
 
 ## Getting clear (one rule for every charge)
 
