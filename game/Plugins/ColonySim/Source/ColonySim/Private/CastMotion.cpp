@@ -860,6 +860,9 @@ bool Rig::build(const std::vector<std::string>& names, const std::vector<int>& p
                 }
             }
         }
+        for (int i = 0; i < 3; ++i) {
+            thumb_[side][i] = find("thumb_0" + std::to_string(i + 1) + end);
+        }
         const int index = find("index_01" + end), pinky = find("pinky_01" + end), middle = find("middle_01" + end);
         fingers_[side] = palm_[side] = V3{};
         if (all && index >= 0 && pinky >= 0 && middle >= 0) {
@@ -875,6 +878,8 @@ bool Rig::build(const std::vector<std::string>& names, const std::vector<int>& p
             }
             fingers_[side] = inside(hand, along1);
             palm_[side] = inside(hand, palm);
+            const V3 over = sub(at(index), at(pinky));
+            over_[side] = inside(hand, normal(sub(over, mul(along1, dot(over, along1)))));
         }
     }
     below_.assign(names.size(), {});
@@ -1000,6 +1005,24 @@ void Rig::arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahe
             const V3 knuckles = normal(cross(turned(bones[static_cast<size_t>(hand_[side])], fingers_[side]), turned(bones[static_cast<size_t>(hand_[side])], palm_[side])));
             for (const int bone : finger_[side]) {
                 turn(bones, bone, knuckles, goal.curl * w);
+            }
+            // A clenched fist takes the thumb in: along the hand first, then over the bent fingers.
+            const double fist = part(goal.curl * w, 42.0, 70.0);
+            if (fist > 0.0 && thumb_[side][0] >= 0 && thumb_[side][1] >= 0 && thumb_[side][2] >= 0) {
+                const Frame& hand1 = bones[static_cast<size_t>(hand_[side])];
+                const V3 on = turned(hand1, fingers_[side]), in = turned(hand1, palm_[side]), over = turned(hand1, over_[side]);
+                const V3 lies[2] = {normal(add(add(mul(on, 0.72), mul(in, 0.62)), mul(over, 0.10))), normal(add(add(mul(on, 0.50), mul(in, 0.40)), mul(over, -0.62)))};
+                // Spread fingers close up side by side.
+                for (size_t i = 0; finger_[side].size() == 12 && i < 12; ++i) {
+                    if (i % 3 < 2) {
+                        const V3 now1 = normal(sub(at(finger_[side][i + 1]), at(finger_[side][i])));
+                        between(bones, finger_[side][i], now1, normal(sub(now1, mul(over, 0.85 * fist * dot(now1, over)))));
+                    }
+                }
+                for (int i = 0; i < 2; ++i) {
+                    const V3 now1 = normal(sub(at(thumb_[side][i + 1]), at(thumb_[side][i])));
+                    between(bones, thumb_[side][i], now1, normal(mix(now1, lies[i], fist)));
+                }
             }
         }
         static_cast<void>(hand);

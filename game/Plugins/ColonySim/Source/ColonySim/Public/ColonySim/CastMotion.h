@@ -164,7 +164,8 @@ private:
     int clavicle_[2] = {-1, -1}, upper_[2] = {-1, -1}, lower_[2] = {-1, -1}, hand_[2] = {-1, -1};
     int thigh_[2] = {-1, -1}, calf_[2] = {-1, -1}, foot_[2] = {-1, -1}, ball_[2] = {-1, -1};
     std::vector<int> finger_[2];
-    V3 fingers_[2], palm_[2];  // in the hand's own space
+    int thumb_[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
+    V3 fingers_[2], palm_[2], over_[2];  // in the hand's own space; over: to the thumb's side, across the knuckles
     V3 face_, crown_;          // the way the face looks and the top of the head, in the head's
     bool ready_ = false;
 };
