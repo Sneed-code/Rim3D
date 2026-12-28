@@ -107,6 +107,8 @@ namespace
 	/** A head and neck as a rounded line this thick (cm at a 1.0 body), and the room two heads keep: they sway a little. */
 	constexpr float BodyCarryHeadRadius = 9.0f;
 	constexpr float BodyCarryHeadRoom = 3.0f;
+	/** Over a pack the body is tipped with its head to the carrier's, and a run's stride took up to 3.6 of those 3 cm (PC 2026-12-28). */
+	constexpr float BodyCarryHeadRoomPack = 5.5f;
 	constexpr float BodyCarryHeadBack = -20.0f;
 	constexpr float BodyCarryHeadRoll = 30.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
@@ -846,7 +848,7 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 		In.head[1] = Spot(*CarrierMesh, HeadBone);
 		In.carriedHead[0] = Spot(*CarriedMesh, BodyCarryNeck);
 		In.carriedHead[1] = Spot(*CarriedMesh, HeadBone);
-		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + BodyCarryHeadRoom;
+		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + (In.pack.empty() ? BodyCarryHeadRoom : BodyCarryHeadRoomPack);
 	}
 	In.slide = Carry.Slide;
 	const colony::carrypose::BackFit Fit = colony::carrypose::fitBacks(In);
