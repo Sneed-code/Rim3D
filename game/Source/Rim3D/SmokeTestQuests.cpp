@@ -371,6 +371,45 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 	};
 	Phases.Add(MoveTemp(SmallMap));
 
+	// The list on the right side: the story's chapter stands in it with its steps, and hiding it empties it. (Before the errand:
+	// that starts a game of its own, where the story isn't under way.)
+	const TSharedRef<int32> Frames = MakeShared<int32>(0);
+	FPhase List;
+	List.Name = TEXT("quests_list");
+	List.WarmupSeconds = 1.0f;
+	List.MeasureSeconds = 0.5f;
+	List.Setup = [=, this]()
+	{
+		Quests()->SetTuning(false);
+		Quests()->SetOpen(false);
+		Quests()->SetListShown(true);
+		*Frames = Quests()->GetStats().TrackerFrames;
+	};
+	List.Verify = [=, this]()
+	{
+		const FQuestPanelStats& Drawn = Quests()->GetStats();
+		if (Drawn.TrackerFrames <= *Frames || Drawn.ListQuests != Quests()->CountActive() || (Quests()->GetChapter() && Drawn.ListSteps < 1))
+		{
+			Fail(FString::Printf(TEXT("quests_list: %d quests and %d steps in the list for %d under way"), Drawn.ListQuests, Drawn.ListSteps, Quests()->CountActive()));
+		}
+	};
+	Phases.Add(MoveTemp(List));
+
+	FPhase Hidden;
+	Hidden.Name = TEXT("quests_list_hidden");
+	Hidden.WarmupSeconds = 1.0f;
+	Hidden.MeasureSeconds = 0.5f;
+	Hidden.Setup = [=, this]() { Quests()->SetListShown(false); };
+	Hidden.Verify = [=, this]()
+	{
+		if (Quests()->GetStats().ListQuests != 0)
+		{
+			Fail(TEXT("quests_list_hidden: the list still shows quests"));
+		}
+		Quests()->SetListShown(true);
+	};
+	Phases.Add(MoveTemp(Hidden));
+
 	// 5b. Step by step through the story to the first call somebody has to take: the window offers to take it, and what was won is among
 	// the quest items.
 	FPhase Call;
@@ -542,42 +581,4 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Tune));
-
-	// 8. The list on the right side: the story's first chapter stands in it with its steps, and hiding it empties it.
-	const TSharedRef<int32> Frames = MakeShared<int32>(0);
-	FPhase List;
-	List.Name = TEXT("quests_list");
-	List.WarmupSeconds = 1.0f;
-	List.MeasureSeconds = 0.5f;
-	List.Setup = [=, this]()
-	{
-		Quests()->SetTuning(false);
-		Quests()->SetOpen(false);
-		Quests()->SetListShown(true);
-		*Frames = Quests()->GetStats().TrackerFrames;
-	};
-	List.Verify = [=, this]()
-	{
-		const FQuestPanelStats& Drawn = Quests()->GetStats();
-		if (Drawn.TrackerFrames <= *Frames || Drawn.ListQuests != Quests()->CountActive() || (Quests()->GetChapter() && Drawn.ListSteps < 1))
-		{
-			Fail(FString::Printf(TEXT("quests_list: %d quests and %d steps in the list for %d under way"), Drawn.ListQuests, Drawn.ListSteps, Quests()->CountActive()));
-		}
-	};
-	Phases.Add(MoveTemp(List));
-
-	FPhase Hidden;
-	Hidden.Name = TEXT("quests_list_hidden");
-	Hidden.WarmupSeconds = 1.0f;
-	Hidden.MeasureSeconds = 0.5f;
-	Hidden.Setup = [=, this]() { Quests()->SetListShown(false); };
-	Hidden.Verify = [=, this]()
-	{
-		if (Quests()->GetStats().ListQuests != 0)
-		{
-			Fail(TEXT("quests_list_hidden: the list still shows quests"));
-		}
-		Quests()->SetListShown(true);
-	};
-	Phases.Add(MoveTemp(Hidden));
 }
