@@ -257,7 +257,7 @@ void SurgeSystem::people(Surge& s, const SurgeNumbers& n, float r0, float r1, Rn
             continue;
         }
         if (n.alight > 0.0f && lives && !reg.get<Health>(e).dead && rng.unit() < n.alight) {
-            fire_.setPawnAlight(e, time_.seconds);
+            fire_.setPawnAlight(e, time_.steps);
         }
         shove(s, n, e, force, wx, wy);
     }
@@ -472,7 +472,7 @@ void SurgeSystem::breath(Surge& s, const SurgeNumbers& n, Rng& rng) {
             continue;
         }
         if (lives && !reg.get<Health>(d.thing).dead && d.parcels >= 2.0f && rng.unit() < n.alight) {
-            fire_.setPawnAlight(d.thing, time_.seconds);
+            fire_.setPawnAlight(d.thing, time_.steps);
         }
         if (!d.thrown) {
             d.thrown = d.parcels >= n.knock;

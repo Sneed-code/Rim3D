@@ -139,8 +139,8 @@
     "kind": "Shockwave", "slot": 17, "bar": 21, "icon": "ability_shockwave",
     "mana": 20, "range": 26, "breakBlow": 12,
     "spell": {"charge": 0.75, "throwSteps": 16, "windUp": 0.15,
-              "surge": {"kind": "Shock", "reach": 26, "half": 34, "speed": 62, "slows": 0.45, "far": 0.2, "full": 2.5, "push": 15, "lift": 0.26, "fling": 11,
-                        "damage": [10, 0], "damageDef": "Blunt", "load": 5200}},
+              "surge": {"kind": "Shock", "reach": 26, "half": 34, "speed": 62, "slows": 0.45, "far": 0.2, "full": 2.5, "push": 12.5, "lift": 0.26, "fling": 11,
+                        "damage": [10, 0], "damageDef": "Blunt", "load": 3600}},
     "ours": ["range", "breakBlow", "spell"]
   },
   {
@@ -151,7 +151,7 @@
     "kind": "BlastWave", "slot": 18, "bar": 22, "icon": "ability_blastwave",
     "mana": 30, "range": 5, "breakBlow": 12,
     "spell": {"charge": 0.5, "throwSteps": 14, "windUp": 0.6,
-              "surge": {"kind": "Ring", "reach": 5, "half": 180, "speed": 24, "slows": 0.5, "far": 0.55, "full": 1.5, "push": 13, "lift": 0.34, "fling": 9,
+              "surge": {"kind": "Ring", "reach": 5, "half": 180, "speed": 24, "slows": 0.5, "far": 0.55, "full": 1.5, "push": 11, "lift": 0.34, "fling": 9,
                         "damage": [30, 16], "damageDef": "Burn", "penetration": 0.2, "load": 2600, "burn": 60, "ignite": 0.5, "alight": 0.85}},
     "ours": ["mana", "breakBlow", "spell"]
   },

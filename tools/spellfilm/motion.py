@@ -188,10 +188,10 @@ elif SPELL in ('shock', 'blast', 'breath'):
         t = i / FPS - GOES
         if SPELL == 'blast' and 0 <= t < 1.6:
             r = max(.5, out(t) * .8); e = 420 * min(1, t / .04) * math.exp(-t / .38)
-            for q in range(6): a = q * math.pi / 3 + .3; info['glints'][i].append([r * math.cos(a), r * math.sin(a), .9 + 1.2 * min(1, t), 1., .42, .12, e / 6 * 2.4])
+            for q in range(6): a = q * math.pi / 3 + .3; info['glints'][i].append([r * math.cos(a), r * math.sin(a), .9 + 1.2 * min(1, t), 1., .42, .12, e / 6 * .55])
         if SPELL == 'breath' and 0 <= t < 1.8:
             e = 300 * min(1, t / .05) * (1 if t < .65 else math.exp(-(t - .65) / .35)); m = info['mouth']
-            for q in range(5): y = min(7.5, .8 + 1.5 * q); info['glints'][i].append([m[0], m[1] + y, 1.25, 1., .43, .13, e / 5 * 2.4 * (1 if t * 24 > y else 0)])
+            for q in range(5): y = min(7.5, .8 + 1.5 * q); info['glints'][i].append([m[0], m[1] + y, 1.25, 1., .43, .13, e / 5 * .55 * (1 if t * 24 > y else 0)])
     cams(*{'shock': ((7.6, -3.6, 2.0), (-.5, 4.6, 1.0), 25), 'blast': ((7.2, -8.6, 2.5), (0, .4, .9), 30), 'breath': ((7.6, -2.4, 1.8), (0, 3.4, 1.15), 27)}[SPELL])
 elif SPELL == 'maw':
     # From the caster's side, then inside with the outlines of whoever is in it, then as the others see it.

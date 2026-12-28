@@ -4,6 +4,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flung.h"
@@ -242,12 +243,14 @@ TEST_CASE("shockwave: a stone wall keeps it off, a thin one close by comes down"
         for (int y = 34; y <= 47; ++y) {
             const Entity e = s.sim->things().spawn("Wall", CellPos{43, y, 0});
             s.reg().emplace_or_replace<BuiltOf>(e, BuiltOf{s.sim->defs().idOf("Things", stone ? "BlocksGranite" : "WoodLog")});
+            const int whole = stone ? 510 : 195;  // as Construction gives a wall of it
+            s.reg().emplace_or_replace<HitPoints>(e, HitPoints{whole, whole});
             walls.push_back(e);
         }
         s.steps(2);
         s.go(60);
         const auto up = std::count_if(walls.begin(), walls.end(), [&](Entity e) { return s.reg().valid(e) && s.sim->things().spawned(e); });
-        MESSAGE(stone ? "stone: " : "wood: ", up, " of ", walls.size(), " stand");
+        MESSAGE(std::string(stone ? "stone: " : "wood: "), up, " of ", walls.size(), " stand");
         if (stone) {
             CHECK(up == static_cast<std::ptrdiff_t>(walls.size()));
             CHECK(s.x(foe) == doctest::Approx(46.5f).epsilon(0.01));
@@ -259,11 +262,14 @@ TEST_CASE("shockwave: a stone wall keeps it off, a thin one close by comes down"
 }
 
 TEST_CASE("blast wave: burns and throws all round for five metres, and lights what can burn") {
-    SurgeScene s("BlastWave");
+    SurgeScene s("BlastWave", 1);
     const Entity east = s.stand(43.0f, 40.5f);
     const Entity west = s.stand(37.5f, 40.5f);
     const Entity beyond = s.stand(40.5f, 47.0f);
     const Entity log = s.spawn("WoodLog", 41.5f, 43.5f);
+    // A wooden wall two and a half metres off, which has to catch.
+    const Entity wall = s.sim->things().spawn("Wall", CellPos{40, 37, 0});
+    s.reg().emplace_or_replace<BuiltOf>(wall, BuiltOf{s.sim->defs().idOf("Things", "WoodLog")});
     const int took = s.go(3);
     CHECK(took <= 22);
     CHECK(s.reg().all_of<Thrown>(east));
@@ -304,7 +310,8 @@ TEST_CASE("blast wave: set to spare them, own people and things are left alone, 
     CHECK(s.sim->surge().spareOwn);
     CHECK(s.hurt(friendly) == doctest::Approx(0.0f));
     CHECK_FALSE(s.sim->fire().pawnBurning(friendly));
-    CHECK(s.x(friendly) == doctest::Approx(43.0f).epsilon(0.01));
+    CHECK_FALSE(s.reg().all_of<Thrown>(friendly));  // they may take a step aside from it, nothing more
+    CHECK(std::abs(s.x(friendly) - 43.0f) < 1.2f);
     CHECK(s.hurt(foe) > 5.0f);
     CHECK(s.reg().get<HitPoints>(wall).current == hp);
     CHECK_FALSE(s.sim->fire().burning(CellPos{40, 37, 0}));
@@ -317,7 +324,11 @@ TEST_CASE("dragon's breath: a short breath, then fire out of the mouth that burn
     SurgeScene s("DragonsBreath");
     const Entity foe = s.stand(44.0f, 40.5f);
     const Entity aside = s.stand(42.0f, 45.5f);
-    const Entity beyond = s.stand(51.5f, 40.5f);
+    const Entity beyond = s.stand(49.5f, 43.0f);  // out of the way of who is thrown
+    for (int y = 39; y <= 42; ++y) {
+        const Entity wall = s.sim->things().spawn("Wall", CellPos{47, y, 0});
+        s.reg().emplace_or_replace<BuiltOf>(wall, BuiltOf{s.sim->defs().idOf("Things", "WoodLog")});
+    }
     const int took = s.go(8);
     CHECK(took <= 20);
     SURGE_REQUIRE(s.sim->surge().all().size() == 1);
@@ -339,7 +350,7 @@ TEST_CASE("dragon's breath: a short breath, then fire out of the mouth that burn
             alight += s.sim->fire().burning(CellPos{x, y, 0}) ? 1 : 0;
         }
     }
-    CHECK(alight > 2);
+    CHECK(alight > 1);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
 }
 

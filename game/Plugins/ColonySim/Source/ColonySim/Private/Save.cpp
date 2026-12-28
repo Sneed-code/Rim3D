@@ -6868,7 +6868,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("blowing", s.blowing);
             ar.value("seed", s.seed);
             ar.value("flung", s.flung);
-            ar.list("done", s.done, [&](Entity& e) { ar.value("thing", e); });
+            ar.list("done", s.done, [&](Entity& hit) { ar.value("thing", hit); });
             ar.list("doses", s.doses, [&](Surge::Dose& o) {
                 ar.value("thing", o.thing);
                 ar.value("parcels", o.parcels);
