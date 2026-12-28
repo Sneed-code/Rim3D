@@ -120,6 +120,7 @@
 #include "ColonySim/LavaField.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
@@ -8320,6 +8321,7 @@ uint64_t Sim::stateHash() const {
     cyclones_->hashState(h);
     volcano_->hashState(h);
     gravity_->hashState(h);
+    surge_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

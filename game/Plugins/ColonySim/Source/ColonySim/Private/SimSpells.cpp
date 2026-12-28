@@ -41,6 +41,18 @@ constexpr float kWarnThrownSpeed = 5.0f;  // metres a second: a body slower than
 
 }  // namespace
 
+bool Sim::parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
+    const size_t before = events_.size();
+    const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
+    // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
+    for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
+        if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
+            events_.resize(before);
+        }
+    }
+    return stops;
+}
+
 void Sim::setUpSpells() {
     spells_ = std::make_unique<SpellSystem>(*things_, map_, *combat_, *health_, *abilities_, *fire_, *defs_);
     spells_->setEventLog(&events_);
@@ -53,17 +65,7 @@ void Sim::setUpSpells() {
     });
     fighters_->setGaze(gaze_.get());
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
-    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
-        const size_t before = events_.size();
-        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
-        // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
-        for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
-            if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
-                events_.resize(before);
-            }
-        }
-        return stops;
-    });
+    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
     spells_->setFrost(frost_.get());
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side

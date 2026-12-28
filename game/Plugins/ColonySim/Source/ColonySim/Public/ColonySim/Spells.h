@@ -17,6 +17,7 @@ class CombatSystem;
 class DefDatabase;
 class Fire;
 class FrostSystem;
+class SurgeSystem;
 class HealthSystem;
 class Map;
 class FlungSystem;
@@ -78,6 +79,7 @@ struct SpellNumbers {
     int jumps = 0;             // chain lightning: how often it leaps on...
     float jumpRange = 10.0f;   // ...how far at most, metres...
     float fade = 1.0f;         // ...and what each leap leaves of the harm
+    float windUp = 1.0f;       // of their pace is left to the caster until it goes
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -104,7 +106,7 @@ struct SpellCast {
     int steady = 0;           // steps it has been aimed about there: that long people have seen where it is going
     float heldX = 0.0f, heldY = 0.0f;
     float health = 0.0f;
-    uint32_t blast = 0;       // the icy wind coming out of the hands (FrostSystem)
+    uint32_t blast = 0;       // the icy wind coming out of the hands (FrostSystem), or the flame out of the mouth (SurgeSystem)
     int shot = 0;             // pulses gone
     std::vector<Entity> marks;  // whom they are for, in order
 };
@@ -179,6 +181,8 @@ public:
     // field takes whole like a shot; else it goes off there.
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t)>;
     void setFrost(FrostSystem* frost) { frost_ = frost; }
+    // Shockwave, blast wave and dragon's breath go on there once they are loose (Surge.h).
+    void setSurge(SurgeSystem* surge) { surge_ = surge; }
     // Lets a twister loose at the spot of the cast; it goes on the way the caster looks at it (cyclone.md).
     void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
     // Opens a singularity over the spot of the cast (Gravity.h).
@@ -235,6 +239,8 @@ public:
     bool hand(Entity caster, float towardX, float towardY, bool letGo, float& x, float& y, float& z, int thrust = 0) const;  // thrust: a palm pushed out, 1 right, 2 left
     // Where the wind comes out of both hands, and the way it goes: at what is aimed at, no steeper than arms can hold it.
     bool bothHands(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
+    // Where a shockwave, a blast wave or a breath of flame starts, and the way it goes.
+    bool surgeFrom(const SpellCast& cast, const AbilityDef& ability, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
     // The way a fireball thrown now would fly, for the aim display and for the throw itself.
     ThrowPath path(Entity caster, const SpellNumbers& n, float power, float ax, float ay, float az, bool open, Entity lock, int thrust = 0) const;
 
@@ -304,6 +310,7 @@ private:
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
     std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
     FrostSystem* frost_ = nullptr;
+    SurgeSystem* surge_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;
     std::vector<Event>* events_ = nullptr;

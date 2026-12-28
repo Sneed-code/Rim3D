@@ -8,10 +8,12 @@
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Gravity.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
@@ -19,6 +21,7 @@
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Weather.h"
 
@@ -111,6 +114,31 @@ void Sim::setUpCyclones(uint64_t seed) {
         w.seed = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32) ^ 0x57454C4CULL));
         gravity_->open(w);
     });
+    // Shockwaves, blast waves and dragon's breath push by the same rules (abilities.md "Shockwave").
+    surge_ = std::make_unique<SurgeSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *fire_, *plants_, *defs_, time_);
+    surge_->setEventLog(&events_);
+    surge_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    surge_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
+    surge_->setOwn([this](Entity caster, Entity thing) {
+        const entt::registry& reg = things_->registry();
+        if (reg.valid(caster) && reg.get<Thing>(thing).category == ThingCategory::Pawn) {
+            return fighters_->sideOf(caster) == fighters_->sideOf(thing);
+        }
+        return !(reg.valid(caster) && fighters_->foes(caster, thing)) && (towns_ == nullptr || towns_->ownerOf(static_cast<uint64_t>(entt::to_integral(thing))) == 0);
+    });
+    surge_->setOwnGround([this](Entity, CellPos cell) {
+        // Fire spreads: none is laid within two metres of anything of theirs.
+        for (int dy = -2; dy <= 2; ++dy) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                const CellPos near{cell.x + dx, cell.y + dy, cell.level};
+                if (map_.inBounds(near) && (map_.buildingAt(near) != kNoEntity || !things_->itemsAt(near).empty())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    });
+    spells_->setSurge(surge_.get());
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {
@@ -221,6 +249,7 @@ void Sim::stepCyclones() {
     }
     cyclones_->step(rng_);
     gravity_->step(rng_);
+    surge_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);
     }
@@ -274,9 +303,10 @@ void Sim::applyCycloneCommand(const CycloneCommand& command, uint64_t id) {
     }
 }
 
-void Sim::writeCyclones(Snapshot& out) const { 
+void Sim::writeCyclones(Snapshot& out) const {
     out.cyclones = cyclones_->storms();
     out.wells = gravity_->wells();
+    surge_->write(out.surges);
 }
 
 }  // namespace colony

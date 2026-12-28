@@ -65,6 +65,9 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "Blink"     ? AbilityKind::Blink
                  : kind == "Twister"   ? AbilityKind::Twister
                  : kind == "Singularity" ? AbilityKind::Singularity
+                 : kind == "Shockwave" ? AbilityKind::Shockwave
+                 : kind == "BlastWave" ? AbilityKind::BlastWave
+                 : kind == "DragonBreath" ? AbilityKind::DragonBreath
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;

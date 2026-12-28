@@ -1685,8 +1685,9 @@ struct WaterOrderCommand {
 // pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
 // that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
 // the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land };
-inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Land); }
+// Spare: whether the blast wave leaves the player's own people and things alone from now on (`open`).
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land, Spare };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Spare); }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;

@@ -130,5 +130,41 @@
     "mana": 30, "cooldown": 40, "range": 25, "breakBlow": 12,
     "spell": {"charge": 0.9, "throwSteps": 12, "life": 8, "core": 0.55, "outer": 14, "peak": 46, "radius": [8, 8]},
     "ours": ["cooldown", "range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.core", "spell.outer", "spell.peak", "spell.radius"]
+  },
+  {
+    "defName": "Shockwave",
+    "label": "shockwave",
+    "description": "Raise your right foot and both arms, stamp, and roar. The air breaks in front of you and goes out as a wall of wind in a wide cone: close by it throws people off their feet, further out it only shoves them, and whatever lies loose goes with it. Windows burst, young trees snap and thin walls near you come down. It asks nobody whose side they are on.",
+    "source": "sneed 2026-12-28: \"the caster does a quick raise of the right foot arms up then a stomp and roar - then a sonic boom blasts in a cone as shockwave with full physics with alot of force pushing everything back. the shockwave weakens the further it goes but its large (and is like wind)\", 20 mana, 10 s as the cheaper spells. Reach, width, speed, force and the little harm are ours.",
+    "kind": "Shockwave", "slot": 17, "bar": 21, "icon": "ability_shockwave",
+    "mana": 20, "range": 26, "breakBlow": 12,
+    "spell": {"charge": 0.6, "throwSteps": 16, "windUp": 0.35,
+              "surge": {"kind": "Shock", "reach": 26, "half": 34, "speed": 62, "slows": 0.45, "far": 0.2, "full": 2.5, "push": 15, "lift": 0.26, "fling": 11,
+                        "damage": [10, 0], "damageDef": "Blunt", "load": 5200}},
+    "ours": ["range", "breakBlow", "spell"]
+  },
+  {
+    "defName": "BlastWave",
+    "label": "blast wave",
+    "description": "Pull all the heat about you into yourself and let it go at once. A ring of fire bursts out five metres on every side: it burns and hurls away whoever stands there, and sets alight whatever can burn. You can choose whether it spares your own people and things.",
+    "source": "World of Warcraft's Blast Wave as sneed asked for it 2026-12-28: \"blasts a 5m radius around you with fire with great force burning and igniting everything near you. can be toggled to not hit friendlies (or stuff you own!) its like a juiced up version of WoW's blast wave spell\". 20 s as the dearer spells. He gave no cost: 30 mana. Force and burns are ours.",
+    "kind": "BlastWave", "slot": 18, "bar": 22, "icon": "ability_blastwave",
+    "mana": 30, "range": 5, "breakBlow": 12,
+    "spell": {"charge": 0.5, "throwSteps": 14, "windUp": 0.6,
+              "surge": {"kind": "Ring", "reach": 5, "half": 180, "speed": 24, "slows": 0.5, "far": 0.55, "full": 1.5, "push": 13, "lift": 0.34, "fling": 9,
+                        "damage": [30, 16], "damageDef": "Burn", "penetration": 0.2, "load": 2600, "burn": 60, "ignite": 0.5, "alight": 0.85}},
+    "ours": ["mana", "breakBlow", "spell"]
+  },
+  {
+    "defName": "DragonsBreath",
+    "label": "dragon's breath",
+    "description": "Fill your chest and breathe out fire: a short, fierce cone of flame out of your mouth that splashes off walls and rolls round corners. It drives people back, sets them alight, and leaves everything it licked burning.",
+    "source": "sneed 2026-12-28: \"a very short cast and you draw a depe breath then breath out creating a quick cone of fire infront of you ignitin everything with force as well. 30 mana, the range isn't big\". 20 s as the dearer spells. Reach (as the cone of cold), length of the breath, force and burns are ours.",
+    "kind": "DragonBreath", "slot": 19, "bar": 23, "icon": "ability_dragonsbreath",
+    "mana": 30, "range": 8, "breakBlow": 12,
+    "spell": {"charge": 0.45, "throwSteps": 24, "windUp": 0.7,
+              "surge": {"kind": "Breath", "reach": 8, "mouth": 0.07, "wide": 1.9, "speed": 30, "seconds": 0.7, "parcels": 320, "rise": 2.5, "push": 10, "lift": 0.2, "fling": 7,
+                        "damage": [30, 0], "damageDef": "Burn", "penetration": 0.15, "touch": 0.55, "knock": 22, "burn": 2, "ignite": 0.45, "alight": 0.6}},
+    "ours": ["range", "breakBlow", "spell"]
   }
 ]
