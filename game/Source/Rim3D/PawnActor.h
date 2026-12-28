@@ -361,7 +361,7 @@ public:
 	/** A sidestep toward the world point: the body dips and tips that way for a third of a second. */
 	void PlayDodge(const FVector& TowardWorld);
 	/** Freezes the swing, the animation and the flinch for `Seconds` of real time (the hit-stop). */
-	void HitStop(float Seconds);
+	void HitStop(float Seconds, bool bStruck = false);
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */

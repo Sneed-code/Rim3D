@@ -4098,8 +4098,14 @@ void ASimPawnActor::PlayDodge(const FVector& TowardWorld)
 	++DodgesPlayed;
 }
 
-void ASimPawnActor::HitStop(float Seconds)
+void ASimPawnActor::HitStop(float Seconds, bool bStruck)
 {
+	// Struck just before its own blow lands: held only as long as it can make up by then (at most 0.6 faster, UpdateMotionClip),
+	// or that blow is drawn after the sim's (PC 2026-12-28: every blow over 2 steps late came 0 to 0.04 s after such a stop).
+	if (float ToHit = 0.0f, Rate = 1.0f; bStruck && GetMotionClipToHit(ToHit, Rate) && ToHit > 0.0f)
+	{
+		Seconds = FMath::Min(Seconds, 0.35f * ToHit / Rate);
+	}
 	HitStopLeft = FMath::Max(HitStopLeft, Seconds);
 	++HitStops;
 }

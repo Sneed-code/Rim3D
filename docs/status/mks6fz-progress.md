@@ -47,7 +47,8 @@ times alone after this pack's build. If a spot over 4 cm still shows, it is real
 
 **Mended 12-28 after this pack's trial on the PC (hud, oil, railway passed):**
 - `melee`, swing_flow: a blow drawn 2.8 steps late with no slow frame. The picture now catches up by the blow itself (`UpdateMotionClip`), and a blow over 2 steps late writes
-  "Blow drawn ..." with its clip, drift and last hit-stop into the log. The cause of the lag itself isn't known yet; read those lines.
+  "Blow drawn ..." with its clip, drift and last hit-stop into the log. Three runs then showed the cause: somebody struck
+  just before their own blow was held by the hit-stop. Such a stop now lasts only as long as the blow can make up (`ASimPawnActor::HitStop`, bStruck).
 - `wires`: the tool was picked in the same frame as the game started, before the build menu had read the new game's list. A phase `wires_place` comes first now
   (tools/check_lessons.py menu-at-start finds this fault).
 - `carry` with a jump pack: 4.8 to 8 cm "deep" at the pack's top edge, where the carried body falls away by up to 70 degrees. The depth was read straight out; it is now read by the

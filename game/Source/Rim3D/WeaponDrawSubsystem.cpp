@@ -417,7 +417,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		}
 		if (Victim && Victim != Attacker)
 		{
-			Victim->HitStop(Stop);
+			Victim->HitStop(Stop, true);
 		}
 		++HitStopsPlayed;
 	}
