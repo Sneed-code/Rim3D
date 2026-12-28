@@ -334,7 +334,7 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
 ## Time stop
 
 sneed, 2026-12-28: 50 mana, 90 seconds to wait, "freezes time for 5 sec with sound distortion you can act everything else freezes ... literally everything stops including explosions, except what you do. your projectiles etc
-move until it hits something so you'd see the beginning of an explosion". Slot 17, bar 20 (Num 4). The charge (0.6 s) is ours.
+move until it hits something so you'd see the beginning of an explosion". Slot 21, bar 20 (Num 4). The charge (0.6 s) is ours.
 
 - **Rules** (`SimTimeStop.cpp`, `StopFor` in `Things.h`). `Clock::steps` stands still and `held` counts instead, so no timer anywhere runs on; `ran()` is both. Each system asks `Things` who is stopped:
   only the caster walks, shoots, strikes, reloads, casts. What leaves their hands flies until it touches something. Damage is done at once; what follows from it (falling, flying off, burning, bleeding) waits

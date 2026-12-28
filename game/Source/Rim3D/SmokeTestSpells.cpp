@@ -1122,7 +1122,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		State->StopBefore = Stop()->GetStats();
 		State->StoodAt.Reset();
 		State->StirredMost = 0.0f;
-		Spells()->CastForTest(17, FVector(Me->x, Me->y, Me->z));
+		Spells()->CastForTest(21, FVector(Me->x, Me->y, Me->z));
 	};
 	Still.OnFrame = [=, this]()
 	{

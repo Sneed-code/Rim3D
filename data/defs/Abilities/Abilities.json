@@ -137,7 +137,7 @@
     "description": "Close your hand and the world holds its breath. For five seconds nothing moves but you: no bullet, no flame, no beating heart. Walk through it, shoot, cut, cast. What leaves your hands flies until it strikes, and what it starts there waits with all the rest until time runs on.",
     "source": "sneed 2026-12-28: \"timestop: 50 mana 90 second cooldown freezes time for 5 sec with sound distortion you can act everything else freezes\". So cooldown 90 s; the charge is ours.",
     "kind": "TimeStop",
-    "slot": 17,
+    "slot": 21,
     "bar": 20,
     "icon": "ability_time_stop",
     "mana": 50, "cooldown": 90, "range": 1, "breakBlow": 12,
