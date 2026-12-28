@@ -30,6 +30,13 @@ SPIDERS, MIMICS, SLIMES, LEECHES = ("Huntsman", "Widow", "Pale"), ("MimicChest",
 DEAD = ("Skeleton", "DeadGuard", "DeadKnight")
 KIN = next((n for n, all_ in (("Spider", SPIDERS), ("Mimic", MIMICS), ("Slime", SLIMES), ("Leech", LEECHES), ("Dead", DEAD)) if WHO in all_), WHO)      # what it moves and sounds like
 COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Huntsman": ("ash", "ember"), "Widow": ("bone",), "SlimeCube": ("amber",), "SlimeOoze": ("rose", "blue"), "Mindleech": ("ivory",), "Troll": ("bog", "stone", "ash", "clay"), **dict.fromkeys(("Lich", "Wraith", *DEAD), ("drowned", "ember", "frost"))}.get(WHO, ())
+# No two alike: how much one may differ from the next (animal_art.json "vary"; marks: rakes, cuts, burns, shot holes of marks.py).
+_TROLL = {"build": {"Belly": [0.90, 1.16], "Arm": [0.96, 1.07], "Head": [0.94, 1.10], "Ear": [0.72, 1.25], "Nose": [0.85, 1.3]}, "tint": [[1, 1, 1], [0.86, 0.95, 0.80], [1.06, 0.94, 0.84], [0.80, 0.84, 0.92], [1.08, 1.05, 0.90]]}
+VARY = {"TrollYoung": {**_TROLL, "size": [0.86, 1.14], "marks": [[0, 0.5], [0, 0.6], [0, 0.4], [0, 0.3]]}, "Troll": {**_TROLL, "size": [0.90, 1.12], "marks": [[0, 1], [0, 1], [0, 1], [0, 1]]},
+        "TrollWar": {**_TROLL, "size": [0.95, 1.10], "marks": [[0.4, 1], [0.5, 1], [0, 0.8], [0.4, 1]]}, "TrollRiver": {**_TROLL, "size": [0.92, 1.08], "marks": [[0, 1], [0, 0.6], [0, 0.2], [0, 0.6]]},
+        # The dead (marks.py --brushes chip,moss,soot,hole): old bone from different ground.
+        **{q: {"size": [0.93, 1.07], "tint": [[1, 1, 1], [0.86, 0.80, 0.66], [0.78, 0.82, 0.74], [1.08, 1.06, 1.02], [0.70, 0.64, 0.58]], "marks": [[0, 1], [0, 0.8], [0, 0.8], [0, 1]]} for q in DEAD},
+        "Lich": {"size": [0.97, 1.05], "tint": [[1, 1, 1], [0.88, 0.84, 0.74], [1.05, 1.04, 1.0]], "marks": [[0, 1], [0, 0.4], [0, 0.8], [0, 0.6]]}, "Wraith": {"size": [0.92, 1.10], "tint": [[1, 1, 1], [0.85, 0.88, 0.95], [1.05, 0.98, 0.9]]}}
 # The things in data/defs that are this one body, each as big as the number says.
 SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}, "Huntsman": {"SpiderHuntsmanYoung": 0.42, "SpiderHuntsman": 1.0}, "Widow": {"SpiderWidow": 1.0},
          "SlimeOoze": {"SlimeOozeSmall": 0.45, "SlimeOoze": 1.0}, "SlimeCube": {"SlimeCubeSmall": 0.5, "SlimeCube": 1.0}, "Troll": {"TrollYoung": 0.62, "Troll": 1.0}}.get(WHO, {MODEL: 1.0})
@@ -277,6 +284,7 @@ def art():
         line_in(path, '"imports": [', f'{{"model": "{own}", "file"', "    " + json.dumps({**entry, "model": own, "file": f"assets/raw/codex/{own}/{own}.glb"}))
     for thing, size in SIZES.items():
         more = f', "variants": {json.dumps([MODEL + c.capitalize() for c in COATS])}' if COATS else ""
+        more += f', "vary": {json.dumps(VARY[thing])}' if thing in VARY else ""
         line_in(path, '"defs": [', f'{{"def": "{thing}"', f'    {{"def": "{thing}", "model": "{MODEL}", "scale": {size}{more}}}')
 
     path = os.path.join(ROOT, "data/defs/Hitboxes/MonsterHitboxes.json")
