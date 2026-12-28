@@ -190,8 +190,8 @@ def ahead(gun,h,q,M,at,up):
         g=ray(gun,(root[0]+.86*long_,-20,web[2]+up+z),(0,1,0))
         if g is not None and g[1]<0: q['press']=[float(v) for v in g]; return
 UNDER=2.4  # how far the second hand's web lies below the first one's
-UP=.4
-TH=3.
+UP=.4  # its thumb's tip over its web
+TH=3.  # what a hole beside its thumb's root costs
 def along(solid,h,q,M,at,up):
     """The second hand's thumb: pointing ahead, against whatever is there, the gun or the first hand's thumb."""
     root=at+M@(h.t[0]-h.palm); web=at+M@(h.t[1]*.5+h.f[0][0]*.5-h.palm); long_=sum(np.linalg.norm(h.t[j+1]-h.t[j]) for j in range(3)); p=np.array([root[0]+.86*long_,root[1]-6,max(web[2]+up,solid.web[2]-1.8)])

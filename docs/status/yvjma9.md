@@ -32,6 +32,7 @@ does not share, aiming down the sights, new reloads and small natural recoil. De
   of the usual) read in `ProtagonistPawn.cpp` through `UWeaponDrawSubsystem::GetViewAimZoom`.
 - `fit.py`'s inside test was fooled past sharp edges (a finger "2 cm inside" that wasn't): it now asks rays as well.
 - Not compiled in Unreal and not run on the PC.
-- Known and left: at hands a third bigger than normal (nobody has them today) the Concord pistol's left little finger stands about 5 cm off;
+- **Third round (same day)**: every handgun is held like the revolver; bows tip their string side down and the arm lies over the string,
+  0.7 cm or more clear in every pose on seven bodies (new check in `check.py --deep`).
+- Known and left: at hands a third bigger than normal (nobody has them today) the Concord pistol's left little finger stands 3 cm off;
   a child's ring finger is 1.4 cm off the greatbow's string.
-- The bow arm keeps about 1.5 cm from the resting string on all three bows (measured on a grown man).

@@ -76,7 +76,9 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 4. **The trigger hand** slides up or down its grip until the index finger's pad is on the trigger and the others are under the guard.
    **Pistols** (`main.high`, `off.pair`): the first hand as high as the gun lets it, the back of the grip in the web of the thumb; the
    second hand is closed on the gun AND the first hand's own flesh (`Flesh`): palm on the grip's free side, fingers over the other
-   hand's fingers, index finger up under the guard, both thumbs ahead along the frame. Done anew for every size of hand.
+   hand's fingers, index finger up under the guard, both thumbs ahead along the frame, the second hand's web
+   below the first one's (`UNDER`) and no hole between them. Every handgun is held like the revolver (sneed 2026-12-28: "both are pistols, why
+   do they look different"); the revolver keeps its own spot (`on`, `beside`). Done anew for every size of hand.
 5. **Five sizes of hand**, 0.78 to 1.35 of the 1.80 m man's (today's people: 0.79 to 1.05). The game measures the body's own hand
    (`handSize`) and takes the shape between the two sizes next to it (`shapeFor`). Rows in the def: `shapes.X.sizes`.
 6. **Aimed, the supporting shoulder comes from further out and below** and the wrists may bend a little past what is comfortable: a hand
@@ -87,6 +89,10 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 The bow lies nearly flat across the lower right (`hip.turn` rolls it about 78 degrees), the bow arm comes from the lower left, the arrow
 points from the bottom middle up to the crosshair. The middle and the top of the view stay empty, held, drawn and nocking, and drawing
 hardly narrows the view (`aim.zoom` 0.2), so the player sees who comes.
+
+**The arm lies over the string and never touches it** (sneed 2026-12-28): the string side is tipped down about 16 degrees (`hip.turn`, first number),
+and running or taking the next arrow never tips it up. `check.py --deep` measures the room between arm and string held, walking, running, drawing,
+at the release and with the next arrow, on seven bodies from a small woman to a giant (`string`); below 0.3 cm is a fault.
 
 ## Tools (cloud)
 

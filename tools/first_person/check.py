@@ -13,6 +13,7 @@ def seg_seen(a,b,box,fov):
             x,y=screen(p,fov)
             if box[0]<x<box[2] and box[1]<y<box[3]: return True
     return False
+PEOPLE=('smallwoman','woman','man','bigwoman','obesewoman','bigman','giant')
 HANDS=(.78,.93,1.,1.2,1.35)  # a small woman's 0.79, a giant's 1.05 of the 1.80 m man's, and room for bigger races; .93 and 1.2 lie between the made ones
 class Resting:
     """The gun with the holding hand on it: a pistol's other hand closes over that one."""
@@ -41,6 +42,25 @@ def touch(gun,body,solid,size=1.):
                     bad.append(f'{tag}, hands x{size}: the {n} {name} is {-x:.1f} cm inside the gun')
             tell+=f' {n[0]}{tag[0]} '+' '.join(f'{x:.1f}' for x in g)
     return tell,bad
+def string(gun,body,ends):
+    """A bow: how far the holding arm's skin stays over the string, cm, below 0 when it touches or lies under it; at rest, through the draw, the release
+    and the next arrow. `ends`: how far down and up the bow the string goes. Its two halves are straight from the ends to where it is held."""
+    n0=np.array(nock(gun),float); T=np.linspace(0,1,40)[:,None]; v=View(gun,body); worst=[]
+    def one(d,tag):
+        n=n0-[getattr(d,'pull',0),0,0]; a=d.arm[0]; A=a.elbow+(a.wrist-a.elbow)*T; k=np.linalg.norm(a.wrist-a.elbow)/26
+        S=np.concatenate([p+(n-p)*np.linspace(0,1,80)[:,None] for p in(np.array([n0[0],n0[1],e]) for e in ends)]); S=d.gunat+S@d.gunturn.T
+        q=np.linalg.norm(A[:,None]-S[None],axis=2); i,j=np.unravel_index(q.argmin(),q.shape); r=(4.3-1.6*i/39)*k; worst.append((round(float(q[i,j]-r if A[i][2]>S[j][2] else -q[i,j]-r),1),tag))
+    one(v.settle(),'held')
+    for i in range(31): one(v.settle(4,aim=min(1,i/8),pull=i/30),f'draw {i/30:.1f}')
+    for i in range(20): one(v.step(1/60,aim=1,shots=int(i==0)),'release')
+    for tag,k in(('walking',dict(speed=1.8)),('running',dict(speed=6.5,sprint=1))):
+        for i in range(90): one(v.step(1/60,**k),tag)
+    for aim in(0,1):
+        v.settle(60,aim=aim); t=v.load('tactical')
+        for i in range(int(t*60)+20):
+            d=v.step(1/60,aim=aim)
+            if i%3==0: one(d,f'next arrow {i/60:.1f}'+(' aimed' if aim else ''))
+    return min(worst)
 def check(gun,body,solid=None):
     v=View(gun,body); bad=[]; h=v.settle(); at=lambda d,p:d.gunat+d.gunturn@np.array(p,float); say=lambda t:bad.append(t) if t not in bad else None
     m=screen(at(h,v.p['muzzle'])); g=screen(h.arm[1].wrist)
@@ -91,5 +111,11 @@ if __name__=='__main__':
                 t,c=touch(g,body,s,z); c=[x for x in c if z<=1.1 or float(x.split(' is ')[1].split()[0])>2.2]  # bigger than anybody today: only what would really show
                 b+=c
                 if '--tell' in sys.argv: print(z,t)
+        if deep and g in BOWS:
+            z=[q.co.z*100 for o in G.parts['String'] for q in o.data.vertices]
+            for p in PEOPLE:
+                c,t=string(g,who(p),(min(z),max(z)))
+                if '--tell' in sys.argv: print(p,c,t)
+                if c<.3: b.append(f'{p}: the holding arm is {c:.1f} cm over the string ({t})')
         n+=bool(b); print(g,w,*(b or ['ok']),sep='\n   ')
     print(n,'guns with something wrong')
