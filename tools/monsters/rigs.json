@@ -88,7 +88,7 @@
             "Run": {"from": "cmu 09_09", "slow": 1.02, "pace": 4.9, "lean": 10},
             "Attack": {"from": "cmu 143_23", "at": [1.35, 2.3], "hit": 1.9, "land": 0.46, "long": 1.25, "bow": 10, "posture": {"Arm": 1}},
             "AttackL": {"from": "cmu 143_23", "at": [2.1, 3.05], "hit": 2.62, "land": 0.42, "long": 1.15, "bow": 10, "posture": {"Arm": 1}},
-            "AttackBite": {"from": "cmu 80_71", "at": [9.3, 11.2], "hit": 10.55, "land": 0.78, "long": 2.0, "bow": 30, "wide": 6, "posture": {"Arm": 1}},
+            "AttackBite": {"from": "cmu 80_71", "at": [9.3, 11.2], "hit": 10.55, "land": 0.78, "long": 2.0, "bow": 30, "wide": 17, "posture": {"Arm": 1}},
             "Roar": {"from": "BeatChest_ID", "at": [3.0, 5.4], "long": 2.6, "posture": {"Arm": 1}, "wide": 8}},
   "yields": ["Arm"],
   "gait": {"reachShare": 0.62, "reachFast": 1.2, "paceFast": 11.0, "restShare": 0.3, "liftShare": 0.42, "swayShare": 0.1, "dipShare": 0.05, "swingMost": 0.34, "swingLeast": 0.1, "swingOfCycle": 0.46, "overlapFrom": 0.72, "tiltRate": 6.0, "tiltMostDeg": 16, "crouchShare": 0.36, "footShare": 0.3, "holdShare": 0.3, "girthShare": 0.1, "slipShare": 0.1, "flatFoot": 1, "stretchMost": 0.97, "footTiltDeg": 30, "lookAhead": 0.16, "clearMost": 0.6, "surgeRate": 10, "surgeDamp": 0.95, "surgePitchDeg": 0.5, "leanDeg": 9.0},
