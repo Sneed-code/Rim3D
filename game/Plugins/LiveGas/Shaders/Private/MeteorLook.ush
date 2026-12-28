@@ -1,7 +1,7 @@
 #pragma once
 
 // A meteor on its way down and the earth it throws up (docs/design/abilities.md "Meteor: the look"), marched through from the eye.
-// Metres and seconds. The materials M_MeteorTrail and M_MeteorBurst include this file; tools/meteor/look.cpp draws the clouds'
+// Metres and seconds. The materials M_MeteorTrail, M_MeteorEarth and M_MeteorRock include this file; tools/meteor/look.cpp draws the clouds'
 // previews with the same text. The fire of the burst itself is the game's live gas (LiveGasLook.ush).
 //
 // MeteorTrail: the air it has been through. All of it hangs on how long ago the rock came by there, so it is right for any length, any

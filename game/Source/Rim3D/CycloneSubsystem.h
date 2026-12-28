@@ -97,6 +97,9 @@ private:
 	FDelegateHandle EventHandle;
 	TMap<uint32, FLook> Looks;
 	std::vector<colony::CycloneStorm> Blowing;  // as drawn this frame
+	/** While a meteor's breakage is thrown: metres a second up and outwards. */
+	float ThrownUp = 0.0f;
+	FVector2f ThrownOut = FVector2f::ZeroVector;
 	std::vector<colony::GravityWell> Pulling;   // singularities now: what comes off falls into them
 	colony::CycloneDebris Debris{400};
 	TArray<FHeap> Heaps;

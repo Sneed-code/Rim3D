@@ -31,6 +31,13 @@ namespace SpellFxData
 	/** A singularity (art step singularity-art, SingularityLook.ush), in a folder of its own as well. */
 	inline const TCHAR* const SingularityFolder = TEXT("/Game/Rim3D/Generated/Singularity");
 	inline const TCHAR* const SingularityMaterial = TEXT("/Game/Rim3D/Generated/Singularity/M_Singularity.M_Singularity");
+	/** A meteor (art step meteor-art, MeteorLook.ush): its fire and smoke, the earth it throws up, and the stones it is and breaks into. */
+	inline const TCHAR* const MeteorFolder = TEXT("/Game/Rim3D/Generated/Meteor");
+	inline const TCHAR* const MeteorTrailMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorTrail.M_MeteorTrail");
+	inline const TCHAR* const MeteorEarthMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorEarth.M_MeteorEarth");
+	inline const TCHAR* const MeteorRockMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorRock.M_MeteorRock");
+	inline const TCHAR* const MeteorStoneModel = TEXT("SM_MeteorStone");
+	constexpr int32 MeteorStoneModels = 6;
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

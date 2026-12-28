@@ -18,6 +18,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
 #include "GravitySubsystem.h"
+#include "MeteorSubsystem.h"
 #include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
@@ -102,6 +103,8 @@ namespace
 		FGravityStats WellBefore;
 		FVector WellAt = FVector::ZeroVector;
 		int32 MostFlying = 0;
+		// The meteor (2026-12-28).
+		FMeteorStats MeteorBefore;
 	};
 
 	/** The head of the body that is drawn. */
@@ -176,7 +179,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:Meteor"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1099,4 +1102,47 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Well));
+
+	// And last of all: it leaves a hole. Off to the other side, on open ground.
+	const auto Meteor = [this]() { return GetWorld()->GetSubsystem<UMeteorSubsystem>(); };
+	FPhase Rock;
+	Rock.Name = TEXT("spells_meteor");
+	Rock.WarmupSeconds = 0.5f;
+	Rock.MeasureSeconds = 9.5f;
+	Rock.ScreenshotAt = 7.6f;
+	Rock.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Meteor())
+		{
+			Fail(TEXT("spells_meteor: the protagonist is gone, or UMeteorSubsystem did not start"));
+			return;
+		}
+		State->MeteorBefore = Meteor()->GetStats();
+		Spells()->CastForTest(25, FVector(Me->x - 24.0, Me->y + 12.0, Me->z));
+	};
+	Rock.Ready = [=]() { return Meteor() && Meteor()->GetStats().Struck > State->MeteorBefore.Struck && Meteor()->GetStats().EarthFrames > State->MeteorBefore.EarthFrames; };
+	Rock.Verify = [=, this]()
+	{
+		const FMeteorStats& Seen = Meteor()->GetStats();
+		PhaseNumbers.Add(TEXT("meteorFallFrames"), Seen.FallFrames - State->MeteorBefore.FallFrames);
+		PhaseNumbers.Add(TEXT("meteorTrailFrames"), Seen.TrailFrames - State->MeteorBefore.TrailFrames);
+		PhaseNumbers.Add(TEXT("meteorEarthFrames"), Seen.EarthFrames - State->MeteorBefore.EarthFrames);
+		PhaseNumbers.Add(TEXT("meteorLumps"), Seen.MostLumps);
+		PhaseNumbers.Add(TEXT("meteorWorstMs"), Seen.WorstMs);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Struck == State->MeteorBefore.Struck)
+		{
+			Notes.Add(TEXT("METEOR CHECK (record only): no meteor struck"));
+		}
+		else if (Seen.FallFrames == State->MeteorBefore.FallFrames || Seen.EarthFrames == State->MeteorBefore.EarthFrames)
+		{
+			Notes.Add(TEXT("METEOR CHECK (record only): it struck but was not drawn (art step meteor-art)"));
+		}
+		else if (Seen.MostLumps == 0)
+		{
+			Notes.Add(TEXT("METEOR CHECK (record only): no burning lumps came off it"));
+		}
+	};
+	Phases.Add(MoveTemp(Rock));
 }
