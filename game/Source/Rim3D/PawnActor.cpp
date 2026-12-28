@@ -4374,6 +4374,8 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 				MotionReactMontage = MotionMontage;
 			}
 			MotionClipDef = Now.motionClip.value;
+			MotionClipShownFor = 0.0f;
+			MotionClipDrift = 0.0f;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;
 			MotionAsset = Asset;
@@ -4431,7 +4433,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// after a hit landed).
 			const bool bAfterStop = HitStopLeft > 0.0f || SinceHitStop < 0.6f;
 			const float SnapDrift = bAfterStop ? 0.3f : 0.08f;
-			const float CatchUp = bAfterStop ? 0.6f : 0.3f;
+			// Before a blow the picture is back in step by the blow itself: a light attack's is only 0.3 s into its clip, and at
+			// the gentle pace a third of what it lagged at the clip's start was still there when the sim's blow fell (smoke
+			// melee, PC 2026-12-28: a blow drawn 2.8 steps late with no slow frame near it). Never over less than two frames.
+			const float ToBlow = MotionClipHit > 0.0f ? (MotionClipHit - ShownTime) / Rate : 0.0f;
+			const float PullSeconds = ToBlow > 0.0f ? FMath::Clamp(ToBlow, FMath::Max(0.06f, ClipWorld ? ClipWorld->GetDeltaSeconds() * 2.0f : 0.0f), 0.25f) : 0.25f;
+			const float CatchUp = bAfterStop || ToBlow > 0.0f ? 0.6f : 0.3f;
+			MotionClipDrift = Drift;
 			if (FMath::Abs(Drift) > SnapDrift)
 			{
 				Anim->Montage_SetPosition(MotionMontage.Get(), Want);
@@ -4440,11 +4448,12 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			else
 			{
 				// Gently back in step, either way (the moment drawn is smooth now, so this stays small).
-				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / 0.25f, -CatchUp * Rate, CatchUp * Rate)));
+				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / PullSeconds, -CatchUp * Rate, CatchUp * Rate)));
 			}
 			}
 		}
 		MotionClipTime = Now.motionTime;
+		MotionClipShownFor += GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f;
 	}
 
 	// The set-back (MotionSetBack): estimated here for this frame's placement, then made exact once the body's pose for
@@ -4512,6 +4521,12 @@ bool ASimPawnActor::GetMotionClipToHit(float& OutSeconds, float& OutRate) const
 	return true;
 }
 
+FString ASimPawnActor::DescribeMotionClipTiming() const
+{
+	return FString::Printf(TEXT("%s, drawn for %.2f s, %.3f s off the sim's moment in the last frame, %.2f s since a hit-stop (%.2f s of one left)"),
+		MotionAsset.IsValid() ? *MotionAsset->GetName() : TEXT("no clip"), MotionClipShownFor, MotionClipDrift, SinceHitStop, HitStopLeft);
+}
+
 void ASimPawnActor::MeleeHitMoment()
 {
 	Swing.HitMoment();
@@ -4525,8 +4540,14 @@ void ASimPawnActor::PlayDodge(const FVector& TowardWorld)
 	++DodgesPlayed;
 }
 
-void ASimPawnActor::HitStop(float Seconds)
+void ASimPawnActor::HitStop(float Seconds, bool bStruck)
 {
+	// Struck just before its own blow lands: held only as long as it can make up by then (at most 0.6 faster, UpdateMotionClip),
+	// or that blow is drawn after the sim's (PC 2026-12-28: every blow over 2 steps late came 0 to 0.04 s after such a stop).
+	if (float ToHit = 0.0f, Rate = 1.0f; bStruck && GetMotionClipToHit(ToHit, Rate) && ToHit > 0.0f)
+	{
+		Seconds = FMath::Min(Seconds, 0.35f * ToHit / Rate);
+	}
 	HitStopLeft = FMath::Max(HitStopLeft, Seconds);
 	++HitStops;
 }
