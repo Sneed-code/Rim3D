@@ -161,6 +161,7 @@ An act is a row of poses. A body that goes from one to the next and stops dead a
 - Afterwards nothing may go through the floor, and hips come down where a leg is too short: `moves.py` does both.
 - Two-legged ones walk, run and stand as recorded people do ("Recorded movement"). `over()` in an acts file then lays on top what no person has: feelers, long hands, a cloak's billow.
 - A robe is pushed clear of the legs in every frame (`swing.py`), and a single frame where a shin still shows is mended from its neighbours (`moves.py` `mended`).
+- A closed robe hides the thighs, so `body.py` leaves them out, and a dead one that kicks its legs out shows a loose shin: run `thighs.py <folder>` last, after `body.py` (0.75 behind it for a body whose knee then shows through the robe in its run).
 
 ## Recorded steps, take-off and landing in the game
 
