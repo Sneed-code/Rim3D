@@ -138,6 +138,7 @@ namespace
 		float MaxLean = 0.0f;
 		float MaxBlock = 0.0f;
 		float LastHealSeconds = 0.0f;
+		int64 SwitchAskedAt = -1;  // shield_away: the step the rifle was last asked for
 		FVector PausedRifle = FVector::ZeroVector;
 		float PausedFromBack = 0.0f;
 		float WindupZ = 0.0f;
@@ -1002,10 +1003,14 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		if (const UWeaponDrawSubsystem* W = Weapons(); W && W->GetHitsLate() > State->LateSeen)
 		{
 			const float Frame = RecentFrameSeconds();
-			if (Frame > 1.0f / 30.0f && W->GetMaxStepsBehind() <= 2.5f + Frame * colony::kStepsPerRealSecondAt1x)
+			const float FrameSteps = Frame * colony::kStepsPerRealSecondAt1x;
+			// Between 60 and 30 fps the 2.5 steps are two and the 60 fps frame's half: a longer frame has its own length
+			// instead (2.5-something at 30 to 40 fps, PC 2026-12-28).
+			if (W->GetMaxStepsBehind() <= (Frame > 1.0f / 30.0f ? 2.5f : 2.0f) + FrameSteps)
 			{
 				State->LateOnSlowFrames += W->GetHitsLate() - State->LateSeen;
 			}
+			Notes.Add(FString::Printf(TEXT("swing_flow: a blow came late, the picture %.2f steps behind at most, the frame %.0f ms"), W->GetMaxStepsBehind(), Frame * 1000.0f));
 			State->LateSeen = W->GetHitsLate();
 		}
 	}, [=, this]()
@@ -1474,10 +1479,20 @@ void USmokeTestSubsystem::BuildMeleePhases()
 	// The rifle up (a two-handed weapon): the shield isn't shown anywhere (sneed 2026-12-25), and stops nothing in the sim.
 	AddPhase(TEXT("shield_away"), [=, this]()
 	{
-		Bridge()->Submit(colony::SwitchWeaponCommand{State->Me, colony::WeaponSlot::Primary});
+		State->LastHealSeconds = 0.0f;
 	}, 3.0f, 1.0f, [=, this]()
 	{
 		BodyView(State->Me, 200.0, -160.0, 150.0);
+		KeepAlive();
+		// The sim takes no switch from somebody stunned, rolling or in the middle of a blow (the last phase leaves an enemy
+		// beside it): ask again until the rifle is up, as a player presses the key again.
+		const colony::ThingView* Me = Snapshot(State->Me);
+		if (Me && Me->carried[0].valid() && Me->weapon != Me->carried[0] && Me->switchSlot >= colony::kWeaponSlotCount && Me->meleePhase == colony::MeleePhase::Ready &&
+			Bridge()->GetGameSeconds() != State->SwitchAskedAt)
+		{
+			State->SwitchAskedAt = Bridge()->GetGameSeconds();
+			Bridge()->Submit(colony::SwitchWeaponCommand{State->Me, colony::WeaponSlot::Primary});
+		}
 	}, [=, this]()
 	{
 		const colony::ThingView* Me = Snapshot(State->Me);
@@ -1488,7 +1503,9 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		else if (!Me || !Me->shield.valid() || !Me->shieldSlung)
 		{
-			Fail(TEXT("shield_away: the snapshot does not have the shield out of use behind the rifle"));
+			Fail(FString::Printf(TEXT("shield_away: the snapshot does not have the shield out of use behind the rifle (shield %d, slung %d, rifle up %d, switching %d, downed %d, last asked at step %lld of %lld)"),
+				Me && Me->shield.valid() ? 1 : 0, Me && Me->shieldSlung ? 1 : 0, Me && Me->weapon == Me->carried[0] ? 1 : 0, Me && Me->switchSlot < colony::kWeaponSlotCount ? 1 : 0,
+				Me && Me->downed ? 1 : 0, State->SwitchAskedAt, Bridge()->GetGameSeconds()));
 		}
 		else if (Shield && Shield->IsVisible())
 		{

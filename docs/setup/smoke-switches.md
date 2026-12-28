@@ -15,7 +15,7 @@ strict check. A run with any switch off says so in its notes ("Smoke switches of
 
 | Switch | Smoke | On (new) | Off (old) |
 |---|---|---|---|
-| `meleeSlowFrames` | melee | swing_blow: 0.13 s, plus how much the frame was longer than 30 fps; swing_flow: a late blow on a frame under 30 fps, late by no more than that frame's steps, is noted, not failed | flat 0.13 s; any late blow fails |
+| `meleeSlowFrames` | melee | swing_blow: 0.13 s, plus how much the frame was longer than 30 fps; swing_flow: a late blow is noted, not failed, when it is late by no more than its frame explains (2 steps plus the frame down to 30 fps, 2.5 plus the frame below) | flat 0.13 s; any late blow fails |
 | `fireChunkTiming` | fire | 50 ms per ground chunk, times how busy the PC was (phase mean frame over 50 ms, at least 1) | flat 50 ms |
 | `horizonBuildTiming` | horizon | 8 s first build, times how busy the PC was (phase mean frame over 33 ms, at least 1) | flat 8 s |
 | `levelsMorning` | levels | the clock runs on to 10:00 in one frame | 30 ms of steps a frame for 8.5 s |
