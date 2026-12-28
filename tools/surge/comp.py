@@ -12,8 +12,8 @@ def frame(i):
     f = OpenEXR.File(f'{WK}/plates/{SPELL}/{i:04d}.exr'); ch = {n: c.pixels for p in f.parts for n, c in p.channels.items()}; c = next(v for n, v in ch.items() if n.endswith('Combined'))[..., :3].astype('f4'); z = next(v for n, v in ch.items() if n.endswith('Z')); z = np.minimum(z if z.ndim == 2 else z[..., 0], 900).astype('f4'); h, w = z.shape
     eye, to, lens = J['cam'][i]; t = i / FPS - GOES; T = f'{OUT}/t{i}'
     if t >= 0 and SPELL == 'shock':
-        front = J['front'][i]; force = 1 / (1 + (1 / U['far'] - 1) * min(1, max(0, (front - 1) / (U['reach'] - 1)))) * (1 - ease(.88, 1, front / U['reach'])); np.ascontiguousarray(c).tofile(T + '.c'); median_filter(z, 3).tofile(T + '.z')
-        open(T + '.txt', 'w').write(' '.join(map(str, [w, h, *eye, *to, lens, *SUN, *LIGHT, *SKY, .30, .235, .165, 0, 0, .05, 0, 1, U['half'], front, force, max(0, front - 1.5), 3.7, 60, 2])))
+        front = J['front'][i]; spent = sum(q >= .999 * U['reach'] for q in J['front'][:i]) / FPS; force = 1 / (1 + (1 / U['far'] - 1) * min(1, max(0, (front - 1) / (U['reach'] - 1)))) * (1 - ease(.88, 1, front / U['reach'])); np.ascontiguousarray(c).tofile(T + '.c'); median_filter(z, 3).tofile(T + '.z')
+        open(T + '.txt', 'w').write(' '.join(map(str, [w, h, *eye, *to, lens, *SUN, *LIGHT, *SKY, .30, .235, .165, 0, 0, .05, 0, 1, U['half'], front, force, max(0, front - 1.5) + 2.5 * spent, 3.7, 60, 2, 1 - ease(0, 1.8, spent)])))
         subprocess.run([WK + '/surge', T + '.txt', T + '.c', T + '.z', T + '.o'], check=True); c = np.fromfile(T + '.o', 'f4').reshape(h, w, 3)
     g = f'{WK}/gas_{SPELL}/{1000 + int(round(t * FPS))}.liv'
     if t >= 0 and SPELL != 'shock' and os.path.exists(g):

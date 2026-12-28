@@ -85,7 +85,7 @@ RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
 {
 	float3 v = float3(id) * 0.01 + P.xyz;
-	SuSeen o = SurgeLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, normalize(P.xy), P.x, P.y, P.z, P.w, Q.x, 60.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz);
+	SuSeen o = SurgeLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, normalize(P.xy), P.x, P.y, P.z, P.w, Q.x, 60.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz, Q.w);
 	Out[id.xy] = o.Look + float4(o.Behind, o.Bent, 0.0);
 }''')
 sys.exit(bad > 0)

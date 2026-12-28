@@ -51,8 +51,9 @@ float2 SuPress(SU_ARGS float3 p, float2 Aim, float Half, float Front, float Seed
 
 // Eye: metres from the foot; Way one long, Ahead the way the camera looks; Stop: metres along the way to the first solid thing.
 // Front: how far out it is; Force: how much of its strength is left, 0 to 1; Rush: how far its wind has gone, metres.
+// Settle: what is left of its dust, 1 while it runs, then down to 0: earth hangs in the air after the wind is spent.
 SuSeen SurgeLook(SU_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float2 Aim, float Half, float Front, float Force, float Rush, float Seed,
-	float Steps, float Jitter, float3 Sun, float3 SunLight, float3 SkyLight, float3 Dirt)
+	float Steps, float Jitter, float3 Sun, float3 SunLight, float3 SkyLight, float3 Dirt, float Settle)
 {
 	SuSeen o;
 	o.Look = float4(0.0, 0.0, 0.0, 0.0);
@@ -61,7 +62,7 @@ SuSeen SurgeLook(SU_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float
 	float outer = Front * 1.06 + 0.6;
 	float b = dot(Eye, Way);
 	float d = b * b - dot(Eye, Eye) + outer * outer;
-	if (d <= 0.0 || Force <= 0.003 || Front <= 0.05) { return o; }
+	if (d <= 0.0 || Force + Settle <= 0.003 || Front <= 0.05) { return o; }
 	d = sqrt(d);
 	float from = max(0.0, -b - d);
 	float to = min(Stop, -b + d);
@@ -98,13 +99,14 @@ SuSeen SurgeLook(SU_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float
 		bend += d1 * (side * k.x * go * 1.15) + wild * ((0.9 * k.x + 1.35 * k.y) * go);
 		mid += at * (k.x + 0.4 * k.y) * go;
 		weight += (k.x + 0.4 * k.y) * go;
-		// Wet air pressed white: near its start only, a thin torn skin.
-		float white = k.x * saturate(1.0 - Front / 11.0) * smoothstep(0.38, 0.62, n.y * 0.6 + m.x * 0.4) * 1.05 + 0.10 * k.x * Force;
+		// Wet air pressed white: a torn skin on the front that thins as it goes.
+		float torn = smoothstep(0.36, 0.60, n.y * 0.6 + m.x * 0.4);
+		float white = k.x * torn * (1.25 * saturate(1.0 - Front / 20.0) + 0.35) + 0.14 * k.y * torn * saturate(1.0 - Front / 14.0);
 		// Earth and grit off the ground, in long wisps after the front; most just behind it.
-		float low = exp(-max(p.z, 0.0) / (0.30 + 0.030 * Front));
+		float low = exp(-max(p.z, 0.0) / (0.40 + 0.055 * Front));
 		float wisp = smoothstep(0.40, 0.72, 0.55 * m.y + 0.45 * n.x);
-		float dust = low * (0.55 * k.x + 1.25 * k.y) * wisp * (0.45 + 0.55 * Force) * 1.5;
-		float thick = 1.0 - exp(-(white * 1.6 * Force + dust) * go);
+		float dust = low * (0.55 * k.x + 1.25 * k.y) * wisp * (0.55 + 0.45 * Force) * 2.8 * Settle;
+		float thick = 1.0 - exp(-(white * 1.6 * (0.35 + 0.65 * Force) * saturate(Force * 8.0) + dust) * go);
 		float3 lit = lerp(Dirt * (SunLight * 0.62 + SkyLight * 0.85), SunLight * 0.55 + SkyLight * 0.55, white / max(white + dust, 0.0001));
 		sum += lit * (0.65 + 0.7 * m.y) * (keep * thick);
 		keep *= 1.0 - thick;

@@ -2,7 +2,7 @@
 //   g++ -O3 -march=native -ffast-math -fopenmp -fsingle-precision-constant -std=c++20 tools/surge/look.cpp -o look
 //   ./look view.txt scene.rgb depth.f32 out.rgb     scene and out: w x h x 3 floats; depth: metres straight ahead, w x h floats
 // view, all in one row: w h | eye x y z | look x y z | lens (mm, 36 wide) | sun x y z | sunlight r g b | skylight r g b | dirt r g b | foot x y z |
-//   aim x y | half angle (degrees) front force rush seed steps | the picture's own finer samples each way (1, 2)
+//   aim x y | half angle (degrees) front force rush seed steps | the picture's own finer samples each way (1, 2) | dust left (0 to 1)
 #include "../spellfx/hlsl.h"
 #include "../../game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h"
 
@@ -43,7 +43,7 @@ static float3 sceneAt(float2 uv) {
 
 int main(int argc, char** argv) {
     if (argc < 5) return 1;
-    float v[33]; FILE* f = fopen(argv[1], "r"); if (!f) return 1;
+    float v[34]; FILE* f = fopen(argv[1], "r"); if (!f) return 1;
     for (float& x : v) if (fscanf(f, "%f", &x) != 1) { fprintf(stderr, "a short view\n"); return 1; }
     fclose(f);
     for (const uint8_t b : CycloneNoise::Make()) Grain.push_back(float(b) / 255.0f);
@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
             const float3 ray = F + R * ((sx / float(W) * 2 - 1) * Kx) + U * ((1 - sy / float(H) * 2) * Ky); const float l = length(ray); const float3 way = ray / l;
             const float jitter = frac(52.9829189f * frac(0.06711056f * sx * float(S) + 0.00583715f * sy * float(S)));
             const SuSeen s = SurgeLook(Eye0, way, F, Depth[o] * l, float2(v[24], v[25]), v[26] * 0.0174533f, v[27], v[28], v[29], v[30], v[31], jitter,
-                                       normalize(float3(v[9], v[10], v[11])), float3(v[12], v[13], v[14]), float3(v[15], v[16], v[17]), float3(v[18], v[19], v[20]));
+                                       normalize(float3(v[9], v[10], v[11])), float3(v[12], v[13], v[14]), float3(v[15], v[16], v[17]), float3(v[18], v[19], v[20]), v[33]);
             const float3 plain = float3(Scene[o * 3], Scene[o * 3 + 1], Scene[o * 3 + 2]);
             c += lerp(plain, sceneAt(s.Behind), s.Bent) * (1 - s.Look.w) + float3(s.Look.x, s.Look.y, s.Look.z);
         }

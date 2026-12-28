@@ -37,6 +37,7 @@ namespace
 
 	constexpr double SurgeFar = 20000.0;      // cm: past it a shockwave bends nothing that anybody could see
 	constexpr float SurgeGust = 4.5f;         // metres from one push of the wind to the next
+	constexpr float SurgeSettles = 1.8f;      // seconds its dust hangs there once it is spent
 	constexpr float SurgeThins = 0.88f;       // of its reach: from there its front fades to nothing
 	constexpr uint64 SurgeLoop = 0x53520000ull;
 
@@ -309,7 +310,9 @@ void USurgeSubsystem::DrawShock(FLook& Look, const USimSubsystem& Source)
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
 	const float Force = colony::surge::forceAt(View.shape, Front) * (1.0f - FMath::SmoothStep(SurgeThins, 1.0f, Front / View.shape.reach));
-	const bool bShows = Force > 0.003f && Front > 0.05f && FVector::Dist(Eye, At) < SurgeFar;
+	const float Spent = Look.Age - colony::surge::timeAt(View.shape, View.shape.reach);
+	const float Settle = 1.0f - FMath::SmoothStep(0.0f, SurgeSettles, Spent);
+	const bool bShows = Force + Settle > 0.003f && Front > 0.05f && FVector::Dist(Eye, At) < SurgeFar;
 	UStaticMeshComponent* Mesh = Look.Mesh.Get();
 	if (!Mesh)
 	{
@@ -355,7 +358,8 @@ void USurgeSubsystem::DrawShock(FLook& Look, const USimSubsystem& Source)
 	Material->SetScalarParameterValue(TEXT("Half"), Half);
 	Material->SetScalarParameterValue(TEXT("Front"), Front);
 	Material->SetScalarParameterValue(TEXT("Force"), Force);
-	Material->SetScalarParameterValue(TEXT("Rush"), FMath::Max(0.0f, Front - 1.5f));
+	Material->SetScalarParameterValue(TEXT("Rush"), FMath::Max(0.0f, Front - 1.5f) + 2.5f * FMath::Max(0.0f, Spent));
+	Material->SetScalarParameterValue(TEXT("Settle"), Settle);
 	Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(View.seed % 997u) / 97.0f);
 	Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSurgeSteps.GetValueOnGameThread(), 24.0f, 120.0f));
 	++Stats.ShockFrames;

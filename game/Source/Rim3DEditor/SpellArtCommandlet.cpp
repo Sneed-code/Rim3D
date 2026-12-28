@@ -177,7 +177,7 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
 		"SuSeen seen = SurgeLook(Grain, GrainSampler, float4(eye, 1.0), eye, way / far1, ResolvedView.ViewForward, stop, normalize(Aim.xy), Half, Front, Force, Rush, Seed,\n"
-		"  Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n"
+		"  Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt, Settle);\n"
 		"OutUv = seen.Behind; OutBent = seen.Bent;\n"
 		"return seen.Look;\n");
 
@@ -798,6 +798,7 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Front"), 4.0f);
 		SpellArtScalar(Material, Custom, TEXT("Force"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Rush"), 3.0f);
+		SpellArtScalar(Material, Custom, TEXT("Settle"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 60.0f);
 		SpellArtBent(Material, Custom);
