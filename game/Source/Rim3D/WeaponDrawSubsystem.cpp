@@ -365,6 +365,11 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 			const float Behind = FMath::Max(0.0f, ToHit) / Rate * colony::kStepsPerRealSecondAt1x;
 			MaxStepsBehind = FMath::Max(MaxStepsBehind, Behind);
 			(Behind <= 2.5f ? HitsOnTime : HitsLate) += 1;
+			if (Behind > 2.0f)
+			{
+				UE_LOG(LogWeaponDraw, Display, TEXT("Blow drawn %.2f steps behind: pawn %u, %.3f s before its blow at rate %.2f; %s; this frame %.0f ms"), Behind,
+					static_cast<uint32>(Event.thing), ToHit, Rate, *Attacker->DescribeMotionClipTiming(), GetWorld()->GetDeltaSeconds() * 1000.0f);
+			}
 		}
 		else
 		{
@@ -436,7 +441,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		}
 		if (Victim && Victim != Attacker)
 		{
-			Victim->HitStop(Stop);
+			Victim->HitStop(Stop, true);
 		}
 		++HitStopsPlayed;
 	}
