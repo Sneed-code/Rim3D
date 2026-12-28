@@ -475,6 +475,59 @@ TEST_CASE("riding: fighters on horses keep moving, shoot from the saddle and hit
     }
 }
 
+// A badly hurt raider on a horse backed against the map's edge (raid soak, seed 1, 12-28): the only ways it was given ran along
+// the edge, one each way in turn, so it rode to and fro on the spot for minutes.
+TEST_CASE("riding: a hurt rider with its back to the map's edge rides off or stands and fights, never to and fro on the spot") {
+    for (const uint64_t seed : {1u, 2u, 3u, 4u}) {
+        CAPTURE(seed);
+        auto sim = rideTestSim(seed, 96);
+        std::string why;
+        const Entity rider = rideTestPawn(*sim, 48, 1, "Gun_AssaultRifle");
+        const Entity horse = rideTestAnimal(*sim, "Horse", 48, 1);
+        CHECK_MESSAGE(sim->riding().mount(rider, horse, false, why), why);
+        sim->submit(SetFactionCommand{rider, 2});
+        std::vector<Entity> foes;
+        for (const int x : {36, 49, 61}) {
+            foes.push_back(rideTestPawn(*sim, x, 26));
+            sim->submit(SetFactionCommand{foes.back(), 3});
+        }
+        float sinceX = 48.5f;
+        float sinceY = 1.5f;
+        int still = 0;
+        int worst = 0;
+        int turns = 0;
+        CellPos last{};
+        for (int i = 0; i < 900; ++i) {
+            rideTestHeal(*sim, horse);
+            Health& h = sim->things().registry().get<Health>(rider);
+            h.bloodLoss = 0.0f;
+            h.pain = 0.7f;
+            sim->step();
+            for (const Entity f : foes) {
+                rideTestHeal(*sim, f);
+            }
+            const Fighter* f = sim->things().registry().try_get<Fighter>(rider);
+            const Position& pos = sim->things().registry().get<Position>(rider);
+            const float dx = pos.x - sinceX;
+            const float dy = pos.y - sinceY;
+            if (f == nullptr || f->walk == 0 || !sim->riding().onAnimal(rider) || dx * dx + dy * dy > 0.25f) {
+                still = 0;
+                sinceX = pos.x;
+                sinceY = pos.y;
+            } else {
+                worst = std::max(worst, ++still);
+            }
+            if (f != nullptr && f->walk != 0 && f->spot != last) {
+                last = f->spot;
+                ++turns;
+            }
+        }
+        MESSAGE("longest on one spot while riding: " << worst << " steps, " << turns << " ways picked");
+        CHECK(worst < 150);
+        CHECK(turns < 120);
+    }
+}
+
 TEST_CASE("riding: fighters drive a motorcycle and a buggy, and a passenger shoots too") {
     auto sim = rideTestSim(12, 160);
     std::string why;
