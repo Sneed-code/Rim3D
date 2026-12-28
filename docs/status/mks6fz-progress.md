@@ -44,3 +44,16 @@ other anywhere in the same 2 by 3 cm cell. A body tipped 58 degrees over a jump 
 deep. Now both are compared at the same places (`depthIn` in CarryPose.cpp; tests with slopes up to 58 degrees and with a real 3 cm spot, which is still found). The limits are
 unchanged; the branch "KNOWN FAULT" is gone from the smoke. The fit uses the same measure, so on a pack the body should also lie closer. **Not run on the PC yet:** `carry` four
 times alone after this pack's build. If a spot over 4 cm still shows, it is real: read the "BodyCarry backs" lines.
+
+**Mended 12-28 after this pack's trial on the PC (hud, oil, railway passed):**
+- `melee`, swing_flow: a blow drawn 2.8 steps late with no slow frame. The picture now catches up by the blow itself (`UpdateMotionClip`), and a blow over 2 steps late writes
+  "Blow drawn ..." with its clip, drift and last hit-stop into the log. Three runs then showed the cause: somebody struck
+  just before their own blow was held by the hit-stop. Such a stop now lasts only as long as the blow can make up (`ASimPawnActor::HitStop`, bStruck).
+- `wires`: the tool was picked in the same frame as the game started, before the build menu had read the new game's list. A phase `wires_place` comes first now
+  (tools/check_lessons.py menu-at-start finds this fault).
+- `carry` with a jump pack: 4.8 to 8 cm "deep" at the pack's top edge, where the carried body falls away by up to 70 degrees. The depth was read straight out; it is now read by the
+  shortest way out (3 cm straight out of a 58 degree slope are 1.6 cm), and the body is laid 1.5 cm further off a pack than before. Limits unchanged.
+- `fights`, ragdoll: 400 damage burst the target, so there was no body to look at. 110 kills (12 of 12 in the cloud) and leaves it whole,
+  once the target is healed first (on a torso shot in the phases before it burst too).
+- `carry` with a jump pack, second round: backs right in four of four runs, heads 0.3 and 0.6 cm into each other in one. Over a pack the fit now keeps 5.5 cm between them instead of 3.
+- `quests`, quests_list: it looked for the story's list after quests_errand had started a game of its own without the story. It now comes before the errand.
