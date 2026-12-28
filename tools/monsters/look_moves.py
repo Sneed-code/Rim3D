@@ -23,27 +23,36 @@ wide, high = map(int, option("--size", "960x540").split("x"))
 size, build = own(*(lambda a, b: (a, int(b)))(*option("--one", "x:0").split(":")))[:2] if "--one" in sys.argv else (1.0, {})
 tall = float(rig.P[:, 2].max()) * size
 rows = []                                                        # what, G, J, how far along
-gone = 0.0
+gone, last = 0.0, None
 for q in want:
     name, _, when = q.partition(":")
     G, J, pace = M[name + "_G"], M[name + "_J"], dict(zip(have, M["paces"]))[name]
     a, b = (float(x) for x in when.split("-")) if when else (0.0, len(G) / 60)
     for f in range(round(a * 60), round(b * 60), 2):
         i = f % (len(G) - 1) if name in ("Idle", "Walk", "Run") else min(f, len(G) - 1)
-        rows.append((name, G[i].astype(float), J[i].astype(float), gone))
-        gone += pace / 30
+        g, j, k, p = G[i].astype(float), J[i].astype(float), min(1.0, (f / 60 - a) / 0.2), pace
+        if last and k < 1:                                       # out of the one before it, which goes on, as the game does it
+            G0, J0, n0, e, p0 = last
+            i0, k = e + f - round(a * 60), k * k * (3 - 2 * k)
+            i0 = i0 % (len(G0) - 1) if n0 in ("Idle", "Walk", "Run") else min(i0, len(G0) - 1)
+            u, _, v = np.linalg.svd(G0[i0] * (1 - k) + g * k)
+            g, j, p = u @ v, J0[i0] * (1 - k) + j * k, p0 * (1 - k) + pace * k
+        rows.append((name, g, j, gone))
+        gone += p / 30
+    last = G, J, name, round(b * 60), pace
 if OUT.endswith(".jpg"):
     n = int(option("--sheet", "24"))
     rows = [rows[i] for i in np.linspace(0, len(rows) - 1, n).round().astype(int)]
 stage = Stage(WHO, FOLDER, (wide, high))
 away = float(option("--away", "1.0")) * max(tall, 1.6)
-pics = []
+pics, side = [], None
 pipe = None if OUT.endswith(".jpg") else subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{wide}x{high}", "-r", "30", "-i", "-", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
 for name, G, J, x in rows:
     P = built(rig, G, J, build) * size + (x % 2.4, 0, 0)
     c = np.array((x % 2.4, 0, tall * 0.47))
-    side = (0.35, -2.5, 0.35) if name in ("Walk", "Run") else (1.9, -1.7, 0.30)
-    pic = np.array(stage.shot(c + np.array(side) * away, c, 50, [part(P, rig.F, rig.d["UV"], rig.d["slot"])], man=False))
+    want = np.array((0.5, -2.45, 0.35) if name in ("Walk", "Run") else (1.9, -1.7, 0.30))
+    side = want if side is None or pipe is None else side + (want - side) * 0.12
+    pic = np.array(stage.shot(c + np.array(side) * away, c, 50, [part(P, rig.F, rig.d["UV"], rig.d["slot"])], man=False, expose=1.2))
     pics.append(pic) if pipe is None else pipe.stdin.write(pic.tobytes())
 if pipe:
     pipe.stdin.close(), pipe.wait()

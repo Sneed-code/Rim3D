@@ -12,8 +12,9 @@ fantasy game can take it as it is. Data: `Things/MonstersUndead.json`, `Incident
 
 - **Hides** (`race.coats`): river grey-green, bog, stone, ash, clay. Which one follows from the animal, as everywhere.
 - **Body**: huge belly, long arms, small head low between the shoulders, a nose that hangs, one tusk shorter than the other. It wears a worn hide loincloth on a cord, the belly over it; no genitals are modelled.
-- **Moves**: walk and run (7.5 m a real second) by the foot rule, idle (scratches, sniffs, looks), open hand, back of the hand, both fists into the ground, roar, hit, death (knees, then its face). Belly, breasts, cheeks, jowls and
-  the loincloth hang on springs (`swing.py`) and arrive late.
+- **Moves**: a heavy man's recorded walk and stand, recorded swings and both fists into the ground; a run on its knuckles, the roar (beats its chest, arms wide), hit, death (knees, then its face) of its own. Belly, breasts, cheeks,
+  jowls hang on springs (`swing.py`) and arrive late; the loincloth is heavy wet hide whose panels hold together (`seams`).
+- **No two alike**: size, belly, arms, head, ears, nose, colour between two tints, and its own mix of claw rakes, sewn cuts, burns and old shot holes (`vary` in `assets/animal_art.json`, table in `pack.py`).
 - **Grab**: takes somebody round the middle in one fist, holds them up, roars in their face, shakes, throws ([thrown-bodies.md](thrown-bodies.md)). `pack.py` measures the hand's way and writes it as the grab's `track`.
 - **Fire** does it 45 % more harm. Bullets lose a quarter in the hide.
 - Dead it falls limp and may lose the part the killing blow hit, as all monsters do.

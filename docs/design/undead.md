@@ -24,7 +24,12 @@ Each has four looks (`race.coats`): plain, drowned, ember, frost. The bones are 
 - **`carry.sits`**: clips in which it is folded up on the ground, so the bones' own touching is not counted as clipping. **`hides`**: what lies under cloth.
 - **Cloth of the dead** falls over them (`["Cloth", "drape"]` in `carry.limp`).
 
+## How they move
+
+Recordings of people ([monster-making.md](monster-making.md) "Recorded"; `moves` in `rigs.json`): the skeleton walks as a drunk does and sprints, the guard marches, the knight is proud, the lich walks with its staff. What a hand
+holds stays the act's own (`keeps`). The wraith has nobody to record: a wave goes through it from the hips to the hood and out through the rags (`wave` in its `swing`), and the trunk comes after its blows (`after`, `acts_undead.py`).
+
 ## Making them again
 
-`fetch_anatomy.py` (the bones), `lich.py`, `wraith.py`, `dead.py` (shape), `body.py`, `moves.py`, `pack.py --art`. Looks: `look_undead.py`. Moves: `acts_undead.py`. Film: `film_undead.py`.
+`fetch_anatomy.py` (the bones), `lich.py`, `wraith.py`, `dead.py` (shape), `body.py`, `moves.py`, `pack.py --art`. Looks: `look_undead.py`. Moves: `acts_undead.py`. Film: `film_undead.py`, or in minutes `look_moves.py`.
 A lich's or wraith's hanging cloth is a net of short chains (`swing.py`) that keeps off the legs and lies along the ground. Baking the lich at 4096 takes about 6 GB: nothing big beside it.

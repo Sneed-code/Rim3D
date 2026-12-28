@@ -8,13 +8,11 @@ etc. and dismemberment on death as a thing too like other monster". Also for the
 - **Sounds**: 39 cues, 139 files, by Astra. **When they come**: 7 incidents, days 5 to 28.
 - **Shared tools changed**: arms keep their length when led by the elbow (`rig.py`), a check for it (`moves.py`), glow sheets (`body.py`), worn cloth comes to rest for good 2.5 s after the body under it (`LooseDrape.cpp`).
 
-Holds all of `h89diy` (dungeon monsters) up to 36cfd076, and with it `rjaht2`, `kk0xs1`, `vkx5yl`.
+- **12-28**: two trolls in Astra's iron and river gear; no two alike (size, build, colour, scars); all move by recorded people, the wraith by a wave through body and cloth.
 
-**For the PC**: see `assets/pc_files.txt`, then the art steps `codex-models` and `animal-art`. **Never compiled in Unreal yet.**
+Holds all of `h89diy` (dungeon monsters) and `oci0ou` (golems, elementals, recorded movement, marks in the game) as of 12-28 12:49 UTC.
+
+**For the PC**: `dqobqy/*.tar.xz` in the project files (listed in `assets/pc_files.txt`; `tar -xf` opens them; models into `Rim3D_Codex`, `Marks.tar.xz` into `assets/raw/`), then the art steps `codex-models`, `animal-art`, `monster-marks`
+and the sounds. **Never compiled in Unreal yet.**
 
 Things to look at in the game first: the lich's bolt leaving its hand, skeletons rising round it and falling with it, the troll's loincloth on slopes, the wraith's rags at low frame rates.
-
-## Merging with oci0ou (golems, elementals)
-
-A trial merge there (12-27) conflicts in 19 files. Most are lists where both sides add rows (keep both). By hand: Sim.cpp, Haunts.h, Snapshot.h, AnimalActor.cpp, HardBreak.cpp/.h and body.py, moves.py, pack.py in
-`tools/monsters`. Take this branch's side for `rig.py`, `LooseDrape.cpp` and the glow sheets in `body.py`; from theirs keep the second look at patches the bake missed, `STIFF`, `off_the_ground()`, `LIVE`, `LAMP`.

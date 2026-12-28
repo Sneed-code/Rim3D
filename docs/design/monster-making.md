@@ -103,7 +103,10 @@ folds (the troll); `undead.py` uses the bones themselves, each a stiff piece on 
 - Run every clip again after the last `body.py`: a changed shape moves the joints, and old clips then pull the parts from one another. `moves.py` says `stretched` when an arm gets longer than it is made.
 - `torn.py` after `body.py` and the moves (then `apart.py`): a sleeve grown onto the robe beside it stretches into strips when the arm goes up; it finds them in every move, cuts them and closes the edges.
 - `apart.py` after `body.py`: rags of a hem that ended up in one plane.
-- Cloth: run `moves.py` and read `through its robe` and `fastest`: a `Cloth` bone at 16 m/s in Idle is trembling. `"seams": true` in a swing rule ties the panels of a narrow robe together; a wide open cloak trembles with it.
+- Cloth: run `moves.py` and read `through its robe` and `fastest`: a `Cloth` bone at 16 m/s in Idle is trembling. `"seams": true` in a swing rule ties the panels of a narrow robe together; a wide open cloak trembles with it. `"wave": 0.9`: the air itself goes to and fro along it (m/s), for what floats.
+- **Look at it moving**, not at stills: `look_moves.py <who> <folder> <out.mp4 or out.jpg>` draws every clip in minutes, one run into the next (`quick.cpp` built once). Loose cloth thrown up in a roar, a flap split in two at a run
+  and a wraith stiff as a plank all passed the checks and showed at once there (12-28).
+- **A recording for the body, its own act for the hands**: `"keeps": ["ArmL", "ArmR"]` in a `moves` entry. Hands on a weapon, and any gesture that long arms turn into another one: a person's fists on the chest are a troll's fists on its ears.
 - Look at one frame of every blow with the real sheets on. A white body means a glow sheet with something in it that has no light.
 - `carry.limp`: arms are `upperarm`, `elbow`, `hand`; legs `thigh`, `knee`, `foot`. A leg that is an arm to the rule lets a heavy body squat for ever.
 - The painting is the slow part: 20 to 40 minutes for each body with 4K sheets, and nothing else heavy beside it.
