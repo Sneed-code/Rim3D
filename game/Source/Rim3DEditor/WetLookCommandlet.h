@@ -21,7 +21,8 @@
  *
  *   UnrealEditor-Cmd.exe Rim3D.uproject -run=WetLook -unattended -nosplash
  *
- * -List prints what it would change without saving.
+ * -List prints what it would change without saving. -TakeOut=<package> only takes the wet look and the grain out of that one
+ * material (before MakeHumanArt makes the bodies' skin from M_PawnSkin); the next whole run puts it back.
  */
 UCLASS()
 class UWetLookCommandlet : public UCommandlet
