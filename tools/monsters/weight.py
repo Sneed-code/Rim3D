@@ -10,6 +10,7 @@ roll, pitch: degrees it tips with nothing under one side or one end. sink: share
 calm: how much less of all three at a run (0.6).
 The strike still lands when it did: a spring's own delay is taken off beforehand. Nothing here is drawn by the game: it is in the clips."""
 import numpy as np
+from scipy.spatial import cKDTree
 
 from rig import Act
 
@@ -65,6 +66,35 @@ def rules(rig):
     return np.array(out).T
 
 
+def stuck(rig, acts):
+    """What is stuck fast in a skin moves and turns with the skin round it, and with nothing else ("stuck": "Bit" in rigs.json: the skull in the tar's face).
+    An act's `loose` (0 to 1) lets go of it, as when all of it melts."""
+    begins = rig.rules.get("stuck")
+    if not begins:
+        return acts
+    skin = np.unique(rig.d["F"][rig.d["slot"] == 0])
+    tree, net = cKDTree(rig.P[skin]), np.array([n.startswith("Net") for n in rig.names])
+    for i in (i for i, n in enumerate(rig.names) if n.startswith(begins)):
+        own = rig.P[(rig.I[:, 0] == i) & (rig.W[:, 0] > 0.5)]
+        own = own[:: max(1, len(own) // 80)]
+        near = skin[tree.query(own)[1]]
+        w = rig.W[near] * net[rig.I[near]]
+        ok = w.sum(1) > 0.2
+        own, near, w = own[ok], rig.I[near][ok], w[ok] / w[ok].sum(1, keepdims=True)
+        mid = own.mean(0)
+        for a in acts:
+            went = own + (w[..., None] * a.T[near]).sum(1)
+            u, _, v = np.linalg.svd((own - mid).T @ (went - went.mean(0)))
+            R = v.T @ np.diag((1, 1, np.sign(np.linalg.det(v.T @ u.T)))) @ u.T
+            T = went.mean(0) + R @ (rig.head[i] - mid) - rig.head[i]
+            k = getattr(a, "loose", 0.0)
+            if k > 0:
+                q = quats(np.stack([R, a.R[i]])[:, None])[:, 0]
+                R, T = turns(q[0] * (1 - k) + q[1] * k), T * (1 - k) + a.T[i] * k
+            a.R[i], a.T[i] = R, T
+    return acts
+
+
 def heavy(rig, acts, h, round_=False):
     """The same acts, one every h seconds, by a body with weight."""
     if "weight" not in rig.rules or len(acts) < 8:
@@ -102,7 +132,7 @@ def heavy(rig, acts, h, round_=False):
             if leg in acts[i].own:
                 o = acts[i].own[leg]
                 out[i].own = {**out[i].own, leg: (float(much[i, 0]), put[i], o[2] if lie is None else lie[i], *o[3:])}
-    return out
+    return stuck(rig, out)
 
 
 def borne(rig, stands, feet, h, fast=0.0):

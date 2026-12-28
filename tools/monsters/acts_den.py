@@ -498,6 +498,7 @@ class Jelly:
     def done(self, roll=0.0, sink=0.0):
         """`sink` 1: what hung in it lies on the floor."""
         a, rig = self.a, self.a.rig
+        a.loose = min(1.0, 2.5 * sink)
         for i, n in enumerate(rig.names):
             if n.startswith("Net"):
                 a.T[i] = self.place(rig.head[i]) - rig.head[i]

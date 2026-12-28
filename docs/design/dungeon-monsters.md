@@ -31,3 +31,5 @@ floating brain-eater of the old books is called a **mindleech** here. Data: `Thi
 hitboxes, grips, sounds). `body.py --only-coats --coats ash` paints another colour on the same body; `recoat.py` only turns one colour of its sheet into another; `marks.py` draws the cuts, mould, mud and burns. Looks: `look_den.py`. Movements: `acts_den.py`, `acts_leech.py`. Pictures and film: `film_den.py`.
 
 Mimic, slime and spider bodies have no moving part that is a door or a building (sneed 2026-12-25: none of those).
+
+What is stuck in the tar rides on the skin round it (`"stuck": "Bit"` in `rigs.json`, `weight.py`), or a skull slides out of its face when it strikes. After its bake one stray strand at the right elbow was given back to the arm by hand in `Body.npz`: look there again if it is ever baked anew.
