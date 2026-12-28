@@ -138,6 +138,8 @@ namespace
 		float MaxLean = 0.0f;
 		float MaxBlock = 0.0f;
 		float LastHealSeconds = 0.0f;
+		float SlowFrame = 0.0f;     // swing_flow: the longest frame of the last quarter second
+		float SlowFrameAge = 0.0f;
 		int64 SwitchAskedAt = -1;  // shield_away: the step the rifle was last asked for
 		FVector PausedRifle = FVector::ZeroVector;
 		float PausedFromBack = 0.0f;
@@ -998,11 +1000,14 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		// With attack clips the whole body swings by its animation: the right hand's travel shows it.
 		State->bClipSwing = State->bClipSwing || Actor->IsInMotionClip();
 		State->MaxHandMove = FMath::Max(State->MaxHandMove, static_cast<float>(FVector::Dist(MeleeSmokeHand(*Actor), State->HandStart)));
+		// The longest frame of the last 0.25 s: after one the picture needs that long to be back in step (ASimPawnActor's catch-up).
+		State->SlowFrameAge = RecentFrameSeconds() >= State->SlowFrame || State->SlowFrameAge > 0.25f ? 0.0f : State->SlowFrameAge + RecentFrameSeconds();
+		State->SlowFrame = State->SlowFrameAge > 0.0f ? State->SlowFrame : RecentFrameSeconds();
 		// A blow counted late on a frame slower than 30 fps, by no more than that frame's steps on top of the 2.5 allowed
 		// (WeaponDrawSubsystem: late = the picture over 2.5 steps behind the sim's hit), is the slow frame, not the swing.
 		if (const UWeaponDrawSubsystem* W = Weapons(); W && W->GetHitsLate() > State->LateSeen)
 		{
-			const float Frame = RecentFrameSeconds();
+			const float Frame = State->SlowFrame;
 			const float FrameSteps = Frame * colony::kStepsPerRealSecondAt1x;
 			// Between 60 and 30 fps the 2.5 steps are two and the 60 fps frame's half: a longer frame has its own length
 			// instead (2.5-something at 30 to 40 fps, PC 2026-12-28).
@@ -1479,11 +1484,16 @@ void USmokeTestSubsystem::BuildMeleePhases()
 	// The rifle up (a two-handed weapon): the shield isn't shown anywhere (sneed 2026-12-25), and stops nothing in the sim.
 	AddPhase(TEXT("shield_away"), [=, this]()
 	{
-		State->LastHealSeconds = 0.0f;
+		State->SwitchAskedAt = -1;
 	}, 3.0f, 1.0f, [=, this]()
 	{
 		BodyView(State->Me, 200.0, -160.0, 150.0);
-		KeepAlive();
+		// The clubber of the last phase still stands there and goes on hitting: without this the protagonist went down and
+		// dropped its weapons in most runs, and there was nothing left to check (PC 2026-12-28).
+		if (Bridge()->GetSim())
+		{
+			MeleeSmokeHeal(*const_cast<colony::Sim*>(Bridge()->GetSim()), State->Me);
+		}
 		// The sim takes no switch from somebody stunned, rolling or in the middle of a blow (the last phase leaves an enemy
 		// beside it): ask again until the rifle is up, as a player presses the key again.
 		const colony::ThingView* Me = Snapshot(State->Me);
