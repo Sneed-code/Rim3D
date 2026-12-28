@@ -7,7 +7,7 @@
     "draw": 30,
     "weight": 0.67,
     "recoil": {"rise": 0.94, "back": -1.2, "aside": 0.29, "shake": 0.54, "aimed": 0.67},
-    "main": {"at": [-2.9, -2, -0.9], "fingers": [0.8, -0.35, 0.5], "palm": [0.3, 0.93, 0.17], "shape": "Hook", "close": 0.8, "swing": 6, "press": [-1, 2, 1.6]},
+    "main": {"at": [-2.9, -2, -0.9], "fingers": [0.6, -0.7, 0.5], "palm": [0.3, 0.93, 0.17], "shape": "Hook", "close": 0.8, "swing": 20, "press": [-1, 2, 1.6]},
     "off": {"at": [-4.4, 3.5, -1.6], "fingers": [1, -0.1, 0.02], "palm": [0, -1, 0], "shape": "String", "fit": false, "swing": 38},
     "pouch": {"at": [8, 29, -42], "fingers": [0.7, -0.2, -0.68], "palm": [0, -1, 0], "shape": "off", "swing": 24},
     "steps": {"hands": ["away", "grip"], "seconds": [0.75, 0.25]},

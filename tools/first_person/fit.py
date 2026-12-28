@@ -147,13 +147,13 @@ def bar(solid,h,spot,base,k,bent):
         n=e1*math.cos(math.radians(side))+e2*math.sin(math.radians(side)); f=np.cross(a,n)
         M,_=h.place(p,f,n)
         if (M@h.across)@a<0: f=-f; M,_=h.place(p,f,n)
-        for yaw in(-40,-26,-12,0,12):
+        for yaw in(-52,-40,-26,-12,0,12):
             g=arot(n,yaw)@f; M,at0=h.place(p,g,n)
             for sh in(-1.6,-.6,.4,1.4):
                 want=g*sh*k-n*4.5*k+a*spot.get('along',0); at=lay(h,solid,at0+want,M,k,most=9.); c=0
                 for i in range(4):
                     B=close(h,solid,i,M,at,k,1,base['aside'][i],True); P,T=h.finger(i,B,base['aside'][i],M,at); q=[seg(solid,P[j],P[j+1],RAD[i][j]*k,4,.3) for j in range(3)]
-                    pad=P[2]*.4+P[3]*.6; c+=sum(min(2.5,abs(v)) for v in q)+4*max(0,min(q)-.45)+1.5*max(0,-min(q)-.4)+.6*max(0,.8-(pad-p)@n)
+                    pad=P[2]*.4+P[3]*.6; c+=sum(min(2.5,abs(v)) for v in q)+30*max(0,min(q)-.45)+1.5*max(0,-min(q)-.4)+.6*max(0,.8-(pad-p)@n)
                 c+=2.5*min(4.,abs(solid.gap(at)-.15*k))+sum(1.3*min(4.,abs(solid.gap(at+M@(v-h.palm))-r*k)) for v,r in((h.t[1],1.05),(h.t[1]*.5+h.f[0][0]*.5,.7)))
                 for sw in(4,16,28,40):
                     w=bent(at-p,g,n,sw); e=c+strain(w)+clear(solid,p,w)+.01*sw
