@@ -1791,6 +1791,13 @@
       "loop": false,
       "comment": "Video mocap (grok_139_beam_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/CarryBeamEnd/CarryBeamEnd.fbx"
+    },
+    {
+      "name": "ArmWrestle",
+      "fbx": "game/Saved/Mocap/ArmWrestle/ArmWrestle.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_140_armwrestle_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ArmWrestle/ArmWrestle.fbx"
     }
   ],
   "sets": [
