@@ -406,7 +406,7 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
     }
     const float size = std::clamp(std::cbrt(field.litres / kRootManLitres), 0.22f, 5.0f);
     b.size_ = size;
-    field.tighten(0.055f * std::pow(size, 0.8f), 0.014f * std::pow(size, 0.8f));
+    field.tighten(0.045f * std::pow(size, 0.75f), 0.014f * std::pow(size, 0.8f));
 
     // The way it is longest, along the ground.
     float cxx = 0.0f, cyy = 0.0f, cxy = 0.0f;
@@ -465,12 +465,13 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
         bool buried = c.free;
         bool down = false;
         float touched = -1.0f;
+        const float slack = std::max(0.10f * arch, 6.0f * thick);
         for (int i = 0; i < 900 && gone < c.length; ++i) {
             const float u = gone / c.length;
             const float fat = fatAt(c, u, gone);
             const float hull = field.hull(c.p);
             // Too far out on top of other roots, or still on its way: the body leads it, not they.
-            const bool astray = (c.free && touched < 0.0f) || field.body(c.p) > 5.0f * thick;
+            const bool astray = (c.free && touched < 0.0f) || field.body(c.p) > 4.0f * thick;
             const V3 n = astray ? field.away(c.p) : field.slope(c.p);
             Knot k;
             k.at = c.p;
@@ -497,7 +498,8 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
                 const V3 on = c.loop ? lengthwise - n * dot(lengthwise, n) : V3{0, 0, 1} - n * n.z;
                 float rise = c.climb + 0.34f * drift;
                 if (!c.loop && c.p.z > c.topZ) {
-                    rise = std::min(rise, -0.10f);
+                    // High enough: down again on a slant, not round and round like the hoop of a barrel.
+                    rise = std::min(rise, 0.45f * drift - 0.85f * std::min(1.0f, (c.p.z - c.topZ) / (0.14f * tall)));
                 }
                 // Where the surface gives no lead (the crown, a belly) it goes on as it went.
                 want = unit(round * std::cos(rise) + on * std::sin(rise) + c.v * (0.35f + 0.9f * (1.0f - std::min(1.0f, len(round) * 1.4f))), c.v);
@@ -540,6 +542,17 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
             c.v = unit(lerp(c.v, (p - c.p) * (1.0f / went), 0.6f), c.v);
             c.p = p;
             gone += went;
+            // One that lost its hold (past a toe, off the end of a horn) doesn't grow on into the air: it ends where it still lay on them.
+            if (touched >= 0.0f && !down && field.body(p) > slack) {
+                while (out.size() > 1 && field.body(out.back().at) > 0.5f * slack) {
+                    out.pop_back();
+                }
+                break;
+            }
+            if (c.free && touched < 0.0f && gone > 2.2f * arch + 0.5f * tall) {
+                out.clear();  // it never got to them
+                break;
+            }
             if (down && p.z < under - 2.0f * fat - 0.03f) {
                 break;
             }

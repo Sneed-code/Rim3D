@@ -356,6 +356,26 @@ TEST_CASE("Root shape: round any body, never into it, whatever its size") {
     }
 }
 
+TEST_CASE("Root shape: none of them grows off into the air, whatever the seed") {
+    for (const std::vector<RootsLimb>& body : {rootsMan(1.0f), rootsBeast(1.0f), rootsBeast(0.22f)}) {
+        const std::vector<roots::Skin> skin = rootsSkin(body);
+        for (uint32_t seed = 1; seed <= 12; ++seed) {
+            roots::Numbers n;
+            n.seed = seed;
+            const roots::Bundle b = roots::Bundle::wrap(n, skin, roots::Ground{});
+            float far = 0.0f;
+            for (const roots::Strand& strand : b.strands()) {
+                for (const roots::Knot& knot : strand.knots) {
+                    far = std::max(far, rootsOff(body, knot.at));
+                }
+            }
+            CAPTURE(seed);
+            CHECK(b.bursts().size() >= 5);
+            CHECK(far < 0.9f * std::max(0.5f, b.size()));
+        }
+    }
+}
+
 TEST_CASE("Root shape: two seeds are two shapes, one seed is one") {
     const std::vector<roots::Skin> skin = rootsSkin(rootsMan(1.0f));
     roots::Numbers n;
