@@ -36,6 +36,7 @@ Joints of note: `slack` (a spider's leg folds up under it, or it stands on its l
 
 ## Things learnt on the den ([dungeon-monsters.md](dungeon-monsters.md))
 
+- Feelers, tails and tips: never thinner than 1.4 grid steps, or they break off and float; six side by side are made fanned out (`fan` in `rigs.json` folds them again), or neighbours grow together. Colour each by its own bone in a posed picture: broken, fused and cut ends show at once.
 - **A robe is a sheet, not strings.** `swing.py` keeps legs (`off`, with `room` metres to spare) out of the cloth *between* its chains too, for every garment whose bones are named `Cloth<Piece><chain>_<link>`; chains that close into a ring push a leg back inside. `moves.py` says "through its robe" when one is out by over 12 mm. Clips made before 2026-12-27 13:30 need `moves.py` run again: the walk had the shin 7 cm out and no check saw it.
 - Every finger and toe ends above the ground as the body is made. `body.py` presses what is lower flat on the ground (`stood`), and nails are gone.
 - An eye's lid needs flesh behind both corners. Look at the clay from 35 cm, from ahead and from 35 degrees, before any baking (`clay.py ... x,y,z,0.35,0 x,y,z,0.35,35`).

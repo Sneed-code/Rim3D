@@ -346,7 +346,7 @@ for k in range(16):
 
 # ---- what nobody can ever see of it is not there: nothing under its robe can come through it ----
 P_, F_ = g["P"], g["F"]
-gone = (P_[:, 2] > 0.36) & (P_[:, 2] < 1.31) & (np.abs(P_[:, 0]) < 0.165 + 0.10 * np.clip((1.02 - P_[:, 2]) / 0.1, 0, 1))
+gone = (P_[:, 1] > -0.115) & (P_[:, 2] > 0.36) & (P_[:, 2] < 1.31) & (np.abs(P_[:, 0]) < 0.165 + 0.10 * np.clip((1.02 - P_[:, 2]) / 0.1, 0, 1))
 F_ = F_[~gone[F_].any(1)]
 used = np.zeros(len(P_), bool)
 used[F_] = True
