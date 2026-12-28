@@ -134,6 +134,14 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 		Other = Found ? Found->Get() : Sheets.Add(Sheet, MakeSurface(Sheet, 1.0f, false)).Get();
 	}
 	Mesh->ClearAllMeshSections();
+	FMade* Known = Laid.FindByPredicate([Mesh](const FMade& One) { return One.Mesh.Get() == Mesh; });
+	if (!Known)
+	{
+		Laid.RemoveAllSwap([](const FMade& One) { return !One.Mesh.IsValid(); });
+		Known = &Laid.AddDefaulted_GetRef();
+		Known->Mesh = Mesh;
+	}
+	++Known->Serial;
 	int32 Section = 0;
 	int32 Count = 0;
 	for (int32 S = 0; S < colony::kRoofSlots; ++S)
@@ -145,8 +153,8 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 		}
 		const bool bWall = S == static_cast<int32>(colony::RoofSlot::Wall);
 		const int32 Used = bWall && !Wall ? static_cast<int32>(colony::RoofSlot::Boards) : S;
-		UMaterialInterface* const Laid = S == static_cast<int32>(colony::RoofSlot::Sheet) ? Other : nullptr;
-		const double Metres = Laid ? RoofLookSheetMetres : bWall && Wall && WallMetres > 0.0 ? WallMetres : RoofLookSlots[Used].Metres;
+		UMaterialInterface* const Sheeted = S == static_cast<int32>(colony::RoofSlot::Sheet) ? Other : nullptr;
+		const double Metres = Sheeted ? RoofLookSheetMetres : bWall && Wall && WallMetres > 0.0 ? WallMetres : RoofLookSlots[Used].Metres;
 		const double Scale = Metres > 0.0 ? 1.0 / Metres : 1.0;
 		const int32 Vertices = static_cast<int32>(From.vertices.size());
 		TArray<FVector> Positions;
@@ -195,7 +203,7 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 			}
 		}
 		Mesh->CreateMeshSection(Section, Positions, Triangles, Normals, UVs, Colors, Tangents, false);
-		Mesh->SetMaterial(Section, bWall && Wall ? Wall : Laid ? Laid : Materials[Used].Get());
+		Mesh->SetMaterial(Section, bWall && Wall ? Wall : Sheeted ? Sheeted : Materials[Used].Get());
 		Count += Triangles.Num() / 3;
 		++Section;
 	}

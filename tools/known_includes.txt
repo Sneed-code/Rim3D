@@ -228,6 +228,7 @@ Materials/MaterialExpressionPreSkinnedPosition.h
 Materials/MaterialExpressionPreviousFrameSwitch.h
 Materials/MaterialExpressionSaturate.h
 Materials/MaterialExpressionScalarParameter.h
+Materials/MaterialExpressionSceneColor.h
 Materials/MaterialExpressionSceneDepth.h
 Materials/MaterialExpressionSceneTexture.h
 Materials/MaterialExpressionSetMaterialAttributes.h

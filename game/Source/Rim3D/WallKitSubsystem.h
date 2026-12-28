@@ -76,6 +76,17 @@ public:
 	void SetHidden(uint32 Id, const TArray<int32>& Pieces);
 
 	const FWallKitStats& GetStats() const { return Stats; }
+	/** Everything drawn here, for whoever bends it for a while (FGravityFlex). */
+	void GatherHeld(TArray<FIsmDiff::FHeld>& Out) const
+	{
+		for (const TPair<int32, FChunkDraw>& Chunk : Chunks)
+		{
+			for (const TPair<UStaticMesh*, FPieces>& Pair : Chunk.Value.Pieces)
+			{
+				Out.Add({Pair.Value.Component, &Pair.Value.Diff});
+			}
+		}
+	}
 	/** Pieces really in the drawn components (smoke test `bigbase`: nothing left behind, nothing lost). */
 	int32 CountDrawn() const;
 

@@ -20,6 +20,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/OutfitLook.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/GravityWell.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
@@ -2026,6 +2027,7 @@ struct Snapshot {
     VolcanoState volcano;
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
+    std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

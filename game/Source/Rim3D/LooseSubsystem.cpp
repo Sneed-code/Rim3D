@@ -30,6 +30,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Roads.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -39,6 +40,7 @@
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "ClothSubsystem.h"
+#include "GravitySubsystem.h"
 #include "IsmDiff.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -1681,13 +1683,18 @@ void ULooseSubsystem::Tick(float DeltaTime)
 		}
 	}
 	Swings(Snapshot);
-	if (!Sim->cyclones().storms().empty())
+	if (!Sim->cyclones().storms().empty() || !Sim->gravity().wells().empty())
 	{
 		// A twister or a cyclone takes what it can lift, but not from under a roof.
 		const colony::Map& Land = Sim->map();
 		const colony::CycloneSystem& Storms = Sim->cyclones();
-		Rule->gale([&Land, &Storms](const colony::loose::V3& At)
+		Rule->gale([&Land, &Storms, Sim](const colony::loose::V3& At)
 		{
+			// A singularity takes it from anywhere.
+			if (const FVector In = UGravitySubsystem::AirAt(*Sim, At.x, At.y, At.z); !In.IsNearlyZero())
+			{
+				return colony::loose::V3{static_cast<float>(In.X), static_cast<float>(In.Y), static_cast<float>(In.Z)};
+			}
 			const colony::CellPos Cell{FMath::FloorToInt32(At.x), FMath::FloorToInt32(At.y), 0};
 			if (!Land.inBounds(Cell) || Land.roof(Cell) != colony::Roof::None)
 			{

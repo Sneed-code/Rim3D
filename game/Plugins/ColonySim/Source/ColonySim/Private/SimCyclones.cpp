@@ -7,10 +7,12 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -91,6 +93,23 @@ void Sim::setUpCyclones(uint64_t seed) {
         c.caster = cast.caster;
         c.seed = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32)));
         cyclones_->start(c);
+    });
+    // Singularities pull with the same rules for what flies and what stands (abilities.md "Singularity").
+    gravity_ = std::make_unique<GravitySystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *plants_, *rooms_, *defs_, time_);
+    gravity_->setEventLog(&events_);
+    gravity_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    spells_->setGravity([this](const SpellCast& cast, const SpellNumbers& n) {
+        GravityWell w;
+        w.x = cast.aimX;
+        w.y = cast.aimY;
+        w.level = cast.level;
+        w.core = n.stormCore;
+        w.reach = n.stormOuter;
+        w.peak = n.stormPeak;
+        w.life = n.life;
+        w.caster = cast.caster;
+        w.seed = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32) ^ 0x57454C4CULL));
+        gravity_->open(w);
     });
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
@@ -201,6 +220,7 @@ void Sim::stepCyclones() {
         }
     }
     cyclones_->step(rng_);
+    gravity_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);
     }
@@ -254,6 +274,9 @@ void Sim::applyCycloneCommand(const CycloneCommand& command, uint64_t id) {
     }
 }
 
-void Sim::writeCyclones(Snapshot& out) const { out.cyclones = cyclones_->storms(); }
+void Sim::writeCyclones(Snapshot& out) const { 
+    out.cyclones = cyclones_->storms();
+    out.wells = gravity_->wells();
+}
 
 }  // namespace colony

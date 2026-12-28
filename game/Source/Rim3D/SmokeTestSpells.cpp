@@ -17,6 +17,7 @@
 #include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
+#include "GravitySubsystem.h"
 #include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
@@ -31,8 +32,11 @@
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/Flung.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -93,6 +97,11 @@ namespace
 		float FloatBehind = 0.0f;  // metres between the drawn feet and the sim's in the air, at worst
 		bool bWasAloft = false;
 		bool bTouchedDown = false;
+
+		// The singularity (2026-12-27).
+		FGravityStats WellBefore;
+		FVector WellAt = FVector::ZeroVector;
+		int32 MostFlying = 0;
 	};
 
 	/** The head of the body that is drawn. */
@@ -167,7 +176,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1023,4 +1032,71 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Rift));
+
+	// Last: it tears down what stands near.
+	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };
+	FPhase Well;
+	Well.Name = TEXT("spells_singularity");
+	Well.WarmupSeconds = 0.5f;
+	Well.MeasureSeconds = 5.0f;
+	Well.ScreenshotAt = 4.2f;
+	Well.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Gravity())
+		{
+			Fail(TEXT("spells_singularity: the protagonist is gone, or UGravitySubsystem did not start"));
+			return;
+		}
+		State->WellBefore = Gravity()->GetStats();
+		State->WellAt = FVector(Me->x + 10.0, Me->y - 6.0, Me->z);
+		// A stone wall five metres off it, which has to lean and stand, and something that lies loose.
+		colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge()->GetSim());
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			const colony::CellPos Cell{FMath::FloorToInt32(State->WellAt.X) + 5, FMath::FloorToInt32(State->WellAt.Y) + I, 0};
+			const colony::Entity Wall = Sim.map().inBounds(Cell) && Sim.map().buildingAt(Cell) == colony::kNoEntity ? Sim.things().spawn("Wall", Cell) : colony::kNoEntity;
+			if (Wall != colony::kNoEntity)
+			{
+				Sim.things().registry().emplace_or_replace<colony::BuiltOf>(Wall, colony::BuiltOf{Sim.defs().idOf("Things", "BlocksGranite")});
+			}
+			Sim.things().spawn("WoodLog", colony::CellPos{FMath::FloorToInt32(State->WellAt.X) + I, FMath::FloorToInt32(State->WellAt.Y) - 3, 0}, 5);
+		}
+		Spells()->CastForTest(16, State->WellAt);
+	};
+	Well.OnFrame = [=, this]() { State->MostFlying = FMath::Max(State->MostFlying, static_cast<int32>(Bridge()->GetSim()->flung().bodies().size())); };
+	Well.Ready = [=]() { return Gravity() && Gravity()->GetStats().Shut > State->WellBefore.Shut && Gravity()->GetFlexStats().Pieces == 0; };
+	Well.Verify = [=, this]()
+	{
+		const FGravityStats& Seen = Gravity()->GetStats();
+		const FGravityFlexStats& Leant = Gravity()->GetFlexStats();
+		PhaseNumbers.Add(TEXT("wellFrames"), Seen.WellFrames - State->WellBefore.WellFrames);
+		PhaseNumbers.Add(TEXT("wellSeedFrames"), Seen.SeedFrames - State->WellBefore.SeedFrames);
+		PhaseNumbers.Add(TEXT("wellFlying"), State->MostFlying);
+		PhaseNumbers.Add(TEXT("wellLeant"), Leant.MostPieces);
+		PhaseNumbers.Add(TEXT("wellLeantCm"), Leant.FarthestCm);
+		PhaseNumbers.Add(TEXT("wellWorstMs"), Seen.WorstMs);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Opened == State->WellBefore.Opened)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): no singularity opened"));
+		}
+		else if (Seen.WellFrames == State->WellBefore.WellFrames)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): it pulled but was not drawn (M_Singularity, art step singularity-art)"));
+		}
+		else if (State->MostFlying == 0)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): it took nothing that lay loose"));
+		}
+		else if (Leant.MostPieces == 0 || Leant.FarthestCm < 0.5f)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): the wall beside it did not lean"));
+		}
+		else if (Leant.Pieces != 0)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): what leant was not put back"));
+		}
+	};
+	Phases.Add(MoveTemp(Well));
 }

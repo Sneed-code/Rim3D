@@ -299,6 +299,28 @@ sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana 
 
 Nobody but the player casts these two: no AI casts any spell of this list yet.
 
+## Singularity
+
+sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks things in (everything loose, but some weaker rigid structures would get sucked at it and flex), 30 mana, lasts 8 seconds". Slot 18 (Delete). Every other number is ours.
+
+- **One formula**, `ColonySim/GravityWell.h`: how hard it pulls (46 m/s² right by it, half of that at 4.5 m, nothing past 14 m), how it opens (0.45 s) and
+  draws together at the end, how what falls in goes round, how far what stands leans. The sim, the screen and the films all ask it.
+- **Rules**, `GravitySystem` (`Gravity.h`, numbers in `Rules/GravityRules.json`). It hangs 2.4 m over the floor, 1.7 m under a roof; at most four at once.
+  - *Loose things* near it are picked up and fly by the one rule for flying things (`FlungSystem`); up to 400 kg all fall alike, heavier ones slower. When it shuts it lets go of them.
+  - *People*, your own too, but never its caster: they walk slower away from it; within about 7.5 m a standing body loses its hold (crouched and lying ones hold longer)
+    and falls in as any thrown body does (`ThrowSystem`); in the last two metres it wrings them, 5 blunt twice a second. Those who see it get out of its reach.
+  - *What is built* bears what it bears in a storm (`CycloneSystem::bears`). Under that it leans and groans; over it, it breaks and is sucked in. A wooden wall gives way within about 4 m,
+    glass earlier, thin roofs peel off within about 4 m; granite bends and holds. Trees go by the thickness of their trunk.
+  - Not affected: vehicles and flying craft.
+- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` bends the way of the light by the real rule for light near a great weight, in a ball of 6 m: the black, the bright ring, the
+  far side of the disc standing up over the top and everything behind it seen in rings come by themselves. It samples the finished picture, so other see-through things (fire, smoke) behind it aren't in it.
+  A small one hangs over the palm while it is called.
+- **Leaning walls**, `FGravityFlex`: every board, stone and post near it is tilted by itself, its foot fixed (`gravity::leanOf`), roofs corner by corner; when it shuts they swing past and come to rest, and each is
+  put back exactly. It works on the instances of wall kits and buildings through `FIsmDiff::GetIds`. Doors that slide and parts that turn stay upright.
+- **What it tears off** flies by `UCycloneSubsystem` (`CycloneDebris.h`): each piece finds its own ring and is slowly ground up. Plants, smoke, cloth, hair and pebbles go by
+  `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
+- Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and
