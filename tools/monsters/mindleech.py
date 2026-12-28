@@ -15,7 +15,7 @@ from sculpt import V, ball, begin, bend, bone, chain, cone, cut, frame, hard, li
 KINDS = {
     # feelers: how many, how long, how thick at the root; crown: how far its skull runs back
     "thinker": dict(feelers=4, long=0.44, thick=0.0215, crown=1.0, seed=4),
-    "elder": dict(feelers=6, long=0.62, thick=0.0230, crown=1.28, seed=6),
+    "elder": dict(feelers=6, fan=36, long=0.62, thick=0.0230, crown=1.28, seed=6),
     "husk": dict(feelers=4, long=0.30, thick=0.0180, crown=0.86, seed=9),
 }
 NAME, OUT = sys.argv[1:3]
@@ -130,7 +130,7 @@ M0 = H + V((0, -0.078, -0.068))
 ball(M0 + V((0, 0.010, 0.0)), (0.040, 0.034, 0.036), 0.020)
 ball(M0 + V((0, -0.012, -0.030)), (0.020, 0.034, 0.022), 0.008, op=cut)
 mark("mouth", M0 + V((0, 0.0, -0.024)), 0.032)
-count, FEEL = K["feelers"], []
+count, FEEL, FAN = K["feelers"], [], K.get("fan", 0)
 for i in range(count):
     q = (i + 0.5) / count * 2 - 1                                         # across its face
     outer = abs(q)
@@ -145,6 +145,11 @@ for i in range(count):
                  root + V((0.095 * q - sway, -0.062, -0.300)) * (long / 0.44), root + V((0.110 * q + 0.018 * curl, -0.100, -0.375)) * (long / 0.44), root + V((0.100 * q + 0.048 * curl, -0.128, -0.350)) * (long / 0.44), root + V((0.095 * q + 0.040 * curl, -0.120, -0.318)) * (long / 0.44)], 7)
     t = np.linspace(0, 1, len(line))
     rad = K["thick"] * np.interp(t, (0, 0.12, 0.35, 0.7, 1), (1.0, 1.10, 0.80, 0.46, 0.16)) * (1 if outer < 0.6 else 0.86)
+    rad = np.maximum(rad, 0.0066)                                         # thinner than the grid it is made on, a tip breaks off and floats
+    if REST and FAN:                                                      # six of them only stay six if they stand apart; "fan" in rigs.json folds them again
+        k, w = int(0.05 * (len(line) - 1)), math.radians(FAN * q)
+        o = line[k + 1:] - line[k]
+        line[k + 1:] = line[k] + np.stack([o[:, 0] * math.cos(w) - o[:, 2] * math.sin(w), o[:, 1], o[:, 0] * math.sin(w) + o[:, 2] * math.cos(w)], 1)
     s_, p_ = sculpt.near(line.min(0) - 0.03, line.max(0) + 0.03, 0.05)
     d = np.full(p_.shape[:3], 9.0)
     for a, b, ra, rb in zip(line[:-1], line[1:], rad[:-1], rad[1:]):

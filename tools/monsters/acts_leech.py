@@ -100,11 +100,11 @@ def chains(rig):
 def feel(a, t, ahead=0.0, curl=0.0, spread=0.0, much=1.0, quick=0.25, shake=0.0):
     """Its feelers. ahead: lifted forwards from the root, degrees; curl: each joint further the same way; spread: out to the sides; `quick`: waves a second
     (in Idle a whole number of them must fit)."""
-    all_ = chains(a.rig)
+    all_, fan = chains(a.rig), a.rig.rules.get("fan", 0)     # how far apart they stand as it is made
     for n, c in enumerate(all_):
         q = (n + 0.5) / len(all_) * 2 - 1
         p, w = n * 2.1, TAU * quick * t
-        a.turn(c[0], "X", -ahead * (1 - 0.15 * abs(q))), a.turn(c[0], "Y", -spread * q)
+        a.turn(c[0], "X", -ahead * (1 - 0.15 * abs(q))), a.turn(c[0], "Y", (fan - spread) * q)
         for k, b in enumerate(c):
             grow = 0.45 + 0.16 * k
             a.turn(b, "X", -curl / 7 + much * 7.5 * grow * math.sin(w * (1 + n % 2) - 0.75 * k + p) + shake * 5 * math.sin(TAU * 9 * t + k * 1.7 + p))

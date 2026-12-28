@@ -84,12 +84,15 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 far = np.linalg.norm(rig.tail[i] - rig.head[c] - long[c] * t)
                 offs.setdefault((lv, c), []).append((q, min(1.0, (far - 0.004) / (r + get(i, "room", 0.02)))))
     beside = sheets(rig, ids)
+    seams = {}                                                 # how wide it is cut there: it gives a little, folds narrower, and no panel slips past the next
     webs = {}                                                  # and the cloth between two of its bones: at points across and along it
     for lv, idx in enumerate(levels):
         where = {i: q for q, i in enumerate(idx)}
         own = [(where[a], where[b], u, t, k) for a, b, k in beside if a in where for u in (0.0, 0.25, 0.5, 0.75) for t in (0.4, 0.7, 1.0)]
         if not own:
             continue
+        two = np.array(sorted({(o[0], o[1]) for o in own}))
+        seams[lv] = (two[:, 0], two[:, 1], np.linalg.norm(rig.tail[idx[two[:, 0]]] - rig.tail[idx[two[:, 1]]], axis=1), np.maximum(np.bincount(two.ravel(), minlength=len(idx)), 1)[:, None])
         qa, qb = (np.array([o[k] for o in own]) for k in (0, 1))
         u, t = (np.array([o[k] for o in own]) for k in (2, 3))
         ring = np.array([o[4] for o in own])
@@ -160,7 +163,14 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
                 if lv in webs and still <= 0.3:
                     bare = new = root + way
-                    for turn_ in range(3):
+                    for turn_ in range(4):
+                        sa, sb, wide, many = seams[lv]
+                        gap = new[sb] - new[sa]
+                        l = np.linalg.norm(gap, axis=1)
+                        gap *= (0.5 * (l - np.clip(l, 0.4 * wide, 1.12 * wide)) / np.maximum(l, 1e-6))[:, None]
+                        by = np.zeros_like(new)
+                        np.add.at(by, sa, gap), np.add.at(by, sb, -gap)
+                        new += by * 1.5 / many
                         for c, qa, qb, u, t, share, ring, room in webs[lv]:
                             spot = (root[qa] * (1 - t)[:, None] + new[qa] * t[:, None]) * (1 - u)[:, None] + (root[qb] * (1 - t)[:, None] + new[qb] * t[:, None]) * u[:, None]
                             a, ab = nowJ[c], nowG[c] @ long[c]
@@ -208,7 +218,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 if lv:                                     # a link that is held back holds back the one it hangs on, or a long chain whips itself into a frenzy
                     seat = np.searchsorted(levels[lv - 1], p)
                     many = np.bincount(seat, minlength=len(levels[lv - 1]))[seat][:, None]
-                    np.add.at(state[lv - 1][1], seat, -0.92 * (new - free) / dt / many)
+                    np.add.at(state[lv - 1][1], seat, -0.92 * (new - free) / dt / many * (hz < 2)[:, None])      # (what is stiff, a feeler or an ear, holds itself)
                 state[lv] = [new, (new - at) / dt, goal]
                 nowG[idx] = np.einsum("nij,njk->nik", _turns(want, way), base)
                 nowJ[idx] = root
