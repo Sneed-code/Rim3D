@@ -606,3 +606,27 @@ TEST_CASE("Saved with a person hanging and a stone in the air, it goes on the sa
         CHECK(back->stateHash() == s.sim->stateHash());
     }
 }
+
+TEST_CASE("Abilities: each waits by its mana, but for those sneed gave a wait") {
+    const auto defs = mindTestDefs();
+    MindScene s = mindTestScene();
+    const AbilityRules& r = s.sim->abilities().rules();
+    CHECK(r.waitCheap == 10.0f);
+    CHECK(r.waitDear == 20.0f);
+    int byRule = 0;
+    for (const AbilityDef& a : s.sim->abilities().abilities()) {
+        CAPTURE(a.defName);
+        const Def& def = defs->get(a.def);
+        if (def.has("cooldown")) {
+            CHECK(a.cooldown == static_cast<float>(def.number("cooldown")));
+            continue;
+        }
+        ++byRule;
+        CHECK(a.cooldown == (a.mana >= r.dearFrom ? r.waitDear : r.waitCheap));
+    }
+    CHECK(byRule >= 9);
+    CHECK(s.sim->abilities().find("Knell")->cooldown == 10.0f);
+    CHECK(s.sim->abilities().find("Singularity")->cooldown == 20.0f);
+    CHECK(s.sim->abilities().find("Telekinesis")->cooldown == 15.0f);
+    CHECK(s.sim->abilities().find("Fireball")->cooldown == 25.0f);
+}

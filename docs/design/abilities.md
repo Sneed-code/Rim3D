@@ -72,6 +72,14 @@ when the calls stop. `Look` picks what it is made of:
 All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
 `node tools/spellguide/preview.js job.json out.jpg` draws that same code over any picture.
 
+## How long they wait
+
+sneed, 2026-12-28: every spell has a cooldown, 10 seconds for those that cost little mana and 20 for the dear ones, "we can refine that later", unless he named a number for one.
+
+- The rule is `Rules/AbilityRules.json`: `dearFrom` (25 mana, ours), `waitCheap` (10), `waitDear` (20). An ability without a `cooldown` in its def waits by it.
+- A def has a `cooldown` only where sneed named one, and its `source` says so ("cooldown 90 s"): telekinesis 15 s, fireball and thunderbolt 25 s. `check_defs.py` minds it.
+- It counts from the end of the cast; for flight from when it is over.
+
 ## Spells
 
 sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
@@ -98,7 +106,7 @@ sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one
 
 sneed, 2026-12-25: 30 mana, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
 huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
-damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
+damage is all the harm there is. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
 
 **The rules (sim).** `ColdFlow.h` lets 280 parcels of air out of the mouth over 0.42 s at 38 m/s. They swell, slow down, sink, bounce off walls and things and run along them, so
 the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
@@ -150,9 +158,9 @@ line per pulse. **All three may be for the same one** (sneed 2026-12-26): a lock
 the last one has thrown it, and each push comes on top of the last. A thrown body's hitboxes fly with it (`Sim::setAloft`), for shots too. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
 
 **Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
-the first blow breaks it, as with the cone. Waits 8 s.
+the first blow breaks it, as with the cone.
 
-**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away, waits 25 s (`DarkZone`).
+**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away (`DarkZone`).
 
 - Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side, allies of the colony included (`sideOf`). So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
   shooting at them. Machines are blinded like everybody.
@@ -161,7 +169,7 @@ the first blow breaks it, as with the cone. Waits 8 s.
 - Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
 
 **Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
-door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had. Waits 15 s.
+door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had.
 
 **On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
 
@@ -274,11 +282,11 @@ meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDr
 
 ## Twister
 
-Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
+Key `/`, 40 mana. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
 
 ## Chain lightning
 
-sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`, waits 12 s.
+sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`.
 
 - **Whom** (`SpellsChain.cpp`): whoever they are locked on to, else whoever the crosshair meets, else the enemy nearest to the way they aim, within 25 m. Then the nearest
   enemy that can be seen from the last one struck. Nobody twice, never own people. People don't stop it; walls, rock and the ground do. A force field takes it and ends it.
@@ -289,7 +297,7 @@ sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each
 
 ## Flight
 
-sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours), waits 40 s. The key again: down now.
+sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours). The key again: down now.
 
 - **Rules** (`Levitate.h`): up 1.3 m by itself, then where they like: 8 m/s, 14 with sprint, up with the dive or jump key, down with crouch, up to 40 m over the ground. Walls, roofs
   and trunks stop them, doors open. Hands are free: casting and shooting work. Three seconds before the end it falters; then it sets them down gently from any height. Knocked senseless, they drop.
