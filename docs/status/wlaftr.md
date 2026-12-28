@@ -10,5 +10,5 @@ On the shared spell base 4698e8cd. sneed asked for it on 2026-12-28. How it work
 - Mended on the way, for every spell: `SpellSubsystem` had a list of key slots that ended at 15, so later spells (the singularity too) answered to no key. It is a range now, 6 to 24.
 - Shared files changed: `Abilities`, `Spells`, `SpellsChain`, `SimSpells`, `Sim`, `Save` (section for the roots), `Snapshot` (`rooted`), `CastMotion`, `SpellSubsystem`, `FrostSubsystem`, `IceHold.h`, `PawnActor`, `AnimalActor`,
   `SpellFxData.h`, `SpellArtCommandlet`, `Cues.json`, `check_defs.py`.
-- On the PC: new art step `roots-art`. Icon `ability_entanglingroots` is painted. Sounds: set `Spell_Sounds_Roots` (Astra, brief in project files wlaftr/sounds), until then stand-in tones.
+- On the PC: new art step `roots-art`. Icon `ability_entanglingroots` is painted. Sounds: set `Spell_Sounds_Roots` (24 files by Astra, project files wlaftr/Spell_Sounds_Roots.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`.
 - Look at first on the PC: how late the roots come after the word (`rootsLateSeconds`, about 0.3 to 0.5 s expected), the cost of a big beast (`rootsWorstMs`), somebody bound in bed (the strands may cut the bed).

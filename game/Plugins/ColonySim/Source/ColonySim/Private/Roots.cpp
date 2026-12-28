@@ -35,8 +35,8 @@ bool rootsEnters(const Rooted& r, float x0, float y0, float z0, float x1, float 
     if (c <= 0.0f && z0 >= r.z && z0 <= r.z + r.tall) {
         return false;  // it was in them already: counted a step ago, or fired from in there
     }
-    if (a < 1.0e-8f) {
-        return false;
+    if (a < 1.0e-8f || (c > 0.0f && b >= 0.0f)) {
+        return false;  // it stands still, or flies away from them
     }
     const float d = b * b - a * c;
     if (d <= 0.0f) {

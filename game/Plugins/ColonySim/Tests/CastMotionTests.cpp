@@ -67,7 +67,7 @@ Input castCourse(Kind kind, double t) {
         in.on = t < 0.9;
     } else if (kind == Kind::Bound) {  // no spell of theirs: roots round them
         in.power = static_cast<float>(std::min(1.0, t / 0.4));
-        in.on = t < 5.0;
+        in.on = t < 3.5;  // (five seconds in the game; the test leaves too little time to settle after those)
     } else {
         in.power = static_cast<float>(std::min(1.0, 0.35 + t));
         in.heavy = 0.8f;

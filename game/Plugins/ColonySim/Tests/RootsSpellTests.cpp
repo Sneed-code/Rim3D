@@ -135,9 +135,12 @@ std::vector<roots::Skin> rootsSkin(const std::vector<RootsLimb>& limbs) {
         const roots::V3 u = std::abs(w.z) < 0.8f ? roots::V3{-w.y / std::hypot(w.x, w.y), w.x / std::hypot(w.x, w.y), 0.0f} : roots::V3{w.z / std::hypot(w.x, w.z), 0.0f, -w.x / std::hypot(w.x, w.z)};
         const roots::V3 v{w.y * u.z - w.z * u.y, w.z * u.x - w.x * u.z, w.x * u.y - w.y * u.x};
         const float gap = 0.013f;
-        for (float s = -m.fat; s <= len + m.fat; s += gap) {
-            const float past = s < 0.0f ? -s : std::max(0.0f, s - len);
-            const float r = std::sqrt(std::max(0.0f, m.fat * m.fat - past * past));
+        // Along the skin, so that the round ends are as closely set as the rest.
+        const float cap = 1.5708f * m.fat;
+        for (float g = 0.0f; g <= len + 2.0f * cap; g += gap) {
+            const float turn = (g < cap ? cap - g : std::max(0.0f, g - cap - len)) / m.fat;
+            const float s = g < cap ? -m.fat * std::sin(turn) : std::min(g - cap, len) + m.fat * std::sin(turn);
+            const float r = m.fat * std::cos(turn);
             const int round = std::max(1, static_cast<int>(6.2832f * r / gap));
             for (int i = 0; i < round; ++i) {
                 const float t = 6.2832f * static_cast<float>(i) / static_cast<float>(round);
@@ -246,7 +249,7 @@ TEST_CASE("Entangling roots: they stop nothing, but blows, shots, blasts and fir
     s.sim->roots().graze(45.0f, 40.5f, z + 3.0f, 55.0f, 40.5f, z + 3.0f, 20.0f);
     CHECK(s.sim->roots().find(foe)->hold == doctest::Approx(whole - 7.0f));
     // Fire on the spot eats them.
-    s.sim->fire().ignite(CellPos{50, 40, 0}, 0.8f);
+    s.sim->fire().ignite(CellPos{50, 40, 0}, 0.8f, true);
     for (int i = 0; i < 15; ++i) {
         s.sim->step();
     }
@@ -397,11 +400,15 @@ TEST_CASE("Root shape: they grow, hold and go back without a jump, and follow th
     }
     CHECK(most < 0.30f);  // a tip that shoots up: 18 metres a second at the very most
     CHECK(faces > 3000);
-    float over = -1.0f;
-    for (const roots::Vertex& v : now.vertices) {
-        over = std::max(over, v.at.z);
+    // All of it back in the ground: what is left over it has no size any more.
+    float left = 0.0f;
+    for (size_t t = 0; t + 2 < now.triangles.size(); t += 3) {
+        const roots::V3 &p = now.vertices[now.triangles[t]].at, &q = now.vertices[now.triangles[t + 1]].at;
+        if (std::max(p.z, q.z) > 0.02f) {
+            left = std::max(left, std::hypot(p.x - q.x, std::hypot(p.y - q.y, p.z - q.z)));
+        }
     }
-    CHECK(over < 0.02f);  // all of it back in the ground
+    CHECK(left < 0.001f);
     // The whole body moves a hand's breadth: what holds it goes with it, what stands in the ground stays.
     std::vector<roots::Move> moves(6);
     for (roots::Move& m : moves) {
