@@ -209,6 +209,32 @@ uint32_t MeteorSystem::call(Entity caster, float x, float y, int level, float lo
 
 // ---- Down -----------------------------------------------------------------------------------------------------------
 
+namespace {
+
+// It struck a wall, or the floor it lay on is gone: on down to what is under it.
+void meteorSettle(const Map& map, const MeteorFall& m, MeteorChunk& c) {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    meteor::chunkAt(c, static_cast<float>(c.land), x, y, z);
+    int level = c.level;
+    while (level > 0 && level < Map::kLevels && !map.upperFloor(meteorCell(x, y, level))) {
+        --level;
+    }
+    const float drop = z - map.heightAt(x, y, level) - 0.5f * c.size;
+    if (drop < 0.3f) {
+        return;
+    }
+    c.x = x;
+    c.y = y;
+    c.z = z;
+    c.vx = c.vy = c.vz = 0.0f;
+    c.level = level;
+    c.born = m.age;
+    c.land = m.age + std::max(1, static_cast<int>(std::lround(std::sqrt(2.0f * drop / meteor::kGravity) * meteor::kStepsASecond)));
+    c.down = false;
+}
+
+}  // namespace
+
 int MeteorSystem::storeyAt(float x, float y, float z) const {
     const float up = z - map_.heightAt(x, y, 0);
     return std::clamp(static_cast<int>(std::floor(up / Map::kLevelHeightM + 0.01f)), 0, Map::kLevels - 1);
@@ -228,6 +254,8 @@ void MeteorSystem::step(Rng& rng) {
             if (!c.down && m.age >= c.land) {
                 c.down = true;
                 land(m, c, rng);
+            } else if (c.down) {
+                meteorSettle(map_, m, c);
             }
         }
         falls_[i] = std::move(m);

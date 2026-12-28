@@ -5,7 +5,7 @@ On top of h7utny (singularity, the shared cooldown rule, 25 bar slots). sneed as
 - Done: rules, slot 25 (Num 9), body motion (`Haul`: reach up, take hold, haul it down), look, crater, lumps, icon `ability_meteor`, one smoke phase (`spells_meteor`, it only records).
 - **Never compiled or seen in Unreal.** simcheck, uecheck, the shader compile check and the casting check (`casting.py check haul`, 45 runs, 7 bodies) pass.
 - sneed's numbers: 70 mana, 7 seconds, 2 minutes. All others are ours.
-- **Fixed on the way:** the list `SpellSlots` in `SpellSubsystem.cpp` ended before the singularity, so its key did nothing. Every new spell with a key must be in it.
+- **Fixed on the way:** the list of spell slots in `SpellSubsystem.cpp` ended before the singularity, so its key did nothing. It is a range now (`SpellSlotFirst` to `SpellSlotLast`), the same as on wlaftr. The meteor's own slot is 23, its place on the bar 25.
 - New: `Meteors`, `MeteorFall.h`, `MeteorSubsystem`, `MeteorLook.ush`, `Rules/MeteorRules.json`, tests `MeteorTests`, `tools/meteor`.
 - Shared files changed: `Abilities`, `Spells`, `SpellsMore`, `SimSpells`, `SimCyclones`, `Sim`, `Save` (section "meteors"), `Snapshot` (`meteors`), `Map`, `RoofCollapse`, `CastMotion`, `CycloneSubsystem`, `SpellSubsystem`,
   `SpellFxData.h`, `SpellArtCommandlet`, `SmokeTestSpells`, `Cues.json`, `DamageTypesMore.json`, `check_defs.py`, `install_sounds.py`.

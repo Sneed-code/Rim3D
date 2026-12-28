@@ -86,6 +86,7 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 		past = max(s, 0.0) / Pace + Since;
 		float wide = MtWide(past, Size);
 		float go = max(min(pace0, 0.30 * wide), 0.05 * wide);
+		go = max(go, 0.07 * (at - from));  // seen from ahead the way through it is hundreds of metres
 		if (first) { at += go * Jitter; first = false; p = Eye + Way * at; s = -dot(p, Go); past = max(s, 0.0) / Pace + Since; wide = MtWide(past, Size); }
 		float3 q = p + Go * s;
 		q = q - (Wind - Go * dot(Wind, Go)) * past;
@@ -102,6 +103,8 @@ float4 MeteorTrail(float3 Eye, float3 Way, float Stop, float3 Go, float3 Side, f
 		// Swollen here, pinched there, more so the older it is; and it wanders off its line.
 		float knot = LgLump(float3(place * 0.055 / Size, Seed * 11.0, 0.35 * past)) - 0.5;
 		float edge = 1.0 - r / wide + knot * 0.9 * saturate(past / 1.5);
+		// Where it was first seen it comes out of nothing, thin and in shreds, not cut off.
+		edge -= 1.3 * saturate(1.0 - place / max(0.6 * Pace * saturate(Pace / 150.0), 0.01));
 		float d = saturate((edge - 0.12 + (n - 0.52) * lerp(1.9, 2.7, saturate(past / 1.2))) * 2.6);
 		float front = smoothstep(-0.2 * Size, 0.8 * Size, s);
 		if (s < 0.0 && Since <= 0.0) { d = 0.0; }

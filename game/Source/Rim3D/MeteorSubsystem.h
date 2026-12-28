@@ -64,6 +64,7 @@ private:
 	{
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
 		float SmokeOwed = 0.0f;
+		float Turned = 0.0f;  // seconds in the air so far: it may fall twice
 	};
 	struct FLook
 	{

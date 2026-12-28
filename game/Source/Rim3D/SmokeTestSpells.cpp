@@ -1119,7 +1119,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			return;
 		}
 		State->MeteorBefore = Meteor()->GetStats();
-		Spells()->CastForTest(25, FVector(Me->x - 24.0, Me->y + 12.0, Me->z));
+		Spells()->CastForTest(23, FVector(Me->x - 24.0, Me->y + 12.0, Me->z));
 	};
 	Rock.Ready = [=]() { return Meteor() && Meteor()->GetStats().Struck > State->MeteorBefore.Struck && Meteor()->GetStats().EarthFrames > State->MeteorBefore.EarthFrames; };
 	Rock.Verify = [=, this]()

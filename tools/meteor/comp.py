@@ -4,12 +4,13 @@ A frame without a plate of its own takes the nearest one before it (nothing move
 import sys, os, subprocess, numpy as np, OpenEXR
 from PIL import Image, ImageFilter
 from scipy.ndimage import median_filter
-WK, SIM, LOOK, GAS, LIV, OUT = sys.argv[1:7]; CAM, TO = (np.array([float(x) for x in q.split(',')]) for q in sys.argv[7:9]); LENS = float(sys.argv[9]); os.makedirs(OUT, exist_ok=True); EXP = float(os.environ.get('EXP', '1')); rock = {}; fr = -1; base = None
+WK, SIM, LOOK, GAS, LIV, OUT = sys.argv[1:7]; ROCKWARDS = sys.argv[8] == 'rock'; CAM, TO = (np.array([float(x) for x in q.split(',')]) for q in (sys.argv[7], '0,0,1' if ROCKWARDS else sys.argv[8])); LENS = float(sys.argv[9]); os.makedirs(OUT, exist_ok=True); EXP = float(os.environ.get('EXP', '1')); rock = {}; lump = {}; fr = -1; base = None
 F = open(SIM)
 for l in F:
     t = l.split()
     if t[0] == 'frame': fr = int(t[1])
     elif t[0] == 'rock': rock[fr] = [float(x) for x in t[1:]]
+    elif t[0] == 'lump': lump.setdefault(int(t[1]), {})[fr] = [float(x) for x in t[2:]]
     elif t[0] == 'land' and base is None: base = [F.readline().split() for _ in range(int(t[4]))]; X0, Y0, ST = map(float, t[1:4])
 STRUCK = next(f for f in rock if rock[f][10] >= 0); HIT = np.array(rock[STRUCK][:3]); HIT[2] = float(base[round((HIT[1] - Y0) / ST)][round((HIT[0] - X0) / ST)]); REACH = 11.6
 SUN = (.55, -.45, .62); SUNL = (1.5, 1.35, 1.18); SKY = (.34, .42, .54); DIRT = (.20, .145, .10); WIND = (1.4, .4)
@@ -32,10 +33,18 @@ for n in range(span[0], span[1] + 1):
     c, z = plate(n); h, w = z.shape; k = rock.get(n); T = (n - STRUCK) / 30; t = f'{OUT}/t'
     shake = .16 * np.exp(-T * 3.) * np.array([np.sin(T * 61), 0, np.sin(T * 77 + 1)]) if T > 0 else np.zeros(3); to = TO + shake * 0
     if k is None and T > 0: k = rock[max(rock)]
+    if ROCKWARDS: q = np.array(k[:3]); to = q - np.array(k[3:6]) * .07 * np.linalg.norm(q - CAM)  # as film.py aims
     if k:
         way = np.array(k[3:6]); z.tofile(t + '.z'); at = k[:3] if T < 0 else rock[STRUCK][:3]; fire = 3. * np.exp(-max(T, 0) / .35) if T >= 0 else 0
-        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((14 - T) / 9, 0, 1), .37, 3.2, 4.4 if T > 0 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 1])))
-        subprocess.run([LOOK, t + '.txt', t + '.z', t + '.o', t + '.e'], check=True); c = over(c, t + '.o', h, w)
+        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((14 - T) / 9, 0, 1), .37, 3.2, 4.4 if T > 0 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 2 if T > 0 or ROCKWARDS else 1])))
+        fly = []
+        for p in lump.values():
+            f0 = min(p)
+            if n in p and n - 1 in p and not p[n][4]:
+                d = (np.array(p[n][:3]) - p[n - 1][:3]) * 30; q = np.linalg.norm(d); air = next((j for j in range(1, 24) if n - j not in p or p[n - j][4]), 24)
+                if q > 1: fly.append((np.linalg.norm(np.array(p[n][:3]) - CAM), [*p[n][:3], *d / q, q, p[n][3], q * air / 30]))
+        open(t + '.l', 'w').write('\n'.join(' '.join(map(str, q)) for _, q in sorted(fly, key=lambda x: -x[0])))
+        subprocess.run([LOOK, t + '.txt', t + '.z', t + '.o', t + '.e', t + '.l'], check=True); c = over(c, t + '.o', h, w)
         liv = f'{LIV}/{1000 + n - STRUCK}.liv'
         if T >= 0 and os.path.exists(liv):
             low = [HIT[0], HIT[1], HIT[2]]; sooty = np.interp(T, [0, .12, .45, 1.2], [0, .12, .6, 1.]); e = CAM - low; q = to - low
@@ -45,5 +54,5 @@ for n in range(span[0], span[1] + 1):
     c += sum(np.asarray(sm.filter(ImageFilter.GaussianBlur(q * w / 1280 / 4)).resize((w, h), Image.BILINEAR)).astype('f4') / 255 * 12 * g for q, g in ((4, .10), (16, .07), (60, .045)))
     if T > 0: d = shake * w * .055; c = np.roll(c, (int(d[2]), int(d[0])), (0, 1))
     c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{OUT}/{n:04d}.jpg', quality=94)
-for e in ('.z', '.txt', '.o', '.e'):
+for e in ('.z', '.txt', '.o', '.e', '.l'):
     if os.path.exists(f'{OUT}/t{e}'): os.remove(f'{OUT}/t{e}')

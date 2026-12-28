@@ -195,6 +195,19 @@ TEST_CASE("meteor: a roof and two upper floors don't hold it, each has a hole in
     CHECK(m.whole == doctest::Approx(0.88f * 0.88f * 0.88f).epsilon(0.01));
     CHECK(m.chunks.size() >= 12u + 10u);
     CHECK(s.sim->map().groundHeight(CellPos{64, 64, 0}) < m.z + 0.2f);
+    // Lumps that lay on a floor that is gone, or struck a wall, don't hang in the air.
+    s.run(150);
+    CHECK_FALSE(s.sim->meteors().all().empty());
+    for (const MeteorFall& after : s.sim->meteors().all()) {
+        for (const MeteorChunk& c : after.chunks) {
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+            meteor::chunkAt(c, static_cast<float>(after.age), x, y, z);
+            const CellPos on{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), c.level};
+            CHECK(c.down);
+            CHECK((c.level == 0 || s.sim->map().upperFloor(on)));
+            CHECK(z < s.sim->map().heightAt(x, y, c.level) + 1.2f);
+        }
+    }
 }
 
 TEST_CASE("meteor: whoever stands under it dies, whoever is near is thrown, whoever is far is not") {

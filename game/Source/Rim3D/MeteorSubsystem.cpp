@@ -501,9 +501,10 @@ void UMeteorSubsystem::DrawLumps(const USimSubsystem& Source, FLook& Look, float
 		colony::meteor::chunkAt(Chunk, Look.Age, X, Y, Z);
 		const float Flown = (FMath::Min(Look.Age, static_cast<float>(Chunk.land)) - static_cast<float>(Chunk.born)) / colony::meteor::kStepsASecond;
 		const bool bDown = Look.Age >= static_cast<float>(Chunk.land);
+		Lump.Turned += bDown ? 0.0f : Delta;
 		const uint32 Own = HashCombineFast(Fall.seed, 77u + static_cast<uint32>(I));
 		const FVector Axis = FVector(MeteorChance(Own, 1) - 0.5, MeteorChance(Own, 2) - 0.5, MeteorChance(Own, 3) - 0.4).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		const FQuat Turn(Axis, static_cast<double>(Flown * (4.0f + 9.0f * MeteorChance(Own, 4)) + 6.0f * MeteorChance(Own, 5)));
+		const FQuat Turn(Axis, static_cast<double>(Lump.Turned * (4.0f + 9.0f * MeteorChance(Own, 4)) + 6.0f * MeteorChance(Own, 5)));
 		// It lies a third sunk in, and in the end all of it is gone.
 		const FVector At = Origin + FVector(X, Y, static_cast<double>(Z) - (bDown ? static_cast<double>(Chunk.size) * (0.25 + 1.5 * static_cast<double>(Sinks)) : 0.0)) * 100.0;
 		Mesh->SetWorldTransform(FTransform(Turn, At, FVector(2.0 * static_cast<double>(Chunk.size))));
@@ -606,7 +607,7 @@ void UMeteorSubsystem::Hear(const USimSubsystem& Source, FLook& Look, float Pace
 	}
 	if (!Look.bWater && !Look.bInAir && Look.Since > 0.6f && Look.Since < MeteorHotFor)
 	{
-		Sounds->HoldLoop(TEXT("Spell_MeteorCrackle"), MeteorCrackle + (Fall.id & 0xffffu), Foot, FMath::Sqrt(1.0f - Look.Since / MeteorHotFor));
+		Sounds->HoldLoop(TEXT("Spell_MeteorCrackle"), MeteorCrackle + (Fall.id & 0xffffu), Foot, 1.9f * FMath::Sqrt(1.0f - Look.Since / MeteorHotFor));
 	}
 }
 

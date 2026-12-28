@@ -33,13 +33,30 @@ int main(int argc, char** argv) {
         for (int q = 0; q < S * S; ++q) {
             const float sx = float(x) + (float(q % S) + 0.5f) / float(S), sy = float(y) + (float(q / S) + 0.5f) / float(S);
             const float3 way = normalize(F + R * ((sx / float(W) * 2 - 1) * kx) + U * ((1 - sy / float(H) * 2) * ky));
+            // Smoke is soft: one look a pixel is enough for it, the clods get S by S.
             const float j = frac(52.9829189f * frac(0.06711056f * sx * float(S) + 0.00583715f * sy * float(S)));
-            sum = sum + MeteorTrail(eye - rock, way, depth[o], go, side, rise, float3(0, 0, 1), v[29], v[30], v[31], v[32], v[33], v[34], wind, 48, j, v[35], sun, sunL, sky);
+            if (q == 0) sum = MeteorTrail(eye - rock, way, depth[o], go, side, rise, float3(0, 0, 1), v[29], v[30], v[31], v[32], v[33], v[34], wind, 48, j, v[35], sun, sunL, sky);
             if (v[38] > 0.0f) {
                 soil = soil + MeteorEarth(eye - rock, way, depth[o], v[38], v[36], float3(v[37], 0, 0), v[34], 72, j, sun, sunL, sky, dirt, V(39), 0.0f);
             }
         }
-        out[o] = sum / float(S * S); earth[o] = soil / float(S * S);
+        out[o] = sum; earth[o] = soil / float(S * S);
+    }
+    // The burning lumps: the same fire and smoke, small, behind each ("x y z dx dy dz speed half track", the farthest first).
+    if (FILE* g = argc > 5 ? fopen(argv[5], "r") : nullptr) {
+        float l[9];
+        while (fscanf(g, "%f %f %f %f %f %f %f %f %f", l, l + 1, l + 2, l + 3, l + 4, l + 5, l + 6, l + 7, l + 8) == 9) {
+            const float3 at(l[0], l[1], l[2]), to = normalize(float3(l[3], l[4], l[5]));
+            const float3 aside = normalize(abs(to.z) > 0.95f ? cross(to, float3(1, 0, 0)) : cross(to, float3(0, 0, 1))), over = cross(aside, to);
+#pragma omp parallel for schedule(dynamic, 4)
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                const size_t o = size_t(y) * size_t(W) + size_t(x);
+                const float3 way = normalize(F + R * (((float(x) + 0.5f) / float(W) * 2 - 1) * kx) + U * ((1 - (float(y) + 0.5f) / float(H) * 2) * ky));
+                const float4 c = MeteorTrail(eye - at, way, depth[o], to, aside, over, float3(0, 0, 1), l[6], l[7], l[8], 0.0f, 1.0f, frac(l[7] * 37.0f), wind, 32, frac(52.9829189f * frac(0.06711056f * float(x) + 0.00583715f * float(y))), v[35] * l[7], sun, sunL, sky);
+                if (c.w > 0.0f || c.x > 0.0f) out[o] = out[o] * (1.0f - c.w) + c;
+            }
+        }
+        fclose(g);
     }
     for (int i = 3; i < argc && i < 5; ++i) { f = fopen(argv[i], "wb"); if (!f) return 1; fwrite((i == 3 ? out : earth).data(), 16, n, f); fclose(f); }
 }

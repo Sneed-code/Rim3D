@@ -5,7 +5,7 @@ import sys, os, math, random
 import numpy as np
 import bpy, bmesh
 from mathutils import Vector, Matrix, Quaternion
-a = sys.argv[sys.argv.index('--') + 1:]; WK, SIM = a[0], a[1]; W, H, SPP = map(int, a[2:5]); FIRST, LAST, EVERY = map(int, a[5].split(',')); CAM = [float(x) for x in a[6].split(',')]; TO = [float(x) for x in a[7].split(',')]; LENS = float(a[8]); P = WK + '/ph/'
+a = sys.argv[sys.argv.index('--') + 1:]; WK, SIM = a[0], a[1]; W, H, SPP = map(int, a[2:5]); FIRST, LAST, EVERY = map(int, a[5].split(',')); CAM = [float(x) for x in a[6].split(',')]; ROCKWARDS = a[7] == 'rock'; TO = [0, 0, 1] if ROCKWARDS else [float(x) for x in a[7].split(',')]; LENS = float(a[8]); P = WK + '/ph/'
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; r = s.render; r.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.max_bounces = 3; s.cycles.diffuse_bounces = 1; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False; r.use_persistent_data = True; r.resolution_x, r.resolution_y = W, H; r.use_motion_blur = False
 if 'THREADS' in os.environ: r.threads_mode = 'FIXED'; r.threads = int(os.environ['THREADS'])
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(x for x in nt.nodes if x.type == 'BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(P + 'sky.hdr'); nt.links.new(e.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .55
@@ -47,7 +47,12 @@ was = b.inputs['Base Color'].links[0].from_socket; mi = node(m, 'ShaderNodeMix',
 vo = node(m, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = 1.6; wa = node(m, 'ShaderNodeMix', data_type='VECTOR'); wa.inputs[0].default_value = .35; L(co.outputs['Object'], wa.inputs[4]); L(no.outputs[1], wa.inputs[5]); L(wa.outputs[1], vo.inputs[0])
 cr = ma('SUBTRACT', 1., ma('MULTIPLY', vo.outputs[0], 7.)); GLOW = node(m, 'ShaderNodeValue'); GLOW.outputs[0].default_value = 0.; em = ma('MULTIPLY', ma('MULTIPLY', cr, sep.outputs[2]), GLOW.outputs[0]); b.inputs['Emission Color'].default_value = (1, .22, .03, 1); L(em, b.inputs['Emission Strength'])
 # The rock: black crust, white hot in its cracks and on its front.
-ROCK = mat('aerial_rocks_02', 1.3, .35, .4, own=False, name='rock'); m = ROCK; N = m.node_tree; L = N.links.new; b = next(x for x in N.nodes if x.type == 'BSDF_PRINCIPLED'); vo = node(m, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = 2.1; co = node(m, 'ShaderNodeTexCoord'); L(co.outputs['Object'], vo.inputs[0]); rp = node(m, 'ShaderNodeMapRange'); rp.inputs[1].default_value = .10; rp.inputs[2].default_value = .0; rp.inputs[3].default_value = .25; rp.inputs[4].default_value = 9.; L(vo.outputs[0], rp.inputs[0]); L(rp.outputs[0], b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value = (1, .30, .05, 1)
+ROCK = mat('aerial_rocks_02', 1.3, .35, .4, own=False, name='rock'); m = ROCK; N = m.node_tree; L = N.links.new; b = next(x for x in N.nodes if x.type == 'BSDF_PRINCIPLED'); HEAT = node(m, 'ShaderNodeValue'); HEAT.outputs[0].default_value = 1.
+# As MeteorGlow has it: cracks that wander, wide ones and fine ones, and a skin that is hot in places.
+co = node(m, 'ShaderNodeTexCoord'); wa = node(m, 'ShaderNodeTexNoise'); wa.inputs['Scale'].default_value = 1.9; wa.inputs['Detail'].default_value = 3; L(co.outputs['Object'], wa.inputs[0]); mx = node(m, 'ShaderNodeVectorMath', operation='MULTIPLY_ADD'); L(wa.outputs['Color'], mx.inputs[0]); mx.inputs[1].default_value = (1.5,) * 3; L(co.outputs['Object'], mx.inputs[2])
+def crack(scale, wide, strong):
+    n = node(ROCK, 'ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = 1.5; ROCK.node_tree.links.new(mx.outputs[0], n.inputs[0]); q = node(ROCK, 'ShaderNodeMath', operation='SUBTRACT'); ROCK.node_tree.links.new(n.outputs[0], q.inputs[0]); q.inputs[1].default_value = .5; q2 = node(ROCK, 'ShaderNodeMath', operation='ABSOLUTE'); ROCK.node_tree.links.new(q.outputs[0], q2.inputs[0]); g = node(ROCK, 'ShaderNodeMapRange'); g.inputs[1].default_value = wide; g.inputs[2].default_value = 0.; g.inputs[3].default_value = 0.; g.inputs[4].default_value = strong; ROCK.node_tree.links.new(q2.outputs[0], g.inputs[0]); return g.outputs[0]
+ad = node(m, 'ShaderNodeMath', operation='ADD'); L(crack(1.5, .016, 6.), ad.inputs[0]); L(crack(3.9, .011, 3.), ad.inputs[1]); ho = node(m, 'ShaderNodeMath', operation='MULTIPLY'); L(ad.outputs[0], ho.inputs[0]); L(HEAT.outputs[0], ho.inputs[1]); sk = node(m, 'ShaderNodeMath', operation='MULTIPLY_ADD', use_clamp=False); su2 = node(m, 'ShaderNodeMapRange'); su2.inputs[1].default_value = .55; su2.inputs[2].default_value = 2.2; su2.inputs[4].default_value = 9.; L(HEAT.outputs[0], su2.inputs[0]); L(su2.outputs[0], sk.inputs[0]); L(wa.outputs[0], sk.inputs[1]); L(ho.outputs[0], sk.inputs[2]); L(sk.outputs[0], b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value = (1, .26, .04, 1)
 MESH = {}
 
 
@@ -154,11 +159,17 @@ def fly(f):
             if o: o.hide_render = True
             continue
         v = path[f]
-        if not o: o = OBJ['l', i] = new(stone(40 + i % 9, ROCK, 9, 3)); o.rotation_mode = 'XYZ'
+        if not o: o = OBJ['l', i] = new(stone(40 + i % 9, ROCK, 16, 4, .45)); o.rotation_mode = 'XYZ'
         o.hide_render = False; o.location = v[:3]; o.scale = (v[3],) * 3
         if not v[4]: o.rotation_euler = (f * .31 + i, f * .23, i * 2.)
 
 
+# What is left of it in the hollow, as UMeteorSubsystem::LayStones has it.
+STONES = []
+if STRUCK in rock:
+    for i in range(14):
+        an, out = random.uniform(0, 6.283), 4.4 * .62 * random.random() ** .75; half = (.1 + .42 * random.random() ** 2.2) * (1.15 - .5 * out / 4.4); o = new(stone(60 + i, ROCK, 16, 4, .45)); x, y = HIT[0] + out * math.cos(an), HIT[1] + out * math.sin(an); z1 = LAND[-1][4]
+        o.location = (x, y, float(z1[round((y - Y0) / ST), round((x - X0) / ST)]) + half * random.uniform(-.35, .35)); o.scale = (half,) * 3; o.rotation_euler = (random.uniform(0, 6), random.uniform(0, 6), 0); STONES.append(o)
 c = new(bpy.data.cameras.new('c')); s.camera = c; c.location = CAM; c.rotation_euler = (Vector(TO) - Vector(CAM)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = LENS; c.data.clip_end = 6000
 body = new(stone(7, ROCK, 18, 5)); body.rotation_mode = 'XYZ'
 lamp = new(bpy.data.lights.new('g', 'POINT')); lamp.data.shadow_soft_size = 1.6; lamp.data.color = (1, .55, .25)
@@ -167,6 +178,8 @@ for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.en
     stand(f); fly(f); k = rock.get(f); t = (f - STRUCK) / 30
     for i, g in enumerate(GROUNDS): g.hide_render = (i == 1) != (t >= 0) if len(GROUNDS) > 1 else False
     body.hide_render = not k or t >= 0; lamp.data.energy = 0.
-    if k and t < 0: body.location = k[:3]; body.scale = (k[7],) * 3; body.rotation_euler = (f * .4, f * .17, 0); lamp.location = [k[i] - 3 * k[3 + i] for i in range(3)]; lamp.data.energy = 90000.
-    if t >= 0: lamp.location = (HIT[0], HIT[1], HIT[2] + 2 + 4 * min(1, t * 1.5)); lamp.data.energy = 70000 * min(1, (t + .02) / .06) * math.exp(-t / .5) + 1500 * math.exp(-t / 5); GLOW.outputs[0].default_value = 14 * math.exp(-t / 5)
+    if k and t < 0: body.location = k[:3]; body.scale = (k[7],) * 3; body.rotation_euler = (f * .4, f * .17, 0); lamp.location = [k[i] - 3 * k[3 + i] for i in range(3)]; lamp.data.energy = 90000.; HEAT.outputs[0].default_value = 2.2
+    if t >= 0: lamp.location = (HIT[0], HIT[1], HIT[2] + 2 + 4 * min(1, t * 1.5)); lamp.data.energy = 70000 * min(1, (t + .02) / .06) * math.exp(-t / .5) + 1500 * math.exp(-t / 5); GLOW.outputs[0].default_value = 14 * math.exp(-t / 5); HEAT.outputs[0].default_value = math.exp(-t / 5)
+    for o in STONES: o.hide_render = t < 0
+    if ROCKWARDS: q = Vector(k[:3]); q -= Vector(k[3:6]) * .07 * (q - c.location).length; c.rotation_euler = (q - c.location).to_track_quat('-Z', 'Y').to_euler()  # follows it down, itself low in the picture
     s.frame_set(1); r.filepath = f'{WK}/plates/{f:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', f, flush=True)
