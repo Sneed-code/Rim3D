@@ -493,10 +493,60 @@ def clips(rig):
     import recorded
     out = dict(CLIPS[rig.who])
     idle = recorded.of(rig).get("Idle") or Stand(rig)
+    if "Idle" in recorded.of(rig):
+        idle = Dressed(rig, idle, out["Idle"][0])
     for k, m in recorded.of(rig).items():
         if not m.goes:
-            out[k] = (lambda r, t, m=m: m.act(t % m.long, Act) if m.what["again"] else m.once(t, Act, idle), m.long, *([m.what["land"]] if "land" in m.what else []))
+            own = out.get(k)
+
+            def does(r, t, m=m, own=own):
+                if m.what["again"]:
+                    return idle.act(t % m.long, Act)
+                a = m.once(t, Act, idle)
+                # (its own act may strike at another moment and take another time)
+                at = own and np.interp(t, *zip((0, 0), *([(m.what["land"], own[2])] if "land" in m.what and len(own) > 2 else []), (m.long, own[1])))
+                return dressed(a, own[0](r, at), m) if own else a
+            out[k] = (does, m.long, *([m.what["land"]] if "land" in m.what else []))
     return out
+
+
+class Dressed:
+    """A recorded way of standing with what is its own over it; rounds of its own act and of the recording need not be as long."""
+
+    def __init__(self, rig, idle, own):
+        self.idle, self.own, self.feet, self.body, self.round = idle, own, getattr(idle, "feet", {}), getattr(idle, "body", None), CLIPS[rig.who]["Idle"][1]
+
+    def act(self, t, Act_):
+        a = self.idle.act(t, Act_)
+        long = getattr(self.idle, "long", self.round)
+        return dressed(a, self.own(a.rig, t / long * max(1, round(long / self.round)) * self.round), self.idle)
+
+
+def dressed(a, own, m):
+    """A recorded act with what no recording has from the body's own act: its face, ears, fingers, the limbs it `keeps` (recorded.py)."""
+    rig, keeps = a.rig, m.what.get("keeps", ()) if hasattr(m, "what") else ()
+    if not hasattr(m, "names"):
+        return a
+    keeps = keeps if isinstance(keeps, dict) else {k: "chest" for k in keeps}
+    legs, done = tuple(leg + "_" for leg in rig.legs), set(m.names)
+    for i, n in enumerate(rig.names):
+        kept = n.startswith(tuple(keeps)) if keeps else False
+        if kept or n not in done and not n.startswith(legs) and not (n.startswith("Arm") and n.endswith(("_Upper", "_Fore", "_Hand"))):
+            a.R[i], a.T[i] = own.R[i], own.T[i]
+    if keeps:
+        chest = rig.at["Chest"]
+
+        def where(q):
+            B, s = q.extra
+            G, J = rig.world(q.R, q.T, B, rig.head[0] + s - B @ rig.head[0])
+            return G[chest], J[chest]
+        (G, J), (G0, J0) = where(a), where(own)
+        D = G @ G0.T
+        for k, how in keeps.items():
+            if k in own.own:
+                much, spot, lie, grip = own.own[k]
+                a.own[k] = (much, spot, lie, grip) if how == "ground" else (much, J + D @ (np.asarray(spot) - J0), None if lie is None else D @ lie, grip)
+    return a
 
 
 def going(rig, u, fast):
@@ -504,8 +554,11 @@ def going(rig, u, fast):
     import recorded
     from film import mixed
     m = recorded.of(rig)
-    if "Walk" not in m or "Run" not in m:
+    if "Walk" not in m or "Run" not in m:                      # (one of the two may be its own)
+        if fast in (0, 1) and ("Run" if fast else "Walk") in m:
+            k = "Run" if fast else "Walk"
+            return dressed(m[k].act(u % 1.0 * m[k].long, Act), GO[rig.who](rig, u % 1.0, fast), m[k])
         return GO[rig.who](rig, u, fast)
 
-    one = lambda k: m[k].act(u % 1.0 * m[k].long, Act)
+    one = lambda k: dressed(m[k].act(u % 1.0 * m[k].long, Act), GO[rig.who](rig, u % 1.0, float(k == "Run")), m[k]) if rig.who in GO else m[k].act(u % 1.0 * m[k].long, Act)
     return one("Run" if fast else "Walk") if fast in (0, 1) else mixed(one("Walk"), one("Run"), fast)

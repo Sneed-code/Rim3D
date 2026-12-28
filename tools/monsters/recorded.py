@@ -8,7 +8,8 @@ from: a take of the 100STYLE library (Ian Mason et al., CC BY 4.0; <style>_<FW w
 at: seconds of it. pace: metres a second (else the one that suits its size). slow: how much longer than a person it takes over everything (else by its size:
 a leg twice as long swings 1.4 times as slowly). hit, land: the moment of the recording that strikes, and when that shall be. much: {"Head": 0.5}, share of
 a bone's movement. lean: degrees further forward. bow: so many as it strikes. wide: arms this many degrees further from its body. posture: {"Arm": 0.35}, share of how the person held them
-all the while (muscle men hold their fists up). mirror: the other way round.
+all the while (muscle men hold their fists up). mirror: the other way round. keeps: ["ArmR"], limbs that go on doing what the monster's own act (acts*.py) has them do, a hand on a
+staff, both on a sword, but carried by the recorded chest; or {"ArmR": "ground"}, not carried: a staff that stands. Whatever no recording has, a face, ears, fingers, stays its own act's too.
 A monster's own way of standing stays: what is carried over is how far a person moves from how they stand at ease."""
 import json
 import math
@@ -25,10 +26,10 @@ FPS = 60
 STORE = os.environ.get("RECORDED", os.path.expanduser("~/work/recorded"))
 LIBRARY = {"style": "https://huggingface.co/datasets/codepawl/100style-glb/resolve/main/", "cmu": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb/resolve/main/"}
 # What each of our bones follows, the first there is: 100STYLE's joints, CMU's joints.
-FOLLOWS = {"Body": ("Hips", "root"), "Belly": ("Chest2", "upperback"), "Trunk1": ("Chest2", "upperback"), "Spine2": ("Chest3", "upperback"), "Chest": ("Chest4", "thorax"), "Trunk2": ("Chest4", "thorax"),
+FOLLOWS = {"Body": ("Hips", "root"), "Spine1": ("Chest2", "upperback"), "Belly": ("Chest2", "upperback"), "Trunk1": ("Chest2", "upperback"), "Spine2": ("Chest3", "upperback"), "Chest": ("Chest4", "thorax"), "Trunk2": ("Chest4", "thorax"),
            "Neck": ("Neck", "lowerneck"), "Head": ("Head", "head"), "Crown": ("Head", "head")}
 for s, w, c in (("L", "Left", "l"), ("R", "Right", "r")):
-    FOLLOWS.update({f"Arm{s}_Clav": (w + "Collar", c + "clavicle"), f"Arm{s}_Upper": (w + "Shoulder", c + "humerus"), f"Arm{s}_Fore": (w + "Elbow", c + "radius"), f"Arm{s}_Hand": (w + "Wrist", c + "wrist"),
+    FOLLOWS.update({f"Arm{s}_Clav": (w + "Collar", c + "clavicle"), f"Shoulder{s}": (w + "Collar", c + "clavicle"), f"Arm{s}_Upper": (w + "Shoulder", c + "humerus"), f"Arm{s}_Fore": (w + "Elbow", c + "radius"), f"Arm{s}_Hand": (w + "Wrist", c + "wrist"),
                     f"{s}_Upper": (w + "Hip", c + "femur"), f"{s}_Fore": (w + "Knee", c + "tibia"), f"{s}_Hand": (w + "Ankle", c + "foot"), f"{s}_Toe": (w + "Toe", c + "toes")})
 TURN = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]])          # theirs (y up, facing +z) to ours (z up, facing -y)
 
@@ -64,7 +65,7 @@ def take(name):
         if not os.path.exists(index):
             subprocess.run(["curl", "-sfL", "-o", index, LIBRARY[lib] + "metadata.jsonl"], check=True)
         row = next(r for r in map(json.loads, open(index, encoding="utf-8")) if (r["id"].split("-")[0] if lib == "cmu" else r["id"]) == one)
-        subprocess.run(["curl", "-sfL", "--retry", "6", "--retry-all-errors", "-o", path + ".glb", LIBRARY[lib] + row["files"]["skeleton"]], check=True)
+        subprocess.run(["curl", "-sfL", "--max-time", "40", "--speed-limit", "1000", "--speed-time", "8", "--retry", "6", "--retry-all-errors", "-o", path + ".glb", LIBRARY[lib] + row["files"]["skeleton"]], check=True)
         names, P, R = read(path + ".glb")
         np.savez_compressed(path, names=names, P=P.astype(np.float32), R=R.astype(np.float32))
         os.remove(path + ".glb")
@@ -238,7 +239,7 @@ class Moves:
         self.ahead, self.person = ahead, v
         scale = np.array((k * what.get("astride", 0.9), k * ahead, k))
         # How each bone is turned from how it stands at ease.
-        names = [b for b in FOLLOWS if b in rig.at and not b.endswith("_Toe") and not (b[:2] in ("L_", "R_") and (b.endswith("_Hand") or b[:2] + "Mid" in rig.at))]
+        names = [b for b in FOLLOWS if b in rig.at and not (b == "Belly" and "Spine1" in rig.at) and not b.endswith("_Toe") and not (b[:2] in ("L_", "R_") and (b.endswith("_Hand") or b[:2] + "Mid" in rig.at))]
         D = {b: calm(Y @ R[cut, j(b)], 1.2) @ ease.R[b].T for b in names}
         feet = {}
         for s in "LR":
@@ -382,7 +383,7 @@ class Moves:
         if self.what.get("bow"):                                               # it reaches further down as it strikes than the person did
             land = self.what["land"]
             by = self.what["bow"] * w((t - 0.55 * land) / (0.5 * land)) * w((self.long - t) / (self.long - land) / 0.8)
-            back = [b for b in ("Belly", "Trunk1", "Chest", "Trunk2") if b in self.rig.at]
+            back = [b for b in ("Belly", "Trunk1", "Spine1", "Spine2", "Chest", "Trunk2") if b in self.names]
             a.extra = rot("X", 0.4 * by) @ a.extra[0], a.extra[1] - np.array((0, 0.006 * by, 0.007 * by)) * self.size
             for b in back:
                 a.turn(b, "X", 0.6 * by / len(back))
@@ -419,5 +420,8 @@ def weigh(M, k):
 def of(rig):
     """What this body has recorded, by the names of its clips."""
     if not hasattr(rig, "recorded"):
-        rig.recorded = {k: Moves(rig, {"again": k == "Idle", **v}, k) for k, v in rig.rules.get("moves", {}).items()}
+        import acts
+        own = acts.CLIPS.get(rig.who, {})
+        like = lambda k: dict(zip(("long", "land"), own[k][1:])) if k in own and len(own[k]) > 2 else {"long": own[k][1]} if k in own and k != "Idle" else {}      # as long as its own act, and it strikes when that does
+        rig.recorded = {k: Moves(rig, {"again": k == "Idle", **like(k), **v}, k) for k, v in rig.rules.get("moves", {}).items()}
     return rig.recorded

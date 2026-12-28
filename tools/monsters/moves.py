@@ -231,7 +231,7 @@ class Robe:
         round_ = {rig.names[i] for a, b, ring in sheets(rig, range(len(rig.names))) if ring >= 0 for i in (a, b)}
         cloth = np.isin(first, list(round_))
         self.legs = np.nonzero(np.isin(first, [leg + part for leg in rig.legs for part in ("_Upper", "_Fore")]))[0]
-        self.on = bool(cloth.any() and len(self.legs))
+        self.on = bool(cloth.any() and len(self.legs)) and not rig.rules.get("open")      # (a loincloth hides no thigh)
         if not self.on:
             return
         N = np.zeros_like(rig.P)
