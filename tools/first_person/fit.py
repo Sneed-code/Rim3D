@@ -204,12 +204,12 @@ def pair(solid,h,spot,base,k,bent):
     """The other hand on a pistol: its palm fills the side of the grip that the first hand leaves free, its fingers lie over that hand's fingers,
     the index finger up under the trigger guard, the thumb ahead along the frame. `solid` is a Flesh; `guard` the guard's underside."""
     p=np.array(spot['point'],float); base['aside']=list(SIDE); tries=[]; gx,gz=spot['guard']; best=None
-    for side in(-40,-28,-16,-4,8):  # which way the palm looks: 0 straight at the gun's side, below it half back at the shooter
+    for side in(-16,-8,0,8):  # which way the palm looks: 0 straight at the gun's side, below it half back at the shooter
         a=math.radians(side)
         for down in(0,12,24,36):  # the fingers point ahead and this far down
             for tip in(0,14):
                 n=np.array([math.sin(a),math.cos(a)*math.cos(math.radians(tip)),math.sin(math.radians(tip))]); f=np.array([math.cos(math.radians(down)),0,-math.sin(math.radians(down))]); f=f-n*(f@n); f/=np.linalg.norm(f); M,at0=h.place(p,f,n)
-                for on in(-6,-4.5,-3,-1.5,0,1.5):
+                for on in(-6,-4.5,-3,-1.5):
                     # as high as the guard lets the index finger's root
                     root=M@(h.f[0][0]-h.palm); z=gz-RAD[0][0]*k-.1-root[2]
                     for low in(0,.9):
@@ -225,7 +225,7 @@ def pair(solid,h,spot,base,k,bent):
         for sw in(-16,-4,8,20,32):
             w=bent(at-p,f,n,sw); e=c+strain(w)+.004*abs(sw)
             if best is None or e<best[0]: best=(e,dict(spot,fingers=[round(float(v),3) for v in f],palm=[round(float(v),3) for v in n],want=list(want),swing=sw),side,down,on,w,c,h.place(p,f,n)[0],at)
-    q=best[1]; q.update(lay=True,close=1); ahead(solid.gun,h,q,best[7],best[8],.6); q['say']=f'second hand turned {best[2]} {best[3]} {best[4]:.1f}, wrist '+' '.join('%.0f/%.0f/%.0f'%w[:3] for w in best[5])+f', flesh {best[6]:.1f} of {best[0]:.1f}'; return q,solid
+    q=best[1]; q.update(lay=True,close=1); ahead(solid.gun,h,q,best[7],best[8],-.6); q['say']=f'second hand turned {best[2]} {best[3]} {best[4]:.1f}, wrist '+' '.join('%.0f/%.0f/%.0f'%w[:3] for w in best[5])+f', flesh {best[6]:.1f} of {best[0]:.1f}'; return q,solid
 class Both:
     """The smoothed fore-end over the real one: no finger falls into a slot, none goes into a fin that stands out."""
     def __init__(s,soft,real): s.a,s.b,s.t=soft,real,soft.t
