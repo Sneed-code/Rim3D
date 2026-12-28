@@ -337,7 +337,7 @@ def build(name, made=None):
     """((the killer's man, joints, turns), (the other one's)): made(), with fluid arms (supple.py)."""
     (m, P, R), (V, vP, vR), short = made_(name, made); a = ACTS[name]; T = np.arange(len(P)) / FPS; near = lambda T, B, a_, b_, c, d: np.max([[float(ease(b - a_, b - b_, t)) * (1 - float(ease(b + c, b + d, t))) for t in T] for b in B], axis=0); ends = np.array([1 - float(ease(0, .25, t)) for t in T])
     left = a["hit"] if name == "slash1" else a["held"]; hold = np.array([float(ease(a["grab"] - .35, a["grab"] - .02, t)) * (1 - float(ease(left, left + .35, t))) for t in T])
-    hits_ = np.array([striking(name, t)[2] for t in T]) if name == "slash1" else near(T, a["blows"], .14, .02, .03, .22); P, R = supple.supple(m, P, R, dict(Right=np.maximum(hits_, ends), Left=np.maximum(hold, ends)))
+    hits_ = np.array([striking(name, t)[2] for t in T]) if name == "slash1" else near(T, a["blows"], .14, .02, .03, .22); P, R = supple.supple(m, P, R, dict(Right=np.maximum(hits_, ends), Left=np.maximum(hold, ends)), on=supple.between_stances(T))
     if name == "slash1": P, R = hung_clear(m, P, R, T, a["hit"] + .2, a["held"])
     leans = {S: np.array([1 - float(ease(.07, .16, p[V.i[S + "Hand"]][2])) for p in vP]) for S in ("Left", "Right")}      # a hand on the ground stays there
     vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8); return (m, P, R), (V, vP, vR), short

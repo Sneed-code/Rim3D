@@ -216,7 +216,7 @@ def build(name, made_k=None, made_v=None):
     r = [x.copy() for x in K.R]; K.P = np.array(calm(K, K.P, r, 1.4)); K.R = np.array(r)      # the recorded swing flicks an elbow over
     # Fluid arms (supple.py): both hands and the weapon swing out together, but for the moment it lands and what the left one pulls.
     near = np.array([max(float(ease(hit - .16, hit - .03, t)) * (1 - float(ease(hit + .04, hit + .25, t))), 1 - float(ease(0, .25, t))) for t in T]); haft = np.array([max(1 - float(ease(.0, .45, t)), float(ease(b - 1.0, b - .35, t))) for t in T])
-    K.P, K.R = supple.supple(K, K.P, K.R, dict(Right=near, Left=np.maximum(near, hold)), haft); leans = {S: np.array([1 - float(ease(.07, .16, p[V.i[S + "Hand"]][2])) for p in vP]) for S in ("Left", "Right")}; vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8)
+    K.P, K.R = supple.supple(K, K.P, K.R, dict(Right=near, Left=np.maximum(near, hold)), haft, supple.between_stances(T)); leans = {S: np.array([1 - float(ease(.07, .16, p[V.i[S + "Hand"]][2])) for p in vP]) for S in ("Left", "Right")}; vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8)
     return (K, K.P, K.R), (V, vP, vR), more | dict(slid=slid * 120, hand=off * 120, gap=gap, act=a)
 
 

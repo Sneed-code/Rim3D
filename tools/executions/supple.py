@@ -38,6 +38,9 @@ def spin(Q):
 def drift(n, rng, size): T = np.arange(n) / FPS; return np.array([sum(np.sin(2 * np.pi * f * T + rng.uniform(0, 6.3)) / (i + 1.2) for i, f in enumerate((.31, .57, .93))) for _ in range(3)]).T * size * .6
 
 
+def between_stances(T, ends=.5): return np.array([float(ease(0, .25, t)) * (1 - float(ease(T[-1] - ends, T[-1] - .03, t))) for t in T])      # `on` for an act: begins and ends exactly on the stance's own pose
+
+
 def supple(m, P, R, locks={}, haft=None, on=None, seed=3, much=1., still={}):
     """(joints, turns). locks: hand -> how firmly it stays where it is, frame by frame; haft: how much the left hand rides along with the right one; on: how much of the rule counts;
     still: hand -> how firmly it also keeps its turn (without it: as `locks`)."""
