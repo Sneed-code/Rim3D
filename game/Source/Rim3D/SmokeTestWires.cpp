@@ -61,9 +61,9 @@ void USmokeTestSubsystem::BuildWiresPhases()
 	};
 
 	FPhase Setup;
-	Setup.Name = TEXT("wires_line");
-	Setup.WarmupSeconds = 5.0f;
-	Setup.MeasureSeconds = 3.0f;
+	Setup.Name = TEXT("wires_place");
+	Setup.WarmupSeconds = 1.0f;
+	Setup.MeasureSeconds = 0.5f;
 	Setup.Setup = [=, this]()
 	{
 		USimSubsystem* const B = Bridge();
@@ -122,6 +122,24 @@ void USmokeTestSubsystem::BuildWiresPhases()
 		{
 			B->StepOnce();
 		}
+		LookAt(State->Line[2], 13.0, 40.0, 1.7, 5.0);
+	};
+	Phases.Add(MoveTemp(Setup));
+
+	// The build menu reads a new game's list in its own tick, so the tool is picked a phase after the game starts.
+	FPhase Line;
+	Line.Name = TEXT("wires_line");
+	Line.WarmupSeconds = 5.0f;
+	Line.MeasureSeconds = 3.0f;
+	Line.Setup = [=, this]()
+	{
+		USimSubsystem* const B = Bridge();
+		if (!B || !B->GetSim() || State->Line.IsEmpty())
+		{
+			Fail(TEXT("wires_line: the scene was not laid out"));
+			return;
+		}
+		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
 		// The tool itself: every click must be taken.
 		if (!Orders()->SelectBuilding(TEXT("WireTool")) || !Orders()->IsWireTool())
 		{
@@ -147,7 +165,7 @@ void USmokeTestSubsystem::BuildWiresPhases()
 		B->SetSpeed(1);
 		LookAt(State->Line[2], 13.0, 40.0, 1.7, 5.0);
 	};
-	Setup.Verify = [=, this]()
+	Line.Verify = [=, this]()
 	{
 		const FWireStats& S = Wires()->GetStats();
 		if (!S.bArt || S.Missing > 0)
@@ -162,7 +180,7 @@ void USmokeTestSubsystem::BuildWiresPhases()
 		PhaseNumbers.Add(TEXT("fittings"), S.Fittings);
 		PhaseNumbers.Add(TEXT("wireMs"), S.LastMs);
 	};
-	Phases.Add(MoveTemp(Setup));
+	Phases.Add(MoveTemp(Line));
 
 	FPhase Storm;
 	Storm.Name = TEXT("wires_storm");
