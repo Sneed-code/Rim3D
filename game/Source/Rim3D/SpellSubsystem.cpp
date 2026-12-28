@@ -60,8 +60,9 @@ namespace
 	constexpr float SpellSlowTime = 0.2f;          // the world's pace while a knell is shared out
 	constexpr float SpellSlowSeconds = 3.0f;       // real ones, at most
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
-	/** The slots of the bar that are spells, and their keys. */
-	constexpr int32 SpellSlots[] = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17};
+	/** The places of the bar that are spells, from the first to the last: a new spell needs no line here. */
+	constexpr int32 SpellSlotFirst = 6;
+	constexpr int32 SpellSlotLast = 24;
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -281,7 +282,7 @@ FVector USpellSubsystem::TowardOf(const colony::SpellCastView& Spell) const
 
 bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 {
-	if (Slot < SpellSlots[0] || Slot > SpellSlots[UE_ARRAY_COUNT(SpellSlots) - 1])
+	if (Slot < SpellSlotFirst || Slot > SpellSlotLast)
 	{
 		return false;
 	}
@@ -705,7 +706,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 	const bool bKeys = Mine && PC && !Rim3DKeys::AreGameKeysBlocked();
 	if (bKeys)
 	{
-		for (const int32 Slot : SpellSlots)
+		for (int32 Slot = SpellSlotFirst; Slot <= SpellSlotLast; ++Slot)
 		{
 			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
@@ -1524,8 +1525,8 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::TimeStop:
 	{
 		In.kind = colony::cast::Kind::Halt;
-		const colony::ThingView* Holder = Source->GetCurrentSnapshot().find(Caster);
-		In.armed = Holder && Holder->weapon.valid();
+		const colony::ThingView* Body = Source->GetCurrentSnapshot().find(Caster);
+		In.armed = Body && Body->weapon.valid();
 		break;
 	}
 	default: In.kind = colony::cast::Kind::Storm; break;

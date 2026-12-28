@@ -27,7 +27,7 @@ struct FTimeStopStats
  * Time stop (sneed 2026-12-28, docs/design/abilities.md "Time stop"). The sim says when time stands still and for whom; this holds the
  * world's clock (Rim3DSlowTime::SetStop, so water, leaves, flames, physics and every body stop by themselves), lets its caster's body run
  * on in real seconds, and shows it: a front goes out over everything and takes the colour with it, except from the caster, what they wear
- * and what they hold (option Look.TimeStopGrey). USoundSubsystem bends the sound, asking GetHush.
+ * and what they hold (option Look.TimeStopGrey). USoundSubsystem runs every other sound down and holds it; the spell's own are played here.
  */
 UCLASS()
 class RIM3D_API UTimeStopSubsystem : public UTickableWorldSubsystem
@@ -68,6 +68,7 @@ private:
 	float StoppedFor = 0.0f;               // real seconds
 	float RunsFor = 100.0f;                // real seconds since it runs again
 	bool bOn = false;
+	bool bLastTold = false;                // the sound that says it is nearly over
 	bool bArtTried = false;
 
 	UPROPERTY(Transient)

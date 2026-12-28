@@ -89,3 +89,5 @@ TEXTUREGROUP_ColorLookupTable
 
 # In Materials/MaterialExpressionSceneColor.h by Epic's own API pages (2026-12-27), not yet compiled on the PC.
 EMaterialSceneAttributeInputMode
+# AActor's own time (Actor.h), for time stop.
+CustomTimeDilation

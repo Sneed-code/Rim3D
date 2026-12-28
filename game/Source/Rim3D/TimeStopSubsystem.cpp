@@ -17,6 +17,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SlowTime.h"
+#include "SoundSubsystem.h"
 #include "SpellFxData.h"
 
 #include "ColonySim/Sim.h"
@@ -30,6 +31,8 @@ namespace
 	constexpr float TimeStopHalts = 0.14f;     // real seconds in which the world's clock comes to rest
 	constexpr float TimeStopStarts = 0.22f;    // and gets going again,
 	constexpr float TimeStopStartsAt = 0.35f;  // from this pace
+	constexpr float TimeStopLast = 0.9f;       // Spell_StopLast: the ticking that comes back begins that long before time does
+	constexpr uint64 TimeStopHush = 0x7157000000000000ull;
 	constexpr float TimeStopFrontOver = 1.1f;  // by then a front has been over all there is to see
 
 	/** How far a front has got, metres: a wave you can follow with the eye close by, and over the hills in a second. */
@@ -199,6 +202,7 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 	const float Own = FMath::Min(static_cast<float>(FApp::GetDeltaTime()), 0.1f);
 	const colony::Snapshot& Now = Source->GetCurrentSnapshot();
 	const bool bStands = Now.timeStop.on;
+	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
 	if (bStands != bOn)
 	{
 		bOn = bStands;
@@ -208,6 +212,11 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 			Free = Now.timeStop.caster;
 			Middle = Source->SimToWorld(Now.timeStop.x, Now.timeStop.y, Now.timeStop.level) + FVector(0.0, 0.0, 120.0);
 			StoppedFor = 0.0f;
+			bLastTold = false;
+			if (Sounds)
+			{
+				Sounds->PlayCue(TEXT("Spell_StopHit"), Middle);
+			}
 		}
 		else
 		{
@@ -217,12 +226,27 @@ void UTimeStopSubsystem::Tick(float DeltaTime)
 			{
 				Middle = At + FVector(0.0, 0.0, 120.0);  // it comes back from where they stand now
 			}
+			if (Sounds)
+			{
+				Sounds->PlayCue(TEXT("Spell_StopRuns"), Middle);
+			}
 		}
 	}
 	else if (Source->GetSpeed() > 0)
 	{
 		StoppedFor += bOn ? Own : 0.0f;
 		RunsFor = bOn ? RunsFor : FMath::Min(RunsFor + Own, 100.0f);
+	}
+	if (bOn && Sounds)
+	{
+		FVector Ear = Middle;
+		Source->GetBlendedLocation(Free, Ear);
+		Sounds->HoldLoop(TEXT("Spell_StopHold"), TimeStopHush, Ear);
+		if (!bLastTold && Now.timeStop.life - Now.timeStop.age <= FMath::RoundToInt(TimeStopLast * 30.0f))
+		{
+			bLastTold = true;
+			Sounds->PlayCue(TEXT("Spell_StopLast"), Ear);
+		}
 	}
 	float Pace = 1.0f;
 	if (bOn)
