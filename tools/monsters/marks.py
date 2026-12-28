@@ -3,7 +3,7 @@
 
   python3 tools/monsters/marks.py <who> <folder with Body.npz> [--brushes rake,cut,burn,hole] [--many 5,6,3,10] [--sheet 2048] [--seed 1] [--tall 3.0]
 
-Brushes: rake (three or four claws at once), cut (one long one, sewn), burn (a puckered patch), hole (old shots), chip (broken stone), moss (what lies on top of it), soot (what rises from below).
+Brushes: rake (three or four claws at once), cut (one long one, sewn), burn (a puckered patch), hole (old shots), chip (broken stone), moss (what lies on top of it), soot (what rises from below); for those two the number is how much of the body: 1 a third of it, 2 over half.
 `--tall`: how high the body is, if marks should be measured by another height than its own; they are as big as on a body of three metres and shrink with it."""
 import os
 import sys
@@ -58,7 +58,7 @@ X, L = AT[FULL], LOOK[FULL]
 TREE = cKDTree(X)
 bare = np.array([n.startswith(("Eye", "Lid", "Tongue", "Jaw", "Lip", "Cloth", "Hang", "Hair", "Mane")) for n in names])      # nothing on eyes, mouths and what it wears
 skin = np.unique(F)
-skin = skin[~bare[d["I"][skin, d["W"][skin].argmax(1)]]]
+skin = skin[~bare[d["I"][skin, d["W"][skin].argmax(1)]] & (np.linalg.norm(normal[skin], axis=1) > 0.5)]
 used = []
 
 
@@ -162,7 +162,7 @@ sheets = []
 for brush, many in zip(BRUSHES, MANY):
     s = np.zeros(len(X), np.float32)
     if brush in ("moss", "soot"):
-        cover(s, (0, 0, 1) if brush == "moss" else (0, 0, -1), 0.45, int(R.integers(1 << 30)))
+        cover(s, (0, 0, 1) if brush == "moss" else (0, 0, -1), 0.45 - 0.25 * (many - 1), int(R.integers(1 << 30)))
     else:
         used.clear()
         for _ in range(many):

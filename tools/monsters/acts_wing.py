@@ -265,7 +265,7 @@ def flap(a, s, o, up, fore, mid, tip, end, shut, twist):
     a.turn(W + "2", "X", 0.5 * twist), a.turn(W + "2", "Y", k * (26 * o - mid + 30 * shut)), a.turn(W + "2", "Z", k * (-14 * o + 12 * f - 22 * shut))
     for i, q in enumerate("ABCD"):
         late = tip * (1 - 0.25 * i) + end * 0.25 * i           # the hindmost comes last
-        a.turn(f"{W}{q}1", "Y", k * ((-12 + 2 * i) * o + 18 * f - (0.62 - 0.08 * i) * late + (6 - 7 * i) * shut)), a.turn(f"{W}{q}1", "Z", k * ((-10 + 3 * i) * o + (46 - 9 * i) * f + (34 - 7 * i) * shut))
+        a.turn(f"{W}{q}1", "Y", k * ((-12 + 2 * i) * o + 18 * f - (0.62 - 0.08 * i) * late + (6 - 7 * i) * shut - 0.45 * i / 3 * max(0.0, 12 - up))), a.turn(f"{W}{q}1", "Z", k * ((-10 + 3 * i) * o + (46 - 9 * i) * f + (34 - 7 * i) * shut))
         a.turn(f"{W}{q}2", "Y", -k * 0.55 * end)
 
 

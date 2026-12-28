@@ -107,3 +107,48 @@ folds (the troll); `undead.py` uses the bones themselves, each a stiff piece on 
 - Look at one frame of every blow with the real sheets on. A white body means a glow sheet with something in it that has no light.
 - `carry.limp`: arms are `upperarm`, `elbow`, `hand`; legs `thigh`, `knee`, `foot`. A leg that is an arm to the rule lets a heavy body squat for ever.
 - The painting is the slow part: 20 to 40 minutes for each body with 4K sheets, and nothing else heavy beside it.
+
+## Recorded movement
+
+`recorded.py` gives any monster on two legs the whole body of a recorded person: weight, hips, shoulders, arms and every step. It is asked for in `rigs.json`,
+`"moves": {"Walk": {"from": "Heavyset_FW", "slow": 1.08}, "Attack": {"from": "cmu 56_08", "at": [5.9, 7.1], "hit": 6.5, "land": 0.62, "long": 1.6, "bow": 16}}`;
+its head says what every key does. What is not named there stays as `acts_*.py` has it, so a body can take one clip after another.
+
+- What is carried over is how far a person moves from how they stand at ease, on top of how the monster stands. A person's own way of holding their arms is
+  kept only by a share (`posture`), or every monster gets the strong man's fists.
+- Takes: 100STYLE (a hundred ways to walk and run, CC BY 4.0) and CMU (sport, fights, animals; free). Both come from the internet once and are kept in `~/work/recorded`.
+- Choose by weight, then by look: `Heavyset`, `BigSteps` for golems, `Crouched` for what stalks, `Zombie`, `Drunk`, `Old` for what is broken.
+- Feet that carry are locked to the ground and the hips sink as far as the legs need. "slid" of under 30 mm in one frame of a landing is no slide.
+- `"yields": ["Arm"]` lets arms lean away from its own chest: always set it with recorded blows, the person was thinner.
+- Wings and tails come after the body by themselves (`flight.Trailing`).
+
+## Flight
+
+`flight.py`: whatever is heavy and flies on two wings. Only the shoulder is driven. The air bends the outer wing and each finger later than the one before, the
+wing shuts by half on its way up, the body is thrown up by the stroke and drops between two, and head, legs, arms and tail hang from that on springs.
+`Strokes(((seconds, degrees), ...))` is a round of strokes, no two alike and one held; `Once` is for a take-off, a dive, a landing.
+
+- Feet in the air hang from the ankles, toes curled, each differently (`hanging`), as the harpy's do. sneed 2026-12-28: "think about their feet they're relaxed in the air like the harpy".
+- `TakeOff`: down onto its legs with the wings going up, heels first, middle toes last. `Land`: leans back into the brake, claws touch first with the heel up, the toes lie
+  down one after another, then the heel, the knees give, and the wings shut last. `acts_wing.py` has both; `TOUCH` is when it touches.
+- A clip in the air needs four seconds of running in (`moves.act`), or it sinks at the start of every round.
+
+## Falling apart quietly
+
+Lumps cut from one body are born inside one another. Three rules in `Loose.cpp` keep that from becoming a shiver: what is worked out in full stays so
+(two lumps that swap between the full and the plain way sink into each other and are thrown apart, for ever), what overlaps eases apart at half a metre a
+second, and what only shuffles about in a heap tires within a second. Test: `LooseTests` "a body that falls to lumps".
+
+## No two alike
+
+Every monster is drawn a little differently from the next of its kind, out of its own id, so nothing of it is saved and the same one always looks the same (`ASimAnimalActor::SetVary`, `AnimalActorVary.cpp`). All of it is `"vary"` on its row under `defs` in `assets/animal_art.json`, written by the `VARY` table in `pack.py`:
+
+- `size`: least and most. `build`: parts by the beginning of their bones' names; all that hangs on a part grows with it. `ArmL` and `ArmR` apart make a golem lopsided; a `*` (`Bough*`) gives each its own number. Never legs: its feet would leave the ground.
+- `tint`: its colour lies somewhere between two of these. Make them far apart (0.5 to 1.5): close ones can't be told apart at ten metres. `glow`: how bright its fire is (needs a `lamp`).
+- `marks`: its share of each of four kinds of marks on its model's sheet (`marks.py`). What each kind looks like is `"marks"` on the model's row (`MARKS` in `pack.py`): colour and cover, how deep, how rough. The sheet goes to `assets/raw/marks/T_<model>_Marks.png` on the PC, the art step `monster-marks` makes the textures and `M_BodyMarks`, which is laid over the body as an overlay within 45 m. Without the sheet it only goes without marks.
+- Only the skin takes marks: `glb.py` puts every other sheet's UVs one to the left.
+- Look at a row of them in under a minute: `quick.py crowd <who> <folder> <out.jpg> Idle:0.5 5`.
+
+## Recorded steps, take-off and landing in the game
+
+`pack.py` writes into the rig's `carry`: `"steps": "own"` when the walk was recorded (LegPlant then keeps the clip's own steps and only lays them on the ground), `leaves` and `touches` for one with `TakeOff` and `Land`. The game starts `TakeOff` with the sim's crouch, so the feet leave when the body does, and works `Land` out from how high it is and how fast it comes down, so the touch is on the ground; the knees give and the wings fold after that as a clip of their own.

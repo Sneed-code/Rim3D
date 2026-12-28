@@ -745,6 +745,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 				}
 				bPoseChanged = false;
 				Posed->CopyPoseFromSkeletalComponent(Body);
+				ApplyBuild();
 				if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
 				{
 					BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
@@ -974,6 +975,17 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		bGrabbing = false;
 		bOneShot = false;  // over, or cut short: back to what it was doing
 	}
+	// Its feet have the ground: the landing it began in the air goes on from the touch, its knees giving and its wings folding.
+	if (bTouched && !Now.dead && !Now.downed)
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Land")), ESimAnimalPose::Roar);
+		if (UAnimSingleNodeInstance* Down = Body->GetSingleNodeInstance())
+		{
+			Down->SetPosition(Model.Rig.LegCarry.TouchesAt, false);
+		}
+	}
+	bTouched = false;
 	// Out of its wait (`race.ambush`): what passed for something else springs open.
 	if (!Now.dead && !Now.downed && Before && Before->lurks && !Now.lurks && ExtraClip(TEXT("Spring")))
 	{
@@ -1186,7 +1198,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 	else if (bFlies)
 	{
-		PoseFlying(Now, Bridge.GetBlendAlpha());
+		PoseFlying(Now, Bridge.GetBlendAlpha(), DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}
 	else if (bWallLeap && ExtraClip(TEXT("Leap")))
 	{
@@ -1824,6 +1836,8 @@ bool ASimAnimalActor::PlaceFlying(const colony::ThingView& Now, const colony::Th
 	{
 		bFeetPlaced = false;
 		bOneShot = false;
+		bTouched = bWas && LandingClipAt >= 0.0f && !Now.dead && !Now.downed;
+		LandingClipAt = -1.0f;
 	}
 	if (!bFlies && (!Model.Extra.Contains(TEXT("Fly")) || FlyLean.SizeSquared() < 0.25))
 	{
@@ -1842,7 +1856,27 @@ float ASimAnimalActor::FlyMiddleCm() const
 	return 0.55f * static_cast<float>(FMath::Max(Box.Max.Z, 0.0));
 }
 
-void ASimAnimalActor::PoseFlying(const colony::ThingView& Now, float Alpha)
+float ASimAnimalActor::LandingAt(const colony::ThingView& Now, float GameDelta) const
+{
+	constexpr float LandDownAt = 0.12f;     // metres over the spot at which the sim calls it down (FlightSystem::move)
+	constexpr float LandSlowest = 0.35f;    // m/s: slower than this it still hangs in the air
+	const float Touches = Model.Rig.LegCarry.TouchesAt;
+	const bool bLands = static_cast<colony::FlightPhase>(Now.flying.phase) == colony::FlightPhase::Land;
+	if (!bLands || Touches <= 0.0f || !Model.Extra.Contains(TEXT("Land")) || (Now.flying.vz > -LandSlowest && LandingClipAt < 0.0f))
+	{
+		return -1.0f;
+	}
+	const float Left = FMath::Max(0.0f, Now.flying.lift - LandDownAt) / FMath::Max(-Now.flying.vz, LandSlowest);
+	const float Reached = Touches - Left;
+	if (LandingClipAt < 0.0f)
+	{
+		return Reached >= 0.0f ? Reached : -1.0f;
+	}
+	// Once begun it only goes on, and never faster than twice its own pace: the sim's speed may jump from step to step.
+	return FMath::Clamp(Reached, LandingClipAt, FMath::Max(LandingClipAt, FMath::Min(LandingClipAt + 2.0f * GameDelta, Touches)));
+}
+
+void ASimAnimalActor::PoseFlying(const colony::ThingView& Now, float Alpha, float GameDelta)
 {
 	constexpr int32 FlyStrikeShown = 16;   // steps its claws stay out after a blow from the air
 	constexpr float FlyFlareAt = 0.5f;     // where in the dive's clip its wings are open and its claws ahead of it
@@ -1865,6 +1899,34 @@ void ASimAnimalActor::PoseFlying(const colony::ThingView& Now, float Alpha)
 		}
 		return;
 	}
+	// Off the ground: it crouches and leaps with the sim's own steps, and the clip plays out in the air.
+	if (const UAnimSequence* Leaves = ExtraClip(TEXT("TakeOff")); Leaves && Phase == colony::FlightPhase::TakeOff && Model.Rig.LegCarry.LeavesAt > 0.0f)
+	{
+		const float At = Model.Rig.LegCarry.LeavesAt + (static_cast<float>(Now.flying.step - colony::FlightRules{}.crouchSteps) + Alpha) * StepSeconds;
+		if (At < Leaves->GetPlayLength())
+		{
+			BodyRole = FName(TEXT("TakeOff"));
+			SetPose(ESimAnimalPose::Gallop, 0.0f);
+			if (UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance())
+			{
+				Single->SetPosition(FMath::Max(At, 0.0f), false);
+			}
+			return;
+		}
+	}
+	// Down to it: the clip's touch is the moment its feet reach the ground, however fast it comes.
+	if (const float Lands = LandingAt(Now, GameDelta); Lands >= 0.0f)
+	{
+		LandingClipAt = Lands;
+		BodyRole = FName(TEXT("Land"));
+		SetPose(ESimAnimalPose::Gallop, 0.0f);
+		if (UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance())
+		{
+			Single->SetPosition(LandingClipAt, false);
+		}
+		return;
+	}
+	LandingClipAt = -1.0f;
 	const bool bHangs = Phase == colony::FlightPhase::Hover || Phase == colony::FlightPhase::TakeOff || Phase == colony::FlightPhase::Land;
 	const TCHAR* FlyRole = bHangs && ExtraClip(TEXT("Hover")) ? TEXT("Hover") : Now.flying.flap < FlyBeats && ExtraClip(TEXT("Glide")) ? TEXT("Glide") : TEXT("Fly");
 	BodyRole = FName(FlyRole);
@@ -2709,13 +2771,13 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 		return;
 	}
 	LampShown = Shine;
-	Lamp->SetIntensity(Model.LampCandela * Shine);
+	Lamp->SetIntensity(Model.LampCandela * Shine * OwnGlow);
 	Lamp->SetVisibility(Shine > 0.002f);
 	for (const TObjectPtr<UMaterialInstanceDynamic>& Skin : LampSkins)
 	{
 		if (Skin)
 		{
-			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine, Shine, Shine, 1.0f));
+			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine * OwnGlow, Shine * OwnGlow, Shine * OwnGlow, 1.0f));
 		}
 	}
 }

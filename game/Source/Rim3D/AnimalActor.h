@@ -98,6 +98,8 @@ public:
 	/** A war machine with a procedural rig (MachineRig.h): the drawn body (the skeletal one then only runs the clips,
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
+	/** Its own build, colour and marks out of its kind's `vary` (docs/design/monster-making.md "No two alike"), always the same for the same `Id`. */
+	void SetVary(const FSimVary& Vary, uint32 Id);
 	const FSimMachineRigState& GetRigState() const { return RigState; }
 	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
@@ -351,9 +353,13 @@ private:
 	/** One that flies (a def's `flight` block) and has a Fly clip: placed and leaned as the sim flies it. False: on its feet. */
 	bool PlaceFlying(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
 	/** Which of Fly, Glide, Hover and Dive it is in, and where in it. */
-	void PoseFlying(const colony::ThingView& Now, float Alpha);
+	void PoseFlying(const colony::ThingView& Now, float Alpha, float GameDelta);
 	float FlyMiddleCm() const;
+	/** Where its landing's clip is now, its feet this close to the ground; -1 while it is still further up than that. */
+	float LandingAt(const colony::ThingView& Now, float GameDelta) const;
 	bool bFlies = false;
+	bool bTouched = false;       // down on its feet this frame: the rest of its landing plays out
+	float LandingClipAt = -1.0f;
 	FVector2D FlyLean = FVector2D::ZeroVector;  // nose up and right wing down, degrees
 	bool bWallLeap = false;
 	FTransform WallPlace = FTransform::Identity;
@@ -457,6 +463,10 @@ private:
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
 	void TintCoat(const colony::AnimalLook& Look);
+	/** What makes it itself among others of its kind (AnimalActorVary.cpp): how big each part is, by index of the bone. */
+	TArray<TPair<int32, float>> OwnBuild;
+	void ApplyBuild();
+	float OwnGlow = 1.0f;  // how hot its fire burns
 	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
 	/** Material slots tinted, with the colour each had. */
 	UPROPERTY()

@@ -7,7 +7,7 @@ shoulders, arms and every step, carried over to a monster's own shape and size. 
 from: a take of the 100STYLE library (Ian Mason et al., CC BY 4.0; <style>_<FW walk, FR run, ID standing>) or of CMU's (`cmu <take>`, free for any use), fetched once.
 at: seconds of it. pace: metres a second (else the one that suits its size). slow: how much longer than a person it takes over everything (else by its size:
 a leg twice as long swings 1.4 times as slowly). hit, land: the moment of the recording that strikes, and when that shall be. much: {"Head": 0.5}, share of
-a bone's movement. lean: degrees further forward. bow: so many as it strikes. wide: arms this many degrees further from its body. posture: {"Arm": 0.35}, share of how the person held them
+a bone's movement ("all": of everything, 1.8 for one that stands about more restlessly than the person did). lean: degrees further forward. bow: so many as it strikes. stretch: {"L": 0.28}, an arm of clay grows by that share just then. wide: arms this many degrees further from its body. posture: {"Arm": 0.35}, share of how the person held them
 all the while (muscle men hold their fists up). mirror: the other way round. keeps: ["ArmR"], limbs that go on doing what the monster's own act (acts*.py) has them do, a hand on a
 staff, both on a sword, but carried by the recorded chest; or {"ArmR": "ground"}, not carried: a staff that stands. Whatever no recording has, a face, ears, fingers, stays its own act's too.
 A monster's own way of standing stays: what is carried over is how far a person moves from how they stand at ease."""
@@ -231,7 +231,7 @@ class Moves:
                 line = np.tile(hips[pad] * (1, 1, 0), (len(hips), 1))
         Y = level(np.full(1, way))[0]
         put = lambda q: (q - line - (0, 0, floor)) @ Y.T
-        tall = rig.head[rig.at["L_Upper"], 2]
+        tall = rig.head[rig.at["L_Upper" if "L_Upper" in rig.at else "Body"], 2]           # one without legs is as big as it hangs high
         self.size = k = tall / ease.leg / 1.06
         slow = what.get("slow", math.sqrt(k))
         self.pace = what.get("pace", rig.rules[kind.lower()] if self.goes else 0.0) if self.goes else 0.0
@@ -336,15 +336,16 @@ class Moves:
         out = Act(rig)
         mix = lambda q: q[a] * (1 - k) + q[b] * k if q.ndim == 2 or q.ndim == 1 else blend(q[a], q[b], k)
         much, lean = what.get("much", {}), what.get("lean", 0.0)
-        G = {"Body": weigh(mix(self.D["Body"]), much.get("Body", 1.0))}
-        out.extra = G["Body"], mix(self.body) + (0, 0, -what.get("low", 0.0))
+        most = much.get("all", 1.0)
+        G = {"Body": weigh(mix(self.D["Body"]), much.get("Body", most))}
+        out.extra = G["Body"], mix(self.body) * most + (0, 0, -what.get("low", 0.0))
         for q in self.names[1:]:
             i = rig.at[q]
             up = rig.parent[i]
             while rig.names[up] not in G and rig.parent[up] >= 0:
                 up = rig.parent[up]
             top = G.get(rig.names[up], G["Body"])
-            g = weigh(mix(self.D[q]), much.get(q, much.get(q[:3], 1.0)))
+            g = weigh(mix(self.D[q]), much.get(q, much.get(q[:3], most)))
             if lean and not q.startswith(("Arm", "L_", "R_")):
                 g = rot("X", lean * (0.4 if q in ("Head", "Crown") else 1.0)) @ g
             if q.startswith("Arm") and what.get("wide") and not q.endswith("Clav"):
@@ -387,6 +388,12 @@ class Moves:
             a.extra = rot("X", 0.4 * by) @ a.extra[0], a.extra[1] - np.array((0, 0.006 * by, 0.007 * by)) * self.size
             for b in back:
                 a.turn(b, "X", 0.6 * by / len(back))
+        if self.what.get("stretch"):                                           # {"L": 0.28}: that arm is so much longer just as it strikes
+            land = self.what["land"]
+            for s, more in self.what["stretch"].items():
+                for b in ("Fore", "Hand"):
+                    i = self.rig.at[f"Arm{s}_{b}"]
+                    a.T[i] += (self.rig.head[i] - self.rig.head[self.rig.parent[i]]) * more * (w((t - 0.6 * land) / (0.4 * land)) * w((land + 0.45 - t) / 0.45) - 0.25 * w(t / (0.5 * land)) * w((0.9 * land - t) / (0.3 * land)))
         if self.what.get("stays", True):
             a.extra = a.extra[0], a.extra[1] - self.body[0] + rest.extra[1]
             a.own.update({s: rest.own[s] for s in self.feet})

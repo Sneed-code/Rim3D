@@ -50,6 +50,11 @@ struct FSimLegCarry
 	/** Nothing about it is heavy: seconds its clips fade into one another and degrees a second it turns (0: like any other). */
 	float BlendSeconds = 0.0f;
 	float TurnDeg = 0.0f;
+	/** Its walk and run were recorded: its feet keep the clip's own steps, laid on the ground (`steps`: "own"), instead of steps by rule. */
+	bool bOwnSteps = false;
+	/** Seconds into its `TakeOff` clip its feet leave the ground, and into `Land` they touch it (`leaves`, `touches`). */
+	float LeavesAt = 0.0f;
+	float TouchesAt = 0.0f;
 	/** Dead it falls limp (docs/design/monsters.md "Dying"): what kind of joint each bone is, for the rule for loose things. Part of the
 	 *  bone's name, then a word of LooseRules.json's `joints` ("helper": it never bends); the first that fits counts. */
 	TArray<TPair<FString, FString>> Limp;
@@ -73,7 +78,8 @@ struct FSimClimbOut
 class FSimLegPlant
 {
 public:
-	/** `Relative`: the drawn mesh in its actor's space, with its scale. False (and a warning) when a bone is missing. */
+	/** `Relative`: the drawn mesh in its actor's space, with its scale. False (and a warning) when a bone is missing. `InCarry.bOwnSteps`: the
+	 *  clip's own steps on these legs, as for InitFound. */
 	bool Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLegChain>& InArms, const USkeletalMesh& Mesh, const FTransform& Relative, const FSimLegCarry& InCarry = FSimLegCarry());
 	/**
 	 * For any other creature or machine on legs: finds them by the skeleton's shape (colony::findLegs) and keeps the clip's own

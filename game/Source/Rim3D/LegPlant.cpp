@@ -174,7 +174,9 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLeg
 			UE_LOG(LogSimLegPlant, Warning, TEXT("%s: there is no gait rule %s (assets/animal_art.json)"), *Mesh.GetName(), *Rule.Key.ToString());
 		}
 	}
-	bHands = Rules.flatFoot;
+	// Recorded steps are kept as they are, laid on the ground: no hand is placed, no back bowed by rule over them.
+	bFollows = Look.bOwnSteps;
+	bHands = Rules.flatFoot && !bFollows;
 	RootBone = NAME_None;
 	const auto Turning = [&](const TArray<TPair<FName, float>>& In, TArray<FTurnBone>& Out)
 	{
@@ -355,7 +357,7 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	}
 	const FTransform Component = Relative * Lean * DrawnActor;
 	Posed.SetWorldTransform(Component * Stand);
-	if (BowBones.Num() + ThrowBones.Num() > 0)
+	if (!bFollows && BowBones.Num() + ThrowBones.Num() > 0)
 	{
 		Carry(Posed);
 	}
