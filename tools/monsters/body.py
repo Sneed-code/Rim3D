@@ -133,8 +133,12 @@ for k, o in zip(KINDS, hards):
     if f"H_{k}_W" in G:                                    # it says itself how it hangs
         for q in range(4):
             np.add.at(hold, (np.arange(len(p)), G[f"H_{k}_I"][:, q].astype(int)), G[f"H_{k}_W"][:, q])
-    if A.hard_tris and len(f) > 3000:                       # small things there are thousands of
-        all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS)
+    if k == "petal":                                        # each is a sheet of 4 rows of 3: thinned like the rest they shrink to specks, so they keep foot, sides and tip
+        q = (np.arange(0, len(p), 12)[:, None] + (1, 6, 8, 10)).ravel()
+        p, b, own, hold = p[q], b[q], own[q], hold[q]
+        f = (np.arange(0, len(p), 4)[:, None, None] + ((0, 2, 1), (1, 2, 3))).reshape(-1, 3)
+    elif A.hard_tris and len(f) > 3000:                     # small things there are thousands of
+        all_ = sum(int((G[f"H_{i}_F"] >= 0).sum()) - 2 * len(G[f"H_{i}_F"]) for i in KINDS if i != "petal")
         fewer = o.modifiers.new("less", "DECIMATE")
         fewer.ratio, fewer.use_collapse_triangulate = min(1.0, A.hard_tris / all_), True
         q, f = arrays(o)
@@ -376,6 +380,11 @@ def bake(srcs, low, node, tag, size, far, only=()):
         for t, p, out, e in undo:
             t.links.new(p.outputs[0], out.inputs[0])
             t.nodes.remove(e)
+        if what == "AO" and tag.endswith("Hard") and {"leaf", "petal"} & {s.name for s in srcs}:   # leaves and petals let light through: a crown isn't black inside
+            a = pixels(im)
+            a[..., :3] = 0.5 + 0.5 * a[..., :3]
+            im.pixels.foreach_set(a.ravel())
+            im.update()
         im.filepath_raw, im.file_format = f"{A.folder}/T_{A.who}_{tag}_{what}.png", "PNG"
         im.save()
         print("baked", tag, what, flush=True)

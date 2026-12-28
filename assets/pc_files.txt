@@ -4548,3 +4548,30 @@
 -	{codex}/_presets/FT_Props_Work/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
 -	{codex}/_presets/FT_Props_Social/pieces/*.glb	on the PC since 12-15 (Astra, ro6qp7)
 -	{codex}/_presets/FT_Shell/*textures/T_FT_*_BaseColor.png	on the PC since 12-15 (Astra, ro6qp7)
+38572672	{codex}/Calving/Calving.glb	oci0ou/Calving.tar.gz
+35690100	{codex}/CalvingBlack/CalvingBlack.glb	oci0ou/Calving.tar.gz
+44098112	{codex}/CalvingMoraine/CalvingMoraine.glb	oci0ou/Calving.tar.gz
+55310116	{codex}/Firebox/Firebox.glb	oci0ou/Firebox.tar.gz
+60853944	{codex}/FireboxStill/FireboxStill.glb	oci0ou/Firebox.tar.gz
+56644036	{codex}/FireboxWreck/FireboxWreck.glb	oci0ou/Firebox.tar.gz
+59143364	{codex}/Fulgurite/Fulgurite.glb	oci0ou/Fulgurite.tar.gz
+59348968	{codex}/FulguriteRust/FulguriteRust.glb	oci0ou/Fulgurite.tar.gz
+57349296	{codex}/FulguriteVolcanic/FulguriteVolcanic.glb	oci0ou/Fulgurite.tar.gz
+39262368	{codex}/Gutterfiend/Gutterfiend.glb	oci0ou/Gutterfiend.tar.gz
+37018008	{codex}/GutterfiendBasalt/GutterfiendBasalt.glb	oci0ou/Gutterfiend.tar.gz
+39336288	{codex}/GutterfiendMarble/GutterfiendMarble.glb	oci0ou/Gutterfiend.tar.gz
+45399064	{codex}/Hogshead/Hogshead.glb	oci0ou/Hogshead.tar.gz
+47831084	{codex}/HogsheadCharred/HogsheadCharred.glb	oci0ou/Hogshead.tar.gz
+43796484	{codex}/HogsheadHulk/HogsheadHulk.glb	oci0ou/Hogshead.tar.gz
+50759808	{codex}/OldGrowth/OldGrowth.glb	oci0ou/OldGrowth.tar.gz
+56732012	{codex}/OldGrowthBlossom/OldGrowthBlossom.glb	oci0ou/OldGrowth.tar.gz
+51839892	{codex}/OldGrowthBurnt/OldGrowthBurnt.glb	oci0ou/OldGrowth.tar.gz
+44403708	{codex}/Slagheart/Slagheart.glb	oci0ou/Slagheart.tar.gz
+46042200	{codex}/SlagheartCharcoal/SlagheartCharcoal.glb	oci0ou/Slagheart.tar.gz
+29012560	{codex}/SlagheartObsidian/SlagheartObsidian.glb	oci0ou/Slagheart.tar.gz
+42682384	{codex}/Slip/Slip.glb	oci0ou/Slip.tar.gz
+44665524	{codex}/SlipKaolin/SlipKaolin.glb	oci0ou/Slip.tar.gz
+45551108	{codex}/SlipTerracotta/SlipTerracotta.glb	oci0ou/Slip.tar.gz
+44725232	{codex}/Tor/Tor.glb	oci0ou/Tor.tar.gz
+41811028	{codex}/TorBasalt/TorBasalt.glb	oci0ou/Tor.tar.gz
+47193760	{codex}/TorSandstone/TorSandstone.glb	oci0ou/Tor.tar.gz
