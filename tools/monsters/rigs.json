@@ -167,6 +167,7 @@
   "neck": [], "grip": [34, 42], "drags": 1, "walk": 1.2, "run": 3.8, "caps": {"Hips": 0.24, "Chest": 0.24}
  },
  "MindElder": {
+  "fan": 36,
   "gait": {"reachShare": 0.8, "reachFast": 2.4, "paceFast": 14.0, "restShare": 0.12, "liftShare": 0.22, "swayShare": 0.01, "dipShare": 0.01, "swingMost": 0.50, "swingLeast": 0.18, "swingOfCycle": 0.42, "overlapFrom": 0.80,
            "tiltRate": 5.0, "tiltMostDeg": 10, "crouchShare": 0.03, "footShare": 0.10, "holdShare": 0.2, "girthShare": 0.03, "flatFoot": 1, "stretchMost": 0.985, "footTiltDeg": 2, "lookAhead": 0.2, "clearMost": 0.6,
            "surgeRate": 5.0, "surgeDamp": 0.7, "surgePitchDeg": 0.4, "leanDeg": 3.0},

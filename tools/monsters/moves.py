@@ -229,7 +229,7 @@ def look(rig, name, frames):
             i = int(off.argmax())
             if off[i] > loose[0]:
                 loose = (off[i], f"{rig.names[rig.I[nail[i], 0]]} frame {f}")
-        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" and "hem" in rig.rules else 0.20 if "hem" in rig.rules else 0.06
+        p[worn[rig.I[skin, 0]], 2] += 9.0 if name == "Death" and "hem" in rig.rules else 0.20 if "hem" in rig.rules else 0.08
         low = int(np.argmin(p[:, 2]))
         if -p[low, 2] > sunk[0]:
             sunk = (-p[low, 2], f"{rig.names[rig.I[skin[low], 0]]} frame {f}")
