@@ -138,5 +138,7 @@ private:
 	uint32 Frame = 0;
 	bool bSettled = true;
 	int32 ShownTop = -1;
+	int32 ShownLow = -1;
+	uint32 ShownCut = 0;
 	FRandomStream Random;
 };

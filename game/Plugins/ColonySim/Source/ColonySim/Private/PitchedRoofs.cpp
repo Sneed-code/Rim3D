@@ -154,48 +154,107 @@ const PitchedRoof* PitchedRoofs::roofAt(CellPos c) const {
     return nullptr;
 }
 
+RoofPitch PitchedRoofs::pitchOf(const PitchedRoof& roof) const {
+    RoofPitch p;
+    p.shed = styleOf(roof.def) == RoofStyle::Shed;
+    p.shedUp = roof.rot == Rot4::North ? 0 : roof.rot == Rot4::East ? 1 : roof.rot == Rot4::South ? 2 : 3;
+    p.slope = std::tan((p.shed ? numbers_.shedPitchDeg : numbers_.gablePitchDeg) * kPitchedRoofPi / 180.0f);
+    p.maxRise = static_cast<double>(numbers_.maxRiseM);
+    return p;
+}
+
+const RoofPlan& PitchedRoofs::planOf(size_t index) const {
+    if (plansAt_ != changes_ || plans_.size() != roofs_.size()) {
+        plansAt_ = changes_;
+        plans_.assign(roofs_.size(), RoofPlan{});
+        planned_.assign(roofs_.size(), 0);
+    }
+    if (planned_[index] == 0) {
+        const PitchedRoof& roof = roofs_[index];
+        plans_[index].build(roof.rect.minX, roof.rect.minY, roof.rect.sizeX, roof.rect.sizeY, roof.want, pitchOf(roof));
+        planned_[index] = 1;
+    }
+    return plans_[index];
+}
+
+bool PitchedRoofs::wallAt(CellPos c) const {
+    if (!map_.inBounds(c)) {
+        return false;
+    }
+    const Entity there = map_.buildingAt(c);
+    const entt::registry& reg = things_.registry();
+    return there != kNoEntity && reg.valid(there) && reg.all_of<Thing>(there) && defs_.get(reg.get<Thing>(there).def).flag("building.holdsRoof");
+}
+
+RoofPitchedInput PitchedRoofs::shellOf(const PitchedRoof& roof) const {
+    RoofPitchedInput in;
+    const CellRect& r = roof.rect;
+    // Two cells round it: the ring of walls it may reach over, and an empty one.
+    in.grid.reset(r.minX - 2, r.minY - 2, r.sizeX + 4, r.sizeY + 4);
+    for (int y = r.minY - 2; y < r.minY + r.sizeY + 2; ++y) {
+        for (int x = r.minX - 2; x < r.minX + r.sizeX + 2; ++x) {
+            const CellPos c{x, y, r.level};
+            uint8_t bits = 0;
+            if (roof.wants(c)) {
+                const Entity tile = map_.inBounds(c) ? map_.buildingAt(c) : kNoEntity;
+                const bool built = tile != kNoEntity && isRoofTile(things_.registry().get<Thing>(tile).def);
+                bits = static_cast<uint8_t>(RoofCell::kCovered | (built ? 0 : RoofCell::kMissing));
+            } else if (wallAt(c)) {
+                bits = RoofCell::kWallBeside;
+            }
+            if (r.level > 0 && wallAt(CellPos{x, y, r.level - 1})) {
+                bits = static_cast<uint8_t>(bits | RoofCell::kWallBelow);
+            }
+            in.grid.add(x, y, bits);
+        }
+    }
+    in.pitch = pitchOf(roof);
+    in.groundDrop = static_cast<float>(r.level) * Map::kLevelHeightM;
+    bool stony = false;
+    if (roof.stuff.valid()) {
+        const Def& stuff = defs_.get(roof.stuff);
+        for (size_t i = 0; i < stuff.count("stuffProps.categories"); ++i) {
+            stony = stony || stuff.textAt("stuffProps.categories", i) == "Stony";
+        }
+    }
+    if (stony) {
+        in.cover = RoofCover::tiles();
+    }
+    return in;
+}
+
 PitchedRoofShape PitchedRoofs::shapeAt(CellPos c) const {
     PitchedRoofShape s;
     const PitchedRoof* roof = roofAt(c);
     if (roof == nullptr) {
         return s;
     }
+    const RoofPlan& plan = planOf(static_cast<size_t>(roof - roofs_.data()));
     s.valid = true;
     s.style = styleOf(roof->def);
-    const CellRect& r = roof->rect;
-    if (s.style == RoofStyle::Shed) {
-        // A lean-to slopes along its turn: up towards the side it faces (North is +y).
-        s.slopeAlongX = roof->rot == Rot4::East || roof->rot == Rot4::West;
-        const int width = s.slopeAlongX ? r.sizeX : r.sizeY;
-        const int at = s.slopeAlongX ? c.x - r.minX : c.y - r.minY;
-        s.rise = std::min(numbers_.maxRiseM, static_cast<float>(width) * std::tan(numbers_.shedPitchDeg * kPitchedRoofPi / 180.0f));
-        const bool upHigh = roof->rot == Rot4::North || roof->rot == Rot4::East;
-        const auto h = [&](int u) {
-            const float share = static_cast<float>(u) / static_cast<float>(width);
-            return s.rise * (upHigh ? share : 1.0f - share);
-        };
-        s.h0 = h(at);
-        s.h1 = h(at + 1);
-    } else {
-        // A gable: the slopes rise across the shorter side to a ridge along the longer one.
-        s.slopeAlongX = r.sizeX <= r.sizeY;
-        const int width = s.slopeAlongX ? r.sizeX : r.sizeY;
-        const int at = s.slopeAlongX ? c.x - r.minX : c.y - r.minY;
-        const float half = static_cast<float>(width) * 0.5f;
-        s.rise = std::min(numbers_.maxRiseM, half * std::tan(numbers_.gablePitchDeg * kPitchedRoofPi / 180.0f));
-        const auto h = [&](int u) { return s.rise * (1.0f - std::abs(static_cast<float>(u) - half) / half); };
-        s.h0 = h(at);
-        s.h1 = h(at + 1);
-        s.peak = (width % 2) == 1 && at == width / 2;
-    }
+    s.rise = static_cast<float>(plan.rise());
+    // Along the steeper way over the cell's middle.
+    const double x = c.x + 0.5;
+    const double y = c.y + 0.5;
+    // At the cell's own edges, from just inside: over the edge the roof may end or turn.
+    constexpr double in = 0.0001;
+    const auto edge = [&](double dx, double dy) {
+        const double close = 0.5 - in, closer = 0.5 - 2.0 * in;
+        return 2.0 * plan.heightAt(x + dx * close, y + dy * close) - plan.heightAt(x + dx * closer, y + dy * closer);
+    };
+    const double mid = plan.heightAt(x, y);
+    const auto steep = [&](double a, double b) { return std::abs(a - mid) + std::abs(b - mid); };
+    const double w = edge(-1.0, 0.0), e = edge(1.0, 0.0);
+    const double so = edge(0.0, -1.0), n = edge(0.0, 1.0);
+    s.slopeAlongX = steep(w, e) > steep(so, n);
+    s.h0 = static_cast<float>(s.slopeAlongX ? w : so);
+    s.h1 = static_cast<float>(s.slopeAlongX ? e : n);
+    s.peak = mid > static_cast<double>(std::max(s.h0, s.h1)) + 0.01;
     // The ends across the slope: where the roof stops along the ridge.
-    const int along = s.slopeAlongX ? c.y : c.x;
-    const int first = s.slopeAlongX ? r.minY : r.minX;
-    const int count = s.slopeAlongX ? r.sizeY : r.sizeX;
     const CellPos before = s.slopeAlongX ? CellPos{c.x, c.y - 1, c.level} : CellPos{c.x - 1, c.y, c.level};
     const CellPos after = s.slopeAlongX ? CellPos{c.x, c.y + 1, c.level} : CellPos{c.x + 1, c.y, c.level};
-    s.gableLow = along == first || !roof->wants(before);
-    s.gableHigh = along == first + count - 1 || !roof->wants(after);
+    s.gableLow = !roof->wants(before);
+    s.gableHigh = !roof->wants(after);
     return s;
 }
 
@@ -211,14 +270,10 @@ bool PitchedRoofs::coverAt(float x, float y, int fromLevel, int& level, float& z
         if (tile == kNoEntity || !isRoofTile(things_.registry().get<Thing>(tile).def)) {
             continue;
         }
-        const PitchedRoofShape s = shapeAt(c);
-        const float u = s.slopeAlongX ? x - static_cast<float>(cx) : y - static_cast<float>(cy);
+        const PitchedRoof* roof = roofAt(c);
         level = lv;
-        float h = s.h0 + (s.h1 - s.h0) * u;
-        if (s.peak) {
-            h = s.h0 + (s.rise - s.h0) * (1.0f - std::abs(2.0f * u - 1.0f));
-        }
-        z = map_.heightAt(x, y, lv) + (s.valid ? h : 0.0f);
+        const float h = roof == nullptr ? 0.0f : static_cast<float>(planOf(static_cast<size_t>(roof - roofs_.data())).heightAt(x, y));
+        z = map_.heightAt(x, y, lv) + h;
         return true;
     }
     return false;

@@ -15,6 +15,7 @@
 #include "CharacterProfileCanvas.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "FrameCost.h"
 #include "GunRangeSubsystem.h"
 #include "HudIcons.h"
 #include "InventoryPanelSubsystem.h"
@@ -468,6 +469,7 @@ void UCharacterProfileSubsystem::HoldInput(bool bWant)
 
 void UCharacterProfileSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("character profile");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	UWorld* World = GetWorld();

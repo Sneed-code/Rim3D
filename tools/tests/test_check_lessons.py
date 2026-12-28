@@ -32,6 +32,24 @@ class CheckLessons(unittest.TestCase):
                                               "auto B = Async(EAsyncExecution::Thread, X);\nauto C = RimWork::Run(X);\n")
         self.assertEqual(self.codes(), [("A.cpp", 2, "shared-pool")])
 
+    def test_merge_marker(self):
+        self.write("game/Source/Rim3D/A.cpp", '#include "A.h"\n||||||| 15d585912\n#include "B.h"\n// ======= a line of our own\n')
+        self.assertEqual(self.codes(), [("A.cpp", 2, "merge-marker")])
+
+    def test_lost_include(self):
+        self.write("tools/known_includes.txt", "Components/LineBatchComponent.h\nEngine/World.h\n")
+        use = "void F(ULineBatchComponent* Into)\n{\n\tInto->DrawLine();\n}\n"
+        self.write("game/Source/Rim3D/A.cpp", '#include "Engine/World.h"\n' + use)
+        self.write("game/Source/Rim3D/B.cpp", '#include "Components/LineBatchComponent.h"\n' + use)
+        self.write("game/Source/Rim3D/Lines.h", '#include "Components/LineBatchComponent.h"\n')
+        self.write("game/Source/Rim3D/C.cpp", '#include "Lines.h"\n' + use)
+        self.write("game/Source/Rim3D/D.cpp", "void F(ULineBatchComponent* Into)\n{\n\tG(Into);\n}\n")  # passed on only
+        self.assertEqual(self.codes(), [("A.cpp", 2, "lost-include")])
+
+    def test_clip_rate(self):
+        self.write("game/Source/Rim3DEditor/A.cpp", "Controller.SetFrameRate(FFrameRate(30, 1), false);\nController.SetFrameRate(FFrameRate(PerSecond, 1), false);\n")
+        self.assertEqual(self.codes(), [("A.cpp", 2, "clip-rate")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
@@ -127,6 +145,9 @@ class CheckLessons(unittest.TestCase):
         self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
         self.write("game/Source/Rim3D/Wolf.cpp", body % ("Since", "Since"))
         self.assertNotIn("step-edge", [c for _p, _l, c in self.codes()])
+        eyes = "void AWolf::Draw(const FView& Now, const FView* %s)\n{\n\tif (!Now.looks.empty() && %s->looks.empty()) { Rear(); }\n}\n"
+        self.write("game/Source/Rim3D/Wolf.cpp", eyes % ("Before", "Before"))
+        self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
 
     def test_slow_physics(self):
         head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"

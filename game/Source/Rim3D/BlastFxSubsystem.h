@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Events.h"
+#include "ColonySim/GunFlash.h"
 
 #include "BlastFxSubsystem.generated.h"
 
@@ -99,8 +100,10 @@ public:
 	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
 	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.
 	void SpawnMissileLaunch(const FVector& Pad, const FVector& TrenchOut);
-	/** A big gun's muzzle flash: a hot tongue of flame out along `Direction`, `SizeCm` long, and a flash ball. */
-	bool SpawnMuzzleFlash(const FVector& Muzzle, const FVector& Direction, float SizeCm);
+	/** Any gun's flash (docs/design/gun-flash.md; call UGunFlashSubsystem::Fire, which adds its light): burning gas for powder,
+	 *  a burst of its own colour for energy. `bHeld` keeps it up until ReleaseGunFlashes, for a still picture. */
+	bool SpawnGunFlash(const FVector& Muzzle, const FVector& Direction, const colony::draw::GunFlashLook& Look, bool bHeld = false);
+	void ReleaseGunFlashes();
 
 	/** The Codex effects (batch 19, FxArtData.h), in the order of FxArtData::Names. */
 	enum class EFx : uint8
@@ -263,6 +266,8 @@ private:
 		FVector Axis = FVector::ZeroVector;
 		/** 1: a flame tongue of a fire, 2: a fire's smoke (counted for the smoke test). */
 		uint8 Source = 0;
+		/** Frames it is drawn in before it may end, however slow they come (gun flashes). */
+		int32 Hold = 0;
 		FLinearColor Tint = FLinearColor(0.1f, 0.1f, 0.1f);
 	};
 

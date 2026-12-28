@@ -9,9 +9,12 @@
 #include "Widgets/SWidget.h"
 #include "Widgets/SWindow.h"
 
+#include "FrameCost.h"
+#include "HudOneWindow.h"
 #include "WorkPool.h"
 
-// The game module. Its one job beyond loading: keep Dear ImGui from painting a stale frame across a map change.
+// The game module. Beyond loading it starts the frame cost readout (FrameCost.h), keeps the interface inside the game's own
+// window (HudOneWindow.h), and keeps Dear ImGui from painting a stale frame across a map change:
 //
 // The ImGui plugin's overlay paints the draw list of the PREVIOUS engine frame (its context renders at
 // OnEndFrame, Slate paints earlier in the next frame). That list holds raw UTexture pointers: mugshots, item
@@ -27,6 +30,7 @@ public:
 		FCoreUObjectDelegates::PreLoadMap.AddRaw(this, &FRim3DGameModule::OnPreLoadMap);
 		FCoreUObjectDelegates::PostLoadMapWithWorld.AddRaw(this, &FRim3DGameModule::OnPostLoadMap);
 		FCoreDelegates::OnBeginFrame.AddRaw(this, &FRim3DGameModule::OnBeginFrame);
+		FrameCost::Startup();
 	}
 
 	virtual void ShutdownModule() override
@@ -34,6 +38,7 @@ public:
 		FCoreUObjectDelegates::PreLoadMap.RemoveAll(this);
 		FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 		FCoreDelegates::OnBeginFrame.RemoveAll(this);
+		FrameCost::Shutdown();
 		RimWork::Shutdown();
 	}
 
@@ -93,6 +98,7 @@ private:
 
 	void OnBeginFrame()
 	{
+		HudOneWindow::EveryFrame();
 		if (bLoading || Hidden.Num() == 0)
 		{
 			return;

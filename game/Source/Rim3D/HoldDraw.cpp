@@ -10,8 +10,13 @@
 
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
+#include "WeaponHolster.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/GearShown.h"
+
+#include <array>
+#include <vector>
 
 namespace
 {
@@ -212,7 +217,8 @@ bool HoldDraw::ShieldFrame(const USkeletalMeshComponent* Mesh, FTransform& Out)
 	// The back of the hand (away from the palm) is the way the shield faces.
 	FVector Face = FVector::UpVector;
 	FTransform Hand;
-	if (BladeFrame(Mesh, false, Hand))
+	const bool bHand = BladeFrame(Mesh, false, Hand);
+	if (bHand)
 	{
 		const FVector Fingers = Hand.GetUnitAxis(EAxis::Z);
 		const FVector Across = Hand.GetUnitAxis(EAxis::X);
@@ -228,14 +234,77 @@ bool HoldDraw::ShieldFrame(const USkeletalMeshComponent* Mesh, FTransform& Out)
 	{
 		return false;
 	}
-	// The shield's up: across the forearm, the way that is more up in the world (a tower shield stands upright).
-	FVector Up = FVector::CrossProduct(Face, Along).GetSafeNormal();
-	if (FVector::DotProduct(Up, FVector::UpVector) < 0.0)
+	// The shield's up: across the forearm, upright with the arm held across the body. Strapped on, it never turns over by
+	// itself (it used to pick whichever way was more up in the world, and jumped round as a hanging arm swung).
+	const FVector Up = FVector::CrossProduct(Face, Along).GetSafeNormal();
+	const FVector Fist = bHand ? Hand.GetLocation() : B + Along * 8.0 - Face * 2.5;
+	Out = FTransform(FRotationMatrix::MakeFromXZ(Face, Up).ToQuat(), Fist);
+	return true;
+}
+
+const colony::ShieldFit& HoldDraw::ShieldFitFor(const UStaticMesh* Shield)
+{
+	static colony::ShieldFit None;
+	static TMap<TWeakObjectPtr<const UStaticMesh>, colony::ShieldFit> Cache;
+	if (!Shield)
 	{
-		Up = -Up;
+		return None;
 	}
-	const FVector Strap = FMath::Lerp(A, B, 0.55f) + Face * 5.5f;
-	Out = FTransform(FRotationMatrix::MakeFromXZ(Face, Up).ToQuat(), Strap);
+	if (const colony::ShieldFit* Found = Cache.Find(Shield))
+	{
+		return *Found;
+	}
+	std::vector<std::array<float, 3>> Points;
+	const FStaticMeshRenderData* Data = Shield->GetRenderData();
+	if (Data && Data->LODResources.Num() > 0 && !FPlatformProperties::RequiresCookedData())
+	{
+		const FPositionVertexBuffer& Positions = Data->LODResources[0].VertexBuffers.PositionVertexBuffer;
+		const uint32 Count = Positions.GetVertexData() ? Positions.GetNumVertices() : 0;
+		Points.reserve(Count);
+		for (uint32 V = 0; V < Count; ++V)
+		{
+			const FVector3f P = Positions.VertexPosition(V);
+			Points.push_back({P.X, P.Y, P.Z});
+		}
+	}
+	colony::ShieldFit Fit = colony::shieldFitOf(Points);
+	if (Points.empty())
+	{
+		// No copy of the vertices kept: from the box, straps taken as 8 cm of its depth.
+		const FBox Box = Shield->GetBoundingBox();
+		Fit.midY = static_cast<float>(Box.GetCenter().Y);
+		Fit.midZ = static_cast<float>(Box.GetCenter().Z);
+		Fit.frontX = static_cast<float>(Box.Max.X);
+		Fit.gripX = static_cast<float>(Box.Min.X);
+		Fit.plateX = static_cast<float>(FMath::Min(Box.Min.X + 8.0, Box.Max.X));
+	}
+	UE_LOG(LogTemp, Display, TEXT("SHIELD FIT %s: grip %.1f behind, %.1f along%s, plate %.1f, front %.1f (%s, %d points)"), *Shield->GetName(), Fit.gripX, Fit.gripY,
+		Fit.mirror ? TEXT(" (mirrored)") : TEXT(""), Fit.plateX, Fit.frontX, Fit.hasGrip ? TEXT("bar found") : TEXT("no bar"), static_cast<int32>(Points.size()));
+	return Cache.Add(Shield, Fit);
+}
+
+bool HoldDraw::ShieldOnArm(const USkeletalMeshComponent* Mesh, const UStaticMesh* Shield, float Size, float SleeveCm, FTransform& Out)
+{
+	FTransform Frame;
+	if (!Shield || !ShieldFrame(Mesh, Frame))
+	{
+		return false;
+	}
+	const colony::ShieldFit& Fit = ShieldFitFor(Shield);
+	const FVector Face = Frame.GetUnitAxis(EAxis::X);
+	const FVector Fist = Frame.GetLocation();
+	// How far the forearm stands out past the grip on this body: the fist's own depth and a forearm's radius without a shape.
+	double Reach = 0.0;
+	double ArmOut = 7.0 * Size;
+	if (WeaponHolster::ReachOf(*Mesh, TEXT("lowerarm_l"), Face, Reach))
+	{
+		ArmOut = Reach - FVector::DotProduct(Fist, Face);
+	}
+	const float Push = colony::shieldPushOut(Fit, static_cast<float>(ArmOut) + SleeveCm, Size);
+	const double Side = Fit.mirror ? -1.0 : 1.0;
+	const FVector Scale(Size, Side * Size, Size);
+	const FVector Grip(Fit.gripX, Fit.midY + Side * Fit.gripY, Fit.midZ);
+	Out = FTransform(Frame.GetRotation(), Fist + Face * Push - Frame.GetRotation().RotateVector(Grip * Scale), Scale);
 	return true;
 }
 

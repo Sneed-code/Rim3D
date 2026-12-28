@@ -141,6 +141,35 @@ std::vector<BuildMenuEntry> BuildPlanner::spawnable() const {
     return out;
 }
 
+bool BuildPlanner::blueprintOnly(const DefDatabase& defs, const Def& def) {
+    const std::string category = def.text("designationCategory");
+    const Def* rules = defs.find("Rules", "ConstructionRules");
+    if (category.empty() || rules == nullptr || rules->count("architectCategories") == 0) {
+        return false;
+    }
+    for (size_t i = 0; i < rules->count("architectCategories"); ++i) {
+        if (rules->textAt("architectCategories", i) == category) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<BuildMenuEntry> BuildPlanner::blueprintPieces() const {
+    const DefDatabase& defs = sim_.defs();
+    std::vector<BuildMenuEntry> out;
+    for (const char* kind : {"Things", "Terrain"}) {
+        for (const DefId id : defs.idsOfKind(kind)) {
+            const Def& def = defs.get(id);
+            BuildMenuEntry item;
+            if (blueprintOnly(defs, def) && entry(def.defName(), item) && item.floor == (std::string(kind) == "Terrain")) {
+                out.push_back(std::move(item));
+            }
+        }
+    }
+    return out;
+}
+
 std::vector<BuildMenuCategory> BuildPlanner::menu() const {
     const DefDatabase& defs = sim_.defs();
     const Def* rules = defs.find("Rules", "ConstructionRules");
@@ -169,7 +198,7 @@ std::vector<BuildMenuCategory> BuildPlanner::menu() const {
         for (const DefId id : defs.idsOfKind(kind)) {
             const Def& def = defs.get(id);
             BuildMenuEntry item;
-            if (!entry(def.defName(), item) || item.floor != (std::string(kind) == "Terrain")) {
+            if (blueprintOnly(defs, def) || !entry(def.defName(), item) || item.floor != (std::string(kind) == "Terrain")) {
                 continue;
             }
             categoryFor(def.text("designationCategory")).entries.push_back(std::move(item));

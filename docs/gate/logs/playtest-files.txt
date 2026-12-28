@@ -1,0 +1,7 @@
+commit 4d42a8fecb0950040ccfedace2352054d0753072
+tools/pack_files.py on the PC against the art the line uses, C:\Dev\Rim3D, 2026-12-27 12:14pm QLD:
+0 missing for 4d42a8fecb0950040ccfedace2352054d0753072
+
+commit 35c4bc2ac7052a0805c2c5385636c096824f20d7
+The line looks for every listed file before it builds and stops if one is missing: on 2026-12-28 at 10:09am QLD it went on to compile and make all art.
+0 missing

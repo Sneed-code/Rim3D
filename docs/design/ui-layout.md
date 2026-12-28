@@ -84,12 +84,28 @@ one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Y
 The colonist bar at the top left uses **mugshots**: a picture of each pawn's face in their current
 clothes, made once and remade when the window closes or their look changes (not live).
 
-Since 2026-12-03 (sneed: "the mugshots update, it should not do this ... the pose is the same always, clothing changes
-make it vary or anything else"): a picture is kept until the pawn's look really changes: the look's own content (creator
-look, hair, beard, marks), worn apparel, hidden gear or a lost limb. It was hashed by the look's index in the snapshot,
-which moves whenever anyone arrives, leaves or dies, so every picture was taken again and again, often mid-job. A kept
-picture also needs the head up and straight ahead (within 12 degrees of level and of the body's forward; Hawk's was taken
-looking down at her sowing): until then a first stand-in shows.
+**Every picture is taken the same way** (`ColonyHudMugshots.cpp`; sneed 2026-12-26: they "are still bad and vary and have
+different angles"). The pawn in the world is never photographed. A photo double, a second pawn actor with the same looks and
+clothes, stands far under the map in one still pose with its face at rest, and:
+- camera, lights and backdrop are fastened to the **head bone's own axes**, so the face is straight on whatever the pose, build or skeleton;
+- the head is **measured on the drawn skin** (`MugMeasureHead`): the eyes are at the middle of the picture, and the larger of chin to crown
+  and nose to nape is 72% of it. Ears or horns above that move the camera back by up to 30%; hats and hair never do;
+- the studio's distances and lights **scale with that measure**, so every head gets the same light.
+
+A new race needs nothing here, as long as its look goes on by the creator look and its eyes stay the body's eye slot. A picture is
+taken again only when the look or what is worn changes and has held still for a second (not wear and tear); a blank or black one is
+never shown. One takes about 2 seconds, one at a time, newcomers first. Console: `Hud.RetakeMugshots`, `Hud.SaveMugshots`
+(to Saved/Mugshots), `Hud.MugshotLight`, `Hud.MugshotExposure`. Smoke `hud`: phases `hud_mugshots` and `hud_mugshots_steady`.
+
+## Item labels and taking things down
+
+- Hold **Alt** in the overseer view: every item lying on the map gets a small label with what it is (stuff, name and
+  stack count), gold-edged for gear, red for forbidden things (sneed 2026-12-11; `Overseer.ItemLabels 1` keeps them on).
+- A building being **deconstructed** loses its hit points as the work goes (sim), shows a red bar with its hit points
+  and rising orange numbers for what it loses, and falls to pieces at the end like a destroyed one (the wreck's look,
+  without rubble or leftovers: the usual refund drops).
+- A selected colonist's right-click menu on clothes or armour lying on the ground offers **Wear ...**: the colonist walks
+  over and puts it on, and its outfit leaves that piece on (forced apparel, until it comes off).
 
 ## Not decided yet
 

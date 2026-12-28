@@ -11,7 +11,7 @@ the ceiling under a roof is destroyed the whole roof collapses; tiles can be blo
 Code: `ColonySim/PitchedRoofs.h`, `Private/PitchedRoofs.cpp`; ceilings in `UpperFloors` and `Rooms::ceilingSupported`;
 the stairwell in `Map::stairwell`; Construction tells the roofs about plans (`setPitchedRoofs`). Unreal:
 `PitchedRoofSubsystem`. Data: `RoofGable`, `RoofShed` (Things/Buildings.json), `PitchedRoofRules` and
-`RoomRules.ceilingSupportCells` (Rules.json), textures `assets/textures/roofs/` (made by Codex, GPT 6.2 Sol). Tests:
+`RoomRules.ceilingSupportCells` (Rules.json). Tests:
 `Tests/PitchedRoofTests.cpp`. RimWorld has none of this: every number is ours.
 
 ## Ceilings
@@ -59,10 +59,10 @@ a roof that was only ever planned is dropped quietly if its ceilings' plans are 
 
 - **One roof from many tiles**: every cell is its own roof tile building (built, damaged, repaired and clicked on its
   own). A planned tile joins every roof of the same kind on the same level that it touches; the roof's bounding box sets
-  its shape, so dragging more onto a roof reshapes all of it.
-- **Shape** (`PitchedRoofs::shapeAt`): a gable's two slopes rise across its shorter side at 35 degrees to a ridge along
-  the longer side; a lean-to rises at 18 degrees towards the way it was turned (R). Never more than 3 m (one level):
-  wide roofs are flatter. An odd width puts the ridge through the middle row.
+  its extent, so dragging more onto a roof reshapes all of it.
+- **Shape** (`RoofPlan`, [roof-shell](roof-shell.md)): 35 degrees up to a ridge along the longer side, an L or T with a gable
+  for each wing, a very irregular shape hipped; a lean-to rises at 18 degrees towards the way it was turned (R). Never
+  more than 3 m (one level): wide roofs are flatter. `shapeAt` gives the slope over one cell.
 - **Sacrificial**: a shell (mortar, cruise missile, any artillery) landing under a built roof tile bursts on the roof,
   on its level and at its surface height (`coverAt`, `ArtillerySystem::setRoofCover`): the blast hits the tiles and
   whatever is on the roof, not the room under it.
@@ -76,15 +76,12 @@ a roof that was only ever planned is dropped quietly if its ceilings' plans are 
 
 ## On screen (Unreal, `UPitchedRoofSubsystem`)
 
-One procedural mesh per roof: each built tile is a segment of the slope 8 cm thick (a missing tile is a hole with cut
-edges), eaves hanging 35 cm past the roof's low edges, timber gable boards closing the ends from the ceiling up to the
-slope, a rafter and a tie beam every 2 m along the ridge with a king post under it, and a ridge cap. The tiles use the
-Codex textures (one repeat per 1.5 m, courses along the ridge) on the gun material `M_GunPBR`; without it, plain colours.
-The tile building itself is drawn as a thin deck on the ceiling (its plans too). Hidden with roofs (\) in the overseer view
+The shape is built by [roof-shell](roof-shell.md): closed sides, eaves, gutters and holes on any footprint, made again only for
+a roof that changed. The tile building itself is drawn as a thin deck on the ceiling (its plans too). Hidden with roofs (\) in the overseer view
 and cut away above the level looked at.
 
 ## Not yet
 
-- Hip roofs and other styles; a colour pick per roof.
+- Other styles to choose from; a colour pick per roof.
 - Bullets don't yet treat the roof as cover (they work one level at a time).
 - Clicking the slope itself doesn't pick the tile (the deck on the ceiling does).

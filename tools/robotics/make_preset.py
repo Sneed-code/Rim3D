@@ -18,6 +18,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, "tools", "presets"))
+from light_door import with_extras  # noqa: E402
 W, D = 23, 18
 ROT = {"S": "N", "E": "W", "N": "S", "W": "E"}
 MESH = "/Game/Rim3D/Generated/Buildings/{p}/SM_{p}.SM_{p}"
@@ -177,7 +179,7 @@ def main():
         assert facts[n]["size"] == sizes[n], (n, facts[n]["size"], sizes[n])
     defs = [make_def(n, kinds[n], sizes[n], facts[n]) for n in names]
     with open(os.path.join(ROOT, "data", "defs", "Things", "RoboticsFacility.json"), "w") as f:
-        f.write("[\n" + ",\n".join("  " + json.dumps(d) for d in defs) + "\n]\n")
+        f.write("[\n" + ",\n".join("  " + json.dumps(with_extras(d)) for d in defs) + "\n]\n")
 
     order = {"pad": 0, "floor": 1, "wall": 2, "door": 3, "prop": 4, "roofprop": 5}
     out = [{"def": "Concrete", "x": x, "y": y, "floor": True} for x in range(W) for y in range(D - 6)]

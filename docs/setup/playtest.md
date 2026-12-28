@@ -52,7 +52,7 @@ All the protagonist keys can be changed in **Settings > Controls (change keys)**
 | Overseer | right click | order the selected colonists (walk, attack, work) |
 | Overseer | R | draft / undraft the selected colonists (rotates a building while placing one) |
 | Overseer | F | centre on the selection; Home resets the camera |
-| Overseer | Page Up / Page Down | floor levels |
+| Overseer | Page Up / Page Down | the storey looked at (also the Storey buttons, top right) |
 | Overseer | Esc | clear the selection |
 | Protagonist | W A S D | walk (Ctrl: slow walk; Left Shift turns sprint on and off) |
 | Protagonist | mouse | look; right mouse aims, left mouse fires |

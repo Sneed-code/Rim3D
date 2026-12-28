@@ -112,6 +112,34 @@ private:
 	TArray<FResourceMark> ResourceMarks;
 	void ScanResourceMarks(const USimSubsystem& Bridge);
 	void DrawResourceMarks(const USimSubsystem& Bridge);
+	/** Hold Alt (sneed 2026-12-11): every item lying on the map gets a label with what it is (OverseerLabels.cpp). */
+	void DrawItemLabels(const USimSubsystem& Bridge);
+	/** A building being taken down shows the hit points it loses as floating numbers and a bar (sneed 2026-12-11). */
+	void DrawDeconstructDamage(const USimSubsystem& Bridge, float DeltaTime);
+	struct FTakenDown
+	{
+		int32 LastHp = 0;
+		int32 MaxHp = 0;
+		double LastSeen = 0.0;
+		float Pending = 0.0f;
+		double NextNumber = 0.0;
+		FVector At = FVector::ZeroVector;
+	};
+	TMap<uint32, FTakenDown> TakenDown;
+	struct FTakenDownNumber
+	{
+		FVector At = FVector::ZeroVector;
+		float Amount = 0.0f;
+		float Age = 0.0f;
+	};
+	TArray<FTakenDownNumber> TakenDownNumbers;
+public:
+	/** Labels drawn by the last Alt frame, and deconstruct damage numbers put up (smoke tests). */
+	int32 GetItemLabelsDrawn() const { return ItemLabelsDrawn; }
+	int32 GetTakenDownNumbersShown() const { return TakenDownNumbersShown; }
+private:
+	int32 ItemLabelsDrawn = 0;
+	int32 TakenDownNumbersShown = 0;
 	/** Drops a picked zone (UOrdersSubsystem's zone panel). */
 	void ClearZonePick();
 	/** Spawns the camera pawn (not possessed) if there is none. */

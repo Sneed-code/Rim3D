@@ -96,3 +96,10 @@ CC0, makehumancommunity.org, by way of the MPFB2 repository). Nothing from MetaH
 
 Strand hair on arms is drawn, not real strands. Previews are from Blender with a copy of the
 shader's sums; Unreal has not compiled it yet.
+
+## Made from a clean M_PawnSkin (2026-12-28)
+
+`M_MH_SkinDetail` is a copy of `M_PawnSkin` with more on top. The wet look also wraps `M_PawnSkin`, and since the close-up grain
+(micro-surfaces) that wrap feeds its normal too. A copy made after a wet-look run took the grain's colour for the skin's normal:
+every face dark and blotchy (PR 735). So the art step `makehuman-bodies` first takes the wrap out (`-run=WetLook -TakeOut=...`), the
+grain leaves `M_PawnSkin` alone (`assets/micro_surfaces.json` "left"), and the wet-look step fails if a body's material has it.

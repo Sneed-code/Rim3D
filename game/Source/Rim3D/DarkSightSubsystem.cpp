@@ -7,6 +7,7 @@
 #include "HAL/IConsoleManager.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 
 #include "ColonySim/Lights.h"
 #include "ColonySim/Sim.h"
@@ -108,7 +109,10 @@ void UDarkSightSubsystem::Tick(float DeltaTime)
 	if (Light)
 	{
 		Light->SetWorldLocation(At + FVector(0.0, 0.0, DarkSightHeightCm));
-		Light->SetIntensity(DarkSightCandelas * Strength);
+		// By day the eye is used to far more light: the glow follows it, or it would be lost (light.md).
+		const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+		const float ByDay = Sky ? FMath::Pow(2.0f, FMath::Clamp((Sky->GetIndoorMinEV() + 6.5f) * 0.1f, 0.0f, 2.0f)) : 1.0f;
+		Light->SetIntensity(DarkSightCandelas * Strength * ByDay);
 		if (!Light->IsVisible())
 		{
 			Light->SetVisibility(true);

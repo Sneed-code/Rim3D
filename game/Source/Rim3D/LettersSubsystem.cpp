@@ -1,5 +1,6 @@
 #include "LettersSubsystem.h"
 
+#include "FrameCost.h"
 #include "GameClock.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -310,6 +311,7 @@ bool ULettersSubsystem::TakesEscape() const
 
 void ULettersSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("letters");
 	Super::Tick(DeltaTime);
 	TickPods(DeltaTime);
 	USimSubsystem* Bridge = BridgeSource.Get();

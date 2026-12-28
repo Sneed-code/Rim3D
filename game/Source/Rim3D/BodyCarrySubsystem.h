@@ -129,10 +129,21 @@ private:
 		FTransform RelStart;
 		FTransform Rel;
 		FTransform RelTarget;
+		/** How far it has slid up along the back under it so far (cm). */
+		float Slide = 0.0f;
 		/** Its pose when the glue began (local, by bone index): the fingers and toes keep it. */
 		TArray<FTransform> PoseFrom;
 		/** The measuring: how many fits so far, the time to the next look, and the worn pack it was made for. */
 		int32 Fits = 0;
+		/** How many looks in a row it lay well (one look can catch the carrier between two breaths). */
+		int32 LiesInRow = 0;
+		/** How far it has given way outward since it is held (cm), and how far out the last look wants it (cm). */
+		float HeldOut = 0.0f;
+		float PushNow = 0.0f;
+		/** The fit is done: from here on it holds still and is only measured. */
+		bool bFitDone = false;
+		/** How many times both backs were written to the log for this carry. */
+		int32 BacksWritten = 0;
 		float FitClock = 0.0f;
 		uint64 PackKey = 0;
 		float PackDepth = 0.0f;
@@ -161,8 +172,9 @@ private:
 	/** Where the carried wrist on the carrier's side Side (0 left) is held, in the seat bone's space. */
 	static FVector WristOf(const FCarry& Carry, int32 Side);
 	void ArmTargets(const FCarry& Carry, const FTransform& Rel, FVector OutElbow[2], FVector OutWrist[2], int32 OutSide[2]) const;
-	/** Measures both backs as drawn and returns the move (in the seat bone's space) that lays one on the other. */
-	bool FitBacks(FCarry& Carry, FTransform& OutMove);
+	/** Measures both backs as drawn and returns the move of the carried chest (in the seat bone's space) and the slide that
+	 *  lay one on the other, and whether it lies well already (colony::carrypose::fitBacks). */
+	bool FitBacks(FCarry& Carry, FTransform& OutMove, float& OutSlide, bool& bOutLies);
 	/** The chest bone's world rotation that puts the carried body's front along Front and its head along Up. */
 	FQuat ChestRotation(const ASimPawnActor& Carried, const FVector& Front, const FVector& Up) const;
 	bool Begin(FCarry& Carry);
@@ -171,6 +183,8 @@ private:
 	void HoldGlued(FCarry& Carry, float DeltaTime, float RealDelta);
 	void Hold(FCarry& Carry, const colony::ThingView& CarrierView, float DeltaTime, float RealDelta);
 	void SetHands(FCarry& Carry, float Alpha);
+	/** The carrier's elbows give way to the legs that hang on its back (colony::carrypose::armAside). */
+	void SetArmsAside(FCarry& Carry, float Alpha);
 	/** Each part's motion relative to the anchor eased away (Rate per second): it swings and settles, never flails. */
 	void Calm(FCarry& Carry, const FTransform& Want, float RealDelta, float Rate);
 	void SetGhost(FCarry& Carry, bool bGhost);

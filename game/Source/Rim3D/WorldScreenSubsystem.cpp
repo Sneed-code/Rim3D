@@ -10,6 +10,7 @@
 
 #include "ColonyHudStyle.h"
 
+#include "FrameCost.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TravelPanelSubsystem.h"
@@ -623,6 +624,7 @@ bool UWorldScreenSubsystem::StartHere()
 
 void UWorldScreenSubsystem::Tick(float DeltaTime)
 {
+	RIM_FRAME_PART("world screen");
 	Super::Tick(DeltaTime);
 	USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())
