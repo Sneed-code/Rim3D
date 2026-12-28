@@ -1119,7 +1119,7 @@ bool RaidSystem::atHome(const Squad& squad, Entity pawn) const {
 Entity RaidSystem::makeKeeper(const std::string& faction, const std::string& kind, CellPos cell) {
     PawnKind k;
     std::string ignored;
-    if (!readPawnKind(kind, k, ignored)) {
+    if (!readPawnKind(kind, defs_.find("Factions", faction), k, ignored)) {
         return kNoEntity;
     }
     Squad none;
