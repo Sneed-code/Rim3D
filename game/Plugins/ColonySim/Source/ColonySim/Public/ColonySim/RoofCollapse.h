@@ -79,6 +79,9 @@ public:
     // After Rooms::update, once a step. Cheap when no wall, rock or floor changed.
     void step(Rng& rng);
 
+    // Something went through these upper floors: they are gone, and what stood on them falls.
+    void breakFloors(const std::vector<CellPos>& cells, Rng& rng);
+
     // Roof cells (thin, thick) and floors that fell, ever. Unreal redraws the roof when it goes up.
     uint64_t collapses() const { return collapses_; }
     // Thick roofs a new map lost once its land was made (a road's cutting through a mountain): a loaded game makes the land

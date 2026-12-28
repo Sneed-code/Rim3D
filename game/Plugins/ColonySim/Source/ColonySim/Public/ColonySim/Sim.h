@@ -162,6 +162,7 @@ class LevitateSystem;
 class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
+class MeteorSystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -883,6 +884,8 @@ public:
     const VolcanoSystem& volcano() const { return *volcano_; }
     GravitySystem& gravity() { return *gravity_; }
     const GravitySystem& gravity() const { return *gravity_; }
+    MeteorSystem& meteors() { return *meteors_; }
+    const MeteorSystem& meteors() const { return *meteors_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1637,6 +1640,7 @@ private:
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
+    std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

@@ -480,6 +480,8 @@ public:
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr && chunk->floor[upperSlot(c)] != 0 ? Terrain::UpperFloor : Terrain::Air;
     }
+    // Moves one corner of the ground for good, a blast's hollow (Meteors.h): kept with a save and drawn again like levelled ground.
+    void dent(CellPos corner, float metres);
     // Changes a cell's ground (mining turns Rock into RoughStone). Regions and cover are told when
     // that changes what can be walked or seen through. Does not touch the ground height. Ground
     // level only: upper floors are laid with setUpperFloor.

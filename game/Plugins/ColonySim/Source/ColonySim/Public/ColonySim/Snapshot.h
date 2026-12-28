@@ -22,6 +22,7 @@
 #include "ColonySim/Wires.h"
 #include "ColonySim/GravityWell.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MeteorFall.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
@@ -2028,6 +2029,7 @@ struct Snapshot {
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
+    std::vector<MeteorFall> meteors;       // rocks on their way down, and just burst (abilities.md): all of each, for meteor::at
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

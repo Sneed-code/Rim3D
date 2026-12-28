@@ -183,6 +183,11 @@ public:
     void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
     // Opens a singularity over the spot of the cast (Gravity.h).
     void setGravity(std::function<void(const SpellCast&, const SpellNumbers&)> gravity) { gravity_ = std::move(gravity); }
+    // Calls a meteor down on the spot of the cast (Meteors.h), and whether one can be.
+    void setMeteor(std::function<void(const SpellCast&, const SpellNumbers&)> meteor, std::function<bool(float x, float y, int& level, float& z, std::string& why)> can) {
+        meteor_ = std::move(meteor);
+        canMeteor_ = std::move(can);
+    }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -303,6 +308,8 @@ private:
     DomeTest domes_;
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
     std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
+    std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;
     FrostSystem* frost_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;

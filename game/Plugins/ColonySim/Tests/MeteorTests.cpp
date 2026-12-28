@@ -1,0 +1,272 @@
+// The meteor spell (sneed 2026-12-28, docs/design/abilities.md "Meteor"): when it comes, what it goes through, what it leaves.
+
+#include "ColonySim/Abilities.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Explosives.h"
+#include "ColonySim/Fire.h"
+#include "ColonySim/Floors.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
+#include "ColonySim/Plants.h"
+#include "ColonySim/Rooms.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Spells.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+namespace {
+
+std::shared_ptr<const DefDatabase> meteorTestDefs() {
+    static const std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        CHECK(errors.empty());
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
+
+struct MeteorScene {
+    std::unique_ptr<Sim> sim;
+    int punches = 0, impacts = 0, lumps = 0, blasts = 0;
+
+    MeteorScene() {
+        sim = std::make_unique<Sim>(SimSettings{7, 128, 0, 0, true}, meteorTestDefs());
+        for (int y = 0; y < 128; ++y) {
+            for (int x = 0; x < 128; ++x) {
+                sim->plants().remove(CellPos{x, y, 0});
+            }
+        }
+    }
+    entt::registry& reg() const { return sim->things().registry(); }
+    void run(int steps) {
+        for (int i = 0; i < steps; ++i) {
+            sim->step();
+            for (const Event& e : sim->events()) {
+                punches += e.type == EventType::Spell && e.message == "punch" ? 1 : 0;
+                impacts += e.type == EventType::Spell && e.message == "impact" ? 1 : 0;
+                lumps += e.type == EventType::Spell && e.message == "lump" ? 1 : 0;
+                blasts += e.type == EventType::Explosion ? 1 : 0;
+            }
+        }
+    }
+    uint32_t call(float x, float y, uint32_t seed = 5, float seconds = 7.0f) const {
+        return sim->meteors().call(kNoEntity, x, y, 0, 0.0f, 1.0f, seconds, 12.0f, 150.0f, "Meteor", seed);
+    }
+    // A house of `storeys` floors, x0..x0+size-1, with a flat roof on top.
+    void house(int x0, int y0, int size, int storeys) const {
+        std::vector<CellPos> roof;
+        for (int level = 0; level < storeys; ++level) {
+            for (int y = y0; y < y0 + size; ++y) {
+                for (int x = x0; x < x0 + size; ++x) {
+                    const CellPos c{x, y, level};
+                    if (level > 0) {
+                        CHECK(sim->map().setUpperFloor(c, true));
+                    }
+                    if (x == x0 || y == y0 || x == x0 + size - 1 || y == y0 + size - 1) {
+                        CHECK(sim->things().spawn("Wall", c) != kNoEntity);
+                    }
+                    if (level == storeys - 1) {
+                        roof.push_back(c);
+                    }
+                }
+            }
+        }
+        sim->rooms().addThinRoofs(roof);
+    }
+    int upperFloors(int x0, int y0, int size, int level) const {
+        int n = 0;
+        for (int y = y0; y < y0 + size; ++y) {
+            for (int x = x0; x < x0 + size; ++x) {
+                n += sim->map().upperFloor(CellPos{x, y, level}) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("meteor: it falls as fast as the air allows and strikes after seven seconds where it was called") {
+    const float v = meteor::terminal(1.2f);
+    CHECK(v > 280.0f);
+    CHECK(v < 340.0f);
+    CHECK(meteor::terminal(0.3f) == doctest::Approx(0.5f * v).epsilon(0.01));
+    MeteorScene s;
+    REQUIRE(s.call(64.5f, 64.5f) != 0);
+    const MeteorFall m = s.sim->meteors().all().front();
+    CHECK(std::sqrt(m.dirX * m.dirX + m.dirY * m.dirY + m.dirZ * m.dirZ) == doctest::Approx(1.0f));
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    meteor::at(m, 0.0f, x, y, z);
+    CHECK(z > m.z + 1500.0f);  // high above
+    s.run(208);
+    CHECK(s.impacts == 0);
+    s.run(4);
+    CHECK(s.impacts == 1);
+    CHECK(s.blasts == 1);
+    REQUIRE(s.sim->meteors().all().size() == 1);
+    CHECK(std::hypot(s.sim->meteors().all().front().x - 64.5f, s.sim->meteors().all().front().y - 64.5f) < 0.5f);
+    s.run(120);
+    CHECK(s.lumps > 8);
+    CHECK(s.sim->fire().count() > 0);
+    s.run(200);
+    CHECK(s.sim->meteors().all().empty());
+}
+
+TEST_CASE("meteor: it leaves a hollow with a rim, a save keeps it, and nothing under a standing wall moves") {
+    MeteorScene s;
+    const Map& map = s.sim->map();
+    const Entity wall = s.sim->things().spawn("Wall", CellPos{71, 64, 0});
+    REQUIRE(wall != kNoEntity);
+    const float middle = map.groundHeight(CellPos{64, 64, 0}), far = map.groundHeight(CellPos{80, 64, 0});
+    const float under = map.groundHeight(CellPos{71, 64, 0});
+    REQUIRE(s.call(64.0f, 64.0f) != 0);
+    s.run(215);
+    CHECK(map.groundHeight(CellPos{64, 64, 0}) < middle - 1.1f);
+    CHECK(map.groundHeight(CellPos{80, 64, 0}) == far);
+    if (s.sim->things().exists(wall)) {
+        CHECK(map.groundHeight(CellPos{71, 64, 0}) == under);
+    }
+    int raised = 0;
+    for (int i = 0; i < 24; ++i) {
+        const float turn = 0.2618f * static_cast<float>(i);
+        const CellPos c{static_cast<int>(std::lround(64.0f + 5.0f * std::cos(turn))), static_cast<int>(std::lround(64.0f + 5.0f * std::sin(turn))), 0};
+        raised += map.groundHeight(c) > middle + 0.05f ? 1 : 0;
+    }
+    CHECK(raised > 12);
+    // Somebody can still walk down into it and out again.
+    CHECK(map.walkable(CellPos{64, 64, 0}));
+    const SaveLoadResult again = loadSim(saveSim(*s.sim), meteorTestDefs());
+    REQUIRE(again.sim != nullptr);
+    CHECK(again.sim->map().groundHeight(CellPos{64, 64, 0}) == doctest::Approx(map.groundHeight(CellPos{64, 64, 0})).epsilon(0.0001));
+    CHECK(again.sim->stateHash() == s.sim->stateHash());
+}
+
+TEST_CASE("meteor: a roof and two upper floors don't hold it, each has a hole in it and it is smaller for them") {
+    MeteorScene s;
+    s.house(58, 58, 13, 3);
+    s.run(1);
+    REQUIRE(s.sim->rooms().thinRoofCells().size() >= 169);
+    const size_t roof = s.sim->rooms().thinRoofCells().size();
+    REQUIRE(s.call(64.5f, 64.5f) != 0);
+    s.run(209);
+    CHECK(s.punches == 0);
+    s.run(3);
+    CHECK(s.punches == 3);
+    CHECK(s.impacts == 1);
+    CHECK(s.sim->rooms().thinRoofCells().size() < roof);
+    CHECK(s.upperFloors(58, 58, 13, 1) < 169 - 4);
+    CHECK(s.upperFloors(58, 58, 13, 2) < 169 - 4);
+    REQUIRE_FALSE(s.sim->meteors().all().empty());
+    const MeteorFall& m = s.sim->meteors().all().front();
+    CHECK(m.whole == doctest::Approx(0.88f * 0.88f * 0.88f).epsilon(0.01));
+    CHECK(m.chunks.size() >= 12u + 10u);
+    CHECK(s.sim->map().groundHeight(CellPos{64, 64, 0}) < m.z + 0.2f);
+}
+
+TEST_CASE("meteor: whoever stands under it dies, whoever is near is thrown, whoever is far is not") {
+    MeteorScene s;
+    std::vector<Entity> people;
+    for (const float x : {64.5f, 70.5f, 90.5f}) {
+        const Entity e = s.sim->things().spawn("Human", CellPos{static_cast<int>(x), 64, 0});
+        REQUIRE(e != kNoEntity);
+        people.push_back(e);
+    }
+    REQUIRE(s.call(64.5f, 64.5f, 5, 1.0f) != 0);
+    bool flew = false;
+    for (int i = 0; i < 45; ++i) {
+        s.run(1);
+        flew = flew || (s.reg().valid(people[1]) && s.reg().all_of<Thrown>(people[1]));
+    }
+    CHECK(flew);
+    CHECK((!s.reg().valid(people[0]) || s.reg().get<Health>(people[0]).dead));
+    REQUIRE(s.reg().valid(people[2]));
+    CHECK_FALSE(s.reg().get<Health>(people[2]).dead);
+}
+
+TEST_CASE("meteor: those who can see the sky know four seconds before, everybody by its roar") {
+    MeteorScene s;
+    REQUIRE(s.call(64.5f, 64.5f) != 0);
+    const auto count = [&](bool seen) {
+        std::vector<GrenadeDanger> out;
+        s.sim->meteors().warn(out);
+        return std::count_if(out.begin(), out.end(), [&](const GrenadeDanger& d) { return d.mustSee == seen; });
+    };
+    s.run(60);
+    CHECK(count(true) == 0);
+    s.run(45);
+    CHECK(count(true) == 1);
+    CHECK(count(false) == 0);
+    s.run(60);
+    CHECK(count(false) == 1);
+}
+
+TEST_CASE("meteor: called through the spell it costs 70 mana, takes a short cast and rests two minutes") {
+    MeteorScene s;
+    const AbilityDef* a = s.sim->abilities().find("Meteor");
+    REQUIRE(a != nullptr);
+    CHECK(a->kind == AbilityKind::Meteor);
+    const SpellNumbers* n = s.sim->spells().numbers("Meteor");
+    REQUIRE(n != nullptr);
+    CHECK(n->life == 210);
+    CHECK(n->charge <= 45);
+    const Def& def = s.sim->defs().get(a->def);
+    CHECK(def.number("mana") == 70.0);
+    CHECK(def.number("cooldown") == 120.0);
+    int level = 0;
+    float z = 0.0f;
+    std::string why;
+    CHECK(s.sim->meteors().canCall(64.5f, 64.5f, level, z, why));
+    level = Map::kDeepLevel;
+    CHECK_FALSE(s.sim->meteors().canCall(64.5f, 64.5f, level, z, why));
+
+    const Entity caster = s.sim->things().spawn("Human", CellPos{40, 60, 0});
+    (void)s.reg().get_or_emplace<Colonist>(caster);
+    (void)s.reg().get_or_emplace<Worker>(caster);
+    s.run(1);
+    s.sim->submit(ControlPawnCommand{caster});
+    AbilityCommand c;
+    c.action = AbilityAction::Grant;
+    c.pawn = caster;
+    c.key = "Meteor";
+    s.sim->submit(c);
+    s.run(1);
+    c.action = AbilityAction::Cast;
+    c.aimX = 70.5f;
+    c.aimY = 60.5f;
+    c.aimZ = s.sim->map().heightAt(70.5f, 60.5f);
+    s.sim->submit(c);
+    int called = -1;
+    for (int i2 = 0; i2 < 60 && called < 0; ++i2) {
+        s.run(1);
+        called = s.sim->meteors().all().empty() ? -1 : i2;
+    }
+    CHECK(called >= 20);
+    // Saved while it falls, and again with its lumps in the air: the same from there on.
+    std::unique_ptr<Sim> other;
+    for (const int until : {100, 125}) {
+        s.run(until);
+        const SaveLoadResult loaded = loadSim(saveSim(*s.sim), meteorTestDefs());
+        REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->meteors().all().size() == 1);
+        CHECK(loaded.sim->stateHash() == s.sim->stateHash());
+    }
+    CHECK(s.impacts == 1);
+}

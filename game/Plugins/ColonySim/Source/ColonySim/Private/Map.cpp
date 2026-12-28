@@ -1744,6 +1744,12 @@ void Map::plantSpot(int cellIndex, int x, int y, float& px, float& py) {
     py = static_cast<float>(y) + 0.5f + (r2 - 0.5f) * 0.7f;
 }
 
+void Map::dent(CellPos corner, float metres) {
+    if (corner.level == 0 && inBounds(corner) && std::isfinite(metres)) {
+        setLevelCorner(index(corner), std::round(metres * 100.0f) / 100.0f);  // whole centimetres, as a save keeps them
+    }
+}
+
 void Map::setGroundHeight(CellPos c, float metres) {
     if (c.level != 0 || !inBounds(c)) {
         return;
