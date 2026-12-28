@@ -1,0 +1,163 @@
+commit 68d2e201a4dca51162e56a999411738d87ea859b
+Sim halves of progress's new and changed PC tests, and of older ones whose defs changed, played in the cloud on this commit's sim and data, 2026-12-27 8pm QLD.
+Sources: project files mks6fz-tools/sim-halves/<name>.cpp and mbb1ej/fights.cpp
+
+== devev2
+incident:RaidEnemy why '' factions 14 ways 10: Assault Sappers DropPods Thieves Kidnappers Siege Saboteurs Abductors Frenzy Landers
+raiders 1 records 1
+after clear raiders 0 records 0
+incident:RaidEnemy why '' factions 14 ways 10: Assault Sappers DropPods Thieves Kidnappers Siege Saboteurs Abductors Frenzy Landers
+shuttles 1
+shuttles 0 squads 0
+incident:RemnantCluster why '' factions 0 ways 0:
+clusters 1 falls 3
+1.2 s
+exit 0
+
+== devtravel
+ friend town Wynwick of ValeWardens at 52,18
+ enemy town Norfell of FreeHold at 112,11
+start 1.0 s city 49,19
+friend size 512 made 3.9 s, me 1 hurt 0 staying 1 city 0 arena open 0 fighters  /  (4.0 s)
+fasthome map 1 me there 1 staying 0 (0.0 s)
+points 1, first is the friendly town 1
+fastback map 1 me there 1 staying 1 (0.0 s)
+enemy size 384 made 2.0 s, me 1 hurt 0 staying 1 city 0 arena open 0 fighters  /  (2.1 s)
+city size 384 made 4.0 s, me 1 hurt 0 staying 1 city 1 arena open 1 fighters RUTH TORRES / FELIX BAKER (4.9 s)
+  FAILED: no such tile
+home size 128 made 0.0 s, me 0 hurt 99 staying 0 city 0 arena open 0 fighters  /  (0.1 s)
+exit 0
+
+== gflash
+armed after 0 steps: Gun_BoltActionRifle
+shot at step 0
+shot at step 45
+shot at step 90
+exit 0
+
+== oil
+bad 0 pipes 65 flow 1.00 patches 3
+ PumpJack x3
+leak pipe 1 def Pipe
+leaks 1
+leaks 1
+leaks 1
+leaks 1
+0.9 s
+exit 0
+
+== prof
+SteadyAim rank 1
+SteadyAim rank 2
+SteadyAim rank 3
+Overclock rank 1
+DarkVision rank 1
+start:
+two offers: WandererAsks/0 SupplyCache/0
+accepted: WandererAsks/2 SupplyCache/2
+declined: WandererAsks/2 SupplyCache/2 WandererAsks/4 SupplyCache/0
+story: WandererAsks/2 SupplyCache/2 WandererAsks/4 SupplyCache/0 Story_PlaceToStand/1C
+chapter 1 steps 3
+chapter: WandererAsks/2 SupplyCache/2 WandererAsks/4 SupplyCache/0 Story_PlaceToStand/2C Story_LongMercy/1C
+chapter 1 state 2 steps 3
+chapter 2 state 1 steps 1
+  FAILED: the quest 'Errand_Hunt' can't be offered now
+hunt: WandererAsks/2 SupplyCache/2 WandererAsks/4 SupplyCache/0 Story_PlaceToStand/2C Story_LongMercy/1C
+errand drawn 1 
+q Errand_Hunt state 1 steps 1 options 3 chapter 0
+places 1 quests 1
+after choice 2
+2.4 s
+exit 0
+
+== offernow
+errand 1: steps 1 options 3
+after the choice state 2 (2)
+Normal 19.3 usual 19.3
+Brutal 33.2 usual 19.3
+offered 0 -> 1 (one more)
+exit 0
+
+== brutal
+Peaceful: difficulty 2.0 (usual 19.8)
+Easy: difficulty 11.7 (usual 19.8)
+Normal: difficulty 19.8 (usual 19.8)
+Hard: difficulty 25.8 (usual 19.8)
+Brutal: difficulty 34.0 (usual 19.8)
+exit 0
+
+== railt
+port 2212
+map 1
+rail 1 harbour 1 trains 1
+wait 1001 took 0.1 s
+city 2329 map 1 station 1
+9.6 s
+exit 0
+
+== wires
+home 128 128
+end 0 ''
+end 1 ''
+ plan '' 9 m
+end 2 ''
+ plan '' 13 m
+end 3 ''
+ plan '' 25 m
+end 4 ''
+ plan '' 30 m
+end 5 ''
+ plan '' 17 m
+wires 5
+climbed 240 carried 560 of 4050 to 4140 steps, hi 2.8
+0.6 s
+exit 0
+
+== landers
+envoy more 1 ok 1 after 356 craft Shuttle_ConcordEnvoy of 1
+trader more 1 ok 1 after 356 craft Shuttle_ConcordCargo of 2
+hostile 0 goodwill -100
+air more 1 ok 1 after 247 craft Shuttle_ConcordLander of 3
+down 1 109
+out 15
+gun phase 1 in 1
+shots 4 in 65 gunyaw
+wreck 1 0
+0.7 s
+exit 0
+
+== allies_trade
+allies: contingents 1 marked 16 raiders 18
+ after 4 s contingents 1
+trade seed 42: goodwill 10.0
+ visits 1
+ after -60: -50.0 hostile 1 visits 1
+trade seed 7: goodwill 10.0
+ visits 1
+ after -60: -50.0 hostile 1 visits 1
+trade seed 1: goodwill 10.0
+ visits 1
+ after -60: -50.0 hostile 1 visits 1
+exit 0
+
+== fights
+seed 42 dummies 7 rifles 1 mates 5
+setup        me 64.5 64.5 face 0 hp dn0|12.0 -5.0|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+rifle on ground after E: 0; weapon Gun_BoltActionRifle; ground rifles 1
+crouch 1
+equip        me 64.5 64.5 face 0 hp dn0|12.0 -5.0|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+<0 0><0 0>s2 h2 <0 0>s1 h1 <0 0>s1 h1 <13 0>s1 h2 s0 h0 <0 0>s1 h1 <0 0><0 0>s2 h2 refill seen 0
+fire         me 64.5 64.5 face -23 hp dn0|12.0 -5.0|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+<2 1><4 1><2 1>head: 3 shots 4 injuries
+head         me 64.5 64.5 face -22 hp dn0|12.9 -4.9|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+west -12.0 0.0
+shot west, sim faces 180
+<0 0>high shot in the air 10 steps
+<0 0>hit after 2 steps
+frozen_hit   me 64.5 64.5 face -21 hp dn0|12.8 -4.9 dn cr|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+400 damage: dn0 cr0 dd1
+ragdoll      me 64.5 64.5 face -21 hp dn0|12.8 -4.9 dn cr|12.0 -3.0 DD|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+raiders 4 rifles 8
+<0 0><25 0><0 0><0 0><14 0><0 0><0 0><19 0>21 <0 0><0 0><14 0><13 0><0 0><18 0><0 0><1 0><28 0><46 0><0 0><36 0><36 0><23 0><55 0><27 0><55 0><25 0><17 0><7 1><33 0><28 0>45 <23 0><0 0><0 0><21 0><0 0><0 0><20 0><0 0><0 0><0 0><0 0>34 <0 0>
+me alive 1, me injured? 
+exit 0
