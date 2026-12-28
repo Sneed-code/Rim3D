@@ -61,6 +61,10 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
         return "Cyclone";
+    } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
+        return "MountCall";
+    } else if constexpr (std::is_same_v<Type, VolcanoCommand>) {
+        return "Volcano";
     } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
@@ -550,6 +554,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SiteClueRead: return "SiteClueRead";
         case EventType::SiteItemTaken: return "SiteItemTaken";
         case EventType::SiteThingUsed: return "SiteThingUsed";
+        case EventType::SiteGateOpened: return "SiteGateOpened";
         case EventType::PersonaSpoke: return "PersonaSpoke";
         case EventType::SiteCleared: return "SiteCleared";
         case EventType::SiteClaimed: return "SiteClaimed";
@@ -630,6 +635,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
         case EventType::TravelPointFound: return "TravelPointFound";
+        case EventType::MountCall: return "MountCall";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";
@@ -665,6 +671,7 @@ const char* eventTypeName(EventType type) {
         case EventType::WildlifeNews: return "WildlifeNews";
         case EventType::ConvoyNews: return "ConvoyNews";
         case EventType::ShieldShoved: return "ShieldShoved";
+        case EventType::Volcano: return "Volcano";
     }
     return "?";
 }

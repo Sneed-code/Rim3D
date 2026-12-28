@@ -98,6 +98,8 @@ Rooms::Rooms(Map& map, Things& things, const DefDatabase& defs)
     isChair_.assign(defs.size(), 0);
     isStove_.assign(defs.size(), 0);
     holdsRoof_.assign(defs.size(), 0);
+    ceilingReach_.assign(defs.size(), 0);
+    farthestReach_ = std::clamp(numbers_.ceilingSupportCells, 0, 32);
     for (uint32_t i = 0; i < defs.size(); ++i) {
         const Def& d = defs.get(DefId{i});
         if (d.kind() != "Things" || d.text("category") != "Building") {
@@ -108,6 +110,11 @@ Rooms::Rooms(Map& map, Things& things, const DefDatabase& defs)
         isChair_[i] = d.flag("building.isSittable") ? 1 : 0;
         isStove_[i] = d.flag("building.isStove") ? 1 : 0;
         holdsRoof_[i] = d.flag("building.holdsRoof") ? 1 : 0;
+        if (holdsRoof_[i] != 0) {
+            const int own = static_cast<int>(d.number("building.ceilingReach", numbers_.ceilingSupportCells));
+            ceilingReach_[i] = static_cast<uint8_t>(std::clamp(own, 0, 32));
+            farthestReach_ = std::max(farthestReach_, static_cast<int>(ceilingReach_[i]));
+        }
     }
     const int reach = static_cast<int>(std::floor(numbers_.roofSupportRadius));
     const float r2 = numbers_.roofSupportRadius * numbers_.roofSupportRadius;
@@ -368,26 +375,41 @@ bool Rooms::roofSupported(CellPos c) const {
     return false;
 }
 
-bool Rooms::ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt) const {
+bool Rooms::ceilingSupported(CellPos below, const std::function<DefId(CellPos)>* plannedHolderAt) const {
     if (!map_.inBounds(below)) {
         return false;
     }
-    const int reach = std::max(0, numbers_.ceilingSupportCells);
-    for (int dy = -reach; dy <= reach; ++dy) {
-        for (int dx = -reach; dx <= reach; ++dx) {
-            const CellPos n{below.x + dx, below.y + dy, below.level};
-            if (!map_.inBounds(n)) {
-                continue;
-            }
+    const int common = std::clamp(numbers_.ceilingSupportCells, 0, 32);
+    // Whether the holder at `n`, `far` cells off, carries a ceiling here.
+    const auto holds = [&](CellPos n, int far) {
             // A holder hanging off others reaches that much less far (structure-support.md); a planned one counts as
             // standing on its own (it waits to be built until it would).
-            if (roofHolderAt(n)) {
-                const int span = holderSpan(n);
-                if (span <= numbers_.structureSpanCells && std::max(std::abs(dx), std::abs(dy)) <= reach - span) {
+        if (roofHolderAt(n)) {
+            const Entity building = map_.buildingAt(n);
+            const int reach = map_.terrain(n) == Terrain::Rock || building == kNoEntity
+                                  ? common
+                                  : static_cast<int>(ceilingReach_[things_.registry().get<Thing>(building).def.value]);
+            if (far > reach) {
+                return false;
+            }
+            const int span = holderSpan(n);
+            return span <= numbers_.structureSpanCells && far <= reach - span;
+        }
+        if (plannedHolderAt == nullptr) {
+            return false;
+        }
+        const DefId planned = (*plannedHolderAt)(n);
+        return planned.valid() && planned.value < ceilingReach_.size() && far <= static_cast<int>(ceilingReach_[planned.value]);
+    };
+    // Outwards ring by ring: most ceilings are held by a wall close by.
+    for (int far = 0; far <= farthestReach_; ++far) {
+        for (int dy = -far; dy <= far; ++dy) {
+            const int step = std::abs(dy) == far || far == 0 ? 1 : 2 * far;
+            for (int dx = -far; dx <= far; dx += step) {
+                const CellPos n{below.x + dx, below.y + dy, below.level};
+                if (map_.inBounds(n) && holds(n, far)) {
                     return true;
                 }
-            } else if (plannedHolderAt != nullptr && (*plannedHolderAt)(n)) {
-                return true;
             }
         }
     }
@@ -414,7 +436,7 @@ void Rooms::refreshSpans() const {
     spanStamp_ = stamp;
     spans_.clear();
     std::vector<CellPos> holders;
-    for (const CellPos& c : map_.upperFloorCells()) {  // by level, then row: lower levels done first
+    for (const CellPos& c : map_.upperBuildingCells()) {  // by level, then row: lower levels done first
         if (roofHolderAt(c)) {
             holders.push_back(c);
         }

@@ -428,7 +428,8 @@ void UImperialDeckSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	const colony::Sim* const Viewed = Bridge ? Bridge->GetSim() : nullptr;
-	const colony::ShipDeck* const Deck = Viewed ? Viewed->shipDeck() : nullptr;
+	const colony::ShipDeck* const Any = Viewed ? Viewed->shipDeck() : nullptr;
+	const colony::ShipDeck* const Deck = Any && Any->rules != colony::kTempleDeck ? Any : nullptr;  // the temple: UGreatTempleSubsystem
 	HideLand(Deck != nullptr);
 	if (!Deck)
 	{

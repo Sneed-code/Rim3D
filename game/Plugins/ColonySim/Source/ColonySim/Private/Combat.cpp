@@ -3761,10 +3761,12 @@ void CombatSystem::step(Rng& rng) {
             }
         } else if (const Melee* swing = reg.try_get<Melee>(pawn);
                    swing != nullptr && swing->phase != MeleePhase::Ready &&
-                   ((swing->target != kNoEntity && (swing->phase == MeleePhase::Windup || swing->finisher != 0)) ||
+                   (swing->aimed() ||
+                    (swing->target != kNoEntity && (swing->phase == MeleePhase::Windup || swing->finisher != 0)) ||
                     (recoveryTurnLock_ && swing->phase == MeleePhase::Recovery && swing->focus != kNoEntity))) {
             // Swinging at someone (or through a finisher): it keeps facing its target while its feet walk (sneed
-            // 2026-11-20: a swing while walking turned the body the way it walked, away from whom it struck). Locked on,
+            // 2026-11-20: a swing while walking turned the body the way it walked, away from whom it struck). So does one
+            // where the player clicked, to the end of its recovery (sneed 2026-12-27, MeleeSystem::turnToAim). Locked on,
             // the recovery doesn't turn either (sneed 2026-12-18, MeleeSystem::faceFocus): the body stays as it struck.
         } else if (!health_.incapacitated(pawn) && !reg.all_of<BodyMotion>(pawn)) {
             // A body a clip or a push is moving keeps the way it faced (or the clip's own turn): a stagger back

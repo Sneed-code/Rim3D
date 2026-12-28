@@ -184,6 +184,11 @@ void Sim::setUpFlight() {
     raids_->setAirdrop(airdrop_.get());
     // Then a craft that is free (WorkFlights.h).
     workFlights_ = std::make_unique<WorkFlights>(*things_, map_, *aircraft_, *health_, *jobs_, time_);
+    workFlights_->setTraffic(airTraffic_.get());
+    aircraft_->setStays([this](uint32_t craft) {
+        const std::vector<WorkFlight>& flights = workFlights_->flights();
+        return std::any_of(flights.begin(), flights.end(), [&](const WorkFlight& f) { return f.craft == craft; });
+    });
     workFlights_->setEventLog(&events_);
     workFlights_->setPutDown([this](Entity pawn, float x, float y, float z) { putRiderDown(pawn, x, y, z); });
     jobs_->addWay(workFlights_.get());

@@ -62,6 +62,7 @@ namespace
 	TAutoConsoleVariable<float> GSoundAmbience(TEXT("Sound.Ambience"), 0.8f, TEXT("Ambience and weather volume, 0 to 1."));
 	TAutoConsoleVariable<float> GSoundVoicesVolume(TEXT("Sound.VoicesVolume"), 1.0f, TEXT("Pawn and animal voices volume, 0 to 1."));
 	TAutoConsoleVariable<float> GSoundMusic(TEXT("Sound.Music"), 0.6f, TEXT("Music volume, 0 to 1."));
+	TAutoConsoleVariable<float> GSoundInterface(TEXT("Sound.Interface"), 0.8f, TEXT("Menus, letters and quests volume, 0 to 1."));
 	TAutoConsoleVariable<int32> GSoundVoices(TEXT("Sound.Voices"), 48, TEXT("How many sounds play at once (the voice budget)."));
 	TAutoConsoleVariable<int32> GSoundTones(TEXT("Sound.Tones"), 1,
 		TEXT("Placeholder tones for cues with no sound file: 0 none, 1 short sounds only, 2 loops too."));
@@ -98,7 +99,7 @@ namespace
 	constexpr float SoundBirdDayChance = 0.6f;
 
 	const TCHAR* SoundConfigSection = TEXT("/Script/Rim3D.Sound");
-	const TCHAR* SoundGroupKeys[] = {TEXT("Effects"), TEXT("Ambience"), TEXT("Voices"), TEXT("Music")};
+	const TCHAR* SoundGroupKeys[] = {TEXT("Effects"), TEXT("Ambience"), TEXT("Voices"), TEXT("Music"), TEXT("Interface")};
 	constexpr int32 SoundSampleRate = 44100;
 	constexpr int32 SoundMusicMoods = 4;  // calm, tense, combat, stinger
 	const TCHAR* SoundMoodFolders[SoundMusicMoods] = {TEXT("calm"), TEXT("tense"), TEXT("combat"), TEXT("stinger")};
@@ -130,6 +131,7 @@ namespace
 			case ESoundMix::Ambience: return GSoundAmbience;
 			case ESoundMix::Voices: return GSoundVoicesVolume;
 			case ESoundMix::Music: return GSoundMusic;
+			case ESoundMix::Interface: return GSoundInterface;
 			default: return GSoundEffects;
 		}
 	}
@@ -139,6 +141,10 @@ namespace
 		if (Cue.StartsWith(TEXT("Amb_")) || Cue.StartsWith(TEXT("Weather_")))
 		{
 			return ESoundMix::Ambience;
+		}
+		if (Cue.StartsWith(TEXT("Ui_")) || Cue.StartsWith(TEXT("Letter_")) || Cue.StartsWith(TEXT("Quest_")) || Cue == TEXT("Level_Up") || Cue == TEXT("Talent_Learned"))
+		{
+			return ESoundMix::Interface;
 		}
 		if (Cue.StartsWith(TEXT("Mus_")))
 		{
@@ -1176,6 +1182,10 @@ void USoundSubsystem::UpdateFlybys(const colony::Snapshot& Snap, const USimSubsy
 			{
 				AddSound(*Cue, Where, false, colony::kNoEntity, 0);
 			}
+			if (const FCue* Crack = Slots.Snap.IsEmpty() || W.LastDistM > 1.5f ? nullptr : FindCue(Slots.Snap))
+			{
+				AddSound(*Crack, Where, false, colony::kNoEntity, 0);
+			}
 			W.bDone = true;
 		}
 		W.LastDistM = DistM;
@@ -1689,7 +1699,7 @@ void USoundSubsystem::UpdateEnvironment(const colony::Sim& Sim)
 }
 
 
-void USoundSubsystem::HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain)
+void USoundSubsystem::HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain, float Pitch)
 {
 	// Its own kind of key, so the loop stops when it is no longer held (the crash intro's falling and thruster loops played
 	// on forever after landing, sneed 2026-12-10: their keys matched no kind the scan stops).
@@ -1697,6 +1707,7 @@ void USoundSubsystem::HoldLoop(const FString& Cue, uint64 Key, const FVector& Lo
 	Held.Cue = Cue;
 	Held.Location = Location;
 	Held.Gain = Gain;
+	Held.Pitch = Pitch;
 	Held.Until = Now + 0.15;
 }
 
@@ -1933,6 +1944,7 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 		Slots.Step = D.kind() == "Terrain" ? FString(UTF8_TO_TCHAR(colony::soundStepCue(*Source->GetDefs(), Def).c_str())) : FString();
 		Slots.Flyby = UTF8_TO_TCHAR(colony::soundSlot(D, "flyby").c_str());
 		Slots.Incoming = UTF8_TO_TCHAR(colony::soundSlot(D, "incoming").c_str());
+		Slots.Snap = UTF8_TO_TCHAR(colony::soundSlot(D, "snap").c_str());
 	}
 	return DefSounds.Add(Def.value, Slots);
 }
@@ -2086,7 +2098,13 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 				{
 					Walked = FMath::Fmod(Walked, Stride);
 					const colony::CellPos Cell{FMath::FloorToInt(View.x), FMath::FloorToInt(View.y), View.level};
-					if (const FCue* Cue = FindCue(StepCueAt(Sim, Cell)))
+					// An animal's own feet (hooves, pads, claws: the def's `feet`), a person's boots.
+					FString Step = StepCueAt(Sim, Cell);
+					if (View.def.valid())
+					{
+						Step = UTF8_TO_TCHAR(colony::soundFeetCue(Sim.defs(), Sim.defs().get(View.def), TCHAR_TO_UTF8(*Step)).c_str());
+					}
+					if (const FCue* Cue = Step.IsEmpty() ? nullptr : FindCue(Step))
 					{
 						const int32 Index = AddSound(*Cue, Location + FVector(0.0, 0.0, 10.0), false, colony::kNoEntity, 0);
 						Sounds[Index].Gain = (bAnimal ? FMath::Clamp(View.bodySize, 0.3f, 1.5f) : 1.0f) * StepGain;
@@ -2167,6 +2185,11 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			continue;
 		}
 		KeepLoop(It.Value().Cue, It.Key(), It.Value().Location, colony::kNoEntity, false, It.Value().Gain);
+		if (const int32* Bent = It.Value().Pitch > 0.0f ? LoopsByKey.Find(It.Key()) : nullptr)
+		{
+			Sounds[*Bent].Pitch = It.Value().Pitch;
+			Sounds[*Bent].bLivePitch = true;
+		}
 	}
 	for (const colony::ThingView& View : Snap.things)
 	{
@@ -2207,7 +2230,8 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 		// Machines hum while they run, fires crackle while they have fuel.
 		const bool bPowerOk = View.power == colony::PowerState::None || View.power == colony::PowerState::Powered;
 		const bool bFuelOk = View.fuelCapacity <= 0.0f || View.fuel > 0.0f;
-		if (!Slots.Loop.IsEmpty() && bPowerOk && bFuelOk && (View.power != colony::PowerState::None || View.fuelCapacity > 0.0f))
+		const FCue* const Hum = Slots.Loop.IsEmpty() || !bPowerOk || !bFuelOk || (View.power == colony::PowerState::None && View.fuelCapacity <= 0.0f) ? nullptr : FindCue(Slots.Loop);
+		if (Hum && (Hum->RangeM <= 0.0f || FVector::DistSquared(Location, Ears) < FMath::Square(Hum->RangeM * 100.0f)))
 		{
 			KeepLoop(Slots.Loop, SoundKey(ESoundKey::Building, SoundEntityId(View.id)), Location, colony::kNoEntity, false, 1.0f);
 		}
@@ -2983,7 +3007,7 @@ void USoundSubsystem::DrawMixerBody(float Scale)
 		GSoundMaster.AsVariable()->Set(Master, ECVF_SetByCode);
 		bChanged = true;
 	}
-	const char* Labels[] = {"Effects", "Ambience", "Voices", "Music"};
+	const char* Labels[] = {"Effects", "Ambience", "Voices", "Music", "Menus and letters"};
 	for (int32 G = 0; G < static_cast<int32>(ESoundMix::Count); ++G)
 	{
 		float Value = SoundGroupVar(static_cast<ESoundMix>(G)).GetValueOnGameThread();

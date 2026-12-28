@@ -31,7 +31,10 @@ constexpr float kCarryPressPack = 1.1f;  // 0.5 left 9 cm of gap, 1.6 pressed 4.
 constexpr float kCarryDeepShare = 0.05f;
 // And that deepest 5% no further than this: a spot on a pack's tanks went 5 cm in where only the rest was counted.
 constexpr float kCarryDeepest = 2.6f;  // walking, the carrier's back comes up to 1.5 cm further out at a spot (PC, 12-27)
-constexpr float kCarryDeepestPack = 2.0f;  // a hard pack's edge goes up to 1.5 cm deeper while running (PC, 12-27)
+// Just clear of a hard pack where it comes nearest: running drives the edge at its top 3 cm and more further in (PC, 12-28).
+constexpr float kCarryDeepestPack = -0.5f;
+// A surface is read off the points this near (cm).
+constexpr double kCarryNear = 2.5;
 constexpr float kCarryMiddle = 13.0f;    // the gap is judged this far either side of the spine
 constexpr float kCarryPackProud = 3.0f;  // a pack counts where it stands this far off the back (not its straps)
 constexpr size_t kCarryFewestCells = 12;
@@ -46,6 +49,12 @@ constexpr float kCarryHeadCost = 4.0f;
 constexpr float kCarryGoodEnough = 0.4f;
 // But too deep by no more than this: a back that rises under it as the carrier breathes and walks then has room.
 constexpr float kCarryDeepEnough = 0.2f;
+// On a pack the hanging body sways more from look to look: with the limits above it never came to rest.
+constexpr float kCarryGoodEnoughPack = 1.0f;
+constexpr float kCarryDeepEnoughPack = 0.4f;
+// And over a pack it may have to tip this far. All of it is searched at once: in steps of 18 degrees it came to rest
+// half way, stiffly out over the carrier's head with 8 cm of gap, because every small step from there looked worse.
+constexpr float kCarryTiltPack = 54.0f;
 constexpr int kArmAsideSteps = 15;
 
 int carryCell(float up, float right) {
@@ -67,6 +76,96 @@ struct CarryTurn {
     }
 };
 
+// Of each 1 by 1.5 cm patch only the point furthest out (`sign` 1) or nearest the carrier (-1): what can touch, a tenth of
+// the points.
+std::vector<BackPoint> carryThin(const std::vector<BackPoint>& points, float sign) {
+    constexpr int rows = kCarryRows * 2;
+    constexpr int cols = kCarryCols * 2;
+    std::vector<int> found(static_cast<size_t>(rows * cols), -1);
+    for (size_t i = 0; i < points.size(); ++i) {
+        const int row = static_cast<int>(std::floor((points[i].up - kCarryLowUp)));
+        const int col = static_cast<int>(std::floor((points[i].right - kCarryLowRight) / 1.5f));
+        if (row < 0 || row >= rows || col < 0 || col >= cols) continue;
+        int& best = found[static_cast<size_t>(row * cols + col)];
+        if (best < 0 || points[i].back * sign > points[static_cast<size_t>(best)].back * sign) best = static_cast<int>(i);
+    }
+    std::vector<BackPoint> out;
+    for (const int i : found) {
+        if (i >= 0) out.push_back(points[static_cast<size_t>(i)]);
+    }
+    return out;
+}
+
+// Points sorted by the grid's cells, so a cell's own and its neighbours' are found at once.
+struct CarryBuckets {
+    std::vector<int> first;  // of each cell, and one past the last
+    std::vector<BackPoint> points;
+
+    void sort(const std::vector<BackPoint>& from) {
+        first.assign(static_cast<size_t>(kCarryCells) + 1, 0);
+        for (const BackPoint& p : from) {
+            if (const int cell = carryCell(p.up, p.right); cell >= 0) ++first[static_cast<size_t>(cell) + 1];
+        }
+        for (size_t c = 0; c < static_cast<size_t>(kCarryCells); ++c) first[c + 1] += first[c];
+        points.resize(static_cast<size_t>(first.back()));
+        next_ = first;
+        for (const BackPoint& p : from) {
+            if (const int cell = carryCell(p.up, p.right); cell >= 0) points[static_cast<size_t>(next_[static_cast<size_t>(cell)]++)] = p;
+        }
+    }
+
+private:
+    std::vector<int> next_;
+};
+
+// How far out a surface lies just at (up, right): a small plane through the points around it, the nearest counting most.
+// False where too few are near to tell.
+// `upright` is what share of a way straight out the shortest way out of the surface is: 1 on a level one, 0.4 on one that
+// falls away by 66 degrees.
+bool carrySurfaceAt(const CarryBuckets& surface, float up, float right, float& back, float& upright) {
+    const int cell = carryCell(up, right);
+    if (cell < 0) return false;
+    const int row = cell / kCarryCols;
+    const int col = cell % kCarryCols;
+    double w = 0.0, wu = 0.0, wr = 0.0, wb = 0.0, wuu = 0.0, wur = 0.0, wrr = 0.0, wub = 0.0, wrb = 0.0;
+    int near = 0;
+    for (int r = std::max(0, row - 1); r <= std::min(kCarryRows - 1, row + 1); ++r) {
+        for (int c = std::max(0, col - 1); c <= std::min(kCarryCols - 1, col + 1); ++c) {
+            const size_t at = static_cast<size_t>(r * kCarryCols + c);
+            for (int i = surface.first[at]; i < surface.first[at + 1]; ++i) {
+                const BackPoint& p = surface.points[static_cast<size_t>(i)];
+                const double u = static_cast<double>(p.up - up);
+                const double x = static_cast<double>(p.right - right);
+                const double d = u * u + x * x;
+                if (d > kCarryNear * kCarryNear) continue;
+                const double share = 1.0 / (0.25 + d);
+                const double b = static_cast<double>(p.back);
+                w += share;
+                wu += share * u;
+                wr += share * x;
+                wb += share * b;
+                wuu += share * u * u;
+                wur += share * u * x;
+                wrr += share * x * x;
+                wub += share * u * b;
+                wrb += share * x * b;
+                ++near;
+            }
+        }
+    }
+    if (near < 4) return false;
+    const double mu = wu / w, mr = wr / w, mb = wb / w;
+    const double uu = wuu / w - mu * mu, ur = wur / w - mu * mr, rr = wrr / w - mr * mr;
+    const double ub = wub / w - mu * mb, rb = wrb / w - mr * mb;
+    const double det = uu * rr - ur * ur;
+    if (det < 0.02 * (uu + rr) * (uu + rr) || uu + rr < 0.1) return false;  // (all in a line, or in a heap)
+    const double slopeUp = (ub * rr - rb * ur) / det;
+    const double slopeRight = (rb * uu - ub * ur) / det;
+    back = static_cast<float>(mb - slopeUp * mu - slopeRight * mr);
+    upright = static_cast<float>(1.0 / std::sqrt(1.0 + slopeUp * slopeUp + slopeRight * slopeRight));
+    return true;
+}
+
 struct CarryLie {
     bool ok = false;
     float press = 0.0f;
@@ -80,6 +179,7 @@ class CarryMeasure {
 public:
     explicit CarryMeasure(const BackFitInput& in) : mine_(kCarryCells, -kCarryNone), pack_(kCarryCells, 0) {
         fill(in.carrier, mine_);
+        carrier_.sort(carryThin(in.carrier, 1.0f));
         if (!in.pack.empty()) {
             std::vector<float> body(kCarryCells, -kCarryNone);
             fill(in.body, body);
@@ -98,25 +198,41 @@ public:
     CarryLie lie(const std::vector<BackPoint>& carried, const BackPoint& chest, float tilt, float slide) {
         theirs_.assign(kCarryCells, kCarryNone);
         const CarryTurn turn(tilt);
+        moved_.clear();
         for (const BackPoint& p : carried) {
-            float up = p.up;
-            float back = p.back;
-            turn.apply(up, back, chest);
-            const int cell = carryCell(up + slide, p.right);
-            if (cell >= 0) theirs_[static_cast<size_t>(cell)] = std::min(theirs_[static_cast<size_t>(cell)], back);
+            BackPoint at = p;
+            turn.apply(at.up, at.back, chest);
+            at.up += slide;
+            const int cell = carryCell(at.up, at.right);
+            if (cell < 0) continue;
+            theirs_[static_cast<size_t>(cell)] = std::min(theirs_[static_cast<size_t>(cell)], at.back);
+            moved_.push_back(at);
         }
-        depths_.clear();
+        carried_.sort(carryThin(moved_, -1.0f));  // (its outside only: skin under clothes would draw the surface in)
+        order_.clear();
+        depth_.assign(kCarryCells, -kCarryNone);
         for (size_t c = 0; c < static_cast<size_t>(kCarryCells); ++c) {
-            if (both(c)) depths_.push_back(mine_[c] - theirs_[c]);
+            if (!both(c)) continue;
+            depth_[c] = mine_[c] - theirs_[c];
+            order_.push_back(static_cast<int>(c));
         }
         CarryLie out;
-        if (depths_.size() < kCarryFewestCells) return out;
-        const size_t skip = std::min(depths_.size() - 1, static_cast<size_t>(static_cast<float>(depths_.size()) * kCarryDeepShare));
-        std::nth_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip), depths_.end(), std::greater<float>());
+        if (order_.size() < kCarryFewestCells) return out;
+        const size_t skip = std::min(order_.size() - 1, static_cast<size_t>(static_cast<float>(order_.size()) * kCarryDeepShare));
+        // The exact look only makes a cell less deep, so it is taken from the deepest down until the rest can't matter.
+        std::sort(order_.begin(), order_.end(), [&](int a, int b) { return depth_[static_cast<size_t>(a)] > depth_[static_cast<size_t>(b)]; });
+        depths_.clear();  // the skip + 1 deepest, deepest first
+        for (const int c : order_) {
+            float& depth = depth_[static_cast<size_t>(c)];
+            if (depths_.size() > skip && depths_[skip] >= depth) break;
+            depth = depthIn(static_cast<size_t>(c), false);
+            depths_.insert(std::upper_bound(depths_.begin(), depths_.end(), depth, std::greater<float>()), depth);
+            if (depths_.size() > skip + 1) depths_.pop_back();
+        }
         out.press = depths_[skip];
-        out.deepest = *std::max_element(depths_.begin(), depths_.begin() + static_cast<std::ptrdiff_t>(skip) + 1);
+        out.deepest = depths_[0];
         out.push = std::max(out.press - (onPack_ ? kCarryPressPack : kCarryPress), out.deepest - (onPack_ ? kCarryDeepestPack : kCarryDeepest));
-        out.cells = static_cast<int>(depths_.size());
+        out.cells = static_cast<int>(order_.size());
         // Over the pack; down the middle of the back without one, or if the pack and the back hardly meet.
         float sum = 0.0f;
         int count = 0;
@@ -136,6 +252,29 @@ public:
         return out;
     }
 
+    bool onPack() const { return onPack_; }
+
+    // How deep the two are in each other as they were laid last, by the shortest way out: over a pack's top edge the body
+    // falls away by up to 70 degrees, and 6 cm straight out are 2 cm of flesh there.
+    void sunk(BackFit& out) {
+        float most = -kCarryNone;
+        depths_.clear();
+        for (size_t c = 0; c < static_cast<size_t>(kCarryCells); ++c) {
+            if (!both(c)) continue;
+            const float in = depthIn(c, true);
+            depths_.push_back(in);
+            if (in <= most) continue;
+            most = in;
+            out.deepUp = kCarryLowUp + (static_cast<float>(c / static_cast<size_t>(kCarryCols)) + 0.5f) * 2.0f;
+            out.deepRight = kCarryLowRight + (static_cast<float>(c % static_cast<size_t>(kCarryCols)) + 0.5f) * 3.0f;
+            out.deepOnPack = pack_[c] != 0;
+        }
+        if (depths_.empty()) return;
+        std::sort(depths_.begin(), depths_.end(), std::greater<float>());
+        out.deepestNow = depths_[0];
+        out.pressNow = depths_[std::min(depths_.size() - 1, static_cast<size_t>(static_cast<float>(depths_.size()) * kCarryDeepShare))];
+    }
+
 private:
     static void fill(const std::vector<BackPoint>& points, std::vector<float>& cells) {
         for (const BackPoint& p : points) {
@@ -143,33 +282,42 @@ private:
             if (cell >= 0) cells[static_cast<size_t>(cell)] = std::max(cells[static_cast<size_t>(cell)], p.back);
         }
     }
+    // How deep the two are in each other in a cell, compared at the same places. The furthest point of the one against the
+    // nearest of the other, wherever in the cell they are, says too much where the backs are steep: a body tipped 58 degrees
+    // over a pack's top edge falls 3 cm within a cell, and lying just on it counted as that deep (PC runs of 2026-12-27).
+    // Straight out from the carrier, or (`shortest`) by the shortest way out.
+    float depthIn(size_t cell, bool shortest) const {
+        const float most = mine_[cell] - theirs_[cell];
+        float found = -kCarryNone;
+        float back = 0.0f;
+        float upright = 1.0f;
+        for (int i = carrier_.first[cell]; i < carrier_.first[cell + 1]; ++i) {
+            const BackPoint& p = carrier_.points[static_cast<size_t>(i)];
+            if (!carrySurfaceAt(carried_, p.up, p.right, back, upright)) continue;
+            found = std::max(found, std::min(p.back - back, most) * (shortest ? upright : 1.0f));
+        }
+        if (found > -kCarryNone) return found;
+        // At the rim of the carried back too few of its points are near: the other way round then.
+        for (int i = carried_.first[cell]; i < carried_.first[cell + 1]; ++i) {
+            const BackPoint& p = carried_.points[static_cast<size_t>(i)];
+            if (!carrySurfaceAt(carrier_, p.up, p.right, back, upright)) continue;
+            found = std::max(found, std::min(back - p.back, most) * (shortest ? upright : 1.0f));
+        }
+        return found > -kCarryNone ? found : most;  // (can't tell: the careful answer)
+    }
     bool both(size_t cell) const { return mine_[cell] > -kCarryNone && theirs_[cell] < kCarryNone; }
 
     std::vector<float> mine_;
     std::vector<char> pack_;
     std::vector<float> theirs_;
-    std::vector<float> depths_;
+    std::vector<float> depth_;   // of each cell where both are
+    std::vector<int> order_;     // those cells
+    std::vector<float> depths_;  // the few deepest
+    std::vector<BackPoint> moved_;
+    CarryBuckets carrier_;
+    CarryBuckets carried_;
     bool onPack_ = false;
 };
-
-// Only the skin nearest the carrier can touch it: the nearest point of each 1 by 1.5 cm patch, a tenth of the points.
-std::vector<BackPoint> carryThin(const std::vector<BackPoint>& points) {
-    constexpr int rows = kCarryRows * 2;
-    constexpr int cols = kCarryCols * 2;
-    std::vector<int> nearest(static_cast<size_t>(rows * cols), -1);
-    for (size_t i = 0; i < points.size(); ++i) {
-        const int row = static_cast<int>(std::floor((points[i].up - kCarryLowUp)));
-        const int col = static_cast<int>(std::floor((points[i].right - kCarryLowRight) / 1.5f));
-        if (row < 0 || row >= rows || col < 0 || col >= cols) continue;
-        int& best = nearest[static_cast<size_t>(row * cols + col)];
-        if (best < 0 || points[i].back < points[static_cast<size_t>(best)].back) best = static_cast<int>(i);
-    }
-    std::vector<BackPoint> out;
-    for (const int i : nearest) {
-        if (i >= 0) out.push_back(points[static_cast<size_t>(i)]);
-    }
-    return out;
-}
 
 V3 carryLerp(const V3& a, const V3& b, double t) { return add(a, mul(sub(b, a), t)); }
 
@@ -178,11 +326,11 @@ V3 carryLerp(const V3& a, const V3& b, double t) { return add(a, mul(sub(b, a), 
 BackFit fitBacks(const BackFitInput& in) {
     BackFit out;
     CarryMeasure measure(in);
+    const std::vector<BackPoint> thin = carryThin(in.carried, -1.0f);
     const CarryLie now = measure.lie(in.carried, in.chest, 0.0f, 0.0f);
     if (!now.ok) return out;
-    out.pressNow = now.press;
     out.pushNow = now.push;
-    out.deepestNow = now.deepest;
+    measure.sunk(out);  // (as it was just laid)
     out.gapNow = now.gap - now.push;
 
     // What the heads lack once the body is moved so.
@@ -213,12 +361,12 @@ BackFit fitBacks(const BackFitInput& in) {
         return lie.gap + kCarryTiltCost * std::fabs(tilt) + kCarrySlideCost * std::fabs(in.slide + slide) + kCarryHeadCost * headShort(tilt, slide, lie.push) - (std::fabs(slide) < 0.01f ? kCarryStayWorth : 0.0f);
     };
     // First roughly: every slide with its best tilt.
-    const std::vector<BackPoint> thin = carryThin(in.carried);
     std::vector<Try> tries;
+    const float tiltMost = measure.onPack() ? kCarryTiltPack : kTiltMost;
     for (int k = 0; k <= 2; ++k) {
         Try best;
         best.slide = static_cast<float>(k) * (kSlideMost * 0.5f) - in.slide;
-        for (float tilt = -kTiltMost; tilt <= kTiltMost + 0.01f; tilt += 3.0f) {
+        for (float tilt = -kTiltMost; tilt <= tiltMost + 0.01f; tilt += 3.0f) {
             const CarryLie lie = measure.lie(thin, in.chest, tilt, best.slide);
             if (!lie.ok) continue;
             const float score = cost(lie, tilt, best.slide);
@@ -248,7 +396,9 @@ BackFit fitBacks(const BackFitInput& in) {
             out.headShort = headShort(tilt, t.slide, lie.push);
         }
     }
-    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && now.push <= kCarryDeepEnough && now.push >= -kCarryGoodEnough && out.gapNow - out.gap <= kCarryGoodEnough;
+    const float good = measure.onPack() ? kCarryGoodEnoughPack : kCarryGoodEnough;
+    const float deep = measure.onPack() ? kCarryDeepEnoughPack : kCarryDeepEnough;
+    out.lies = out.ok && out.headShortNow - out.headShort <= kCarryGoodEnough && now.push <= deep && now.push >= -good && out.gapNow - out.gap <= good;
     return out;
 }
 

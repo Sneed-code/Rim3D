@@ -140,6 +140,10 @@ struct COLONY_API LandingRules {
     static LandingRules read(const DefDatabase& defs);
 };
 
+// Whether a craft can stand on that cell, whoever's it is (AirTraffic.h): dry open floor or ground, no roof, no building but
+// landing pad slabs, no items and no tree. `pads`: a craft on legs, which stands on slabs and over things that lie about.
+COLONY_API bool landingCellOpen(const Map& map, const Things& things, const Plants& plants, const DefDatabase& defs, CellPos c, bool pads);
+
 class COLONY_API LandingSystem {
 public:
     LandingSystem(Things& things, Map& map, Plants& plants, const DefDatabase& defs, const GameTime& time, Rng& rng);
@@ -161,6 +165,10 @@ public:
     int paintZone(const CellRect& rect, bool add);
     bool inZone(CellPos c) const;
     std::vector<CellPos> zoneCells() const;  // in row order
+    // What was painted, else what the landing beacons frame: ground cell indices, ascending.
+    std::set<int> zoneNow() const;
+    // Where goods from orbit are set down: the open cell of the zone nearest its middle; false without a zone or room.
+    bool goodsSpot(CellPos& out) const;
     uint64_t zoneChanges() const { return zoneChanges_; }
 
     // ---- Shuttles ----
@@ -199,6 +207,8 @@ public:
     // Called when a shuttle touches down, with its passengers still listed; the trade system puts them on the map.
     // Cells framed by landing beacons (Facilities.h): a landing place when the player painted none.
     void setBeaconCells(std::function<std::vector<CellPos>()> cells) { beaconCells_ = std::move(cells); }
+    // Whether a flying machine stands on those cells or is coming down to them (AirTraffic.h).
+    void setTaken(std::function<bool(const CellRect&)> taken) { taken_ = std::move(taken); }
     // Called when one is destroyed with people still aboard.
     void setOnLost(std::function<void(const Shuttle&)> onLost) { onLost_ = std::move(onLost); }
     void setOnLanded(std::function<void(const Shuttle&)> onLanded) { onLanded_ = std::move(onLanded); }
@@ -245,6 +255,7 @@ private:
     std::function<void(const Shuttle&)> onLost_;
     std::function<void(const Shuttle&, const ShuttleCraft&)> onCrash_;
     std::function<std::vector<CellPos>()> beaconCells_;
+    std::function<bool(const CellRect&)> taken_;
 };
 
 }  // namespace colony

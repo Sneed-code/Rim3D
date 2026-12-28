@@ -1209,11 +1209,12 @@ void PitchedBuilder::drawCover(const Facet& f) {
         }
         // Another row of the picture, shifted along, so no two rows are alike.
         const int pick = static_cast<int>(shellHash(k, side) % static_cast<uint32_t>(std::max(1, cover.textureRows)));
-        const double shift = shellShare(k, side + 7);
+        const double shift = cover.aligned ? 0.0 : shellShare(k, side + 7);
+        const double along = cover.aligned ? static_cast<double>(-k) : 0.0;
         const auto lift = [&](const P2& p) { return kShellCoverLift + cover.lap * (1.0 - std::clamp((f.h(p.x, p.y) - z0) / rowRise, 0.0, 1.0)); };
         const auto uv = [&](const P2& p) {
             const double share = std::clamp((f.h(p.x, p.y) - z0) / rowRise, 0.0, 1.0);
-            return P2{(p.x * t.x + p.y * t.y) / cover.textureWidth + shift, (pick + 1.0 - share) / cover.textureRows + cover.textureShift};
+            return P2{(p.x * t.x + p.y * t.y) / cover.textureWidth + shift, (pick + 1.0 - share + along) / cover.textureRows + cover.textureShift};
         };
         const auto pt = [&](const P2& p) { return at(p.x, p.y, f.h(p.x, p.y) + lift(p)); };
         for (size_t i = 1; i + 1 < row.size(); ++i) {
@@ -1263,7 +1264,7 @@ void PitchedBuilder::drawRidge(const P2& a, const P2& b, const Facet& f, const F
     const int count = std::max(1, static_cast<int>(std::lround(len / 0.36)));
     const double wide = cover.roundCaps ? 0.125 : 0.15;
     const int arcs = cover.roundCaps ? 6 : 2;
-    RoofSurface& caps = cover.roundCaps ? body(cover.slot) : body(RoofSlot::Timber);
+    RoofSurface& caps = cover.roundCaps ? body(cover.slot) : body(cover.slot == RoofSlot::Sheet ? RoofSlot::Metal : RoofSlot::Timber);
     for (int i = 0; i < count; ++i) {
         const double s0 = len * i / count;
         const double s1 = std::min(len, len * (i + 1) / count + 0.03);

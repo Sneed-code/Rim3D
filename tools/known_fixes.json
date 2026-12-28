@@ -11,5 +11,12 @@
   {"lesson": 39, "what": "cars stopped at the edge of a joined map", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/Sim.cpp", "if": "settings_.world.joined && map_.outerLand()", "has": "open land on the next tile (joined-world.md)"},
   {"lesson": 41, "what": "a game update went on with the old update.py after pulling a newer one (four art steps failed)", "file": "tools/update.py", "has": "def newer_self():"},
   {"lesson": 42, "what": "art steps that failed on the old updater's fault were never tried again, and the update said ok", "file": "tools/update.py", "has": "failedBy=OWN_TAG"},
-  {"lesson": 58, "what": "art step heavy-walk: the engine refused a clip rate of 43 a second", "file": "game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "has": "GetFrameRate().AsDecimal()"}
+  {"lesson": 58, "what": "art step heavy-walk: the engine refused a clip rate of 43 a second", "file": "game/Source/Rim3DEditor/HeavyWalkCommandlet.cpp", "has": "GetFrameRate().AsDecimal()"},
+  {"lesson": 64, "what": "every face dark and blotchy: the bodies' skin copied from M_PawnSkin while that wore the close-up grain", "file": "tools/art_steps.json", "has": "-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin"},
+  {"lesson": 65, "what": "the Concord rotary cannon hung below the arms' reach", "file": "game/Plugins/ColonySim/Tests/WeaponHoldTests.cpp", "has": "at.z >= -38.0f"},
+  {"lesson": 66, "what": "the jump test timed the body with the frame now beginning", "file": "game/Source/Rim3D/SmokeTestJump.cpp", "has": "State->HipsAfter.Last().X + Moved"},
+  {"lesson": 70, "what": "a sword blow drawn up to 2.8 steps late with no slow frame (melee, swing_flow)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "Victim->HitStop(Stop, true)"},
+  {"lesson": 71, "what": "the wire tool picked before the build menu had read the new game's list", "file": "tools/check_lessons.py", "has": "menu-at-start"},
+  {"lesson": 72, "what": "a carried body on a jump pack counted as 5 to 8 cm deep on a slope of 70 degrees", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/CarryPose.cpp", "if": "kCarryDeepestPack", "has": "depthIn(c, true)"},
+  {"lesson": 73, "what": "the test shot burst the body whose fall it then judged (fights, ragdoll)", "file": "game/Source/Rim3D/SmokeTestFights.cpp", "has": "never enough to burst the trunk"}
 ]

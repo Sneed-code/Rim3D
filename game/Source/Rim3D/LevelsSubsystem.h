@@ -123,8 +123,8 @@ private:
 		FSlab Roofs;
 		uint64 Signature = 0;
 		/** Floors with a look of their own (Map::upperFloorStyle: the workshop's grating, roof sheet) and their rails,
-		 *  one instanced mesh per model. */
-		TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Styled;
+		 *  one instanced mesh per model and def (two defs may show one model in different materials: visual.finish). */
+		TMap<TPair<UStaticMesh*, uint32>, UInstancedStaticMeshComponent*> Styled;
 	};
 
 	/** A floor look (a def with building.floorStyle): its tile model (visual.mesh, 1 x 1 m, top at z 0), the rail along
@@ -134,6 +134,7 @@ private:
 		UStaticMesh* Tile = nullptr;
 		UStaticMesh* Rail = nullptr;
 		bool bHidden = false;
+		uint32 DefValue = 0;
 	};
 	const FFloorStyle* StyleOf(uint32 DefValue);
 

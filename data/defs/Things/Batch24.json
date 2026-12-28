@@ -149,7 +149,7 @@
   "label": "computer desk",
   "description": "A worn desk with a personal computer, two screens, keyboard and lamp. A place to sit and work; makes a room feel lived in.",
   "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_Computer"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/DeskComputer/SM_DeskComputer.SM_DeskComputer"
   },
   "researchPrerequisite": "Microelectronics",
@@ -187,7 +187,7 @@
   "label": "server rack",
   "description": "A full-height rack cabinet of servers, switches and patch cables, status lights blinking behind the mesh door.",
   "source": "ours (batch 24, sneed 2026-12-13: detailed realistic decor); model: Neon (Gemini 4 Neon high)",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_Computer"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/ServerRack/SM_ServerRack.SM_ServerRack"
   },
   "researchPrerequisite": "Microelectronics",

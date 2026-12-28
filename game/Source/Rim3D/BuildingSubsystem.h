@@ -326,6 +326,8 @@ private:
 		/** Only its plan and frame are drawn here; once built a subsystem of its own draws it (visual.builtBy: the pipes, whose
 		 *  look hangs on what joins them, UOilSubsystem). */
 		bool bBuiltElsewhere = false;
+		bool bRoofFitting = false;  // building.pitchedRoofOf: it stands on a pitched roof's slope
+		bool bRoofUpright = false;  // visual.roofUpright: straight up there, not leaning with the sheet
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
@@ -335,6 +337,10 @@ private:
 		float LinkThicknessCm = 50.0f;
 		/** Walls join it as they join a door (visual.joinsWalls: the cooler and the vent, which stand in a wall line). */
 		bool bJoinsWalls = false;
+		/** A pre-made building's wall drawn with its own model (visual.ownMesh, docs/design/preset-buildings.md), and whether it
+		 *  is taken down to a stub in the low-wall view. */
+		bool bOwnWall = false;
+		bool bOwnWallLow = false;
 		/** Sits in the top third of a wall like a window (visual.wallFitting: the cooler and the vent, sneed 2026-12-15): the wall
 		 *  beside it is drawn through its cell with an opening (GetLook window 3) and its own model fills the opening. */
 		bool bWallFitting = false;
@@ -365,12 +371,21 @@ private:
 		 *  same frame, which lifts SlideCm straight up (a roller door, motion "lift"), slides or swings on HingeCm. */
 		UStaticMesh* LeafMesh = nullptr;
 		bool bLiftDoor = false;
+		/** The upper storey of a tall door (building.doorHead, docs/design/doors.md): a wall whose leaf moves with the door under it. */
+		bool bDoorHead = false;
+		/** Where a tall door's leaves draw together as it opens (visual.doorLeaf.gatherZ, cm over this piece's floor). */
+		float GatherCm = 0.0f;
 		/** A kit piece's half-built look (visual.frameMesh, docs/design/star-port.md): its bare frame, drawn whole while it is a
 		 *  frame, with the finished model rising round it as the work goes on. */
 		UStaticMesh* FrameMesh = nullptr;
 		/** A kit piece's glass, a part of its own (visual.glassMesh: the star port's control room windows), drawn with the
 		 *  windows' see-through glass and no shadow. */
 		UStaticMesh* GlassPartMesh = nullptr;
+		/** A wall's band under the floor (visual.footMesh), a part of its own: drawn on the ground storey only, because
+		 *  upstairs it would stand in the wall below, face on face. */
+		UStaticMesh* FootMesh = nullptr;
+		/** The glass part keeps the material it came with (visual.glassOwn), not the windows' glass. */
+		bool bOwnGlass = false;
 		/** Turned half round more when facing East or West (visual.turnEastWest: the workshop stairs, made facing Blender
 		 *  -Y, climb the way the sim's East or West stairs climb). */
 		bool bTurnEastWest = false;
@@ -491,6 +506,8 @@ private:
 		bool bLift = false;
 		bool bRolls = false;
 		float TopCm = 0.0f;
+		/** A tall door's cloth or sections, on every storey: the height over the piece's own floor they gather at (0: none). */
+		float GatherCm = 0.0f;
 		colony::CellPos Cell;
 	};
 

@@ -479,8 +479,7 @@
   "defName": "TP_Vats",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/TP_Vats/SM_TP_Vats.SM_TP_Vats",
-   "sound": {
-    "material": "Wood"
+   "sound": {"life": "Mach_Brewing", "material": "Wood"
    }
   },
   "parent": "BuildingBase",

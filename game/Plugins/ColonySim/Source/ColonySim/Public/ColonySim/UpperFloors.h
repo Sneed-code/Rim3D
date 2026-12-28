@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
 
 #include <functional>
@@ -35,7 +36,7 @@ public:
     bool supported(CellPos c) const;
     // Held up once the walls planned with it are built: a finished holder, or one `plannedHolderAt` says is planned, in
     // reach on the level below (sneed 2026-12-07: "it won't let you build without support").
-    bool supportedOrPlanned(CellPos c, const std::function<bool(CellPos)>& plannedHolderAt) const;
+    bool supportedOrPlanned(CellPos c, const std::function<DefId(CellPos)>& plannedHolderAt) const;
     // The reason given when nothing holds a ceiling up.
     std::string supportText() const;
     // Why the upper floor on the cell can't be taken up, or empty if it can (or there is none).

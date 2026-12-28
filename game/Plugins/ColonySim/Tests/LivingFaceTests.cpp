@@ -297,11 +297,10 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
         CHECK(raceBrows(person, brows, true, seed).thickness == doctest::Approx(ownBrows(brows, true, seed).thickness));
     }
     CHECK(raceFaceSlider(*defs, "", false, "faceNoseLength") == 0.0f);
-    CHECK(raceFaceSlider(*defs, "Drow", false, "faceNoseLength") < 0.0f);
     for (const char* name : {"Imp", "Orc", "Drow", "Delver", "Ash", "War", "Frost"}) {
         CAPTURE(name);
         const RaceFace race = raceFace(*defs, name);
-        CHECK(race.real >= 0.8f);  // plainly different people
+        CHECK(race.real >= (race.presets[0].empty() ? 0.8f : 0.4f));  // plainly different people, by faces of the race's own too
         CHECK(race.real <= 1.25f);  // and none of them odd
         float least = 2.0f;
         float most = 0.0f;
@@ -337,4 +336,48 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
     CHECK(less.lip[3] == doctest::Approx(full.lip[3] * 0.5f));
     CHECK(less.lip[0] == doctest::Approx(full.lip[0]));
     CHECK(makeupOn(looks, 5, 1.0f, true, skin, 5, 0.5f).lip[3] >= looks.looks[5].worn.lip[3]);
+}
+
+TEST_CASE("Race faces: the Drow have whole faces of their own, and random ones are mostly one of them") {
+    const std::shared_ptr<const DefDatabase> defs = faceTestDefs();
+    const RaceFace drow = raceFace(*defs, "Drow");
+    CHECK(drow.browShade < 0.1f);  // dark brows under platinum hair
+    CHECK(drow.irisSize > 1.1f);   // wide irises: little white shows
+    CHECK(raceFace(*defs, "Orc").irisSize == doctest::Approx(1.0f));
+    CHECK(raceFace(*defs, "").irisSize == doctest::Approx(1.0f));
+    CHECK(drow.own < 1.0f);
+    float darkest = 2.0f;
+    float lightest = 0.0f;
+    for (uint32_t seed = 0; seed < 200; ++seed) {
+        darkest = std::min(darkest, raceSkinShade(drow, seed));
+        lightest = std::max(lightest, raceSkinShade(drow, seed));
+    }
+    CHECK(darkest < 0.6f);
+    CHECK(lightest > 1.1f);
+    CHECK(raceSkinShade(raceFace(*defs, ""), 7) == 1.0f);
+    for (const bool female : {true, false}) {
+        CAPTURE(female);
+        const std::vector<RaceFacePreset>& presets = drow.presets[female ? 0 : 1];
+        CHECK(presets.size() == static_cast<size_t>(kRaceFaces));
+        for (const RaceFacePreset& preset : presets) {
+            CHECK(!preset.name.empty());
+            CHECK(preset.seed > 0);
+        }
+        std::vector<int> mostly(kRaceFaces, 0);
+        for (uint32_t seed = 0; seed < 400; ++seed) {
+            const RaceFaceWeights own = raceOwnFace(drow, female, seed);
+            float sum = 0.0f;
+            for (const float weight : own) sum += weight;
+            CHECK(sum == doctest::Approx(1.0f));
+            const auto most = std::max_element(own.begin(), own.end());
+            CHECK(*most >= 0.7f);
+            ++mostly[static_cast<size_t>(most - own.begin())];
+        }
+        for (const int people : mostly) CHECK(people > 50);
+        const RaceFaceWeights both = raceBlendFace(drow, female, 0, 2, 0.25f, 0.8f);
+        CHECK(both[0] == doctest::Approx(0.6f));
+        CHECK(both[2] == doctest::Approx(0.2f));
+        CHECK(raceBlendFace(drow, female, -1, 99, 0.5f, 1.0f) == RaceFaceWeights{});
+    }
+    CHECK(raceOwnFace(raceFace(*defs, ""), true, 5) == RaceFaceWeights{});  // people have the real faces to choose from
 }

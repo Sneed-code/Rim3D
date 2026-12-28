@@ -523,6 +523,10 @@ struct MeleeCommand {
     bool jumping = false;
     bool hold = false;
     bool thrust = false;  // the thrust (sneed 2026-11-29, the mouse wheel click)
+    // The way the player clicked (sneed 2026-12-27, the setting "Swing where you click"), world x and y, any length: the
+    // body turns to it as the swing starts, whatever way it runs. Both 0: the way it faces. Not used while locked on.
+    float aimX = 0.0f;
+    float aimY = 0.0f;
 };
 
 // Clothes (task C15, docs/design/apparel.md). A pawn follows an outfit (an id from the snapshot's outfits):
@@ -1392,6 +1396,22 @@ struct RideCommand {
     bool on = true;
 };
 
+// The player's own mount (docs/design/mount-calls.md), sent to the colony's sim whichever map the player is on. Call: the one of
+// `mount` (CallView::id), or a body that isn't one of theirs yet (`animal` or `craft` on `tile`: it becomes one), or neither: the last
+// one. Call: it comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on the map); with neither, one
+// that stands right beside them is sent away instead, and one they sit on becomes theirs. Pick: the key calls that one from now on.
+// Forget: it is no longer one of theirs. Fails with the reason in words.
+enum class MountCallAction : uint8_t { Call, SendAway, Pick, Forget };
+struct MountCallCommand {
+    MountCallAction action = MountCallAction::Call;
+    uint32_t mount = 0;
+    int tile = -1;              // of `animal` or `craft` (CallView::tile)
+    Entity animal = kNoEntity;
+    uint32_t craft = 0;
+    float viewX = 0.0f;
+    float viewY = 0.0f;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1591,10 +1611,36 @@ struct CycloneCommand {
     bool crosses = false;
 };
 
+// The volcano and lava from the developer panel (docs/design/volcano.md). Erupt: after `warn` real seconds of rumbling, for `seconds`;
+// Change: its strength, lava, bombs and ash while it is awake; End: it dies down; Fissure: the ground cracks open at (x, y) along
+// (dirX, dirY), `length` metres, giving `lava` cubic metres a second for `seconds`; Freeze: every crack shuts and all lava is rock at
+// once. A number under 0 is the rules' own, or stays as it is.
+enum class VolcanoAction : uint8_t { Erupt, Change, End, Fissure, Freeze };
+struct VolcanoCommand {
+    VolcanoAction action = VolcanoAction::Erupt;
+    float power = -1.0f;    // 0.2 to 3; 1 is a proper eruption
+    float lava = -1.0f;     // cubic metres a second
+    float bombs = -1.0f;    // thrown a minute
+    float ash = -1.0f;      // 0 to 1
+    float warn = -1.0f;
+    float seconds = -1.0f;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 1.0f, dirY = 0.0f;
+    float length = -1.0f;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
+// `swingMove`: walking through the player's own weapon attacks (sneed 2026-12-27, docs/design/lock-on.md "Moving while
+// attacking"; CombatSystem::swingMove).
+enum class SwingMove : uint8_t {
+    Off,   // the attack's own steps carry the body, the keys wait
+    Slow,  // Elden Ring's shape: slow steps in the wind-up, planted from the commit to the hit, slowly out of the recovery
+    Free,  // the full pace all the way through
+};
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
+    SwingMove swingMove = SwingMove::Off;
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,
@@ -1838,7 +1884,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand>;
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

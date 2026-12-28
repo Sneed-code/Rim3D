@@ -41,6 +41,7 @@
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wildlife.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -145,6 +146,9 @@ bool Sim::tilePlace(int tile, int& x, int& y, int& size) const {
     const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
     const int pitch = std::max(rules.tileMetres, map_.width());
     size = std::min(cityDistrictAt(*world_, *defs_, tile).any() ? CityRules::read(*defs_).mapSize : rules.mapSize, pitch);
+    if (tile == world_->reservedTile("volcano")) {
+        size = std::clamp(static_cast<int>(2.0f * VolcanoShape{}.reach()), size, std::max(size, pitch));  // room for all of it, and for its lava
+    }
     if (const Sim* made = otherMap(tile)) {
         size = made->map().width();
     }
@@ -309,6 +313,9 @@ uint64_t Sim::joinedPrint() const {
     zones_->hashState(h);
     farming_->hashState(h);
     sites_->hashState(h);
+    if (volcano_->field() != nullptr) {
+        volcano_->hashState(h);  // lava has been here
+    }
     return h.value() | 1;
 }
 
@@ -318,6 +325,9 @@ bool Sim::otherMapQuiet(const OtherMap& m) const {
     if (!map.settings_.world.joined || !map.caravans_->caravans().empty() || map.fire_->count() > 0 ||
         map.assault_.phase == AssaultPhase::UnderAttack) {
         return false;
+    }
+    if (map.volcano_->field() != nullptr && map.volcano_->field()->anyAwake()) {
+        return false;  // lava runs on, and is seen from home
     }
     for (const auto [e, away] : things_->registry().view<const AwayPawn>().each()) {
         (void)e;
@@ -735,6 +745,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
         craft.z += byZ;
         shift(craft.cx, craft.cy);
         shift(craft.padX, craft.padY);
+        shift(craft.rollX, craft.rollY);
         const AircraftInput input = craft.input;
         craftThere = to.aircraft_->bringOver(craft);
         const auto at2 = std::find(group.begin(), group.end(), pilot);

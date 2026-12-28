@@ -84,6 +84,14 @@ COLONY_API std::string soundSlot(const Def& def, const char* slot);
 // The cue of terrain's `step` for a Terrain def (a floor, or the ground); "Step_Dirt" for an unknown one.
 COLONY_API std::string soundStepCue(const DefDatabase& db, DefId terrain);
 
+// Whether a step cue is of hard ground (stone, concrete, boards, steel): claws tick and hooves knock on it, bodies land hard.
+COLONY_API bool soundHardGround(const std::string& stepCue);
+
+// What one footfall of `walker` sounds like on ground whose own step is `stepCue`: by its def's `visual.sound.feet`, a kind of
+// foot (Hoof, Paw, Claw, Heavy, Giant, Chitin; None: it has no feet), hooves and claws hard or soft by the ground. Water, mud
+// and snow drown it out. Without `feet`: the ground's step, a person's boots.
+COLONY_API std::string soundFeetCue(const DefDatabase& db, const Def& walker, const std::string& stepCue);
+
 // Appends what `event` sounds like to `out`; nothing for an event that makes no noise. Same event and
 // same defs always give the same cues. With `genderOf`, pawns with a `visual.sound` slot for their gender's voice
 // (`femaleHit`, `femaleScream`, `maleHit`, `maleScream`) also cry out: a hit grunt for a melee hit or a shot that does more than

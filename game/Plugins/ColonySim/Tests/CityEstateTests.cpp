@@ -327,7 +327,7 @@ TEST_CASE("a world highway and railway go through a district: a road in from the
             CHECK(r.points.size() > 1);
             CHECK(r.width == doctest::Approx(9.0));
         }
-        addLinks(in, s.city.links);
+        addLinks(in, rules, s.city.links);
         const Output out = build(in, rules, seed);
         for (const DeckSpan& b : s.city.links.beams) {
             for (const Lot& l : out.lots) {
@@ -408,7 +408,7 @@ TEST_CASE("nothing a district builds stands in the way of a railway's trains, wh
             ask.rails.push_back(ways[n]);
             const Links links = planLinks(in, rules, ask, book);
             ESTATE_NEED(links.lines.size() == 1)
-            addLinks(in, links);
+            addLinks(in, rules, links);
             const Output out = build(in, rules, seed);
             std::set<std::string> hit;
             for (const auto& [mesh, list] : out.pieces) {

@@ -35,7 +35,7 @@ enum class ERim3DAction : uint8
 	SleepHere,
 	Inventory,
 	BuildMode,
-	ToggleView,      // unused: the game is third person only (kept so saved key numbers don't shift)
+	ToggleView,      // Caps Lock: first or third person (docs/design/first-person.md)
 	SwitchMode,      // overseer view and back
 	TakeOver,        // take control of the colonist you look at
 	FocusNextTarget, // lock-on focus: the next nearest enemy
@@ -61,7 +61,7 @@ enum class ERim3DAction : uint8
 	ToOrbit,         // U (held) flying the starship: up to orbit (starship.md)
 	ToggleRoofs,     // \ (sneed 2026-12-06): the overseer view shows roofs, ceilings and upper floors, or cuts them away (off at start)
 	ToggleResources, // U (sneed 2026-12-07): the overseer view outlines resources to grab, through trees and roofs (off at start)
-	PowersWindow,    // Caps Lock: resonance powers and machines (PowersPanelSubsystem)
+	PowersWindow,    // Insert: resonance powers and machines (PowersPanelSubsystem)
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
@@ -92,6 +92,7 @@ enum class ERim3DAction : uint8
 	ActionSlot23,
 	ActionSlot24,
 	ActionSlot25,
+	CallMount,
 	Count
 };
 
@@ -128,6 +129,14 @@ namespace Rim3DKeys
 	 *  2026-11-27; saved, on by default). */
 	RIM3D_API bool IsAutoFocusAttackerEnabled();
 	RIM3D_API void SetAutoFocusAttackerEnabled(bool bEnabled);
+	/** Melee without a lock (sneed 2026-12-27; saved, off by default): a swing goes where you click (the crosshair, or the
+	 *  mouse pointer when it shows), the body turning to it; off, the way the body faces (docs/design/lock-on.md). */
+	RIM3D_API bool IsSwingWhereClickedEnabled();
+	RIM3D_API void SetSwingWhereClickedEnabled(bool bEnabled);
+	/** Moving while attacking with a melee weapon (sneed 2026-12-27; saved, off by default): 0 off, 1 slow, 2 free
+	 *  (colony::SwingMove). USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
+	RIM3D_API int32 GetSwingMove();
+	RIM3D_API void SetSwingMove(int32 Mode);
 	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
 	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API bool IsRecoveryTurnLockEnabled();

@@ -375,6 +375,16 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 	const colony::Sim& Sim = *Bridge->GetSim();
 	std::erase_if(Missing.parts, [&Sim, Corner](const colony::BlueprintPart& Part) { return colony::blueprintPartStands(Sim, Part, Corner); });
 	const int32 Standing = static_cast<int32>(PasteShape.parts.size() - Missing.parts.size());
+	// Its earthworks are only on their way, so a wide piece (the hospital's canopies) must not be left out for today's slope.
+	const bool bOwnGround = Standing == 0 && !PasteShape.ground.empty();
+	if (Standing == 0)
+	{
+		// A pre-made building's ground first: its plinth, ramps and yard. Not for one placed over what stands of it.
+		for (const colony::LevelEarthCommand& Command : colony::blueprintGroundCommands(Sim, PasteShape, Corner))
+		{
+			Bridge->Submit(colony::Command(Command));
+		}
+	}
 	for (const colony::PlaceBlueprintCommand& Command : colony::blueprintCommands(Missing, Corner))
 	{
 		// Windows go on walls this paste plans too, so they are sent whatever the ground says now; the rest only where
@@ -386,7 +396,7 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 		// them until the floor is built).
 		const bool bTool = (Thing.valid() && Defs.get(Thing).text("category") == "BuildTool") || Command.cell.level > Cell.level;
 		const std::string Why = bTool ? std::string() : Floor.valid() ? Construction.whyNotFloorPlan(Floor, Stuff, Command.cell)
-			: Thing.valid() ? Construction.whyNotBlueprint(Thing, Stuff, Command.cell, Command.rot) : std::string("unknown");
+			: Thing.valid() ? Construction.whyNotInBlueprint(Thing, Stuff, Command.cell, Command.rot, bOwnGround) : std::string("unknown");
 		if (!Why.empty())
 		{
 			++Blocked;
@@ -394,6 +404,13 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 		}
 		Bridge->Submit(colony::Command(Command));
 		++Sent;
+	}
+	if (Standing == 0)
+	{
+		for (const colony::CreateStockpileCommand& Command : colony::blueprintZoneCommands(PasteShape, Corner))
+		{
+			Bridge->Submit(colony::Command(Command));
+		}
 	}
 	if (Sent > 0 && Bridge->GetSpeed() == 0)
 	{

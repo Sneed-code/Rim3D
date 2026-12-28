@@ -327,7 +327,7 @@ void USmokeTestSubsystem::BuildHudPhases()
 			}
 			// Build, Work, Schedule, Quests and World are drawn by their own subsystems; the rest count here.
 			const bool bOwn = Tab == EHudTab::Assign || Tab == EHudTab::Animals || Tab == EHudTab::Mechs || Tab == EHudTab::Wildlife ||
-				Tab == EHudTab::Research || Tab == EHudTab::Inventory || Tab == EHudTab::Colony;
+				Tab == EHudTab::Research || Tab == EHudTab::Inventory || Tab == EHudTab::Colony || Tab == EHudTab::Mounts;
 			if (bOwn && Hud()->GetStats().TabWindowFrames == State->TabFramesBefore)
 			{
 				Fail(FString::Printf(TEXT("hud_tab_%s: the tab's window was never drawn"), *Label.ToLower()));

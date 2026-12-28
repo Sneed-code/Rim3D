@@ -20,6 +20,7 @@
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
+#include "ColonySim/RaceFaces.h"
 #include "ColonySim/RestPose.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
@@ -369,7 +370,7 @@ public:
 	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
 	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
 	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. Features: how strongly the head is the race's. */
-	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0, float Features = 1.0f);
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0, float Features = 1.0f, const colony::RaceFaceWeights& Faces = {});
 	int32 GetRace() const { return Race; }
 	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
 	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
@@ -451,7 +452,7 @@ public:
 	/** A sidestep toward the world point: the body dips and tips that way for a third of a second. */
 	void PlayDodge(const FVector& TowardWorld);
 	/** Freezes the swing, the animation and the flinch for `Seconds` of real time (the hit-stop). */
-	void HitStop(float Seconds);
+	void HitStop(float Seconds, bool bStruck = false);
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */
@@ -478,6 +479,8 @@ public:
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
+	/** The clip drawn and how well it keeps step with the sim, in words (for the log when a blow is drawn late). */
+	FString DescribeMotionClipTiming() const;
 	float GetRollAngle() const { return RollAngle; }
 	int32 GetRollsSeen() const { return RollsSeen; }
 	/** 1 standing, 0.66 crouching, 0.24 lying: what weapon heights are scaled by. */
@@ -800,6 +803,7 @@ private:
 	int32 Race = 0;                               // RaceArt.h's RaceKinds
 	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
 	float RaceFeatures = 1.0f;
+	colony::RaceFaceWeights RaceFaces = {};
 	bool bRaceLifelike = true;  // the skin sheet that is on (RaceSheetName)
 	TWeakObjectPtr<const USkeletalMesh> RaceBody;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
@@ -996,6 +1000,9 @@ private:
 	float HitStopLeft = 0.0f;
 	// Real seconds since the last hit-stop ended: the clip catches up on the sim smoothly, no jump to its moment.
 	float SinceHitStop = 99.0f;
+	/** Real seconds the sim's clip has been drawn, and how far (seconds, + = behind) it was off the sim's moment last frame. */
+	float MotionClipShownFor = 0.0f;
+	float MotionClipDrift = 0.0f;
 	/** Real seconds the sim has disagreed with the swing on screen (a swing the sim called off). */
 	float SwingMismatch = 0.0f;
 	bool bBodyPosed = false;

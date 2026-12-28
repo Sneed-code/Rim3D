@@ -94,8 +94,9 @@ namespace CreatorPeople
 	TArray<FString> SkinScanLabels(bool bFemale);
 	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");
 	inline const TCHAR* const FaceStrengthKey = TEXT("faceStrength");
-	int32 FacePresetCount(bool bFemale);
-	FString FacePresetLabel(bool bFemale, int32 Index);
+	/** The faces to choose from: people's, or the race's own where it has some (RaceFaces.json). */
+	int32 FacePresetCount(bool bFemale, int32 Race);
+	FString FacePresetLabel(bool bFemale, int32 Race, int32 Index);
 	/** Whether a shape slider is a body one (shown under Build) rather than a face one. */
 	bool FaceShapeIsBody(int32 Index);
 	/** Random body shape sliders round the look's ethnicity's average (RandomFace does the face ones). */

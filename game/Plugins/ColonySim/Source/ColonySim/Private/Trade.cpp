@@ -667,6 +667,9 @@ Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::
         return kNoEntity;
     }
     const Entity pawn = visit.members.front();
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     return pawn;
 }
@@ -1139,6 +1142,9 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     std::sort(visit.members.begin(), visit.members.end());
     visit.started = static_cast<int>(visit.members.size());
     id = visit.id;
+    if (rides_) {
+        rides_(visit.members, faction);
+    }
     state_.visits.push_back(std::move(visit));
     const Visit& added = state_.visits.back();
     emit(EventType::VisitArrived, added.id, added.trader, static_cast<float>(kind), added.faction);
@@ -1427,6 +1433,12 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         error = "no room in the settlement for its people";
         return false;
     }
+    for (size_t i = 0, post = 0; i < bring.size() && post < posts_.size(); ++i) {  // who works in a shop is there already (wander)
+        if (bring[i].second == VisitorRole::Visitor) {
+            const CellPos at = posts_[post++].cell;
+            cells[i] = map_.inBounds(at) && map_.walkable(at) ? at : cells[i];
+        }
+    }
     visit.id = state_.nextVisit;
     spawnGroup(visit, bring, infos, cells, defending);
     if (visit.members.empty() || (!visit.traderKind.empty() && visit.trader == kNoEntity)) {
@@ -1696,6 +1708,9 @@ std::string TradeSystem::orbitalBlocker(Entity negotiator) const {
 
 CellPos TradeSystem::dropSpot(const Visit& visit) const {
     if (visit.kind == VisitKind::Orbital) {
+        if (CellPos zone; landing_ != nullptr && landing_->goodsSpot(zone)) {
+            return zone;  // the player said where things come down (air-traffic.md)
+        }
         const std::vector<Entity> beacons = tradeBeacons();
         if (!beacons.empty()) {
             return things_.registry().get<Footprint>(beacons.front()).origin;
@@ -2257,6 +2272,7 @@ void TradeSystem::leave(Visit& visit) {
 void TradeSystem::wander(Visit& visit) {
     entt::registry& reg = things_.registry();
     visit.nextWander = now() + rules_.wanderEverySeconds;
+    size_t post = 0;
     for (const Entity m : visit.members) {
         const Visitor* v = reg.try_get<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
@@ -2267,7 +2283,10 @@ void TradeSystem::wander(Visit& visit) {
         }
         CellPos goal;
         bool found = false;
-        if (visit.kind == VisitKind::Settlement) {
+        if (visit.kind == VisitKind::Settlement && v->role == VisitorRole::Visitor && post < posts_.size()) {
+            goal = posts_[post++].cell;  // works there: goes nowhere else
+            found = map_.inBounds(goal) && map_.walkable(goal);
+        } else if (visit.kind == VisitKind::Settlement) {
             found = settlementCell(visit, goal);
         } else {
             const float angle = rng_.unit() * 6.2831853f;
@@ -2279,6 +2298,24 @@ void TradeSystem::wander(Visit& visit) {
             f->hasGoal = true;
             f->goal = goal;
             fighters_.replan(m);
+        }
+    }
+}
+
+void TradeSystem::keepPosts(const Visit& visit) {
+    entt::registry& reg = things_.registry();
+    for (const Entity m : visit.members) {
+        Posture* const posture = things_.spawned(m) && !health_.incapacitated(m) ? reg.try_get<Posture>(m) : nullptr;
+        if (posture == nullptr) {
+            continue;
+        }
+        const CellPos at = cellOf(reg.get<Position>(m));
+        for (const Post& p : posts_) {
+            if (p.cell.x == at.x && p.cell.y == at.y && p.cell.level == at.level) {
+                const float yaw = p.yaw * 3.14159265f / 180.0f;
+                posture->facingX = std::cos(yaw);
+                posture->facingY = std::sin(yaw);
+            }
         }
     }
 }
@@ -2375,6 +2412,9 @@ void TradeSystem::step(const std::vector<Event>& events) {
                 } else {
                     if (t >= visit.nextWander && visit.range > 0) {
                         wander(visit);
+                    }
+                    if (!posts_.empty() && t % 10 == 0) {
+                        keepPosts(visit);
                     }
                     if (t >= visit.restockAt) {
                         visit.restockAt = t + static_cast<int64_t>(rules_.settlementRestockDays * static_cast<float>(kSecondsPerDay));

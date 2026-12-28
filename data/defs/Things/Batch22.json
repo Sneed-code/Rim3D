@@ -588,7 +588,7 @@
   "label": "grandfather clock",
   "description": "A tall wooden pendulum clock. Makes a room nicer.",
   "source": "ours (batch 22); model: Poly Haven, CC0",
-  "visual": {
+  "visual": {"sound": {"life": "Clock_Grandfather"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/GrandfatherClock/SM_GrandfatherClock.SM_GrandfatherClock"
   },
   "researchPrerequisite": "ComplexFurniture",
@@ -622,7 +622,7 @@
   "label": "wall clock",
   "description": "A clock on a wall.",
   "source": "ours (batch 22); model: Poly Haven, CC0",
-  "visual": {
+  "visual": {"sound": {"life": "Clock_Tick"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/WallClock/SM_WallClock.SM_WallClock"
   },
   "researchPrerequisite": "ComplexFurniture",
@@ -1008,7 +1008,7 @@
   "label": "oxygen pump",
   "description": "Fixed on a wall of a sealed room: fills it with air (orbital platform, skyhull).",
   "source": "RimWorld wiki (Odyssey)",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_HeavyFan"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/OxygenPump/SM_OxygenPump.SM_OxygenPump"
   },
   "researchPrerequisite": "OrbitalTech",
@@ -1146,7 +1146,7 @@
   "label": "orbital scanner",
   "description": "An outdoor dish that looks for orbital sites the colony can fly to. Doesn't work under a roof.",
   "source": "RimWorld wiki (Odyssey)",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_OrbitalBeacon"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/OrbitalScanner/SM_OrbitalScanner.SM_OrbitalScanner"
   },
   "researchPrerequisite": "OrbitalTech",

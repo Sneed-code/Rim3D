@@ -122,7 +122,32 @@
     "rewards": [],
     "effort": 3,
     "doneText": "The Vigil hunts anything a Sleeper has touched. Their subject was an ordinary person until one did. Nobody on that deck ever wrote down a name.",
-    "notes": "The trail of who sent the ship leads on to chapter 6 (docs/design/story.md), not built yet."
+    "notes": "The trail of who sent the ship leads on to chapter 6, Story_OpenEye (docs/design/story.md)."
+  },
+  {
+    "defName": "Story_OpenEye", "source": "ours", "label": "the open eye", "questType": "Story", "story": true, "chapter": 6, "after": "Story_ColdDeck", "weight": 0, "inOrder": true,
+    "text": "One sheet from the cold deck is a map. In 6609 the Vigil took their subject out from under a hill a few days from here, behind an old stone temple the locals walk around. Somebody has drawn a circle there, and gone over it until the pencil tore the paper.",
+    "sites": [
+      { "key": "story.old_temple", "label": "the old temple", "kind": "Temple", "where": "world", "minHops": 1, "maxHops": 3, "guards": "None",
+        "uses": [{ "id": "great_door", "thing": "GreatDoorOutside", "room": "sanctum" }] },
+      { "key": "story.temple_tombs", "label": "the tombs", "kind": "TempleTombs", "where": "world" },
+      { "key": "story.temple_eye", "label": "the hall of the open eye", "kind": "TempleEye", "where": "world" },
+      { "key": "story.temple_white", "label": "the white room", "kind": "TempleWhite", "where": "world" }
+    ],
+    "steps": [
+      { "goal": "Enter", "label": "Travel to the old temple", "site": "story.old_temple" },
+      { "goal": "Use", "label": "Open the bronze door at the back of its sanctum and go in with everybody you brought", "site": "story.old_temple", "use": "great_door",
+        "notYet": "it is a very big door, and it is shut" },
+      { "goal": "Enter", "label": "Turn the two seals in the side wings, then go down through the great gate", "site": "story.temple_tombs" },
+      { "goal": "Enter", "label": "Turn the seal among the tombs, then go through the bronze gate", "site": "story.temple_eye" },
+      { "goal": "Enter", "label": "Kill what floats under the open eye and go through the white gate", "site": "story.temple_white" },
+      { "goal": "Use", "label": "Lay your own hand in the cradle", "site": "story.temple_white", "use": "cradle",
+        "notYet": "it is a hollow in the floor, and it is cold" }
+    ],
+    "rewards": [],
+    "effort": 4,
+    "doneText": "It lit up under your hand and stayed lit. A hundred and twelve people had lain down in that hollow, and it fits you at the shoulders. There are lines pressed into your knuckles, and they're taking their time to fade. A narrow stair has opened behind the wall.",
+    "notes": "sneed 2026-12-27: 'if temples not big do a big one for a main quest etc at the end theres a spacer room'. The great temple is a map of its own, drawn anew from the world's seed (docs/design/great-temple.md). The four places inside are its tiers (PlaceKinds). What the subject is stays unsaid: the player may put it together."
   },
   {
     "defName": "Side_DataPack", "side": true, "source": "ours", "label": "nobody told the laboratory", "questType": "Story", "story": true, "weight": 0, "inOrder": true, "effort": 2,

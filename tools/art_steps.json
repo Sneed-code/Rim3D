@@ -28,7 +28,7 @@
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/floors/*", "assets/textures/roofs/roof_shingles_color.jpg",
                  "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
@@ -62,6 +62,13 @@
       "inputs": ["assets/live_fire.json"],
       "makes": ["game/Content/Rim3D/Generated/LiveFire"],
       "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
+    },
+    {
+      "name": "wild-fire-art",
+      "what": "The materials of the wild fire kit: flames, smoke and burnt ground worked out live (docs/design/wild-fire.md)",
+      "inputs": ["game/Plugins/WildFire/Shaders/Private/WildFireLook.ush"],
+      "makes": ["game/Plugins/WildFire/Content"],
+      "run": [{"commandlet": "WildFireArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
       "name": "fx-textures",
@@ -215,7 +222,7 @@
       "name": "astra-gun-sounds",
       "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/World_Sounds_4"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
@@ -229,16 +236,25 @@
       "run": [{"python": ["tools/astra_polish/install_polish.py", "{codex}"]}]
     },
     {
+      "name": "preset-pieces",
+      "what": "Put the pre-made buildings' models, pictures and sounds in place",
+      "inputs": ["tools/presets/install_pieces.py", "tools/presets/recolour.py", "tools/presets/finishes.py", "tools/presets/finishes.glb", "tools/mend_doubles.py", "tools/check_doubles.py", "tools/presets/pieces/*", "data/defs/SoundCues/FrontierTropical.json"],
+      "raw": ["{codex}/_presets/FT_Shell", "{codex}/_presets/FT_Base", "{codex}/_presets/FT_Props_Living", "{codex}/_presets/FT_Props_Care",
+              "{codex}/_presets/FT_Props_Work", "{codex}/_presets/FT_Props_Social", "{codex}/_presets/FT_Sounds"],
+      "needs": ["codex", "internet"],
+      "run": [{"python": ["tools/presets/install_pieces.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
+      "after": ["preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json", "assets/temple_kit.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -292,7 +308,7 @@
     {
       "name": "terrain-materials",
       "what": "Ground material",
-      "inputs": ["assets/terrain_textures.json"],
+      "inputs": ["assets/terrain_textures.json", "assets/textures/volcano_rock_0.png", "assets/textures/volcano_rock_1.png", "assets/textures/volcano_rock_2.png", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush"],
       "after": ["terrain-textures"],
       "run": [{"commandlet": "TerrainMaterials", "args": ["-AllowCommandletRendering"]}]
     },
@@ -382,6 +398,14 @@
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush"],
       "makes": ["game/Content/Rim3D/Generated/Cyclone"],
       "run": [{"commandlet": "SpellArt", "args": ["-Cyclone", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "lava-art",
+      "what": "Lava, the smoke over a volcano and what it throws: the noise, the crust's texture and four materials; obsidian blades, splinters and lava boulders (docs/design/volcano.md)",
+      "inputs": ["game/Source/Rim3D/LavaFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/VolcanoLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h", "assets/textures/volcano_rock_0.png", "assets/textures/lava_skin.png"],
+      "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Lava"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Lava", "-AllowCommandletRendering"]}]
     },
     {
       "name": "singularity-art",
@@ -608,7 +632,7 @@
       "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
-      "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "skin-rules",
@@ -952,9 +976,27 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cave_kit_art.json", "-nullrhi"]}]
     },
     {
+      "name": "temple-kit-models",
+      "what": "Model the great temple's pieces by rule and make their shared sheets out of scanned stone, bronze and plaster (docs/design/great-temple.md)",
+      "inputs": ["tools/temple/*.py", "tools/check_doubles.py", "tools/codex_prep.py", "assets/temple_kit.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/temple"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/temple/make_kit.py", "--", "{codex}", "assets/raw/temple", "prep"]}]
+    },
+    {
+      "name": "temple-kit-art",
+      "what": "The great temple's pieces as game meshes (Nanite)",
+      "inputs": ["assets/temple_kit.json"],
+      "after": ["temple-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/temple_kit.json"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/temple_kit.json", "-nullrhi"]}]
+    },
+    {
       "name": "lair-kit-models",
       "what": "Model the insect lair's pieces by rule and paint them with scans (docs/design/insect-lair.md)",
-      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json"],
+      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json", "assets/temple_kit.json"],
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/lairkit"],
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/lairkit/lairkit.py", "--", "{codex}", "assets/raw/lairkit/scans", "prep"]}]
@@ -962,7 +1004,7 @@
     {
       "name": "lair-kit-art",
       "what": "The insect lair's pieces as game meshes (Nanite)",
-      "inputs": ["assets/lair_kit_art.json"],
+      "inputs": ["assets/lair_kit_art.json", "assets/temple_kit.json"],
       "after": ["lair-kit-models"],
       "raw": ["assets/raw/codex"],
       "rawNamedIn": {"assets/raw/codex": "assets/lair_kit_art.json"},
@@ -1128,14 +1170,14 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art", "temple-kit-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {
       "name": "breakables",
       "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
       "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art", "temple-kit-art"],
       "needs": ["blender"],
       "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
       "run": [{"python": ["tools/breakage/list_models.py"]},

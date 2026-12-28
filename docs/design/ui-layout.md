@@ -18,7 +18,7 @@ https://claude.ai/artifact/QXsccQCbcwoBLcugZisa6N. sneed will add more as they s
 Full width along the bottom, like RimWorld. Left to right:
 
 **Build** (RimWorld's Architect; the word is Build) · Work · Schedule · Assign · Animals · Mechs ·
-Wildlife · Research · Quests · World · **Storage** (new; was "Inventory"). Far right: the speed buttons (pause, 1, 2,
+Wildlife · Research · Quests · World · **Storage** (new; was "Inventory") · Blueprint · Colony · Character · Mounts. Far right: the speed buttons (pause, 1, 2,
 3), then the Factions and Menu icons. Keys and Tutorial (the learning helper) are entries of the Menu (sneed 2026-11-25). The date, time and weather sit just
 above the right end of the bar.
 
@@ -65,6 +65,7 @@ one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Y
 | Animals | tame animals |
 | Mechs | robots |
 | Wildlife | wild animals on the map |
+| Mounts | your own mounts, and what else you could ride ([mount-calls.md](mount-calls.md)) |
 | Research | RimWorld's format (tree, info panel on the left, active project bar), in our own look |
 | Quests | Available / Active / Historical, made to look better |
 | World | the world map |

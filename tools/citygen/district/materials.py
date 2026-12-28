@@ -9,6 +9,8 @@ import os
 import bpy
 import numpy as np
 
+import street_set
+
 EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
@@ -22,6 +24,7 @@ FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_
             ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
             ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
 
+LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
 CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
@@ -306,11 +309,11 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False):
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False, cut=False):
     """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal.
     sheet: the far city's walls (wall_sheet.py). The instance's style, 0 to 7, picks one of eight rows, and blue in the ORM is window
     glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode.
-    live: the game can put a live picture on it (M_DistrictScreen)."""
+    live: the game can put a live picture on it (M_DistrictScreen). cut: the colour picture's alpha cuts it out."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     if sheet:
@@ -328,7 +331,9 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
             if plain:
                 i.image.colorspace_settings.name = "Non-Color"
         n.link(uv.outputs[0], i.inputs[0])
+        clear[f] = i.outputs[1]
         return i.outputs[0]
+    clear = {}
     s = n.new("ShaderNodeSeparateColor")
     n.link(picture(orm, True), s.inputs[0])
     bump = n.new("ShaderNodeNormalMap")
@@ -350,7 +355,7 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
         n.mat.cycles.emission_sampling = "NONE"
         return
     n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
-           **({"emit": picture(emissive, False), "strength": power} if emissive else {}))
+           **({"emit": picture(emissive, False), "strength": power} if emissive else {}), **({"alpha": clear[diff]} if cut else {}))
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
@@ -1321,6 +1326,7 @@ def build_all(night=1.0, wet=.6):
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
     picture_mat("ESTATESHEET", "T_EstateSheet_diff.jpg", "T_EstateSheet_orm.jpg", "T_EstateSheet_nor.jpg", False, None, .55 * night, .35, True)
+    street_set.build_materials(picture_mat)
     picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
@@ -1328,6 +1334,12 @@ def build_all(night=1.0, wet=.6):
     # The railway and its stations (venue_station.py, rail_kit.py).
     scan_mat("VN_BALLAST", "gravel_stones", 1.1, (.78, .74, .70), rough=1.0, grime=.35, strength=1.0)
     scan_mat("VN_SETT", "concrete_wall_007", .8, (.72, .70, .68), rough=.75, grime=.5, strength=.9)
+    # Rooms one can go into (room_kit.py): what is wiped every evening.
+    scan_mat("RM_PAINT", "painted_plaster_wall", 1.9, (1.34, 1.42, 1.34), rough=.75, grime=.05, strength=.4)
+    scan_mat("RM_PLASTER", "grey_plaster_03", 2.2, (1.9, 1.64, 1.22), rough=.85, grime=.22, strength=.6)
+    scan_mat("RM_WOOD", "worn_planks", 1.5, (1.05, .79, .57), rough=.68, grime=.12)
+    scan_mat("RM_FLOOR", "concrete_wall_007", 1.7, (2.0, 1.88, 1.66), rough=.38, grime=.12, strength=.3)
+    scan_mat("RM_STEEL", "concrete_wall_008", .8, (1.45, 1.5, 1.55), rough=.36, metal=.9, grime=.04, strength=.25)
     scan_mat("VN_ENAMEL", "painted_concrete_02", 1.7, (6.4, 6.1, 5.6), rough=.62, metal=.1, grime=.2, strength=.25)  # white paint that is looked after: trains, ships
     scan_mat("VN_SLAB", "concrete_pavement_02", 2.6, (.60, .66, .74), rough=.85, grime=.5, strength=.8, base=True)
     scan_mat("VN_RAIL", "concrete_wall_008", .5, (1.5, 1.52, 1.6), rough=.42, metal=.95, grime=.12, strength=.15)  # where wheels keep the steel bright
@@ -1354,8 +1366,10 @@ def build_all(night=1.0, wet=.6):
     simple("TOWERFRAME", (.12, .11, .1), .6)
     # Paint that somebody washes, a colour to each car; glass one can't see into; rubber.
     scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
+    # Works lorries: a colour to each, faded, and rust where it has come off.
+    scan_mat("FU_PAINT", "rusty_metal_04", 1.3, (1.1, 1.08, 1.04), rough=.75, metal=.12, grime=.3, palette=LORRIES, strength=.3, worn=.6)
     simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)
-    simple("AV_TYRE", (.022, .021, .02), .82)
+    scan_mat("AV_TYRE", "dirty_concrete", .45, (.10, .094, .085), rough=.95, grime=.12, strength=.5)  # dusty rubber
     # The bare ground of the districts that are not paved all over.
     ground("PA_LAWN", "grass_ground", 2.6, -1.2, "sparse_grass", grime=.08, tint=(.42, .74, .32))
     ground("DC_SAND", "damp_beach_sand", 3.0, wet * .5, "coral_mud_01", dark=.6, grime=.25, tint=(1.35, 1.25, 1.1))

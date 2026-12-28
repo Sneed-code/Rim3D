@@ -27,7 +27,7 @@ own gun, explosion screen effects, and a protagonist dodge roll.
 
 ## Camera rule (sneed, 2026-10-25)
 Third person by default. Holding aim switches to an aimed view (first person or over-the-shoulder,
-to be tried both ways); letting go returns to third person. V still forces first or third. The
+to be tried both ways); letting go returns to third person. Caps Lock forces first or third ([first-person.md](first-person.md)). The
 camera code from U9 has both views; this needs an aim-hold trigger and a smooth blend.
 
 ## Melee feel

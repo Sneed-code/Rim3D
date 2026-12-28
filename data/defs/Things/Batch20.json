@@ -77,8 +77,7 @@
    "burrow: digs in when its enemy is 10 m or more off, tunnels at 4.5 m/s for at most 30 s, bursts up within 1.5 m (a 2 m burst: 12 blunt and a knockdown), then 15 s above ground before the next dive"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"

@@ -24,6 +24,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "WildFire",
+			"Enabled": true
+		},
+		{
 			"Name": "LiveGas",
 			"Enabled": true
 		},

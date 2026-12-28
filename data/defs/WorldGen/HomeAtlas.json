@@ -155,10 +155,12 @@
     ],
     "rail": {"stops": ["Thalassa", "Saltreach", "Mossgate", "Verhaven", "Kelwick", "Pelford", "Longacre", "Tormere", "Sestos"], "port": "Saltreach", "sides": [{"from": "74,28", "to": "75,28", "at": 0.68}]},
     "reserved": [
-      {"for": "lizard village", "x": 76, "y": 30}
+      {"for": "lizard village", "x": 76, "y": 30},
+      {"for": "volcano", "x": 77, "y": 28}
     ],
     "joinBy": {"City": "Asphalt", "Town": "Stone", "Village": "Dirt", "Camp": "Dirt"},
     "landmarks": [
+      {"name": "Mount Pyrrha", "kind": "Range", "x": 77, "y": 28, "span": 1.2},
       {"name": "The Rimwall", "kind": "Range", "x": 69, "y": 32.3, "span": 17},
       {"name": "The Backbone", "kind": "Range", "x": 35.5, "y": 24, "span": 13},
       {"name": "The Frostline", "kind": "Range", "x": 51, "y": 10.3, "span": 11},

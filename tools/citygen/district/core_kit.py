@@ -411,9 +411,40 @@ def arcade_turn(m, r, back, s):
     return m
 
 
+def arcade_open(m, back):
+    """A shop's front one can walk through: panes either side, two bronze leaves slid behind them, a sign board, a brass sill."""
+    for a, b in ((-3, -2.72), (2.72, 3)):
+        m.box(a, b, back - .06, back + .25, 0, 4.9, "FINISH")
+    panel(m, -2.72, 2.72, 4.1, 4.88, back - .06, "VN_NAVY", False, .0, .08)
+    m.box(-2.72, 2.72, back - .02, back + .22, 4.1, 4.9, "WOOD", (.45, .36, .32), skip="-y")
+    detail.sweep(m, [(-2.6, 4.2), (2.6, 4.2), (2.6, 4.78), (-2.6, 4.78)], [(0, 0), (.02, .03), (.05, .03), (.06, 0)], back - .14, "VN_GOLD")
+    n = 10 if detail.LOD < 2 else 2
+    for a, b in ((-2.72, -1.2), (1.2, 2.72)):
+        detail.bevel_box(m, a, b, back - .12, back + .2, 0, .55, "VN_BONE", .02)
+        m.grid(lambda u, v: (a + (b - a) * u, back - .02 - .03 * math.sin(math.pi * u), .57 + 3.5 * v), n, 1, "VN_ROOFGLASS")
+        for z in (.56, 3.1, 4.05):
+            m.box(a, b, back - .07, back + .03, z, z + .06, "BRONZE")
+        for x in (a, b - .06):
+            m.box(x, x + .06, back - .07, back + .03, .56, 4.1, "BRONZE", skip="+z-z")
+        s = -1 if a < 0 else 1  # the leaf, mostly behind its pane
+        p, q = sorted((s * 1.12, s * 2.3))
+        m.box(p, q, back + .1, back + .112, .6, 3.04, "VN_ROOFGLASS")
+        for x in (p, q - .06):
+            m.box(x, x + .06, back + .08, back + .13, .56, 3.1, "BRONZE", skip="+z-z")
+        x = s * 1.15
+        m.tube([(x, back + .08, .95), (x, back + .03, 1.0), (x, back + .03, 1.75), (x, back + .08, 1.8)], .016, "RAILBRASS", 8)
+    m.box(-1.2, 1.2, back - .04, back + .16, 3.1, 3.2, "BRONZE")
+    m.box(-1.2, 1.2, back, back + .02, 3.2, 4.1, "VN_ROOFGLASS")
+    m.box(-3, 3, back, back + .27, -.02, .022, "VN_BONE")
+    m.box(-1.2, 1.2, back - .02, back + .2, .02, .028, "RAILBRASS", skip="-z")
+    box = lambda x0, x1, y0, y1, z1: [round(c, 2) for z in (0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for c in (x, y, z)]
+    m.hulls = [box(-3.45, -2.55, .1, 1.0, 5.3), box(-3, -1.12, back - .12, back + .22, 5.9), box(1.12, 3, back - .12, back + .22, 5.9)]
+    return m
+
+
 def arcade(kind):
     """Six metres of covered walk with what lies behind it: a shop, a glazed lobby, a cafe, a counting house's blind wall."""
-    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2", "turn0", "turn1").index(kind))
+    r = random.Random(420 + ("shop", "lobby", "cafe", "wall", "shop2", "turn0", "turn1", "open").index(kind))
     m = Mesh()
     column(m, -3.0, .55)
     # The front beam: two steps, a gold line, a rolled soffit edge; behind it a coffered ceiling with lamps.
@@ -436,6 +467,8 @@ def arcade(kind):
         return arcade_turn(m, r, back, -1 if kind == "turn0" else 1)
     m.hulls = arcade_hulls(back, -3, 3)
     m.box(-3, 3, back - .02, back + .2, 4.9, 5.7, "FINISH")
+    if kind == "open":  # the same front, its doors slid back; the room behind it is the rule's (docs/design/city-rooms.md)
+        return arcade_open(m, back)
     if kind in ("shop", "shop2", "cafe"):
         # Shopfront: stone stall-riser, bronze frame, big slightly bowed panes, door set back, sign board without letters.
         m.box(-3, -2.72, back - .06, back + .25, 0, 4.9, "FINISH")
@@ -854,22 +887,132 @@ def mag_track():
     return m
 
 
-def mag_pier():
-    """A pier for it, one piece from the street to the beam, 10 m high to be stretched: a blade that opens into a fork."""
-    m = Mesh()
-    n = (28, 14, 8, 6)[detail.LOD]
-    prof = [(0, .78, 1.02), (.03, .78, 1.02), (.035, .7, .92), (.12, .62, .8), (.55, .5, .62), (.75, .5, .72), (.88, .52, 1.05), (.96, .55, 1.5), (1.0, .56, 1.55)]
+def cast_pier(m, prof, lifts, mat="VN_BONE", soft=3, wide=.09):
+    """Concrete cast in lifts, with a joint between two of them, a shallow groove down each face and the holes of the ties. prof: (height,
+    half depth, half width) from the street up; from row `soft` on it swings from one to the next. Returns half(z)."""
+    def half(z):
+        k = next(i for i in range(1, len(prof)) if z <= prof[i][0] + 1e-9)
+        (z0, a0, b0), (z1, a1, b1) = prof[k - 1], prof[k]
+        t = (z - z0) / (z1 - z0)
+        t = t * t * (3 - 2 * t) if k > soft else t
+        return a0 + (a1 - a0) * t, b0 + (b1 - b0) * t
+    arc = (4, 2, 1, 1)[detail.LOD]
 
-    def at(u, v):
-        t, a, b = prof[round(v * (len(prof) - 1))]
-        g = TAU * u
-        p = lambda q: math.copysign(abs(q) ** .55, q)
-        return a * p(math.cos(g)), b * p(math.sin(g)), 10 * t
-    m.grid(at, n, len(prof) - 1, "VN_BONE")
+    def plan(z, off=0.0):
+        """Flat faces with a shallow groove down the middle, round corners: the points of one level, all the way round."""
+        a, b = half(z)
+        a, b, r = a - off, b - off, .13
+        out = []
+        for sx, sy, g0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+            for q in range(arc + 1):
+                g = math.radians(g0 + 90 * q / arc)
+                out.append((sx * (a - r) + r * math.cos(g), sy * (b - r) + r * math.sin(g)))
+            if detail.LOD < 2:  # the groove on the face that comes next
+                (px, py) = ((0, sy * b) if g0 in (0, 180) else (sx * a, 0))
+                tx, ty = (-sx, 0) if g0 in (0, 180) else (0, -sy)
+                nx, ny = (0, -sy) if g0 in (0, 180) else (-sx, 0)
+                w = wide
+                out += [(px - tx * (w + .02), py - ty * (w + .02)), (px - tx * w + nx * .025, py - ty * w + ny * .025), (px + tx * w + nx * .025, py + ty * w + ny * .025),
+                        (px + tx * (w + .02), py + ty * (w + .02))]
+        return out
+
+    def skin(z0, z1, o0=0.0, o1=0.0):
+        lo, hi = plan(z0, o0), plan(z1, o1)
+        n = len(lo)
+        for k in range(n):
+            q = (k + 1) % n
+            m.face([(*lo[k], z0), (*lo[q], z0), (*hi[q], z1), (*hi[k], z1)], mat)
+    step = (.25, .5, 1.5, 3.0)[detail.LOD]  # short rows: the weather is told by the corners of the faces
+    for a, b in zip(lifts, lifts[1:]):
+        rows = max(1, round((b - a - .04) / step))
+        zs = [a + .02 + (b - a - .04) * k / rows for k in range(rows + 1)]
+        for z0, z1 in zip(zs, zs[1:]):
+            skin(z0, z1)
+        if detail.LOD < 2 and b < lifts[-1]:  # the joint, 2 cm deep
+            skin(b - .02, b - .012, 0, .02)
+            skin(b - .012, b + .012, .02, .02)
+            skin(b + .012, b + .02, .02, 0)
+        elif b < lifts[-1]:
+            skin(b - .02, b + .02)
+    skin(lifts[-1] - .02, lifts[-1])
+    top = plan(lifts[-1])
+    m.face([(*q, lifts[-1]) for q in top], mat)
+    skin(lifts[0] - .06, lifts[0] + .02)
     if detail.LOD < 2:
-        for z in (2.5, 5.0, 7.4):
-            m.grid(lambda u, v: (.505 * (1.18 - .02 * z) * math.copysign(abs(math.cos(TAU * u)) ** .55, math.cos(TAU * u)), .64 * (1.18 - .02 * z) * math.copysign(abs(math.sin(TAU * u)) ** .55, math.sin(TAU * u)), z + .03 * v), n, 1, "VN_DARKM")
-        m.tube([(.3, -.75, 0), (.3, -.66, 6), (.3, -1.1, 8.9)], .05, "VN_GREY", 8)
+        for a, b in zip(lifts, lifts[1:]):  # tie holes, four to a lift on the broad faces
+            for z in (a + .35, b - .35):
+                for s in (-1, 1):
+                    for y in (-.36, .36):
+                        x = half(z)[0]
+                        m.tube([(s * (x - .02), y, z), (s * (x + .003), y, z)], .028, "VN_DARKM", 10)
+    return half
+
+
+def mag_pier():
+    """A pier for it, one piece from the street to the beam, 10 m high to be stretched: a slim blade that opens into a fork, with a
+    cable duct and rungs."""
+    m = Mesh()
+    half = cast_pier(m, [(0, .56, .70), (.3, .56, .70), (5.6, .48, .60), (7.4, .48, .70), (8.8, .50, 1.04), (9.6, .54, 1.48), (10, .56, 1.54)], [.42, 1.9, 3.4, 4.9, 6.4, 7.9, 10.0])
+    detail.bevel_box(m, -.80, .80, -.98, .98, 0, .36, "VN_GREY", .05)
+    if detail.LOD < 2:
+        for x in (-.66, .66):  # the foot is bolted down
+            for y in (-.84, .84):
+                m.tube([(x, y, .35), (x, y, .43)], .03, "VN_STEEL", 6)
+                m.box(x - .06, x + .06, y - .06, y + .06, .355, .372, "VN_STEEL")
+        duct = [(.2, -half(z)[1] - .07, z) for z in (.36, 2.0, 4.0, 5.6, 7.4, 8.1, 8.8, 9.6)]
+        m.tube(duct, .05, "VN_GREY", 10)
+        for z in (1.0, 2.6, 4.2, 5.8, 7.1):
+            y = half(z)[1]
+            detail.bevel_box(m, .12, .28, -y - .13, -y + .01, z - .03, z + .03, "VN_STEEL", .01)
+        detail.bevel_box(m, .06, .34, -half(1.5)[1] - .16, -half(1.5)[1] + .02, 1.35, 1.75, "VN_GREY", .015)
+        for k in range(17):  # rungs, from where a child can't reach
+            z = 2.9 + .3 * k
+            y = half(z)[1]
+            m.tube([(-.38, -y + .02, z), (-.38, -y - .12, z), (-.06 - .02, -y - .12, z), (-.08, -y + .02, z)], .013, "VN_STEEL", 6)
+    return m
+
+
+def road_pier():
+    """What carries the raised road: a broad shaft that opens into a hammer head, 10 m high to be stretched, 6 m across at the top. Its head
+    lies along x. A drain comes down one face, a box for the lamps, old bills on the shaft, a rail round the foot against wheels."""
+    m = Mesh()
+    turned = Mesh()
+    half = cast_pier(turned, [(0, .68, 1.2), (.3, .68, 1.2), (6.2, .66, 1.16), (7.2, .7, 1.3), (8.5, .86, 2.5), (9.2, .92, 2.9), (9.6, .92, 2.9)], [.62, 2.0, 3.5, 5.0, 6.5, 8.6, 9.6], "VN_BONE", 2, .14)
+    m.add(turned, lambda x, y, z: (y, -x, z))
+    detail.bevel_box(m, -1.5, 1.5, -1.0, 1.0, 0, .57, "VN_GREY", .06)
+    for x in (-2.2, -.75, .75, 2.2):  # the beds the girders lie on
+        detail.bevel_box(m, x - .32, x + .32, -.5, .5, 9.58, 9.84, "VN_GREY", .03)
+        m.box(x - .26, x + .26, -.4, .4, 9.84, 9.93, "AV_TYRE")
+        detail.bevel_box(m, x - .3, x + .3, -.44, .44, 9.93, 10.0, "VN_STEEL", .01)
+    r = random.Random(71)
+    if detail.LOD < 2:
+        m.tube([(.72, -.42, 9.7), (.72, -1.02, 9.55), (.72, -1.02, 8.5), (.72, -half(7.0)[0] - .1, 7.1), (.72, -half(4.0)[0] - .1, 4.0), (.72, -half(1.0)[0] - .1, .9), (.72, -1.1, .72), (.72, -1.16, .3)], .075, "VN_STEEL", 12)
+        for z in (1.4, 3.0, 4.6, 6.2):
+            y = half(z)[0]
+            detail.bevel_box(m, .6, .84, -y - .19, -y + .01, z - .035, z + .035, "VN_DARKM", .01)
+        y = half(1.6)[0]
+        detail.bevel_box(m, -.86, -.4, -y - .2, -y + .01, 1.25, 1.95, "VN_GREY", .02)
+        detail.bevel_box(m, -.82, -.44, -y - .222, -y - .19, 1.3, 1.9, "VN_STEEL", .006)
+        m.box(-.5, -.47, -y - .24, -y - .2, 1.55, 1.65, "VN_DARKM")
+        m.tube([(-.63, -y - .09, 1.94), (-.63, -half(6.0)[0] - .05, 6.0), (-.63, -half(7.2)[0] - .06, 7.2)], .03, "VN_DARKM", 8)
+        for s in (-1, 1)[:2 if detail.LOD < 1 else 0]:  # bills, one over the other
+            for k in range(7):
+                x, z = r.uniform(-.85, .7), r.uniform(1.0, 2.1)
+                w, h, a = r.uniform(.2, .3), r.uniform(.3, .42), r.uniform(-.06, .06)
+                if s < 0 and x < -.1:
+                    continue
+                c = r.choice(((1, .95, .85), (.9, .5, .35), (.55, .75, .8), (.95, .85, .5), (.8, .8, .8)))
+                q = [(x + dx * math.cos(a) - dz * math.sin(a), z + dz * math.cos(a) + dx * math.sin(a)) for dx, dz in ((-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h))]
+                p = [(px, s * (half(pz)[0] + .003 + .0025 * k), pz) for px, pz in q if abs(px) < 1.0]
+                if len(p) == 4 and all(abs(px) > .19 for px, _ in q) and q[0][0] * q[1][0] > 0:
+                    m.face(p if s < 0 else p[::-1], "VN_PAPER", c)
+    for s in (-1, 1):  # bent tube, let into the ground
+        n = 3 if detail.LOD < 2 else 1
+        for z in (.45, .85)[:n]:
+            m.tube([(-1.75, s * 1.3, z), (1.75, s * 1.3, z)], .035, "VN_STEEL", 8)
+        for x in (-1.75, 0, 1.75):
+            m.tube([(x, s * 1.3, 0), (x, s * 1.3, .9)], .045, "VN_STEEL", 10)
+            m.tube([(x, s * 1.3, 0), (x, s * 1.3, .03)], .1, "VN_DARKM", 10)
     return m
 
 
@@ -1012,5 +1155,5 @@ for _k in range(2):
 for _n, _k in (("Shop0", "shop"), ("Shop1", "shop2"), ("Cafe", "cafe"), ("Lobby", "lobby"), ("Wall", "wall"), ("Turn0", "turn0"), ("Turn1", "turn1")):
     PIECES["CC_Arcade" + _n] = lambda k=_k: arcade(k)
 PIECES.update({"CC_Screen": blocked(screen, -3, 3, -.1, .2, 0, 3.4), "CC_Mast": mast, "CC_Post": post, "CC_TreeGrate": tree_grate, "CC_Totem": totem, "CC_Shelter": shelter, "CC_Bollard": bollard,
-               "CC_Lamp": lamp, "CC_Banner": street_banner, "CC_Kiosk": kiosk, "CT_X_MagTrack": mag_track, "CT_X_MagPier": mag_pier, "CT_X_MagPlatform": mag_platform, "CT_X_MagCanopy": mag_canopy,
+               "CC_Lamp": lamp, "CC_Banner": street_banner, "CC_Kiosk": kiosk, "CT_X_MagTrack": mag_track, "CT_X_MagPier": mag_pier, "CT_X_RoadPier": road_pier, "CT_X_MagPlatform": mag_platform, "CT_X_MagCanopy": mag_canopy,
                "CC_MagCar": lambda: mag_car(False), "CC_MagNose": lambda: mag_car(True)})

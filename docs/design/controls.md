@@ -44,7 +44,8 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Middle mouse drag / Q E / Ctrl+W S | overseer view: turn and tilt the camera (sneed 2026-12-07: the drag reads Slate's own cursor and buttons, as the player controller missed them under the panels); tilt goes from 8 to 89 degrees, low enough to look out at the horizon and the sky; Home resets. The camera may pan 10 km out past the map's edge |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
-| Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| Caps Lock | **first person** on or off, with any weapon ([first-person.md](first-person.md)) |
+| Insert | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
 | ; | the quest list on the right side, show or hide (both views): main quest first, then side quests |
 | 1 to 9, 0, -, =, [ and ] | **the action bar**, below. While nothing learned sits on them, 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
@@ -75,6 +76,9 @@ Twenty-five slots, each with a key of its own. **Settings > Controls**, "Action 
   taken goes into the first free one, and what the player placed is never moved. Past twenty-five: raise `kBarSlots` and add actions.
 - Code: `ColonySim/ActionBar.h` (who sits where), `Rim3DBar` in `ActionBar.h` (keys, saving, the page). To read a thing's key:
   `Rim3DBar::ActionOf(TEXT("ability:Fireball"))`. The places are saved with the keys, not with a game.
+
+**Period** calls your own mount, or sends it away; held, it lets you choose; the Mounts tab has them all ([mount-calls.md](mount-calls.md)).
+Paused, it steps the game as before.
 
 ## AI pawns and sprinting
 

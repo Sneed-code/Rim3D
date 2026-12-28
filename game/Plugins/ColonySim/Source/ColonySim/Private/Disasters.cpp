@@ -60,6 +60,8 @@ struct DisasterSystem::Numbers {
     double winterTemperature = -7.0;
     double winterGlowLoss = 0.3;
     double winterRampHours = 20.0;
+    double ashGlowLoss = 0.45;
+    DefId ashLungs;
     DisasterRange stormHours{6.0, 14.0};
     DisasterRange stormRadius{45.0, 60.0};
     DisasterRange stormStrikeSeconds{461.0, 1152.0};
@@ -93,6 +95,7 @@ struct DisasterSystem::Numbers {
             toxicBuildupPerDay = hediff.number("severityPerDay.outdoorsInFallout", toxicBuildupPerDay);
             toxicRecoverPerDay = -hediff.number("severityPerDay.recoverPerDay", -toxicRecoverPerDay);
         }
+        ashLungs = defs.idOf("Hediffs", "VolcanicAshExposure");
         const Def* r = defs.find("Rules", "DisasterRules");
         if (r == nullptr) {
             return;
@@ -105,6 +108,7 @@ struct DisasterSystem::Numbers {
         winterTemperature = r->number("volcanicWinter.temperatureOffset", winterTemperature);
         winterGlowLoss = r->number("volcanicWinter.glowLoss", winterGlowLoss);
         winterRampHours = r->number("volcanicWinter.rampHours", winterRampHours);
+        ashGlowLoss = r->number("volcanicAsh.glowLoss", ashGlowLoss);
         stormHours = disasterRangeOf(r, "flashstorm.durationHours", stormHours.lo, stormHours.hi);
         stormRadius = disasterRangeOf(r, "flashstorm.radius", stormRadius.lo, stormRadius.hi);
         stormStrikeSeconds = disasterRangeOf(r, "flashstorm.strikeSeconds", stormStrikeSeconds.lo, stormStrikeSeconds.hi);
@@ -139,6 +143,8 @@ const char* disasterKindName(DisasterKind kind) {
         case DisasterKind::PsychicDrone: return "psychic drone";
         case DisasterKind::PsychicSoothe: return "psychic soothe";
         case DisasterKind::Cyclone: return "cyclone";
+        case DisasterKind::Eruption: return "eruption";
+        case DisasterKind::VolcanicAsh: return "volcanic ash";
     }
     return "";
 }
@@ -202,6 +208,34 @@ DisasterSystem::DisasterSystem(NarratorSystem& narrator, PowerGrid& power, Weath
         }
         return weather_.outdoors(cellOf(*pos)) ? 0 : -1;
     });
+    mood_.addSituation("volcanicAsh", [this](Entity pawn) {
+        const entt::registry& reg = things_.registry();
+        const Position* pos = reg.try_get<Position>(pawn);
+        return isActive(DisasterKind::VolcanicAsh) && pos != nullptr && reg.all_of<Colonist>(pawn) && weather_.outdoors(cellOf(*pos)) ? 0 : -1;
+    });
+}
+
+// Whoever is out in falling ash breathes worse, from the first minute until they are under a roof.
+void DisasterSystem::breatheAsh() {
+    if (!numbers_->ashLungs.valid() || (!isActive(DisasterKind::VolcanicAsh) && !ashKnown_)) {
+        return;
+    }
+    const entt::registry& reg = things_.registry();
+    std::vector<Entity> pawns;
+    for (const Entity e : reg.view<Health, Position>()) {
+        pawns.push_back(e);
+    }
+    std::sort(pawns.begin(), pawns.end());
+    ashKnown_ = isActive(DisasterKind::VolcanicAsh);
+    for (const Entity e : pawns) {
+        if (!things_.spawned(e) || reg.get<Health>(e).dead) {
+            continue;
+        }
+        const float to = ashKnown_ && weather_.outdoors(cellOf(reg.get<Position>(e))) ? 0.5f : 0.0f;
+        if (health_.environmentSeverity(e, numbers_->ashLungs) != to) {
+            health_.setEnvironmentSeverity(e, numbers_->ashLungs, to);
+        }
+    }
 }
 
 DisasterSystem::~DisasterSystem() = default;
@@ -292,6 +326,11 @@ void DisasterSystem::applyConditions() {
             const double ramp = numbers_->winterRampHours * static_cast<double>(kSecondsPerHour);
             const double t = ramp > 0.0 ? std::min(1.0, static_cast<double>(now - c.startedAt) / ramp) : 1.0;
             scale *= static_cast<float>(1.0 - numbers_->winterGlowLoss * t);
+        } else if (c.kind == DisasterKind::VolcanicAsh) {
+            // It draws over within the hour and clears as slowly.
+            const double hour = static_cast<double>(kSecondsPerHour);
+            const double t = std::clamp(std::min(static_cast<double>(now - c.startedAt), static_cast<double>(c.endsAt - now)) / hour, 0.0, 1.0);
+            scale *= static_cast<float>(1.0 - numbers_->ashGlowLoss * t);
         }
     }
     weather_.setGlowScale(scale);
@@ -312,6 +351,9 @@ void DisasterSystem::step() {
         if (c.kind == DisasterKind::Flashstorm && now >= c.nextStrike) {
             strike(c);
         }
+    }
+    if (now % 60 == 0) {
+        breatheAsh();
     }
     if (now % kSecondsPerHour == 0) {
         hourly();

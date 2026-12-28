@@ -10,7 +10,8 @@ GunsAstraActions.json names the reloads' (gun_reloads.py writes it, docs/design/
 surface, dry fire) wait there.
 
 Weapon_Sounds_2 (sneed 2026-12-26, "sounds are great. get it to do all weapons") is Astra's newer work: one voice per
-gun with its whole tail, reload actions, emplaced guns, blasts and fire. Its folders carry the cues' own names. Of two
+gun with its whole tail, reload actions, emplaced guns, blasts and fire. World_Sounds_4 (sneed 2026-12-27, "sounds we're
+missing too") is everything else: engines, trains, machines, feet, clothes, water, menus (tools/astra_sounds). Their folders carry the cues' own names. Of two
 sets with the same cue the later one in SETS is installed; the older files stay in their _backlog folder.
 """
 import shutil
@@ -18,8 +19,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4"]
-OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4"}  # its folders are cue names as they stand; the others get "AG_"
+SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4", "World_Sounds_4"]
+OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4", "World_Sounds_4"}  # its folders are cue names as they stand; the others get "AG_"
 OUT = ROOT / "game/Content/ThirdParty/Sounds/astra"
 
 

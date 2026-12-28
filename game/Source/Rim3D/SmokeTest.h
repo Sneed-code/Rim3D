@@ -127,6 +127,7 @@ private:
 	void BuildSavesPhases();
 	void BuildProtagonistPhases();  // SmokeTestProtagonist.cpp
 	void BuildGunFlashPhases();     // SmokeTestGunFlash.cpp (docs/design/gun-flash.md)
+	void BuildFirstPersonPhases();  // SmokeTestFirstPerson.cpp (docs/design/first-person.md)
 	void BuildLooksPhases();        // SmokeTestLooks.cpp
 	void BuildWorldPhases();        // SmokeTestWorld.cpp
 	void BuildBuildingsPhases();    // SmokeTestBuildings.cpp
@@ -181,11 +182,13 @@ private:
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildTemplePhases();       // SmokeTestTemple.cpp (the great temple's inside: arrival, every kind of room, a gate on its way, home)
 	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
 	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildFlyModePhases();      // SmokeTestFlyMode.cpp (docs/design/fly-mode.md)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
 	void BuildCyclonePhases();      // SmokeTestCyclone.cpp (docs/design/cyclone.md)
+	void BuildVolcanoPhases();      // SmokeTestVolcano.cpp (docs/design/volcano.md)
 	void BuildDevEventPhases();     // SmokeTestDevEvents.cpp (docs/design/dev-events.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildConvoysPhases();      // SmokeTestConvoys.cpp (docs/design/convoys.md)

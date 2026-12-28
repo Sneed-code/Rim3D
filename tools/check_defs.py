@@ -273,6 +273,19 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # machines, falls, food, clothes, news (Sound.cpp soundForEvent, docs/design/sound.md "The whole world sounds")
+    "Mach_StartUp", "Mach_WindDown", "Mach_OutOfFuel", "Rock_Break", "Foam_Pop", "Body_Fall_Soft", "Body_Fall_Hard", "Body_Fall_Giant",
+    "Drug_Pill", "Milk_Pail", "Hide_Shear", "Gear_On", "Gear_Off", "Cloth_On", "Work_Done", "Quest_New", "Quest_Done", "Quest_Failed", "Level_Up",
+    "Letter_Threat", "Letter_Bad", "Letter_Good", "Letter_Plain", "Letter_Death",
+    # vehicles, trains, wagons, craft, what a body does (UWorldSoundsSubsystem)
+    "Tyres_Dirt", "Tyres_Skid", "Vehicle_Bump", "Vehicle_CrashLight", "Vehicle_CrashHeavy", "Vehicle_Mount",
+    "Train_Engine_Idle", "Train_Engine_Run", "Train_Wheels", "Train_Horn", "Train_HornFar", "Train_Brake", "Train_AirRelease",
+    "Train_Couplers", "Train_Pass", "Train_Doors", "Wagon_Roll", "Wagon_Creak", "Harness_Jingle", "Mount_Shake",
+    "Craft_GearDown", "Craft_GearUp", "Craft_Touchdown", "Craft_Ramp", "Craft_FlyBy", "Ship_HullGroan",
+    "Land_Soft", "Land_Hard", "Climb_Grip", "Ladder_Step", "Vault", "Water_In", "Water_Out", "Water_Wade", "Swim_Stroke",
+    # the interface (UiSounds.cpp watches ImGui, UWorldSoundsSubsystem the player's commands)
+    "Ui_Click", "Ui_Back", "Ui_Tab", "Ui_Open", "Ui_Close", "Ui_Toggle", "Ui_Slider", "Ui_Deny", "Ui_Place", "Ui_Mark", "Ui_Cancel",
+    "Ui_Order", "Ui_Draft", "Ui_Undraft", "Ui_ItemLift", "Ui_ItemDrop", "Ui_Equip", "Ui_Coin", "Ui_Save", "Talent_Learned",
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
     "Focus_Beat", "Focus_Out",  # UFocusTimeSubsystem
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
@@ -290,8 +303,12 @@ EVENT_CUES = {
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
     "Spell_TwisterCall", "Spell_TwisterHold", "Cyclone_TouchDown", "Cyclone_Roar", "Cyclone_Howl",
+    # the volcano and lava (ULavaSubsystem, docs/design/volcano.md)
+    "Volcano_Rumble", "Volcano_Roar", "Volcano_Blast", "Volcano_Bomb", "Volcano_Crack", "Lava_Flow", "Lava_Steam",
     # looks that hurt (Sound.cpp, docs/design/onlooker.md)
     "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
+    # calling your own horse (UMountCallSubsystem, docs/design/mount-calls.md)
+    "Player_Whistle",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
@@ -401,6 +418,49 @@ def check_research_unlocks(defs_by_kind):
     return problems
 
 
+def check_first_person(defs_by_kind):
+    """First person holds (docs/design/first-person.md), made by tools/first_person/make.py: a gun's own def names a gun, its
+    two hands and every point have a finger shape, and its reload rows are sevens that start and end at rest. A bow must
+    have its own, a gun its own or its reload family's; the rest are held as a rifle or a pistol."""
+    problems = []
+    holds = defs_by_kind.get("FirstPerson", {})
+    things = defs_by_kind.get("Things", {})
+    point = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+    for name, (file, entry) in holds.items():
+        where = f"{file}: FirstPerson '{name}'"
+        if not name.startswith("FP_") and name not in things:
+            problems.append(f"{where} is no weapon and no family (FP_...)")
+        shapes = entry.get("shapes", {})
+        spots = {"main": entry.get("main"), "off": entry.get("off"), "pouch": entry.get("pouch"), **{f"points.{k}": v for k, v in entry.get("points", {}).items()}}
+        for key, spot in spots.items():
+            if key == "off" and entry.get("oneHand") and isinstance(spot, dict) and not spot.get("shape"):
+                continue  # one hand only: the other hangs down
+            if not isinstance(spot, dict) or not all(point(spot.get(k)) for k in ("at", "fingers", "palm")):
+                problems.append(f"{where} {key} needs at, fingers and palm: [x, y, z]")
+            elif spot.get("shape") and spot["shape"] not in shapes:
+                problems.append(f"{where} {key} has no shape '{spot['shape']}'")
+        for key, shape in shapes.items():
+            if [len(shape.get(k, [])) for k in ("bend", "aside", "thumb")] != [12, 4, 6]:
+                problems.append(f"{where} shapes.{key} needs 12 bend, 4 aside and 6 thumb numbers")
+            if len(shape.get("sizes", [])) % 26:
+                problems.append(f"{where} shapes.{key}.sizes needs rows of 26 numbers (size, move, bend, aside, thumb)")
+        for plan, rows in entry.get("reload", {}).items():
+            if plan not in ("tactical", "empty", "cycle") or len(rows) % 7:
+                problems.append(f"{where} reload.{plan}: rows of 7 numbers for tactical, empty or cycle")
+            elif rows and (any(rows[1:7]) or any(rows[-6:]) or rows[::7] != sorted(rows[::7])):
+                problems.append(f"{where} reload.{plan} must start and end at rest and go forward")
+        steps = entry.get("steps")
+        if steps and len(steps.get("hands", [])) != len(steps.get("seconds", [])):
+            problems.append(f"{where} steps need as many seconds as hands")
+    if holds:
+        for name, (file, _) in things.items():
+            family = inherited(things, name, "reloadFamily")
+            style = (inherited(things, name, "hold") or {}).get("style")
+            if name not in holds and (style == "Hold_Bow" or (family and f"FP_{family}" not in holds)):
+                problems.append(f"{file}: Things '{name}' has no first person hold: neither its own nor FP_{family}")
+    return problems
+
+
 def check_garment_cuts(defs_by_kind):
     """Every garment a def's visual.cuts names ('+' joins several) must be in assets/makehuman_garments.json."""
     path = Path(__file__).resolve().parent.parent / "assets" / "makehuman_garments.json"
@@ -450,6 +510,11 @@ def check_sound_cues(defs_by_kind):
                     if cue not in ("Impact", "Arrow", "Pila"):
                         problems.append(f"{file}: {kind} '{name}' visual.sound.impactSet must be Impact, Arrow or Pila")
                     continue
+                if slot == "feet":  # what kind of foot it walks on (soundFeetCue): Step_<feet>, or its _Hard and _Soft
+                    if cue != "None" and f"Step_{cue}" not in cues and not {f"Step_{cue}_Hard", f"Step_{cue}_Soft"} <= set(cues):
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.feet has no Step_{cue} cue")
+                    used.update({f"Step_{cue}", f"Step_{cue}_Hard", f"Step_{cue}_Soft"})
+                    continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
                     continue
                 if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
@@ -462,6 +527,11 @@ def check_sound_cues(defs_by_kind):
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
                     used.add(cue)
+    for name, (file, entry) in defs_by_kind.get("Letters", {}).items():  # a letter with a sound of its own (soundLetterCue)
+        cue = entry.get("sound", "none")
+        if cue != "none" and cue not in cues:
+            problems.append(f"{file}: Letters '{name}' sound names unknown SoundCues def '{cue}'")
+        used.add(cue)
     # A recipe's finishing sound (doneSound: the star port's machines, Sound.cpp RecipeDone).
     for name, (file, entry) in defs_by_kind.get("Recipes", {}).items():
         cue = entry.get("doneSound")
@@ -702,6 +772,9 @@ def check_build_menu(defs_by_kind, blueprints):
     for file in sorted(blueprints.glob("*.json")):
         for part in json.loads(file.read_text(encoding="utf-8")).get("parts", []):
             used_in.setdefault(part["def"], set()).add(file.name)
+            finish_of = (defs_by_kind.get("Things", {}).get(part["def"]) or (None, {}))[1]
+            if "finish" in finish_of.get("visual", {}):      # the same piece in other materials
+                used_in.setdefault(finish_of["parent"], set()).add(file.name)
     for kind in ("Things", "Terrain"):
         kind_defs = defs_by_kind.get(kind, {})
         by_file = {}
@@ -782,6 +855,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
+        problems.extend(check_first_person(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:

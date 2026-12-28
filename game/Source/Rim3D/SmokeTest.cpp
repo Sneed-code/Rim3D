@@ -596,6 +596,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildStarshipPhases();
 	}
+	else if (TestName == TEXT("temple"))
+	{
+		BuildTemplePhases();
+	}
 	else if (TestName == TEXT("aboard"))
 	{
 		BuildAboardPhases();
@@ -611,6 +615,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("cyclone"))
 	{
 		BuildCyclonePhases();
+	}
+	else if (TestName == TEXT("volcano"))
+	{
+		BuildVolcanoPhases();
 	}
 	else if (TestName == TEXT("devevents"))
 	{
@@ -635,6 +643,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();
+	}
+	else if (TestName == TEXT("firstperson"))
+	{
+		BuildFirstPersonPhases();
 	}
 	else if (TestName == TEXT("gunflash"))
 	{

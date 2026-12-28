@@ -15,6 +15,7 @@
 
 namespace colony {
 
+class AirTraffic;
 class Map;
 
 class CombatSystem;
@@ -45,6 +46,7 @@ enum class AircraftPhase : uint8_t {
     Crashing,  // shot down: falling, spinning, until it hits the ground
     Wreck,     // burnt out where it fell; cleared after a while
     Overturned,  // a ground vehicle on its roof (rolled over); a pawn standing by can tip it back onto its wheels
+    Taxiing,   // rolled over the ground by itself, fans still: into a hangar, or out of it before it takes off (air-traffic.md)
 };
 COLONY_API const char* aircraftPhaseName(AircraftPhase phase);
 
@@ -146,6 +148,7 @@ struct AircraftSpec {
     float fuelTank = 0.0f;
     float fuelPerMinute = 0.0f;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
+    float size[3] = {1.0f, 1.0f, 1.0f};  // `aircraft.size`: length, width, height, metres; else measured from what bullets hit
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
     float hoverSpeed = 8.0f;         // the most it flies with its fans level (m/s)
@@ -214,6 +217,15 @@ struct AircraftSpec {
     static AircraftSpec read(const Def& def, const DefDatabase& defs);
 };
 
+// On an animal that is or was the player's own (MountCalls.h; a machine has it in Aircraft::own). Saved, and it goes over to other maps.
+struct OwnMount {
+    uint32_t mount = 0;    // CallRecord::id (MountCalls.h); 0 nobody's
+    bool former = false;   // dead, or no longer one of theirs: it doesn't come, and still nothing is got out of it
+    uint32_t serial = 0;   // which body of that mount it is: an older one that turns up on a map that woke again is put away
+    uint64_t look = 0;     // an animal's looks (AnimalSystem::look) as the first body had them, 0: its own
+    bool female = false;   // with `look`
+};
+
 struct Aircraft {
     uint32_t id = 0;
     DefId def;
@@ -263,6 +275,34 @@ struct Aircraft {
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
     AircraftInput input;
     float fuel = -1.0f;      // chemfuel in the tank; below 0 it was never filled: full
+    OwnMount own;            // the player's own to call (MountCalls.h)
+    // Its place (AirTraffic.h). `cleared`: (padX, padY) is a place given to it and kept for it until it stands there. `waitSince`: the
+    // step it began to wait for one in the air, -1 not waiting; for one that stands, it isn't rolled into the hangar before then.
+    bool cleared = false;
+    int8_t padLevel = 0;     // the storey that place is on
+    int64_t waitSince = -1;
+    float rollX = 0.0f;      // Taxiing: where to
+    float rollY = 0.0f;
+    float rollYaw = 0.0f;
+    uint8_t rollThen = 0;    // Taxiing: 0 stays there, 1 takes off from there. In the air: 2 it can't fly on and comes down
+                             // near by, 3 it never stood on this map
+    bool alone = false;      // called: it drives itself by `input`, nobody on it
+};
+
+// Who is in the air this step, and who gives way to whom (AircraftTraffic.cpp).
+struct AirBody {
+    uint32_t id = 0;       // 0: a shuttle of LandingSystem's
+    int rank = 0;          // the higher one keeps its way; between equals the older craft
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float yaw = 0.0f;
+    float length = 1.0f;
+    float width = 1.0f;
+    float height = 2.0f;
+    int column = 0;        // straight down (-1): nobody goes under it; straight up (1): nobody goes over it
 };
 
 struct AircraftSaved {
@@ -293,6 +333,10 @@ public:
     void setSolid(std::function<bool(float, float, float)> solid) { solid_ = std::move(solid); }
     // The same for a machine that rolls and stands at height z: a floor under a roof counts (it drives into a garage).
     void setRollGround(std::function<float(float x, float y, float z, bool doorsOpen)> ground) { rollGround_ = std::move(ground); }
+    // Who may set down where, and who gives way in the air. Unset: every craft for itself.
+    void setTraffic(AirTraffic* traffic) { traffic_ = traffic; }
+    // Whether a parked one is wanted where it stands (people are getting in): it isn't rolled into the hangar.
+    void setStays(std::function<bool(uint32_t)> stays) { stays_ = std::move(stays); }
     // The map's size (m): a ground vehicle stops at its edge as at a wall.
     void setBounds(float width, float height) {
         boundW_ = width;
@@ -353,12 +397,16 @@ public:
     bool ferryTo(uint32_t id, float x, float y, float z);
     bool setDown(uint32_t id, float x, float y, float yaw);
     void takeOver(uint32_t id);
+    // Keeps a place for a machine on its way (a work flight's pad), so nobody else is sent there.
+    void keepPlace(uint32_t id, float x, float y, float yaw, int level);
     bool setWorkUse(uint32_t id, bool on);
     bool grounded(uint32_t id) const { return grounded_.count(id) != 0; }
     // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
     bool depart(uint32_t id, float wayX, float wayY, std::string& error);
     // Straight up and out of the sky, rider or not (the starship, to orbit).
     bool ascend(uint32_t id, std::string& error);
+    // One that arrived has no old place on this map: near (x, y) it looks for a pad, the landing zone or open ground.
+    void arrivedNew(uint32_t id, float x, float y, int level);
     // The autopilot takes it to (x, y) and sets it down there, whoever is at the controls.
     bool bringDown(uint32_t id, float x, float y, float yaw);
     // Nobody can take it up while `why` isn't empty (the starship without fuel; told again every step, not saved).
@@ -370,6 +418,11 @@ public:
     bool dismount(Entity pawn, std::string& error);
     // The rider's hands this step.
     bool pilot(Entity pawn, const AircraftInput& input, std::string& error);
+    // A called machine's way this step, with nobody on it (MountCalls.h); `on` false: it stops and stands there.
+    void driveAlone(uint32_t id, const AircraftInput& input, bool on);
+    // Puts a ground vehicle down there on its wheels, standing still.
+    void place(uint32_t id, float x, float y, float yaw);
+    void setOwn(uint32_t id, const OwnMount& own, uint32_t faction);
     bool remove(uint32_t id);
     // Takes a machine away with its rider still aboard (off on a trip; the rider is the caller's to move).
     bool takeAway(uint32_t id);
@@ -399,6 +452,8 @@ public:
     bool sees(float x0, float y0, float z0, float x1, float y1, float z1) const { return !sees_ || sees_(x0, y0, z0, x1, y1, z1); }
 
     // ---- Reading ----
+    bool waiting(const Aircraft& a) const;  // in the air with nowhere to land yet
+    bool standing(const Aircraft& a) const;  // on the ground: parked, winding up or down, rolled about
     const std::vector<Aircraft>& all() const { return aircraft_; }
     const Aircraft* find(uint32_t id) const;
     const Aircraft* ridden(Entity pawn) const;  // the machine a pawn sits on, or null
@@ -428,6 +483,23 @@ private:
     float rollGround(const Aircraft& a, float x, float y, bool doorsOpen = false) const;
     float clearanceGround(const Aircraft& a) const;
     void setPhase(Aircraft& a, AircraftPhase phase);
+    // Traffic (AircraftTraffic.cpp, air-traffic.md).
+    float standGround(const Aircraft& a) const;  // under its wheels, whatever roof is over it
+    bool beginFlight(Aircraft& a, std::string& error);  // winds up, or rolls out from under a roof first
+    void setDownHere(Aircraft& a, const AircraftSpec& s);  // where it is, or on the nearest place nobody stands on
+    // Others about: it goes up and comes down over its own place and crosses between at a height of its own.
+    bool crowded(const Aircraft& a) const;
+    float wayHeight(const Aircraft& a, const AircraftSpec& s) const;  // over the ground
+    void lookAtAir();
+    void givePlaces();
+    void holdAt(const Aircraft& a, const AircraftSpec& s, float& x, float& y, float& z, float& yaw) const;  // its place in the stack
+    void keepApart(const Aircraft& a, const AircraftSpec& s, float& wantVx, float& wantVy, float& wantZ, float& wantSpeed) const;
+    void overTheLand(const Aircraft& a, const AircraftSpec& s, float& wantVx, float& wantVy, float& wantZ, float& wantSpeed) const;
+    void pushApart();
+    bool airClear(const Aircraft& a, const AircraftSpec& s, bool up) const;  // the way straight down (or up)
+    void roll(Aircraft& a, const AircraftSpec& s);
+    bool spent(const Aircraft& a, const AircraftSpec& s) const;
+    void parkedCraft(Aircraft& a, const AircraftSpec& s);
     void autopilot(Aircraft& a, const AircraftSpec& s, float& wantVx, float& wantVy, float& wantZ, float& wantYaw,
                    bool& cruise, float& wantSpeed);
     void flyTowards(Aircraft& a, const AircraftSpec& s, float wantVx, float wantVy, float wantZ, float wantYaw, bool cruise,
@@ -497,6 +569,10 @@ private:
     std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
     std::function<void(Entity, float, float, float)> dropRider_;
     std::function<void(Entity, float, float, float, float, float, float)> throwRider_;
+    AirTraffic* traffic_ = nullptr;
+    std::vector<AirBody> air_;
+    std::function<bool(uint32_t)> stays_;
+    std::map<uint32_t, int> queue_;  // who waits in the air, and which place in the stack it has
     uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;
     mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows

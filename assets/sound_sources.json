@@ -24,6 +24,7 @@
   "cueMap": [
     {"cues": "^Mind_", "from": ["rim3d-made"], "pick": "telekinesis (sneed 2026-12-24, docs/design/abilities.md), made by tools/make_mind_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Mind_*)"},
     {"cues": "^Focus_", "from": ["rim3d-made"], "pick": "focus, time slowed while aiming (sneed 2026-12-26, docs/design/talents.md), made by tools/make_focus_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Focus_*)"},
+    {"cues": "^(Volcano_|Lava_)", "from": ["rim3d-made"], "pick": "the volcano and lava (docs/design/volcano.md), made by tools/make_volcano_sounds.py from CC0 recordings of real volcanoes, already in Git (game/Content/Rim3D/Sounds/cues/Volcano_*, Lava_*)"},
     {"cues": "^Cyclone_", "from": ["rim3d-made"], "pick": "twisters and cyclones (sneed 2026-12-26, docs/design/cyclone.md), made by tools/make_cyclone_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Cyclone_*)"},
     {"cues": "^(Spell_|Lightning_|Rift_)", "from": ["freesound"], "pick": "Fireball, Thunderbolt and lightning near by (sneed 2026-12-24, docs/design/abilities.md): CC0 recordings of real thunder, fire and arcs, cut and layered by tools/make_spell_sounds.py (ids in it), already in Git (game/Content/Rim3D/Sounds/cues)"},
     {"cues": "^Scene_", "from": ["rim3d-made"], "pick": "the sounds of filmed scenes, made by tools/make_scene_sounds.py, already in Git (game/Content/Rim3D/Sounds/cues/Scene_*)"},
@@ -47,8 +48,9 @@
     {"cues": "^Power_|^Research_Done$", "from": ["kenney-interface", "kenney-jingles"], "pick": "switch click, short chime"},
     {"cues": "^Hum_|^Alarm$|^Raid_Horn$", "from": ["sonniss-gdc"], "pick": "generator, heater, turbine loops, siren, war horn"},
     {"cues": "^Fire_|^Pawn_Burning$", "from": ["sonniss-gdc"], "pick": "crackling fire loops, ignite whoosh, hiss"},
-    {"cues": "^(Aircraft_FanLoop|Drone_FanLoop|Jet_Burst)$", "from": ["freesound"], "pick": "flying machines (sneed 2026-12-03, aircraft.md): the turbine whoosh pitched down and bass-heavy for the gunship's fan rings, the minigun motor high-passed for the drone's fans, a low-passed autocannon blast for the jump pack's burst (Freesound files already in use, re-cut by sound_assets.py filters)"},
+    {"cues": "^(Jet_Burst)$", "from": ["freesound"], "pick": "flying machines (sneed 2026-12-03, aircraft.md): the turbine whoosh pitched down and bass-heavy for the gunship's fan rings, the minigun motor high-passed for the drone's fans, a low-passed autocannon blast for the jump pack's burst (Freesound files already in use, re-cut by sound_assets.py filters)"},
     {"cues": "^(Minigun_Motor|Saber_Hum|Saber_Hit|Charge_Up|Talent_Surge|Zap_Electric|Zap_Big)$", "from": ["freesound"], "pick": "weapon loops and specials (sneed 2026-11-23): minigun motor spin loop, plasma sword hum and clash, charge lance charge-up, zeushammer zaps (Freesound CC0/CC-BY, sound_freesound.json)"},
+    {"cues": "^Player_Whistle$", "from": ["freesound"], "pick": "two fingers' whistle that calls one's own mount (docs/design/mount-calls.md): mael46's come_here_whistle, CC0"},
     {"cues": "^Player_Died$", "from": ["freesound"], "pick": "a dark deep piano sting for the death screen (sneed 2026-11-23): Werra's Dark Piano Tension, CC0"},
     {"cues": "^Pawn_(Death|Downed)$", "from": ["sonniss-gdc", "freesound-cc0"], "pick": "grunt, groan, fall"},
     {"cues": "^Alert_", "from": ["kenney-interface", "freesound-cc0"], "pick": "GAP: stealth stings (docs/design/stealth.md): a soft questioning tone (Suspicious) and a sharp one (Spotted), or a spoken bark; none picked yet, they keep the placeholder tones"},

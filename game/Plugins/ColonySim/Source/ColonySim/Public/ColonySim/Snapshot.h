@@ -9,6 +9,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/CycloneWind.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
 #include "ColonySim/ClothMarks.h"
@@ -524,6 +525,8 @@ struct ThingView {
     MeleePhase meleePhase = MeleePhase::Ready;
     int meleeStepsLeft = 0;
     Entity meleeTarget = kNoEntity;
+    bool meleeAimed = false;  // a swing where the player clicked, from its start to the end of its recovery: the body faces it, not its walk
+    bool meleeWalks = false;  // the player may walk under this attack (SwingMove): the sim moves the body, the keys only steer
     bool blocking = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
@@ -1111,6 +1114,7 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    bool waiting = false;  // in the air with nowhere to land yet: it circles until a place is free (air-traffic.md)
     bool workUse = true;   // colonists may take it to get to work...
     bool forWork = false;  // ...if it is a machine for that at all (WorkFlights.h)
 };
@@ -2017,6 +2021,12 @@ struct Snapshot {
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt
+    // The volcano (volcano.md): how it stands, where in this map's metres (it may lie off the map), cracks and bombs in the air. The
+    // lava itself is read off Sim::volcano().field().
+    VolcanoShape volcanoShape;
+    VolcanoState volcano;
+    std::vector<LavaVent> lavaVents;
+    std::vector<LavaBomb> lavaBombs;
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air

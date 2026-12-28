@@ -982,6 +982,7 @@ void ThrowSystem::vehicleStep(Rng& rng) {
             ram.dirX = std::cos(a.yaw);
             ram.dirY = std::sin(a.yaw);
             ram.driver = a.rider;
+            ram.alone = a.alone;
             ram.kg = std::max(50.0f, throwNumber(defs_.get(a.def), "stats.mass", 500.0f)) + (a.rider != kNoEntity ? rules_.catchKg : 0.0f);
         };
         read(*now);
@@ -1082,7 +1083,9 @@ float ThrowSystem::strike(const Ram& a, Entity pawn, Rng& rng) {
     const float body = massKg(pawn);
     // Slow, or a driver of the computer's among its own: they are shoved out of the way, a step to the side.
     const Entity driver = a.driver;
-    const bool minds = driver != kNoEntity && reg.valid(driver) && !reg.all_of<PlayerControl>(driver) && friends(driver, pawn);
+    const bool enemies = driver != kNoEntity && reg.valid(driver) && fighters_.sideOf(driver) != fighters_.sideOf(pawn) && !reg.any_of<Visitor, Prisoner>(pawn);
+    const bool minds = a.alone || (driver != kNoEntity && reg.valid(driver) && !reg.all_of<PlayerControl>(driver) &&
+                                   (friends(driver, pawn) || (reg.all_of<Rider>(driver) && !reg.all_of<Animal>(pawn) && !(enemies && ridesDown(reg, driver)))));
     if (a.beast && (minds || down || a.kg < 2.0f * body)) {
         return 0.0f;  // on its feet it steps over and round, as ever
     }

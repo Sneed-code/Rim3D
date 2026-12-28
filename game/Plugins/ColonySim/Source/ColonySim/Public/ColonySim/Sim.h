@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -138,6 +139,7 @@ struct Town;
 struct TownLost;
 class ArenaSystem;
 class LandingSystem;
+class AirTraffic;
 class StarPortSystem;
 class OilSystem;
 class BoatSystem;
@@ -158,6 +160,7 @@ class AbilitySystem;
 class SpellSystem;
 class LevitateSystem;
 class CycloneSystem;
+class VolcanoSystem;
 class GravitySystem;
 class FrostSystem;
 class Economy;
@@ -274,6 +277,8 @@ struct SimSettings {
     // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
     // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
     bool insectLair = false;
+    // A volcano stands in the middle of the map (docs/design/volcano.md): the volcano's own tile, and test scenes.
+    bool volcano = false;
     CellPos lairAt{-1, -1, 0};
     // A joined tile's map (docs/design/joined-world.md): the colony's land it is cut out of, and where its corner lies on
     // that, in metres from the colony's corner. Set by the colony's sim, not saved (the tile says it).
@@ -840,6 +845,7 @@ public:
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
+    AirTraffic& airTraffic() { return *airTraffic_; }
     Facilities& facilities() { return *facilities_; }
     BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
     const BinderSystem& binders() const { return *binders_; }
@@ -873,6 +879,8 @@ public:
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
     const CycloneSystem& cyclones() const { return *cyclones_; }
+    VolcanoSystem& volcano() { return *volcano_; }
+    const VolcanoSystem& volcano() const { return *volcano_; }
     GravitySystem& gravity() { return *gravity_; }
     const GravitySystem& gravity() const { return *gravity_; }
     FrostSystem& frost() { return *frost_; }
@@ -936,6 +944,9 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
+    std::vector<CallView> mountCalls() const;
+    const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
@@ -1329,6 +1340,12 @@ private:
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
     void furnishShipDeck();
+    // Places drawn from a seed on a map of their own (DrawnPlaces.cpp, great-temple.md): their gates, traps and guards; the quests'
+    // keys for them; and the way in and out, taken at the end of the step it was asked for in.
+    void furnishTiers();
+    void nameDrawnPlaces(int tile, Sim& map);
+    void stepPassages();
+    bool walkPassage(int fromTile, Sim& from, Entity pawn, const std::string& to, std::string& error);
     void shareStarshipDeck(Sim& home);
     // The sim whose starship may stand on this map: the colony's own.
     Sim& starshipOwner() { return starshipHome_ != nullptr ? *starshipHome_ : *this; }
@@ -1342,6 +1359,8 @@ private:
     void applyRideCommand(const RideCommand& command, uint64_t id);  // SimRiding.cpp
     // The mounts and vehicles a raid brings (its faction's `raidMounts`).
     void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
+    void giveRides(const std::vector<Entity>& people, const std::string& faction);
+    bool roomForMachine(CellPos home, CellPos& spot);
     void setUpRiding();
     void setUpFlight();  // SimWings.cpp
     void showFlight(Entity entity, ThingView& view) const;
@@ -1384,6 +1403,11 @@ private:
     void stepCyclones();
     void applyCycloneCommand(const CycloneCommand& command, uint64_t id);
     void writeCyclones(Snapshot& out) const;
+    void setUpVolcano(uint64_t seed);  // SimVolcano.cpp
+    void placeVolcano();
+    void stepVolcano();
+    void applyVolcanoCommand(const VolcanoCommand& command, uint64_t id);
+    void writeVolcano(Snapshot& out) const;
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
     bool fireDevEvent(const DevEventCommand& command, std::string& error);
@@ -1416,8 +1440,35 @@ private:
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
     bool freeSpotNear(CellPos want, CellPos& spot);
     void putAt(Entity pawn, CellPos cell);
+    Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
+    void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
+    // SimMountCalls.cpp (docs/design/mount-calls.md), on the colony's sim.
+    struct OwnBody {
+        Sim* on = nullptr;
+        int tile = -1;
+        Entity animal = kNoEntity;
+        uint32_t craft = 0;
+        bool dead = false;
+        bool ridden = false;
+        bool offMap = false;  // with a caravan, in a pod
+        float hp = 1.0f;
+    };
+    OwnBody ownBody(uint32_t mount);
+    void readBody(OwnBody& body) const;  // how it is, by its map and its animal or craft
+    Traveller mountCaller();  // whom the player controls, and where
+    bool callMount(const MountCallCommand& command, std::string& error);
+    bool callOne(uint32_t mount, const MountCallCommand& command, const Traveller& t, std::string& error);
+    OwnBody riddenBody(const Traveller& t);    // what it sits on, if that can be called
+    std::string whyNotMine(const OwnBody& body) const;  // empty: the player can make it one of their mounts
+    uint32_t claimMount(const OwnBody& body);  // one of the player's from now on
+    void forgetMount(uint32_t mount, const OwnBody& body);
+    void mountGone(CallRecord& r, const OwnBody& body);  // dead or lost: none can be called for a while
+    void putMountAway(CallRecord& r, const OwnBody& body);  // off its map, kept
+    bool bringMount(CallRecord& r, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
+    void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -1456,6 +1507,7 @@ private:
     // Trains move, people wait for them to pass.
     void stepTrains();
     void joinRails();      // SimTrainRide.cpp
+    void planGates();      // RouteGates.cpp
     void stepPassengers();
     bool boardTrain(Entity pawn, uint32_t craft, std::string& error);
     bool takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& error);
@@ -1509,6 +1561,7 @@ private:
     std::optional<float> outdoorOverride_;
     StepProfile* profile_ = nullptr;
     DoorNumbers doorNumbers_;  // for the snapshot's door animation
+    std::vector<uint8_t> doorHead_;  // per def id: building.doorHead, the upper storey of a tall door
     std::unique_ptr<HealthSystem> health_;
     std::unique_ptr<WoundViews> woundViews_;  // for the snapshot's wounds
     std::unique_ptr<NeedsSystem> needs_;
@@ -1575,11 +1628,14 @@ private:
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
+    std::unique_ptr<MountCallSystem> mountCalls_;  // after riding_ (mount-calls.md)
+    std::vector<uint32_t> mountsGone_;             // this step: those to be put away
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
+    std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
@@ -1593,6 +1649,7 @@ private:
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<CustomsSystem> customs_;     // customs.md
     std::unique_ptr<CallerSystem> caller_;       // party-line.md
+    std::unique_ptr<AirTraffic> airTraffic_;     // who sets down where (air-traffic.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
     std::unique_ptr<FishingSystem> fishing_;

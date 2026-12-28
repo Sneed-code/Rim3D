@@ -153,6 +153,7 @@ struct RoofCover {
     double textureWidth = 1.6; // metres across one repeat
     double textureShift = 0.0; // where the picture's first row ends, off an even share of it
     bool roundCaps = false;    // half-round ridge tiles instead of ridge boards
+    bool aligned = false;      // every row goes on where the one below ends: a sheet's ribs run through from ridge to eaves
 
     static RoofCover tiles() {  // terracotta (Poly Haven clay_roof_tiles_03: 2.6 m, eight rows)
         RoofCover c;
@@ -162,6 +163,16 @@ struct RoofCover {
         c.textureWidth = 2.6;
         c.textureShift = -0.004;
         c.roundCaps = true;
+        return c;
+    }
+    static RoofCover sheet() {  // corrugated steel in metre-long laps, its picture laid out in metres (RoofSlot::Sheet)
+        RoofCover c;
+        c.slot = RoofSlot::Sheet;
+        c.course = 1.0;
+        c.lap = 0.006;
+        c.textureRows = 1;
+        c.textureWidth = 1.0;
+        c.aligned = true;
         return c;
     }
 };

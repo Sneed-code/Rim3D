@@ -560,7 +560,12 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
     // The generated land's own pieces (caves, ruins, forest): docs/design/procgen.md.
     out << "],\"procNames\":[";
     first = true;
-    const colony::ProcDress* proc = sim.procgen() ? &sim.procgen()->dress() : nullptr;
+    colony::ProcDress laid;  // brought up to date with what --dig took away
+    if (sim.procgen()) {
+        laid = sim.procgen()->dress();
+        laid.refreshAll(map, sim.plants(), sim.floors());
+    }
+    const colony::ProcDress* proc = sim.procgen() ? &laid : nullptr;
     if (proc) {
         for (const std::string& name : proc->kindNames()) {
             if (!first) out << ',';

@@ -149,6 +149,9 @@ namespace
 	constexpr float WeaponForceHandSeconds = 0.6f;
 	// The colonist's view must be this close to the line to a pawn for a swing to pick it (cosine of 70 degrees).
 	constexpr float WeaponSwingCone = 0.34f;
+	// Swinging where you click: the crosshair is taken this far past the colonist (cm), a blow's length, so the camera
+	// standing off to one side doesn't send the swing past what is under the crosshair.
+	constexpr double WeaponClickReachCm = 200.0;
 	// Faster than this (metres per step) with sprint on, a souls attack is a running attack.
 	constexpr float WeaponSoulsRunSpeed = 2.5f;
 	// A souls press kept this long (real seconds) without going (paused, busy) is dropped.
@@ -365,6 +368,11 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 			const float Behind = FMath::Max(0.0f, ToHit) / Rate * colony::kStepsPerRealSecondAt1x;
 			MaxStepsBehind = FMath::Max(MaxStepsBehind, Behind);
 			(Behind <= 2.5f ? HitsOnTime : HitsLate) += 1;
+			if (Behind > 2.0f)
+			{
+				UE_LOG(LogWeaponDraw, Display, TEXT("Blow drawn %.2f steps behind: pawn %u, %.3f s before its blow at rate %.2f; %s; this frame %.0f ms"), Behind,
+					static_cast<uint32>(Event.thing), ToHit, Rate, *Attacker->DescribeMotionClipTiming(), GetWorld()->GetDeltaSeconds() * 1000.0f);
+			}
 		}
 		else
 		{
@@ -436,7 +444,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 		}
 		if (Victim && Victim != Attacker)
 		{
-			Victim->HitStop(Stop);
+			Victim->HitStop(Stop, true);
 		}
 		++HitStopsPlayed;
 	}
@@ -659,6 +667,11 @@ UStaticMesh* UWeaponDrawSubsystem::WeaponMesh(colony::DefId Weapon)
 	UStaticMesh* Mesh = VisualMesh::MakeMesh(this, SolidMaterial, Parts, VisualMesh::EPartSet::All, nullptr, false);
 	Meshes.Add(Weapon.value, Mesh);
 	return Mesh;
+}
+
+float UWeaponDrawSubsystem::GetRecoilShare()
+{
+	return FMath::Clamp(GWeaponRecoil.GetValueOnGameThread(), 0.0f, 2.0f);
 }
 
 UStaticMeshComponent* UWeaponDrawSubsystem::MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh)
@@ -919,6 +932,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	DrawShown(*Bridge, *Pawns);
+	UpdateViewBody();
 	// The people over the line (docs/design/joined-world.md "Who is over the line").
 	BeyondWeapons.Trim(*Bridge, [](FPawnWeapons&) {});
 	for (const int32 Tile : Bridge->GetBeyondTiles())
@@ -1392,7 +1406,12 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				PinNotes = Notes;
 			}
 		}
-		if (bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
+		// First person (docs/design/first-person.md): before the player's own eyes, by its own hold, whatever the stance.
+		FTransform ViewWorld;
+		const bool bViewGun = bShow && bHands && bHold && bPinSlot && InHand > 0.001f && IsGun(Def) && GWeaponPlaces.GetValueOnGameThread() != 0 &&
+			IsFirstPersonBody(Actor, View) && UpdateViewGun(Actor, View, Pawn, Shown, Art, Hold, Size, InHand, ViewWorld);
+		Shown.bInView = bViewGun;
+		if (!bViewGun && bShow && bHands && (bStanding || bFinisherNow) && bHold && bPinSlot && InHand > 0.0f && GWeaponPlaces.GetValueOnGameThread() != 0 &&
 			(Pawn.ForceHandSeconds <= 0.0f || bFinisherNow))
 		{
 			PinFailReason = TEXT("");
@@ -1509,12 +1528,18 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		FTransform World = DrawPath.ToHands(Hands, InHand);
 		World.SetScale3D(FVector(Size));
+		if (bViewGun)
+		{
+			World = ViewWorld;
+			World.SetScale3D(FVector(Size));
+			Pawn.FloatSeconds = 0.0f;
+		}
 
 		// Never floating (sneed 2026-11-20: "the weapon floats but the hand animations still work", "swap weapons, go
 		// unarmed and back and press Z and the weapons float"): a weapon fully in the hands whose grip has been drawn away
 		// from its hand for a moment (a hand the arm solver couldn't bring to it, a place the body can't reach, a swing
 		// path off the arm) goes back onto the hand's own grip at once and stays there a little while.
-		if (bShow && bHands && bHold && Slot == InHands && Incoming < 0 && InHand >= 0.999f && Mesh->GetBoneIndex(HoldDraw::HandBone(Hold)) != INDEX_NONE)
+		if (!bViewGun && bShow && bHands && bHold && Slot == InHands && Incoming < 0 && InHand >= 0.999f && Mesh->GetBoneIndex(HoldDraw::HandBone(Hold)) != INDEX_NONE)
 		{
 			const FVector Grip = World.TransformPosition(FVector(Hold.main.x, Hold.main.y, Hold.main.z));
 			const double Gap = FVector::Dist(Grip, Mesh->GetSocketLocation(HoldDraw::HandBone(Hold)));
@@ -1551,7 +1576,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		// A thrown weapon (the pila): gone from the hand once thrown till the next is taken off the back, turned to the
 		// aim through the wind-up, and its stock on the back (WeaponDrawPila.cpp).
 		bool bPilaHidden = false;
-		if (Shown.bPila)
+		if (Shown.bPila && !bViewGun)
 		{
 			UpdatePila(Actor, View, Shown, Hold, bShow, bBackShown, Slot == InHands && InHand >= 0.999f && bInHandFrame, bControlled, Size, FrameDelta, World, bPilaHidden);
 		}
@@ -1559,7 +1584,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		UStaticMeshComponent* Component = Shown.Component.Get();
 		// Fully holstered on the body's bones: hung on the bone it rides (the spine or the pelvis) so it stays put on the body.
 		const bool bOnBone = InHand <= 0.001f && Shown.bBoneHolster && Mesh;
-		USceneComponent* Parent = (InHand >= 0.999f && bInHandFrame) || bOnBone ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
+		USceneComponent* Parent = bViewGun || (InHand >= 0.999f && bInHandFrame) || bOnBone ? static_cast<USceneComponent*>(Mesh) : Actor.GetRootComponent();
 		const FName Socket = Parent == Mesh ? (bOnBone ? WeaponHolster::RideBone(static_cast<WeaponHolster::EPlace>(Shown.HolsterPlace)) : HoldDraw::HandBone(Hold)) : NAME_None;
 		if (Component->GetAttachParent() != Parent || Component->GetAttachSocketName() != Socket)
 		{
@@ -1568,8 +1593,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		Component->SetWorldTransform(World);
 		// Set against the last pose's bones: on the hand, which moves in the pose still to come, a gun being raised ran one
 		// frame ahead of the arms. OnHandsFinal puts it where that pose holds it.
-		if (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone)
+		if (bViewGun || (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone))
 		{
+			Pawn.bFinalGunInView = bViewGun;
 			Pawn.FinalGun = Component;
 			Pawn.FinalGunInGoal = WeaponInHand;
 			Pawn.bFinalGunPlaced = bPinned && bAnyPinned && Hold.grip == colony::HoldGrip::Gun && Pawn.HandFree <= 0.0f && Pawn.ClipRide <= 0.0f;
@@ -2843,6 +2869,10 @@ void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> M
 	{
 		Shield->SetWorldTransform(OnArm);
 	}
+	if (Mesh.IsValid() && Mesh.Get() == ViewGun.Mesh.Get())
+	{
+		PlaceViewHead(*Mesh.Get());
+	}
 	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
 	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
 	{
@@ -2853,7 +2883,17 @@ void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> M
 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
 	FTransform Goal;
 	float Reach = 0.0f;
-	if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
+	if (const USceneComponent* Eye = Found->bFinalGunInView ? ViewGun.Arms.View.Get() : nullptr)
+	{
+		// Where the camera has come to stand this frame, as the arms were put.
+		FTransform View = Eye->GetComponentTransform();
+		View.SetScale3D(FVector::OneVector);
+		const FVector Scale = Gun->GetComponentScale();
+		World = ViewGun.GunInView * View;
+		World.SetScale3D(Scale);
+		Gun->SetWorldTransform(World);
+	}
+	else if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
 	{
 		World = Found->FinalGunInGoal * Goal;
 		Gun->SetWorldTransform(World);
@@ -3390,10 +3430,17 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 	{
 		return colony::kNoEntity;
 	}
-	const FVector Look = Protagonist->GetBody()->GetViewDirection().GetSafeNormal2D();
+	FVector Look = Protagonist->GetBody()->GetViewDirection().GetSafeNormal2D();
 	const colony::MeleeSystem& Melee = Bridge->GetSim()->melee();
+	float Cone = WeaponSwingCone;
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		// Where you click: only somebody close to that way draws the swing.
+		Look = FVector(ClickWay, 0.0);
+		Cone = Melee.rules().aimAssistCos;
+	}
 	colony::Entity Best = colony::kNoEntity;
-	float BestScore = WeaponSwingCone;
+	float BestScore = Cone;
 	// The combat range's targets are on your side (so they never shoot back); there anyone in front of you can be struck.
 	const UGunRangeSubsystem* Range = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 	const bool bAnySide = Range && Range->IsEnabled();
@@ -3413,7 +3460,7 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 		const FVector To = Off.GetSafeNormal();
 		const float Cosine = static_cast<float>(FVector::DotProduct(To, Look));
 		const float Distance = static_cast<float>(Off.Size2D());
-		if (Cosine < WeaponSwingCone)
+		if (Cosine < Cone)
 		{
 			continue;
 		}
@@ -3426,6 +3473,34 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 		}
 	}
 	return Best;
+}
+
+bool UWeaponDrawSubsystem::GetClickWay(FVector2D& OutWay) const
+{
+	USimSubsystem* Bridge = nullptr;
+	const colony::ThingView* Me = ControlledView(Bridge);
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const AProtagonistPawn* Player = Protagonist ? Protagonist->GetBody() : nullptr;
+	if (!Me || !Player || Me->focusTarget != colony::kNoEntity || !(bScriptedClickWay || Rim3DKeys::IsSwingWhereClickedEnabled()))
+	{
+		return false;
+	}
+	const FVector Look = Player->GetViewDirection().GetSafeNormal();
+	const FVector Middle = Player->GetViewLocation() + Look * Player->GetEffectiveArmLength();  // beside the colonist
+	FVector2D Spot = FVector2D(Middle) + FVector2D(Look).GetSafeNormal() * WeaponClickReachCm;
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Me->id) : nullptr;
+	FVector RayStart, RayWay;
+	if (PC && Actor && PC->bShowMouseCursor && PC->DeprojectMousePositionToWorld(RayStart, RayWay))
+	{
+		// The pointer shows: the spot on the ground under it, at the height the colonist stands.
+		const double Down = RayStart.Z - Actor->GetActorLocation().Z;
+		Spot = RayWay.Z < -0.02 && Down > 0.0 ? FVector2D(RayStart + RayWay * (Down / -RayWay.Z)) : FVector2D(Middle) + FVector2D(RayWay).GetSafeNormal() * WeaponClickReachCm;
+	}
+	const FVector Origin = Bridge->GetWorldOrigin();
+	OutWay = (Spot - FVector2D(Origin.X + Me->x * 100.0, Origin.Y + Me->y * 100.0)).GetSafeNormal();
+	return !OutWay.IsNearlyZero();
 }
 
 bool UWeaponDrawSubsystem::Swing()
@@ -3449,7 +3524,13 @@ bool UWeaponDrawSubsystem::Swing()
 	{
 		return false;
 	}
-	Bridge->Submit(colony::MeleeCommand{Me->id, FindSwingTarget(), colony::MeleeMode::Attack});
+	colony::MeleeCommand Order{Me->id, FindSwingTarget(), colony::MeleeMode::Attack};
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		Order.aimX = static_cast<float>(ClickWay.X);
+		Order.aimY = static_cast<float>(ClickWay.Y);
+	}
+	Bridge->Submit(Order);
 	LastOrderStep = Bridge->GetGameSeconds();
 	++SwingOrders;
 	return true;
@@ -3493,6 +3574,11 @@ bool UWeaponDrawSubsystem::SoulsSwing(bool bHeavy, bool bHold, bool bThrust)
 	Order.heavy = bHeavy && !bThrust;
 	Order.hold = bHeavy && bHold && !bThrust;
 	Order.thrust = bThrust;
+	if (FVector2D ClickWay; GetClickWay(ClickWay))
+	{
+		Order.aimX = static_cast<float>(ClickWay.X);
+		Order.aimY = static_cast<float>(ClickWay.Y);
+	}
 	Order.running = !bThrust && Body && Body->IsSprinting() && Speed > WeaponSoulsRunSpeed;
 	// A jump attack: the jump's own arc gives way to the attack's clip, which carries the body from here. The jump goes
 	// on until that clip really starts (it took the jump down at the press before, and if the sim held the press back the

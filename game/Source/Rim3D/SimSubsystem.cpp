@@ -27,6 +27,7 @@
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "TitleStage.h"
+#include "UiSounds.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -432,6 +433,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.pawns = Options.Pawns;
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
+	Settings.volcano = Options.bVolcano;
 	Settings.insectLair = Options.bInsectLair;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
 	Settings.town = SimBridgeUtf8(Options.Town);
@@ -929,9 +931,11 @@ void USimSubsystem::RunSteps(int64 Steps)
 	}
 	// The player's combat setting (Settings > Controls) goes to the sim as a command, so replays keep it; a loaded save
 	// starts with the default and gets it again here.
-	if (const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled(); Sim->combat().recoveryTurnLock() != bTurnLock)
+	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
+	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();
@@ -1015,7 +1019,7 @@ void USimSubsystem::HandleEvents()
 		{
 			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
 			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
-				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteThingUsed || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteThingUsed || Event.type == colony::EventType::SiteGateOpened || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
 				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
 			if (!bTold)
 			{
@@ -1302,6 +1306,10 @@ FString USimSubsystem::SaveGame(const FString& Slot)
 	const FString Path = Directory / (Clean + TEXT(".save"));
 	// Write beside the old file and swap, so a crash or full disk never leaves half a save.
 	const FString TempPath = Path + TEXT(".tmp");
+	if (!Clean.StartsWith(TEXT("autosave")))
+	{
+		UiSounds::Say(TEXT("Ui_Save"));
+	}
 	const double Start = FPlatformTime::Seconds();
 	const std::vector<uint8_t> Bytes = colony::saveSim(*Sim);
 	std::string Error;
@@ -1363,6 +1371,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.Pawns = Settings.pawns;
 	StartOptions.Items = Settings.items;
 	StartOptions.bFlatMap = Settings.flatMap;
+	StartOptions.bVolcano = Settings.volcano;
 	StartOptions.bInsectLair = Settings.insectLair;
 	StartOptions.bWorld = Settings.world.enabled;
 	StartOptions.bJoined = Settings.world.joined;
@@ -1602,6 +1611,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 	{
 		return 0;
 	}
+	OnCommandGiven.Broadcast(Command);
 	// Viewing another map: map orders go there inside a MapCommand; colony-wide ones (caravans, time, research,
 	// the narrator) stay with the colony.
 	const bool bColonyWide = std::holds_alternative<colony::CaravanCommand>(Command) ||
@@ -1614,6 +1624,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
 		std::holds_alternative<colony::StarshipCommand>(Command) || std::holds_alternative<colony::TravelToPointCommand>(Command) ||
+		std::holds_alternative<colony::MountCallCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get())

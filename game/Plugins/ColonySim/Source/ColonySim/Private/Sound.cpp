@@ -1,6 +1,7 @@
 #include "ColonySim/Sound.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/Narrator.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -81,7 +82,7 @@ const char* soundWorkCue(PawnAction action) {
         case PawnAction::Patch: return "Work_Tend";
         case PawnAction::Drill:
         case PawnAction::Scan: return "Work_Drill";
-        case PawnAction::DropCorpse: return "Pawn_Death";
+        case PawnAction::DropCorpse: return "Body_Fall_Soft";
         case PawnAction::LieDown: return "Bed_Creak";
         case PawnAction::Cook: return "Work_Cook";
         case PawnAction::Research: return "Work_Research";
@@ -167,6 +168,7 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
             if (!own.empty() && db.find("SoundCues", own) != nullptr) name = own;
         }
     }
+    if (e.action == PawnAction::Eat) name = soundSlotOr(soundDefOfEntity(db, defOf, e.target), "eat", cue);  // a beer is drunk
     if (db.find("SoundCues", name) == nullptr) name = cue;
     // A bench names its own work sound ("work"): a smithy rings, a stove sizzles.
     if (e.action == PawnAction::Cook || e.action == PawnAction::Research || e.action == PawnAction::Butcher) {
@@ -184,6 +186,23 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
 }
 
 }  // namespace
+
+bool soundHardGround(const std::string& step) {
+    if (step.rfind("FT_Step_", 0) == 0) return step != "FT_Step_Straw";
+    return step == "Step_Stone" || step == "Step_Tile" || step == "Step_Concrete" || step == "Step_Asphalt" || step == "Step_Wood" ||
+           step == "SP_Step_Pad";
+}
+
+std::string soundFeetCue(const DefDatabase& db, const Def& walker, const std::string& step) {
+    const std::string feet = soundSlot(walker, "feet");
+    if (feet.empty()) return step;
+    if (feet == "None") return {};
+    if (step == "Step_Water" || step == "Step_Mud" || step == "Step_Snow") return step;
+    const std::string cue = "Step_" + feet;
+    if (db.find("SoundCues", cue) != nullptr) return cue;
+    const std::string byGround = cue + (soundHardGround(step) ? "_Hard" : "_Soft");
+    return db.find("SoundCues", byGround) != nullptr ? byGround : step;
+}
 
 std::string soundMaterialOf(const DefDatabase& db, DefId def) {
     const Def* d = soundDef(db, def);
@@ -613,10 +632,51 @@ std::string soundStepCue(const DefDatabase& db, DefId terrain) {
     return soundSlotOr(soundDef(db, terrain), "step", "Step_Dirt");
 }
 
+namespace {
+
+// A body going down: how heavy, on what. Small animals make no thud, machines have falls of their own (MachineRig).
+void soundBodyFall(const DefDatabase& db, const SoundDefOf& defOf, const SoundStepAt& stepAt, Entity body, CellPos cell,
+                   std::vector<SoundPlay>& out) {
+    const Def* d = soundDefOfEntity(db, defOf, body);
+    if (d == nullptr || soundMachineStruck(db, defOf, body)) return;
+    const double size = d->number("race.baseBodySize", 1.0);
+    if (size < 0.4) return;
+    const char* cue = size >= 3.0 ? "Body_Fall_Giant" : soundHardGround(stepAt ? stepAt(cell) : std::string()) ? "Body_Fall_Hard" : "Body_Fall_Soft";
+    SoundPlay p = soundOn(cue, body);
+    p.delay = 0.45f;  // the knees give first
+    out.push_back(p);
+}
+
+// Whether a building has a motor that is heard running up and down: its `loop` cue says so (`motor`).
+bool soundHasMotor(const DefDatabase& db, const Def* building) {
+    const std::string loop = building != nullptr ? soundSlot(*building, "loop") : std::string();
+    const Def* cue = loop.empty() ? nullptr : db.find("SoundCues", loop);
+    return cue != nullptr && cue->flag("motor");
+}
+
+// News on paper (docs/design/sound.md "Letters"): by how good or bad it is, or the def's own `sound` ("none": silent).
+std::string soundLetterCue(const DefDatabase& db, const Event& e) {
+    const Def* letter = soundDef(db, e.def);
+    if (const std::string own = letter != nullptr ? letter->text("sound") : std::string(); !own.empty()) return own == "none" ? std::string() : own;
+    switch (static_cast<LetterKind>(e.count)) {
+        case LetterKind::ThreatBig: return "Letter_Threat";
+        case LetterKind::NegativeEvent: return "Letter_Bad";
+        case LetterKind::PositiveEvent: return "Letter_Good";
+        default: return "Letter_Plain";
+    }
+}
+
+}  // namespace
+
 void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defOf, std::vector<SoundPlay>& out,
                    const SoundGenderOf& genderOf, const SoundStepAt& stepAt, const SoundAliveOf& aliveOf,
                    const SoundPersonOf& personOf) {
     const auto voiced = [&](Entity pawn) { return !aliveOf || pawn == kNoEntity || aliveOf(pawn); };
+    const auto everywhere = [&](const char* cue) {
+        SoundPlay p;
+        p.cue = cue;
+        out.push_back(p);
+    };
     switch (e.type) {
         case EventType::ShotFired: {
             const Def* gun = soundDef(db, e.def);
@@ -776,7 +836,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             break;
         }
-        case EventType::TrapSprung: out.push_back(soundAt("Trap_Spring", e.x, e.y, e.z)); break;
+        case EventType::TrapSprung: out.push_back(soundAt(soundSlotOr(soundDef(db, e.def), "spring", "Trap_Spring").c_str(), e.x, e.y, e.z)); break;
         case EventType::TrapRearmed: out.push_back(soundAtCell("Trap_Rearm", e.cell)); break;
         case EventType::WindowBroken: {
             // The wall's `break` (a glass house pane), else a window's shatter.
@@ -800,6 +860,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             if (const std::string cue = recipe != nullptr ? recipe->text("doneSound") : std::string(); !cue.empty() &&
                 db.find("SoundCues", cue) != nullptr) {
                 out.push_back(soundOn(cue, e.target));
+            } else if (e.amount > 0.0f) {
+                out.push_back(soundOn("Work_Done", e.thing));  // the finished piece is set down
             }
             break;
         }
@@ -910,6 +972,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             const bool died = e.type == EventType::PawnDied;
             const bool raceVoice = soundRaceVoice(db, genderOf, personOf, e.thing);
             if (!cue.empty() && !(died && raceVoice)) out.push_back(soundOn(cue, e.thing));
+            if (!died || e.amount <= 0.0f) soundBodyFall(db, defOf, stepAt, e.thing, e.cell, out);  // who lay downed lies there already
             // A woman screams every time she goes down, and every time a fight kills her: outright, or again while she
             // lies downed (sneed, 2026-11-17: "when downed - they will scream again if killed"). Cold, hunger or illness: no.
             const bool screams = e.type == EventType::PawnDowned || soundViolentDeath(e.message);
@@ -950,7 +1013,57 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(soundAtCell("Fire_Out", e.cell));
             break;
         }
-        case EventType::PowerChanged: out.push_back(soundOn(e.message == "on" ? "Power_On" : "Power_Off", e.thing)); break;
+        case EventType::PowerChanged: {
+            // A gun mount wakes, a machine with a motor runs up or down, the rest is a switch and a relay.
+            const Def* building = soundDefOfEntity(db, defOf, e.thing);
+            const bool on = e.message == "on";
+            const std::string wake = on ? soundSlotOr(building, "wake", "") : std::string();
+            out.push_back(soundOn(!wake.empty()                    ? wake
+                                  : soundHasMotor(db, building) ? (on ? "Mach_StartUp" : "Mach_WindDown")
+                                                                 : (on ? "Power_On" : "Power_Off"),
+                                  e.thing));
+            break;
+        }
+        case EventType::OutOfFuel:
+            if (soundHasMotor(db, soundDef(db, e.def))) out.push_back(soundOn("Mach_OutOfFuel", e.thing));
+            break;
+        case EventType::CellMined: out.push_back(soundAtCell("Rock_Break", e.cell)); break;
+        case EventType::FirefoamPopped: out.push_back(soundAtCell("Foam_Pop", e.cell)); break;
+        case EventType::PawnKnockedDown: soundBodyFall(db, defOf, stepAt, e.thing, e.cell, out); break;
+        case EventType::PawnTookDrug: out.push_back(soundOn(soundSlotOr(soundDef(db, e.def), "take", "Drug_Pill"), e.thing)); break;
+        case EventType::AnimalGathered: out.push_back(soundOn(e.message == "milk" ? "Milk_Pail" : "Hide_Shear", e.thing)); break;
+        case EventType::ApparelDestroyed: out.push_back(soundOn("Gear_Off", e.thing)); break;
+        case EventType::JobEnded:
+            if (e.message != "done") break;
+            if (e.job == JobType::StripPawn) out.push_back(soundOn("Gear_Off", e.thing));
+            if (e.job == JobType::WearApparel) {
+                // Plate and vests are buckled on; the rest is pulled over the head.
+                const Def* piece = soundDefOfEntity(db, defOf, e.target);
+                const bool armour = piece != nullptr && piece->text("gear.kind") == "Armour";
+                out.push_back(soundOn(armour ? "Gear_On" : "Cloth_On", e.thing));
+            }
+            break;
+        case EventType::FacilityNote: {
+            // Pods and caskets: the lid opens for whoever goes in or comes out, and shuts again.
+            const Def* pod = soundDefOfEntity(db, defOf, e.thing);
+            const std::string opens = soundSlotOr(pod, "enter", "");
+            if (opens.empty()) break;
+            out.push_back(soundOn(opens, e.thing));
+            if (const std::string shuts = soundSlotOr(pod, "shut", ""); !shuts.empty()) {
+                SoundPlay p = soundOn(shuts, e.thing);
+                p.delay = 2.5f;
+                out.push_back(p);
+            }
+            break;
+        }
+        // The player's own news: no place, quiet, short (no fanfares: sneed wants no stingers).
+        case EventType::Letter:
+            if (const std::string cue = soundLetterCue(db, e); !cue.empty()) everywhere(cue.c_str());
+            break;
+        case EventType::QuestOffered: everywhere("Quest_New"); break;
+        case EventType::QuestCompleted: everywhere("Quest_Done"); break;
+        case EventType::QuestFailed: everywhere("Quest_Failed"); break;
+        case EventType::TalentPoint: everywhere("Level_Up"); break;
         case EventType::WireBroke: out.push_back(soundAtCell(e.amount > 0.0f ? "Short_Circuit" : "Shards_Metal", e.cell)); break;
         case EventType::WireShock: out.push_back(soundAtCell("Electric_Sparks", e.cell)); break;
         case EventType::ShortCircuit: out.push_back(soundAtCell("Short_Circuit", e.cell)); break;

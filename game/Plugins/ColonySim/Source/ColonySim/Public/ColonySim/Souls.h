@@ -149,6 +149,8 @@ struct SoulsMoveset {
     float blowRoom = -1.0f;
     // Its blows' push on the body they meet, times the kind's (a fist drives nobody back as far as a sword).
     float push = 1.0f;
+    // Moving while attacking: how much of it this weapon allows (SoulsRules move*; ours).
+    float moveShare = 1.0f;
     // The last blow of a string drives back this many times as far, out of the way of a weapon held out in the stance.
     float stringLastPush = 1.0f;
     // sneed 2026-12-02 ("there's a full motion of attack then it seamlessly moves into the next strike, which takes time
@@ -202,6 +204,19 @@ struct SoulsRules {
     // Combos and canceling, as shares of the attack's recovery (the part of its clip after the blow).
     float chainShare = 0.3f;          // the next attack of the combo can start this far into the recovery
     float cancelShare = 0.55f;        // a roll, a step or a raised guard can cut it short from here on
+    // Moving while attacking, "slow" (sneed 2026-12-27; lock-on.md; ours): shares of the pace the player asks for. The wind-up's;
+    // the recovery's right after the hit and where it can be left; that point (cancelShare's place for the lightest attack); a
+    // strong attack's part of all of them; how fast a swing at nobody turns the way the player walks, degrees a second. And
+    // with slow and free, the longer step after a target walking away: metres at most, and how fast (m/s).
+    float moveWindup = 0.4f;
+    float moveRecoveryFrom = 0.1f;
+    float moveRecoveryTo = 0.5f;
+    float moveCancelShare = 0.55f;
+    float moveHeavy = 0.5f;
+    float moveTurnDegrees = 240.0f;
+    float leadMost = 0.8f;
+    float leadSpeed = 3.0f;
+    float leadCloser = 0.4f;  // and how far inside the attack's room it may come to one on his way out of it
     int comboResetSteps = 12;         // the combo starts over this long after an attack ended
     int rollAttackSteps = 15;         // an attack this soon after a roll is a rolling attack
     // The opening (sneed 2026-11-28: "fast attacks and quick follow ups, but a slight delay after you stop attacking that

@@ -18,6 +18,9 @@
 #include "HoldDraw.h"
 #include "WeaponHolster.h"
 
+#include "ColonySim/FirstPersonView.h"
+#include "FirstPersonBody.h"
+
 #include "WeaponDrawSubsystem.generated.h"
 
 class ASimPawnActor;
@@ -89,6 +92,18 @@ public:
 	bool HoldShield(bool bUp);
 	/** Tests: hold the right mouse button from code (`bScripted` false gives it back to the mouse). */
 	void ScriptRightMouse(bool bScripted, bool bHeld) { bScriptedRight = bScripted; bScriptRightHeld = bHeld; }
+	/** First person, aimed along the gun's own sights: they show where it shoots, not the crosshair. */
+	bool HidesCrosshair() const;
+	/** ...and the lit dot in the glass of its sight, where there is one: the shot goes there. False: none to draw. */
+	bool GetSightDot(FLinearColor& Out) const;
+	/** What the scope of the gun held in first person shows across, degrees; 0 for a gun whose hold has no scope. */
+	float GetViewScopeFov() const;
+	/** Tests: frames a gun was held before the eyes and the body was looked out of, where that gun is in the view (cm: ahead,
+	 *  right, up), and how far short of it a hand stayed (cm). */
+	int32 GetViewGunFrames() const { return ViewGunFrames; }
+	int32 GetViewBodyFrames() const { return ViewBodyFrames; }
+	const FTransform& GetViewGunPlace() const { return ViewGun.GunInView; }
+	float GetViewGunShort() const { return ViewGun.WristShort; }
 	/** Whether this pawn's view has a shield on its arm (worn, not slung behind a two-handed weapon). */
 	static bool HasShieldOnArm(const colony::ThingView& View);
 	/** Each material slot of a model: material, parent, base colour map and factor, metallic and roughness (for the logs and tests). */
@@ -99,6 +114,11 @@ public:
 	bool SwitchTo(int32 Slot);
 	/** The pawn the swing would go at now: the nearest enemy in reach in front of the colonist, else none. */
 	colony::Entity FindSwingTarget() const;
+	/** Settings > Controls "Swing where you click": the way from the colonist to the crosshair, or to the spot under the
+	 *  mouse pointer when it shows (unit, the sim's x and y). False with the setting off or while locked on. */
+	bool GetClickWay(FVector2D& OutWay) const;
+	/** Tests: as if "Swing where you click" were on, without touching the player's settings. */
+	void ScriptSwingWhereClicked(bool bOn) { bScriptedClickWay = bOn; }
 
 	// --- What is on screen ---
 
@@ -281,6 +301,8 @@ private:
 		int32 BowWaitMax = 0;
 		/** 0 none, 1 nocked on the string, 2 in the string hand (being nocked). */
 		uint8 BowArrowShown = 0;
+		float BowWait = 1.0f;        // how far along the wait for the next arrow is (1: none to wait for)
+		bool bInView = false;        // held before the player's eyes (first person): the hands go to the string, not it to them
 		float BowPull = 0.0f;        // the draw once the hand has the string, 0 to 1
 		float BowHandBack = 0.0f;    // after a shot: the string hand, new arrow in it, held on its way back to the set point (0 to 1)
 		bool bBowReachSet = false;   // the string hand's reach is on (to be let go)
@@ -432,9 +454,48 @@ private:
 		bool bFinalGunRight = true;
 		uint64 FinalGunFrame = 0;
 		FTransform FinalGunInMesh = FTransform::Identity;
+		bool bFinalGunInView = false;  // it is put on the camera, not in the hand (first person)
 		TWeakObjectPtr<USkeletalMeshComponent> FinalGunMesh;
 		TWeakObjectPtr<UStaticMeshComponent> FinalGunDrawn;
 	};
+	/** First person (WeaponDrawFirstPerson.cpp, docs/design/first-person.md): the gun of the person you play before their
+	 *  eyes, and the body looked out of. */
+	struct FViewGun
+	{
+		colony::DefId Def;
+		bool bFound = false;
+		colony::fp::GunHold Hold;
+		colony::fp::State State;
+		std::vector<colony::fp::ReloadStep> Steps;
+		FTransform GunInView = FTransform::Identity;
+		FTransform Carry = FTransform::Identity;  // what the other hand has carried away from the gun: from its place there
+		FFirstPersonArms Arms;
+		float LastYaw = 0.0f;
+		float LastPitch = 0.0f;
+		double LastHeight = 0.0;
+		double Fall = 0.0;
+		bool bLook = false;     // those three are the last frame's
+		bool bSights = true;
+		float WristShort = 0.0f;  // cm a hand stayed short of the gun (tests)
+		uint64 Frame = 0;       // the last frame a gun was held so
+		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+		TArray<TWeakObjectPtr<USceneComponent>> OnHead;  // hidden with the head
+		TWeakObjectPtr<UStaticMeshComponent> HeadShadow;
+		float HeadAge = 0.0f;
+	};
+	FViewGun ViewGun;
+	int32 ViewGunFrames = 0;
+	int32 ViewBodyFrames = 0;
+	bool IsFirstPersonBody(const ASimPawnActor& Actor, const colony::ThingView& View) const;
+	bool UpdateViewGun(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, FDisplayed& Shown, const FGunRangeGun* Art,
+					   const colony::WeaponHold& Hold, float Size, float InHand, FTransform& OutWorld);
+	static void ViewGunOwnSteps(FViewGun& Gun, float Share, colony::fp::Input& In);
+	void UpdateViewBody();
+	void PlaceViewHead(const USkeletalMeshComponent& Mesh);
+	/** Where a bow's string is taken, at rest (the bow's space). */
+	static FVector BowNockRest(const FDisplayed& Shown);
+	/** How hard guns are drawn kicking (Weapons.Recoil). */
+	static float GetRecoilShare();
 	/** Whose bones each hooked mesh carries (a mesh is hooked once, for as long as it lives). */
 	TMap<TWeakObjectPtr<USkeletalMeshComponent>, uint32> FinalMeshes;
 	/** A pawn's bones are final for this frame: its gun goes exactly where the arms were solved to hold it. */
@@ -635,6 +696,7 @@ private:
 	float FrameDelta = 0.0f;
 	/** The right-mouse shield: whether the player wants it up, for which pawn, the way it was last sent and when (real seconds). */
 	bool bShieldWanted = false;
+	bool bScriptedClickWay = false;
 	bool bScriptedRight = false;
 	bool bScriptRightHeld = false;
 	colony::Entity ShieldPawn = colony::kNoEntity;

@@ -59,6 +59,8 @@ private:
 		TArray<UInstancedStaticMeshComponent*> Components;  // owned by Holder
 		/** The sim chunk versions this region was built from, row by row over its chunks. */
 		TArray<uint32> Versions;
+		/** What each kind was last drawn from: a kind that comes out the same keeps its component. */
+		TArray<uint32> Drawn;
 		int64 Instances = 0;
 	};
 
@@ -73,6 +75,8 @@ private:
 	int32 PlantPiece(const colony::ProcPiece& Piece, FTransform& Out) const;
 	void BuildRegion(const colony::ProcDress& Dress, int32 RX, int32 RY);
 	bool RegionChanged(const colony::ProcDress& Dress, int32 RX, int32 RY) const;
+	/** Rock overhead (cave ceilings, dripstone) goes with the roofs in the colony view; its shadow stays. */
+	void ShowOverhead(bool bForce);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	UPROPERTY(Transient)
@@ -82,6 +86,11 @@ private:
 	/** By the plant library's model index: an index into Meshes, -1 if unused or not made. The first PlantFirst meshes are the pieces' own. */
 	TArray<int32> MeshOfModel;
 	int32 PlantFirst = 0;
+	/** By mesh: drawn with the rock material (M_RockPBR), which wants the map's rock colour with every piece. */
+	TArray<bool> RockMade;
+	/** By mesh: hangs from a cave's ceiling. */
+	TArray<bool> Overhead;
+	bool bOverheadShown = true;
 	TWeakObjectPtr<UTerrainSubsystem> Terrain;
 	TArray<FProcRegion> Regions;
 	int32 RegionsX = 0;

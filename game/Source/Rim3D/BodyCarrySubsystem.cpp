@@ -61,6 +61,7 @@ namespace
 	// shifts on the back). One fit tips it 20 degrees at most, and some pairs need twice that.
 	constexpr int32 BodyCarryFitSettle = 12;
 	constexpr int32 BodyCarryLiesInRow = 3;
+	constexpr int32 BodyCarryLiesInRowPack = 2;  // it sways more there, and three in a row hardly ever came
 	// Held, it gives way outward if the back under it presses this much too deep: 2 mm a look, 4 mm in all (never seen).
 	constexpr float BodyCarryHeldTooDeep = 0.4f;
 	constexpr float BodyCarryHeldStep = 0.2f;
@@ -106,6 +107,8 @@ namespace
 	/** A head and neck as a rounded line this thick (cm at a 1.0 body), and the room two heads keep: they sway a little. */
 	constexpr float BodyCarryHeadRadius = 9.0f;
 	constexpr float BodyCarryHeadRoom = 3.0f;
+	/** Over a pack the body is tipped with its head to the carrier's, and a run's stride took up to 3.6 of those 3 cm (PC 2026-12-28). */
+	constexpr float BodyCarryHeadRoomPack = 5.5f;
 	constexpr float BodyCarryHeadBack = -20.0f;
 	constexpr float BodyCarryHeadRoll = 30.0f;
 	/** Gravity as the hanging legs and head feel it: a spring after the real one plus the carrier's speeding up and slowing
@@ -845,7 +848,7 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 		In.head[1] = Spot(*CarrierMesh, HeadBone);
 		In.carriedHead[0] = Spot(*CarriedMesh, BodyCarryNeck);
 		In.carriedHead[1] = Spot(*CarriedMesh, HeadBone);
-		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + BodyCarryHeadRoom;
+		In.headApart = BodyCarryHeadRadius * (Carrier->GetBodyScale() + Carried->GetBodyScale()) + (In.pack.empty() ? BodyCarryHeadRoom : BodyCarryHeadRoomPack);
 	}
 	In.slide = Carry.Slide;
 	const colony::carrypose::BackFit Fit = colony::carrypose::fitBacks(In);
@@ -866,12 +869,13 @@ bool UBodyCarrySubsystem::FitBacks(FCarry& Carry, FTransform& OutMove, float& Ou
 	++Carry.Stats.Measures;
 	Carry.Stats.MeanGap = Fit.gapNow;
 	Carry.Stats.Cells = Fit.cells;
-	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm"),
+	UE_LOG(LogTemp, Display, TEXT("BodyCarry fit %d: drawn press %.1f cm (95%%), deepest %.1f cm, mean gap %.1f cm; fitted gap %.1f cm over %d cells (tilt %.0f, up %.1f)%s, heads lack %.1f cm, pack %.1f cm; deepest at %.0f up, %.0f right, on the %s"),
 		Carry.Fits, Fit.pressNow, Fit.deepestNow, Fit.gapNow, Fit.gap, Fit.cells, Fit.tilt, OutSlide,
-		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm);
+		Carry.bFitDone ? TEXT(" held") : (Fit.lies ? TEXT(" lies well") : TEXT(" moves")), Fit.headShortNow, Carry.PackDepth * Seat.UnitCm,
+		Fit.deepUp, Fit.deepRight, Fit.deepOnPack ? TEXT("pack") : TEXT("body"));
 	// The shapes themselves, a few times a carry: once it lies still, and again where it is drawn much worse than it could lie.
 	const bool bFirstHeld = Carry.bFitDone && Carry.BacksWritten == 0;
-	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && Fit.gapNow - Fit.gap > 2.0f))
+	if (bFirstHeld || (Carry.bFitDone && Carry.BacksWritten < BodyCarryBacksWritten && (Fit.gapNow - Fit.gap > 2.0f || Fit.deepestNow > 4.0f)))
 	{
 		++Carry.BacksWritten;
 		for (const std::string& Line : colony::carrypose::backsText(In))
@@ -1358,7 +1362,7 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 				if (bLies)
 				{
 					++Carry.LiesInRow;
-					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= BodyCarryLiesInRow;
+					Carry.bFitDone = Carry.Fits + 1 >= BodyCarryFitFewest && Carry.LiesInRow >= (Carry.PackDepth > 0.0f ? BodyCarryLiesInRowPack : BodyCarryLiesInRow);
 				}
 				else
 				{

@@ -1250,13 +1250,6 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					}
 				}
 			};
-			if (G->IsViewShown() && Body->IsFirstPerson())
-			{
-				if (const UCameraComponent* Cam = Body->GetCamera())
-				{
-					CheckArms(G->GetArmsMesh(), Cam->GetUpVector(), Cam->GetForwardVector(), Cam->GetRightVector(), TEXT("first person"));
-				}
-			}
 			const USimPawnSubsystem* PawnsNow = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 			if (const ASimPawnActor* Me = PawnsNow ? PawnsNow->FindPawn(State->Player) : nullptr; Me && !Body->IsFirstPerson())
 			{
@@ -1616,16 +1609,16 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Next(9);
 				}
 				break;
-			case 9:  // a melee weapon from the rack, held and swung (third person only)
+			case 9:  // a melee weapon from the rack, held and swung
 				G->SelectGun(GunCount + FMath::Min(4, G->GetMelee().Num() - 1));
 				AimAtNearest();
 				if (State->StepTime > 1.5f && !State->bFiringPicture)
 				{
 					Notes.Add(FString::Printf(TEXT("gunrange: melee rack %d in hand, view %s"), G->GetHeldRackIndex(),
-						Body->IsFirstPerson() ? TEXT("FIRST PERSON (should be third)") : TEXT("third person")));
-					if (Body->IsFirstPerson() || G->IsViewShown())
+						Body->IsFirstPerson() ? TEXT("first person") : TEXT("third person")));
+					if (G->IsViewShown())
 					{
-						Fail(TEXT("gunrange: first-person view or arms shown; the game is third person only"));
+						Fail(TEXT("gunrange: the old first-person arms are shown"));
 					}
 					Picture(TEXT("melee_held"));
 					State->bFiringPicture = true;

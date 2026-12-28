@@ -30,6 +30,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FinishShared.h"
 #include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -477,6 +478,7 @@ bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre,
 		const FVector Start = Centre + Turn.RotateVector(Local);
 		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
 		Piece->SetStaticMesh(Meshes[I]);
+		FinishShared::Lay(*Piece, Def);
 		Piece->SetMobility(EComponentMobility::Movable);
 		Piece->SetCollisionProfileName(TEXT("PhysicsActor"));
 		Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);

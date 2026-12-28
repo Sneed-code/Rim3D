@@ -81,6 +81,7 @@ Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
         generate(defs);
         placeSkyOres(defs);
         placeLair(defs);
+        placeVolcano(defs);
     }
 }
 
@@ -252,6 +253,28 @@ void Mineables::tellMined(std::vector<Event>& events, CellPos c, DefId def) {
 void Mineables::placeSkyOres(const DefDatabase& defs) {
     for (const SkyOre& ore : map_.skyRocks().ores()) {
         place(CellPos{ore.cell.x, ore.cell.y, Map::kSkyLevel}, defs.idOf("Things", ore.def));
+    }
+}
+
+// The obsidian and the boulders on a volcano (volcano.md): where its shape says, on bare ground.
+void Mineables::placeVolcano(const DefDatabase& defs) {
+    const VolcanoShape& v = map_.volcano();
+    if (!v.on) {
+        return;
+    }
+    const DefId rock = defs.idOf("Things", "Rock_LavaBoulder"), glass = defs.idOf("Things", "Ore_Obsidian");
+    const int reach = static_cast<int>(v.reach()) + 1, mx = static_cast<int>(v.x), my = static_cast<int>(v.y);
+    for (int y = std::max(0, my - reach); y <= std::min(map_.height() - 1, my + reach); ++y) {
+        for (int x = std::max(0, mx - reach); x <= std::min(map_.width() - 1, mx + reach); ++x) {
+            const CellPos c{x, y, 0};
+            if (map_.terrain(c) != Terrain::RoughStone || map_.hasStandingSolid(c)) {
+                continue;
+            }
+            const int what = v.stands(x, y);
+            if (what != 0 && place(c, what == 2 ? glass : rock)) {
+                map_.setStandingSolid(c, what == 2 ? kObsidianRadius : kBoulderRadius);
+            }
+        }
     }
 }
 

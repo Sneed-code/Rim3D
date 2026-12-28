@@ -1,0 +1,65 @@
+[
+  {
+    "defName": "Gun_MagnetGauntlets",
+    "source": "ours (docs/design/first-person.md), made by tools/first_person/make.py",
+    "pouch": {
+      "at": [14, -15, -50],
+      "fingers": [0.5, 0.3, -0.8],
+      "palm": [0.2, 0.9, 0.3],
+      "shape": "pouch"
+    },
+    "hip": {
+      "at": [49, 17, -20],
+      "turn": [20, 0, 0]
+    },
+    "aim": {
+      "sights": false,
+      "at": [-5.5, 0, 5],
+      "turn": [12, 0, 0]
+    },
+    "sprint": {
+      "at": [-5, 0, -8],
+      "turn": [-12, 0, 7]
+    },
+    "weight": 1.65,
+    "recoil": {
+      "rise": 2.04,
+      "back": 4.6,
+      "aside": 0.18,
+      "shake": 1.2,
+      "aimed": 0.77
+    },
+    "main": {
+      "at": [1, -1, 0],
+      "fingers": [1, 0, 0],
+      "palm": [0, -0.95, -0.3],
+      "shape": "main",
+      "swing": 36
+    },
+    "off": {
+      "at": [1, 1, 0],
+      "fingers": [1, 0, 0],
+      "palm": [0, 0.95, -0.3],
+      "shape": "off",
+      "swing": 36
+    },
+    "oneHand": true,
+    "shapes": {
+      "main": {
+        "bend": [63, 85, 50, 65, 88, 54, 69, 88, 50, 71, 86, 49],
+        "aside": [1, 0, -1, -2],
+        "thumb": [40, 44, 39, 2, 34, 0]
+      },
+      "off": {
+        "bend": [63, 85, 50, 65, 88, 54, 69, 88, 50, 71, 86, 49],
+        "aside": [1, 0, -1, -2],
+        "thumb": [40, 44, 39, 2, 34, 0]
+      },
+      "pouch": {
+        "bend": [22, 34, 18, 28, 38, 20, 34, 42, 22, 40, 44, 24],
+        "aside": [2, 0, -2, -4],
+        "thumb": [12, 4, 14, 0, 12, 0]
+      }
+    }
+  }
+]

@@ -84,6 +84,9 @@ int run(uint64_t seed, int mapSize, int aSide, int steps, std::shared_ptr<const 
                         }
                         sim.riding().mountCraft(pawn, craft, 255, false, why);
                     }
+                    if (Rider* const up = sim.things().registry().try_get<Rider>(pawn)) {
+                        up->stay = true;  // a mounted attack: they fight from up there
+                    }
                 }
             }
         }

@@ -223,6 +223,22 @@ void USpellGasSubsystem::FlingCinders(const FVector& Foot, float RadiusM, float 
 
 void USpellGasSubsystem::Burst(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level)
 {
+	BurstAs(Floor, RadiusM, Heart, Level, false);
+}
+
+bool USpellGasSubsystem::BurstBare(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level)
+{
+	// One more would make the oldest vanish: a blast then burns in the old way.
+	if (!EnsureScene() || Bursts.Num() >= GasMostBursts - 1)
+	{
+		return false;
+	}
+	BurstAs(Floor, RadiusM, Heart, Level, true);
+	return true;
+}
+
+void USpellGasSubsystem::BurstAs(const FVector& Floor, float RadiusM, const FVector& Heart, int32 Level, bool bBare)
+{
 	FCloud Cloud;
 	// Off the ground a played one's middle is where it went off; on it, it sits on the ground.
 	const double Lift = FMath::Max(0.0, Heart.Z - Floor.Z - 60.0 * static_cast<double>(RadiusM) / 4.5);
@@ -238,8 +254,11 @@ void USpellGasSubsystem::Burst(const FVector& Floor, float RadiusM, const FVecto
 	Cloud.Size = FMath::Clamp(RadiusM, 0.5f, 12.0f) / spellgas::BurstReach;
 	Cloud.Turn = Random.FRandRange(0.0f, 360.0f);
 	Cloud.Clock = Random.FRandRange(0.0f, 50.0f);
-	AddLight(Cloud, RadiusM);
-	FlingCinders(Foot, RadiusM, 70.0f);
+	if (!bBare)
+	{
+		AddLight(Cloud, RadiusM);
+		FlingCinders(Foot, RadiusM, 70.0f);
+	}
 	// The blast tears the tail of the ball that brought it to shreds, and is drawn over what is left.
 	for (TPair<uint32, FCloud>& Flight : Flights)
 	{

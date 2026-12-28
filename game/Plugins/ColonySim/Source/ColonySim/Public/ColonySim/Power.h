@@ -80,6 +80,9 @@ struct PowerInfo {
     bool any = false;
     bool transmitter = false;  // a conduit or a switch: joins the buildings beside it
     bool switchable = false;   // a switch
+    // Cables laid in it (`power.wiring`, the walls, doors, ceilings and floors of the pre-made buildings): it joins whatever
+    // touches it, on the floor of its cell, under it and on its sides, so a building with a wired shell is one net.
+    bool wiring = false;
     double output = 0.0;       // W of a generator
     bool sun = false;          // output follows the sun, and the share of its roof that is open
     bool wind = false;         // output follows the wind and what stands in its way
@@ -92,6 +95,9 @@ struct PowerInfo {
     double consumption = 0.0;  // W of a consumer
     double battery = 0.0;      // Wd capacity
     double idleDrain = 0.0;    // W a battery costs its net
+
+    // Makes, uses or keeps power itself: what a net is there for.
+    bool user() const { return any && !transmitter && !(wiring && output <= 0.0 && consumption <= 0.0 && battery <= 0.0); }
 };
 
 // A hanging wire for the grid (Wires.h): two joined places, or, torn, two that aren't.
@@ -186,6 +192,7 @@ private:
     };
 
     void rebuild();
+    void joinWiredFloors(std::vector<uint32_t>& parent, std::vector<uint8_t>& linked) const;
     void balance(const GameTime& time);
     void dry(const GameTime& time);
     double sunNow(const GameTime& time) const;
@@ -215,6 +222,7 @@ private:
     bool dirty_ = true;
     bool blackout_ = false;
     uint64_t buildingChanges_ = 0;
+    uint64_t floorChanges_ = 0;
     uint64_t rebuilds_ = 0;
     std::vector<Member> members_;           // buildings with power parts, in entity id order
     std::vector<Net> netMembers_;           // by net id - 1

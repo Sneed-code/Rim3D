@@ -116,7 +116,8 @@ TEST_CASE("CarryPose: the push takes up exactly what the start was off") {
     const BackFit out = fitBacks(carryPair(kCarryBroad, kCarryBroad, 5.0f));
     CHECK(in.ok);
     CHECK(out.ok);
-    CHECK(out.pressNow == doctest::Approx(in.pressNow - 5.0f).epsilon(0.02));
+    CHECK(out.pushNow == doctest::Approx(in.pushNow - 5.0f).epsilon(0.02));  // straight out
+    CHECK(out.pressNow < in.pressNow - 1.0f);                                 // by the shortest way out
     CHECK(out.gapNow == doctest::Approx(in.gapNow + 5.0f).epsilon(0.02));
     CHECK(out.push == doctest::Approx(in.push - 5.0f).epsilon(0.1));
 }
@@ -188,6 +189,9 @@ TEST_CASE("CarryPose: one spot that stands out never goes deep, on a back or a p
     const BackFit fit = fitBacks(pair);
     CHECK(fit.ok);
     CHECK(fit.deepestNow > 3.5f);
+    CHECK(fit.deepUp == doctest::Approx(-20.5f).epsilon(0.15));
+    CHECK(std::fabs(fit.deepRight) < 3.1f);
+    CHECK_FALSE(fit.deepOnPack);
     carryMove(pair, fit.tilt, fit.slide, fit.push);
     CHECK(fitBacks(pair).deepestNow < 3.1f);
 }
@@ -233,6 +237,52 @@ TEST_CASE("CarryPose: a body tipped over a pack keeps its head off the carrier's
         old.head[1] = close.head[1];
         old.headApart = 21.0f;
         CHECK(fitBacks(old).headShortNow > 1.0f);
+    }
+}
+
+TEST_CASE("CarryPose: a body tips far over a pack at once, where small steps would leave it half way") {
+    // High tanks: flat behind the shoulders, then sloping down steeply. A body stiffly on the tanks' top edge lies better
+    // than one tipped a little more; tipped right over, it lies on the slope.
+    BackFitInput pair = carryPair(CarryBack{}, CarryBack{}, 26.0f);
+    pair.body = pair.carrier;
+    for (float up = -36.0f; up <= -2.0f; up += 0.8f) {
+        for (float right = -12.0f; right <= 12.0f; right += 1.0f) pair.pack.push_back({up, right, 14.0f - (up + 2.0f) * 0.9f});
+    }
+    pair.carrier.insert(pair.carrier.end(), pair.pack.begin(), pair.pack.end());
+    const BackFit fit = fitBacks(pair);
+    CHECK(fit.ok);
+    CHECK(fit.tilt > kTiltMost + 3.0f);
+    carryMove(pair, fit.tilt, fit.slide, fit.push);
+    const BackFit then = fitBacks(pair);
+    CHECK(then.gapNow < 5.0f);
+    CHECK(then.deepestNow < 1.1f);
+}
+
+TEST_CASE("CarryPose: two steep backs that only touch are not deep, and a real spot on them is") {
+    // A body tipped far over a pack: both surfaces fall away steeply, 3 cm and more within one cell of the grid.
+    for (const float slope : {0.0f, 0.8f, 1.6f, -1.6f}) {
+        for (const float deep : {0.0f, 3.0f}) {
+            CAPTURE(slope);
+            CAPTURE(deep);
+            BackFitInput pair;
+            pair.chest = {-8.0f, 0.0f, 24.0f};
+            for (float up = -40.0f; up <= -4.0f; up += 0.7f) {
+                for (float right = -14.0f; right <= 14.0f; right += 0.9f) {
+                    const bool spot = std::fabs(up + 20.0f) < 1.5f && std::fabs(right) < 2.0f;
+                    pair.carrier.push_back({up, right, 12.0f + up * slope + (spot ? deep : 0.0f)});
+                    pair.carried.push_back({up + 0.3f, right + 0.4f, 12.0f + (up + 0.3f) * slope});
+                }
+            }
+            const BackFit fit = fitBacks(pair);
+            CHECK(fit.ok);
+            // By the shortest way out: 3 cm straight out of a surface that falls away by 58 degrees are 1.6 cm of flesh.
+            CHECK(fit.deepestNow == doctest::Approx(deep / std::sqrt(1.0f + slope * slope)).epsilon(0.02));
+            CHECK(std::fabs(fit.pressNow) < 0.05f);
+            if (deep > 0.0f) {
+                CHECK(std::fabs(fit.deepUp + 20.0f) < 2.1f);
+                CHECK(std::fabs(fit.deepRight) < 3.1f);
+            }
+        }
     }
 }
 

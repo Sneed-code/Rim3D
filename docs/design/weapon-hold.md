@@ -123,6 +123,9 @@ pistol, blades, a bow, a spear, crossed pairs), checked every frame (each weapon
 nothing within 12 cm of the head bone or 7 cm of the neck), pictures from behind and both sides of each, then eight
 seconds of them working with the same checks.
 
+**Guns in first person have their own holds since 2026-12-27: [first-person.md](first-person.md). What follows about
+`UGunRangeSubsystem`'s arms and the `fp...` places of guns is history.**
+
 First person (`UGunRangeSubsystem`, now on in the main game too, `View.Arms`): a gun with a model is drawn as the gun
 range always did. Anything else (melee weapons, guns without a model, shields, bare fists) goes through its hold style:
 the style's `fpStance`/`fpBlock` clip, the sim's swing clip (`motionClip`) played on the arms at the sim's moment and
@@ -325,6 +328,17 @@ Not covered yet: legs against legs, a held weapon's blade through its own body, 
 collision work). Smoke `duel -DuelClips` films every weapon's light combo, strong attack and thrust with a jump pack on,
 with per-arm columns body_anim / body_final (cm in the body as animated / as drawn), body_swivel, body_pushed.
 
+## Shoulders hang (sneed, 2026-12-27)
+
+sneed saw hunched shoulders in the execution films. The same measurement on the game's own recordings: the two-handed sword set (`A_GreatSword*`, the stance
+of `Hold_TwoHandBlade`) pulls the shoulders 18 and 29 degrees up while it only stands there, up to 60 in its swings, because it was recorded so. One-handed, axe,
+fist and bow sets are fine or nearly.
+
+One rule for every recording and body (`colony::arm::letShoulderHang`, `ShoulderHang.h`; `FMakeHumanShoulderNode`, straight after the retarget): a shoulder may stand
+above its place at rest by 6 degrees with the arm hanging, growing to 36 with it straight up. What is more is taken away, softly. The arm then reaches the same
+place from the lower shoulder, so hands, grips, reach and timing don't change; where a stretched arm couldn't reach any more, the shoulder comes down less. Not
+with a gun in the hands (its butt sits in the shoulder) and not on the wing. `Pawns.ShouldersHang 0` shows it as recorded.
+
 ## Arms clear of the gun (sneed, 2026-11-30)
 
 sneed: "see how I hold the grenade launcher? see how the arm clips. Review all ranged weapons and ensure there's none of
@@ -458,3 +472,11 @@ at its style's `places.rest` with the hand pinned to it; the hand often fell sho
 the rest is reached, the main hand is let go to the rest stance's own clip (the melee axe idle, a fist hanging at the side)
 and the weapon rides in that fist by its grip (`HandFree` with the rest, WeaponDrawSubsystem::PinWeapon), so it is always
 in the hand; an attack or a block takes it straight back up in both hands.
+
+## The Concord rotary cannon (2026-12-28)
+
+Its first places (grip 44 cm under the armpit, stock 40 cm under the shoulder) were never tried in the game: both hands fell
+short of it by up to 15 cm in every pose (gunrange on the PC). Now it is carried before the belly by its two handles (`Chest`, like the
+other big guns) and aimed with its back end low on the shoulder. Fitted in the cloud with the game's own arm solver: in none of
+604 looks (ready, aimed, looking up and down, turning) does a hand leave its handle. `WeaponHoldTests` keeps every gun's grip
+within the arm's reach.

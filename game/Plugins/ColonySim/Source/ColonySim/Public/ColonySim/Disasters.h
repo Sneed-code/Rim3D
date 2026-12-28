@@ -47,8 +47,10 @@ enum class DisasterKind : uint8_t {
     PsychicDrone,   // one sex's mood falls (`level` 0 to 3)
     PsychicSoothe,  // one sex's mood rises
     Cyclone,        // a storm from CycloneSystem is on its way or over the map (cyclone.md): only says so, the wind is worked there
+    Eruption,       // likewise the volcano, from its first rumble until it dies down (volcano.md)
+    VolcanicAsh,    // ash falls: dark, and bad to breathe out of doors
 };
-inline constexpr int kDisasterKindCount = 7;
+inline constexpr int kDisasterKindCount = 9;
 
 COLONY_API const char* disasterKindName(DisasterKind kind);
 
@@ -131,12 +133,14 @@ private:
     void emit(int type, const DisasterCondition& c, const char* verb);
     void hourly();
     void toxicHour();
+    void breatheAsh();
     void blightHour();
     bool isBlighted(CellPos cell) const;
     void strike(DisasterCondition& storm);
     std::vector<Entity> colonists() const;
     std::vector<CellPos> colonistCells() const;
 
+    bool ashKnown_ = true;  // somebody may still have it on the lungs (after loading: looked at once)
     NarratorSystem& narrator_;
     PowerGrid& power_;
     Weather& weather_;

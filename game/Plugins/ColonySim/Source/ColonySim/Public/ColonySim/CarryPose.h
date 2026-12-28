@@ -54,13 +54,16 @@ struct BackFit {
     float pressNow = 0.0f;
     float deepestNow = 0.0f;
     float gapNow = 0.0f;
+    float deepUp = 0.0f;  // where the deepest spot is (cm up the spine, to the right), and whether it is on the pack
+    float deepRight = 0.0f;
+    bool deepOnPack = false;
     float pushNow = 0.0f;  // how far out it would have to go, just as it lies, to press no more than it should (below 0: in)
     float headShortNow = 0.0f;  // how much the heads lack to `headApart` (0: enough), now and after the move
     float headShort = 0.0f;
 };
 
 inline constexpr float kSlideMost = 4.0f;   // cm up from where the shoulders were put
-inline constexpr float kTiltMost = 18.0f;   // degrees either way, one fit
+inline constexpr float kTiltMost = 18.0f;   // degrees either way, one fit (over a pack up to 54 towards the carrier)
 
 COLONY_API BackFit fitBacks(const BackFitInput& in);
 

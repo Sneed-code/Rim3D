@@ -1,4 +1,5 @@
 #include "ColonySim/Animals.h"
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Towns.h"
 
 #include "ColonySim/Colonist.h"
@@ -79,13 +80,18 @@ bool waysAtEase(AnimalMode mode) {
 
 // ---- Looks ---------------------------------------------------------------------------------------
 
+uint64_t AnimalSystem::lookSalt(Entity animal) const {
+    return splitMix64(seed_ ^ (static_cast<uint64_t>(entt::to_integral(animal)) * 0x9E3779B97F4A7C15ULL));
+}
+
 AnimalLook AnimalSystem::look(Entity animal, bool female) const {
     const Kind* kind = kindOf(animal);
     if (kind == nullptr) {
         return AnimalLook{};
     }
     const Animal& a = things_.registry().get<Animal>(animal);
-    const uint64_t salt = splitMix64(seed_ ^ (static_cast<uint64_t>(entt::to_integral(animal)) * 0x9E3779B97F4A7C15ULL));
+    const OwnMount* own = things_.registry().try_get<OwnMount>(animal);
+    const uint64_t salt = own != nullptr && own->look != 0 ? own->look : lookSalt(animal);
     const double age = static_cast<double>(std::max<int64_t>(0, time_.seconds - a.bornAt));
     const float grown = kind->adultAgeSeconds > 0 ? static_cast<float>(std::min(1.0, age / static_cast<double>(kind->adultAgeSeconds))) : 1.0f;
     const double life = kind->lifeExpectancyDays * static_cast<double>(kSecondsPerDay);

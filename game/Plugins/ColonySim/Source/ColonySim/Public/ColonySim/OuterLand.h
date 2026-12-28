@@ -2,9 +2,12 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/VolcanoShape.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -85,6 +88,8 @@ struct OuterLandSettings {
         float lowShare = 1.0f;
         double lowReach = 0.0;
     } flat;
+    // A volcano stands in this land (docs/design/volcano.md), in the map's own metres: on the next tile, or drawn on the horizon.
+    VolcanoShape volcano;
 };
 
 // The settings for a map on a world tile: the defaults, but on the one start tile the world's own "outlook"
@@ -101,6 +106,9 @@ struct OuterLandPoint {
     float rock = 0.0f;
     float gravel = 0.0f;
     float snow = 0.0f;
+    // The volcano's own rock (volcano.md): how much of it, over 1 stained with sulphur; and obsidian (1) or cinder (-1) instead of lava rock.
+    float lavaRock = 0.0f;
+    float glass = 0.0f;
     // Soil richness as Plants::fertility (1 plain soil), for the tint.
     float fertility = 1.0f;
     // How wooded it is: the share of cells with a tree, as the map's edge has it (far land scaled from the edge's mean).
@@ -114,6 +122,24 @@ struct OuterLandPoint {
     float shore = 1.0e6f;
     float shoreLevel = 0.0f;
     bool hasWater() const { return waterLevel == waterLevel; }
+};
+
+// Where a railway or a highway goes over the side from one tile to the next, and how high (RouteGates.h).
+struct RouteGate {
+    double x = 0.0;       // in the colony's map metres
+    double y = 0.0;
+    float z = 0.0f;       // the top of the rails, or the paving
+    bool rail = false;
+    size_t point = 0;     // while they are planned
+};
+
+// A piece of a line's planned way over the land. The land keeps down to it on both sides: railways and highways follow valleys and
+// passes, and where the world has none on the way there is one (docs/design/railway.md "Slopes").
+struct RouteValley {
+    float x0 = 0.0f, y0 = 0.0f, z0 = 0.0f;
+    float x1 = 0.0f, y1 = 0.0f, z1 = 0.0f;
+    float floor = 60.0f;   // half the width of the valley's floor
+    float reach = 600.0f;  // from its middle to where the hills are as they were
 };
 
 class COLONY_API OuterLand {
@@ -149,7 +175,13 @@ public:
     float seaLevel() const { return seaLevel_; }
     const OuterLandSettings& settings() const { return settings_; }
 
+    void setVolcano(const VolcanoShape& volcano) { settings_.volcano = volcano; }
     void setFlat(const OuterLandSettings::Flat& flat) { settings_.flat = flat; }
+
+    // One connected world: every place a line goes from tile to tile. null: none of that kind here.
+    void setGates(std::vector<RouteGate> gates, std::vector<RouteValley> valleys);
+    const std::vector<RouteGate>& gates() const { return gates_; }
+    const RouteGate* gateAt(double x, double y, bool rail) const;
 
 private:
     // One side of the map, by vertex along it (0..length): side 0 is y = 0 (outwards -y), 1 is x = width (outwards +x),
@@ -188,8 +220,19 @@ private:
     void copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell);
     OuterLandPoint landAt(double x, double y) const;  // without the railway
     void railOn(double x, double y, OuterLandPoint& p) const;
+    void volcanoOn(double x, double y, OuterLandPoint& p) const;
+    void valleyOn(double x, double y, OuterLandPoint& p) const;
 
     std::vector<MapRailExit> railExits_;
+    std::vector<RouteGate> gates_;
+    std::vector<RouteValley> valleys_;
+    // Which valleys reach into each square of the land: valleyList_[valleyFrom_[k] .. valleyFrom_[k + 1]).
+    double valleyX_ = 0.0;
+    double valleyY_ = 0.0;
+    int valleyWide_ = 0;
+    int valleyHigh_ = 0;
+    std::vector<uint32_t> valleyFrom_;
+    std::vector<uint32_t> valleyList_;
 
     OuterLandSettings settings_;
     const OuterLand* parent_ = nullptr;

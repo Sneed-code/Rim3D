@@ -19,12 +19,13 @@ Every building def has a `building.groundFit` (`GroundFit`):
 | --- | --- | --- |
 | `Level` | its footprint is dug or filled flat (levelling.md), and ground between walls is too | `designationCategory` Structure, or none |
 | `Flat` | the same, but it **can't be planned on ground that rises more than `kFlatMaxRiseM` (25 cm)** under it: "too steep: level the earth first". The ground counts as it will be once its planned earthworks are done, and cells all planned to one base (Level earth) count as flat | every other category (furniture, production, joy, power, turrets...) |
-| `Conform` | **the ground is left as it is**; the building leans with it (Unreal tilts it to the plane of its corners) | set in the data: sandbags, barricades, spike traps, IED traps |
+| `Conform` | **the ground is left as it is**; the building leans with it (Unreal tilts it to the plane of its corners) | set in the data: sandbags, barricades, spike traps, IED traps, power conduits (a raised building's ground falls away beside it, and its cable has to get down there) |
 
 ## Earthworks
 
 - **Plans only mark ground.** Placing a plan (`planGround`) sets its cells' bases at once, so later plans join
-  them as before, but no corner moves. Each corner that must move gets a **target** (`earthTarget`); the
+  them as before, but no corner moves. A plan on ground that is all planned to one height keeps that height (a wall on a
+  blueprint's raised plinth; it used to go by the undug land and took the plinth away again). Each corner that must move gets a **target** (`earthTarget`); the
   corners waiting are `Map::earthCorners()`.
 - **One unit** is one corner `kEarthUnitM` (0.25 m) up or down, about one square metre of earth a quarter metre
   deep. It costs `ConstructionRules.earthWorkPerUnit` (51) work at construction speed, which is 30 game seconds,

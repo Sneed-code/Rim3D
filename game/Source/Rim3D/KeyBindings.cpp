@@ -85,7 +85,9 @@ namespace
 			{ERim3DAction::ActionSlot23, TEXT("ActionSlot23"), TEXT("Action bar slot 23"), KeyBindBarGroup, EKeys::NumPadSeven},
 			{ERim3DAction::ActionSlot24, TEXT("ActionSlot24"), TEXT("Action bar slot 24"), KeyBindBarGroup, EKeys::NumPadEight},
 			{ERim3DAction::ActionSlot25, TEXT("ActionSlot25"), TEXT("Action bar slot 25"), KeyBindBarGroup, EKeys::NumPadNine},
-			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
+			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::Insert},
+			{ERim3DAction::ToggleView, TEXT("FirstPerson"), TEXT("First person on or off"), TEXT("Other"), EKeys::CapsLock},
+			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
@@ -167,6 +169,7 @@ namespace
 				FKey Old;
 			} KeyBindMoved[] = {
 				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},
+				{ERim3DAction::PowersWindow, TEXT("PowersWindow"), EKeys::CapsLock},  // sneed 2026-12-27: Caps Lock is first person
 				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::R},  // sneed 2026-12-15: R reloads, Y rescues and captures
 				{ERim3DAction::Jump, TEXT("Jump"), EKeys::SpaceBar},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::MiddleMouseButton},
@@ -456,6 +459,44 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsSwingWhereClickedEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("SwingWhereClicked"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetSwingWhereClickedEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("SwingWhereClicked"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	int32 GetSwingMove()
+	{
+		int32 Mode = 0;
+		if (GConfig)
+		{
+			GConfig->GetInt(KeyBindSection, TEXT("MoveWhileAttacking"), Mode, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Mode, 0, 2);
+	}
+
+	void SetSwingMove(int32 Mode)
+	{
+		if (GConfig)
+		{
+			GConfig->SetInt(KeyBindSection, TEXT("MoveWhileAttacking"), FMath::Clamp(Mode, 0, 2), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsRecoveryTurnLockEnabled()
 	{
 		bool bEnabled = true;
@@ -605,9 +646,32 @@ namespace Rim3DKeys
 			SetLockOnFocusEnabled(bLockOn);
 		}
 		bool bAutoFocus = IsAutoFocusAttackerEnabled();
-		if (ImGui::Checkbox("Auto focus: lock on to a melee enemy who locks on to you nearby (melee in hand), or swings at you", &bAutoFocus))
+		if (ImGui::Checkbox("Automatic lock-on: the camera grabs an enemy who comes at you in melee (off: you only lock on with the key)", &bAutoFocus))
 		{
 			SetAutoFocusAttackerEnabled(bAutoFocus);
+		}
+		bool bSwingClick = IsSwingWhereClickedEnabled();
+		if (ImGui::Checkbox("Swing where you click: melee goes to the crosshair, even while you run another way (off: the way you face)", &bSwingClick))
+		{
+			SetSwingWhereClickedEnabled(bSwingClick);
+		}
+		const int32 SwingMove = GetSwingMove();
+		ImGui::TextUnformatted("Move while attacking (melee weapons):");
+		const char* const MoveNames[] = {"Off", "Slow", "Free"};
+		const char* const MoveTips[] = {"The attack's own steps carry you, the keys wait.",
+			"Slow steps while you wind up, feet planted for the blow, then slowly out of it. Light weapons more, heavy ones hardly.",
+			"Your full pace right through the attack."};
+		for (int32 Mode = 0; Mode < 3; ++Mode)
+		{
+			ImGui::SameLine();
+			if (ImGui::RadioButton(MoveNames[Mode], SwingMove == Mode) && SwingMove != Mode)
+			{
+				SetSwingMove(Mode);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("%s", MoveTips[Mode]);
+			}
 		}
 		bool bTurnLock = IsRecoveryTurnLockEnabled();
 		if (ImGui::Checkbox("Commit to attacks: locked on, no turning from the hit until the attack's recovery ends (you and enemies)", &bTurnLock))

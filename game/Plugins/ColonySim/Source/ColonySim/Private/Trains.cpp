@@ -356,6 +356,7 @@ void TrainSystem::show(int line, int number, bool outward, bool standing, float 
         car.pose.dirX = dx / len;
         car.pose.dirY = dy / len;
         car.pose.slope = (b.z - a.z) / len;
+        car.off = railOffGround(route.wayAt(at));
         car.head = k == 0 || k + 1 == rules_.cars;
         car.flipped = k == 0;
         v.cars.push_back(car);
@@ -521,6 +522,9 @@ void TrainSystem::solids() {
         }
         std::vector<SolidPlate> plates;
         for (const TrainCar& car : v.cars) {
+            if (car.off) {
+                continue;
+            }
             const float half = rules_.carM * 0.5f - 0.1f;
             std::vector<float> xyz;
             for (const float a : {-half, half}) {
@@ -562,6 +566,9 @@ float TrainSystem::comingTo(float x, float y, float within) const {
         const float from = v.outward ? tail : nose - ahead;
         const float to = v.outward ? nose + ahead : tail;
         for (float s = from; s <= to; s += 2.0f) {
+            if (railOffGround(route.wayAt(s))) {
+                continue;
+            }
             const RailPose p = route.at(s, sideOf(route, s, v.outward));
             const float dx = x - p.x;
             const float dy = y - p.y;
@@ -625,6 +632,9 @@ void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
         }
         const float way = v.outward ? 1.0f : -1.0f;
         for (const TrainCar& car : v.cars) {
+            if (car.off) {
+                continue;
+            }
             cars.push_back(ThrowSystem::TrainRam{car.pose.x, car.pose.y, car.pose.dirX * way, car.pose.dirY * way, v.speed, rules_.carM * 0.5f,
                                                  kTrainHalfWide, rules_.carTonnes * 1000.0f * static_cast<float>(rules_.cars)});
         }

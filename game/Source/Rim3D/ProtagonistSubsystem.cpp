@@ -4,6 +4,7 @@
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "Engine/Scene.h"
@@ -50,6 +51,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogProtagonist, Log, All);
 
@@ -607,6 +609,15 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Position = FVector2D(Held->x, Held->y);
 		}
 	}
+	// Walking under an attack ("Move while attacking", sneed 2026-12-27): from the sim's own newest place, a step the way the
+	// keys say, each step of a long frame too.
+	if (const colony::ThingView* Swinging = Bridge->GetCurrentSnapshot().find(Controlled); Swinging && Swinging->meleeWalks)
+	{
+		if (const colony::Position* At = Bridge->GetSim()->things().registry().try_get<colony::Position>(Controlled))
+		{
+			Position = FVector2D(At->x, At->y) + Body->GetWantedStep();
+		}
+	}
 	Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(Position.X), static_cast<float>(Position.Y)});
 	++MovesSent;
 }
@@ -943,7 +954,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
-			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on);
+			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on || View->meleeWalks);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
@@ -1621,7 +1632,17 @@ namespace
 
 void UProtagonistSubsystem::UpdateAutoFocus(APlayerController& PC, USimSubsystem& Bridge, colony::Entity Focus)
 {
-	if (Focus != colony::kNoEntity || !Rim3DKeys::IsAutoFocusAttackerEnabled() || Controlled == colony::kNoEntity)
+	if (!Rim3DKeys::IsAutoFocusAttackerEnabled())
+	{
+		// Turned off while it holds somebody by itself: let go once. A lock the player set stays.
+		if (Focus != colony::kNoEntity && Focus == AutoFocusSentFor)
+		{
+			SubmitFocus(Bridge, colony::FocusMode::Clear);
+		}
+		AutoFocusSentFor = colony::kNoEntity;
+		return;
+	}
+	if (Focus != colony::kNoEntity || Controlled == colony::kNoEntity)
 	{
 		return;
 	}
@@ -1878,6 +1899,19 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 	else
 	{
 		CrosshairBloom = 0.0f;
+	}
+	// Along the gun's own sights in first person they say where it shoots (docs/design/first-person.md).
+	if (const UWeaponDrawSubsystem* Weapons = GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr; Weapons && Weapons->HidesCrosshair())
+	{
+		// ...and a red dot sight's dot hangs over the very point, as its glass has it, however the gun moves.
+		if (FLinearColor Lit; Weapons->GetSightDot(Lit))
+		{
+			const auto Glow = [&](float Radius, float Alpha) { Draw->AddCircleFilled(Centre, Radius * Scale, ImGui::GetColorU32(ImVec4(Lit.R, Lit.G, Lit.B, Alpha)), 24); };
+			Glow(9.0f, 0.14f);
+			Glow(6.0f, 0.3f);
+			Glow(3.4f, 1.0f);
+		}
+		return;
 	}
 	XhairDraw(Draw, Centre, Kind, CrosshairBloom * 18.0f * Scale, Scale, White);
 }

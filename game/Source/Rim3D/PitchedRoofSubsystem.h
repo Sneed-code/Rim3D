@@ -60,7 +60,7 @@ private:
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;
 	/** The surface of a wall under the roof, for its sides. */
-	UMaterialInterface* SideOf(const colony::PitchedRoof& Roof) const;
+	UMaterialInterface* SideOf(const colony::PitchedRoof& Roof, FString& OutSheet, double& OutMetres) const;
 
 	UPROPERTY()
 	TObjectPtr<AActor> DrawActor;

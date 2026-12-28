@@ -12,6 +12,9 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/Paths.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/Crc.h"
 #include "Modules/ModuleManager.h"
 
 #include "FrameCost.h"
@@ -23,7 +26,9 @@
 #include "ColonySim/ProcDress.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/TerrainDress.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -37,6 +42,18 @@ namespace
 	TAutoConsoleVariable<float> GProcDressWindM(TEXT("ProcDress.WindM"), 60.0f, TEXT("Vines, trunk ferns and litter move in the wind this near, in metres (0: at any distance)."));
 
 	constexpr int32 ProcDressRegionChunks = 4;  // a region is 4 x 4 sim chunks
+	constexpr int32 ProcDressLookFloats = 4;    // a piece's per-instance custom data: moss, wet, weather, tint
+	constexpr int32 ProcDressRockFloats = 7;    // the same for M_RockPBR: moss, wet, the rock's colour, the pull to it, the water's height
+	// Underground there is neither moss nor a tide mark: M_RockPBR draws none on a piece this far over "the water".
+	constexpr float ProcDressDryCm = 290.0f;
+
+	/** Drawn with the rock material (docs/design/cave-kit.md): it takes the map's rock colour. */
+	bool ProcDressOnRock(const UStaticMesh* Mesh)
+	{
+		const UMaterialInterface* Look = Mesh ? Mesh->GetMaterial(0) : nullptr;
+		const UMaterial* Base = Look ? Look->GetMaterial() : nullptr;
+		return Base && Base->GetFName() == FName(TEXT("M_RockPBR"));
+	}
 
 	/** Our own Blender pieces came through the FBX import with Y flipped (see TerrainDress.FlipY); scans did not. */
 	bool ProcDressFlipsY(const UStaticMesh* Mesh)
@@ -125,6 +142,8 @@ void UProcDressSubsystem::Reset()
 	BuiltGeneration = -1;
 	BuiltEnable = -1;
 	MeshOfModel.Reset();
+	RockMade.Reset();
+	Overhead.Reset();
 	PlantFirst = 0;
 	Stats = FProcDressStats();
 }
@@ -159,7 +178,8 @@ void UProcDressSubsystem::Tick(float DeltaTime)
 		RebuildAll();
 		return;
 	}
-	// A chunk the sim changed (a tree felled, a wall down) redraws its region, one a frame.
+	ShowOverhead(false);
+	// A chunk the sim changed (a tree felled, a wall down, rock dug out) redraws its region, one a frame.
 	const colony::ProcDress& Dress = Sim->procgen()->dress();
 	for (int32 RY = 0; RY < RegionsY; ++RY)
 	{
@@ -326,6 +346,14 @@ void UProcDressSubsystem::RebuildAll()
 	LoadMeshes(Dress);
 	Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
 	LoadPlantModels(Dress);
+	RockMade.Init(false, Meshes.Num());
+	Overhead.Init(false, Meshes.Num());
+	for (int32 Kind = 0; Kind < Meshes.Num(); ++Kind)
+	{
+		RockMade[Kind] = Kind < PlantFirst && ProcDressOnRock(Meshes[Kind]);
+		const FString Name = Kind < PlantFirst ? FString(UTF8_TO_TCHAR(Dress.kindNames()[static_cast<size_t>(Kind)].c_str())) : FString();
+		Overhead[Kind] = Name.StartsWith(TEXT("Cave_Ceiling")) || Name.StartsWith(TEXT("Cave_Stalactite")) || Name == TEXT("Cave_Straws");
+	}
 	RegionsX = (Dress.chunksX() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	RegionsY = (Dress.chunksY() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	Regions.SetNum(RegionsX * RegionsY);
@@ -336,9 +364,31 @@ void UProcDressSubsystem::RebuildAll()
 			BuildRegion(Dress, RX, RY);
 		}
 	}
+	ShowOverhead(true);
 	Stats.FullBuildMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 	UE_LOG(LogProcDress, Log, TEXT("Generated land: %lld pieces in %d regions, %d of %d meshes found, %lld skipped, %.1f ms"), Stats.Instances, Stats.Regions,
 		Stats.KindsWithMesh, Stats.Kinds, Stats.Skipped, Stats.FullBuildMs);
+}
+
+void UProcDressSubsystem::ShowOverhead(bool bForce)
+{
+	const UTerrainSubsystem* Ground = Terrain.Get();
+	const bool bShow = !Ground || !Ground->IsBuilt() || Ground->AreRoofsShown();
+	if (!bForce && bShow == bOverheadShown)
+	{
+		return;
+	}
+	bOverheadShown = bShow;
+	for (const FProcRegion& Region : Regions)
+	{
+		for (int32 Kind = 0; Kind < Region.Components.Num(); ++Kind)
+		{
+			if (Region.Components[Kind] && Overhead[Kind])
+			{
+				Region.Components[Kind]->SetHiddenInGame(!bShow);
+			}
+		}
+	}
 }
 
 bool UProcDressSubsystem::RegionChanged(const colony::ProcDress& Dress, int32 RX, int32 RY) const
@@ -362,24 +412,21 @@ bool UProcDressSubsystem::RegionChanged(const colony::ProcDress& Dress, int32 RX
 void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, int32 RY)
 {
 	FProcRegion& Region = Regions[RY * RegionsX + RX];
-	for (UInstancedStaticMeshComponent* Old : Region.Components)
-	{
-		if (Old)
-		{
-			Old->DestroyComponent();
-		}
-	}
 	if (Region.Instances > 0)
 	{
 		Stats.Regions -= 1;
 	}
 	Stats.Instances -= Region.Instances;
-	Region.Components.Init(nullptr, Meshes.Num());
+	Region.Components.SetNumZeroed(Meshes.Num());
+	Region.Drawn.SetNumZeroed(Meshes.Num());
 	Region.Versions.Reset();
 	Region.Instances = 0;
 
+	const std::array<float, 4> RockLook = BuiltSim ? BuiltSim->terrainDress().rockLook() : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
+	const float WaterM = BuiltSim ? BuiltSim->map().waterTable() : 0.0f;
+	const float WaterZ = FMath::IsFinite(WaterM) ? static_cast<float>(BuiltOrigin.Z) + WaterM * 100.0f : -1.0e6f;
 	TArray<TArray<FTransform>> ByKind;
-	TArray<TArray<float>> LookByKind;  // four floats a piece: moss, wet, weather, tint (per-instance custom data 0 to 3)
+	TArray<TArray<float>> LookByKind;  // ProcDressLookFloats a piece, or ProcDressRockFloats (per-instance custom data)
 	ByKind.SetNum(Meshes.Num());
 	LookByKind.SetNum(Meshes.Num());
 	for (int32 CY = RY * ProcDressRegionChunks; CY < FMath::Min(Dress.chunksY(), (RY + 1) * ProcDressRegionChunks); ++CY)
@@ -417,8 +464,16 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 				ByKind[Kind].Add(PlantKind >= 0 ? Plant : FTransform(Turn, At, Scale));
 				LookByKind[Kind].Add(static_cast<float>(Piece.moss) / 255.0f);
 				LookByKind[Kind].Add(static_cast<float>(Piece.wet) / 255.0f);
-				LookByKind[Kind].Add(static_cast<float>(Piece.weather) / 255.0f);
-				LookByKind[Kind].Add(static_cast<float>(Piece.tint) / 255.0f);
+				if (RockMade[Kind])
+				{
+					const bool bUnderground = Dress.kindNames()[Piece.kind].rfind("Cave_", 0) == 0;
+					const float Zero = bUnderground ? static_cast<float>(BuiltOrigin.Z) + Piece.z * 100.0f - ProcDressDryCm : WaterZ;
+					LookByKind[Kind].Append({RockLook[0], RockLook[1], RockLook[2], RockLook[3], Zero});
+				}
+				else
+				{
+					LookByKind[Kind].Append({static_cast<float>(Piece.weather) / 255.0f, static_cast<float>(Piece.tint) / 255.0f});
+				}
 			}
 		}
 	}
@@ -426,7 +481,32 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 	const float CullCm = GProcDressCullM.GetValueOnGameThread() * 100.0f;
 	for (int32 Kind = 0; Kind < ByKind.Num(); ++Kind)
 	{
-		if (ByKind[Kind].Num() == 0)
+		// Digging one more metre redraws the rock kinds only, not the forest of the same region.
+		uint32 Now = 0;
+		if (ByKind[Kind].Num() > 0)
+		{
+			for (const FTransform& One : ByKind[Kind])
+			{
+				const FVector At = One.GetTranslation();
+				const FVector Size = One.GetScale3D();
+				const FQuat Turn = One.GetRotation();
+				const double Values[10] = {At.X, At.Y, At.Z, Size.X, Size.Y, Size.Z, Turn.X, Turn.Y, Turn.Z, Turn.W};
+				Now = FCrc::MemCrc32(Values, sizeof(Values), Now);
+			}
+			Now = FMath::Max(1u, FCrc::MemCrc32(LookByKind[Kind].GetData(), LookByKind[Kind].Num() * sizeof(float), Now));
+		}
+		Region.Instances += ByKind[Kind].Num();
+		if (Region.Drawn[Kind] == Now)
+		{
+			continue;
+		}
+		Region.Drawn[Kind] = Now;
+		if (Region.Components[Kind])
+		{
+			Region.Components[Kind]->DestroyComponent();
+			Region.Components[Kind] = nullptr;
+		}
+		if (Now == 0)
 		{
 			continue;
 		}
@@ -448,17 +528,23 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 		{
 			Component->SetWorldPositionOffsetDisableDistance(static_cast<int32>(WindCm));
 		}
-		Component->SetNumCustomDataFloats(4);
+		if (Overhead[Kind])
+		{
+			Component->bCastHiddenShadow = true;
+			Component->bAffectIndirectLightingWhileHidden = true;
+			Component->SetHiddenInGame(!bOverheadShown);
+		}
+		const int32 Floats = RockMade[Kind] ? ProcDressRockFloats : ProcDressLookFloats;
+		Component->SetNumCustomDataFloats(Floats);
 		Component->RegisterComponent();
 		const TArray<int32> Added = Component->AddInstances(ByKind[Kind], true, false, false);
 		const TArray<float>& Look = LookByKind[Kind];
 		for (int32 I = 0; I < Added.Num(); ++I)
 		{
-			Component->SetCustomData(Added[I], TArrayView<const float>(Look.GetData() + I * 4, 4), false);
+			Component->SetCustomData(Added[I], TArrayView<const float>(Look.GetData() + I * Floats, Floats), false);
 		}
 		Component->MarkRenderStateDirty();
 		Region.Components[Kind] = Component;
-		Region.Instances += ByKind[Kind].Num();
 	}
 	Stats.Instances += Region.Instances;
 	if (Region.Instances > 0)

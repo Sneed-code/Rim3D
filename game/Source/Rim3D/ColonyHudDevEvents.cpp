@@ -20,6 +20,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Volcano.h"
 
 #include <utility>
 #include <vector>
@@ -103,6 +104,8 @@ void UColonyHudSubsystem::PickDevEvent(const FString& Key)
 	DevEventSize = 1.0f;
 	bDevEventStart = true;
 	DevStormCore = DevStormPeak = DevStormTravel = -1.0f;
+	DevLavaPower = 1.0f;
+	DevLavaRate = DevLavaBombs = DevLavaAsh = DevLavaLength = -1.0f;
 	DevEventSaid.Reset();
 }
 
@@ -282,6 +285,183 @@ void UColonyHudSubsystem::DrawDevStorms(bool bWide, float Width)
 			Bridge->Submit(Command);
 		}
 		ImGui::PopID();
+	}
+}
+
+bool UColonyHudSubsystem::MakeDevLava(bool bFissure)
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	colony::VolcanoCommand Command;
+	Command.lava = DevLavaRate;
+	Command.seconds = DevLavaMinutes * 60.0f;
+	int32 X = 0;
+	int32 Y = 0;
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	bDevEventFailed = true;
+	if (!Sim || !PC)
+	{
+		DevEventSaid = TEXT("There is no game to do that in.");
+		return false;
+	}
+	if (bFissure)
+	{
+		if (!DevEventLookCell(X, Y))
+		{
+			DevEventSaid = TEXT("You are looking off the map. Look at some ground and try again.");
+			return false;
+		}
+		FVector Eye;
+		FRotator View;
+		PC->GetPlayerViewPoint(Eye, View);
+		// Across the view, so all of it is seen.
+		const FVector Across = FRotator(0.0, View.Yaw + 90.0, 0.0).Vector();
+		Command.action = colony::VolcanoAction::Fissure;
+		Command.x = static_cast<float>(X) + 0.5f;
+		Command.y = static_cast<float>(Y) + 0.5f;
+		Command.dirX = static_cast<float>(Across.X);
+		Command.dirY = static_cast<float>(Across.Y);
+		Command.length = DevLavaLength;
+	}
+	else
+	{
+		if (!Sim->volcano().shape().on)
+		{
+			DevEventSaid = TEXT("There is no volcano near here. It stands on the tile west of the start.");
+			return false;
+		}
+		if (Sim->volcano().awake())
+		{
+			DevEventSaid = TEXT("It is awake already. Use the sliders below to change it.");
+			return false;
+		}
+		Command.action = colony::VolcanoAction::Erupt;
+		Command.power = DevLavaPower;
+		Command.bombs = DevLavaBombs;
+		Command.ash = DevLavaAsh;
+		Command.warn = DevLavaWarn;
+	}
+	Bridge->Submit(Command);
+	bDevEventFailed = false;
+	DevEventSaid = bFissure ? TEXT("The ground splits open where you look. Go back to the game to watch it.") : TEXT("The volcano wakes up. Go back to the game to watch it.");
+	return true;
+}
+
+void UColonyHudSubsystem::DrawDevLava(bool bFissure, float Width)
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim)
+	{
+		return;
+	}
+	// Copies: a command may step a paused game and change them.
+	const colony::VolcanoRules Rules = Sim->volcano().rules();
+	const colony::VolcanoState State = Sim->volcano().state();
+	const bool bMountain = Sim->volcano().shape().on;
+	const bool bAwake = Sim->volcano().awake();
+	const bool bCracks = !Sim->volcano().vents().empty();
+	ImGui::Spacing();
+	ImGui::Separator();
+	if (bFissure)
+	{
+		ColonyHud::TextColored(ColonyHud::Accent(), TEXT("Or open one now, where I look"));
+		float Rate = DevLavaRate < 0.0f ? Rules.fissureRate : DevLavaRate;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devLavaRate", &Rate, 0.5f, 120.0f, "Lava: %.1f cubic metres a second", ImGuiSliderFlags_Logarithmic))
+		{
+			DevLavaRate = Rate;
+		}
+		float Length = DevLavaLength < 0.0f ? Rules.fissureLength : DevLavaLength;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devLavaLength", &Length, 1.0f, 80.0f, "Crack: %.0f m long"))
+		{
+			DevLavaLength = Length;
+		}
+		ImGui::SetNextItemWidth(Width);
+		ImGui::SliderFloat("##devLavaMinutes", &DevLavaMinutes, 0.5f, 60.0f, "Goes on for %.1f minutes", ImGuiSliderFlags_Logarithmic);
+		if (DevRow(TEXT("Split the ground here"), Width, true))
+		{
+			MakeDevLava(true);
+		}
+	}
+	else if (!bMountain)
+	{
+		ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("There is no volcano near here. It stands on the tile west of the start."));
+	}
+	else
+	{
+		// Asleep, the sliders are the next eruption; awake, they move the one that is on.
+		ColonyHud::TextColored(ColonyHud::Accent(), bAwake ? TEXT("The eruption that is on now") : TEXT("Or make your own, now"));
+		float Power = bAwake ? State.power : DevLavaPower;
+		float Rate = bAwake ? State.lava : DevLavaRate < 0.0f ? Rules.lava * Power : DevLavaRate;
+		float Bombs = bAwake ? State.bombs : DevLavaBombs < 0.0f ? Rules.bombs * Power : DevLavaBombs;
+		float Ash = bAwake ? State.ash : DevLavaAsh < 0.0f ? 1.0f : DevLavaAsh;
+		colony::VolcanoCommand Change;
+		Change.action = colony::VolcanoAction::Change;
+		bool bMoved = false;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devVolcanoPower", &Power, 0.2f, 3.0f, "Strength: %.1f"))
+		{
+			DevLavaPower = Power;
+			Change.power = Power;
+			bMoved = true;
+		}
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devVolcanoLava", &Rate, 0.0f, 400.0f, "Lava: %.0f cubic metres a second"))
+		{
+			DevLavaRate = Rate;
+			Change.lava = Rate;
+			bMoved = true;
+		}
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devVolcanoBombs", &Bombs, 0.0f, 120.0f, "Glowing rocks: %.0f a minute"))
+		{
+			DevLavaBombs = Bombs;
+			Change.bombs = Bombs;
+			bMoved = true;
+		}
+		float Percent = Ash * 100.0f;
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderFloat("##devVolcanoAsh", &Percent, 0.0f, 100.0f, "Ash in the smoke: %.0f%%"))
+		{
+			DevLavaAsh = Percent / 100.0f;
+			Change.ash = DevLavaAsh;
+			bMoved = true;
+		}
+		if (bAwake)
+		{
+			if (bMoved)
+			{
+				Bridge->Submit(Change);
+			}
+			if (DevRow(TEXT("Let the volcano die down"), Width))
+			{
+				colony::VolcanoCommand End;
+				End.action = colony::VolcanoAction::End;
+				Bridge->Submit(End);
+			}
+		}
+		else
+		{
+			ImGui::SetNextItemWidth(Width);
+			ImGui::SliderFloat("##devVolcanoWarn", &DevLavaWarn, 0.0f, 300.0f, "Rumbles for %.0f seconds first");
+			ImGui::SetNextItemWidth(Width);
+			ImGui::SliderFloat("##devLavaMinutes", &DevLavaMinutes, 0.5f, 60.0f, "Goes on for %.1f minutes", ImGuiSliderFlags_Logarithmic);
+			if (DevRow(TEXT("Wake the volcano"), Width, true))
+			{
+				MakeDevLava(false);
+			}
+		}
+	}
+	if (bCracks || Sim->volcano().field() != nullptr)
+	{
+		if (DevRow(TEXT("Turn all lava here to rock"), Width))
+		{
+			colony::VolcanoCommand Freeze;
+			Freeze.action = colony::VolcanoAction::Freeze;
+			Bridge->Submit(Freeze);
+		}
 	}
 }
 
@@ -504,6 +684,10 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 	if (Info.key == "incident:Twister" || Info.key == "incident:Cyclone")
 	{
 		DrawDevStorms(Info.key == "incident:Cyclone", Width);
+	}
+	if (Info.key == "incident:VolcanoErupts" || Info.key == "incident:LavaFissure")
+	{
+		DrawDevLava(Info.key == "incident:LavaFissure", Width);
 	}
 }
 

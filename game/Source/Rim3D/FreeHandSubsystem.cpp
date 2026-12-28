@@ -481,12 +481,8 @@ bool UFreeHandSubsystem::GetFirstPersonEye(float Yaw, FVector& OutEye) const
 	return true;
 }
 
-void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
+void UFreeHandSubsystem::HideHead(USkeletalMeshComponent* Mesh, bool bHide, TArray<TWeakObjectPtr<USceneComponent>>& Hidden)
 {
-	if (bHide == bHeadHidden && (!bHide || Mesh == LastMesh.Get()))
-	{
-		return;
-	}
 	// The head folds away in the body's own animation (FMakeHumanSeverNode::bHideHead: eyes, brows, the skin, clothes on
 	// it); what is attached at the head (strand hair, hats and helmets) is hidden outright but still casts its shadow.
 	if (Mesh)
@@ -496,15 +492,18 @@ void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
 			Anim->SetHeadHidden(bHide);
 		}
 	}
-	for (const TWeakObjectPtr<USceneComponent>& Weak : HiddenOnHead)
+	if (!bHide)
 	{
-		if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Weak.Get()))
+		for (const TWeakObjectPtr<USceneComponent>& Weak : Hidden)
 		{
-			Prim->SetHiddenInGame(false);
-			Prim->SetCastHiddenShadow(false);
+			if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Weak.Get()))
+			{
+				Prim->SetHiddenInGame(false);
+				Prim->SetCastHiddenShadow(false);
+			}
 		}
+		Hidden.Reset();
 	}
-	HiddenOnHead.Reset();
 	if (bHide && Mesh)
 	{
 		TArray<USceneComponent*> Attached;
@@ -526,10 +525,19 @@ void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
 			{
 				Prim->SetCastHiddenShadow(true);
 				Prim->SetHiddenInGame(true);
-				HiddenOnHead.Add(Prim);
+				Hidden.Add(Prim);
 			}
 		}
 	}
+}
+
+void UFreeHandSubsystem::SetHeadHidden(USkeletalMeshComponent* Mesh, bool bHide)
+{
+	if (bHide == bHeadHidden && (!bHide || Mesh == LastMesh.Get()))
+	{
+		return;
+	}
+	HideHead(Mesh, bHide, HiddenOnHead);
 	bHeadHidden = bHide;
 }
 

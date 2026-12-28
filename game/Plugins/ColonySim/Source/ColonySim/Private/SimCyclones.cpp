@@ -19,6 +19,7 @@
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/Weather.h"
 
 #include <algorithm>
@@ -61,8 +62,15 @@ std::string simCycloneTime(float seconds) {
 void Sim::setUpCyclones(uint64_t seed) {
     cyclones_ = std::make_unique<CycloneSystem>(*things_, map_, *combat_, *flung_, *thrown_, *plants_, *rooms_, *defs_, time_);
     cyclones_->setEventLog(&events_);
-    jobs_->setGale([this](CellPos cell) { return cyclones_->gale(cell); },
+    jobs_->setGale([this](CellPos cell) { return cyclones_->gale(cell) || volcano_->threatens(cell); },
                    [this](CellPos cell, bool strong) {
+                       // From lava to anywhere well clear of it (volcano.md); from a storm under a roof.
+                       if (!volcano_->safe(cell)) {
+                           return false;
+                       }
+                       if (!cyclones_->weatherOn()) {
+                           return true;
+                       }
                        if (map_.roof(cell) == Roof::None) {
                            return false;
                        }

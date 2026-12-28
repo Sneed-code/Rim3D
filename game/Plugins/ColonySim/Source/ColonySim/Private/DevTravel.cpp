@@ -185,7 +185,7 @@ bool Sim::devTravel(int tile, std::string& error) {
         error = "no such tile";
         return false;
     }
-    if (tile != homeTile && !world_->canVisit(tile) && tile != shipDeckTile(*world_, *defs_)) {
+    if (tile != homeTile && !world_->canVisit(tile) && tile != shipDeckTile(*world_, *defs_) && tile != templeDeckTile(*world_, *defs_)) {
         error = "there is no ground to stand on there";
         return false;
     }

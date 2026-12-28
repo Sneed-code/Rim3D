@@ -1,3 +1,7 @@
-commit 67542392bdb399dc8688b4ab5d49032edee8b406
-PC build of the playtest pack in C:\Dev\Rim3D-packcompile, ended 2026-12-27 3:05pm QLD, 0 errors
+commit fa36380ba6f956c0dc2cb042555907c0c4ecda50
+PC build of the playtest pack in C:\Dev\Rim3D-packcompile, ended 2026-12-27 5:08pm QLD, 0 errors
+Result: Succeeded
+
+commit 35c4bc2ac7052a0805c2c5385636c096824f20d7
+PC build by the line in C:\Dev\Rim3D-pr735, 2026-12-28 10:09am QLD (results\pr735-build.log), 0 errors
 Result: Succeeded
