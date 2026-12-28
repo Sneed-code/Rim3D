@@ -26,7 +26,7 @@ FPS, OWN = 24, 60
 ROOT, JOB = sys.argv[1:3]
 MODEL = {"Huntsman": "SpiderHuntsman", "Widow": "SpiderWidow", "Pale": "SpiderPale"}
 # How the light goes through a metre of each slime: its colour, how much it takes away, how cloudy, how it bends.
-SLIME = {"SlimeCube": ((0.50, 0.93, 0.58), 0.9, 0.08, 1.12), "SlimeOoze": ((0.86, 0.72, 0.16), 2.6, 0.4, 1.14), "SlimeTar": ((0.20, 0.08, 0.20), 9.0, 0.3, 1.3),
+SLIME = {"SlimeCube": ((0.50, 0.93, 0.58), 0.9, 0.08, 1.12), "SlimeOoze": ((0.86, 0.72, 0.16), 2.6, 0.4, 1.14),
          "SlimeCube:amber": ((0.96, 0.62, 0.20), 1.0, 0.1, 1.12), "SlimeOoze:rose": ((0.92, 0.36, 0.42), 2.4, 0.4, 1.14), "SlimeOoze:blue": ((0.24, 0.58, 0.92), 2.2, 0.4, 1.14)}
 
 

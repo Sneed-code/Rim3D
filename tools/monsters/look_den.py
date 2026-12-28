@@ -228,7 +228,6 @@ SLIMES = {
     # what light it lets through a metre of it, how much it takes away, how cloudy, how it bends light
     "cube": ((0.50, 0.93, 0.58), 0.70, 0.06, 1.20),
     "ooze": ((0.86, 0.72, 0.16), 2.6, 0.35, 1.28),
-    "tar": ((0.42, 0.16, 0.44), 3.6, 0.10, 1.34),
     # other colours of the same bodies
     "amber": ((0.96, 0.62, 0.20), 0.80, 0.08, 1.22),
     "rose": ((0.92, 0.36, 0.42), 2.4, 0.35, 1.28),
@@ -272,18 +271,50 @@ def jelly_sheet(kind):
     return n.set(Base_Color=n.mix(low, base, (0.085, 0.066, 0.042)), Roughness=m("ADD", 0.05, m("ADD", m("MULTIPLY", low, 0.5), m("MULTIPLY", n.noise(14, 5), 0.07))), Normal=fine)
 
 
+def tar_sheet():
+    """Tar: black right through and wet as glass, brown only where it is stretched thin, with oil on it that turns colours, and what it has rolled over stuck to it."""
+    n = N("skin")
+    m = n.math
+    low = n.attr("M_low")
+    thin = n.ramp(n.noise(7, 6, 0.7), (0.54, 0.0), (0.72, 1.0))
+    base = n.mix(n.math("MULTIPLY", thin, 0.7), (0.0055, 0.0048, 0.0046), (0.034, 0.019, 0.010))
+    film = n.noise(3.2, 7, 0.62)                                              # oil: bands of colour, faint, in pools
+    oil = n.mix(n.ramp(film, (0.40, 0.0), (0.47, 1.0)), (0.010, 0.020, 0.036), (0.034, 0.012, 0.034))
+    oil = n.mix(n.ramp(film, (0.49, 0.0), (0.55, 1.0)), oil, (0.036, 0.028, 0.008))
+    base = n.mix(m("MULTIPLY", n.ramp(n.noise(2.3, 4, 0.5), (0.50, 0.0), (0.62, 1.0)), 0.55), base, oil)
+    crust = m("MULTIPLY", n.ramp(n.noise(11, 8, 0.78), (0.53, 0.0), (0.60, 1.0)), m("ADD", 0.45, m("MULTIPLY", low, 0.55)))       # dried on: dull, cracked
+    crack = m("MULTIPLY", n.ramp(n.cells(23), (0.0, 1.0), (0.06, 0.0)), n.ramp(n.noise(6, 4), (0.45, 0.0), (0.6, 1.0)))
+    base = n.mix(crust, base, n.mix(n.noise(70, 6, 0.7), (0.016, 0.013, 0.011), (0.066, 0.054, 0.042)))
+    base = n.mix(m("MULTIPLY", crust, crack), base, (0.004, 0.003, 0.003))
+    grit = m("MULTIPLY", n.ramp(n.noise(210, 4, 0.6), (0.60, 0.0), (0.66, 1.0)), m("ADD", 0.12, m("MULTIPLY", low, 0.88)))        # sand and bits of leaf, most at its foot
+    base = n.mix(grit, base, n.mix(n.noise(60, 3), (0.100, 0.075, 0.046), (0.230, 0.185, 0.125)))
+    dull = m("ADD", m("MULTIPLY", crust, 0.52), m("MULTIPLY", grit, 0.35))
+    fine = n.bump(n.noise(9, 4, 0.55), 0.010, 0.30)
+    fine = n.bump(n.noise(46, 5, 0.6), 0.0022, 0.35, fine)
+    fine = n.bump(n.ramp(n.noise(38, 2, 0.4), (0.66, 0.0), (0.74, 1.0)), 0.0035, 0.5, fine)            # gas comes up in it and stands as blisters, here and there
+    fine = n.bump(m("MULTIPLY", crust, m("SUBTRACT", 1.0, crack)), 0.0022, 0.6, fine)
+    fine = n.bump(grit, 0.0018, 0.7, fine)
+    return n.set(Base_Color=base, Roughness=m("ADD", m("ADD", 0.055, dull), m("MULTIPLY", n.noise(14, 5), 0.07)), Normal=fine)
+
+
 def slime_part(kind, part):
     n = N(part)
     m = n.math
     if part == "skin":
         n.m.name = "old"
-        return jelly(kind)
+        return tar_sheet() if kind == "tar" else jelly(kind)
     if part == "oldbone":                                                   # eaten clean and etched: pits where the marrow shows
         pit = n.ramp(n.noise(95, 5, 0.75), (0.36, 1.0), (0.46, 0.0))
         base = n.mix(n.ramp(n.noise(15, 6, 0.7), (0.32, 0.0), (0.68, 1.0)), (0.30, 0.205, 0.115), (0.72, 0.62, 0.46))
         base = n.mix(m("MULTIPLY", pit, 0.75), base, (0.115, 0.065, 0.035))
         base = n.mix(m("MULTIPLY", n.attr("M_one"), 0.35), base, (0.38, 0.32, 0.20))
-        return n.set(Base_Color=base, Roughness=0.42, Normal=n.bump(pit, 0.0015, -0.6, n.bump(n.noise(40, 6, 0.7), 0.003, 0.5)), Subsurface_Weight=0.1, Subsurface_Scale=0.004)
+        wet = 0.42
+        if kind == "tar":                                                   # brown with years in it, black in every hollow, and tar still running down it
+            base = n.mix(0.55, base, (0.150, 0.075, 0.028))
+            run = n.ramp(n.noise(17, 6, 0.72), (0.44, 0.0), (0.53, 1.0))
+            base = n.mix(run, base, (0.0055, 0.0048, 0.0046))
+            wet = m("SUBTRACT", 0.40, m("MULTIPLY", run, 0.32))
+        return n.set(Base_Color=base, Roughness=wet, Normal=n.bump(pit, 0.0015, -0.6, n.bump(n.noise(40, 6, 0.7), 0.003, 0.5)), Subsurface_Weight=0.1, Subsurface_Scale=0.004)
     if part == "steel":
         rust = n.ramp(n.noise(24, 6, 0.75), (0.42, 0.0), (0.60, 1.0))
         return n.set(Base_Color=n.mix(rust, (0.36, 0.35, 0.34), n.mix(n.noise(120), (0.075, 0.026, 0.012), (0.23, 0.095, 0.040))), Metallic=m("SUBTRACT", 1.0, m("MULTIPLY", rust, 0.9)), Roughness=m("ADD", 0.28, m("MULTIPLY", rust, 0.45)), Normal=n.bump(n.noise(130, 5, 0.75), 0.0012, m("ADD", 0.1, m("MULTIPLY", rust, 0.7))))
@@ -423,5 +454,5 @@ def part(who, kind, coat=""):
     if what == "spider":
         return SPIDER.get(kind, lambda k: look.hard("fang"))(coat or sort)
     if what == "slime" and kind == "skin":
-        return jelly_sheet(coat or sort)
+        return tar_sheet() if sort == "tar" else jelly_sheet(coat or sort)
     return globals()[f"{what}_part"](coat or sort, kind)

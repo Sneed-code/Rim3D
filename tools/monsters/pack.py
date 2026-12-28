@@ -247,7 +247,7 @@ def sounds():
 
 
 # How the game sees into a slime (JellyArt.h): the light a metre of it keeps, what its edge hides, how it bends what is behind.
-JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}, "SlimeTar": {"take": 6.0, "cloud": 0.72, "bend": 1.08}}
+JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}}
 
 
 def art():
