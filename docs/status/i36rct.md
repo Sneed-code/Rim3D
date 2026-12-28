@@ -9,5 +9,8 @@ videos (weather, fire, collapse, water, vehicles, animals). Which clip is for wh
 - `clip_clean.py`: `hold` and `reverse` now work together (DismountTall is MountTall played backwards).
 - Every registered clip passes `tools/clipping/check.py` (branch uqvyde) on its 7 bodies.
 
+- `floor` in a cut lifts a fallen or lying body above the floor; `hipsHeight` gives the climbs (LadderClimb, ClimbWall) their real height.
+- One person of a pair (CprPress, CarryBeamEnd, ArmWrestle, ToastDrink): red dummy cut out with `tools/mocap/cloud/solo_person.py`, tracked alone.
+- Still to do: 9 videos (160 to 168: troll, skeleton, mind flayer, scream spell, lich) wait on the PC Desktop as grok_batch_s, t, u.tar.
 Nothing here plays in the game yet: it needs the FBX files copied to `game\Saved\Mocap\<Name>\` on the PC, the art step, and the Unreal hook-up.
 No PR until the line is clear.
