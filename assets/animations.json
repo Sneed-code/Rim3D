@@ -1777,6 +1777,13 @@
       "loop": false,
       "comment": "Video mocap (grok_127_clear_rubble, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ClearRubble/ClearRubble.fbx"
+    },
+    {
+      "name": "CprPress",
+      "fbx": "game/Saved/Mocap/CprPress/CprPress.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_128_cpr_red, 7.57 s, 0.0-7.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CprPress/CprPress.fbx"
     }
   ],
   "sets": [
