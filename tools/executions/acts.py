@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from drive import grip, palms
 from spear import fist, fists
-import live
+import live, supple
 
 Z = lambda deg: about((0, 0, 1), deg)
 SIDE = dict(left=0., right=180.)             # on which side of the one on the ground the killer stands: which way they face (they face -y as recorded)
@@ -214,6 +214,9 @@ def build(name, made_k=None, made_v=None):
                     X = K.fk(K.R[f], hip); own = unit(X[K.i[S + "ForeArm"]] - (X[K.i[S + "Arm"]] + X[K.i[S + "Hand"]]) / 2); K.limb(K.R[f], X, (S + "Arm", S + "ForeArm", S + "Hand"), X[K.i[S + "Hand"]] + front * .13 * by, pole=own * (1 - by) + unit(out + front * .5 - tall * .4) * by)
                 K.P[f] = K.fk(K.R[f], hip)
     r = [x.copy() for x in K.R]; K.P = np.array(calm(K, K.P, r, 1.4)); K.R = np.array(r)      # the recorded swing flicks an elbow over
+    # Fluid arms (supple.py): both hands and the weapon swing out together, but for the moment it lands and what the left one pulls.
+    near = np.array([max(float(ease(hit - .16, hit - .03, t)) * (1 - float(ease(hit + .04, hit + .25, t))), 1 - float(ease(0, .25, t))) for t in T]); haft = np.array([max(1 - float(ease(.0, .45, t)), float(ease(b - 1.0, b - .35, t))) for t in T])
+    K.P, K.R = supple.supple(K, K.P, K.R, dict(Right=near, Left=np.maximum(near, hold)), haft); leans = {S: np.array([1 - float(ease(.07, .16, p[V.i[S + "Hand"]][2])) for p in vP]) for S in ("Left", "Right")}; vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8)
     return (K, K.P, K.R), (V, vP, vR), more | dict(slid=slid * 120, hand=off * 120, gap=gap, act=a)
 
 

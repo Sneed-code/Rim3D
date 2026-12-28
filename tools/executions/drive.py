@@ -132,6 +132,8 @@ def built(lean, lively=False):
     if lively:      # live.py: he works at it with his weight and breath; both fists stay on the shaft, the shaft on its line
         import live
         firm = np.ones(n); T = np.arange(n) / FPS; ends = np.array([min(float(ease(.1, .6, t)), 1 - float(ease(END - .6, END - .1, t))) for t in T]); P, Rs = live.loosen(m, P, Rs, ("Right", "Left"), [(SET, .8), (IN, .6), (5.9, .5), (OUT + .15, -.5)], dict(Left=firm, Right=firm), ends, wind=np.array([.55 * float(ease(2.6, 3.4, t)) * (1 - float(ease(3.5, 3.95, t))) + .35 * float(ease(5.1, 5.6, t)) * (1 - float(ease(5.65, 5.95, t))) + .6 * float(ease(OUT, FREE, t)) * (1 - float(ease(FREE + .1, FREE + .7, t))) for t in T]), breath=(1.8, 2.)); Rs = list(Rs); P = calm(m, P, Rs, 1.5)
+        import supple      # and his shoulders and elbows work at it; before and after, the spear swings with him
+        on = np.array([float(ease(.55, 1.2, t)) * (1 - float(ease(FREE + .1, FREE + .7, t))) for t in T]); on = np.maximum(on, 1 - ends); P, Rs = supple.supple(m, P, Rs, dict(Left=on, Right=on), np.ones(n), np.array([float(ease(0, .3, t)) * (1 - float(ease(END - .3, END, t))) for t in T]))
     P, Rs = faced(P, Rs); print("front hand short by at most %.0f cm" % (short.max() * 120)); return m, P, Rs, said, np.array(depth), short
 
 
