@@ -1021,6 +1021,14 @@
       "run": [{"commandlet": "LairHide", "args": ["-In=assets/raw/lairhide", "-nullrhi"]}]
     },
     {
+      "name": "monster-marks",
+      "what": "Scars, chips, moss and soot on monsters, a share of its own for each (docs/design/monster-making.md)",
+      "raw": ["assets/raw/marks"],
+      "makes": ["game/Content/Rim3D/Generated/Marks"],
+      "commandletSource": "MonsterMarks",
+      "run": [{"commandlet": "MonsterMarks", "args": ["-In=assets/raw/marks", "-nullrhi"]}]
+    },
+    {
       "name": "cliff-scans-look",
       "what": "The scanned cliffs' materials moved onto the rock material (one rock colour per map, moss, tide mark)",
       "inputs": ["data/defs/Rules/CliffScans.json", "assets/cave_kit_art.json"],

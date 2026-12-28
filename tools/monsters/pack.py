@@ -40,6 +40,37 @@ KIN = next((n for n, all_ in (("Spider", SPIDERS), ("Mimic", MIMICS), ("Slime", 
 COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Tor": ("basalt", "sandstone"), "Firebox": ("still", "wreck"), "Hogshead": ("hulk", "charred"), "Slip": ("terracotta", "kaolin"),
          "Gutterfiend": ("basalt", "marble"), "OldGrowth": ("burnt", "blossom"), "Slagheart": ("obsidian", "charcoal"), "Calving": ("black", "moraine"), "Fulgurite": ("volcanic", "rust"),
          "Huntsman": ("ash", "ember"), "Widow": ("bone",), "SlimeCube": ("amber",), "SlimeOoze": ("rose", "blue"), "Mindleech": ("ivory",), "Troll": ("bog", "stone", "ash", "clay"), **dict.fromkeys(("Lich", "Wraith", *DEAD), ("drowned", "ember", "frost"))}.get(WHO, ())
+# No two alike: how much one may differ from the next (animal_art.json "vary"; marks: rakes, cuts, burns, shot holes of marks.py).
+_TROLL = {"build": {"Belly": [0.90, 1.16], "Arm": [0.96, 1.07], "Head": [0.94, 1.10], "Ear": [0.72, 1.25], "Nose": [0.85, 1.3]}, "tint": [[1, 1, 1], [0.86, 0.95, 0.80], [1.06, 0.94, 0.84], [0.80, 0.84, 0.92], [1.08, 1.05, 0.90]]}
+VARY = {"TrollYoung": {**_TROLL, "size": [0.86, 1.14], "marks": [[0, 0.5], [0, 0.6], [0, 0.4], [0, 0.3]]}, "Troll": {**_TROLL, "size": [0.90, 1.12], "marks": [[0, 1], [0, 1], [0, 1], [0, 1]]},
+        "TrollWar": {**_TROLL, "size": [0.95, 1.10], "marks": [[0.4, 1], [0.5, 1], [0, 0.8], [0.4, 1]]}, "TrollRiver": {**_TROLL, "size": [0.92, 1.08], "marks": [[0, 1], [0, 0.6], [0, 0.2], [0, 0.6]]},
+        # The dead (marks.py --brushes chip,moss,soot,hole): old bone from different ground.
+        **{q: {"size": [0.93, 1.07], "tint": [[1, 1, 1], [0.86, 0.80, 0.66], [0.78, 0.82, 0.74], [1.08, 1.06, 1.02], [0.70, 0.64, 0.58]], "marks": [[0, 1], [0, 0.8], [0, 0.8], [0, 1]]} for q in DEAD},
+        "Lich": {"size": [0.97, 1.05], "tint": [[1, 1, 1], [0.88, 0.84, 0.74], [1.05, 1.04, 1.0]], "marks": [[0, 1], [0, 0.4], [0, 0.8], [0, 0.6]]}, "Wraith": {"size": [0.92, 1.10], "tint": [[1, 1, 1], [0.85, 0.88, 0.95], [1.05, 0.98, 0.9]]},
+        # Golems and their like: put together by hand or grown, so one arm is not as long as the other and no two heads sit alike.
+        "Tor": {"size": [0.88, 1.14], "build": {"Head": [0.78, 1.30], "ArmL": [0.88, 1.13], "ArmR": [0.88, 1.13], "Chest": [0.94, 1.08]}, "tint": [[1, 1, 1], [0.52, 0.55, 0.60], [1.45, 1.18, 0.82], [1.25, 0.92, 0.72], [1.40, 1.42, 1.42]], "marks": [[0, 1], [0, 1], [0, 0.6], [0, 0.8]]},
+        "Firebox": {"size": [0.93, 1.09], "glow": [0.35, 1.3], "build": {"Head": [0.86, 1.18], "ArmL": [0.92, 1.09], "ArmR": [0.92, 1.09]}, "tint": [[1, 1, 1], [0.60, 0.64, 0.72], [1.70, 1.10, 0.78], [1.10, 1.30, 1.20], [1.6, 1.55, 1.5]], "marks": [[0, 1], [0, 1], [0, 1], [0, 0.8]]},
+        "Hogshead": {"size": [0.90, 1.12], "build": {"Head": [0.82, 1.22], "ArmL": [0.90, 1.11], "ArmR": [0.90, 1.11], "Chest": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.48, 0.42, 0.40], [1.50, 1.20, 0.86], [1.30, 1.34, 1.36], [1.35, 0.80, 0.60]], "marks": [[0, 1], [0, 1], [0, 0.8], [0, 0.8]]},
+        "Slip": {"size": [0.86, 1.16], "build": {"Belly": [0.90, 1.16], "Head": [0.84, 1.24], "ArmL": [0.88, 1.13], "ArmR": [0.88, 1.13], "Neck": [0.9, 1.1]}, "tint": [[1, 1, 1], [0.55, 0.52, 0.54], [1.40, 0.92, 0.68], [1.35, 1.35, 1.30], [1.05, 1.08, 0.80]], "marks": [[0, 0.9], [0, 0.7], [0, 1], [0, 1]]},
+        "Gutterfiend": {"size": [0.86, 1.16], "build": {"Head": [0.86, 1.20], "Jaw": [0.90, 1.2], "Wing": [0.92, 1.12], "Tail1": [0.85, 1.2], "Belly": [0.92, 1.12]}, "tint": [[1, 1, 1], [0.50, 0.53, 0.58], [1.40, 1.16, 0.84], [0.95, 1.12, 0.80], [1.45, 1.45, 1.42]], "marks": [[0, 1], [0, 1], [0, 1], [0, 0.6]]},
+        "OldGrowth": {"size": [0.82, 1.18], "build": {"Bough*": [0.62, 1.22], "ArmL": [0.90, 1.12], "ArmR": [0.90, 1.12], "Crown": [0.92, 1.10]}, "tint": [[1, 1, 1], [0.55, 0.50, 0.46], [1.40, 1.12, 0.84], [0.90, 1.12, 0.76], [1.40, 1.44, 1.46]], "marks": [[0, 1], [0.1, 0.8], [0, 0.6], [0, 0.8]]},
+        "Slagheart": {"size": [0.86, 1.16], "glow": [0.4, 1.25], "build": {"Head": [0.82, 1.24], "ArmL": [0.89, 1.13], "ArmR": [0.89, 1.13], "Belly": [0.92, 1.12]}, "tint": [[1, 1, 1], [0.45, 0.46, 0.50], [1.60, 1.10, 0.95], [1.50, 1.48, 1.45]], "marks": [[0, 0.8], [0, 1], [0, 1], [0, 0.6]]},
+        "Calving": {"size": [0.86, 1.16], "build": {"Head": [0.78, 1.28], "ArmL": [0.88, 1.13], "ArmR": [0.88, 1.13], "Chest": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.62, 0.82, 1.05], [0.72, 1.00, 0.92], [1.18, 1.16, 1.14], [0.70, 0.72, 0.76]], "marks": [[0, 1], [0, 1], [0, 1], [0, 1]]},
+        "Fulgurite": {"size": [0.88, 1.14], "build": {"Head": [0.84, 1.24], "ArmL": [0.89, 1.13], "ArmR": [0.89, 1.13], "Belly": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.55, 0.64, 0.74], [1.50, 1.10, 0.74], [0.90, 1.25, 0.98], [1.45, 1.45, 1.45]], "marks": [[0, 0.8], [0, 1], [0, 0.7], [0, 0.6]]}}
+# What each of the four kinds on a model's sheet looks like (M_BodyMarks): its brush, its colour and how much it covers, how far it is sunk in (below 0: it lies on top), how rough it is.
+_SKIN = lambda rgb: [("rake", [*rgb, 0.55], 1, 0.55), ("cut", [*rgb, 0.55], 1, 0.5), ("burn", [*(0.8 * q for q in rgb), 0.55], 0.8, 0.6), ("hole", [*(0.6 * q for q in rgb), 0.6], 1, 0.6)]
+_BONE = [("chip", [0.46, 0.40, 0.30, 0.6], 1, 0.85), ("moss", [0.06, 0.09, 0.03, 0.85], -0.6, 0.95), ("soot", [0.02, 0.018, 0.016, 0.7], 0, 0.9), ("hole", [0.05, 0.04, 0.03, 0.8], 1, 0.9)]
+_ROCK = lambda fresh: [("chip", [*fresh, 0.7], 1, 0.9), ("moss", [0.055, 0.085, 0.025, 0.88], -0.7, 0.96), ("soot", [0.02, 0.019, 0.018, 0.7], 0, 0.92), ("rake", [*fresh, 0.6], 1, 0.85)]
+_KINDS = {"Troll": _SKIN((0.42, 0.24, 0.20)), "TrollWar": _SKIN((0.42, 0.24, 0.20)), "TrollRiver": _SKIN((0.40, 0.27, 0.23)), **dict.fromkeys((*DEAD, "Lich"), _BONE),
+          "Tor": _ROCK((0.40, 0.37, 0.33)), "Gutterfiend": _ROCK((0.46, 0.43, 0.37)),
+          "Firebox": [("rake", [0.36, 0.34, 0.32, 0.6], 0.8, 0.35), ("burn", [0.20, 0.065, 0.018, 0.8], -0.3, 0.95), ("soot", [0.015, 0.014, 0.013, 0.8], 0, 0.9), ("hole", [0.03, 0.026, 0.022, 0.85], 1, 0.6)],
+          "Hogshead": [("cut", [0.40, 0.25, 0.12, 0.75], 1, 0.85), ("moss", [0.05, 0.08, 0.025, 0.85], -0.6, 0.96), ("soot", [0.015, 0.013, 0.012, 0.8], 0, 0.9), ("hole", [0.05, 0.03, 0.018, 0.85], 1, 0.9)],
+          "Slip": [("rake", [0.22, 0.14, 0.09, 0.5], 1, 0.45), ("moss", [0.06, 0.08, 0.03, 0.8], -0.6, 0.95), ("burn", [0.42, 0.33, 0.25, 0.75], -0.2, 0.96), ("chip", [0.30, 0.20, 0.13, 0.6], 1, 0.9)],
+          "OldGrowth": [("cut", [0.42, 0.28, 0.15, 0.75], 1, 0.85), ("moss", [0.05, 0.095, 0.02, 0.92], -1, 0.97), ("soot", [0.012, 0.011, 0.010, 0.85], 0, 0.92), ("hole", [0.03, 0.02, 0.012, 0.85], 1, 0.9)],
+          "Slagheart": [("chip", [0.05, 0.045, 0.045, 0.7], 1, 0.35), ("burn", [0.34, 0.31, 0.29, 0.7], -0.3, 0.97), ("soot", [0.012, 0.011, 0.011, 0.8], 0, 0.95), ("rake", [0.20, 0.17, 0.15, 0.5], 1, 0.7)],
+          "Calving": [("chip", [0.72, 0.82, 0.88, 0.7], 1, 0.6), ("burn", [0.86, 0.90, 0.94, 0.85], -0.6, 0.85), ("soot", [0.11, 0.085, 0.06, 0.55], 0, 0.9), ("rake", [0.75, 0.85, 0.90, 0.6], 1, 0.55)],
+          "Fulgurite": [("chip", [0.50, 0.52, 0.48, 0.55], 1, 0.25), ("burn", [0.40, 0.29, 0.17, 0.85], -0.6, 0.97), ("soot", [0.03, 0.026, 0.022, 0.65], 0, 0.9), ("rake", [0.45, 0.42, 0.36, 0.5], 1, 0.6)]}
+MARKS = {k: {"brushes": [q[0] for q in v], "colours": [[round(c, 3) for c in q[1]] for q in v], "deep": [q[2] for q in v], "rough": [q[3] for q in v]} for k, v in _KINDS.items()}
 # The things in data/defs that are this one body, each as big as the number says.
 SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}, "Huntsman": {"SpiderHuntsmanYoung": 0.42, "SpiderHuntsman": 1.0}, "Widow": {"SpiderWidow": 1.0},
          "SlimeOoze": {"SlimeOozeSmall": 0.45, "SlimeOoze": 1.0}, "SlimeCube": {"SlimeCubeSmall": 0.5, "SlimeCube": 1.0}, "Troll": {"TrollYoung": 0.62, "Troll": 1.0}}.get(WHO, {MODEL: 1.0})
@@ -99,6 +130,9 @@ LUMP = {"SlimeCube": ((0.95, 1.90), (1.35, 0.14)), "SlimeOoze": ((0.95, 1.15), (
 WIDE = {"Undertow": {"Body": 0.33}, "Onlooker": {"Body": 0.52, "Eye": 0.20, "Jaw": 0.24}, "Mimic": {"Root": 0.34, "Lid": 0.24}, "Leech": {"Head": 0.12, "Neck": 0.06}, "Huntsman": {"Belly": 0.24, "Front": 0.22}, "Widow": {"Belly": 0.40, "Front": 0.20}, "Troll": {"Head": 0.24}, "Lich": {"Body": 0.17, "Spine2": 0.16, "Chest": 0.19, "Neck": 0.07, "Head": 0.13}, "Wraith": {"Body": 0.20, "Spine2": 0.17, "Chest": 0.20, "Neck": 0.08, "Head": 0.16},
         "Dead": {"Body": 0.15, "Spine2": 0.13, "Chest": 0.18, "Neck": 0.06, "Head": 0.13}, "Pale": {"Belly": 0.26, "Front": 0.22}}
 WIDE = WIDE.get(WHO, WIDE.get(KIN, {}))  # where a bone's own girth says too little
+
+
+CLIPS = acts.clips(RIG)
 
 
 def ours(p):
@@ -214,7 +248,7 @@ def line_in(path, start, mark, line):
 
 def strike(clip):
     """When a blow lands."""
-    return acts.CLIPS[WHO][clip][2]
+    return CLIPS[clip][2] if len(CLIPS.get(clip, ())) > 2 else 0.0
 
 
 # What is heard at which moment of a movement, and where on the body. Its cries (idle, hurt, effort, death) are the def's.
@@ -226,8 +260,10 @@ SOUNDS = {
     "Clatter": [("Roar", 0.22, "Rattle", "Body"), ("Attack", 0.16, "Snap", "Jaw"), ("AttackL", 0.15, "Rake", "FrontL_Hand"), ("AttackBite", 0.12, "Whip", "Tail8"), ("Leap", 0.0, "Leap", "Body")],
     "WidowFig": [("Roar", 0.05, "Roar", "Trunk1"), ("Attack", 0.14, "Swing", "ArmL_4"), ("AttackL", 0.14, "Swing", "ArmR_4"), ("AttackBite", 0.24, "Swing", "Crown"), ("AttackBite", 0.46, "Slam", "Body"), ("Death", 0.10, "Crack", "Trunk1"), ("Death", 1.10, "Slam", "Trunk2")],
     "Onlooker": [("Attack", 0.31, "Bite", "Jaw"), ("Roar", 0.20, "Roar", "Body"), ("Call", 0.25, "Call", "Body")],
-    "Gutterfiend": [("Roar", 0.02, "Roar", "Head"), ("Attack", 0.05, "Swing", "ArmL_Hand"), ("AttackL", 0.05, "Swing", "ArmR_Hand"), ("AttackBite", 0.16, "Slam", "Head"), ("AttackWings", 0.12, "Flap", "WingL_1"), ("AttackWings", 0.30, "Slam", "WingR_1"),
-                    ("Charge", 0.10, "Flap", "WingL_1"), ("Charge", 0.92, "Slam", "Body"), ("Fly", 0.08, "Flap", "WingL_1"), ("Hover", 0.06, "Flap", "WingR_1"), ("Dive", 0.42, "Flap", "WingL_1")],
+    "Gutterfiend": [("Roar", 0.02, "Roar", "Head"), ("Attack", strike("Attack") - 0.16, "Swing", "ArmL_Hand"), ("AttackL", strike("AttackL") - 0.16, "Swing", "ArmR_Hand"), ("AttackBite", 0.16, "Slam", "Head"), ("AttackWings", 0.12, "Flap", "WingL_1"), ("AttackWings", 0.30, "Slam", "WingR_1"),
+                    ("Charge", 0.10, "Flap", "WingL_1"), ("Charge", 0.92, "Slam", "Body"), ("Dive", 0.42, "Flap", "WingL_1"), ("TakeOff", 0.26, "Flap", "WingL_1"), ("Land", 0.17, "Flap", "WingR_1"), ("Land", 0.50, "Step", "L_Hand"), ("Land", 0.56, "Step", "R_Hand"),
+                    # At the start of every stroke down (acts_wing.py FLIGHTS).
+                    *(("Fly", t, "Flap", "WingL_1") for t in (0.08, 0.82, 1.52, 2.28)), *(("Hover", t, "Flap", "WingR_1") for t in (0.06, 0.68, 1.28))],
     "Spider": [("Attack", 0.14, "Bite", "JawL"), ("AttackL", 0.14, "Rake", "Leg1L_Hand"), ("AttackBite", 0.10, "Leap", "Front"), ("AttackBite", 0.36, "Bite", "JawL"), ("AttackGrab", 0.40, "Rake", "Front"), ("AttackGrab", 0.86, "Bite", "JawL"), ("AttackGrab", 1.52, "Bite", "JawR"),
                ("AttackGrab", 2.14, "Bite", "JawL"), ("Roar", 0.10, "Roar", "Front"), ("Death", 0.40, "Curl", "Front")],
     "Mimic": [("Spring", 0.02, "Spring", "Root"), ("Attack", 0.18, "Snap", "Lid"), ("AttackL", 0.10, "Lash", "Tongue6"), ("AttackBite", 0.36, "Slam", "Root"), ("AttackGrab", 0.24, "Lash", "Tongue6"), ("AttackGrab", 1.20, "Chew", "Lid"), ("AttackGrab", 1.66, "Chew", "Lid"),
@@ -293,9 +329,11 @@ def art():
         chain = RIG.limbs[leg]
         t = RIG.under[leg] - RIG.head[RIG.at[chain[-1]]]
         legs.append({"bones": chain, "tip": [round(float(q), 4) for q in (-t[1], t[0], t[2])], "fingers": [[RIG.names[a], RIG.names[b]] for a, b, _ in RIG.fingers[leg]]})
-    clips = {k: k for k in acts.CLIPS[WHO]}
+    # A recorded walk keeps its own steps; one that takes off and lands does it when the sim leaves the ground and comes down to it.
+    own = {**({"steps": "own"} if "Walk" in RIG.rules.get("moves", {}) else {}), **({"leaves": 0.40, "touches": 0.50} if "TakeOff" in CLIPS else {})}
+    clips = {k: k for k in CLIPS}
     clips.update({"Walk": "Walk", "Gallop": "Run"})
-    strikes = {k: v[2] for k, v in acts.CLIPS[WHO].items() if len(v) > 2}
+    strikes = {k: round(v[2], 3) for k, v in CLIPS.items() if len(v) > 2}
     entry = {"model": MODEL, "file": f"assets/raw/codex/{MODEL}/{MODEL}.glb", "credit": "ours (modelled, painted and moved by rule: tools/monsters)", "licence": "ours", "shareable": True,
              "clips": clips, "strikeAt": strikes, "strikes": list(strikes), "yaw": -90, "walkCm": round(pace["Walk"] * 100, 1), "gallopCm": round(pace["Run"] * 100, 1),
              "sounds": sounds(),
@@ -306,14 +344,16 @@ def art():
              **({"gaze": {"eyes": eyes(1.0)[0], "great": "Eye"}} if WHO == "Onlooker" else {}),
              **({"gaze": {"eyes": list(LETS_GO), "hands": True}} if WHO == "Lich" else {}),
              **({"drool": {"rest": 0.5, **json.load(open(f"{FOLDER}/Drool.json"))}} if os.path.exists(f"{FOLDER}/Drool.json") else {}),
-             "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": RIG.rules["carry"], "sever": RIG.rules["sever"]}}
+             **({"marks": {"sheet": MODEL + COAT.capitalize() if WHO in STONE else MODEL, **MARKS[WHO]}} if WHO in MARKS else {}),
+             "rig": {"legs": legs, "gait": RIG.rules["gait"], "carry": {**RIG.rules["carry"], **own}, "sever": RIG.rules["sever"]}}
     path = os.path.join(ROOT, "assets/animal_art.json")
     line_in(path, '"imports": [', f'{{"model": "{MODEL}", "file"', "    " + json.dumps(entry))
     for coat in COATS:
-        own = MODEL + coat.capitalize()
-        line_in(path, '"imports": [', f'{{"model": "{own}", "file"', "    " + json.dumps({**entry, "model": own, "file": f"assets/raw/codex/{own}/{own}.glb"}))
+        named = MODEL + coat.capitalize()
+        line_in(path, '"imports": [', f'{{"model": "{named}", "file"', "    " + json.dumps({**entry, "model": named, "file": f"assets/raw/codex/{named}/{named}.glb", **({"marks": {**entry["marks"], "sheet": named}} if WHO in STONE and WHO in MARKS else {})}))
     for thing, size in SIZES.items():
         more = f', "variants": {json.dumps([MODEL + c.capitalize() for c in COATS])}' if COATS else ""
+        more += f', "vary": {json.dumps(VARY[thing])}' if thing in VARY else ""
         line_in(path, '"defs": [', f'{{"def": "{thing}"', f'    {{"def": "{thing}", "model": "{MODEL}", "scale": {size}{more}}}')
 
     path = os.path.join(ROOT, "data/defs/Hitboxes/MonsterHitboxes.json")

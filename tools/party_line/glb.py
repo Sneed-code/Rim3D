@@ -99,13 +99,14 @@ def write(out, model, stem, name, rig, moves, glow=1.0, small=False):
     P, F, UV, slot = rig.P, d["F"], d["UV"], d["slot"]
     N = normals(P, F)
     names, parent = rig.names, rig.parent
+    # (All but the skin lies one sheet to the left: the pictures repeat, so it looks the same, and marks laid over the body (M_BodyMarks) know the skin.)
     prims, parts = [], ("Skin", "Hard", "Gear")[:int(slot.max()) + 1]      # (gear: what one of a kind wears, tools/monsters/wear_gear.py)
     for s in range(len(parts)):
         tri = F[slot == s]
         v, back = np.unique(tri, return_inverse=True)
         w = rig.W[v] / rig.W[v].sum(1, keepdims=True)
         prims.append({"attributes": {"POSITION": f.add((P[v] @ AXES.T).astype(np.float32), "VEC3", 34962, True), "NORMAL": f.add((N[v] @ AXES.T).astype(np.float32), "VEC3", 34962),
-                                     "TEXCOORD_0": f.add(np.c_[UV[v][:, 0], 1 - UV[v][:, 1]].astype(np.float32), "VEC2", 34962),
+                                     "TEXCOORD_0": f.add(np.c_[UV[v][:, 0] - (s > 0), 1 - UV[v][:, 1]].astype(np.float32), "VEC2", 34962),
                                      "JOINTS_0": f.add(np.where(w > 0, rig.I[v], 0).astype(np.uint16), "VEC4", 34962), "WEIGHTS_0": f.add(w.astype(np.float32), "VEC4", 34962)},
                       "indices": f.add(back.reshape(-1).astype(np.uint32), "SCALAR", 34963), "material": s})
     head = rig.head @ AXES.T

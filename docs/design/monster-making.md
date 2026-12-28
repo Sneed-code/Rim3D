@@ -101,7 +101,9 @@ folds (the troll); `undead.py` uses the bones themselves, each a stiff piece on 
 ## Before you believe a body
 
 - Run every clip again after the last `body.py`: a changed shape moves the joints, and old clips then pull the parts from one another. `moves.py` says `stretched` when an arm gets longer than it is made.
+- `torn.py` after `body.py` and the moves (then `apart.py`): a sleeve grown onto the robe beside it stretches into strips when the arm goes up; it finds them in every move, cuts them and closes the edges.
 - `apart.py` after `body.py`: rags of a hem that ended up in one plane.
+- Cloth: run `moves.py` and read `through its robe` and `fastest`: a `Cloth` bone at 16 m/s in Idle is trembling. `"seams": true` in a swing rule ties the panels of a narrow robe together; a wide open cloak trembles with it.
 - Look at one frame of every blow with the real sheets on. A white body means a glow sheet with something in it that has no light.
 - `carry.limp`: arms are `upperarm`, `elbow`, `hand`; legs `thigh`, `knee`, `foot`. A leg that is an arm to the rule lets a heavy body squat for ever.
 - The painting is the slow part: 20 to 40 minutes for each body with 4K sheets, and nothing else heavy beside it.
@@ -136,3 +138,17 @@ wing shuts by half on its way up, the body is thrown up by the stroke and drops 
 Lumps cut from one body are born inside one another. Three rules in `Loose.cpp` keep that from becoming a shiver: what is worked out in full stays so
 (two lumps that swap between the full and the plain way sink into each other and are thrown apart, for ever), what overlaps eases apart at half a metre a
 second, and what only shuffles about in a heap tires within a second. Test: `LooseTests` "a body that falls to lumps".
+
+## No two alike
+
+Every monster is drawn a little differently from the next of its kind, out of its own id, so nothing of it is saved and the same one always looks the same (`ASimAnimalActor::SetVary`, `AnimalActorVary.cpp`). All of it is `"vary"` on its row under `defs` in `assets/animal_art.json`, written by the `VARY` table in `pack.py`:
+
+- `size`: least and most. `build`: parts by the beginning of their bones' names; all that hangs on a part grows with it. `ArmL` and `ArmR` apart make a golem lopsided; a `*` (`Bough*`) gives each its own number. Never legs: its feet would leave the ground.
+- `tint`: its colour lies somewhere between two of these. Make them far apart (0.5 to 1.5): close ones can't be told apart at ten metres. `glow`: how bright its fire is (needs a `lamp`).
+- `marks`: its share of each of four kinds of marks on its model's sheet (`marks.py`). What each kind looks like is `"marks"` on the model's row (`MARKS` in `pack.py`): colour and cover, how deep, how rough. The sheet goes to `assets/raw/marks/T_<model>_Marks.png` on the PC, the art step `monster-marks` makes the textures and `M_BodyMarks`, which is laid over the body as an overlay within 45 m. Without the sheet it only goes without marks.
+- Only the skin takes marks: `glb.py` puts every other sheet's UVs one to the left.
+- Look at a row of them in under a minute: `quick.py crowd <who> <folder> <out.jpg> Idle:0.5 5`.
+
+## Recorded steps, take-off and landing in the game
+
+`pack.py` writes into the rig's `carry`: `"steps": "own"` when the walk was recorded (LegPlant then keeps the clip's own steps and only lays them on the ground), `leaves` and `touches` for one with `TakeOff` and `Land`. The game starts `TakeOff` with the sim's crouch, so the feet leave when the body does, and works `Land` out from how high it is and how fast it comes down, so the touch is on the ground; the knees give and the wings fold after that as a clip of their own.
