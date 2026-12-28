@@ -11,4 +11,6 @@ On the shared spell base 4698e8cd. sneed asked for it on 2026-12-28. How it work
 - Shared files changed: `Abilities`, `Spells`, `SpellsChain`, `SimSpells`, `Sim`, `Save` (section for the roots), `Snapshot` (`rooted`), `CastMotion`, `SpellSubsystem`, `FrostSubsystem`, `IceHold.h`, `PawnActor`, `AnimalActor`,
   `SpellFxData.h`, `SpellArtCommandlet`, `Cues.json`, `check_defs.py`.
 - On the PC: new art step `roots-art`. Icon `ability_entanglingroots` is painted. Sounds: set `Spell_Sounds_Roots` (24 files by Astra, project files wlaftr/Spell_Sounds_Roots.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`.
+- Whole core test suite run in the cloud on 2026-12-28 (3947 cases). One failed only while the machine was also rendering, a stopwatch check in `LooseJointTests`; alone it passes.
+- Merging with the meteor (branch uwq14l, slot 25): the key range in `SpellSubsystem` must then go up to 25.
 - Look at first on the PC: how late the roots come after the word (`rootsLateSeconds`, about 0.3 to 0.5 s expected), the cost of a big beast (`rootsWorstMs`), somebody bound in bed (the strands may cut the bed).

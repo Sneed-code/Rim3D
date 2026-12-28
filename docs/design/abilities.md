@@ -342,6 +342,7 @@ no protection. 10 mana", cooldown 10 s. Slot 22. Every other number is ours (lis
   strand climbs along that field at its own thickness away from the skin. Nothing in it knows a kind of body, so a new creature needs no work. Horns,
   spikes and tufts don't hold the roots out: they close on the body under those and only go round the thin thing itself. `tools/rootfx/rootfx.py check` measures how deep any strand sits in ten bodies
   (people at most 8 mm, the biggest and shaggiest a few places of 1 to 3 cm, in hair and between plates).
+  A strand that has lost the body ends there, it never grows off into the air (test: 12 seeds on three bodies).
 - **On screen**, `URootsSubsystem`. The skin is read once (`BodySkin`, shared with the ice), the wrap worked out beside the game, then eight lots of strands grow, tighten, strain and wither. Animals and mechs stand stiff in them and heave;
   people pull against them with the whole body (`cast::Kind::Bound`). Torn, the lots come off as loose wood by the one rule for loose things.
 - The bark and the broken earth are scans (`RootLook.ush`, art step `roots-art`). Console: `Spells.RootsMetres`. Films without the game: `tools/rootfx/film.py`.
