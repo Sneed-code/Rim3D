@@ -1798,6 +1798,13 @@
       "loop": false,
       "comment": "Video mocap (grok_140_armwrestle_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ArmWrestle/ArmWrestle.fbx"
+    },
+    {
+      "name": "ToastDrink",
+      "fbx": "game/Saved/Mocap/ToastDrink/ToastDrink.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_141_toast_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ToastDrink/ToastDrink.fbx"
     }
   ],
   "sets": [
