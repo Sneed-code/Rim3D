@@ -9,6 +9,8 @@ On top of h7utny (the singularity, the cooldown rule and the frontier pack 5bbb3
 - Shared files changed: nearly every sim system by a line or two (who is stopped), `Clock.h`, `Things.h`, `Save` (section "timestop"), `Snapshot` (`timeStop`, `held`), `CastMotion`, `SlowTime`, `SoundSubsystem`, every effect subsystem (`EffectSeconds`), `SpellSubsystem`
   (slots are a range now), `SpellArtCommandlet`, `GraphicsOptionsSubsystem`, `Cues.json`, `art_steps.json`.
 - **A branch joined with this one** that adds a system which moves things or draws an effect by itself (shockwave, roots, meteor) must follow the two rules in abilities.md, or its thing goes on in stopped time.
+- Sounds: set `Spell_Sounds_TimeStop` (14 files by Astra, project files 8ygtzg/Spell_Sounds_TimeStop.tar.gz) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`.
 - On the PC: new art step `time-stop-art`.
+- Rewinding time was looked at too; sneed chose on 2026-12-28 to leave it out. (Going back needs a save every second, 20 ms and 3 MB on a 512 map, and loading one takes 2 to 3 s.)
 - Look at first on the PC: whether physics bears a world clock at a thousandth of its pace; cloth and hair of the caster (their own clock is a thousand times the world's); the grey picture's edge round the caster; motion blur and
   upscaling in the still picture.
