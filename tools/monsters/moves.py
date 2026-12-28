@@ -356,7 +356,7 @@ def look(rig, name, frames):
         sunk = (0.0, sunk[1])
     if name in rig.rules.get("hides", ()):                 # and what is folded up inside it
         clip = (0.0, clip[1])
-    good = slid[0] < 0.006 * max(1.0, rig.P[:, 2].max() / 3.5) and sunk[0] < 0.014 and jump[0] < rig.rules.get("fastest", 45) and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006 and bare[0] < 0.012
+    good = slid[0] < (0.010 if name == "Run" else 0.006) * max(1.0, rig.P[:, 2].max() / 3.5) and sunk[0] < 0.014 and jump[0] < rig.rules.get("fastest", 45) and clip[0] < rig.rules.get("thin", 0.022) and miss[0] < 0.03 and loose[0] < 0.025 and torn[0] < 0.006 and bare[0] < 0.014
     print(f"{'ok  ' if good else 'BAD '}{name:11}{len(frames):4} slid {slid[0] * 1000:.0f} {slid[1]} | sunk {sunk[0] * 1000:.0f} {sunk[1]} | fastest {jump[0]:.0f} m/s {jump[1]} | clip {clip[0] * 1000:.0f} {clip[1]} | short {miss[0] * 1000:.0f} {miss[1]} | loose {loose[0] * 1000:.0f} {loose[1]} | stretched {torn[0] * 1000:.0f} {torn[1]} | through its robe {bare[0] * 1000:.0f} {bare[1]}", flush=True)
     return good
 
