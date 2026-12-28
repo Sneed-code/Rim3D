@@ -317,11 +317,28 @@ def by_fists():
     Rs = list(m.R); return m, np.array(calm(m, np.array(P), Rs, 1.6)), np.array(Rs)
 
 
+def hung_clear(m, P, R, T, begin, end):
+    """Whatever hangs from the left fist (the head, held by the hair) stays off the own legs and hips: the hand goes further out to the side and forward, early and softly."""
+    n = len(P); out = np.zeros(n); on = (T >= begin) & (T <= end); R = np.array(R); g = np.exp(-.5 * (np.arange(-10, 11) / 4.) ** 2); g /= g.sum(); arm = ("LeftArm", "LeftForeArm", "LeftHand"); full = np.array([float(ease(begin - .05, begin + .3, t)) * (1 - float(ease(end + .1, end + .5, t))) for t in T])
+    def posed(f, by_):
+        r = R[f].copy(); X = m.fk(r, P[f, m.i["Hips"]]); side = X[m.i["LeftUpLeg"]] - X[m.i["RightUpLeg"]]; side = unit(side * [1, 1, 0]); ahead = np.cross(side, [0, 0, 1.]); ahead = ahead * np.sign(ahead @ (X[m.i["LeftToeBase"]] - X[m.i["LeftFoot"]]) + 1e-9)
+        if by_ > .001: m.limb(r, X, arm, X[m.i["LeftHand"]] + unit(side * .8 + ahead * .5 + [0, 0, .35]) * by_); X = m.fk(r, P[f, m.i["Hips"]])
+        return r, X
+    for _ in range(5):
+        deep = np.zeros(n)
+        for f in np.where(on)[0]:
+            X = posed(f, out[f])[1]; J = lambda k: X[m.i[k]]; h = palms(m, X, "Left"); deep[f] = max(0., inside(h - [0, 0, .06], h - [0, 0, .28], .12, [(J("LeftUpLeg"), J("LeftLeg"), .095), (J("RightUpLeg"), J("RightLeg"), .095), (J("Hips"), J("Spine1"), .16)]))
+        if deep.max() < .005: break
+        wide = np.array([deep[max(0, f - 8):f + 9].max() for f in range(n)]); out = np.minimum(out + np.convolve(np.pad(wide, 10, "edge"), g, "valid") * full * 1.15, .4)
+    made = [posed(f, out[f]) for f in range(n)]; print("what hangs from the hand: %.0f cm out of the way of the own legs, %.1f cm left" % (out.max() * 100, deep.max() * 100)); return np.array([x[1] for x in made]), np.array([x[0] for x in made])
+
+
 def build(name, made=None):
     """((the killer's man, joints, turns), (the other one's)): made(), with fluid arms (supple.py)."""
     (m, P, R), (V, vP, vR), short = made_(name, made); a = ACTS[name]; T = np.arange(len(P)) / FPS; near = lambda T, B, a_, b_, c, d: np.max([[float(ease(b - a_, b - b_, t)) * (1 - float(ease(b + c, b + d, t))) for t in T] for b in B], axis=0); ends = np.array([1 - float(ease(0, .25, t)) for t in T])
     left = a["hit"] if name == "slash1" else a["held"]; hold = np.array([float(ease(a["grab"] - .35, a["grab"] - .02, t)) * (1 - float(ease(left, left + .35, t))) for t in T])
     hits_ = np.array([striking(name, t)[2] for t in T]) if name == "slash1" else near(T, a["blows"], .14, .02, .03, .22); P, R = supple.supple(m, P, R, dict(Right=np.maximum(hits_, ends), Left=np.maximum(hold, ends)))
+    if name == "slash1": P, R = hung_clear(m, P, R, T, a["hit"] + .2, a["held"])
     leans = {S: np.array([1 - float(ease(.07, .16, p[V.i[S + "Hand"]][2])) for p in vP]) for S in ("Left", "Right")}      # a hand on the ground stays there
     vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8); return (m, P, R), (V, vP, vR), short
 
