@@ -81,7 +81,7 @@ namespace
 		case 13: return FLinearColor(0.72f, 0.70f, 0.62f);
 		case 14: return FLinearColor(0.66f, 0.78f, 1.0f);
 		case 15: return FLinearColor(0.80f, 0.92f, 0.95f);
-		case 16: return FLinearColor(1.0f, 0.70f, 0.38f);
+		case 16: return FLinearColor(0.62f, 0.66f, 0.72f);
 		case 17: return FLinearColor(0.86f, 0.88f, 0.90f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
