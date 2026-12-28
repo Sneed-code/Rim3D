@@ -987,7 +987,8 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->RagdollsAtStart = Fight()->GetRagdollsStarted();
 		Bridge()->GetBlendedLocation(State->Target, State->DummyLocation);
 		State->StartHeightCm = static_cast<float>(State->DummyLocation.Z);
-		Bridge()->Submit(colony::DamagePawnCommand{State->Target, "Bullet", 400.0f, 0});
+		// Enough to kill, never enough to burst the trunk (400 left no body to look at, PC 2026-12-28).
+		Bridge()->Submit(colony::DamagePawnCommand{State->Target, "Bullet", 110.0f, 0});
 		const FVector Eye = State->DummyLocation + FVector(0.0, 320.0, 110.0);
 		ViewFrom(Eye, (State->DummyLocation + FVector(0.0, 0.0, 40.0) - Eye).Rotation());
 		State->WrongSince.Reset();
@@ -1003,7 +1004,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		ASimPawnActor* Actor = Pawns()->FindPawn(State->Target);
 		if (!View || !Actor || (!View->downed && !View->dead))
 		{
-			Fail(TEXT("ragdoll: the sim does not have the pawn down after 400 damage to the torso"));
+			Fail(TEXT("ragdoll: the sim does not have the pawn down after 110 damage to the torso"));
 			return;
 		}
 		FVector Pelvis;
