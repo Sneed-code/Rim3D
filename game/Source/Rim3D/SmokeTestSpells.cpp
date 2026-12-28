@@ -29,6 +29,7 @@
 #include "SpellGasSubsystem.h"
 #include "SpellSightSubsystem.h"
 #include "SpellSubsystem.h"
+#include "TimeStopSubsystem.h"
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
@@ -70,6 +71,9 @@ namespace
 
 		// The four of 2026-12-26.
 		FArcaneStats ArcaneBefore;
+		FTimeStopStats StopBefore;
+		TMap<colony::Entity, FVector2D> StoodAt;  // where everybody was as time stopped
+		float StirredMost = 0.0f;                 // metres anybody but the caster got from there meanwhile
 		colony::Entity Target = colony::kNoEntity;
 		FVector2D TargetAt = FVector2D::ZeroVector;
 		FVector2D BlinkFrom = FVector2D::ZeroVector;
@@ -176,7 +180,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1033,7 +1037,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	};
 	Phases.Add(MoveTemp(Rift));
 
-	// Last: it tears down what stands near.
+	// Late: it tears down what stands near.
 	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };
 	FPhase Well;
 	Well.Name = TEXT("spells_singularity");
@@ -1099,4 +1103,71 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Well));
+
+	// Time stops for all but the caster, and runs on.
+	const auto Stop = [this]() { return GetWorld()->GetSubsystem<UTimeStopSubsystem>(); };
+	FPhase Still;
+	Still.Name = TEXT("spells_time_stop");
+	Still.WarmupSeconds = 0.5f;
+	Still.MeasureSeconds = 5.0f;
+	Still.ScreenshotAt = 3.0f;
+	Still.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Stop())
+		{
+			Fail(TEXT("spells_time_stop: the protagonist is gone, or UTimeStopSubsystem did not start"));
+			return;
+		}
+		State->StopBefore = Stop()->GetStats();
+		State->StoodAt.Reset();
+		State->StirredMost = 0.0f;
+		Spells()->CastForTest(17, FVector(Me->x, Me->y, Me->z));
+	};
+	Still.OnFrame = [=, this]()
+	{
+		const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
+		if (!Now.timeStop.on)
+		{
+			return;
+		}
+		const USimPawnSubsystem* Drawn = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		for (const colony::ThingView& Thing : Now.things)
+		{
+			if (Thing.id == State->Me || !Drawn || !Drawn->FindPawn(Thing.id))
+			{
+				continue;
+			}
+			const FVector2D At(Thing.x, Thing.y);
+			const FVector2D& Was = State->StoodAt.FindOrAdd(Thing.id, At);
+			State->StirredMost = FMath::Max(State->StirredMost, static_cast<float>(FVector2D::Distance(At, Was)));
+		}
+	};
+	Still.Ready = [=]() { return Stop() && Stop()->GetStats().Runs > State->StopBefore.Runs; };
+	Still.Verify = [=, this]()
+	{
+		const FTimeStopStats& Seen = Stop()->GetStats();
+		PhaseNumbers.Add(TEXT("stopFrames"), Seen.StillFrames - State->StopBefore.StillFrames);
+		PhaseNumbers.Add(TEXT("stopPace"), Seen.SlowestPace);
+		PhaseNumbers.Add(TEXT("stopMarked"), Seen.MarkedMost);
+		PhaseNumbers.Add(TEXT("stopStirredM"), State->StirredMost);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Stops == State->StopBefore.Stops)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): time did not stop"));
+		}
+		else if (Seen.SlowestPace > 0.01f)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): the world's clock went on"));
+		}
+		else if (Seen.MarkedMost == 0)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): whoever stopped time was not kept in their colours"));
+		}
+		else if (State->StirredMost > 0.02f)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): somebody else moved in stopped time"));
+		}
+	};
+	Phases.Add(MoveTemp(Still));
 }

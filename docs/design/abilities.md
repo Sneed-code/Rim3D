@@ -331,6 +331,32 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
   `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
 - Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
 
+## Time stop
+
+sneed, 2026-12-28: 50 mana, 90 seconds to wait, "freezes time for 5 sec with sound distortion you can act everything else freezes ... literally everything stops including explosions, except what you do. your projectiles etc
+move until it hits something so you'd see the beginning of an explosion". Slot 17, bar 20 (Num 4). The charge (0.6 s) is ours.
+
+- **Rules** (`SimTimeStop.cpp`, `StopFor` in `Things.h`). `Clock::steps` stands still and `held` counts instead, so no timer anywhere runs on; `ran()` is both. Each system asks `Things` who is stopped:
+  only the caster walks, shoots, strikes, reloads, casts. What leaves their hands flies until it touches something. Damage is done at once; what follows from it (falling, flying off, burning, bleeding) waits
+  until time runs. It ends early when the caster is gone, down or no longer played. No other map runs on meanwhile. A save made in the middle keeps it; the autosave waits.
+- A new system that moves things by itself must skip what is stopped, and one that keeps a time must keep it in `steps`. `TimeStopSpellTests.cpp` compares the whole world before and after.
+- Nobody but the player casts it.
+
+### Time stop: the look
+
+- **The world's clock** (`Rim3DSlowTime::SetStop`, run by `UTimeStopSubsystem`): Unreal's own clock comes to rest in 0.14 s, so water, leaves, flames, cloth and physics stop by themselves, and is eased up again in
+  0.22 s. The caster's body and all that hangs on it run in real seconds (`BodySeconds`), the player's view and hands too (`PlayerSeconds`).
+- **Any new effect** takes its frame from `EffectSeconds(World, Age, Delta)`: what the caster begins in stopped time runs at full pace for 0.07 s, runs down by 0.26 s and hangs there: the first moment of a burst, a flash, a splash.
+- **Grey** (`TimeStopLook.ush`, material `M_TimeStop`, art step `time-stop-art`): a front goes out from the caster over ground, walls and sky, pushes the picture aside as it passes and takes the colour with it. Whoever
+  cast it, what they wear and hold keep theirs (custom stencil 49). When time runs a second front brings the colour back from where they stand. Settings > Graphics has a tick box for the grey (`Look.TimeStopGrey`); it is only
+  the look, the front still passes.
+- Films without the game: `tools/timestop/film.py` and `comp.py`, with the same shader text.
+
+### Time stop: the sound
+
+Every sound that is playing runs down like a tape brought to a halt (0.42 s), hangs silent and is spun up again (0.26 s), music too (`USoundSubsystem::UpdateStoppedTime`). What the caster does sounds as always; a sound that
+begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (0.6 s, before it), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and
