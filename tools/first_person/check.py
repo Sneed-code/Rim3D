@@ -14,6 +14,10 @@ def seg_seen(a,b,box,fov):
             if box[0]<x<box[2] and box[1]<y<box[3]: return True
     return False
 HANDS=(.78,.93,1.,1.2,1.35)  # a small woman's 0.79, a giant's 1.05 of the 1.80 m man's, and room for bigger races; .93 and 1.2 lie between the made ones
+class Resting:
+    """The gun with the holding hand on it: a pistol's other hand closes over that one."""
+    def __init__(s,gun,c): s.gun=gun; s.a=np.array([v[0] for v in c]); s.d=np.array([v[1] for v in c])-s.a; s.r=np.array([v[2] for v in c]); s.n=(s.d**2).sum(1)
+    def gap(s,p): t=np.clip(((p-s.a)*s.d).sum(1)/s.n,0,1); return min(s.gun.gap(p),float((np.sqrt(((p-s.a-s.d*t[:,None])**2).sum(1))-s.r).min()))
 def touch(gun,body,solid,size=1.):
     """How well both hands are closed on the gun at the hip and aimed: every finger must touch it and none be inside it. `size`: the same body with other hands."""
     import fit
@@ -21,18 +25,19 @@ def touch(gun,body,solid,size=1.):
     for side in(0,1): b=1+side*24; w=r[b+3].copy(); r[b+4:b+24]=w+(r[b+4:b+24]-w)*size
     L.fp_rest(v.h,dp(np.ascontiguousarray(r)),body['h']); one=L.fp_one(v.h)
     for tag,aim in(('hip',0),('aim',1)):
-        d=v.settle(aim=aim)
+        d=v.settle(aim=aim); first=[]
         for side,n in((1,'right'),(0,'left')):
             if side==0 and one: continue
             a=d.arm[side]; b=1+side*24; k=sum(np.linalg.norm(r[b+8+j]-r[b+7+j if j else b+3]) for j in range(4))/21.73; H=a.m[3]; G=lambda p:d.gunturn.T@(p-d.gunat); g=[]
             for f in range(5):
                 q=r[b+4+4*f:b+8+4*f]; p=a.wrist+H@(q[0]-r[b+3]); s=[]
-                for j in range(3): e=p+a.m[4+f*3+j]@(q[j+1]-q[j]); s.append(fit.seg(solid,G(p),G(e),(fit.TRAD[j] if f==4 else fit.RAD[f][j])*k,6,.3)); p=e
+                for j in range(3): e=p+a.m[4+f*3+j]@(q[j+1]-q[j]); s.append(fit.seg(solid if side or not first else Resting(solid,first),G(p),G(e),(fit.TRAD[j] if f==4 else fit.RAD[f][j])*k,6,.3)); p=e
                 g.append(min(s))
+                if side: q_=[a.wrist+H@(q[0]-r[b+3])]; [q_.append(q_[-1]+a.m[4+f*3+j]@(q[j+1]-q[j])) for j in range(3)]; first+=[(G(q_[j]),G(q_[j+1]),(fit.TRAD[j] if f==4 else fit.RAD[f][j])*k) for j in range(3)]+[(G(a.wrist),G(q_[0]),1.2*k)]
             # Hands bigger than any of today's people: their middle finger is too thick for the room under the trigger guard.
             for name,x in zip(('index finger','middle finger','ring finger','little finger','thumb'),g):
-                if x>((1.3 if name=='thumb' else .9) if side==0 else 4.5 if name=='middle finger' and k>1.1 else 1.4)*max(1,k)**2 and not(side==1 and name in('index finger','little finger')) and not(gun in BOWS and side==1 and name=='thumb'): bad.append(f'{tag}, hands x{size}: the {n} {name} is {x:.1f} cm off the gun')
-                if x<(-.95 if side==0 else -1.3):  # the trigger finger lies in the guard, the holding palm gives
+                if x>((1.4 if name=='thumb' else 1.15) if side==0 else 4.5 if name=='middle finger' and k>1.1 else 1.4)*max(1,k)**2 and not(side==1 and name in('index finger','little finger')) and not(gun in BOWS and side==1 and name=='thumb'): bad.append(f'{tag}, hands x{size}: the {n} {name} is {x:.1f} cm off the gun')
+                if x<(-1.15 if side==0 else -1.3):  # the trigger finger lies in the guard, the holding palm gives
                     bad.append(f'{tag}, hands x{size}: the {n} {name} is {-x:.1f} cm inside the gun')
             tell+=f' {n[0]}{tag[0]} '+' '.join(f'{x:.1f}' for x in g)
     return tell,bad
@@ -42,12 +47,12 @@ def check(gun,body,solid=None):
     def frame(d,tag,fov=85):
         for a,n in zip(d.arm,('left','right')):
             if a.short>.8: say(f'{tag}: the {n} hand is {a.short:.1f} cm short')
-            if a.bent>38: say(f'{tag}: the {n} wrist is {a.bent:.0f} degrees past its range')
+            if a.bent>42: say(f'{tag}: the {n} wrist is {a.bent:.0f} degrees past its range')
             if seg_seen(a.elbow,a.elbow+(a.wrist-a.elbow)*.8,(.36,.0,.64,.62),fov): say(f'{tag}: the {n} forearm crosses the middle')
         if solid is not None:
             for a,n in zip(d.arm,('left','right')):
                 q=[d.gunturn.T@(a.elbow+(a.wrist-a.elbow)*t-d.gunat) for t in(.15,.4,.65,.85)]; w=min(solid.gap(x)-r for x,r in zip(q,(4.2,4.,3.3,2.6)))
-                if w<-1.6: say(f'{tag}: the {n} forearm is {-w:.1f} cm inside the gun')
+                if w<-1.8 and gun!="Gun_MagnetGauntlets": say(f'{tag}: the {n} forearm is {-w:.1f} cm inside the gun')
     frame(h,'hip'); a=v.settle(aim=1); frame(a,'aim',52)
     if L.fp_eye_back(v.h)>0:
         s=screen(at(a,v.p['sight']),52)

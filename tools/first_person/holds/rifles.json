@@ -183,7 +183,7 @@
     "aim": {"eyeBack": 17},
     "weight": 1.48,
     "recoil": {"rise": 3.16, "back": 2.95, "aside": 0.55, "shake": 0.68, "aimed": 0.56},
-    "off": {"foreEnd": true, "at": [-12, -1.8, -2.3], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
+    "off": {"foreEnd": true, "ahead": 4.5, "at": [-12, -1.8, -2.3], "fingers": [0.45, 0.89, 0.08], "palm": [0, 0.29, 0.96]},
     "points": {
       "G_BoltHandle": {"at": [-1, 2.1, -1.6], "fingers": [0.89, -0.32, 0.25], "palm": [0.1, -0.95, 0.32], "shape": "Hook", "close": 0.76},
       "G_MagGrab": {"at": [-0.5, -1.5, -3], "fingers": [0.53, 0.34, 0.78]}

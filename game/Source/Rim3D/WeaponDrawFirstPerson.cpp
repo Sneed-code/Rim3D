@@ -495,3 +495,8 @@ float UWeaponDrawSubsystem::GetViewScopeFov() const
 {
 	return ViewGun.Frame + 1 >= GFrameCounter ? static_cast<float>(ViewGun.Hold.scopeFov) : 0.0f;
 }
+
+float UWeaponDrawSubsystem::GetViewAimZoom() const
+{
+	return ViewGun.Frame + 1 >= GFrameCounter ? static_cast<float>(ViewGun.Hold.zoom) : 1.0f;
+}

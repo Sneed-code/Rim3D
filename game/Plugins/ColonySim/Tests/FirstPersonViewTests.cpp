@@ -142,6 +142,30 @@ TEST_CASE("First person: both hands reach every hold, standing, looking up and d
     }
 }
 
+TEST_CASE("First person: a bow leaves the middle of the view open and hardly narrows it, held and drawn") {
+    CHECK(fpTestHold("Gun_AssaultRifle").zoom == doctest::Approx(1.0));
+    for (const char* bow : {"Gun_ShortBow", "Gun_RecurveBow", "Gun_Greatbow"}) {
+        const std::string name = bow;
+        CAPTURE(name);
+        const fp::GunHold hold = fpTestHold(bow);
+        CHECK(hold.zoom < 0.5);
+        for (const double aim : {0.0, 1.0}) {
+            FpTestView v{hold};
+            fp::Input in = fpTestRifle();
+            in.motion = 0.0;
+            in.aim = aim;
+            in.pull = aim;
+            v.run(in, 2.0);
+            // The limbs run along the gun frame's z: both well under the line of sight, the upper one out to the right.
+            const V3 upper = v.at({0.0, 0.0, 45.0}), lower = v.at({0.0, 0.0, -45.0}), grip = v.at({});
+            CHECK(upper.y > 25.0);
+            CHECK(upper.z < 4.0);
+            CHECK(lower.z < -5.0);
+            CHECK(grip.z < -5.0);
+        }
+    }
+}
+
 TEST_CASE("First person: every size of hand has its own way round the gun, and sizes between change evenly") {
     const fp::GunHold hold = fpTestHold("Gun_AssaultRifle", "RifleMag");
     CHECK(hold.shapes.count(hold.off.shape) == 1);

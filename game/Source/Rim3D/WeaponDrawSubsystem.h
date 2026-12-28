@@ -98,6 +98,8 @@ public:
 	bool GetSightDot(FLinearColor& Out) const;
 	/** What the scope of the gun held in first person shows across, degrees; 0 for a gun whose hold has no scope. */
 	float GetViewScopeFov() const;
+	/** How much of the usual narrowing of the view aiming brings with the weapon now held in first person (1: all of it). */
+	float GetViewAimZoom() const;
 	/** Tests: frames a gun was held before the eyes and the body was looked out of, where that gun is in the view (cm: ahead,
 	 *  right, up), and how far short of it a hand stayed (cm). */
 	int32 GetViewGunFrames() const { return ViewGunFrames; }
