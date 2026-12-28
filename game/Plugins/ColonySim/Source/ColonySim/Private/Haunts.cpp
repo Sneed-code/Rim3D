@@ -6,7 +6,9 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
@@ -18,6 +20,7 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +38,7 @@ constexpr float kHauntWaterReach = 140.0f;  // metres from the colony water is l
 constexpr float kHauntWaterClear = 22.0f;  // metres from every colonist it comes up
 constexpr float kHauntStands = 0.25f;      // metres of water it can lie hidden in
 constexpr float kHauntHome = 1.6f;         // metres from the place it was going back to
+constexpr float kHauntKept = 40.0f;        // metres from whoever called them up that the dead stay up (race.raises)
 
 float hauntMiddle(int v) {
     return static_cast<float>(v) + 0.5f;
@@ -350,7 +354,179 @@ void HauntSystem::hashThing(Entity e, StateHasher& h) const {
     }
 }
 
-void HauntSystem::step() {
+// What comes apart when it is killed (`race.splits`, docs/design/dungeon-monsters.md): smaller ones get up out of what is
+// left, on the same side and after the same people. The small one's own def has no `splits`, so it ends there.
+void HauntSystem::comeApart(const std::vector<Event>& events, size_t from) {
+    entt::registry& reg = things_.registry();
+    for (size_t i = from; i < events.size(); ++i) {
+        const Event& event = events[i];
+        if (event.type != EventType::PawnDied || !reg.valid(event.thing) || !reg.all_of<Thing, Position, Faction>(event.thing) || !things_.spawned(event.thing)) {
+            continue;
+        }
+        const Def& def = defs_.get(reg.get<Thing>(event.thing).def);
+        if (!def.has("race.splits") || reg.all_of<Burning>(event.thing)) {  // fire leaves nothing to get up
+            continue;
+        }
+        const DefId into = defs_.idOf("Things", def.text("race.splits.into"));
+        const int least = static_cast<int>(def.numberAt("race.splits.count", 0, 2.0));
+        const int most = std::max(least, static_cast<int>(def.numberAt("race.splits.count", 1, 2.0)));
+        const FactionId side = reg.get<Faction>(event.thing).id;
+        const Position at = reg.get<Position>(event.thing);
+        if (!into.valid() || at.level != 0) {
+            continue;
+        }
+        const CellPos middle = cellOf(at);
+        const uint64_t pick = splitMix64(seed_ ^ 0x73706C6974ULL ^ static_cast<uint64_t>(time_.seconds) ^ (static_cast<uint64_t>(entt::to_integral(event.thing)) << 20));
+        const int many = least + static_cast<int>(pick % static_cast<uint64_t>(most - least + 1));
+        int came = 0;
+        for (int n = 0; n < 9 && came < many; ++n) {
+            const int q = n == 8 ? 8 : (n * 3 + static_cast<int>((pick >> 8) % 8)) % 8;  // round it, not side by side; the middle last
+            constexpr int kDx[9] = {1, 1, 0, -1, -1, -1, 0, 1, 0};
+            constexpr int kDy[9] = {0, 1, 1, 1, 0, -1, -1, -1, 0};
+            const CellPos c{middle.x + kDx[q], middle.y + kDy[q], 0};
+            if (!map_.inBounds(c) || !map_.walkable(c) || !map_.regions().canReach(c, middle)) {
+                continue;
+            }
+            const Entity made = things_.spawn(into, c);
+            if (made == kNoEntity) {
+                continue;
+            }
+            ++came;
+            rouse(made, side, middle);
+        }
+    }
+}
+
+// One that calls up the dead (`race.raises`, docs/design/undead.md): every `every` seconds, while somebody it is after is within
+// `range` metres and fewer than `most` of its own are up round it, it stands and calls for `seconds`, and `count` of them get up out
+// of the ground. When it calls follows from the clock and who it is, so nothing of it is saved.
+int HauntSystem::calls(Entity e) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(e) || !reg.all_of<Thing, Position, Faction, Fighter>(e) || !things_.spawned(e) || reg.all_of<Lurker>(e) || health_.incapacitated(e) ||
+        reg.any_of<KnockedDown, Stunned, Held>(e)) {
+        return -1;
+    }
+    const Def& def = defs_.get(reg.get<Thing>(e).def);
+    if (!def.has("race.raises") || reg.get<Fighter>(e).mode == FightMode::Flee) {
+        return -1;
+    }
+    const auto steps = [&def](const char* key, double other) { return std::max<int64_t>(2, std::llround(def.number(key, other) * static_cast<double>(kStepsPerRealSecondAt1x))); };
+    const int64_t every = steps("race.raises.every", 28.0);
+    const int64_t at = (time_.seconds + static_cast<int64_t>(splitMix64(entt::to_integral(e)) % static_cast<uint64_t>(every))) % every;
+    if (at > steps("race.raises.seconds", 1.45)) {
+        return -1;
+    }
+    const Position& here = reg.get<Position>(e);
+    const FactionId side = reg.get<Faction>(e).id;
+    const DefId into = defs_.idOf("Things", def.text("race.raises.into"));
+    const float range = static_cast<float>(def.number("race.raises.range", 20.0));
+    int mine = 0;
+    bool wanted = false;
+    for (const auto [other, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (other == e || thing.category != ThingCategory::Pawn || pos.level != here.level || !things_.spawned(other) || health_.incapacitated(other)) {
+            continue;
+        }
+        const float d = std::hypot(pos.x - here.x, pos.y - here.y);
+        if (thing.def == into && d < kHauntKept) {
+            ++mine;
+        } else if (!wanted && d <= range && !reg.any_of<Animal, Lurker>(other) && fighters_.factionOf(other) != side) {
+            wanted = true;
+        }
+    }
+    return into.valid() && here.level == 0 && wanted && mine < static_cast<int>(def.number("race.raises.most", 6.0)) ? static_cast<int>(at) : -1;
+}
+
+bool HauntSystem::raises(Entity e) const { return calls(e) >= 0; }
+
+void HauntSystem::raiseDead() {
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> callers;
+    for (const auto [e, thing, f] : reg.view<const Thing, const Fighter>().each()) {
+        (void)f;
+        if (thing.category == ThingCategory::Pawn && thing.def.valid() && defs_.get(thing.def).has("race.raises")) {
+            callers.push_back(e);
+        }
+    }
+    std::sort(callers.begin(), callers.end());
+    for (const Entity e : callers) {
+        const Def& def = defs_.get(reg.get<Thing>(e).def);
+        if (calls(e) != static_cast<int>(std::llround(def.number("race.raises.seconds", 1.45) * static_cast<double>(kStepsPerRealSecondAt1x)))) {
+            continue;
+        }
+        const DefId into = defs_.idOf("Things", def.text("race.raises.into"));
+        const Position at = reg.get<Position>(e);
+        const FactionId side = reg.get<Faction>(e).id;
+        const CellPos middle = cellOf(at);
+        const uint64_t pick = splitMix64(seed_ ^ 0x7261697365ULL ^ static_cast<uint64_t>(time_.seconds) ^ (static_cast<uint64_t>(entt::to_integral(e)) << 20));
+        const int least = static_cast<int>(def.numberAt("race.raises.count", 0, 2.0));
+        const int most = std::max(least, static_cast<int>(def.numberAt("race.raises.count", 1, 3.0)));
+        const int many = least + static_cast<int>(pick % static_cast<uint64_t>(most - least + 1));
+        int came = 0;
+        for (int n = 0; n < 24 && came < many; ++n) {  // all round it, two to four metres off
+            const double turn = 2.399963 * n + static_cast<double>((pick >> 8) % 628) / 100.0;
+            const double far = 2.2 + 0.09 * n;
+            const CellPos c{static_cast<int>(std::floor(at.x + far * std::cos(turn))), static_cast<int>(std::floor(at.y + far * std::sin(turn))), 0};
+            if (!map_.inBounds(c) || !map_.walkable(c) || map_.obstacleDm(c) != 0 || map_.waterDepthAt(hauntMiddle(c.x), hauntMiddle(c.y)) > 0.3f || !map_.regions().canReach(c, middle)) {
+                continue;
+            }
+            const Entity made = things_.spawn(into, c);
+            if (made == kNoEntity) {
+                continue;
+            }
+            ++came;
+            Lurker lurker;  // it lies there in pieces first
+            lurker.until = time_.seconds + kSecondsPerDay;
+            lurker.wakes = time_.seconds + 8 + static_cast<int64_t>((pick >> (n % 40)) % 14);
+            lurker.side = side;
+            reg.emplace_or_replace<Lurker>(made, lurker);
+            if (Posture* posture = reg.try_get<Posture>(made)) {
+                posture->facingX = static_cast<float>(std::cos(turn));
+                posture->facingY = static_cast<float>(std::sin(turn));
+            }
+        }
+    }
+}
+
+void HauntSystem::letGo(const std::vector<Event>& events, size_t from) {
+    entt::registry& reg = things_.registry();
+    for (size_t i = from; i < events.size(); ++i) {
+        const Event event = events[i];
+        if (event.type != EventType::PawnDied || !reg.valid(event.thing) || !reg.all_of<Thing, Position, Faction>(event.thing)) {
+            continue;
+        }
+        const Def& def = defs_.get(reg.get<Thing>(event.thing).def);
+        if (!def.flag("race.raises.held")) {
+            continue;
+        }
+        const DefId into = defs_.idOf("Things", def.text("race.raises.into"));
+        const Position at = reg.get<Position>(event.thing);
+        const FactionId side = reg.get<Faction>(event.thing).id;
+        std::vector<Entity> fall;
+        bool another = false;  // somebody else still holds them up
+        for (const auto [other, thing, pos] : reg.view<const Thing, const Position>().each()) {
+            if (other == event.thing || thing.category != ThingCategory::Pawn || !things_.spawned(other) || health_.incapacitated(other) || std::hypot(pos.x - at.x, pos.y - at.y) >= kHauntKept) {
+                continue;
+            }
+            const Lurker* waits = reg.try_get<Lurker>(other);
+            if (thing.def == into && (waits != nullptr ? waits->wakes != 0 && waits->side == side : fighters_.factionOf(other) == side)) {
+                fall.push_back(other);
+            }
+            another = another || (thing.def == reg.get<Thing>(event.thing).def && fighters_.factionOf(other) == side);
+        }
+        if (another) {
+            continue;
+        }
+        std::sort(fall.begin(), fall.end());
+        for (const Entity e : fall) {
+            health_.kill(e, DeathCause::VitalPartLost);
+        }
+    }
+}
+
+void HauntSystem::step(const std::vector<Event>& events, size_t from) {
+    comeApart(events, from);
+    letGo(events, from);
+    raiseDead();
     if (time_.seconds % 5 == 0) {
         lookAbout();
     }

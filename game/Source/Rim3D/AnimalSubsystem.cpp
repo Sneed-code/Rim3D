@@ -278,7 +278,14 @@ void USimAnimalSubsystem::LoadArtTable()
 			if (const TSharedPtr<FJsonObject>* Gaze = nullptr; Entry->TryGetObjectField(TEXT("gaze"), Gaze))
 			{
 				TArray<FName>& Eyes = ImportGazes.Add(ModelName);
-				Eyes.Add(FName(*(*Gaze)->GetStringField(TEXT("great"))));
+				FString Great;
+				(*Gaze)->TryGetStringField(TEXT("great"), Great);  // a lich has none: its rays come out of its hands
+				Eyes.Add(FName(*Great));
+				bool bHands = false;
+				if ((*Gaze)->TryGetBoolField(TEXT("hands"), bHands) && bHands)
+				{
+					ImportGazeHands.Add(ModelName);
+				}
 				for (const TSharedPtr<FJsonValue>& One : (*Gaze)->GetArrayField(TEXT("eyes")))
 				{
 					Eyes.Add(FName(*One->AsString()));
@@ -659,6 +666,7 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 		{
 			Model.GazeGreat = (*Eyes)[0];
 			Model.GazeEyes = TArray<FName>(Eyes->GetData() + 1, Eyes->Num() - 1);
+			Model.bGazeHands = ImportGazeHands.Contains(ModelName);
 		}
 		if (const FSimAnimalModel* Wet = ImportDrools.Find(ModelName))
 		{

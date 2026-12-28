@@ -123,3 +123,8 @@ under the rest or they hiss over everything.
 `python3 tools/sounds/monsters_float.py --raw FOLDER` makes `Onlooker_*` and `Gaze_*` (52 files, 13 cues) from the recordings of the three monsters and the races' people. The Onlooker breathes through all its
 gills at once, its eyes click wet in their sockets, and its call is a question asked with a throat that size. A look is heard twice: the eye filling (`Gaze_Aim`, the warning), then the
 line in its own voice (`Burn`, `Cold`, `Shove`, `Rot`) and the spot it lands on (`Hit`).
+
+## Down below (sneed 2026-12-27)
+
+`python3 tools/sounds/monsters_den.py --raw FOLDER` makes `Spider_*`, `Mimic_*`, `Slime_*` and `Leech_*` (206 files, 46 cues) from the recordings of the monsters before them and of the races' voices. A spider hisses
+and creaks and its feet tick; a mimic is wood, hinges and a wet throat; a slime has only mud and water; a mindleech breathes in through its feelers, and its thought is a held note that ends in a knock.

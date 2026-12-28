@@ -198,6 +198,7 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 			LegCarry.Skin = FLinearColor(static_cast<float>((*Flesh)[0]->AsNumber()), static_cast<float>((*Flesh)[1]->AsNumber()), static_cast<float>((*Flesh)[2]->AsNumber()));
 		}
 		LegCarry.bClimbs = (*CarryJson)->HasField(TEXT("climbs"));
+		LegCarry.bMelts = (*CarryJson)->HasField(TEXT("melts"));
 		const TArray<TSharedPtr<FJsonValue>>* LimpJson = nullptr;
 		if ((*CarryJson)->TryGetArrayField(TEXT("limp"), LimpJson) && LimpJson)
 		{

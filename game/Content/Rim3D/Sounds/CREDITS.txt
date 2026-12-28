@@ -581,3 +581,9 @@ Crack 3.wav | JustinBW | CC BY 3.0 | https://freesound.org/s/70110/
 walk-mud01.wav | JanKoehl | CC BY 3.0 | https://freesound.org/s/85604/
 steam_burst.wav | pengo_au | CC0 | https://freesound.org/s/90143/
 Concrete block hitting the ground.flac | CGEffex | CC BY 3.0 | https://freesound.org/s/93959/
+== The spiders, mimics, slimes and mindleeches (made by tools/sounds/monsters_den.py) ==
+cues/Spider_*/*.wav, cues/Mimic_*/*.wav, cues/Slime_*/*.wav, cues/Leech_*/*.wav | cut, slowed and layered from the recordings listed
+with the five other monsters above and from the people listed with the races' voices
+
+== The troll, the lich, the wraith and the walking dead ==
+cues/Troll_*/*.wav, cues/Lich_*/*.wav, cues/Wraith_*/*.wav, cues/Dead_*/*.wav, cues/Hit_Bone/*.wav, cues/Hit_Cloth/*.wav | made for Rim3D with Astra's Sound tool

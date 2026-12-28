@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from flight import Once, Strokes
 from rig import Act, rot
 
 TAU = 2 * math.pi
@@ -158,49 +159,133 @@ def roar(rig, t):
     return a
 
 
-def beat(u, down=0.42):
-    """One stroke: 1 wings up, -1 down; down is quicker than up."""
-    u = u % 1.0
-    v = 0.5 * u / down if u < down else 0.5 + 0.5 * (u - down) / (1 - down)
-    return math.cos(TAU * v)
+FLIGHTS = {
+    # Four strokes, no two alike, then it lets itself be carried for the length of one.
+    "TakeOff": lambda: Once(0.95, lambda q: key(q, (0, 2), (0.24, 56), (0.52, -34), (0.74, 30), (0.95, 57)), lambda q: key(q, (0, 0), (0.24, -6), (0.36, 24), (0.55, 0), (0.75, -6), (0.95, 0)), plane=22),
+    "Land": lambda: Once(1.45, lambda q: key(q, (0, 57), (0.17, -6), (0.34, 46), (0.52, 0), (0.66, 26), (0.95, 8), (1.45, 0)), lambda q: key(q, (0, 0), (0.10, 10), (0.25, -4), (0.44, 10), (0.56, 26), (0.72, 0), (1.45, 0)), plane=22),
+    "Fly": lambda: Strokes(((0.74, 43), (0.70, 46), (0.76, 40), (0.84, 33), (1.06, 7)), lift=15, plane=16, shut=0.62, heavy=0.8, seed=4),
+    "Hover": lambda: Strokes(((0.62, 42), (0.60, 45), (0.64, 40)), lift=15, plane=34, shut=0.55, heavy=0.8, seed=8),
+    "Glide": lambda: Strokes(((1.6, 3.0), (1.1, 5.5), (1.3, 2.5)), lift=13, plane=4, shut=0.0, seed=15),
+    "Dive": lambda: Once(1.0, lambda q: key(q, (0, 16), (0.12, 10), (0.36, 48), (0.52, 6), (0.74, 38), (0.92, 14), (1.0, 18)), lambda q: key(q, (0, -5), (0.16, -5), (0.32, 22), (0.55, 9), (0.8, 12), (1.0, 0))),
+}
+_flights = {}
 
 
-def aloft(rig, u, prone, amp, lift=0.0, legs_=(0.62, 0.30)):
+def aloft(rig, clip, t, prone, down=0.62, aft=0.30, lie=48, open_=1.0, arms=-20.0, fore=34.0, legs_=1.0):
+    """It hangs from its wings: `prone` degrees forward, its feet so far under and behind its hips. All else is flight.py's."""
+    if clip not in _flights:
+        _flights[clip] = FLIGHTS[clip]()
+    q = _flights[clip].at(t)
     a = Act(rig)
-    b, tip = beat(u), beat(u - 0.10)
-    a.body(pitch=-prone + 2.5 * math.sin(TAU * u), up=0.55 - 0.055 * b)
-    back(a, 4 - 4 * b), neck(a, -0.72 * prone + 3 * b), tail(a, 6 + 5 * tip, 0, 3, TAU * u)
-    wings(a, 1.0 - 0.18 * max(0, -math.sin(TAU * u)) * (amp > 10), lift + amp * b, 6 * math.sin(TAU * u), 0.75 * amp * (tip - 0.15), twist=0.25 * amp * math.sin(TAU * u))
-    for q, k in (("L", 1), ("R", -1)):
-        arm(a, q, -20 + 5 * b, 4, 34 + 4 * tip)
-    legs(a, *legs_, lie=48, curl=0.45, lag=0.4 * b)
+    a.body(pitch=-prone + 0.8 * q["pitch"], up=0.55 + q["heave"], ahead=q["surge"], roll=q["roll"], yaw=q["yaw"])
+    back(a, 4 - q["back"], 0.4 * q["roll"], 0.5 * q["yaw"])
+    neck(a, -0.72 * prone - 0.8 * q["pitch"] + q["back"], -0.9 * q["roll"], q["look"] - q["yaw"])
+    for i in range(1, 5):
+        a.turn(f"Tail{i}", "X", 0.45 * q[f"tail{i}"]), a.turn(f"Tail{i}", "Z", 5 * q[f"side{i}"])
+    for s, k in (("L", 1), ("R", -1)):
+        up = q["up" + s] + k * 0.9 * q["roll"]                  # it steers with them
+        flap(a, s, open_, up, q["fore" + s], q["mid" + s], q["tip" + s], q["end" + s], q["shut" + s], q["twist" + s])
+        arm(a, s, arms + 1.1 * q["arm" + s], 5 + 0.3 * q["arm" + s], fore + 1.2 * q["elbow" + s])
+        swing = 13 * math.tanh(q["leg" + s] / 13)
+        hip = a.rig.head[a.rig.at[f"{s}_Upper"]]
+        d, f = down + 0.006 * swing, aft - 0.012 * swing - 0.02 * k
+        a.own[s] = (legs_, there(a, hip + V(-k * 0.02, f, -d)), a.extra[0] @ rot("X", lie + 1.4 * swing), hanging(k, swing))
     return a
+
+
+def hanging(k, swing=0.0):
+    """Toes with nothing under them: they hang curled down, each a little differently, and give as the leg swings."""
+    return np.array((6.2, 7.6, 5.2)) + k * np.array((0.7, -0.6, 0.9)) - 0.10 * swing
+
+
+BALL = 0.085                                              # how high the joints of its toes are when it stands
+
+
+def planted(a, s, k, heel=0.0, ahead=0.0, up=0.0, toes=0.0, out=0.0):
+    """A foot on the ground, its heel lifted by so many degrees over its toes. `toes`: how each lies (0: flat, less: spread up, more: shut)."""
+    h = a.rig.head[a.rig.at[f"{s}_Hand"]]
+    ball = np.mean([a.rig.head[a.rig.at[f"{s}_F{i}a"]] for i in range(3)], 0)
+    H = rot("X", heel)
+    return k, ball + V((1 if s == "L" else -1) * out, -ahead, up) + H @ (h - ball), H, toes
+
+
+def laid(p, q, k):
+    """Between two ways a leg can be, as `own` has them."""
+    from rig import blend
+    k = min(1.0, max(0.0, k))
+    return 1.0, np.asarray(p[1]) * (1 - k) + np.asarray(q[1]) * k, blend(p[2], q[2], k), np.asarray(p[3]) * (1 - k) + np.asarray(q[3]) * k
+
+
+FLOWN = 0.14                                               # how much higher than it stands it hangs in the air, metres: what fly and hover come to
+
+
+def takeoff(rig, t):
+    """It sinks onto its legs with its wings going up; they come down as its legs throw it off. Its heels go first and the middle toes last, and as soon as
+    there is nothing under them they hang. Its feet leave at 0.40 s (pack.py tells the game)."""
+    a = aloft(rig, "TakeOff", t, key(t, (0, 8), (0.26, 24), (0.42, -4), (0.95, 12)), open_=key(t, (0, -0.55), (0.24, 1), (0.95, 1)), arms=key(t, (0, 14), (0.26, 30), (0.42, -34), (0.95, -20)), fore=key(t, (0, 6), (0.95, 34)))
+    turn, at = a.extra
+    a.extra = turn, V(at[0], -key(t, (0, -0.02), (0.26, -0.02), (0.42, 0.10), (0.95, 0)), key(t, (0, -0.20), (0.26, -0.40), (0.41, 0.07), (0.55, 0.13), (0.95, FLOWN)) + (at[2] - 0.55) * key(t, (0, 0), (0.6, 0), (0.95, 1)))
+    air = aloft(rig, "Hover", max(0.0, t - 0.95), 12, 0.70, -0.06).own
+    for s, k, late in (("L", 1, 0.0), ("R", -1, 0.03)):
+        q = t - late
+        leaves = np.array([key(q, (0, 0), (0.27 + d, 0), (0.41 + d, -6.5)) for d in (0.0, 0.035, 0.015)])     # flat while the heel goes up: bent back against it
+        a.own[s] = laid(planted(a, s, 1, key(q, (0, 0), (0.24, 0), (0.41, 46)), 0, key(q, (0, 0), (0.40, 0), (0.52, 0.10)), leaves), (1, there(a, a.rig.head[a.rig.at[f"{s}_Upper"]] + V(-k * 0.02, -0.06, -0.70)), a.extra[0] @ rot("X", 48), hanging(k)), key(q, (0, 0), (0.39, 0), (0.70, 1)))
+        a.own[s] = laid(a.own[s], air[s], key(t, (0, 0), (0.70, 0), (0.95, 1)))
+        a.down[s] = q < 0.27
+    return a
+
+
+TOUCH = 0.50
+
+
+def land(rig, t):
+    """It leans back into the brake with its legs reaching for the ground. The claws touch first, the heel still up; then the toes lie down one after another,
+    the heel comes down, its knees give, its wings follow it down and shut, and it stands. Touches at `TOUCH`."""
+    q = t - TOUCH
+    a = aloft(rig, "Land", t, key(t, (0, 12), (0.28, -14), (0.50, -10), (0.70, 20), (1.05, 12), (1.45, 8)), open_=key(t, (0, 1), (0.62, 1), (1.30, -0.55)), arms=key(t, (0, -20), (0.35, 24), (0.62, -16), (0.90, 22), (1.45, 14)), fore=key(t, (0, 34), (0.5, 16), (1.45, 6)))
+    turn, at = a.extra
+    a.extra = turn, V(at[0], -key(t, (0, 0), (0.3, -0.06), (0.68, 0.06), (1.45, -0.02)), key(t, (0, FLOWN), (0.40, 0.08), (0.50, 0.0), (0.70, -0.38), (0.98, -0.24), (1.45, -0.20)) + (at[2] - 0.55) * key(t, (0, 1), (0.35, 0), (1.45, 0)))
+    m = key(t, (0, 0), (0.7, 0), (1.45, 1))
+    neck(a, 26 * key(t, (0, 0), (0.3, 1), (0.6, 0), (1.45, 0)) - 14 * m), back(a, 8 * m)
+    air = aloft(rig, "Hover", 0.0, 12, 0.70, -0.06).own
+    for s, k, late in (("L", 1, 0.0), ("R", -1, 0.05)):
+        q = t - TOUCH - late
+        lies = np.array([key(q, (-0.35, 6), (-0.10, 0.5), (0.0, -2.5), (0.04 + d, -5), (0.20 + d, 0.0), (0.9, 0)) for d in (0.05, 0.0, 0.09)])       # the middle one first
+        ground = planted(a, s, 1, key(q, (-0.3, 60), (0.0, 38), (0.20, 0), (0.9, 0)), 0.0, key(q, (-0.4, 0.05), (0, 0), (0.9, 0)), lies)
+        a.own[s] = laid(air[s], ground, key(t, (0, 0), (0.05, 0), (TOUCH + late - 0.03, 1)))
+        a.down[s] = q > 0.2
+    return a
+
+
+def flap(a, s, o, up, fore, mid, tip, end, shut, twist):
+    """One wing: `o` how open (1 spread, below 0 folded), then what flight.py worked out. Shut, its elbow and its wrist fold and the fan of its fingers closes."""
+    k, W = 1 if s == "L" else -1, f"Wing{s}_"
+    f, o = max(-o, 0), max(o, 0)
+    a.turn(W + "1", "X", twist), a.turn(W + "1", "Y", k * (24 * o - up - 8 * shut)), a.turn(W + "1", "Z", k * (-18 * o + 34 * f - fore + 16 * shut))
+    a.turn(W + "2", "X", 0.5 * twist), a.turn(W + "2", "Y", k * (26 * o - mid + 30 * shut)), a.turn(W + "2", "Z", k * (-14 * o + 12 * f - 22 * shut))
+    for i, q in enumerate("ABCD"):
+        late = tip * (1 - 0.25 * i) + end * 0.25 * i           # the hindmost comes last
+        a.turn(f"{W}{q}1", "Y", k * ((-12 + 2 * i) * o + 18 * f - (0.62 - 0.08 * i) * late + (6 - 7 * i) * shut)), a.turn(f"{W}{q}1", "Z", k * ((-10 + 3 * i) * o + (46 - 9 * i) * f + (34 - 7 * i) * shut))
+        a.turn(f"{W}{q}2", "Y", -k * 0.55 * end)
 
 
 def fly(rig, t):
-    return aloft(rig, t / 0.8, 56, 27, 17)
+    return aloft(rig, "Fly", t, 56, lie=56)
 
 
 def hover(rig, t):
-    a = aloft(rig, t / 0.6, 12, 26, 18, (0.72, 0.05))
-    return a
+    return aloft(rig, "Hover", t, 12, 0.70, -0.06)
 
 
 def glide(rig, t):
-    a = aloft(rig, 0.25 + t / 4, 64, 3.0, 9, (0.60, 0.36))
-    s = math.sin(TAU * t / 4)
-    a.turn("Neck", "Z", 12 * s), a.turn("Head", "Z", 10 * s), a.turn("Tail1", "Z", -8 * s)
-    return a
+    return aloft(rig, "Glide", t, 64, 0.60, 0.36, lie=60)
 
 
 def dive(rig, t):
-    """Down the last of it: wings half shut, then flung open, and the feet first."""
-    a = Act(rig)
-    f = key(t, (0, 0), (0.42, 1), (1.0, 1))
-    a.body(pitch=-62 + 74 * f, up=0.55), back(a, 6 - 10 * f), neck(a, -34 + 20 * f), wings(a, -0.35 + 1.35 * f, 12 + 34 * f, 30 * (1 - f), 14 * f), tail(a, -14)
-    for q in "LR":
-        arm(a, q, -24 + 76 * f, 10 * f, 30 - 12 * f)
-    legs(a, 0.62 - 0.10 * f, 0.34 - 0.84 * f, 0.08, lie=48 - 70 * f, curl=0.5 - 1.2 * f), a.turn("Jaw", "X", 30 * f)
+    """Down the last of it: wings half shut, then flung open, and the feet swing through under it."""
+    f = key(t, (0, 0), (0.10, 0), (0.46, 1), (1.0, 1))
+    a = aloft(rig, "Dive", t, 62 - 74 * f, 0.62 - 0.10 * f, 0.34 - 0.84 * f, 48 - 70 * f, -0.35 + 1.35 * key(t, (0, 0), (0.08, 0), (0.34, 1), (1.0, 1)), -24 + 76 * f, 30 - 12 * f)
+    a.turn("Jaw", "X", 30 * f)
     return a
 
 
@@ -331,7 +416,7 @@ def slag_die(rig, t):
 
 CLIPS = {
     "Gutterfiend": {"Idle": (idle, 8.0), "Attack": (lambda r, t: claw(r, t, "R"), 0.62, 0.18), "AttackL": (lambda r, t: claw(r, t, "L"), 0.62, 0.18), "AttackBite": (bite, 0.60, 0.17), "AttackWings": (buffet, 1.0, 0.30), "Hit": (hit, 0.38), "Roar": (roar, 2.0),
-                    "Charge": (leap, 1.1), "Fly": (fly, 0.8), "Glide": (glide, 4.0), "Hover": (hover, 0.6), "Dive": (dive, 1.0), "Death": (fall, 1.6)},
+                    "Charge": (leap, 1.1), "Fly": (fly, 4.1), "Glide": (glide, 4.0), "Hover": (hover, 1.86), "Dive": (dive, 1.0), "TakeOff": (takeoff, 0.95), "Land": (land, 1.45), "Death": (fall, 1.6)},
     "Slagheart": {"Idle": (slag_idle, 6.0), "Attack": (lambda r, t: slag_rake(r, t, "R"), 0.8, 0.24), "AttackL": (lambda r, t: slag_rake(r, t, "L"), 0.8, 0.24), "AttackBite": (slag_embrace, 1.1, 0.32), "Hit": (slag_hit, 0.45), "Roar": (slag_roar, 2.0), "Death": (slag_die, 2.0)},
 }
 GO = {"Gutterfiend": go, "Slagheart": slag_go}

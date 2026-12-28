@@ -34,6 +34,17 @@ stands up in the end wants a freer joint.
 ## Out of a rift
 
 Any monster can climb out of a void rift: one line of data and a check that takes seconds, [void-rift.md](void-rift.md) "Climbing out".
+Joints of note: `slack` (a spider's leg folds up under it, or it stands on its legs dead), `drape` (worn cloth: [loose-things.md](loose-things.md) "Cloth on the dead").
+`carry.melts`: it never falls limp, its own `Death` clip runs it out flat (the slimes).
+
+## Things learnt on the den ([dungeon-monsters.md](dungeon-monsters.md))
+
+- **A robe is a sheet, not strings.** `swing.py` keeps legs (`off`, with `room` metres to spare) out of the cloth *between* its chains too, for every garment whose bones are named `Cloth<Piece><chain>_<link>`; chains that close into a ring push a leg back inside. `moves.py` says "through its robe" when one is out by over 12 mm. Clips made before 2026-12-27 13:30 need `moves.py` run again: the walk had the shin 7 cm out and no check saw it.
+- Every finger and toe ends above the ground as the body is made. `body.py` presses what is lower flat on the ground (`stood`), and nails are gone.
+- An eye's lid needs flesh behind both corners. Look at the clay from 35 cm, from ahead and from 35 degrees, before any baking (`clay.py ... x,y,z,0.35,0 x,y,z,0.35,35`).
+- Small hard things beside a big one keep their shape (`body.py` leaves each kind 7000 triangles).
+- Coats are baked one at a time: with them `body.py` takes up to 8.6 GB.
+- `film_den.py look` shows any body from any side in half a minute; `dribble.py` finds where a mouth without lips drools from. Threads on feelers look like bones: leave them dry.
 
 ## A glow
 
@@ -81,3 +92,16 @@ Never model spittle, and look whether the tongue moves: a sheet thinner than its
 `slobber.py <who> <shape folder> <finished folder>` takes modelled spit out, gives the tongue to its own bones, puts four bones in the lips and finds the places drool hangs from
 (`Drool.json`, which `pack.py` puts in the art table; [drool.md](drool.md)). Use `mouth()` in every movement, resting ones first. Then `bites.py` must find no tongue, lip or
 tooth inside another tooth: `moves.py` doesn't look into mouths.
+
+## From real anatomy
+
+`fetch_anatomy.py <folder>` gets a person's bones and muscles (BodyParts3D, CC BY 4.0; the credit is in `assets/manifest.json`). `anatomy.py` carries them to another body's joints and thickness under `sculpt.py`'s fat and
+folds (the troll); `undead.py` uses the bones themselves, each a stiff piece on a rig with the troll's names (the lich and the dead, [undead.md](undead.md)).
+
+## Before you believe a body
+
+- Run every clip again after the last `body.py`: a changed shape moves the joints, and old clips then pull the parts from one another. `moves.py` says `stretched` when an arm gets longer than it is made.
+- `apart.py` after `body.py`: rags of a hem that ended up in one plane.
+- Look at one frame of every blow with the real sheets on. A white body means a glow sheet with something in it that has no light.
+- `carry.limp`: arms are `upperarm`, `elbow`, `hand`; legs `thigh`, `knee`, `foot`. A leg that is an arm to the rule lets a heavy body squat for ever.
+- The painting is the slow part: 20 to 40 minutes for each body with 4K sheets, and nothing else heavy beside it.

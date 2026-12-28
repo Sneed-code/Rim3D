@@ -67,6 +67,14 @@ namespace
 			{FVector(1.2, 1.0, 0.7), FVector(6.0, 4.4, 3.0), FLinearColor(0.035f, 0.032f, 0.031f), Kind::Stone, 0.8f},
 			{FVector(0.8, 0.8, 0.5), FVector(3.0, 2.4, 1.6), FLinearColor(0.19f, 0.17f, 0.15f), Kind::Stone, 0.2f},
 		};
+		static const TArray<FHardBit> Bone = {
+			{FVector(1.2, 0.8, 0.4), FVector(5.0, 1.8, 0.9), FLinearColor(0.50f, 0.42f, 0.29f), Kind::Wood, 0.75f},
+			{FVector(0.8, 0.6, 0.4), FVector(2.4, 1.4, 1.0), FLinearColor(0.24f, 0.18f, 0.11f), Kind::Wood, 0.25f},
+		};
+		static const TArray<FHardBit> Shroud = {
+			{FVector(3.0, 1.5, 0.08), FVector(11.0, 4.5, 0.14), FLinearColor(0.030f, 0.030f, 0.036f), Kind::Cloth, 0.8f},
+			{FVector(3.0, 1.5, 0.08), FVector(7.0, 3.0, 0.12), FLinearColor(0.12f, 0.118f, 0.122f), Kind::Cloth, 0.2f},
+		};
 		static const TArray<FHardBit> Nothing;
 		switch (Stuff)
 		{
@@ -80,6 +88,8 @@ namespace
 			case EHardStuff::Ice: return Ice;
 			case EHardStuff::Glass: return Glass;
 			case EHardStuff::Slag: return Slag;
+			case EHardStuff::Bone: return Bone;
+			case EHardStuff::Shroud: return Shroud;
 			default: return Nothing;
 		}
 	}
@@ -169,7 +179,7 @@ EHardStuff HardBreak::FromName(const FString& Name)
 	static const TMap<FString, EHardStuff> Names = {
 		{TEXT("china"), EHardStuff::China}, {TEXT("wood"), EHardStuff::Wood}, {TEXT("stone"), EHardStuff::Stone}, {TEXT("statue"), EHardStuff::Statue},
 		{TEXT("iron"), EHardStuff::Iron}, {TEXT("clay"), EHardStuff::Clay}, {TEXT("ice"), EHardStuff::Ice}, {TEXT("glass"), EHardStuff::Glass},
-		{TEXT("slag"), EHardStuff::Slag}, {TEXT("cask"), EHardStuff::Cask}};
+		{TEXT("bone"), EHardStuff::Bone}, {TEXT("shroud"), EHardStuff::Shroud}, {TEXT("slag"), EHardStuff::Slag}, {TEXT("cask"), EHardStuff::Cask}};
 	const EHardStuff* Found = Names.Find(Name);
 	return Found ? *Found : EHardStuff::None;
 }
@@ -199,7 +209,9 @@ colony::loose::Kind HardBreak::KindOf(EHardStuff Stuff)
 {
 	switch (Stuff)
 	{
-		case EHardStuff::None: return colony::loose::Kind::Flesh;
+		case EHardStuff::None:
+		case EHardStuff::Shroud: return colony::loose::Kind::Flesh;
+		case EHardStuff::Bone:
 		case EHardStuff::Wood:
 		case EHardStuff::Cask: return colony::loose::Kind::Wood;
 		case EHardStuff::Iron: return colony::loose::Kind::Metal;
@@ -232,7 +244,7 @@ void HardBreak::Burst(UWorld& World, EHardStuff Stuff, const FVector& At, const 
 		return;
 	}
 	const bodyshards::FFall* Fall = FallOf(Stuff);
-	const float Speed = Fall ? 90.0f + 0.9f * Fall->Fast : Stuff == EHardStuff::Wood ? 420.0f : 520.0f;
+	const float Speed = Fall ? 90.0f + 0.9f * Fall->Fast : Stuff == EHardStuff::China ? 520.0f : Stuff == EHardStuff::Shroud ? 260.0f : 420.0f;
 	HardScatter(World, HardBits(Stuff), At, Out, Count, Speed, 1.0f, FMath::Clamp(BodyScale, 0.6f, 2.0f));
 	if (UBlastFxSubsystem* Blast = World.GetSubsystem<UBlastFxSubsystem>())
 	{

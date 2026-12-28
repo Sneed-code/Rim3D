@@ -207,26 +207,27 @@ def flown(b, G, J, S):
     """The gargoyle's: a statue, then up, round, and down feet first on the spot where the rest of it happens."""
     from rig import blend, rot
     m, out = b.moves, []
-    way = np.array(((1.2, 5.6, 0), (1.1, 5.3, 0.5), (-0.4, 5.6, 1.1), (-2.9, 4.6, 1.5), (-3.3, 2.4, 1.4), (-1.6, 0.9, 0.9), (0, 0, 0)), float)
-    when = np.array((1.0, 1.25, 1.75, 2.3, 2.75, 3.15, 3.55))
+    way = np.array(((1.3, 3.4, 0), (1.2, 3.2, 0.5), (0.6, 2.9, 1.2), (-1.4, 2.7, 1.5), (-3.6, 4.0, 1.6), (-3.2, 6.6, 1.7), (-0.4, 6.4, 1.6), (0.9, 3.2, 1.1), (0, 0, 0)), float)
+    when = np.array((1.02, 1.35, 1.85, 2.35, 2.85, 3.4, 3.9, 4.4, 4.95))
     from scipy.interpolate import PchipInterpolator
     from scipy.ndimage import gaussian_filter1d
-    t = np.arange(0, 3.55 + 1e-6, 1 / 60)
+    t = np.arange(0, 5.85 + 1e-6, 1 / 60)
     at = gaussian_filter1d(PchipInterpolator(when, way)(np.clip(t, when[0], when[-1])), 5, axis=0, mode="nearest")
-    at[-1] = way[-1]
+    at[t >= 4.95] = way[-1]
     v = np.gradient(at, axis=0) * 60
     yaw = np.where(np.linalg.norm(v[:, :2], axis=1) > 0.6, np.arctan2(v[:, 1], v[:, 0]), np.nan)
     ok = np.isfinite(yaw)
-    first = math.radians(-125)
+    first = math.radians(-140)
     yaw = np.interp(np.arange(len(t)), np.nonzero(ok)[0], np.unwrap(yaw[ok]))
     yaw += round((first - yaw[0]) / (2 * math.pi)) * 2 * math.pi
     k = np.clip((t - 1.0) / 0.3, 0, 1)
     yaw = first * (1 - k) + yaw * k
-    end = math.radians(-98) + round((yaw[-20] - math.radians(-98)) / (2 * math.pi)) * 2 * math.pi
-    k = np.clip((t - 3.0) / 0.5, 0, 1)
+    yaw[t > 4.7] = yaw[round(4.7 * 60)]
+    end = math.radians(-98) + round((yaw[-1] - math.radians(-98)) / (2 * math.pi)) * 2 * math.pi
+    k = np.clip((t - 4.35) / 0.55, 0, 1)
     yaw = gaussian_filter1d(yaw * (1 - k) + end * k, 5, mode="nearest")
     bank = np.clip(np.gradient(yaw) * 60 * np.linalg.norm(v[:, :2], axis=1) / 9.8 * 0.5, -0.7, 0.7) * np.clip(at[:, 2] / 1.0, 0, 1)
-    plays = ((0.0, "Idle", lambda q: 0.0), (0.92, "Hover", lambda q: q % 0.6), (1.35, "Fly", lambda q: q % 0.8), (2.72, "Dive", lambda q: min(0.99, q * 1.2)))
+    plays = ((0.0, "Idle", lambda q: 0.0), (0.62, "TakeOff", lambda q: min(0.95, q)), (1.57, "Fly", lambda q: q % 4.1), (4.45, "Land", lambda q: q))
 
     def pose(i, q):
         name = plays[i][1]
@@ -235,7 +236,7 @@ def flown(b, G, J, S):
     for f, q in enumerate(t):
         i = sum(p[0] <= q for p in plays) - 1
         g, j = pose(i, q)
-        k = min(1.0, (q - plays[i][0]) / 0.2)
+        k = min(1.0, (q - plays[i][0]) / (0.05 if plays[i][1] == "TakeOff" else 0.3))
         if i and k < 1:
             g0, j0 = pose(i - 1, q)
             k = k * k * (3 - 2 * k)
@@ -263,10 +264,10 @@ def script(who, rules, clips):
         does.append((at, name))
         at += clips[name][1] * (0.86 if name != "Roar" else 0.8)
     if who == "Gutterfiend":
-        does = [(0.0, "Idle"), (0.25, "Attack"), (0.80, "AttackWings"), (1.75, "Roar")]
+        does = [(0.0, "Idle"), (0.25, "Attack"), (1.10, "AttackL"), (2.0, "Roar")]
         film.STOPS[who] = (12, 10, 0.5, 26)
-        film.SHOTS[who] = {"quick": film.Shot(3.4, (0, 0, -98), [(0, (0, 0), 0, -98)], does, (), (), 0)}
-        return 3.4, does
+        film.SHOTS[who] = {"quick": film.Shot(3.65, (0, 0, -98), [(0, (0, 0), 0, -98)], does, (), (), 0)}
+        return 3.65, does
     film.STOPS[who] = (run * 1.5, 10, 0.5, 26)
     start = (-0.45 * far, 0.89 * far)
     film.SHOTS[who] = {"quick": film.Shot(at, (*start, math.degrees(math.atan2(-start[1], -start[0]))), [(0, (0, 0), run, None), (1.2, (0, 0), run, -98)], does, (), (), 0)}
@@ -279,7 +280,7 @@ def film_of(who, folder, out, only=None):
     import film
     b, T = Body(who, folder), TALL[who]
     art = next(e for v in json.load(open(HERE + "/../../assets/animal_art.json")).values() if isinstance(v, list) for e in v if isinstance(e, dict) and e.get("model") == who and "clips" in e)
-    dies, does = script(who, b.rig.rules, acts.CLIPS[who])
+    dies, does = script(who, b.rig.rules, acts.clips(b.rig))
     print("clean" if film.plan(who, folder) else "NOT CLEAN", f"dies at {dies:.2f}")
     F = np.load(folder + "/Film.npz")
     G, J, S = F["quick_G"], F["quick_J"], F["quick_S"]
@@ -311,7 +312,7 @@ def film_of(who, folder, out, only=None):
         if name.startswith("Attack"):
             heard(t + 0.02, who + "_Effort", J[round(t * 60)].mean(0))
     if who == "Gutterfiend":
-        for t in np.arange(1.25, 3.1, 0.4):
+        for t in np.arange(1.0, 3.6, 0.7):
             heard(t, who + "_Flap", J[round(t * 60)].mean(0))
         heard(0.8, who + "_Idle", J[48].mean(0)), heard(before - 0.05, who + "_Slam", J[round(before * 60)].mean(0))
     for f in range(1, round(1.6 * 60) if who != "Gutterfiend" else 0):

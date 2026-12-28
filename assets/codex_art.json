@@ -756,6 +756,114 @@
    "kind": "creature",
    "lamps": false
   },
+  "Troll": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollBog": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollStone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollClay": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollWar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollRiver": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Lich": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Wraith": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Skeleton": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuard": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnight": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Clatter": {
    "kind": "creature",
    "lamps": false
@@ -889,6 +997,78 @@
    "lamps": false
   },
   "OnlookerDeep": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsman": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidow": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidowBone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderPale": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicChest": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrate": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCube": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCubeAmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOoze": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeRose": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeBlue": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeTar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Mindleech": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindleechIvory": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindElder": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindHusk": {
    "kind": "creature",
    "lamps": false
   },

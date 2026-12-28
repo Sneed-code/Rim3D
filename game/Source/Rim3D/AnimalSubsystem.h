@@ -141,6 +141,8 @@ struct FSimAnimalModel
 	 *  `gaze.eyes`, and the great one in the middle. */
 	TArray<FName> GazeEyes;
 	FName GazeGreat;
+	/** Its rays come out of its hands (`gaze.hands`), which nothing turns but its clips. */
+	bool bGazeHands = false;
 	/** Where its drool hangs from (`drool` in the art table, docs/design/drool.md), and how wet its mouth is while it is after nobody. */
 	TArray<FSimDroolPlace> Drool;
 	float DroolRest = 0.5f;
@@ -277,6 +279,7 @@ private:
 	TMap<FName, FSimAnimalModel> ImportDrools;  // only those two fields are set
 	TMap<FName, FSimAnimalModel> ImportLives;   // only LiveFlames, LiveArcs and LiveArcsASecond
 	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
+	TSet<FName> ImportGazeHands;
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;
 	TSet<FName> ImportPacks;

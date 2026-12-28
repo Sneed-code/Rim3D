@@ -5375,7 +5375,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); haunts_->step(); rifts_->step(); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); haunts_->step(events_, firstEvent); rifts_->step(); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -7552,6 +7552,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         showGaze(entity, view);
         view.lurks = haunts_->lurks(entity);
         showClimber(entity, view);
+        view.raises = haunts_->raises(entity);
         showGlide(entity, view);
         showLevitation(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {

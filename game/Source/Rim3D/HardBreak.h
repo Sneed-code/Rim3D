@@ -30,11 +30,13 @@ enum class EHardStuff : uint8
 	Glass,
 	Slag,
 	Cask,
+	Bone,    // dry: old skeletons (docs/design/undead.md)
+	Shroud,  // cloth with nobody in it
 };
 
 /**
  * Bodies that break instead of bleeding. The big pieces are the creature's own (FSimMachineWreck); this is what flies off
- * round them: shards of glaze and gold, splinters and leaves, each with the dust of its kind.
+ * round them: shards of glaze and gold, splinters and leaves, chips of old bone, scraps of cloth, each with the dust of its kind.
  */
 namespace HardBreak
 {

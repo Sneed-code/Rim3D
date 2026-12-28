@@ -184,6 +184,8 @@ private:
 		/** Or one drawn by its bones alone: `Bodies` are all its bones then, in their order. */
 		TWeakObjectPtr<UPoseableMeshComponent> Posed;
 		TArray<FLimpBody> Bodies;
+		/** What it wears: hangs on it and falls over it (null: nothing). A bone of cloth's `On` is as the mesh was made. */
+		std::shared_ptr<colony::loose::Drape> Drape;
 		float Still = 0.0f;
 	};
 	/** A ground vehicle on its springs. */
@@ -215,6 +217,8 @@ private:
 	/** Hands back what has lain still; `bAll`: everything (the game is over). */
 	void DropLimps(float Seconds, bool bAll);
 	void StepRides(float Seconds);
+	/** The robes, capes and sleeves of the limp fall on until they lie. */
+	void HangDrapes(float Seconds);
 	/** A part's place in the world, cm, no scale. */
 	bool PartAt(uint32 Id, int32 Part, FTransform& Out) const;
 	void Prune(const colony::Snapshot& Snapshot);

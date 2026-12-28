@@ -85,7 +85,8 @@ SHOTS = {
 def plan(who, folder):
     rig = Rig(folder, who)
     brake, push, turns, snap = STOPS[who]
-    moves = np.load(folder + "/Moves.npz")
+    moves, clips = np.load(folder + "/Moves.npz"), acts.clips(rig)
+    goes = "Walk" in rig.rules.get("moves", {})
     out, good = {}, True
     for name, s in SHOTS[who].items():
         r = runner(rig)
@@ -109,13 +110,16 @@ def plan(who, folder):
             spin += float(np.clip(np.clip(off * 7, -most * turns, most * turns) - spin, -snap / FPS, snap / FPS))
             yaw += spin / FPS
             fast += (min(1.0, speed / rig.rules["run"]) - fast) * 0.12
-            u += (1 / FPS) / (round_["Run"] * fast + round_["Walk"] * (1 - fast)) if speed > 0.1 else 0
-            own = mixed(acts.CLIPS[who]["Idle"][0](rig, t + 60), acts.GO[who](rig, u % 1.0, fast), min(1.0, fast * 2.5))
+            if goes:                                           # recorded steps are as long as they are: it takes as many as the way needs
+                u += speed / FPS / (rig.rules["run"] * round_["Run"] * fast + rig.rules["walk"] * round_["Walk"] * (1 - fast))
+            else:
+                u += (1 / FPS) / (round_["Run"] * fast + round_["Walk"] * (1 - fast)) if speed > 0.1 else 0
+            own = mixed(clips["Idle"][0](rig, t + 60), acts.going(rig, u % 1.0, fast), min(1.0, fast * 2.5))
             i = max(0, sum(q[0] <= t for q in s.does) - 1)
 
             def doing(i, t):
                 at, clip = s.does[i]
-                return acts.CLIPS[who][clip][0](rig, min(max(0.0, t - at), acts.CLIPS[who][clip][1] if clip != "Idle" else 1e9)) if clip else own
+                return clips[clip][0](rig, min(max(0.0, t - at), clips[clip][1] if clip != "Idle" else 1e9)) if clip else own
             a, k = doing(i, t), min(1.0, max(0.0, t - s.does[i][0]) / 0.16)
             if i and k < 1:
                 a = mixed(doing(i - 1, t), a, k * k * (3 - 2 * k))
