@@ -2538,6 +2538,10 @@ void USimPawnAnimInstance::AdvanceUpper(float DeltaSeconds)
 	{
 		UpperTime = FMath::Min(UpperTime, FMath::Min(UpperHoldAt, UpperClip->GetPlayLength() - 0.001f));
 	}
+	if (UpperTimeGiven >= 0.0f && UpperClip)
+	{
+		UpperTime = FMath::Min(UpperTimeGiven, UpperClip->GetPlayLength() - 0.001f);
+	}
 	if (UpperOldHoldAt >= 0.0f && UpperOldClip)
 	{
 		UpperOldTime = FMath::Min(UpperOldTime, FMath::Min(UpperOldHoldAt, UpperOldClip->GetPlayLength() - 0.001f));

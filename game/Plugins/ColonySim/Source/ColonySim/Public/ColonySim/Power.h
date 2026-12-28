@@ -87,10 +87,18 @@ struct PowerInfo {
     bool geyser = false;       // output needs a steam geyser under the footprint (`power.needsGeyser`)
     int dryRadius = 0;         // cells; a powered pump dries one water cell this near every `dryEvery` seconds (`dries`)
     int dryEvery = 0;
+    bool shared = false;       // output is a share outputShare_ tells (`power.fromGas`)
     bool fuelled = false;      // a generator that needs fuel (`fuel` object): see PowerGrid::setFuel
     double consumption = 0.0;  // W of a consumer
     double battery = 0.0;      // Wd capacity
     double idleDrain = 0.0;    // W a battery costs its net
+};
+
+// A hanging wire for the grid (Wires.h): two joined places, or, torn, two that aren't.
+struct WireLink {
+    CellPos a;
+    CellPos b;
+    bool joined = false;
 };
 
 class COLONY_API PowerGrid {
@@ -109,8 +117,15 @@ public:
     void setSun(std::function<double(const GameTime&)> sun) { sun_ = std::move(sun); }
     void setWind(std::function<double(const GameTime&)> wind) { wind_ = std::move(wind); }
     void setFuel(std::function<bool(Entity)> fuel) { fuel_ = std::move(fuel); }
+    //   share: 0 to 1, how much of its output a generator gives that lives off something else (gas from a pipe: Oil.h)
+    void setOutputShare(std::function<double(Entity)> outputShare) { outputShare_ = std::move(outputShare); }
     // Called after a step in which any building gained or lost power (the light grid rebuilds its lamps).
     void setOnChange(std::function<void()> onChange) { onChange_ = std::move(onChange); }
+
+    // Hanging wires (Wires.h) join the nets too: `links` fills the list each time the nets are made.
+    void setWires(std::function<void(std::vector<WireLink>&)> links) { wires_ = std::move(links); }
+    // The net at a wire's end (a pole, a machine or a wall's bracket), 0 for none.
+    uint32_t wireNetAt(CellPos cell) const;
 
     // Makes the nets again if a building was set or cleared or a switch flicked since the last
     // call. Cheap when nothing changed. The sim calls it at the end of loading and in every step.
@@ -191,7 +206,11 @@ private:
     std::function<double(const GameTime&)> sun_;
     std::function<double(const GameTime&)> wind_;
     std::function<bool(Entity)> fuel_;
+    std::function<double(Entity)> outputShare_;
     std::function<void()> onChange_;
+    std::function<void(std::vector<WireLink>&)> wires_;
+    std::vector<WireLink> links_;
+    std::unordered_map<uint64_t, uint32_t> wireNet_;  // by cell; looked up only
 
     bool dirty_ = true;
     bool blackout_ = false;

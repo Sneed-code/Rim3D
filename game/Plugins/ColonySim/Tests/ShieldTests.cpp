@@ -470,7 +470,9 @@ TEST_CASE("Shields: clan warriors raid with wooden shields") {
         ++shields;
         CHECK(reg.get<MadeOf>(shield).stuff == shieldDef(*sim, "WoodLog"));
         CHECK(reg.get<HitPoints>(shield).max == stats.maxHitPoints(reg.get<Thing>(shield).def, shieldDef(*sim, "WoodLog")));
-        CHECK(stats.mitigation(reg, shield).pct[0] == doctest::Approx(10.0f));
+        const float stops = stats.mitigation(reg, shield).pct[0];  // 10 for a normal one, less or more with its quality
+        CHECK(stops > 3.0f);
+        CHECK(stops < 17.0f);
     }
     MESSAGE(raiders << " clan raiders, " << shields << " with shields");
     CHECK(raiders > 4);

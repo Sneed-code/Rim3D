@@ -13,6 +13,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Railway.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
@@ -104,6 +105,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         SimSettings s;
         s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
         s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+        if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
+            s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
+        }
         s.pathBudget = settings_.pathBudget;
         s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
         s.wildAnimals = settings_.wildAnimals;
@@ -136,6 +140,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->trade_->setGoodwillOwner(trade_.get());
         sim->allies_->setOwner(allies_.get());
         sim->shareStarshipDeck(*this);
+        sim->shareThreat(*this);
         sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders

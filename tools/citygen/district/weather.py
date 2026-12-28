@@ -16,7 +16,7 @@ import pickle
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-PAINT = {"VN_WHITE", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_DARKM", "VN_NAVY", "VN_SEAT", "VN_GOLD", "VN_STEEL", "VN_STATUE", "VN_CRIMSON", "SHUTTER", "SHUTTERBOX", "VN_HULL", "VN_HULLGREY", "VN_HULLDARK", "VN_HULLSTEEL"}
+PAINT = {"VN_WHITE", "VN_ENAMEL", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_DARKM", "VN_NAVY", "VN_SEAT", "VN_GOLD", "VN_STEEL", "VN_STATUE", "VN_CRIMSON", "SHUTTER", "SHUTTERBOX", "VN_HULL", "VN_HULLGREY", "VN_HULLDARK", "VN_HULLSTEEL"}
 PALE = {"VN_WHITE", "VN_GREY", "VN_BONE", "VN_TREAD", "VN_SEAT", "VN_NAVY", "SHUTTER", "VN_HULL", "VN_HULLGREY"}      # show water marks and chips most
 DIRT, RUN, MOSS, RUST, BARE = (.42, .37, .30), (.50, .44, .36), (.52, .57, .34), (.42, .23, .12), (.62, .60, .56)
 REACH = .7          # metres: how near a neighbour must be to hold dirt

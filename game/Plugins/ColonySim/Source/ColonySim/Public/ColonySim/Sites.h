@@ -16,6 +16,7 @@ class Sim;
 class StateHasher;
 struct Event;
 struct SitePlan;
+struct PlanArea;
 
 // Places to explore (docs/design/explore-sites.md): crashed ships, bunkers, temples and hidden labs, made from a seed
 // (SiteGen.h), each with loot, traps, guards and things to read. A big home map has one, some world tiles have one, and
@@ -230,7 +231,7 @@ private:
     Rules rules() const;
     std::string pickKind(uint64_t seed) const;
     bool findGround(const SitePlan& plan, const Ground& ground, uint64_t seed, float minDistance, float maxDistance, int pass, CellPos& at,
-                    std::vector<CellPos>& tunnel) const;
+                    std::vector<CellPos>& tunnel, const PlanArea* own = nullptr) const;
     void raise(const SitePlan& plan, CellPos at, const std::vector<CellPos>& tunnel, const Def& kind, uint64_t seed);
     void tell(Site& site, const SiteAsk& ask, const SitePlan& plan, CellPos at, uint64_t seed);
     void stock(Site& site);

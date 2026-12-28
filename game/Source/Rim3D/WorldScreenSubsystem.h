@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Trains.h"
 #include "ColonySim/World.h"
 
 #include <optional>
@@ -131,6 +132,10 @@ private:
 	int32 SimGeneration = -1;
 	/** The colony whose world is shown (only ever compared) and the map of it looked at, when the generation last changed. */
 	const colony::Sim* ShownColony = nullptr;
+	/** When the shown world's trains run, for the map; made again with the world. */
+	TSharedPtr<colony::RailTimetable> RailTimes;
+	const colony::World* RailTimesOf = nullptr;
+	int32 RailTimesGeneration = -1;
 	int32 ShownViewedTile = -1;
 	FWorldScreenStats Stats;
 	bool bNewGame = false;

@@ -71,6 +71,8 @@ enum class JobType : uint8_t {
     GraveWork,         // fill a grave in, dig it up, or light a pyre (docs/design/burials.md)
     Funeral,           // stand at a graveside while the funeral lasts (docs/design/burials.md)
     Special,           // use a resonance or binder item, raise or mend a machine, meditate (SpecialWork.h; Job::bill says which)
+    StringWire,        // fetch copper, fasten a hanging wire at one end and pull it tight at the other (docs/design/power-wires.md)
+    WireWork,          // mend, finish or take down a hanging wire
 };
 
 COLONY_API const char* jobTypeName(JobType type);

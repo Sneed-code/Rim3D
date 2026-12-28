@@ -20,9 +20,9 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 
 | # | Def | Steps | Then |
 | --- | --- | --- | --- |
-| 1 | `Story_PlaceToStand` | roofed beds for 3, somewhere to cook, 20 cells of crops (any order) | the Primer's four entries are in the log book from the start; 100 XP |
-| 2 | `Story_LongMercy` | walk to the wreck on the home map; read three logs | 250 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
-| 3 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | 500 XP |
+| 1 | `Story_PlaceToStand` "establish a colony" | a place to sleep for everybody in bedrooms (closed and roofed rooms), 20 storage cells under a roof, 100 cells growing food (any order) | the Primer's four entries are in the log book from the start; effort 1, 5 XP |
+| 2 | `Story_LongMercy` "find and investigate the ship you came on" | walk to the wreck on the home map, past one to five of its own broken security machines (`ShipSecurity`); read three logs | effort 2, 10 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
+| 3 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
 | 4 to 6 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
@@ -73,3 +73,6 @@ the landing film: the ship streaks over the map on fire and goes down where the 
 about three minutes, away from people and buildings, and burn where they lie. Each crash is heard as late as sound takes to come
 that far (343 m/s). The wreck smokes until somebody has walked up to it. It uses `UEntryFxSubsystem` when that is in the build,
 else the photographed fire and smoke. Console `Story.PlayOpening`, `Story.Opening 0`.
+
+**A place as a quest**: a Story quest with `whenFound: <site key>` starts by itself once somebody has been near that place (`Place_InsectLair`, key
+`lair.home`, effort 4). `ofTheMap` on its site: the map makes the place, nobody asks for it. `side`: it is listed as a side quest.

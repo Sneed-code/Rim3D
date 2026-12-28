@@ -19,8 +19,10 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
+#include "ColonySim/RailDress.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/Wires.h"
 
 #include <algorithm>
 #include <array>
@@ -43,7 +45,7 @@ Entity moveSolidOwner(const Map& map, CellPos c) {
     }
     // A city's shapes are all one owner's: going to a stall must not open every wall of the town.
     const Entity owner = map.solids().plate(plates.front()).building;
-    return owner == kCitySolids ? kNoEntity : owner;
+    return owner == kCitySolids || owner == kRailStandSolids ? kNoEntity : owner;
 }
 }  // namespace
 
@@ -759,7 +761,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
         const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
         const bool rides = ride >= 0.0f;
-        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
+        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
         float base = 0.0f;
         if (rides) {
             base = ride;
@@ -770,7 +772,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const Health* health = reg.try_get<Health>(a.entity);
             const PawnGenes* genes = reg.try_get<PawnGenes>(a.entity);
             const GeneEffects* fx = genes != nullptr ? &genes->effects : nullptr;
-            const float lightFactor = lights_ != nullptr ? geneLightFactor(fx, lights_->moveSpeedAt(here)) : 1.0f;  // dark vision
+            const float lightFactor = lights_ != nullptr ? (darkSight_ && darkSight_(a.entity) ? 1.0f : geneLightFactor(fx, lights_->moveSpeedAt(here))) : 1.0f;  // dark vision
             const float weatherFactor = weather_ != nullptr ? weather_->moveFactorAt(here) : 1.0f;
             const float geneSpeed = fx != nullptr ? fx->moveSpeed / static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
             const float traitSpeed = traits_ != nullptr ? traits_->of(a.entity).moveSpeedStep : 0.0f;

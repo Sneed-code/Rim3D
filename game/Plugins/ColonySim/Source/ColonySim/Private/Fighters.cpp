@@ -148,6 +148,8 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     num("hurtMoving", r.hurtMoving);
     whole("stepBackBelow", r.stepBackBelow);
     num("reloadBelow", r.reloadBelow);
+    num("reloadDry", r.reloadDry);
+    num("reloadCoverRadius", r.reloadCoverRadius);
     num("dodgeRadius", r.dodgeRadius);
     num("dodgeClearance", r.dodgeClearance);
     whole("dodgeHoldSteps", r.dodgeHoldSteps);
@@ -1556,7 +1558,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
         }
     }
     // A cornered raider has nowhere left to go: it never backs off again (its last stand, real-time-combat.md).
-    if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->cornered && !f.retreat) {
+    if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && (raider->cornered || raider->frenzied) && !f.retreat) {
         f.fallingBack = false;
     }
     // Team play: its part, from what the friends near it are doing (docs/design/team-play.md).
@@ -1595,7 +1597,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // A cornered raider with no gun goes at them with whatever it has, its fists if nothing (its last stand): an unarmed
     // one used to stop where it first saw a gunman 60 m off and stand there.
     const Raider* lastStand = reg.try_get<Raider>(pawn);
-    const bool desperate = lastStand != nullptr && lastStand->cornered && range <= 0.0f && !scared;
+    const bool desperate = lastStand != nullptr && (lastStand->cornered || lastStand->frenzied) && range <= 0.0f && !scared;
     // The player's attack order with nothing to shoot (sneed 2026-12-05): it walks up and hits the target with what it has.
     const bool orderedIn = f.forcedTarget != kNoEntity && f.forcedTarget == f.target && range <= 0.0f;
     if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate || orderedIn || (frenzy && range <= 0.0f))) {
@@ -2166,6 +2168,11 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
 
     const PawnInfo* target = info(f.target);
     const bool canShoot = target != nullptr && f.canFire && !panicked(pawn, f);
+    if (canShoot && phase == ShotPhase::Reloading &&
+        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.magazineSize(pawn)) &&
+        combat_.stopReload(pawn)) {
+        return;  // shells loaded one at a time: enough of them in, and there is something to shoot at
+    }
     if (canShoot && phase == ShotPhase::Ready && now() >= f.reactUntil) {
         if (here != f.fireCell) {
             stepTo(pawn, f.fireCell);  // lean out round the corner
@@ -2201,7 +2208,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
     // Crouched behind cover with a gun; a blade (or bare hands) waits on its feet, its guard and stance up (PC 2026-11-28:
     // a drafted swordsman between blows crouched like a rifleman, and the drawn guard and ready stance went with it).
     combat_.setStance(pawn, f.known.empty() || weaponRange(pawn) <= 0.0f ? Stance::Standing : Stance::Crouching);
-    if (phase == ShotPhase::Ready) {
+    if (phase == ShotPhase::Ready || phase == ShotPhase::Cooling) {
         tacticalReload(pawn, f, canShoot);
     }
 }
@@ -2633,17 +2640,41 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
     }
 }
 
-// In cover with nothing to shoot just now: top the magazine up rather than run dry mid-fight.
+// Crouched behind its cover between shots (docs/design/reloading.md): it tops the magazine up rather than run dry in
+// the open. With enemies about and no shot to take, below `reloadBelow` of a magazine; with a shot to take, only when
+// what is left is less than a volley. Friends close by don't all reload at once: while one of them does, the others
+// wait unless they are as good as dry.
 void FighterSystem::tacticalReload(Entity pawn, const Fighter& f, bool canShoot) {
     const int size = combat_.magazineSize(pawn);
-    if (size <= 0 || canShoot) {
+    if (size <= 1) {
         return;
     }
     const int rounds = combat_.roundsLeft(pawn);
-    const float below = f.known.empty() ? 1.0f : rules_.reloadBelow;
-    if (static_cast<float>(rounds) < below * static_cast<float>(size)) {
-        combat_.reload(pawn);
+    if (rounds >= size) {
+        return;
     }
+    const float share = static_cast<float>(rounds) / static_cast<float>(size);
+    if (!f.known.empty() && share >= (canShoot ? rules_.reloadDry : rules_.reloadBelow)) {
+        return;
+    }
+    if (!f.known.empty() && share >= rules_.reloadDry && friendReloading(pawn)) {
+        return;
+    }
+    combat_.reload(pawn);
+}
+
+bool FighterSystem::friendReloading(Entity pawn) const {
+    const PawnInfo* self = info(pawn);
+    if (self == nullptr) {
+        return false;
+    }
+    for (const PawnInfo& p : pawns_) {
+        if (p.pawn != pawn && p.faction == self->faction && p.able && !p.turret && p.level == self->level &&
+            fightDist(p.x, p.y, self->x, self->y) <= rules_.reloadCoverRadius && combat_.reloading(p.pawn)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // A slow projectile coming at the pawn, noticed in time (its reaction time after it was fired) and

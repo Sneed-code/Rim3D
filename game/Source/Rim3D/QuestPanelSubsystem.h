@@ -27,8 +27,12 @@ struct FQuestPanelStats
 	/** Quests that use the world: answers offered and places listed in the last frame the window was open. */
 	int32 ChoiceRows = 0;
 	int32 PlaceRows = 0;
-	/** Frames the walking view's story lines, its marker over the place, and a page just found were drawn. */
+	/** Frames the list on the right side (in either view), the walking view's marker over the place, and a page just found were drawn. */
 	int32 TrackerFrames = 0;
+	/** Quests and steps in the list on the right side in the last frame. */
+	int32 ListQuests = 0;
+	int32 ListSteps = 0;
+	int32 ListHeadings = 0;  // "Main quest" and "Side quests", as far as there are any
 	int32 MarkerFrames = 0;
 	int32 PageFrames = 0;
 	/** Commands the panel sent since the sim started. */
@@ -46,8 +50,8 @@ struct FQuestPanelStats
  * - The panels' message log says when a quest is offered, answered and ended (UPanelsSubsystem::OnSimEvent).
  *
  * The main story (docs/design/story.md) comes first in the window: the chapter under way with its steps ticked off, where its
- * place is and how far, and the log book of everything written that was found. In the walking view the open steps stand
- * under your health bar, the place is marked in the world with its distance, and a page just found is shown to read.
+ * place is and how far, and the log book of everything written that was found. The quests under way
+ * stand in a list on the right side in both views, which a key or its heading hides; in the walking view the place is marked in the world with its distance, and a page just found is shown to read.
  *
  * Quests that use the world (docs/design/world-quests.md) show who asks, their steps, and, when one waits for an answer, the
  * question with a button for each choice and what comes of it. Under them, Places you know lists every place on the maps
@@ -67,6 +71,9 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	bool IsOpen() const { return bOpen; }
+	/** The list on the right side, shown or hidden (key ERim3DAction::QuestList, or its heading); the choice is kept. */
+	bool IsListShown() const { return bListShown; }
+	void SetListShown(bool bShown);
 	/** Opening the window marks every offer as seen. */
 	void SetOpen(bool bInOpen);
 	void SetTuning(bool bInTuning) { bTuning = bInTuning; }
@@ -78,6 +85,8 @@ public:
 	/** Answers the choice a quest waits for (an option's id) / gives an accepted one up. False if it can't be. */
 	bool Choose(uint32 Quest, const std::string& Option);
 	bool Abandon(uint32 Quest);
+	/** "Start now": the quest is under way from here on, and no event comes on top of it. False if it can't be. */
+	bool Start(uint32 Quest);
 	/** Makes a cleared place the colony's own; false (nothing sent) if this one can't be. */
 	bool Claim(const colony::KnownPlaceView& Place);
 	/** A quest waits for a choice. */
@@ -128,10 +137,14 @@ private:
 	void DrawQuest(USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
 	void DrawErrand(const colony::QuestView& Quest, int64 Now, float Scale);
 	void DrawPlaces(USimSubsystem& Bridge, float Scale);
-	/** The walking view's lines for quests under way: what to do next, and whether one waits for an answer. */
-	void DrawErrandLines(const USimSubsystem& Bridge);
+	/** The button "Start now", or that the quest is under way. */
+	void DrawStart(const colony::QuestView& Quest);
+	/** The list down the right side, in both views: every quest under way with its steps. */
+	void DrawList(USimSubsystem& Bridge, bool bWalking);
+	void DrawListQuest(const USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
 
 	bool bOpen = false;
+	bool bListShown = true;
 	/** The window shows the tuning menu (UQuestTuningSubsystem) in place of the quests. */
 	bool bTuning = false;
 	bool bUnseenOffer = false;

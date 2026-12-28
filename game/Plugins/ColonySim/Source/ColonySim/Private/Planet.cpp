@@ -146,6 +146,7 @@ struct PlanetBuilder {
         makePlates();
         raiseLand();
         fillSea();
+        drawnValleys();
         wearDown();
         settleWater();
         temperature();
@@ -201,7 +202,110 @@ struct PlanetBuilder {
         }
     }
 
+    // ---- The home world's own land (docs/design/start-location.md) -----------------------------------------------
+
+    struct Blob {  // a piece of continent (lift over 0) or of sea (under 0): an ellipse, in shares of the way round
+        float x = 0.0f, y = 0.0f, rx = 1.0f, ry = 1.0f, c = 1.0f, s = 0.0f, lift = 0.0f;
+    };
+    struct Range {  // a mountain chain along a line of points
+        std::vector<std::pair<float, float>> line;
+        float width = 0.0f, height = 0.0f;
+    };
+
+    float item(const char* list, size_t i, const char* field, float fallback) const {
+        return num((std::string(list) + "." + std::to_string(i) + "." + field).c_str(), fallback);
+    }
+
+    // The continent, inner seas and ranges as the def draws them (in tiles: columns and rows), with coasts and crests
+    // roughened by noise. The rest of the planet's maths (sea, rivers, wind, rain, hills) then runs over it as always.
+    void raiseDrawnLand() {
+        const float tile = 1.0f / static_cast<float>(W);
+        std::vector<Blob> blobs;
+        for (size_t i = 0; i < cfg.count("lands"); ++i) {
+            Blob b;
+            b.x = (item("lands", i, "x", 0) + 0.5f) * tile;
+            b.y = (item("lands", i, "y", 0) + 0.5f) * kPlanetRowStep * tile;
+            b.rx = item("lands", i, "rx", 1) * tile;
+            b.ry = item("lands", i, "ry", 1) * kPlanetRowStep * tile;
+            // The slant as a slope (run over rise), so no angle functions are needed.
+            const float slope = item("lands", i, "slope", 0);
+            b.c = 1.0f / std::sqrt(1.0f + slope * slope);
+            b.s = slope * b.c;
+            b.lift = item("lands", i, "lift", 0.3f);
+            blobs.push_back(b);
+        }
+        std::vector<Range> ranges;
+        for (size_t i = 0; i < cfg.count("ranges"); ++i) {
+            const std::string line = "ranges." + std::to_string(i) + ".line";
+            Range r;
+            r.width = item("ranges", i, "width", 2.2f) * tile;
+            r.height = item("ranges", i, "height", 1.0f);
+            for (size_t k = 0; k + 1 < cfg.count(line.c_str()); k += 2) {
+                r.line.push_back({(static_cast<float>(cfg.numberAt(line.c_str(), k, 0)) + 0.5f) * tile,
+                                  (static_cast<float>(cfg.numberAt(line.c_str(), k + 1, 0)) + 0.5f) * kPlanetRowStep * tile});
+            }
+            ranges.push_back(std::move(r));
+        }
+        const float coast = num("coast.wander", 0.05f);
+        const float noiseLift = num("elevation.noiseLift", 1.0f);
+        const float floor = num("coast.seaFloor", -0.3f);
+        const int cells = static_cast<int>(num("elevation.baseNoiseCells", 5));
+        const int oct = static_cast<int>(num("elevation.octaves", 5));
+        const float gain = num("elevation.noiseGain", 0.5f);
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                const size_t i = at(x, y);
+                const float x0 = px(x, y);
+                const float y0 = py(y);
+                const float wx = x0 + (planetFbm(salt(22), x0, y0, 14, 5, 0.6f) - 0.5f) * coast;
+                const float wy = y0 + (planetFbm(salt(23), x0, y0, 14, 5, 0.6f) - 0.5f) * coast;
+                float land = floor;
+                for (const Blob& b : blobs) {
+                    const float dx = wrap(wx - b.x);
+                    const float dy = wy - b.y;
+                    const float u = (dx * b.c + dy * b.s) / b.rx;
+                    const float v = (dy * b.c - dx * b.s) / b.ry;
+                    const float in = planetSmooth(1.35f, 0.65f, std::sqrt(u * u + v * v));  // half way at the ellipse
+                    if (b.lift > 0.0f) {
+                        land = std::max(land, floor + (b.lift - floor) * in);
+                    } else {
+                        land += (b.lift - land) * in * (land > b.lift ? 1.0f : 0.0f);  // the seas come after the lands they cut
+                    }
+                }
+                float up = 0.0f;
+                for (const Range& r : ranges) {
+                    float near = 1e9f;
+                    for (size_t k = 0; k + 1 < r.line.size(); ++k) {
+                        const float ax = r.line[k].first;
+                        const float ay = r.line[k].second;
+                        const float lx = wrap(r.line[k + 1].first - ax);
+                        const float ly = r.line[k + 1].second - ay;
+                        const float qx = wrap(x0 + (wx - x0) * 0.4f - ax);
+                        const float qy = y0 + (wy - y0) * 0.4f - ay;
+                        const float t = planetClamp((qx * lx + qy * ly) / std::max(1e-9f, lx * lx + ly * ly), 0.0f, 1.0f);
+                        const float ex = qx - lx * t;
+                        const float ey = qy - ly * t;
+                        near = std::min(near, std::sqrt(ex * ex + ey * ey));
+                    }
+                    up = std::max(up, r.height * planetBump(near, r.width));
+                }
+                const float along = 0.7f + 0.6f * planetFbm(salt(24), x0, y0, 14, 3);
+                const float old = 1.0f - std::fabs(planetFbm(salt(26), x0, y0, 5, 3) - 0.5f) * 2.0f;
+                up = std::max(up, num("mountains.oldRanges", 0.4f) * planetSmooth(0.90f, 0.985f, old));
+                up *= along;
+                const float noise = (planetFbm(salt(1), x0, y0, cells, oct, gain) - 0.5f) * noiseLift;
+                ground[i] = land + noise + 0.22f * up;
+                chain[i] = up;
+            }
+        }
+        hotSpots(1.0f / 120.0f);
+    }
+
     void raiseLand() {
+        if (cfg.count("lands") > 0) {
+            raiseDrawnLand();
+            return;
+        }
         const float tile = 1.0f / 120.0f;  // widths are in tiles of the usual planet, whatever this one's size
         const float landLift = num("plates.landLift", 0.2f);
         const float noiseLift = num("elevation.noiseLift", 1.0f);
@@ -395,6 +499,22 @@ struct PlanetBuilder {
                 const float f = (ground[i] - sea) / std::max(1e-6f, hi - sea);
                 const float c = chain[i];
                 metres[i] = 4.0f + f * plain + c * (0.45f + 0.55f * planetSmooth(0.0f, 0.25f, f)) * peak * 0.85f;
+            }
+        }
+    }
+
+    // The home world's drawn valleys: a line of neighbouring tiles worn down from `from` metres at its head to the
+    // coast, so the water of the land round it runs that way and makes the river by itself.
+    void drawnValleys() {
+        for (size_t v = 0; v < cfg.count("valleys"); ++v) {
+            const std::string line = "valleys." + std::to_string(v) + ".line";
+            const size_t n = cfg.count(line.c_str()) / 2;
+            for (size_t k = 0; k < n; ++k) {
+                const size_t i = at(static_cast<int>(cfg.numberAt(line.c_str(), k * 2, 0)), static_cast<int>(cfg.numberAt(line.c_str(), k * 2 + 1, 0)));
+                const float left = 1.0f - static_cast<float>(k) / static_cast<float>(n);
+                if (!tiles[i].water) {
+                    metres[i] = std::min(metres[i], 6.0f + item("valleys", v, "from", 500.0f) * left * left);
+                }
             }
         }
     }

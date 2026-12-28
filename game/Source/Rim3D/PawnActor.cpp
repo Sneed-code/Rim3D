@@ -197,7 +197,7 @@ namespace
 		// Also while a shot waits for the body to turn to it, or a bow is drawn (sneed 2026-12-03: never shooting facing away).
 		const UFightSubsystem* TurnFight = World ? World->GetSubsystem<UFightSubsystem>() : nullptr;
 		return Player && !Player->IsFirstPerson() && !Now.downed && Now.rollPhase == 0 && Player->HasGunDrawn() &&
-			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (TurnFight && TurnFight->IsTurningToShoot()));
+			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (Now.magazineSize > 0 && Now.shotReadyIn > 0 && !Now.reloading) || (TurnFight && TurnFight->IsTurningToShoot()));
 	}
 	// The hit layer (docs/design/body-health.md part E). A leg limps from 85% health down, fully at 35% and less.
 	constexpr float PawnLimpFrom = 0.85f;
@@ -410,7 +410,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	bool bDrawnLocalNow = false;
 	FVector SimToLocal = FVector::ZeroVector;
 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f &&
+		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f && !Now.onPole &&
 		Now.traverse.kind == colony::TraverseKind::None && !PawnMotionHolds(Now))
 	{
 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
@@ -4159,6 +4159,8 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 				MotionReactMontage = MotionMontage;
 			}
 			MotionClipDef = Now.motionClip.value;
+			MotionClipShownFor = 0.0f;
+			MotionClipDrift = 0.0f;
 			ActionEndSeconds = 0.0;
 			++MotionClipsPlayed;
 			MotionAsset = Asset;
@@ -4206,7 +4208,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// after a hit landed).
 			const bool bAfterStop = HitStopLeft > 0.0f || SinceHitStop < 0.6f;
 			const float SnapDrift = bAfterStop ? 0.3f : 0.08f;
-			const float CatchUp = bAfterStop ? 0.6f : 0.3f;
+			// Before a blow the picture is back in step by the blow itself: a light attack's is only 0.3 s into its clip, and at
+			// the gentle pace a third of what it lagged at the clip's start was still there when the sim's blow fell (smoke
+			// melee, PC 2026-12-28: a blow drawn 2.8 steps late with no slow frame near it). Never over less than two frames.
+			const float ToBlow = MotionClipHit > 0.0f ? (MotionClipHit - ShownTime) / Rate : 0.0f;
+			const float PullSeconds = ToBlow > 0.0f ? FMath::Clamp(ToBlow, FMath::Max(0.06f, ClipWorld ? ClipWorld->GetDeltaSeconds() * 2.0f : 0.0f), 0.25f) : 0.25f;
+			const float CatchUp = bAfterStop || ToBlow > 0.0f ? 0.6f : 0.3f;
+			MotionClipDrift = Drift;
 			if (FMath::Abs(Drift) > SnapDrift)
 			{
 				Anim->Montage_SetPosition(MotionMontage.Get(), Want);
@@ -4215,11 +4223,12 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			else
 			{
 				// Gently back in step, either way (the moment drawn is smooth now, so this stays small).
-				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / 0.25f, -CatchUp * Rate, CatchUp * Rate)));
+				Anim->Montage_SetPlayRate(MotionMontage.Get(), FMath::Max(0.05f, Rate + FMath::Clamp(Drift / PullSeconds, -CatchUp * Rate, CatchUp * Rate)));
 			}
 			}
 		}
 		MotionClipTime = Now.motionTime;
+		MotionClipShownFor += GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f;
 	}
 
 	// The set-back (MotionSetBack): estimated here for this frame's placement, then made exact once the body's pose for
@@ -4287,6 +4296,12 @@ bool ASimPawnActor::GetMotionClipToHit(float& OutSeconds, float& OutRate) const
 	return true;
 }
 
+FString ASimPawnActor::DescribeMotionClipTiming() const
+{
+	return FString::Printf(TEXT("%s, drawn for %.2f s, %.3f s off the sim's moment in the last frame, %.2f s since a hit-stop (%.2f s of one left)"),
+		MotionAsset.IsValid() ? *MotionAsset->GetName() : TEXT("no clip"), MotionClipShownFor, MotionClipDrift, SinceHitStop, HitStopLeft);
+}
+
 void ASimPawnActor::MeleeHitMoment()
 {
 	Swing.HitMoment();
@@ -4300,8 +4315,14 @@ void ASimPawnActor::PlayDodge(const FVector& TowardWorld)
 	++DodgesPlayed;
 }
 
-void ASimPawnActor::HitStop(float Seconds)
+void ASimPawnActor::HitStop(float Seconds, bool bStruck)
 {
+	// Struck just before its own blow lands: held only as long as it can make up by then (at most 0.6 faster, UpdateMotionClip),
+	// or that blow is drawn after the sim's (PC 2026-12-28: every blow over 2 steps late came 0 to 0.04 s after such a stop).
+	if (float ToHit = 0.0f, Rate = 1.0f; bStruck && GetMotionClipToHit(ToHit, Rate) && ToHit > 0.0f)
+	{
+		Seconds = FMath::Min(Seconds, 0.35f * ToHit / Rate);
+	}
 	HitStopLeft = FMath::Max(HitStopLeft, Seconds);
 	++HitStops;
 }
@@ -5173,6 +5194,14 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				}
 				break;
 			}
+			case TraverseKind::Leap:  // a charged jump: the usual jump's take-off, then the fall loop below once it is at its end
+			{
+				float LeapFrom = 0.0f;
+				TraverseClip = PawnJumpStartFor(Body, T.speed * 100.0f, LeapFrom);
+				TraverseFrom = LeapFrom;
+				TraverseTo = TraverseClip ? TraverseClip->GetPlayLength() : 0.0f;
+				break;
+			}
 			case TraverseKind::Drop:
 			case TraverseKind::Jet:  // a jump pack's leap: the fall loop through the air, the pack's flames under it
 				TraverseClip = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall"));
@@ -5341,6 +5370,32 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 	const FRotator Facing = GetActorRotation();
+	if (T.kind == TraverseKind::Leap)
+	{
+		// Up with the take-off clip at its own pace, the rest of the way with the fall loop; the sim's arc has the body.
+		if (TraversePart < 1)
+		{
+			TraversePart = 0;
+			const float LeapAt = TraverseFrom + Time;
+			if (TraverseMontage.IsValid() && LeapAt < TraverseTo - 0.12f)
+			{
+				Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
+				Anim->Montage_SetPosition(TraverseMontage.Get(), LeapAt);
+			}
+			else if (UAnimSequence* LeapFall = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall")))
+			{
+				TraversePart = 1;
+				TraverseClip = LeapFall;
+				PlayTraverseClip(TraverseClip, 0.25f, 1000);
+			}
+		}
+		if (TraversePart == 1 && TraverseMontage.IsValid())
+		{
+			Anim->Montage_SetPlayRate(TraverseMontage.Get(), 1.0f);
+		}
+		TraverseOffset = FVector::ZeroVector;
+		return;
+	}
 	if (T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet)
 	{
 		// Falling, or a jump pack's leap (aircraft.md): the loop plays on its own; the body is where the sim's fall has it.
@@ -5944,7 +5999,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -5971,6 +6026,23 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			else
 			{
 				Want = PawnMixamoClip(TEXT("Traversal"), TEXT("BracedHang"));
+			}
+		}
+		else if (Now.onPole && Now.poleMove != 0)
+		{
+			// Up or down a power pole's rungs or a ladder leant on it (power-wires.md), at the pace the sim climbs; off in a
+			// hurry (an alarm, an order) it slides: hands and feet round it, still.
+			Want = PawnMixamoClip(TEXT("Traversal"), TEXT("ClimbingLadder"));
+			bVertical = true;
+			if (Now.poleMove == 2)
+			{
+				HoldShare = 0.0f;
+			}
+			else
+			{
+				bReverse = Now.poleMove < 0;
+				const colony::Sim* PoleSim = Bridge.GetSim();
+				SpeedCm = PoleSim ? PoleSim->wires().rules().climbPerStep * colony::kStepsPerRealSecondAt1x * 100.0f : 50.0f;
 			}
 		}
 		else if (Now.climb > 0.0f && Now.ladder)

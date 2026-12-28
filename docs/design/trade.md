@@ -15,16 +15,16 @@ Other factions' people come to the colony in **visits**. A visit is one of three
 `TradeSystem::startVisit(faction, kind, traderKind, edge, id, error)` starts one. **T1's incidents call it** (the incident defs
 `TraderCaravanArrival`, `VisitorGroup` and `OrbitalTraderArrival` already name the way); the narrator's workers for them (in `Sim.cpp`) pick a faction at random that can and is not hostile and call it, so the storyteller now sends caravans, visitors and orbital traders by itself.
 `StartVisitCommand{faction, kind, traderKind, edge}` is the same for tests and dev. A faction must have `canVisit` (visitors) or
-`canTrade` (the others) and must not be hostile (`permanentEnemy`, or goodwill at -75 or less). The trader kind is the one asked for or
+`canTrade` (the others) and must not be hostile (`permanentEnemy`, or goodwill at -50 or less). The trader kind is the one asked for or
 one of the faction's `traders.caravan` / `traders.orbital` kinds by chance.
 
 ## Goodwill
 
 Each faction's goodwill with the colony runs from -100 to 100 (`FactionRules`). A faction starts at a number inside its
 `startingGoodwill` range, worked out from the world seed and the faction's name (no random draw, so the stream of everything else is
-untouched). Only factions whose goodwill has changed are stored (`TradeState::standings`); they drift back toward their start by
-`driftTowardNaturalPerDay` (0.2, ours) a day, and a permanent enemy stays at -100. `adjustGoodwill(faction, delta)` and
-`AdjustGoodwillCommand` change it; at -75 or less a faction is `Hostile`, at 75 or more `Ally`. Goodwill changes by these rules
+untouched). Only factions whose goodwill has changed are stored (`TradeState::standings`); a grudge fades back toward their start by
+`driftTowardNaturalPerDay` (0.2, ours) a day, what was earned stays, and a permanent enemy stays at -100. `adjustGoodwill(faction, delta)` and
+`AdjustGoodwillCommand` change it; at -50 or less a faction is `Hostile`, at 50 or more `Ally` (sneed 2026-12-23; the whole of it: [factions.md](factions.md)). Goodwill changes by these rules
 (`FactionRules.goodwillChanges`; the first two are recalled from RimWorld, the others ours):
 
 | Cause | Change |
@@ -34,9 +34,9 @@ untouched). Only factions whose goodwill has changed are stored (`TradeState::st
 | A pawn with `Visitor` dies | -25 (`visitorKilled`); any death counts, whoever caused it, as events carry no attacker |
 | `TradeSystem::noteExecuted(prisoner)`, for the executions task | -10 (`prisonerExecuted`) |
 
-Trading itself changes nothing. A faction that falls to -75 or less (`hostile`) sends its staying visits away at once, sends no new
-ones, and the narrator's raids may come from it (`NarratorSystem::setHostileCheck`) as from the permanent enemies. It is friendly again
-once drift (0.2 a day) or gifts bring it above -75.
+Trading itself changes nothing. A faction that falls to -50 or less (`hostile`) sends its staying visits away at once, sends no new
+ones, and the narrator's raids may come from it (`NarratorSystem::setHostileCheck`) as from the permanent enemies. It is at peace again
+once gifts, quests or released prisoners bring it above -50; time alone never ends a war. Striking its people: factions.md.
 
 ## Visitors and traders on the map
 

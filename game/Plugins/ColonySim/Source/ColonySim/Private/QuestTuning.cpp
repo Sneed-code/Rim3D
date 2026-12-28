@@ -65,6 +65,19 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
         }
         knobs_.push_back(std::move(k));
     }
+    for (size_t i = 0; i < menu->count("presets"); ++i) {
+        const std::string at = "presets." + std::to_string(i) + ".";
+        QuestPreset preset;
+        preset.label = menu->text((at + "label").c_str());
+        preset.help = menu->text((at + "help").c_str());
+        for (const std::string& key : menu->keys((at + "values").c_str())) {
+            // The knobs' names have dots in them, so the def writes them with a slash.
+            std::string name = key;
+            std::replace(name.begin(), name.end(), '/', '.');
+            preset.set.push_back(QuestTune{name, static_cast<float>(menu->number((at + "values." + key).c_str(), 0.0))});
+        }
+        presets_.push_back(std::move(preset));
+    }
     // How often something comes up against the others of its kind.
     const auto often = [&](const std::string& key, const std::string& group, const std::string& label, const std::string& help, float usual) {
         QuestKnob k;
@@ -77,13 +90,22 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
         k.usual = usual;
         knobs_.push_back(std::move(k));
     };
+    for (const DefId id : defs.idsOfKind("Incidents")) {
+        const Def& def = defs.get(id);
+        if (def.number("baseChance", 1.0) > 0.0) {  // the others have a day of their own
+            often("incident." + def.defName(), "How likely each event is", def.label(), "Against the others of its side. 0 is never.", 1.0f);
+        }
+    }
     std::vector<const Def*> jobs;
     for (const DefId id : defs.idsOfKind("Quests")) {
         const Def& def = defs.get(id);
         if (def.flag("story")) {
             continue;
         }
-        often("kind." + def.defName(), "Kinds of quest", def.label(), def.text("text"), static_cast<float>(def.number("weight", 1.0)));
+        // Words that are only known once there is somebody to ask ("{guest}") are not for the menu.
+        const bool traveller = def.text("questType") == "Traveller";
+        often("kind." + def.defName(), "Kinds of quest", def.label(), traveller ? "The traveller of the first day asks for one of these." : def.text("text"),
+              static_cast<float>(def.number("weight", 1.0)));
         if (def.text("questType") == "Errand") {
             jobs.push_back(&def);
         }
@@ -139,6 +161,11 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
             }
         }
     }
+}
+
+bool QuestTuning::matches(const std::vector<QuestTune>& set, const QuestPreset& preset) const {
+    return std::all_of(preset.set.begin(), preset.set.end(),
+                       [&](const QuestTune& t) { return std::abs(value(set, t.key, t.value) - t.value) < 1.0e-4f; });
 }
 
 const QuestKnob* QuestTuning::knob(const std::string& key) const {

@@ -8,6 +8,7 @@
 #include "HAL/IConsoleManager.h"
 
 #include "CharacterProfileSubsystem.h"
+#include "DarkSightSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistPawn.h"
@@ -95,7 +96,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		{
 			B->Submit(colony::SpawnThingCommand{Def, Here, std::string(Def) == "Steel" ? 25 : 1});
 		}
-		B->Submit(colony::AddTalentXpCommand{State->Me, 1000});  // six levels and a bit
+		B->Submit(colony::AddTalentXpCommand{State->Me, 1000});  // ten levels
 		B->StepOnce();
 		// Learned nothing yet (sneed 2026-12-15): every skill at 0.
 		if (const colony::Colonist* Colonist = B->GetSim()->colonistOf(State->Me))
@@ -164,7 +165,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			}
 			else if (Page == ECharacterPage::Talents)
 			{
-				for (const TCHAR* Talent : {TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("Overclock")})
+				for (const TCHAR* Talent : {TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("SteadyAim"), TEXT("Overclock"), TEXT("DarkVision")})
 				{
 					Screen->BuyTalent(Talent);
 				}
@@ -301,6 +302,10 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		if (State->bMovePending && Moves && !Rim3DKeys::AreGameKeysBlocked() && Moves->UseMove(0))
 		{
 			State->bMovePending = false;
+			if (UDarkSightSubsystem* Sight = GetWorld()->GetSubsystem<UDarkSightSubsystem>(); Sight && !Sight->IsNightVisionOn())
+			{
+				Sight->ToggleNightVision();  // the dark vision bought on the page: it must still be on, and faded in, at the end
+			}
 		}
 	};
 	Close.Verify = [=, this]()
@@ -315,6 +320,15 @@ void USmokeTestSubsystem::BuildProfilePhases()
 		{
 			Fail(FString::Printf(TEXT("profile_close: Overclock went off %d times (1 wanted), the move bar was drawn in %d frames"),
 				Moves ? Moves->GetStats().MovesSeen : 0, Moves ? Moves->GetStats().BarFrames : 0));
+		}
+		UDarkSightSubsystem* Sight = GetWorld()->GetSubsystem<UDarkSightSubsystem>();
+		if (!Sight || !Sight->IsNightVisionOn() || Sight->GetNightVisionStrength() <= 0.0f)
+		{
+			Fail(FString::Printf(TEXT("profile_close: night vision is %s, faded in %.2f"), Sight && Sight->IsNightVisionOn() ? TEXT("on") : TEXT("off"), Sight ? Sight->GetNightVisionStrength() : 0.0f));
+		}
+		else
+		{
+			Sight->ToggleNightVision();
 		}
 		if (Bridge()->GetSpeed() != 1)
 		{

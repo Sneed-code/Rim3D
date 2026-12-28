@@ -677,6 +677,11 @@ TEST_CASE("Fighters: over a low crest a fighter shoots from where its shots clea
     for (int i = 0; i < 1500; ++i) {
         fightTestHeal(*sim, fighter);
         fightTestHeal(*sim, enemy);
+        // Neither ever reloads: the other would rush it across the crest meanwhile (reloading.md).
+        for (const Entity e : {fighter, enemy}) {
+            const Entity gun = sim->things().registry().get<Gear>(e).weapon;
+            sim->things().registry().emplace_or_replace<Magazine>(gun, Magazine{sim->combat().magazineSize(e)});
+        }
         sim->step();
         const Fighter& f = fightTestFighter(*sim, fighter);
         if (f.canFire && f.target == enemy) {

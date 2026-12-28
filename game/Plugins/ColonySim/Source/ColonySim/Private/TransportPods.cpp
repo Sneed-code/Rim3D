@@ -7,6 +7,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
@@ -80,7 +81,7 @@ TransportPodRules TransportPodRules::read(const DefDatabase& defs) {
     }
     r.fuelPerTile = std::max(0.0, rules->number("fuelPerTile", r.fuelPerTile));
     r.minFuel = std::max(0.0, rules->number("minFuel", r.minFuel));
-    r.ticksPerTile = std::max(0.0, rules->number("ticksPerTile", r.ticksPerTile));
+    r.ticksPerTile = std::max(0.0, rules->number("ticksPerTile", r.ticksPerTile)) * worldTileScale(defs);
     r.minFlightTicks = std::max(1.0, rules->number("minFlightTicks", r.minFlightTicks));
     r.maxRepaths = std::max(0, static_cast<int>(rules->integer("maxRepaths", r.maxRepaths)));
     return r;

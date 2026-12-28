@@ -32,6 +32,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | N | sleep here at night |
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
+| F4 | fly anywhere through everything, and back to your colonist (sneed 2026-12-23, [fly-mode.md](fly-mode.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
 | B (overseer) | open or close the Build tab (sneed 2026-12-07) |
 | Y (overseer) | plans as see-through blue ghosts (at the start) or plain white outlines (sneed 2026-12-07) |
@@ -44,6 +45,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
 | Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| ; | the quest list on the right side, show or hide (both views): main quest first, then side quests |
 | 1 2 3 4 | **talent moves**: Overclock, Adrenal Surge, Force Wave, Field Barrier, each once it is learned ([talents.md](talents.md)); until then 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
 | , | next resonance power |

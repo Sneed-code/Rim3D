@@ -43,7 +43,7 @@ A new job, twist or ending from the effects above is data plus its words. A new 
 
 ## The tuning menu
 
-Quest window, "Tune side quests" (`UQuestTuningSubsystem`), so sneed can change side quests without code:
+Settings > Difficulty, or the quest window's "Difficulty and tuning" (`UQuestTuningSubsystem`), so sneed can change side quests without code:
 - **Knobs**: `Rules/QuestTuning.json` lists the general ones (wait between offers, first day, enemy strength and its cap, revenge raids,
   pay, goodwill, experience, twists, distance, loads). Every side quest (the six older ones too), twist, enemy, place and ending gets
   its own by itself; 0 is never. Story quests have none. `QuestTuning.h`.

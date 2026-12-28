@@ -2,5 +2,6 @@
   {"defName": "Neolithic", "label": "neolithic", "order": 1, "costFactorForNeolithicStart": 1.0, "source": "RimWorld wiki"},
   {"defName": "Medieval", "label": "medieval", "order": 2, "costFactorForNeolithicStart": 1.5, "source": "RimWorld wiki"},
   {"defName": "Industrial", "label": "industrial", "order": 3, "costFactorForNeolithicStart": 2.0, "source": "RimWorld wiki"},
-  {"defName": "Spacer", "label": "spacer", "order": 4, "costFactorForNeolithicStart": 2.0, "source": "RimWorld wiki", "unverified": ["costFactorForNeolithicStart"]}
+  {"defName": "Modern", "label": "modern", "order": 4, "costFactorForNeolithicStart": 2.0, "source": "ours", "notes": "Between industrial and spacer (sneed 2026-12-23 (docs/design/factions.md)): assault rifles, flak and cybernetics are common. Factions only; no research project is of this level."},
+  {"defName": "Spacer", "label": "spacer", "order": 5, "costFactorForNeolithicStart": 2.0, "source": "RimWorld wiki", "unverified": ["costFactorForNeolithicStart"]}
 ]

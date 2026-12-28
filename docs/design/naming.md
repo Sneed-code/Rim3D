@@ -87,6 +87,9 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | ancients (cryptosleep survivors) | `Ancients` | old crews | `OldCrews` |
 | pirates | `Pirate` | pirates (kept) | `Pirate` |
 
+Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Seven Shores and the Breakaway (modern), the Red Ledger (mercenaries), the Gorewired
+(cyberpsychotic cannibals), the Hollow Choir (cultists), survivors. Who they are: [factions.md](factions.md).
+
 ### Places, powers and lore words
 
 | RimWorld | RimWorld defName | Ours | Our defName |

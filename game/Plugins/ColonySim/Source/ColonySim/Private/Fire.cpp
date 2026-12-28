@@ -217,6 +217,11 @@ float Fire::flammabilityAt(CellPos c) const {
     if (floor.valid()) {
         f = std::max(f, defFlammability(floor));
     }
+    if (filth_.has(c)) {
+        for (const FilthPile& pile : filth_.at(c)) {
+            f = std::max(f, static_cast<float>(filth_.kinds()[pile.kind].flammability));  // spilt oil
+        }
+    }
     return f;
 }
 
@@ -606,6 +611,9 @@ void Fire::burnThings(CellPos c, FireCell& fire, float damage, Rng& rng) {
     entt::registry& reg = things_.registry();
     const int index = map_.index(c);
     const auto burnUp = [&](Entity thing) {
+        if (burntUpHook_) {
+            burntUpHook_(thing);
+        }
         things_.destroy(thing);
         ++burntUp_;
         filth_.add(c, "Ash", 1);
@@ -630,6 +638,16 @@ void Fire::burnThings(CellPos c, FireCell& fire, float damage, Rng& rng) {
             if (hp->current <= 0) {
                 burnUp(item);
             }
+        }
+    }
+    if (filth_.has(c)) {
+        int spilt = -1;
+        for (const FilthPile& pile : filth_.at(c)) {
+            spilt = filth_.kinds()[pile.kind].flammability > 0.0f ? static_cast<int>(pile.kind) : spilt;
+        }
+        if (spilt >= 0 && rng.unit() < 0.35) {
+            filth_.clean(c, spilt);  // spilt oil burns away
+            markBurnt(index, now_);
         }
     }
     if (plants_.has(c)) {

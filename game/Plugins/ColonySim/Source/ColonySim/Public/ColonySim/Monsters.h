@@ -59,6 +59,8 @@ public:
     void step(const std::vector<Event>& events, size_t from);
 
     size_t hiveCount() const;
+    bool isHive(DefId def) const;
+    bool isInsect(DefId def) const;
 
 private:
     struct Impl;

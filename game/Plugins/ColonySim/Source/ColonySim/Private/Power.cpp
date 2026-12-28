@@ -94,12 +94,18 @@ const PowerInfo& PowerGrid::info(DefId id) const {
         p.geyser = def.flag("power.needsGeyser");
         p.dryRadius = std::max(0, static_cast<int>(def.integer("dries.radius")));
         p.dryEvery = std::max(1, static_cast<int>(def.integer("dries.everySeconds")));
+        p.shared = def.flag("power.fromGas");
         p.fuelled = p.output > 0.0 && def.has("fuel");
         p.consumption = std::max(0.0, def.number("power.consumption"));
         p.battery = std::max(0.0, def.number("power.battery"));
         p.idleDrain = std::max(0.0, def.number("power.idleDrain"));
     }
     return infos_[id.value];
+}
+
+uint32_t PowerGrid::wireNetAt(CellPos cell) const {
+    const auto it = wireNet_.find(powerCellKey(cell));
+    return it == wireNet_.end() ? 0 : it->second;
 }
 
 const PowerInfo& PowerGrid::infoOf(Entity building) const {
@@ -163,12 +169,38 @@ void PowerGrid::rebuild() {
         }
     }
 
+    // Hanging wires (Wires.h) join their two ends. A bracket on a wall is a conduit in the wall's cell.
+    links_.clear();
+    if (wires_) {
+        wires_(links_);
+    }
+    std::unordered_map<uint64_t, uint32_t> memberAt;  // looked up only
+    std::vector<CellPos> brackets;                    // nodes after the buildings
+    if (!links_.empty()) {
+        for (uint32_t i = 0; i < count; ++i) {
+            for (const CellPos c : members_[i].cells) {
+                memberAt[powerCellKey(c)] = i;
+            }
+        }
+        for (const WireLink& l : links_) {
+            for (const CellPos c : {l.a, l.b}) {
+                if (memberAt.count(powerCellKey(c)) == 0 && map_.inBounds(c) && map_.buildingAt(c) != kNoEntity) {
+                    const uint32_t node = count + static_cast<uint32_t>(brackets.size());
+                    memberAt[powerCellKey(c)] = node;
+                    transmitterAt[powerCellKey(c)] = node;
+                    brackets.push_back(c);
+                }
+            }
+        }
+    }
+    const uint32_t nodes = count + static_cast<uint32_t>(brackets.size());
+
     // Joins: a transmitter to the transmitters on its four sides; any other building to the
     // transmitters under it or on the four sides of its edge cells.
     static const int kSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    std::vector<uint32_t> parent(count);
+    std::vector<uint32_t> parent(nodes);
     std::iota(parent.begin(), parent.end(), 0u);
-    std::vector<uint8_t> linked(count, 0);
+    std::vector<uint8_t> linked(nodes, 0);
     for (uint32_t i = 0; i < count; ++i) {
         const Member& m = members_[i];
         const PowerPart& part = reg.get<PowerPart>(m.entity);
@@ -194,14 +226,36 @@ void PowerGrid::rebuild() {
         }
     }
 
+    for (uint32_t i = count; i < nodes; ++i) {
+        const CellPos c = brackets[i - count];
+        for (const auto& side : kSides) {
+            const auto it = transmitterAt.find(powerCellKey(CellPos{c.x + side[0], c.y + side[1], c.level}));
+            if (it != transmitterAt.end()) {
+                powerUnion(parent, i, it->second);
+                linked[i] = 1;
+                linked[it->second] = 1;
+            }
+        }
+    }
+    for (const WireLink& l : links_) {
+        const auto a = memberAt.find(powerCellKey(l.a));
+        const auto b = memberAt.find(powerCellKey(l.b));
+        if (!l.joined || a == memberAt.end() || b == memberAt.end()) {
+            continue;
+        }
+        powerUnion(parent, a->second, b->second);
+        linked[a->second] = 1;
+        linked[b->second] = 1;
+    }
+
     // A net is a group of linked buildings with at least one that is not a conduit or a switch.
-    std::vector<uint8_t> hasUser(count, 0);
+    std::vector<uint8_t> hasUser(nodes, 0);
     for (uint32_t i = 0; i < count; ++i) {
         if (linked[i] != 0 && !members_[i].info->transmitter) {
             hasUser[powerFind(parent, i)] = 1;
         }
     }
-    std::vector<uint32_t> netOfRoot(count, 0);
+    std::vector<uint32_t> netOfRoot(nodes, 0);
     netMembers_.clear();
     std::vector<uint8_t> wasSatisfied;
     for (uint32_t i = 0; i < count; ++i) {
@@ -223,6 +277,14 @@ void PowerGrid::rebuild() {
         netMembers_[part.net - 1].members.push_back(i);
         if (part.powered) {
             wasSatisfied[part.net - 1] = 1;
+        }
+    }
+    wireNet_.clear();
+    for (const WireLink& l : links_) {
+        for (const CellPos c : {l.a, l.b}) {
+            if (const auto it = memberAt.find(powerCellKey(c)); it != memberAt.end()) {
+                wireNet_[powerCellKey(c)] = netOfRoot[powerFind(parent, it->second)];
+            }
         }
     }
     nets_.assign(netMembers_.size(), PowerNetView{});
@@ -404,6 +466,9 @@ void PowerGrid::balance(const GameTime& time) {
                         vents = vents || map_.geyser(c);
                     }
                     factor *= vents ? 1.0 : 0.0;
+                }
+                if (m.info->shared) {
+                    factor *= outputShare_ ? std::clamp(outputShare_(m.entity), 0.0, 1.0) : 0.0;
                 }
                 if (m.info->fuelled && fuel_ && !fuel_(m.entity)) {
                     factor = 0.0;

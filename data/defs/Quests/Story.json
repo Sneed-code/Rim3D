@@ -1,43 +1,43 @@
 [
   {
-    "defName": "Story_PlaceToStand", "source": "ours", "label": "a place to stand", "questType": "Story", "story": true, "chapter": 1, "weight": 0,
-    "text": "You can't remember who you are, but you know how to stay alive. Before anything else you need a roof, a fire and something growing.",
+    "defName": "Story_PlaceToStand", "source": "ours", "label": "establish a colony", "questType": "Story", "story": true, "chapter": 1, "weight": 0,
+    "text": "You can't remember who you are, but you know how to stay alive. Before anything else your people need beds behind walls, a dry place for what you own, and enough growing to eat.",
     "steps": [
-      { "goal": "Build", "label": "Put beds for 3 people under a roof", "having": "building.bed", "countAs": "building.sleepingSlots", "roofed": true, "count": 3 },
-      { "goal": "Build", "label": "Build somewhere to cook", "things": ["Campfire", "FueledStove", "ElectricStove"], "count": 1 },
-      { "goal": "Crops", "label": "Sow 20 cells of crops", "count": 20 }
+      { "goal": "Bedrooms", "label": "Give everyone a bed in a bedroom of their own, with a roof over it" },
+      { "goal": "Storage", "label": "Make 20 cells of storage under a roof", "count": 20 },
+      { "goal": "Crops", "label": "Grow food on 100 cells", "count": 100 }
     ],
     "logs": ["Primer_ColdPrimer", "Primer_Hush", "Primer_Remnant", "Primer_Concord"],
-    "mainCharacterXp": 100,
+    "effort": 1,
     "doneText": "It isn't much, but it's yours. From here you can see the smoke that has been rising since the crash. Your ship came down over there.",
-    "notes": "sneed 2026-12-22: the first quest is to build a base. Steps in any order. docs/design/story.md."
+    "notes": "sneed 2026-12-23: the first quest is to establish a colony: bedrooms for the pawns, storage under cover, at least 100 cells growing food, roofs over it all. Steps in any order. docs/design/story.md."
   },
   {
-    "defName": "Story_LongMercy", "source": "ours", "label": "the Long Mercy", "questType": "Story", "story": true, "chapter": 2, "after": "Story_PlaceToStand", "weight": 0, "inOrder": true,
-    "text": "The front half of the ship you fell from is still smoking, close enough to walk to. Someone aboard must have written down who you were.",
+    "defName": "Story_LongMercy", "source": "ours", "label": "find and investigate the ship you came on", "questType": "Story", "story": true, "chapter": 2, "after": "Story_PlaceToStand", "weight": 0, "inOrder": true,
+    "text": "The front half of the ship you fell from is still smoking, close enough to walk to. Someone aboard must have written down who you were. The machines that guarded her are still on their feet, some of them, and they are in bad shape.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home", "fromStart": true,
-        "minDistanceM": 130, "maxDistanceM": 230, "guards": "None",
+        "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
         "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon"]
       }
     ],
     "steps": [
-      { "goal": "Enter", "label": "Walk to the wreck of the Long Mercy", "site": "story.long_mercy" },
+      { "goal": "Enter", "label": "Get into the wreck of the Long Mercy", "site": "story.long_mercy" },
       { "goal": "Read", "label": "Read what the crew left behind", "site": "story.long_mercy",
         "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon"] }
     ],
     "rewards": [],
-    "mainCharacterXp": 250,
+    "effort": 2,
     "doneText": "It was never a hospital ship. It was carrying one subject to a place called the Still House, under guard. The beacon you woke gives the spot where the other half of the ship came down.",
     "then": ["Story_VigilScouts"],
-    "notes": "sneed 2026-12-22: find the crashed ship you were on. On the home map, reached on foot. docs/design/story.md."
+    "notes": "sneed 2026-12-23: find and investigate the ship you came on, guarded by something low level: a few of the ship's own security machines, half broken by the crash (Factions ShipSecurity), as many as the quest difficulty says when somebody first comes near. On the home map, reached on foot. docs/design/story.md."
   },
   {
     "defName": "Story_VigilScouts", "source": "ours", "label": "the Vigil's scouts", "questType": "Defend", "story": true, "weight": 0,
     "text": "The beacon didn't call for rescue. It called the people who were guarding that ship, and they will send scouts within a few days.",
-    "faction": "Vigil", "points": [180, 270], "threatShare": 0.6, "delayHours": [48, 84], "deadlineHours": 24,
-    "notes": "Two or three scouts early on; 60% of the colony's own raid points if that is more. All numbers ours."
+    "faction": "Vigil", "points": [90, 180], "effort": 2, "delayHours": [48, 84], "deadlineHours": 24,
+    "notes": "One or two scouts early on; as strong as a fair quest if that is more. All numbers ours."
   },
   {
     "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
@@ -45,7 +45,7 @@
     "sites": [
       {
         "key": "story.cold_deck", "label": "the cold deck", "kind": "CrashedShip", "where": "world", "minHops": 2, "maxHops": 4,
-        "guards": "Remnant", "threatPoints": 250,
+        "guards": "Remnant",
         "clues": ["Log_ColdDeck_Orders", "Log_ColdDeck_Medical"]
       }
     ],
@@ -54,8 +54,20 @@
       { "goal": "Read", "label": "Find the records of the sealed deck", "site": "story.cold_deck", "clues": ["Log_ColdDeck_Orders", "Log_ColdDeck_Medical"] }
     ],
     "rewards": [],
-    "mainCharacterXp": 500,
+    "effort": 3,
     "doneText": "The Vigil hunts whatever the Sleepers touch. Their subject was a person once, until a Sleeper changed it. They never wrote down a name.",
     "notes": "The trail of who sent the ship leads on to chapter 4 (docs/design/story.md), not built yet."
+  },
+  {
+    "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,
+    "whenFound": "lair.home", "effort": 4,
+    "text": "There is a hole in the ground, and the ground round it hums. Something has been living down there for a long time. One of you won't be enough.",
+    "sites": [{ "key": "lair.home", "label": "the insect lair", "ofTheMap": true }],
+    "steps": [
+      { "goal": "Enter", "label": "Go down into the lair", "site": "lair.home" },
+      { "goal": "Clear", "label": "Kill the queen", "site": "lair.home" }
+    ],
+    "doneText": "The queen is dead and the humming has stopped. Whatever is left down there has nobody to lay its eggs.",
+    "notes": "sneed 2026-12-23: a large insect lair on the home map, as a quest. The lair itself is the work of branch ud3xgp, which answers Sim::siteByKey for lair.home; without it nobody ever finds it and this quest never begins. ofTheMap: the map makes it, the story doesn't ask for it."
   }
 ]

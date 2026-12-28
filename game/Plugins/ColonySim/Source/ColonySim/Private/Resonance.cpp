@@ -522,7 +522,7 @@ void ResonanceSystem::effectsChanged(Entity pawn) {
 void ResonanceSystem::stun(Entity pawn, int steps) {
     entt::registry& reg = things_.registry();
     Stunned& s = reg.get_or_emplace<Stunned>(pawn);
-    s.stepsLeft = std::max(s.stepsLeft, steps);
+    s.stepsLeft = std::max(s.stepsLeft, static_cast<int>(std::lround(static_cast<float>(steps) * jobs_.talentFactor(pawn, "badEffects"))));
     // Whatever it was doing stops: a shot or throw in hand is dropped by their own systems, a cast here.
     reg.remove<Casting>(pawn);
     if (Mover* mover = reg.try_get<Mover>(pawn)) {

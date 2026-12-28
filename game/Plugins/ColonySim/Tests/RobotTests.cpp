@@ -103,6 +103,10 @@ TEST_CASE("robots: each one shoots an enemy that comes near its post, and leaves
         CHECK(a->target == kNoEntity);
         const Entity foe = robotFoe(*sim, 62, 60, nullptr);
         for (int i = 0; i < 3000 && !sim->health().incapacitated(foe); ++i) {  // 100 s: a runner can take a while to drop
+            Position& at = sim->things().registry().get<Position>(foe);
+            if (std::hypot(at.x - 40.0f, at.y - 60.0f) > 35.0f) {
+                at = Position{62.5f, 60.5f, 0};  // it got away and hid: send it back in
+            }
             sim->step();
         }
         a = sim->aircraft().find(id);

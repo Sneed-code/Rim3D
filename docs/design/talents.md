@@ -1,31 +1,35 @@
 # Talents: the protagonist's talent tree
 
 Code: `ColonySim/Talents.h`, `Private/Talents.cpp`. Data: `data/defs/Talents/`,
-`data/defs/Rules/TalentRules.json`. Tests: `Tests/TalentTests.cpp`. Task P3. All numbers are `ours`
+`data/defs/Rules/TalentRules.json`. Tests: `Tests/TalentTests.cpp`, `Tests/LevelTests.cpp`. Task P3. All numbers are `ours`
 (RimWorld has no talent tree).
 
 Only the protagonist (a `Colonist` with `protagonist` set) has talents. Other pawns have no state and
 every stat factor for them is exactly 1.
 
-## XP and points
+## Levels, XP and points
 
-The protagonist earns XP when a job ends "done" (`TalentRules.jobXp`, by job type: building 6,
-bills 5, research 12, mining 3, hauling 1, ...). The n-th point costs `xpFirstPoint + xpGrowthPerPoint x
-(n - 1)` (100, 125, 150, ...), up to `maxPoints` (40). Each point gives a `TalentPoint` event.
-Combat XP (`TalentRules.combatXp`): 1 per shot fired (`ShotFired`), 2 per melee blow that lands on a pawn or its armor
-(`MeleeHit`). Kills give nothing (the death event does not say who killed).
+sneed (2026-12-23): level 1 is a plain pawn, 100 the top "for now", always 100 XP a level; each level gives 2% of the base hit
+points, one talent point and one trait point; quests give the XP (5 to 80 by difficulty, `quests.md`), other things maybe later.
 
-The character's **level** is the points earned plus one (level 1 with none, 41 at the top).
+- XP comes in by one call, `TalentSystem::addXp(pawn, amount, events, error)` (the quests' `XpGiver` in `Sim.cpp`). Work and
+  fights give none now: `TalentRules.jobXp` and `combatXp` are there, empty, to turn it on again.
+- **Level** = points earned + 1. `xpFirstPoint` 100, `xpGrowthPerPoint` 0 (raise it for dearer levels), `maxPoints` 99.
+- **Health**: `hpPerLevel` 0.02 of the base a level, not compounding (level 100: x2.98), on every body zone
+  (`Health::levelHp`, set by `applyLevel`; not saved, worked out again before a load looks at the wounds). A new level leaves the
+  wounds as they are.
+- **Trait points**: `traitPointsPerLevel` 1, only counted and shown (`traitPoints(pawn)`), nothing to spend them on yet. They follow from the XP, so
+  nothing more is saved.
 
 ## Four trees
 
 `TalentRules.trees` lists the trees in the order the screen shows them (`name`, `label`, `description`); a talent's `tree`
-names the one it hangs in. sneed (2026-12-22): cybernetics, biology, psy (magic) and engineering, **only about fighting for
-now**. Engineering may help crafting later; that is not decided, so nothing does yet. A test keeps the list of stats to
-fighting ones.
+names the one it hangs in: cybernetics, biology, psy (magic) and engineering. Combat only at first; since 2026-12-23 also the body,
+sight and work. A test keeps the list of stats to ones something asks for.
 
-A Talents def has `tree`, `icon` (a file in `assets/ui/icons`), `description`, `stat`, `perRank` (change to the stat's
-factor per rank), `maxRank`, `cost` (points per rank), optional `requires` (`{talent: rank}`, inside its own tree) and
+A Talents def has `tree`, `icon` (a file in `assets/ui/icons`), `description` (`{jump}` and `{nightVision}` become those keys), `stats` (`{stat: change to its
+factor per rank}`; or one as `stat` and `perRank`), `column` and `row` (its place on the page; with all of a tree's set, moving a talent
+to another place or tree is only data), `maxRank`, `cost` (points per rank), optional `requires` (`{talent: rank}`, inside its own tree) and
 optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (plus what a working move adds), never below `minFactor`. Stats and who asks for them:
 
 | Stat | Used by |
@@ -43,20 +47,40 @@ optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (
 | `damageTaken` | `HealthSystem::hitPart` (every hit on her, after armour) |
 | `healSpeed` | `HealthSystem`: the body zones' healing |
 | `moveSpeed` | the movement system's speed factor (walking and running) |
-| `reloadTime`, `buildSpeed`, `carryCapacity`, `tradePrice` | reloads (guns have none any more), building, loads, prices: still asked for, but no talent changes them now |
+| `workSpeed` | `JobSystem::workFactor` (every kind of work), cleaning, rearming |
+| `carryCapacity` | `JobSystem::carryCapacity`: what a load may weigh, so the slowdown from it falls too |
+| `jumpHeight`, `fallSafe` | the charged jump below; metres she may fall further before it hurts, and before it kills (added, not a factor; `FallRule::setSpare`, `falls.md`) |
+| `badEffects` | how long staggers, knockdowns and stuns last and how hard pain, drugs and illness bite (`Sim::geneDebuff`, `CombatSystem::badSteps`, `Resonance::stun`) |
+| `poise` | the poise meter (`MeleeSystem::poiseMax`) and the knockdown threshold in `CombatSystem` |
+| `magazine` | rounds in a gun's magazine, or in its shot store while it has none (`combatMoreRounds` in `Combat.cpp`): read `magazineSize(pawn)`, never the def |
+| `armorPiercing` | `CombatSystem::pierce`: that share off whatever armour the shot, blow or blast doesn't already pierce; nothing where there is none |
+| `darkVision` | on or off: no slower walking or working in the dark; in Unreal the light and night vision (`light.md`) |
+| `reloadTime`, `buildSpeed`, `tradePrice` | reloads, building, prices: asked for, but no talent changes them now |
 
 | Tree | Talents (root first) |
 | --- | --- |
-| Cybernetics | SteadyAim, DeadEye, HotStreak; QuickHands, Gunslinger, SkinPlating; move **Overclock** |
-| Biology | FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
+| Cybernetics | TraceNanites, DarkVision; SteadyAim, DeadEye, HotStreak; QuickHands, Gunslinger, SkinPlating; move **Overclock** |
+| Biology | HighJump, Resilient, StrongBack; FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
 | Psy | Focus, SlowedTime, ClearMind; Foresight, OldReflexes*, ForceOfWill*; move **ForceWave** |
-| Engineering | HotLoads, PiercingRounds, OpeningShot; RecoilBrace, ShapedCharges, Demolition; move **FieldBarrier** |
+| Engineering | DeepMagazines, ArmourPiercing, PractisedHands; HotLoads, PiercingRounds, OpeningShot; RecoilBrace, ShapedCharges, Demolition; move **FieldBarrier** |
 
 \* Locked by the story. FastBuilder, MasterBuilder, PackMule, Haggler and SilverTongue are gone; an old save that had them
 gets the points back.
 
-**Never give a talent `reloadTime`**: guns have no reloads, so it does nothing (QuickHands and Gunslinger did just that
+**Never give a talent `reloadTime`** while guns have no reloads: it does nothing (QuickHands and Gunslinger did just that
 until 2026-12-22).
+
+sneed's first talents (2026-12-23), by rank: TraceNanites heals 40/80% faster out of a fight; DarkVision; HighJump; Resilient 15/30%
+less of bad effects, 15/30% more poise; StrongBack carries 10/20% more; FleetFoot 2% faster, three ranks; DeepMagazines 35/70%;
+ArmourPiercing 10/20%; PractisedHands 10/20%.
+
+## High jump
+
+Each rank adds 200% to the usual jump's height (`jumpHeightM` 0.45 m, `ParkourRules.json`: 1.35 m, 2.25 m) and 10 m to a fall that
+doesn't hurt. A tap of the jump key (T, or as rebound) is the usual jump; held past 0.16 s it charges, full 0.45 s later (a bar
+under the crosshair), and goes on letting go: `JumpCommand{pawn, charge, dx, dy, speed}`. The sim flies it (`ParkourSystem::leap`,
+`TraverseKind::Leap`, `parkour.md`): on over fences, sandbags and, with two ranks, walls, up onto a top it nearly reaches (`leapGrabM` 1 m), under a ceiling
+no higher than the head fits, never into something. No attacks while in the air.
 
 ## Talents that wait for their moment
 
@@ -104,5 +128,5 @@ OldReflexes wait for `Story_LongMercy`, RememberedStrength and ForceOfWill for `
 - Event `TalentPoint` (`thing`, `amount` = points free); `TalentMoveUsed` (`thing`, `def`, `amount` = reach in m, `count` = steps it
   works, `x`, `y`, `cell`).
 - `Snapshot::talents`: per living protagonist (also one with no XP yet) `level`, `maxLevel`, `xp`, `xpForThisLevel`,
-  `xpForNextPoint`, `pointsFree`, ranks, `storyLocked`, `moves` (time and wait left), `barrier`. The screen is `character-profile.md`.
+  `xpForNextPoint`, `pointsFree`, `traitPoints`, `hpFactor`, `chargedJump` (1: no charging), `darkVision`, ranks, `storyLocked`, `moves` (time and wait left), `barrier`. The screen is `character-profile.md`.
 - Save section `talents` (version 2 adds the moves' clocks, barrier and kill streak; version 1 still loads); in the state hash.

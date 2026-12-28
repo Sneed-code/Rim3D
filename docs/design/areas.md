@@ -1,6 +1,6 @@
 # Allowed areas
 
-Code: `ColonySim/Areas.h`, `Private/Areas.cpp`. Tests: `Tests/AreasTests.cpp`. Save section `areas` 1.
+Code: `ColonySim/Areas.h`, `Private/Areas.cpp`. Tests: `Tests/AreasTests.cpp`. Save section `areas` 2 (1 had no work square: 0, the whole map).
 
 As in RimWorld, an **area** is a named set of cells (any level), and a pawn can be **limited** to one. A limited pawn:
 
@@ -26,6 +26,16 @@ re-stamps it every game minute (and at once after an assign or a load) while any
 for it otherwise. It is derived, so it is not saved and not hashed. Before the colony has anything, Home allows anywhere.
 A pawn limited to an area also strolls (recreation) only inside it. Unreal: the area chip on a selected colonist's
 inspect pane is clickable (Unrestricted, Home, each painted area), and the Assign tab's combo lists Home too.
+
+## The work square (sneed 2026-12-23)
+
+Pawns on foot take work only inside a square round the map's middle: `Rules/AreaRules` `workHalfM` each way (250, so 500 x 500 m),
+from `workHalfLeastM` (250) up to the whole map. The player resizes it on the Manage areas window (`SetWorkSquare{half}`); the overseer view shows
+its edge as a dashed line. Maps too small for it (under about 530 m) and visited maps have none (`workHalf() == 0`).
+
+- It limits what pawns pick by themselves: work, hauling, recreation. A direct order, drafting and raids ignore it.
+- A pawn limited to an area the player painted goes by that area instead, so one pawn can work a far mine. Home counts with the square.
+- Vehicles and rail are to widen it later (BACKLOG): `Areas::allowsWork(pawn, cell)` is the one place to ask.
 
 ## Not done (BACKLOG)
 

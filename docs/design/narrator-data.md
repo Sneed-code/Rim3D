@@ -40,12 +40,11 @@ population-intent curve and the defaults.
 
 ## Factions (`Factions/`)
 
-Pirate (permanent enemy), Fray Compact, free hold, gentle clan, fierce clan, savage clan (permanent
-enemy), the Concord, old crews, the Remnant, chitinids. Fields: `startingGoodwill` range,
+The whole cast, what each wants and how strong it is: [factions.md](factions.md). First ones: pirate (permanent enemy), Fray Compact, free hold, gentle clan, fierce clan, savage clan, the Concord, old crews, the Remnant, chitinids. Fields: `startingGoodwill` range,
 `permanentEnemy`, `canRaid/canVisit/canTrade`, `pawnKinds` (who raids), `visitorKinds`, `guardKinds`,
 `traderKinds`, `traderGuardKinds`, `traders {base, caravan, orbital}`. The Remnant and chitinids have no
-kinds until bodies for them exist. `FactionRules`: goodwill -100 to 100, hostile at -75 or less, ally at
-75 or more.
+kinds until bodies for them exist. `FactionRules`: goodwill -100 to 100, hostile at -50 or less, ally at
+50 or more.
 
 New pawn kinds carry a `role` (raider, guard, visitor, trader, traderGuard): Fray villager, guard,
 trader and trader guard; the same four for the free hold; shared clan villager, warrior, shaman

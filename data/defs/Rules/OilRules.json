@@ -1,0 +1,13 @@
+[
+  {
+    "defName": "OilRules",
+    "source": "ours",
+    "field": {"patches": 3, "radiusMin": 2.0, "radiusMax": 2.9, "apart": 8.5, "waterClear": 25, "centreClear": 60, "centreMost": 220, "edgeClear": 24, "otherTileChance": 0.15},
+    "pipe": {"leakPerDay": 1700, "outletPerDay": 1700, "leakRuns": 25, "valveSeconds": 40, "sparkChance": 0.35},
+    "batch": {"crude": 10, "chemfuel": 25, "plastic": 5},
+    "pileStacks": 2,
+    "barrel": {"radius": 1.1, "perUnit": 0.037, "damage": 10, "breakBelow": 0.333},
+    "ours": ["everything but the drum numbers, which are RimWorld's chemfuel (Comp_Explosive: 1.1 m, 0.037 a unit, below a third of its hit points)"],
+    "note": "What each machine takes and gives stands on its own def in Things/Oil.json (sneed 2026-12-23: 10 a day a patch, 30 a field, 120 a refinery)."
+  }
+]

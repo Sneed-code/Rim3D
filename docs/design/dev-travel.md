@@ -13,6 +13,9 @@ F10, Developer options:
   let go of people, and enemy towns receive you as neutral ones do. Goodwill isn't changed: off, everybody is what they were.
 - **Travel anywhere**: Go home, pick a tile on the world map, or a list of all towns (nearest first, whose they are).
 
+- **Fly anywhere** (F4): the camera flies free, through everything ([fly-mode.md](fly-mode.md)). Travelling while flying flies on
+  over the new place.
+
 The world map has **Go there now (developer)** for the picked tile and **Go home now (developer)**. The console has
 `Sim.GoTo TILE` (-1 home). You arrive in third person in the middle of the town, or of the map where there is none, and at
 home where you left.

@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "ColonyHudSubsystem.h"
 #include "ItemIconTile.h"
 #include "ScreenNotices.h"
 #include "SimSubsystem.h"
@@ -16,6 +17,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
@@ -73,6 +75,15 @@ namespace
 			return FString::Printf(TEXT("%.0f hours"), Seconds / colony::kSecondsPerHour);
 		}
 		return FString::Printf(TEXT("%d minutes"), FMath::Max(1, FMath::RoundToInt32(Seconds / colony::kSecondsPerMinute)));
+	}
+
+	/** The same span as the player waits for it with the game at normal speed: "about 4 minutes of play". */
+	FString TvPlaySpan(double Seconds, int32 DayMinutes)
+	{
+		const double Minutes = Seconds * DayMinutes / colony::kSecondsPerDay;
+		return Minutes >= 90.0 ? FString::Printf(TEXT("about %.1f hours of play"), Minutes / 60.0)
+			: Minutes >= 1.5   ? FString::Printf(TEXT("about %.0f minutes of play"), Minutes)
+							   : FString(TEXT("about a minute of play"));
 	}
 
 	FString TvPeople(int32 Count)
@@ -150,6 +161,7 @@ void UTravelPanelSubsystem::SyncWithSim()
 		GoodsAt = -1.0;
 		Route.Reset();
 		bPlanDirty = true;
+		FastWhyAt = -1.0;
 	}
 }
 
@@ -888,6 +900,18 @@ void UTravelPanelSubsystem::DrawOnMap(const FTravelMapView& View)
 	const ImU32 Sky = IM_COL32(150, 205, 255, 255);
 
 	TargetX = Target >= 0 ? Centre(Target).x : 0.0f;
+	// Places the main character can fast travel to: a small jade ring at the hexagon's foot, clear of the markers in its middle.
+	for (const colony::TravelPoint& Point : Home->fastTravel().points)
+	{
+		if (Point.tile >= 0 && Point.tile < View.World->tileCount())
+		{
+			const ImVec2 Middle = Centre(Point.tile);
+			const ImVec2 At(Middle.x, Middle.y + View.TileSize * 0.36f);
+			const float Ring = FMath::Max(2.5f, View.TileSize * 0.09f);
+			Draw->AddCircleFilled(At, Ring + 1.5f, IM_COL32(6, 10, 8, 235));
+			Draw->AddCircleFilled(At, Ring, Jade);
+		}
+	}
 	// Marked places: an amber diamond with its name on a dark strip.
 	for (const FTravelPlace& Place : Places)
 	{
@@ -979,6 +1003,7 @@ void UTravelPanelSubsystem::DrawSection(int32 SelectedTile, float Scale)
 			LookAt(-1);
 		}
 	}
+	DrawFastTravel(SelectedTile, Scale);
 	const int32 Here = From >= 0 ? From : HomeTile();
 	FString WhyNot;
 	if (SelectedTile < 0)
@@ -1016,6 +1041,95 @@ void UTravelPanelSubsystem::DrawSection(int32 SelectedTile, float Scale)
 	DrawPodGroups(SelectedTile, Scale);
 	DrawTrips(SelectedTile, Scale);
 	DrawOtherMaps(Scale);
+}
+
+bool UTravelPanelSubsystem::FastTravel(uint32 Point)
+{
+	UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr;
+	FString WhyNot;
+	const bool bWent = Hud && Hud->FastTravelTo(Point, WhyNot);
+	FastWhyAt = -1.0;  // why not shows bottom right, as for any order
+	return bWent;
+}
+
+const FString& UTravelPanelSubsystem::WhyNotFast(uint32 Point)
+{
+	const double Now = FPlatformTime::Seconds();
+	if (FastWhyAt < 0.0 || Now - FastWhyAt > 0.5)
+	{
+		FastWhyAt = Now;
+		FastWhy.Reset();
+	}
+	if (const FString* Known = FastWhy.Find(Point))
+	{
+		return *Known;
+	}
+	const colony::Sim* Home = GetHome();
+	return FastWhy.Add(Point, Home ? Reason(Home->fastTravelProblem(Point)) : FString(TEXT("There is no game running.")));
+}
+
+void UTravelPanelSubsystem::DrawFastTravel(int32 SelectedTile, float Scale)
+{
+	const colony::Sim* Home = GetHome();
+	Stats.FastPointsListed = 0;
+	if (!Home || Home->time().steps == 0)
+	{
+		return;
+	}
+	const float Wide = ImGui::GetContentRegionAvail().x;
+	uint32 Go = 0;
+	bool bGo = false;
+	const TCHAR* const Tip = TEXT("Your main character is there at once. No time passes. The others stay where they are.");
+	// The places, the picked one first; a copy, since going there can unlock another.
+	const std::vector<colony::TravelPoint> Points = Home->fastTravel().points;
+	const auto IsPicked = [&](const colony::TravelPoint& Point) { return (Point.tile < 0 ? HomeTile() : Point.tile) == SelectedTile; };
+	const auto Name = [this](const colony::TravelPoint& Point)
+	{
+		const FString Own = TvCapital(UTF8_TO_TCHAR(Point.name.c_str()));
+		return Point.kind != colony::TravelPointKind::Site ? Own
+			: Point.tile < 0 ? Own + TEXT(" (near the colony)") : FString::Printf(TEXT("%s (%s)"), *Own, *PlaceName(Point.tile));
+	};
+	const auto Row = [&](uint32 Id, const FString& Label, bool bLit)
+	{
+		ImGui::PushID(static_cast<int>(Id));
+		if (TvButton(Label, WhyNotFast(Id), Tip, Wide, bLit))
+		{
+			Go = Id;
+			bGo = true;
+		}
+		ImGui::PopID();
+		++Stats.FastPointsListed;
+	};
+	ColonyHud::TextColored(ColonyHud::Accent(), TEXT("Fast travel"));
+	Row(colony::kBasePoint, TEXT("Home base"), SelectedTile == HomeTile());
+	for (const colony::TravelPoint& Point : Points)
+	{
+		if (IsPicked(Point))
+		{
+			Row(Point.id, Name(Point), true);
+		}
+	}
+	if (Points.empty())
+	{
+		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Visit a town or another place yourself and you can come back to it from here at any time."));
+	}
+	for (const colony::TravelPoint& Point : Points)
+	{
+		if (!IsPicked(Point))
+		{
+			Row(Point.id, Name(Point), false);
+		}
+	}
+	if (const FString& Why = WhyNotFast(colony::kBasePoint); !Why.IsEmpty() && Why != TEXT("You are there already."))
+	{
+		ColonyHud::TextColored(ColonyHud::Warn(), Why);
+	}
+	ImGui::Dummy(ImVec2(1.0f, 4.0f * Scale));
+	ImGui::Separator();
+	if (bGo)
+	{
+		FastTravel(Go);
+	}
 }
 
 void UTravelPanelSubsystem::DrawPlaces(float Scale)
@@ -1420,7 +1534,8 @@ void UTravelPanelSubsystem::DrawPlanLines(float Scale)
 	{
 		if (Now.seconds > 0.0)
 		{
-			ColonyHud::Text(FString::Printf(TEXT("The way there takes %s once they are off the map, nights included."), *TvSpan(Now.seconds)));
+			ColonyHud::Text(FString::Printf(TEXT("The way there takes %s once they are off the map, nights included: %s at normal speed."), *TvSpan(Now.seconds),
+				*TvPlaySpan(Now.seconds, GetBridge() ? GetBridge()->GetDayMinutes() : colony::kBaseDayMinutes)));
 			const FString Food = Now.foodDays > 0.0 ? FString::Printf(TEXT("Food for %s."), *TvSpan(Now.foodDays * colony::kSecondsPerDay)) : FString(TEXT("No food packed."));
 			const bool bBoth = Now.foodDays * colony::kSecondsPerDay >= 2.0 * Now.seconds;
 			ColonyHud::TextColored(Now.hungry() ? ColonyHud::Warn() : ColonyHud::TextMain(),

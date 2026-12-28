@@ -33,7 +33,8 @@ items still on the map are packed (taken off the map) and the caravan sets out.
 ## Travel (RimWorld's numbers, from the wiki)
 
 - A tile of movement difficulty 1 takes 4412 ticks (6353 game seconds) for a fully loaded caravan;
-  RimWorld's 13.6 tiles a day.
+  RimWorld's 13.6 tiles a day. Times the tile's width over 1 km, and the same real time whatever the day's length
+  ([fast-travel.md](fast-travel.md) "Real time").
 - Difficulty is the biome's (1 for most, 1.5 ice sheet and sea ice, 2 tropical rainforest, 4 swamp
   and cold bog) plus hills (0, 0.5, 1.5, 3) plus winter (0 above a season mean of -17.1 C, rising to
   +2 at -22.5 C and colder). Water and impassable tiles can't be entered.

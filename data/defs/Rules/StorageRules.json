@@ -17,7 +17,7 @@
                     "stuffCategories": ["Metallic", "Woody", "Stony", "Fabric", "Leathery"],
                     "parents": ["LeatherBase", "TextileBase", "WoolBase"]},
       "Plants": {"categories": ["PlantMatter", "PlantFoodRaw"]},
-      "Fuel": {"defs": ["Chemfuel", "WoodLog"]},
+      "Fuel": {"defs": ["Chemfuel", "WoodLog", "CrudeOil"]},
       "Silver": {"defs": ["Silver"]},
       "Valuables": {"defs": ["Silver", "Gold", "Jade", "Plasteel", "Uranium"]},
       "Feed": {"categories": ["AnimalFeed"], "defs": ["Hay", "Kibble"]},

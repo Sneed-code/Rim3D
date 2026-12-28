@@ -49,6 +49,7 @@
 namespace colony {
 
 namespace {
+constexpr float kSimTownOverWaterM = 0.5f;  // how far a town's ground stays above the rivers and lakes beside it
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 using SimTownJson = nlohmann::json;
@@ -658,7 +659,8 @@ void Sim::clearForTown(const std::string& layoutText, CellPos origin) {
     }
     if (const auto wall = layout.find("wall"); wall != layout.end()) {
         const SimTownJson& r = (*wall)["rect"];
-        map_.levelGround(CellRect{origin.x + simTownNum(r, 0), origin.y + simTownNum(r, 1), simTownNum(r, 2), simTownNum(r, 3), 0});
+        map_.levelGround(CellRect{origin.x + simTownNum(r, 0), origin.y + simTownNum(r, 1), simTownNum(r, 2), simTownNum(r, 3), 0},
+                         map_.waterTable() + kSimTownOverWaterM);  // or the river beside it fills the whole town (NaN without one)
     }
 }
 
@@ -1242,7 +1244,7 @@ std::string Sim::townLayoutOf(int settlement) const {
     std::vector<Pick> candidates;
     for (size_t i = 0; i < all.size(); ++i) {
         const Def* faction = defs_->find("Factions", all[i].faction);
-        if (faction == nullptr || !townStyleOf(*defs_, all[i].faction).empty()) continue;  // it has towns of its own kind
+        if (faction == nullptr || faction->flag("noReputation") || !townStyleOf(*defs_, all[i].faction).empty()) continue;  // it has towns of its own kind
         const auto layouts = rules.worldLayouts.find(faction->text("techLevel", "Industrial"));
         if (layouts == rules.worldLayouts.end() || layouts->second.empty()) continue;
         const WorldTile& tile = world_->tile(all[i].tile);

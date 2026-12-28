@@ -2,6 +2,7 @@
 // plants, and the skill maths behind them.
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Wires.h"
 
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
@@ -160,7 +161,7 @@ float JobSystem::workFactor(Entity pawn) const {
     float lineage = fx != nullptr ? fx->workSpeed : 1.0f;
     if (at != nullptr) {
         const CellPos cell = cellOf(*at);
-        light = geneLightFactor(fx, lights_->workSpeedAt(cell));
+        light = talentFactor(pawn, "darkVision") > 1.0f ? 1.0f : geneLightFactor(fx, lights_->workSpeedAt(cell));
         if (fx != nullptr) {
             const bool sunlit = lights_->skyGlow() > fx->sunAbove && lights_->underOpenSky(cell);
             lineage = geneWorkFactor(*fx, lights_->lightAt(cell), sunlit);
@@ -168,6 +169,7 @@ float JobSystem::workFactor(Entity pawn) const {
     }
     return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
+           talentFactor(pawn, "workSpeed") *  // practised hands
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
 
@@ -207,6 +209,8 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::GraveWork:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
+        case JobType::StringWire:
+        case JobType::WireWork: return wirePose(pawn).working;
         default: return false;
     }
 }

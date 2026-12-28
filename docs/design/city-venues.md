@@ -92,3 +92,5 @@ cloth between rails, orbit star. Street lamps and windows are the district's own
   How it hangs comes from `venue_cloth.py`: three sheets from Blender's cloth simulation (`laced`, `loose`, `sill`) in `data/city/cloth_folds.json`. `fold()` bends any
   grid, seam or emblem laid on it by the same folds, `soil()` bleaches the ridges and dirties the lower hem. Use them for every new banner; `--make` draws them again.
 - **Look of the people on the sand**: actions `fight` and `second` wear padded hide (`P_PAD`), never market clothes.
+
+The railway station (`CityVenueStation.cpp`, `venue_station.py`) is a venue too: [railway.md](railway.md).
