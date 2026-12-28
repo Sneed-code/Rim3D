@@ -299,6 +299,8 @@ EVENT_CUES = {
     "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
     # a singularity (USpellSubsystem, UGravitySubsystem)
     "Spell_WellCall", "Spell_WellGather", "Spell_WellOpen", "Spell_WellHold", "Spell_WellCreak", "Spell_WellBuckle", "Spell_WellGrind", "Spell_WellShut",
+    # entangling roots (USpellSubsystem, URootsSubsystem)
+    "Spell_RootsCall", "Spell_RootsBurst", "Spell_RootsTighten", "Spell_RootsStrain", "Spell_RootsSnap", "Spell_RootsWither",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

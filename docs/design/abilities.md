@@ -329,6 +329,21 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
   `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
 - Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
 
+## Entangling roots
+
+sneed, 2026-12-28: "roots burst out over a target and wrap around it constricting them, it has to adjust to the target size. it restrains them like a stun for 5 seconds. the roots are destructible but offer
+no protection. 10 mana", cooldown 10 s. Slot 22. Every other number is ours (listed under `ours` in the def).
+
+- **Rules**, `RootSystem` (`Roots.h`, numbers in the def's `spell.roots`). A tap throws it at whoever is under the crosshair, holding shows the ring first. It needs ground within 4 m under the feet, so nothing that flies high.
+  Bound is the same stun as ever: no walking, no hands, no dodging. Thrown again at the same body it holds for the whole time again.
+- **Destructible, no cover.** They are no thing on the map: no shot stops at them and no path goes round. A shot through them, a blast beside them, fire, and every hurt to the one they hold tear at them;
+  at nothing left they are free at once. Bigger bodies get thicker roots with more hit points.
+- **One wrapping rule**, `RootShape.h`, for a child, a man with a rifle, a muffalo or a mech: the screen hands it points of the skin that is really drawn, in the pose it has. From these it makes a field of distance to the body, and every
+  strand climbs along that field at its own thickness away from the skin. Nothing in it knows a kind of body, so a new creature needs no work. `tools/rootfx/rootfx.py check` measures how deep any strand sits in ten bodies (4 to 17 mm).
+- **On screen**, `URootsSubsystem`. The skin is read once (`BodySkin`, shared with the ice), the wrap worked out beside the game, then eight lots of strands grow, tighten, strain and wither. Animals and mechs stand stiff in them and heave;
+  people pull against them with the whole body (`cast::Kind::Bound`). Torn, the lots come off as loose wood by the one rule for loose things.
+- The bark and the broken earth are scans (`RootLook.ush`, art step `roots-art`). Console: `Spells.RootsMetres`. Films without the game: `tools/rootfx/film.py`.
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and

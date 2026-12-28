@@ -29,6 +29,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Wounds.h"
 #include "ColonySim/Zones.h"
 
@@ -2029,6 +2030,7 @@ struct Snapshot {
     std::vector<LavaBomb> lavaBombs;
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<FrozenView> frozen;        // by thing
+    std::vector<Rooted> rooted;            // bound by roots (Roots.h): all of each, by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
     bool freeMana = false;                  // developer: abilities cost nothing...

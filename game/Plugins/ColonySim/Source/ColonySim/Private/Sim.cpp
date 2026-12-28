@@ -121,6 +121,7 @@
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Frost.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/TownLife.h"
@@ -2118,7 +2119,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setBeltTest([this](const BeltHit& hit) { return beltStops(hit); });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
                                   float damage, bool bursts, float& t) {
-        return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t, bursts ? FieldFlyer::Burst : FieldFlyer::Shot);
+        const bool stopped = shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t, bursts ? FieldFlyer::Burst : FieldFlyer::Shot);
+        if (!stopped) {
+            // As far as this step takes it: roots stop nothing, but it tears them.
+            const float far = std::min(1.0f, maxT);
+            roots_->graze(x0, y0, z0, x0 + (x1 - x0) * far, y0 + (y1 - y0) * far, z0 + (z1 - z0) * far, damage);
+        }
+        return stopped;
     });
     combat_->setBubbleTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) {
         return beltAcross(x0, y0, z0, x1, y1, z1, by, maxT, t);
@@ -2136,6 +2143,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     combat_->setBurstHook([this](const Explosion& ex) {
         empFromBlast(ex);
+        roots_->blast(ex);
         oil_->burst(ex);
     });
     combat_->setBarrels([this](float x0, float y0, float z0, float x1, float y1, float z1, float& t, Entity& drum) {
@@ -5382,7 +5390,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
     { SimLap lap(profile_, "artillery"); artillery_->step(rng_); }
-    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
+    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); roots_->step(); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
     raids_->takeFire();  // colonists hurt this step take cover or run (real-time-combat.md phase 3)
     // Artificial limbs blown or hacked off the dead this step land beside the body as items (artificial-limbs.md).
     for (const HealthSystem::DroppedPart& dropped : health_->takeDroppedParts()) {
@@ -8317,6 +8325,7 @@ uint64_t Sim::stateHash() const {
     spells_->hashState(h);
     rifts_->hashState(h);
     frost_->hashState(h);
+    roots_->hashState(h);
     cyclones_->hashState(h);
     volcano_->hashState(h);
     gravity_->hashState(h);

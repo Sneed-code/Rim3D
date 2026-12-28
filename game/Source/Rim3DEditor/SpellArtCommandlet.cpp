@@ -752,10 +752,10 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
-	/** Rope and grain of a crust (assets/textures/lava_skin.png, in Git). */
-	UTexture2D* SpellArtLavaScan()
+	/** A scan in Git (assets/textures/<File>.png), its numbers as they stand. */
+	UTexture2D* SpellArtScan(const TCHAR* FileName, const TCHAR* Name, const TCHAR* Folder)
 	{
-		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/textures/lava_skin.png"));
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/textures") / FileName + TEXT(".png"));
 		TArray64<uint8> Bytes;
 		FImage Image;
 		if (!FFileHelper::LoadFileToArray(Bytes, *File) || !FImageUtils::DecompressImage(Bytes.GetData(), Bytes.Num(), Image))
@@ -763,9 +763,9 @@ namespace
 			UE_LOG(LogSpellArt, Error, TEXT("Could not read %s"), *File);
 			return nullptr;
 		}
-		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_LavaSkin"), LavaFxData::Folder));
-		UTexture2D* Texture = NewObject<UTexture2D>(Package, TEXT("T_LavaSkin"), RF_Public | RF_Standalone);
-		Image.GammaSpace = EGammaSpace::Linear;  // heights, not colours
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/%s"), Folder, Name));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, Name, RF_Public | RF_Standalone);
+		Image.GammaSpace = EGammaSpace::Linear;  // heights; and what is a colour the shader turns into light itself
 		Texture->PreEditChange(nullptr);
 		Texture->Source.Init(Image);
 		Texture->SRGB = false;
@@ -779,7 +779,7 @@ namespace
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
 		Args.SaveFlags = SAVE_NoError;
 		const bool bSaved = UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
-		UE_LOG(LogSpellArt, Display, TEXT("%s T_LavaSkin"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"));
+		UE_LOG(LogSpellArt, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), Name);
 		return bSaved ? Texture : nullptr;
 	}
 
@@ -929,7 +929,7 @@ namespace
 	{
 		const TCHAR* const File = TEXT("/Plugin/LiveGas/Private/VolcanoLook.ush");
 		UVolumeTexture* Noise = SpellArtCycloneNoise(LavaFxData::Folder);
-		UTexture2D* Scan = SpellArtLavaScan();
+		UTexture2D* Scan = SpellArtScan(TEXT("lava_skin"), TEXT("T_LavaSkin"), LavaFxData::Folder);  // rope and grain of a crust
 		if (!Noise || !Scan)
 		{
 			return false;
@@ -1046,6 +1046,94 @@ namespace
 		else
 		{
 			bDone = false;
+		}
+		return bDone;
+	}
+
+	/** Roots, and the earth they throw up (RootLook.ush; docs/design/abilities.md "Entangling roots"). The bump comes from how the height changes from
+	 *  one pixel to the next, so neither needs tangents. */
+	bool SpellArtRoots()
+	{
+		UTexture2D* Bark = SpellArtScan(TEXT("root_bark"), TEXT("T_RootBark"), SpellFxData::RootsFolder);
+		UTexture2D* Soil = SpellArtScan(TEXT("root_soil"), TEXT("T_RootSoil"), SpellFxData::RootsFolder);
+		if (!Bark || !Soil)
+		{
+			return false;
+		}
+		const TCHAR* const Start = TEXT(
+			"#if PIXELSHADER\n"
+			"float3 rootX = ddx(Place) / 100.0; float3 rootY = ddy(Place) / 100.0;\n"
+			"float3 ownX = ddx(Own) / 100.0; float3 ownY = ddy(Own) / 100.0;\n"
+			"#else\n"
+			"float3 rootX = 0.0; float3 rootY = 0.0; float3 ownX = 0.0; float3 ownY = 0.0;\n"
+			"#endif\n"
+			"float3 facing = normalize(Facing);\n");
+		const TCHAR* const BarkCode = TEXT(
+			"#if PIXELSHADER\n"
+			"float2 uvX = ddx(Uv); float2 uvY = ddy(Uv);\n"
+			"#else\n"
+			"float2 uvX = 0.0; float2 uvY = 0.0;\n"
+			"#endif\n"
+			"RtLook look = RootBark(Bark, BarkSampler, Soil, SoilSampler, Uv, uvX, uvY, float3(Uv, 0.0), float3(0.0, 0.0, 1.0), float3(uvX, 0.0), float3(uvY, 0.0), Kind.x, Kind.y, Dry);\n");
+		const TCHAR* const SoilCode = TEXT(
+			"RtLook look = RootSoil(Bark, BarkSampler, Soil, SoilSampler, Own / 100.0, normalize(cross(ownX, ownY) + float3(0.0, 0.0, 1.0e-9)), ownX, ownY);\n");
+		const TCHAR* const BumpCode = TEXT(
+			"#if PIXELSHADER\n"
+			"float3 r1 = cross(rootY, facing); float3 r2 = cross(facing, rootX); float det = dot(rootX, r1);\n"
+			"float3 slope = (det < 0.0 ? -1.0 : 1.0) * (ddx(look.Height) * r1 + ddy(look.Height) * r2);\n"
+			"return normalize(abs(det) * facing - slope + facing * 1.0e-12);\n"
+			"#else\n"
+			"return facing;\n"
+			"#endif\n");
+		bool bDone = true;
+		for (const bool bSoil : {false, true})
+		{
+			UMaterial* Material = SpellArtNew(bSoil ? TEXT("M_RootSoil") : TEXT("M_Root"), BLEND_Opaque, SpellFxData::RootsFolder);
+			if (!Material)
+			{
+				return false;
+			}
+			Material->SetShadingModel(MSM_DefaultLit);
+			Material->bTangentSpaceNormal = false;
+			if (bSoil)
+			{
+				bool bRecompile = false;
+				UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_InstancedStaticMeshes, bRecompile);
+			}
+			UMaterialExpression* const Place = SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0);
+			UMaterialExpression* const Facing = SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1200, 100);
+			auto* Own = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -900, 0);
+			Own->TransformSourceType = TRANSFORMPOSSOURCE_World;
+			Own->TransformType = bSoil ? TRANSFORMPOSSOURCE_Instance : TRANSFORMPOSSOURCE_Local;
+			Own->Input.Connect(0, Place);
+			auto* Uv = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 200);
+			auto* Kind = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 300);
+			Kind->CoordinateIndex = 1;
+			auto* Dry = SpellArtNode<UMaterialExpressionScalarParameter>(Material, -1200, 400);
+			Dry->ParameterName = TEXT("Dry");
+			Dry->DefaultValue = 0.0f;
+			const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+			{
+				const FString Code = FString(Start) + (bSoil ? SoilCode : BarkCode) + Give;
+				UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/RootLook.ush"), *Code, Type, Y);
+				SpellArtTexture(Material, Custom, TEXT("Bark"), Bark);
+				SpellArtTexture(Material, Custom, TEXT("Soil"), Soil);
+				SpellArtInput(Custom, TEXT("Place"), Place);
+				SpellArtInput(Custom, TEXT("Own"), Own);
+				SpellArtInput(Custom, TEXT("Facing"), Facing);
+				if (!bSoil)
+				{
+					SpellArtInput(Custom, TEXT("Uv"), Uv);
+					SpellArtInput(Custom, TEXT("Kind"), Kind);
+					SpellArtInput(Custom, TEXT("Dry"), Dry);
+				}
+				return Custom;
+			};
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RootHue"), TEXT("return look.Hue;\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RootRough"), TEXT("return look.Rough;\n"), CMOT_Float1, 200), TEXT(""), MP_Roughness);
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RootShine"), TEXT("return 0.35 * (1.0 - 0.8 * look.Hollow);\n"), CMOT_Float1, 400), TEXT(""), MP_Specular);
+			UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RootBump"), BumpCode, CMOT_Float3, 600), TEXT(""), MP_Normal);
+			bDone = SpellArtFinish(Material) && bDone;
 		}
 		return bDone;
 	}
@@ -1262,6 +1350,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::SingularityFolder), false, true);
 		const bool bMade = SpellArtSingularity();
 		UE_LOG(LogSpellArt, Display, TEXT("Singularity art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Roots")))
+	{
+		// The art step roots-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::RootsFolder), false, true);
+		const bool bMade = SpellArtRoots();
+		UE_LOG(LogSpellArt, Display, TEXT("Roots art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

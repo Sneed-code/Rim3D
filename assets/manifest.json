@@ -704,6 +704,15 @@
       "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
     },
     {
+      "name": "Bark and earth of the entangling roots, packed from Poly Haven chinese_cedar_bark and brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/chinese_cedar_bark, https://polyhaven.com/a/brown_mud_leaves_01",
+      "licence": "CC0",
+      "version": "2026-12-28",
+      "installedTo": "assets/textures/root_bark.png and root_soil.png (in Git, 5.4 MB), packed by tools/rootfx/textures.py",
+      "usedFor": "docs/design/abilities.md, Entangling roots: colour, and height in the fourth channel",
+      "reinstall": "already in Git; to make them again: tools/rootfx/textures.py <folder>"
+    },
+    {
       "name": "The volcano's rock, packed from Poly Haven rocks_ground_08, dark_rock and rock_ground and ambientCG Rock035",
       "source": "https://polyhaven.com/a/rocks_ground_08, https://polyhaven.com/a/dark_rock, https://polyhaven.com/a/rock_ground, https://ambientcg.com/a/Rock035",
       "licence": "CC0",

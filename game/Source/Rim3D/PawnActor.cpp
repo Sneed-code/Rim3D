@@ -2,6 +2,7 @@
 
 #include "AbilitySubsystem.h"
 #include "Components/PointLightComponent.h"
+#include "RootsSubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellSubsystem.h"
 #include "FightSubsystem.h"
@@ -433,7 +434,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
 	// enough. Their clips stand still too, so they go on from there when it breaks.
 	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
-	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bRagdoll;
+	// Bound by roots (abilities.md "Entangling roots") a body without arms of ours to struggle with stands as stiff, and heaves as a whole.
+	const URootsSubsystem* Roots = GetWorld()->GetSubsystem<URootsSubsystem>();
+	const bool bRooted = Roots && Roots->IsStiff(Thing);
+	const bool bIced = ((Frost && Frost->IsStiff(Thing)) || bRooted) && bPlaced && !Now.dead && !Now.downed && !bRagdoll;
 	if (bIced != IceHold.bOn)
 	{
 		IceHold.Set(*this, bIced, GetActorLocation() - Location);
@@ -441,6 +445,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	if (bIced)
 	{
 		SetActorLocation(Location + IceHold.Off);
+		if (bRooted)
+		{
+			SetActorRotation(Roots->Heave(Thing) * IceHold.Turn);
+		}
 		GroundSpeed = 0.0f;
 		return;
 	}
@@ -725,6 +733,11 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	bLastInPool = bInPool;
 	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing), SwimHipsCm) : 0.0f, DeltaTime, bTeleported);
 	Location.Z += SwimLiftCm;
+	// Bound by roots nobody turns, wherever they look.
+	if (Roots && Roots->IsBound(Thing) && !bTeleported)
+	{
+		Yaw = DrawnYaw;
+	}
 	// The facing drawn follows Yaw as a damped spring (PawnDrawnYawRate): the sim turns a body up to 30 degrees in a few
 	// frames, and a facing that starts or stops turning at once jolts every bone (docs/design/pawns.md "No pops").
 	if (bTeleported || DeltaTime * Speed <= 0.0f)
@@ -6678,7 +6691,8 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	};
 	// Stunned (a power, a shock, electricity): a seizure lying down, a jolt standing.
 	// (Its last moments go by: what was shut in ice comes out of it with a step or two of stun left, and must not twitch.)
-	if (Now.stunnedFor > 2 && !Now.dead && !(GetWorld()->GetSubsystem<UFrostSubsystem>() && GetWorld()->GetSubsystem<UFrostSubsystem>()->IsCaught(Thing)))
+	if (Now.stunnedFor > 2 && !Now.dead && !(GetWorld()->GetSubsystem<UFrostSubsystem>() && GetWorld()->GetSubsystem<UFrostSubsystem>()->IsCaught(Thing)) &&
+		!(GetWorld()->GetSubsystem<URootsSubsystem>() && GetWorld()->GetSubsystem<URootsSubsystem>()->IsBound(Thing)))  // (bound by roots they struggle in their own way)
 	{
 		return Now.posture == PawnPosture::Lie || Now.knockedDown ? PawnMixamoClip(TEXT("Sick"), TEXT("LayingSeizure"))
 			: PawnMixamoClip(TEXT("Injured"), TEXT("BeingElectrocuted"));

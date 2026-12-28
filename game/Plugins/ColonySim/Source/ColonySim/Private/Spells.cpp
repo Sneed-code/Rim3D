@@ -16,6 +16,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -339,6 +340,14 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
     if (a->kind == AbilityKind::ChainLightning && chainTarget(caster, *a, c.aimX, c.aimY, c.aimZ, c.open, c.lock) == kNoEntity) {
         why = "nobody there to strike";
         return false;
+    }
+    if (a->kind == AbilityKind::Roots) {
+        const Entity whom = chainTarget(caster, *a, c.aimX, c.aimY, c.aimZ, c.open, c.lock);
+        if (whom == kNoEntity || roots_ == nullptr || !roots_->canBind(whom, ability, why)) {
+            why = why.empty() ? "nobody there to bind" : why;
+            return false;
+        }
+        c.marks.assign(1, whom);  // it is for that one, wherever they run in the meantime
     }
     if (a->kind == AbilityKind::Levitation && (levitate_ == nullptr || (heldBody_ && heldBody_(caster)) || !levitate_->canRise(caster, why))) {
         why = why.empty() ? "not now" : why;
@@ -838,6 +847,26 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
+        if (a->kind == AbilityKind::Roots) {
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (c.step >= n->charge) {
+                    // Out of sight by now, or gone: whoever they aim at instead, else nothing is lost.
+                    Entity whom = c.marks.empty() ? kNoEntity : chainTarget(caster, *a, c.aimX, c.aimY, c.aimZ, c.open, c.marks.front());
+                    std::string why;
+                    if (whom == kNoEntity || roots_ == nullptr || !roots_->canBind(whom, c.ability, why) || !roots_->bind(whom, caster, c.ability, rng.next())) {
+                        putOut(caster);
+                        continue;
+                    }
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                }
+            } else if (c.step >= n->throwSteps) {
+                drop(caster);
+                abilities_.rest(caster, *a);
+            }
+            continue;
+        }
         if (a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
@@ -1074,7 +1103,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
+        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::Roots || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
         const ThrowPath p = path(c.caster, *n, c.power, c.aimX, c.aimY, c.aimZ, c.open, c.lock);

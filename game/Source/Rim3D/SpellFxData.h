@@ -31,6 +31,10 @@ namespace SpellFxData
 	/** A singularity (art step singularity-art, SingularityLook.ush), in a folder of its own as well. */
 	inline const TCHAR* const SingularityFolder = TEXT("/Game/Rim3D/Generated/Singularity");
 	inline const TCHAR* const SingularityMaterial = TEXT("/Game/Rim3D/Generated/Singularity/M_Singularity.M_Singularity");
+	/** Roots and the earth they throw up (art step roots-art, RootLook.ush), in a folder of its own as well. */
+	inline const TCHAR* const RootsFolder = TEXT("/Game/Rim3D/Generated/Roots");
+	inline const TCHAR* const RootMaterial = TEXT("/Game/Rim3D/Generated/Roots/M_Root.M_Root");
+	inline const TCHAR* const RootSoilMaterial = TEXT("/Game/Rim3D/Generated/Roots/M_RootSoil.M_RootSoil");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

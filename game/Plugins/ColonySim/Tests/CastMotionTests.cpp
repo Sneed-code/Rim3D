@@ -19,7 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
-constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush};
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Roots, Kind::Bound};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -61,6 +61,13 @@ Input castCourse(Kind kind, double t) {
         in.power = static_cast<float>(std::min(1.0, t / gathers));
         in.swing = t > gathers ? static_cast<float>((t - gathers) / goes) : -1.0f;
         in.on = t < gathers + goes;
+    } else if (kind == Kind::Roots) {
+        in.power = static_cast<float>(std::min(1.0, t / 0.5));
+        in.swing = t > 0.5 ? static_cast<float>((t - 0.5) / 0.4) : -1.0f;
+        in.on = t < 0.9;
+    } else if (kind == Kind::Bound) {  // no spell of theirs: roots round them
+        in.power = static_cast<float>(std::min(1.0, t / 0.4));
+        in.on = t < 5.0;
     } else {
         in.power = static_cast<float>(std::min(1.0, 0.35 + t));
         in.heavy = 0.8f;

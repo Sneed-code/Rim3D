@@ -415,6 +415,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Singularity", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "roots-art",
+      "what": "Entangling roots: the bark and the earth they throw up, two scans and two materials (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/RootLook.ush", "assets/textures/root_bark.png", "assets/textures/root_soil.png"],
+      "makes": ["game/Content/Rim3D/Generated/Roots"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Roots", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

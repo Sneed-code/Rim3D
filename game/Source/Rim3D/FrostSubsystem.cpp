@@ -3,8 +3,6 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
-#include "Components/SkeletalMeshComponent.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -15,12 +13,11 @@
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
 #include "ProceduralMeshComponent.h"
-#include "Rendering/SkeletalMeshLODRenderData.h"
-#include "Rendering/SkeletalMeshRenderData.h"
 #include "StaticMeshAttributes.h"
 
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
+#include "BodySkin.h"
 #include "LooseSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -107,104 +104,13 @@ namespace
 	/** The skin of everything drawn on a body in the pose it has, in `Space`, metres: every place once, none farther from the next than a ball is wide. */
 	void FrostSkin(const AActor& Whose, const FTransform& Space, std::vector<colony::ice::Point>& Out)
 	{
-		TSet<FIntVector> Taken;
-		const auto Put = [&Taken, &Out](const FVector& Cm)
+		TArray<BodySkin::FPoint> Points;
+		TArray<BodySkin::FPart> Parts;
+		BodySkin::Take(Whose, Space, 1.3, false, Points, Parts);
+		Out.reserve(static_cast<size_t>(Points.Num()));
+		for (const BodySkin::FPoint& Point : Points)
 		{
-			const FIntVector Cell(FMath::FloorToInt32(Cm.X / 1.3), FMath::FloorToInt32(Cm.Y / 1.3), FMath::FloorToInt32(Cm.Z / 1.3));
-			bool bAlready = false;
-			Taken.Add(Cell, &bAlready);
-			if (!bAlready)
-			{
-				Out.push_back({FrostPlace(Cm * 0.01), FrostSkinFat});
-			}
-		};
-		TInlineComponentArray<USkeletalMeshComponent*> Meshes;
-		Whose.GetComponents(Meshes);
-		for (USkeletalMeshComponent* Mesh : Meshes)
-		{
-			const USkeletalMesh* Asset = Mesh && Mesh->IsVisible() && !Mesh->bHiddenInGame ? Mesh->GetSkeletalMeshAsset() : nullptr;
-			FSkeletalMeshRenderData* Data = Asset ? Asset->GetResourceForRendering() : nullptr;
-			if (!Data || Data->LODRenderData.Num() == 0 || FPlatformProperties::RequiresCookedData())
-			{
-				continue;
-			}
-			const FSkeletalMeshLODRenderData& Lod = Data->LODRenderData[0];
-			const FPositionVertexBuffer& Positions = Lod.StaticVertexBuffers.PositionVertexBuffer;
-			const FSkinWeightVertexBuffer& Weights = Lod.SkinWeightVertexBuffer;
-			const TArray<FMatrix44f>& InvRef = Asset->GetRefBasesInvMatrix();
-			// What is worn follows the body's skeleton: its bones are asked for by name.
-			const USkinnedMeshComponent* Leader = Mesh->LeaderPoseComponent.Get();
-			const USkinnedMeshComponent* Posed = Leader ? Leader : Mesh;
-			const TArray<FTransform>& Bones = Posed->GetComponentSpaceTransforms();
-			const uint32 Count = Positions.GetNumVertices();
-			if (Count == 0 || !Positions.GetVertexData() || Weights.GetNumVertices() != Count || Bones.IsEmpty())
-			{
-				continue;
-			}
-			TArray<FMatrix44f> Skin;
-			Skin.SetNum(InvRef.Num());
-			for (int32 B = 0; B < InvRef.Num(); ++B)
-			{
-				const int32 From = Leader ? Leader->GetBoneIndex(Mesh->GetBoneName(B)) : B;
-				Skin[B] = Bones.IsValidIndex(From) ? InvRef[B] * FMatrix44f(Bones[From].ToMatrixWithScale()) : FMatrix44f::Identity;
-			}
-			const FTransform ToSpace = Mesh->GetComponentTransform().GetRelativeTransform(Space);
-			const uint32 Influences = Weights.GetMaxBoneInfluences();
-			TArray<FVector> Places;
-			Places.Init(FVector::ZeroVector, static_cast<int32>(Count));
-			TArray<bool> Good;
-			Good.Init(false, static_cast<int32>(Count));
-			for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
-			{
-				if (!Mesh->IsMaterialSectionShown(Section.MaterialIndex, 0))
-				{
-					continue;
-				}
-				for (uint32 V = Section.BaseVertexIndex; V < Section.BaseVertexIndex + Section.NumVertices && V < Count; ++V)
-				{
-					const FVector3f Ref = Positions.VertexPosition(V);
-					FVector3f Sum = FVector3f::ZeroVector;
-					float Total = 0.0f;
-					for (uint32 K = 0; K < Influences; ++K)
-					{
-						const float W = static_cast<float>(Weights.GetBoneWeight(V, K));
-						const int32 Local = static_cast<int32>(Weights.GetBoneIndex(V, K));
-						if (W <= 0.0f || !Section.BoneMap.IsValidIndex(Local) || !Skin.IsValidIndex(Section.BoneMap[Local]))
-						{
-							continue;
-						}
-						Sum += FVector3f(Skin[Section.BoneMap[Local]].TransformPosition(Ref)) * W;
-						Total += W;
-					}
-					if (Total > 0.0f)
-					{
-						Places[static_cast<int32>(V)] = ToSpace.TransformPosition(FVector(Sum / Total));
-						Good[static_cast<int32>(V)] = true;
-						Put(Places[static_cast<int32>(V)]);
-					}
-				}
-			}
-			// Big faces (a machine's plates) are filled in between their corners.
-			TArray<uint32> Sides;
-			Lod.MultiSizeIndexContainer.GetIndexBuffer(Sides);
-			for (int32 T = 0; T + 2 < Sides.Num() && Out.size() < 60000; T += 3)
-			{
-				const int32 A = static_cast<int32>(Sides[T]), B = static_cast<int32>(Sides[T + 1]), C = static_cast<int32>(Sides[T + 2]);
-				if (!Good.IsValidIndex(A) || !Good.IsValidIndex(B) || !Good.IsValidIndex(C) || !Good[A] || !Good[B] || !Good[C])
-				{
-					continue;
-				}
-				const double Long = FMath::Max3(FVector::Dist(Places[A], Places[B]), FVector::Dist(Places[B], Places[C]), FVector::Dist(Places[C], Places[A]));
-				const int32 Parts = FMath::Min(FMath::FloorToInt32(Long / 2.6), 60);
-				for (int32 I = 0; Parts > 0 && I <= Parts + 1; ++I)
-				{
-					for (int32 J = 0; J <= Parts + 1 - I; ++J)
-					{
-						const double U = static_cast<double>(I) / (Parts + 1), W = static_cast<double>(J) / (Parts + 1);
-						Put(Places[A] + (Places[B] - Places[A]) * U + (Places[C] - Places[A]) * W);
-					}
-				}
-			}
+			Out.push_back({FrostPlace(Point.At * 0.01), FrostSkinFat});
 		}
 	}
 

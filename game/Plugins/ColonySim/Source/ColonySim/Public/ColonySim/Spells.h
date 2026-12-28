@@ -22,6 +22,7 @@ class Map;
 class FlungSystem;
 class LevitateSystem;
 class Rng;
+class RootSystem;
 class StateHasher;
 class Things;
 struct GrenadeDanger;
@@ -183,6 +184,7 @@ public:
     void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
     // Opens a singularity over the spot of the cast (Gravity.h).
     void setGravity(std::function<void(const SpellCast&, const SpellNumbers&)> gravity) { gravity_ = std::move(gravity); }
+    void setRoots(RootSystem* roots) { roots_ = roots; }  // Roots.h
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -204,7 +206,8 @@ public:
     const std::vector<DarkZone>& zones() const { return zones_; }
     const std::vector<BlinkSeen>& blinks() const { return blinks_; }
     const std::vector<ChainSeen>& chains() const { return chains_; }
-    // Whom chain lightning cast that way now would strike first; nobody: kNoEntity. The same for the aim display and the cast.
+    // Whom chain lightning cast that way now would strike first, and whom entangling roots would bind; nobody: kNoEntity. The same for the
+    // aim display and the cast.
     Entity chainTarget(Entity caster, const AbilityDef& ability, float ax, float ay, float az, bool open, Entity lock) const;
     // The share of their pace the dark leaves somebody; the caster's side walks on as ever.
     float moveFactor(Entity pawn) const;
@@ -303,6 +306,7 @@ private:
     DomeTest domes_;
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
     std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
+    RootSystem* roots_ = nullptr;
     FrostSystem* frost_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;
