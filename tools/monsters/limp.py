@@ -179,6 +179,7 @@ def main():
         print(said.replace(name + " partOf", "partOf", 1).split("\n", 1)[1].rstrip() if "-v" in sys.argv else f"{name}: {said.count('  part ')} parts")
         part_of = np.array([int(q) for q in next(l for l in said.split("\n") if " partOf " in l).split(" partOf ")[1].split()])
         json.dump(part_of.tolist(), open(f"{WORK}/{name}.out.parts", "w"))   # film_float.py draws from it
+        json.dump(list(m.names), open(f"{WORK}/{name}.out.names", "w"))          # the packed body's own order of bones: not the rig's where it wears a robe
         frames, how, worn = {}, None, {}
         for l in open(f"{WORK}/{name}.out"):
             w = l.split()
