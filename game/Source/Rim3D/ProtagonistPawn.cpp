@@ -29,6 +29,7 @@
 #include "SimSubsystem.h"
 #include "SlowTime.h"
 #include "StarshipSubsystem.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
