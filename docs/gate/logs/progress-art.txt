@@ -1,0 +1,9 @@
+commit dcc399c9ef37b4f8dab9079a927e5254b115b673
+The art steps of the progress pack, run on the PC on 2026-12-28 (4pm to 6:26pm QLD) by tools/update.py in C:\Dev\Rim3D-base733, with the PC's real models and pictures:
+"[update] <step> done" for 45, 4 from the art cache with the same inputs, 0 failed, then "[update] art steps up to date".
+micro-surfaces metahuman-hair-export hair-grow(cache) astra-polish astra-gun-sounds sounds robot-models animal-glb-join concord-models astra-guns animal-pet-prep rock-kit-models robot-art
+animal-wild-prep animal-coat(cache) cliff-scans-models terrain-props-models wire-art power-models animal-body animal-tack(cache) pawn-faces scan-skin-export scan-skin-bake(cache) makehuman-bodies
+skin-rules metahuman-eyes hair-grooms codex-models animal-art animal-ragdolls gun-art suit-art concord-art codex-art rock-kit-art rock-kit-look cliff-scans-art cliff-scans-look terrain-props-art
+power-art blood-art codex-fx solid-shapes breakables district-art building-detail wet-look build-look
+No art step and no file one reads changed from there to commit 45963686ef4d99ff36d1641a5256109e9bdebef3.
+Nor from there to commit 1c06c24e890e2590172249ee21d7737f64d8c3b6.
