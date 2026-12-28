@@ -347,7 +347,7 @@ def fine(P, N, M):
         d, i = cKDTree(allp).query(P, workers=-1)
         t = np.concatenate([np.linspace(0, 1, len(l)) for l, _ in ARMS])[i]
         r_ = np.concatenate([q for _, q in ARMS])[i]
-        keep = 1 - np.clip((t - 0.10) / 0.24, 0, 1) * np.clip((r_ * 1.9 + 0.02 - d) / 0.03, 0, 1)
+        keep = 1 - np.clip((t - 0.10) / 0.24, 0, 1) * np.clip((np.where((t > 0.42) & (P[:, 2] > 0.45), r_ * 2.6 + 0.05, r_ * 1.9 + 0.02) - d) / 0.03, 0, 1)
         keep[(P[:, 1] < -0.86) & (np.abs(P[:, 0]) > 0.5) & (P[:, 2] > 0.26) & (d < 0.36) & (t > 0.9)] = 0
         thread = (P[:, 2] < allp[i][:, 2]) & (t < 0.86) & (np.linalg.norm((P - allp[i])[:, :2], axis=1) < 0.05) & (P[:, 2] > 0.30) & (t > 0.3)
         keep[thread] = 0

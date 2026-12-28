@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 
 import acts
 import recorded
-from rig import Act, Rig, Runner, runner
+from rig import Act, Rig, Runner, blend, runner
 from swing import sheets, swung
 from weight import borne, heavy
 
@@ -41,6 +41,12 @@ def act(rig, fn, seconds, air=False, sits=False):
                     elif rig.legs[k - 1] in a.own:
                         much, spot, *o = a.own[rig.legs[k - 1]]
                         a.own = {**a.own, rig.legs[k - 1]: (much, np.asarray(spot) + (0, 0, u), *o)}
+        for _ in range(2):                                                  # nor higher than its legs are long
+            down = np.array([q[4] for q in _played(rig, done, air)])
+            if down.max() < 0.008:
+                break
+            for a, u in zip(done, gaussian_filter1d(maximum_filter1d(down, 9), 2.5, mode="nearest")):
+                a.body(up=-1.15 * u)
     return _played(rig, done, air)
 
 
@@ -290,6 +296,38 @@ class Robe:
         return max(0.0, float(deep[i])), self.rig.names[self.rig.I[self.legs[i], 0]]
 
 
+def mended(rig, frames, round_):
+    """A shin that shows through a robe for a frame or two: the robe hangs there as between the clean frames before and after."""
+    robe = Robe(rig)
+    if not robe.on:
+        return frames
+    n = len(frames) - 1 if round_ else len(frames)
+    bad = np.array([robe.out(*q[:2])[0] > 0.006 for q in frames[:n]])
+    if not bad.any() or bad.mean() > 0.4:
+        return frames
+    ids = [i for i, q in enumerate(rig.names) if q.startswith("Cloth")]
+    par = np.asarray(rig.parent)
+    local = [np.einsum("nji,njk->nik", q[0][par[ids]], q[0][ids]) for q in frames[:n]]
+    good, out = np.flatnonzero(~bad), list(frames[:n])
+    for f in np.flatnonzero(bad):
+        off = (good - f) % n if round_ else good - f
+        after = good[np.where(off > 0, off, 10 ** 6).argmin()] if (off > 0).any() else good[-1]
+        back = (f - good) % n if round_ else f - good
+        before = good[np.where(back > 0, back, 10 ** 6).argmin()] if (back > 0).any() else good[0]
+        x, y = (f - before) % n, (after - f) % n
+        if x + y > 12:
+            continue
+        L = [blend(p, q, x / (x + y)) for p, q in zip(local[before], local[after])]
+        G, J = out[f][0].copy(), out[f][1].copy()
+        for i, l in zip(ids, L):                                           # (a bone's parent comes before it)
+            p = par[i]
+            J[i] = J[p] + G[p] @ (out[f][0][p].T @ (out[f][1][i] - out[f][1][p]))
+            G[i] = G[p] @ l
+        if robe.out(G, J)[0] < robe.out(*out[f][:2])[0]:
+            out[f] = (G, J, *out[f][2:])
+    return out + [out[0]] if round_ else out
+
+
 def look(rig, name, frames):
     robe, bare = Robe(rig), (0.0, "")
     nail, bed = fixed(rig)
@@ -365,12 +403,14 @@ def one(k):
     if k in ("Walk", "Run"):
         pace, fast = RIG.rules[k.lower()], float(k == "Run")
         v = swung(RIG, give_way(RIG, loop(RIG, pace, fast), True), pace, round_=True, ground=LOW)
+        v = mended(RIG, v, True)
     else:
         pace, v = 0.0, give_way(RIG, act(RIG, *acts.clips(RIG)[k][:2], k in AIR, k in RIG.rules.get("sits", ())), False)
         if RIG.who in STIFF and k not in AIR:
             v = off_the_ground(RIG, v)
         down = np.clip((np.arange(len(v)) / FPS - 0.12) / 0.45, 0, 1) if RIG.rules.get("drags") and k == "Death" else None      # it goes down on what hangs on it
         v = swung(RIG, v, round_=k == "Idle", ground=LOW if down is None else LOW + 0.055 * down, calm=down)
+        v = v if k == "Death" else mended(RIG, v, False)
     return k, look(RIG, k, v), pace, np.array([f[0] for f in v], np.float32), np.array([f[1] for f in v], np.float32)
 
 
