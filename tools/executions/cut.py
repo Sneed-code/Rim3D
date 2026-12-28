@@ -61,7 +61,7 @@ def act_sounds(name, voice, seed, start, end):
     for t in (.28, 2.45, 2.85): h.play(t, "Step_Asphalt", 1.1)
     free = cry(max(free + .1, 1.7), "Plead", 1., hit - .35 - max(free + .1, 1.7))
     if hit - .3 - free > .5: cry(free + .15, "Fear", .9, hit - .15 - free)
-    h.out.append((hit - .30, swish(h.rng, .34 if a["swing"] == "LowSweep" else .40)))
+    h.out.append((hit - .30, swish(h.rng, .40)))
     if head: h.play(hit - .01, "Exec_Sever"); h.play(hit + .02, "Exec_Neck", .8); h.play(hit + .62, "Exec_Knee", .7); h.play(hit + .80, "Exec_Body", .8)
     else: h.play(hit - .01, "Exec_Skull"); h.play(hit + .02, "Exec_Bone", .8); h.play(hit + .28, "Exec_Body", .5)
     h.play(a["begin"] + a["length"] - .15, "Step_Asphalt", 1.); return [(t - start, x) for t, x in h.out if start <= t < end]

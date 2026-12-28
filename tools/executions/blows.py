@@ -1,4 +1,4 @@
-"""Standing blows made of whole recordings (sneed 2026-12-28: "just have the guy standing", "none of the arms have fluid movement"): one recorded swing after the other, each played
+"""Blows made of whole recordings, for the one-handed axe (sneed 2026-12-28: "none of the arms have fluid movement"): one recorded swing after the other, each played
 forward from drawing back to its follow-through, the next one taking over while the last still swings out. Nothing is played backwards and no arm is led by hand: they stand where the
 weapon lands by itself, back and knees give what the target lies lower than in the recording, and the arm only makes up the last centimetres."""
 import os, sys
@@ -51,23 +51,3 @@ def play(s, yaw, shift, lean, sink, go):
         for S, to in feet.items(): X = m.fk(R, h); m.limb(R, X, (S + "UpLeg", S + "Leg", S + "Foot"), to)
         P.append(m.fk(R, h)); Rs.append(R)
     return np.array(P), Rs
-
-
-def placed(s, spots, yaw, most=.13):
-    """Turned to `yaw` and set down so that the blows land on their spots: level by where they stand and lean over, height by how far they bend. Says what the arm still has to make up."""
-    m = s.m; n = len(s.swings); shift = np.zeros(3); lean, sink, go = np.full(n, 15.), np.zeros(n), np.zeros((n, 3)); hits = [int(round(b[2] * FPS)) for b in s.swings]; tips = lambda P: np.array([blade(m, P[f], s.reach)[0] for f in hits])
-    for k in range(9):
-        miss = np.array(spots) - tips(play(s, yaw, shift, lean, sink, go)[0]); shift = shift + miss.mean(0) * [1, 1, 0]; down = -miss[:, 2]
-        lean, sink = np.clip(lean + down * 45, -14, 42), np.clip(sink + down * .35, 0, .22)
-        if k > 2: go = go + (miss - miss.mean(0)) * [.8, .8, 0]; go *= np.minimum(1, most / np.maximum(np.linalg.norm(go, axis=1), 1e-6))[:, None]
-    P, Rs = play(s, yaw, shift, lean, sink, go); return P, Rs, np.array(spots) - tips(P), (shift, lean, sink)
-
-
-def landed(s, P, Rs, miss):
-    """The last centimetres: the striking arm as a whole, over the fall of each blow."""
-    m = s.m; closed = fists(); T = [b[2] for b in s.swings]
-    for f, R in enumerate(Rs):
-        t = f / FPS; by = sum(d * float(ease(b - .30, b - .02, t)) * (1 - float(ease(b + .05, b + .45, t))) for b, d in zip(T, miss))
-        if np.linalg.norm(by) > .001: h = m.i["RightHand"]; m.limb(R, P[f], ("RightArm", "RightForeArm", "RightHand"), P[f][h] + by)
-        fist(m, R, "Right", closed); P[f] = m.fk(R, P[f][m.i["Hips"]])
-    return P, Rs

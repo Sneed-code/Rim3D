@@ -23,7 +23,7 @@ TURN = ["A person holding a spear pushes something heavy on the ground over with
         "A person kicks something low slowly with the right foot, pushing it over, then takes a few steps turning right while holding a spear in both hands."]
 # job: the clip it becomes, the sentence, frames, seed
 JOBS = dict(
-    drive=("KimodoDrive", "A person puts their left foot on something low, draws back a spear with both hands, then thrusts it forward and down and leans their whole weight on it, pushes harder, and pulls it out.", 260, 11),
+    drive=("KimodoDrive", "A person puts their left foot on something low, lifts a pole high with both hands, one hand above the head, drives it straight down into the ground, leans their whole weight on it with straight arms, pushes harder, and pulls it out upward with the legs and back.", 260, 11),
     struggle=("KimodoStruggle", "A person lying face down on the ground struggles and squirms, pushing up with their arms and kicking their legs, then goes limp.", 226, 21),
     turn_back=("KimodoTurnBack", TURN[0], 112, 31), turn_side=("KimodoTurnSide", TURN[1], 112, 32))
 ENDS, ROUND = dict(turn_back=(.542, -.826), turn_side=(.521, -.610)), -101.      # where the turn ends (his left, his back; metres): there the execution begins; how far he has turned
@@ -92,8 +92,9 @@ def load():
     from omegaconf import OmegaConf
     torch.set_num_threads(os.cpu_count()); D = HOME + "/models/kimodo"; text = kimodo_qwen_encoder.QwenKimodoEncoder.from_pretrained(HOME + "/models/adapter", device="cpu")
     c = OmegaConf.to_container(OmegaConf.merge(OmegaConf.load(D + "/config.yaml"), {"checkpoint_dir": D}), resolve=True); c.pop("checkpoint_dir"); model = instantiate(OmegaConf.create(c), device="cpu", text_encoder=text).eval(); slow = model.denoiser.forward
-    def quick(*a, **k):   # half precision for the denoiser alone: twice as fast, looks the same
-        with torch.autocast("cpu", dtype=torch.bfloat16): o = slow(*a, **k)
+    half = "amx_bf16" in open("/proc/cpuinfo").read() or "avx512_bf16" in open("/proc/cpuinfo").read()
+    def quick(*a, **k):   # half precision for the denoiser alone: twice as fast, looks the same; on a processor that can't do it (some cloud machines) seven times slower
+        with torch.autocast("cpu", dtype=torch.bfloat16, enabled=half): o = slow(*a, **k)
         return o.float() if isinstance(o, torch.Tensor) else o
     model.denoiser.forward = quick; return model
 

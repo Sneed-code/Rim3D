@@ -65,7 +65,10 @@ sneed: no short ones, X does only the long one; no filming for these; "the kille
   poses of ours and fills in the rest, so the staging stays and the body moves as a whole. Take several tries, keep the best.
 - **Kimodo wrings whoever lies down:** its joints are in the right places, but single bones are turned up to 180 degrees about themselves (sneed: "all
   contorted"). `man.untwisted` builds every turn again from the joints. Never use a made clip of a lying person without it.
-- What it doesn't know, our tools add: thumbs toward the point, straight wrists, elbows that bend about their own axis (`drive.py grip`), eyes on the
+- **How a person does it** (sneed 2026-12-28: "think logically how it's done"; numbers at the top of `drive.py`): both hands turn over on the shaft, thumbs to
+  the butt, over a foot apart; the upper fist goes above the head, both arms and the back come down together; then he hangs his weight on it with bent knees; legs
+  and back draw it out. The shaft stands steep (78 degrees) before his chest: any flatter, it runs through his own shoulder as he leans.
+- What it doesn't know, our tools add: thumbs toward the point in the guard, straight wrists, elbows that bend about their own axis (`drive.py grip`), eyes on the
   work (`man.look`), a foot lifted over a leg in the way (`turn.py`), hands and feet that lie on the ground (`roll.py laid`), a slack end (`victim.py`).
 - **The body rule** (`scene.py`, films): people are thicker than the recorded man, so from the skin itself the trunk is lifted onto the
   ground, the face held off it, the legs let down from the hip; the hands go where the clip has them, the killer's foot onto this very back.
@@ -82,13 +85,13 @@ cognisant of wings / tails", dead bodies "weighted ragdoll ... relaxed arms join
 
 | Kind of weapon | Act | What happens |
 |---|---|---|
-| Spear, pila | `spear` | stands behind, beside the hips, one foot on the back; in low under the ribs, up through the chest; dies as it comes out |
-| Two-handed sword, plasma sword | `slash2` | pulled up to the knees by the collar, one sweep through the neck |
+| Spear, pila | `spear` | stands behind, beside the hips, one foot on the back; in low under the ribs, up through the chest, like a post driven into the ground; dies as it comes out |
+| Two-handed sword, plasma sword | `slash2` | pulled up to the knees by the collar, head bowed; the sword goes up in front of the face, over the head and straight down through the neck, in one line |
 | Two-handed axe, breach axe | `axe2` | on the knees, the head pushed down, one chop |
 | Two-handed hammer, Zeus hammer | `blunt2` | thrown onto the back, the hammer down on the face through the raised hands |
 | One-handed sword, knife | `slash1` | a knee on the back, the head pulled up by the hair, the blade to and fro; the head is held up and tossed |
 | One-handed axe | `axe1` | a foot on the back, three chops |
-| Club, mace | `blunt1` | stands beside the shoulder, nobody held, four low blows on the back of the head (film of 12-28; the game still has the kneeling one) |
+| Club, mace | `blunt1` | a knee on the back, one hand leans on the shoulders, four blows on the back of the head |
 | Bare hands | `fists` | down on both knees beside them (on the side where the punching hand is by the head), pushed over onto the back, held down by the chest, four punches with the whole back |
 
 A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer strikes lightning and the body jolts as it dies.

@@ -86,9 +86,9 @@ class Act(Arms):
     def cutoff(s): return s.a["victim"] == "knees"
 
     def ground(s):
-        """How far each body has to come up for its skin to lie on the ground."""
+        """How far each body has to come up for its skin to lie on the ground (but for a few stray points of the clothes)."""
         S = Skin(s.V.b, 2); s.when = np.arange(0, s.hit + .2, 1 / 15); up = []
-        for t in s.when: D, X = s.V.fk(*s.V.at(s.vc, t)); up.append(float(np.clip(-.012 - S.at(D, X, BONES[1:])[:, 2].min(), -.05, .2)))
+        for t in s.when: D, X = s.V.fk(*s.V.at(s.vc, t)); up.append(float(np.clip(-.012 - np.partition(S.at(D, X, BONES[1:])[:, 2], 25)[25], -.05, .2)))
         s.up = soft(np.array(up), 1, 1.2)
 
     def reaching(s, t):
@@ -127,10 +127,10 @@ class Kneel(Act):
     """The same for kneel.py: the knee on this back, the hands on this head, the weapon on this neck, whatever the two are built like."""
     def __init__(s, name, killer, victim, clips=None):
         s.name, s.a = name, kneel.ACTS[name]; s.K, s.V = Body2(killer), Body2(victim); s.kc, s.vc = clips or ("Exec_" + name, "Exec_" + name + "Victim"); s.hit, s.end, s.held = s.a["die"], s.a["length"], s.a["held"]; s.size = s.K.k / Body2("man").k, s.V.k / Body2("man").k; s.long = WEAPON[name][1]; s.up = s.dead = s.loose = None; s.shift, s.fix, s.knee = np.zeros(3), None, 0.
-        s.blows = s.a.get("blows") or (2.6, 3.1, 3.7, 4.3); s.ground(); s.side = "r" if name == "fists" else "l"; s.stands = name == "blunt1"; B = Skin(s.V.b, 2)
+        s.blows = s.a.get("blows") or (2.6, 3.1, 3.7, 4.3); s.ground(); s.side = "r" if name == "fists" else "l"; B = Skin(s.V.b, 2)
         for _ in range(2):      # where they kneel or stand: above this body, so that the blows land on this one
-            m = np.mean([s.missing(b) for b in s.blows], axis=0); s.shift = s.shift + m * ([1, 1, 0] if name in ("axe1", "blunt1") else [.5, .5, 0])
-        D, Y = s.lies(2.9, True); X = s.killer(2.9)[1]; at = X[I["calf_" + s.side]] if name != "axe1" else X[I["ball_l"]] * .5 + X[I["foot_l"]] * .5; q = B.at(D, Y, TRUNK + ("thigh_l", "thigh_r")); q = q[np.linalg.norm(q[:, :2] - at[:2], axis=1) < .07 * s.size[1]]; s.knee = float(np.clip((q[:, 2].max() if len(q) else .2) + (.085 if name == "axe1" else .075) * s.size[0] - at[2], -.12, .25)); s.knee *= not s.stands and name != "fists"; s.fix = np.array([s.missing(b) for b in s.blows]); s.fix = s.fix if name in ("axe1", "blunt1") else s.fix * 0 + s.fix.mean(0); s.miss = np.linalg.norm(np.mean([s.missing(b) for b in s.blows], axis=0)); s.clear_elbows(s.blows if name != "slash1" else np.arange(s.a["grab"], s.hit + .3, .3)); s.die()
+            m = np.mean([s.missing(b) for b in s.blows], axis=0); s.shift = s.shift + m * ([1, 1, 0] if name == "axe1" else [.5, .5, 0])
+        D, Y = s.lies(2.9, True); X = s.killer(2.9)[1]; at = X[I["calf_" + s.side]] if name != "axe1" else X[I["ball_l"]] * .5 + X[I["foot_l"]] * .5; q = B.at(D, Y, TRUNK + ("thigh_l", "thigh_r")); q = q[np.linalg.norm(q[:, :2] - at[:2], axis=1) < .07 * s.size[1]]; s.knee = float(np.clip((q[:, 2].max() if len(q) else .2) + (.085 if name == "axe1" else .075) * s.size[0] - at[2], -.12, .25)); s.knee *= name != "fists"; s.fix = np.array([s.missing(b) for b in s.blows]); s.fix = s.fix if name in ("axe1", "blunt1") else s.fix * 0 + s.fix.mean(0); s.miss = np.linalg.norm(np.mean([s.missing(b) for b in s.blows], axis=0)); s.clear_elbows(s.blows if name != "slash1" else np.arange(s.a["grab"], s.hit + .3, .3)); s.die()
 
     def cutoff(s): return s.name in ("slash1", "axe1")
     def point(s, t): X = s.killer(t)[1]; p, w = grip(X); return p + w * (kneel.saw(t) if s.name == "slash1" else s.a["reach"] * (s.long and 1)) if s.long else palm(X, "r")
@@ -146,7 +146,7 @@ class Kneel(Act):
         return None, g("neck_01") * .6 + g("head") * .4 + [0, 0, .05 * k]
 
     def reaching(s, t):
-        t = float(np.clip(t, 0, s.end - .034)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; other = "l" if s.side == "r" else "r"; axe = s.name == "axe1"; a, b = ((.15, .8), (5.1, 5.9)) if axe else (s.a.get("down", (1.0, 1.4)), s.a.get("up", (s.a["hit"] + .15, s.a["hit"] + .6))); kn = 0. if s.stands else float(ease(*a, t)) * (1 - float(ease(*b, t)))
+        t = float(np.clip(t, 0, s.end - .034)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; other = "l" if s.side == "r" else "r"; axe = s.name == "axe1"; a, b = ((.15, .8), (5.1, 5.9)) if axe else (s.a.get("down", (1.0, 1.4)), s.a.get("up", (s.a["hit"] + .15, s.a["hit"] + .6))); kn = float(ease(*a, t)) * (1 - float(ease(*b, t)))
         low = min(X[I["ball_" + d]][2] - s.K.flat[2 + "lr".index(d)] for d in "lr") * (1 - kn); X = X - [0, 0, min(0., low)]; go = np.array([0, 0, s.knee * kn])
         if abs(go[2]) > .001:
             f = X[I["foot_" + other]].copy(); X = X + go * (.5 if axe else 1); D, X = arm_to(D, X, other, f - X[I["foot_" + other]], LEG)
