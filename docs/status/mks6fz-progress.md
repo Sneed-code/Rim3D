@@ -56,3 +56,4 @@ times alone after this pack's build. If a spot over 4 cm still shows, it is real
 - `fights`, ragdoll: 400 damage burst the target, so there was no body to look at. 110 kills (12 of 12 in the cloud) and leaves it whole,
   once the target is healed first (on a torso shot in the phases before it burst too).
 - `carry` with a jump pack, second round: backs right in four of four runs, heads 0.3 and 0.6 cm into each other in one. Over a pack the fit now keeps 5.5 cm between them instead of 3.
+- `quests`, quests_list: it looked for the story's list after quests_errand had started a game of its own without the story. It now comes before the errand.
