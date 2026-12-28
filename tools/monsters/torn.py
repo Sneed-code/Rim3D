@@ -3,6 +3,8 @@
   python3 tools/monsters/torn.py <folder with Body.npz and Moves.npz> [--most 2.6] [--look]      after body.py and the moves, before apart.py and pack.py; changes Body.npz. The moves stay good.
 
 `--look` only says what it would cut."""
+import collections
+import re
 import sys
 
 import numpy as np
@@ -39,6 +41,19 @@ def stretched(d, moves):
     out = np.zeros(len(F), np.float32)
     out[skin] = worst[of].max(0)
     return out
+
+
+def garments(d):
+    """For every face: whether its corners belong to things that are worn apart (a sleeve and the robe, a robe and the leg in it)."""
+    names = [str(n) for n in d["names"]]
+    what = [re.sub(r"\d+(_\d+)?$", "", n) if n.startswith(("Cloth", "Hang")) else "body" for n in names]
+    kinds = sorted(set(what))
+    share = np.zeros((len(d["P"]), len(kinds)), np.float32)
+    of = np.array([kinds.index(q) for q in what])
+    for k in range(4):
+        np.add.at(share, (np.arange(len(share)), of[d["I"][:, k]]), d["W"][:, k])
+    g = share.argmax(1)[d["F"]]
+    return (g[:, 0] != g[:, 1]) | (g[:, 1] != g[:, 2]), np.array(kinds)[g]
 
 
 def lids(d, one, F, cut):
@@ -80,7 +95,11 @@ def lids(d, one, F, cut):
 d, moves = dict(np.load(FOLDER + "/Body.npz")), np.load(FOLDER + "/Moves.npz")
 for turn in range(4):                                            # (a lid may stretch in its turn)
     far = stretched(d, moves)
-    cut = far > MOST
+    mixed, kinds = garments(d)
+    cut = (far > MOST) & mixed | (far > MOST * 3)
+    if "--look" in sys.argv:
+        print("of two things:", int(((far > MOST) & mixed).sum()), "| within one, over 2.6, 4, 8, 16 times:", [int((far[~mixed] > q).sum()) for q in (2.6, 4, 8, 16)],
+              collections.Counter("+".join(sorted(set(k))) for k in kinds[(far > MOST) & mixed]).most_common(6))
     c = d["P"][d["F"][cut]].mean(1) if cut.any() else np.zeros((0, 3))
     names = [str(n) for n in d["names"]]
     chief = [names[i] for i in d["I"][d["F"][cut][:, 0], d["W"][d["F"][cut][:, 0]].argmax(1)]] if cut.any() else []
@@ -88,6 +107,9 @@ for turn in range(4):                                            # (a lid may st
     if not cut.any() or "--look" in sys.argv:
         break
     one = np.unique(d["P"].round(5), axis=0, return_inverse=True)[1].reshape(-1)
-    lids(d, one, d["F"], cut)
+    if turn < 3:
+        lids(d, one, d["F"], cut)
+    else:                                                        # what still stretches is a lid: a crack a finger wide stays open
+        d["F"], d["slot"] = d["F"][~cut], d["slot"][~cut]
 if "--look" not in sys.argv:
     np.savez_compressed(FOLDER + "/Body.npz", **d)
