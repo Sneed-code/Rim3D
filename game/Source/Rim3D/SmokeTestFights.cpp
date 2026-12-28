@@ -987,7 +987,11 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		State->RagdollsAtStart = Fight()->GetRagdollsStarted();
 		Bridge()->GetBlendedLocation(State->Target, State->DummyLocation);
 		State->StartHeightCm = static_cast<float>(State->DummyLocation.Z);
-		// Enough to kill, never enough to burst the trunk (400 left no body to look at, PC 2026-12-28).
+		// Enough to kill, never enough to burst the trunk (400 left no body to look at, PC 2026-12-28). Healed first: on a torso
+		// already shot in the phases before, 110 bursts it too.
+		colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge()->GetSim());
+		Sim.things().registry().replace<colony::Health>(State->Target, colony::Health{});
+		Sim.health().refresh(State->Target);
 		Bridge()->Submit(colony::DamagePawnCommand{State->Target, "Bullet", 110.0f, 0});
 		const FVector Eye = State->DummyLocation + FVector(0.0, 320.0, 110.0);
 		ViewFrom(Eye, (State->DummyLocation + FVector(0.0, 0.0, 40.0) - Eye).Rotation());
