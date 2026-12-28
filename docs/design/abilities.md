@@ -329,6 +329,25 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
   `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
 - Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
 
+## Meteor
+
+sneed, 2026-12-28: "summon a meteor, 70 mana. It spawns from high above and takes about 7 seconds but crashes with great force. Short cast time, 2 minute cooldown. A fiery rock that strikes at terminal velocity
+and can punch through roofs and multiple ceilings, it conflagrates too, and the meteor itself explodes, losing chunks; if it hits solid ground the whole thing explodes and damages the ground beneath it."
+Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilities.json`).
+
+- **One formula**, `ColonySim/MeteorFall.h`: a stone 2.4 m wide, 25 tonnes, falls as fast as the air allows such a stone, 311 m/s, on a slope of 58°. So it starts 2.2 km up its way when it is called and is there 7 seconds later.
+- **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground.
+  - *Roofs, floors and walls* on its way are holed (1.7 m round) and don't stop it. Each costs it 12% of itself, takes four burning lumps off it, hurts who stands within 3.5 m of the hole and starts fires on that storey.
+  - *Solid ground* stops it, and it bursts: an Explosion of the damage type `Meteor`, 12 m, 150 in the middle, twice that on buildings; everything within 7 m may catch fire; 18 lumps are thrown out, which burn where they land.
+    The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it. In deep water there is a splash, no fire and no hollow.
+  - *Everybody sees it coming*: from 4 seconds before it strikes, people who can get clear do (`GrenadeDanger`), from 1.8 seconds the ones who only hear it too. It hurts your own as well.
+- **On screen**, `UMeteorSubsystem`. The rock is a lava boulder with its cracks aglow (`MeteorGlow`). `MeteorLook.ush` has the rest, marched through: `MeteorTrail`, the fire torn off it and the rope of smoke that swells, leans on the wind
+  and stands in the sky for 14 seconds; `MeteorEarth`, the earth it throws up, worked out from where each clod must have started to be where it is now. The burst itself is the live gas of the fireball.
+  Its light runs shadows over the ground, the ground trembles for the last three seconds. Hot stones lie in the hollow for a minute and a half, then sink away.
+- **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
+- **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
+- Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`).
+
 ## Getting clear (one rule for every charge)
 
 Anything that is plainly being charged up is a warning in `FighterSystem::setWarnings`: what will strike, where, how wide, when, and
