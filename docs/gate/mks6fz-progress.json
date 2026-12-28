@@ -5,8 +5,18 @@
   "proof": "commit:a740ef8c6"
  },
  "lost-lines": {
-  "digest": "86397ec7ae",
-  "answer": "Every line looked at 12-26 by thread 90pglz. Data: compared value by value over every merge (jsonmerge.py): no weapon, talent, faction or quest value is lost; the lines differ because both sides' values now stand in one line. Left out on purpose: district_files.json keeps main's newer list plus the railway's files; ConcordDeserters points became effort (raid scaling); fallSafe moved into Falls.h; combatGunOf's old form.",
+  "digest": "afdd078a70",
+  "answer": "Every line looked at 12-26 by thread 90pglz. Data: compared value by value over every merge (jsonmerge.py): no weapon, talent, faction or quest value is lost; the lines differ because both sides' values now stand in one line. Left out on purpose: district_files.json keeps main's newer list plus the railway's files; ConcordDeserters points became effort (raid scaling); fallSafe moved into Falls.h; combatGunOf's old form. (12-27: today's list was compared with the one answered here, by running the rule on a740ef8c6: 377 of its 378 lines are the same. The new one is carry's entry in smoke_passes.json, moved from passed to new on purpose: its depth is measured differently here and it must pass once on this pack's build.)",
   "proof": "commit:a740ef8c6"
+ },
+ "old-rule": {
+  "digest": "b04a314e06",
+  "proof": "log:docs/gate/logs/progress-scenes.txt",
+  "answer": "Played where a number a test needs changed: Concord (landers: envoy, trader and assault lander all come, 4 shots, a wreck), FrayCompact and Pirate (allies: one contingent, 16 marked friends, 18 raiders; hud's +100 makes an ally from 10), Errand_Hunt (3 choices, state 2 after the first, Offer now brings one), Story_PlaceToStand (chapter 1 with 3 steps), RemnantCluster (1 cluster falls), Electricity (wires: 5 stand), SteadyAim (three ranks, Overclock and dark vision bought). trade: goodwill starts at 10, 60 less is -50 and so hostile; a gift isn't refused for that (Trade.cpp asks for a powered console and the ship) and the ship stays; trade_gift is off the list all the same. Only looks, sounds and reload times: all guns; fights stops after 12 shots and gunflash fires 3 from a rifle, below any magazine; gunflash's row of six only holds flashes. Fuel: every vehicle starts with a full tank (Aircraft.h, fuel -1), which lasts at least 25 minutes of full power. Chemfuel looks different, burns the same. BulkGoods brings 250 to 400 steel, the test wants 40. Construction only gained the mending of wires; handson sets the skill, wires the priority."
+ },
+ "scene": {
+  "digest": "8414b3b879",
+  "proof": "log:docs/gate/logs/progress-scenes.txt",
+  "answer": "Played on this pack's data: DevEvents (raid, lander, cluster come and clear), DevTravel with its two new phases (home and back by fast travel: the main character stands there, the visited town is the first point, its people stay in peace), Fights (four kinds of shot, the raid at the end), GunFlash (three shots in 90 steps), Oil (65 pipes flow, a leak), Profile (1,000 experience buy the five talents), Quests (Brutal makes raids harder at once, 33 against 19, the game is paused there; the list shows chapter 1), Railway (port, harbour, train, station), Wires (5 wires, the climb). FlyMode has no scene, its limits are 'at least'. GunRange: the new step only presses reload for guns the range hands out; it fails only when no reload at all was drawn."
  }
 }

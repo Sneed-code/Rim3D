@@ -41,6 +41,7 @@ $defaults = [ordered]@{
     ProcessScanSeconds   = 15      # full parent/child scan (CIM) at most this often
     TargetTotalCpu       = 85      # keep whole-PC CPU near this %
     MinBuildCores        = 1
+    SmokeGameCores       = 6       # a merge test's game (UnrealEditor -SmokeTest=) never gets fewer: on 1 it ran at 20 fps and failed tests
     ReserveRamMB         = 4096    # free RAM at or below this: builds squeezed to MinBuildCores, Idle priority
     SoftRamMB            = 8192    # between Reserve and Soft: build cores scaled down linearly
     IdlePriorityOtherPct = 15      # non-build CPU above this % (or a launch / GPU busy): Idle instead of BelowNormal
@@ -349,7 +350,12 @@ while ($true) {
     $pri = if ($ramLow -or $vramLow -or $launching -or $gpuBusy -or $othersHeld -ge $otherLimit) { 'Idle' } else { 'BelowNormal' }
     $mask = if ($cores -ge $logical) { $fullMask } else { Get-MaskForCores $cores }
 
-    foreach ($p in $builds) { [void](Set-ProcState $p $pri $mask) }
+    $smokeCores = [int][math]::Max($cores, [math]::Min($logical, $S.SmokeGameCores))
+    $smokeMask = if ($smokeCores -ge $logical) { $fullMask } else { Get-MaskForCores $smokeCores }
+    foreach ($p in $builds) {
+        $isSmoke = $p.ProcessName -eq 'UnrealEditor' -and $cimInfo[$p.Id] -and $cimInfo[$p.Id].Cmd -match '(?i)-SmokeTest='
+        [void](Set-ProcState $p $pri $(if ($isSmoke) { $smokeMask } else { $mask }))
+    }
 
     $whyText = if ($why.Count) { $why -join ', ' } else { 'spare capacity' }
     $key = "$pri/$cores"
