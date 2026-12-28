@@ -53,6 +53,15 @@ class PrLineTest(unittest.TestCase):
         if status:
             backlog.setStatus(pr, status)
 
+    def test_the_biggest_files_side_by_side_leave_a_gigabyte(self):
+        """cl.exe's peaks on this PC, biggest first (GB, 2026-12-27): whatever is free, at least 1 GB stays free with two jobs or more."""
+        peaks = [9.1, 5.7, 3.9, 3.9]
+        for tenths in range(20, 320):
+            free = tenths / 10
+            n = backlog.prtest.ptActions(free, backlog.JOB_GB, backlog.KEEP_GB, backlog.ACTIONS)
+            if n > 1:
+                self.assertGreater(free - sum(peaks[:n]), 1.0, (free, n))
+
     def test_one_pr_until_it_is_merged(self):
         backlog.writeTodo([dict(pr=1, status="todo"), dict(pr=2, status="todo")])
         self.step()
