@@ -157,7 +157,7 @@ class Trailing(Air):
             last, was = self.after(last, 1.8 - 0.2 * i, 0.4), wag
             wag = self.after(wag, 1.5, 0.45)
             own[f"tail{i}"], own[f"side{i}"] = np.clip(150 * (up - last), -14, 14), np.clip(was - wag + 0.25 * wag, -16, 16)
-        self.fold = fold
+        self.fold, self.high = fold, 13.0 if m.pace > 4 else 0.0            # at a run its heels come up behind: the tail is held over them
 
     def on(self, a, t, much=1.0):
         q = self.at(t)
@@ -168,5 +168,5 @@ class Trailing(Air):
             for i, b in enumerate("ABCD"):
                 a.turn(f"Wing{s}_{b}1", "Y", k * (18 * o + 0.5 * w * much)), a.turn(f"Wing{s}_{b}1", "Z", k * (46 - 9 * i) * o)
         for i in range(1, 5):
-            a.turn(f"Tail{i}", "X", 0.8 * q[f"tail{i}"] * much), a.turn(f"Tail{i}", "Z", q[f"side{i}"] * much)
+            a.turn(f"Tail{i}", "X", (0.8 * q[f"tail{i}"] + self.high) * much), a.turn(f"Tail{i}", "Z", q[f"side{i}"] * much)
         return a
