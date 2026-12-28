@@ -2046,6 +2046,51 @@
      "to": 9.9
     }
    ]
+  },
+  {
+   "video": "grok_128_cpr_red",
+   "name": "CprPress",
+   "pieces": [
+    {
+     "name": "CprPress",
+     "from": 0,
+     "to": 9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_139_beam_red",
+   "name": "CarryBeamEnd",
+   "pieces": [
+    {
+     "name": "CarryBeamEnd",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_140_armwrestle_red",
+   "name": "ArmWrestle",
+   "pieces": [
+    {
+     "name": "ArmWrestle",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_141_toast_red",
+   "name": "ToastDrink",
+   "pieces": [
+    {
+     "name": "ToastDrink",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
   }
  ]
 }

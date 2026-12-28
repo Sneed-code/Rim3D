@@ -1749,6 +1749,13 @@
       "loop": false,
       "comment": "Video mocap (grok_134_force_door, 7.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ForceDoor/ForceDoor.fbx"
+    },
+    {
+      "name": "ClimbWall",
+      "fbx": "game/Saved/Mocap/ClimbWall/ClimbWall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_135_climb_wall, 4.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClimbWall/ClimbWall.fbx"
     }
   ],
   "sets": [
