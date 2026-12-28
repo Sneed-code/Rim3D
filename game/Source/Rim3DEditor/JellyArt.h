@@ -12,10 +12,12 @@
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "UObject/UnrealType.h"
 
@@ -114,7 +116,14 @@ namespace JellyArt
 			return Holds;
 		};
 		UMaterialExpressionTextureSample* Paint = Sample(Colour, -400);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Paint, TEXT("RGB"), MP_BaseColor);
+		// One slime is greener than the next: `vary.tint` turns this, as it does on every other skin (AnimalActorVary.cpp).
+		auto* Tint = Node<UMaterialExpressionVectorParameter>(Material, -900, -650);
+		Tint->ParameterName = TEXT("BaseColorFactor");
+		Tint->DefaultValue = FLinearColor::White;
+		auto* Tinted = Node<UMaterialExpressionMultiply>(Material, -550, -450);
+		Tinted->A.Connect(0, Paint);
+		Tinted->B.Connect(0, Tint);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Tinted, TEXT(""), MP_BaseColor);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Sample(Bumps, -100), TEXT("RGB"), MP_Normal);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Sample(Rough, 200), TEXT("G"), MP_Roughness);
 		const auto Works = [Material](const TCHAR* Title, const TCHAR* Code, int32 Y)

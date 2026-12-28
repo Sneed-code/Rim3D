@@ -12,7 +12,7 @@ floating brain-eater of the old books is called a **mindleech** here. Data: `Thi
 | `MimicChest`, `MimicCrate` | mimic.py | a thing somebody left, till one is 3 m away | oak and iron; a stencilled crate | day 9, day 7 |
 | `SlimeCubeSmall`, `SlimeCube` | slime.py cube, 0.5 and 1 | clear, slow, with who it met before inside | green, amber | two to four small from day 8, one from day 14 |
 | `SlimeOozeSmall`, `SlimeOoze` | ooze, 0.45 and 1 | a cloudy heap, comes up out of the water | yellow, rose, blue | three to six small from day 5, one from day 10 |
-| `SlimeTar` | tar | black, with arms; burns twice as well as anything | | day 12 |
+| `SlimeTar` | tar | black, wet and solid (not see-through), with arms, a skull in its face, ribs, two swords and a helmet stuck in it, each on a bone of its own; burns twice as well as anything | | day 12 |
 | `Mindleech`, `MindElder`, `MindHusk` | mindleech.py + drape.py | robed, waits till somebody is alone; its thought goes through armour | plum; ivory robe. Gold plates. Starved, in strings | day 16, 30, 11 |
 
 ## Rules anybody can use
@@ -28,6 +28,6 @@ floating brain-eater of the old books is called a **mindleech** here. Data: `Thi
 ## Making them again
 
 `spider.py`, `mimic.py`, `slime.py`, `mindleech.py` then `drape.py` (shape), `body.py` (light mesh and sheets, about 18 minutes in the cloud), `moves.py` (every clip, checked), `finish.py`, `pack.py --art` (GLB,
-hitboxes, grips, sounds). `body.py --only-coats --coats ash` paints another colour on the same body. Looks: `look_den.py`. Movements: `acts_den.py`, `acts_leech.py`. Pictures and film: `film_den.py`.
+hitboxes, grips, sounds). `body.py --only-coats --coats ash` paints another colour on the same body; `recoat.py` only turns one colour of its sheet into another; `marks.py` draws the cuts, mould, mud and burns. Looks: `look_den.py`. Movements: `acts_den.py`, `acts_leech.py`. Pictures and film: `film_den.py`.
 
 Mimic, slime and spider bodies have no moving part that is a door or a building (sneed 2026-12-25: none of those).

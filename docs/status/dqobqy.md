@@ -10,7 +10,7 @@ etc. and dismemberment on death as a thing too like other monster". Also for the
 
 - **12-28**: two trolls in Astra's iron and river gear; no two alike (size, build, colour, scars); all move by recorded people, the wraith by a wave through body and cloth.
 
-Holds all of `h89diy` (dungeon monsters) and `oci0ou` (golems, elementals, recorded movement, marks in the game) as of 12-28 12:49 UTC.
+Holds all of `h89diy` (dungeon monsters, 38f5bfd8) and `oci0ou` (golems, elementals, recorded movement, marks in the game, f9ac0926): this one branch is every new monster.
 
 **For the PC**: `dqobqy/*.tar.xz` in the project files (listed in `assets/pc_files.txt`; `tar -xf` opens them; models into `Rim3D_Codex`, `Marks.tar.xz` into `assets/raw/`), then the art steps `codex-models`, `animal-art`, `monster-marks`
 and the sounds. **Never compiled in Unreal yet.**

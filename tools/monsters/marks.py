@@ -1,10 +1,11 @@
 """What has happened to one animal and not to the next: four kinds of marks on one sheet, T_<who>_Marks.png, one kind in each channel (white: scar at its deepest). The game shows each animal its own mix of them
 (`vary.marks` in assets/animal_art.json), so one sheet makes a crowd.
 
-  python3 tools/monsters/marks.py <who> <folder with Body.npz> [--brushes rake,cut,burn,hole] [--many 5,6,3,10] [--sheet 2048] [--seed 1] [--tall 3.0]
+  python3 tools/monsters/marks.py <who> <folder with Body.npz> [--brushes rake,cut,burn,hole] [--many 5,6,3,10] [--sheet 2048] [--seed 1] [--tall 3.0] [--slot 1]
 
 Brushes: rake (three or four claws at once), cut (one long one, sewn), burn (a puckered patch), hole (old shots), chip (broken stone), moss (what lies on top of it), soot (what rises from below); for those two the number is how much of the body: 1 a third of it, 2 over half.
-`--tall`: how high the body is, if marks should be measured by another height than its own; they are as big as on a body of three metres and shrink with it."""
+`--tall`: how high the body is, if marks should be measured by another height than its own; they are as big as on a body of three metres and shrink with it.
+`--slot 1`: on the hard sheet instead of the skin, for what is mostly box or robe (HARD_MARKS in pack.py)."""
 import os
 import sys
 
@@ -22,7 +23,12 @@ def option(name, other):
 BRUSHES, MANY, N = option("--brushes", "rake,cut,burn,hole").split(","), [int(q) for q in option("--many", "7,8,4,14").split(",")], int(option("--sheet", "2048"))
 R = np.random.default_rng(int(option("--seed", "1")))
 d = np.load(FOLDER + "/Body.npz")
-P, F, UV, names = d["P"].astype(np.float32), d["F"][d["slot"] == 0], d["UV"].astype(np.float32), [str(n) for n in d["names"]]
+SLOT = int(option("--slot", "0"))
+P, F, UV, names = d["P"].astype(np.float32), d["F"][d["slot"] == SLOT], d["UV"].astype(np.float32), [str(n) for n in d["names"]]
+# Nothing on eyes, mouths and, where the skin takes the marks, on what it wears.
+bare = np.array([n.startswith(("Eye", "Lid", "Tongue", "Jaw", "Lip", "Cloth", "Hang", "Hair", "Mane") if SLOT == 0 else ("Eye", "Tongue", "Teeth", "Jaw", "Lip")) for n in names])
+if SLOT:
+    F = F[~bare[d["I"][F[:, 0], d["W"][F[:, 0]].argmax(1)]]]
 BIG = float(option("--tall", str(np.ptp(P[:, 2])))) / 3.0
 normal = np.zeros_like(P)
 for k in range(3):
@@ -56,7 +62,6 @@ AT, LOOK, FULL = spread()
 where = np.argwhere(FULL)
 X, L = AT[FULL], LOOK[FULL]
 TREE = cKDTree(X)
-bare = np.array([n.startswith(("Eye", "Lid", "Tongue", "Jaw", "Lip", "Cloth", "Hang", "Hair", "Mane")) for n in names])      # nothing on eyes, mouths and what it wears
 skin = np.unique(F)
 skin = skin[~bare[d["I"][skin, d["W"][skin].argmax(1)]] & (np.linalg.norm(normal[skin], axis=1) > 0.5)]
 used = []

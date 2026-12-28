@@ -88,7 +88,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
     webs = {}                                                  # and the cloth between two of its bones: at points across and along it
     for lv, idx in enumerate(levels):
         where = {i: q for q, i in enumerate(idx)}
-        own = [(where[a], where[b], u, t, k) for a, b, k in beside if a in where for u in (0.0, 0.25, 0.5, 0.75) for t in (0.4, 0.7, 1.0)]
+        own = [(where[a], where[b], u, t, k) for a, b, k in beside if a in where for u in (0.0, 0.25, 0.5, 0.75) for t in (0.2, 0.4, 0.6, 0.8, 1.0)]
         if not own:
             continue
         two = np.array(sorted({(o[0], o[1]) for o in own}))
@@ -171,7 +171,7 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 way = np.where((ang > lim * 0.6)[:, None], want * np.cos(soft)[:, None] + side * k[:, None], way)
                 if lv in webs and still <= 0.3:
                     bare = new = root + way
-                    for turn_ in range(4):
+                    for turn_ in range(8):
                         sa, sb, wide, many = seams[lv]
                         gap = new[sb] - new[sa]
                         l = np.linalg.norm(gap, axis=1)
@@ -187,15 +187,18 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                             r = (rig.size[c, 0] * (1 - k) + rig.size[c, 1] * k + room) * share
                             m = np.linalg.norm(d, axis=1)
                             hit = m < r
-                            if not hit.any():
-                                continue
                             push = d * ((r - m) / np.maximum(m, 1e-6))[:, None]
-                            for one_ in np.unique(ring[ring >= 0]):   # a leg that has got its middle past a robe pushes it outward still, not in behind itself
+                            for one_ in np.unique(ring[ring >= 0]):   # a leg is inside its robe: one that has got through, however far, pushes it outward still
                                 mine = ring == one_
                                 out_ = (spot - new[np.unique(qa[mine])].mean(0)) * (1, 1, 0)
                                 out_ /= np.maximum(np.linalg.norm(out_, axis=1, keepdims=True), 1e-6)
-                                past = mine & ((d * out_).sum(1) < 0)
-                                push[past] = (out_ * r[:, None] - d)[past]
+                                clear = (d * out_).sum(1)
+                                beside_ = np.linalg.norm(d - out_ * clear[:, None], axis=1) < 0.8 * (r / share)
+                                past = mine & beside_ & (clear < np.minimum(r, 0.012)) & (clear > -0.30)
+                                push[past] = (out_ * (r - clear)[:, None])[past]
+                                hit = hit | past
+                            if not hit.any():
+                                continue
                             push *= np.minimum(1, 0.03 / np.maximum(np.linalg.norm(push, axis=1, keepdims=True), 1e-9))      # a kick, not a throw
                             by = np.zeros_like(new)
                             much = np.zeros(len(new))

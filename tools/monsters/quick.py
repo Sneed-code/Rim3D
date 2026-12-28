@@ -21,7 +21,8 @@ Image.MAX_IMAGE_PIXELS = None
 QUICK, BREAKUP = os.environ.get("QUICK", "/root/work/simlib/quick"), os.environ.get("BREAKUP", "/root/work/simlib/breakup")
 SCANS, MAN = os.environ.get("SCANS", "/root/work/scans"), os.environ.get("MAN", "/root/work/man")
 FPS = 24
-TALL = {"Tor": 3.1, "Firebox": 3.0, "Hogshead": 2.9, "Slip": 2.5, "Gutterfiend": 2.6, "OldGrowth": 6.1, "Slagheart": 2.8, "Calving": 3.1, "Fulgurite": 3.0}
+TALL = {"Tor": 3.1, "Firebox": 3.0, "Hogshead": 2.9, "Slip": 2.5, "Gutterfiend": 2.6, "OldGrowth": 6.1, "Slagheart": 2.8, "Calving": 3.1, "Fulgurite": 3.0,
+        "Huntsman": 4.4, "Widow": 4.2, "Pale": 5.0, "MimicChest": 2.6, "MimicCrate": 2.6, "SlimeCube": 3.0, "SlimeOoze": 3.0, "SlimeTar": 3.0, "Mindleech": 2.2, "MindElder": 2.3, "MindHusk": 2.2}      # (what is wider than high: by its width)
 STUFF = {"Tor": "stone", "Firebox": "iron", "Hogshead": "cask", "Slip": "clay", "Gutterfiend": "statue", "Slagheart": "slag", "Calving": "ice", "Fulgurite": "glass"}
 RAW = {"Firebox": "rusty_metal_02", "Hogshead": "weathered_planks", "Slip": "clay_floor_001", "Slagheart": "dark_rock"}     # what it shows where it broke
 SUN = (-0.55, -0.62, 0.62)
@@ -209,6 +210,11 @@ def marked(skin, file, look, much, tint):
     return np.clip(np.clip(own, 0, 1) ** (1 / 2.2) * 255, 0, 255).astype(np.uint8), (rough * 255).astype(np.uint8), normal, glow
 
 
+def tinted(skin, tint):
+    own = (np.asarray(skin[0], np.float32) / 255) ** 2.2 * np.asarray(tint, np.float32)
+    return (np.clip(np.clip(own, 0, 1) ** (1 / 2.2) * 255, 0, 255).astype(np.uint8), *skin[1:])
+
+
 def built(rig, G, J, build):
     """The pose with some of its parts bigger or smaller and all that hangs on them with them, as ASimAnimalActor::ApplyBuild does it."""
     at, big = np.array(J, float), np.ones(len(rig.names))
@@ -228,8 +234,9 @@ def crowd(who, folders, out, moment="Idle:0.5", many="5"):
     from rig import Rig
     art = json.load(open(HERE + "/../../assets/animal_art.json"))
     folders, T, many = folders.split(","), TALL[who], int(many)
-    entry = next(d for d in art["defs"] if d["def"] == who)
-    vary, look = entry["vary"], next(d for d in art["imports"] if d["model"] == who)["marks"]
+    entry = next(d for d in art["defs"] if d["def"] in (who, "Spider" + who))
+    row = next(d for d in art["imports"] if d["model"] == entry["model"])
+    vary, look, on = entry["vary"], row.get("marks"), int(who.startswith(("Mimic", "Mind")))
     small = 2.6 / T                                              # (in this light a far row lies in haze: all are drawn as big as a man)
     sheets, parts, wide = [], [], 2.6 * 0.94
     name, second = moment.split(":")
@@ -247,7 +254,8 @@ def crowd(who, folders, out, moment="Idle:0.5", many="5"):
         a, b, mix = (*(np.array(vary["tint"][R.integers(len(vary["tint"]))]) for _ in range(2)), R.random())
         tint = a + (b - a) * mix
         half = [tuple(None if im is None else np.asarray(Image.fromarray(im).resize((2048, 2048), Image.BOX)) for im in s) for s in paints(who, folder)[:2]]
-        sheets += [marked(half[0], f"{folder}/T_{who}_Marks.png", look, [R.uniform(*q) for q in vary["marks"]], tint), half[1]]
+        much = [R.uniform(*q) for q in vary["marks"]] if look else []
+        sheets += [marked(half[q], f"{folder}/T_{who}_Marks.png", look, much, tint) if look and q == on else tinted(half[q], tint) for q in (0, 1)]
         if "glow" in vary:
             hot = R.uniform(*vary["glow"])
             sheets[-2:] = [(*s[:3], None if s[3] is None else np.clip(s[3] * hot, 0, 255).astype(np.uint8)) for s in sheets[-2:]]

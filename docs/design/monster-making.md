@@ -39,6 +39,7 @@ Joints of note: `slack` (a spider's leg folds up under it, or it stands on its l
 
 ## Things learnt on the den ([dungeon-monsters.md](dungeon-monsters.md))
 
+- Feelers, tails and tips: never thinner than 1.4 grid steps, or they break off and float; six side by side are made fanned out (`fan` in `rigs.json` folds them again), or neighbours grow together. Colour each by its own bone in a posed picture: broken, fused and cut ends show at once.
 - **A robe is a sheet, not strings.** `swing.py` keeps legs (`off`, with `room` metres to spare) out of the cloth *between* its chains too, for every garment whose bones are named `Cloth<Piece><chain>_<link>`; chains that close into a ring push a leg back inside. `moves.py` says "through its robe" when one is out by over 12 mm. Clips made before 2026-12-27 13:30 need `moves.py` run again: the walk had the shin 7 cm out and no check saw it.
 - Every finger and toe ends above the ground as the body is made. `body.py` presses what is lower flat on the ground (`stood`), and nails are gone.
 - An eye's lid needs flesh behind both corners. Look at the clay from 35 cm, from ahead and from 35 degrees, before any baking (`clay.py ... x,y,z,0.35,0 x,y,z,0.35,35`).
@@ -149,8 +150,20 @@ Every monster is drawn a little differently from the next of its kind, out of it
 - `size`: least and most. `build`: parts by the beginning of their bones' names; all that hangs on a part grows with it. `ArmL` and `ArmR` apart make a golem lopsided; a `*` (`Bough*`) gives each its own number. Never legs: its feet would leave the ground.
 - `tint`: its colour lies somewhere between two of these. Make them far apart (0.5 to 1.5): close ones can't be told apart at ten metres. `glow`: how bright its fire is (needs a `lamp`).
 - `marks`: its share of each of four kinds of marks on its model's sheet (`marks.py`). What each kind looks like is `"marks"` on the model's row (`MARKS` in `pack.py`): colour and cover, how deep, how rough. The sheet goes to `assets/raw/marks/T_<model>_Marks.png` on the PC, the art step `monster-marks` makes the textures and `M_BodyMarks`, which is laid over the body as an overlay within 45 m. Without the sheet it only goes without marks.
-- Only the skin takes marks: `glb.py` puts every other sheet's UVs one to the left.
+- Only one sheet takes marks, the skin; or the hard one, for what is mostly box or robe (`HARD_MARKS` in `pack.py`, `marks.py --slot 1`). `glb.py` puts the other sheets' UVs one to the left.
+- What is dark or wears cloth hardly shows a tint. Give it another colour of paint or cloth instead: a row in `recoat.py` turns one colour of its sheet into another in seconds, wear and trim kept, and `COATS` in `pack.py` names it.
+- A see-through skin (`jelly`) takes `tint` too. A lump can bulge differently by building its upper `Net` bones, never the low ones: it would sink into the floor.
 - Look at a row of them in under a minute: `quick.py crowd <who> <folder> <out.jpg> Idle:0.5 5`.
+
+## Weight
+
+An act is a row of poses. A body that goes from one to the next and stops dead at each looks like a machine, so everything made up by hand goes through `tools/monsters/weight.py` when `moves.py` works it out, for any creature with a `"weight"` block in `rigs.json`:
+
+- **Late, past it, settled.** Springs lead every part to its pose; what sits further out comes later (`late`, seconds a joint). A big body gets a lower `hz` (5 for a spider, about 2 for a slime), loose parts their own under `of` (bellies, tongues, feelers). The strike still lands when it did.
+- **Borne by its feet.** The body sinks between steps (`sink`), tips to the side with no foot under it and leans over the ones that carry (`roll`, `pitch`; `calm` for less of it at a run).
+- Afterwards nothing may go through the floor, and hips come down where a leg is too short: `moves.py` does both.
+- Two-legged ones walk, run and stand as recorded people do ("Recorded movement"). `over()` in an acts file then lays on top what no person has: feelers, long hands, a cloak's billow.
+- A robe is pushed clear of the legs in every frame (`swing.py`), and a single frame where a shin still shows is mended from its neighbours (`moves.py` `mended`).
 
 ## Recorded steps, take-off and landing in the game
 

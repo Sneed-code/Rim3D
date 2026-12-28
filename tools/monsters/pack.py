@@ -35,13 +35,17 @@ LAMP = {"Firebox": {"bone": "Chest", "colour": [1.0, 0.42, 0.12], "candela": 16,
 STONE = ("Tor", "Firebox", "Hogshead", "Slip", "Gutterfiend", "OldGrowth", "Slagheart", "Calving", "Fulgurite")   # docs/design/golems.md: two legs, or none
 MODEL = {"Cradle": "PartyCradle", "Huntsman": "SpiderHuntsman", "Widow": "SpiderWidow", "Pale": "SpiderPale"}.get(WHO, WHO)
 SPIDERS, MIMICS, SLIMES, LEECHES = ("Huntsman", "Widow", "Pale"), ("MimicChest", "MimicCrate"), ("SlimeCube", "SlimeOoze", "SlimeTar"), ("Mindleech", "MindElder", "MindHusk")
+HARD_MARKS = (*MIMICS, *LEECHES)                                  # mostly box or robe: those take the marks, not the skin (marks.py --slot 1)
 DEAD = ("Skeleton", "DeadGuard", "DeadKnight")
 KIN = next((n for n, all_ in (("Spider", SPIDERS), ("Mimic", MIMICS), ("Slime", SLIMES), ("Leech", LEECHES), ("Dead", DEAD)) if WHO in all_), WHO)      # what it moves and sounds like
 COATS = {"Onlooker": ("bog", "ash", "rust", "deep"), "Tor": ("basalt", "sandstone"), "Firebox": ("still", "wreck"), "Hogshead": ("hulk", "charred"), "Slip": ("terracotta", "kaolin"),
          "Gutterfiend": ("basalt", "marble"), "OldGrowth": ("burnt", "blossom"), "Slagheart": ("obsidian", "charcoal"), "Calving": ("black", "moraine"), "Fulgurite": ("volcanic", "rust"),
-         "Huntsman": ("ash", "ember"), "Widow": ("bone",), "SlimeCube": ("amber",), "SlimeOoze": ("rose", "blue"), "Mindleech": ("ivory",), "Troll": ("bog", "stone", "ash", "clay"), **dict.fromkeys(("Lich", "Wraith", *DEAD), ("drowned", "ember", "frost"))}.get(WHO, ())
+         "Huntsman": ("ash", "ember"), "Widow": ("bone",), "SlimeCube": ("amber",), "SlimeOoze": ("rose", "blue"), "Mindleech": ("ivory", "umber"), "MindHusk": ("ashen",), "MimicChest": ("painted",), "MimicCrate": ("sand", "navy"), "Troll": ("bog", "stone", "ash", "clay"), **dict.fromkeys(("Lich", "Wraith", *DEAD), ("drowned", "ember", "frost"))}.get(WHO, ())
 # No two alike: how much one may differ from the next (animal_art.json "vary"; marks: rakes, cuts, burns, shot holes of marks.py).
 _TROLL = {"build": {"Belly": [0.90, 1.16], "Arm": [0.96, 1.07], "Head": [0.94, 1.10], "Ear": [0.72, 1.25], "Nose": [0.85, 1.3]}, "tint": [[1, 1, 1], [0.62, 0.74, 0.52], [1.38, 1.05, 0.80], [0.58, 0.66, 0.84], [1.42, 1.34, 1.08]]}
+_SPIDER = {"build": {"Belly": [0.80, 1.26], "Jaw": [0.90, 1.16], "Palp": [0.88, 1.14]}, "tint": [[1, 1, 1], [0.48, 0.46, 0.50], [1.45, 0.92, 0.62], [1.35, 1.30, 1.20], [0.82, 0.95, 0.70]]}
+_LUMPS = lambda least, most: {f"Net{x}{y}{z}": [least, most] for z in (2, 3) for x in range(4) for y in range(4)}      # its upper half bulges here and there; below that it would sink into the floor
+_LEECH = {"build": {"Head": [0.93, 1.09], "Feeler*": [0.86, 1.18]}}
 VARY = {"TrollYoung": {**_TROLL, "size": [0.86, 1.14], "marks": [[0, 0.5], [0, 0.6], [0, 0.4], [0, 0.3]]}, "Troll": {**_TROLL, "size": [0.90, 1.12], "marks": [[0, 1], [0, 1], [0, 1], [0, 1]]},
         "TrollWar": {**_TROLL, "size": [0.95, 1.10], "marks": [[0.4, 1], [0.5, 1], [0, 0.8], [0.4, 1]]}, "TrollRiver": {**_TROLL, "size": [0.92, 1.08], "marks": [[0, 1], [0, 0.6], [0, 0.2], [0, 0.6]]},
         # The dead (marks.py --brushes chip,moss,soot,hole): old bone from different ground.
@@ -56,7 +60,20 @@ VARY = {"TrollYoung": {**_TROLL, "size": [0.86, 1.14], "marks": [[0, 0.5], [0, 0
         "OldGrowth": {"size": [0.82, 1.18], "build": {"Bough*": [0.62, 1.22], "ArmL": [0.90, 1.12], "ArmR": [0.90, 1.12], "Crown": [0.92, 1.10]}, "tint": [[1, 1, 1], [0.55, 0.50, 0.46], [1.40, 1.12, 0.84], [0.90, 1.12, 0.76], [1.40, 1.44, 1.46]], "marks": [[0, 1], [0.1, 0.8], [0, 0.6], [0, 0.8]]},
         "Slagheart": {"size": [0.86, 1.16], "glow": [0.4, 1.25], "build": {"Head": [0.82, 1.24], "ArmL": [0.89, 1.13], "ArmR": [0.89, 1.13], "Belly": [0.92, 1.12]}, "tint": [[1, 1, 1], [0.45, 0.46, 0.50], [1.60, 1.10, 0.95], [1.50, 1.48, 1.45]], "marks": [[0, 0.8], [0, 1], [0, 1], [0, 0.6]]},
         "Calving": {"size": [0.86, 1.16], "build": {"Head": [0.78, 1.28], "ArmL": [0.88, 1.13], "ArmR": [0.88, 1.13], "Chest": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.62, 0.82, 1.05], [0.72, 1.00, 0.92], [1.18, 1.16, 1.14], [0.70, 0.72, 0.76]], "marks": [[0, 1], [0, 1], [0, 1], [0, 1]]},
-        "Fulgurite": {"size": [0.88, 1.14], "build": {"Head": [0.84, 1.24], "ArmL": [0.89, 1.13], "ArmR": [0.89, 1.13], "Belly": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.55, 0.64, 0.74], [1.50, 1.10, 0.74], [0.90, 1.25, 0.98], [1.45, 1.45, 1.45]], "marks": [[0, 0.8], [0, 1], [0, 0.7], [0, 0.6]]}}
+        "Fulgurite": {"size": [0.88, 1.14], "build": {"Head": [0.84, 1.24], "ArmL": [0.89, 1.13], "ArmR": [0.89, 1.13], "Belly": [0.93, 1.10]}, "tint": [[1, 1, 1], [0.55, 0.64, 0.74], [1.50, 1.10, 0.74], [0.90, 1.25, 0.98], [1.45, 1.45, 1.45]], "marks": [[0, 0.8], [0, 1], [0, 0.7], [0, 0.6]]},
+        # What lives in the dark (docs/design/dungeon-monsters.md). A spider's belly tells how well it has eaten; no legs, no lids: feet and teeth would no longer meet.
+        "SpiderHuntsmanYoung": {**_SPIDER, "size": [0.80, 1.22], "marks": [[0, 0.4], [0, 0.4], [0, 0.6], [0, 0.3]]}, "SpiderHuntsman": {**_SPIDER, "size": [0.84, 1.18], "marks": [[0, 1], [0, 1], [0, 0.9], [0, 0.8]]},
+        "SpiderWidow": {**_SPIDER, "size": [0.86, 1.16], "build": {**_SPIDER["build"], "Belly": [0.76, 1.24]}, "tint": [[1, 1, 1], [1.8, 1.05, 0.75], [0.75, 0.85, 1.25], [1.6, 1.6, 1.5]], "marks": [[0, 0.8], [0, 1], [0, 0.7], [0, 0.6]]},
+        "SpiderPale": {**_SPIDER, "size": [0.88, 1.14], "tint": [[1, 1, 1], [0.62, 0.58, 0.56], [1.08, 0.88, 0.78], [0.78, 0.92, 0.86]], "marks": [[0, 1], [0, 1], [0, 0.8], [0, 0.8]]},
+        "MimicChest": {"size": [0.90, 1.12], "build": {"Tongue1": [0.84, 1.22]}, "tint": [[1, 1, 1], [0.50, 0.42, 0.38], [1.50, 1.28, 0.98], [1.25, 0.78, 0.60], [1.10, 1.20, 1.22]], "marks": [[0, 1], [0, 0.9], [0, 0.8], [0, 0.8]]},
+        "MimicCrate": {"size": [0.92, 1.10], "build": {"Tongue1": [0.84, 1.22]}, "tint": [[1, 1, 1], [1.30, 1.12, 0.95], [0.85, 0.95, 0.82], [0.52, 0.50, 0.50]], "marks": [[0, 1], [0, 0.6], [0, 0.9], [0, 0.9]]},
+        # Slimes: how much they have eaten and of what; the tar drags in what it crawls through.
+        **{q: {"size": size, **({"build": _LUMPS(0.86, 1.24)} if "Ooze" in q else {}), "tint": [[1, 1, 1], [0.60, 1.10, 0.80], [1.40, 1.15, 0.65], [0.70, 0.85, 1.30], [0.65, 0.62, 0.60]]} for q, size in (("SlimeCubeSmall", [0.82, 1.2]), ("SlimeCube", [0.88, 1.12]), ("SlimeOozeSmall", [0.78, 1.25]), ("SlimeOoze", [0.84, 1.18]))},
+        "SlimeTar": {"size": [0.86, 1.16], "build": _LUMPS(0.90, 1.14), "tint": [[1, 1, 1], [2.2, 1.5, 1.0], [1.0, 1.3, 1.9]], "marks": [[0, 0.8], [0, 0.7], [0, 1], [0, 0.8]]},
+        # Mindleeches: the robes take the marks, and each has its own wear of them.
+        "Mindleech": {**_LEECH, "size": [0.93, 1.08], "tint": [[1, 1, 1], [1.35, 0.72, 0.72], [0.70, 1.02, 0.95], [0.62, 0.60, 0.68], [1.35, 1.15, 0.90]], "marks": [[0, 0.7], [0, 0.4], [0, 0.9], [0, 0.6]]},
+        "MindElder": {**_LEECH, "size": [0.96, 1.08], "tint": [[1, 1, 1], [1.25, 0.85, 0.75], [0.75, 0.88, 1.05], [0.72, 0.68, 0.66]], "marks": [[0, 0.6], [0, 0.6], [0, 0.8], [0, 0.6]]},
+        "MindHusk": {**_LEECH, "size": [0.90, 1.08], "tint": [[1, 1, 1], [1.18, 1.0, 0.75], [0.72, 0.92, 0.78], [0.62, 0.58, 0.60]], "marks": [[0.2, 1], [0, 1], [0.3, 1], [0.1, 1]]}}
 # What each of the four kinds on a model's sheet looks like (M_BodyMarks): its brush, its colour and how much it covers, how far it is sunk in (below 0: it lies on top), how rough it is.
 _SKIN = lambda rgb: [("rake", [*rgb, 0.55], 1, 0.55), ("cut", [*rgb, 0.55], 1, 0.5), ("burn", [*(0.8 * q for q in rgb), 0.55], 0.8, 0.6), ("hole", [*(0.6 * q for q in rgb), 0.6], 1, 0.6)]
 _BONE = [("chip", [0.46, 0.40, 0.30, 0.6], 1, 0.85), ("moss", [0.06, 0.09, 0.03, 0.85], -0.6, 0.95), ("soot", [0.02, 0.018, 0.016, 0.7], 0, 0.9), ("hole", [0.05, 0.04, 0.03, 0.8], 1, 0.9)]
@@ -69,7 +86,15 @@ _KINDS = {"Troll": _SKIN((0.42, 0.24, 0.20)), "TrollWar": _SKIN((0.42, 0.24, 0.2
           "OldGrowth": [("cut", [0.42, 0.28, 0.15, 0.75], 1, 0.85), ("moss", [0.05, 0.095, 0.02, 0.92], -1, 0.97), ("soot", [0.012, 0.011, 0.010, 0.85], 0, 0.92), ("hole", [0.03, 0.02, 0.012, 0.85], 1, 0.9)],
           "Slagheart": [("chip", [0.05, 0.045, 0.045, 0.7], 1, 0.35), ("burn", [0.34, 0.31, 0.29, 0.7], -0.3, 0.97), ("soot", [0.012, 0.011, 0.011, 0.8], 0, 0.95), ("rake", [0.20, 0.17, 0.15, 0.5], 1, 0.7)],
           "Calving": [("chip", [0.72, 0.82, 0.88, 0.7], 1, 0.6), ("burn", [0.86, 0.90, 0.94, 0.85], -0.6, 0.85), ("soot", [0.11, 0.085, 0.06, 0.55], 0, 0.9), ("rake", [0.75, 0.85, 0.90, 0.6], 1, 0.55)],
-          "Fulgurite": [("chip", [0.50, 0.52, 0.48, 0.55], 1, 0.25), ("burn", [0.40, 0.29, 0.17, 0.85], -0.6, 0.97), ("soot", [0.03, 0.026, 0.022, 0.65], 0, 0.9), ("rake", [0.45, 0.42, 0.36, 0.5], 1, 0.6)]}
+          "Fulgurite": [("chip", [0.50, 0.52, 0.48, 0.55], 1, 0.25), ("burn", [0.40, 0.29, 0.17, 0.85], -0.6, 0.97), ("soot", [0.03, 0.026, 0.022, 0.65], 0, 0.9), ("rake", [0.45, 0.42, 0.36, 0.5], 1, 0.6)],
+          # Bald patches, old cuts, dust of the ground it lives in, mould.
+          **dict.fromkeys(("Huntsman", "Widow"), [("burn", [0.20, 0.13, 0.10, 0.6], 0.5, 0.7), ("cut", [0.36, 0.22, 0.17, 0.6], 1, 0.5), ("soot", [0.17, 0.135, 0.10, 0.6], 0, 0.96), ("hole", [0.12, 0.05, 0.035, 0.75], 1, 0.35)]),
+          "Pale": [("burn", [0.30, 0.17, 0.15, 0.5], 0.5, 0.6), ("cut", [0.34, 0.16, 0.14, 0.6], 1, 0.45), ("soot", [0.10, 0.08, 0.065, 0.6], 0, 0.96), ("hole", [0.10, 0.03, 0.025, 0.75], 1, 0.3)],
+          "MimicChest": [("cut", [0.40, 0.25, 0.12, 0.75], 1, 0.85), ("moss", [0.05, 0.08, 0.025, 0.85], -0.6, 0.96), ("soot", [0.05, 0.038, 0.028, 0.8], 0, 0.93), ("burn", [0.02, 0.017, 0.015, 0.85], 0.4, 0.95)],
+          "MimicCrate": [("rake", [0.34, 0.33, 0.32, 0.7], 0.8, 0.4), ("moss", [0.20, 0.17, 0.13, 0.7], -0.2, 0.97), ("soot", [0.10, 0.07, 0.045, 0.8], 0, 0.95), ("burn", [0.17, 0.06, 0.02, 0.85], -0.2, 0.95)],
+          "SlimeTar": [("chip", [0.20, 0.15, 0.10, 0.85], -0.5, 0.97), ("moss", [0.13, 0.11, 0.09, 0.6], -0.2, 0.95), ("soot", [0.19, 0.145, 0.095, 0.85], -0.4, 0.97), ("burn", [0.10, 0.075, 0.05, 0.7], -0.4, 0.9)],
+          # Robes: slashed and sewn, mouldy from above, muddy from the hem up, stained.
+          **dict.fromkeys(LEECHES, [("cut", [0.10, 0.075, 0.06, 0.8], 1, 0.9), ("moss", [0.15, 0.15, 0.12, 0.55], 0, 0.97), ("soot", [0.075, 0.055, 0.038, 0.85], -0.2, 0.96), ("burn", [0.055, 0.012, 0.010, 0.75], 0, 0.6)])}
 MARKS = {k: {"brushes": [q[0] for q in v], "colours": [[round(c, 3) for c in q[1]] for q in v], "deep": [q[2] for q in v], "rough": [q[3] for q in v]} for k, v in _KINDS.items()}
 # The things in data/defs that are this one body, each as big as the number says.
 SIZES = {"Onlooker": {"OnlookerYoung": 0.60, "Onlooker": 1.15, "OnlookerOld": 1.60}, "Huntsman": {"SpiderHuntsmanYoung": 0.42, "SpiderHuntsman": 1.0}, "Widow": {"SpiderWidow": 1.0},
@@ -319,7 +344,7 @@ def sounds():
 
 
 # How the game sees into a slime (JellyArt.h): the light a metre of it keeps, what its edge hides, how it bends what is behind.
-JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}, "SlimeTar": {"take": 6.0, "cloud": 0.72, "bend": 1.08}}
+JELLY = {"SlimeCube": {"take": 0.7, "cloud": 0.10, "bend": 1.06}, "SlimeOoze": {"take": 2.6, "cloud": 0.35, "bend": 1.08}}
 
 
 def art():
@@ -395,9 +420,9 @@ if "--only-art" not in sys.argv:
                 what = os.path.basename(file).split("_", 2)[2]
                 mine = f"{FOLDER}/T_{WHO}_{COAT}_{what}"
                 os.symlink(os.path.abspath(mine if os.path.exists(mine) else file), f"{own}/T_{WHO}_{what}")
-            glb.write(OUT, MODEL + COAT.capitalize(), f"{own}/T_{WHO}", MODEL + COAT.capitalize(), RIG, MOVES, GLOW, WHO in STONE)
+            glb.write(OUT, MODEL + COAT.capitalize(), f"{own}/T_{WHO}", MODEL + COAT.capitalize(), RIG, MOVES, GLOW, WHO in STONE, int(WHO in HARD_MARKS))
     else:
-        glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW, WHO in STONE)
+        glb.write(OUT, MODEL, f"{FOLDER}/T_{WHO}", MODEL, RIG, MOVES, GLOW, WHO in STONE, int(WHO in HARD_MARKS))
 if "--art" in sys.argv or "--only-art" in sys.argv:
     art()
 if GRIP:

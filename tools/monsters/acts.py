@@ -488,6 +488,14 @@ class Stand:
         return a
 
 
+OVER = dict(acts_leech.OVER)
+
+
+def over(rig, a, kind, u, t):
+    """What it has that no person has (feelers), and the way it holds itself, on top of what a person did: OVER[who](a, kind, share of the round, seconds)."""
+    return OVER[rig.who](a, kind, u, t) if rig.who in OVER else a
+
+
 def clips(rig):
     """Every clip of a body: (what it does at a time, seconds, when it strikes). What people did for it (recorded.py) goes before what was made up here."""
     import recorded
@@ -497,6 +505,9 @@ def clips(rig):
         idle = Dressed(rig, idle, out["Idle"][0])
     for k, m in recorded.of(rig).items():
         if not m.goes:
+            if rig.who in OVER:                                    # (its own is laid over by its own rule)
+                out[k] = (lambda r, t, k=k, m=m: over(r, m.act(t % m.long, Act), k, t % m.long / m.long, t) if m.what["again"] else m.once(t, Act, idle), m.long, *([m.what["land"]] if "land" in m.what else []))
+                continue
             own = out.get(k)
 
             def does(r, t, m=m, own=own):
@@ -560,5 +571,5 @@ def going(rig, u, fast):
             return dressed(m[k].act(u % 1.0 * m[k].long, Act), GO[rig.who](rig, u % 1.0, fast), m[k])
         return GO[rig.who](rig, u, fast)
 
-    one = lambda k: dressed(m[k].act(u % 1.0 * m[k].long, Act), GO[rig.who](rig, u % 1.0, float(k == "Run")), m[k]) if rig.who in GO else m[k].act(u % 1.0 * m[k].long, Act)
+    one = lambda k: over(rig, m[k].act(u % 1.0 * m[k].long, Act), k, u % 1.0, u % 1.0 * m[k].long) if rig.who in OVER else dressed(m[k].act(u % 1.0 * m[k].long, Act), GO[rig.who](rig, u % 1.0, float(k == "Run")), m[k]) if rig.who in GO else m[k].act(u % 1.0 * m[k].long, Act)
     return one("Run" if fast else "Walk") if fast in (0, 1) else mixed(one("Walk"), one("Run"), fast)
