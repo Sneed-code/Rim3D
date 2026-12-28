@@ -334,7 +334,7 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
 sneed, 2026-12-28. Shockwave: 20 mana, "a quick raise of the right foot arms up then a stomp and roar", a sonic boom in a large cone "with alot of force pushing everything back", weaker the further it goes, "like wind".
 Blast wave: "blasts a 5m radius around you with fire with great force burning and igniting everything near you. can be toggled to not hit friendlies (or stuff you own!)". Dragon's breath: 30 mana, a deep breath, then
 "a quick cone of fire infront of you ignitin everything with force as well", short reach. They wait 10, 20 and 20 seconds by his rule for cheap and dear spells. Blast wave's 30 mana and every other number are ours.
-Keys Num 5, Num 6, Num 7 (slots 17, 18, 19).
+Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
 
 | | Shockwave | Blast wave | Dragon's breath |
 |---|---|---|---|

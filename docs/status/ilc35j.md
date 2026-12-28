@@ -2,7 +2,7 @@
 
 On top of the frontier pack with the gravity spell. sneed asked for them on 2026-12-28. How they work: [abilities.md](../design/abilities.md), "Shockwave, Blast wave, Dragon's breath".
 
-- Done: rules, keys (Num 5, 6, 7; slots 17, 18, 19), body motions (`Shock`, `Ring`, `Breath`) with an open mouth, looks, live fire, wind, save, icons, three smoke phases that only record.
+- Done: rules, keys (Num 5, 6, 7; slots 20, 18, 19), body motions (`Shock`, `Ring`, `Breath`) with an open mouth, looks, live fire, wind, save, icons, three smoke phases that only record.
 - **Never compiled or seen in Unreal.**
 - sneed's numbers: 20 mana and "weakens the further it goes" for the shockwave, 5 m for the blast wave, 30 mana for the breath, waits of 10 and 20 seconds. All others are ours, the blast wave's 30 mana too.
 - The blast wave hits everyone until told to spare his own: Ctrl and its key, or the tick box on the action bar page.
@@ -12,3 +12,4 @@ On top of the frontier pack with the gravity spell. sneed asked for them on 2026
 - Mended on the way: `SpellSubsystem` handled keys only up to slot 15, so the singularity's key did nothing.
 - On the PC: new art step `surge-art`; the LiveGas shaders compile again. Sounds: set `Spell_Sounds_Surge` (Astra) into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`.
 - Look at first on the PC: how strongly the shockwave bends the picture, brightness of the fires at noon, whether fire starts at the lips on small and huge heads, the light at people close by, cost of the breath's gas.
+- **When it meets the time stop branch (8ygtzg):** `SurgeSystem::step` has to stand still while time does (its age counts steps of its own), and `USurgeSubsystem::Tick` has to take its frame from `Rim3DSlowTime::EffectSeconds`.

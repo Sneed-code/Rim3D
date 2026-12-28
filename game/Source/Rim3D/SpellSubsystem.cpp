@@ -63,7 +63,8 @@ namespace
 	constexpr float SpellSlowSeconds = 3.0f;       // real ones, at most
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The slots of the bar that are spells, and their keys. */
-	constexpr int32 SpellSlots[] = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};  // those without a spell yet do nothing
+	constexpr int32 SpellSlotFirst = 6;  // those without a spell yet do nothing
+	constexpr int32 SpellSlotLast = 24;
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -83,7 +84,7 @@ namespace
 		case 14: return FLinearColor(0.66f, 0.78f, 1.0f);
 		case 15: return FLinearColor(0.80f, 0.92f, 0.95f);
 		case 16: return FLinearColor(1.0f, 0.70f, 0.38f);
-		case 17: return FLinearColor(0.84f, 0.88f, 0.90f);
+		case 20: return FLinearColor(0.84f, 0.88f, 0.90f);
 		case 18: return FLinearColor(1.0f, 0.44f, 0.16f);
 		case 19: return FLinearColor(1.0f, 0.62f, 0.14f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
@@ -287,7 +288,7 @@ FVector USpellSubsystem::TowardOf(const colony::SpellCastView& Spell) const
 
 bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 {
-	if (Slot < SpellSlots[0] || Slot > SpellSlots[UE_ARRAY_COUNT(SpellSlots) - 1])
+	if (Slot < SpellSlotFirst || Slot > SpellSlotLast)
 	{
 		return false;
 	}
@@ -746,7 +747,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 	const bool bKeys = Mine && PC && !Rim3DKeys::AreGameKeysBlocked();
 	if (bKeys)
 	{
-		for (const int32 Slot : SpellSlots)
+		for (int32 Slot = SpellSlotFirst; Slot <= SpellSlotLast; ++Slot)
 		{
 			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
@@ -764,7 +765,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 		if (bKnell || (bTill && Drawing->phase != static_cast<uint8>(colony::SpellPhase::Throw)))
 		{
 			AimedStep = Source->GetSteps();
-			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 17 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : 11;
+			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 20 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : 11;
 			Aim(Slot);
 			Send(colony::AbilityAction::Aim, Slot, false);
 		}

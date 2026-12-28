@@ -1046,14 +1046,14 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		const TCHAR* Name;
 		int32 Slot;
 	};
-	const auto SurgeWent = [](const FSurgeStats& Seen, int32 Slot) { return Slot == 17 ? Seen.Shocks : Slot == 18 ? Seen.Rings : Seen.Breaths; };
-	for (const FSurgePart& Part : {FSurgePart{TEXT("spells_shock"), 17}, FSurgePart{TEXT("spells_blast"), 18}, FSurgePart{TEXT("spells_breath"), 19}})
+	const auto SurgeWent = [](const FSurgeStats& Seen, int32 Slot) { return Slot == 20 ? Seen.Shocks : Slot == 18 ? Seen.Rings : Seen.Breaths; };
+	for (const FSurgePart& Part : {FSurgePart{TEXT("spells_shock"), 20}, FSurgePart{TEXT("spells_blast"), 18}, FSurgePart{TEXT("spells_breath"), 19}})
 	{
 		FPhase Rush;
 		Rush.Name = Part.Name;
 		Rush.WarmupSeconds = 1.2f;  // the last one's fire goes out
 		Rush.MeasureSeconds = 1.6f;
-		Rush.ScreenshotAt = Part.Slot == 17 ? 0.95f : 0.8f;
+		Rush.ScreenshotAt = Part.Slot == 20 ? 0.95f : 0.8f;
 		Rush.Setup = [=, this]()
 		{
 			State->Blown = colony::kNoEntity;
@@ -1103,11 +1103,11 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			{
 				Notes.Add(FString::Printf(TEXT("SURGE CHECK (record only): %s never went off"), Part.Name));
 			}
-			else if (Part.Slot == 17 && Seen.ShockFrames == State->SurgeBefore.ShockFrames)
+			else if (Part.Slot == 20 && Seen.ShockFrames == State->SurgeBefore.ShockFrames)
 			{
 				Notes.Add(TEXT("SURGE CHECK (record only): the shockwave was not drawn (M_Surge, art step surge-art)"));
 			}
-			else if (Part.Slot != 17 && Seen.LiveFires == State->SurgeBefore.LiveFires)
+			else if (Part.Slot != 20 && Seen.LiveFires == State->SurgeBefore.LiveFires)
 			{
 				Notes.Add(FString::Printf(TEXT("SURGE CHECK (record only): the fire of %s was not worked out live (Plugins/LiveGas)"), Part.Name));
 			}
