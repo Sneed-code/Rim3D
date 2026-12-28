@@ -36,7 +36,7 @@ struct ToppleNumbers {
     // edge (else it would slide first, and sliding isn't drawn: it stays). A body hits at about hip height; a blast's push
     // acts at the middle of its height.
     double groundFriction = 0.5;
-    double bodyPushHeightM = 1.0;
+    double bodyPushHeightM = 0.9;
     double blastJoulesPerDamage = 40.0;  // a blast's push on a building in its reach, joules per point of its damage there
     double anchorMassKg = 500.0;
     int maxFootprintCells = 4;

@@ -5,7 +5,7 @@
     "shoveShare": 0.15,
     "minBumpSpeed": 2.5,
     "groundFriction": 0.5,
-    "bodyPushHeightM": 1.0,
+    "bodyPushHeightM": 0.9,
     "blastJoulesPerDamage": 40,
     "anchorMassKg": 500,
     "maxFootprintCells": 4,

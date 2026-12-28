@@ -307,7 +307,7 @@
  },
  {
   "defName": "GameOfUrBoard",
-  "visual": {"sound": {"play": "Game_Dice"}, 
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/GameOfUrBoard/GameOfUrBoard__Frame_Game.GameOfUrBoard__Frame_Game", "sound": {"play": "Game_Dice"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/GameOfUrBoard/SM_GameOfUrBoard.SM_GameOfUrBoard"
   },
   "parent": "StuffBuildingBase",
@@ -397,7 +397,7 @@
  },
  {
   "defName": "Ideogram",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/Ideogram/Ideogram__Frame_Game.Ideogram__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/Ideogram/SM_Ideogram.SM_Ideogram"
   },
   "parent": "BuildingBase",

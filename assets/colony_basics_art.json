@@ -40,6 +40,16 @@
     "AnimalSleepingBox__Frame"
    ]
   },
+  "AnimalSleepingSpot": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "AnimalSleepingSpot__Frame"
+   ]
+  },
   "Armchair": {
    "kind": "building",
    "keepOrigin": true,
@@ -706,6 +716,16 @@
     "FueledStove__Frame"
    ]
   },
+  "GameOfUrBoard": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "GameOfUrBoard__Frame"
+   ]
+  },
   "GeneAssembler": {
    "kind": "building",
    "keepOrigin": true,
@@ -749,6 +769,16 @@
     "GeothermalGenerator__Frame"
    ],
    "seeThrough": true
+  },
+  "GibbetCage": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "GibbetCage__Frame"
+   ]
   },
   "GoJuice": {
    "kind": "item",
@@ -921,6 +951,16 @@
    "sharedSlots": "CB_Textures",
    "lamps": false,
    "parts": []
+  },
+  "Ideogram": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "Ideogram__Frame"
+   ]
   },
   "InfiniteChemreactor": {
    "kind": "building",
@@ -1140,6 +1180,16 @@
    "lamps": false,
    "parts": [],
    "seeThrough": true
+  },
+  "MeditationSpot": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "MeditationSpot__Frame"
+   ]
   },
   "MegascreenTelevision": {
    "kind": "building",
@@ -1488,6 +1538,36 @@
     "Sarcophagus__Frame"
    ]
   },
+  "SculptureGrand": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "SculptureGrand__Frame"
+   ]
+  },
+  "SculptureLarge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "SculptureLarge__Frame"
+   ]
+  },
+  "SculptureSmall": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "SculptureSmall__Frame"
+   ]
+  },
   "SerumCentrifuge": {
    "kind": "building",
    "keepOrigin": true,
@@ -1517,6 +1597,16 @@
    "lamps": false,
    "parts": [
     "ShelfSmall__Frame"
+   ]
+  },
+  "ShipChunk": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "ShipChunk__Frame"
    ]
   },
   "ShipComputerCore": {
@@ -2083,6 +2173,16 @@
    "lamps": false,
    "parts": []
   },
+  "VacBarrier": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "CB_Textures",
+   "lamps": false,
+   "parts": [
+    "VacBarrier__Frame"
+   ]
+  },
   "VanometricPowerCell": {
    "kind": "building",
    "keepOrigin": true,
@@ -2261,6 +2361,24 @@
     "nanite": true,
     "partFbx": [
      "assets/raw/codex/AnimalSleepingBox/AnimalSleepingBox__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "AnimalSleepingSpot",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "AnimalSleepingSpot",
+    "fbx": "assets/raw/codex/AnimalSleepingSpot/AnimalSleepingSpot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/AnimalSleepingSpot/AnimalSleepingSpot__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -3701,6 +3819,24 @@
    }
   },
   {
+   "def": "GameOfUrBoard",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "GameOfUrBoard",
+    "fbx": "assets/raw/codex/GameOfUrBoard/GameOfUrBoard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/GameOfUrBoard/GameOfUrBoard__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "GeneAssembler",
    "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
    "art": {
@@ -3792,6 +3928,24 @@
     ],
     "partFbx": [
      "assets/raw/codex/GeothermalGenerator/GeothermalGenerator__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "GibbetCage",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "GibbetCage",
+    "fbx": "assets/raw/codex/GibbetCage/GibbetCage_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/GibbetCage/GibbetCage__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -4136,6 +4290,24 @@
     "normalOpenGL": true,
     "vertexTint": "FT_N_",
     "nanite": true
+   }
+  },
+  {
+   "def": "Ideogram",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "Ideogram",
+    "fbx": "assets/raw/codex/Ideogram/Ideogram_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/Ideogram/Ideogram__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -4590,6 +4762,24 @@
      0.18,
      0.06
     ]
+   }
+  },
+  {
+   "def": "MeditationSpot",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "MeditationSpot",
+    "fbx": "assets/raw/codex/MeditationSpot/MeditationSpot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/MeditationSpot/MeditationSpot__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -5365,6 +5555,60 @@
    }
   },
   {
+   "def": "SculptureGrand",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "SculptureGrand",
+    "fbx": "assets/raw/codex/SculptureGrand/SculptureGrand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SculptureGrand/SculptureGrand__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "SculptureLarge",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "SculptureLarge",
+    "fbx": "assets/raw/codex/SculptureLarge/SculptureLarge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SculptureLarge/SculptureLarge__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "SculptureSmall",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "SculptureSmall",
+    "fbx": "assets/raw/codex/SculptureSmall/SculptureSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SculptureSmall/SculptureSmall__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "SerumCentrifuge",
    "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
    "art": {
@@ -5420,6 +5664,24 @@
     "nanite": true,
     "partFbx": [
      "assets/raw/codex/ShelfSmall/ShelfSmall__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "ShipChunk",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "ShipChunk",
+    "fbx": "assets/raw/codex/ShipChunk/ShipChunk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/ShipChunk/ShipChunk__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -6700,6 +6962,24 @@
     "normalOpenGL": true,
     "vertexTint": "FT_N_",
     "nanite": true
+   }
+  },
+  {
+   "def": "VacBarrier",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven, ambientCG and Megascans scans",
+   "art": {
+    "name": "VacBarrier",
+    "fbx": "assets/raw/codex/VacBarrier/VacBarrier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CB_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "vertexTint": "FT_N_",
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/VacBarrier/VacBarrier__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {

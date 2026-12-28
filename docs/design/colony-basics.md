@@ -3,7 +3,8 @@
 sneed (2026-12-27): use Astra's spare allowance on the art the game still needs. The oldest and plainest models were the things the
 player builds first, so 110 of them were made again by Astra, with the same scanned materials as the pre-made buildings.
 A third round added 44 goods (metals, wood, cloth, parts, meals, drinks, medicine) and 14 pieces for the throne room, chapel and laboratory. A fourth added 46: the ship's parts, the gene and machine laboratories, sofa, clock, rugs, party things and the
-raiders' siege machines (modelled for their 2.5 times size). 214 in all.
+raiders' siege machines (modelled for their 2.5 times size). A last ten: sculptures, ship chunk,
+gibbet cage, Ur board, ideogram, sleeping and meditation spots, vac barrier. 224 in all.
 
 | Where | What |
 |---|---|
@@ -35,7 +36,7 @@ raiders' siege machines (modelled for their 2.5 times size). 214 in all.
 
 ## Not done
 
-- Still the older models, because they have many moving parts: large thruster and lift engine. Also the sculptures, hive things and cargo pods.
+- Still the older models, because they have many moving parts: large thruster and lift engine. Also hive things and cargo pods.
 - Turrets, telescope, dishes, drill, transport pod hatch and casket lid are modelled as separate parts with their pivots (see
   `reports/pieces_*.json`), but the game draws each as one model, as before.
 - The server rack stays the older model: ruined racks in old sites (`SX_Rack*`) draw with its pictures.

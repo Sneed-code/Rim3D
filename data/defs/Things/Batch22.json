@@ -960,7 +960,7 @@
   "label": "vac barrier",
   "description": "A powered air-tight film in a doorway: people walk through, air stays in. Goes in a wall like a door.",
   "source": "RimWorld wiki (Odyssey)",
-  "visual": {
+  "visual": {"frameMesh": "/Game/Rim3D/Generated/Buildings/VacBarrier/VacBarrier__Frame_Game.VacBarrier__Frame_Game", 
    "mesh": "/Game/Rim3D/Generated/Buildings/VacBarrier/SM_VacBarrier.SM_VacBarrier"
   },
   "researchPrerequisite": "OrbitalTech",

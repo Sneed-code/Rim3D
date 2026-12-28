@@ -305,51 +305,6 @@
     0.109
    ]
   },
-  "SculptureSmall": {
-   "kind": "building",
-   "def": "SculptureSmall",
-   "size": [
-    0.486,
-    0.541,
-    0.871
-   ]
-  },
-  "SculptureLarge": {
-   "kind": "building",
-   "def": "SculptureLarge",
-   "size": [
-    0.878,
-    1.853,
-    1.697
-   ]
-  },
-  "SculptureGrand": {
-   "kind": "building",
-   "def": "SculptureGrand",
-   "size": [
-    1.875,
-    1.82,
-    2.644
-   ]
-  },
-  "MeditationSpot": {
-   "kind": "building",
-   "def": "MeditationSpot",
-   "size": [
-    0.9,
-    0.9,
-    0.12
-   ]
-  },
-  "AnimalSleepingSpot": {
-   "kind": "building",
-   "def": "AnimalSleepingSpot",
-   "size": [
-    0.85,
-    0.85,
-    0.1
-   ]
-  },
   "SteamGeyser": {
    "kind": "building",
    "def": "SteamGeyser",
@@ -1138,24 +1093,6 @@
     0.06,
     0.06,
     0.14
-   ]
-  },
-  "GibbetCage": {
-   "kind": "building",
-   "def": "GibbetCage",
-   "size": [
-    0.9,
-    0.9,
-    2.6
-   ]
-  },
-  "ShipChunk": {
-   "kind": "building",
-   "def": "ShipChunk",
-   "size": [
-    2.0,
-    2.0,
-    1.3
    ]
   },
   "Mech_Reaper": {
@@ -1994,24 +1931,6 @@
    "only": "Tool_MedKit",
    "originAt": "Tool_MedKit"
   },
-  "GameOfUrBoard": {
-   "kind": "building",
-   "def": "GameOfUrBoard",
-   "size": [
-    0.94,
-    0.94,
-    0.72
-   ]
-  },
-  "Ideogram": {
-   "kind": "building",
-   "def": "Ideogram",
-   "size": [
-    2.94,
-    2.94,
-    3.4
-   ]
-  },
   "Vehicle_Motorcycle": {
    "kind": "building",
    "def": "Vehicle_Motorcycle",
@@ -2130,19 +2049,6 @@
     "backY": 0.75,
     "keepZ": true
    }
-  },
-  "VacBarrier": {
-   "kind": "building",
-   "file": "VacBarrier_NoStripes.glb",
-   "def": "VacBarrier",
-   "size": [
-    1,
-    0.5,
-    2.6
-   ],
-   "drop": [
-    "Film"
-   ]
   },
   "OxygenPump": {
    "kind": "building",
@@ -16964,61 +16870,6 @@
    }
   },
   {
-   "def": "SculptureSmall",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "SculptureSmall",
-    "fbx": "assets/raw/codex/SculptureSmall/SculptureSmall_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SculptureSmall",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SculptureLarge",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "SculptureLarge",
-    "fbx": "assets/raw/codex/SculptureLarge/SculptureLarge_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SculptureLarge",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "SculptureGrand",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "SculptureGrand",
-    "fbx": "assets/raw/codex/SculptureGrand/SculptureGrand_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/SculptureGrand",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "MeditationSpot",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "MeditationSpot",
-    "fbx": "assets/raw/codex/MeditationSpot/MeditationSpot_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/MeditationSpot",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "AnimalSleepingSpot",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "AnimalSleepingSpot",
-    "fbx": "assets/raw/codex/AnimalSleepingSpot/AnimalSleepingSpot_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/AnimalSleepingSpot",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "SteamGeyser",
    "credit": "Neon (our own model, Gemini 4 Neon)",
    "art": {
@@ -18050,28 +17901,6 @@
     "fbx": "assets/raw/codex/MechSerumResurrector/MechSerumResurrector_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MechSerumResurrector",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "GibbetCage",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GibbetCage",
-    "fbx": "assets/raw/codex/GibbetCage/GibbetCage_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GibbetCage",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "ShipChunk",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "ShipChunk",
-    "fbx": "assets/raw/codex/ShipChunk/ShipChunk_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/ShipChunk",
     "normalOpenGL": true
    }
   },
@@ -19850,28 +19679,6 @@
    }
   },
   {
-   "def": "GameOfUrBoard",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "GameOfUrBoard",
-    "fbx": "assets/raw/codex/GameOfUrBoard/GameOfUrBoard_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/GameOfUrBoard",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Ideogram",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Ideogram",
-    "fbx": "assets/raw/codex/Ideogram/Ideogram_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Ideogram",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "Vehicle_Motorcycle",
    "credit": "Neon (our own model)",
    "art": {
@@ -20330,17 +20137,6 @@
     "fbx": "assets/raw/codex/Curtains/Curtains_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Curtains",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "VacBarrier",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "VacBarrier",
-    "fbx": "assets/raw/codex/VacBarrier/VacBarrier_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/VacBarrier",
     "normalOpenGL": true
    }
   },

@@ -1,16 +1,18 @@
 # Furniture, benches, machines, turrets and stored goods made again, in the game's files (2026-12-27)
 
-sneed: use Astra's spare allowance for what the game still needs. 214 of the oldest models have new ones (docs/design/colony-basics.md).
-On this branch, on top of `mks6fz-frontier` 4dda0a611. Data, art steps and tools only; no C++ and no sim change.
-**Never seen in Unreal.** The Blender half of the import ran in the cloud for all 214.
+sneed: use Astra's spare allowance for what the game still needs. 224 of the oldest models have new ones (docs/design/colony-basics.md).
+On this branch, on top of `mks6fz-frontier` 4dda0a611. Data, art steps and tools only; one default number in `Topple.h`.
+**Never seen in Unreal.** The Blender half of the import ran in the cloud for all 224.
 
-- **BEFORE A PC TEST:** the models must be on the PC in `Rim3D_Codex\_colony_basics\` (214 folders and `CB_Textures\`; about 1.4 GB). Until then
+- **BEFORE A PC TEST:** the models must be on the PC in `Rim3D_Codex\_colony_basics\` (224 folders and `CB_Textures\`; about 1.5 GB). Until then
   the art step `colony-basics-models` fails. Make the pack with `python3 tools/colony_basics/pack.py <ro6qp7/colony_basics> <folder>`.
 - Look at in the game: lamps lit at night and off without power, glass (generators, casket, vat), shelves with stacks on them, somebody
   sitting, sleeping and working at a bench, a half-built bed, the watermill's wheel turning, stacks of steel, cloth, meals and medicine on the ground
   and on shelves, somebody on a throne (`seatHeight` 0.5 and 0.8 now), and frame time in a big base.
 - Smokes that show them: `orders`, `power`, any with a furnished base.
-- Solid shapes of 160 of them were measured again in the cloud (`tools/solids_cloud.py`).
+- Solid shapes of 169 of them were measured again in the cloud (`tools/solids_cloud.py`).
+- One rule number changed: a running body hits at 0.9 m, not 1.0 (`ToppleRules.bodyPushHeightM`). The new bed's posts are 5 cm taller, and a body
+  thrown at it would have knocked it over; low wide things should slide.
 
 ## New sounds for every weapon, explosions and fire (2026-12-26)
 
