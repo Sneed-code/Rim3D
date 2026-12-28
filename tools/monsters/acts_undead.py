@@ -490,12 +490,13 @@ def wraith_idle(rig, t):
     s = lambda n, o=0.0: math.sin(TAU * n * t / R + o)
     look = key(t, (0, 0), (2.4, 4), (2.5, 31), (4.6, 28), (4.72, -22), (6.9, -20), (7.3, 0), (R, 0))
     tip = key(t, (0, 0), (2.45, 0), (2.55, 17), (4.6, 15), (4.75, -8), (6.8, -6), (7.4, 0), (R, 0))
-    a.body(left=x, up=z, roll=3.0 * s(2, 0.5), pitch=-4 + 2.5 * s(3, 1), yaw=0.15 * look)
-    spine(a, 9 + 3 * s(3), 0.15 * look, 3 * s(2, 1.2))
+    a.body(left=2.2 * x, up=1.5 * z, ahead=0.03 * s(2, 2), roll=5.0 * s(2, 0.5), pitch=-4 + 4.5 * s(3, 1), yaw=0.15 * look + 5 * s(2, 1.6))
+    for i, b in enumerate(("Spine1", "Spine2", "Chest")):   # it goes through it like a wave through weed
+        a.turn(b, "X", 3 + 3.2 * s(3, -0.6 * i)), a.turn(b, "Z", 0.05 * look - 2.5 * s(2, 1.0 - 0.6 * i)), a.turn(b, "Y", 2.6 * s(2, 1.2 - 0.6 * i))
     head(a, up=6 + 2 * s(3, 2), turn=0.85 * look, lean=tip)
     q = key(t, (0, 0), (5.0, 0), (5.7, 1), (6.4, 1), (7.4, 0), (R, 0))      # one hand comes up and feels for you
-    claws(a, "L", WR + (0.02 * s(2), 0.02 * s(3, 1), 0.03 * s(3)), LIMP + (0, 0, 0.12 * s(3, 2)), IN, *play(t * R / 9.5 * 1.0, *HANG))
-    claws(a, "R", WR + (0.02 * s(2, 2) - 0.12 * q, 0.02 * s(3, 3) - 0.22 * q, 0.03 * s(3, 2) + 0.20 * q), LIMP + (0, -0.4 * q, 0.95 * q + 0.12 * s(3)), IN, *(np.array(play(t * R / 9.5 + 3, *HANG)) * (1 - 0.8 * q)))
+    claws(a, "L", WR + (0.05 * s(2), 0.05 * s(3, 1), 0.05 * s(3, -1.2)), LIMP + (0, 0, 0.12 * s(3, 2)), IN, *play(t * R / 9.5 * 1.0, *HANG))
+    claws(a, "R", WR + (0.05 * s(2, 2) - 0.12 * q, 0.05 * s(3, 3) - 0.22 * q, 0.05 * s(3, 0.8) + 0.20 * q), LIMP + (0, -0.4 * q, 0.95 * q + 0.12 * s(3)), IN, *(np.array(play(t * R / 9.5 + 3, *HANG)) * (1 - 0.8 * q)))
     if t > R - 0.5 or t < 0.0:                                # its fingers' play doesn't come round by itself: they are brought back
         k = (t - R + 0.5) / 0.5
         k = k * k * (3 - 2 * k)
@@ -515,13 +516,20 @@ def wraith_go(rig, u, fast):
     a = Act(rig)
     p, slow = TAU * u, 1 - fast
     s, c = math.sin(p), math.cos(p)
-    a.body(left=(0.05 * slow + 0.07 * fast) * s, up=0.03 * math.sin(2 * p) - 0.34 * fast + 0.04 * fast * c, pitch=-14 * slow - 58 * fast - 3 * fast * math.sin(2 * p), roll=(4 + 7 * fast) * c, yaw=-3 * c)
-    spine(a, 9 + 4 * fast, 4 * c, 0)
-    head(a, up=14 * slow + 46 * fast, turn=-3 * c, lean=5 * s)
+    c2, s2 = math.cos(2 * p), math.sin(2 * p)
+    # it swims: each stroke goes through it from the hips to the hood a little later and a little smaller, and the hood, which looks at you, hardly moves
+    a.body(left=(0.13 * slow + 0.16 * fast) * s, up=(0.085 * slow + 0.07 * fast) * s2 - 0.34 * fast, ahead=0.05 * slow * c2, pitch=-(11 + 8 * s2) * slow - (56 + 7 * s2) * fast, roll=(9 * slow + 17 * fast) * c, yaw=-(9 * slow + 7 * fast) * c)
+    for i, (b, k) in enumerate((("Spine1", 0.8), ("Spine2", 1.0), ("Chest", 1.0))):
+        late = 0.55 * (i + 1)
+        a.turn(b, "X", (3 + 1.3 * fast) + k * (6.0 * slow + 5.0 * fast) * math.sin(2 * p - late))
+        a.turn(b, "Z", k * (4.5 * slow + 5.0 * fast) * math.cos(p - late))
+        a.turn(b, "Y", -k * (3.5 * slow + 5.0 * fast) * math.cos(p - late))
+    head(a, up=(10 - 7 * math.sin(2 * p - 1.9)) * slow + (44 - 5 * math.sin(2 * p - 1.9)) * fast, turn=-6 * math.cos(p - 1.9), lean=(5 * slow + 3 * fast) * math.sin(p - 0.6))
     for k, sd in ((1, "L"), (-1, "R")):
         w = math.sin(p + (0 if k > 0 else 2.2))
-        claws(a, sd, (WR + (0, -0.03, 0.02 * w)) * slow + np.array((0.24 + 0.03 * w, -0.98 - 0.07 * w, 1.18 + 0.05 * w)) * fast,
-              LIMP * slow + np.array((-0.05, -1, 0.25 + 0.25 * w)) * fast, IN * slow + np.array((-1, 0, -0.25)) * fast,
+        v = math.cos(p + (0 if k > 0 else 2.2))                # one hand after the other is drawn through the air
+        claws(a, sd, (WR + (0.03 + 0.05 * v, -0.05 - 0.11 * w, 0.01 + 0.08 * v)) * slow + np.array((0.24 + 0.07 * v, -0.93 - 0.13 * w, 1.17 + 0.09 * v)) * fast,
+              (LIMP + (0, 0, 0.35 * v)) * slow + np.array((-0.05, -1, 0.2 + 0.4 * v)) * fast, IN * slow + np.array((-1, 0, -0.25)) * fast,
               *[d * slow + e * fast + 8 * math.sin(p - 0.7 * q + k) for q, (d, e) in enumerate(zip(HANG, (2, 4, 6, 8, 10)))], along=0)
     return a
 
@@ -584,6 +592,16 @@ def wraith_wail(rig, t):
     return a
 
 
+def after(does, long):
+    """The same act with its trunk late, bone by bone, as something without bones is late; its hands land when they landed."""
+    def late(rig, t):
+        a, k = does(rig, t), min(1.0, max(0.0, (long - t) / 0.2))
+        for b, d in (("Spine2", 0.025), ("Chest", 0.045), ("Neck", 0.07), ("Head", 0.09)):
+            a.R[rig.at[b]] = does(rig, max(t - d * k, 0.0)).R[rig.at[b]]
+        return a
+    return late
+
+
 def wraith_die(rig, t):
     """It is pulled up by the scruff, as if whatever wore it were leaving, and then nobody is wearing it. Cloth comes down slower than bone."""
     a = Act(rig)
@@ -622,6 +640,6 @@ CLIPS = {"Skeleton": {**COMMON, "Attack": (sk_chop, 0.90, 0.29), "AttackL": (sk_
          "DeadGuard": {**COMMON, "Attack": (gd_thrust, 1.0, 0.33), "AttackL": (gd_sweep, 1.25, 0.44), "AttackBite": (lambda r, t: gd_thrust(r, t, 1.0), 1.0, 0.33)},
          "DeadKnight": {**COMMON, "Attack": (kn_cleave, 1.40, 0.50), "AttackL": (kn_sweep, 1.45, 0.50), "AttackBite": (kn_fell, 2.0, 0.72)},
          "Lich": {"Idle": (lich_idle, 10.0), "Attack": (lich_strike, 1.15, 0.38), "AttackL": (lich_bolt, 1.35, 0.52), "Gaze": (lich_bolt, 1.35), "Raise": (lich_call, 2.9), "Hit": (lich_hit, 0.45), "Roar": (lich_laugh, 2.6), "Death": (lich_die, 3.0)},
-         "Wraith": {"Idle": (wraith_idle, 9.0), "Attack": (lambda r, t: wraith_rake(r, t, "R"), 0.95, 0.27), "AttackL": (lambda r, t: wraith_rake(r, t, "L"), 0.95, 0.27), "AttackBite": (wraith_seize, 1.5, 0.44), "Hit": (wraith_hit, 0.5),
-                    "Roar": (wraith_wail, 2.4), "Death": (wraith_die, 3.0)}}
+         "Wraith": {"Idle": (wraith_idle, 9.0), "Attack": (after(lambda r, t: wraith_rake(r, t, "R"), 0.95), 0.95, 0.27), "AttackL": (after(lambda r, t: wraith_rake(r, t, "L"), 0.95), 0.95, 0.27), "AttackBite": (after(wraith_seize, 1.5), 1.5, 0.44), "Hit": (after(wraith_hit, 0.5), 0.5),
+                    "Roar": (after(wraith_wail, 2.4), 2.4), "Death": (wraith_die, 3.0)}}
 GO = {"Lich": lich_go, "Wraith": wraith_go, "Skeleton": dead_go, "DeadGuard": dead_go, "DeadKnight": dead_go}

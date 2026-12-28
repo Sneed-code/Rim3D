@@ -7,7 +7,7 @@ thrown by how the body moves, pulled down by its own weight, kept out of the leg
 A name that begins with a star stands for how the name of a piece of cloth ends: "*_5", its hem.
 
 hz, damp: its spring and how soon it is still (1: at once). most: degrees from where the body holds it. hang: how much of its weight pulls it straight down.
-sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much, seams: its panels hold together sideways (a narrow robe; a wide torn cloak trembles with it). `ground` (swung): how high the floor is, one height or one for each frame."""
+sag: how much it gives when the body tips over. air: drag. off: bones it doesn't go through, room: by how much, seams: its panels hold together sideways (a narrow robe; a wide torn cloak trembles with it). wave: how fast (m/s) the air itself goes to and fro along it, as deep water does with weed: for what floats and is never still. `ground` (swung): how high the floor is, one height or one for each frame."""
 import re
 
 import numpy as np
@@ -109,6 +109,10 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
     state = [None] * len(levels)
     dt = 1 / fps / SUB
     out = []
+    waves = [np.array([get(i, "wave") for i in idx]) for idx in levels]
+    if any(q.any() for q in waves):                            # a round of it comes out even
+        often = max(1, round(one / fps * (0.7 + 0.08 * pace))) / one if round_ else 0.7 / fps
+        chain = np.array([int((re.search(r"(\d+)_\d+$", n) or [0, 0])[1]) for n in rig.names])
     before, last = None, []
     for turn, f in enumerate(order):
         G1, J1 = Gs[f].copy(), Js[f] + step * turn
@@ -135,6 +139,9 @@ def swung(rig, frames, pace=0.0, fps=60, round_=False, ground=None, calm=None):
                 w = 2 * np.pi * hz
                 vg = (goal - old) / dt
                 acc = (goal - at) * (w ** 2)[:, None] - (v - vg) * (2 * damp * w)[:, None] - v * air[:, None]
+                if waves[lv].any():
+                    q = 2 * np.pi * often * (turn + u) - 0.9 * lv
+                    acc += (air * waves[lv])[:, None] * np.stack([np.sin(q + 1.1 * chain[idx]), 0.8 * np.sin(2 * q + 0.7 * chain[idx] + 1), 0.35 * np.sin(q + 2.0 * chain[idx] + 2)], 1)
                 acc += G0 * hang[:, None] + (G0 - np.einsum("nij,j->ni", base, G0)) * sag[:, None]
                 v = v + acc * dt
                 v *= np.minimum(1, 14 / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9))
