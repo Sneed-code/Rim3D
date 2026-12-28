@@ -102,6 +102,8 @@ for i in range(26 if KIND == "cube" else 40):                              # whe
     p = sculpt.on_skin(V((0, 0, z)), o, 1.7, -0.012)
     long = R.uniform(0.10, 0.42)
     q = sculpt.on_skin(V((0, 0, max(0.06, z - long))), o, 1.7, -0.006)
+    if math.hypot(p[0], p[1]) > math.hypot(q[0], q[1]) + 0.10:            # it began on an arm: nothing runs down through the air
+        continue
     cone(p, q, 0.010, 0.026, 0.035)
     ball(q, (0.032, 0.032, 0.040), 0.030)
 sculpt.F[:, :, :int(0.03 / STEP)] = np.maximum(sculpt.F[:, :, :int(0.03 / STEP)], 0.02)
