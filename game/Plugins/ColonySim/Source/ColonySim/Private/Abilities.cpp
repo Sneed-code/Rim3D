@@ -46,6 +46,10 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
     if (const Def* r = defs.find("Rules", "AbilityRules")) {
         rules_.manaMost = std::max(1.0f, static_cast<float>(r->number("manaMost", 100.0)));
         rules_.manaPerSecond = std::max(0.0f, static_cast<float>(r->number("manaPerSecond", 1.0)));
+        const auto rule = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(r->number(key, static_cast<double>(value)))); };
+        rule("dearFrom", rules_.dearFrom);
+        rule("waitCheap", rules_.waitCheap);
+        rule("waitDear", rules_.waitDear);
     }
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
@@ -70,7 +74,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("mana", a.mana);
-        num("cooldown", a.cooldown);
+        a.cooldown = a.mana >= rules_.dearFrom ? rules_.waitDear : rules_.waitCheap;  // the one rule for all...
+        num("cooldown", a.cooldown);                                                  // ...but where sneed gave a number
         num("range", a.range);
         num("maxKg", a.maxKg);
         num("lightKg", a.lightKg);

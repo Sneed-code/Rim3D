@@ -482,6 +482,9 @@ def check_sound_cues(defs_by_kind):
             used.add(cue)
     # What is used with a key has a slot of the action bar to start in, each its own (ActionBar.h kBarSlots).
     homes = {}
+    for name, (file, entry) in defs_by_kind.get("Abilities", {}).items():
+        if "cooldown" in entry and "cooldown" not in entry.get("source", ""):
+            problems.append(f"{file}: ability '{name}' has a 'cooldown' its source doesn't name: without one it waits by its mana (AbilityRules dearFrom)")
     for kind in ("Talents", "Abilities"):
         for name, (file, entry) in defs_by_kind.get(kind, {}).items():
             home = entry.get("bar")
@@ -489,8 +492,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 19:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 19")
+            if not isinstance(home, int) or not 1 <= home <= 25:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 25")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name

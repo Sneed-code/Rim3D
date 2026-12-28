@@ -79,6 +79,12 @@ namespace
 			{ERim3DAction::ActionSlot17, TEXT("ActionSlot17"), TEXT("Action bar slot 17"), KeyBindBarGroup, EKeys::BackSpace},
 			{ERim3DAction::ActionSlot18, TEXT("ActionSlot18"), TEXT("Action bar slot 18"), KeyBindBarGroup, EKeys::Delete},
 			{ERim3DAction::ActionSlot19, TEXT("ActionSlot19"), TEXT("Action bar slot 19"), KeyBindBarGroup, EKeys::End},
+			{ERim3DAction::ActionSlot20, TEXT("ActionSlot20"), TEXT("Action bar slot 20"), KeyBindBarGroup, EKeys::NumPadFour},
+			{ERim3DAction::ActionSlot21, TEXT("ActionSlot21"), TEXT("Action bar slot 21"), KeyBindBarGroup, EKeys::NumPadFive},
+			{ERim3DAction::ActionSlot22, TEXT("ActionSlot22"), TEXT("Action bar slot 22"), KeyBindBarGroup, EKeys::NumPadSix},
+			{ERim3DAction::ActionSlot23, TEXT("ActionSlot23"), TEXT("Action bar slot 23"), KeyBindBarGroup, EKeys::NumPadSeven},
+			{ERim3DAction::ActionSlot24, TEXT("ActionSlot24"), TEXT("Action bar slot 24"), KeyBindBarGroup, EKeys::NumPadEight},
+			{ERim3DAction::ActionSlot25, TEXT("ActionSlot25"), TEXT("Action bar slot 25"), KeyBindBarGroup, EKeys::NumPadNine},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
@@ -112,7 +118,7 @@ namespace
 		return nullptr;
 	}
 
-	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot19; }
+	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot25; }
 
 	/** Its key is read while walking about, so one that the action bar has as well would do two things at once. */
 	bool KeyBindOnFoot(const FKeyBindRow& Row)
