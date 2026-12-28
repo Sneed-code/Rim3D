@@ -3,7 +3,6 @@
 #include <algorithm>
 
 #include "Camera/PlayerCameraManager.h"
-#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -19,10 +18,8 @@
 #include "FrameCost.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
-#include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
-#include "SpellGasSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -94,10 +91,6 @@ void UGravitySubsystem::Drop(FLook& Look)
 	if (UStaticMeshComponent* Mesh = Look.Mesh.Get())
 	{
 		Mesh->DestroyComponent();
-	}
-	if (UPointLightComponent* Light = Look.Light.Get())
-	{
-		Light->DestroyComponent();
 	}
 }
 
@@ -217,7 +210,7 @@ void UGravitySubsystem::OnSimEvent(const colony::Event& Event)
 	}
 }
 
-void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Seconds, float Spin, float Seed, float Dusty, float Candela, float Heat)
+void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, float Strong, float Clock)
 {
 	UStaticMeshComponent* Mesh = Look.Mesh.Get();
 	if (!Mesh)
@@ -242,20 +235,6 @@ void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, flo
 		Look.Mesh = Mesh;
 		Look.Material = Own;
 	}
-	UPointLightComponent* Light = Look.Light.Get();
-	if (!Light)
-	{
-		Light = NewObject<UPointLightComponent>(Holder);
-		Light->SetMobility(EComponentMobility::Movable);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetLightColor(FLinearColor(1.0f, 0.62f, 0.32f));
-		Light->SetAttenuationRadius(1600.0f * FMath::Max(Unit, 0.2f));
-		Light->SetSourceRadius(70.0f * Unit);
-		Light->SetCastShadows(false);
-		Light->SetupAttachment(Holder->GetRootComponent());
-		Light->RegisterComponent();
-		Look.Light = Light;
-	}
 	const double Side = 2.0 * static_cast<double>(GravityBall * Unit);
 	Mesh->SetWorldTransform(FTransform(FQuat::Identity, At, FVector(Side)));
 	Mesh->SetVisibility(Strong > 0.001f);
@@ -264,30 +243,14 @@ void UGravitySubsystem::DrawLook(FLook& Look, const FVector& At, float Unit, flo
 	{
 		return;
 	}
-	if (const USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
-	{
-		Gas->SetDaylight(*Material, FQuat::Identity);
-	}
-	// What goes round it leans, and the lean goes round slowly.
-	Material->SetVectorParameterValue(TEXT("Axis"), FLinearColor(0.30f * FMath::Cos(Seconds * 0.35f + 0.8f), 0.30f * FMath::Sin(Seconds * 0.35f + 0.8f), 1.0f));
 	Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(static_cast<float>(Side), static_cast<float>(Side), static_cast<float>(Side)));
 	Material->SetScalarParameterValue(TEXT("Unit"), Unit);
 	Material->SetScalarParameterValue(TEXT("Weight"), GravityWeight);
+	Material->SetScalarParameterValue(TEXT("Clock"), Clock);
 	Material->SetScalarParameterValue(TEXT("Reach"), GravityBall);
-	Material->SetScalarParameterValue(TEXT("Spin"), Spin);
-	// It draws together as it shuts: brighter and a little bigger, not half as big again.
+	// It draws together as it shuts: a little bigger, not half as big again.
 	Material->SetScalarParameterValue(TEXT("Strong"), Strong < 1.0f ? Strong : 1.0f + 0.25f * (Strong - 1.0f));
-	Material->SetScalarParameterValue(TEXT("Clock"), Seconds);
-	Material->SetScalarParameterValue(TEXT("Seed"), Seed);
-	Material->SetScalarParameterValue(TEXT("Heat"), Heat);
-	Material->SetScalarParameterValue(TEXT("Dusty"), Dusty);
 	Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GGravitySteps.GetValueOnGameThread(), 24.0f, 160.0f));
-	// The glow of what falls in on all that is near; by day the eye is set higher and it still shows close by.
-	const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
-	const float Day = FMath::Pow(2.0f, 0.55f * FMath::Max(0.0f, (Sky ? Sky->GetExposure() : 9.0f) - 7.0f));
-	const float Flicker = 1.0f + 0.12f * FMath::PerlinNoise1D(Seconds * 7.0f) + 0.07f * FMath::PerlinNoise1D(Seconds * 19.0f + 40.0f);
-	Light->SetWorldLocation(At);
-	Light->SetIntensity(Candela * Strong * Flicker * Day);
 }
 
 void UGravitySubsystem::HoldSeed(uint32 Caster, const FVector& Palm, float Grown)
@@ -298,8 +261,7 @@ void UGravitySubsystem::HoldSeed(uint32 Caster, const FVector& Palm, float Grown
 	}
 	FLook& Look = Seeds.FindOrAdd(Caster);
 	Look.bSeen = true;
-	Look.Clock += GetWorld()->GetDeltaSeconds();
-	DrawLook(Look, Palm, GravitySeed * (0.35f + 0.65f * Grown), FMath::Min(1.0f, Grown * 1.6f), Look.Clock * 1.7f, 1.0f, static_cast<float>(Caster % 89u) / 89.0f, 0.35f, 5.0f * Grown);
+	DrawLook(Look, Palm, GravitySeed * (0.35f + 0.65f * Grown), FMath::Min(1.0f, Grown * 1.6f), FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds()), 600.0f));
 	++Stats.SeedFrames;
 }
 
@@ -393,7 +355,7 @@ void UGravitySubsystem::Tick(float DeltaTime)
 		{
 			FLook& Look = Looks.FindOrAdd(Well.id);
 			Look.bSeen = true;
-			DrawLook(Look, At, Well.core / 0.55f, Strong, Seconds, Well.spin, static_cast<float>(Well.seed % 97u) / 97.0f, 1.0f, 260.0f);
+			DrawLook(Look, At, Well.core / 0.55f, Strong, Seconds);
 			++Stats.WellFrames;
 		}
 		// The sound draws together for half a second before its crack, and that must fall on the moment it shuts.
@@ -423,14 +385,13 @@ void UGravitySubsystem::Tick(float DeltaTime)
 		}
 		const FVector At = Origin + FVector(Old.Well.x, Old.Well.y, Old.Well.z) * 100.0;
 		const float Life = static_cast<float>(Old.Well.life) / colony::gravity::kStepsASecond;
-		const colony::gravity::Going Going = colony::gravity::going(Old.Seconds);
-		if (Going.dust > 0.0f && EnsureScene() && IsReady())
+		const float Strong = colony::gravity::going(Old.Seconds);
+		if (Strong > 0.0f && EnsureScene() && IsReady())
 		{
-			// It falls in on itself; the dust, which the look ties to the pull, stays a little longer.
+			// It falls in on itself.
 			FLook& Look = Looks.FindOrAdd(Old.Well.id);
 			Look.bSeen = true;
-			const float Strong = FMath::Max(Going.strong, 0.004f);
-			DrawLook(Look, At, Old.Well.core / 0.55f, Strong, Life + Old.Seconds, Old.Well.spin, static_cast<float>(Old.Well.seed % 97u) / 97.0f, Going.dust / FMath::Min(1.0f, Strong), 260.0f, Going.heat);
+			DrawLook(Look, At, Old.Well.core / 0.55f, Strong, Life + Old.Seconds);
 		}
 		if (FVector::DistSquared(Eye, At) < FMath::Square(GravityFar))
 		{

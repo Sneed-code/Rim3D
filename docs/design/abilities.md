@@ -320,8 +320,10 @@ sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks thin
   - *What is built* bears what it bears in a storm (`CycloneSystem::bears`). Under that it leans and groans; over it, it breaks and is sucked in. A wooden wall gives way within about 4 m,
     glass earlier, thin roofs peel off within about 4 m; granite bends and holds. Trees go by the thickness of their trunk.
   - Not affected: vehicles and flying craft.
-- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` bends the way of the light by the real rule for light near a great weight, in a ball of 6 m: the black, the bright ring, the
-  far side of the disc standing up over the top and everything behind it seen in rings come by themselves. It samples the finished picture, so other see-through things (fire, smoke) behind it aren't in it.
+- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` works in a ball of 6 m: a pure black ball, and space round it drawn in, dragged round and
+  run through by waves that wind inwards, so that all that lies behind it and the ground are seen bent. **It gives no light, nothing glows round it and nothing is mirrored in it** (sneed 2026-12-28: "just have a black hole with no light and the
+  distortion effect", "no reflection or shine"). True lensing was tried: close to the black it shows the scene upside down, which looks like a glass marble. What stands before its middle is never bent. It samples the
+  finished picture, so other see-through things (fire, smoke) behind it aren't in it.
   A small one hangs over the palm while it is called.
 - **Leaning walls**, `FGravityFlex`: every board, stone and post near it is tilted by itself, its foot fixed (`gravity::leanOf`), roofs corner by corner; when it shuts they swing past and come to rest, and each is
   put back exactly. It works on the instances of wall kits and buildings through `FIsmDiff::GetIds`. Doors that slide and parts that turn stay upright.

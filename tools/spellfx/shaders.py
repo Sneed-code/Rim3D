@@ -60,17 +60,15 @@ RWTexture2D<float4> Out; Texture2DArray A; SamplerState S; float4 P; float4 Q;
 }''')
 build('singularity', '''
 float4 AtScreen(float3 p) { return float4(p, 1.0); }
-#define SG_ARGS Texture3D SgGrain, SamplerState SgGrainSampler, float4 SgEye,
-#define SG_PASS SgGrain, SgGrainSampler, SgEye,
-#define SG_NOISE(q) SgGrain.SampleLevel(SgGrainSampler, (q), 0.0).xy
+#define SG_ARGS float4 SgEye,
 #define SG_SCREEN(p) AtScreen((p) - SgEye.xyz).xyz
 #define SG_DEPTH(uv) (uv.x * 9.0)
 ''' + read('SingularityLook.ush').replace('#pragma once', '') + '''
-RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
+RWTexture2D<float4> Out; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
 {
 	float3 v = float3(id) * 0.01 + P.xyz;
-	SgSeen o = SingularityLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, normalize(P.xyz), P.z, P.w, Q.x, Q.y, Q.z, Q.w, 90.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz);
-	Out[id.xy] = o.Look + float4(o.Behind, o.Bent, 0.0);
+	SgSeen o = SingularityLook(float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, P.w, 90.0, P.z, 0.5);
+	Out[id.xy] = float4(o.Behind, o.Bent, o.Black);
 }''')
 sys.exit(bad > 0)
