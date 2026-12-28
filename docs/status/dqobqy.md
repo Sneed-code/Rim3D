@@ -16,3 +16,6 @@ Holds all of `h89diy` (dungeon monsters, 38f5bfd8) and `oci0ou` (golems, element
 and the sounds. **Never compiled in Unreal yet.**
 
 Things to look at in the game first: the lich's bolt leaving its hand, skeletons rising round it and falling with it, the troll's loincloth on slopes, the wraith's rags at low frame rates.
+
+Tests 12-28 (cloud, commit 7707ad15): 4128 of 4130 unit tests and all 50 simulated games pass; uecheck and check_defs clean. The two failures are the ready-made hospital (3 pieces refused on a slope) and aircraft hangar (856 cells out of
+reach) in `PresetBuildingsTests`; the golem thread saw the same two on the branch underneath. Nothing here touches them.
