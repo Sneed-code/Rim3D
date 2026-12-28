@@ -3,6 +3,8 @@ Sim halves of playtest's new and changed PC tests, played in the cloud on this c
 The same sim, data and test scenes stand in commit 50c41432fe934d85aa3630fd7b0639bce6730584: since then the tests only got an include (Carry) and count the same things in another way (ColonyView).
 The same data and scenes stand in commit 67542392bdb399dc8688b4ab5d49032edee8b406: in the sim only CarryPose changed since (how two backs lie on each other; no scene here asks it), in the tests orders_world (looks at the row above the menu, its cancel key gets a wall plan of its own) and hud (asks for one tile picture). Both passed on the PC in that form on 12-27, as did colonyview and gunflash.
 And in commit fa36380ba6f956c0dc2cb042555907c0c4ecda50: since then only CarryPose and the drawn seat of a carried body changed, and in SmokeTestCarry the two standing phases wait until the body is held, a body that never comes to rest fails, and one known fault on a jump pack is written down instead of failed (sneed's choice). Its scene (who carries whom, map, pack) is the same as before and ran five times on the PC on 12-27 in d526269f0. No def and no number of a def changed.
+And in the commit of the fix after the first PC test, 12-28: 35c4bc2ac7052a0805c2c5385636c096824f20d7. Changed since then: the hold numbers of Gun_ConcordRotaryCannon (where the drawn hands stand, nothing the sim plays), and in the tests Jump, Melee and NewGame how a long frame is counted. Jump's and NewGame's scenes are the same. Melee's `swing_windup` may now swing a second time after a blow it missed; that was played in the cloud on this commit's sim and data, see "== windup" at the end.
+And in the commit of the fix after the second PC test, 12-28: a7e8be0f8f69697c6f2917c72b374c3126f7cc6e. Only Melee changed: `shield_away` keeps the protagonist unhurt and asks for the rifle until it is up, `swing_flow` counts a late blow by the longest frame just before it. Played in the cloud, see "== away" at the end.
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp
 
 == anim
@@ -87,3 +89,16 @@ armed after 0 steps: Gun_BoltActionRifle
 shot at step 0
 shot at step 45
 shot at step 90
+
+== windup
+P 64.5 64.5 0 E 65.4816 64.5184 0
+swing 1: windup 10 steps, recovery 26, ready again after 37 steps; enemy there 1 dead 0 downed 0
+swing 2: windup 10 steps, recovery 26, ready again after 37 steps; enemy there 1 dead 0 downed 0
+swing 3: windup 10 steps, recovery 26, ready again after 37 steps; enemy there 1 dead 0 downed 0
+swing 4: windup 10 steps, recovery 26, ready again after 37 steps; enemy there 1 dead 0 downed 0
+4 of 4 orders wound up
+
+== away
+30 games, a clubber (skill 20) hits for the ten seconds of the shield phase and goes on:
+old way (asked once, not healed): 25 of 30 right, in 5 the protagonist went down and dropped the rifle
+new way (healed every frame, asked until it is up): 30 of 30 right

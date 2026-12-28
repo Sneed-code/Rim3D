@@ -46,7 +46,7 @@
   {"match": ["*/RoyalBed*", "*/GrandThrone*", "*/Piano*", "*/GrandfatherClock*", "*/Drape*", "*/PaintingFancy*"], "wear": 0.2, "dirt": 0.03, "why": "best rooms are kept clean"}
  ],
  "left": [
-  {"match": ["*/Trees/*", "*/Foliage/*", "*/Plants/*", "*/Animals/*", "*/Pawns/*"], "why": "living things have their own scans"},
+  {"match": ["*/Trees/*", "*/Foliage/*", "*/Plants/*", "*/Animals/*", "*/Pawns/*", "*/PawnLooks/M_PawnSkin"], "why": "living things have their own scans"},
   {"match": ["*/Terrain/*", "*/Water/*", "*/Sky/*", "*/Blood/*", "*/Fights/*", "*/Weather/*"], "why": "ground, water and effects"},
   {"match": ["*/Surfaces/*"], "why": "walls and floors have their own scans at real size and the base wear's surface detail"},
   {"match": ["*M_RockPBR*"], "why": "scanned rock, with its own close-up layer"},
