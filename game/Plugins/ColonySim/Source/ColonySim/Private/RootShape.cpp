@@ -12,7 +12,7 @@ namespace colony::roots {
 namespace {
 
 constexpr float kRootPi = 3.14159265f;
-constexpr float kRootManLitres = 82.0f;   // the room a clothed man takes up: size 1
+constexpr float kRootManLitres = 134.0f;  // the room a clothed man takes up: size 1
 constexpr int kRootCells = 520000;        // the most places the distances are worked out for
 constexpr float kRootSnug = 0.985f;       // of its own thickness a root keeps off the skin: it presses into it by a hair
 
@@ -89,7 +89,9 @@ public:
         for (size_t c = 0; c < count; ++c) {
             far_[c] = near_[c] < 0 ? 9.0f : std::sqrt(gap(c, skin[static_cast<size_t>(near_[c])].at));
         }
-        // What the outside air can't get to is the body.
+        // What the outside air can't get to is the body. The air comes through no gap narrower than twice `wide` (a sleeve, the seam of
+        // two plates), and from there a little farther, up to the skin itself.
+        const float wide = std::max(0.030f, 1.7f * cell_);
         const float shut = std::max(0.013f, 0.95f * cell_);
         std::vector<uint8_t> air(count, 0);
         std::vector<int> open;
@@ -98,7 +100,7 @@ public:
                 return;
             }
             const size_t c = index(x, y, z);
-            if (air[c] == 0 && far_[c] > shut) {
+            if (air[c] == 0 && far_[c] > wide) {
                 air[c] = 1;
                 open.push_back(static_cast<int>(c));
             }
@@ -115,6 +117,19 @@ public:
             take(x, y, z - 1);
             take(x, y, z + 1);
         }
+        for (uint8_t round = 1; round <= 2; ++round) {
+            for (int z = 1; z + 1 < nz_; ++z) {
+                for (int y = 1; y + 1 < ny_; ++y) {
+                    for (int x = 1; x + 1 < nx_; ++x) {
+                        const size_t c = index(x, y, z);
+                        const auto from = [&](size_t n) { return air[n] != 0 && air[n] <= round; };
+                        if (air[c] == 0 && far_[c] > shut && (from(index(x - 1, y, z)) || from(index(x + 1, y, z)) || from(index(x, y - 1, z)) || from(index(x, y + 1, z)) || from(index(x, y, z - 1)) || from(index(x, y, z + 1)))) {
+                            air[c] = static_cast<uint8_t>(round + 1);
+                        }
+                    }
+                }
+            }
+        }
         size_t in = 0;
         for (size_t c = 0; c < count; ++c) {
             if (air[c] == 0 && far_[c] > shut) {
@@ -129,8 +144,10 @@ public:
         return in > 0;
     }
 
-    // The hull: the body with every hollow narrower than twice `reach` stretched over.
-    void tighten(float reach) {
+    // The hull: the body with every hollow narrower than twice `reach` stretched over. What is thinner than twice `thin` (horns,
+    // spikes, tufts of hair) doesn't hold it out: a root closes on what is under that, and only goes round the thin thing itself.
+    // What it stands on counts whole, however thin: only the upper half is treated so.
+    void tighten(float reach, float thin) {
         const size_t count = far_.size();
         // How deep each place lies in the body grown by `reach`, from the places just outside that.
         std::vector<int> from(count, -1);
@@ -148,9 +165,9 @@ public:
                 hull_[c] = far_[c];
                 continue;
             }
-            const float deep = std::sqrt(gap(c, place(static_cast<size_t>(from[c]))));
+            const float depth = std::sqrt(gap(c, place(static_cast<size_t>(from[c]))));
             // (The nearest place outside lies up to a cell past the true edge: its own distance says by how much.)
-            hull_[c] = std::min(far_[c], far_[static_cast<size_t>(from[c])] - deep);
+            hull_[c] = std::min(far_[c], far_[static_cast<size_t>(from[c])] - depth);
         }
         for (int i = 0; i < 2; ++i) {
             blur(hull_);
@@ -158,6 +175,30 @@ public:
         for (size_t c = 0; c < count; ++c) {
             hull_[c] = std::min(hull_[c], far_[c]);
         }
+        std::vector<int> deep(count, -1);
+        thin = std::max(thin, 1.05f * cell_);
+        size_t held = 0;
+        for (size_t c = 0; c < count; ++c) {
+            if (hull_[c] <= -thin) {
+                deep[c] = static_cast<int>(c);
+                ++held;
+            }
+        }
+        if (held > 0) {
+            const std::vector<float> was = hull_;
+            std::swap(deep, near_);
+            spreadCells();
+            std::swap(deep, near_);
+            for (size_t c = 0; c < count; ++c) {
+                const float upper = ease(((place(c).z - boxLow.z) / std::max(0.05f, boxHigh.z - boxLow.z) - 0.42f) / 0.13f);
+                if (deep[c] >= 0 && upper > 0.0f) {
+                    const float stout = std::max(was[c], std::sqrt(gap(c, place(static_cast<size_t>(deep[c])))) + was[static_cast<size_t>(deep[c])]);
+                    hull_[c] = was[c] + (stout - was[c]) * upper;
+                }
+            }
+        }
+        blur(hull_);
+        body_ = hull_;
     }
 
     // A root lies there now: later ones ride over it.
@@ -190,6 +231,12 @@ public:
         const float e = cell_ * 1.25f;
         return unit({hull({p.x + e, p.y, p.z}) - hull({p.x - e, p.y, p.z}), hull({p.x, p.y + e, p.z}) - hull({p.x, p.y - e, p.z}), hull({p.x, p.y, p.z + e}) - hull({p.x, p.y, p.z - e})});
     }
+    // The body's own hull, without the roots.
+    float body(const V3& p) const { return tap(body_, p); }
+    V3 away(const V3& p) const {
+        const float e = cell_ * 1.25f;
+        return unit({body({p.x + e, p.y, p.z}) - body({p.x - e, p.y, p.z}), body({p.x, p.y + e, p.z}) - body({p.x, p.y - e, p.z}), body({p.x, p.y, p.z + e}) - body({p.x, p.y, p.z - e})});
+    }
     V3 steep(const V3& p) const {
         const float e = cell_;
         return unit({far({p.x + e, p.y, p.z}) - far({p.x - e, p.y, p.z}), far({p.x, p.y + e, p.z}) - far({p.x, p.y - e, p.z}), far({p.x, p.y, p.z + e}) - far({p.x, p.y, p.z - e})});
@@ -198,6 +245,35 @@ public:
     int nearest(const V3& p) const {
         const V3 g = (p - low_) * (1.0f / cell_);
         return near_[index(std::clamp(static_cast<int>(g.x + 0.5f), 0, nx_ - 1), std::clamp(static_cast<int>(g.y + 0.5f), 0, ny_ - 1), std::clamp(static_cast<int>(g.z + 0.5f), 0, nz_ - 1))];
+    }
+    // Off the skin itself, not off the net of distances, which is coarse round a big body: how far `p` must move to be `fat` away.
+    V3 clear(const V3& p, float fat, const std::vector<Skin>& skin) const {
+        const V3 g = (p - low_) * (1.0f / cell_);
+        const int x = static_cast<int>(g.x + 0.5f), y = static_cast<int>(g.y + 0.5f), z = static_cast<int>(g.z + 0.5f);
+        int best = -1;
+        float least = 1.0e9f;
+        for (int k = std::max(0, z - 1); k <= std::min(nz_ - 1, z + 1); ++k) {
+            for (int j = std::max(0, y - 1); j <= std::min(ny_ - 1, y + 1); ++j) {
+                for (int i = std::max(0, x - 1); i <= std::min(nx_ - 1, x + 1); ++i) {
+                    const int n = near_[index(i, j, k)];
+                    if (n < 0 || n == best) {
+                        continue;
+                    }
+                    const V3 d = p - skin[static_cast<size_t>(n)].at;
+                    if (dot(d, d) < least) {
+                        least = dot(d, d);
+                        best = n;
+                    }
+                }
+            }
+        }
+        const float gone = std::sqrt(least);
+        if (best < 0 || gone >= fat) {
+            return {};
+        }
+        const V3 out = steep(p);
+        const V3 d = unit(p - skin[static_cast<size_t>(best)].at, out);
+        return dot(d, out) > 0.0f ? d * (fat - gone) : out * (fat + gone);
     }
     // How much skin there is, square metres.
     float skinArea() const {
@@ -292,6 +368,7 @@ private:
     std::vector<int> near_;
     std::vector<float> far_;   // from the skin, and from the roots laid so far
     std::vector<float> hull_;  // from the hull, the same
+    std::vector<float> body_;  // from the hull, the body's alone
 };
 
 }  // namespace
@@ -329,7 +406,7 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
     }
     const float size = std::clamp(std::cbrt(field.litres / kRootManLitres), 0.22f, 5.0f);
     b.size_ = size;
-    field.tighten(0.055f * std::pow(size, 0.8f));
+    field.tighten(0.055f * std::pow(size, 0.8f), 0.014f * std::pow(size, 0.8f));
 
     // The way it is longest, along the ground.
     float cxx = 0.0f, cyy = 0.0f, cxy = 0.0f;
@@ -353,6 +430,8 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
     const float tall = std::max(0.05f, hi.z - lo.z);
     // Whoever stands upright is wound round and round; whoever is long is bound over the back as well, the longer the more.
     const float over = std::clamp((l1 - l0) / tall - 0.62f, 0.0f, 0.72f);
+
+    const float arch = size > 1.0f ? std::pow(size, 0.45f) : size;  // how high the bow is in which they come over to it
 
     Dice dice(numbers.seed);
     const float thick = 0.022f * std::pow(size, 0.78f);
@@ -390,7 +469,9 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
             const float u = gone / c.length;
             const float fat = fatAt(c, u, gone);
             const float hull = field.hull(c.p);
-            const V3 n = field.slope(c.p);
+            // Too far out on top of other roots, or still on its way: the body leads it, not they.
+            const bool astray = (c.free && touched < 0.0f) || field.body(c.p) > 5.0f * thick;
+            const V3 n = astray ? field.away(c.p) : field.slope(c.p);
             Knot k;
             k.at = c.p;
             k.out = n;
@@ -405,10 +486,10 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
             const float drift = wander(gone / (0.24f * std::max(size, 0.4f)), c.seed + 13u) + 0.55f * wander(gone / (4.2f * c.fat0), c.seed + 29u);
             if (c.free && touched < 0.0f) {
                 // Out of the ground first, then over to it in a bow.
-                const float bow = ease((gone - 0.12f * size) / (0.42f * size));
+                const float bow = ease((gone - 0.12f * arch) / (0.42f * arch));
                 const V3 round = unit(cross(V3{0, 0, 1}, n), across) * c.side;
                 want = unit(V3{0, 0, 1} * (1.15f - 1.05f * bow) + n * (-0.35f - 1.1f * bow) + round * (0.25f + 0.35f * bow));
-                if (hull < fat * 1.7f) {
+                if (hull < fat * 1.7f && field.body(c.p) < fat * 1.7f + 2.0f * thick) {
                     touched = gone;
                 }
             } else {
@@ -437,7 +518,7 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
                 // On the hull, its own thickness off it.
                 for (int j = 0; j < 2; ++j) {
                     const float off = field.hull(p) - (fat * kRootSnug + std::max(0.0f, stand));
-                    p = p - field.slope(p) * std::clamp(off, -1.2f * step, 0.7f * step);
+                    p = p - (astray && off > 0.0f ? field.away(p) : field.slope(p)) * std::clamp(off, -1.2f * step, 0.7f * step);
                 }
             }
             for (int j = 0; j < 3; ++j) {
@@ -485,12 +566,15 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
                 // It swells where it stands in the ground.
                 o.fat *= 1.0f + 0.45f * std::exp(-o.along / (4.5f * c.fat0));
             }
-            for (int j = 0; j < 3; ++j) {
+            for (int j = 0; j < 8; ++j) {
                 const float off = field.far(o.at) - o.fat * kRootSnug;
                 if (off >= 0.0f) {
                     break;
                 }
                 o.at = o.at - field.steep(o.at) * (off - 0.0004f);
+            }
+            for (int j = 0; j < 3; ++j) {
+                o.at = o.at + field.clear(o.at, o.fat * kRootSnug, skin);
             }
             o.out = field.slope(o.at);
             const int n = field.nearest(o.at);
@@ -539,10 +623,10 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
             way = {std::cos(a), std::sin(a), 0.0f};
             from = mid + way * (0.5f * std::max(l1 - l0, w1 - w0) + 0.5f * size);
             c.climb = dice.next() < 0.28f ? dice.between(0.85f, 1.20f) : dice.between(0.22f, 0.66f);  // now and then one goes nearly straight up
-            c.topZ = lo.z + tall * dice.between(0.50f, 0.90f);
+            c.topZ = lo.z + tall * dice.between(0.50f - 0.22f * over, 0.90f - 0.45f * over);
         }
         // In to the foot of it: from outside until the hull is an arm or less away.
-        const float off = dice.between(0.13f, 0.40f) * size;
+        const float off = dice.between(0.13f, 0.40f) * arch;
         from.z = ground.at(from.x, from.y) + std::min(0.06f * size, 0.3f * tall);
         for (int j = 0; j < 80; ++j) {
             const float d = field.hull(from);
@@ -715,8 +799,8 @@ void Bundle::tube(const Strand& s, const std::vector<Ring>& rings, size_t from, 
             const float a = kRootPi + 2.0f * kRootPi * static_cast<float>(j % sides) / static_cast<float>(sides);
             // Never a pipe: ribs that wind along it, lumps, a flat side where it presses.
             const float rib = s.order > 1 ? 0.0f : 0.11f * std::sin(3.0f * a + 5.0f * twist) + 0.06f * std::sin(5.0f * a - 3.0f * twist + static_cast<float>(s.seed % 7u)) + 0.05f * wander(k.along / (0.6f * s.knots.front().fat + 0.004f) + a, s.seed + 31u);
-            const float inward = std::max(0.0f, -std::cos(a));
-            const float wide = r.fat * (1.0f + rib * (1.0f - 0.85f * inward));
+            const float away = std::max(0.0f, -std::cos(a));
+            const float wide = r.fat * (1.0f + rib * (1.0f - 0.85f * away));
             const V3 dir = up * std::cos(a) + side * std::sin(a);
             Vertex v;
             v.at = r.at + dir * wide;
