@@ -25,6 +25,7 @@ struct FMeteorStats
 	int32 FallFrames = 0;   // frames x rocks drawn on their way
 	int32 TrailFrames = 0;  // frames x smoke trails
 	int32 EarthFrames = 0;  // frames x earth in the air
+	int32 PallFrames = 0;   // frames x dark smoke over a hollow
 	int32 MostLumps = 0;
 	int32 Punches = 0;
 	int32 Struck = 0;
@@ -80,6 +81,9 @@ private:
 		float Size = 1.2f;        // half its width as it came down
 		FBox3 Trail;
 		FBox3 Earth;
+		FBox3 Pall;
+		FVector Air = FVector::ZeroVector;  // metres a second the wind takes its smoke along: one wind for good, or a gust would shove all of it to and fro
+		bool bAired = false;
 		TWeakObjectPtr<UStaticMeshComponent> Rock;
 		TWeakObjectPtr<UMaterialInstanceDynamic> RockSkin;
 		TWeakObjectPtr<UMaterialInstanceDynamic> LumpSkin;
@@ -120,6 +124,8 @@ private:
 	void DrawBox(FBox3& Box, UMaterialInterface* Material, const FTransform& Where, bool bShown);
 	void DrawFall(const USimSubsystem& Source, FLook& Look, float Delta);
 	void DrawEarth(const USimSubsystem& Source, FLook& Look);
+	void DrawPall(const USimSubsystem& Source, FLook& Look);
+	FVector AirAt(const USimSubsystem& Source, FLook& Look) const;
 	void DrawLumps(const USimSubsystem& Source, FLook& Look, float Delta);
 	void DrawLight(FLook& Look, const FVector& At);
 	void LayStones(const USimSubsystem& Source, FLook& Look);
@@ -155,6 +161,9 @@ private:
 	TObjectPtr<UMaterialInterface> TrailMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> EarthMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PallMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> RockMaterial;
 	UPROPERTY(Transient)

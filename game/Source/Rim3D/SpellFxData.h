@@ -35,6 +35,7 @@ namespace SpellFxData
 	inline const TCHAR* const MeteorFolder = TEXT("/Game/Rim3D/Generated/Meteor");
 	inline const TCHAR* const MeteorTrailMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorTrail.M_MeteorTrail");
 	inline const TCHAR* const MeteorEarthMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorEarth.M_MeteorEarth");
+	inline const TCHAR* const MeteorPallMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorPall.M_MeteorPall");
 	inline const TCHAR* const MeteorRockMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorRock.M_MeteorRock");
 	inline const TCHAR* const MeteorGroundMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorGround.M_MeteorGround");
 	inline const TCHAR* const MeteorStoneModel = TEXT("SM_MeteorStone");

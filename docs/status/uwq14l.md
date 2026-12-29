@@ -37,3 +37,10 @@ sneed: the smoke still streams down like a geyser; it should stay in its trail a
 - Look at first on the PC: the trail's box is far larger now (up to some 250 m wide late on), so watch its cost (`meteorWorstMs`).
 - Film: `meteor-4.mp4`.
 - Checks: uecheck, simcheck of MeteorSubsystem.cpp and the shader compile check pass; nothing in the sim changed since the full run of the second round.
+
+## Fourth step (2026-12-29)
+
+- The dark smoke over the hollow went within 2 seconds, because the burst's live gas ends there. New `MeteorPall` (material `M_MeteorPall`, made by the art step meteor-art) takes over from it and thins over some 20 seconds. The other fire spells are unchanged.
+- The trail goes from the top down: a puff lives longer the later it was born, and low down it is thicker and darker. Thickness above the hollow by quarters of the picture, top to bottom: 5.8, 10.5, 11.5, 11.8 at 4 s; 0.8, 3.3, 7.4, 7.1 at 13 s; 0, 0, 0.6, 2.5 at 23 s.
+- The films now fade the live gas as the game does (`comp.py`; no `GASEND` any more).
+- To look at on the PC: the change from live gas to `MeteorPall` 3 to 6 seconds after the strike, what it costs when the eye stands inside it, and a strike inside a big building (the cloud doesn't know walls).

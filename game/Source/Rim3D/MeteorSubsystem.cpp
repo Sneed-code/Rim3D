@@ -54,6 +54,9 @@ namespace
 	constexpr float MeteorTremorReach = 240.0f;  // metres it is felt
 	constexpr float MeteorDustReach = 46.0f;     // metres round it dust jumps off the ground
 	constexpr float MeteorEarthFlies = 4.6f;     // seconds till the last of the earth is down again
+	constexpr float MeteorPallFrom = 2.6f;       // seconds after the strike the dark smoke over the hollow takes over from the burst's own (SpellGasSubsystem.cpp: that one fades from 3.4 on)
+	constexpr float MeteorPallGone = 34.0f;      // and the last of it has gone: both as in MeteorPall (MeteorLook.ush)
+	constexpr float MeteorPallReach = 11.6f;     // metres, for a whole meteor: as wide as the burst's own smoke
 	constexpr float MeteorHotFor = 34.0f;        // seconds the stones in the hollow glow
 	constexpr float MeteorStays = 90.0f;         // seconds they lie there; then they sink into the ground
 	constexpr float MeteorSinks = 6.0f;
@@ -137,6 +140,7 @@ void UMeteorSubsystem::Drop(FLook& Look)
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> All = Look.Stones;
 	All.Add(Look.Trail.Mesh);
 	All.Add(Look.Earth.Mesh);
+	All.Add(Look.Pall.Mesh);
 	All.Add(Look.Rock);
 	for (const FLump& Lump : Look.Lumps)
 	{
@@ -182,6 +186,7 @@ bool UMeteorSubsystem::IsReady()
 		Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		TrailMaterial = Load(SpellFxData::MeteorTrailMaterial);
 		EarthMaterial = Load(SpellFxData::MeteorEarthMaterial);
+		PallMaterial = Load(SpellFxData::MeteorPallMaterial);
 		RockMaterial = Load(SpellFxData::MeteorRockMaterial);
 		GroundMaterial = Load(SpellFxData::MeteorGroundMaterial);
 		for (int32 I = 0; I < SpellFxData::MeteorStoneModels; ++I)
@@ -325,6 +330,18 @@ void UMeteorSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 }
 
+FVector UMeteorSubsystem::AirAt(const USimSubsystem& Source, FLook& Look) const
+{
+	if (!Look.bAired)
+	{
+		// The wind by the ground carries all of its smoke: what is higher up is far off.
+		const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+		Look.Air = (Wind ? Wind->GetVelocityAt(Source.GetWorldOrigin() + FVector(Look.Hit.X, Look.Hit.Y, Look.Hit.Z + 12.0) * 100.0) * 0.01 : FVector(1.4, 0.4, 0.0)).GetClampedToMaxSize(9.0) * 0.6;
+		Look.bAired = true;
+	}
+	return Look.Air;
+}
+
 void UMeteorSubsystem::DrawFall(const USimSubsystem& Source, FLook& Look, float Delta)
 {
 	const colony::MeteorFall& Fall = Look.Fall;
@@ -367,9 +384,7 @@ void UMeteorSubsystem::DrawFall(const USimSubsystem& Source, FLook& Look, float 
 		}
 		return;
 	}
-	// The wind by the ground carries all of it: what is higher up is far off.
-	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
-	const FVector Air = (Wind ? Wind->GetVelocityAt(Origin + FVector(Look.Hit.X, Look.Hit.Y, Look.Hit.Z + 12.0) * 100.0) * 0.01 : FVector(1.4, 0.4, 0.0)).GetClampedToMaxSize(9.0) * 0.6;
+	const FVector Air = AirAt(Source, Look);
 	const float Oldest = Track / FMath::Max(Fall.speed, 1.0f) + FMath::Max(Look.Since, 0.0f);
 	// As wide as MtWide in MeteorLook.ush gets, with its loose edges, and as far as MtDrift has taken it.
 	const double Gone = Air.Size() * static_cast<double>(Oldest) + 1.8 * static_cast<double>(Oldest) + 4.5;
@@ -490,6 +505,47 @@ void UMeteorSubsystem::DrawEarth(const USimSubsystem& Source, FLook& Look)
 		Material->SetScalarParameterValue(TEXT("Steps"), 1.5f * FMath::Clamp(GMeteorSteps.GetValueOnGameThread(), 16.0f, 96.0f));
 	}
 	++Stats.EarthFrames;
+}
+
+void UMeteorSubsystem::DrawPall(const USimSubsystem& Source, FLook& Look)
+{
+	if (!PallMaterial || Look.bInAir || Look.Since <= MeteorPallFrom || Look.Since >= MeteorPallGone)
+	{
+		if (UStaticMeshComponent* Mesh = Look.Pall.Mesh.Get())
+		{
+			Mesh->DestroyComponent();
+			Look.Pall = FBox3();
+		}
+		return;
+	}
+	const float Reach = MeteorPallReach * FMath::Pow(FMath::Clamp(Look.Fall.whole, 0.1f, 1.0f), 1.0f / 3.0f);
+	// The box MeteorPall looks in, the same sums.
+	const double Aged = static_cast<double>(Look.Since) - 2.5;
+	const double Big = static_cast<double>(Reach) / 11.6;
+	const double Wide = 24.0 * Big * (1.0 + 0.070 * Aged - 0.0008 * Aged * Aged);
+	const double Tall = 30.0 * Big * (1.0 + 0.085 * Aged - 0.0009 * Aged * Aged);
+	const FVector Air = AirAt(Source, Look);
+	const FVector Blown(Air.X * static_cast<double>(Look.Since), Air.Y * static_cast<double>(Look.Since), 0.0);
+	const FVector Size(2.0 * Wide + 0.65 * FMath::Abs(Blown.X), 2.0 * Wide + 0.65 * FMath::Abs(Blown.Y), Tall + 0.5);
+	const FVector Middle(0.775 * Blown.X, 0.775 * Blown.Y, 0.5 * (Tall - 0.5));
+	DrawBox(Look.Pall, PallMaterial, FTransform(FQuat::Identity, Source.GetWorldOrigin() + (Look.Hit + Middle) * 100.0, Size), true);
+	if (UMaterialInstanceDynamic* Material = Look.Pall.Material.Get())
+	{
+		if (const USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
+		{
+			Gas->SetDaylight(*Material, FQuat::Identity);
+		}
+		Material->SetVectorParameterValue(TEXT("BoxAt"), FLinearColor(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), static_cast<float>(Middle.Z)));
+		Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(static_cast<float>(Size.X), static_cast<float>(Size.Y), static_cast<float>(Size.Z)));
+		Material->SetVectorParameterValue(TEXT("Wind"), FLinearColor(static_cast<float>(Air.X), static_cast<float>(Air.Y), 0.0f));
+		Material->SetVectorParameterValue(TEXT("Dirt"), Look.Dirt);
+		Material->SetScalarParameterValue(TEXT("Since"), Look.Since);
+		Material->SetScalarParameterValue(TEXT("Reach"), Reach);
+		Material->SetScalarParameterValue(TEXT("Water"), Look.bWater ? 1.0f : 0.0f);
+		Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Look.Fall.seed % 97u) / 97.0f);
+		Material->SetScalarParameterValue(TEXT("Steps"), 1.15f * FMath::Clamp(GMeteorSteps.GetValueOnGameThread(), 16.0f, 96.0f));
+	}
+	++Stats.PallFrames;
 }
 
 void UMeteorSubsystem::DrawLumps(const USimSubsystem& Source, FLook& Look, float Delta)
@@ -984,6 +1040,7 @@ void UMeteorSubsystem::Tick(float DeltaTime)
 		}
 		DrawFall(*Source, Look, Delta);
 		DrawEarth(*Source, Look);
+		DrawPall(*Source, Look);
 		DrawLumps(*Source, Look, Delta);
 		if (Look.Since > MeteorStays && Delta > 0.0f)
 		{

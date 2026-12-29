@@ -36,7 +36,7 @@ for n in range(span[0], span[1] + 1):
     if ROCKWARDS: q = np.array(k[:3]); to = q - np.array(k[3:6]) * .07 * np.linalg.norm(q - CAM)  # as film.py aims
     if k:
         way = np.array(k[3:6]); z.tofile(t + '.z'); at = k[:3] if T < 0 else rock[STRUCK][:3]; fire = 3. * np.exp(-max(T, 0) / .35) if T >= 0 else 0
-        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((45 - T) / 12, 0, 1), .37, 3.2, 4.4 if 0 < T < 4 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 2 if T > 0 or ROCKWARDS else 1])))
+        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((45 - T) / 12, 0, 1), .37, 3.2, 4.4 if 0 < T < 4 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 2 if 0 < T < 4 or ROCKWARDS else 1, REACH, max(T, 0)])))
         fly = []; puff = []
         for p in lump.values():
             f0 = min(p)
@@ -53,7 +53,7 @@ for n in range(span[0], span[1] + 1):
         liv = f'{LIV}/{1000 + n - STRUCK}.liv'
         if T >= 0 and os.path.exists(liv):
             low = [HIT[0], HIT[1], HIT[2]]; sooty = np.interp(T, [0, .12, .45, 1.2], [0, .12, .6, 1.]); e = CAM - low; q = to - low
-            open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *e, *q, LENS, sooty, 3.2, *SUN, *SUNL, *SKY, REACH, *WIND]))); subprocess.run([GAS, t + '.txt', liv, t + '.o', t + '.z'], check=True); c = over(c, t + '.o', h, w, np.clip((float(os.environ.get('GASEND', 4.8)) - T) / 2, 0, 1))  # the frames of it end there
+            open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *e, *q, LENS, sooty, 3.2, *SUN, *SUNL, *SKY, REACH, *WIND]))); subprocess.run([GAS, t + '.txt', liv, t + '.o', t + '.z'], check=True); c = over(c, t + '.o', h, w, 1 - (lambda u: u * u * (3 - 2 * u))(np.clip((T - 3.4) / 2.6, 0, 1)))  # as SpellGasSubsystem.cpp fades it: MeteorPall takes over
         if T > 0: c = over(c, t + '.e', h, w)
     c = np.clip(c * EXP, 0, None); sm = Image.fromarray((np.clip(np.minimum(c, 12) - .9, 0, None) / 12 * 255).astype('u1')).resize((w // 4, h // 4), Image.BOX)  # the camera's own bloom
     c += sum(np.asarray(sm.filter(ImageFilter.GaussianBlur(q * w / 1280 / 4)).resize((w, h), Image.BILINEAR)).astype('f4') / 255 * 12 * g for q, g in ((4, .10), (16, .07), (60, .045)))

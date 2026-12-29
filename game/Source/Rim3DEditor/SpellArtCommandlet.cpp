@@ -187,6 +187,15 @@ namespace
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
 		"return MeteorEarth(eye, way / far1, stop, Since, Room, Lean, Seed, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt, FireLight, Water);\n");
 
+	// The dark smoke that hangs over the hollow afterwards. BoxAt: the middle of the box as seen from where the rock struck, metres.
+	const TCHAR* const SpellArtMeteorPallCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return MeteorPall(eye, way / far1, stop, Since, Reach, Wind, Seed, Water, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n");
+
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
 	{
@@ -1143,8 +1152,11 @@ namespace
 		const bool bEarth = SpellArtMeteorBox(TEXT("M_MeteorEarth"), SpellArtMeteorEarthCode,
 			{{TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 10.0f)}, {TEXT("BoxSize"), FLinearColor(40.0f, 40.0f, 24.0f)}, {TEXT("Lean"), FLinearColor(0.3f, 0.0f, 0.0f)}, {TEXT("Dirt"), FLinearColor(0.20f, 0.145f, 0.10f)}, {TEXT("FireLight"), FLinearColor(0.0f, 0.0f, 0.0f)}},
 			{{TEXT("Since"), 0.8f}, {TEXT("Room"), 4.4f}, {TEXT("Water"), 0.0f}, {TEXT("Seed"), 0.3f}, {TEXT("Steps"), 72.0f}});
+		const bool bPall = SpellArtMeteorBox(TEXT("M_MeteorPall"), SpellArtMeteorPallCode,
+			{{TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 20.0f)}, {TEXT("BoxSize"), FLinearColor(60.0f, 60.0f, 41.0f)}, {TEXT("Wind"), FLinearColor(0.8f, 0.2f, 0.0f)}, {TEXT("Dirt"), FLinearColor(0.20f, 0.145f, 0.10f)}},
+			{{TEXT("Since"), 6.0f}, {TEXT("Reach"), 11.6f}, {TEXT("Water"), 0.0f}, {TEXT("Seed"), 0.3f}, {TEXT("Steps"), 56.0f}});
 		const bool bGround = SpellArtMeteorGround();
-		return SpellArtMeteorRock() && bTrail && bEarth && bGround;
+		return SpellArtMeteorRock() && bTrail && bEarth && bPall && bGround;
 	}
 
 	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
