@@ -110,7 +110,7 @@ def where(p, tri, gap, first, rise=0.0004):
     return at
 
 
-def seated(human, p, reach=0.020, rounds=8):
+def seated(human, p, reach=0.020, rounds=8, rise=0.0004):
     """A reshaped head with its eyes set right: lids that lie round the ball, as a plain person's do (only their depth changes, so the face looks the same from
     the front), the skin about them following smoothly, and the ball in the middle. A head fitted to pictures has no measure for how deep the corner by
     the nose lies; left too far forward the inner half of the eye sinks into a dark hole and the person looks crossed."""
@@ -127,7 +127,7 @@ def seated(human, p, reach=0.020, rounds=8):
     stiff = (lap.T @ lap).tocsr()
     inner = np.setdiff1d(free, rim)
     for i in range(rounds):
-        at = where(q, tri, gap, i == 0)
+        at = where(q, tri, gap, i == 0, rise)
         dy = np.zeros(n)
         for side in (1, -1):
             r = ball(q, side)[1]
@@ -140,6 +140,51 @@ def seated(human, p, reach=0.020, rounds=8):
         q[:n, 1] += dy
         if i and np.abs(dy).max() < 2e-4:
             break
+    return q
+
+
+# A person's lids, mm: how far over the lid's edge the fold lies (in the middle), how deep, how much the skin above hangs over it, how much the upper
+# lid is lowered and its highest place moved towards the nose, how far the lower one sinks at its outer third.
+LIDS = {"f": dict(at=3.6, deep=1.5, hood=0.55, down=0.45, peak=0.35, sink=0.35), "m": dict(at=2.8, deep=1.4, hood=0.95, down=0.65, peak=0.20, sink=0.25)}
+
+
+def folded(human, p, at, deep, hood, down, peak, sink):
+    """The lids as skin that folds: a crease above the upper lid's edge that runs out at both corners, the lid's own soft roll under it, the skin above
+    hanging a little over it. MakeHuman's lids are smooth, so its people stare. Species with other lids give other numbers."""
+    import eye_pieces as EP
+    n, q, mir = mh_builds.SKIN, p.copy(), EP.mirror(p)
+    e, rim = human.edges, set(EP.UPPER) | set(EP.LOWER)
+    near = [[] for _ in range(n)]
+    for a, b in e:
+        near[a].append(b)
+        near[b].append(a)
+    start = int(np.argmin(np.linalg.norm(p[:n] - (p[EP.UPPER[0]] + [0, -0.02, 0.03]), axis=1)))
+    face, todo = {start}, [start]            # the outside of the face: everything reached without stepping over the lids' edge
+    while todo:
+        for b in near[todo.pop()]:
+            if b not in face and b not in rim:
+                face.add(b)
+                todo.append(b)
+    ids = np.array(sorted(i for i in face | rim if abs(p[i, 0] - p[EP.UPPER, 0].mean()) < 0.028 and abs(p[i, 2] - p[EP.UPPER, 2].mean()) < 0.024))
+    w, mm = p[ids], 1000.0
+    up, low = p[EP.UPPER], p[EP.LOWER]
+    t = np.clip((w[:, 0] - up[0, 0]) / (up[-1, 0] - up[0, 0]), -0.25, 1.25)
+    h = (w[:, 2] - np.interp(w[:, 0], up[:, 0], up[:, 2])) * mm
+    k = (np.interp(w[:, 0], low[:, 0], low[:, 2]) - w[:, 2]) * mm
+    along = np.interp(t, [-0.05, 0.12, 0.35, 0.75, 1.0, 1.12], [0.0, 0.55, 1.0, 1.0, 0.70, 0.0])
+    line = at * np.interp(t, [0.0, 0.15, 0.45, 0.8, 1.05], [0.55, 0.80, 1.0, 0.95, 0.70])
+    bell = lambda x, s: np.exp(-(x / s) ** 2)      # noqa: E731
+    fall = lambda x, s: np.where(x <= 0, 1.0, np.exp(-(np.maximum(x, 0) / s) ** 2))      # noqa: E731
+    outside = np.array([i not in rim for i in ids])
+    d = np.zeros((len(ids), 3))
+    d[:, 1] += outside * (h > 0.2) * along * (deep * bell(h - line, 0.85) - 0.35 * bell(h - line * 0.42, line * 0.40) - 0.9 * hood * bell(h - line - 2.3, 1.7))
+    d[:, 2] += outside * -along * hood * bell(h - line - 1.7, 1.5)
+    lift = (peak * bell(t - 0.40, 0.22) - down * np.sin(np.pi * np.clip(t, 0, 1)) ** 0.7) * fall(h, 2.6)
+    d[:, 2] += np.where(h > -0.9, lift, 0)
+    d[:, 2] -= np.where(k > -0.9, sink * bell(t - 0.66, 0.20) * fall(k, 3.0), 0)
+    d[:, 1] += outside * 0.45 * np.sin(np.pi * np.clip(t, 0, 1)) * bell(k - 5.2, 1.3) * (k > 1)          # the soft furrow under the lower lid
+    q[ids] += d / mm
+    q[mir[ids]] += d / mm * [-1, 1, 1]
     return q
 
 
@@ -180,7 +225,7 @@ def set_right(data):
     tri = triangles(human)
     for sex in "fm":
         p = next(people(human, None, sex))[1]
-        q = seated(human, p)
+        q = seated(human, folded(human, p, **LIDS[sex]), rise=0.0010)
         u = mh_builds.units(q - p)
         at = np.nonzero(np.abs(u).max(1) > 5e-4)[0]
         with gzip.GzipFile(os.path.join(mh_races.OUT, f"{sex}_human_eyes.target.gz"), "wb", mtime=0) as f:

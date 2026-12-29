@@ -51,14 +51,15 @@ float seed = frac(Seed + (Side > 0.0 ? 0.0 : 0.37));
 float3 still = T.way(RawUV, Side); float3 way = T.back(still, T.aim(Gaze, Side));
 float inside = L.seam(length(q)) * L.seam(r);
 float2 see = q - (UV - (Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297))) / (0.111 * Size);
-float4 iris = L.iris(IrisTex, IrisTexSampler, q, see, PupilNow, seed, IrisColour, IrisMax, WarmZone, Limbus, dx, dy);
+float4 shape = Shape; if (Side < 0.0) shape.z = -shape.z; float pupil = L.reach(T.flat(q, Side), PupilNow, shape);
+float4 iris = L.iris(IrisTex, IrisTexSampler, q, see, pupil, seed, IrisColour, Inner, IrisMax, WarmZone, Limbus, Shy, dx, dy);
 float2 at = (UV - (Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297))) / 0.28 * 0.47; if (frac(seed * 5.3) < 0.5) at.y = -at.y;
 float4 v = WhiteTex.SampleGrad(WhiteTexSampler, 0.5 + at, dx * 0.186, dy * 0.186);
 float4 white = L.white(v, way, r, White, Veins, Limbus);
 open = L.open(still, LidShade);
-colour = lerp(white.rgb, iris.rgb, inside) * lerp(1.0, open, 0.55);
+colour = lerp(white.rgb, iris.rgb, inside) * lerp(1.0, open, 0.80);
 rough = lerp(0.17, 0.075, 1.0 - smoothstep(0.95, 1.20, r));
-float2 rise = L.lean(IrisTex, IrisTexSampler, q, PupilNow, seed, dx, dy) * Relief;
+float2 rise = L.lean(IrisTex, IrisTexSampler, q, pupil, seed, dx, dy) * Relief;
 lean = float3(T.flat(rise, Side), inside);
 )HLSL");
 
@@ -197,6 +198,12 @@ lean = float3(T.flat(rise, Side), inside);
 		auto* Limbus = Scalar(TEXT("LimbusDark"), 0.85f);
 		auto* Warm = Scalar(TEXT("IrisWarm"), 0.7f);
 		auto* Lid = Scalar(TEXT("LidShade"), 1.0f);
+		auto* Shy = Scalar(TEXT("IrisMuted"), 0.28f);
+		// The other species' eyes by the numbers M_MH_Eye has for them too (KinArt.h): the pupil's half height, half width by day and by night; its lean; the colour next to it.
+		auto* KinOn = Scalar(TEXT("KinEye"), 0.0f);
+		auto* KinPupil = Vector(TEXT("KinPupil"), FLinearColor(0.34f, 0.30f, 0.60f));
+		auto* KinLean = Scalar(TEXT("KinEyeLean"), 0.0f);
+		auto* KinInner = Vector(TEXT("KinEyesInner"), FLinearColor(0.45f, 0.28f, 0.05f));
 		auto* Relief = Scalar(TEXT("IrisRelief"), 1.0f);
 		auto* Hollow = Scalar(TEXT("IrisHollow"), 0.15f);
 		auto* Pupil = Scalar(TEXT("PupilScale"), 1.0f);
@@ -210,6 +217,10 @@ lean = float3(T.flat(rise, Side), inside);
 		auto* PupilNow = Custom(TEXT("EyePupil"), CMOT_Float1, TEXT("float dark = saturate((13.0 + log2(max(Exposure, 1e-9))) / 8.0); dark = dark * dark * (3.0 - 2.0 * dark);\n"
 			"return clamp(0.27 * Pupil * lerp(Day, Night, dark) * (1.0 + 0.7 * saturate(Gaze.w)), 0.12, 0.66);"),
 			{{TEXT("Exposure"), Exposure, 0}, {TEXT("Pupil"), Pupil, 0}, {TEXT("Day"), PupilDay, 0}, {TEXT("Night"), PupilNight, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 400);
+		auto* Shape = Custom(TEXT("EyePupilShape"), CMOT_Float4, TEXT("float dark = saturate((13.0 + log2(max(Exposure, 1e-9))) / 8.0); dark = dark * dark * (3.0 - 2.0 * dark);\n"
+			"float wide = lerp(P.y, max(P.y, P.z), saturate(max(dark, 0.8 * Gaze.w))); return float4(max(P.x, wide), wide, Lean, On);"),
+			{{TEXT("Exposure"), Exposure, 0}, {TEXT("P"), KinPupil, 0}, {TEXT("Lean"), KinLean, 0}, {TEXT("On"), KinOn, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 500);
+		auto* Inner = Custom(TEXT("EyeInnerColour"), CMOT_Float3, TEXT("return On > 0.5 ? Colour : float3(0.0, 0.0, 0.0);"), {{TEXT("On"), KinOn, 0}, {TEXT("Colour"), KinInner, 0}}, -1200, 600);
 		auto* OwnColour = Custom(TEXT("EyeOwnColour"), CMOT_Float3, TEXT("return lerp(float3(0.10, 0.052, 0.020), Colour, saturate(Amount));"),
 			{{TEXT("Colour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}}, -1200, 300);
 		auto* Geo = Custom(TEXT("EyeRefraction"), CMOT_Float3, EyeLifeGeo,
@@ -218,7 +229,7 @@ lean = float3(T.flat(rise, Side), inside);
 			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}, {TEXT("Geo"), Geo, 0}, {TEXT("IrisTex"), IrisTex, 0},
 				{TEXT("WhiteTex"), WhiteTex, 0}, {TEXT("IrisColour"), OwnColour, 0}, {TEXT("PupilNow"), PupilNow, 0}, {TEXT("IrisMax"), IrisMax, 0}, {TEXT("WarmZone"), Warm, 0},
 				{TEXT("Limbus"), Limbus, 0}, {TEXT("Veins"), Veins, 0}, {TEXT("LidShade"), Lid, 0}, {TEXT("White"), White, 0}, {TEXT("Seed"), Seed, 0}, {TEXT("Size"), Size, 0},
-				{TEXT("Relief"), Relief, 0}}, -600, -300);
+				{TEXT("Relief"), Relief, 0}, {TEXT("Shape"), Shape, 0}, {TEXT("Inner"), Inner, 0}, {TEXT("Shy"), Shy, 0}}, -600, -300);
 		for (const TPair<const TCHAR*, ECustomMaterialOutputType>& Extra : {TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("rough"), CMOT_Float1),
 			TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("open"), CMOT_Float1), TPair<const TCHAR*, ECustomMaterialOutputType>(TEXT("lean"), CMOT_Float3)})
 		{
@@ -274,6 +285,88 @@ lean = float3(T.flat(rise, Side), inside);
 	}
 }
 
+namespace
+{
+	/** The lashes: hairs drawn on three bands (tools/makehuman/lash_cards.py; face_preview.py lays them out the same way). LashLong shortens them. */
+	bool EyeLifeLashes(UMaterial* Material, UTexture2D* Picture)
+	{
+		auto* Place = UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1200, 0);
+		auto* Hairs = Cast<UMaterialExpressionTextureObjectParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureObjectParameter::StaticClass(), -1200, 150));
+		Hairs->ParameterName = TEXT("LashSheet");
+		Hairs->Texture = Picture;
+		Hairs->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Picture);
+		auto* Long = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -1200, 300));
+		Long->ParameterName = TEXT("LashLong");
+		Long->DefaultValue = 1.0f;
+		auto* Tint = Cast<UMaterialExpressionVectorParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVectorParameter::StaticClass(), -1200, 400));
+		Tint->ParameterName = TEXT("Tint");
+		Tint->DefaultValue = FLinearColor(0.012f, 0.008f, 0.006f);
+		auto* Look = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -800, 0));
+		Look->Description = TEXT("LashHairs");
+		Look->OutputType = CMOT_Float3;
+		Look->Inputs.Reset();
+		for (const FEyeLifeIn& In : {FEyeLifeIn{TEXT("UV"), Place, 0}, FEyeLifeIn{TEXT("LashTex"), Hairs, 0}, FEyeLifeIn{TEXT("Long"), Long, 0}, FEyeLifeIn{TEXT("Tint"), Tint, 0}})
+		{
+			FCustomInput& Input = Look->Inputs.AddDefaulted_GetRef();
+			Input.InputName = In.Name;
+			Input.Input.Connect(In.Output, In.Node);
+		}
+		FCustomOutput& Cover = Look->AdditionalOutputs.AddDefaulted_GetRef();
+		Cover.OutputName = TEXT("OutCover");
+		Cover.OutputType = CMOT_Float1;
+		Look->Code = TEXT(
+			"float v = (1.0 - UV.y) * 3.0;\n"  // the FBX import turns pictures upside down
+			"float band = min(floor(v), 2.0); float reach = (v - band) / max(Long, 0.2);\n"
+			"float2 at = float2(UV.x, (band + min(reach, 0.995)) / 3.0); float2 k = float2(1.0, -1.0 / max(Long, 0.2));\n"
+			"float4 hair = LashTex.SampleGrad(LashTexSampler, at, ddx(UV) * k, ddy(UV) * k);\n"
+			// Further off a hair is thinner than a pixel: what it covers is drawn a little stronger, so lashes don't fade away.
+			"float wide = max(length(ddx(UV)), length(ddy(UV))) * 2048.0; OutCover = reach < 1.0 ? saturate(hair.a * lerp(1.0, 1.9, saturate((wide - 1.0) / 6.0))) : 0.0;\n"
+			"return Tint * lerp(0.6, 1.1, hair.r);\n");
+		Look->PostEditChange();
+		auto* Rough = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 300));
+		Rough->ParameterName = TEXT("Roughness");
+		Rough->DefaultValue = 0.45f;
+		auto* Mirror = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 400));
+		Mirror->ParameterName = TEXT("Specular");
+		Mirror->DefaultValue = 0.3f;
+		return UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("return"), MP_BaseColor) && UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("OutCover"), MP_OpacityMask)
+			&& UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness) && UMaterialEditingLibrary::ConnectMaterialProperty(Mirror, TEXT(""), MP_Specular);
+	}
+
+	/** Made anew in place: the asset stays, so whatever holds it keeps it. */
+	UMaterial* EyeLifeStart(const TCHAR* Name)
+	{
+		UMaterial* Material = EyeLifeAsset<UMaterial>(Name);
+		UMaterialEditingLibrary::DeleteAllMaterialExpressions(Material);
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
+		Material->BlendMode = BLEND_Masked;
+		return Material;
+	}
+
+	bool EyeLifeFinish(UMaterial* Material)
+	{
+		Material->PostEditChange();
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		if (const FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform); Resource && Resource->GetCompileErrors().Num() > 0)
+		{
+			for (const FString& Error : Resource->GetCompileErrors())
+			{
+				UE_LOG(LogEyeLife, Error, TEXT("%s: %s"), *Material->GetName(), *Error);
+			}
+			return false;
+		}
+		const bool bSaved = EyeLifeSave(Material);
+		UE_LOG(LogEyeLife, Display, TEXT("%s %s"), *Material->GetName(), bSaved ? TEXT("made") : TEXT("could not be saved"));
+		return bSaved;
+	}
+}
+
 UEyeLifeCommandlet::UEyeLifeCommandlet()
 {
 	IsClient = false;
@@ -284,42 +377,27 @@ UEyeLifeCommandlet::UEyeLifeCommandlet()
 
 int32 UEyeLifeCommandlet::Main(const FString& Params)
 {
-	const FString Drawn = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("EyeLife"));
+	const FString Drawn = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/eye_life")));
 	UTexture2D* IrisSheet = EyeLifeTexture(Drawn / TEXT("iris.png"), TEXT("T_MH_EyeLife_Iris"));
 	UTexture2D* WhiteSheet = EyeLifeTexture(Drawn / TEXT("sclera.png"), TEXT("T_MH_EyeLife_White"));
+	UTexture2D* LashSheet = EyeLifeTexture(Drawn / TEXT("lash.png"), TEXT("T_MH_EyeLife_Lash"));
 	USubsurfaceProfile* Profile = EyeLifeProfile();
-	if (!IrisSheet || !WhiteSheet || !Profile)
+	if (!IrisSheet || !WhiteSheet || !LashSheet || !Profile)
 	{
 		return 1;
 	}
-	UMaterial* Material = EyeLifeAsset<UMaterial>(MakeHumanEyeLifeMaterial);
-	UMaterialEditingLibrary::DeleteAllMaterialExpressions(Material);
-	bool bRecompile = false;
-	UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
-	UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
-	Material->BlendMode = BLEND_Masked;
-	Material->SetShadingModel(MSM_Eye);
-	Material->SubsurfaceProfile = Profile;
-	if (!EyeLifeBuild(Material, IrisSheet, WhiteSheet))
+	UMaterial* Eye = EyeLifeStart(MakeHumanEyeLifeMaterial);
+	Eye->SetShadingModel(MSM_Eye);
+	Eye->SubsurfaceProfile = Profile;
+	UMaterial* Lash = EyeLifeStart(MakeHumanLashLifeMaterial);
+	Lash->TwoSided = true;
+	Lash->DitherOpacityMask = true;
+	Lash->OpacityMaskClipValue = 0.2f;
+	if (!EyeLifeBuild(Eye, IrisSheet, WhiteSheet) || !EyeLifeLashes(Lash, LashSheet))
 	{
-		UE_LOG(LogEyeLife, Error, TEXT("%s: a part could not be connected"), MakeHumanEyeLifeMaterial);
+		UE_LOG(LogEyeLife, Error, TEXT("A part of the eye or the lashes could not be connected"));
 		return 1;
 	}
-	Material->PostEditChange();
-	UMaterialEditingLibrary::RecompileMaterial(Material);
-	if (GShaderCompilingManager)
-	{
-		GShaderCompilingManager->FinishAllCompilation();
-	}
-	if (const FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform); Resource && Resource->GetCompileErrors().Num() > 0)
-	{
-		for (const FString& Error : Resource->GetCompileErrors())
-		{
-			UE_LOG(LogEyeLife, Error, TEXT("%s: %s"), *Material->GetName(), *Error);
-		}
-		return 1;
-	}
-	const bool bSaved = EyeLifeSave(Material);
-	UE_LOG(LogEyeLife, Display, TEXT("%s %s"), *Material->GetName(), bSaved ? TEXT("made") : TEXT("could not be saved"));
-	return bSaved ? 0 : 1;
+	const bool bEye = EyeLifeFinish(Eye);
+	return EyeLifeFinish(Lash) && bEye ? 0 : 1;
 }

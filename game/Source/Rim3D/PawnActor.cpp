@@ -23,6 +23,7 @@
 #include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
+#include "MetaHumanEyes.h"
 #include "GarmentCoverData.h"
 #include "ColonySim/GarmentBends.h"
 #include "PawnLipSync.h"
@@ -1929,7 +1930,7 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 	for (int32 Slot = 0; Slot < BodySlots.Num(); ++Slot)
 	{
 		const FString SlotName = BodySlots[Slot].ToString();
-		if (SlotName.Contains(TEXT("CatFur")) || SlotName.Contains(TEXT("CatEarInner")) || SlotName.Contains(TEXT("CatClaw")))
+		if (SlotName.Contains(TEXT("CatFur")) || SlotName.Contains(TEXT("CatEarInner")) || SlotName.Contains(TEXT("CatClaw")) || SlotName.Contains(MakeHumanLashLifeSlot))
 		{
 			MakeHumanMesh->ShowMaterialSection(Slot, 0, false, 0);
 		}

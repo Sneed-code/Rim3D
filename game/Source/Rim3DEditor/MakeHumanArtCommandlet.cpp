@@ -1735,7 +1735,7 @@ namespace
 			"float3 colour = float3(0.30, 0.13, 0.11);\n"  // the lining behind the corners
 			"OutCover = 1.0;\n"
 			"OutShine = 0.6;\n"
-			"if (UV.x < 1.0) { colour = float3(0.50, 0.26, 0.22); OutCover = 0.55 * (1.0 - smoothstep(0.0, 0.6, v)); OutShine = 1.0; }\n"
+			"if (UV.x < 1.0) { colour = float3(0.46, 0.22, 0.18); OutCover = 0.88 * (1.0 - smoothstep(0.25, 0.90, v)); OutShine = 1.0; }\n"
 			"else if (UV.x < 2.0) { colour = float3(0.020, 0.010, 0.007); OutCover = 0.72 * pow(1.0 - v, 1.4); OutShine = 0.0; }\n"
 			"else if (UV.x < 3.0) { colour = float3(0.50, 0.21, 0.18) * (0.45 + 0.55 * pow(saturate(sin(3.14159 * v)), 0.7));\n"
 			"\tOutCover = 1.0 - smoothstep(0.45, 1.0, k); OutShine = 1.0 - smoothstep(0.6, 1.0, k); }\n"

@@ -76,7 +76,7 @@ def picture():
             s = np.linspace(0, 1, 26)
             x = root[i] + (to[i] - root[i]) * pull * s ** 1.4 + rng.normal(0, 0.004) * s ** 2
             y = 0.012 + reach * s
-            wide = (5.4 if b["up"] else 4.0) * rng.uniform(0.8, 1.15) * (1 - s ** 1.6 * 0.86) * big
+            wide = (8.2 if b["up"] else 5.6) * rng.uniform(0.8, 1.15) * (1 - s ** 1.6 * 0.86) * big
             shade = rng.uniform(0.55, 1.0)
             q = np.stack([x * W * big, y * k3 * big], 1)
             for a in range(25):

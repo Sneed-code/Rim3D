@@ -79,6 +79,7 @@ def main(work, data, sex, opt):
     near = np.minimum(*(np.linalg.norm(p[f.ravel()] - mh_eyes.ball(p, s)[0], axis=1) for s in (1, -1)))
     hole = np.hypot((fu[:, 0] - 0.8715) / 0.0040, (np.abs(1 - fu[:, 1] - 0.5166) - 0.0165) / 0.0050)
     thick = np.interp(near, [0.019, 0.030], [0.12, 1.0]) * np.interp(hole, [1.0, 2.6], [0.15, 1.0])
+    thick *= np.interp(np.abs(p[f.ravel(), 0]), [0.066, 0.076], [1.0, 0.40]) if sex == "f" else np.interp(np.abs(p[f.ravel(), 0]), [0.072, 0.082], [1.0, 0.40])        # the ears
     out = dict(body_p=p[:skin], body_f=f, body_uv=fu, body_thick=thick, body_hole=np.interp(hole, [0.7, 1.5], [0.35, 1.0]))
     # --- eyes
     z = np.load(os.path.join(work, {"f": "CreatorFemale.npz", "m": "CreatorMale.npz"}[sex]), allow_pickle=True)
@@ -101,6 +102,27 @@ def main(work, data, sex, opt):
         r = np.hypot(d[..., 0], d[..., 1])
         dome = 0.075 * np.clip(1 - (r / 1.12) ** 2, 0, 1) ** 1.5
         out.update({f"eye{s}_p": q, f"eye{s}_f": np.array(faces), f"eye{s}_uv": uv, f"eye{s}_col": col, f"eye{s}_rough": rough, f"eye{s}_dome": dome.astype("f4"), f"eye{s}_iris": lean[..., 2]})
+    # --- hair: a style of the game's, grown on this very head by the game's own scripts (kept in the work folder)
+    style = g("hair", "")
+    if style:
+        names = [str(b) for b in z["bones"]]
+        move = (mid[1] + mid[-1]) / 2 - np.mean([np.r_[0, z["eyes_co"][z["eyes_co"][:, 0] * s > 0].mean(0)[1:]] for s in (1, -1)], 0)
+        head, neck = (z["bh"][names.index(b)] + move for b in ("head", "neck_01"))
+        home = os.path.join(work, f"hair_{sex}{g('seed', 7)}_{style}")
+        if not os.path.exists(os.path.join(home, "out", style + ".abc")):
+            os.makedirs(home, exist_ok=True)
+            with open(os.path.join(home, "body.obj"), "w") as h:
+                h.write("o body\n" + "".join("v %.6f %.6f %.6f\n" % tuple(v) for v in p[:skin]) + "".join("f " + " ".join(str(i + 1) for i in a) + "\n" for a in human.faces if max(a) < skin))
+            json.dump(dict(head=head.tolist(), neck=neck.tolist()), open(os.path.join(home, "joints.json"), "w"))
+            for tool, to in (("grow_hair.py", ["grown", "--no-hats"]), ("loosen_hair.py", ["grown", "out"])):
+                to = [q if q[0] == "-" else os.path.join(home, q) for q in to]
+                done = subprocess.run(["blender", "-b", "-noaudio", "--python-exit-code", "1", "--python", os.path.join(HERE, tool), "--", os.path.join(home, "body.obj"), *to, "--styles", style, "--joints", os.path.join(home, "joints.json")], capture_output=True, text=True)
+                if done.returncode:
+                    sys.exit(done.stdout[-2500:] + done.stderr[-2500:])
+        out["head"] = head
+        extra = dict(style=os.path.join(home, "out", style + ".abc"), under=os.path.join(home, "grown", style + "Under.abc"))
+    else:
+        extra = {}
     # --- pieces, lashes, brows
     for key, folder, name in (("pieces", "eye_pieces", "eyelash_pieces"), ("lash", "eye_lashes", "eyelash_life"), ("brow", "people_brows/" + {"f": "eyebrow001", "m": "eyebrow002"}[sex], {"f": "eyebrow001", "m": "eyebrow002"}[sex])):
         q, faces, uv = worn(os.path.join(REPO, "assets", *folder.split("/")), name, p, base["f"])
@@ -109,13 +131,14 @@ def main(work, data, sex, opt):
     out["pieces_look"] = EP.look(out["pieces_uv"])
     b = np.fromfile(os.path.join(work, f"brow_{sex}.raw"), "u1").reshape(1024, 1024, 2)
     cv2.imwrite(os.path.join(work, f"brow_{sex}.png"), np.dstack([b[..., :1]] * 3 + [b[..., 1:]]))
-    tag = f"{sex}{'_old' if old else ''}"
+    tag = f"{sex}{'_old' if old else ''}{g('tag', '')}"
     np.savez(os.path.join(work, f"scene_{tag}.npz"), **out)
     job = dict(scene=os.path.join(work, f"scene_{tag}.npz"), sex=sex, work=work, cam=cam.tolist(), look=look.tolist(), centre=centre.tolist(), px=g("px", 1500), py=g("py", 1000), wide=g("wide", 0.150),
-               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), lash=LASH[sex], hair=HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0))
+               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), lash=LASH[sex], hair=HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0), tone=[float(x) for x in g("tone", {"f": "0.16,0.075,0.032", "m": "0.055,0.030,0.017"}[sex]).split(",")], **extra)
     path = os.path.join(work, f"job_{tag}.json")
     json.dump(job, open(path, "w"))
     done = subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", path], capture_output=True, text=True)
+    print("".join(x + "\n" for x in done.stdout.splitlines() if x.startswith("HAIR")), end="")
     if "RENDERED" not in done.stdout:
         sys.exit(done.stdout[-2500:] + done.stderr[-2500:])
     sys.path.insert(0, "/mnt/project-files/eae9vc/curve/tools/look")
@@ -232,7 +255,7 @@ def draw(job):
     nt.links.new(held_t.outputs[0], cut.inputs[0])
     nt.links.new(cut.outputs[0], b.inputs["Subsurface Scale"])
     b.inputs["Specular IOR Level"].default_value = 0.42
-    b.inputs["Coat Weight"].default_value = 0.10
+    b.inputs["Coat Weight"].default_value = 0.04
     b.inputs["Coat Roughness"].default_value = 0.30
     # the eyes
     for k in ("1", "-1"):
@@ -282,6 +305,38 @@ def draw(job):
         nt.links.new(t.outputs[1], b.inputs["Alpha"])
         b.inputs["Roughness"].default_value = 0.45
         b.inputs["Specular IOR Level"].default_value = 0.3
+    if "style" in job:
+        for path in (job["style"], job["under"]):
+            if not os.path.exists(path):
+                continue
+            was = set(bpy.data.objects)
+            bpy.ops.wm.alembic_import(filepath=path, as_background_job=False)
+            for o in set(bpy.data.objects) - was:
+                if o.type not in ("CURVES", "CURVE"):
+                    continue
+                q = np.empty(len(o.data.attributes["position"].data) * 3, "f4")
+                o.data.attributes["position"].data.foreach_get("vector", q)
+                place = np.array(o.matrix_world)
+                q = (q.reshape(-1, 3) @ place[:3, :3].T + place[:3, 3]) * 0.01 + d["head"]        # centimetres from the head's bone
+                o.matrix_world.identity()
+                o.data.attributes["position"].data.foreach_set("vector", q.astype("f4").ravel())
+                r = np.empty(len(q), "f4")
+                o.data.attributes["radius"].data.foreach_get("value", r)
+                o.data.attributes["radius"].data.foreach_set("value", r * 0.01)
+                print("HAIR", os.path.basename(path), len(o.data.curves), q.min(0), q.max(0))
+                h = bpy.data.materials.new("hair")
+                h.use_nodes = True
+                nt = h.node_tree
+                nt.nodes.clear()
+                b, end = node(nt, "BsdfHairPrincipled"), node(nt, "OutputMaterial")
+                b.parametrization = "COLOR"
+                b.inputs["Color"].default_value = (*job["tone"], 1)
+                b.inputs["Roughness"].default_value, b.inputs["Radial Roughness"].default_value = 0.30, 0.45
+                if "Random Color" in b.inputs:
+                    b.inputs["Random Color"].default_value = 0.35
+                nt.links.new(b.outputs[0], end.inputs[0])
+                o.data.materials.clear()
+                o.data.materials.append(h)
     for name in job["skip"]:
         if name in bpy.data.objects:
             bpy.data.objects.remove(bpy.data.objects[name])

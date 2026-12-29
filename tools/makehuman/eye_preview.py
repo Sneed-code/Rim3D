@@ -16,7 +16,8 @@ EDITOR = os.path.join(HERE, "..", "..", "game", "Source", "Rim3DEditor")
 SHELL, SPAN = (0.9353, 0.9332), 0.0564 * 1.03       # where the shell lies in the texture, and how far it reaches
 SIZE = 1024
 LOOK = {"Colour": (0.10, 0.045, 0.014), "White": (0.56, 0.50, 0.45), "Pupil": 0.30, "Brightest": 0.36, "Warm": 0.7, "Limbus": 0.85, "Veins": 0.8, "Lid": 1.0,
-        "Depth": 0.55, "Bulge": 0.35, "Size": 1.0, "Seed": 0.31, "Relief": 1.0}
+        "Depth": 0.55, "Bulge": 0.35, "Size": 1.0, "Seed": 0.31, "Relief": 1.0,
+        "Shy": 0.28, "Inner": (0.0, 0.0, 0.0), "Shape": (0.0, 0.0, 0.0, 0.0)}     # Shape: the pupil's half height, half width, lean, 1 to use them (else round)
 
 
 def text(name, constant):
@@ -37,7 +38,7 @@ def shader():
     turn, life = text("EyeTurn.h", "EyeTurnCode"), text("EyeLife.h", "EyeLifeCode")
     return f"""
 struct Set {{ float3 Colour; float Pupil; float3 White; float Brightest; float3 Cam; float Warm; float4 Gaze; float Limbus; float Veins; float Lid; float Depth;
-  float Bulge; float Size; float Seed; float Relief; float Side; float Pixel; }};
+  float Bulge; float Size; float Seed; float Relief; float Side; float Pixel; float3 Inner; float Shy; float4 Shape; }};
 Texture2D IrisTex; Texture2D WhiteTex; SamplerState IrisTexSampler; SamplerState WhiteTexSampler; RWStructuredBuffer<float4> Out; ConstantBuffer<Set> S;
 {turn.replace('} T;', '};')}
 static FEyeTurn T;
@@ -48,7 +49,7 @@ static FEyeLife L;
 float3 geo(float2 UV, float Side, float3 Cam, float Depth, float Bulge, float Size) {{ {node('EyeLifeGeo')} }}
 void all(float2 RawUV, float2 UV, float3 Geo, float2 DX_, float2 DY_, out float3 colour, out float rough, out float open, out float3 lean) {{
   float Side = S.Side; float4 Gaze = S.Gaze; float3 IrisColour = S.Colour; float PupilNow = S.Pupil; float IrisMax = S.Brightest; float WarmZone = S.Warm; float Limbus = S.Limbus;
-  float Veins = S.Veins; float LidShade = S.Lid; float3 White = S.White; float Seed = S.Seed; float Size = S.Size; float Relief = S.Relief; float3 Cam = S.Cam;
+  float3 Inner = S.Inner; float Shy = S.Shy; float4 Shape = S.Shape; float Veins = S.Veins; float LidShade = S.Lid; float3 White = S.White; float Seed = S.Seed; float Size = S.Size; float Relief = S.Relief; float3 Cam = S.Cam;
   {node('EyeLifeLook')}
 }}
 [shader("compute")][numthreads(1, 1, 1)] void draw(uint3 id : SV_DispatchThreadID) {{
@@ -89,7 +90,7 @@ class Eye:
         sp, k = self.sp, {**LOOK, **look}
         out = self.device.create_buffer(element_count=2 * SIZE * SIZE, struct_size=16, usage=sp.BufferUsage.unordered_access | sp.BufferUsage.copy_source | sp.BufferUsage.copy_destination)
         cam = np.asarray(cam, float) / np.linalg.norm(cam)
-        s = {**{n: (sp.float3(*map(float, v)) if isinstance(v, tuple) else float(v)) for n, v in k.items()}, "Cam": sp.float3(*map(float, cam)), "Gaze": sp.float4(*map(float, gaze)), "Side": float(side), "Pixel": pixel}
+        s = {**{n: ((sp.float3 if len(v) == 3 else sp.float4)(*map(float, v)) if isinstance(v, tuple) else float(v)) for n, v in k.items()}, "Cam": sp.float3(*map(float, cam)), "Gaze": sp.float4(*map(float, gaze)), "Side": float(side), "Pixel": pixel}
         self.kernel.dispatch(sp.uint3(SIZE, SIZE, 1), vars={"IrisTex": self.tex[0], "WhiteTex": self.tex[1], "IrisTexSampler": self.smp, "WhiteTexSampler": self.smp, "Out": out, "S": s})
         a = out.to_numpy().view("f4").reshape(2, SIZE, SIZE, 4)
         return a[0, ..., :3], a[0, ..., 3], a[1, ..., 3], a[1, ..., :3]
@@ -99,7 +100,8 @@ if __name__ == "__main__":
     e, srgb = Eye(sys.argv[1]), lambda c: np.where(c < .0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - .055)
     tone = {"brown": (0.10, 0.045, 0.014), "blue": (0.16, 0.24, 0.34), "green": (0.15, 0.17, 0.07), "dark": (0.03, 0.013, 0.005)}
     rows = []
-    for i, c in enumerate(tone.values()):
+    kinds = [dict(Colour=c) for c in tone.values()] + [dict(Colour=(0.30, 0.22, 0.03), Inner=(0.45, 0.28, 0.05), Shape=(0.62, 0.10, 0.1, 1.0), Shy=0.0, Size=1.5), dict(Colour=(0.10, 0.22, 0.06), Shape=(0.30, 0.55, 0, 1.0), Shy=0.1, Size=1.3)]
+    for i, k in enumerate(kinds):
         a = SIZE // 4
-        rows.append(np.vstack([srgb(e.bake(1, cam, Colour=c, Seed=0.17 + i * 0.23)[0])[a:-a, a:-a] for cam in ((0, 1, 0), (0.8, 1, 0.2))]))
+        rows.append(np.vstack([srgb(e.bake(1, cam, Seed=0.17 + i * 0.23, **k)[0])[a:-a, a:-a] for cam in ((0, 1, 0), (0.8, 1, 0.2))]))
     cv2.imwrite(sys.argv[2] if len(sys.argv) > 2 else "eye.png", np.clip(np.hstack(rows)[..., ::-1] * 255, 0, 255))

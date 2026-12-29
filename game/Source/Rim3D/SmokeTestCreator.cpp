@@ -1760,10 +1760,36 @@ namespace
 		const FLinearColor LashTint = Linear(LashColour);
 		const float RaceIris = IsLifelikeOn() ? LifelikePeople::Race(P.Race).irisSize : 1.0f;
 		const float BrowShade = IsLifelikeOn() ? LifelikePeople::Race(P.Race).browShade : 1.0f;  // Drow: dark brows under platinum hair
+		// "Lifelike people" ticked: the eye with real depth and lashes of single hairs (EyeLife commandlet, docs/design/eyes.md). Humans first; the
+		// races follow once sneed likes them. The wet pieces round the eyes are everybody's, under the same box.
+		const bool bLifeEye = IsLifelikeOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+		static TWeakObjectPtr<UMaterialInterface> CreatorLifeLash;
+		if (bLifeEye && !CreatorLifeLash.IsValid())
+		{
+			CreatorLifeLash = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanLashLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
 		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
+		const bool bLifeLash = bLifeEye && CreatorLifeLash.IsValid() && Slots.ContainsByPredicate([](const FName& Name) { return Name.ToString().Contains(MakeHumanLashLifeSlot); });
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			const FString Slot = Slots[i].ToString();
+			if (Slot.Contains(TEXT("eyelash")))
+			{
+				const bool bLifeSlot = Slot.Contains(MakeHumanLashLifeSlot);
+				Mesh->ShowMaterialSection(i, 0, bLifeSlot ? bLifeLash : Slot.Contains(TEXT("eyelash_pieces")) ? IsLifelikeOn() : !bLifeLash, 0);
+				if (bLifeSlot && bLifeLash)
+				{
+					UMaterialInstanceDynamic* Lash = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
+					if (!Lash || Lash->Parent != CreatorLifeLash.Get())
+					{
+						Lash = Mesh->CreateDynamicMaterialInstance(i, CreatorLifeLash.Get());
+					}
+					if (Lash)
+					{
+						Lash->SetScalarParameterValue(TEXT("LashLong"), P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive) ? 0.72f : 1.0f);
+					}
+				}
+			}
 			const bool bPubic = Slot.Contains(TEXT("Pubic"));
 			const bool bBrow = Slot.Contains(TEXT("eyebrow"));
 			const bool bLash = Slot.Contains(TEXT("eyelash"));
@@ -1854,9 +1880,7 @@ namespace
 			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
 			// A kin's eye is always our own material: MetaHuman's has no slit pupil and a person's small iris.
 			UMaterialInterface* EyeWanted = P.bMhEyes && !bKin && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
-			// "Lifelike people" ticked: the eye with real depth (EyeLife commandlet). Humans first; the races follow once sneed likes it.
 			static TWeakObjectPtr<UMaterialInterface> CreatorLifeEye;
-			const bool bLifeEye = IsLifelikeOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
 			if (bLifeEye && !CreatorLifeEye.IsValid())
 			{
 				CreatorLifeEye = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanEyeLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);

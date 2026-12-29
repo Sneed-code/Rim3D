@@ -112,7 +112,7 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "assets/people_brows/*/*", "assets/eye_pieces/*", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz", "assets/mh_uneven/*.target.gz", "assets/people_faces/*.target.gz"],
+      "inputs": ["tools/makehuman/mh_creator.py", "assets/people_brows/*/*", "assets/eye_pieces/*", "assets/eye_lashes/*", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz", "assets/mh_uneven/*.target.gz", "assets/people_faces/*.target.gz"],
       "raw": ["assets/raw/kin"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorMale/builds.npz", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale_Smooth.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale_Smooth.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
@@ -630,23 +630,23 @@
     {
       "name": "skin-rules",
       "what": "Nails, creases, veins, freckles and the rest of every pawn's skin detail (docs/design/skin-rules.md; no bodies are remade, two minutes)",
-      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/makeup_sheet.py", "assets/people_skin/relief.png", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
+      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/makeup_sheet.py", "assets/people_skin/micro.png", "assets/people_skin/relief.png", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
       "after": ["makehuman-bodies", "scan-skin-bake"],
       "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Scalp.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Makeup.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Relief.uasset",
-                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/makeup.png",
+                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/makeup.png", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Micro.uasset",
                 "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
       "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/makeup_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
       "name": "eye-life",
-      "what": "The lifelike eye people wear while \"Lifelike people\" is ticked: its two pictures and its material (docs/design/eyes.md; no bodies are remade, a minute)",
-      "inputs": ["tools/makehuman/eye_sheet.py", "game/Source/Rim3DEditor/EyeLifeCommandlet.cpp", "game/Source/Rim3DEditor/EyeLife.h", "game/Source/Rim3DEditor/EyeTurn.h"],
+      "what": "The lifelike eye people wear while \"Lifelike people\" is ticked: its pictures and materials, lashes too (docs/design/eyes.md; no bodies are remade, a minute)",
+      "inputs": ["assets/eye_life/*", "game/Source/Rim3DEditor/EyeLifeCommandlet.cpp", "game/Source/Rim3DEditor/EyeLife.h", "game/Source/Rim3DEditor/EyeTurn.h"],
       "after": ["makehuman-bodies"],
-      "makes": ["game/Saved/EyeLife/iris.png", "game/Saved/EyeLife/sclera.png", "game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeLife.uasset",
+      "makes": ["game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeLife.uasset", "game/Content/Rim3D/Generated/MakeHuman/M_MH_LashLife.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_Lash.uasset",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_Iris.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_White.uasset"],
-      "run": [{"python": ["tools/makehuman/eye_sheet.py", "game/Saved/EyeLife"]}, {"commandlet": "EyeLife", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "EyeLife", "args": ["-nullrhi"]}]
     },
     {
       "name": "metahuman-eyes",
