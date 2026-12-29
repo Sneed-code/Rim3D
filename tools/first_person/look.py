@@ -171,7 +171,7 @@ if __name__=='__main__':
             for way in((-14,-38,10),(6,40,-4),(8,-14,-38),(38,-16,6)):
                 f=f'{fp.WORK}/{os.getpid()}_{len(fs)}.jpg'; show(st,g,fig,body,d,f,(0 if o.hand=='off' else 1,way)); fs.append(f); ls.append(f'{o.gun} {l} {o.body}')
             continue
-        st.fov(o.fov+(o.aimfov-o.fov)*d.aim)
+        st.fov(o.fov+(o.aimfov-o.fov)*d.aim*fp.zoom(o.gun))
         for sd in((False,True) if o.side else (False,)):
             f=f'{fp.WORK}/{os.getpid()}_{len(fs)}.jpg'; show(st,g,fig,body,d,f,sd); fs.append(f); ls.append(f'{o.gun} {l}' if not sd else f'short {d.arm[0].short:.1f} {d.arm[1].short:.1f} wrist {d.arm[0].bent:.0f} {d.arm[1].bent:.0f}')
     sheet(fs,ls,o.out,o.cols); print(o.out)

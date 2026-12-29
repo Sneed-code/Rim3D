@@ -29,6 +29,7 @@
 #include "SimSubsystem.h"
 #include "SlowTime.h"
 #include "StarshipSubsystem.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
@@ -1640,7 +1641,11 @@ void AProtagonistPawn::UpdateCamera()
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
 	// above is not: the crosshair stays where the bullet goes).
 	const float RestFov = bFirstPerson ? GetFirstPersonFov() : ProtagonistNormalFov;
-	const float AimFov = UShooterFeelSubsystem::GetAimFov() * (bFirstPerson ? ProtagonistFirstPersonAimShare : 1.0f);
+	float AimFov = UShooterFeelSubsystem::GetAimFov() * (bFirstPerson ? ProtagonistFirstPersonAimShare : 1.0f);
+	if (const UWeaponDrawSubsystem* ViewWeapons = bFirstPerson && GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr)
+	{
+		AimFov = FMath::Lerp(RestFov, AimFov, ViewWeapons->GetViewAimZoom());
+	}
 	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend));
 	if (UWorld* World = GetWorld())
 	{

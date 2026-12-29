@@ -21,7 +21,7 @@ def story(gun,body,fps,rate,plan):
                 if due<=0: shots=1; due+=1/rate if not bow else 9
                 due-=dt
             d=v.step(dt,aim=aim*aim*(3-2*aim),speed=a.get('speed',0),shots=shots,pull=pull*pull*(3-2*pull)); t+=dt
-            if t>=nx: nx+=1/fps; out.append((d,85+(52-85)*aim*aim*(3-2*aim),name))
+            if t>=nx: nx+=1/fps; out.append((d,85+(52-85)*fp.zoom(gun)*aim*aim*(3-2*aim),name))
     return out
 def part(a,k):
     import fp, look

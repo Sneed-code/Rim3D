@@ -100,6 +100,7 @@ struct GunHold {
     double eyeBack = 0.0;  // aimed: cm the eye is behind the gun's sight point
     V3 dot;                // the lit dot in its glass, red green blue 0 to 1 (none: 0 0 0)
     double scopeFov = 0.0; // a magnified scope: degrees across seen through it in first person (0: none of its own)
+    double zoom = 1.0;     // how much of the usual narrowing of the view aiming brings (a bow: little, to see who comes)
     bool aims = true;      // false: no sights to look along (a minigun): it only comes up a little, `aimAt`, `aimTurn`
     V3 aimAt;              // from the hip place, for a gun with no sights
     V3 aimTurn;
