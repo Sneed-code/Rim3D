@@ -15,6 +15,8 @@
 #define LOOK(u) float4()
 #define MORE(u) float4()
 using std::log;
+using std::exp2;
+using std::log2;
 #include "../../game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush"
 #define MT_OUT(t) t&
 #include "../../game/Plugins/LiveGas/Shaders/Private/MeteorLook.ush"

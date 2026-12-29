@@ -11,6 +11,8 @@
 #define LOOK(u) float4()
 #define MORE(u) float4()
 using std::log;
+using std::exp2;
+using std::log2;
 #include "../../game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush"
 #define MT_OUT(t) t&
 #include "../../game/Plugins/LiveGas/Shaders/Private/MeteorLook.ush"
@@ -42,7 +44,21 @@ int main(int argc, char** argv) {
         }
         out[o] = sum; earth[o] = soil / float(S * S);
     }
-    // The burning lumps: the same fire and smoke, small, behind each ("x y z dx dy dz speed half track", the farthest first).
+    // The smoke the burning lumps left where they flew ("x y z radius thick grey seed", the farthest first): round puffs that stay in the air.
+    if (FILE* g = argc > 6 ? fopen(argv[6], "r") : nullptr) {
+        float l[7];
+        while (fscanf(g, "%f %f %f %f %f %f %f", l, l + 1, l + 2, l + 3, l + 4, l + 5, l + 6) == 7) {
+            const float3 q = float3(l[0], l[1], l[2]) - eye; const float z = dot(q, F); if (z < 1.0f) continue;
+            const float px = (dot(q, R) / (z * kx) * 0.5f + 0.5f) * float(W), py = (0.5f - dot(q, U) / (z * ky) * 0.5f) * float(H), pr = l[3] / (z * kx) * 0.5f * float(W), away = length(q);
+            for (int y = std::max(0, int(py - pr)); y <= std::min(H - 1, int(py + pr)); ++y) for (int x = std::max(0, int(px - pr)); x <= std::min(W - 1, int(px + pr)); ++x) {
+                const float u = (float(x) + 0.5f - px) / std::max(pr, 0.5f), w = (float(y) + 0.5f - py) / std::max(pr, 0.5f), rr = u * u + w * w; const size_t o = size_t(y) * size_t(W) + size_t(x); if (rr >= 1.0f || depth[o] < away) continue;
+                const float a = l[4] * (1 - rr) * saturate(2.4f * (MtRough(float3(u * 1.6f + l[6] * 50.0f, w * 1.6f, l[6] * 90.0f)) - 0.30f)); const float3 c = float3(l[5], l[5], l[5]) * (sunL * (0.35f - 0.25f * w) + sky * 0.7f);
+                out[o] = out[o] * (1 - a) + float4(c.x * a, c.y * a, c.z * a, a);
+            }
+        }
+        fclose(g);
+    }
+    // The burning lumps: the same fire, small, behind each ("x y z dx dy dz speed half track", the farthest first).
     if (FILE* g = argc > 5 ? fopen(argv[5], "r") : nullptr) {
         float l[9];
         while (fscanf(g, "%f %f %f %f %f %f %f %f %f", l, l + 1, l + 2, l + 3, l + 4, l + 5, l + 6, l + 7, l + 8) == 9) {
@@ -52,7 +68,7 @@ int main(int argc, char** argv) {
             for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
                 const size_t o = size_t(y) * size_t(W) + size_t(x);
                 const float3 way = normalize(F + R * (((float(x) + 0.5f) / float(W) * 2 - 1) * kx) + U * ((1 - (float(y) + 0.5f) / float(H) * 2) * ky));
-                const float4 c = MeteorTrail(eye - at, way, depth[o], to, aside, over, float3(0, 0, 1), l[6], l[7], l[8], 0.0f, 1.0f, frac(l[7] * 37.0f), wind, 32, frac(52.9829189f * frac(0.06711056f * float(x) + 0.00583715f * float(y))), v[35] * l[7], sun, sunL, sky);
+                const float4 c = MeteorTrail(eye - at, way, depth[o], to, aside, over, float3(0, 0, 1), l[6], l[7], l[8], 0.0f, 0.35f, frac(l[7] * 37.0f), wind, 32, frac(52.9829189f * frac(0.06711056f * float(x) + 0.00583715f * float(y))), v[35] * l[7], sun, sunL, sky);
                 if (c.w > 0.0f || c.x > 0.0f) out[o] = out[o] * (1.0f - c.w) + c;
             }
         }

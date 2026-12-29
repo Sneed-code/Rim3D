@@ -43,8 +43,8 @@ namespace
 	TAutoConsoleVariable<int32> GMeteorLumps(
 		TEXT("Meteor.Lumps"), 40, TEXT("Most burning lumps drawn of one meteor (0: none)."), ECVF_Default);
 
-	constexpr float MeteorSmokeStays = 6.5f;     // seconds until the last of its smoke has drifted off once it has struck (tools/meteor/comp.py has the same)
-	constexpr float MeteorSmokeThins = 4.5f;     // and thins out over the last of them
+	constexpr float MeteorSmokeStays = 45.0f;    // seconds until the last of its smoke has gone once it has struck; most of it goes puff by puff before (MeteorLook.ush, tools/meteor/comp.py has the same)
+	constexpr float MeteorSmokeThins = 12.0f;    // and thins out over the last of them
 	constexpr float MeteorGrain = 0.06f;         // metres from corner to corner of the ground it broke up
 	constexpr float MeteorGroundSeen = 160.0f;   // metres from the eye it is laid
 	constexpr float MeteorGroundGone = 190.0f;   // and taken up again
@@ -68,12 +68,6 @@ namespace
 		float X = 0.0f, Y = 0.0f, Z = 0.0f;
 		colony::meteor::at(Fall, AgeSteps, X, Y, Z);
 		return FVector(X, Y, Z);
-	}
-
-	/** How far what is left of its smoke has risen: slowly at first, then as warm air does. */
-	float MeteorLift(float Since)
-	{
-		return Since <= 0.0f ? 0.0f : 2.6f * (Since - 0.8f * (1.0f - FMath::Exp(-Since / 0.8f)));
 	}
 
 	/** Whether the broken ground may show on that cell: open soil, nothing built or laid on it. */
@@ -377,15 +371,14 @@ void UMeteorSubsystem::DrawFall(const USimSubsystem& Source, FLook& Look, float 
 	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
 	const FVector Air = (Wind ? Wind->GetVelocityAt(Origin + FVector(Look.Hit.X, Look.Hit.Y, Look.Hit.Z + 12.0) * 100.0) * 0.01 : FVector(1.4, 0.4, 0.0)).GetClampedToMaxSize(9.0) * 0.6;
 	const float Oldest = Track / FMath::Max(Fall.speed, 1.0f) + FMath::Max(Look.Since, 0.0f);
-	// As wide as MtWide in MeteorLook.ush gets, with its loose edges and as far as the wind has taken it.
-	const double Half = 1.55 * static_cast<double>(Look.Size * (2.4f + 1.15f * FMath::Sqrt(Oldest))) + 0.5 + Air.Size() * static_cast<double>(Oldest);
-	const double Ahead = 2.0 * static_cast<double>(Look.Size);
-	const double Long = static_cast<double>(Track) + Ahead;
+	// As wide as MtWide in MeteorLook.ush gets, with its loose edges, and as far as MtDrift has taken it.
+	const double Gone = Air.Size() * static_cast<double>(Oldest) + 1.8 * static_cast<double>(Oldest) + 4.5;
+	const double Half = 1.75 * static_cast<double>(Look.Size * (2.0f + 3.3f * FMath::Sqrt(Oldest + 0.3f))) + 0.5 + 1.5 * static_cast<double>(Oldest / (1.0f + Oldest / 16.0f)) + Gone;
+	const double Ahead = 2.0 * static_cast<double>(Look.Size) + (bFalls ? 0.0 : Gone);
+	const double Long = static_cast<double>(Track) + Ahead + Gone;
 	const FQuat Turn = FRotationMatrix::MakeFromX(Go).ToQuat();
 	const FVector Middle(Ahead - 0.5 * Long, 0.0, 0.0);
-	// Nothing feeds it any more: it comes away from the ground and drifts up.
-	const FVector Risen(0.0, 0.0, 100.0 * static_cast<double>(MeteorLift(Look.Since)));
-	DrawBox(Look.Trail, TrailMaterial, FTransform(Turn, At + Risen + Turn.RotateVector(Middle) * 100.0, FVector(Long, 2.0 * Half, 2.0 * Half)), true);
+	DrawBox(Look.Trail, TrailMaterial, FTransform(Turn, At + Turn.RotateVector(Middle) * 100.0, FVector(Long, 2.0 * Half, 2.0 * Half)), true);
 	if (UMaterialInstanceDynamic* Material = Look.Trail.Material.Get())
 	{
 		if (const USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
@@ -550,7 +543,7 @@ void UMeteorSubsystem::DrawLumps(const USimSubsystem& Source, FLook& Look, float
 			Lump.SmokeOwed += Delta * 26.0f;
 			for (; Lump.SmokeOwed > 1.0f; Lump.SmokeOwed -= 1.0f)
 			{
-				Blast->AddEntrySmoke(At, Goes * 12.0 + Random.VRand() * 20.0, 40.0f * Chunk.size + 6.0f, 210.0f * Chunk.size + 30.0f, 1.7f, 0.42f, FLinearColor(0.10f, 0.092f, 0.085f), 0.5f);
+				Blast->AddEntrySmoke(At, FVector(0.0, 0.0, 55.0) + Random.VRand() * 14.0, 40.0f * Chunk.size + 6.0f, 210.0f * Chunk.size + 30.0f, 3.2f, 0.38f, FLinearColor(0.10f, 0.092f, 0.085f), 0.5f);
 			}
 		}
 		else if (Look.Since < MeteorHotFor)

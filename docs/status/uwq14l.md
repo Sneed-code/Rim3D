@@ -20,9 +20,20 @@ On top of h7utny (singularity, the shared cooldown rule, 25 bar slots). sneed as
 
 sneed on the first film: the stream goes on long after it has landed, it is smoke, so it should stop and drift up; the hollow looks basic, the hot parts should fade until only damaged ground is left; near it the ground should shake.
 
-- The trail lifts off, breaks up and is gone 6.5 s after the strike. The broken ground: `MeteorGround.h` (the skin), `MeteorSoil` and `MeteorEmbers` in `MeteorLook.ush`, material `M_MeteorGround` (art step `meteor-art`, needs the terrain's mud scan). The shake runs out from the strike.
+- The broken ground: `MeteorGround.h` (the skin), `MeteorSoil` and `MeteorEmbers` in `MeteorLook.ush`, material `M_MeteorGround` (art step `meteor-art`, needs the terrain's mud scan). The shake runs out from the strike.
 - **Fixed: a meteor on a house left no hollow**, because ground levelled for a house counts as firm. Only ground that carries something else that is firm holds now (`MeteorSystem::dig`).
 - New in the sim: `Fire::scorch`, `MeteorSystem::scars` (saved in section "meteors").
 - Look at first on the PC: the colour of the skin's edge against the terrain round it, grass that stands through it, `meteorGroundTriangles` (about 62,000 for one hollow, no LOD), and how long the hitch is when the skin is handed over.
 - Film: `meteor-3.mp4` in the project files. The smoke that rises from the hollow and the dust that jumps up as the shake goes by are not in it.
 - Checks 2026-12-29: unit test files, the long runs, check_defs, uecheck, simcheck of the 12 files that see the changed headers and the shader compile check pass.
+
+## Third round (2026-12-29)
+
+sneed: the smoke still streams down like a geyser; it should stay in its trail and disperse slowly, also seen from far.
+
+- Cause: the noise in the smoke was read at `place * stretch(age)`. Hundreds of metres along the way that is a pattern racing down the trail. The whole model is new: puffs that stay in the air (`MtDrift`, `MtRise`, `MtWide`, `MtStir`), noise that hangs on the birthplace only, sizes that fade over instead of being stretched.
+- The burning lumps' smoke no longer flies along with them, and the soil that falls back is clods only, no curtain.
+- `tools/meteor/puffs.cpp` fails if any puff goes down once it is half a second old.
+- Look at first on the PC: the trail's box is far larger now (up to some 250 m wide late on), so watch its cost (`meteorWorstMs`).
+- Film: `meteor-4.mp4`.
+- Checks: uecheck, simcheck of MeteorSubsystem.cpp and the shader compile check pass; nothing in the sim changed since the full run of the second round.
