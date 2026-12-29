@@ -1375,3 +1375,36 @@ TEST_CASE("sound: power, traps, drugs, clothes and caskets") {
     CHECK(lid[1].cue == "Cryo_Close");
     CHECK(lid[1].delay > lid[0].delay);
 }
+
+// sneed 2026-12-28: older recordings stay as another voice, "eating for louder eaters".
+TEST_CASE("sound: about a third keep the older voice, and each keeps to their own") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* eat = db.find("SoundCues", "Work_Eat");
+    if (eat == nullptr) { CHECK(false); return; }
+    CHECK(eat->number("older", 0.0) == doctest::Approx(0.33));
+    int loud = 0, booted = 0, both = 0;
+    for (uint64_t who = 1; who <= 3000; ++who) {
+        const bool eats = soundOlderTake("Work_Eat", who, 0.33);
+        const bool steps = soundOlderTake("Step_Wood", who, 0.33);
+        loud += eats ? 1 : 0;
+        booted += steps ? 1 : 0;
+        both += eats && steps ? 1 : 0;
+        CHECK(soundOlderTake("Work_Eat", who, 0.33) == eats);
+        CHECK(soundOlderTake("Step_Stone", who, 0.33) == steps);  // the same boots on every floor
+        CHECK(soundOlderTake("Door_Open", who, 0.33) == soundOlderTake("Door_Close", who, 0.33));
+        CHECK(!soundOlderTake("Work_Eat", who, 0.0));
+    }
+    CHECK(loud > 850);
+    CHECK(loud < 1130);
+    CHECK(booted > 850);
+    CHECK(booted < 1130);
+    CHECK(both < 450);  // a loud eater's boots are no louder for it
+    // Shell feet are the hive's alone.
+    for (DefId id : db.idsOfKind("Things")) {
+        const Def& d = db.get(id);
+        if (soundSlot(d, "feet") != "Chitin") continue;
+        const std::string idle = soundSlot(d, "idle");
+        CHECK_MESSAGE((idle == "Animal_Chitinid_Idle" || idle == "Queen_Idle"), d.defName());
+    }
+}
