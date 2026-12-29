@@ -131,7 +131,7 @@ def grown(horns, P, skin, hn, s, d):
         near = np.nonzero(h['up'] < .03)[0]; g = (lambda i: ((h['p'][near][:, None] - pt[i]) * nt[i]).sum(2).mean(1))(tn.query(h['p'][near], k=5)[1]); jag = .0022 * noise(h['p'][near], .0050, 74, 3); m = step(.0125, .0035, h['up'][near] + jag)
         h['p'][near] -= h['out'][near] * (np.clip(g + .0007, -.002, .006) * m)[:, None]      # it dives under the skin at a grazing angle, along a ragged line
         p = h['p']; w = h['up'] + .0040 * noise(p * [1, 1, 1], .0045, 71, 3) + .0025 * noise(p, .0016, 72, 2); a = 1 - step(.006, .021, w); e = np.exp(-((w - .017) / .005) ** 2); sk = lin(np.array(skin) * [.66, .56, .62])
-        if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]) * (1 - .30 * step(.004, .016, w))[:, None]
+        if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]); sk = np.where((sk.mean(1) < .45 * lin(np.array(skin)).mean())[:, None], lin(np.array(skin)) * .55, sk) * (1 - .30 * step(.004, .016, w))[:, None]
         else: sk = np.tile(sk, (len(p), 1))
         h['col'] = np.clip(h['col'] + (sk * (1 + .20 * noise(p, .003, 73, 2))[:, None] - h['col']) * (.92 * a)[:, None], .002, 1) * (1 - .22 * e)[:, None]
 
@@ -202,7 +202,7 @@ def skin(s, P, n, hn, d, st):
     # round the horns: dark, purple, veined, running out in fingers
     for sg in (1, -1):
         g = np.array([sg, 1, 1]); w = f.p - hn.o * g; a = hn.ax * g; hh = w @ a; rad = np.linalg.norm(w - hh[:, None] * a, axis=1); e = (rad / hn.rr - 1) + .22 * noise(s.p, .010, 51, 3) + .10 * noise(s.p, .003, 52, 2); on_ = np.linalg.norm(w, axis=1) < 5 * hn.rr; tl = np.linspace(.09, 1, 150); lp = hn.cs(tl) * g; dl, il = cKDTree(lp).query(f.p[on_]); e = np.full(N, 9., 'f4'); e[on_] = (dl / hn.r(tl)[il] - 1) * hn.r(tl)[il] / hn.rr; e += .12 * noise(s.p, .010, 51, 3) + .05 * noise(s.p, .003, 52, 2)
-        C = mix(C, sk * c(.52, .44, .50), .62 * step(.75, .0, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00045 * np.sin(e * 19 + 2 * noise(s.p, .008, 55, 2)) * step(1.0, .15, e) * on_ + .00006 * noise(s.p, .0022, 53, 3) * step(.7, 0, e) * on_ - .00010 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.6, 0, e) * on_
+        C = mix(C, sk * c(.52, .44, .50), .62 * step(.75, .0, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00014 * np.sin(e * 16 + .5 * noise(s.p, .012, 55, 1)) * step(1.0, .15, e) * on_ + .00006 * noise(s.p, .0022, 53, 3) * step(.7, 0, e) * on_ - .00010 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.6, 0, e) * on_
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
     if 'scalp' in k or 1:    # hair roots
