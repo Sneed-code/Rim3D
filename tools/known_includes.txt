@@ -274,6 +274,7 @@ Misc/CoreDelegates.h
 Misc/CoreMisc.h
 Misc/Crc.h
 Misc/DateTime.h
+Misc/FeedbackContext.h
 Misc/FileHelper.h
 Misc/PackageName.h
 Misc/Parse.h
