@@ -17,7 +17,7 @@ def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.16
         rng=np.random.default_rng(4); ray=np.interp(th%(2*np.pi),np.linspace(0,2*np.pi,241),np.r_[rng.random(240),.5]); ir=np.array(iris)*(.55+.9*ray)[:,None]*(1-.6*PT.step(ir_-.09,ir_,a))[:,None]+np.array([.16,.05,.0])*np.exp(-((a-.22)/.08)**2)[:,None]
         wh=np.array(white)*(1-.45*PT.step(.6,1.1,a))[:,None]*np.array([1,.93,.85]); k=PT.step(ir0-.01,ir0+.03,a)[:,None]; col=ir*(1-k)+wh*k; col*=PT.step(pupil-.015,pupil+.015,a)[:,None]; col*=(1-lid*PT.step(.02,.30,np.sin(a)*np.sin(th)))[:,None]
         F=[(i*96+j,i*96+(j+1)%96,(i+1)*96+(j+1)%96,(i+1)*96+j) for i in range(96) for j in range(96)]; out.append(dict(p=p,faces=F,col=col)); print('eye',np.round(c1,4),'r',round(R,4),'moved',np.round((c1-c)*1000,1),len(rim))
-    p=np.r_[out[0]['p'],out[1]['p']]; n=len(out[0]['p']); return dict(mat='eye',p=p,faces=out[0]['faces']+[tuple(i+n for i in f) for f in out[1]['faces']],col=np.r_[out[0]['col'],out[1]['col']],rough=.35,coat=coat)
+    p=np.r_[out[0]['p'],out[1]['p']]; n=len(out[0]['p']); return dict(mat='eye',p=p,faces=out[0]['faces']+[tuple(i+n for i in f) for f in out[1]['faces']],col=np.r_[out[0]['col'],out[1]['col']],rough=.35 if coat>.2 else .6,coat=coat)
 def lashes(P,up=130,low=60,seed=3,length=.0085):
     "single hairs along the lids' edges, longer to the outside -> strands, radii"
     import fitface as FF; rng=np.random.default_rng(seed); O=[];R=[]
