@@ -767,7 +767,8 @@ def export(rig, obj, path):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
-    source, raw, folder = args[:3]
+    # Blender on Windows reads and writes pictures only by their whole path (PC, 2026-12-29).
+    source, raw, folder = (os.path.abspath(p) for p in args[:3])
     base = os.path.splitext(os.path.basename(source))[0]
     kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
     if not kins:

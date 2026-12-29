@@ -5,8 +5,8 @@
   "proof": "commit:588419d1b"
  },
  "lost-lines": {
-  "digest": "0ad2ac6ef1",
-  "answer": "All lines looked at 12-26 by thread 90pglz: each one is an older form of a line that now carries both sides' change (heightAt with level, rider or body lift; girth range up to kFitWidest; ThrowCause::Flight; art steps' inputs and after lists as unions, checked by set with jsonmerge.py). Left out on purpose: the harpies' 'later: flight' note, since flight is built, and the old wing fold calls, replaced by the flight clips. The join with progress on 12-28 dropped none but those eight rewritten ones.",
+  "digest": "24b653fde8",
+  "answer": "All lines looked at 12-26 by thread 90pglz: each one is an older form of a line that now carries both sides' change (heightAt with level, rider or body lift; girth range up to kFitWidest; ThrowCause::Flight; art steps' inputs and after lists as unions, checked by set with jsonmerge.py). Left out on purpose: the harpies' 'later: flight' note, since flight is built, and the old wing fold calls, replaced by the flight clips. The join with progress on 12-28 dropped none but those eight rewritten ones. 12-29, joining the gun fix of PR 737: against the list from before only three older forms of Gun_TechShotgun's line are new; field by field the def now has main's hold and everything else as both sides had it.",
   "proof": "commit:588419d1b"
  },
  "scene": {
