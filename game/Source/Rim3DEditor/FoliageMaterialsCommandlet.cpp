@@ -58,7 +58,7 @@ namespace
 		"float s = A.z * Amount;\n"
 		"float2 dir = A.xy;\n"
 		// A twister or a cyclone near by (UWindSubsystem, the shape is ColonySim/CycloneWind.h's): StormA its middle, core and end in world
-		// cm, StormB how hard it blows (as A.z is counted), which way round, and how wide a kind it is. Plants lie down round it.
+		// cm, StormB how hard it blows (as A.z is counted), which way round, how wide a kind it is, and 1 if it only draws in (a singularity). Plants lie down round it, or towards it.
 		"if (StormB.x > 0.001 && Amount > 0.0) {\n"
 		"  float2 sd = O.xy - StormA.xy;\n"
 		"  float sr = max(length(sd), 1.0);\n"
@@ -67,7 +67,7 @@ namespace
 		"  if (ss < se) {\n"
 		"    float st = saturate((ss - 1.0) / max(se - 1.0, 0.01));\n"
 		"    float sw1 = ss <= 1.0 ? ss * ss * (3.0 - 2.0 * ss) : lerp(1.0 / ss, 1.0 / sqrt(ss), StormB.z) * (1.0 - st * st);\n"
-		"    float si = 0.42 * saturate((ss - 0.8) / 0.6);\n"
+		"    float si = max(0.42 * saturate((ss - 0.8) / 0.6), saturate(StormB.w));\n"
 		"    float2 sn = sd / sr;\n"
 		"    float2 sv = dir * s + (float2(-sn.y, sn.x) * StormB.y * sqrt(1.0 - si * si) - sn * si) * (StormB.x * sw1 * Amount);\n"
 		"    s = min(length(sv), 6.0);\n"

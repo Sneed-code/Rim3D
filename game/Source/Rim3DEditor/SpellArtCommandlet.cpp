@@ -24,7 +24,9 @@
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionSceneColor.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionSceneTexture.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -152,6 +154,74 @@ namespace
 		"VoSkin c = " SPELL_ART_LAVA("Place + float2(0.0, d)") ";\n"
 		"return normalize(normalize(Facing) - float3(b.Height - a.Height, c.Height - a.Height, 0.0) * (0.9 / d));\n");
 	#undef SPELL_ART_LAVA
+
+	// A singularity (SingularityLook.ush): the cube is BoxSize metres wide each way, its middle in the middle, and one metre of the look is Unit
+	// metres here. Out come where on the screen the bent light comes from, how much of it is bent, and how much is black.
+	const TCHAR* const SpellArtSingularityCode = TEXT(
+		"if (Side > 0.0) { return float4(0.5, 0.5, 0.0, 0.0); }\n"
+		"float3 eye = Eye / 100.0 * BoxSize / Unit;\n"
+		"float3 way = Out / 100.0 * BoxSize / Unit - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"SgSeen seen = SingularityLook(float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, Strong, Steps, Clock, jitter);\n"
+		"return float4(seen.Behind, seen.Bent, seen.Black);\n");
+
+	// Time stop (TimeStopLook.ush), over the finished picture. Where a pixel lies in the world is worked out from its depth; `Middle` is where
+	// the bent space has its middle, seen from the camera, `Centre` the same on the screen. The picture and the scene's depth are not laid out
+	// alike (one may be scaled up): KA and KG say how much of each a whole screen is. Whoever stopped time is marked in the custom stencil.
+	const TCHAR* const SpellArtTimeStopCode = TEXT(
+		"float2 vp = GetViewportUV(Parameters);\n"
+		"float2 a = GetDefaultSceneTextureUV(Parameters, 14);\n"
+		"float2 g = GetDefaultSceneTextureUV(Parameters, 1);\n"
+		"float2 per = 1.0 / max(abs(float2(ddx(vp.x), ddy(vp.y))), 1e-7);\n"
+		"float2 KA = abs(float2(ddx(a.x), ddy(a.y))) * per;\n"
+		"float2 KG = abs(float2(ddx(g.x), ddy(g.y))) * per;\n"
+		"float mine = 0.0;\n"
+		"for (int i = 0; i < 5; ++i)\n"
+		"{\n"
+		"  float2 t = g + (i == 0 ? float2(0.0, 0.0) : float2(i < 3 ? -0.5 : 0.5, (i & 1) != 0 ? -0.5 : 0.5)) * View.BufferSizeAndInvSize.zw;\n"
+		"  float st = floor(SceneTextureLookup(t, 25, false).r + 0.5);\n"
+		"  float deep = SceneTextureLookup(t, 1, false).r;\n"
+		"  mine += (st == 49.0 && SceneTextureLookup(t, 13, false).r <= deep + 12.0 + deep * 0.004) ? 0.2 : 0.0;\n"
+		"}\n"
+		"float depth = SceneTextureLookup(g, 1, false).r;\n"
+		"float3 at = mul(float4((vp * float2(2.0, -2.0) + float2(-1.0, 1.0)) * depth, depth, 1.0), View.ScreenToTranslatedWorld).xyz - View.TranslatedWorldCameraOrigin;\n"
+		"float far1 = max(length(at), 1.0);\n"
+		"TsSeen seen = TimeStopSeen(Middle.xyz * -0.01, at / far1, far1 * 0.01, Field, Strong, Clock);\n"
+		"float wide = View.ViewSizeAndInvSize.x * View.ViewSizeAndInvSize.w;\n"
+		"float2 away = (vp - Centre.xy) * float2(wide, 1.0);\n"
+		"away = away / max(length(away), 0.05);\n"
+		"float2 round1 = float2(-away.y, away.x) / float2(wide, 1.0);\n"
+		"away = away / float2(wide, 1.0);\n"
+		"float2 off = away * seen.Out + round1 * seen.Round;\n"
+		"float2 part = away * seen.Split;\n"
+		"float2 lo = a - vp * KA;\n"
+		"float3 own = Scene.rgb;\n"
+		"float3 col = own;\n"
+		"if (abs(seen.Out) + abs(seen.Round) + seen.Split > 0.0002 && mine < 0.99)\n"
+		"{\n"
+		// Never a second one of them beside themselves: a look that is bent on to them goes to the nearest place that isn't them.
+		"  bool found = floor(SceneTextureLookup(g + (TsOn(vp + off) - vp) * KG, 25, false).r + 0.5) != 49.0;\n"
+		"  float2 first = off;\n"
+		"  for (int k = 1; k <= 20 && !found; ++k)\n"
+		"  {\n"
+		"    for (int d = 0; d < 4 && !found; ++d)\n"
+		"    {\n"
+		"      float2 q = first + float2(d == 0 ? 1.0 : d == 1 ? -1.0 : 0.0, d == 2 ? wide : d == 3 ? -wide : 0.0) * 0.004 * float(k);\n"
+		"      if (floor(SceneTextureLookup(g + (TsOn(vp + q) - vp) * KG, 25, false).r + 0.5) != 49.0)\n"
+		"      {\n"
+		"        off = q;\n"
+		"        found = true;\n"
+		"      }\n"
+		"    }\n"
+		"  }\n"
+		"  col.r = SceneTextureLookup(lo + TsOn(vp + off + part) * KA, 14, false).r;\n"
+		"  col.g = SceneTextureLookup(lo + TsOn(vp + off) * KA, 14, false).g;\n"
+		"  col.b = SceneTextureLookup(lo + TsOn(vp + off - part) * KA, 14, false).b;\n"
+		"}\n"
+		"col = lerp(col, TsWithout(col), Grey);\n"
+		"col += seen.Pale * (0.35 + 0.65 * col);\n"
+		"return lerp(col, own, mine);\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -660,6 +730,81 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
+	/** Time stop: one material over the whole finished picture (docs/design/abilities.md "Time stop: the look"). */
+	bool SpellArtTimeStop()
+	{
+		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_TimeStop"), SpellFxData::TimeStopFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return false;
+		}
+		Material->MaterialDomain = MD_PostProcess;
+		Material->BlendableLocation = BL_SceneColorAfterTonemapping;
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("TimeStop"), TEXT("/Plugin/LiveGas/Private/TimeStopLook.ush"), SpellArtTimeStopCode, CMOT_Float3, 0);
+		// The picture, and the scene textures the code looks up wired in, so the shader binds them.
+		const TPair<const TCHAR*, ESceneTextureId> Textures[] = {{TEXT("Scene"), PPI_PostProcessInput0}, {TEXT("UnusedDepth"), PPI_SceneDepth},
+			{TEXT("UnusedCustomDepth"), PPI_CustomDepth}, {TEXT("UnusedStencil"), PPI_CustomStencil}};
+		for (const TPair<const TCHAR*, ESceneTextureId>& One : Textures)
+		{
+			auto* Node = SpellArtNode<UMaterialExpressionSceneTexture>(Material, -900, -400 + 80 * Custom->Inputs.Num());
+			Node->SceneTextureId = One.Value;
+			SpellArtInput(Custom, One.Key, Node);
+		}
+		SpellArtVector(Material, Custom, TEXT("Middle"), FLinearColor(0.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Centre"), FLinearColor(0.5f, 0.5f, 0.0f));
+		SpellArtScalar(Material, Custom, TEXT("Field"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Grey"), 0.0f);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Custom, TEXT(""), MP_EmissiveColor);
+		return SpellArtFinish(Material);
+	}
+
+	/** A singularity: the black, and all that lies behind it seen bent (docs/design/abilities.md "Singularity"). */
+	bool SpellArtSingularity()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_Singularity"), BLEND_AlphaComposite, SpellFxData::SingularityFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->bUseTranslucencyVertexFog = false;  // what is seen through it has its haze already
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("Singularity"), TEXT("/Plugin/LiveGas/Private/SingularityLook.ush"), SpellArtSingularityCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(12.0f, 12.0f, 12.0f));
+		SpellArtScalar(Material, Custom, TEXT("Unit"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Weight"), 0.212f);
+		SpellArtScalar(Material, Custom, TEXT("Reach"), 6.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 32.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		// The picture so far, taken from where the bent light comes. It gives no light of its own.
+		auto* From = SpellArtNode<UMaterialExpressionComponentMask>(Material, -300, 300);
+		From->Input.Connect(0, Custom);
+		From->R = From->G = 1;
+		From->B = From->A = 0;
+		auto* Scene = SpellArtNode<UMaterialExpressionSceneColor>(Material, -150, 300);
+		Scene->InputMode = EMaterialSceneAttributeInputMode::Coordinates;
+		Scene->Input.Connect(0, From);
+		auto* Both = SpellArtNode<UMaterialExpressionCustom>(Material, 200, 100);
+		Both->Description = TEXT("SingularityOver");
+		Both->OutputType = CMOT_Float4;
+		Both->Code = TEXT("float open = 1.0 - saturate(Seen.a);\nreturn float4(Scene.rgb * (Seen.b * open), 1.0 - open * (1.0 - saturate(Seen.b)));\n");
+		Both->Inputs.Reset();
+		SpellArtInput(Both, TEXT("Seen"), Custom);
+		SpellArtInput(Both, TEXT("Scene"), Scene);
+		for (const bool bColor : {true, false})
+		{
+			auto* Part = SpellArtNode<UMaterialExpressionComponentMask>(Material, 450, bColor ? 50 : 200);
+			Part->Input.Connect(0, Both);
+			Part->R = Part->G = Part->B = bColor ? 1 : 0;
+			Part->A = bColor ? 0 : 1;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Part, TEXT(""), bColor ? MP_EmissiveColor : MP_Opacity);
+		}
+		return SpellArtFinish(Material);
+	}
+
 	/** Rope and grain of a crust (assets/textures/lava_skin.png, in Git). */
 	UTexture2D* SpellArtLavaScan()
 	{
@@ -1162,6 +1307,22 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::CycloneFolder), false, true);
 		const bool bMade = SpellArtCyclone();
 		UE_LOG(LogSpellArt, Display, TEXT("Cyclone art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Singularity")))
+	{
+		// The art step singularity-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::SingularityFolder), false, true);
+		const bool bMade = SpellArtSingularity();
+		UE_LOG(LogSpellArt, Display, TEXT("Singularity art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-TimeStop")))
+	{
+		// The art step time-stop-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::TimeStopFolder), false, true);
+		const bool bMade = SpellArtTimeStop();
+		UE_LOG(LogSpellArt, Display, TEXT("Time stop art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

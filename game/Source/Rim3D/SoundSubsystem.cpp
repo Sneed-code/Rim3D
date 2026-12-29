@@ -29,6 +29,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "WeaponDrawSubsystem.h"
 #include "WideDoor.h"
 
@@ -284,6 +285,11 @@ namespace
 		return R;
 	}
 
+	constexpr float SoundRunsDown = 0.42f;      // stopped time: seconds a sound takes to run down to nothing
+	constexpr float SoundRunsUp = 0.26f;        // and to come up to speed again
+	constexpr float SoundBeginsFor = 0.12f;     // what a blow or a blast starts is heard this long before it runs down
+	constexpr double SoundOwnReachCm = 250.0;   // the free one's own doings: hands, feet, the gun
+
 	void SoundApplyFilter(UAudioComponent* Component, float Cutoff)
 	{
 		Component->SetLowPassFilterEnabled(Cutoff < 19000.0f);
@@ -361,6 +367,12 @@ int32 UCueVoiceWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSample
 	OutAudio.AddZeroed(NumSamples * sizeof(int16));
 	int16* Out = reinterpret_cast<int16*>(OutAudio.GetData());
 	const int64 Total = Clip ? Clip->Samples.Num() : 0;
+	if (Total > 0 && (Turn < 0.9999f || Turning.load() < 0.9999f))
+	{
+		GenerateBent(Out, NumSamples);
+		SamplesOut += NumSamples;
+		return NumSamples;
+	}
 	int64 At = Cursor.load();
 	if (bWide && Total > 0)
 	{
@@ -392,6 +404,56 @@ int32 UCueVoiceWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSample
 	Cursor = At;
 	SamplesOut += NumSamples;
 	return NumSamples;
+}
+
+void UCueVoiceWave::GenerateBent(int16* Out, int32 NumSamples)
+{
+	const int64 Total = Clip->Samples.Num();
+	const int32 Side = FMath::Max(1, Clip->Channels);
+	const int32 Ears = FMath::Max(1, NumChannels);
+	const int64 Frames = Total / Side;
+	int64 Frame = Cursor.load() / Side;
+	const float Want = Turning.load();
+	const float Step = 1.0f / (static_cast<float>(FMath::Max(Clip->SampleRate, 8000)) * (Want < Turn ? SoundRunsDown : SoundRunsUp));
+	const auto Sample = [this, Frames, Side](int64 At, int32 Channel) -> float
+	{
+		if (At >= Frames)
+		{
+			if (!bLoop)
+			{
+				return 0.0f;
+			}
+			At %= Frames;
+		}
+		return static_cast<float>(Clip->Samples[At * Side + FMath::Min(Channel, Side - 1)]);
+	};
+	for (int32 I = 0; I + Ears <= NumSamples && Frames > 0; I += Ears)
+	{
+		Turn = Turn < Want ? FMath::Min(Turn + Step, Want) : FMath::Max(Turn - Step, Want);
+		if (Turn <= 0.0f || (!bLoop && Frame >= Frames))
+		{
+			continue;  // (silence: the buffer is zeroed)
+		}
+		// So low that it is only a rumble it fades too, or it would end in a click.
+		const float Loud = FMath::SmoothStep(0.0f, 0.22f, Turn);
+		for (int32 Ear = 0; Ear < Ears; ++Ear)
+		{
+			const int64 At = bWide && Ear == 1 ? (Frame + Frames / 2) % Frames : Frame;
+			const int32 Channel = bWide ? 0 : Ear;
+			Out[I + Ear] = static_cast<int16>(FMath::Clamp(Loud * FMath::Lerp(Sample(At, Channel), Sample(At + 1, Channel), static_cast<float>(Between)), -32768.0f, 32767.0f));
+		}
+		Between += static_cast<double>(Turn);
+		if (Between >= 1.0)
+		{
+			Between -= 1.0;
+			++Frame;
+			if (bLoop && Frame >= Frames)
+			{
+				Frame = 0;
+			}
+		}
+	}
+	Cursor = FMath::Min(Frame * Side, Total);
 }
 
 // ---- Setup ----------------------------------------------------------------------------------------------------------
@@ -932,6 +994,15 @@ int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool b
 		Layer.EndsAt = Layer.StartedAt + (Layer.Clip ? Layer.Clip->Seconds() / Layer.Pitch : 0.0) + 0.5;
 		Sound.Layer = 1;
 		Sounds.Add(MoveTemp(Layer));
+	}
+	if (bTimeStopped && !IsFreeSound(Sound))
+	{
+		// Only the free one starts anything now. The sound of the air and of things that were there all along waits with the rest; a loop
+		// somebody holds, this frame, is theirs.
+		FVector Hands;
+		const bool bFar = EntityLocation(StoppedFree, Hands) && FVector::DistSquared(Hands, Sound.Location) > FMath::Square(SoundOwnReachCm);
+		Sound.bStill = Cue.Group == ESoundMix::Ambience || (Cue.bLoop && (Key >> 56) != static_cast<uint64>(ESoundKey::Held));
+		Sound.HangsIn = !Cue.bLoop && !Sound.bEverywhere && bFar ? SoundBeginsFor : -1.0f;
 	}
 	const int32 Index = Sounds.Add(MoveTemp(Sound));
 	if (Key != 0)
@@ -1756,7 +1827,8 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 void USoundSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("sound");
-	Now += DeltaTime;
+	const float OwnDelta = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
+	Now += OwnDelta;  // (what is heard in stopped time goes by in real seconds)
 	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
 	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default
 	// music from my game". Every such actor is silenced and removed, now and whenever a level streams one in.
@@ -1836,8 +1908,9 @@ void USoundSubsystem::Tick(float DeltaTime)
 	UpdateBirds(*Source->GetSim(), Source->GetCurrentSnapshot());
 	UpdateScape(*Source->GetSim(), Source->GetCurrentSnapshot(), *Source, DeltaTime);
 	UpdateMuteKeys();
-	MixAndAssign(Source, DeltaTime);
-	UpdateMusic(Source->GetCurrentSnapshot(), DeltaTime);
+	UpdateStoppedTime(OwnDelta);
+	MixAndAssign(Source, OwnDelta);
+	UpdateMusic(Source->GetCurrentSnapshot(), OwnDelta);
 
 	if (GSoundDebug.GetValueOnGameThread() != 0 && GEngine)
 	{
@@ -2547,6 +2620,10 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	// A loop that comes back into range picks up where it would be by now.
 	const int64 Offset = Sound.Cue->bLoop && Sound.Clip ? static_cast<int64>((Now - Sound.StartedAt) * Sound.Clip->SampleRate) : 0;
 	Wave->Setup(Sound.Clip, Sound.Cue->bLoop, Offset, Sound.bWide);
+	if (Sound.bStill)
+	{
+		Wave->SetTurning(0.0f, true);
+	}
 	// The death sting keeps its own pitch and speed while the world is slowed to a fifth: Unreal's audio is never slowed
 	// by global time dilation (the voice wave is fed on the audio thread in real time), so nothing needs setting here.
 	UAudioComponent* Component = Voice.Component;
@@ -2605,6 +2682,59 @@ int32 USoundSubsystem::GetVoicesInUse() const
 		N += Voice.Sound >= 0 ? 1 : 0;
 	}
 	return N;
+}
+
+bool USoundSubsystem::IsFreeSound(const FSound& Sound) const
+{
+	return Sound.Cue->Name.StartsWith(TEXT("Spell_Stop")) || Sound.Cue->Group == ESoundMix::Interface ||
+		(StoppedFree != colony::kNoEntity && (Sound.Follow == StoppedFree || Sound.VoiceOf == StoppedFree));
+}
+
+void USoundSubsystem::UpdateStoppedTime(float OwnDelta)
+{
+	const bool bStops = Rim3DSlowTime::IsStopped(GetWorld());
+	if (bStops != bTimeStopped)
+	{
+		bTimeStopped = bStops;
+		StoppedFree = bStops ? Rim3DSlowTime::GetFree(GetWorld()) : colony::kNoEntity;
+		for (FSound& Sound : Sounds)
+		{
+			Sound.bStill = bStops && !IsFreeSound(Sound);
+			Sound.HangsIn = -1.0f;
+		}
+		if (UCueVoiceWave* Music = MusicComponent ? Cast<UCueVoiceWave>(MusicComponent->Sound) : nullptr)
+		{
+			Music->SetTurning(bStops ? 0.0f : 1.0f);  // the music is part of the world
+		}
+	}
+	if (bStops)
+	{
+		MusicEndsAt += OwnDelta;
+		NextTrackAt += OwnDelta;
+	}
+	for (FSound& Sound : Sounds)
+	{
+		if (Sound.bDead)
+		{
+			continue;
+		}
+		if (Sound.HangsIn >= 0.0f && Now >= Sound.StartedAt)
+		{
+			Sound.HangsIn -= OwnDelta;
+			Sound.bStill = Sound.HangsIn < 0.0f;
+		}
+		if (Sound.bStill)
+		{
+			// Its clock waits too, also that of a sound still on its way here.
+			Sound.StartedAt += OwnDelta;
+			Sound.EndsAt += OwnDelta;
+			Sound.DoneAt += Sound.DoneAt >= 0.0 ? OwnDelta : 0.0;
+		}
+		if (UCueVoiceWave* Wave = Voices.IsValidIndex(Sound.Voice) ? Voices[Sound.Voice].Wave : nullptr)
+		{
+			Wave->SetTurning(Sound.bStill ? 0.0f : 1.0f);
+		}
+	}
 }
 
 void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
@@ -2714,6 +2844,10 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 	{
 		const FSound& SA = Sounds[A];
 		const FSound& SB = Sounds[B];
+		if (SA.bStill != SB.bStill)
+		{
+			return SB.bStill;  // what waits, silent, in stopped time takes no voice from what is heard
+		}
 		if (SA.Cue->Priority != SB.Cue->Priority)
 		{
 			return SA.Cue->Priority < SB.Cue->Priority;

@@ -8,6 +8,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 
+#include <algorithm>
 #include <entt/entity/registry.hpp>
 
 #include <cmath>
@@ -272,6 +273,38 @@ public:
     bool solidHullsOnMap(Entity thing, const Toppled* lying, std::vector<std::vector<float>>& hulls, float& cx, float& cy) const;
     std::vector<SolidPlate> solidPlatesOnMap(Entity thing, const Toppled* lying) const;
 
+    // Time standing still (abilities.md "Time stop"): for everybody and everything but `free` and what `free` has let loose
+    // and which hasn't struck anything yet. Every system asks still() before it moves somebody on.
+    void stopFor(Entity free) {
+        stopped_ = true;
+        free_ = free;
+        loosed_.clear();
+    }
+    void runOn() {
+        stopped_ = false;
+        free_ = kNoEntity;
+        loosed_.clear();
+    }
+    bool stopped() const { return stopped_; }
+    Entity freed() const { return free_; }
+    bool still(Entity e) const { return stopped_ && (e == kNoEntity || e != free_); }
+    // The same for what flies or is held up: it goes on when `free` has let it loose.
+    bool hangs(Entity e) const { return still(e) && std::find(loosed_.begin(), loosed_.end(), e) == loosed_.end(); }
+    // Takes those it stands still for off a list of who moves this step.
+    void dropStill(std::vector<Entity>& list) const {
+        if (stopped_) {
+            list.erase(std::remove_if(list.begin(), list.end(), [this](Entity e) { return still(e); }), list.end());
+        }
+    }
+    // Something the free one holds up or throws goes on with them, until it hangs again.
+    void loosen(Entity e) {
+        if (hangs(e)) {
+            loosed_.push_back(e);
+        }
+    }
+    void hang(Entity e) { loosed_.erase(std::remove(loosed_.begin(), loosed_.end(), e), loosed_.end()); }
+    const std::vector<Entity>& loosed() const { return loosed_; }
+
     bool exists(Entity thing) const { return registry_.valid(thing); }
     bool spawned(Entity thing) const { return registry_.valid(thing) && registry_.all_of<Position>(thing); }
     // Number of things that exist, spawned or not.
@@ -289,6 +322,9 @@ private:
     // Items per cell, by packed cell key. Looked up only, never iterated (its order is not fixed).
     std::unordered_map<uint64_t, std::vector<Entity>> itemsAt_;
     uint64_t itemChanges_ = 0;
+    bool stopped_ = false;
+    Entity free_ = kNoEntity;
+    std::vector<Entity> loosed_;
     mutable std::vector<SolidShape> solidShapes_;   // by def id, made on first use
     mutable std::vector<uint8_t> solidShapeMade_;
 

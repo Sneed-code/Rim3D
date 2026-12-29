@@ -28,6 +28,14 @@ namespace SpellFxData
 	/** A twister and the wall of a cyclone (art step cyclone-art, CycloneLook.ush), in a folder of their own: spell-art empties its own. */
 	inline const TCHAR* const CycloneFolder = TEXT("/Game/Rim3D/Generated/Cyclone");
 	inline const TCHAR* const CycloneMaterial = TEXT("/Game/Rim3D/Generated/Cyclone/M_Cyclone.M_Cyclone");
+	/** A singularity (art step singularity-art, SingularityLook.ush), in a folder of its own as well. */
+	inline const TCHAR* const SingularityFolder = TEXT("/Game/Rim3D/Generated/Singularity");
+	inline const TCHAR* const SingularityMaterial = TEXT("/Game/Rim3D/Generated/Singularity/M_Singularity.M_Singularity");
+	/** Time stop (art step time-stop-art, TimeStopLook.ush): the colour leaving all but its caster, over the whole finished picture. */
+	inline const TCHAR* const TimeStopFolder = TEXT("/Game/Rim3D/Generated/TimeStop");
+	inline const TCHAR* const TimeStopMaterial = TEXT("/Game/Rim3D/Generated/TimeStop/M_TimeStop.M_TimeStop");
+	/** Custom stencil of the caster, what they wear and what they hold (the others: MindArtData.h, 1 to 4 and 77). */
+	constexpr int32 StencilTimeStop = 49;
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

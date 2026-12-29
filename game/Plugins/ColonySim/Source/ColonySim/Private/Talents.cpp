@@ -402,7 +402,7 @@ bool TalentSystem::counts(const TalentState& s, TalentWhen when) const {
 void TalentSystem::step() {
     const entt::registry& reg = things_.registry();
     for (auto& [pawn, s] : states_) {
-        if (!things_.exists(pawn)) {
+        if (!things_.exists(pawn) || things_.still(pawn)) {
             continue;
         }
         for (auto it = s.moves.begin(); it != s.moves.end();) {

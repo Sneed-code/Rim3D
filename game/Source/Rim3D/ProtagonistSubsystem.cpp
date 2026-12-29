@@ -4,6 +4,7 @@
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
+#include "SlowTime.h"
 #include "WeaponDrawSubsystem.h"
 
 #include "Camera/CameraComponent.h"
@@ -1747,7 +1748,7 @@ void UProtagonistSubsystem::UpdateFlick(APlayerController& PC, USimSubsystem& Br
 		FlickAge = 0.0f;
 		return;  // with a gun the mouse aims freely (sneed): no flicks
 	}
-	const float Dt = World->GetDeltaSeconds();
+	const float Dt = Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds());
 	FlickCooldown = FMath::Max(0.0f, FlickCooldown - Dt);
 	float MouseX = 0.0f, MouseY = 0.0f;
 	PC.GetInputMouseDelta(MouseX, MouseY);
@@ -1803,7 +1804,7 @@ void UProtagonistSubsystem::UpdateTurnAway(USimSubsystem& Bridge)
 		? FVector2D::DotProduct(View, Dir) < FMath::Cos(FMath::DegreesToRadians(LockTurnAwayDegrees))
 		: Player->IsSprinting();
 	const UWorld* World = GetWorld();
-	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + World->GetDeltaSeconds() : 0.0f;
+	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds()) : 0.0f;
 	if (TurnAwaySeconds >= LockTurnAwaySeconds)
 	{
 		TurnAwaySeconds = 0.0f;
@@ -1829,7 +1830,7 @@ bool UProtagonistSubsystem::GetFocusPoint(FVector& OutPoint) const
 
 void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Draw, const ImVec2& Centre, float Scale)
 {
-	const float Dt = GetWorld() ? FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f) : 0.016f;
+	const float Dt = GetWorld() ? FMath::Min(Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()), 0.1f) : 0.016f;
 	const colony::ThingView* Me = Bridge.GetCurrentSnapshot().find(Controlled);
 	const colony::Sim* Sim = Bridge.GetSim();
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;

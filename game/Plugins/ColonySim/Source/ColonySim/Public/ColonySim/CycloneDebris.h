@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/CycloneWind.h"
+#include "ColonySim/GravityWell.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +23,7 @@ struct DebrisPiece {
     float kg = 10.0f;
     float age = 0.0f;
     float still = 0.0f;   // seconds it has lain still
+    float ground = 0.0f;  // 0 to 1: how much of it a singularity has ground to dust; all of it, and it is gone
     uint16_t kind = 0;    // whoever draws it says what
     uint16_t look = 0;
     uint32_t id = 0;
@@ -50,18 +52,18 @@ public:
     }
 
     // `ground(x, y)`: the height there. `solid(x, y, z)`: something stands there. A frame of any length is taken in strides of at most
-    // 1/60 s and at most `kStrides` of them, so ten frames a second look like sixty.
+    // 1/60 s and at most `kStrides` of them, so ten frames a second look like sixty. `wells`: singularities that draw them in.
     template <typename Ground, typename Solid>
-    void step(const std::vector<CycloneStorm>& storms, float seconds, Ground ground, Solid solid, float keep = 25.0f) {
+    void step(const std::vector<CycloneStorm>& storms, float seconds, Ground ground, Solid solid, float keep = 25.0f, const std::vector<GravityWell>& wells = {}) {
         const int n = std::clamp(static_cast<int>(std::ceil(seconds * 60.0f)), 1, kStrides);
         const float dt = std::min(seconds / static_cast<float>(n), 1.0f / 45.0f);
         for (DebrisPiece& p : pieces_) {
             for (int i = 0; i < n; ++i) {
-                stride(p, storms, dt, ground, solid);
+                stride(p, storms, wells, dt, ground, solid);
             }
             p.age += seconds;
         }
-        pieces_.erase(std::remove_if(pieces_.begin(), pieces_.end(), [&](const DebrisPiece& p) { return p.still > keep || !std::isfinite(p.x + p.y + p.z + p.qw); }), pieces_.end());
+        pieces_.erase(std::remove_if(pieces_.begin(), pieces_.end(), [&](const DebrisPiece& p) { return p.still > keep || p.ground >= 1.0f || !std::isfinite(p.x + p.y + p.z + p.qw); }), pieces_.end());
     }
 
     static void turn(const DebrisPiece& p, float& x, float& y, float& z) {
@@ -76,7 +78,7 @@ private:
     static constexpr int kStrides = 12;
 
     template <typename Ground, typename Solid>
-    static void stride(DebrisPiece& p, const std::vector<CycloneStorm>& storms, float dt, Ground& ground, Solid& solid) {
+    static void stride(DebrisPiece& p, const std::vector<CycloneStorm>& storms, const std::vector<GravityWell>& wells, float dt, Ground& ground, Solid& solid) {
         const float floor = ground(p.x, p.y);
         float axis[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
         const float half[3] = {p.hx, p.hy, p.hz};
@@ -116,7 +118,14 @@ private:
         const float kg = std::max(0.02f, p.kg);
         // However light it is, never faster than the wind.
         const float grip = std::min(1.0f, 0.5f * rel / std::max(1.0e-3f, std::sqrt(fx * fx + fy * fy + fz * fz) / kg * dt));
-        const bool lies = over < 0.03f;
+        float pull = 0.0f, pulledUp = 0.0f;
+        for (const GravityWell& w : wells) {
+            const GravityPull g = gravity::pullAt(w, p.x, p.y, p.z);
+            pull = std::max(pull, std::sqrt(g.x * g.x + g.y * g.y));
+            pulledUp = std::max(pulledUp, g.z);
+        }
+        const bool drawn = pull > 0.35f * (9.81f - pulledUp);
+        const bool lies = over < 0.03f && !drawn;
         if (lies && p.vx * p.vx + p.vy * p.vy + p.vz * p.vz < 0.09f && std::sqrt(fx * fx + fy * fy) < 0.55f * std::max(0.0f, kg * 9.81f - fz) && fz < kg * 9.81f) {
             p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0.0f;
             settle(p, dt);
@@ -128,6 +137,24 @@ private:
         p.vx += fx / kg * grip * dt;
         p.vy += fy / kg * grip * dt;
         p.vz += (fz / kg * grip - 9.81f) * dt;
+        for (const GravityWell& w : wells) {
+            const float strong = gravity::strength(w);
+            gravity::draw(w, strong, 1.0f, p.x, p.y, p.z, dt, p.vx, p.vy, p.vz);
+            const float dx = p.x - w.x, dy = p.y - w.y, dz = p.z - w.z;
+            const float r = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (r < 4.2f && strong > 0.1f) {
+                // Each finds a ring of its own to go round in, big and small ones all over, and is slowly ground up; the nearer the faster.
+                const float ring = 1.25f + 2.6f * static_cast<float>(p.id * 2654435761u >> 16 & 0xFFFFu) / 65535.0f;
+                if (r < ring + 0.6f && r > 0.05f) {
+                    const GravityPull g = gravity::pullAt(w, strong, p.x, p.y, p.z);
+                    const float off = g.size() * std::clamp((ring + 0.6f - r) / 0.6f, 0.0f, 1.6f) / r * dt;
+                    p.vx += dx * off;
+                    p.vy += dy * off;
+                    p.vz += dz * off * 0.4f;
+                }
+                p.ground += dt * (0.07f + std::max(0.0f, 1.8f - r) * 0.8f);
+            }
+        }
         const float size = p.hx * p.hx + p.hy * p.hy + p.hz * p.hz;
         const float inertia = std::max(1.0e-4f, kg * size / 3.0f);
         const float calm = 1.0f / (1.0f + 1.6f * dt);
@@ -168,7 +195,7 @@ private:
             if (p.vz < 0.0f) {
                 p.vz = p.vz < -1.5f ? -0.22f * p.vz : 0.0f;
             }
-            const float slow = 1.0f / (1.0f + 5.5f * dt);
+            const float slow = 1.0f / (1.0f + (drawn ? 1.2f : 5.5f) * dt);
             p.vx *= slow;
             p.vy *= slow;
             p.wx *= slow;

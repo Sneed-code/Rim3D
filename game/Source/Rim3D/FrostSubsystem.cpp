@@ -17,6 +17,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#include "SlowTime.h"
 #include "StaticMeshAttributes.h"
 
 #include "AnimalActor.h"
@@ -596,7 +597,8 @@ void UFrostSubsystem::TickBlasts(const USimSubsystem& Source, const colony::Snap
 	for (int32 I = Blasts.Num() - 1; I >= 0; --I)
 	{
 		FBlast& Blast = Blasts[I];
-		Blast.Age += Delta;
+		const float BlastDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Blast.Age, Delta);
+		Blast.Age += BlastDelta;
 		if (Blast.Making.IsValid() && Blast.Making.IsReady())
 		{
 			const FMade Made = Blast.Making.Consume();
@@ -979,7 +981,8 @@ void UFrostSubsystem::TickPieces(float Delta)
 	for (int32 I = Pieces.Num() - 1; I >= 0; --I)
 	{
 		FPieceUp& Piece = Pieces[I];
-		Piece.Age += Delta;
+		const float PieceDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Piece.Age, Delta);
+		Piece.Age += PieceDelta;
 		UProceduralMeshComponent* Mesh = Piece.Mesh.Get();
 		const float Melt = FMath::Clamp((Piece.Age - Piece.Lasts) / 4.0f, 0.0f, 1.0f);
 		if (!Mesh || Melt >= 1.0f)
@@ -999,7 +1002,7 @@ void UFrostSubsystem::TickPieces(float Delta)
 		{
 			Own->SetScalarParameterValue(TEXT("Melt"), Melt);  // it shrinks to its middle, wet
 		}
-		if ((!Loose || !Loose->Holds(Piece.Loose)) && Delta > 0.0f)
+		if ((!Loose || !Loose->Holds(Piece.Loose)) && PieceDelta > 0.0f)
 		{
 			// The rule has no room for it: it drops where it is and lies.
 			FVector At = Mesh->GetComponentLocation();
@@ -1007,8 +1010,8 @@ void UFrostSubsystem::TickPieces(float Delta)
 			const double Floor = Origin.Z + static_cast<double>(Ground) * 100.0 + 3.0;
 			if (At.Z > Floor)
 			{
-				Piece.Speed.Z -= 981.0 * static_cast<double>(Delta);
-				At += Piece.Speed * static_cast<double>(Delta);
+				Piece.Speed.Z -= 981.0 * static_cast<double>(PieceDelta);
+				At += Piece.Speed * static_cast<double>(PieceDelta);
 				At.Z = FMath::Max(At.Z, Floor);
 				Mesh->SetWorldLocation(At);
 			}

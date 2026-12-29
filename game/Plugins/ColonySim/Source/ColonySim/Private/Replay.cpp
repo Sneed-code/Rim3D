@@ -3386,7 +3386,7 @@ Replay recordReplay(const Sim& sim) {
     replay.settings = sim.settings();
     replay.commands = sim.commandLog();
     replay.checkpoints = sim.checkpoints();
-    replay.endStep = sim.time().steps;
+    replay.endStep = sim.time().ran();
     replay.hasEndHash = true;
     replay.endHash = sim.stateHash();
     return replay;
@@ -3591,7 +3591,7 @@ bool saveReplayFile(const std::string& path, const Replay& replay, std::string& 
 }
 
 void ReplayFeeder::submitDue(Sim& sim) {
-    while (next_ < replay_.commands.size() && replay_.commands[next_].step <= sim.time().steps) {
+    while (next_ < replay_.commands.size() && replay_.commands[next_].step <= sim.time().ran()) {
         sim.submit(replay_.commands[next_].command);
         ++next_;
     }
@@ -3599,7 +3599,7 @@ void ReplayFeeder::submitDue(Sim& sim) {
 
 void playReplay(const Replay& replay, Sim& sim, int64_t endStep) {
     ReplayFeeder feeder(replay);
-    while (sim.time().steps < endStep) {
+    while (sim.time().ran() < endStep) {
         feeder.submitDue(sim);
         sim.step();
     }
@@ -3622,7 +3622,7 @@ ReplayCheck checkReplay(const Replay& expected, const Sim& sim) {
             return check;
         }
     }
-    if (expected.hasEndHash && expected.endStep == sim.time().steps) {
+    if (expected.hasEndHash && expected.endStep == sim.time().ran()) {
         ++check.compared;
         if (sim.stateHash() != expected.endHash) {
             check.firstMismatch = expected.endStep;

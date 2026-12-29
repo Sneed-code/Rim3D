@@ -84,6 +84,14 @@ enum class ERim3DAction : uint8
 	ActionSlot15,
 	ActionSlot16,
 	ActionSlot17,
+	ActionSlot18,
+	ActionSlot19,
+	ActionSlot20,
+	ActionSlot21,
+	ActionSlot22,
+	ActionSlot23,
+	ActionSlot24,
+	ActionSlot25,
 	CallMount,
 	Count
 };

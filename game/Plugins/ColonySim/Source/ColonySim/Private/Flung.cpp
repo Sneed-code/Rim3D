@@ -1002,7 +1002,18 @@ void FlungSystem::step(Rng& rng) {
             forget(e);
             continue;
         }
+        if (!things_.stopped()) {
+            fly(*b, rng);
+            continue;
+        }
+        if (things_.hangs(e)) {
+            continue;
+        }
         fly(*b, rng);
+        // What the one time runs for has thrown hangs again where it struck something (abilities.md "Time stop").
+        if (const FlungBody* now = find(e); now == nullptr || (!now->held && (now->bounces > 0 || now->last != kNoEntity))) {
+            things_.hang(e);
+        }
     }
 }
 

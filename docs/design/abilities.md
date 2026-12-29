@@ -72,6 +72,14 @@ when the calls stop. `Look` picks what it is made of:
 All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
 `node tools/spellguide/preview.js job.json out.jpg` draws that same code over any picture.
 
+## How long they wait
+
+sneed, 2026-12-28: every spell has a cooldown, 10 seconds for those that cost little mana and 20 for the dear ones, "we can refine that later", unless he named a number for one.
+
+- The rule is `Rules/AbilityRules.json`: `dearFrom` (25 mana, ours), `waitCheap` (10), `waitDear` (20). An ability without a `cooldown` in its def waits by it.
+- A def has a `cooldown` only where sneed named one, and its `source` says so ("cooldown 90 s"): telekinesis 15 s, fireball and thunderbolt 25 s. `check_defs.py` minds it.
+- It counts from the end of the cast; for flight from when it is over.
+
 ## Spells
 
 sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
@@ -98,7 +106,7 @@ sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one
 
 sneed, 2026-12-25: 30 mana, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
 huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
-damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
+damage is all the harm there is. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
 
 **The rules (sim).** `ColdFlow.h` lets 280 parcels of air out of the mouth over 0.42 s at 38 m/s. They swell, slow down, sink, bounce off walls and things and run along them, so
 the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
@@ -150,9 +158,9 @@ line per pulse. **All three may be for the same one** (sneed 2026-12-26): a lock
 the last one has thrown it, and each push comes on top of the last. A thrown body's hitboxes fly with it (`Sim::setAloft`), for shots too. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
 
 **Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
-the first blow breaks it, as with the cone. Waits 8 s.
+the first blow breaks it, as with the cone.
 
-**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away, waits 25 s (`DarkZone`).
+**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away (`DarkZone`).
 
 - Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side, allies of the colony included (`sideOf`). So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
   shooting at them. Machines are blinded like everybody.
@@ -161,7 +169,7 @@ the first blow breaks it, as with the cone. Waits 8 s.
 - Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
 
 **Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
-door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had. Waits 15 s.
+door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had.
 
 **On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
 
@@ -274,11 +282,11 @@ meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDr
 
 ## Twister
 
-Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
+Key `/`, 40 mana. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
 
 ## Chain lightning
 
-sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`, waits 12 s.
+sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`.
 
 - **Whom** (`SpellsChain.cpp`): whoever they are locked on to, else whoever the crosshair meets, else the enemy nearest to the way they aim, within 25 m. Then the nearest
   enemy that can be seen from the last one struck. Nobody twice, never own people. People don't stop it; walls, rock and the ground do. A force field takes it and ends it.
@@ -289,7 +297,7 @@ sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each
 
 ## Flight
 
-sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours), waits 40 s. The key again: down now.
+sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours). The key again: down now.
 
 - **Rules** (`Levitate.h`): up 1.3 m by itself, then where they like: 8 m/s, 14 with sprint, up with the dive or jump key, down with crouch, up to 40 m over the ground. Walls, roofs
   and trunks stop them, doors open. Hands are free: casting and shooting work. Three seconds before the end it falters; then it sets them down gently from any height. Knocked senseless, they drop.
@@ -298,6 +306,59 @@ sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana 
   air, and a faint shimmer close round them. Nothing glows.
 
 Nobody but the player casts these two: no AI casts any spell of this list yet.
+
+## Singularity
+
+sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks things in (everything loose, but some weaker rigid structures would get sucked at it and flex), 30 mana, lasts 8 seconds". Slot 18 (Delete). Every other number is ours.
+
+- **One formula**, `ColonySim/GravityWell.h`: how hard it pulls (46 m/s² right by it, half of that at 4.5 m, nothing past 14 m), how it opens (0.45 s) and
+  draws together at the end, how what falls in goes round, how far what stands leans. The sim, the screen and the films all ask it.
+- **Rules**, `GravitySystem` (`Gravity.h`, numbers in `Rules/GravityRules.json`). It hangs 2.4 m over the floor, 1.7 m under a roof; at most four at once.
+  - *Loose things* near it are picked up and fly by the one rule for flying things (`FlungSystem`); up to 400 kg all fall alike, heavier ones slower. When it shuts it lets go of them.
+  - *People*, your own too, but never its caster: they walk slower away from it; within about 7.5 m a standing body loses its hold (crouched and lying ones hold longer)
+    and falls in as any thrown body does (`ThrowSystem`); in the last two metres it wrings them, 5 blunt twice a second. Those who see it get out of its reach.
+  - *What is built* bears what it bears in a storm (`CycloneSystem::bears`). Under that it leans and groans; over it, it breaks and is sucked in. A wooden wall gives way within about 4 m,
+    glass earlier, thin roofs peel off within about 4 m; granite bends and holds. Trees go by the thickness of their trunk.
+  - Not affected: vehicles and flying craft.
+- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` works in a ball of 6 m: a pure black ball, and space round it drawn in, dragged round and
+  run through by waves that wind inwards, so that all that lies behind it and the ground are seen bent. **It gives no light, nothing glows round it and nothing is mirrored in it** (sneed 2026-12-28: "just have a black hole with no light and the
+  distortion effect", "no reflection or shine"). True lensing was tried: close to the black it shows the scene upside down, which looks like a glass marble. What stands before its middle is never bent. It samples the
+  finished picture, so other see-through things (fire, smoke) behind it aren't in it.
+  A small one hangs over the palm while it is called.
+- **Leaning walls**, `FGravityFlex`: every board, stone and post near it is tilted by itself, its foot fixed (`gravity::leanOf`), roofs corner by corner; when it shuts they swing past and come to rest, and each is
+  put back exactly. It works on the instances of wall kits and buildings through `FIsmDiff::GetIds`. Doors that slide and parts that turn stay upright.
+- **What it tears off** flies by `UCycloneSubsystem` (`CycloneDebris.h`): each piece finds its own ring and is slowly ground up. Plants, smoke, cloth, hair and pebbles go by
+  `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
+- Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
+
+## Time stop
+
+sneed, 2026-12-28: 50 mana, 90 seconds to wait, "freezes time for 5 sec with sound distortion you can act everything else freezes ... literally everything stops including explosions, except what you do. your projectiles etc
+move until it hits something so you'd see the beginning of an explosion". Slot 21, bar 20 (Num 4). The charge (1.1 s) and the way down after it (0.9 s, before they cast again) are ours.
+
+- **Rules** (`SimTimeStop.cpp`, `StopFor` in `Things.h`). `Clock::steps` stands still and `held` counts instead, so no timer anywhere runs on; `ran()` is both. Each system asks `Things` who is stopped:
+  only the caster walks, shoots, strikes, reloads, casts. What leaves their hands flies until it touches something. Damage is done at once; what follows from it (falling, flying off, burning, bleeding) waits
+  until time runs. It ends early when the caster is gone, down or no longer played. No other map runs on meanwhile. A save made in the middle keeps it; the autosave waits.
+- A new system that moves things by itself must skip what is stopped, and one that keeps a time must keep it in `steps`. `TimeStopSpellTests.cpp` compares the whole world before and after.
+- Nobody but the player casts it.
+
+### Time stop: the look
+
+- **The world's clock** (`Rim3DSlowTime::SetStop`, run by `UTimeStopSubsystem`): Unreal's own clock comes to rest in 0.14 s, so water, leaves, flames, cloth and physics stop by themselves, and is eased up again in
+  0.22 s. The caster's body and all that hangs on it run in real seconds (`BodySeconds`), the player's view and hands too (`PlayerSeconds`).
+- **Any new effect** takes its frame from `EffectSeconds(World, Age, Delta)`: what the caster begins in stopped time runs at full pace for 0.07 s, runs down by 0.26 s and hangs there: the first moment of a burst, a flash, a splash.
+- **The cast** (`Motion::halt`; sneed: "like dio. that put their arms out float a bit and shout then go back on the ground"): drawn together, fists before the chest, for the first 0.45 s; then all of it opens, arms flung wide,
+  chest up, and they float a third of a leg's length off the ground; time stops while they hang there, and they are set down with knees that give. The shout is the caster's own race's angry shout (event `shout`, half way through the charge).
+- **The bent space** (`TimeStopLook.ush`, material `M_TimeStop`, art step `time-stop-art`; sneed: "theres a huge distortion field as its cast"): a ball that swells to 16 m round the caster from the moment the arms open. Land, sky and people behind it are
+  drawn in, turned and pushed about in waves; its rim is a lens. It is gone 0.4 s after time has stopped. In first person its middle lies ahead of the eye. The caster (custom stencil 49) is never bent, nor seen twice.
+- **Grey**: the whole picture at once, the moment time stops, and its colours back at once when it runs (sneed: "instantly rather than a pulse out"). Whoever cast it, what they wear and hold keep theirs. Settings > Graphics has a tick box for the
+  grey (`Look.TimeStopGrey`); the bent space stays either way.
+- Films without the game: `tools/timestop/film.py` and `comp.py`, with the same shader text.
+
+### Time stop: the sound
+
+Every sound that is playing runs down like a tape brought to a halt (0.42 s), hangs silent and is spun up again (0.26 s), music too (`USoundSubsystem::UpdateStoppedTime`). What the caster does sounds as always; a sound that
+begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (1.1 s, all through the charge), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
 
 ## Getting clear (one rule for every charge)
 

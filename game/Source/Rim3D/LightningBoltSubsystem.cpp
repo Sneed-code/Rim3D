@@ -20,6 +20,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "SpellFxData.h"
 #include "SpellGasSubsystem.h"
 
@@ -554,7 +555,8 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 	{
 		FBolt& Bolt = Bolts[B];
 		// The frame it comes in shows its first stroke, however long that frame was.
-		Bolt.Age += Bolt.bSeen ? DeltaTime : FMath::Min(DeltaTime, 0.017f);
+		const float BoltDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Bolt.Age, DeltaTime);
+		Bolt.Age += Bolt.bSeen ? BoltDelta : FMath::Min(BoltDelta, 0.017f);
 		const float First = static_cast<float>(Bolt.Strokes[0].X);
 		const float Last = static_cast<float>(Bolt.Strokes.Last().X);
 		if (!Bolt.bSeen && Bolt.Age >= First)

@@ -12,6 +12,7 @@
 #include "BlastFxSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 
 #include <vector>
 
@@ -211,7 +212,7 @@ void UGunFlashSubsystem::Tick(float DeltaTime)
 			continue;
 		}
 		State.LastFrame = GFrameCounter;
-		State.Age += DeltaTime;
+		State.Age += Rim3DSlowTime::EffectSeconds(GetWorld(), State.Age, DeltaTime);  // (gone before stopped time would hold it)
 		++State.Drawn;
 		const float Share = colony::draw::flashStrength(State.Age, State.Drawn);
 		UPointLightComponent* Lamp = Lights[I];

@@ -451,6 +451,7 @@ void LevitateSystem::step() {
         order.push_back(e);
     }
     std::sort(order.begin(), order.end());
+    things_.dropStill(order);
     for (const Entity pawn : order) {
         Levitating& l = reg.get<Levitating>(pawn);
         const LevitateNumbers* n = numbers(l.ability);

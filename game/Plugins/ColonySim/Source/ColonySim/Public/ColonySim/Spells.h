@@ -181,6 +181,10 @@ public:
     void setFrost(FrostSystem* frost) { frost_ = frost; }
     // Lets a twister loose at the spot of the cast; it goes on the way the caster looks at it (cyclone.md).
     void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
+    // Time stops for everybody but the caster, once this step is over (SimTimeStop.cpp).
+    void setTimeStop(std::function<void(const SpellCast&, const SpellNumbers&)> stop) { timeStop_ = std::move(stop); }
+    // Opens a singularity over the spot of the cast (Gravity.h).
+    void setGravity(std::function<void(const SpellCast&, const SpellNumbers&)> gravity) { gravity_ = std::move(gravity); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -275,6 +279,7 @@ private:
     void burst(const SpellBall& ball, Rng& rng);
     void strike(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);
     void drop(Entity caster);
+    static bool armed(AbilityKind kind);
     void tell(const char* what, Entity caster, const std::string& ability, float x, float y, float z, int level, float amount) const;
     bool wet(float x, float y, int level) const;
 
@@ -300,6 +305,8 @@ private:
     std::function<void(Entity)> moved_;
     DomeTest domes_;
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> timeStop_;
     FrostSystem* frost_ = nullptr;
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;

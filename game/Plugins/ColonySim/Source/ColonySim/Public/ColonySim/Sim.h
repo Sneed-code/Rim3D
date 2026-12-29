@@ -161,6 +161,7 @@ class SpellSystem;
 class LevitateSystem;
 class CycloneSystem;
 class VolcanoSystem;
+class GravitySystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -295,8 +296,19 @@ struct SimStats {
 };
 
 // The state hash after a step, recorded every SimSettings::checkpointEvery game seconds.
+// Time standing still (abilities.md "Time stop"). Saved.
+struct TimeStopState {
+    Entity caster = kNoEntity;  // the last one for whom it stood still
+    bool asked = false;         // it stops when this step is over
+    int age = 0;                // steps it has stood
+    int life = 0;               // and will stand, 0 when it runs
+    std::string ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;  // where it went out from
+    int level = 0;
+};
+
 struct Checkpoint {
-    int64_t step = 0;  // Sim::time().steps (the game second with the 48-minute day)
+    int64_t step = 0;  // Sim::time().ran() (the game second with the 48-minute day)
     uint64_t hash = 0;
 };
 
@@ -880,6 +892,9 @@ public:
     const CycloneSystem& cyclones() const { return *cyclones_; }
     VolcanoSystem& volcano() { return *volcano_; }
     const VolcanoSystem& volcano() const { return *volcano_; }
+    const TimeStopState& timeStop() const { return timeStop_; }
+    GravitySystem& gravity() { return *gravity_; }
+    const GravitySystem& gravity() const { return *gravity_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1260,6 +1275,16 @@ private:
     // `tick`: whether the calendar moves on this step; -1 lets the day length decide (another map
     // is told by the colony's, so the two keep the same time).
     void stepOnce(bool keepEvents, int tick = -1);
+    // Time standing still (SimTimeStop.cpp, abilities.md "Time stop"): a step in which only the caster and what they have let
+    // loose go on, here or on another map of ours; when it is on, and when it is over.
+    void setUpTimeStop();
+    void stepStill();
+    void shiftOwnClock(Entity pawn);
+    bool standsStill(const Command& command) const;
+    void openTimeStop();
+    void timeRunsOn(const char* why);
+    bool stoppedElsewhere() const;
+    void writeTimeStop(Snapshot& out) const;
     void commandFailed(uint64_t id, std::string message);
     // ClimbCommand (U17): sets the controlled pawn off up or down the stairs or ladder at its cell.
     bool startClimb(Entity pawn, float dx, float dy, std::string& error);
@@ -1633,6 +1658,9 @@ private:
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
+    TimeStopState timeStop_;
+    std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
+    std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

@@ -46,6 +46,10 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
     if (const Def* r = defs.find("Rules", "AbilityRules")) {
         rules_.manaMost = std::max(1.0f, static_cast<float>(r->number("manaMost", 100.0)));
         rules_.manaPerSecond = std::max(0.0f, static_cast<float>(r->number("manaPerSecond", 1.0)));
+        const auto rule = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(r->number(key, static_cast<double>(value)))); };
+        rule("dearFrom", rules_.dearFrom);
+        rule("waitCheap", rules_.waitCheap);
+        rule("waitDear", rules_.waitDear);
     }
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
@@ -64,12 +68,15 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "DarkZone"  ? AbilityKind::DarkZone
                  : kind == "Blink"     ? AbilityKind::Blink
                  : kind == "Twister"   ? AbilityKind::Twister
+                 : kind == "Singularity" ? AbilityKind::Singularity
+                 : kind == "TimeStop"  ? AbilityKind::TimeStop
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("mana", a.mana);
-        num("cooldown", a.cooldown);
+        a.cooldown = a.mana >= rules_.dearFrom ? rules_.waitDear : rules_.waitCheap;  // the one rule for all...
+        num("cooldown", a.cooldown);                                                  // ...but where sneed gave a number
         num("range", a.range);
         num("maxKg", a.maxKg);
         num("lightKg", a.lightKg);
@@ -915,6 +922,10 @@ void AbilitySystem::step(Rng& rng) {
             s = states_.erase(s);
             continue;
         }
+        if (things_.still(s->first)) {
+            ++s;
+            continue;
+        }
         s->second.mana = freeMana ? rules_.manaMost : std::min(rules_.manaMost, s->second.mana + rules_.manaPerSecond * kMindDt);
         for (auto& [name, left] : s->second.known) {
             (void)name;
@@ -927,6 +938,7 @@ void AbilitySystem::step(Rng& rng) {
     for (const MindGrip& g : grips_) {
         casters.push_back(g.caster);
     }
+    things_.dropStill(casters);
     for (const Entity caster : casters) {
         const MindGrip* found = gripOf(caster);
         if (found == nullptr) {
@@ -966,6 +978,7 @@ void AbilitySystem::step(Rng& rng) {
                 continue;
             }
         }
+        things_.loosen(g.what);
         combat_.needHands(caster);
         ++g.step;
         switch (g.phase) {

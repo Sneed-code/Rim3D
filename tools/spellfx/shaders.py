@@ -1,5 +1,5 @@
 """Do the live gas's and the ice's shader files compile? Without Unreal: VK_DRIVER_FILES=/opt/lavapipe/lvp_icd.json python3 tools/spellfx/shaders.py
-Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, VolcanoLook.ush, VolcanoRock.ush)."""
+Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, SingularityLook.ush, TimeStopLook.ush, VolcanoLook.ush, VolcanoRock.ush)."""
 import os, re, sys
 import slangpy as spy
 D = os.path.dirname(os.path.abspath(__file__)) + '/../../game/Plugins/LiveGas/Shaders/Private/'
@@ -57,5 +57,25 @@ RWTexture2D<float4> Out; Texture2DArray A; SamplerState S; float4 P; float4 Q;
 {
 	VrRock k = VolcanoRock(A, S, float3(id) * 0.01 + P.xyz, normalize(Q.xyz), P.xyz * 0.001, Q.xyz * 0.001, P.w, Q.w);
 	Out[id.xy] = float4(k.Hue + k.Bump, k.Rough + k.Shine + k.Hollow);
+}''')
+build('singularity', '''
+float4 AtScreen(float3 p) { return float4(p, 1.0); }
+#define SG_ARGS float4 SgEye,
+#define SG_SCREEN(p) AtScreen((p) - SgEye.xyz).xyz
+#define SG_DEPTH(uv) (uv.x * 9.0)
+''' + read('SingularityLook.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	float3 v = float3(id) * 0.01 + P.xyz;
+	SgSeen o = SingularityLook(float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, P.x, P.y, P.w, 90.0, P.z, 0.5);
+	Out[id.xy] = float4(o.Behind, o.Bent, o.Black);
+}''')
+build('timestop', read('TimeStopLook.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	TsSeen o = TimeStopSeen(P.xyz, normalize(Q.xyz), P.x * float(id.x), P.y, P.z, P.w);
+	Out[id.xy] = float4(TsWithout(Q.xyz) + o.Out + o.Round, o.Split + o.Pale);
 }''')
 sys.exit(bad > 0)

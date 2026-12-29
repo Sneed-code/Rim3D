@@ -265,6 +265,7 @@ Sim* Sim::letInMap(int tile) {
         ++joinedStats_.woken;
     }
     sim->time_.steps = time_.steps;
+    sim->time_.held = time_.held;
     sim->time_.dayMinutes = time_.dayMinutes;
     adoptOtherMap(tile, job->madeAt, std::move(job->sim), job->fresh);
     if (job->fresh && !joinedPlace(tile)) {

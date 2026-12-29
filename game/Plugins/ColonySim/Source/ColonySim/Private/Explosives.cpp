@@ -648,6 +648,9 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
     (void)rng;
     entt::registry& reg = things_.registry();
     Grenade& g = reg.get<Grenade>(grenade);
+    if (things_.stopped() && (things_.still(g.thrower) || g.sinceBounce >= 0 || g.fuse >= 0)) {
+        return;  // it hangs in the air, or lies where it came down, until time runs again
+    }
     const ExplosiveModel::Proj& proj = *model_->proj(g.def);
     ++g.age;
     const BounceRules bounce = combat_.bounceRules(g.def);
@@ -775,6 +778,7 @@ void ExplosiveSystem::step(Rng& rng) {
         scratch_.push_back(pawn);
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         Thrower& t = reg.get<Thrower>(pawn);
         if (t.phase == ThrowPhase::Ready) {

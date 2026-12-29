@@ -907,6 +907,9 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PawnMentalBreak:
             if (e.message == "Berserk" || e.message == "Tantrum") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
             break;
+        case EventType::Spell:
+            if (e.message == "shout") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
+            break;
         case EventType::Gaze: {  // an eye that hurts with a look (onlooker.md)
             static constexpr const char* kLooks[] = {"Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot"};
             if (e.message == "aim") {

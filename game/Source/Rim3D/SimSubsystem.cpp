@@ -26,6 +26,7 @@
 #include "ImperialDeckSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "SlowTime.h"
 #include "TitleStage.h"
 #include "UiSounds.h"
 
@@ -898,6 +899,7 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 		return;
 	}
 	AdvancedFrame = GFrameCounter;
+	DeltaTime = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);  // stopped time: the sim goes on for the one who stopped it
 	std::erase_if(Retired, [](const FRetiredSim& Old) { return GFrameCounter >= Old.Frame + 2; });
 	if (Speed > 0)
 	{
@@ -1423,9 +1425,9 @@ FString USimSubsystem::FindNewestSaveSlot()
 
 void USimSubsystem::MaybeAutosave()
 {
-	if (!Sim || bSavingBlocked)
+	if (!Sim || bSavingBlocked || Sim->timeStop().life > 0)
 	{
-		return;
+		return;  // (what is under way in stopped time isn't in a save: it waits the few seconds)
 	}
 	if (AutosaveInterval > 0)
 	{

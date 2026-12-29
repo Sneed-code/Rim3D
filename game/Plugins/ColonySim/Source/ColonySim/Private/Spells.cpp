@@ -122,6 +122,9 @@ const SpellCast* SpellSystem::castOf(Entity caster) const {
     return nullptr;
 }
 
+// Cast with one hand, whatever the other one holds: the weapon stays out.
+bool SpellSystem::armed(AbilityKind kind) { return kind == AbilityKind::Levitation || kind == AbilityKind::TimeStop; }
+
 void SpellSystem::tell(const char* what, Entity caster, const std::string& ability, float x, float y, float z, int level, float amount) const {
     const AbilityDef* a = abilities_.find(ability);
     if (events_ == nullptr || a == nullptr) {
@@ -321,10 +324,23 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         blink(caster, *a, way);  // all of it, at once
         return true;
     }
-    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
         c.open = false;
         c.lock = kNoEntity;
         if (!canOpen(caster, *a, c.aimX, c.aimY, c.aimZ, c.level, why)) {
+            return false;
+        }
+    }
+    if (a->kind == AbilityKind::TimeStop) {
+        if (things_.stopped() || !reg.all_of<PlayerControl>(caster)) {
+            why = things_.stopped() ? "time stands still already" : "only somebody you control can do that";  // the world would stand and nobody act in it
+            return false;
+        }
+        c.open = false;
+        c.lock = kNoEntity;
+        c.level = reg.get<Position>(caster).level;
+        if (!combat_.aimPoint(caster, c.aimX, c.aimY, c.aimZ)) {
+            why = "not now";
             return false;
         }
     }
@@ -347,7 +363,7 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
     c.heldX = c.aimX;
     c.heldY = c.aimY;
     abilities_.pay(caster, *a);
-    if (a->kind != AbilityKind::Levitation) {  // that one is done with whatever they have in their hands
+    if (!armed(a->kind)) {
         combat_.needHands(caster);
     }
     casts_.insert(std::lower_bound(casts_.begin(), casts_.end(), caster, [](const SpellCast& o, Entity e) { return o.caster < e; }), c);
@@ -363,7 +379,7 @@ void SpellSystem::aim(Entity caster, float ax, float ay, float az, bool open, En
     }
     for (SpellCast& c : casts_) {
         const AbilityDef* a = c.caster == caster ? abilities_.find(c.ability) : nullptr;
-        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
+        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
             continue;  // the spot was fixed when the cast began
         }
         c.aimX = ax;
@@ -751,6 +767,7 @@ void SpellSystem::step(Rng& rng) {
     for (const SpellCast& c : casts_) {
         casters.push_back(c.caster);
     }
+    things_.dropStill(casters);
     for (const Entity caster : casters) {
         const auto found = std::find_if(casts_.begin(), casts_.end(), [&](const SpellCast& c) { return c.caster == caster; });
         if (found == casts_.end()) {
@@ -763,7 +780,7 @@ void SpellSystem::step(Rng& rng) {
             breakOff(caster);
             continue;
         }
-        if (a->kind != AbilityKind::Levitation) {
+        if (!armed(a->kind)) {
             combat_.needHands(caster);
         }
         ++c.since;
@@ -797,7 +814,7 @@ void SpellSystem::step(Rng& rng) {
         hand(caster, 0.0f, 0.0f, false, x, y, z);
         const int level = reg.get<Position>(caster).level;
         if (c.phase == SpellPhase::Hands) {
-            if (a->kind != AbilityKind::Levitation && !combat_.handsFree(caster)) {
+            if (!armed(a->kind) && !combat_.handsFree(caster)) {
                 continue;
             }
             c.phase = SpellPhase::Charge;
@@ -815,14 +832,25 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (a->kind == AbilityKind::TimeStop && c.step == n->charge / 2) {
+                    tell("shout", caster, c.ability, x, y, z, level, 0.0f);  // as the arms fly open; heard in their own voice
+                }
                 if (c.step >= n->charge) {
                     c.phase = SpellPhase::Throw;
                     c.step = 0;
                     if (a->kind == AbilityKind::DarkZone) {
                         openDark(c, *a, *n);
+                    } else if (a->kind == AbilityKind::TimeStop) {
+                        if (timeStop_) {
+                            timeStop_(c, *n);  // which tells of it
+                        }
+                    } else if (a->kind == AbilityKind::Singularity) {
+                        if (gravity_) {
+                            gravity_(c, *n);  // GravitySystem tells of it
+                        }
                     } else if (twister_) {
                         twister_(c, *n);
                         tell("open", caster, c.ability, c.aimX, c.aimY, c.aimZ, c.level, n->stormCore);
@@ -936,6 +964,10 @@ void SpellSystem::step(Rng& rng) {
     }
     for (size_t i = 0; i < balls_.size();) {
         SpellBall b = balls_[i];
+        if (things_.still(b.caster)) {
+            ++i;
+            continue;
+        }
         const SpellNumbers* n = numbers(b.ability);
         ++b.age;
         bend(b);
@@ -991,6 +1023,9 @@ void SpellSystem::step(Rng& rng) {
         }
         balls_[i] = b;
         ++i;
+    }
+    if (things_.stopped()) {
+        return;  // the dark, and what is left to see of a blink or a lightning, wait
     }
     stepDark(rng);
     for (BlinkSeen& seen : blinks_) {
@@ -1055,7 +1090,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
             // The light goes out of the spot before it opens.
             d.x = c.aimX;
             d.y = c.aimY;
@@ -1070,7 +1105,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
+        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::TimeStop || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
         const ThrowPath p = path(c.caster, *n, c.power, c.aimX, c.aimY, c.aimZ, c.open, c.lock);

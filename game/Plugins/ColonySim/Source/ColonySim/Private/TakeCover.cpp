@@ -342,6 +342,7 @@ void CoverTaker::step() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     const int peekMax = takeCoverSteps(rules_.peekSeconds);
     const int enterSteps = takeCoverSteps(rules_.enterSeconds);
     for (const Entity pawn : order_) {

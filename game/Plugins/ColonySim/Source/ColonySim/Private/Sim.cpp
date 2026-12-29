@@ -119,6 +119,7 @@
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/LavaField.h"
 #include "ColonySim/Volcano.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
@@ -2992,6 +2993,9 @@ bool Sim::guestOrdered(const Command& command, std::optional<Command>& others) c
 
 void Sim::applyCommand(const Command& command, uint64_t id) {
     std::string error;
+    if (things_->stopped() && standsStill(command)) {
+        return;  // time stands still for them
+    }
     // A colonist in a mental break takes no orders: it isn't the player's to command until it is over.
     Entity ordered = kNoEntity;
     if (const auto* draft = std::get_if<DraftCommand>(&command)) {
@@ -4273,7 +4277,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             if ((dx != 0.0f || dy != 0.0f) && map_.solids().any(pos.level)) {
                 const Entity struck = map_.solids().firstHitFrom(pos.x, pos.y, pos.x + dx, pos.y + dy, kPawnRadius * kSolidBodyShare, pos.level);
                 const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
-                if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
+                if (struck != kNoEntity && !things_->stopped() && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
                     topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(reg.get<Thing>(move->pawn).def)), speed, time_.steps);
                 }
             }
@@ -5047,7 +5051,7 @@ bool Sim::applyPregameCommands() {
     applying.swap(pending_);
     for (auto& [id, command] : applying) {
         applyCommand(command, id);
-        commandLog_.push_back(LoggedCommand{time_.steps, std::move(command)});
+        commandLog_.push_back(LoggedCommand{time_.ran(), std::move(command)});
     }
     refreshTerrainDress();
     return true;
@@ -5149,7 +5153,12 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     const size_t firstEvent = events_.size();
     bool calendar = true;
-    if (tick >= 0) {
+    if (stoppedElsewhere() && !things_->stopped()) {
+        things_->stopFor(kNoEntity);  // time stands still on another map of ours: here too, and for everybody
+    }
+    if (things_->stopped()) {
+        calendar = false;
+    } else if (tick >= 0) {
         calendar = tick != 0;
     } else {
         calendarAcc_ += kBaseDayMinutes;
@@ -5176,10 +5185,14 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     applying.swap(pending_);
     for (auto& [id, command] : applying) {
         applyCommand(command, id);
-        commandLog_.push_back(LoggedCommand{time_.steps, std::move(command)});
+        commandLog_.push_back(LoggedCommand{time_.ran(), std::move(command)});
     }
     applying.clear();
     pending_.swap(applying);
+    if (things_->stopped()) {
+        stepStill();
+        return;
+    }
 
     // The colony's Home area (Areas kHomeArea), made again each game minute while a pawn is limited to it.
     if (areas_->anyHome() && (areas_->homeStale() || time_.steps % 60 == 0)) {
@@ -5201,6 +5214,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     const size_t eventsBefore = events_.size();
+    // What happened while time stood still, for all who go by the step's events; whoever watches was told then.
+    const size_t eventsHeld = heldEvents_.size();
+    events_.insert(events_.end(), std::make_move_iterator(heldEvents_.begin()), std::make_move_iterator(heldEvents_.end()));
+    heldEvents_.clear();
     fieldCare_->invalidate();
     if (calendar) {
         SimLap lap(profile_, "jobs");
@@ -5509,6 +5526,12 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     personaHears();
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
+    if (eventsHeld > 0) {
+        events_.erase(events_.begin() + static_cast<std::ptrdiff_t>(eventsBefore), events_.begin() + static_cast<std::ptrdiff_t>(eventsBefore + eventsHeld));
+    }
+    if (timeStop_.asked) {
+        openTimeStop();
+    }
     squads_->dropGone();
     mounds_->dropGone();
     trade_->dropGone();
@@ -5516,7 +5539,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     refreshAllies();  // the same: the next step's commands and jobs ask who is a friend before it is worked out again
     refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
-        checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
+        checkpoints_.push_back(Checkpoint{time_.ran(), stateHash()});
     }
 }
 
@@ -6428,7 +6451,8 @@ void Sim::writePlaces(std::vector<KnownPlaceView>& out) const {
 void Sim::writeSnapshot(Snapshot& out) const {
     out.motions.clear();
     out.gameSeconds = time_.seconds;
-    out.steps = time_.steps;
+    out.steps = time_.ran();
+    writeTimeStop(out);
     out.dayMinutes = time_.dayMinutes;
     out.souls = melee_->soulsOn();
     out.mapWidth = map_.width();
@@ -6749,7 +6773,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 tv.edgeFar = tr->edgeFar;
                 tv.topZ = tr->topZ;
                 tv.speed = tr->speed * kPerSecond;
-                tv.started = tr->started;
+                // (Whom time last ran on for alone: their own clock was put back by what was held. shiftOwnClock.)
+                tv.started = tr->started + (entity == timeStop_.caster ? time_.held : 0);
                 traversePoint(*tr, tr->catchSteps, tv.catchX, tv.catchY, tv.catchZ);
                 traversePoint(*tr, tr->catchSteps + tr->loopSteps, tv.pullX, tv.pullY, tv.pullZ);
                 tv.side = tr->side;
@@ -8188,6 +8213,15 @@ uint64_t Sim::stateHash() const {
         h.add(static_cast<int64_t>(time_.dayMinutes));
         h.add(static_cast<int64_t>(calendarAcc_));
     }
+    if (time_.held != 0) {
+        h.add(time_.held);
+        h.add(entt::to_integral(timeStop_.caster));
+        h.add(static_cast<int64_t>(timeStop_.age));
+        h.add(static_cast<int64_t>(timeStop_.life));
+        for (const Entity e : things_->loosed()) {
+            h.add(entt::to_integral(e));
+        }
+    }
     // The map's ground is fixed after generation, so its hash is taken once. Its building layer
     // follows from the buildings' footprints, hashed below. Map layers that change in play
     // (mining, plants, roofs) must keep their own running hash: hashing a 1 km map takes ~10 ms.
@@ -8318,6 +8352,7 @@ uint64_t Sim::stateHash() const {
     frost_->hashState(h);
     cyclones_->hashState(h);
     volcano_->hashState(h);
+    gravity_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);
@@ -9039,7 +9074,7 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
-           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) *
+           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) * gravity_->moveFactor(pawn) *
            (reg.valid(pawn) && reg.all_of<SwimFresh>(pawn) && reg.get<SwimFresh>(pawn).until > time_.seconds ? swimPools_->rules().freshMove : 1.0f) *
            (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }

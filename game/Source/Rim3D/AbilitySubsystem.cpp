@@ -1752,8 +1752,9 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 	}
 	const float Scale = ColonyHud::ViewScale(Viewport);
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
-	const float Side = 46.0f * Scale;
-	const float Gap = 6.0f * Scale;
+	const float Fit = FMath::Min(1.0f, 19.0f / static_cast<float>(Tiles.Num()));  // more than nineteen: smaller, the row gets no longer
+	const float Side = 46.0f * Scale * Fit;
+	const float Gap = 6.0f * Scale * Fit;
 	const float Wide = Side * Tiles.Num() + Gap * (Tiles.Num() - 1);
 	const float KeyRoom = 17.0f * Scale;
 	const float Top = Viewport->Pos.y + Viewport->Size.y - 10.0f * Scale - KeyRoom - Side;

@@ -1046,7 +1046,7 @@ bool MeleeSystem::attack(Entity pawn, Entity target, bool player, std::string* w
     }
     Melee& m = reg.get_or_emplace<Melee>(pawn);
     m.kind = SoulsAttack::None;
-    m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL));
+    m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(time_.ran()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL));
     Rng rng(m.seed);
     float total = 0.0f;
     for (const Tool& t : set->tools) {
@@ -1350,7 +1350,7 @@ bool MeleeSystem::block(Entity pawn, std::string* why) {
 // roll), so a controlled pawn does nothing by itself.
 void MeleeSystem::prepareDefense(Entity defender, Entity attacker, int stepsToHit, uint64_t seed) {
     entt::registry& reg = things_.registry();
-    if (reg.all_of<PlayerControl>(defender) || !meleeAble(reg, defender) || !reg.all_of<Mover, Posture>(defender)) {
+    if (things_.still(defender) || reg.all_of<PlayerControl>(defender) || !meleeAble(reg, defender) || !reg.all_of<Mover, Posture>(defender)) {
         return;
     }
     Melee& d = reg.get_or_emplace<Melee>(defender);
@@ -2166,7 +2166,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     // A part of the body still there: the trunk half the time, else a limb or the head.
     const auto pickCorpsePart = [&](Entity body) {
         static const char* const kMeleeCorpseParts[] = {"torso", "head", "left arm", "right arm", "left leg", "right leg", "torso", "torso"};
-        Rng pick(splitMix64(m.seed ^ 0xC0B5EULL ^ static_cast<uint64_t>(now())));
+        Rng pick(splitMix64(m.seed ^ 0xC0B5EULL ^ static_cast<uint64_t>(time_.ran())));
         const int first = static_cast<int>(pick.below(8u));
         for (int i = 0; i < 8; ++i) {
             const int candidate = combat_.hitboxPart(body, kMeleeCorpseParts[(first + i) % 8]);
@@ -2424,6 +2424,7 @@ void MeleeSystem::step() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     // Defenders first: a sidestep or a raised weapon that is due happens before this step's strikes.
     for (const Entity pawn : order_) {
         Melee& d = reg.get<Melee>(pawn);
@@ -2910,6 +2911,9 @@ void MeleeSystem::setAiFocus(Entity pawn, Entity target) {
 void MeleeSystem::faceFocus() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, m] : reg.view<Melee>().each()) {
+        if (things_.still(pawn)) {
+            continue;
+        }
         if (m.focus == kNoEntity) {
             if (m.threat != kNoEntity && combat_.rollLocked(pawn)) {
                 steerRoll(pawn, m.threat);  // an AI's dodge keeps its eyes on whoever it dodged

@@ -17,6 +17,7 @@
 #include "ArcaneFxSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "FrostSubsystem.h"
+#include "GravitySubsystem.h"
 #include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
@@ -28,11 +29,15 @@
 #include "SpellGasSubsystem.h"
 #include "SpellSightSubsystem.h"
 #include "SpellSubsystem.h"
+#include "TimeStopSubsystem.h"
 
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/Flung.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -66,6 +71,9 @@ namespace
 
 		// The four of 2026-12-26.
 		FArcaneStats ArcaneBefore;
+		FTimeStopStats StopBefore;
+		TMap<colony::Entity, FVector2D> StoodAt;  // where everybody was as time stopped
+		float StirredMost = 0.0f;                 // metres anybody but the caster got from there meanwhile
 		colony::Entity Target = colony::kNoEntity;
 		FVector2D TargetAt = FVector2D::ZeroVector;
 		FVector2D BlinkFrom = FVector2D::ZeroVector;
@@ -93,6 +101,11 @@ namespace
 		float FloatBehind = 0.0f;  // metres between the drawn feet and the sim's in the air, at worst
 		bool bWasAloft = false;
 		bool bTouchedDown = false;
+
+		// The singularity (2026-12-27).
+		FGravityStats WellBefore;
+		FVector WellAt = FVector::ZeroVector;
+		int32 MostFlying = 0;
 	};
 
 	/** The head of the body that is drawn. */
@@ -167,7 +180,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1023,4 +1036,138 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Rift));
+
+	// Late: it tears down what stands near.
+	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };
+	FPhase Well;
+	Well.Name = TEXT("spells_singularity");
+	Well.WarmupSeconds = 0.5f;
+	Well.MeasureSeconds = 5.0f;
+	Well.ScreenshotAt = 4.2f;
+	Well.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Gravity())
+		{
+			Fail(TEXT("spells_singularity: the protagonist is gone, or UGravitySubsystem did not start"));
+			return;
+		}
+		State->WellBefore = Gravity()->GetStats();
+		State->WellAt = FVector(Me->x + 10.0, Me->y - 6.0, Me->z);
+		// A stone wall five metres off it, which has to lean and stand, and something that lies loose.
+		colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge()->GetSim());
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			const colony::CellPos Cell{FMath::FloorToInt32(State->WellAt.X) + 5, FMath::FloorToInt32(State->WellAt.Y) + I, 0};
+			const colony::Entity Wall = Sim.map().inBounds(Cell) && Sim.map().buildingAt(Cell) == colony::kNoEntity ? Sim.things().spawn("Wall", Cell) : colony::kNoEntity;
+			if (Wall != colony::kNoEntity)
+			{
+				Sim.things().registry().emplace_or_replace<colony::BuiltOf>(Wall, colony::BuiltOf{Sim.defs().idOf("Things", "BlocksGranite")});
+			}
+			Sim.things().spawn("WoodLog", colony::CellPos{FMath::FloorToInt32(State->WellAt.X) + I, FMath::FloorToInt32(State->WellAt.Y) - 3, 0}, 5);
+		}
+		Spells()->CastForTest(16, State->WellAt);
+	};
+	Well.OnFrame = [=, this]() { State->MostFlying = FMath::Max(State->MostFlying, static_cast<int32>(Bridge()->GetSim()->flung().bodies().size())); };
+	Well.Ready = [=]() { return Gravity() && Gravity()->GetStats().Shut > State->WellBefore.Shut && Gravity()->GetFlexStats().Pieces == 0; };
+	Well.Verify = [=, this]()
+	{
+		const FGravityStats& Seen = Gravity()->GetStats();
+		const FGravityFlexStats& Leant = Gravity()->GetFlexStats();
+		PhaseNumbers.Add(TEXT("wellFrames"), Seen.WellFrames - State->WellBefore.WellFrames);
+		PhaseNumbers.Add(TEXT("wellSeedFrames"), Seen.SeedFrames - State->WellBefore.SeedFrames);
+		PhaseNumbers.Add(TEXT("wellFlying"), State->MostFlying);
+		PhaseNumbers.Add(TEXT("wellLeant"), Leant.MostPieces);
+		PhaseNumbers.Add(TEXT("wellLeantCm"), Leant.FarthestCm);
+		PhaseNumbers.Add(TEXT("wellWorstMs"), Seen.WorstMs);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Opened == State->WellBefore.Opened)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): no singularity opened"));
+		}
+		else if (Seen.WellFrames == State->WellBefore.WellFrames)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): it pulled but was not drawn (M_Singularity, art step singularity-art)"));
+		}
+		else if (State->MostFlying == 0)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): it took nothing that lay loose"));
+		}
+		else if (Leant.MostPieces == 0 || Leant.FarthestCm < 0.5f)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): the wall beside it did not lean"));
+		}
+		else if (Leant.Pieces != 0)
+		{
+			Notes.Add(TEXT("WELL CHECK (record only): what leant was not put back"));
+		}
+	};
+	Phases.Add(MoveTemp(Well));
+
+	// Time stops for all but the caster, and runs on.
+	const auto Stop = [this]() { return GetWorld()->GetSubsystem<UTimeStopSubsystem>(); };
+	FPhase Still;
+	Still.Name = TEXT("spells_time_stop");
+	Still.WarmupSeconds = 0.5f;
+	Still.MeasureSeconds = 5.0f;
+	Still.ScreenshotAt = 3.0f;
+	Still.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Stop())
+		{
+			Fail(TEXT("spells_time_stop: the protagonist is gone, or UTimeStopSubsystem did not start"));
+			return;
+		}
+		State->StopBefore = Stop()->GetStats();
+		State->StoodAt.Reset();
+		State->StirredMost = 0.0f;
+		Spells()->CastForTest(21, FVector(Me->x, Me->y, Me->z));
+	};
+	Still.OnFrame = [=, this]()
+	{
+		const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
+		if (!Now.timeStop.on)
+		{
+			return;
+		}
+		const USimPawnSubsystem* Drawn = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		for (const colony::ThingView& Thing : Now.things)
+		{
+			if (Thing.id == State->Me || !Drawn || !Drawn->FindPawn(Thing.id))
+			{
+				continue;
+			}
+			const FVector2D At(Thing.x, Thing.y);
+			const FVector2D& Was = State->StoodAt.FindOrAdd(Thing.id, At);
+			State->StirredMost = FMath::Max(State->StirredMost, static_cast<float>(FVector2D::Distance(At, Was)));
+		}
+	};
+	Still.Ready = [=]() { return Stop() && Stop()->GetStats().Runs > State->StopBefore.Runs; };
+	Still.Verify = [=, this]()
+	{
+		const FTimeStopStats& Seen = Stop()->GetStats();
+		PhaseNumbers.Add(TEXT("stopFrames"), Seen.StillFrames - State->StopBefore.StillFrames);
+		PhaseNumbers.Add(TEXT("stopPace"), Seen.SlowestPace);
+		PhaseNumbers.Add(TEXT("stopMarked"), Seen.MarkedMost);
+		PhaseNumbers.Add(TEXT("stopStirredM"), State->StirredMost);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Stops == State->StopBefore.Stops)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): time did not stop"));
+		}
+		else if (Seen.SlowestPace > 0.01f)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): the world's clock went on"));
+		}
+		else if (Seen.MarkedMost == 0)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): whoever stopped time was not kept in their colours"));
+		}
+		else if (State->StirredMost > 0.02f)
+		{
+			Notes.Add(TEXT("STOP CHECK (record only): somebody else moved in stopped time"));
+		}
+	};
+	Phases.Add(MoveTemp(Still));
 }

@@ -956,7 +956,9 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	DrawShown(*Bridge, *Pawns);
+	FrameDelta = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
 	UpdateViewBody();
+	FrameDelta = DeltaTime;
 	// The people over the line (docs/design/joined-world.md "Who is over the line").
 	BeyondWeapons.Trim(*Bridge, [](FPawnWeapons&) {});
 	for (const int32 Tile : Bridge->GetBeyondTiles())
@@ -975,12 +977,15 @@ void UWeaponDrawSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsys
 {
 	TSet<uint32> Seen;
 	const bool bDraw = DrawOn();
+	const float WorldDelta = FrameDelta;
 	for (const colony::ThingView& View : Source.GetCurrentSnapshot().things)
 	{
 		if (View.category != colony::ThingCategory::Pawn)
 		{
 			continue;
 		}
+		// What they hold keeps their time (in stopped time the free one's goes on).
+		FrameDelta = Rim3DSlowTime::BodySeconds(GetWorld(), View.id, WorldDelta);
 		ASimPawnActor* Actor = Pawns.FindPawn(View.id);
 		if (!Actor)
 		{
@@ -1016,6 +1021,7 @@ void UWeaponDrawSubsystem::DrawShown(USimSubsystem& Source, const USimPawnSubsys
 			Found->OffReady = 0.0f;
 		}
 	}
+	FrameDelta = WorldDelta;
 	for (auto It = Weapons.CreateIterator(); It; ++It)
 	{
 		if (!Seen.Contains(It.Key()))
@@ -1663,7 +1669,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			}
 			const float Now = GetWorld()->GetTimeSeconds();
 			const float* Shot = LastShotAt.Find(entt::to_integral(View.id));
-			const float Dt = GetWorld()->GetDeltaSeconds();
+			const float Dt = FrameDelta;
 			Shown.SpinSpeed = GunRangeSpinSpeed(*PartDef, Shown.SpinSpeed, Shot ? Now - *Shot : 99.0f, Dt);
 			Shown.SpinAngle = FMath::Fmod(Shown.SpinAngle + Shown.SpinSpeed * 360.0f * Dt, 360.0f);
 			Shown.SpinShare = FMath::Clamp(Shown.SpinSpeed / FMath::Max(PartDef->SpinRps, 0.01f), 0.0f, 1.0f);

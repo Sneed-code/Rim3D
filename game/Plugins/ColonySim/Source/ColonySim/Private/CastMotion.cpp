@@ -77,6 +77,8 @@ constexpr double kMawAfter = 0.30;
 constexpr double kBlinkAfter = 0.16;
 constexpr double kChainAfter = 0.22;
 constexpr double kRiseAfter = 0.20;
+constexpr double kCrushAfter = 0.32;
+constexpr double kHaltAfter = 0.20;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -91,6 +93,8 @@ double followed(const Input& last) {
         case Kind::Blink: return kBlinkAfter;
         case Kind::Chain: return last.swing > 0.2f ? kChainAfter : 0.0;
         case Kind::Rise: return last.swing > 0.3f ? kRiseAfter : 0.0;
+        case Kind::Crush: return last.swing > 0.3f ? kCrushAfter : 0.0;
+        case Kind::Halt: return last.swing > 0.3f ? kHaltAfter : 0.0;
     }
     return 0.0;
 }
@@ -99,7 +103,7 @@ double followed(const Input& last) {
 
 bool Pose::any() const {
     return arm[0].weight > 0.001f || arm[1].weight > 0.001f || std::abs(bend) + std::abs(twist) + std::abs(lean) + std::abs(raise[0]) + std::abs(raise[1]) > 0.02f || heed > 0.001f ||
-           sink > 0.0004f || std::abs(push) + std::abs(step) + lift > 0.0004f || std::abs(heel) + std::abs(reach) > 0.02f;
+           sink > 0.0004f || std::abs(push) + std::abs(step) + lift > 0.0004f || std::abs(heel) + std::abs(reach) > 0.02f || air + rise > 0.0005f;
 }
 
 V3 Motion::noise(double pace, int which) const { return {sway(clock_ * pace, which), sway(clock_ * pace, which + 5), sway(clock_ * pace, which + 11)}; }
@@ -130,6 +134,7 @@ void Motion::trunk(double bend, double twist, double lean, double nod, double lo
     const double to[Push - Bend] = {bend, twist, lean, nod, look, 0.85, raiseL, raiseR, sink};
     const bool fresh = s_[Heed].at < 0.002 && s_[Heed].to <= 0.0;
     drive(0.0, 0.0, 0.0, std::min(rate, 9.0));  // only what asks for it after this
+    float_(0.0, 0.0, 12.0);
     for (int i = Bend; i < Push; ++i) {
         s_[i].to = to[i - Bend];
         s_[i].rate = i == Nod || i == Look ? rate * 0.8 : i == Heed ? 5.0 : rate;
@@ -144,11 +149,18 @@ void Motion::trunk(double bend, double twist, double lean, double nod, double lo
 // The legs and hips behind it: the hips go ahead of the feet, the left foot steps out under them, the right leg drives from its toes,
 // and the shoulders go after the hands.
 void Motion::drive(double push, double heel, double reach, double rate) {
-    const double to[Count - Push] = {push, heel, reach};
-    for (int i = Push; i < Count; ++i) {
+    const double to[Air - Push] = {push, heel, reach};
+    for (int i = Push; i < Air; ++i) {
         s_[i].to = to[i - Push];
         s_[i].rate = rate;
     }
+}
+
+void Motion::float_(double air, double rise, double rate) {
+    s_[Air].to = air;
+    s_[Rise].to = rise;
+    s_[Air].rate = air > s_[Air].at ? 0.75 * rate : rate;  // up before the legs let go
+    s_[Rise].rate = air > s_[Air].at ? 1.25 * rate : 0.9 * rate;
 }
 
 void Motion::Glide::toward(double to, double left, double dt) {
@@ -507,6 +519,80 @@ void Motion::rise(const Input& in) {
     trunk(go > 0.5 ? -7.0 : 5.0 * ground, 0.0, 0.0, go > 0.5 ? -8.0 : 6.0 * ground, 0.0, 4.0 * load, 4.0 * load, 0.070 * ground, 9.0);
 }
 
+// Time stop (sneed 2026-12-28: "arms out, float a bit and shout, then go back on the ground"). It is drawn together first: the knees give,
+// the fists close before the chest, the chin goes down. Then all of it opens at once, arms flung wide and the chest to the sky, and that
+// takes the feet off the ground; they hang there while the shout goes out and time stops, and are set down with knees that give.
+void Motion::halt(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const bool opens = in.swing >= 0.0f || !in.on || in.power > 0.42f;
+    const double comes = part(for_, 0.0, 0.20);
+    if (!opens) {
+        const double tight = part(in.power, 0.0, 0.36);
+        const V3 shake = mul(noise(17.0, 1), 0.010 * tight);
+        for (int arm = in.armed ? 1 : 0; arm < 2; ++arm) {
+            const int side = in.armed ? 0 : arm;
+            const double own = side == 1 ? 1.0 : -1.0;
+            aimArm(side, add(mix({0.46, own * 0.12, -0.44}, {0.40, own * 0.02, -0.20}, tight), shake), {-0.55, -own * 0.80, 0.0}, {0.55, -own * 0.30, 0.75}, {-0.25, own * 0.75, -0.75}, comes, 20.0 + 52.0 * tight, 12.0);
+        }
+        trunk(15.0 * tight, 0.0, 0.0, 17.0 * tight, 0.0, 6.0 * tight, 6.0 * tight, 0.105 * tight * calm, 11.0);
+        float_(0.0, 0.0, 12.0);
+        return;
+    }
+    // Down again in the second half of what follows; the ground is there before it ends.
+    const double down = in.on ? part(in.swing, 0.36, 0.80) : 1.0;
+    const double lands = in.on ? part(in.swing, 0.66, 0.92) : 1.0 - part(since_, 0.02, kHaltAfter);
+    const V3 shake = mul(noise(26.0, 2), 0.012 * (1.0 - down));
+    for (int side = 0; side < 2; ++side) {
+        const double own = side == 1 ? 1.0 : -1.0;
+        const V3 wide{-0.12, own * 0.97, 0.19};
+        const V3 lowered{0.16, own * 0.52, -0.66};
+        aimArm(side, add(mix(wide, lowered, down), shake), mix({0.94, -own * 0.10, 0.25}, {0.35, -own * 0.45, -0.80}, down), mix({-0.05, own * 0.95, 0.38}, {0.45, own * 0.45, -0.70}, down),
+               mix({-0.45, own * 0.10, -0.90}, {-0.75, own * 0.60, -0.20}, down), 1.0 - 0.25 * down, mix(3.0, 16.0, down), mix(19.0, 9.0, down));
+    }
+    trunk(mix(-17.0, 7.0, down), 0.0, 0.0, mix(-21.0, 4.0, down), 0.0, mix(9.0, 0.0, down), mix(9.0, 0.0, down), 0.085 * lands * calm, mix(17.0, 9.0, down));
+    const double up = 1.0 - down;
+    float_(up * (1.0 - 0.75 * run), 0.36 * up * (1.0 - 0.2 * run), in.on && down <= 0.0 ? 9.0 : 13.0);
+}
+
+// The singularity: something that won't be pressed together is pressed together. The hands close on it from both sides before the
+// breastbone, slower and slower, arms, shoulders and back all behind them and shaking; then it gives, and both go out after it toward
+// where it opens, fingers spread, held there a moment as if by a rope.
+void Motion::crush(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.25 - way.x), 0.0, 0.0}));
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double shut = 1.0 - (1.0 - p) * (1.0 - p);
+        const double strain = part(p, 0.25, 0.95);
+        const V3 shake = mul(noise(21.0, 1), 0.003 + 0.017 * strain);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            // The shoulders are 0.62 of an arm apart: at the end a fist's width is left between the palms.
+            const V3 hand = mix({0.50, own * 0.16, -0.16}, {0.44, -own * 0.19, -0.24}, shut);
+            aimArm(arm, add(hand, mul(shake, own)), {0.05, -own * 1.0, 0.0}, mix({0.80, own * 0.05, 0.60}, {0.60, own * 0.10, 0.80}, strain), {-0.15, own * 0.95, 0.05 - 0.25 * strain}, part(for_, 0.0, 0.26), 12.0 + 26.0 * strain, 12.0);
+        }
+        trunk(4.0 + 12.0 * strain, 0.4 * turned + 1.6 * sway(clock_ * 14.0, 3) * strain, 0.0, 10.0 * strain - 0.4 * raised, 0.7 * turned, 3.0 + 9.0 * strain, 3.0 + 9.0 * strain, (0.030 + 0.055 * strain) * calm, 9.0);
+        drive(-0.030 * strain * calm, 0.0, 12.0 * strain, 10.0);
+        return;
+    }
+    stepOut(still > 0.5 ? 0.30 : 0.0, 0.26);
+    const double held = in.on ? 1.0 : 1.0 - 0.55 * part(since_, 0.10, kCrushAfter);
+    const V3 shake = mul(noise(26.0, 2), 0.014 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 fingers = normal(add(V3{0.0, own * 0.55, 0.85}, mul(way, 0.45)));
+        aimArm(arm, add(add(mul(way, 0.92 * held), {0.0, -own * 0.06, 0.02}), shake), way, fingers, {-0.1, own * 0.8, -0.55}, 1.0, 12.0, 24.0);
+    }
+    trunk(15.0 * held, 0.35 * turned, 0.0, -0.7 * raised, 0.7 * turned, 5.0, 5.0, 0.045 * calm, 16.0);
+    drive(0.090 * held * calm, 14.0 * still * held, 12.0 * held, 14.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -545,6 +631,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Blink: blink(now); break;
                 case Kind::Chain: chain(now); break;
                 case Kind::Rise: rise(now); break;
+                case Kind::Crush: crush(now); break;
+                case Kind::Halt: halt(now); break;
             }
         } else {
             rest(5.2);
@@ -583,6 +671,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
         pose_.lift = static_cast<float>(std::max(0.0, lift_.at));
         pose_.heel = static_cast<float>(std::max(0.0, s_[Heel].at));
         pose_.reach = static_cast<float>(s_[Reach].at);
+        pose_.air = static_cast<float>(std::clamp(s_[Air].at, 0.0, 1.0));
+        pose_.rise = static_cast<float>(std::max(0.0, s_[Rise].at));
         const V3 palm = normal(pose_.arm[1].palm);
         pose_.orb = add(pose_.arm[1].hand, add(mul(normal(pose_.arm[1].fingers), 0.13), mul(palm, 0.08 + 0.95 * static_cast<double>(last_.ball))));
     }
@@ -796,6 +886,21 @@ void Rig::arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahe
 void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const {
     if (!ready_ || !pose.any() || bones.size() != parent_.size()) {
         return;
+    }
+    if (pose.air + pose.rise > 0.0005f) {
+        // Off the ground: the legs hang, one a little behind the other, the toes point down. What follows then has the feet where they hang.
+        const double leg0 = length(sub(bones[static_cast<size_t>(calf_[0])].at, bones[static_cast<size_t>(thigh_[0])].at)) + length(sub(bones[static_cast<size_t>(foot_[0])].at, bones[static_cast<size_t>(calf_[0])].at));
+        move(bones, pelvis_, mul(up, pose.rise * leg0));
+        FloatPose hung;
+        hung.weight = pose.air;
+        hung.hip[0] = 7.0f;
+        hung.hip[1] = -4.0f;
+        hung.out[0] = hung.out[1] = 5.0f;
+        hung.knee[0] = 17.0f;
+        hung.knee[1] = 30.0f;
+        hung.toe[0] = 30.0f * pose.air;  // last of all, clear of the ground
+        hung.toe[1] = 36.0f * pose.air;
+        hang(hung, ahead, right, up, bones);
     }
     const auto at = [&bones](int bone) -> V3 { return bones[static_cast<size_t>(bone)].at; };
     // Turning about these takes the top forward, the chest to its right, the top to its right.

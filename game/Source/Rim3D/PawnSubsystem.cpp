@@ -33,6 +33,7 @@
 #include "Retargeter/IKRetargeter.h"
 #include "PawnLooks.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Clock.h"
@@ -1330,7 +1331,7 @@ void USimPawnSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
 		}
 		{
 			RIM_CROWD_SCOPE(PawnMove);
-			Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), DeltaTime, Bridge->GetSpeed());
+			Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), Rim3DSlowTime::BodySeconds(GetWorld(), View.id, DeltaTime), Bridge->GetSpeed());
 		}
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
