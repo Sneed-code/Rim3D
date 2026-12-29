@@ -90,6 +90,19 @@ class Planner(unittest.TestCase):
         self.assertEqual(d["blood"], "run")  # after bodies, which runs after fit
         self.assertEqual(d["hair"], "skip")
 
+    def test_what_a_stopped_update_left_is_still_due(self):
+        """An update stopped for the night after "bodies"; the next one called "blood" up to date (PC, 2026-12-29)."""
+        stamps = done(PRINTS)
+        old = update.fingerprint
+        self.addCleanup(setattr, update, "fingerprint", old)
+        update.fingerprint = lambda step: PRINTS[step["name"]]
+        step = {s["name"]: s for s in STEPS}
+        update.stamp_done(stamps, step["bodies"], STEPS)
+        d = decisions(stamps)
+        self.assertEqual((d["bodies"], d["blood"], d["hair"]), ("skip", "run", "skip"))
+        update.stamp_done(stamps, step["blood"], STEPS)
+        self.assertEqual(decisions(stamps)["blood"], "skip")
+
     def test_garments_alone(self):
         prints = dict(PRINTS, garments="garments-v2")
         d = decisions(done(PRINTS), prints)

@@ -403,6 +403,8 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
         triggers = [a for a in step.get("after", []) if a in running]
         if not why and triggers:
             why = "after " + ", ".join(triggers)
+        if not why and stamp.get("owed"):
+            why = "after " + ", ".join(stamp["owed"]) + ", which ran in an update that stopped before this step"
         if not why:
             missing = [m for m in step.get("makes", []) if not (root / m).exists()]
             if missing:
@@ -419,7 +421,7 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
             out.append((step, "wait", "needs " + ", ".join(lacking)))
             continue
         # A newer update.py may be the very fix (2026-12-26: five steps failed on the old one's fault and were never tried again).
-        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers:
+        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers and not stamp.get("owed"):
             out.append((step, "failed", f"failed last time on these inputs (see its log; --force {name} to retry)"))
             continue
         running.add(name)
@@ -960,10 +962,17 @@ def update(args):
 INTERRUPTED_CODES = {130, -2, 0xC000013A, -1073741510}  # Ctrl+C / console closed (POSIX, Windows STATUS_CONTROL_C_EXIT)
 
 
-def stamp_done(stamps, step):
+def stamp_done(stamps, step, steps=()):
     """Done, with the step's fingerprint taken now: its raw folders may hold what earlier steps in this update just
     wrote (Blender bodies, grown hair), and a fingerprint from before them would make it run again next time."""
     stamps[step["name"]] = {"done": fingerprint(step), "when": time.strftime("%Y-%m-%d %H:%M")}
+    # What comes after it is owed a run until it had one: plan() only sees the steps of its own update, and one stopped for the night
+    # after gun-art called concord-art up to date the next time (PC, 2026-12-29).
+    for later in steps:
+        if step["name"] in later.get("after", []) and later["name"] in stamps:
+            owed = stamps[later["name"]].setdefault("owed", [])
+            if step["name"] not in owed:
+                owed.append(step["name"])
 
 
 def missing_makes(step, root=None):
@@ -1339,7 +1348,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     pending.remove(entry)
                     finished.add(name)
                     ran.add(name)
-                    stamp_done(stamps, step)
+                    stamp_done(stamps, step, steps)
                     save_stamps(stamps)
                     say(f"+ {name}: copied from the art cache ({why}; same inputs ran before)")
                     continue
@@ -1372,7 +1381,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
         if outcome == "ok":
             piece_done(name)
             ran.add(name)
-            stamp_done(stamps, step)
+            stamp_done(stamps, step, steps)
             if name in before:
                 try:
                     count = cache_store(step, cache_key(step, steps, keys), before.pop(name))
@@ -1381,10 +1390,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     say(f"  {name}: art cache not written ({e})")
             for s in steps:  # steps this one covers count as done too
                 if name in s.get("coveredBy", []) and any(d[0] is s and d[1] == "covered" for d in decisions):
-                    stamp_done(stamps, s)
+                    stamp_done(stamps, s, steps)
         else:
             failed.append(name)
             stamps.setdefault(name, {}).update(failed=fingerprint(step), failedBy=OWN_TAG)
+            stamps[name].pop("owed", None)  # it had its run
         save_stamps(stamps)
 
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
