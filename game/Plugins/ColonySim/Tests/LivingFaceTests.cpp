@@ -392,14 +392,14 @@ TEST_CASE("Race faces: orcs have several skins and kinds of body, and each is so
     for (const bool female : {true, false}) {
         CAPTURE(female);
         const size_t s = female ? 0 : 1;
-        REQUIRE(orc.skins[s].size() >= 4);
-        REQUIRE(orc.builds[s].size() == 5);  // usual, lean, stocky, fat, giant
+        CHECK(orc.skins[s].size() >= 4);
+        CHECK(orc.builds[s].size() == 5);  // usual, lean, stocky, fat, giant
         std::vector<int> bodies(orc.builds[s].size(), 0);
         float reddest = 0.0f;
         float greenest = 10.0f;
         for (uint32_t seed = 0; seed < 500; ++seed) {
             float skin[3] = {};
-            REQUIRE(raceSkin(orc, female, seed, skin));
+            CHECK(raceSkin(orc, female, seed, skin));
             for (const float part : skin) CHECK((part > 0.1f && part < 0.7f));
             reddest = std::max(reddest, skin[0] / skin[1]);
             greenest = std::min(greenest, skin[0] / skin[1]);
@@ -413,7 +413,7 @@ TEST_CASE("Race faces: orcs have several skins and kinds of body, and each is so
         CHECK(greenest < 1.08f);  // the green and the grey
         for (const int people : bodies) CHECK(people > 25);
         std::vector<int> worn(orc.styles[s].size(), 0);
-        REQUIRE(worn.size() >= 5);
+        CHECK(worn.size() >= 5);
         for (uint32_t seed = 0; seed < 500; ++seed) {
             const std::string style = raceHair(orc, female, seed);
             for (size_t i = 0; i < worn.size(); ++i) worn[i] += style == orc.styles[s][i].second ? 1 : 0;

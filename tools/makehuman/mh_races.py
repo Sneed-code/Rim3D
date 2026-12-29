@@ -41,7 +41,12 @@ def push(at, size, move):
 RACES = {
     # Fitted to sneed's own pictures of orcs (2026-12-29) point by point, not made of sliders: the shapes are in assets/mh_races as they
     # were measured (tools/races/orc, docs/design/races.md "A race fitted to pictures"), and main() leaves them alone. The number of whole faces.
-    "orc": {"fitted": {"f": 5, "m": 4}},
+    # "wear": the build shapes on with it that clothes are cut clear of (mh_build_keys.py): the usual man and woman (RaceArt.h), fat, giant.
+    "orc": {"fitted": {"f": 5, "m": 4},
+            "wear": {"m": [{"Heavy": 0.15, "Muscular": 0.62, "Massive": 0.38, "BigBoned": 0.8},
+                           {"Obese": 0.6, "Massive": 0.1, "BigBoned": 1.0, "FatBelly": 0.45}, {"Heavy": 0.55, "Massive": 0.78, "BigBoned": 1.0}],
+                     "f": [{"Heavy": 0.1, "Muscular": 0.87, "BigBoned": 0.5},
+                           {"Obese": 0.45, "Muscular": 0.67, "BigBoned": 0.8, "FatHips": 0.3}, {"Heavy": 0.35, "Muscular": 0.53, "Massive": 0.47, "BigBoned": 1.0}]}},
     # Small, dry and sharp: a wedge of a face with wide cheekbones and a narrow jaw, big slanting eyes, two ridges of bone running
     # up the forehead into the horns, bat's ears, long fingers and toes.
     "imp": {

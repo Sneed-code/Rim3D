@@ -101,6 +101,12 @@ inline FString RacePartsName(int32 Race, const FString& Base) { return FString::
 /** The skin's masks: R dark, G blood, B pale, A height (tools/races/skin.py); and a furred race's own two (fur.py). */
 /** Whether a race's skin was painted for its women and its men apart, with a relief of its own beside the masks (tools/races/orc/bake.py). */
 inline bool RaceHasHide(int32 Race) { return Race == RaceOrc; }
+/** How much further out than a human's its back (X) and its hips (Y) stand, cm: what is slung there lies on them, not in them. Measured
+ *  off the bodies (tools/races/orc); only for a race whose build is far from a human's. */
+inline FVector2f RaceBulkCm(int32 Race, bool bFemale)
+{
+	return Race != RaceOrc ? FVector2f::ZeroVector : bFemale ? FVector2f(1.4f, 2.3f) : FVector2f(6.3f, 4.3f);
+}
 /** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
 inline FString RaceSheetName(int32 Race, bool bLifelike = true, bool bFemale = false)
 {

@@ -145,7 +145,8 @@ def _keys(o):
         return co.reshape(-1, 3).astype(np.float64) @ m[:3, :3].T + m[:3, 3]
     blocks = o.data.shape_keys.key_blocks
     base = read(blocks[0])
-    return base, {k.name: read(k) - base for k in blocks[1:] if k.name in WORN_WITH}, m
+    races = race_keys()
+    return base, {k.name: read(k) - base for k in blocks[1:] if k.name in WORN_WITH or k.name in races}, m
 
 
 def _tris(o):
@@ -185,7 +186,69 @@ def smooth_over_crotch(rig, cloth, moves):
             moves[name][i] += ((w[:, None] * moves[name][near]).sum(0) - moves[name][i]) * mask[i]
 
 
-def lift_off_skin(body, garments, rounds=12, log=print):
+RACE_LIFT = 0.03     # metres: cloth is lifted no further than this off a race's body (in a fold between two bulges it would run away)
+SMOOTH = 24          # rounds of evening out what cloth does over a race's bulges: it spans the fold under a big chest
+
+
+def race_wear(female):
+    """[(shape, what is on with it)] for the races whose build is far from a human's: cloth lies smooth on them as they usually are and
+    clears them fat and giant too. The usual one comes first."""
+    import mh_races
+    return [("Race" + race.capitalize() + "Body", dict(on, **{"Race" + race.capitalize() + "Head": 1.0}))
+            for race, spec in mh_races.RACES.items() for on in spec.get("wear", {}).get("f" if female else "m", ())]
+
+
+def seams(points):
+    """Which place each point lies on: the two sides of a seam share one."""
+    import numpy as np
+    return np.unique(np.round(points * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+
+
+def together(move, place):
+    """The two sides of a seam go together."""
+    import numpy as np
+    out = np.zeros((place.max() + 1, 3))
+    np.add.at(out, place, move)
+    return (out / np.bincount(place)[:, None])[place]
+
+
+def evened(move, tris, place, rounds=SMOOTH):
+    """A move of cloth, evened out from point to point over the cloth."""
+    import numpy as np
+    count = np.bincount(place)[:, None]
+    move, whole = np.zeros((len(count), 3)), move
+    np.add.at(move, place, whole)
+    move, tris = move / count, place[tris]
+    e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    count = np.maximum(np.bincount(e[:, 0], minlength=len(move)), 1)[:, None]
+    for _ in range(rounds):
+        near = np.zeros_like(move)
+        np.add.at(near, e[:, 0], move[e[:, 1]])
+        move = 0.5 * move + 0.5 * near / count
+    return move[place]
+
+
+def lift_clear(skin_at, dirs, cloth, tris, face, bary, want, most=1.0, rounds=12):
+    """How far each cloth point moves so that the cloth stands `want` metres off the spots of skin under it (skin_at, dirs outward;
+    face and bary: the place on the cloth over each)."""
+    import numpy as np
+    lift = np.zeros_like(cloth)
+    for _ in range(rounds):
+        over = np.einsum("ij,ijk->ik", bary, (cloth + lift)[tris[face]])
+        short = np.clip(want - ((over - skin_at) * dirs).sum(1), 0.0, 0.03) * most
+        if short.max(initial=0.0) < 2e-4:
+            break
+        push, share = np.zeros_like(cloth), np.zeros(len(cloth))
+        for i in range(3):
+            v = tris[face, i]
+            np.add.at(push, v, dirs * (short * bary[:, i] * short)[:, None])
+            np.add.at(share, v, bary[:, i] * short)
+        lift += push / np.maximum(share, 1e-9)[:, None]
+    return lift
+
+
+def lift_off_skin(body, garments, rounds=12, log=print, female=False):
     """Lifts each garment's build keys until no skin that it covers at rest comes through it."""
     import numpy as np
     from mathutils import Vector
@@ -212,7 +275,7 @@ def lift_off_skin(body, garments, rounds=12, log=print):
         if not g.data.shape_keys:
             continue
         cloth, own, m = _keys(g)
-        smooth_over_crotch(rig, cloth, {k: v for k, v in own.items() if k in MUSCLE})
+        smooth_over_crotch(rig, cloth, {k: v for k, v in own.items() if k in MUSCLE or k.startswith("Race")})
         tris = _tris(g)
         tree = BVHTree.FromPolygons(cloth.tolist(), tris.tolist(), all_triangles=True)
         lo, hi = cloth.min(0) - REACH, cloth.max(0) + REACH
@@ -236,26 +299,27 @@ def lift_off_skin(body, garments, rounds=12, log=print):
         bary = np.clip(np.stack([1 - b1 - b2, b1, b2], axis=1), 0, 1)
         want, over_skin = np.clip(off, 0.0, CLEAR), ~anatomy[at]
         most = 0.0
-        for name in NEW:
+        seen = set()
+        for name, extra in [(k, WORN_WITH[k]) for k in NEW] + race_wear(female):
             if name not in moves or name not in own:
                 continue
-            extra = WORN_WITH[name]
             body_now = skin + moves[name] + sum(moves[k] * w for k, w in extra.items() if k in moves)
             cloth_now = cloth + own[name] + sum(own[k] * w for k, w in extra.items() if k in own)
+            race = name.startswith("Race")
+            if race and name not in seen:
+                seen.add(name)
+                now = cloth_now - cloth
+                even = evened(now, tris, seams(cloth)) - now
+                own[name], cloth_now = own[name] + even, cloth_now + even
             n = normals(body_now)
             q, dirs = body_now[corner[at]].mean(axis=1), n[corner[at]].mean(axis=1)
-            lift = np.zeros_like(cloth)
-            for _ in range(rounds):
-                over = np.einsum("ij,ijk->ik", bary, (cloth_now + lift)[tris[face]])
-                short = np.clip(want - ((over - q) * dirs).sum(1), 0.0, 0.03) * (over_skin if name in MUSCLE else 1.0)
-                if short.max(initial=0.0) < 2e-4:
-                    break
-                push, share = np.zeros_like(cloth), np.zeros(len(cloth))
-                for i in range(3):
-                    v = tris[face, i]
-                    np.add.at(push, v, dirs * (short * bary[:, i] * short)[:, None])
-                    np.add.at(share, v, bary[:, i] * short)
-                lift += push / np.maximum(share, 1e-9)[:, None]
+            most_of = over_skin if race or name in MUSCLE else 1.0
+            lift = lift_clear(q, dirs, cloth_now, tris, face, bary, want, most_of, rounds)
+            if race:      # (evened out, or it leaves dents; then what is still too low)
+                lift = evened(lift, tris, seams(cloth), 6)
+                lift += evened(lift_clear(q, dirs, cloth_now + lift, tris, face, bary, want, most_of, rounds), tris, seams(cloth), 4)
+                lift *= np.minimum(1.0, RACE_LIFT / np.maximum(np.linalg.norm(lift, axis=1), 1e-9))[:, None]
+                lift = together(lift, seams(cloth))
             own[name] = own[name] + lift
             most = max(most, float(np.linalg.norm(lift, axis=1).max()))
             inv = np.linalg.inv(m[:3, :3])
@@ -318,13 +382,20 @@ BODY_FILE = "builds.npz"
 BUILD_KEYS = tuple(WORN_WITH) + ("Thin", "Soft", "Petite")
 
 
+def race_keys():
+    """The body and head shapes of the races whose build is far from a human's (mh_races.py "fitted"): a suit bends to them as to a build.
+    Not their hands and feet, which go back to a human's under gloves and boots."""
+    import mh_races
+    return tuple("Race" + race.capitalize() + part for race, spec in mh_races.RACES.items() if "fitted" in spec for part in ("Body", "Head"))
+
+
 def dump_body(rig, body, path, log=print):
     """The body with its build keys, beside its FBX: what suit_builds.py bends the suits of armour by."""
     import json
     import numpy as np
     bones = [b.name for b in rig.data.bones]
     out = {"heads": np.array([(rig.matrix_world @ b.head_local)[:] for b in rig.data.bones])}
-    keys = _dump_mesh(body, "body", bones, out, BUILD_KEYS)
+    keys = _dump_mesh(body, "body", bones, out, BUILD_KEYS + race_keys())
     out["meta"] = np.frombuffer(json.dumps({"bones": bones, "body_keys": keys}).encode(), dtype=np.uint8)
     np.savez_compressed(path, **out)
     log("builds of the body in", path)
