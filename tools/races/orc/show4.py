@@ -1,0 +1,16 @@
+"heads n... with hide, eyes, tusks (and hair) beside the sheet: python3 show4.py m0 m1"
+import sys,os,subprocess,json,numpy as np,lab as L,ref,extras as X,faces as F,fitface as FF,show
+TUSK=dict(m0=dict(line=[(50,304,132),(70,328,140),(90,300,148),(77,262,150)],small=[(40,309,118),(47,304,119),(48,297,121),(46,287,123)],r=.0085,rs=.0042),
+ m1=dict(line=[(60,303,534),(108,354,548),(130,290,562),(93,242,560)],small=[(55,305,527),(65,303,528),(67,292,531),(64,280,533)],r=.0130,rs=.0052,ivory=(.56,.38,.20),root=(.26,.13,.05)),
+ m2=dict(line=[(40,310,974),(53,324,982),(60,300,986),(53,269,986)],small=None,r=.0068,ivory=(.62,.50,.30),root=(.34,.20,.09)),
+ m3=dict(line=[(44,293,1383),(61,306,1390),(70,282,1394),(62,256,1393)],small=None,r=.0092,ivory=(.58,.49,.30),root=(.30,.19,.09)))
+def one(n,hair=True):
+    t=TUSK.get(n,{}); f=F.Face(n); W=ref.SEX=='f'
+    for k in('line','small'):
+        if t.get(k) and len(t[k])==4: a=np.array(t[k][0]); t[k]=[tuple(a+[-9,5,20])]+t[k]
+    P=np.load(f'face_{n}.npy'); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.30,.130,.012),white=(.27,.22,.175),ir_=.56,pupil=.25,lid=.75)] if W else [X.eyes(q,L.base('m')),X.tusks(at=f.p,**TUSK[n])]; d={}
+    if hair and os.path.exists(f'hair_{n}.npz'): z=np.load(f'hair_{n}.npz',allow_pickle=True); d=dict(hair=z['hair'],hairr=z['hairr'],haircol=z['haircol']); parts+=[x.item() for k,x in z.items() if k.startswith('part')]
+    np.savez(f'/tmp/s_{n}.npz',p=q[:L.S],faces=L.H.faces,uv=L.H.uv[L.H.uv_faces].reshape(-1,2),parts=len(parts),**{f'part{i}':np.array(v,dtype=object) for i,v in enumerate(parts)},**d)
+    vs=[{k:v for k,v in j.items() if k not in('p','sub')} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16))); FF.sheet(f,n,f't_{n}.png')
+if __name__=='__main__':
+    for n in sys.argv[1:]: one(n)
