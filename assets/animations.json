@@ -1819,6 +1819,13 @@
       "loop": true,
       "comment": "Video mocap (grok_166_panic_run, 3.33 s, 0.23-3.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/PanicRun/PanicRun.fbx"
+    },
+    {
+      "name": "CowerRise",
+      "fbx": "game/Saved/Mocap/CowerRise/CowerRise.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_167_cower_rise, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CowerRise/CowerRise.fbx"
     }
   ],
   "sets": [
