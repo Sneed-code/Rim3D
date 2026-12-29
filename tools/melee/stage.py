@@ -8,6 +8,7 @@ from paths import REPO, WORK
 import cast
 from body import BONES, PAR
 from pose import MAP, CHILD, between, frame, I
+import shoulders
 
 FPS = 60
 N = len(BONES)
@@ -75,16 +76,24 @@ class Body:
             f = f"{WORK}/clips/{n}.npz"; z = np.load(f if os.path.exists(f) else f.replace("InPlace", "")); names = {str(x): i for i, x in enumerate(z["names"])}; R = z["R"].astype("f8"); D = np.empty((len(R), N, 3, 3))
             for i in range(N):
                 D[:, i] = R[:, names[str(RIG["names"][s.src[i]])]] @ RIG["R0"][s.src[i]].T @ s.A[i] if s.src[i] >= 0 else (np.eye(3) if PAR[i] < 0 else D[:, PAR[i]])
+            hips = z["P"][:, names["Hips"]].astype("f8") * s.k
+            for f in range(len(D)): D[f] = shoulders.ease(s.b["head"], D[f], s.stand(D[f], hips[f]))[0]
             L = D.copy()
             for i in range(N):
                 if PAR[i] >= 0: L[:, i] = np.swapaxes(D[:, PAR[i]], 1, 2) @ D[:, i]
-            s.clips[n] = (mats_to_quats(L), z["P"][:, names["Hips"]].astype("f8") * s.k)
+            s.clips[n] = (mats_to_quats(L), hips)
         return s.clips[n]
 
     def at(s, n, t, loop=False):
         q, h = s.clip(n); f = t * 30; last = len(q) - 1
         f = f % last if loop else max(0, min(last, f)); i = int(f); j = min(i + 1, last); u = f - i
         return mix(q[i], q[j], u), h[i] * (1 - u) + h[j] * u
+
+    def stand(s, D, hip):
+        """The joints of a body whose bones are turned so in the world."""
+        X = np.empty((N, 3)); H = s.b["head"]; ip = I["pelvis"]
+        for n in range(N): p = PAR[n]; X[n] = hip if n == ip else (hip * [1, 1, 0] if p < 0 else X[p] + D[p] @ (H[n] - H[p]))
+        return X
 
     def fk(s, q, hip):
         L = quat_mats(q); D = np.empty((N, 3, 3)); X = np.empty((N, 3)); H = s.b["head"]; ip = I["pelvis"]

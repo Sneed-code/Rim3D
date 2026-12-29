@@ -1,4 +1,5 @@
 #include "HandsOnSubsystem.h"
+#include "ExecutionSubsystem.h"
 
 #include "AbilitySubsystem.h"
 #include "AircraftSubsystem.h"
@@ -643,7 +644,10 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
+	// Beside a downed enemy X puts it to death instead (sneed 2026-12-24, executions.md).
+	UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const bool bExecutes = !bScripted && PC && Executions && Executions->HandleKey(*PC);
+	if (!bScripted && !bExecutes && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
 	{
 		PutDown();
 	}
@@ -890,8 +894,14 @@ void UHandsOnSubsystem::DrawDownedLabel(USimSubsystem& Bridge, float Scale)
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
+	FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
 		bOverFriend ? TEXT("Rescue") : TEXT("Capture"));
+	const UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const FString Execute = Executions ? Executions->GetPrompt() : FString();
+	if (!Execute.IsEmpty())
+	{
+		Text += TEXT("\n") + Execute;
+	}
 	// Over the body lying there, about knee high.
 	FVector2D Screen;
 	if (!PC->ProjectWorldLocationToScreen(At + FVector(0.0, 0.0, 55.0), Screen, true))

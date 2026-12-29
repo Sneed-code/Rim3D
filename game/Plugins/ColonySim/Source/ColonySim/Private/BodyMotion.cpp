@@ -1,6 +1,7 @@
 #include "ColonySim/BodyMotion.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
@@ -484,7 +485,8 @@ void BodyMotionSystem::gatherBodies(Entity pawn, float x, float y, int level, fl
             continue;
         }
         const float r = range + bodyRadius(e);
-        if (dx * dx + dy * dy <= r * r) {
+        // (A killer kneels on its victim, and stands over it: the two don't push each other away.)
+        if (dx * dx + dy * dy <= r * r && !executionPair(reg, pawn, e)) {
             near_.push_back(e);
         }
     }

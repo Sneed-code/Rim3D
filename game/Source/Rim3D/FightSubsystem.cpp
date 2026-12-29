@@ -1,4 +1,5 @@
 #include "FightSubsystem.h"
+#include "ExecutionSubsystem.h"
 
 #include "FrameCost.h"
 #include "GameClock.h"
@@ -3261,6 +3262,21 @@ void UFightSubsystem::SpawnWeaponHitFx(colony::Entity Attacker, colony::Entity T
 	SpawnBurst(EFightParticle::Spark, At, Back, FMath::RoundToInt(10.0f * Scale), 520.0f, 0.9f, 2.4f, 0.45f, 980.0f);
 	FlashLight(At, FLinearColor(0.55f, 0.75f, 1.0f), FightLightIntensity * 1.5f * Scale);
 }
+
+void UFightSubsystem::SpawnExecutionFx(colony::Entity Killer, colony::Entity Victim, const FVector& At, const FVector& Direction, bool bBurns)
+{
+	if (!bBurns)
+	{
+		SpawnWeaponHitFx(Killer, Victim, At, Direction, 1.6f);
+		return;
+	}
+	// A plasma edge: the cut glows, spits a few sparks and seals; hardly any blood.
+	const FVector Back = (-Direction.GetSafeNormal() + FVector::UpVector * 0.5f).GetSafeNormal();
+	SpawnBurst(EFightParticle::Spark, At, Back, 14, 240.0f, 1.1f, 1.8f, 0.55f, 700.0f);
+	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, 8, 70.0f, 1.3f, 1.2f, 0.9f, 60.0f);
+	FlashLight(At, FLinearColor(1.0f, 0.42f, 0.12f), FightLightIntensity * 0.8f, 350.0f);
+}
+
 void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction)
 {
 	++GroundSlams;
@@ -3437,6 +3453,11 @@ void UFightSubsystem::SyncPawns()
 			{
 				Fling = Flung->Key * FightExecuteHeadSpeed + FVector(0.0, 0.0, FightExecuteHeadUp);
 			}
+			const UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+			if (Executions && Fling.IsNearlyZero())
+			{
+				Executions->GetFling(Piece.from, Fling);  // one put to death on the ground: the head drops, it isn't knocked off
+			}
 			ASeveredPieceActor* Thrown = From->SpawnSeveredPiece(Piece.bit, Fling.IsNearlyZero() ? nullptr : &Fling);
 			SeveredPieces.Add(Piece.id, Thrown);
 			SeveredPiecesThrown += Thrown ? 1 : 0;
@@ -3453,6 +3474,23 @@ void UFightSubsystem::SyncPawns()
 			It.RemoveCurrent();
 		}
 	}
+}
+
+ASeveredPieceActor* UFightSubsystem::FindHeadOf(colony::Entity From) const
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (Bridge && From != colony::kNoEntity)
+	{
+		for (const colony::SeveredPieceView& Piece : Bridge->GetCurrentSnapshot().severedPieces)
+		{
+			const TWeakObjectPtr<ASeveredPieceActor>* Shown = Piece.from == From && Piece.bit == colony::kSeveredHead ? SeveredPieces.Find(Piece.id) : nullptr;
+			if (Shown && Shown->IsValid())
+			{
+				return Shown->Get();
+			}
+		}
+	}
+	return nullptr;
 }
 
 void UFightSubsystem::NoteExecution(colony::Entity Attacker, colony::Entity Victim, const FVector& At, const FVector& Dir)

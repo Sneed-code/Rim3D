@@ -1204,9 +1204,30 @@ void ASeveredPieceActor::Throw(const FVector& InVelocity, const FRotator& InSpin
 	bAtRest = false;
 }
 
+void ASeveredPieceActor::Hold()
+{
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Holds(LooseId))
+	{
+		Loose->Release(LooseId);
+	}
+	LooseId = 0;
+	bHeld = true;
+	bAtRest = false;
+	Velocity = FVector::ZeroVector;
+	Spin = FRotator::ZeroRotator;
+}
+
+void ASeveredPieceActor::Release(const FVector& InVelocity, const FRotator& InSpin)
+{
+	bHeld = false;
+	bAtRest = false;
+	Velocity = InVelocity;
+	Spin = InSpin;
+}
+
 void ASeveredPieceActor::Push(const FVector& DeltaVelocity, const FVector& At)
 {
-	if (DeltaVelocity.IsNearlyZero())
+	if (bHeld || DeltaVelocity.IsNearlyZero())
 	{
 		return;
 	}
@@ -1705,6 +1726,10 @@ void ASeveredPieceActor::BendJoints(const ULooseSubsystem& Loose)
 void ASeveredPieceActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bHeld)
+	{
+		return;
+	}
 	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
 	{
 		// Moved by the one rule for loose things (docs/design/loose-things.md): this only bleeds as it lands.

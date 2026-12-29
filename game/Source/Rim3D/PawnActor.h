@@ -31,6 +31,7 @@
 #include "PawnActor.generated.h"
 
 class UAnimSequence;
+class UMakeHumanAnimInstance;
 class USimPawnSubsystem;
 class USimSubsystem;
 class UInstancedStaticMeshComponent;
@@ -688,6 +689,7 @@ private:
 	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	bool bExecutionHands = false;
 	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
 	colony::WingRest WingsAtRest;
 	/** Down or dead nothing holds the wings: they hang, trail and lie by their own weight (docs/design/flight.md "Limp"). */
@@ -1104,6 +1106,10 @@ private:
 	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
 	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths. */
+	void PutClipArms(colony::pairfit::Body& Mine) const;
+	/** An execution's last few centimetres: the killer's hands on this very body (docs/design/executions.md). True while it has them. */
+	bool UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */

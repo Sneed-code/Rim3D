@@ -739,6 +739,15 @@
       "usedFor": "docs/design/volcano.md: lava rock, obsidian and cinder",
       "reinstall": "already in Git; to make them again: tools/volcano/textures.py <folder> --rock"
     },
-    {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"}
+    {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"},
+    {
+      "name": "NVIDIA Kimodo (tool; only the motion made with it is ours to use)",
+      "source": "github.com/nv-tlabs/kimodo; huggingface.co nvidia/Kimodo-SOMA-RP-v1.2, ubaada/kimodo-qwen3-0.6b-adapter, Qwen/Qwen3-Embedding-0.6B",
+      "licence": "code, adapter and Qwen Apache-2.0; model NVIDIA Open Model License (commercial use allowed, NVIDIA claims no ownership of what it makes)",
+      "version": "2026-12-25",
+      "installedTo": "cloud only; the motions in project files 0xse71/kimodo",
+      "usedFor": "docs/design/executions.md (trial of the long spear)",
+      "reinstall": "head of tools/executions/kimodo.py"
+    }
   ]
 }

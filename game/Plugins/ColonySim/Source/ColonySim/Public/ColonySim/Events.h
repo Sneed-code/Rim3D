@@ -138,6 +138,9 @@ enum class EventType : uint8_t {
                            // "out of fuel", "limping down", "in orbit" (`amount` people aboard), "coming down" or "jumped" (`amount` people gone); `count` its StarshipStage
     ShipLaunched,          // the ship left and the game is won: `amount` how many pawns went (a PawnLeftMap each)
     PrisonerExecuted,      // a warden executed a prisoner (docs/design/prisoners.md): `thing` the prisoner (dead), `target` the warden, `message` "guilty" or "innocent"
+    Execution,             // an execution (docs/design/executions.md): `thing` the killer, `target` the victim, `def` the weapon (invalid: fists or a gun's butt),
+                           // `message` what happens: "begin", "plead" or "defy", "grab", a beat of the move ("throat", "sever", "stab"...), "died", "done",
+                           // "cut" (its end skipped) or "broken" (off before the kill); (x, y) where, `count` 1 a long one, +2 for revenge
     OrganHarvested,        // an organ was taken from a living pawn: `thing` the victim, `target` the surgeon, `part` the body part, `message` "colonist" or "prisoner" (anyone who is not one of ours)
     OperationDone,      // a doctor finished an operation (H3, docs/design/surgery.md): `thing` the doctor, `target` the patient, `def` the Recipes def, `part` the body part, `amount` the success chance, `message` "success", "failed" or "the patient died"
     DrugBinge,             // a pawn started (`message` "start", `amount` hours) or ended ("end") a drug binge: `thing` the pawn, `def` the Chemicals def

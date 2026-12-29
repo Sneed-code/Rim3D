@@ -139,6 +139,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Towns.h"
@@ -625,6 +626,10 @@ struct SaveEntity {
     std::optional<InCover> inCover;         // section "cover"
     std::optional<HandCarry> handCarry;     // section "pawnCarry" (pawn-carry.md)
     std::optional<HandCarried> handCarried; // section "pawnCarry"
+    std::optional<Executioner> executioner;  // section "executions" (executions.md)
+    std::optional<ExecutionVictim> executionVictim;
+    std::optional<Grudges> grudges;
+    std::optional<BodyLies> bodyLies;
     std::optional<GearChoice> gearChoice;   // section "gearChoice" (gear-choice.md)
     std::optional<ApparelOwner> apparelOwner;  // section "gearChoice"
     std::optional<MedicalSettings> medical;  // section "medicine"
@@ -1863,6 +1868,19 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("pawn", c.pawn);
             ar.value("target", c.target);
             ar.value("putDown", c.putDown);
+        } else if constexpr (std::is_same_v<Type, ExecuteCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("target", c.target);
+            ar.value("mode", c.mode);
+            ar.require(static_cast<uint8_t>(c.mode) <= 2, "the save file has a bad execution");
+        } else if constexpr (std::is_same_v<Type, BodyLiesCommand>) {
+            ar.value("pawn", c.pawn);
+            ar.value("headX", c.headX);
+            ar.value("headY", c.headY);
+            ar.value("onBack", c.onBack);
+            ar.value("ahead", c.ahead);
+            ar.value("right", c.right);
+            ar.value("height", c.height);
         } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
             ar.value("pawn", c.pawn);
             ar.value("aiming", c.aiming);
@@ -2782,7 +2800,7 @@ void saveHealthPart(Ar& ar, SaveHealth& h) {
     }
     ar.value("dead", h.dead);
     ar.value("cause", h.cause);
-    ar.require(static_cast<int>(h.cause) <= static_cast<int>(DeathCause::Wounds), "the save file has a bad cause of death");
+    ar.require(static_cast<int>(h.cause) <= static_cast<int>(DeathCause::PutToDeath), "the save file has a bad cause of death");
     if (ar.sectionVersion() >= 6) {
         ar.value("downed", h.downed);
         ar.value("dirty", h.dirty);
@@ -7860,6 +7878,71 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         saveParts(ar, "handCarried", e, &SaveEntity::handCarried, [&](HandCarried& c) { ar.value("by", c.by); });
     });
+    ar.section("executions", 2, [&] {  // executions under way, who hurt whom, how bodies lie (docs/design/executions.md)
+        saveParts(ar, "executioner", e, &SaveEntity::executioner, [&](Executioner& x) {
+            ar.value("victim", x.victim);
+            ar.value("move", x.move);
+            if (ar.sectionVersion() < 2) {  // from when there were short ones: whatever was under way is broken off
+                bool slow = false;
+                float hit = 0.0f;
+                ar.value("slow", slow);
+                ar.value("revenge", x.revenge);
+                ar.value("phase", x.phase);
+                ar.value("steps", x.steps);
+                ar.value("beat", x.beat);
+                ar.value("killed", x.killed);
+                ar.value("standX", x.standX);
+                ar.value("standY", x.standY);
+                ar.value("faceX", x.faceX);
+                ar.value("faceY", x.faceY);
+                ar.value("hit", hit);
+                ar.value("speed", x.speed);
+                ar.value("hurt", x.hurt);
+                x.move = -1;
+                return;
+            }
+            ar.value("revenge", x.revenge);
+            ar.value("phase", x.phase);
+            ar.value("turned", x.turned);
+            ar.value("joined", x.joined);
+            ar.value("steps", x.steps);
+            ar.value("beat", x.beat);
+            ar.value("killed", x.killed);
+            ar.value("standX", x.standX);
+            ar.value("standY", x.standY);
+            ar.value("faceX", x.faceX);
+            ar.value("faceY", x.faceY);
+            ar.value("slideX", x.slideX);
+            ar.value("slideY", x.slideY);
+            ar.value("slide", x.slide);
+            ar.value("slideOver", x.slideOver);
+            ar.value("speed", x.speed);
+            ar.value("hurt", x.hurt);
+            ar.require(static_cast<int>(x.phase) <= static_cast<int>(ExecutionPhase::Turn) && x.steps >= 0 && x.beat >= 0 && x.move >= -1 && x.slide >= 0 && x.slide < 100 && x.slideOver >= 1 && x.slideOver < 100 &&
+                           std::isfinite(x.standX) && std::isfinite(x.standY) && std::isfinite(x.slideX) && std::isfinite(x.slideY) && std::isfinite(x.speed),
+                       "the save file has a bad execution");
+        });
+        saveParts(ar, "victim", e, &SaveEntity::executionVictim, [&](ExecutionVictim& x) {
+            ar.value("by", x.by);
+            ar.value("temper", x.temper);
+            ar.value("struck", x.struck);
+            ar.require(static_cast<int>(x.temper) <= static_cast<int>(ExecutionTemper::Silent), "the save file has a bad execution");
+        });
+        saveParts(ar, "grudges", e, &SaveEntity::grudges, [&](Grudges& g) {
+            ar.value("a", g.by[0]);
+            ar.value("b", g.by[1]);
+            ar.value("c", g.by[2]);
+            ar.value("d", g.by[3]);
+        });
+        saveParts(ar, "lies", e, &SaveEntity::bodyLies, [&](BodyLies& b) {
+            ar.value("headX", b.headX);
+            ar.value("headY", b.headY);
+            ar.value("onBack", b.onBack);
+            ar.value("ahead", b.ahead);
+            ar.value("right", b.right);
+            ar.value("height", b.height);
+        });
+    });
     ar.section("gearChoice", 1, [&] {  // weapon locks and kinds, self-tending, clothes' hidden owners (docs/design/gear-choice.md)
         saveParts(ar, "choice", e, &SaveEntity::gearChoice, [&](GearChoice& g) {
             ar.value("locked", g.lockedSlots);
@@ -9068,6 +9151,18 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const HandCarried* handCarried = reg.try_get<HandCarried>(e)) {
         out.handCarried = *handCarried;
     }
+    if (const Executioner* executioner = reg.try_get<Executioner>(e)) {
+        out.executioner = *executioner;
+    }
+    if (const ExecutionVictim* executionVictim = reg.try_get<ExecutionVictim>(e)) {
+        out.executionVictim = *executionVictim;
+    }
+    if (const Grudges* grudges = reg.try_get<Grudges>(e)) {
+        out.grudges = *grudges;
+    }
+    if (const BodyLies* bodyLies = reg.try_get<BodyLies>(e)) {
+        out.bodyLies = *bodyLies;
+    }
     if (const PoiseMeter* meter = reg.try_get<PoiseMeter>(e)) {
         out.poiseMeter = *meter;
     }
@@ -10019,6 +10114,18 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.handCarried) {
         reg.emplace<HandCarried>(entity, *e.handCarried);
+    }
+    if (e.executioner) {
+        reg.emplace<Executioner>(entity, *e.executioner);
+    }
+    if (e.executionVictim) {
+        reg.emplace<ExecutionVictim>(entity, *e.executionVictim);
+    }
+    if (e.grudges) {
+        reg.emplace<Grudges>(entity, *e.grudges);
+    }
+    if (e.bodyLies) {
+        reg.emplace<BodyLies>(entity, *e.bodyLies);
     }
     if (e.poiseMeter) {
         reg.emplace<PoiseMeter>(entity, *e.poiseMeter);

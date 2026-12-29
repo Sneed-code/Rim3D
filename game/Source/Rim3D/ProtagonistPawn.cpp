@@ -1,5 +1,6 @@
 #include "ProtagonistPawn.h"
 #include "FrameCost.h"
+#include "ExecutionSubsystem.h"
 #include "GroundMarkerSubsystem.h"
 #include "AbilitySubsystem.h"
 
@@ -1235,7 +1236,8 @@ bool AProtagonistPawn::CanFirstPerson() const
 	}
 	const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(Thing);
 	if (!Me || Me->dead || Me->downed || Me->asleep || Me->knockedDown || Me->swimming || Me->riding != 0 || Me->flying.on ||
-		Me->gliding.open > 0.0f || Me->levitation.on || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0)
+		Me->gliding.open > 0.0f || Me->levitation.on || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0 ||
+		Me->executing != colony::kNoEntity || Me->executedBy != colony::kNoEntity)
 	{
 		return false;
 	}
@@ -1636,17 +1638,24 @@ void AProtagonistPawn::UpdateCamera()
 		Location = FreeHandEyeNow;
 		EffectiveArm = 0.0f;
 	}
-	SetActorLocationAndRotation(Location, Look);
-
-	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
-	// above is not: the crosshair stays where the bullet goes).
+	// The player's own execution is seen from where it shows best (docs/design/executions.md).
+	FRotator View = Look;
 	const float RestFov = bFirstPerson ? GetFirstPersonFov() : ProtagonistNormalFov;
 	float AimFov = UShooterFeelSubsystem::GetAimFov() * (bFirstPerson ? ProtagonistFirstPersonAimShare : 1.0f);
 	if (const UWeaponDrawSubsystem* ViewWeapons = bFirstPerson && GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr)
 	{
 		AimFov = FMath::Lerp(RestFov, AimFov, ViewWeapons->GetViewAimZoom());
 	}
-	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend));
+	float ViewFov = FMath::Lerp(RestFov, AimFov, Blend);
+	if (UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld()); Executions && !bScopeView && !bFreeHandView)
+	{
+		Executions->BlendCamera(Location, View, ViewFov, CameraDelta);
+	}
+	SetActorLocationAndRotation(Location, View);
+
+	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
+	// above is not: the crosshair stays where the bullet goes).
+	Camera->SetFieldOfView(bScopeView ? ScopeFov : ViewFov);
 	if (UWorld* World = GetWorld())
 	{
 		if (UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>())

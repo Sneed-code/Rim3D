@@ -5,6 +5,7 @@
 #include "RootsSubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellSubsystem.h"
+#include "ExecutionSubsystem.h"
 #include "FightSubsystem.h"
 #include "FrostSubsystem.h"
 #include "PhysicsEngine/BodyInstance.h"
@@ -71,6 +72,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
@@ -209,7 +211,7 @@ namespace
 	bool PawnMotionHolds(const colony::ThingView& View)
 	{
 		// A finisher holds the body where it knelt too (sneed 2026-11-20).
-		return ((View.motionClip.valid() || View.motionPush) && !View.motionFreeFeet) || View.meleeFinisher != 0;
+		return ((View.motionClip.valid() || View.motionPush) && !View.motionFreeFeet) || View.meleeFinisher != 0 || View.executing != colony::kNoEntity;
 	}
 	// Which way somebody the flight spell holds up faces (docs/design/abilities.md "Flight"); false: as it was, or as its fight has it.
 	bool PawnFloatFacing(const UWorld* World, colony::Entity Thing, const colony::ThingView& Now, const FVector& Going, float& OutYaw)
@@ -1011,7 +1013,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.bLegsFromClip = LegsClipWeight > 0.001f || ActionEndSeconds > 0.0 || JumpLandLegsLeft > 0.0f || (IsInMotionClip() && !bMotionUpper) ||
 			KneelMontage.IsValid() || WorkLoopClip.IsValid() || (MotionShown != 0 && MoveLoopMontage.IsValid()) || RideClimbMontage.IsValid();
 		// The feet of a fight's clip on the ground hold and step (never a roll's, a fall's or a get-up's: those lie and tumble).
-		In.bPlantFeet = bMotionOnFeet && ((IsInMotionClip() && !bMotionUpper) || LegsClipWeight > 0.001f) && !Now.downed && !Now.crawling && !IsJumping() &&
+		// (An execution's clips have their feet and knees where they belong already.)
+		In.bPlantFeet = bMotionOnFeet && Now.executing == colony::kNoEntity && ((IsInMotionClip() && !bMotionUpper) || LegsClipWeight > 0.001f) && !Now.downed && !Now.crawling && !IsJumping() &&
 			!KneelMontage.IsValid() && !RideClimbMontage.IsValid();
 		In.bHitLayer = true;
 		In.LimpLeft = LimpLeft;
@@ -3445,8 +3448,15 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	// hands is not a melee fight), or in a fist fight; held a few seconds so it does not drop between blows.
 	const bool bGun = Now.weapon.valid() && Bridge.GetDefs() && Bridge.GetDefs()->get(Now.weapon).has("verbs");
 	const bool bMelee = Now.meleePhase != colony::MeleePhase::Ready || (Now.blocking && !bGun) || Now.socialFight ||
-		(Now.focusTarget != colony::kNoEntity && !bGun);
-	if (Now.downed || Now.dead)
+		(Now.focusTarget != colony::kNoEntity && !bGun) || Now.executing != colony::kNoEntity;
+	if (Now.executedBy != colony::kNoEntity && Now.downedAwake && !Now.dead)
+	{
+		// Somebody comes to put it to death: fear and pain on the face; one who defies them glares back.
+		const bool bDefies = Now.executionTemper == static_cast<uint8>(colony::ExecutionTemper::Defies);
+		AngryHoldLeft = bDefies ? PawnAngryHoldSeconds : 0.0f;
+		PainFaceLeft = bDefies ? PainFaceLeft : FMath::Max(PainFaceLeft, 0.3f);
+	}
+	else if (Now.downed || Now.dead)
 	{
 		AngryHoldLeft = 0.0f;
 	}
@@ -8291,7 +8301,9 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 	{
 		// Whoever it holds, hugs, tends or kisses: each gives way by half, but one that lies limp gives none.
 		const colony::MotionView* View = PawnMotionView(Bridge, Now);
-		const colony::Entity With = View && View->with != colony::kNoEntity ? View->with : PawnIsKissing(Bridge, Now) ? Now.talkWith : colony::kNoEntity;
+		// The two of an execution likewise, once their scene plays: a knee, a foot or an elbow lies on the other, never in it.
+		const colony::Entity Slain = IsInMotionClip() || bRagdoll ? (Now.executing != colony::kNoEntity ? Now.executing : Now.executedBy) : colony::kNoEntity;
+		const colony::Entity With = View && View->with != colony::kNoEntity ? View->with : PawnIsKissing(Bridge, Now) ? Now.talkWith : Slain;
 		const USimPawnSubsystem* Pawns = With != colony::kNoEntity ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
 		const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(With) : nullptr;
 		FUnclipInput::FOther Theirs;
@@ -8335,9 +8347,60 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 	Anim->SetUnclip(MoveTemp(Input));
 }
 
+void ASimPawnActor::PutClipArms(colony::pairfit::Body& Mine) const
+{
+	if (!Body || Body->GetBoneIndex(TEXT("hand_l")) == INDEX_NONE)
+	{
+		return;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
+		const auto Along = [this, S](const TCHAR* From, const TCHAR* To)
+		{
+			const FVector A = Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), From, S)));
+			return PawnFitV((Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), To, S))) - A).GetSafeNormal());
+		};
+		using namespace colony::arm;
+		const double Upper = length(sub(Mine.elbow[Side], Mine.shoulder[Side]));
+		const double Lower = length(sub(Mine.wrist[Side], Mine.elbow[Side]));
+		const double Palm = length(sub(Mine.knuckle[Side], Mine.wrist[Side]));
+		Mine.elbow[Side] = add(Mine.shoulder[Side], mul(Along(TEXT("upperarm"), TEXT("lowerarm")), Upper));
+		Mine.wrist[Side] = add(Mine.elbow[Side], mul(Along(TEXT("lowerarm"), TEXT("hand")), Lower));
+		Mine.knuckle[Side] = add(Mine.wrist[Side], mul(Along(TEXT("hand"), TEXT("middle_01")), Palm));
+	}
+}
+
+bool ASimPawnActor::UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim)
+{
+	const UExecutionSubsystem* Executions = Now.executing != colony::kNoEntity && !bRagdoll && IsInMotionClip() ? UExecutionSubsystem::Get(GetWorld()) : nullptr;
+	colony::pairfit::Body Mine;
+	colony::execfit::Shift Shift;
+	bool bHas = false;
+	if (Executions && Executions->GetContacts(Now) && GetFitBody(Mine))
+	{
+		PutClipArms(Mine);
+		bHas = Executions->GetHandShift(Now, Mine, Shift);
+	}
+	if (!bHas && !bExecutionHands)
+	{
+		return false;
+	}
+	bExecutionHands = bHas;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Anim.SetPairShift(Side == 1, bHas ? static_cast<float>(Shift.weight[Side]) : 0.0f, PawnFitF(Shift.hand[Side]));
+	}
+	return bHas;
+}
+
 void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
 {
 	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (Anim && UpdateExecutionHands(Now, *Anim))
+	{
+		return;
+	}
 	const colony::MotionView* View = PawnMotionView(Bridge, Now);
 	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
 	const bool bAtIt = View && View->with != colony::kNoEntity && MotionTrack.atMain() && Frame.take >= 0;
@@ -8358,26 +8421,7 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 	const bool bMine = Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && GetFitBody(Mine);
 	if (bMine)
 	{
-		// The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths.
-		if (Body && Body->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
-		{
-			for (int32 Side = 0; Side < 2; ++Side)
-			{
-				const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
-				const auto Along = [this, S](const TCHAR* From, const TCHAR* To)
-				{
-					const FVector A = Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), From, S)));
-					return PawnFitV((Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), To, S))) - A).GetSafeNormal());
-				};
-				using namespace colony::arm;
-				const double Upper = length(sub(Mine.elbow[Side], Mine.shoulder[Side]));
-				const double Lower = length(sub(Mine.wrist[Side], Mine.elbow[Side]));
-				const double Palm = length(sub(Mine.knuckle[Side], Mine.wrist[Side]));
-				Mine.elbow[Side] = add(Mine.shoulder[Side], mul(Along(TEXT("upperarm"), TEXT("lowerarm")), Upper));
-				Mine.wrist[Side] = add(Mine.elbow[Side], mul(Along(TEXT("lowerarm"), TEXT("hand")), Lower));
-				Mine.knuckle[Side] = add(Mine.wrist[Side], mul(Along(TEXT("hand"), TEXT("middle_01")), Palm));
-			}
-		}
+		PutClipArms(Mine);
 	}
 	std::vector<colony::unclip::Tube> Animal;
 	if (bMine && Partner && Partner->GetFitBody(Theirs))

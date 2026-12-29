@@ -476,6 +476,15 @@ struct ThingView {
     Entity carryPickable = kNoEntity;
     // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
     Entity coreLootable = kNoEntity;
+    // Executions (docs/design/executions.md): whom the player's colonist could execute now (X); and on both of a pair under way,
+    // the other one, whether it is a long one, whether the victim is dead yet, and on the victim how it takes it.
+    Entity executable = kNoEntity;
+    Entity executing = kNoEntity;    // on the killer: its victim
+    Entity executedBy = kNoEntity;   // on the victim: its killer
+    uint8_t executionTemper = 0;     // ExecutionTemper: 0 begs, 1 defies, 2 says nothing
+    int16_t executionMove = -1;     // ExecutionRules::moves, once the scene itself plays
+    float executionSeconds = 0.0f;  // ...and how far it has got
+    bool executionDone = false;
     bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;

@@ -144,6 +144,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
@@ -1117,6 +1118,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (trade_) {
             trade_->hurt(victim, attacker);
         }
+        if (executions_) {
+            executions_->noteHurt(victim, attacker);  // who has a grudge against whom (executions.md)
+        }
         if (clusters_) {
             clusters_->hurt(victim);
         }
@@ -1646,7 +1650,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     pawnCarrier_->setBusyCheck([this](Entity body) {
         const entt::registry& reg = things_->registry();
-        if (reg.any_of<Kidnapped, Held, Thrown>(body)) {
+        if (reg.any_of<Kidnapped, Held, Thrown, ExecutionVictim>(body)) {
             return true;  // carried off, in a beast's jaws or in the air
         }
         for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
@@ -1664,6 +1668,48 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setLiftTimes(pawnCarrier_->liftSteps(), pawnCarrier_->laySteps());
     const PawnCarryRules& carries = pawnCarrier_->rules();
     jobs_->setFrontCarry(pawnCarrier_->liftSteps(true), pawnCarrier_->laySteps(true), carries.frontRescue, carries.frontInDanger, carries.frontCapture);
+    // Putting downed enemies to death (sneed 2026-12-24, executions.md).
+    executions_ = std::make_unique<Executions>(map_, *things_, *health_, *combat_);
+    executions_->setRules(executionRulesFrom(*defs_));
+    executions_->setEvents(&events_);
+    executions_->setSeed(splitMix64(settings.seed ^ 0xDEADULL));
+    executions_->setHostile([this](Entity pawn, Entity other) {
+        return !things_->registry().any_of<Visitor, Prisoner>(other) && fighters_->sideOf(other) != fighters_->sideOf(pawn);
+    });
+    executions_->setOwn([this](Entity pawn) { return fighters_->sideOf(pawn) == kPlayerFaction; });
+    executions_->setBusy([this](Entity body) {
+        const entt::registry& reg = things_->registry();
+        if (reg.any_of<Kidnapped, Held, Thrown, Rider>(body) || jobs_->bedUnder(body) != kNoEntity) {
+            return true;
+        }
+        for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
+            if (fighter.mode == FightMode::Rescue && fighter.rescuing == body && fighter.lifted) {
+                return true;
+            }
+        }
+        for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
+            if (worker.job.thing == body && (worker.job.type == JobType::Rescue || worker.job.type == JobType::CapturePrisoner)) {
+                return true;  // a colonist is on its way to fetch it
+            }
+        }
+        return false;
+    });
+    executions_->setIdle([this](Entity pawn, float safe) {
+        const entt::registry& reg = things_->registry();
+        const Fighter* f = reg.try_get<Fighter>(pawn);
+        if (f == nullptr || f->mode != FightMode::Fight || f->fallingBack || f->retreat || f->onJob || f->moveOrdered ||
+            f->forcedTarget != kNoEntity || f->alert != Alert::Alerted || reg.any_of<Rider, Burning, Gliding, Traverse>(pawn) ||
+            (reg.all_of<Melee>(pawn) && reg.get<Melee>(pawn).phase != MeleePhase::Ready)) {
+            return false;
+        }
+        const Position& at = reg.get<Position>(pawn);
+        for (const KnownEnemy& k : f->known) {
+            if (things_->spawned(k.pawn) && !health_->incapacitated(k.pawn) && k.level == at.level && std::hypot(k.x - at.x, k.y - at.y) < safe) {
+                return false;  // someone still fights here
+            }
+        }
+        return true;
+    });
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
@@ -3040,6 +3086,33 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     if (orderSpecial(command, id)) {
+        return;
+    }
+    // Executions (executions.md).
+    if (const auto* execute = std::get_if<ExecuteCommand>(&command)) {
+        if (!things_->spawned(execute->pawn) || !things_->registry().all_of<PlayerControl>(execute->pawn)) {
+            commandFailed(id, "that pawn isn't under direct control");
+            return;
+        }
+        if (execute->mode == ExecuteMode::Stop) {
+            executions_->stop(execute->pawn);
+            return;
+        }
+        const Entity target = execute->target != kNoEntity ? execute->target : executions_->executable(execute->pawn);
+        if (riding_->of(execute->pawn) != nullptr || aircraft_->ridden(execute->pawn) != nullptr || parkour_->busy(execute->pawn)) {
+            commandFailed(id, "not now");
+        } else if (!executions_->begin(execute->pawn, target, error)) {
+            commandFailed(id, error);
+        }
+        return;
+    }
+    if (const auto* lies = std::get_if<BodyLiesCommand>(&command)) {
+        entt::registry& reg = things_->registry();
+        const float l = std::hypot(lies->headX, lies->headY);
+        if (things_->spawned(lies->pawn) && reg.all_of<Health>(lies->pawn) && l > 0.01f && std::isfinite(l) &&
+            std::hypot(lies->ahead, lies->right, lies->height) < 3.0f) {
+            reg.emplace_or_replace<BodyLies>(lies->pawn, BodyLies{lies->headX / l, lies->headY / l, lies->onBack, lies->ahead, lies->right, lies->height});
+        }
         return;
     }
     // Lugging a downed pawn (pawn-carry.md): X picks one up or sets it down; with a body on the back the hands are full, so
@@ -5374,6 +5447,20 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     travel_->noteVisits();
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
+    {  // (executions.md)
+        SimLap lap(profile_, "executions");
+        const size_t before = events_.size();
+        executions_->step(time_.steps);
+        // Whoever put to death someone who had hurt them feels the better for it (sneed 2026-12-24). Told here: the moods
+        // have read this step's events already.
+        for (size_t i = before; i < events_.size(); ++i) {
+            const Event& e = events_[i];
+            if (e.type == EventType::Execution && e.message == "died" && (e.count & 2) != 0 && fighters_->sideOf(e.thing) == kPlayerFaction &&
+                !things_->registry().all_of<Prisoner>(e.thing)) {
+                mood_->remember(e.thing, "TookRevenge", time_.seconds);
+            }
+        }
+    }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "shieldBelts"); shieldBeltStep(); }  // fields come up and belts charge (shield-belts.md)
@@ -7151,6 +7238,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         } else if (reg.all_of<PlayerControl>(entity)) {
             view.carryPickable = pawnCarrier_->pickable(entity);
             view.coreLootable = pawnCarrier_->coreLootable(entity);
+            view.executable = executions_->executable(entity);
         }
         if (reg.all_of<PlayerControl>(entity) && view.carryPhase == static_cast<uint8_t>(CarryPhase::Carry)) {
             view.carryBedNear = pawnCarrier_->bedInReach(entity) != kNoEntity;
@@ -7296,7 +7384,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.knockedDown = combat_->knockedDownFor(entity) > 0 && !combat_->gettingUp(entity);
             view.staggeredFor = combat_->staggeredFor(entity);
             if (const Stunned* stunned = reg.try_get<Stunned>(entity)) {
-                view.stunnedFor = stunned->stepsLeft;
+                view.stunnedFor = executions_->busy(entity) ? 0 : stunned->stepsLeft;
             }
             if (const ResonanceEffects* fx = reg.try_get<ResonanceEffects>(entity)) {
                 view.numbed = fx->numbSteps > 0;
@@ -8219,6 +8307,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     out.gathering = GatheringView{};
     gatherings_->view(out.gathering);
+    // Executions (executions.md): the two of them, from the moment the killer sets out.
+    for (const auto [killer, e] : reg.view<const Executioner>().each()) {
+        const auto viewOf = [&out](Entity who) -> ThingView* {
+            const auto it = std::lower_bound(out.things.begin(), out.things.end(), who, [](const ThingView& one, Entity value) { return one.id < value; });
+            return it != out.things.end() && it->id == who ? &*it : nullptr;
+        };
+        ThingView* k = viewOf(killer);
+        ThingView* v = viewOf(e.victim);
+        if (k == nullptr || v == nullptr) {
+            continue;
+        }
+        const ExecutionVictim* victim = reg.try_get<ExecutionVictim>(e.victim);
+        k->executing = e.victim;
+        k->shieldSlung = k->shield.valid();  // that hand has work to do
+        v->executedBy = killer;
+        k->executionDone = v->executionDone = e.killed;
+        k->executionMove = v->executionMove = static_cast<int16_t>(e.phase == ExecutionPhase::Strike ? e.move : -1);
+        k->executionSeconds = v->executionSeconds = static_cast<float>(e.steps) / static_cast<float>(kStepsPerRealSecondAt1x);
+        // Playing its part it is awake and drawn from its clip; from the moment it is dead it is limp.
+        const bool performs = executions_->rules().performs(e);
+        v->downedAwake = v->downedAwake || performs;
+        v->crawling = v->crawling || performs;
+        v->executionTemper = static_cast<uint8_t>(victim != nullptr ? victim->temper : ExecutionTemper::Silent);
+    }
     addMotions(out);
 }
 
@@ -8917,6 +9029,7 @@ uint64_t Sim::stateHash() const {
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay
     coverTaker_->hash(h);  // nothing while nobody is in cover
     pawnCarrier_->hash(h);  // nothing while nobody carries a body by hand
+    executions_->hash(h);  // nothing while there is none
     return h.value();
 }
 

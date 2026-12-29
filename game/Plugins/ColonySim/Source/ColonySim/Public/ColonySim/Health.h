@@ -47,7 +47,8 @@ enum class DeathCause : uint8_t {
     Executed,       // a warden executed a prisoner (Prisoners.h)
     Overdose,       // the Overdose hediff reached its lethal severity (Drugs.h)
     Withdrawal,     // a withdrawal hediff did (luciferium)
-    Wounds          // the protagonist's hit points ran out (body zones, docs/design/body-health.md)
+    Wounds,         // the protagonist's hit points ran out (body zones, docs/design/body-health.md)
+    PutToDeath      // finished where it lay (Executions.h); its cry comes with the Execution event
 };
 
 COLONY_API const char* deathCauseName(DeathCause cause);

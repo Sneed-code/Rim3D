@@ -256,6 +256,8 @@ public:
 	int32 GetMuzzleShots() const { return MuzzleShots; }
 	/** A war machine losing a part to damage (MachineRig.h shed): sparks, metal chips and a puff of smoke at At. */
 	void SpawnMachineDebris(const FVector& At);
+	/** An execution's blow (docs/design/executions.md): the weapon's own electricity, or (`bBurns`) the cut glowing and searing shut. */
+	void SpawnExecutionFx(colony::Entity Killer, colony::Entity Victim, const FVector& At, const FVector& Direction, bool bBurns);
 	/** How a machine was struck (sneed 2026-12-03: "sparks, clunks etc matching what hits them"). */
 	enum class EMachineHit : uint8 { Bullet, Sharp, Blunt };
 	/** A blow or shot on a machine's plate: a bullet a tight bright spray and a fleck of paint; a blade a long screeching
@@ -323,6 +325,8 @@ public:
 	/** Severed limbs and heads on the ground now, and how many were thrown since the start (body-health.md part F). */
 	int32 GetSeveredPiecesShown() const;
 	int32 GetSeveredPiecesThrown() const { return SeveredPiecesThrown; }
+	/** The head cut off this body, while it lies about; null: none. */
+	class ASeveredPieceActor* FindHeadOf(colony::Entity From) const;
 	/** For the tests: corpses whose trunk burst into gibs, and the chunks thrown. */
 	int32 GetTrunksBurst() const { return TrunksBurst; }
 	int32 GetGibsThrown() const { return GibsThrown; }

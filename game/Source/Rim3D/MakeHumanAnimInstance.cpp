@@ -1940,7 +1940,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	const auto GoalInComponent = [this, &Output, &Container, &ClearBottom, &ClearTop, &ClearRadius](const FMakeHumanHandGoal& G, FTransform& OutT)
 	{
 		OutT = G.Target;
-		if (G.Space == EMakeHumanGoalSpace::Animated)
+		if (G.Space == EMakeHumanGoalSpace::Animated || G.Space == EMakeHumanGoalSpace::Shifted)
 		{
 			const int32 Side = &G == &Goals[0] ? 0 : 1;
 			if (!Arms[Side].bValid || !Arms[Side].Hand.IsValidToEvaluate(Container))
@@ -1948,6 +1948,10 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				return false;
 			}
 			OutT = Output.Pose.GetComponentSpaceTransform(Arms[Side].Hand.GetCompactPoseIndex(Container));
+			if (G.Space == EMakeHumanGoalSpace::Shifted)
+			{
+				OutT.AddToTranslation(G.Target.GetLocation());
+			}
 		}
 		if (G.bClearTorso && ClearRadius > 1.0)
 		{
@@ -2390,6 +2394,11 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				}
 			}
 		}
+		else if (Goal.Space == EMakeHumanGoalSpace::Shifted)
+		{
+			Target = HandT;
+			Target.AddToTranslation(Goal.Target.GetLocation());
+		}
 		GoalCS[Side] = Target;
 
 		// A grip past the arm's reach brings the shoulder girdle forward towards it (the clavicle turns, as a person
@@ -2523,7 +2532,12 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		// The elbow's pole, then the hinge solve (no stretching, never folded past the limit).
 		Swivel[Side] = 0.0f;
 		V3 Pole;
-		if (Goal.bElbowPoint)
+		if (Goal.Space == EMakeHumanGoalSpace::Shifted)
+		{
+			// The elbow where the clip has it, gone half the way with the hand.
+			Pole = MhV(E0 + (Target.GetLocation() - W0) * 0.5 - (S + Target.GetLocation()) * 0.5);
+		}
+		else if (Goal.bElbowPoint)
 		{
 			Pole = MhV(Goal.ElbowPoint - (S + Target.GetLocation()) * 0.5);
 		}
@@ -3090,6 +3104,20 @@ void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector
 	Goal.bRotation = true;
 	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
 	Goal.bFlatHand = bFlatHand;
+}
+
+void UMakeHumanAnimInstance::SetPairShift(bool bRight, float Alpha, const FVector& Shift)
+{
+	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
+	Goal = FMakeHumanHandGoal();
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (Alpha <= 0.0f || !Mesh)
+	{
+		return;
+	}
+	Goal.Alpha = FMath::Clamp(Alpha, 0.0f, 1.0f);
+	Goal.Space = EMakeHumanGoalSpace::Shifted;
+	Goal.Target = FTransform(Mesh->GetComponentTransform().InverseTransformVector(Shift));
 }
 
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
