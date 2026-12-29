@@ -36,6 +36,7 @@
       }
     },
     "scalp": {"Bald": 0, "Balding": 0, "Thinning": 0, "Receding": 0, "Buzz cut": 0.5, "Coil buzz": 0.5, "Brush cut": 0.7, "360 waves": 0.6,
-      "Afro fade": 0.5, "Curly fade": 0.5, "Mohawk": 0.25, "Faux hawk": 0.5, "Cornrows": 0.5, "Twisted braids": 0.7}
+      "Afro fade": 0.5, "Curly fade": 0.5, "Mohawk": 0.25, "Faux hawk": 0.5, "Cornrows": 0.5, "Twisted braids": 0.7,
+      "Topknot": 0.2, "Crest": 0.15, "Heavy braids": 0.8, "Crown braids": 0.35, "Long sweep": 0.4}
   }
 ]

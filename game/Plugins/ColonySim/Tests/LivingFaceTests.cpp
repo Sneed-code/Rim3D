@@ -412,6 +412,15 @@ TEST_CASE("Race faces: orcs have several skins and kinds of body, and each is so
         CHECK(reddest > 1.35f);   // the brown ones
         CHECK(greenest < 1.08f);  // the green and the grey
         for (const int people : bodies) CHECK(people > 25);
+        std::vector<int> worn(orc.styles[s].size(), 0);
+        REQUIRE(worn.size() >= 5);
+        for (uint32_t seed = 0; seed < 500; ++seed) {
+            const std::string style = raceHair(orc, female, seed);
+            for (size_t i = 0; i < worn.size(); ++i) worn[i] += style == orc.styles[s][i].second ? 1 : 0;
+            float hair[3] = {};
+            CHECK(raceHairColour(orc, female, seed, hair));
+        }
+        for (const int people : worn) CHECK(people > 8);
         CHECK(bodies[0] > 170);
     }
     int chipped = 0;
@@ -428,6 +437,8 @@ TEST_CASE("Race faces: orcs have several skins and kinds of body, and each is so
     float none[3] = {};
     const RaceFace drow = raceFace(*defs, "Drow");
     CHECK(!raceSkin(drow, true, 3, none));
+    CHECK(!raceHairColour(drow, true, 3, none));
+    CHECK(raceHair(drow, true, 3).empty());
     CHECK(raceBuild(drow, true, 3).height == 1.0f);
     CHECK(raceBuild(drow, true, 3).weight == 0.0f);
     CHECK(drow.uneven == 0.0f);

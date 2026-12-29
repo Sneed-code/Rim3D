@@ -149,7 +149,7 @@ class CachedGrowEndToEnd(unittest.TestCase):
     def grow(self):
         r = subprocess.run(["blender", "-b", "-noaudio", "--python", str(ROOT / "tools/makehuman/grow_hair_cached.py"), "--",
                             str(self.tmp / "body.obj"), str(self.out), "--joints", str(self.tmp / "joints.json"),
-                            "--config", str(self.cfg), "--metahuman", str(self.tmp / "nomh.json"), "--count-scale", "0.02"],
+                            "--config", str(self.cfg), "--metahuman", str(self.tmp / "nomh.json"), "--own", "", "--count-scale", "0.02"],
                            capture_output=True, text=True, cwd=ROOT)
         line = next((l for l in r.stdout.splitlines() if "styles to grow" in l), "")
         self.assertIn("[grow_hair_cached] done", r.stdout, r.stdout[-3000:] + r.stderr[-2000:])

@@ -77,6 +77,8 @@ struct RaceFace {
         float colour[3] = {1.0f, 1.0f, 1.0f};  // as seen (sRGB)
     };
     std::vector<Skin> skins[2];
+    std::vector<Skin> hairs[2];                            // the same for their hair's colour
+    std::vector<std::pair<float, std::string>> styles[2];  // how often each hairstyle comes, by the creator's name for it
     std::vector<std::pair<float, RaceBuild>> builds[2];
 };
 
@@ -98,6 +100,10 @@ COLONY_API float raceSkinShade(const RaceFace& race, uint32_t seed);
 
 // The skin of the person of this number, one of the race's own with a little of another in it; false if the race has only its usual one.
 COLONY_API bool raceSkin(const RaceFace& race, bool female, uint32_t seed, float (&colour)[3]);
+
+// Their hair's colour (false: the race's usual) and style ("": as people's).
+COLONY_API bool raceHairColour(const RaceFace& race, bool female, uint32_t seed, float (&colour)[3]);
+COLONY_API std::string raceHair(const RaceFace& race, bool female, uint32_t seed);
 
 // The kind of body of the person of this number.
 COLONY_API RaceBuild raceBuild(const RaceFace& race, bool female, uint32_t seed);

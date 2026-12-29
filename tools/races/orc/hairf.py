@@ -2,7 +2,7 @@
 import sys,numpy as np,lab as L,ref,faces as F,hair as R
 from scipy.spatial import cKDTree
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
-HL=np.array([(0,11),(24,12),(44,8),(60,-3),(72,-14),(82,-14),(92,3),(105,-4),(125,-22),(150,-36),(180,-42)],float).T
+HL=np.array([(0,20),(24,20),(44,15),(60,2),(72,-14),(82,-14),(92,3),(105,-4),(125,-22),(150,-36),(180,-42)],float).T
 class Skull(R.Skin):
     def __init__(o,n,deep=900):
         R.Skin.__init__(o,n); f=o.f; o.c=np.array([0,f.y(f.h['root']+10),f.z(f.h['eye']-22)]); v=np.nonzero((o.q[:,2]>f.z(deep))&(np.abs(o.q[:,0])<.26)&~R.h.EARS)[0]; o.tree=cKDTree(o.q[v]); o.sp,o.sn=o.q[v],o.nv[v]

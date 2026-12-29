@@ -205,6 +205,14 @@ namespace
 		{"Buns", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.6f},
 		// Twin tails (sneed 2026-12-08: "add pigtails / twin tails hair style for women"), grown by grow_hair.py.
 		{"Pigtails", TEXT("ponytail01|long01"), ECreatorHairWear::Women, 0.6f},
+		// The orcoids' own (assets/hair_own.json): theirs by data/defs/Rules/RaceFaces.json "hair", anybody's to pick, nobody else's by chance.
+		{"Topknot", TEXT("ponytail01|short04"), ECreatorHairWear::Men, 0.0f},
+		{"Crest", TEXT("short04|short02"), ECreatorHairWear::Men, 0.0f},
+		{"Heavy braids", TEXT("braid01|long01"), ECreatorHairWear::Women, 0.0f},
+		{"Tousled crop", TEXT("short02"), ECreatorHairWear::Women, 0.0f},
+		{"Crown braids", TEXT("braid01|ponytail01"), ECreatorHairWear::Women, 0.0f},
+		{"Tight curls", TEXT("short02|afro"), ECreatorHairWear::Women, 0.0f},
+		{"Long sweep", TEXT("long01"), ECreatorHairWear::Women, 0.0f},
 	};
 	constexpr int32 CreatorHairStyleCount = UE_ARRAY_COUNT(CreatorHairStyles);
 	// Every hair mesh any style draws far off.
@@ -1100,6 +1108,14 @@ namespace
 				for (float& Part : P.Skin)
 				{
 					Part = FMath::Clamp(Part * Shade, 0.0f, 1.0f);
+				}
+				colony::raceHairColour(Theirs, P.bFemale, RaceNumber, P.Hair);
+				if (const std::string Style = colony::raceHair(Theirs, P.bFemale, RaceNumber); !Style.empty())
+				{
+					for (int32 h = 0; h < CreatorHairStyleCount; ++h)
+					{
+						P.HairStyle = Style == CreatorHairStyles[h].Label ? h : P.HairStyle;
+					}
 				}
 				const colony::RaceBuild Build = colony::raceBuild(Theirs, P.bFemale, RaceNumber);
 				P.Height *= Build.height;

@@ -38,6 +38,18 @@ size_t racePick(size_t count, float dice, const Shares& share) {
     return count - 1;
 }
 
+// One of these colours with a little of another in it.
+bool raceColour(const std::vector<RaceFace::Skin>& skins, uint64_t seed, uint64_t stream, float (&colour)[3]) {
+    if (skins.empty()) return false;
+    Rng rng(seed, stream);
+    const auto share = [&skins](size_t i) { return skins[i].share; };
+    const RaceFace::Skin& one = skins[racePick(skins.size(), rng.unit(), share)];
+    const RaceFace::Skin& other = skins[racePick(skins.size(), rng.unit(), share)];
+    const float blend = 0.35f * rng.unit();
+    for (size_t c = 0; c < 3; ++c) colour[c] = one.colour[c] + (other.colour[c] - one.colour[c]) * blend;
+    return true;
+}
+
 }  // namespace
 
 RaceFace raceFace(const DefDatabase& defs, const std::string& race) {
@@ -70,13 +82,21 @@ RaceFace raceFace(const DefDatabase& defs, const std::string& race) {
             const std::string key = race + kRaceSides[s] + name;
             for (size_t i = 0; i < def->count(key.c_str()); ++i) into.push_back(std::max(0.0f, static_cast<float>(def->numberAt(key.c_str(), i, 0.0))));
         };
-        std::vector<float> rows;
-        list("skins", rows);  // share, red, green, blue
-        for (size_t i = 0; i + 4 <= rows.size(); i += 4) {
-            RaceFace::Skin skin;
-            skin.share = rows[i];
-            for (size_t c = 0; c < 3; ++c) skin.colour[c] = std::min(rows[i + 1 + c], 1.0f);
-            out.skins[s].push_back(skin);
+        const auto colours = [&](const char* name, std::vector<RaceFace::Skin>& into) {
+            std::vector<float> rows;
+            list(name, rows);  // share, red, green, blue
+            for (size_t i = 0; i + 4 <= rows.size(); i += 4) {
+                RaceFace::Skin skin;
+                skin.share = rows[i];
+                for (size_t c = 0; c < 3; ++c) skin.colour[c] = std::min(rows[i + 1 + c], 1.0f);
+                into.push_back(skin);
+            }
+        };
+        colours("skins", out.skins[s]);
+        colours("hairs", out.hairs[s]);
+        for (size_t i = 0; i < def->count((side + "hair").c_str()); ++i) {
+            const float share = static_cast<float>(def->numberAt((side + "hairShare").c_str(), i, 0.0));
+            out.styles[s].emplace_back(std::max(0.0f, share), def->textAt((side + "hair").c_str(), i));
         }
         const std::string builds = race + kRaceSides[s] + "builds";  // share, height, weight, muscle, frame, belly, hips, upper
         for (size_t i = 0; i + 8 <= def->count(builds.c_str()); i += 8) {
@@ -125,15 +145,18 @@ float raceSkinShade(const RaceFace& race, uint32_t seed) {
 }
 
 bool raceSkin(const RaceFace& race, bool female, uint32_t seed, float (&colour)[3]) {
-    const std::vector<RaceFace::Skin>& skins = race.skins[female ? 0 : 1];
-    if (skins.empty()) return false;
-    Rng rng(0x5c1d0000ull + seed, 43);
-    const auto share = [&skins](size_t i) { return skins[i].share; };
-    const RaceFace::Skin& one = skins[racePick(skins.size(), rng.unit(), share)];
-    const RaceFace::Skin& other = skins[racePick(skins.size(), rng.unit(), share)];
-    const float blend = 0.35f * rng.unit();
-    for (size_t c = 0; c < 3; ++c) colour[c] = one.colour[c] + (other.colour[c] - one.colour[c]) * blend;
-    return true;
+    return raceColour(race.skins[female ? 0 : 1], 0x5c1d0000ull + seed, 43, colour);
+}
+
+bool raceHairColour(const RaceFace& race, bool female, uint32_t seed, float (&colour)[3]) {
+    return raceColour(race.hairs[female ? 0 : 1], 0x4a120000ull + seed, 59, colour);
+}
+
+std::string raceHair(const RaceFace& race, bool female, uint32_t seed) {
+    const std::vector<std::pair<float, std::string>>& styles = race.styles[female ? 0 : 1];
+    if (styles.empty()) return {};
+    Rng rng(0x57e10000ull + seed, 61);
+    return styles[racePick(styles.size(), rng.unit(), [&styles](size_t i) { return styles[i].first; })].second;
 }
 
 RaceBuild raceBuild(const RaceFace& race, bool female, uint32_t seed) {
