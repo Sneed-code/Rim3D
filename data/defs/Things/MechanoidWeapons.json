@@ -1,7 +1,7 @@
 [
  {
   "defName": "Gun_ChargeLance", "keepBurst": true,
-  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-11.5, -7.7, 13], "turn": [0, 1.5, 0]}, "ready": {"anchor": "Underarm", "at": [29.1, 1.8, -27.9], "under": [-7, -0.8, -14.1], "turn": [0, 0, -1.8]}}},
+  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-19.3, -11.5, 29.6], "turn": [0, -0.6, 0.8]}, "ready": {"anchor": "Underarm", "at": [22.8, 5.3, -27.8], "under": [13.2, 15.3, -17.7], "turn": [0, 0, 8.3]}}},
   "parent": "GunBase",
   "label": "charge lance",
   "source": "RimWorld wiki",
@@ -50,7 +50,7 @@
   }
  },
  {
-  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [27.9, 1.2, -28.6], "under": [-6.4, 14.4, -15.6], "turn": [0, 0, 0.1]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2.8, -3.1, -14], "turn": [0, 1.5, -4.8]}}},
+  "defName": "Gun_NeedleGun", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [19.2, 1.6, -30.2], "under": [-1.4, 19.2, -13.4], "turn": [0, 0, 0.2]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-10.7, -1.3, -7.9], "turn": [0, 1, -7.8]}}},
   "parent": "GunBase",
   "label": "needle gun",
   "source": "RimWorld wiki",
@@ -98,7 +98,7 @@
   }
  },
  {
-  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [10.8, 36.1, -11.6], "turn": [-35.8, -8.9, 2.9]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2.9, 13.6, 2.7], "turn": [0, 0, -1.9]}}},
+  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [8.2, 36.3, -18.4], "turn": [-31.5, -15.9, -2]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-11.4, 14.2, -0.8], "turn": [0, 0.3, -2.4]}}},
   "parent": "GunBase",
   "label": "heavy charge blaster",
   "source": "RimWorld wiki",
@@ -125,7 +125,7 @@
   "magazineSize": 120,
   "reloadTime": 165,
   "reloadTactical": 150,
-  "reloadFamily": "MinigunBox",
+  "reloadFamily": "MinigunBox", "reloadHeld": true,
   "unverified": [
    "recoilPerShot"
   ],

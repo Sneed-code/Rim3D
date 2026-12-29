@@ -12,7 +12,7 @@
     "verbs": [ { "range": 25.9, "warmupTime": 9, "burstShotCount": 1, "defaultProjectile": "Bullet_Revolver" } ],
     "recoilPerShot": 0.015,
     "recoilKicks": [{"up": 2.8, "side": 0.3}],
-    "magazineSize": 6, "reloadTime": 120, "reloadTactical": 120, "reloadFamily": "Revolver"
+    "magazineSize": 6, "reloadTime": 120, "reloadTactical": 120, "reloadFamily": "Revolver", "reloadHeld": true
   },
   {
     "defName": "Gun_Autopistol", "hold": {"style": "Hold_Pistol"}, "researchPrerequisite": "BlowbackOperation", "visual": {"sound": {"shot": "AG_Shot_Autopistol"}}, "parent": "GunBase", "label": "autopistol", "weaponSlot": "Sidearm",
