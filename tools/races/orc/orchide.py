@@ -28,13 +28,18 @@ def leather(p,size=.0021,seed=440,run=1.5):
     "the fine grain of thick hide, all over and even: short ridges that bend, fork and stop. -1 in the groove .. 1 on the ridge"
     w=np.c_[noise(p,size*2.6,seed+1,1),noise(p,size*2.6,seed+2,1),noise(p,size*2.6,seed+3,1)]*size*.55; a=noise(p,.02,seed+4,1); q=p+w; k=np.where(a>0,1.,1./run)
     n=np.where(a>0,noise(q*np.array([1,1,1/run]),size,seed,1),noise(q*np.array([1/run,1,1]),size,seed+7,1)); m=noise(q,size*1.9,seed+9,1); return np.tanh(2.6*(n+.35*m))
+def hide(p,k=1.,seed=540):
+    "the engraved lines of thick hide: thin wavy grooves side by side, 2 to 3 mm apart, that run along one another, bend and fork. grooves and the ridges between, 0..1"
+    q=p+np.c_[noise(p,.011,seed+1,2),noise(p,.011,seed+2,2),noise(p,.011,seed+3,2)]*.0042*k; a=.5+.5*np.tanh(5*noise(p,.030,seed+4,1)); l=lambda A,sd:noise(q@np.array(A).T,.0034*k,sd,1)
+    n=l([[.30,.1,.25],[0,.6,0],[-.55,.1,.95]],seed)*a+l([[.32,.1,-.22],[0,.6,0],[.45,.1,1.0]],seed+5)*(1-a); n/=np.sqrt(a*a+(1-a)**2); return np.exp(-(n/.17)**2),np.clip(np.abs(n)/.45-.35,0,1)
 def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None,mus=1.):
     N=len(s.p); face=np.clip(o.u+o.v,0,1)*o.head; q=o.p*np.array([1,1,1.])
     wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*1.6; form,high=H.heights(s,f,face=False); form=form*(1-o.head)*mus   # the body's own muscles below the head
     fine=1.5*(draw(o.a+wp,FINE,o.u)+draw(o.b+wp,SIDE,o.v*(o.y<395),1.3,.0005)); ear=1.8*draw(o.b,EAR,o.e); broad=draw(o.a,sum(folds.FR.values(),[]),o.u)+draw(o.b,sum(folds.SD.values(),[]),o.v)
     arm,leg=s.arm,s.leg; g1,r1=swirl(s.p,410); g2,r2=swirl(s.p,420,.030,.0052); hands=np.maximum(s.palm,s.sole)
     brow_=1-.75*step(190,172,o.y)*(s.ears<.3)
-    nk_=1-.62*step(380,410,o.y)*step(620,520,o.y)*(s.arm<.05); keep=nk_*np.clip(.8+.2*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-.75*s.lips)*(1-.55*(s.ears>.5)); lines=(-.00060*g1+.00034*r1)*keep*(1-.72*o.head*brow_)+(-.00060*g2+.00028*r2)*keep*(1-.70*o.head*brow_)
+    nk_=1-.62*step(380,410,o.y)*step(620,520,o.y)*(s.arm<.05); keep=nk_*np.clip(.8+.2*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-.75*s.lips)*(1-.55*(s.ears>.5)); lines=(-.00060*g1+.00034*r1)*keep*(1-.42*o.head*brow_)+(-.00060*g2+.00028*r2)*keep*(1-.40*o.head*brow_)
+    f1_,f2_=hide(s.p,.72); hide_=o.head*np.clip(.72+.55*noise(s.p,.035,511,2),.25,1.15)*(1-.8*s.lips)*(1-.6*(s.ears>.5)); lines=lines+(-.00026*f1_+.00010*f2_)*hide_
     pore,_=cells(s,.0021,3); pores=-.00010*step(.3,0,pore); mid,_=cells(s,.0052,2); net=-.00022*step(.18,0,mid)*np.clip(.6*step(.2,1,arm)+.5*leg+.4*s.knuckle,0,1)
     v1=H.veins(s,f,.075,74,.075); v2=H.veins(s,f,.036,174,.05); where=np.clip(step(.25,.45,arm)*.8+step(.5,1.,arm)*.5+.45*step(.35,.8,leg)*(leg<1),0,1)*(1-hands); hd=step(.9,1.1,arm)*step(1.7,1.3,arm)*(1-s.palm); vein=blur(s,np.maximum(v1*where*step(-.4,.1,noise(s.p,.12,5)),v2*hd*.8),.0012)
     import wrinkles as WR; fh=F.HEADS['m0']; fold=WR.depth(o.a,WR.families(fh,True),o.u*np.where(s.ears>.3,0,1)*(1-.8*s.lips)*o.head,s.p,noise)+WR.depth(o.a,WR.neck(fh),f.front*step(fh['eye']+60,fh['eye']+110,o.y)*step(fh['eye']+260,fh['eye']+200,o.y)*(abs(s.p[:,0])<.11)*.55,s.p,noise,19)
@@ -48,6 +53,7 @@ def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None,mus=1.):
     C=mix(C,dark,.72*np.clip(-f.curv2/.006,0,1)*(1-o.head)*mus+.45*np.clip(-f.curv/.0016,0,1)*(1-o.head)*mus); C=mix(C,pale,.10*np.clip(f.curv2/.007,0,1)*(1-o.head)); C=mix(C,skin*1.3+.02,(.30*np.clip(f.curv2/.007,0,1)+.22*step(.002,.010,blur(s,high,.003)-blur(s,high,.016)))*(1-o.head))
     bf=f.form/.0055*(1-o.head)*mus; C=mix(C,dark,.46*np.clip(-bf,0,1)); C=mix(C,skin*1.32+.02,.42*np.clip(bf,0,1))
     C=mix(C,pale,(.24*r1+.16*r2)*keep*(1-.62*o.head*brow_)); C=mix(C,dark,(.24*g1+.20*g2)*keep*(1-.62*o.head*brow_))
+    C=mix(C,pale,.15*f2_*hide_); C=mix(C,dark,.17*f1_*hide_)
     C=mix(C,dark,.17*np.clip(-grain,0,1)*gw); C=mix(C,pale,.13*np.clip(grain,0,1)*gw)
     X,Y=o.a.T; g=lambda x,y,rx,ry:np.exp(-((X-x)/rx)**2-((Y-y)/ry)**2)*o.u
     C=mix(C,dark,.80*g(44,222,30,9)+.45*g(24,222,12,9)+.35*g(62,336,34,12)+.25*g(0,317,34,7)); C=mix(C,dark*.55,.55*g(46,220,20,6)); C=mix(C,pale,.45*g(0,240,9,9)+.30*g(0,342,20,12)+.22*g(26,196,12,12)+.22*g(84,239,18,9))

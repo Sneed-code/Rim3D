@@ -9,6 +9,7 @@ Cloud tools, numpy + Blender. Paths are still fixed to `/home/user/orc/` (R, O i
 | A head's measures off its front and side picture | `faces.py`: HEADS, class Face (marks, rails) |
 | Fit, first way (men, all ears) | `fitface.py` |
 | **Fit on real people's face shapes (use this one)** | `soft.py`: head(face) = plain person + 24 scanned ways (assets/people_faces) + MakeHuman's noses and lips (NOSE, HAND) + one smooth warp; `nose.py`, `nostril.py` |
+| **Last hand on the women's heads**: round nose, lips, cheekbones, jaw, what sets the five apart | `sculpt.py` (starts from soft's heads kept in `old/`), `viewc.sh`, `viewk.sh` |
 | Folds in the mesh | `folds.py` |
 | Fine lines, any head from its marks | `wrinkles.py`: families, neck, depth |
 | Skin sheets (colour, rough, normal) | `hide.py` (sheet, heights, veins, normalmap), `orchide.py` (men), `wohide.py` (women) |
@@ -25,4 +26,4 @@ Cloud tools, numpy + Blender. Paths are still fixed to `/home/user/orc/` (R, O i
 | Hair for the game's hair step | `hairgame.py` (assets/hair_own) |
 | Do clothes and suits fit | `cloth.py` (`SEE=1` draws them), `cloth_blend.py` (the real Blender steps) |
 
-For a new head: faces, soft, own, groove, express, seat, export, bake, tuskfit, hairgame, cloth.
+For a new head: faces, soft, own, groove (women: sculpt, which grooves too), express, seat, export, bake, tuskfit, hairgame, cloth.

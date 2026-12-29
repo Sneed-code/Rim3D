@@ -20,3 +20,5 @@ flipped for Unreal), tight curls at the crown (a little thin), guns on the back.
 
 **Not done:** beard with copper clasps, topknot wrap; vests and helmets that are single meshes keep a human's shape; downloaded MakeHuman
 clothes could not be tested here (their site is blocked in the cloud), only the clothes made by our own rules.
+
+**Women, round 4 (12-29):** noses round and broad, cheekbones, narrower jaws, softer lips, the five heads further apart (`sculpt.py`); uneven hairlines, red hair swept aside, finer white hair; engraved lines in the hide of both sexes (`hide()` in `orchide.py`). Same art steps as before. Blinks, expressions, clothes, tool tests and `check_defs.py` checked again; no code changed. Not seen yet: the body's anatomy parts on the wide orc shape (previews use the plain body).
