@@ -490,6 +490,12 @@ bool Fire::extinguish(CellPos cell, float amount, const char* how) {
 
 // ---- Burnt ground ---------------------------------------------------------------------------
 
+void Fire::scorch(CellPos cell, int64_t now) {
+    if (map_.onGround(cell) && map_.terrain(cell) != Terrain::Water && map_.terrain(cell) != Terrain::Rock) {
+        markBurnt(map_.index(cell), now);
+    }
+}
+
 void Fire::markBurnt(int index, int64_t now) {
     burnt_[index] = now;
     ++burntChanges_;

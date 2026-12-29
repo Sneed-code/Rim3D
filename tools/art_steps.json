@@ -436,6 +436,14 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Roots", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "meteor-art",
+      "what": "The meteor spell: its fire and smoke, the earth it throws up, its glowing rock and six stones it breaks into (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/MeteorLook.ush", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h"],
+      "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Meteor"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Meteor", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

@@ -1,5 +1,5 @@
 """Do the live gas's and the ice's shader files compile? Without Unreal: VK_DRIVER_FILES=/opt/lavapipe/lvp_icd.json python3 tools/spellfx/shaders.py
-Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, SingularityLook.ush, TimeStopLook.ush, VolcanoLook.ush, VolcanoRock.ush, RootLook.ush)."""
+Needs pip install slangpy and any Vulkan driver (lavapipe will do). Every kernel of LiveGas.usf, then the looks (LiveGasLook.ush, IceLook.ush, SpellStreak.ush, CycloneLook.ush, SingularityLook.ush, TimeStopLook.ush, MeteorLook.ush, VolcanoLook.ush, VolcanoRock.ush, RootLook.ush)."""
 import os, re, sys
 import slangpy as spy
 D = os.path.dirname(os.path.abspath(__file__)) + '/../../game/Plugins/LiveGas/Shaders/Private/'
@@ -101,5 +101,16 @@ RWTexture2D<float4> Out; Texture3D A; SamplerState S; float4 P; float4 Q;
 	float3 v = float3(id) * 0.01 + P.xyz;
 	SuSeen o = SurgeLook(A, S, float4(v, 1.0), v, normalize(v), normalize(Q.xyz), 900.0, normalize(P.xy), P.x, P.y, P.z, P.w, Q.x, 60.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz, Q.xyz, Q.w);
 	Out[id.xy] = o.Look + float4(o.Behind, o.Bent, 0.0);
+}''')
+build('meteor', look + '#define MT_OUT(t) out t\n' + read('MeteorLook.ush').replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	float3 v = float3(id) * 0.01 + P.xyz;
+	float3 n = normalize(v);
+	Out[id.xy] = MeteorTrail(v, n, 900.0, float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0), normalize(Q.xyz), P.x, P.y, P.z, P.w, Q.x, Q.y, Q.xyz, 48.0, 0.5, Q.w, n, Q.xyz, Q.xyz)
+		+ MeteorEarth(v, n, 900.0, P.x, P.y, Q.xyz, P.z, 72.0, 0.5, n, Q.xyz, Q.xyz, Q.xyz, P.xyz, Q.w) + float4(MeteorGlow(v, P.w), 1.0)
+		+ MeteorPall(v, n, 900.0, P.x, P.y, Q.xyz, P.z, Q.w, 56.0, 0.5, n, Q.xyz, Q.xyz, P.xyz)
+		+ float4(MeteorSoil(Q.xyz, 0.2, v, n, P.x, P.y, P.z, Q.xyz, Q.w) + MeteorEmbers(v, P.x, P.y, P.w), 0.0);
 }''')
 sys.exit(bad > 0)

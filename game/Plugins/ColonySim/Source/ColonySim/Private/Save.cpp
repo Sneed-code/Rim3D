@@ -133,6 +133,7 @@
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Surge.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -950,6 +951,7 @@ struct SaveData {
     RootSystem::Saved roots;          // section "roots"
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
+    MeteorSystem::Saved meteors;      // section "meteors" (the same)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -6944,6 +6946,59 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has bad roots");
         });
         ar.value("next", d.roots.next);
+    ar.section("meteors", 1, [&] {  // docs/design/abilities.md "Meteor"
+        ar.list("falls", d.meteors.falls, [&](MeteorFall& m) {
+            ar.value("id", m.id);
+            ar.value("caster", m.caster);
+            ar.value("x", m.x);
+            ar.value("y", m.y);
+            ar.value("z", m.z);
+            ar.value("dirX", m.dirX);
+            ar.value("dirY", m.dirY);
+            ar.value("dirZ", m.dirZ);
+            ar.value("speed", m.speed);
+            ar.value("size", m.size);
+            ar.value("whole", m.whole);
+            ar.value("level", m.level);
+            ar.value("fall", m.fall);
+            ar.value("age", m.age);
+            ar.value("struck", m.struck);
+            ar.value("seed", m.seed);
+            ar.list("chunks", m.chunks, [&](MeteorChunk& c) {
+                ar.value("x", c.x);
+                ar.value("y", c.y);
+                ar.value("z", c.z);
+                ar.value("vx", c.vx);
+                ar.value("vy", c.vy);
+                ar.value("vz", c.vz);
+                ar.value("size", c.size);
+                ar.value("level", c.level);
+                ar.value("born", c.born);
+                ar.value("land", c.land);
+                ar.value("down", c.down);
+                ar.require(c.level >= 0 && c.level < Map::kAllLevels && c.land >= c.born && std::isfinite(c.x + c.y + c.z + c.vx + c.vy + c.vz + c.size),
+                           "the save file has a bad lump of a meteor");
+            });
+            ar.require(m.level >= 0 && m.level < Map::kAllLevels && m.age >= 0 && m.fall > 0 && m.speed > 1.0f && m.speed < 5000.0f && m.size > 0.0f && m.size < 20.0f &&
+                           std::isfinite(m.x + m.y + m.z + m.dirX + m.dirY + m.dirZ + m.whole),
+                       "the save file has a bad meteor");
+        });
+        ar.list("blows", d.meteors.blows, [&](MeteorSystem::Blow& b) {
+            ar.value("radius", b.radius);
+            ar.value("damage", b.damage);
+            ar.text("type", b.type);
+        });
+        ar.value("next", d.meteors.next);
+        ar.list("scars", d.meteors.scars, [&](MeteorScar& s) {
+            ar.value("x", s.x);
+            ar.value("y", s.y);
+            ar.value("radius", s.radius);
+            ar.value("dirX", s.dirX);
+            ar.value("dirY", s.dirY);
+            ar.value("seed", s.seed);
+            ar.value("at", s.at);
+            ar.require(s.radius > 0.1f && s.radius < 30.0f && std::isfinite(s.x + s.y + s.dirX + s.dirY), "the save file has a bad crater");
+        });
     });
     ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
@@ -10459,6 +10514,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.loosed = sim.things_->loosed();
     d.surge = sim.surge_->save();
     d.roots = sim.roots_->save();
+    d.meteors = sim.meteors_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -11325,6 +11381,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.surge_->restore(d.surge);
     sim.roots_->restore(d.roots);
+    sim.meteors_->restore(d.meteors);
     sim.spells_->restore(d.spells);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {

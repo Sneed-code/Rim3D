@@ -236,6 +236,34 @@ namespace
 		"OutUv = seen.Behind; OutBent = seen.Bent;\n"
 		"return seen.Look;\n");
 
+	// A meteor's fire and smoke (MeteorLook.ush): the cube lies along the way it came (its x), BoxSize metres, its middle at BoxAt as seen from the rock.
+	const TCHAR* const SpellArtMeteorTrailCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return MeteorTrail(eye, way / far1, stop, float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0), normalize(Up), Pace, Size, Track, Since, Thin, Seed, Wind,\n"
+		"  Steps, jitter, Bright, normalize(Sun), SunLight, SkyLight);\n");
+
+	// And the earth it throws up: the cube stands upright, its middle at BoxAt as seen from where it struck.
+	const TCHAR* const SpellArtMeteorEarthCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return MeteorEarth(eye, way / far1, stop, Since, Room, Lean, Seed, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt, FireLight, Water);\n");
+
+	// The dark smoke that hangs over the hollow afterwards. BoxAt: the middle of the box as seen from where the rock struck, metres.
+	const TCHAR* const SpellArtMeteorPallCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"return MeteorPall(eye, way / far1, stop, Since, Reach, Wind, Seed, Water, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n");
+
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
 	{
@@ -929,19 +957,19 @@ namespace
 		return bSaved ? Texture : nullptr;
 	}
 
-	void SpellArtTexture(UMaterial* Material, UMaterialExpressionCustom* Custom, const TCHAR* Name, UTexture* Texture)
+	void SpellArtTexture(UMaterial* Material, UMaterialExpressionCustom* Custom, const TCHAR* Name, UTexture* Texture, EMaterialSamplerType Kind = SAMPLERTYPE_LinearColor)
 	{
 		auto* Node = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100 * Custom->Inputs.Num() - 100);
 		Node->ParameterName = Name;
 		Node->Texture = Texture;
-		Node->SamplerType = SAMPLERTYPE_LinearColor;
+		Node->SamplerType = Kind;
 		SpellArtInput(Custom, Name, Node);
 	}
 
 	/** One of the volcano's own models (ColonySim/VolcanoShards.h), as it is: Nanite, no solid shape (the sim has that). */
-	bool SpellArtShards(const FString& Name, const colony::shards::Mesh& Shape, UMaterialInterface* Material)
+	bool SpellArtShards(const FString& Name, const colony::shards::Mesh& Shape, UMaterialInterface* Material, const TCHAR* Folder = LavaFxData::Folder)
 	{
-		UPackage* const Package = CreatePackage(*FString::Printf(TEXT("%s/%s"), LavaFxData::Folder, *Name));
+		UPackage* const Package = CreatePackage(*FString::Printf(TEXT("%s/%s"), Folder, *Name));
 		UStaticMesh* const Mesh = NewObject<UStaticMesh>(Package, *Name, RF_Public | RF_Standalone);
 		Mesh->InitResources();
 		Mesh->SetLightingGuid();
@@ -1068,6 +1096,213 @@ namespace
 			bDone = SpellArtShards(FString::Printf(TEXT("%s_%d"), LavaFxData::SplinterModel, I), colony::shards::splinters(I), Material) && bDone;
 		}
 		return SpellArtShards(LavaFxData::HeapModel, colony::shards::heap(), Material) && bDone;
+	}
+
+	/** A box a meteor's fire or earth is marched through in (docs/design/abilities.md "Meteor"). */
+	bool SpellArtMeteorBox(const TCHAR* Name, const TCHAR* Code, const TArray<TPair<const TCHAR*, FLinearColor>>& Vectors, const TArray<TPair<const TCHAR*, float>>& Scalars)
+	{
+		UMaterial* Material = SpellArtNew(Name, BLEND_AlphaComposite, SpellFxData::MeteorFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Name, TEXT("/Plugin/LiveGas/Private/MeteorLook.ush"), Code, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		for (const TPair<const TCHAR*, FLinearColor>& Vector : Vectors)
+		{
+			SpellArtVector(Material, Custom, Vector.Key, Vector.Value);
+		}
+		for (const TPair<const TCHAR*, float>& Scalar : Scalars)
+		{
+			SpellArtScalar(Material, Custom, Scalar.Key, Scalar.Value);
+		}
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** The rock itself and all that breaks off it: scanned lava rock that turns with the stone, and what glows in its cracks (Heat). */
+	bool SpellArtMeteorRock()
+	{
+		UTexture2DArray* Scan = LoadObject<UTexture2DArray>(nullptr, *FString::Printf(TEXT("%s.%s"), LavaFxData::RockScan, *FPackageName::GetShortName(FString(LavaFxData::RockScan))));
+		if (!Scan)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("No %s: the art step terrain-materials makes it"), LavaFxData::RockScan);
+			return false;
+		}
+		UMaterial* Material = SpellArtNew(TEXT("M_MeteorRock"), BLEND_Opaque, SpellFxData::MeteorFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bTangentSpaceNormal = false;
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_Nanite, bRecompile);
+		// The stone's own place and facing: the pattern has to tumble with it.
+		auto* Place = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -1200, 0);
+		Place->TransformSourceType = TRANSFORMPOSSOURCE_World;
+		Place->TransformType = TRANSFORMPOSSOURCE_Local;
+		Place->Input.Connect(0, SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1500, 0));
+		auto* Facing = SpellArtNode<UMaterialExpressionTransform>(Material, -1200, 150);
+		Facing->TransformSourceType = TRANSFORMSOURCE_World;
+		Facing->TransformType = TRANSFORM_Local;
+		Facing->Input.Connect(0, SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1500, 150));
+		// How large this one is: a metre of the model as the world has it, so the grain is the same on a lump and on the whole rock.
+		auto* Metre = SpellArtNode<UMaterialExpressionConstant3Vector>(Material, -1500, 300);
+		Metre->Constant = FLinearColor(1.0f, 0.0f, 0.0f);
+		auto* Wide = SpellArtNode<UMaterialExpressionTransform>(Material, -1200, 300);
+		Wide->TransformSourceType = TRANSFORMSOURCE_Local;
+		Wide->TransformType = TRANSFORM_World;
+		Wide->Input.Connect(0, Metre);
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+		{
+			const FString Code = FString(TEXT(
+				"float3 place = Place / 100.0 * length(Wide);\n"
+				"#if PIXELSHADER\n"
+				"float3 rockX = ddx(place); float3 rockY = ddy(place);\n"
+				"#else\n"
+				"float3 rockX = 0.0; float3 rockY = 0.0;\n"
+				"#endif\n"
+				"float3 facing = normalize(Facing);\n"
+				"VrRock rock = VolcanoRock(Scan, ScanSampler, place, facing, rockX, rockY, 0.0, 0.0);\n")) + Give;
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/VolcanoRock.ush"), *Code, Type, Y);
+			SpellArtTexture(Material, Custom, TEXT("Scan"), Scan);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Facing"), Facing);
+			SpellArtInput(Custom, TEXT("Wide"), Wide);
+			return Custom;
+		};
+		// Burnt black on the way down.
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorHue"), TEXT("return rock.Hue * 0.55;\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorRough"), TEXT("return rock.Rough;\n"), CMOT_Float1, 200), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorShine"), TEXT("return rock.Shine * (1.0 - 0.7 * rock.Hollow);\n"), CMOT_Float1, 400), TEXT(""), MP_Specular);
+		auto* Bump = SpellArtNode<UMaterialExpressionTransform>(Material, -100, 600);
+		Bump->TransformSourceType = TRANSFORMSOURCE_Local;
+		Bump->TransformType = TRANSFORM_World;
+		Bump->Input.Connect(0, Node(TEXT("MeteorBump"), TEXT("return normalize(facing + rock.Bump);\n"), CMOT_Float3, 600));
+		UMaterialEditingLibrary::ConnectMaterialProperty(Bump, TEXT(""), MP_Normal);
+		UMaterialExpressionCustom* Glow = SpellArtIncluding(Material, TEXT("MeteorGlow"), TEXT("/Plugin/LiveGas/Private/MeteorLook.ush"), TEXT("return float4(MeteorGlow(Place / 50.0, Heat) * Bright, 0.0);\n"), CMOT_Float4, 900);
+		SpellArtInput(Glow, TEXT("Place"), Place);
+		SpellArtScalar(Material, Glow, TEXT("Heat"), 1.0f);
+		SpellArtScalar(Material, Glow, TEXT("Bright"), 2.2f);
+		SpellArtOut(Material, Glow, false);
+		bool bDone = SpellArtFinish(Material);
+		static_assert(SpellFxData::MeteorStoneModels <= colony::shards::kBoulderModels);
+		for (int32 I = 0; I < SpellFxData::MeteorStoneModels; ++I)
+		{
+			bDone = SpellArtShards(FString::Printf(TEXT("%s_%d"), SpellFxData::MeteorStoneModel, I), colony::shards::boulder(I, 0.5f, 40), Material, SpellFxData::MeteorFolder) && bDone;
+		}
+		return bDone;
+	}
+
+	/** The ground a meteor broke up (UMeteorSubsystem::ShowGround says what its corners carry): the terrain's own scanned mud and gravel, burnt, baked and
+	 * melted, and what still glows of it. */
+	bool SpellArtMeteorGround()
+	{
+		const auto Scan = [](const TCHAR* Name) { return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Terrain/%s.%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet); };
+		UTexture2D* MudC = Scan(TEXT("T_mud_color"));
+		UTexture2D* MudN = Scan(TEXT("T_mud_normal"));
+		if (!MudC || !MudN)
+		{
+			MudC = Scan(TEXT("T_gravel_color"));
+			MudN = Scan(TEXT("T_gravel_normal"));
+		}
+		if (!MudC || !MudN)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("No terrain textures: the art step terrain-materials makes them"));
+			return false;
+		}
+		UMaterial* Material = SpellArtNew(TEXT("M_MeteorGround"), BLEND_Opaque, SpellFxData::MeteorFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bTangentSpaceNormal = false;
+		auto* Place = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -1200, 0);
+		Place->TransformSourceType = TRANSFORMPOSSOURCE_World;
+		Place->TransformType = TRANSFORMPOSSOURCE_Local;
+		Place->Input.Connect(0, SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1500, 0));
+		auto* Facing = SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1200, 150);
+		UMaterialExpressionTextureCoordinate* Corner[3] = {};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Corner[I] = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 300 + 100 * I);
+			Corner[I]->CoordinateIndex = I;
+		}
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y, bool bColor, bool bBump)
+		{
+			const FString Code = FString(TEXT(
+				"float3 place = Place / 100.0;\n"
+				"float3 facing = normalize(Facing);\n"
+				"#if PIXELSHADER\n"
+				"float3 placeX = ddx(place); float3 placeY = ddy(place);\n"
+				"#else\n"
+				"float3 placeX = 0.0; float3 placeY = 0.0;\n"
+				"#endif\n"
+				// From the side that faces it most: no stretched soil on a clod.
+				"float3 turned = abs(facing);\n"
+				"bool top = turned.z * 1.25 > max(turned.x, turned.y); bool front = turned.x > turned.y;\n"
+				"float2 at = (top ? place.xy : (front ? place.yz : place.xz)) / 2.2;\n"
+				"float2 atX = (top ? placeX.xy : (front ? placeX.yz : placeX.xz)) / 2.2; float2 atY = (top ? placeY.xy : (front ? placeY.yz : placeY.xz)) / 2.2;\n")) + Give;
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/MeteorLook.ush"), *Code, Type, Y);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Facing"), Facing);
+			SpellArtInput(Custom, TEXT("Burnt"), Corner[0]);
+			SpellArtInput(Custom, TEXT("Hot"), Corner[1]);
+			SpellArtInput(Custom, TEXT("Deep"), Corner[2]);
+			if (bColor)
+			{
+				SpellArtTexture(Material, Custom, TEXT("MudC"), MudC, SAMPLERTYPE_Color);
+			}
+			if (bBump)
+			{
+				SpellArtTexture(Material, Custom, TEXT("MudN"), MudN, SAMPLERTYPE_Normal);
+			}
+			return Custom;
+		};
+		// Close up the same picture once more, turned and six times smaller, as the terrain does it (clean-shade.md).
+		UMaterialExpressionCustom* Hue = Node(TEXT("MeteorGroundHue"), TEXT(
+			"const float3 lumaOf = float3(0.2126, 0.7152, 0.0722);\n"
+			"float mean = max(dot(MudC.SampleLevel(MudCSampler, at, 20.0).rgb, lumaOf), 0.01);\n"
+			"float3 scan = MudC.SampleGrad(MudCSampler, at, atX, atY).rgb;\n"
+			"float2 near1 = float2(0.7986 * at.x - 0.6018 * at.y, 0.6018 * at.x + 0.7986 * at.y) * 5.7;\n"
+			"scan *= 0.6 + 0.4 * dot(MudC.SampleGrad(MudCSampler, near1, atX * 5.7, atY * 5.7).rgb, lumaOf) / mean;\n"
+			"return MeteorSoil(scan, mean, place, facing, Burnt.x, Burnt.y, Deep.x, Dirt, Black);\n"), CMOT_Float3, 0, true, false);
+		SpellArtVector(Material, Hue, TEXT("Dirt"), FLinearColor(0.20f, 0.145f, 0.10f));
+		SpellArtScalar(Material, Hue, TEXT("Black"), 1.0f);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Hue, TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorGroundRough"), TEXT("return lerp(0.93, 0.62, Burnt.y * (0.4 + 0.6 * LgLump(place * 7.0)));\n"), CMOT_Float1, 200, false, false), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorGroundShine"), TEXT("return 0.35 * (1.0 - 0.8 * Deep.x);\n"), CMOT_Float1, 400, false, false), TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("MeteorGroundBump"), TEXT(
+			"float2 near1 = float2(0.7986 * at.x - 0.6018 * at.y, 0.6018 * at.x + 0.7986 * at.y) * 5.7;\n"
+			"float2 b = MudN.SampleGrad(MudNSampler, at, atX, atY).xy * 2.0 - 1.0;\n"
+			"float2 c = MudN.SampleGrad(MudNSampler, near1, atX * 5.7, atY * 5.7).xy * 2.0 - 1.0;\n"
+			"b += 0.6 * float2(0.7986 * c.x + 0.6018 * c.y, -0.6018 * c.x + 0.7986 * c.y);\n"
+			"return normalize(facing + (top ? float3(b, 0.0) : (front ? float3(0.0, b) : float3(b.x, 0.0, b.y))));\n"), CMOT_Float3, 600, false, true), TEXT(""), MP_Normal);
+		UMaterialExpressionCustom* Glow = Node(TEXT("MeteorGroundGlow"), TEXT("return float4(MeteorEmbers(place, Hot.x, Hot.y, Since) * Bright, 0.0);\n"), CMOT_Float4, 900, false, false);
+		SpellArtScalar(Material, Glow, TEXT("Since"), 1000.0f);
+		SpellArtScalar(Material, Glow, TEXT("Bright"), 3.2f);
+		SpellArtOut(Material, Glow, false);
+		return SpellArtFinish(Material);
+	}
+
+	bool SpellArtMeteor()
+	{
+		const bool bTrail = SpellArtMeteorBox(TEXT("M_MeteorTrail"), SpellArtMeteorTrailCode,
+			{{TEXT("BoxAt"), FLinearColor(-50.0f, 0.0f, 0.0f)}, {TEXT("BoxSize"), FLinearColor(105.0f, 20.0f, 20.0f)}, {TEXT("Up"), FLinearColor(-0.85f, 0.0f, 0.53f)}, {TEXT("Wind"), FLinearColor(0.5f, 0.5f, 0.0f)}},
+			{{TEXT("Pace"), 311.0f}, {TEXT("Size"), 1.2f}, {TEXT("Track"), 100.0f}, {TEXT("Since"), 0.0f}, {TEXT("Thin"), 1.0f}, {TEXT("Seed"), 0.3f}, {TEXT("Bright"), 3.2f}, {TEXT("Steps"), 48.0f}});
+		const bool bEarth = SpellArtMeteorBox(TEXT("M_MeteorEarth"), SpellArtMeteorEarthCode,
+			{{TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 10.0f)}, {TEXT("BoxSize"), FLinearColor(40.0f, 40.0f, 24.0f)}, {TEXT("Lean"), FLinearColor(0.3f, 0.0f, 0.0f)}, {TEXT("Dirt"), FLinearColor(0.20f, 0.145f, 0.10f)}, {TEXT("FireLight"), FLinearColor(0.0f, 0.0f, 0.0f)}},
+			{{TEXT("Since"), 0.8f}, {TEXT("Room"), 4.4f}, {TEXT("Water"), 0.0f}, {TEXT("Seed"), 0.3f}, {TEXT("Steps"), 72.0f}});
+		const bool bPall = SpellArtMeteorBox(TEXT("M_MeteorPall"), SpellArtMeteorPallCode,
+			{{TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 20.0f)}, {TEXT("BoxSize"), FLinearColor(60.0f, 60.0f, 41.0f)}, {TEXT("Wind"), FLinearColor(0.8f, 0.2f, 0.0f)}, {TEXT("Dirt"), FLinearColor(0.20f, 0.145f, 0.10f)}},
+			{{TEXT("Since"), 6.0f}, {TEXT("Reach"), 11.6f}, {TEXT("Water"), 0.0f}, {TEXT("Seed"), 0.3f}, {TEXT("Steps"), 56.0f}});
+		const bool bGround = SpellArtMeteorGround();
+		return SpellArtMeteorRock() && bTrail && bEarth && bPall && bGround;
 	}
 
 	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
@@ -1516,6 +1751,12 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::RootsFolder), false, true);
 		const bool bMade = SpellArtRoots();
 		UE_LOG(LogSpellArt, Display, TEXT("Roots art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+	if (Params.Contains(TEXT("-Meteor")))
+	{
+		// The art step meteor-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::MeteorFolder), false, true);
+		const bool bMade = SpellArtMeteor();
+		UE_LOG(LogSpellArt, Display, TEXT("Meteor art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

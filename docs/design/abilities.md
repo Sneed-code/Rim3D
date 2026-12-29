@@ -398,6 +398,31 @@ no protection. 10 mana", cooldown 10 s. Slot 22. Every other number is ours (lis
 - **On screen**, `URootsSubsystem`. The skin is read once (`BodySkin`, shared with the ice), the wrap worked out beside the game, then eight lots of strands grow, tighten, strain and wither. Animals and mechs stand stiff in them and heave;
   people pull against them with the whole body (`cast::Kind::Bound`). Torn, the lots come off as loose wood by the one rule for loose things.
 - The bark and the broken earth are scans (`RootLook.ush`, art step `roots-art`). Console: `Spells.RootsMetres`. Films without the game: `tools/rootfx/film.py`.
+## Meteor
+
+sneed, 2026-12-28: "summon a meteor, 70 mana. It spawns from high above and takes about 7 seconds but crashes with great force. Short cast time, 2 minute cooldown. A fiery rock that strikes at terminal velocity
+and can punch through roofs and multiple ceilings, it conflagrates too, and the meteor itself explodes, losing chunks; if it hits solid ground the whole thing explodes and damages the ground beneath it."
+Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilities.json`).
+
+- **One formula**, `ColonySim/MeteorFall.h`: a stone 2.4 m wide, 25 tonnes, falls as fast as the air allows such a stone, 311 m/s, on a slope of 58°. So it starts 2.2 km up its way when it is called and is there 7 seconds later.
+- **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground.
+  - *Roofs, floors and walls* on its way are holed (1.7 m round) and don't stop it. Each costs it 12% of itself, takes four burning lumps off it, hurts who stands within 3.5 m of the hole and starts fires on that storey.
+  - *Solid ground* stops it, and it bursts: an Explosion of the damage type `Meteor`, 12 m, 150 in the middle, twice that on buildings; everything within 7 m may catch fire; 18 lumps are thrown out, which burn where they land.
+    The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it, also where it had been levelled for a house. Round it the ground is burnt, as by any fire (`Fire::scorch`), and that fades in 6 days. In deep water there is a splash, no fire and no hollow.
+    `MeteorSystem::scars` keeps where the ground was broken up (the last 48, saved).
+  - *Everybody sees it coming*: from 4 seconds before it strikes, people who can get clear do (`GrenadeDanger`), from 1.8 seconds the ones who only hear it too. It hurts your own as well.
+- **On screen**, `UMeteorSubsystem`. The rock is a lava boulder with its cracks aglow (`MeteorGlow`). `MeteorLook.ush` has the rest, marched through: `MeteorTrail`, its fire and its smoke. The fire goes with the rock and is out when it strikes.
+  The smoke belongs to the air (sneed 2026-12-29: "its a hot rock, its not a geyser stream"): each puff is born where the rock was, stays there, and only widens, thins, rises (`MtRise`) and drifts with the wind (`MtDrift`), also while the rock still falls and seen from far.
+  Over the hollow hangs the burst's dark smoke. The live gas ends after 6 seconds, so `MeteorPall` (material `M_MeteorPall`) takes over from 2.6 seconds on, while that fades: no source, no stream, the whole cloud only widens, lifts, drifts and tears for some 20 seconds more. All of a meteor's smoke keeps the one wind it began with.
+  Nothing runs along the trail: what tells puffs apart hangs on where they were born alone. The oldest, highest ones go first (after some 14 seconds), the last by the ground after some 30. `tools/meteor/puffs.cpp` proves it in the code, `follow.py` in finished pictures; `MeteorEarth`, the earth it throws up, worked out from where each clod must have started to be where it is now. The burst itself is the live gas of the fireball.
+  Its light runs shadows over the ground, the ground trembles for the last three seconds. Hot stones lie in the hollow for a minute and a half, then sink away.
+- **The broken ground** (sneed 2026-12-28: the hot parts fade until only the ground is left, damaged). `ColonySim/MeteorGround.h` makes one skin over the hollow from the scar's seed: slabs tipped outwards on the rim, clods, a melted and cracked floor,
+  loose lumps out to three times the hollow, never over floors, walls, rock or water, and laid afresh when somebody builds or digs there. It is worked out beside the game and drawn within 160 m. Material `M_MeteorGround`: the terrain's own scanned mud, burnt and baked (`MeteorSoil`).
+  It glows from the cracks and is dark after about 45 seconds (`MeteorEmbers`), smokes for 75, and the black washes out in 6 days: then it is bare torn soil. The game's own rules see only the hollow; the skin is to look at.
+- **The ground shakes**: a blow that runs out from the strike at 150 m/s, felt up to 240 m, a jolt and then a rolling that is weaker the farther you stand (`Shake`, `UShooterFeelSubsystem::AddShake`). Dust jumps off the ground where it goes by, out to 46 m.
+- **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
+- **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
+- Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`; `ground.cpp` for the broken ground).
 
 ## Getting clear (one rule for every charge)
 

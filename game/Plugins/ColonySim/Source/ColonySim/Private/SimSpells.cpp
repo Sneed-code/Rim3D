@@ -13,6 +13,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -101,6 +102,7 @@ void Sim::setUpSpells() {
         spells_->warn(out);
         gaze_->warn(out);
         gravity_->warn(out);
+        meteors_->warn(out);
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {

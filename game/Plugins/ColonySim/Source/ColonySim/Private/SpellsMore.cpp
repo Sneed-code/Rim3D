@@ -240,6 +240,14 @@ bool SpellSystem::canOpen(Entity caster, const AbilityDef& a, float x, float y, 
         why = "nothing there";
         return false;
     }
+    if (a.kind == AbilityKind::Meteor) {
+        level = at.level;
+        if (std::hypot(x - at.x, y - at.y) > a.range) {
+            why = "out of range";
+            return false;
+        }
+        return canMeteor_ && canMeteor_(x, y, level, z, why);
+    }
     level = at.level == Map::kDeepLevel ? at.level : floorNear(x, y, z, at.level);
     if (!map_.walkable(CellPos{ground.x, ground.y, level})) {
         why = "there is no room for it there";

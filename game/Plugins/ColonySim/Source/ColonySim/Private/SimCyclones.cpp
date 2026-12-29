@@ -11,6 +11,7 @@
 #include "ColonySim/Surge.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Fighters.h"
@@ -139,6 +140,21 @@ void Sim::setUpCyclones(uint64_t seed) {
         return false;
     });
     spells_->setSurge(surge_.get());
+    // Meteors go through what people built and burst on the ground (abilities.md "Meteor").
+    meteors_ = std::make_unique<MeteorSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *fire_, *floors_, *rooms_, *roofCollapse_, *plants_, *defs_, time_);
+    meteors_->setEventLog(&events_);
+    meteors_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    meteors_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t, FieldFlyer::Shell);
+    });
+    spells_->setMeteor(
+        [this](const SpellCast& cast, const SpellNumbers& n) {
+            const Position* at = things_->exists(cast.caster) ? things_->registry().try_get<Position>(cast.caster) : nullptr;
+            const uint32_t roll = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32) ^ 0x4D455445ULL));
+            meteors_->call(cast.caster, cast.aimX, cast.aimY, cast.level, at != nullptr ? cast.aimX - at->x : 0.0f, at != nullptr ? cast.aimY - at->y : 0.0f,
+                           static_cast<float>(n.life) / meteor::kStepsASecond, n.radius[1], n.damage[1], n.damageType.valid() ? defs_->get(n.damageType).defName() : std::string(), roll);
+        },
+        [this](float x, float y, int& level, float& z, std::string& why) { return meteors_->canCall(x, y, level, z, why); });
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {
@@ -250,6 +266,7 @@ void Sim::stepCyclones() {
     cyclones_->step(rng_);
     gravity_->step(rng_);
     surge_->step(rng_);
+    meteors_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);
     }
@@ -307,6 +324,7 @@ void Sim::writeCyclones(Snapshot& out) const {
     out.cyclones = cyclones_->storms();
     out.wells = gravity_->wells();
     surge_->write(out.surges);
+    out.meteors = meteors_->all();
 }
 
 }  // namespace colony

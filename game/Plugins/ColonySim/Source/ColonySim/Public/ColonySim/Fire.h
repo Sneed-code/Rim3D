@@ -185,6 +185,8 @@ public:
 
     // ---- Burnt ground
     bool burnt(CellPos cell) const;
+    // Blackened by a blast, without having burned: fades like the rest. Not water or rock.
+    void scorch(CellPos cell, int64_t now);
     const std::map<int, int64_t>& burntCells() const { return burnt_; }
     uint64_t burntChanges() const { return burntChanges_; }
 

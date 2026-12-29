@@ -73,6 +73,7 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "Shockwave" ? AbilityKind::Shockwave
                  : kind == "BlastWave" ? AbilityKind::BlastWave
                  : kind == "DragonBreath" ? AbilityKind::DragonBreath
+                 : kind == "Meteor"     ? AbilityKind::Meteor
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Roots"     ? AbilityKind::Roots
                  : kind == "Levitation" ? AbilityKind::Levitation

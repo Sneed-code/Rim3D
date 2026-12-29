@@ -163,6 +163,7 @@ class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
 class SurgeSystem;
+class MeteorSystem;
 class FrostSystem;
 class RootSystem;
 class Economy;
@@ -899,6 +900,8 @@ public:
     const GravitySystem& gravity() const { return *gravity_; }
     SurgeSystem& surge() { return *surge_; }
     const SurgeSystem& surge() const { return *surge_; }
+    MeteorSystem& meteors() { return *meteors_; }
+    const MeteorSystem& meteors() const { return *meteors_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     RootSystem& roots() { return *roots_; }
@@ -1670,6 +1673,7 @@ private:
     std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
+    std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

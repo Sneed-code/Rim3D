@@ -25,6 +25,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -192,7 +193,10 @@ void UCycloneSubsystem::Throw(const FVector3f& At, const FVector3f& Half, float 
 		Piece.vx += Wind.x * 0.08f;
 		Piece.vy += Wind.y * 0.08f;
 	}
-	Piece.vz = Pulling.empty() ? Random.FRandRange(1.0f, 3.0f) : Random.FRandRange(0.6f, 1.6f);
+	Piece.vx += ThrownOut.X * Random.FRandRange(0.6f, 1.4f);
+	Piece.vy += ThrownOut.Y * Random.FRandRange(0.6f, 1.4f);
+	Piece.vz = ThrownUp * Random.FRandRange(0.5f, 1.3f);
+	Piece.vz += Pulling.empty() ? Random.FRandRange(1.0f, 3.0f) : Random.FRandRange(0.6f, 1.6f);
 	Piece.wx = Random.FRandRange(-1.5f, 1.5f);
 	Piece.wy = Random.FRandRange(-1.5f, 1.5f);
 	Piece.wz = Random.FRandRange(-1.0f, 1.0f);
@@ -204,7 +208,7 @@ void UCycloneSubsystem::OnSimEvent(const colony::Event& Event)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const bool bRoof = Event.type == colony::EventType::RoofCollapsed && Event.message == "blown";
-	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || (Sim->cyclones().storms().empty() && Sim->gravity().wells().empty()))
+	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || (Sim->cyclones().storms().empty() && Sim->gravity().wells().empty() && Sim->meteors().all().empty()))
 	{
 		return;
 	}
@@ -217,6 +221,23 @@ void UCycloneSubsystem::OnSimEvent(const colony::Event& Event)
 		Wind.x += Pull.x;
 		Wind.y += Pull.y;
 	}
+	// A meteor throws what it breaks outwards, the nearer the harder.
+	float Lift = 0.0f;
+	for (const colony::MeteorFall& Fall : Sim->meteors().all())
+	{
+		const FVector2f Out(Event.x - Fall.x, Event.y - Fall.y);
+		const float Far = Out.Size();
+		if (Far < 14.0f)
+		{
+			const float Hard = 1.0f - Far / 14.0f;
+			const FVector2f Way = Far > 0.05f ? Out / Far : FVector2f(Fall.dirX, Fall.dirY);
+			Wind.x += Way.X * (13.0f + 60.0f * Hard);
+			Wind.y += Way.Y * (13.0f + 60.0f * Hard);
+			Lift = FMath::Max(Lift, 8.0f * Hard);
+		}
+	}
+	const TGuardValue<float> Lifting(ThrownUp, Lift);
+	const TGuardValue<FVector2f> Shoving(ThrownOut, Lift > 0.0f ? FVector2f(Wind.x, Wind.y) * 0.11f : FVector2f::ZeroVector);
 	const float Speed = FMath::Max(Wind.speed(), 0.1f);
 	if ((!bPulled && Speed < 12.0f) || GCyclonePieces.GetValueOnGameThread() <= 0 || !EnsureScene() || !Cube)
 	{

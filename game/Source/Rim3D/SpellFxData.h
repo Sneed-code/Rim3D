@@ -43,6 +43,15 @@ namespace SpellFxData
 	inline const TCHAR* const RootsFolder = TEXT("/Game/Rim3D/Generated/Roots");
 	inline const TCHAR* const RootMaterial = TEXT("/Game/Rim3D/Generated/Roots/M_Root.M_Root");
 	inline const TCHAR* const RootSoilMaterial = TEXT("/Game/Rim3D/Generated/Roots/M_RootSoil.M_RootSoil");
+	/** A meteor (art step meteor-art, MeteorLook.ush): its fire and smoke, the earth it throws up, and the stones it is and breaks into. */
+	inline const TCHAR* const MeteorFolder = TEXT("/Game/Rim3D/Generated/Meteor");
+	inline const TCHAR* const MeteorTrailMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorTrail.M_MeteorTrail");
+	inline const TCHAR* const MeteorEarthMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorEarth.M_MeteorEarth");
+	inline const TCHAR* const MeteorPallMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorPall.M_MeteorPall");
+	inline const TCHAR* const MeteorRockMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorRock.M_MeteorRock");
+	inline const TCHAR* const MeteorGroundMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorGround.M_MeteorGround");
+	inline const TCHAR* const MeteorStoneModel = TEXT("SM_MeteorStone");
+	constexpr int32 MeteorStoneModels = 6;
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

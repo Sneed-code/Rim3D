@@ -189,5 +189,15 @@
     "mana": 10, "range": 25, "breakBlow": 12,
     "spell": {"charge": 0.5, "throwSteps": 12, "life": 5, "roots": {"hold": 90, "shot": 0.35, "blast": 0.6, "burn": 12, "high": 4}},
     "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.roots"]
+  },
+  {
+    "defName": "Meteor",
+    "label": "meteor",
+    "description": "Call a rock down out of the sky. It is seven seconds on its way, and everybody can see it coming. Roofs, floors and walls don't stop it: it goes through all of them, sheds burning lumps in every room and bursts on the ground underneath. What is near is thrown, crushed and set alight, and the ground is left with a hole in it. It doesn't care whose side you are on.",
+    "source": "sneed 2026-12-28: 70 mana, summoned from high above, about 7 seconds until it crashes, a short cast, 2 minutes cooldown, a fiery rock at terminal velocity that punches through roofs and several ceilings, sets fire, loses chunks, and explodes and damages the ground when it hits solid ground. The size of rock, blast and hollow, the range and the damage are ours.",
+    "kind": "Meteor", "slot": 23, "bar": 25, "icon": "ability_meteor",
+    "mana": 70, "cooldown": 120, "range": 60, "breakBlow": 12,
+    "spell": {"charge": 1.0, "throwSteps": 14, "life": 7, "radius": [12, 12], "damage": [150, 150], "damageDef": "Meteor", "penetration": 0.5},
+    "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.radius", "spell.damage", "spell.penetration"]
   }
 ]

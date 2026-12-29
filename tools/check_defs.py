@@ -304,6 +304,9 @@ EVENT_CUES = {
     "Spell_ShockRaise", "Spell_ShockBlast", "Spell_RingGather", "Spell_RingBurst", "Spell_BreathIn", "Spell_BreathFire",
     # entangling roots (USpellSubsystem, URootsSubsystem)
     "Spell_RootsCall", "Spell_RootsBurst", "Spell_RootsTighten", "Spell_RootsStrain", "Spell_RootsSnap", "Spell_RootsWither",
+    # a meteor (USpellSubsystem, UMeteorSubsystem); its impact is the explosion's own cue
+    "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
+    "Spell_MeteorCrackle",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

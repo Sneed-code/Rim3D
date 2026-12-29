@@ -22,6 +22,7 @@
 #include "ColonySim/Wires.h"
 #include "ColonySim/GravityWell.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MeteorFall.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
@@ -2044,6 +2045,7 @@ struct Snapshot {
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<SurgeView> surges;         // shockwaves, blast waves, dragon's breath (abilities.md, SurgeFront.h)
     bool spareOwn = false;                 // the blast wave leaves the player's own alone
+    std::vector<MeteorFall> meteors;       // rocks on their way down, and just burst (abilities.md): all of each, for meteor::at
     std::vector<FrozenView> frozen;        // by thing
     std::vector<Rooted> rooted;            // bound by roots (Roots.h): all of each, by thing
     std::vector<FlungView> flung;          // loose things in the air
