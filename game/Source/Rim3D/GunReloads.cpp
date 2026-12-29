@@ -354,6 +354,27 @@ bool GunReloads::IsBoltStep(const FGun& Gun, const FStep& Step)
 	return GunReloadBoltStep(Gun, Step);
 }
 
+void GunReloads::HandPlaces(const FGun& Gun, const TArray<FStep>& Steps, const FVector& GripAt, TArray<FVector>& Out)
+{
+	Out.Reset();
+	for (const FStep& Step : Steps)
+	{
+		if (Step.Hand != EHand::Point)
+		{
+			continue;
+		}
+		for (const float At : {0.0f, Step.Seconds})
+		{
+			bool bGrip = false;
+			const FVector Place = GunReloadHandOf(Gun, Step, At, GripAt, bGrip);
+			if (!bGrip)
+			{
+				Out.AddUnique(Place);
+			}
+		}
+	}
+}
+
 void GunReloads::Evaluate(const FGun& Gun, const TArray<FStep>& Steps, bool bRanDry, float Time, const FVector& GripAt, FPose& Out)
 {
 	Out.Parts.SetNum(Gun.Parts.Num());
