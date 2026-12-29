@@ -31,6 +31,14 @@ class PackGateTest(unittest.TestCase):
         self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "Updates=0", "s.cpp": "no such world"}.get), [])
         self.assertEqual(pack_gate.missingFixes(fixes, {"a.ini": "", "s.cpp": "joined"}.get), fixes)
 
+    def test_a_pass_from_before_the_new_models_does_not_count(self):
+        """737, 2026-12-29: gunrange had passed with the old guns; the pack brought 26 new ones."""
+        files = ["assets/guns.json", "docs/x.md"]
+        for when, stale in (("2026-12-26 730", 1), ("2026-12-28 playtest trial", 1), ("2026-12-29 progress trial", 0)):
+            record = {"passed": {"gunrange": when, "load": "2026-12-26 730"}}
+            self.assertEqual(len(pack_gate.staleSmokes(["gunrange", "load"], record, files, "progress")), stale)
+            self.assertEqual(pack_gate.staleSmokes(["gunrange"], record, ["docs/x.md"], "progress"), [])
+
     def test_a_smoke_that_never_passed_on_main_stops_the_pack(self):
         """733, 2026-12-26: `idle` (never passed) and `carry` (not since 12-18) were asked for as extras."""
         record = {"since": "2026-12-26", "passed": {"load": "2026-12-26 733", "sky": "2026-12-19 639", "carry": "2026-12-26 730"},
