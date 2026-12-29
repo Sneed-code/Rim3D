@@ -479,6 +479,10 @@ class PrLineTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             kept = backlog.keptPasses(warm, dict(passes={"flight": dict(head=head, spec="flight")}), {"flight": "flight", "sky": "sky"}, [])
         self.assertEqual(list(kept), ["flight"])
+        for d in (trial.parent, stamps.parent):  # the clean-up took them here: this little repo ignores nothing
+            d.mkdir(parents=True, exist_ok=True)
+        stamps.write_text("{}")
+        trial.write_text(json.dumps(dict(sha=old, head=head, passes={})))
         self.assertIn("no longer on", backlog.trialOf(warm.w, new)[2])
 
     def test_a_new_copy_when_history_was_rewritten_or_an_output_dropped(self):
