@@ -1,6 +1,6 @@
 # rlwv6x: orcs as a race of their own
 
-On top of `mks6fz-frontier` (373a9fe7f). Made and tested in the cloud, **never compiled or seen in Unreal**. No PR: for the next pack.
+On top of `mks6fz-frontier` (373a9fe7f). Made and tested in the cloud (all unit tests and 50 simulated games pass on Linux), **never compiled or seen in Unreal**. No PR: for the next pack.
 
 - Orcs have their own heads (four men, five women, fitted to sneed's pictures), wide bodies, hide with folds and relief, tusks shaped to each
   jaw, seven hairstyles. Nobody is one of the nine exactly: faces are blends, sides are uneven, skins, hair, builds and tusks vary by person.
