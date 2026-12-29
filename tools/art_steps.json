@@ -517,7 +517,7 @@
       "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
-      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=Woman,PetitePale,Imp,CreatorFemale", "-StartClean", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorMale", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorFemaleMH", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorMaleMH", "-nullrhi"]}]
     },
     {
       "name": "skin-rules",
@@ -553,7 +553,7 @@
       "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "game/Source/Rim3DEditor/EyeTurn.h"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
-      "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
+      "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-Body=Woman,PetitePale,Imp,CreatorFemale", "-StartClean", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Garments", "-Body=CreatorMale", "-nullrhi"]}]
     },
     {
       "name": "mixamo-extra",
