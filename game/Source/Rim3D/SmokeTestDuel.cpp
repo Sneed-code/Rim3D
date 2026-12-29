@@ -1,4 +1,4 @@
-// The duel (command line only, docs/design/souls-combat.md): you, with a gladius and a medium
+// The duel (title > Debug > Sword and shield duel, docs/design/souls-combat.md): you, with a gladius and a medium
 // shield, against a hostile pawn with the same, on a flat cleared map. Elden Ring style melee: stamina, light and heavy
 // attacks, combos, guard, staggers and knockdowns. A practice fight: you are healed before you would go down, and a new
 // opponent walks in a few seconds after the last one falls.
