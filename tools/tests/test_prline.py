@@ -116,8 +116,23 @@ class PrLineTest(unittest.TestCase):
         self.step()
         self.assertEqual(self.started, [1, 2])
 
+    def test_a_held_update_waits_and_keeps_the_art_source(self):
+        done = self.updates()
+        backlog.writeTodo([])
+        copy = self.home / "Rim3D-base"
+        (copy / ".git").mkdir(parents=True)
+        (copy / "game" / "Content").mkdir(parents=True)
+        backlog.setArtSource(copy)
+        (self.home / "update.due").write_text("1")
+        (self.home / "settings.json").write_text('{"holdGameUpdate": true}')
+        self.assertTrue(self.step())  # nothing to do: the line ends
+        self.assertEqual((done, backlog.artSource()), ([], copy))
+        (self.home / "settings.json").write_text("{}")
+        self.step()
+        self.assertEqual(len(done), 1)
+
     def test_art_comes_from_the_last_merged_copy(self):
-        copies = [self.home / f"pr{n}" for n in (1, 2)]
+        copies = [self.home / f"Rim3D-pr{n}" for n in (1, 2)]
         for c in copies:
             (c / ".git").mkdir(parents=True)
             (c / "game" / "Content").mkdir(parents=True)
@@ -134,6 +149,13 @@ class PrLineTest(unittest.TestCase):
             self.assertEqual((backlog.artSource(), gone), (copies[1], [copies[0]]))
             backlog.setArtSource(None)
         self.assertEqual((backlog.artSource(), gone), (backlog.GAME, copies))
+        trial = self.home / "Rim3D-base"  # a trial's copy is the next pack's: never deleted
+        (trial / ".git").mkdir(parents=True)
+        (trial / "game" / "Content").mkdir(parents=True)
+        with redirect_stdout(io.StringIO()):
+            backlog.setArtSource(trial)
+            backlog.setArtSource(None)
+        self.assertEqual(gone, copies)
 
     def test_materials_point_at_the_new_copy(self):
         f = self.home / "Rim3D-pr700" / "game" / "Saved" / "MakeHuman" / "A" / "materials.json"
@@ -445,6 +467,38 @@ class PrLineTest(unittest.TestCase):
         self.assertTrue(self.keep(warm, old, new))
         self.assertEqual(((warm.w / "b.txt").read_text(), (warm.w / "c.txt").exists()), ("2\n", True))
         self.assertEqual((warm.w / "a.txt").stat().st_mtime_ns, same)  # untouched: not compiled again
+
+    def test_a_trial_counts_for_its_pr(self):
+        put, warm, old = self.repoPair()
+        head = backlog.prtest.gitOut(warm.w, "rev-parse", "HEAD")
+        saved = warm.w / "game" / "Saved"
+        (saved / "Warm").mkdir(parents=True)
+        (saved / "ArtSteps").mkdir()
+        stamps = saved / "ArtSteps" / "stamps.json"
+        stamps.write_text("{}")
+        os.utime(stamps, (2000, 2000))
+        passes = {}
+        for name, at in (("flight", 3000), ("sky", 1000)):
+            log = self.home / f"{name}.log"
+            log.write_text("ok")
+            os.utime(log, (at, at))
+            passes[name] = dict(spec=name, log=str(log))
+        passes["gore"] = dict(spec="gore", log=str(self.home / "no.log"))
+        self.assertIn("no finished trial", backlog.trialOf(warm.w, old)[2])
+        trial = saved / "Warm" / "trial.json"
+        trial.write_text(json.dumps(dict(sha=old, head=head, passes=passes)))
+        new = put("docs/x.md", "gate\n")
+        self.assertEqual(backlog.trialOf(warm.w, new), (old, dict(flight=dict(head=head, spec="flight")), ""))  # sky passed before the last art
+        self.assertIn("does not hold", backlog.trialOf(warm.w, put("docs/z.md", "elsewhere\n", "main"))[2])
+        self.assertTrue(self.keep(warm, old, new))  # what add writes in setup.txt lets the test go on here
+        with redirect_stdout(io.StringIO()):
+            kept = backlog.keptPasses(warm, dict(passes={"flight": dict(head=head, spec="flight")}), {"flight": "flight", "sky": "sky"}, [])
+        self.assertEqual(list(kept), ["flight"])
+        for d in (trial.parent, stamps.parent):  # the clean-up took them here: this little repo ignores nothing
+            d.mkdir(parents=True, exist_ok=True)
+        stamps.write_text("{}")
+        trial.write_text(json.dumps(dict(sha=old, head=head, passes={})))
+        self.assertIn("no longer on", backlog.trialOf(warm.w, new)[2])
 
     def test_a_new_copy_when_history_was_rewritten_or_an_output_dropped(self):
         put, warm, old = self.repoPair()

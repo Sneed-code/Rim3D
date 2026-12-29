@@ -1,5 +1,6 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
+import json
 import os
 import subprocess
 import sys
@@ -357,6 +358,17 @@ class Running(unittest.TestCase):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", step["makes"])
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
+
+    def test_a_run_for_every_body(self):
+        """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""
+        characters = json.loads((Path(update.__file__).resolve().parent.parent / "assets" / "makehuman.json").read_text(encoding="utf-8"))["characters"]
+        steps = {s["name"]: s for s in update.load_steps()}
+        for name, wanted in (("makehuman-bodies", [c["name"] for c in characters]), ("makehuman-garments", [c["name"] for c in characters if "variantOf" not in c])):
+            runs = [r["args"] for r in steps[name]["run"] if r.get("commandlet") == "MakeHumanArt"]
+            named = [b for args in runs for a in args if a.startswith("-Body=") for b in a[6:].split(",")]
+            self.assertEqual(sorted(named), sorted(wanted), name)
+            self.assertEqual(["-StartClean" in args for args in runs], [True] + [False] * (len(runs) - 1), name)
+            self.assertTrue(all(sum("Creator" in b for b in a[6:].split(",")) <= 1 for args in runs for a in args if a.startswith("-Body=")), name)
 
 
 class MadeNothing(unittest.TestCase):
