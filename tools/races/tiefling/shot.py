@@ -38,19 +38,19 @@ for i in range(int(D['parts'])):
     mesh(q['mat'], pp, fs, m, col=q['col'])
 def hair(H, r, colour):
     cu = bpy.data.hair_curves.new('h'); cu.add_curves([H.shape[1]] * len(H)); cu.attributes['position'].data.foreach_set('vector', H.astype('f4').ravel()); a = cu.attributes.get('radius') or cu.attributes.new('radius', 'FLOAT', 'POINT'); a.data.foreach_set('value', r.astype('f4').ravel()); sc.collection.objects.link(bpy.data.objects.new('h', cu))
-    m = bpy.data.materials.new('hair'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); h = t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization = 'COLOR'; h.inputs['Color'].default_value = (*[float(x) for x in colour], 1); h.inputs['Roughness'].default_value = .30; h.inputs['Radial Roughness'].default_value = .45; t.links.new(h.outputs[0], t.nodes.new('ShaderNodeOutputMaterial').inputs[0]); cu.materials.append(m)
+    m = bpy.data.materials.new('hair'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); h = t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization = 'COLOR'; h.inputs['Color'].default_value = (*[float(x) for x in colour], 1); h.inputs['Roughness'].default_value = .24; h.inputs['Radial Roughness'].default_value = .45; t.links.new(h.outputs[0], t.nodes.new('ShaderNodeOutputMaterial').inputs[0]); cu.materials.append(m)
 if not C.get('clay'):
     for i in range(6):
         if f'hair{i}' in D.files: hair(D[f'hair{i}'], D[f'hairr{i}'], D[f'haircol{i}'])
 if C.get('hair'):
     Z = np.load(C['hair']); i = 0
     while f'h{i}' in Z.files: hair(Z[f'h{i}'], Z[f'r{i}'], Z['col']); i += 1
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = C.get('sky', .55); w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = C.get('sky', .38); w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
 r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = C.get('samples', 40); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 12; r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; sc.view_settings.view_transform = 'Standard'; r.use_persistent_data = True
 for j in C['views']:
     v = j['dir']; yaw, pit = {'front': (0, 0), 'side': (90, 0), 'back': (180, 0)}.get(v, v) if isinstance(v, str) else v; a, e = math.radians(yaw), math.radians(pit); d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))); right = Vector((0, 0, 1)).cross(d).normalized(); W, H = j['size']
     c = right * j['centre'][0] + Vector((0, 0, 1)) * j['centre'][1]; cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(W, H) / j['px_m']; cam.location = c + d * 5; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); L = []
-    for (x, y, z), en, sz in C.get('lights', [((-.55, .75, 1.0), 26, 1.0), ((.9, .35, .8), 9, 1.4), ((.3, .9, -.9), 14, .8)]):
+    for (x, y, z), en, sz in C.get('lights', [((-.6, .85, .95), 54, .8), ((.95, .3, .8), 11, 1.4), ((.4, .9, -.9), 22, .8)]):
         q = bpy.data.lights.new('l', 'AREA'); q.energy = en * C.get('light', 1); q.size = sz; o = bpy.data.objects.new('l', q); sc.collection.objects.link(o); V = (right * x + Vector((0, 0, 1)) * y + d * z) * 2; o.location = Vector((0, 0, c.z)) + V; o.rotation_euler = V.to_track_quat('Z', 'Y').to_euler(); L.append(o)
     r.resolution_x, r.resolution_y = W, H; r.resolution_percentage = int(100 * C.get('k', 1)); r.filepath = j['out']; bpy.ops.render.render(write_still=True)
     for o in L: bpy.data.objects.remove(o)
