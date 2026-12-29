@@ -172,6 +172,7 @@ green checks and queues the update (`docs/setup/fastlane.md`).
 
 **Game updates are batched** (sneed 2026-12-19): one when the line is empty; a docs/tools PR merged by the queue's light PR sweep waits for that one too. To update after every merge instead, set
 `"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
+`"holdGameUpdate": true` there holds the game update back until it is taken out again; the last tested copy stays the art source meanwhile.
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 

@@ -116,6 +116,21 @@ class PrLineTest(unittest.TestCase):
         self.step()
         self.assertEqual(self.started, [1, 2])
 
+    def test_a_held_update_waits_and_keeps_the_art_source(self):
+        done = self.updates()
+        backlog.writeTodo([])
+        copy = self.home / "Rim3D-base"
+        (copy / ".git").mkdir(parents=True)
+        (copy / "game" / "Content").mkdir(parents=True)
+        backlog.setArtSource(copy)
+        (self.home / "update.due").write_text("1")
+        (self.home / "settings.json").write_text('{"holdGameUpdate": true}')
+        self.assertTrue(self.step())  # nothing to do: the line ends
+        self.assertEqual((done, backlog.artSource()), ([], copy))
+        (self.home / "settings.json").write_text("{}")
+        self.step()
+        self.assertEqual(len(done), 1)
+
     def test_art_comes_from_the_last_merged_copy(self):
         copies = [self.home / f"Rim3D-pr{n}" for n in (1, 2)]
         for c in copies:

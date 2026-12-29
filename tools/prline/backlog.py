@@ -319,6 +319,11 @@ def setting(key, default=None):
         return default
 
 
+def updateDue():
+    """Is a game update to be made? Not while settings.json says "holdGameUpdate": true (sneed 2026-12-29: plays only when all packs are in)."""
+    return (HOME / "update.due").exists() and setting("holdGameUpdate", False) is not True
+
+
 def readTodo():
     for n in range(20):
         try:
@@ -1347,7 +1352,7 @@ def schedStep(procs, hang, state):
     # Fix 2 (2026-12-19): only PRs still to test count as "not empty". A failed PR waits on its thread's fix, maybe for
     # hours, and held back the update of everything merged before it.
     waitingPrs = [x for x in left if x["status"] in ("todo", "running")]
-    due = (HOME / "update.due").exists()
+    due = updateDue()
     if (each or not waitingPrs) and not procs and not adopted and due and time.time() >= updateNextTry():
         ok, ulog = gameUpdate("line")  # the line waits for it: one job at a time on the PC
         event(f"game update: {'ok' if ok else 'FAILED, log ' + str(ulog)}")
@@ -1358,7 +1363,8 @@ def schedStep(procs, hang, state):
             (HOME / "update.failed").write_text(f"{time.time() + UPDATE_RETRY_S}\n{ulog}", encoding="utf-8")
         return False
     if not left and not procs and not adopted and not due:
-        setArtSource(None)
+        if not (HOME / "update.due").exists():  # an update held back: the game folder's art is old, the last tested copy stays the source
+            setArtSource(None)
         event("backlog: nothing left to run")
         return True
     if (todo and len(procs) + adopted < MAX_PAR and not night() and time.time() - state["start"] > 300
@@ -1464,7 +1470,7 @@ def ensure():
     Fix 3 (2026-12-19): the PC queue's 15-minute task calls this (through `watch`), and a scheduler that is alive but
     hasn't beaten for 15 min is stopped and started again. Only the scheduler: a PR's worker is its own process, keeps
     running and is picked up by the new scheduler (schedStep "adopted"), so a test in progress is never cut."""
-    work = any(x["status"] in ("todo", "running", "failed") for x in readTodo()) or (HOME / "update.due").exists()
+    work = any(x["status"] in ("todo", "running", "failed") for x in readTodo()) or updateDue()
     if schedAlive():
         age = beatAge()
         if age is None or age < STALE_BEAT_S:  # no beat file: a version-7 scheduler, which installs 8 by itself
