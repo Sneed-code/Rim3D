@@ -5,6 +5,7 @@ import sys, pickle, numpy as np
 from fit import *
 from scipy.interpolate import CubicSpline
 HAIRLINE = {0: 372, 4: 358, 1: 345, 2: 366, 3: 335, 5: 352, 6: 350, 7: 366}
+from fiend import HAIRLINE as _HL; HAIRLINE.update(_HL)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 X0 = lambda n: int(n % 8 * 2172 / 8)
