@@ -1,4 +1,4 @@
-# Fitting a race's bodies and heads to pictures (work in progress, thread rlwv6x)
+# Fitting a race's bodies and heads to pictures (how the orcs were made, docs/design/races.md)
 
 Cloud tools, numpy + Blender. Paths are still fixed to `/home/user/orc/` (R, O in `lab.py`); needs MakeHuman data in `mh/` and mpfb2 in `ext/` there. `SEX=f` for women.
 
@@ -15,4 +15,14 @@ Cloud tools, numpy + Blender. Paths are still fixed to `/home/user/orc/` (R, O i
 | Eyes, lashes, tusks | `extras.py` |
 | Hair | `hair.py`, `hairf.py` |
 | Beside the picture | `show4.py`, `render.py`, `viewf.sh`, `viewm.sh`, `eyecmp.py`, `bodyview.py` |
-| Uneven faces | will be `tools/makehuman/mh_uneven.py`: `shapes(human)` -> {name: metres}, `roll(seed)` -> {name: weight}; in the game `game/Source/Rim3D/UnevenFace.h` |
+| Uneven faces | `tools/makehuman/mh_uneven.py` (the shapes and `roll(seed)`; the same numbers in `RaceFaces.cpp`) |
+| Keeps the middle of the face straight, each head's own marks, grooves | `keel.py`, `own.py`, `groove.py` |
+| Expressions and lids on a new head | `express.py`, `carry.py` |
+| Kinds of body (sliders on the race) | `kinds.py`, `kindview.py` |
+| Onto the game's skeleton, and into the repo | `seat.py`, then `export.py` (assets/mh_races) |
+| The sheets the game reads | `bake.py` |
+| Tusks on each man's jaw; seen as the game builds them | `tuskfit.py`; `gametusk.py` |
+| Hair for the game's hair step | `hairgame.py` (assets/hair_own) |
+| Do clothes and suits fit | `cloth.py` (`SEE=1` draws them), `cloth_blend.py` (the real Blender steps) |
+
+For a new head: faces, soft, own, groove, express, seat, export, bake, tuskfit, hairgame, cloth.

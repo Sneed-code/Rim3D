@@ -68,7 +68,7 @@ every pawn has. No race has a mesh, a clip or a garment of its own.
 
 | Race | What is its own |
 | --- | --- |
-| Orcoid | heavy jaw set forward with two tusks, low brow ridge, flat broad nose, small torn-looking ears; thick neck and shoulders, long arms, big hands and feet with thick nails; grey-green hide, folded and pebbled |
+| Orcoid | a head, body and hide of their own, fitted to sneed's pictures: see "A race fitted to pictures" |
 | Impid | small and wiry; narrow face, hooked nose, brow horns, long ears; long clawed fingers; long tail; dark red skin with near-black hands, feet and spine, amber eyes |
 | Drow | tall, slim; high cheekbones, slanted eyes, very long ears; long fingers; dark purple-grey skin, **red irises, platinum hair** (sneed's, always) |
 | Delver | short and very broad; heavy brow, big nose; shovel hands with digging nails; pale skin with grey calluses, colourless eyes |
@@ -100,3 +100,33 @@ hands' and feet's own shapes with their claws (`UpdateRaceCover`).
 
 Not in it: voices, and face expressions of their own (they use the human ones on their own faces). Hit boxes, reach and eye height follow the drawn
 size (`visual.size` of the lineage, [race-towns.md](race-towns.md)). Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.
+
+## A race fitted to pictures (the orc, sneed 2026-12-29)
+
+sneed: "they're really just humans with green skin and weird tusks", "a full on different race", "different face types too". Nine headshots
+and two body pictures (his) were the goal. The orc is still MakeHuman's own body, point for point, bone for bone, so clips, expressions,
+gore, clothes and armour work on it; no head is AI-made. `mh_races.py` calls such a race `"fitted"` and leaves its files alone.
+
+| Piece | Where |
+| --- | --- |
+| The fit (points measured on the pictures, a solver, folds and planes by rule) | `tools/races/orc/`, in the order its README gives |
+| Shapes: `RaceOrcHead/Body/Hands/Feet/Ears`, `RaceOrcFace0..` (men 4, women 5) | `assets/mh_races/{m,f}_orc_*.target.gz` |
+| Lids that close on a changed eye: `RaceOrcBlink0..`, worked by the usual blink curve | `UpdateRaceBlink`, `PawnRace.cpp` |
+| Hide: masks and a relief picture for men and women apart | `tools/races/orc/bake.py`; `T_RaceOrc{F,M}`, `T_RaceOrc{F,M}Relief` |
+| Tusks: one mesh, each man's own seat (`Face<n>`), longer or shorter by side, sometimes broken | `tools/races/orc/tuskfit.py`, `tools/races/orc_tusks.json`, `parts.py` |
+| Hair: seven styles grown strand by strand | [hair-physics.md](hair-physics.md) "Styles of our own" |
+| Who looks how: blend of the faces, skins, hair and its colours, kinds of body, uneven sides, broken tusks | the Orc row of `data/defs/Rules/RaceFaces.json`; `RaceFaces.cpp`, every choice by the person's seed |
+
+- **Nobody is symmetrical.** Seven shapes (`UnevenBrow` .. `UnevenEar`, `tools/makehuman/mh_uneven.py`) move one side against the other,
+  by `"uneven"` in the race's row. Any race can have it with one number; only orcs do now.
+- **Kinds of body** (usual, lean, stocky, fat, giant) are the normal body sliders added to the race's own build.
+- **Clothes** (`mh_build_keys.lift_off_skin`): the race's `"wear"` in `mh_races.py` names the builds that cloth must suit. On the usual one
+  the cloth's move is evened out, so a shirt spans the fold under the chest and doesn't shrink-wrap it; on all of them it is lifted off the skin.
+- **Suits** take `RaceOrcBody` and `RaceOrcHead` like any build. Without them 72 % of a breastplate sank into the usual orc, with them 3 %.
+- **Weapons on the back and hips** lie further out by `RaceBulkCm` (`RaceArt.h`), measured off the bodies.
+- **Scars, tattoos and jewellery** are never given by chance ([skin-rules.md](skin-rules.md)), so orcs have none unless the player adds them.
+
+Another race the same way: fit it with the scripts in `tools/races/orc`, write its target files, give it `"fitted"` and `"wear"` in
+`mh_races.py`, its row in `RaceArt.h` and in `RaceFaces.json`, and add it to `RaceHasHide` if it has a hide of its own.
+
+Not there yet: the braided beard, topknot wrap and copper clasps of the pictures; vests and helmets that are single meshes keep one shape.

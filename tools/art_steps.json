@@ -123,7 +123,7 @@
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_build_poses.py", "tools/makehuman/mh_cover_gaps.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
+      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_races.py", "tools/makehuman/mh_build_poses.py", "tools/makehuman/mh_cover_gaps.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
                  "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json", "tools/harpy/scraps.py", "tools/harpy/breech_skin.json",
                  "tools/pools/swimwear.py", "tools/pools/swimsuit.py", "tools/pools/swimtrunks.py", "tools/pools/swimwear_cut.json",
                  "tools/clothes/garment.py", "tools/clothes/shape.py", "tools/clothes/cuts.py", "tools/clothes/plain_f.json", "tools/clothes/plain_m.json",
