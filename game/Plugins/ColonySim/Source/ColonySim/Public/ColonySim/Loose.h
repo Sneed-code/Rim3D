@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -262,6 +263,10 @@ private:
         V3 at, was;
         float length = 0.0f;    // to `up`
         std::vector<float> room;  // to each limb: how near its middle it may come
+        std::vector<std::pair<int, float>> rides;  // the limbs that are in the cloth, and how much of its way it has from each, were it a trouser leg
+        V3 home;                // where that way has it now
+        float leash = 0.0f;     // it never gets farther than this from that way: so no leg gets out through it
+        float extra = 0.0f;     // as it begins it may be farther off; that is soon over
     };
     struct Strand {
         size_t bone = 0;
@@ -274,17 +279,35 @@ private:
         V3 a, b;                // as the model was made
         float wide = 0.0f;
         V3 atA, atB;
+        Pose now;
     };
     struct Seam {
         int a = 0, b = 0;
         float wide = 0.0f;
     };
+    // A line across the cloth: its chains, its seams and enough lines between those that no knee fits through. An end lies between two knots.
+    struct Thread {
+        int a = 0, b = 0;       // the knots of its one end
+        int c = 0, d = 0;       // and of its other
+        float ab = 0.0f, cd = 0.0f;
+    };
+    struct Pass {
+        int thread = 0, limb = 0;
+        float room = 0.0f;      // how near they may come
+        int rests = 0;          // ticks until they can meet
+    };
     void tick(const Floor& floor);
+    void weave();
+    void part(const std::vector<float>& ground, bool look);
+    void wear(const std::vector<Bone>& bones, const Limbs& limbs);
+    V3 worn(const Knot& knot) const;
     void turnBones(const std::vector<Pose>& parts);
     std::vector<Knot> knots_;
     std::vector<Strand> strands_;
     std::vector<Limb> limbs_;
     std::vector<Seam> seams_;
+    std::vector<Thread> threads_;
+    std::vector<Pass> passes_;
     std::vector<int> strandOf_;  // by bone
     float owed_ = 0.0f;
     float calm_ = 0.0f;

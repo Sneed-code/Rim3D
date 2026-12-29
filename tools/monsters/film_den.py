@@ -85,6 +85,8 @@ class Beast:
     def fallen(self):
         """Its fall from Idle's first moment (film_float.py reads the same file)."""
         part_of = json.load(open(self.folder + "/limp.out.parts"))
+        order = self.folder + "/limp.out.names"
+        place = {n: i for i, n in enumerate(json.load(open(order)))} if os.path.exists(order) else self.rig.at
         rows, worn, on = {}, {}, False
         for line in open(self.folder + "/limp.out"):
             w = line.split()
@@ -99,8 +101,8 @@ class Beast:
         out = []
         for f in sorted(rows):
             G, J = np.empty((len(part_of), 3, 3)), np.empty((len(part_of), 3))
-            for b, p in enumerate(part_of):
-                x, y, z, i, j, k, w = worn.get(f, {}).get(b) or rows[f][p]
+            for b, n in enumerate(self.rig.names):
+                x, y, z, i, j, k, w = worn.get(f, {}).get(place[n]) or rows[f][part_of[place[n]]]
                 G[b] = [[1 - 2 * (j * j + k * k), 2 * (i * j - k * w), 2 * (i * k + j * w)], [2 * (i * j + k * w), 1 - 2 * (i * i + k * k), 2 * (j * k - i * w)], [2 * (i * k - j * w), 2 * (j * k + i * w), 1 - 2 * (i * i + j * j)]]
                 J[b] = G[b] @ self.rig.head[b] + (x, y, z)
             out.append((G, J))

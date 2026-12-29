@@ -125,3 +125,33 @@ TEST_CASE("The robe starts as it was drawn, falls over the body and comes to lie
     for (size_t b = 3; b < bones.size(); ++b) high = std::max(high, drapeAt(*drape.bone(b), bones[b].at).z);
     CHECK(high < 0.75f);  // it does not stand up by itself
 }
+
+TEST_CASE("A leg that kicks stays in the robe") {
+    const std::vector<Bone> bones = drapeRobed();
+    const Limbs limbs = readLimbs(bones, drapeRules());
+    Drape drape(bones, limbs, std::vector<Pose>(bones.size()));
+    const size_t leg = 1;
+    const size_t part = static_cast<size_t>(limbs.partOf[leg]);
+    const V3 hip = bones[leg].at;
+    for (int frame = 0; frame < 90; ++frame) {
+        // Forwards to 63 degrees in a sixth of a second, and there it stays.
+        const float half = 0.55f * std::min(static_cast<float>(frame) / 10.0f, 1.0f);
+        std::vector<Pose> parts(limbs.parts.size());
+        Pose& pose = parts[part];
+        pose.turned = {std::sin(half), 0.0f, 0.0f, std::cos(half)};
+        const V3 at = turn(pose.turned, hip);
+        pose.at = {hip.x - at.x, hip.y - at.y, hip.z - at.z};
+        drape.step(1.0f / 60.0f, parts, [](float, float, float) { return -5.0f; });
+        const V3 front = turn(pose.turned, V3{0.0f, 1.0f, 0.0f});
+        // The strip before the leg and the one behind it: on their own side of it all the way down.
+        for (int row = 0; row < 3; ++row) {
+            for (const int i : {3, 5}) {
+                const size_t strip = static_cast<size_t>(3 + row * 8 + i);
+                const V3 end = drapeAt(*drape.bone(strip), bones[strip].skin.back());
+                const V3 off{end.x - hip.x, end.y - hip.y, end.z - hip.z};
+                const float side = off.x * front.x + off.y * front.y + off.z * front.z;
+                CHECK((i == 3 ? side : -side) > 0.04f);
+            }
+        }
+    }
+}

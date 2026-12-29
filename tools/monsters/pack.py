@@ -69,7 +69,7 @@ VARY = {"TrollYoung": {**_TROLL, "size": [0.86, 1.14], "marks": [[0, 0.5], [0, 0
         "MimicCrate": {"size": [0.92, 1.10], "build": {"Tongue1": [0.84, 1.22]}, "tint": [[1, 1, 1], [1.30, 1.12, 0.95], [0.85, 0.95, 0.82], [0.52, 0.50, 0.50]], "marks": [[0, 1], [0, 0.6], [0, 0.9], [0, 0.9]]},
         # Slimes: how much they have eaten and of what; the tar drags in what it crawls through.
         **{q: {"size": size, **({"build": _LUMPS(0.86, 1.24)} if "Ooze" in q else {}), "tint": [[1, 1, 1], [0.60, 1.10, 0.80], [1.40, 1.15, 0.65], [0.70, 0.85, 1.30], [0.65, 0.62, 0.60]]} for q, size in (("SlimeCubeSmall", [0.82, 1.2]), ("SlimeCube", [0.88, 1.12]), ("SlimeOozeSmall", [0.78, 1.25]), ("SlimeOoze", [0.84, 1.18]))},
-        "SlimeTar": {"size": [0.86, 1.16], "build": _LUMPS(0.90, 1.14), "tint": [[1, 1, 1], [2.2, 1.5, 1.0], [1.0, 1.3, 1.9]], "marks": [[0, 0.8], [0, 0.7], [0, 1], [0, 0.8]]},
+        "SlimeTar": {"size": [0.86, 1.16], "build": _LUMPS(0.90, 1.14), "tint": [[1, 1, 1], [1.35, 1.10, 0.85], [0.88, 1.0, 1.22]], "marks": [[0, 0.8], [0, 0.7], [0, 1], [0, 0.8]]},
         # Mindleeches: the robes take the marks, and each has its own wear of them.
         "Mindleech": {**_LEECH, "size": [0.93, 1.08], "tint": [[1, 1, 1], [1.35, 0.72, 0.72], [0.70, 1.02, 0.95], [0.62, 0.60, 0.68], [1.35, 1.15, 0.90]], "marks": [[0, 0.7], [0, 0.4], [0, 0.9], [0, 0.6]]},
         "MindElder": {**_LEECH, "size": [0.96, 1.08], "tint": [[1, 1, 1], [1.25, 0.85, 0.75], [0.75, 0.88, 1.05], [0.72, 0.68, 0.66]], "marks": [[0, 0.6], [0, 0.6], [0, 0.8], [0, 0.6]]},
