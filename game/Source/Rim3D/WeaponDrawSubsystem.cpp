@@ -121,6 +121,20 @@ namespace
 	constexpr double WeaponLoadLetGoCm = 6.0;
 	constexpr double WeaponLoadLeanCm = 1.5;
 	constexpr float WeaponLoadPullSeconds = 0.35f;
+
+	// How far the left hand still holds on to a place in the world for its wrist (or its grip, Palm cm before the wrist): all of
+	// it within the arm's length, none from WeaponLoadLetGoCm past it. Without the bones it holds on.
+	float WeaponOffHandShare(const USkeletalMeshComponent* Mesh, const FVector& Place, double Palm = 0.0)
+	{
+		if (!Mesh || Mesh->GetBoneIndex(TEXT("upperarm_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("lowerarm_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("hand_l")) == INDEX_NONE)
+		{
+			return 1.0f;
+		}
+		const FVector Shoulder = Mesh->GetSocketLocation(TEXT("upperarm_l"));
+		const FVector Elbow = Mesh->GetSocketLocation(TEXT("lowerarm_l"));
+		const double Arm = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Mesh->GetSocketLocation(TEXT("hand_l")));
+		return 1.0f - static_cast<float>(FMath::SmoothStep(0.0, WeaponLoadLetGoCm, FVector::Dist(Place, Shoulder) - Arm - Palm));
+	}
 	constexpr double WeaponReadySlideMax = 12.0;
 	constexpr double WeaponReadyNear = 0.8;
 	constexpr double WeaponReadyFrontCm = 24.0;
@@ -1592,7 +1606,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
 		const UStaticMeshComponent* HandsGun = HandsHold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? GetHandsComponent(View.id) : nullptr;
-		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f, FVector::ZeroVector,
+		// The weapon goes where the main hand takes it (a gun back in the fist after floating, WeaponForceHandSeconds): what that
+		// takes out of the other hand's reach it lets go of (the doomsday launcher hung 56 cm away, PC 2026-12-29).
+		const float OffReach = HandsHold.grip == colony::HoldGrip::Gun && HandsHold.hand == colony::HoldHand::Right
+			? WeaponOffHandShare(Mesh, HandsWeapon.TransformPosition(FVector(HandsHold.off.x, HandsHold.off.y, HandsHold.off.z)), 5.0) : 1.0f;
+		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand * OffReach : 0.0f, FVector::ZeroVector,
 			HandsGun ? &HoldDraw::WeaponShape(HandsGun) : nullptr);
 		Pawn.bOffHandSet = Pawn.OffHand > 0.0f;
 	}
@@ -2179,15 +2197,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
 	// In a hand that a whole-body motion swings about (blown over by one's own doomsday rocket), the gun can be far out of the
 	// other hand's reach: that hand lets go instead of pointing after it, straight as a pole (PC 2026-12-29).
-	float FreeLetGo = 1.0f;
-	if (bGun && Points.bOff && !bReloadRide && Pawn.HandFree >= 1.0f && Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE)
-	{
-		const FVector FreeShoulder = Mesh->GetSocketLocation(TEXT("upperarm_l"));
-		const FVector FreeElbow = Mesh->GetSocketLocation(TEXT("lowerarm_l"));
-		const double FreeArm = FVector::Dist(FreeShoulder, FreeElbow) + FVector::Dist(FreeElbow, Mesh->GetSocketLocation(TEXT("hand_l")));
-		const FVector FreeGrip = (Pinned.OffInMain * Mesh->GetSocketTransform(TEXT("hand_r"))).GetLocation();
-		FreeLetGo = 1.0f - static_cast<float>(FMath::SmoothStep(0.0, WeaponLoadLetGoCm, FVector::Dist(FreeGrip, FreeShoulder) - FreeArm));
-	}
+	const float FreeLetGo = bGun && Points.bOff && !bReloadRide && Pawn.HandFree >= 1.0f
+		? WeaponOffHandShare(Mesh, (Pinned.OffInMain * Mesh->GetSocketTransform(TEXT("hand_r"))).GetLocation()) : 1.0f;
 	const float ReloadHandOn = bGun && Pawn.Reload.bOn && Pawn.Reload.Gun ? Pawn.Reload.Pose.HandOn * LoadLetGo : 1.0f;
 	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha * ReloadHandOn * FreeLetGo;
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
