@@ -15,6 +15,6 @@ if __name__ == '__main__':
             R = []
             for j in ids_:
                 a = np.array([(mk[j, 0] - X) * 3, mk[j, 1] * 3]).astype(int); b = np.array([406.5 + (lm[j, 0] - cx) * 3 / pc.s, 543 - (lm[j, 2] - cz) * 3 / pc.s]).astype(int); r = 4 if key == 'lip' else 11; med = lambda I, c: np.median(I[c[1] - r:c[1] + r, c[0] - r:c[0] + r].reshape(-1, 3), 0); R.append(med(ref, a) / np.maximum(med(own, b), 1e-3))
-            k = np.clip(np.median(R, 0), .35, 2.2); old = np.array(PR.LOOK[n][key]); out[key] = [round(float(v), 3) for v in back(np.clip(lin(old) * k ** .9, .002, .9))]; print(n, key, 'times', np.round(k, 2), old, '->', out[key])
+            k = np.clip(np.median(R, 0), .3, 3.); old = np.array(PR.LOOK[n][key]); out[key] = [round(float(v), 3) for v in back(np.clip(lin(old) * k ** .9, .002, .9))]; print(n, key, 'times', np.round(k, 2), old, '->', out[key])
         D[str(n)] = {**D.get(str(n), {}), **out}
     json.dump(D, open(J, 'w'), indent=0)

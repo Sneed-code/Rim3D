@@ -146,9 +146,9 @@ def outlined(sk, G, rounds=6):
 
 
 def locks(sk, rng):
-    c = CUT[sk.n]; r, n = sk.roots(3200, rng, (lambda p: sm(c['shave'] - 5, c['shave'] + 5, sk.frame(p)[1] + 4 * np.sin(sk.frame(p)[0] * .07))) if 'shave' in c else None, soft=5); keep = np.ones(len(r), bool); tr = cKDTree(r)
+    c = CUT[sk.n]; r, n = sk.roots(5200, rng, (lambda p: sm(c['shave'] - 5, c['shave'] + 5, sk.frame(p)[1] + 4 * np.sin(sk.frame(p)[0] * .07))) if 'shave' in c else None, soft=5); keep = np.ones(len(r), bool); tr = cKDTree(r)
     for i in range(len(r)):
-        if keep[i]: j = np.array(tr.query_ball_point(r[i], c['gap'] * 1.25)); keep[j[j > i]] = False
+        if keep[i]: j = np.array(tr.query_ball_point(r[i], c['gap'] * .95)); keep[j[j > i]] = False
     r, n = r[keep], n[keep]; way = c['way']; px = c.get('part', 0.); a, e, d = sk.frame(r); nl = len(r); up = sm(5, 45, e); fr = sm(80, 40, abs(a)) * sm(0, 18, e); wob = field(rng, 34, .22 if way != 'across' else .30)(r); sg = np.where(r[:, 0] > px, 1., -1.); front = sm(75, 45, abs(a)); M = int(np.clip(max(c['long']) * 700, 40, 130))
     if way == 'back': g0, g1 = np.array([0, 1., .15]) + 0 * r, np.c_[np.sign(r[:, 0]) * .2, np.full(nl, .30 if c['long'][0] > .1 else .55), np.full(nl, -.9)]; turn = (.25, .60) if c['long'][0] > .1 else (.8, 1.8)
     if way == 'fringe': g0, g1 = np.c_[np.sign(r[:, 0]) * .35 - .2, np.where(front > .5, -.75, .7), np.where(front > .5, .10, -.3)], np.c_[np.sign(r[:, 0]) * .25, np.where(front > .5, -.45, .45), np.full(nl, -1.)]; turn = (.2, .8)
@@ -162,10 +162,10 @@ def locks(sk, rng):
     G = outlined(sk, G)
     if 'floor' in c:      # over the forehead the hair ends at the picture's row
         z0 = float(sk.pc.z(c['floor'] / 3)) + .007 * np.sin(r[:, 0] * 130 + 1) + rng.normal(0, .004, len(r)); past = (G[..., 2] < z0[:, None]) & (G[..., 1] < sk.c[1] - .045) & (abs(G[..., 0]) < .058); ix = np.where(past.any(1), past.argmax(1), M - 1).clip(8); f_ = u[None] * ix[:, None]; lo = np.minimum(f_.astype(int), M - 2); f_ = (f_ - lo)[..., None]; z = np.arange(len(G))[:, None]; G = G[z, lo] * (1 - f_) + G[z, lo + 1] * f_
-    R, N = sk.roots(c['count'], rng, soft=12); dd, k = cKDTree(r).query(R, k=3); w = 1 / (dd + .001) ** 3; k = k[np.arange(len(R)), (rng.random((len(R), 1)) > np.cumsum(w / w.sum(1, keepdims=True), 1)).sum(1).clip(0, 2)]; near = np.linalg.norm(R - r[k], axis=1) < .016; R, k = R[near], k[near]; fat = rng.uniform(*c['fat'], len(r)); off = R - r[k]; b = rng.normal(0, 1, (len(R), 2)); sub = rng.integers(0, 5, len(R)); cen = unit(rng.normal(0, 1, (len(r) * 5, 2))) * .62; b = (cen[k * 5 + sub] + unit(b) * rng.random((len(R), 1)) ** .6 * .42) * fat[k][:, None]; join = sm(0, .22, u)[None, :, None]
+    R, N = sk.roots(c['count'], rng, soft=12); dd, k = cKDTree(r).query(R, k=3); w = 1 / (dd + .001) ** 3; k = k[np.arange(len(R)), (rng.random((len(R), 1)) > np.cumsum(w / w.sum(1, keepdims=True), 1)).sum(1).clip(0, 2)]; near = np.linalg.norm(R - r[k], axis=1) < .016; R, k = R[near], k[near]; fat = rng.uniform(*c['fat'], len(r)) * .72; off = R - r[k]; b = rng.normal(0, 1, (len(R), 2)); sub = rng.integers(0, 7, len(R)); cen = unit(rng.normal(0, 1, (len(r) * 7, 2))) * rng.uniform(.3, .85, (len(r) * 7, 1)); b = (cen[k * 7 + sub] + unit(b) * rng.random((len(R), 1)) ** .6 * .50) * fat[k][:, None]; join = sm(0, .22, u)[None, :, None]
     T2 = unit(np.gradient(G, axis=1)); flat = unit(np.cross(T2, unit(G - sk.c))); p2 = np.cross(T2, flat); shape = (.55 + .45 * np.sin(np.pi * np.clip(u * .9 + .1, 0, 1))) * (1 - .75 * sm(.6, 1, u)); out = []
     for q0 in range(0, len(R), 20000):
-        i = slice(q0, q0 + 20000); kk = k[i]; H = G[kk] + off[i][:, None] * (1 - join) + (flat[kk] * b[i][:, None, :1] * 1.35 + p2[kk] * b[i][:, None, 1:] * .75) * join * shape[None, :, None]; st = rng.random(len(H)) < .03; H = H + np.cumsum(rng.normal(0, .00011, H.shape), 1) * np.where(st, 2., .25)[:, None, None]; H = sk.clear(relax(H, 1), .0006); cut = rng.uniform(.82, 1, len(H)); ix = (u[None] * cut[:, None]) * (M - 1); lo = np.minimum(ix.astype(int), M - 2); f = (ix - lo)[..., None]; z = np.arange(len(H))[:, None]; H = H[z, lo] * (1 - f) + H[z, lo + 1] * f; out.append(H.astype('f4'))
+        i = slice(q0, q0 + 20000); kk = k[i]; H = G[kk] + off[i][:, None] * (1 - join) + (flat[kk] * b[i][:, None, :1] * 1.35 + p2[kk] * b[i][:, None, 1:] * .75) * join * shape[None, :, None]; st = rng.random(len(H)) < .07; H = H + np.cumsum(rng.normal(0, .00011, H.shape), 1) * np.where(st, 2., .25)[:, None, None]; H = sk.clear(relax(H, 1), .0006); cut = rng.uniform(.82, 1, len(H)); ix = (u[None] * cut[:, None]) * (M - 1); lo = np.minimum(ix.astype(int), M - 2); f = (ix - lo)[..., None]; z = np.arange(len(H))[:, None]; H = H[z, lo] * (1 - f) + H[z, lo + 1] * f; out.append(H.astype('f4'))
     H = np.concatenate(out)
     if 'level' in c:      # cut to one line, a little uneven
         zz = float(sk.pc.z(c['level'] / 3)) + rng.normal(0, .0016, len(H)) + .004 * np.sin(H[:, 0, 0] * 160); past = H[..., 2] < zz[:, None]; ix = np.where(past.any(1), past.argmax(1), H.shape[1] - 1).clip(2); H = np.stack([np.interp(np.linspace(0, 1, H.shape[1])[None] * ix[:, None], np.arange(H.shape[1]), np.arange(H.shape[1]))])[0]; ix = H; H = np.concatenate(out); lo = np.minimum(ix.astype(int), H.shape[1] - 2); f = (ix - lo)[..., None]; z = np.arange(len(H))[:, None]; H = H[z, lo] * (1 - f) + H[z, lo + 1] * f
@@ -229,7 +229,7 @@ def beard(sk, rng, count=26000):
 
 
 CUT.update({
-    8: dict(gap=.0056, long=(.150, .110, .055), wave=(.090, .150), amp=(.0030, .0080), fat=(.0032, .0062), lift=(.006, .028), way='across', stiff=.90, count=64000, shave=26),
+    8: dict(gap=.0056, long=(.125, .095, .050), wave=(.120, .200), amp=(.0020, .0055), fat=(.0032, .0062), lift=(.004, .018), way='across', stiff=.90, count=64000, shave=26),
     10: dict(gap=.0060, long=(.270, .270, .210), wave=(.060, .100), amp=(.0050, .0100), fat=(.0045, .0085), lift=(.002, .014), way='part', part=-.016, stiff=.86, count=66000, face=[(-1, 40, .20), (-1, 50, .23), (1, 58, .20)]),
     11: dict(floor=375, gap=.0052, long=(.046, .046, .034), wave=(.026, .042), amp=(.0030, .0060), fat=(.0026, .0046), lift=(.002, .012), way='fringe', stiff=.84, count=62000),
     14: dict(gap=.0056, long=(.300, .300, .200), wave=(.200, .400), amp=(.0004, .0016), fat=(.0045, .0080), lift=(.001, .004), way='part', part=0., stiff=.88, count=72000, level=930),

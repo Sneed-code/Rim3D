@@ -73,6 +73,7 @@ def ears(P, n):
     ca, cb = a.mean(0), b.mean(0); X, Y = a - ca, b - cb; U, sv, Vt = np.linalg.svd(Y.T @ X); R = U @ np.diag([1, 1, np.linalg.det(U @ Vt)]) @ Vt; k = np.clip((sv * [1, 1, np.linalg.det(U @ Vt)]).sum() / (X ** 2).sum(), .8, 1.35)
     M = k * R + np.linalg.solve(X.T @ X + 3e-5 * np.eye(3), X.T @ (Y - k * X @ R.T)).T; print('ear size %.2f' % k, 'left mm', np.round(np.linalg.norm(X @ M.T + cb - b, axis=1) * 1000, 1))
     left = P[:, 0] > 0; Q_ = P.copy(); m = left & (w > 0); Q_[m] += (((P[m] - ca) @ M.T + cb) - P[m]) * w[m, None]
+    lb = np.clip((ca @ np.eye(3) * 0 + cb - Q_)[:, 2] / .018, 0, 1) * w * left; x0 = Q_[IDS['e_root'], 0]; Q_[:, 0] -= np.clip(Q_[:, 0] - x0, 0, None) * .38 * lb; Q_[:, 2] += .10 * (cb[2] - Q_[:, 2]) * lb      # slim lobes that lie nearer the head
     d = (Q_ - P); d = d + d[MIRA] * [-1, 1, 1] * (~left)[:, None]; return P + d
 
 
@@ -206,7 +207,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     C = mix(C, cool, .22 * mm([(1.6, 0, -5.4), (3.0, 1., -7.8), (1.2, -.2, -9.2)], 1.6))
     fr, fo = cells(s, .0042, 33); 
     if k['freck']:
-        fr2, own2 = cells(s, .0028, 35); fr3, own3 = cells(s, .0050, 37); pick = lambda o_, a: step(a, a + .25, np.sin(o_ * 127.1) * .5 + .5); where = np.clip(1.1 * mm([(3.6, .6, -2.4), (2.0, -.6, -2.0), (0, -1.8, -1.6), (5.2, 2., -2.6)], 1.9) + .35 * face * step(-9, 0, q[:, 2]) + .15, 0, 1); C = mix(C, sk * c(.66, .50, .44), k['freck'] * where * np.clip(.75 * step(.30, .12, fr2) * pick(own2, .45) + .6 * step(.26, .10, fr3) * pick(own3, .6), 0, 1))
+        fr2, own2 = cells(s, .0028, 35); fr3, own3 = cells(s, .0050, 37); pick = lambda o_, a: step(a, a + .25, np.sin(o_ * 127.1) * .5 + .5); where = np.clip(1.1 * mm([(3.6, .6, -2.4), (2.0, -.6, -2.0), (0, -1.8, -1.6), (5.2, 2., -2.6)], 1.9) + .35 * face * step(-9, 0, q[:, 2]) + .15, 0, 1); C = mix(C, sk * c(.66, .50, .44), k['freck'] * .62 * where * np.clip(.75 * step(.30, .12, fr2) * pick(own2, .45) + .6 * step(.26, .10, fr3) * pick(own3, .6), 0, 1))
     # moles, a few
     rng = np.random.default_rng(40 + n); 
     for _ in range(5): a = np.array([rng.uniform(-6, 6), 0, rng.uniform(-9, 5)]); j = ((q[:, 0] - a[0]) ** 2 + (q[:, 2] - a[2]) ** 2) ** .5; rr = rng.uniform(.05, .09); C = mix(C, sk * c(.42, .34, .36), .7 * np.exp(-(j / rr) ** 4) * face)
