@@ -1833,6 +1833,13 @@
       "loop": true,
       "comment": "Video mocap (grok_160_troll_walk, 7.73 s, 0.0-7.73 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/TrollWalk/TrollWalk.fbx"
+    },
+    {
+      "name": "TrollSmash",
+      "fbx": "game/Saved/Mocap/TrollSmash/TrollSmash.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_164_troll_smash, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TrollSmash/TrollSmash.fbx"
     }
   ],
   "sets": [
