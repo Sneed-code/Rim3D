@@ -129,7 +129,7 @@ python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solid
 python3 tools/towns/preview.py t.json t.jpg --kit <out> --sheets <sheets> --scans <polyhaven> --eye 30 -6 1.8 --look 33 30 3
 ```
 
-Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pirate den", "Concord garrison town".
+Tests: `Tests/TownGenTests.cpp`. In the game: F10, Developer options, Travel anywhere.
 
 A town in the air has a mountain under it: `--island` in both tools ([sky-towns.md](sky-towns.md)).
 

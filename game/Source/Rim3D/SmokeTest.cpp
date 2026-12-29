@@ -1786,7 +1786,7 @@ void USmokeTestSubsystem::StartSteadyClock()
 		(FParse::Param(CommandLine, TEXT("SteadyClock")) || SmokeSwitches.FindRef(TEXT("steadyClock")));
 	if (!bWanted || DebugScenes::IsDebugScene())
 	{
-		return;  // off unless asked for; a scene opened from the title's Debug page is played, not tested
+		return;  // off unless asked for; a scene is played, not tested
 	}
 	const double Step = SmokeSteadyStepFor(TestName);
 	if (Step <= 0.0)
@@ -2136,7 +2136,7 @@ void USmokeTestSubsystem::WriteResultsAndQuit()
 	FFileHelper::SaveStringToFile(Json, *Path);
 	UE_LOG(LogSmoke, Display, TEXT("Smoke test %s: %s, results written to %s"), *TestName, Errors.IsEmpty() ? TEXT("pass") : TEXT("FAIL"), *Path);
 
-	// Started from the title screen's Debug page: back to the title instead of closing the game.
+	// A test scene inside the game: back to the title instead of closing the game.
 	if (DebugScenes::IsDebugScene() && DebugScenes::ReturnToTitle(GetWorld()))
 	{
 		return;

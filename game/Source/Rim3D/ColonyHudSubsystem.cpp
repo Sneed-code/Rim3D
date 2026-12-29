@@ -644,7 +644,7 @@ namespace
 	}
 }
 
-// -DebugSceneHop, the PC check of scenes loading inside the game: title, Debug > Gun range in this same game, F10 back
+// -DebugSceneHop, the PC check of scenes loading inside the game: title, the gun range in this same game, F10 back
 // to the title, then quit, with a picture of each and log lines. The stage lives in a static, so it surviving the level
 // loads shows it all happened in one process.
 void UColonyHudSubsystem::TickSceneHop()
@@ -769,7 +769,7 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("hud");
 	Super::Tick(DeltaTime);
-	// A scene started from the title screen's Debug page: F10 goes back to the title (docs/design/new-game.md).
+	// A test scene (DebugScenes.h): F10 goes back to the title (docs/design/new-game.md).
 	// Not cached: scenes load inside this game, so the command line changes while it runs.
 	if (!bLeavingDebugScene && DebugScenes::IsDebugScene())
 	{
@@ -1374,6 +1374,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		else if (GameMenuPage == 6)
 		{
 			DrawDevAbilitiesPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 7)
+		{
+			DrawDevWeaponsPage(Bridge, Width, bEsc);
 		}
 		else if (GameMenuPage == 5)
 		{

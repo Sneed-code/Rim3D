@@ -947,6 +947,8 @@ public:
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
+    // A weapon a person can hold (no machine's own gun, no turret's): what GodModeAction::Arm gives.
+    bool handWeapon(DefId def) const;
     const std::vector<DevEventRecord>& devEventRecords() const { return devEvents_.records; }
     std::string devEventLeft(const DevEventRecord& record) const;
 
@@ -1418,6 +1420,11 @@ private:
     void tagDevSpawned(Entity thing, uint32_t event);
     void devFallLanded(uint32_t fall, Entity made);  // from ClusterSystem
     void followDevEvents();
+    // "Fights and targets" (DevFights.cpp).
+    void addDevFights(std::vector<DevEventInfo>& out) const;
+    bool makeDevSides(const DevEventCommand& command, std::string& error);
+    bool makeDevTargets(const DevEventCommand& command, std::string& error);
+    void markDevPeople();  // DevStill and DevApart: never saved, they follow from DevSpawned and its record
     void stepDevEvents();
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
@@ -1468,6 +1475,7 @@ private:
     void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
+    bool godModeArm(Entity pawn, const std::string& weapon, std::string& error);
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();

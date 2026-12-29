@@ -73,12 +73,12 @@ the stores, newcomers, rebuilds), the trade with the colony comes off or goes on
 taken off the map. Each recipe order becomes a bill on the town's bench (`townBills`: as many as the order is short).
 On the alarm the workers leave their jobs and run for shelter; after the all-clear they go back to work.
 
-## On the world and in the Debug page (towns step 4)
+## On the world and in the town scene (towns step 4)
 
 `Sim::townLayoutOf(settlement)`: 5 to 10 of the world's settlements (TownRules `world`) are towns, picked by the world
 seed among factions whose tech level has layouts, on flat or small-hill tiles, at least 4 tiles apart. When a caravan
 first walks onto one, its map gets the town (`buildSettlement`, on the most open ground) instead of the old walled
-base; a map too small for it gets the old base. The Debug page's **Town** scene starts the rainforest colony with the
+base; a map too small for it gets the old base. The **Town** scene (command line only since 2026-12-29) starts the rainforest colony with the
 trial town east of the landing (`-SimTown=modern_town_a`, `SimSettings::town`, faction `debugFaction`).
 
 The clans', raiders' and Concord's settlements are towns too, planned by their style instead of a layout def:

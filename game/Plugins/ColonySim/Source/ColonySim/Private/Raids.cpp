@@ -1384,6 +1384,24 @@ Entity RaidSystem::makeKeeper(const std::string& faction, const std::string& kin
     return pawn;
 }
 
+Entity RaidSystem::makeTarget(const std::string& faction, const SkirmishFighter& look, CellPos cell) {
+    Squad none;
+    none.faction = faction;
+    none.side = factionId(faction);
+    const Entity pawn = makeRaider("Human", cell, none, "Skirmisher", false, nullptr, nullptr, look.lineage);
+    if (pawn == kNoEntity) {
+        return kNoEntity;
+    }
+    things_.registry().remove<Raider>(pawn);
+    if (!look.weapon.empty()) {
+        giveGear(pawn, cell, look.weapon, std::string());
+    }
+    for (const SkirmishWear& wear : look.apparel) {
+        giveGear(pawn, cell, wear.thing, wear.stuff);
+    }
+    return pawn;
+}
+
 void RaidSystem::giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff) {
     entt::registry& reg = things_.registry();
     const Entity item = things_.spawn(thing, cell);
@@ -1818,6 +1836,26 @@ void RaidSystem::thinkSquad(Squad& squad) {
     }
 
     const bool allied = fighters_.alliedWithPlayer(squad.side);
+    // One of the developer menu's two sides (DevApart) goes for the other side and leaves once that is beaten.
+    const bool apart = !squad.members.empty() && reg.all_of<DevApart>(squad.members.front());
+    bool rivals = false;
+    CellPos rival;
+    float rivalD = 0.0f;
+    if (apart) {
+        for (const auto [pawn, pos] : reg.view<const DevApart, const Position>().each()) {
+            const Fighter* f = reg.try_get<Fighter>(pawn);
+            if (fighters_.factionOf(pawn) == squad.side || !things_.spawned(pawn) || health_.incapacitated(pawn) || (f != nullptr && f->mode == FightMode::Flee)) {
+                continue;
+            }
+            const CellPos c = cellOf(pos);
+            const float d = raidDist(pos.x, pos.y, cx, cy);
+            if (!rivals || d < rivalD || (d == rivalD && (c.y < rival.y || (c.y == rival.y && c.x < rival.x)))) {
+                rivals = true;
+                rival = c;
+                rivalD = d;
+            }
+        }
+    }
     // RimWorld's rule: a raid that has lost enough of its pawns flees; one that has been at it too
     // long gives up. Otherwise morale follows the strength it sees against it.
     SquadState next = squad.state;
@@ -1836,7 +1874,7 @@ void RaidSystem::thinkSquad(Squad& squad) {
         squad.gaveUp = next == SquadState::Rout;
     } else if (lost >= (squad.nerve >= 0.0f ? squad.nerve : rules_.fleeLostFraction) * static_cast<float>(here) && lost > 0.0f) {
         next = SquadState::Rout;
-    } else if (now() >= squad.giveUpAt) {
+    } else if (now() >= squad.giveUpAt || (apart && !rivals)) {
         next = SquadState::Rout;
         squad.gaveUp = true;
     } else {
@@ -1887,6 +1925,8 @@ void RaidSystem::thinkSquad(Squad& squad) {
         if (prey && raidDist(raidCentre(weakest.x), raidCentre(weakest.y), raidCentre(squad.target.x), raidCentre(squad.target.y)) > rules_.retargetDistance) {
             squad.target = weakest;
         }
+    } else if (apart) {
+        squad.target = rivals ? rival : squad.target;
     } else if (retarget && !ownTarget) {
         squad.hasTarget = true;
         squad.target = nearest;
@@ -3903,6 +3943,9 @@ void RaidSystem::takeFire() {
         }
         // An enemy: another side's pawn that isn't a visitor or prisoner, a hostile animal, or a berserk colonist.
         const Animal* wild = reg.try_get<Animal>(attacker);
+        if (reg.all_of<DevApart>(attacker)) {
+            continue;  // a stray shot from a fight that isn't the colony's
+        }
         const bool enemy = (fighters_.factionOf(attacker) != kPlayerFaction && !reg.all_of<Visitor>(attacker) &&
                             !reg.all_of<Prisoner>(attacker) && (wild == nullptr || wild->temper != AnimalTemper::Calm)) ||
                            isBerserk(reg.try_get<MentalBreaker>(attacker));

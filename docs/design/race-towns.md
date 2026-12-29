@@ -46,7 +46,7 @@ One set of rules for all ([faction-towns.md](faction-towns.md)); a style is one 
 
 The Serpentrix and the Buteos live in the air: [sky-towns.md](sky-towns.md).
 
-Tests: `Tests/RaceTownTests.cpp`. In the game: title, Debug, one scene for each town.
+Tests: `Tests/RaceTownTests.cpp`. In the game: F10, Developer options, Travel anywhere.
 
 ## Not yet
 

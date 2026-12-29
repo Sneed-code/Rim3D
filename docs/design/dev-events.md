@@ -23,6 +23,23 @@ The old Events window (L) uses the same path, so what it makes can be cleared as
 
 Events happen on the colony's map, whichever map you look at.
 
+## Fights and targets
+
+sneed, 2026-12-29: the gun range, the battle and the other test scenes left the title; this does what they were for, in a real game.
+
+- **Two sides that fight each other**: 1 to 100 on each side (15 unless you say), 45 m from you or where you look. Left alone, both sides
+  are a mix of every race in any gear, as in the battle; pick a people for either side and it is their own. They fight **only each
+  other**: they don't look for you, the colony isn't alarmed and nobody of yours joins in, but a stray shot hurts whoever it hits.
+  When one side is beaten the other walks off the map. "Nobody turns hostile" stops it.
+- **Still targets**: 1 to 40 (8 unless you say) in rows, 15 m from you or where you look: bare, in clothes, in armour, a bit of
+  everything, or machines. They do nothing, whatever happens to them, and nobody shoots at them by itself.
+- Weapons to shoot with: Developer options, **Any weapon, with ammo** ([god-mode.md](god-mode.md)).
+
+In the sim (`Private/DevFights.cpp`): keys `fight:sides` and `fight:targets`; `SpawnWish::way` holds the other side's faction, or
+what the targets wear; `points` is a head count (`DevEventInfo::each`). The people carry `DevApart` or `DevStill` (`Fighters.h`),
+which are never saved: `Sim::markDevPeople` works them out from `DevSpawned` and the event's key. Whatever picks an enemy, raises an
+alarm or moves people by itself must leave both alone; asking `clusterAsleep` covers it. Tests: `Tests/DevFightTests.cpp`.
+
 ## What clearing does
 
 It takes away everybody and everything the event brought, now and later: people still inside a lander or a drop pod, the

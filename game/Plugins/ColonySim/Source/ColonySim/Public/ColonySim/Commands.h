@@ -1572,7 +1572,10 @@ struct MapCommand {
 // (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
 // the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
 // form.
-enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
+// Arm (god mode on or not): the weapon `recipe` (a Things defName) is in the hands of `pawn` (none: whoever is controlled, else
+// the main pawn), loaded, a launcher with a crate of its ammo in the bag; grenades go on the belt. The weapon held before goes
+// in the bag, or is gone when a developer gave that one too.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel, Arm };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;

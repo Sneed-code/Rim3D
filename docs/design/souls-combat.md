@@ -224,7 +224,7 @@ poise, guard and AI are the same for everything.
 
 ## Testing
 
-Title > Debug > **Sword and shield duel** (a downed opponent stays 10 s before the next walks in; two women drawn as random creator people in daylight; Esc brings up the menu;
+Command line only since 2026-12-29: `-SmokeTest=duel`, **Sword and shield duel** (a downed opponent stays 10 s before the next walks in; two women drawn as random creator people in daylight; Esc brings up the menu;
 you against a mirrored hostile, healed before you go down, a new opponent
 after each falls), and **Sword and shield duel (watch)** (both sides AI, screenshots, fails if nobody swings).
 

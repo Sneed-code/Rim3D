@@ -156,7 +156,8 @@ bool UColonyHudSubsystem::FireDevEvent()
 		Label = Info.label;
 		Command.start = Info.canStart && bDevEventStart;
 		// The usual size is left to the game, narrator and all.
-		Command.points = Info.points > 0.0f && !FMath::IsNearlyEqual(DevEventSize, 1.0f, 0.01f) ? FMath::Max(1.0f, Info.points * DevEventSize) : 0.0f;
+		const float Most = Info.most > 0 ? static_cast<float>(Info.most) : 1.0e6f;
+		Command.points = Info.points > 0.0f && !FMath::IsNearlyEqual(DevEventSize, 1.0f, 0.01f) ? FMath::Clamp(Info.points * DevEventSize, 1.0f, Most) : 0.0f;
 		if (!Info.factions.empty())
 		{
 			Command.wish.faction = TCHAR_TO_UTF8(*DevEventFaction);
@@ -543,7 +544,9 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 		}
 		return ColonyHud::Button(Label + TEXT("##") + Id, bOn);
 	};
-	const auto Ask = [&](const TCHAR* Question)
+	// The game's own words for a choice, or this event's.
+	const auto Words = [](const std::string& Own, const TCHAR* Usual) { return Own.empty() ? FString(Usual) : DevEventText(Own); };
+	const auto Ask = [&](const FString& Question)
 	{
 		ImGui::Spacing();
 		ColonyHud::TextColored(ColonyHud::Accent(), Question);
@@ -565,8 +568,8 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 	const colony::DevEventFaction* From = nullptr;
 	if (!Info.factions.empty())
 	{
-		Ask(TEXT("Who"));
-		if (Choice(TEXT("Anyone who would"), DevEventFaction.IsEmpty(), TEXT("who")))
+		Ask(Words(Info.factionAsk, TEXT("Who")));
+		if (Choice(Words(Info.anyFaction, TEXT("Anyone who would")), DevEventFaction.IsEmpty(), TEXT("who")))
 		{
 			DevEventFaction.Reset();
 		}
@@ -577,7 +580,10 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 			{
 				DevEventFaction = Name;
 			}
-			ColonyHud::Tip(Faction.hostile ? TEXT("Hostile to the colony now") : TEXT("Not hostile to the colony now"));
+			if (Info.factionAsk.empty())
+			{
+				ColonyHud::Tip(Faction.hostile ? TEXT("Hostile to the colony now") : TEXT("Not hostile to the colony now"));
+			}
 			if (DevEventFaction == Name)
 			{
 				From = &Faction;
@@ -586,8 +592,8 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 	}
 	if (!Info.ways.empty())
 	{
-		Ask(TEXT("How"));
-		if (Choice(TEXT("As the game would"), DevEventWay.IsEmpty(), TEXT("how")))
+		Ask(Words(Info.wayAsk, TEXT("How")));
+		if (Choice(Words(Info.anyWay, TEXT("As the game would")), DevEventWay.IsEmpty(), TEXT("how")))
 		{
 			DevEventWay.Reset();
 		}
@@ -609,7 +615,19 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 			}
 		}
 	}
-	if (Info.points > 0.0f)
+	if (Info.points > 0.0f && !Info.each.empty())
+	{
+		// Counted by the head, not by threat points.
+		Ask(TEXT("How many"));
+		int32 Heads = FMath::Clamp(FMath::RoundToInt32(Info.points * DevEventSize), 1, FMath::Max(1, Info.most));
+		const FTCHARToUTF8 Each(*(FString(TEXT("%d ")) + DevEventText(Info.each)));
+		ImGui::SetNextItemWidth(Width);
+		if (ImGui::SliderInt("##devEventHeads", &Heads, 1, FMath::Max(1, Info.most), Each.Get(), ImGuiSliderFlags_AlwaysClamp))
+		{
+			DevEventSize = static_cast<float>(Heads) / Info.points;
+		}
+	}
+	else if (Info.points > 0.0f)
 	{
 		Ask(TEXT("How big"));
 		const std::pair<const TCHAR*, float> Sizes[] = {
@@ -638,7 +656,7 @@ void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, 
 		for (int32 Place = 0; Place <= kDevEventLook; ++Place)
 		{
 			const bool bOffered = Place == 0 || (Place == kDevEventLook ? Info.spot : Info.edge);
-			if (bOffered && Choice(kDevEventPlaces[Place], DevEventPlace == Place, TEXT("where")))
+			if (bOffered && Choice(Place == 0 ? Words(Info.anyPlace, kDevEventPlaces[0]) : FString(kDevEventPlaces[Place]), DevEventPlace == Place, TEXT("where")))
 			{
 				DevEventPlace = Place;
 			}

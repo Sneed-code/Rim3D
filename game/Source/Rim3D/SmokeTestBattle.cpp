@@ -1,4 +1,4 @@
-// Scene `battle` (sneed 2026-12-03, docs/design/battlefield.md), on the title's Debug page: two hostile sides of 100,
+// Scene `battle` (sneed 2026-12-03, docs/design/battlefield.md), command line only: two hostile sides of 100,
 // every people of the game on both, on a field with sandbag lines, barricades and ruined walls, from the overseer camera,
 // to watch the combat AI. The
 // sim's setUpBattlefield lays out the field and makes the fighters like a random raid (half naked, half in gear up to
@@ -93,7 +93,7 @@ void USmokeTestSubsystem::BuildBattlePhases()
 	FPhase Play;
 	Play.Name = TEXT("battle");
 	Play.WarmupSeconds = 6.0f;
-	// The Debug page plays it for hours (it passes a long -SmokeTimeout); as a test it runs 1 minute unless told otherwise,
+	// Played by hand it runs for hours (that passes a long -SmokeTimeout); as a test it runs 1 minute unless told otherwise,
 	// so PR tests (10 minute cap) can finish it.
 	float SmokeCap = 0.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), SmokeCap);
@@ -498,7 +498,7 @@ void USmokeTestSubsystem::BattleFpsCompare(double AvgFps)
 	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), SmokeCap);
 	if (SmokeCap >= 3600.0f)
 	{
-		return;  // the Debug page's battle to watch, not a test
+		return;  // a battle to watch, not a test
 	}
 	float Minutes = 1.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("BattleMinutes="), Minutes);

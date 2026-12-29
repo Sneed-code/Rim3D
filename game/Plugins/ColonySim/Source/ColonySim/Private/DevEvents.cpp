@@ -230,6 +230,7 @@ std::vector<DevEventInfo> Sim::devEventList() const {
         info.spot = true;
         out.push_back(std::move(info));
     }
+    addDevFights(out);
     return out;
 }
 
@@ -249,6 +250,14 @@ bool Sim::makeDevEvent(const DevEventCommand& command, std::string& label, std::
             return false;
         }
         return clusters_->callBoss(boss, false, error);
+    }
+    if (command.key == kDevFightSides) {
+        label = "two sides that fight each other";
+        return makeDevSides(command, error);
+    }
+    if (command.key == kDevFightTargets) {
+        label = "still targets";
+        return makeDevTargets(command, error);
     }
     if (command.key == "road:goods") {
         label = "goods wagons";
@@ -565,6 +574,7 @@ void Sim::followDevEvents() {
             reg.remove<DevSpawned>(e);
         }
     }
+    markDevPeople();
 }
 
 // An item the colony has put away, wears or carries is the colony's by now.
@@ -833,6 +843,7 @@ bool Sim::clearDevEvent(uint32_t id, std::string& error) {
         (void)event;
         reg.remove<DevSpawned>(e);  // what the colony took is the colony's
     }
+    markDevPeople();
     return true;
 }
 

@@ -1621,6 +1621,9 @@ std::string ClusterSystem::statusOf(Entity e) const {
 }
 
 bool clusterAsleep(const entt::registry& reg, Entity e) {
+    if (reg.any_of<DevStill, DevApart>(e)) {
+        return true;  // the developer menu's targets and its two sides: no danger to the colony either (Fighters.h)
+    }
     const ClusterPart* part = reg.try_get<ClusterPart>(e);
     return part != nullptr && part->asleep;
 }
