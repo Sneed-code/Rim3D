@@ -25,9 +25,9 @@
   "answer": "All ran on the PC with its real files on 12-28, none failed: 45 made, 4 from the art cache. wire-art, astra-guns, astra-polish and astra-gun-sounds are new, codex-models, district-art and wet-look changed. pack_files.py found no model or picture missing. After it hud, oil, wires, railway, melee, fights and carry were looked at on this art."
  },
  "compiled": {
-  "digest": "574263a71e",
+  "digest": "118a355c81",
   "proof": "log:docs/gate/logs/progress-compiled.txt",
-  "answer": "Built in Unreal on the PC on 12-28 with exactly this code, 0 errors."
+  "answer": "Built in Unreal on the PC on 12-29 with exactly this code, 0 errors, and gunrange passed twice on it."
  },
  "files-there": {
   "digest": "b2b0baed9f",
