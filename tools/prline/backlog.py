@@ -5,6 +5,7 @@ fix is pushed. Number tweaks (tools/fastlane.py says which) skip the copy and th
 Runs from C:\\Dev\\Rim3D-backlog; the repo's tools/prline is the source. A higher VERSION there installs itself.
 
   backlog.py add <pr> [smoke ...]   puts a PR at the end of the line (quote a smoke with options: "sky -SmokePhases=a+b")
+  backlog.py add <pr> [smoke ...] --tried <copy>   the PR's test goes on in the copy a trial ran in: its compile, art and passes count (trialOf)
   backlog.py ensure         starts the scheduler if it isn't running, restarts it if its heartbeat is 15 min old
   backlog.py watch          ensure + the alert check (the PC queue's 15-minute task runs it; no Claude involved)
   backlog.py wait <n>       blocks until events.log has more than n lines, prints the new ones
@@ -36,7 +37,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 14  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 15  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs at most
 # RAM counted per compile job, and what stays free (sneed 2026-12-27: "like 1gb or something so its not 99%"). With 3.5 GB a
@@ -61,7 +62,7 @@ OURS = {"unrealeditor.exe", "unrealeditor-cmd.exe", "shadercompileworker.exe", "
         "crashreportclient.exe", "unrealbuildtool.exe", "cl.exe", "link.exe", "blender.exe"}
 # Changes no smoke can notice: the game and its art come out the same.
 NO_EFFECT = ("*.md", "docs/*", ".github/*", "tools/tests/*", "tools/prline/*", "tools/pcqueue/*", "tools/check_*.py", "tools/uecheck*",
-             "tools/pack_*.py", "tools/known_includes.txt", "assets/pc_files.txt", "game/Plugins/ColonySim/Tests/*",
+             "tools/pack_*.py", "tools/gate_*.py", "tools/simcheck/*", "tools/smoke_passes.json", "tools/known_fixes.json", "tools/known_includes.txt", "assets/pc_files.txt", "game/Plugins/ColonySim/Tests/*",
              "game/Plugins/ColonySim/Tools/*")
 GAME_CODE = "game/Source/Rim3D/"
 SHARED_BY = 40  # a header this many files of the game include is everybody's: its change reruns every smoke
@@ -608,7 +609,7 @@ def setArtSource(copy):
         f.unlink(missing_ok=True)
     else:
         f.write_text(str(copy), encoding="utf-8")
-    if old != GAME and old != copy:
+    if old != GAME and old != copy and re.fullmatch(r"Rim3D-pr\d+", old.name):  # a trial's copy stays for the next pack
         safeDelete(old)
         log(f"deleted {old}; game Content there: {(GAME / 'game' / 'Content').is_dir()}; "
             f"{shutil.disk_usage('C:/').free / 2 ** 30:.0f} GB free")
@@ -937,7 +938,7 @@ def oneRound(pr):
     tmp.mkdir(parents=True, exist_ok=True)
     os.environ["TMP"] = os.environ["TEMP"] = str(tmp)
     cfg = prtest.warmCfg(QUEUE)
-    copy = Path(rf"C:\Dev\Rim3D-{tag}")
+    copy = Path(e.get("copy") or rf"C:\Dev\Rim3D-{tag}")
     cfg.update(dir=str(copy), maxActions=ACTIONS, gbPerAction=JOB_GB, reserveGb=KEEP_GB)
     warm = prtest.Warm(QUEUE, cfg)
     warm.out = RESULTS
@@ -1389,7 +1390,33 @@ def schedAlive():
         return False
 
 
-def add(pr, smokes):
+def trialOf(copy, sha):
+    """(the branch's commit a trial on this PC ran in this copy, its passes {smoke: pass}, why not). A pack is tried here before its PR,
+    and the PR then made the same art and ran the same smokes a second time (bodies, 2026-12-29: about 6 h of art). The trial's script
+    writes game/Saved/Warm/trial.json: sha, head, passes {smoke: {spec, log}}. The PR's test then goes on in that copy as in one kept
+    from a last test: it merges what the PR has on top, compiles, lets update.py look at every art step, and keptPasses judges every
+    pass by what changed since. So nothing is taken on trust but a smoke that passed after the last art step."""
+    copy = Path(copy)
+    try:
+        t = json.loads((copy / "game" / "Saved" / "Warm" / "trial.json").read_text(encoding="utf-8"))
+        tried, head, found = t["sha"], t["head"], t["passes"]
+        art = (copy / "game" / "Saved" / "ArtSteps" / "stamps.json").stat().st_mtime
+    except (OSError, ValueError, KeyError) as ex:
+        return None, {}, f"no finished trial in {copy} ({ex})"
+    if prtest.gitOut(copy, "rev-parse", "HEAD") != head:
+        return None, {}, f"{copy} is no longer on the trial's commit {head[:8]}"
+    prtest.git(copy, "fetch", "--quiet", "origin", sha, check=False)
+    if any(prtest.git(copy, "merge-base", "--is-ancestor", tried, x, check=False).returncode != 0 for x in (head, sha)):
+        return None, {}, f"the PR does not hold the trial's commit {tried[:8]}"
+    passes = {}
+    for name, p in found.items():
+        slog = Path(p.get("log", ""))
+        if slog.is_file() and slog.stat().st_mtime > art and prtest.ptSmokeName(p.get("spec", "")) == name:
+            passes[name] = dict(head=head, spec=p["spec"])
+    return tried, passes, ""
+
+
+def add(pr, smokes, tried=None):
     """Any thread's way into the line. The smokes that smoke_map.json ties to the changed files are added by the test."""
     pr = int(pr)
     cfg = prtest.warmCfg(QUEUE)
@@ -1403,6 +1430,11 @@ def add(pr, smokes):
         if wrong:
             print(f"PR {pr} not added: " + "; ".join(wrong))
             return 1
+    if tried:
+        commit, passes, why = trialOf(tried, p["head"]["sha"])
+        if why:
+            print(f"PR {pr} not added: {why}")
+            return 1
     with Lock("todo"):
         todo = readTodo()
         e = next((x for x in todo if x["pr"] == pr), None)
@@ -1413,6 +1445,11 @@ def add(pr, smokes):
             e.update(status="todo", note="", failedSha="", slowRetries=0, crashes=0, mergeTries=0, roundFails={})
         if smokes:
             e["smokes"] = list(smokes)
+        if tried and e["status"] != "running":
+            (Path(tried) / "game" / "Saved" / "Warm" / "artdone.txt").unlink(missing_ok=True)
+            (Path(tried) / "game" / "Saved" / "Warm" / "setup.txt").write_text(commit)
+            e.update(copy=str(tried), passes=passes)
+            print(f"goes on in the trial's copy {tried}; passed there: {', '.join(sorted(passes)) or 'nothing'}")
         writeTodo(todo)
     if not schedAlive():
         startSched()
@@ -1538,6 +1575,7 @@ if __name__ == "__main__":
     if cmd == "one":
         sys.exit(one(sys.argv[2]))
     if cmd == "add":
-        sys.exit(add(sys.argv[2], sys.argv[3:]))
+        at = sys.argv.index("--tried") if "--tried" in sys.argv else len(sys.argv)
+        sys.exit(add(sys.argv[2], sys.argv[3:at], sys.argv[at + 1] if at + 1 < len(sys.argv) else None))
     if cmd == "wait":
         sys.exit(waitEvents(sys.argv[2]))
