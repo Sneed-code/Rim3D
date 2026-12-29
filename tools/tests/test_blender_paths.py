@@ -17,7 +17,7 @@ def faults(steps, read):
             given = args[args.index("--") + 1:] if "--" in args else []
             text = read(script)
             pictures = "images.load" in text or "filepath_raw" in text
-            if pictures and any("/" in a and not a.startswith(("{", "-")) for a in given) and "abspath" not in text and "getcwd" not in text:
+            if pictures and any("/" in a and not a.startswith(("{", "-")) for a in given) and not any(w in text for w in ("abspath", "getcwd", ".resolve()")):
                 out.append((step["name"], script))
     return out
 
