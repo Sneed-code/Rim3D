@@ -5,11 +5,16 @@ sneed, 2026-12-23: "do pupils / eyes move when they look at stuff? do regular pa
 ## How they move
 
 - **Eyes first.** They jump to a thing in 0.02 s plus 2.2 ms a degree, and stay on it while the head comes round. A small look (under about
-  9 degrees) is mostly the eyes; the further round, the more the head turns. They reach 30 degrees sideways, 20 up, 26 down, then wait for the head.
+  9 degrees) is mostly the eyes; the further round, the more the head turns. They reach 30 degrees sideways, 20 up, 21 down, then wait for the head.
 - **Never quite still.** In a talk: one eye, the other, the mouth, every 0.35 to 1.3 s, and every few seconds a short look away. With nothing to
   look at they rest on spots ahead; at work, down at the hands; over the sights they hold still.
+- **On the enemy** (12-29; before that they only rested where the head pointed, and stopped in a swing). While a weapon is up the head belongs to the
+  swing or the sights, and the eyes stay on the one it fights (`meleeTarget`, else `fightTarget`), at the throat (`foeTall`): wind-up, swing, guard, reload. The
+  player's own body with nobody to fight looks where it aims. A clip that has the whole body (`off`) stops the body's small movements but not the eyes
+  (`eyesFree`): swings, staggers, rolls, jumps.
+- **Narrowed** over a gun's sights (`squintAiming`), shut for a blink and then wide when hit (`hitWide`, `hitSeconds`; many wounds at once are one hit).
 - **They hold on.** When a clip nods or sways the head, the eyes make up for it (`clipYaw`, `clipPitch`: the drawn head less the life layer).
-- **Lids.** The upper lid goes down with the eye (0.36 of a blink) and opens looking up. Blinks every 2 to 6.5 s, often with a jump over 20
+- **Lids.** The upper lid goes down with the eye (0.52 of a blink, so no white shows over the iris) and opens looking up. Blinks every 2 to 6.5 s, often with a jump over 20
   degrees, 2.6 times rarer over the sights, sometimes two in a row.
 - **Pupils.** The light does its part in the material, as before. A fright, bad pain or an enemy they cannot fight opens them wide within half a
   second (a fox's slit goes nearly round), and they come back over some 4 s. The dead stay wide.
@@ -43,8 +48,32 @@ of the cloud machine).
   middle and lets the skin round it follow. Only depth and the ball move, so the eye keeps its shape from the front.
 - What was wrong with the orcs: the lids' inner corners stood 13 to 17 mm in front of the ball (a plain woman: 3.5), so its nose side lay in a
   dark hole, and the iris sat 0.9 to 2.2 mm too near the nose. Now within 0.1 mm on all nine.
-- **Open:** MakeHuman's own man, and with him every male race but the orc, has the iris 1.5 to 2.7 mm towards the nose and about 2.4 mm high.
-  Left alone on purpose: the human version is settled first, then the races take it over.
+- MakeHuman's own man has the iris 1.5 to 2.7 mm towards the nose and about 2.4 mm high. For humans the shape `EyesSet` puts it right
+  (`mh_eyes.py <data> set`, below). The other male races still have it: they follow once sneed accepts the human.
+
+## The lifelike eye
+
+sneed, 2026-12-29: "why cant we get real-looking eyes", "are you just painting the eyes". The old eye was a flat picture under an ordinary shine: clean
+white, no depth, no shade from the lids. Humans wear the new one while "Lifelike people" is ticked; `Pawns.LifelikeClose 0` puts the old one back on
+the same face, to compare. The "MetaHuman eyes" box still wins where it is ticked.
+
+- **Material** `M_MH_EyeLife` (`EyeLifeCommandlet.cpp`, shader text `EyeLife.h`, art step `eye-life`): Unreal's own eye shading; the view ray is bent
+  by the cornea and meets the iris behind it; fibres with relief, a warm zone, a dark soft rim; off-white whites, pinker to the corners, with
+  veins; shade from the lids. It turns as the old eye does (`EyeTurn.h`).
+- **Pictures** `assets/eye_life/` are drawn by `eye_sheet.py` (iris unrolled, white) and `lash_cards.py picture`. Kept in Git: the PC's Python lacks
+  what draws them.
+- **Every species by numbers**, the same names as the old eye's: `IrisSize`, `IrisColour`, `EyeWhite`, `LimbusDark`, `IrisMuted` (0 vivid), `IrisWarm`,
+  `EyeDepth`, `EyeBulge`; with `KinEye` 1 also `KinPupil` (half height, half width by day and by night: slit, upright, lying or round),
+  `KinEyeLean`, `KinEyesInner`. Only humans use it so far.
+- **Lids** `EyesSet` (`mh_eyes.py`: `folded`, numbers `LIDS` per sex): a crease above the lid, the skin over it hanging a little, the upper lid over the top
+  of the iris, the lower one lowest at its outer third. Blinks were measured on both bodies: they close as before. The same shape carries `FORM`: a little of MakeHuman's
+  own groove over the lip, lip edges, cheekbones, jaw and a slimmer bridge, so a face reads as bone under skin. Too much groove on a man is a slit (.28, not .55).
+- **Lashes** `assets/eye_lashes/` (`lash_cards.py`): three bands of single hairs hung on the lids' edge, slot `eyelash_life`, material `M_MH_LashLife`; `LashLong`
+  .72 on men. The old lashes hide while they show.
+- **Without Unreal:** `eye_preview.py` runs the shader text itself (slangpy on Vulkan), `face_preview.py` draws a whole face in Blender with the game's shapes,
+  sheets and hair. The light and the skin's glow there are Blender's: judge in the game.
+- **In the game:** `newgame` smoke, phases `newgame_close_<woman|man>_<front|turned|eyes>_<old|new>`; with `-EyesFilm` also
+  `newgame_close_<woman|man>_film`: 90 pictures (15 a second) of the eyes going round, blinking, narrowing and hit.
 
 ## Eye pieces
 

@@ -39,7 +39,7 @@ class Builds(unittest.TestCase):
         known = set(re.findall(r'\{"(\w+)", ', self.header))
         for base in self.bases.values():
             mine = [m for m in base["morphs"] if not re.match(r"Race|Real\d", m)]    # the races and the real faces came after
-            mine = [m for m in mine if not m.startswith("Uneven")]     # (one side of the face against the other: newer still)
+            mine = [m for m in mine if not m.startswith("Uneven") and m != "EyesSet"]     # (one side of the face against the other, the set of the eyes: newer still)
             self.assertEqual(mine[-len(BUILDS):], BUILDS)    # last: the older morphs keep their places
             for m in BUILDS:
                 self.assertIn(m, known)

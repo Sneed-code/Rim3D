@@ -24,6 +24,7 @@
 #include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
+#include "MetaHumanEyes.h"
 #include "GarmentCoverData.h"
 #include "ColonySim/GarmentBends.h"
 #include "PawnLipSync.h"
@@ -1823,7 +1824,8 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	const bool bBuilds = CreatorPeople::BuildsOn();
 	const bool bRaces = CreatorPeople::RaceLooksOn();
 	const bool bLifelike = IsLifelikeOn();
-	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike)
+	const bool bClose = IsLifelikeCloseOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike && bClose == bAppliedLifelikeClose)
 	{
 		return;
 	}
@@ -1838,6 +1840,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 		bAppliedBuilds = bBuilds;
 		bAppliedRaces = bRaces;
 		bAppliedLifelike = bLifelike;
+		bAppliedLifelikeClose = bClose;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -1942,7 +1945,7 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 	for (int32 Slot = 0; Slot < BodySlots.Num(); ++Slot)
 	{
 		const FString SlotName = BodySlots[Slot].ToString();
-		if (SlotName.Contains(TEXT("CatFur")) || SlotName.Contains(TEXT("CatEarInner")) || SlotName.Contains(TEXT("CatClaw")))
+		if (SlotName.Contains(TEXT("CatFur")) || SlotName.Contains(TEXT("CatEarInner")) || SlotName.Contains(TEXT("CatClaw")) || SlotName.Contains(MakeHumanLashLifeSlot))
 		{
 			MakeHumanMesh->ShowMaterialSection(Slot, 0, false, 0);
 		}
@@ -3565,7 +3568,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
 	// Its own eyes (colony::BodyLife, docs/design/eyes.md): what it looks at, its blinks and fright. The capture's eyes looked at
 	// something in the studio, and give way to them.
-	const colony::BodyLifePose EyeLife = GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
+	const colony::BodyLifePose EyeLife = bEyesForTest ? EyesForTest : GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
 	const auto Channel = [&Library](float (&Set)[FPawnFaceMocapLibrary::Channels], const TCHAR* Name) -> float&
 	{
 		static float Nothing = 0.0f;
@@ -3761,6 +3764,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	for (const TCHAR* Lid : {TEXT("eyeWideLeft"), TEXT("eyeWideRight")})
 	{
 		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidWide);
+	}
+	for (const TCHAR* Lid : {TEXT("eyeSquintLeft"), TEXT("eyeSquintRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidSquint);
 	}
 	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
 	float TongueSide = 0.0f;

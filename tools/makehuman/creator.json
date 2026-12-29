@@ -25,7 +25,8 @@
         "skin": "{mh_user}/skins/natural_pale/natural_pale.mhmat",
         "clothes": [
           "{mh_user}/clothes/natural_pubic_hair/natural_pubic_hair.mhclo",
-          "{repo}/assets/eye_pieces/eyelash_pieces.mhclo"
+          "{repo}/assets/eye_pieces/eyelash_pieces.mhclo",
+          "{repo}/assets/eye_lashes/eyelash_life.mhclo"
         ],
         "parts": {
           "Hair": "{mpfb}/hair/long01/long01.mhclo",
@@ -5587,6 +5588,11 @@
             "{people}/23": 1.0
           }
         },
+        "EyesSet": {
+          "targets": {
+            "{races}/f_human_eyes": 1.0
+          }
+        },
         "UnevenBrow": {
           "targets": {
             "{uneven}/brow": 1.0
@@ -5736,7 +5742,8 @@
         },
         "clothes": [
           "{mh_user}/clothes/natural_pubic_hair/natural_pubic_hair.mhclo",
-          "{repo}/assets/eye_pieces/eyelash_pieces.mhclo"
+          "{repo}/assets/eye_pieces/eyelash_pieces.mhclo",
+          "{repo}/assets/eye_lashes/eyelash_life.mhclo"
         ],
         "pigment_mask": "male",
         "pubic_above_crotch": 0.05,
@@ -11178,6 +11185,11 @@
         "Real23": {
           "targets": {
             "{people}/23": 1.0
+          }
+        },
+        "EyesSet": {
+          "targets": {
+            "{races}/m_human_eyes": 1.0
           }
         },
         "UnevenBrow": {

@@ -168,7 +168,7 @@ def look(uv):
     which = np.floor(u)
     out = np.zeros((len(u), 5))
     wet, shade, corner, lining = (which == i for i in range(4))
-    out[wet] = np.c_[np.tile([0.50, 0.26, 0.22], (wet.sum(), 1)), 0.55 * (1 - st(0.0, 0.6, v[wet])), np.ones(wet.sum())]
+    out[wet] = np.c_[np.tile([0.46, 0.22, 0.18], (wet.sum(), 1)), 0.88 * (1 - st(0.25, 0.90, v[wet])), np.ones(wet.sum())]
     out[shade] = np.c_[np.tile([0.020, 0.010, 0.007], (shade.sum(), 1)), 0.72 * (1 - v[shade]) ** 1.4, np.zeros(shade.sum())]
     k = u[corner] - 2
     out[corner] = np.c_[np.array([0.50, 0.21, 0.18]) * (0.45 + 0.55 * np.sin(np.pi * v[corner]) ** 0.7)[:, None], 1 - st(0.45, 1.0, k), 1 - st(0.6, 1.0, k)]

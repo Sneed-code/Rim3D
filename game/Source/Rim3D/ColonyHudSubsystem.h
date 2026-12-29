@@ -227,6 +227,8 @@ public:
 	void SetPeopleFocusForTest(float Share) { PeopleFocusForTest = Share; }
 	/** Aims the character screen's camera at one bone, from this pitch (down is negative); NAME_None: the usual aim again. */
 	void SetPeopleBoneForTest(FName Bone, float Pitch) { PeopleBoneForTest = Bone; PeoplePitch = PeopleBonePitchForTest = Pitch; }
+	/** How far over that bone to look (the eyes stand 3 to 4 cm over the head's). */
+	void SetPeopleLiftForTest(float Centimetres) { PeopleLiftForTest = Centimetres; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();
@@ -562,6 +564,7 @@ private:
 	float PeopleFocusForTest = -10.0f;  // SetPeopleFocusForTest
 	FName PeopleBoneForTest;            // SetPeopleBoneForTest
 	float PeopleBonePitchForTest = 0.0f;
+	float PeopleLiftForTest = 0.0f;
 	float PeopleOrbit = 0.0f;    // degrees the camera is carried round the body by holding the right mouse button
 	bool bPeopleOrbiting = false;        // a right-button orbit under way (started over the open middle)
 	bool bPeopleHadCursor = false;

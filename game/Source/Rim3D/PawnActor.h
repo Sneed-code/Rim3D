@@ -12,6 +12,7 @@
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/BodyLife.h"
 #include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -852,6 +853,7 @@ private:
 	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
 	bool bAppliedRaces = true;
 	bool bAppliedLifelike = true;
+	bool bAppliedLifelikeClose = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -1138,6 +1140,8 @@ private:
 	FRandomStream LiveFaceRandom;
 	TMap<FName, float> LiveFaceSet;   // what it set last, to clear what is no longer driven
 	bool bLiveFaceActive = false;
+	bool bEyesForTest = false;
+	colony::BodyLifePose EyesForTest;
 	bool bLiveFaceEnabled = true;
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
@@ -1155,6 +1159,12 @@ public:
 	 *  instead of the sim's (none: the sim's), talking or not. */
 	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	/** A smoke test moves its eyes and lids by hand (null: its own again). */
+	void SetEyesForTest(const colony::BodyLifePose* Pose)
+	{
+		bEyesForTest = Pose != nullptr;
+		EyesForTest = Pose ? *Pose : colony::BodyLifePose();
+	}
 	/** Lip sync now (the smoke test): how far a voice clip drives the mouth (0 to 1), and the jaw and lip-close curves then. */
 	float GetLipSyncShare() const { return LipSyncShare; }
 	float GetLipSyncJaw() const { return LipSyncJaw; }

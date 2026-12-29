@@ -145,5 +145,25 @@ class EyePieces(unittest.TestCase):
         self.assertEqual(mine, {tuple(float(n) for n in c) for c in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", game)})
 
 
+class Lashes(unittest.TestCase):
+    """The lashes of single hairs that lifelike people wear (docs/design/eyes.md "The lifelike eye")."""
+
+    def test_both_bodies_have_them_and_the_game_knows_their_slot(self):
+        for base in json.loads(read("tools", "makehuman", "creator.json"))["bases"]:
+            if base["name"] in ("CreatorFemale", "CreatorMale"):
+                self.assertIn("{repo}/assets/eye_lashes/eyelash_life.mhclo", base["config"]["clothes"])
+        self.assertIn('MakeHumanLashLifeSlot = TEXT("eyelash_life")', read("game", "Source", "Rim3D", "MetaHumanEyes.h"))
+        self.assertIn("SlotName.Contains(MakeHumanLashLifeSlot)", read("game", "Source", "Rim3D", "PawnActor.cpp"))     # hidden until a look shows them
+
+    def test_they_hang_on_the_lids(self):
+        lines = read("assets", "eye_lashes", "eyelash_life.mhclo").splitlines()
+        rows = [[float(n) for n in line.split()] for line in lines[lines.index("verts 0") + 1:] if line.strip()]
+        self.assertEqual(len(rows), sum(line.startswith("v ") for line in read("assets", "eye_lashes", "eyelash_life.obj").splitlines()))
+        rim = set(range(13352, 13380)) | set(range(6756, 6784))
+        for r in rows:
+            self.assertTrue({int(n) for n in r[:3]} <= rim)
+            self.assertAlmostEqual(sum(r[3:6]), 1.0, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
