@@ -849,6 +849,9 @@ void AllySystem::turn(const std::string& faction) {
     }
     if (!trade_.hostile(faction)) {
         change(faction, std::min(0.0f, trade_.rules().hostileAtOrBelow - trade_.goodwill(faction)), "you killed too many of theirs");
+        if (!trade_.hostile(faction)) {
+            trade_.provoke(faction);  // it can't be an enemy, but these people strike back
+        }
     }
     say(nullptr, faction, here ? "turned on you." : "are at war with you now.");
 }

@@ -139,3 +139,54 @@ TEST_CASE("Areas: saving and loading keeps them, and a replay plays the same gam
     loaded.sim->stepMany(600);
     CHECK(loaded.sim->stateHash() == original.stateHash());
 }
+
+TEST_CASE("Areas: the work square keeps people on foot near the middle") {
+    Areas areas;
+    areas.setMapSize(1000, 1000);
+    areas.setWorkHalf(250);
+    const Entity pawn = static_cast<Entity>(7);
+    CHECK(areas.allowsWork(pawn, CellPos{250, 749, 0}));
+    CHECK_FALSE(areas.allowsWork(pawn, CellPos{249, 500, 0}));
+    CHECK_FALSE(areas.allowsWork(pawn, CellPos{500, 750, 0}));
+    CHECK(areas.allows(pawn, CellPos{20, 20, 0}));  // the player's own order still may
+    // An area painted by the player is the pawn's whole say, inside the square or not.
+    const AreaId far = areas.create("Mine");
+    areas.paint(far, CellRect{20, 20, 5, 5, 0}, true);
+    std::string error;
+    CHECK(areas.assign(pawn, far, error));
+    CHECK(areas.allowsWork(pawn, CellPos{21, 21, 0}));
+    CHECK_FALSE(areas.allowsWork(pawn, CellPos{500, 500, 0}));
+    areas.setWorkHalf(0);
+    CHECK(areas.assign(pawn, kNoArea, error));
+    CHECK(areas.allowsWork(pawn, CellPos{1, 1, 0}));
+}
+
+TEST_CASE("Areas: the work square's command, its limits, a save and a replay") {
+    SimSettings settings{11, 640, 3, 10, true};
+    Sim sim(settings, testDefs());
+    CHECK(sim.areas().workHalf() == 0);  // no AreaRules in the test defs: the whole map
+    sim.submit(SetWorkSquareCommand{40});   // too small
+    sim.submit(SetWorkSquareCommand{321});  // past the map's edge
+    sim.submit(SetWorkSquareCommand{200});
+    sim.step();
+    int failed = 0;
+    for (const Event& event : sim.events()) {
+        failed += event.type == EventType::CommandFailed ? 1 : 0;
+    }
+    CHECK(failed == 2);
+    CHECK(sim.areas().workHalf() == 200);
+    sim.stepMany(120);
+    SaveLoadResult loaded = loadSim(saveSim(sim), testDefs());
+    AREA_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->areas().workHalf() == 200);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    Replay replay;
+    std::string error;
+    AREA_REQUIRE(readReplay(writeReplay(recordReplay(sim)), replay, error));
+    Sim again(replay.settings, testDefs());
+    playReplay(replay, again, sim.time().steps);
+    CHECK(again.stateHash() == sim.stateHash());
+    sim.submit(SetWorkSquareCommand{320});  // the whole map
+    sim.step();
+    CHECK(sim.areas().workHalf() == 0);
+}

@@ -74,10 +74,12 @@ TEST_CASE("Talents: the defs load and XP turns into points") {
     Sim sim = talSim();
     const TalentSystem& talents = sim.talents();
     TAL_REQUIRE(talents.rules().present);
-    CHECK(talents.talents().size() == 28);
+    CHECK(talents.talents().size() == 36);
     CHECK(talents.xpForPoints(0) == 0);
     CHECK(talents.xpForPoints(1) == 100);
-    CHECK(talents.xpForPoints(2) == 225);  // 100 + 125
+    CHECK(talents.xpForPoints(2) == 200);  // sneed 2026-12-23: always 100 a level
+    CHECK(talents.xpForPoints(99) == 9900);
+    CHECK(talents.rules().maxPoints == 99);
 
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -93,7 +95,7 @@ TEST_CASE("Talents: the defs load and XP turns into points") {
         return e.type == EventType::TalentPoint && e.thing == hero && e.amount == doctest::Approx(1.0f);
     });
     CHECK(sawPoint);
-    sim.submit(AddTalentXpCommand{hero, 125});
+    sim.submit(AddTalentXpCommand{hero, 100});
     sim.step();
     CHECK(sim.talents().pointsEarned(hero) == 2);
     CHECK(sim.talents().state(other) == nullptr);
@@ -112,10 +114,11 @@ TEST_CASE("Talents: every talent hangs in one of the four trees, under talents o
         CHECK(!tree.description.empty());
         CHECK(std::any_of(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name; }));
     }
-    // Only stats a system asks for, and (sneed) only fighting for now.
-    const std::vector<std::string> fighting = {"aimSpread", "swapTime", "damageTaken", "moveSpeed", "meleeDamage", "healSpeed", "fireCooldown",
-                                               "rangedDamage", "recoil", "blastDamage", "staminaRegen", "openingShot", "moveCooldown"};
-    const auto isFighting = [&](const std::string& stat) { return std::find(fighting.begin(), fighting.end(), stat) != fighting.end(); };
+    // Only stats a system asks for.
+    const std::vector<std::string> known = {"aimSpread", "swapTime", "damageTaken", "moveSpeed", "meleeDamage", "healSpeed", "fireCooldown",
+                                               "rangedDamage", "recoil", "blastDamage", "staminaRegen", "openingShot", "moveCooldown",
+                                               "workSpeed", "carryCapacity", "jumpHeight", "fallSafe", "badEffects", "poise", "darkVision", "magazine", "armorPiercing"};
+    const auto isKnown = [&](const std::string& stat) { return std::find(known.begin(), known.end(), stat) != known.end(); };
     for (const TalentRules::Tree& tree : talents.rules().trees) {
         CAPTURE(tree.name);
         CHECK(std::count_if(talents.talents().begin(), talents.talents().end(), [&](const TalentDef& t) { return t.tree == tree.name && t.isMove; }) == 1);
@@ -125,11 +128,15 @@ TEST_CASE("Talents: every talent hangs in one of the four trees, under talents o
         CHECK(std::any_of(talents.rules().trees.begin(), talents.rules().trees.end(), [&](const TalentRules::Tree& tree) { return tree.name == t.tree; }));
         if (t.isMove) {
             CHECK(TalentMove::at(t.move.cooldown, 1) > TalentMove::at(t.move.seconds, 1));
-            CHECK(std::all_of(t.move.stats.begin(), t.move.stats.end(), [&](const auto& stat) { return isFighting(stat.first); }));
+            CHECK(std::all_of(t.move.stats.begin(), t.move.stats.end(), [&](const auto& stat) { return isKnown(stat.first); }));
             CHECK(sim.defs().find("SoundCues", sim.defs().get(t.def).text("move.sound")) != nullptr);
         } else {
-            CHECK(isFighting(t.stat));
-            CHECK(t.perRank != 0.0);
+            CHECK(!t.stats.empty());
+            for (const auto& stat : t.stats) {
+                CAPTURE(stat.first);
+                CHECK(isKnown(stat.first));
+                CHECK(stat.second != 0.0);
+            }
         }
         for (const auto& need : t.needs) {
             const TalentDef* up = talents.find(need.first);
@@ -147,8 +154,8 @@ TEST_CASE("Talents: spending points follows cost, requirements and top rank") {
     sim.step();
     CHECK(talLastFailure(sim).find("not enough") != std::string::npos);
 
-    // 100 + 125 + 150 + 175 + 200 = 750 XP is five points.
-    sim.submit(AddTalentXpCommand{hero, 750});
+    // 100 XP a point: 500 is five.
+    sim.submit(AddTalentXpCommand{hero, 500});
     sim.submit(SpendTalentPointCommand{hero, "NoSuchTalent"});
     sim.step();
     CHECK(talLastFailure(sim) == "no talent 'NoSuchTalent'");
@@ -250,7 +257,7 @@ TEST_CASE("Talents: hits hurt her less and her zones heal faster") {
     CHECK(talented.healed > plain.healed * 1.5f);
 }
 
-TEST_CASE("Talents: finished jobs give the protagonist XP, other pawns none") {
+TEST_CASE("Talents: finished jobs give no XP for now") {
     Sim sim = talSim();
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -269,12 +276,12 @@ TEST_CASE("Talents: finished jobs give the protagonist XP, other pawns none") {
     events.push_back(failed);
     std::vector<Event> out;
     sim.talents().awardJobXp(events, 0, out);
-    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
-    CHECK(sim.talents().state(hero)->xp == 6);
+    // sneed 2026-12-23: quests give XP for now, work gives none (TalentRules.json jobXp is empty, there for later).
+    CHECK(sim.talents().state(hero) == nullptr);
     CHECK(sim.talents().state(other) == nullptr);
 }
 
-TEST_CASE("Talents: shots and melee hits give the protagonist XP, swap and move talents work") {
+TEST_CASE("Talents: shots and melee hits give no XP for now, swap and move talents work") {
     Sim sim = talSim();
     const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
     const Entity other = talPawn(sim, CellPos{12, 10, 0}, false);
@@ -295,8 +302,7 @@ TEST_CASE("Talents: shots and melee hits give the protagonist XP, swap and move 
     }
     std::vector<Event> out;
     sim.talents().awardJobXp(events, 0, out);
-    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
-    CHECK(sim.talents().state(hero)->xp == 3);  // 1 for the shot, 2 for the hit, none for the miss
+    CHECK(sim.talents().state(hero) == nullptr);
     CHECK(sim.talents().state(other) == nullptr);
 
     sim.submit(AddTalentXpCommand{hero, 100000});
@@ -307,7 +313,7 @@ TEST_CASE("Talents: shots and melee hits give the protagonist XP, swap and move 
     sim.step();
     CHECK(talLastFailure(sim).empty());
     CHECK(sim.talents().statFactor(hero, "swapTime") == doctest::Approx(0.90));
-    CHECK(sim.talents().statFactor(hero, "moveSpeed") == doctest::Approx(1.06));
+    CHECK(sim.talents().statFactor(hero, "moveSpeed") == doctest::Approx(1.04));
     CHECK(sim.talents().statFactor(other, "moveSpeed") == doctest::Approx(1.0));
 }
 
@@ -345,12 +351,16 @@ TEST_CASE("Talents: the state saves, loads and replays the same") {
     sim.writeSnapshot(snapshot);
     TAL_REQUIRE(snapshot.talents.size() == 1);
     CHECK(snapshot.talents[0].xp == 400);
-    CHECK(snapshot.talents[0].pointsFree == 1);  // three points earned, two spent
-    CHECK(snapshot.talents[0].xpForNextPoint == 550);
+    CHECK(snapshot.talents[0].pointsFree == 2);  // four points earned, two spent
+    CHECK(snapshot.talents[0].xpForNextPoint == 500);
     CHECK(snapshot.talents[0].ranks.size() == 2);
-    CHECK(snapshot.talents[0].level == 4);  // level 1 plus three points
+    CHECK(snapshot.talents[0].level == 5);  // level 1 plus four points
+    CHECK(snapshot.talents[0].traitPoints == 4);
+    CHECK(snapshot.talents[0].hpFactor == doctest::Approx(1.08f));
+    CHECK(snapshot.talents[0].chargedJump == doctest::Approx(1.0f));
+    CHECK(!snapshot.talents[0].darkVision);
     CHECK(snapshot.talents[0].maxLevel == sim.talents().rules().maxPoints + 1);
-    CHECK(snapshot.talents[0].xpForThisLevel == sim.talents().xpForPoints(3));
+    CHECK(snapshot.talents[0].xpForThisLevel == sim.talents().xpForPoints(4));
 }
 
 namespace {

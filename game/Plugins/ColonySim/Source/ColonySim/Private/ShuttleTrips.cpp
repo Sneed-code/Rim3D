@@ -30,7 +30,7 @@ constexpr float kShuttleDepartOutM = 300.0f;
 constexpr float kShuttleOrbitOutM = 1500.0f;
 // How far out from the map's edge an arriving machine comes in (ours).
 constexpr float kShuttleArriveOutM = 150.0f;
-// Game seconds a tile of the world takes (ours: a shuttle is quicker than a caravan, slower than a drop pod).
+// Game seconds a 1 km tile of the world takes (ours: a shuttle is quicker than a caravan, slower than a drop pod).
 constexpr double kShuttleSecondsPerTile = 20.0;
 constexpr double kShuttleMinSeconds = 30.0;
 
@@ -103,7 +103,7 @@ float Sim::starshipTripFuel(int fromTile, int tile) const {
 }
 
 double Sim::shuttleTripSeconds(int fromTile, int tile) const {
-    return std::max(kShuttleMinSeconds, kShuttleSecondsPerTile * static_cast<double>(pods_->distance(fromTile, tile)));
+    return std::max(kShuttleMinSeconds, kShuttleSecondsPerTile * worldTileScale(*defs_) * static_cast<double>(pods_->distance(fromTile, tile)));
 }
 
 std::vector<Entity> Sim::shuttlePassengers(uint32_t aircraftId, int map, Entity pilot) const {

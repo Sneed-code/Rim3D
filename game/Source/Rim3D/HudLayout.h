@@ -4,7 +4,7 @@
 // - A window opened from the bottom bar (Work, Schedule, Assign, the Build menu...) starts at the screen's left edge and
 //   sits right on the bar, no gap and no world showing round it; it is as wide as it needs to be.
 // - The right-hand column stacks from the very top: the date box (with the alarm's Draft button), the inspect box (or the hover readout), the learning
-//   helper, then the alerts. Each box reports its height after drawing; the next frame stacks on those heights, since
+//   helper, the quest list, then the alerts. Each box reports its height after drawing; the next frame stacks on those heights, since
 //   the boxes are drawn by different subsystems in no fixed order.
 
 #include "CoreMinimal.h"
@@ -31,6 +31,7 @@ namespace HudLayout
 		Date,     // time, day, the Draft button, date and weather (sneed 2026-11-25: top right)
 		Inspect,
 		Lessons,
+		Quests,   // what to do next (sneed 2026-12-23); also in the walking view
 		Alerts,
 		Count
 	};

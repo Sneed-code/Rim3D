@@ -104,6 +104,8 @@ public:
     bool choose(Quest& quest, const std::string& option, std::string& error);
     // Gives an accepted errand up: as if its time had run out.
     bool abandon(Quest& quest, std::string& error);
+    // It is over with no mark against anybody (dev tools).
+    void drop(Quest& quest) { failed(quest, "gone"); }
     void step(Quest& quest);
     // Raids and jobs that are due, and guests walking off.
     void stepAll();

@@ -35,6 +35,7 @@ struct FilthKind {
     float beauty = 0.0f;       // indoors; outdoors it counts FilthRules.outdoorBeautyFactor of it
     float cleanliness = 0.0f;  // added to the cell's own
     bool trackable = false;    // pawns carry it to other cells
+    float flammability = 0.0f; // `stats.flammability`: spilt oil burns (Oil.h)
     float cleanSeconds = 0.0f; // game seconds of work per layer at 100% speed
     int maxThickness = 3;
     float fadeHours = 0.0f;    // mean game hours a layer lasts under the open sky before it is gone; 0: it stays

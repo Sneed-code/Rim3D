@@ -475,7 +475,7 @@ bool UHandsOnSubsystem::PlaceBuilding()
 		return false;
 	}
 	const bool bPlanned = Orders->PlaceAtHover();
-	Say(bPlanned ? Orders->GetLastMessage() : FString(TEXT("Can't build there")));
+	Say(bPlanned || Orders->IsWireTool() ? Orders->GetLastMessage() : FString(TEXT("Can't build there")));
 	if (bPlanned)
 	{
 		++Stats.GhostPlans;

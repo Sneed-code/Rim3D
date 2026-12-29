@@ -185,6 +185,9 @@ public:
 	 *  this many degrees forward of the walk's; below 0 the clip keeps its own lean. Each frame, before SetUpperStance; it
 	 *  stays with the clip as it fades out. */
 	void SetUpperUpright(float ForwardDegrees) { UpperUprightNext = ForwardDegrees; }
+	/** The upper body's clip is at this moment (s) now, whatever its own pace: a reload keeps time with the gun's. Each
+	 *  frame, after SetUpperStance; below 0 it plays by itself. */
+	void SetUpperTime(float Seconds) { UpperTimeGiven = Seconds; }
 	/** Bends the body forward at the waist by this many degrees (a load on the back), eased in and out. */
 	void SetSpineBend(float Degrees) { SpineBendTarget = Degrees; }
 	UAnimSequence* GetUpperStance() const { return UpperClip; }
@@ -236,6 +239,7 @@ private:
 	float UpperOldTime = 0.0f;
 	float UpperHoldAt = -1.0f;     // the clip holds at this moment (s); below 0 it loops
 	float UpperOldHoldAt = -1.0f;
+	float UpperTimeGiven = -1.0f;  // SetUpperTime
 	float UpperBlend = 1.0f;       // the new clip's share against the old one
 	float UpperBlendRate = 5.0f;
 	float UpperWeight = 0.0f;      // how much the layer shows now

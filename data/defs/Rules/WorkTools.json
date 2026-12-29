@@ -175,6 +175,8 @@
     "toolkitJobs": {
       "BuildFrame": "Hammer",
       "WindowWork": "Hammer",
+      "StringWire": "Wrench",
+      "WireWork": "Wrench",
       "Deconstruct": "Hacksaw",
       "RepairBuilding": "Wrench",
       "RemoveFloor": "Chisel",

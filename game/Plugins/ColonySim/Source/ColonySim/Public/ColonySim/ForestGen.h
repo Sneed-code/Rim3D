@@ -479,6 +479,8 @@ struct COLONY_API ForestMapInput {
     std::vector<uint8_t> brackishMask;
     std::vector<uint8_t> pathMask;
     std::vector<uint8_t> footprintMask;
+    // A planned map's clearings (docs/design/start-location.md): 100 no trees but the odd one, -100 thick jungle, empty none.
+    std::vector<int8_t> open;
 };
 
 struct COLONY_API SimPlantInstance {

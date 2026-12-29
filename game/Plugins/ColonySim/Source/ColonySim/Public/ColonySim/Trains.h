@@ -1,0 +1,147 @@
+// Trains (docs/design/railway.md "Trains"). Their timetable is worked out from the world map and the clock alone, so a train is
+// where it should be on every tile, visited or not, and nothing of it is saved. On a map the railway crosses, TrainSystem says
+// where each car is, keeps people off a standing train and lets a moving one strike whoever is on the line.
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Entity.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Railway.h"
+
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+namespace colony {
+
+class Map;
+class Rng;
+class ThrowSystem;
+class World;
+struct GameTime;
+
+// Whose a standing train's solid shapes are in the SolidLayer (one id a train on the map, counted down): no thing of the game.
+inline constexpr uint32_t kTrainSolids = 0xFFEEFFFFu;
+
+struct TrainPass {          // a train on or near one tile
+    int line = 0;           // index into World::railLines()
+    int number = 0;         // which of the line's trains
+    bool outward = true;    // away from the city
+    bool standing = false;
+    float s = 0.0f;         // metres of its middle past the tile's middle (or stop), along the way away from the city
+    float speed = 0.0f;     // metres a real second, below 0 towards the city
+    bool front = true;      // it has yet to come to the tile's middle or stop
+};
+
+// When trains run. Steps are sim steps since the game began.
+class COLONY_API RailTimetable {
+public:
+    RailTimetable() = default;
+    RailTimetable(const World& world, const RailRules& rules);
+    bool any() const { return !lines_.empty(); }
+    int lines() const { return static_cast<int>(lines_.size()); }
+    int trainsOf(int line) const { return lines_[static_cast<size_t>(line)].trains; }
+    // The trains within `reach` metres of a tile's middle.
+    void near(int tile, int64_t step, float reach, std::vector<TrainPass>& out) const;
+    // Steps until the next train stands at (or passes) the tile's middle; -1 when none ever does.
+    int64_t nextAt(int tile, int64_t step) const;
+    // Steps a train takes from one stop to another, from leaving to coming to a stand; -1 when no line has both. For travel.
+    int64_t travelSteps(int fromTile, int toTile) const;
+    // For the world map: the train is `share` of the way from tileA to tileB.
+    struct OnMap {
+        int line = 0;
+        int tileA = 0;
+        int tileB = 0;
+        float share = 0.0f;
+        bool outward = true;
+    };
+    void onMap(int64_t step, std::vector<OnMap>& out) const;
+
+private:
+    struct Call {
+        int tile = 0;
+        bool stop = false;
+        int64_t arrive = 0;  // steps after leaving the city
+        int64_t leave = 0;
+    };
+    struct Line {
+        std::vector<Call> calls;
+        int64_t offset = 0;
+        int64_t cycle = 0;
+        int64_t back = 0;    // the phase at which it leaves the last town again
+        int trains = 0;
+    };
+    struct Place {
+        float m = 0.0f;      // metres from the city's stop
+        float speed = 0.0f;  // away from the city
+        bool outward = true;
+        bool standing = false;
+    };
+    int64_t phase(const Line& line, int number, int64_t step) const;
+    float covered(int64_t steps) const;  // metres from a stand in so many steps
+    float placeAt(const Line& line, int64_t t, bool* standing) const;
+    Place place(const Line& line, int number, int64_t step) const;
+
+    std::vector<Line> lines_;
+    float speed_ = 0.0f;  // metres a step
+    float accel_ = 0.0f;  // metres a step a step
+    float tileM_ = 1000.0f;
+    int64_t headway_ = 1;
+};
+
+struct TrainCar {
+    RailPose pose;       // its middle
+    bool head = false;   // a driving car
+    bool flipped = false;  // it faces the city
+};
+
+struct TrainView {
+    int line = 0;
+    int number = 0;
+    int route = 0;
+    bool outward = true;
+    bool standing = false;
+    float speed = 0.0f;  // metres a real second, never below 0
+    float s = 0.0f;      // metres along the route, of its middle
+    std::vector<TrainCar> cars;  // from the city's end to the other
+};
+
+class COLONY_API TrainSystem {
+public:
+    TrainSystem(Map& map, const World& world, int tile, const RailLayout& layout, const RailRules& rules, const GameTime& time);
+
+    void setEventLog(std::vector<Event>* events) { events_ = events; }
+    const RailTimetable& timetable() const { return timetable_; }
+    const RailRules& rules() const { return rules_; }
+    // The trains on the map now, and up to a train's length off it.
+    const std::vector<TrainView>& trains() const { return trains_; }
+    // A bridge is down or something stands on the line: no trains come.
+    bool blocked() const { return blocked_; }
+    // Seconds (real, at 1x) until a train comes over this point of the ground; below 0 when none does within `within`.
+    float comingTo(float x, float y, float within) const;
+
+    void step(ThrowSystem& thrown, Rng& rng);
+
+private:
+    void look();
+    void lineClear();
+    void solids();
+    float sideOf(const RailRoute& route, float s, bool outward) const;
+
+    Map& map_;
+    int tile_ = 0;
+    const RailLayout& layout_;
+    RailRules rules_;
+    const GameTime& time_;
+    RailTimetable timetable_;
+    std::vector<int> routeOfLine_;
+    std::vector<TrainView> trains_;
+    std::vector<TrainPass> passes_;
+    std::vector<int> stood_;  // the trains whose shapes are on the map
+    std::vector<int> told_;   // the trains whose coming was told
+    std::vector<Event>* events_ = nullptr;
+    bool blocked_ = false;
+    int64_t checked_ = -1000;
+};
+
+}  // namespace colony

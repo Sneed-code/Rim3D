@@ -1305,6 +1305,21 @@ def build_all(night=1.0, wet=.6):
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
     clear_glass("VN_LENS")
+    # The railway and its stations (venue_station.py, rail_kit.py).
+    scan_mat("VN_BALLAST", "gravel_stones", 1.1, (.78, .74, .70), rough=1.0, grime=.35, strength=1.0)
+    scan_mat("VN_SETT", "concrete_wall_007", .8, (.72, .70, .68), rough=.75, grime=.5, strength=.9)
+    scan_mat("VN_ENAMEL", "painted_concrete_02", 1.7, (6.4, 6.1, 5.6), rough=.62, metal=.1, grime=.2, strength=.25)  # white paint that is looked after: trains, ships
+    scan_mat("VN_SLAB", "concrete_pavement_02", 2.6, (.60, .66, .74), rough=.85, grime=.5, strength=.8, base=True)
+    scan_mat("VN_RAIL", "concrete_wall_008", .5, (1.5, 1.52, 1.6), rough=.42, metal=.95, grime=.12, strength=.15)  # where wheels keep the steel bright
+    scan_mat("VN_OIL", "dirty_concrete", .8, (.13, .11, .09), rough=.7, grime=.2, strength=.8)
+    scan_mat("VN_GOLDPAINT", "painted_concrete_02", .9, (1.25, .86, .30), rough=.8, grime=.6)
+    scan_mat("VN_LINE", "painted_concrete_02", 1.1, (1.5, 1.46, 1.36), rough=.8, grime=.8)
+    scan_mat("VN_COPPER", "concrete_layers_02", 1.0, (.42, .72, .62), rough=.75, metal=.35, grime=.4)
+    scan_mat("VN_PAPER", "concrete_wall_008", .6, (1.75, 1.65, 1.42), rough=.95, grime=.4, strength=.2)
+    scan_mat("VN_GRIME", "dirty_concrete", .5, (.42, .40, .33), rough=1.0, grime=.3)
+    scan_mat("VN_REDPAINT", "painted_concrete_02", 1.2, (.62, .07, .055), rough=.55, metal=.1, grime=.3, strength=.35)
+    scan_mat("SHEETBOX", "painted_metal_shutter", 2.4, (1.5, 1.5, 1.5), rough=.75, metal=.15, grime=.6)
+    clear_glass("VN_ROOFGLASS", (.80, .87, .85), .12)
     scan_mat("VN_BREAK", "rough_concrete", .9, (.92, .84, .74), rough=.95, grime=.2, strength=1.0)  # the raw inside of a broken casting
     ground("VN_PIT", "damp_sand", 2.3, wet * .12, "stadium_limestone_gravel_floor", dark=.5, grime=.16, mix=1.0, under=(.50, .42, .32))  # the arena's floor
     simple("DARK", (.012, .011, .01), .9)

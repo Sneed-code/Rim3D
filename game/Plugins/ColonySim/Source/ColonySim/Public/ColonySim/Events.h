@@ -273,6 +273,19 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    TravelPointFound,  // the player's character can fast travel here from now on (docs/design/fast-travel.md): `message` the
+                       // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
+    // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
+    // "leaves"; `cell` where its middle is.
+    Train,
+    // Hanging wires (docs/design/power-wires.md). `count` is the wire's id, (x, y, z) where. WireStrung: `amount` its length.
+    // WireBroke: `message` why, `amount` 1 if it was live. WireShock: `thing` was burnt and stunned by a live torn end,
+    // `message` "touch" or "water".
+    WireStrung,
+    WireBroke,
+    WireShock,
+    RaidDeed,        // a raid with a goal of its own did something about it (docs/design/factions.md): `squad`, `thing` who, `target` to what,
+                     // `def` its def, `cell` where, `message` "spotted", "charge", "blown", "ate", "scouted" or "done"
 };
 
 // What stopped a projectile (ProjectileHit).

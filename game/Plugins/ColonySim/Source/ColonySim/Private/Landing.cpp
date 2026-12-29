@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <utility>
 
@@ -284,6 +285,29 @@ bool LandingSystem::findPlace(const ShuttleCraft& craft, const ShuttleOrder& ord
             return true;
         }
     }
+    if (order.nearest) {
+        // Square rings round the point, outwards, until one holds a place.
+        const int px = static_cast<int>(std::floor(nearX));
+        const int py = static_cast<int>(std::floor(nearY));
+        const int rings = std::max({px, py, map_.width() - px, map_.height() - py});
+        for (int ring = 0; ring <= rings; ++ring) {
+            for (int dy = -ring; dy <= ring; ++dy) {
+                const int stride = std::abs(dy) == ring ? 1 : 2 * ring;
+                for (int dx = -ring; dx <= ring; dx += stride) {
+                    for (const Rot4 r : kRots) {
+                        const CellRect size = footprintRect(CellPos{}, craft.sizeX, craft.sizeY, r);
+                        const CellPos c{px + dx - size.sizeX / 2, py + dy - size.sizeY / 2, 0};
+                        if (craftFits(craft, c, r, false) && reaches(c, r)) {
+                            origin = c;
+                            rot = r;
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
     // No zone, or no room in it: a clear spot at random round the colony, then anywhere on the map.
     for (int attempt = 0; attempt < rules_.searchTries * 2; ++attempt) {
         float cx = 0.0f;
@@ -441,6 +465,22 @@ bool LandingSystem::depart(uint32_t id) {
         }
     }
     return false;
+}
+
+bool LandingSystem::cancel(uint32_t id) {
+    const auto it = std::find_if(shuttles_.begin(), shuttles_.end(), [&](const Shuttle& s) { return s.id == id; });
+    if (it == shuttles_.end()) {
+        return false;
+    }
+    const Entity building = it->building;
+    if (things_.spawned(building) && craftOf(*it).hold) {
+        moveAside(footprint(*it));  // whoever stands on its ramp
+    }
+    shuttles_.erase(it);
+    if (things_.exists(building)) {
+        things_.destroy(building);
+    }
+    return true;
 }
 
 const Shuttle* LandingSystem::find(uint32_t id) const {

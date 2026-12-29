@@ -108,7 +108,7 @@ TEST_CASE("sound: events turn into cues") {
     shot.x = 10; shot.y = 20; shot.z = 1.5f;
     auto plays = soundTestPlay(db, shot);
     if (plays.size() != 1) { CHECK(plays.size() == 1); return; }
-    CHECK(plays[0].cue == "Shot_Rifle");
+    CHECK(plays[0].cue == "AG_Shot_BoltActionRifle");
     CHECK(plays[0].hasPos);
     CHECK(plays[0].x == doctest::Approx(10.0f));
     CHECK(plays[0].z == doctest::Approx(1.5f));
@@ -511,7 +511,7 @@ TEST_CASE("sound: a sword on a raised shield is a short knock, not a ringing cla
 TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
     DefDatabase db;
     if (!soundTestLoad(db)) { CHECK(false); return; }
-    for (const char* shot : {"Shot_Revolver", "Shot_Pistol", "Shot_Rifle", "Shot_Shotgun", "Shot_AssaultRifle", "Shot_Turret",
+    for (const char* shot : {"AG_Shot_Revolver", "Shot_Pistol", "Shot_Rifle", "Shot_Shotgun", "AG_Shot_AssaultRifle", "Shot_Turret",
                              "Explosion_Blast", "Explosion_Fire"}) {
         const Def* c = db.find("SoundCues", shot);
         if (c == nullptr) { CHECK_MESSAGE(false, shot); continue; }
@@ -520,6 +520,19 @@ TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
         CHECK_MESSAGE(c->number("range") >= 1000.0, shot);  // a gunshot carries a kilometre and more
     }
     CHECK(db.find("SoundCues", "Shot_Rifle")->number("range") > db.find("SoundCues", "Shot_Pistol")->number("range"));
+    // Astra's gun sounds (sneed 2026-12-15, data/defs/SoundCues/GunsAstra.json): each shot turns into its own distant
+    // version far off and starts its own outdoor tail.
+    for (const DefId id : db.idsOfKind("SoundCues")) {
+        const Def* c = &db.get(id);
+        const std::string name = c->defName();
+        if (name.rfind("AG_Shot_", 0) != 0) {
+            continue;
+        }
+        const std::string gun = name.substr(8);
+        CHECK_MESSAGE(c->text("far") == "AG_ShotDistant_" + gun, name);
+        CHECK_MESSAGE(c->text("alsoPlays") == "AG_ShotTailOut_" + gun, name);
+        CHECK_MESSAGE(db.find("SoundCues", "AG_ShotTailOut_" + gun) != nullptr, name);
+    }
     CHECK(db.find("SoundCues", "Explosion_Blast")->number("range") > db.find("SoundCues", "Shot_Rifle")->number("range"));
 }
 
@@ -533,20 +546,20 @@ TEST_CASE("sound: every gun sounds like itself") {
         shot.def = db.idOf("Things", gun);
         return soundTestPlay(db, shot).at(0).cue;
     };
-    CHECK(shotOf("Gun_Autopistol") == "Shot_Pistol");
-    CHECK(shotOf("Gun_MachinePistol") == "Shot_MachinePistol");
-    CHECK(shotOf("Gun_HeavySMG") == "Shot_HeavySMG");
-    CHECK(shotOf("Gun_AssaultRifle") == "Shot_AssaultRifle");
-    CHECK(shotOf("Gun_LMG") == "Shot_LMG");
-    CHECK(shotOf("Gun_Minigun") == "Shot_Minigun");
-    CHECK(shotOf("Gun_SniperRifle") == "Shot_SniperRifle");
-    CHECK(shotOf("Gun_ChainShotgun") == "Shot_ChainShotgun");
-    CHECK(shotOf("Gun_ChargeRifle") == "Shot_Charge");
+    CHECK(shotOf("Gun_Autopistol") == "AG_Shot_Autopistol");
+    CHECK(shotOf("Gun_MachinePistol") == "AG_Shot_MachinePistol");
+    CHECK(shotOf("Gun_HeavySMG") == "AG_Shot_HeavySMG");
+    CHECK(shotOf("Gun_AssaultRifle") == "AG_Shot_AssaultRifle");
+    CHECK(shotOf("Gun_LMG") == "AG_Shot_LMG");
+    CHECK(shotOf("Gun_Minigun") == "AG_Shot_Minigun");
+    CHECK(shotOf("Gun_SniperRifle") == "AG_Shot_SniperRifle");
+    CHECK(shotOf("Gun_ChainShotgun") == "AG_Shot_ChainShotgun");
+    CHECK(shotOf("Gun_ChargeRifle") == "AG_Shot_ChargeRifle");
     CHECK(shotOf("Gun_ShortBow") == "Shot_Bow");
     CHECK(shotOf("Gun_Greatbow") == "Shot_Greatbow");
     CHECK(shotOf("Gun_Pila") == "Throw_Pila");
-    CHECK(shotOf("Gun_TripleRocketLauncher") == "Shot_Rocket");
-    CHECK(shotOf("Gun_GrenadeLauncher") == "Shot_Launcher");
+    CHECK(shotOf("Gun_TripleRocketLauncher") == "AG_Shot_TripleRocketLauncher");
+    CHECK(shotOf("Gun_GrenadeLauncher") == "AG_Shot_GrenadeLauncher");
     CHECK(shotOf("Gun_AutocannonTurret") == "Shot_Autocannon");
     CHECK(shotOf("Gun_Mortar") == "Shot_Mortar");
     // No two hand guns of different kinds share a cue.
@@ -570,13 +583,11 @@ TEST_CASE("sound: every gun sounds like itself") {
     CHECK(plays[1].delay > 0.2f);
     shot.def = db.idOf("Things", "Gun_RecurveBow");
     CHECK(soundTestPlay(db, shot).size() == 1);
-    // The pump shotgun is racked after each shot, before its case lands (sneed 2026-11-24).
+    // The pump shotgun is racked after each shot (sneed 2026-11-24): heard with the pump's own motion (reloading.md).
     shot.def = db.idOf("Things", "Gun_PumpShotgun");
     const auto pumped = soundTestPlay(db, shot);
-    if (pumped.size() != 3) { CHECK(pumped.size() == 3); return; }
-    CHECK(pumped[0].cue == "Shot_Shotgun");
-    CHECK(pumped[2].cue == "Gun_Pump");
-    CHECK(pumped[2].delay > 0.2f);
+    if (pumped.size() != 2) { CHECK(pumped.size() == 2); return; }
+    CHECK(pumped[0].cue == "AG_Shot_PumpShotgun");
 }
 
 TEST_CASE("sound: bullets and arrows sound by what they strike") {

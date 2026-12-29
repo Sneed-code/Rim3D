@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -99,7 +100,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const CellPos c{x, y, 0};
-            const int here = map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
+            const int here = map_.onRailway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
             open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
                                                                     open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
                                                                     open[static_cast<size_t>(y * (w + 1) + x)];
@@ -111,7 +112,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     };
     int bx = (w - sizeX) / 2;
     int by = (h - sizeY) / 2;
-    int bestOpen = -1;
+    int bestOpen = std::numeric_limits<int>::min();
     int64_t bestDist = 0;
     for (int y0 = margin; y0 + sizeY <= h - margin; y0 += 2) {
         for (int x0 = margin; x0 + sizeX <= w - margin; x0 += 2) {
@@ -162,7 +163,7 @@ bool Sim::buildSettlement(std::string& error) {
             if (lx > 0 && ly > 0 && lx + 2 * edge <= map_.width() && ly + 2 * edge <= map_.height()) {
                 uint32_t town = 0;
                 const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-                return stampTown(layout->json(), home.faction, openSquare(lx, ly, edge), townSeed, town, error);
+                return stampTown(layout->json(), home.faction, townSquare(lx, ly, edge), townSeed, town, error);
             }
         }
         // A map too small for the town: the faction's ordinary base.
@@ -171,7 +172,7 @@ bool Sim::buildSettlement(std::string& error) {
     if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
         uint32_t town = 0;
         const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-        return stampTown(plan.layout, home.faction, openSquare(plan.size, plan.size, 8), townSeed, town, error);
+        return stampTown(plan.layout, home.faction, townSquare(plan.size, plan.size, 8), townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.
@@ -183,12 +184,27 @@ bool Sim::buildSettlement(std::string& error) {
     // ---- Where: the most open square, nearest the middle -----------------------------------------------------------
     int size = rules.baseSizeMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.baseSizeMax - rules.baseSizeMin + 1)));
     const int margin = 8;  // cells kept free at the map's edge, where caravans walk on
+    // Survivors are like the colony, each at its own level: a few huts or a walled place (docs/design/factions.md).
+    std::string tech = faction->text("techLevel", "Industrial");
+    int residentsMin = rules.residentsMin;
+    int residentsMax = rules.residentsMax;
+    if (const size_t levels = faction->count("settlementTech"); levels > 0) {
+        Rng level(splitMix64(settings_.world.seed ^ 0x7375727669766F72ULL ^ (static_cast<uint64_t>(tile) << 20)), 17);
+        const size_t pick = level.below(static_cast<uint32_t>(levels));
+        tech = faction->textAt("settlementTech", pick);
+        const int low = static_cast<int>(faction->numberAt("settlementSize", 0, size));
+        const int high = std::max(low, static_cast<int>(faction->numberAt("settlementSize", 1, low)));
+        size = low + static_cast<int>(level.below(static_cast<uint32_t>(high - low + 1)));
+        const int fewest = static_cast<int>(faction->numberAt("settlementPeople", 0, residentsMin));
+        const int most = std::max(fewest, static_cast<int>(faction->numberAt("settlementPeople", 1, residentsMax)));
+        residentsMin = residentsMax = high == low ? most : fewest + (most - fewest) * (size - low) / (high - low);  // a bigger place has more people
+    }
     size = std::min(size, std::min(w, h) - 2 * margin);
     if (size < 12) {
         error = "the map is too small for a settlement";
         return false;
     }
-    const CellPos corner = openSquare(size, size, margin);
+    const CellPos corner = townSquare(size, size, margin);
     const int bx = corner.x;
     const int by = corner.y;
     for (int y = by; y < by + size; ++y) {
@@ -198,7 +214,6 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     // ---- What of: a stuff its tech level allows ---------------------------------------------------------------------
-    const std::string tech = faction->text("techLevel", "Industrial");
     const DefId wallDef = defs_->idOf("Things", "Wall");
     const auto pickStuff = [&](const std::map<std::string, std::vector<std::string>>& table, DefId forDef) {
         std::vector<DefId> fits;
@@ -562,7 +577,7 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     const int residents =
-        rules.residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.residentsMax - rules.residentsMin + 1)));
+        residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(residentsMax - residentsMin + 1)));
     CellPos middleCell = spot;
     if (!map_.walkable(middleCell)) {
         for (int r = 1; r < size / 2 && !map_.walkable(middleCell); ++r) {

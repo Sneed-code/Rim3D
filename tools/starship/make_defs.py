@@ -24,7 +24,7 @@ SPEC = {
     "SS_GunAuto": dict(label="twin autocannon", like="Gun_AutocannonTurret", body="Turret_Autocannon", bodyTimes=2, turn=60, tilt=45, recoil=.35, range=140,
                        yawPivot=(0, 0, 0), pitchPivot=(0, 0, 1.02), muzzles=[(-.3, -3.0, 0), (.3, -3.0, 0)], sound={"shot": "Shot_Autocannon"}),
     "SS_GunPoint": dict(label="point defence gun", like="Gun_Minigun", body="Turret_Mini", bodyTimes=3, turn=150, tilt=110, recoil=.02, range=90,
-                        yawPivot=(0, 0, 0), pitchPivot=(0, 0, 1.0), muzzles=[(0, -1.45, 0)], sound={"shot": "Shot_Minigun"}),
+                        yawPivot=(0, 0, 0), pitchPivot=(0, 0, 1.0), muzzles=[(0, -1.45, 0)], sound={"shot": "AG_Shot_Minigun"}),
     "SS_GunMissile": dict(label="missile rack", like="Gun_TripleRocketLauncher", body="Turret_RocketswarmLauncher", bodyTimes=2, turn=40, tilt=30, recoil=0, range=200,
                           yawPivot=(0, 0, 0), pitchPivot=(0, 0, 1.25), muzzles=[(-.735 + i * .49, -1.55, z) for z in (.385, -.145) for i in range(4)], sound={"shot": "Shot_Rocket"}),
 }

@@ -60,6 +60,8 @@ FName ASimAnimalActor::WorkRole(const colony::ThingView& Now, float Moving) cons
 		case colony::JobType::BuildFrame: Wanted = Now.workHigh ? TEXT("Work_High") : TEXT("Work"); break;
 		case colony::JobType::Deconstruct:
 		case colony::JobType::WindowWork:
+		case colony::JobType::StringWire:
+		case colony::JobType::WireWork:
 		case colony::JobType::AffectRoof: Wanted = TEXT("Work_High"); break;
 		default: break;
 	}
@@ -87,9 +89,9 @@ void ASimAnimalActor::EndWork()
 	}
 }
 
-void ASimAnimalActor::UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float DeltaTime)
+void ASimAnimalActor::UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Since, float Moving, float DeltaTime)
 {
-	if (Before && !Now.dead && !Now.downed && ExtraClip(TEXT("Lift")) && (Now.carriedCount > 0) != (Before->carriedCount > 0))
+	if (Since && !Now.dead && !Now.downed && ExtraClip(TEXT("Lift")) && (Now.carriedCount > 0) != (Since->carriedCount > 0))
 	{
 		// Something taken up or put down: the sim does it in a moment, so the clip plays only while the machine stands there.
 		const bool bUp = Now.carriedCount > 0;

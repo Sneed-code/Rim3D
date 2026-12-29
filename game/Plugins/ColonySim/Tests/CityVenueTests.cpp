@@ -107,7 +107,7 @@ TEST_CASE("a stadium and a garrison can stand anywhere, turned any way, the same
             for (std::size_t k = 0; k < list.size(); ++k) {
                 CHECK((list[k].x == twin->second[k].x && list[k].yaw == twin->second[k].yaw && list[k].seed == twin->second[k].seed));
                 other = other || list[k].seed != differs->second[k].seed;  // at least the wear is another
-                CHECK(onVenue(in.venues[0], list[k].x, list[k].y, 1.0));  // stays on its own ground
+                CHECK((name == "VN_SN_StreetRails" || onVenue(in.venues[0], list[k].x, list[k].y, 1.0)));  // stays on its own ground; rails go on
             }
         }
         CHECK(other);
@@ -118,7 +118,7 @@ TEST_CASE("a stadium and a garrison can stand anywhere, turned any way, the same
 
 TEST_CASE("the harbour's stadium and garrison keep off the square, the raised road, the streets and the houses") {
     const VenueScene& s = harbourside();
-    VENUE_NEED(s.ok && s.in.venues.size() == 2)
+    VENUE_NEED(s.ok && s.in.venues.size() == 3)
     CHECK(venuePieces(s.out, "VN_Fan") > 2500);
     CHECK(venuePieces(s.out, "VN_ST_Stand") == 40);
     CHECK(venuePieces(s.out, "VN_GA_") > 100);
@@ -158,7 +158,7 @@ TEST_CASE("the harbour's stadium and garrison keep off the square, the raised ro
             }
         }
         for (const Ribbon& r : s.out.ribbons) {
-            if (r.material != "asphalt") {
+            if (r.material != "asphalt" || v.type == "Station") {  // the station is built over its boulevard
                 continue;
             }
             for (std::size_t k = 0; k + 1 < r.points.size(); ++k) {

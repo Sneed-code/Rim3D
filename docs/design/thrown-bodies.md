@@ -4,6 +4,8 @@ sneed, 2026-12-23: a T-rex that bites, lifts, holds, shakes and flings a pawn; t
 again; the same for people flung from or hit by vehicles; and whatever hits someone is slowed by their weight. All of it is one
 rule in the sim (`Thrown.h`, `ThrowSystem`). RimWorld throws nobody about, so every number is ours (`Rules/ThrowRules`).
 
+What the fall itself does is the one rule of `falls.md`.
+
 ## The rule
 
 1. **Something gives a body a speed** (`fling`). A beast's jaws, a bumper, a horse that stops dead. Nothing else is special.

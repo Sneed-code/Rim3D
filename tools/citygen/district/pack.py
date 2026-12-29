@@ -2,8 +2,9 @@
 """Packs the district's models and scans for the trip to the PC, and unpacks and checks them there.
 
     python3 pack.py --kit KIT --borrowed BORROWED --scans SCANS --out PACK      in the cloud: PACK/part-000.bin ... and the list
+    python3 pack.py --kit KIT --scans SCANS --add PACK                          in the cloud: only what is new since the list was made
     python3 pack.py --check  --into Rim3D_Codex/CityDistrict                    is everything there, byte for byte?
-    python3 pack.py --unpack PACK --into Rim3D_Codex/CityDistrict               on the PC; keeps files that are right already
+    python3 pack.py --unpack PACK [ADDED ...] --into Rim3D_Codex/CityDistrict   on the PC; keeps files that are right already
 
 The list of files with sizes and checksums is data/city/district_files.json (in Git; the files are not). Parts stay under
 24 MB, the most one file may have on its way from the cloud."""
@@ -92,6 +93,33 @@ def pack(a):
     print("%d files, %.0f MB, packed into %d parts of %.0f MB together" % (len(rows), sum(v[0] for v in listed.values()) / 1e6, len(parts), total / 1e6))
 
 
+def add(a):
+    """One more pack beside the ones there are: the kit's pieces in KIT and the scans the list has not got."""
+    import get_scans
+    listed = json.load(open(LIST))
+    rows = [("kit/" + f, os.path.join(a.kit, f)) for f in sorted(os.listdir(a.kit)) if f.endswith(".glb")]
+    rows += [("scans/%s/%s.jpg" % (name, m), os.path.join(a.scans, name, m + ".jpg")) for name in get_scans.wanted() for m in ("diff", "nor", "rough")
+             if "scans/%s/%s.jpg" % (name, m) not in listed["files"]]
+    pieces = json.load(open(os.path.join(HERE, "../../../data/city/district_pieces.json")))["pieces"]
+    gone = [p for _, p in rows if not os.path.exists(p)] + [n for n, _ in rows if n.startswith("kit/") and n[4:].rsplit("_LOD", 1)[0] not in pieces]
+    if gone:
+        sys.exit("missing, or not in the kit: " + ", ".join(gone[:10]))
+    os.makedirs(a.add, exist_ok=True)
+    chunk = 1 + max(int(name.split("-")[1]) for name, _, _ in listed["parts"])
+    data = squeeze(rows)
+    for k in range(0, len(data), PART):
+        name = "part-%02d-%d.bin" % (chunk, k // PART)
+        with open(os.path.join(a.add, name), "wb") as f:
+            f.write(data[k:k + PART])
+        listed["parts"].append([name, len(data[k:k + PART]), hashlib.sha256(data[k:k + PART]).hexdigest()])
+    listed["files"].update({name: [os.path.getsize(path), digest(path)] for name, path in rows})
+    with open(LIST, "w") as f:
+        json.dump(listed, f, indent=0)
+        f.write("\n")
+    kit = {n[4:].rsplit("_LOD", 1)[0] for n in listed["files"] if n.startswith("kit/")}
+    print("%d files, %.0f MB packed; pieces still in no pack: %s" % (len(rows), len(data) / 1e6, ", ".join(sorted(set(pieces) - kit)) or "none"))
+
+
 def wrong(into, files):
     out = []
     for name, (size, sha) in files.items():
@@ -106,8 +134,8 @@ def unpack(a, listed):
         return
     chunks = {}
     for name, size, sha in listed["parts"]:
-        path = os.path.join(a.unpack, name)
-        if not os.path.exists(path) or digest(path) != sha:
+        path = next((p for p in (os.path.join(folder, name) for folder in a.unpack) if os.path.exists(p)), None)
+        if path is None or digest(path) != sha:
             sys.exit("part missing or damaged: " + name)
         chunks.setdefault(name.split("-")[1], []).append(path)
     for paths in chunks.values():
@@ -125,13 +153,16 @@ def unpack(a, listed):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for k in ("kit", "borrowed", "scans", "out", "unpack", "into"):
+    for k in ("kit", "borrowed", "scans", "out", "add", "into"):
         ap.add_argument("--" + k)
+    ap.add_argument("--unpack", nargs="+")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--jobs", type=int, default=3)
     a = ap.parse_args()
     if a.out:
         return pack(a)
+    if a.add:
+        return add(a)
     listed = json.load(open(LIST))
     if a.unpack:
         unpack(a, listed)

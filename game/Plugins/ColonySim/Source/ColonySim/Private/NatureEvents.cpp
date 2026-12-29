@@ -66,7 +66,26 @@ CellPos NatureEvents::colonyMiddle() {
     return target;
 }
 
+// The open cell nearest to where a developer event was asked for; false when it wasn't (or there is none by there).
+static bool natureWishSpot(const Map& map, const SpawnWish* wish, CellPos& out) {
+    for (int ring = 0; wish != nullptr && wish->hasCell && ring <= 20; ++ring) {
+        for (int dy = -ring; dy <= ring; ++dy) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                const CellPos c{wish->cell.x + dx, wish->cell.y + dy, 0};
+                if (std::max(std::abs(dx), std::abs(dy)) == ring && map.inBounds(c) && map.walkable(c) && map.roof(c) == Roof::None) {
+                    out = c;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool NatureEvents::openSpot(double lo, double hi, CellPos& out) {
+    if (natureWishSpot(map_, raids_.wish(), out)) {
+        return true;
+    }
     const CellPos middle = colonyMiddle();
     for (int tries = 0; tries < 200; ++tries) {
         const double radius = lo + static_cast<double>(rng_.unit()) * (hi - lo);
@@ -84,6 +103,9 @@ bool NatureEvents::openSpot(double lo, double hi, CellPos& out) {
 bool NatureEvents::mapSpot(double loFraction, double hiFraction, CellPos& out) {
     // Between loFraction and hiFraction of the way from the map's middle to its edge (sneed 2026-12-03: pods "shouldn't be
     // right on the edge, generally 10-70% distance from center of map").
+    if (natureWishSpot(map_, raids_.wish(), out)) {
+        return true;
+    }
     const double cx = map_.width() * 0.5;
     const double cy = map_.height() * 0.5;
     const double half = std::min(cx, cy);
@@ -457,6 +479,10 @@ bool NatureEvents::isActive(const std::string& incident) const {
         }
     }
     return false;
+}
+
+bool NatureEvents::endNow(const std::string& incident) {
+    return std::erase_if(conditions_, [&](const NatureCondition& c) { return c.incident == incident; }) > 0;
 }
 
 double NatureEvents::temperatureOffset(int64_t seconds) const {

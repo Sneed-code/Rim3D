@@ -67,6 +67,8 @@ struct FTravelPanelStats
 	int32 TripsOnMap = 0;
 	/** Marked places drawn there. */
 	int32 PlacesOnMap = 0;
+	/** Fast travel points listed in the last frame, the colony included. */
+	int32 FastPointsListed = 0;
 	/** The planner's Send (or Load, or Take off) button was drawn enabled in its last frame. */
 	bool bSendEnabled = false;
 	/** Commands sent since the sim started. */
@@ -136,6 +138,8 @@ public:
 	bool CancelPods(int32 Group);
 	/** Draws another map's people and land instead of the colony's (-1: the colony). False when there is no such map. */
 	bool LookAt(int32 Tile);
+	/** Puts the main character at a TravelPoint at once (0: the colony, FastTravel.h) and closes the map. False when the sim refuses. */
+	bool FastTravel(uint32 Point);
 	/** Looks at that map and opens the trip window for home with everyone there picked. */
 	bool BringHome(int32 Tile);
 
@@ -175,6 +179,9 @@ private:
 	colony::PodCommand MakeLoad() const;
 	void RefreshGoods();
 
+	void DrawFastTravel(int32 SelectedTile, float Scale);
+	/** Why the main character can't fast travel to a point now, or empty: the sim's answer, asked twice a second. */
+	const FString& WhyNotFast(uint32 Point);
 	void DrawPlaces(float Scale);
 	void DrawTrips(int32 SelectedTile, float Scale);
 	void DrawPodGroups(int32 SelectedTile, float Scale);
@@ -202,6 +209,9 @@ private:
 	double PlanAt = -1.0;
 	/** The way on foot to the target, for drawing it on the map. */
 	TArray<int32> Route;
+
+	TMap<uint32, FString> FastWhy;
+	double FastWhyAt = -1.0;
 
 	TArray<FTravelPlace> Places;
 	/** The game they belong to: looking at another map of the same game keeps them. */

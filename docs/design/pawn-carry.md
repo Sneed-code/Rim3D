@@ -49,7 +49,7 @@ facing never changes. While it is there the carrier's back holds still as one pi
 drawn backs (body, clothes, a worn pack's model) are read off their meshes in the bone's space, gridded up the spine
 and across it (2 by 3 cm), and the carried body is moved as one piece (tipped up to 20 degrees a fit, slid up to 4 cm
 up the spine in all) so the backs press 1.6 cm into each other (1.1 cm onto a pack, which gives less) over all but the
-deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper, but no spot more than 3 cm, 2 on a pack, whose hard edges go deeper with the stride) and the mean gap down the middle
+deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press deeper, but no spot more than 3 cm, and on a pack just clear, whose hard edges go deeper with the stride; the depth a spot is judged by is the shortest way out) and the mean gap down the middle
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
 its straps). The two heads keep 3 cm between them (both as 9 cm thick lines from neck to head, as the smoke test
 measures them): on a deep pack the flattest place tips the body far over the pack's top, its head onto the carrier's, so
@@ -75,6 +75,8 @@ for every size, build and race; Unreal only reads the drawn backs and legs and l
 back is not curled to the one under it: tried on 2026-12-26, it closed 0.2 cm more on average over 36 pairs of bodies, but
 what was drawn after it differed from what was worked out by 1 to 3 cm, and the three fits allowed then froze some pairs
 half way (4.5 to 6.4 cm apart while running). A body moved as one piece is drawn as worked out.
+How deep the backs are in each other is compared at the same places, not cell against cell: where they are steep (over a
+pack's edge) a cell alone spans 3 cm of depth.
 In the log, "BodyCarry fit" is each measure ("moves", "lies well", "held"), and "BodyCarry backs" the two shapes in mm
 (`backsText`), once when it lies still and at most twice more where it is drawn 2 cm worse than it could lie.
 Smoke test `carry` checks it: glued every frame, chest drift on the bone under 0.5 cm and 0.5 degrees once settled,
@@ -93,4 +95,4 @@ a lift or lay (`AProtagonistPawn::Move`). `UHandsOnSubsystem` shows the prompt: 
 No proper back-carry mocap clip; the bend, the hands' reach and the glued pose stand in. Long strand hair between the backs is not kept out. Carrying up stairs or ladders works as
 walking does (the body follows); climbing is refused while carrying.
 
-**How it is held (12-27).** One look can catch the carrier between two breaths, so the body is held only after it lay well three looks in a row (at most 12). Held, it gives way outward by 2 mm a look, 4 mm in all, if the back under it presses more than 4 mm too deep; it never comes back in or turns. Over a pack the whole tip (up to 54 degrees) is searched at once, two looks in a row are enough, and the deepest spot is laid 1 cm in: running drives it up to 2.6 cm deeper.
+**How it is held (12-27).** One look can catch the carrier between two breaths, so the body is held only after it lay well three looks in a row (at most 12). Held, it gives way outward by 2 mm a look, 4 mm in all, if the back under it presses more than 4 mm too deep; it never comes back in or turns. Over a pack the whole tip (up to 54 degrees) is searched at once, two looks in a row are enough, and the deepest spot is laid 0.5 cm clear: running drives it 3 cm and more deeper, straight out.

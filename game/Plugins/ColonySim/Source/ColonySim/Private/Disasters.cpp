@@ -17,6 +17,7 @@
 #include "ColonySim/Power.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <algorithm>
 #include <cmath>
@@ -242,6 +243,9 @@ bool DisasterSystem::begin(DisasterKind kind, double hours) {
         // Whole metres, as RimWorld's IntRange (and as the save keeps it).
         const int lo = static_cast<int>(numbers_->stormRadius.lo);
         const int hi = std::max(lo, static_cast<int>(numbers_->stormRadius.hi));
+        if (const SpawnWish* wish = narrator_.wish(); wish != nullptr && wish->hasCell) {
+            c.centre = wish->cell;
+        }
         c.radius = static_cast<float>(lo + static_cast<int>(rng_.below(static_cast<uint32_t>(hi - lo + 1))));
         c.nextStrike = c.startedAt + 1;
     }
@@ -367,6 +371,18 @@ bool DisasterSystem::blightPlant(CellPos cell, DefId crop) {
     const double hours = rng_.range(static_cast<float>(numbers_->blightHours.lo), static_cast<float>(numbers_->blightHours.hi));
     state_.blighted.push_back(BlightedPlant{cell, time_.seconds + static_cast<int64_t>(hours * static_cast<double>(kSecondsPerHour))});
     return true;
+}
+
+void DisasterSystem::cureBlight(const std::vector<CellPos>& cells) {
+    std::erase_if(state_.blighted, [&](const BlightedPlant& b) { return std::find(cells.begin(), cells.end(), b.cell) != cells.end(); });
+}
+
+void DisasterSystem::endNow(DisasterKind kind) {
+    for (DisasterCondition& c : state_.active) {
+        if (c.kind == kind) {
+            c.endsAt = std::min(c.endsAt, time_.seconds);  // the next step ends it as it ends all of them
+        }
+    }
 }
 
 // Crop blight, once an hour: each blighted plant may pass it to the sown plants of its kind next to it, and

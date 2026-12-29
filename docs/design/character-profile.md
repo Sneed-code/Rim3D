@@ -31,7 +31,7 @@ Everything is laid out on a 1920 x 1080 page scaled to the screen (`FCpCanvas`) 
 - **Health**: the body zone by zone, wounds, capacities, which medicine is allowed, self-tending.
 - **Skills**: the twelve skills out of 20. The main character starts with 0 in all of them.
 - **Talents**: one panel for each of the four trees, side by side (`talents.md`). A tree that grows wider than two branches or
-  deeper than three steps scrolls inside its own panel. A story talent says "You don't remember this yet". The wide card at
+  deeper than four steps scrolls inside its own panel; talents stand where their `column` and `row` say. A story talent says "You don't remember this yet". The wide card at
   the bottom of each panel is the tree's move, with its key and how often it can be used.
 
 ## Room for later

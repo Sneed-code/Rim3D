@@ -361,7 +361,7 @@ public:
 	/** A sidestep toward the world point: the body dips and tips that way for a third of a second. */
 	void PlayDodge(const FVector& TowardWorld);
 	/** Freezes the swing, the animation and the flinch for `Seconds` of real time (the hit-stop). */
-	void HitStop(float Seconds);
+	void HitStop(float Seconds, bool bStruck = false);
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */
@@ -387,6 +387,8 @@ public:
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
+	/** The clip drawn and how well it keeps step with the sim, in words (for the log when a blow is drawn late). */
+	FString DescribeMotionClipTiming() const;
 	float GetRollAngle() const { return RollAngle; }
 	int32 GetRollsSeen() const { return RollsSeen; }
 	/** 1 standing, 0.66 crouching, 0.24 lying: what weapon heights are scaled by. */
@@ -747,6 +749,9 @@ private:
 	float HitStopLeft = 0.0f;
 	// Real seconds since the last hit-stop ended: the clip catches up on the sim smoothly, no jump to its moment.
 	float SinceHitStop = 99.0f;
+	/** Real seconds the sim's clip has been drawn, and how far (seconds, + = behind) it was off the sim's moment last frame. */
+	float MotionClipShownFor = 0.0f;
+	float MotionClipDrift = 0.0f;
 	/** Real seconds the sim has disagreed with the swing on screen (a swing the sim called off). */
 	float SwingMismatch = 0.0f;
 	bool bBodyPosed = false;

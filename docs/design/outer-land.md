@@ -1,5 +1,7 @@
 # The land past the map's edge (horizon)
 
+On the fixed start tile the settings come from the world def (`outlook`, `outerLandSettingsFor`): `docs/design/start-location.md`.
+
 sneed (2026-12-04): "what if I wanted the whole procedurally generated planet visible so it's not grey abyss on the
 edges?" Building, events and the colony stay on the map; the planet goes on to the horizon round it, and later work
 (walking, driving and flying out, shuttles, caravans) uses the same land.

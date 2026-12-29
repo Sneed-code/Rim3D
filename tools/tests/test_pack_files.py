@@ -41,7 +41,7 @@ class PackFilesTest(unittest.TestCase):
             f.write_bytes(b"glTF" + bytes(8) + len(head).to_bytes(4, "little") + b"JSON" + head)
         glb("Wall", {"materials": [{"name": "TN_Mud.001"}, {"name": "TN_Bark", "pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.8, 0.8, 1]}},
                                    {"name": "TN_Lamp", "emissiveFactor": [1, 1, 1]}, {"name": "TN_Red", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 1]}}]})
-        glb("Own", {"materials": [{"name": "TN_Own"}], "images": [{}]})
+        glb("Own", {"materials": [{"name": "TN_Own", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}, {"name": "TN_Mud"}], "images": [{}]})
         glb("First", {"materials": [{"name": "TN_Tile", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}], "images": [{}]})
         glb("Second", {"materials": [{"name": "TN_Tile"}]})
         prep = {"Wall": {"sharedSlots": "TN"}, "First": {"sharedSlots": "TN"}, "Second": {"sharedSlots": "TN"}, "Own": {"sharedSlots": "TN"}, "Gone": {"sharedSlots": "TN"}, "Single": {}}

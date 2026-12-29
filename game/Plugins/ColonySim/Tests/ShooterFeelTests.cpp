@@ -380,19 +380,22 @@ TEST_CASE("Feel: a roll ends a shot being aimed or fired, keeps a reload, and is
     sim->submit(SetStanceCommand{pawn, Stance::Standing});
     sim->step();
 
-    // The gun's shots go on refilling through a roll (cooldown bursts: no reloads).
+    // A reload waits while the hands are busy with the roll, and goes on after it.
     sim->stepMany(120);
     sim->submit(ShootCommand{pawn, kNoEntity, 60.5f, 40.5f, 1.0f, true});
     sim->step();
-    int stored = 0, size = 0, left = 0, from = 0;
-    FEEL_REQUIRE(sim->combat().shotStore(pawn, stored, size, left, from));
-    CHECK(stored < size);
-    const int before = left;
-    FEEL_REQUIRE(before > 4);
+    sim->submit(ReloadCommand{pawn});
+    sim->stepMany(20);
+    int before = 0, left = 0, total = 0;
+    bool dry = false, perRound = false;
+    FEEL_REQUIRE(sim->combat().reloadInfo(pawn, before, total, dry, perRound));
     sim->submit(DodgeRollCommand{pawn, 1.0f, 0.0f});
-    sim->stepMany(3);
-    FEEL_REQUIRE(sim->combat().shotStore(pawn, stored, size, left, from));
-    CHECK(left == before - 3);
+    sim->stepMany(6);
+    FEEL_REQUIRE(sim->combat().reloadInfo(pawn, left, total, dry, perRound));
+    CHECK(left >= before - 2);
+    sim->stepMany(200);
+    CHECK_FALSE(sim->combat().reloading(pawn));
+    CHECK(sim->combat().roundsLeft(pawn) == sim->combat().magazineSize(pawn));
 }
 
 TEST_CASE("Feel: a roll stops at the edge of the map") {

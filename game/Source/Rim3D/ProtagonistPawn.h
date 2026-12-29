@@ -118,6 +118,11 @@ public:
 	FVector2D TakePushIntent();
 	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
 	bool TakeJumpRequest();
+	/** True once after the jump key was held and let go with the high jump talent: how full the charge was (0 to 1), the way
+	 *  and the pace (metres a second, 0 standing) for the sim's leap (docs/design/talents.md "High jump"). */
+	bool TakeLeapRequest(float& OutCharge, FVector2D& OutWay, float& OutSpeed);
+	/** The jump key's charge while it is held, 0 to 1; below 0 when it isn't charging. */
+	float GetJumpCharge() const;
 	/** K with a jump pack on (docs/design/aircraft.md), on the ground or in the air: a burst to the crosshair's point (sim metres);
 	 *  true once, with the point. */
 	bool TakeJetRequest(FVector2D& OutTarget);
@@ -192,6 +197,14 @@ private:
 	bool bClimbWanted = false;
 	bool bPerched = false;
 	bool bJumpWanted = false;
+	/** The jump key: a jump at once, or with the high jump talent on letting go (a tap the usual jump, held a leap). */
+	void TickJumpKey(const APlayerController* PC, float DeltaTime);
+	/** Real seconds the key has been held; below 0 when it isn't. */
+	float JumpHeld = -1.0f;
+	bool bLeapWanted = false;
+	float LeapCharge = 0.0f;
+	FVector2D LeapWay = FVector2D::ZeroVector;
+	float LeapSpeed = 0.0f;
 	bool bJetWanted = false;
 	FVector2D JetTarget = FVector2D::ZeroVector;
 	/** K (sneed 2026-12-07, a heroic leap): K shows a ring where the crosshair meets the ground, as far off as you can

@@ -614,7 +614,16 @@ bool ClusterSystem::drop(float points, std::string& error, const CellPos* at) {
     CellPos centre;
     if (at != nullptr) {
         centre = *at;
-        if (!fits(plan, centre, false)) {
+        bool room = fits(plan, centre, false);
+        for (int turn = 0; !room && sim_.raids_->wish() != nullptr && turn < 240; ++turn) {
+            // Asked for from the developer menu: the nearest place it fits.
+            const float far = 3.0f + static_cast<float>(turn / 12) * 3.0f;
+            const float angle = static_cast<float>(turn % 12) / 12.0f * kClusterTurn;
+            centre = CellPos{at->x + static_cast<int>(std::cos(angle) * far), at->y + static_cast<int>(std::sin(angle) * far), 0};
+            room = fits(plan, centre, false);
+        }
+        if (!room) {
+            giveRng(rng);
             error = "a cluster doesn't fit there";
             return false;
         }
@@ -711,6 +720,9 @@ bool ClusterSystem::raidFromSky(float points, std::string& error) {
         error = "there is no colony to attack";
         return false;
     }
+    if (const SpawnWish* wish = sim_.raids_->wish(); wish != nullptr && wish->hasCell) {
+        home = wish->cell;  // asked for right there from the developer menu
+    }
     if (points <= 0.0f) {
         points = sim_.raids_->threatPoints();
     }
@@ -777,6 +789,9 @@ bool ClusterSystem::callBoss(const std::string& name, bool asked, std::string& e
     if (rules == nullptr || !colonyMiddle(home)) {
         error = "there is no colony to attack";
         return false;
+    }
+    if (const SpawnWish* wish = sim_.raids_->wish(); wish != nullptr && wish->hasCell) {
+        home = wish->cell;  // asked for right there from the developer menu
     }
     auto it = std::find_if(state_.bosses.begin(), state_.bosses.end(), [&](const ClusterState::Boss& b) { return b.def == name; });
     const int called = it != state_.bosses.end() ? it->called : 0;
@@ -966,6 +981,7 @@ void ClusterSystem::land(const SkyFall& fall, Rng& rng) {
     if (made == kNoEntity) {
         return;  // broken up where there was no room
     }
+    sim_.devFallLanded(fall.id, made);
     MechCluster* cluster = findMutable(fall.cluster);
     if (mech) {
         if (cluster == nullptr) {
@@ -1167,6 +1183,12 @@ void ClusterSystem::assault(MechCluster& cluster) {
     if (any) {
         letter("The Remnant cluster has lost too much. Its machines are coming for the colony.", cluster.centre, 0);
     }
+}
+
+void ClusterSystem::forgetAll(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& falls) {
+    const auto in = [](const std::vector<uint32_t>& list, uint32_t id) { return std::find(list.begin(), list.end(), id) != list.end(); };
+    std::erase_if(state_.falls, [&](const SkyFall& f) { return in(falls, f.id) || (f.cluster != 0 && in(ids, f.cluster)); });
+    std::erase_if(state_.clusters, [&](const MechCluster& c) { return in(ids, c.id); });
 }
 
 void ClusterSystem::finish(MechCluster& cluster) {

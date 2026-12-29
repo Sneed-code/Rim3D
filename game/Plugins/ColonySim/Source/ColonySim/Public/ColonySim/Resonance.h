@@ -114,6 +114,8 @@ struct COLONY_API ResonanceRules {
 
 class COLONY_API ResonanceSystem {
 public:
+    // Stuns it for at least this many steps (also a live wire's shock, Wires.h).
+    void stun(Entity pawn, int steps);
     ResonanceSystem(Things& things, Map& map, HealthSystem& health, JobSystem& jobs, FighterSystem& fighters,
                     const DefDatabase& defs, const GameTime& time, uint64_t seed);
 
@@ -180,7 +182,6 @@ private:
     bool sees(Entity from, Entity to) const;
     bool seesCell(Entity from, CellPos cell) const;
     void release(Entity pawn, const Casting& c);
-    void stun(Entity pawn, int steps);
     void jump(Entity pawn, CellPos cell);
     void affect(Entity caster, const PowerDef& p, Entity target);  // the stun, numb, burden, frenzy or scatter itself
     void scatter(Entity caster, const PowerDef& p, Entity target);

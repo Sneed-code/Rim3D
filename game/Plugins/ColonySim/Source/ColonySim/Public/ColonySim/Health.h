@@ -190,6 +190,7 @@ struct Health {
 
     // ---- Derived. Never saved or hashed.
     float lineageHp = 1.0f;      // the lineage's hit points and blood (Orcoid 1.1), set with the genes; not saved
+    float levelHp = 1.0f;        // the main character's level (+2% a level, talents.md), set by TalentSystem::applyLevel
     float stageHp = 1.0f;        // young animals: the life stage's healthScaleFactor, set by AnimalSystem (N4 leftovers)
     bool downed = false;
     float pain = 0.0f;
@@ -479,6 +480,8 @@ public:
     // An outbreak (the hook for T3's events): gives the disease to up to `victims` of the candidates that could
     // catch it, picked with `rng`. Returns who caught it, in the order picked.
     std::vector<Entity> outbreak(DefId disease, std::vector<Entity> candidates, int victims, Rng& rng);
+    // The pawn is over the disease at once (dev tools). False if it hasn't got it.
+    bool cure(Entity pawn, DefId disease);
     DefId diseaseId(const std::string& name) const;   // a Hediffs def of class Disease; invalid otherwise
     bool isDisease(DefId hediff) const;
     // The disease's severity on the pawn (the worst one if it is an infection in several wounds), 0 if it has none.

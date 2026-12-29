@@ -104,6 +104,29 @@ def unprovenSmokes(names, record, onMain):
     return out
 
 
+# What a PC test draws or measures and doesn't own: a pack that changes it needs a new pass in its own trial. 737, 2026-12-29:
+# 26 new gun models came with the pack, gunrange's pass was from before them, and 13 guns ran through the arm that held them.
+DRAWS = {
+    "gunrange": ("assets/guns.json", "assets/gun_reloads.json", "tools/astra_guns/", "data/defs/HoldStyles/"),
+    "clothes": ("assets/makehuman_garments.json", "assets/clothes_art.json"),
+    "animals": ("assets/animal_art.json",),
+    "motion": ("assets/motion_clips.json", "assets/animations.json"),
+    "aircraft": ("assets/aircraft.json",),
+    "shuttle": ("assets/shuttle.json",),
+}
+
+
+def staleSmokes(names, record, files, pack):
+    """[(smoke, why)]: it passed, but not in this pack's own trial, and the pack changes what it draws."""
+    out = []
+    for name in names:
+        when = record["passed"].get(name, "")
+        changed = [f for f in files if f.startswith(DRAWS.get(name, ()))]
+        if when and changed and not when.endswith(f" {pack} trial"):
+            out.append((name, f"last pass {when} is older than what it draws ({', '.join(changed[:3])}); run it in this pack's trial"))
+    return out
+
+
 def smokeNames(text):
     return set(re.findall(r'TestName == TEXT\("(\w+)"\)', text))
 
@@ -198,6 +221,7 @@ def main(argv=None):
     record = json.loads(git("show", f"{a.ref}:tools/smoke_passes.json"))
     print(f"\nsmokes ({len(names)}): " + " ".join(n + ("" if n in onMain else " (NEW)") for n in names))
     unproven = [(n, "does not exist here") for n in names if n not in here] + unprovenSmokes([n for n in names if n in here], record, onMain)
+    unproven += staleSmokes(names, record, files, a.ref.split("mks6fz-")[-1])
     for name, why in unproven:
         bad += 1
         print(f"FAIL smoke {name}: {why}. Run it on main first, or take it off and say why in the status note")

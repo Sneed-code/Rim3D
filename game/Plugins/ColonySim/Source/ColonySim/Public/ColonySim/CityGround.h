@@ -9,6 +9,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Railway.h"
 
 #include <string>
 #include <vector>
@@ -46,6 +47,7 @@ struct CrowdPlace {
 };
 
 struct CityGround {
+    RailLayout rail;       // the railway station's line above the streets; empty without one (docs/design/railway.md)
     std::string scene;
     float originX = 0.0f;  // where the city generator's (0, 0) lies on the map, metres
     float originY = 0.0f;

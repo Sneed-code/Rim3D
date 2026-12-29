@@ -340,7 +340,7 @@
     "minRange": 5.9,
     "warmupTime": 15,
     "burstShotCount": 20,
-    "secondsBetweenBurstShots": 1,
+    "secondsBetweenBurstShots": 3,
     "defaultProjectile": "Bullet_Incinerator"
    }
   ],
@@ -352,8 +352,10 @@
     "side": 0.05
    }
   ],
-  "magazineSize": 9999,
-  "reloadTime": 30,
+  "magazineSize": 200,
+  "reloadTime": 105,
+  "reloadTactical": 105,
+  "reloadFamily": "RifleMag",
   "keepBurst": true,
   "tools": [
    {

@@ -1159,7 +1159,9 @@ def all_pieces():
     import landmarks
     import slave_market
     import venue_garrison
+    import rail_kit
     import venue_stadium
+    import venue_station
     import weather
     p = {
         "DX_LoggiaA3": lambda: loggia("A"), "DX_LoggiaB3": lambda: loggia("B"), "DX_DoorWall3": door_wall, "DX_WindowA3": window_a,
@@ -1200,7 +1202,7 @@ def all_pieces():
     p.update(green_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
     p.update(slave_market.PIECES)
-    for place in (venue_stadium, venue_garrison):
+    for place in (venue_stadium, venue_garrison, venue_station, rail_kit):
         for name, make in place.PIECES.items():
             p[name] = make if name.startswith("VN_Fan") else lambda make=make, name=name: weather.fewer(weather.age(make(), place_foot(name)))
     for i in range(5):

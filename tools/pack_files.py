@@ -84,7 +84,8 @@ def slotName(m):
 def bareSheets(prep, codex):
     """[(entry, picture)] of kits with "sharedSlots" whose models carry only the NAMES of their materials: the pictures lie in a folder
     of their own beside the models, and without it every piece is plain grey. PR 730's towns were (12-25); no smoke notices a look.
-    A picture inside a model that comes earlier on the list serves the later ones (tools/codex_prep.py keeps the first it writes)."""
+    A picture inside a model that comes earlier on the list serves the later ones; one that comes later is too late, because
+    tools/codex_prep.py has written the grey stand-in by then and keeps the first it writes (that was the towns' fault)."""
     out, seen = [], set()
     for name, entry in prep.items():
         shared = entry.get("sharedSlots")
@@ -99,15 +100,12 @@ def bareSheets(prep, codex):
             if head[:4] != b"glTF":
                 continue
             doc = json.loads(f.read(int.from_bytes(head[12:16], "little")))
-        seen.update(f"{shared}/T_{slotName(m)}_BaseColor.png" for m in doc.get("materials", [])
-                    if "baseColorTexture" in m.get("pbrMetallicRoughness", {}))
-        if doc.get("images") or entry.get("seeThrough"):
-            continue
-        # A material with a colour, a glow or glass of its own is meant to have no picture.
-        slots = [slotName(m) for m in doc.get("materials", []) if bareMaterial(m)]
-        for slot in slots:
-            picture = f"{shared}/T_{slot}_BaseColor.png"
-            if slot != "RimLamp" and picture not in seen and not (codex / picture).is_file():
+        # In the model's own order. A material with a colour, a glow or glass of its own is meant to have no picture.
+        for m in doc.get("materials", []):
+            picture = f"{shared}/T_{slotName(m)}_BaseColor.png"
+            if "baseColorTexture" in m.get("pbrMetallicRoughness", {}):
+                seen.add(picture)
+            elif bareMaterial(m) and not entry.get("seeThrough") and slotName(m) != "RimLamp" and picture not in seen and not (codex / picture).is_file():
                 seen.add(picture)
                 out.append((name, picture))
     return out

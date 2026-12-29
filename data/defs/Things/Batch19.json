@@ -14,6 +14,7 @@
    "mass": 290
   },
   "aircraft": {
+   "fuel": {"tank": 20, "perMinute": 0.5},
    "rideable": true,
    "ground": true,
    "maxHp": 220,
@@ -304,7 +305,7 @@
     0,
     0
    ]
-  },
+  , "places": {"ready": {"anchor": "Underarm", "at": [18.8, -0.4, -18.2], "under": [-10.4, -0.3, -7.7], "turn": [0, 0, 2.2]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-6.3, -3.7, -6.6], "turn": [0, 1.6, -4.8]}}},
   "parent": "GunBase",
   "label": "pulse laser",
   "source": "Rim3D",
@@ -333,8 +334,10 @@
     "side": 0.02
    }
   ],
-  "magazineSize": 9999,
-  "reloadTime": 30,
+  "magazineSize": 36,
+  "reloadTime": 84,
+  "reloadTactical": 72,
+  "reloadFamily": "RifleMag",
   "mechOnly": true,
   "unverified": [],
   "ours": [
@@ -342,7 +345,7 @@
   ],
   "visual": {
    "sound": {
-    "shot": "Shot_Charge"
+    "shot": "AG_Shot_PulseLaser"
    },
    "plasma": true
   }

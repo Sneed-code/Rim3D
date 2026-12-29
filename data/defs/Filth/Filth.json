@@ -63,5 +63,21 @@
     "look": { "wet": [0.32, 0.3, 0.27], "dry": [0.42, 0.4, 0.36] },
     "unverified": ["stats", "cleanTicks"], "ours": ["look", "filth"],
     "note": "RimWorld's Filth_RubbleBuilding: what a building wrecked by damage leaves on its footprint, 1 to 3 layers a cell (docs/design/destruction.md). Rubble stays until it is cleaned: rain doesn't wash it and it doesn't fade. Unreal draws broken pieces of the building on it."
+  },
+  {
+    "defName": "CrudeSpill", "parent": "FilthBase", "label": "spilt crude oil", "source": "ours",
+    "stats": { "beauty": -40, "cleanliness": -15, "flammability": 0.8 }, "cleanTicks": 140,
+    "filth": { "disappearsInDays": [8, 14], "rainWashes": false },
+    "look": { "fluid": true, "wet": [0.012, 0.009, 0.007], "dry": [0.030, 0.024, 0.018] },
+    "ours": ["everything"],
+    "note": "Out of a broken crude oil pipe (sneed 2026-12-23, docs/design/oil.md). It burns."
+  },
+  {
+    "defName": "FuelSpill", "parent": "FilthBase", "label": "spilt chemfuel", "source": "ours",
+    "stats": { "beauty": -20, "cleanliness": -10, "flammability": 1.2 }, "cleanTicks": 90,
+    "filth": { "disappearsInDays": [0.5, 1.5], "rainWashes": true },
+    "look": { "fluid": true, "wet": [0.10, 0.085, 0.045], "dry": [0.09, 0.08, 0.055] },
+    "ours": ["everything"],
+    "note": "Out of a broken chemfuel pipe (sneed 2026-12-23, docs/design/oil.md). It burns."
   }
 ]

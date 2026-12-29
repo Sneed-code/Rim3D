@@ -332,6 +332,12 @@ MonsterSystem::~MonsterSystem() {
     delete impl_;
 }
 
+bool MonsterSystem::isHive(DefId def) const { return impl_->hiveDef.valid() && def == impl_->hiveDef; }
+
+bool MonsterSystem::isInsect(DefId def) const {
+    return std::find(impl_->insectDefs.begin(), impl_->insectDefs.end(), def) != impl_->insectDefs.end();
+}
+
 size_t MonsterSystem::hiveCount() const {
     return impl_->hives().size();
 }
@@ -403,7 +409,7 @@ bool MonsterSystem::infest(float points, std::string& error, bool underMountain)
     const int hiveCount = std::clamp(1 + static_cast<int>(points / 500.0f), 1, 4);
     CellPos first;
     bool found = false;
-    if (underMountain) {
+    if (underMountain && (s.raids.wish() == nullptr || !s.raids.wish()->hasCell)) {
         // Every cell under overhead mountain in the ring, then one of them at random.
         std::vector<CellPos> spots;
         const int reach = static_cast<int>(kMonsterMaxDistance) + 1;
@@ -429,6 +435,14 @@ bool MonsterSystem::infest(float points, std::string& error, bool underMountain)
             return false;
         }
         first = spots[s.rng.below(static_cast<uint32_t>(spots.size()))];
+        found = true;
+    }
+    if (const SpawnWish* wish = s.raids.wish(); wish != nullptr && wish->hasCell) {
+        // Asked for from the developer menu: up through the floor right there.
+        if (!s.freeCellNear(wish->cell, 12, first)) {
+            error = "no room there for a mound";
+            return false;
+        }
         found = true;
     }
     for (int pass = 0; pass < 2 && !found; ++pass) {
@@ -506,9 +520,16 @@ bool MonsterSystem::remnantCluster(float points, int edge, std::string& error) {
     }
     const int w = s.map.width();
     const int h = s.map.height();
-    const int firstSide = edge >= 0 ? edge : static_cast<int>(s.rng.below(4));
     CellPos entry;
     bool found = false;
+    if (const SpawnWish* wish = s.raids.wish(); wish != nullptr) {
+        edge = wish->edge >= 0 ? wish->edge : edge;
+        if (wish->hasCell && !(found = s.freeCellNear(wish->cell, 12, entry) && s.map.regions().canReach(entry, target))) {
+            error = "no way from there to the colony";
+            return false;
+        }
+    }
+    const int firstSide = edge >= 0 ? edge : static_cast<int>(s.rng.below(4));
     for (int attempt = 0; attempt < (edge >= 0 ? 40 : 160) && !found; ++attempt) {
         const int side = (firstSide + attempt / 40) % 4;
         const int along = static_cast<int>(s.rng.below(static_cast<uint32_t>(side % 2 == 0 ? w : h)));

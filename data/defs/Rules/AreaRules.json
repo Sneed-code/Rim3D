@@ -1,8 +1,10 @@
 [
   {
-    "defName": "AreaRules", "source": "ours (sneed 2026-12-07)",
+    "defName": "AreaRules", "source": "ours (sneed 2026-12-07, 2026-12-23)",
     "homeRadius": 10,
-    "ours": ["homeRadius"],
-    "notes": "Home area (docs/design/areas.md): cells within homeRadius of the colony's buildings and growing zones."
+    "workHalfM": 250,
+    "workHalfLeastM": 250,
+    "ours": ["homeRadius", "workHalfM", "workHalfLeastM"],
+    "notes": "Home area (docs/design/areas.md): cells within homeRadius of the colony's buildings and growing zones. The work square: people on foot take work within workHalfM of the map's middle each way (250 = 500 x 500 m) until the player moves the line, which never comes nearer than workHalfLeastM."
   }
 ]

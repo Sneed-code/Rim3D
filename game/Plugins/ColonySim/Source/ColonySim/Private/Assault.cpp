@@ -196,6 +196,10 @@ bool Sim::assaultCommand(const std::string& action, const std::string& faction, 
             error = "the " + settlement->faction + " are already at war with the colony";
             return false;
         }
+        if (trade_->neverHostile(settlement->faction)) {
+            trade_->provoke(settlement->faction);  // the people here fight back; their faction can't be an enemy (docs/design/factions.md)
+            return true;
+        }
         const float drop = std::min(0.0f, trade_->rules().hostileAtOrBelow - trade_->goodwill(settlement->faction));
         return trade_->adjustGoodwill(settlement->faction, drop, error, "attacked their settlement");
     }
