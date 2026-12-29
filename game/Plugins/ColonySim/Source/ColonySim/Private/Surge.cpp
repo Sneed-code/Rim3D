@@ -89,10 +89,15 @@ SurgeNumbers SurgeSystem::read(const Def& def, const DefDatabase& defs) {
 SurgeSystem::SurgeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, ThrowSystem& thrown, CycloneSystem& cyclones,
                          Fire& fire, Plants& plants, const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), health_(health), flung_(flung), thrown_(thrown), cyclones_(cyclones), fire_(fire), plants_(plants), defs_(defs), time_(time) {
+    readNumbers(defs);
+}
+
+void SurgeSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
         if (def.has("spell.surge")) {
-            numbers_.emplace_back(def.defName(), read(def, defs));
+            numbers_.emplace_back(def.defName(), read(def, defs.all()));
         }
     }
 }
@@ -162,11 +167,13 @@ bool SurgeSystem::first(Surge& s, Entity thing) const {
 }
 
 bool SurgeSystem::spared(const Surge& s, const SurgeNumbers& n, Entity thing) const {
-    return spareOwn && n.kind == SurgeKind::Ring && own_ && own_(s.caster, thing);
+    (void)n;
+    return spares_ != nullptr && (*spares_)(s.caster, thing);
 }
 
 bool SurgeSystem::sparedGround(const Surge& s, const SurgeNumbers& n, CellPos cell) const {
-    return spareOwn && n.kind == SurgeKind::Ring && ownGround_ && ownGround_(s.caster, cell);
+    (void)n;
+    return spares_ != nullptr && spares_->ground(s.caster, cell);
 }
 
 // Nothing solid between: a wall keeps it off what is behind, until it is down.
@@ -434,7 +441,7 @@ void SurgeSystem::breath(Surge& s, const SurgeNumbers& n, Rng& rng) {
     }
     const bool deals = s.age % 5 == 0 || s.stream.over();
     for (Surge::Dose& d : s.doses) {
-        if (!deals || d.due <= 0.0f || !reg.valid(d.thing) || !reg.all_of<Thing, Position>(d.thing)) {
+        if (!deals || d.due <= 0.0f || !reg.valid(d.thing) || !reg.all_of<Thing, Position>(d.thing) || spared(s, n, d.thing)) {
             continue;
         }
         const float l = std::hypot(d.wayX, d.wayY);
@@ -483,14 +490,14 @@ void SurgeSystem::breath(Surge& s, const SurgeNumbers& n, Rng& rng) {
         return l.cell.level != r.cell.level ? l.cell.level < r.cell.level : l.cell.y != r.cell.y ? l.cell.y < r.cell.y : l.cell.x < r.cell.x;
     });
     for (const Touch& t : touched) {
-        if (t.heat > 1.2f && map_.waterDepthAt(static_cast<float>(t.cell.x) + 0.5f, static_cast<float>(t.cell.y) + 0.5f, t.cell.level) <= 0.03f) {
+        if (t.heat > 1.2f && !sparedGround(s, n, t.cell) && map_.waterDepthAt(static_cast<float>(t.cell.x) + 0.5f, static_cast<float>(t.cell.y) + 0.5f, t.cell.level) <= 0.03f) {
             fire_.ignite(t.cell, n.ignite * std::min(1.0f, 0.4f + 0.12f * t.heat));
         }
         const float vx = t.vx / static_cast<float>(t.count), vy = t.vy / static_cast<float>(t.count);
         const float fast = std::hypot(vx, vy);
         const std::vector<Entity> items = things_.itemsAt(t.cell);
         for (const Entity item : items) {
-            if (fast < 1.0f || s.flung >= kSurgeSweeps || flung_.find(item) != nullptr || !flung_.loose(item)) {
+            if (fast < 1.0f || s.flung >= kSurgeSweeps || spared(s, n, item) || flung_.find(item) != nullptr || !flung_.loose(item)) {
                 continue;
             }
             const float goes = std::min({n.fling * std::pow(std::max(0.05f, flung_.massKg(item)), -0.45f), 12.0f, fast * 0.6f});
@@ -555,7 +562,6 @@ void SurgeSystem::write(std::vector<SurgeView>& out) const {
 SurgeSystem::Saved SurgeSystem::save() const {
     Saved out;
     out.next = next_;
-    out.spareOwn = spareOwn;
     for (const Surge& s : surges_) {
         out.surges.push_back(Saved::One{s, s.stream.save()});
     }
@@ -564,7 +570,6 @@ SurgeSystem::Saved SurgeSystem::save() const {
 
 void SurgeSystem::restore(const Saved& saved) {
     next_ = std::max(1u, saved.next);
-    spareOwn = saved.spareOwn;
     surges_.clear();
     for (const Saved::One& one : saved.surges) {
         const SurgeNumbers* n = numbers(one.surge.ability);
@@ -577,10 +582,9 @@ void SurgeSystem::restore(const Saved& saved) {
 }
 
 void SurgeSystem::hashState(StateHasher& h) const {
-    if (surges_.empty() && !spareOwn) {
+    if (surges_.empty()) {
         return;
     }
-    h.add(spareOwn);
     h.add(static_cast<uint64_t>(next_));
     for (const Surge& s : surges_) {
         h.add(static_cast<uint64_t>(s.id));

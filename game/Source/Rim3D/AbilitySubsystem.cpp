@@ -24,6 +24,7 @@
 #include "FreeHandSubsystem.h"
 #include "HudIcons.h"
 #include "KeyBindings.h"
+#include "MartialSubsystem.h"
 #include "LooseSubsystem.h"
 #include "MakeHumanAnimInstance.h"
 #include "MindArtData.h"
@@ -1700,11 +1701,14 @@ void UAbilitySubsystem::GatherTiles(const colony::AbilityView* Mine, TArray<FAbi
 			FAbilityTile& Tile = Tiles.AddDefaulted_GetRef();
 			Tile.Thing = FString(TEXT("ability:")) + UTF8_TO_TCHAR(One.name.c_str());
 			Tile.Icon = UTF8_TO_TCHAR(Source->GetSim()->defs().get(One.def).text("icon", "item_sleepershard").c_str());
-			Tile.Cost = One.mana > 0.0f ? FString::Printf(TEXT("%.0f"), One.mana) : FString();
+			const float AsksFor = One.martial ? One.focus : One.mana;
+			Tile.Cost = AsksFor > 0.0f ? FString::Printf(TEXT("%.0f"), AsksFor) : FString();
+			Tile.Uses = One.charges;
+			Tile.UsesMost = One.chargesMost;
 			Tile.CooldownLeft = One.cooldownLeft;
 			Tile.CooldownFor = One.cooldownFrom;
 			Tile.bSelected = bAiming && One.slot == AimSlot;
-			Tile.bCanPay = Mine->mana >= One.mana;
+			Tile.bCanPay = Mine->mana >= One.mana && Mine->focus >= One.focus;
 			if (const colony::MindGripView* Grip = FindMyGrip(); Grip && One.slot == AimSlot)
 			{
 				Tile.ActiveLeft = Grip->holdLeft;
@@ -1713,6 +1717,10 @@ void UAbilitySubsystem::GatherTiles(const colony::AbilityView* Mine, TArray<FAbi
 			if (const USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>())
 			{
 				Spells->FillTile(One.slot, Tile);  // a spell's own colour and state
+			}
+			if (const UMartialSubsystem* Arts = GetWorld()->GetSubsystem<UMartialSubsystem>())
+			{
+				Arts->FillTile(One.slot, Tile);
 			}
 		}
 	}
@@ -1767,7 +1775,7 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 		const ImVec2 B(X + Side, Top + Side);
 		const ImVec2 Centre(X + Side * 0.5f, Top + Side * 0.5f);
 		const bool bWorks = Tile.ActiveLeft > 0.0f;
-		const bool bWaits = !bWorks && Tile.CooldownLeft > 0.0f;
+		const bool bWaits = !bWorks && Tile.CooldownLeft > 0.0f && (Tile.UsesMost <= 1 || Tile.Uses <= 0);
 		const ImU32 Own = ImGui::GetColorU32(ImVec4(Tile.Color.R, Tile.Color.G, Tile.Color.B, 1.0f));
 		Draw->AddRectFilled(A, B, IM_COL32(8, 14, 12, 190), 3.0f * Scale);
 		HudIcons::Draw(Draw, HudIcons::Get(Tile.Icon, Side), Centre, Side * 0.84f, bWaits || !Tile.bCanPay);
@@ -1782,6 +1790,24 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 		{
 			AbilityText(Draw, Tile.Cost, 13.0f * Scale, ImVec2(B.x - 4.0f * Scale, B.y - 9.0f * Scale),
 				Tile.bCanPay ? IM_COL32(190, 200, 255, 255) : ImGui::GetColorU32(ColonyHud::Bad()), 1.0f);
+		}
+		if (Tile.UsesMost > 1)
+		{
+			// Uses left: a dot each along its top, and the next one coming back as a line under them.
+			for (int32 Use = 0; Use < Tile.UsesMost; ++Use)
+			{
+				const ImVec2 Dot(A.x + (6.0f + 8.0f * static_cast<float>(Use)) * Scale * Fit, A.y + 6.0f * Scale * Fit);
+				Draw->AddCircleFilled(Dot, 3.4f * Scale * Fit, IM_COL32(8, 14, 12, 220));
+				if (Use < Tile.Uses)
+				{
+					Draw->AddCircleFilled(Dot, 2.6f * Scale * Fit, Own);
+				}
+			}
+			if (!bWaits && !bWorks && Tile.CooldownLeft > 0.0f && Tile.CooldownFor > 0.0f)
+			{
+				const float Back = 1.0f - FMath::Clamp(Tile.CooldownLeft / Tile.CooldownFor, 0.0f, 1.0f);
+				Draw->AddRectFilled(ImVec2(A.x, B.y - 2.0f * Scale), ImVec2(A.x + Side * Back, B.y), Own);
+			}
 		}
 		if (bWorks && Tile.ActiveFor > 0.0f)
 		{
@@ -1801,17 +1827,44 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 		++Stats.TilesDrawn;
 	}
 	BarRoom = 10.0f * Scale + KeyRoom + Side + 6.0f * Scale;
-	if (Mine && !Mine->known.empty() && Mine->manaMost > 0.0f)
+	// Mana, and focus for martial arts: a thin line each over the tiles.
+	bool bMartial = false;
+	bool bSpells = false;
+	if (Mine)
 	{
-		// Mana: one thin line over the tiles.
-		const float Y = Top - 8.0f * Scale;
+		for (const colony::AbilityView::One& One : Mine->known)
+		{
+			bMartial = bMartial || One.martial;
+			bSpells = bSpells || !One.martial;
+		}
+	}
+	struct FBarPool
+	{
+		float Now;
+		float Most;
+		ImU32 Color;
+		const TCHAR* Name;
+	};
+	TArray<FBarPool, TInlineAllocator<2>> Pools;
+	if (bMartial && Mine->focusMost > 0.0f)
+	{
+		Pools.Add({Mine->focus, Mine->focusMost, IM_COL32(226, 178, 92, 235), TEXT("focus")});
+	}
+	if (bSpells && Mine->manaMost > 0.0f)
+	{
+		Pools.Add({Mine->mana, Mine->manaMost, IM_COL32(150, 140, 235, 235), TEXT("mana")});
+	}
+	for (int32 I = 0; I < Pools.Num(); ++I)
+	{
+		const FBarPool& Pool = Pools[I];
+		const float Y = Top - (8.0f + 12.0f * static_cast<float>(I)) * Scale;
 		const float Half = FMath::Max(Wide * 0.5f, 60.0f * Scale);
 		const float Middle = Viewport->Pos.x + Viewport->Size.x * 0.5f;
 		const ImVec2 A(Middle - Half, Y);
 		const ImVec2 B(Middle + Half, Y + 4.0f * Scale);
 		Draw->AddRectFilled(A, B, IM_COL32(8, 14, 12, 190), 2.0f * Scale);
-		Draw->AddRectFilled(A, ImVec2(A.x + (B.x - A.x) * FMath::Clamp(Mine->mana / Mine->manaMost, 0.0f, 1.0f), B.y), IM_COL32(150, 140, 235, 235), 2.0f * Scale);
-		AbilityText(Draw, FString::Printf(TEXT("%.0f mana"), Mine->mana), 13.0f * Scale, ImVec2(B.x + 6.0f * Scale, Y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.0f);
+		Draw->AddRectFilled(A, ImVec2(A.x + (B.x - A.x) * FMath::Clamp(Pool.Now / Pool.Most, 0.0f, 1.0f), B.y), Pool.Color, 2.0f * Scale);
+		AbilityText(Draw, FString::Printf(TEXT("%.0f %s"), Pool.Now, Pool.Name), 13.0f * Scale, ImVec2(B.x + 6.0f * Scale, Y + 2.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.0f);
 		BarRoom += 10.0f * Scale;
 	}
 	++Stats.BarFrames;

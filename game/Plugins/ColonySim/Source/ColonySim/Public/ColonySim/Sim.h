@@ -163,6 +163,10 @@ class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
 class SurgeSystem;
+class AbilityTuning;
+class MartialSystem;
+class PushSystem;
+class Spares;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -886,6 +890,13 @@ public:
     const GravitySystem& gravity() const { return *gravity_; }
     SurgeSystem& surge() { return *surge_; }
     const SurgeSystem& surge() const { return *surge_; }
+    MartialSystem& martial() { return *martial_; }
+    const MartialSystem& martial() const { return *martial_; }
+    PushSystem& push() { return *push_; }
+    const PushSystem& push() const { return *push_; }
+    Spares& spares() { return *spares_; }
+    const Spares& spares() const { return *spares_; }
+    const AbilityTuning& abilityTuning() const { return *abilityTuning_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1647,6 +1658,12 @@ private:
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
     std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<Spares> spares_;              // whom and what spells leave alone (abilities.md)
+    std::unique_ptr<AbilityTuning> abilityTuning_;  // what the master menu changed (ability-tuning.md)
+    std::unique_ptr<PushSystem> push_;           // after flung_ and melee_ (pushing.md)
+    std::unique_ptr<MartialSystem> martial_;     // after push_, abilities_ and parkour_ (martial-arts.md)
+    void setUpMartial();
+    void tuneAbilities(const std::vector<AbilityTune>& set);
     std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)

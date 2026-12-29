@@ -46,6 +46,8 @@ struct FAbilityTile
 	FLinearColor Color = FLinearColor(0.72f, 0.45f, 1.0f);
 	bool bSelected = false;
 	bool bCanPay = true;
+	int32 Uses = 0;              // of something with more than one before it has to wait: how many are left
+	int32 UsesMost = 0;
 	float Charge = -1.0f;        // something switched on and off: how full it is, 0 to 1; below 0 for none
 };
 
@@ -94,6 +96,8 @@ public:
 
 	/** Aiming or holding: the mouse buttons and the wheel are the ability's. */
 	bool IsAiming() const { return bAiming; }
+	/** A line under the crosshair for a moment: why something can't be done now. */
+	void Tell(const FString& What) { Say(What); }
 	/** Presses the ability's key: starts to aim, or stops; with something held sets it down. False: not known. */
 	bool PressAbility(int32 Slot);
 	/** The wheel while something is held or aimed for; true if it was used. */

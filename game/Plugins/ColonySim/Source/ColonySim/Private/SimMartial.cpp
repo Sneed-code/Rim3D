@@ -1,0 +1,91 @@
+// Martial arts, the one pushing rule and the master menu, the Sim's side (docs/design/martial-arts.md, pushing.md, ability-tuning.md).
+#include "ColonySim/Abilities.h"
+#include "ColonySim/AbilityTuning.h"
+#include "ColonySim/Clock.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Cyclone.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
+#include "ColonySim/Gravity.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Levitate.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Martial.h"
+#include "ColonySim/Melee.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/PawnCarry.h"
+#include "ColonySim/Push.h"
+#include "ColonySim/Riding.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Spares.h"
+#include "ColonySim/Fire.h"
+#include "ColonySim/Looks.h"
+#include "ColonySim/Spells.h"
+#include "ColonySim/Surge.h"
+#include "ColonySim/Talents.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
+
+#include <memory>
+#include <vector>
+
+namespace colony {
+
+void Sim::setUpMartial() {
+    spares_ = std::make_unique<Spares>(*things_, map_);
+    spares_->setSide([this](Entity pawn) { return things_->exists(pawn) && fighters_->sideOf(pawn) == kPlayerFaction; });
+    spares_->setFriend([this](Entity by, Entity one) {
+        if (fighters_->foes(by, one) || melee_->focusOf(by) == one) {
+            return false;
+        }
+        // People who are no enemies, and the player's own animals and machines. Game is game.
+        return fighters_->sideOf(one) == kPlayerFaction || things_->registry().all_of<PawnLooks>(one);
+    });
+    combat_->setSpares(spares_.get());
+    fire_->setSpares(spares_.get());
+    spells_->setSpares(spares_.get());
+    frost_->setSpares(spares_.get());
+    cyclones_->setSpares(spares_.get());
+    gravity_->setSpares(spares_.get());
+    surge_->setSpares(spares_.get());
+    abilityTuning_ = std::make_unique<AbilityTuning>(*defs_);
+    push_ = std::make_unique<PushSystem>(*things_, map_, *combat_, *health_, *melee_, *thrown_, *flung_, *defs_);
+    push_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    martial_ = std::make_unique<MartialSystem>(*things_, map_, *combat_, *health_, *melee_, *parkour_, *flung_, *abilities_, *push_, *defs_, time_);
+    martial_->setEventLog(&events_);
+    martial_->setFoes([this](Entity pawn, Entity other) { return fighters_->foes(pawn, other); });
+    martial_->setSpares(spares_.get());
+    martial_->setHeld([this](Entity pawn) {
+        return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || pawnCarrier_->carrying(pawn) != kNoEntity || melee_->finisherOf(pawn) != nullptr;
+    });
+    melee_->setMoveArmour([this](Entity pawn) {
+        const MartialMove* m = martial_->moveOf(pawn);
+        return m != nullptr && m->phase != MartialPhase::End;
+    });
+}
+
+void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
+    if (!abilityTuning_->set(set)) {
+        return;
+    }
+    const TunedDefs defs(*defs_, *abilityTuning_);
+    abilities_->readNumbers(defs);
+    spells_->readNumbers(defs);
+    frost_->readNumbers(defs);
+    surge_->readNumbers(defs);
+    levitate_->readNumbers(defs);
+    gravity_->readNumbers(defs);
+    cyclones_->readNumbers(defs);
+    talents_->readNumbers(defs);
+    push_->readNumbers(defs);
+    martial_->readNumbers(defs);
+    for (const auto& known : talents_->states()) {
+        if (things_->exists(known.first)) {
+            health_->refresh(known.first);
+        }
+    }
+}
+
+}  // namespace colony

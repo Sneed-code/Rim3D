@@ -64,6 +64,11 @@ void cycloneSize(const Def& def, const std::string& key, CycloneSize& s) {
 CycloneSystem::CycloneSystem(Things& things, Map& map, CombatSystem& combat, FlungSystem& flung, ThrowSystem& thrown, Plants& plants,
                              Rooms& rooms, const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), flung_(flung), thrown_(thrown), plants_(plants), rooms_(rooms), defs_(defs), time_(time) {
+    readNumbers(defs);
+}
+
+void CycloneSystem::readNumbers(const TunedDefs& defs) {
+    rules_ = {};
     const Def* def = defs.find("Rules", "CycloneRules");
     if (def == nullptr) {
         return;
@@ -455,6 +460,9 @@ float CycloneSystem::loadOn(Entity building) const {
 }
 
 void CycloneSystem::structures(int beat) {
+    if (sparesBuilt()) {
+        return;
+    }
     entt::registry& reg = things_.registry();
     struct Due {
         Entity thing;
@@ -537,6 +545,9 @@ float CycloneSystem::roofBears(CellPos cell) const {
 }
 
 void CycloneSystem::roofs(int beat) {
+    if (sparesBuilt()) {
+        return;
+    }
     std::vector<std::pair<float, CellPos>> due;
     for (const CellPos& c : rooms_.thinRoofCells()) {
         const float x = static_cast<float>(c.x) + 0.5f, y = static_cast<float>(c.y) + 0.5f;
@@ -651,6 +662,14 @@ void CycloneSystem::plants(int64_t beat) {
 }
 
 // Picks a loose thing up. True when it flies.
+bool CycloneSystem::spared(Entity thing) const {
+    return spares_ != nullptr && !storms_.empty() && std::all_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return (*spares_)(c.caster, thing); });
+}
+
+bool CycloneSystem::sparesBuilt() const {
+    return spares_ != nullptr && !storms_.empty() && std::all_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return spares_->buildings(c.caster); });
+}
+
 bool CycloneSystem::blown(Entity thing) {
     const entt::registry& reg = things_.registry();
     const Position& at = reg.get<Position>(thing);
@@ -675,6 +694,9 @@ bool CycloneSystem::blown(Entity thing) {
 }
 
 void CycloneSystem::loose(int beat) {
+    if (sparesBuilt()) {
+        return;
+    }
     if (static_cast<int>(flung_.bodies().size()) >= rules_.flying) {
         return;
     }
@@ -717,7 +739,7 @@ void CycloneSystem::people() {
         const bool own = std::any_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return c.caster == e; });
         const CycloneWind w = windOn(at.x, at.y, at.level, 1.0f);
         const float v = w.speed();
-        if (own || v < rules_.staggerSpeed) {
+        if (own || v < rules_.staggerSpeed || spared(e)) {
             continue;
         }
         const Posture& posture = reg.get<Posture>(e);
@@ -756,7 +778,7 @@ void CycloneSystem::boards(Rng& rng) {
     std::sort(pawns.begin(), pawns.end());
     for (const Entity e : pawns) {
         const Position at = reg.get<Position>(e);
-        if (std::any_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return c.caster == e; })) {
+        if (std::any_of(storms_.begin(), storms_.end(), [&](const CycloneStorm& c) { return c.caster == e; }) || spared(e)) {
             continue;
         }
         for (const Shed& s : shed_) {

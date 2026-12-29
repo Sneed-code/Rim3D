@@ -1823,12 +1823,35 @@ struct AbilityView {
         float cooldownLeft = 0.0f;  // real seconds at 1x
         float cooldownFrom = 0.0f;
         bool ready = false;         // no wait and enough mana
+        float focus = 0.0f;
+        bool martial = false;       // a martial art: it costs focus
+        int charges = 1;            // uses left before it has to wait
+        int chargesMost = 1;
     };
     Entity pawn = kNoEntity;
     float mana = 0.0f;
     float manaMost = 100.0f;
+    float focus = 0.0f;
+    float focusMost = 100.0f;
     std::vector<One> known;
     std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
+};
+
+// Somebody at a martial art (Martial.h).
+struct MartialView {
+    Entity pawn = kNoEntity;
+    DefId ability;
+    uint8_t kind = 0;     // AbilityKind
+    uint8_t phase = 0;    // MartialPhase
+    float phaseT = 0.0f;  // 0 to 1 through it
+    float dx = 1.0f, dy = 0.0f;
+    float angle = 0.0f;   // radians a whirl has turned so far
+    float turnsPerSecond = 0.0f;
+    float pace = 0.0f;    // of their walk, while they whirl; 0: the move carries them
+    float fast = 0.0f;    // 0 to 1: how much of it is a blur
+    bool stopped = false;
+    int at = 0;           // which of `targets`
+    std::vector<Entity> targets;
 };
 
 struct TalentView {
@@ -2029,8 +2052,10 @@ struct Snapshot {
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
+    std::vector<MartialView> martial;      // dashes, leaps, whirls, steel wind strikes (martial-arts.md)
     std::vector<SurgeView> surges;         // shockwaves, blast waves, dragon's breath (abilities.md, SurgeFront.h)
-    bool spareOwn = false;                 // the blast wave leaves the player's own alone
+    bool spareFriends = true;              // the player's spells and moves leave alone (Spares.h): whoever is no enemy,
+    bool spareBuilt = false;               // and buildings and what lies about
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

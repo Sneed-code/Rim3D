@@ -132,6 +132,9 @@
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Surge.h"
+#include "ColonySim/Martial.h"
+#include "ColonySim/Spares.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -943,6 +946,18 @@ struct SaveData {
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
+    // Section "martial" (docs/design/martial-arts.md): focus and charges, moves under way, and what the master menu changed.
+    struct Focus {
+        Entity pawn = kNoEntity;
+        float focus = 0.0f;
+        std::vector<std::pair<std::string, int>> used;
+    };
+    std::vector<Focus> focus;
+    std::vector<MartialMove> martial;
+    std::vector<AbilityTune> abilityTuning;
+    bool martialSaved = false;  // the file has that section: its two switches count
+    bool spareFriends = true;
+    bool spareBuilt = false;
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1357,6 +1372,15 @@ void saveTuning(Ar& ar, std::vector<QuestTune>& set) {
     ar.list("tuning", set, [&](QuestTune& t) {
         ar.text("key", t.key);
         ar.value("value", t.value);
+    });
+}
+
+template <typename Ar>
+void saveTuning(Ar& ar, std::vector<AbilityTune>& set) {
+    ar.list("tuning", set, [&](AbilityTune& t) {
+        ar.text("key", t.key);
+        ar.value("value", t.value);
+        ar.require(std::isfinite(t.value), "the save file has a bad setting of an ability");
     });
 }
 
@@ -1891,7 +1915,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand
                                             std::is_same_v<Type, SetWorkSquareCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
-                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> ||
+                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
                                              std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
@@ -2035,7 +2059,7 @@ void saveTradeCommand(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         ar.value("tile", c.tile);
         ar.group("cell", [&] { saveCell(ar, c.cell); });
-    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand>) {
         saveTuning(ar, c.set);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
@@ -6845,6 +6869,44 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.gravity.next);
     });
+    ar.section("martial", 1, [&] {  // docs/design/martial-arts.md, ability-tuning.md
+        ar.list("focus", d.focus, [&](decltype(d.focus)::value_type& f) {
+            ar.value("pawn", f.pawn);
+            ar.value("focus", f.focus);
+            ar.list("used", f.used, [&](std::pair<std::string, int>& u) {
+                ar.text("ability", u.first);
+                ar.value("times", u.second);
+            });
+            ar.require(std::isfinite(f.focus), "the save file has bad focus");
+        });
+        ar.list("moves", d.martial, [&](MartialMove& m) {
+            ar.value("pawn", m.pawn);
+            ar.text("ability", m.ability);
+            ar.value("phase", m.phase);
+            ar.value("step", m.step);
+            ar.value("steps", m.steps);
+            ar.value("dx", m.dx);
+            ar.value("dy", m.dy);
+            ar.value("left", m.left);
+            ar.value("pace", m.pace);
+            ar.value("angle", m.angle);
+            ar.value("x", m.x);
+            ar.value("y", m.y);
+            ar.value("health", m.health);
+            ar.value("stopped", m.stopped);
+            ar.value("landed", m.landed);
+            ar.value("at", m.at);
+            ar.list("targets", m.targets, [&](Entity& e) { ar.value("thing", e); });
+            ar.list("met", m.met, [&](Entity& e) { ar.value("thing", e); });
+            ar.require(m.phase <= MartialPhase::End && m.steps > 0 && m.step >= 0 && m.at >= 0 &&
+                           std::isfinite(m.dx + m.dy + m.left + m.pace + m.angle + m.x + m.y + m.health),
+                       "the save file has a bad martial art");
+        });
+        saveTuning(ar, d.abilityTuning);
+        ar.value("spareFriends", d.spareFriends);
+        ar.value("spareBuilt", d.spareBuilt);
+        d.martialSaved = true;
+    });
     ar.section("surges", 1, [&] {  // shockwaves, blast waves, dragon's breath (docs/design/abilities.md)
         ar.list("surges", d.surge.surges, [&](SurgeSystem::Saved::One& one) {
             Surge& s = one.surge;
@@ -10406,6 +10468,14 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.volcano = sim.volcano_->save();
     d.gravity = sim.gravity_->save();
     d.surge = sim.surge_->save();
+    d.focus.clear();
+    for (const auto& [pawn, s] : sim.abilities_->states()) {
+        d.focus.push_back({pawn, s.focus, {s.used.begin(), s.used.end()}});
+    }
+    d.martial = sim.martial_->save();
+    d.abilityTuning = sim.abilityTuning_->changed();
+    d.spareFriends = sim.spares_->friends;
+    d.spareBuilt = sim.spares_->built;
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -11263,6 +11333,20 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.cyclones_->restore(d.cyclones);
     sim.gravity_->restore(d.gravity);
     sim.surge_->restore(d.surge);
+    sim.tuneAbilities(d.abilityTuning);
+    for (auto& [pawn, s] : sim.abilities_->states()) {
+        s.focus = sim.abilities_->rules().focusMost;  // one saved before there was any: full
+    }
+    for (const auto& f : d.focus) {
+        const auto found = sim.abilities_->states().find(f.pawn);
+        if (found != sim.abilities_->states().end()) {
+            found->second.focus = std::clamp(f.focus, 0.0f, sim.abilities_->rules().focusMost);
+            found->second.used = {f.used.begin(), f.used.end()};
+        }
+    }
+    sim.martial_->restore(std::move(d.martial));
+    sim.spares_->friends = d.martialSaved ? d.spareFriends : true;
+    sim.spares_->built = d.martialSaved ? d.spareBuilt : d.surge.spareOwn;
     sim.spells_->restore(d.spells);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {

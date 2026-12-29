@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/ColdFlow.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -85,21 +87,16 @@ class COLONY_API SurgeSystem {
 public:
     SurgeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, ThrowSystem& thrown, CycloneSystem& cyclones,
                 Fire& fire, Plants& plants, const DefDatabase& defs, const GameTime& time);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     void setUnseat(std::function<void(Entity)> hook) { unseat_ = std::move(hook); }
     void setDomes(WindDome hook) { domes_ = std::move(hook); }
-    // Whether a person or a thing is of the caster's side or belongs to it.
-    void setOwn(std::function<bool(Entity caster, Entity thing)> hook) { own_ = std::move(hook); }
-    // Whether the ground there is the caster's own to keep from burning.
-    void setOwnGround(std::function<bool(Entity caster, CellPos cell)> hook) { ownGround_ = std::move(hook); }
 
     static SurgeNumbers read(const Def& def, const DefDatabase& defs);
     const SurgeNumbers* numbers(const std::string& ability) const;
     const std::vector<Surge>& all() const { return surges_; }
-
-    // The player's setting for the blast wave (sneed 2026-12-28): it leaves his own people and things alone.
-    bool spareOwn = false;
 
     // Lets one go from there, that way. Its id, 0 when there is no such.
     uint32_t start(Entity caster, const std::string& ability, float x, float y, float z, float dx, float dy, float dz, int level, uint64_t seed);
@@ -118,7 +115,7 @@ public:
         };
         std::vector<One> surges;
         uint32_t next = 1;
-        bool spareOwn = false;
+        bool spareOwn = false;  // of games saved before Spares.h: both of its switches
     };
     Saved save() const;
     void restore(const Saved& saved);
@@ -149,10 +146,9 @@ private:
     std::vector<std::pair<std::string, SurgeNumbers>> numbers_;
     std::vector<Surge> surges_;
     std::function<void(Entity)> unseat_;
-    std::function<bool(Entity, Entity)> own_;
-    std::function<bool(Entity, CellPos)> ownGround_;
     WindDome domes_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
     uint32_t next_ = 1;
 };
 

@@ -1466,7 +1466,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     if (st == nullptr) {
         st = &reg.emplace<Stamina>(victim, Stamina{souls_.staminaMax, now()});
     }
-    st->value -= soulsCost(attacker, m) * souls_.blockShare;
+    st->value -= soulsCost(attacker, m) * souls_.blockShare * (moveBlow_ != nullptr ? moveBlow_->guard : 1.0f);
     st->lastUse = now();
     e.message = "blocked";
     e.stopped = power;
@@ -1629,10 +1629,11 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
         return;
     }
     const SoulsMoveset* ms = m.kind != SoulsAttack::None ? soulsSetFor(attacker, m.kind) : nullptr;
-    float damage = ms != nullptr ? ms->weaponPoise * souls_.kinds[soulsIndex(m.kind)].poise : toolPower * souls_.animalPoisePerPower;
+    float damage = ms != nullptr ? ms->weaponPoise * (moveBlow_ != nullptr ? moveBlow_->poise : souls_.kinds[soulsIndex(m.kind)].poise) : toolPower * souls_.animalPoisePerPower;
     const Melee* vm = reg.try_get<Melee>(victim);
-    const bool armoured = vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
-                          souls_.kinds[soulsIndex(vm->kind)].hyperArmor;
+    const bool armoured = (vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
+                           souls_.kinds[soulsIndex(vm->kind)].hyperArmor) ||
+                          (moveArmour_ && moveArmour_(victim));
     if (armoured) {
         damage *= souls_.hyperArmorTaken;
     }
@@ -1678,7 +1679,7 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
     const bool second = now() - p.lastBreak <= souls_.doubleBreakSteps;
     p.lastBreak = now();
     p.immuneUntil = now() + souls_.poiseImmuneSteps;
-    const bool knocks = m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].knockdown;
+    const bool knocks = moveBlow_ != nullptr ? moveBlow_->knocks : m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].knockdown;
     if ((knocks || second) && now() >= p.knockdownImmuneUntil && bodySizeOf(victim) < souls_.noKnockdownBodySize &&
         combat_.knockDown(victim, from, damage)) {
         p.knockdownImmuneUntil = now() + souls_.knockdownImmuneSteps;
@@ -2754,7 +2755,7 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
             metres *= ms->stringLastPush;
         }
     }
-    metres *= weight;
+    metres *= weight * (moveBlow_ != nullptr ? moveBlow_->push : 1.0f);
     if (metres <= 1e-3f) {
         return;
     }

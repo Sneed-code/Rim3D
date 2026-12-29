@@ -23,6 +23,7 @@
 #include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
+#include "MartialSubsystem.h"
 #include "GarmentCoverData.h"
 #include "ColonySim/GarmentBends.h"
 #include "PawnLipSync.h"
@@ -489,7 +490,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector SimToLocal = FVector::ZeroVector;
 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f && !Now.onPole &&
-		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now) && !Now.levitation.on)
+		Now.traverse.kind == colony::TraverseKind::None && !bAtBed && !PawnMotionHolds(Now) && !Now.levitation.on &&
+		!UMartialSubsystem::Carries(Bridge.GetCurrentSnapshot(), Thing))
 	{
 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
 		{
@@ -598,6 +600,12 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// On a wall: facing it, up or down (docs/design/climbing.md).
 		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		bHoldFacing = true;
+	}
+	else if (float WhirlYaw = 0.0f; !bRagdoll && !Now.downed && UMartialSubsystem::GetWhirlYaw(Bridge, Thing, WhirlYaw))
+	{
+		// Whirling round with the blade held out (docs/design/martial-arts.md): as far round as the sim has it.
+		Yaw = WhirlYaw;
 		bHoldFacing = true;
 	}
 	else if (PawnIsKissing(Bridge, Now) && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
@@ -5364,8 +5372,10 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 	USimPawnAnimInstance* Anim = GetAnim();
 	const colony::TraverseView& T = Now.traverse;
 	const colony::Sim* Sim = Bridge.GetSim();
-	const bool bOn = T.kind != TraverseKind::None && Anim && Sim && !bRagdoll;
-	UpdateJetFlames(T.kind == TraverseKind::Jet && !bRagdoll, GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f);
+	// A heroic leap goes through the air like a jump pack's, but with its own blow for a clip and no flames (martial-arts.md).
+	const bool bLeapBlow = T.kind == TraverseKind::Jet && UMartialSubsystem::Carries(Bridge.GetCurrentSnapshot(), Thing);
+	const bool bOn = T.kind != TraverseKind::None && Anim && Sim && !bRagdoll && !bLeapBlow;
+	UpdateJetFlames(T.kind == TraverseKind::Jet && !bRagdoll && !bLeapBlow, GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f);
 	if (!bOn)
 	{
 		if (TraverseStarted >= 0)

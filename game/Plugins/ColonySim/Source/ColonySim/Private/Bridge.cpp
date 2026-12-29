@@ -69,6 +69,8 @@ const char* bridgeLateCommandName() {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, AbilityTuningCommand>) {
+        return "AbilityTuning";
     } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
         return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
@@ -476,6 +478,7 @@ const char* eventTypeName(EventType type) {
         case EventType::Mind: return "Mind";
         case EventType::ThingImpact: return "ThingImpact";
         case EventType::Spell: return "Spell";
+        case EventType::Martial: return "Martial";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";

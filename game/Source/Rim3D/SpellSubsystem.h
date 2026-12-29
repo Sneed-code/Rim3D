@@ -89,11 +89,6 @@ public:
 	/** The bar's tile of a spell: its key, whether it is chosen, how long it can still be held. False: not a spell. */
 	bool FillTile(int32 Slot, FAbilityTile& Tile) const;
 
-	/** The blast wave's setting (Ctrl and its key, or the action bar's page): it leaves the player's own people and things alone, or not. */
-	void ToggleSpare();
-	bool IsSparing() const;
-	bool KnowsBlastWave() const;
-
 	/** For the smoke test: cast that slot's spell at a point (metres), and let go of the fire, as the mouse would. */
 	void CastForTest(int32 Slot, const FVector& At);
 	void ReleaseForTest();

@@ -64,7 +64,7 @@ namespace
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The slots of the bar that are spells, and their keys. */
 	constexpr int32 SpellSlotFirst = 6;  // those without a spell yet do nothing
-	constexpr int32 SpellSlotLast = 24;
+	constexpr int32 SpellSlotLast = 23;  // 24 to 27 are martial arts (UMartialSubsystem)
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -386,12 +386,6 @@ void USpellSubsystem::PressSpell(int32 Slot)
 	{
 		return;
 	}
-	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (Def->kind == colony::AbilityKind::BlastWave && PC && (PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl)))
-	{
-		ToggleSpare();
-		return;
-	}
 	if (const colony::SpellCastView* Spell = FindMyCast())
 	{
 		if ((SpellIsHeld(Def->kind) || SpellTakesSpot(Def->kind)) && Spell->kind == static_cast<uint8>(Def->kind))
@@ -458,39 +452,6 @@ void USpellSubsystem::PressSpell(int32 Slot)
 		bAsked = true;
 		AskedFor = 0.0f;
 	}
-}
-
-bool USpellSubsystem::IsSparing() const
-{
-	const USimSubsystem* Source = Bridge.Get();
-	return Source && Source->GetCurrentSnapshot().spareOwn;
-}
-
-bool USpellSubsystem::KnowsBlastWave() const
-{
-	const colony::AbilityView* Mine = FindMine();
-	return Mine && std::any_of(Mine->known.begin(), Mine->known.end(), [this](const colony::AbilityView::One& One)
-	{
-		const colony::AbilityDef* Def = DefOf(One.slot);
-		return Def && Def->kind == colony::AbilityKind::BlastWave;
-	});
-}
-
-void USpellSubsystem::ToggleSpare()
-{
-	USimSubsystem* Source = Bridge.Get();
-	const colony::AbilityView* Mine = FindMine();
-	if (!Source || !Mine)
-	{
-		return;
-	}
-	const bool bSpares = !Source->GetCurrentSnapshot().spareOwn;
-	colony::AbilityCommand Command;
-	Command.action = colony::AbilityAction::Spare;
-	Command.pawn = Mine->pawn;
-	Command.open = bSpares;
-	Source->Submit(std::move(Command));
-	Say(bSpares ? TEXT("Blast wave: leaves your own people and things alone") : TEXT("Blast wave: burns everybody and everything"));
 }
 
 void USpellSubsystem::CastForTest(int32 Slot, const FVector& At)

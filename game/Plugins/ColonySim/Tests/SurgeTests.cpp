@@ -14,6 +14,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Surge.h"
 #include "ColonySim/SurgeFront.h"
 #include "ColonySim/Thrown.h"
@@ -60,6 +61,7 @@ struct SurgeScene {
 
     explicit SurgeScene(const char* ability, uint64_t seed = 7) : spell(ability) {
         sim = std::make_unique<Sim>(SimSettings{seed, 128, 0, 0, true}, surgeTestDefs());
+        sim->spares().friends = false;  // the people struck here are colonists
         for (int y = 0; y < 128; ++y) {
             for (int x = 0; x < 128; ++x) {
                 sim->plants().remove(CellPos{x, y, 0});
@@ -307,7 +309,7 @@ TEST_CASE("blast wave: set to spare them, own people and things are left alone, 
     s.steps(2);
     const int hp = s.reg().get<HitPoints>(wall).current;
     s.go(12);
-    CHECK(s.sim->surge().spareOwn);
+    CHECK(s.sim->spares().built);
     CHECK(s.hurt(friendly) == doctest::Approx(0.0f));
     CHECK_FALSE(s.sim->fire().pawnBurning(friendly));
     CHECK_FALSE(s.reg().all_of<Thrown>(friendly));  // they may take a step aside from it, nothing more
@@ -395,6 +397,6 @@ TEST_CASE("surge spells: broken off in the windup nothing goes, and saved in the
             again->step();
         }
         CHECK(again->stateHash() == s.sim->stateHash());
-        CHECK(again->surge().spareOwn);
+        CHECK(again->spares().built);
     }
 }

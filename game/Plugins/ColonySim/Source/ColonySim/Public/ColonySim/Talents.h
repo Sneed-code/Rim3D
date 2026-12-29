@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -121,6 +122,7 @@ struct TalentState {
 class COLONY_API TalentSystem {
 public:
     TalentSystem(Things& things, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     const TalentRules& rules() const { return rules_; }
     const std::vector<TalentDef>& talents() const { return talents_; }

@@ -119,26 +119,8 @@ void Sim::setUpCyclones(uint64_t seed) {
     surge_->setEventLog(&events_);
     surge_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
     surge_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
-    surge_->setOwn([this](Entity caster, Entity thing) {
-        const entt::registry& reg = things_->registry();
-        if (reg.valid(caster) && reg.get<Thing>(thing).category == ThingCategory::Pawn) {
-            return fighters_->sideOf(caster) == fighters_->sideOf(thing);
-        }
-        return !(reg.valid(caster) && fighters_->foes(caster, thing)) && (towns_ == nullptr || towns_->ownerOf(static_cast<uint64_t>(entt::to_integral(thing))) == 0);
-    });
-    surge_->setOwnGround([this](Entity, CellPos cell) {
-        // Fire spreads: none is laid within two metres of anything of theirs.
-        for (int dy = -2; dy <= 2; ++dy) {
-            for (int dx = -2; dx <= 2; ++dx) {
-                const CellPos near{cell.x + dx, cell.y + dy, cell.level};
-                if (map_.inBounds(near) && (map_.buildingAt(near) != kNoEntity || !things_->itemsAt(near).empty())) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    });
     spells_->setSurge(surge_.get());
+    setUpMartial();
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {

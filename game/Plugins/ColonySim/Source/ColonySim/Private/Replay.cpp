@@ -182,6 +182,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["set"] = questTuningText(tuning->set);
         return j;
     }
+    if (const auto* tuned = std::get_if<AbilityTuningCommand>(&logged.command)) {
+        j["set"] = abilityTuningText(tuned->set);
+        return j;
+    }
     if (const auto* assault = std::get_if<AssaultCommand>(&logged.command)) {
         j["map"] = assault->map;
         j["action"] = assault->action;
@@ -1087,7 +1091,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
                                           std::is_same_v<Type, TravelToPointCommand> ||
-                                          std::is_same_v<Type, QuestTuningCommand> ||
+                                          std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
@@ -3229,6 +3233,19 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             ClaimPlaceCommand c;
             if (!r.integer(j, "tile", c.tile, where) || !replayCell(r, j, "cell", c.cell, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "AbilityTuning") {
+            AbilityTuningCommand c;
+            std::string set;
+            std::string why;
+            if (!r.text(j, "set", set, where)) {
+                return false;
+            }
+            if (!abilityTuningRead(set, c.set, why)) {
+                return r.fail(where + ": " + why);
             }
             out.command = std::move(c);
             return true;

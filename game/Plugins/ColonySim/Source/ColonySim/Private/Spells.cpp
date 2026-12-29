@@ -46,8 +46,13 @@ int spellSteps(double seconds) { return std::max(0, static_cast<int>(std::lround
 
 SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, Fire& fire, const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), abilities_(abilities), fire_(fire), defs_(defs) {
-    for (const AbilityDef& a : abilities.abilities()) {
-        if (a.kind == AbilityKind::Telekinesis) {
+    readNumbers(defs);
+}
+
+void SpellSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
+    for (const AbilityDef& a : abilities_.abilities()) {
+        if (a.kind == AbilityKind::Telekinesis || abilityMartial(a.kind)) {
             continue;
         }
         const Def& def = defs.get(a.def);
@@ -102,7 +107,7 @@ SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             n.throwSteps = std::max(1, spellSteps(cold.flow.seconds));
         }
         if (def.has("spell.surge")) {
-            const SurgeNumbers surge = SurgeSystem::read(def, defs);
+            const SurgeNumbers surge = SurgeSystem::read(def, defs.all());
             n.reach = surge.shape.reach;
             n.wide = surge.shape.half;
             if (surge.kind == SurgeKind::Breath) {
@@ -661,7 +666,7 @@ void SpellSystem::burst(const SpellBall& b, Rng& rng) {
             for (int dx = -r; dx <= r; ++dx) {
                 const CellPos c{middle.x + dx, middle.y + dy, level};
                 const float d = std::hypot(static_cast<float>(c.x) + 0.5f - b.x, static_cast<float>(c.y) + 0.5f - b.y);
-                if (map_.inBounds(c) && d <= heart && !wet(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, level)) {
+                if (map_.inBounds(c) && d <= heart && (spares_ == nullptr || !spares_->ground(b.caster, c)) && !wet(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, level)) {
                     fire_.ignite(c, 0.3f + 0.6f * b.power * (1.0f - d / heart));
                 }
             }
@@ -679,6 +684,7 @@ void SpellSystem::burst(const SpellBall& b, Rng& rng) {
     ex.instigator = things_.registry().valid(b.caster) ? b.caster : kNoEntity;
     ex.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
     ex.sourceDef = a->def;
+    ex.ability = true;
     combat_.explode(ex);
 }
 
@@ -728,7 +734,7 @@ void SpellSystem::strike(const SpellCast& c, const AbilityDef& a, const SpellNum
     const float reach = water ? radius * std::max(1.0f, n.wetReach) : radius;
     for (const auto [pawn, thing, pos, health] : reg.view<const Thing, const Position, const Health>().each()) {
         const float d = std::hypot(pos.x - x, pos.y - y);
-        if (thing.category != ThingCategory::Pawn || health.dead || pos.level != c.level || d > reach) {
+        if (thing.category != ThingCategory::Pawn || health.dead || pos.level != c.level || d > reach || (spares_ != nullptr && (*spares_)(c.caster, pawn))) {
             continue;
         }
         if (d > radius) {
@@ -757,6 +763,7 @@ void SpellSystem::strike(const SpellCast& c, const AbilityDef& a, const SpellNum
     ex.instigator = reg.valid(c.caster) ? c.caster : kNoEntity;
     ex.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
     ex.sourceDef = a.def;
+    ex.ability = true;
     combat_.explode(ex);
     for (const Shocked& s : shocked) {
         if (!reg.valid(s.pawn) || !things_.spawned(s.pawn) || reg.get<Health>(s.pawn).dead) {
@@ -772,7 +779,7 @@ void SpellSystem::strike(const SpellCast& c, const AbilityDef& a, const SpellNum
             stun_(s.pawn, std::max(1, static_cast<int>(std::lround(static_cast<float>(n.stun) * s.share))));
         }
     }
-    if (machines_ && n.machineStun > 0) {
+    if (machines_ && n.machineStun > 0 && (spares_ == nullptr || !spares_->buildings(c.caster))) {
         machines_(x, y, ground, c.level, radius, n.machineStun);
     }
 }

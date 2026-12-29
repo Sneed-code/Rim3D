@@ -52,6 +52,11 @@ GravitySystem::GravitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                              CycloneSystem& cyclones, Plants& plants, Rooms& rooms, const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), health_(health), flung_(flung), thrown_(thrown), cyclones_(cyclones), plants_(plants), rooms_(rooms),
       defs_(defs), time_(time) {
+    readNumbers(defs);
+}
+
+void GravitySystem::readNumbers(const TunedDefs& defs) {
+    rules_ = {};
     const Def* def = defs.find("Rules", "GravityRules");
     if (def == nullptr) {
         return;
@@ -411,7 +416,7 @@ void GravitySystem::take(int beat) {
                     const Position& at = reg.get<Position>(e);
                     const GravityPull p = gravity::pullAt(w, now, at.x, at.y, map_.heightAt(at.x, at.y, at.level) + 0.2f);
                     const float flat = std::sqrt(p.x * p.x + p.y * p.y);
-                    if (flat + p.z < rules_.friction * kWellEarth * 0.9f || !flung_.loose(e)) {
+                    if (flat + p.z < rules_.friction * kWellEarth * 0.9f || (spares_ != nullptr && (*spares_)(w.caster, e)) || !flung_.loose(e)) {
                         return;
                     }
                     const float share = gravity::shareOf(std::max(0.05f, flung_.massKg(e)), rules_.fullKg);
@@ -476,7 +481,7 @@ void GravitySystem::people() {
         const GravityWell* worst = nullptr;
         float most = 0.0f;
         for (const GravityWell& w : wells_) {
-            const float mine = w.caster == e || w.level != at.level ? 0.0f : gravity::pullAt(w, at.x, at.y, z).size();
+            const float mine = w.caster == e || w.level != at.level || (spares_ != nullptr && (*spares_)(w.caster, e)) ? 0.0f : gravity::pullAt(w, at.x, at.y, z).size();
             if (mine > most) {
                 most = mine;
                 worst = &w;
@@ -544,6 +549,9 @@ void GravitySystem::structures() {
     entt::registry& reg = things_.registry();
     std::vector<Entity> seen;
     for (const GravityWell& w : wells_) {
+        if (spares_ != nullptr && spares_->buildings(w.caster)) {
+            continue;
+        }
         const int r = static_cast<int>(std::min(w.reach, 10.0f)) + 1;
         const int mx = static_cast<int>(std::floor(w.x)), my = static_cast<int>(std::floor(w.y));
         for (int level = w.level; level <= w.level + 1 && level < Map::kLevels; ++level) {
@@ -602,6 +610,9 @@ void GravitySystem::structures() {
 }
 
 void GravitySystem::roofs() {
+    if (spares_ != nullptr && !wells_.empty() && std::all_of(wells_.begin(), wells_.end(), [&](const GravityWell& w) { return spares_->buildings(w.caster); })) {
+        return;
+    }
     std::vector<std::pair<float, CellPos>> due;
     for (const CellPos& c : rooms_.thinRoofCells()) {
         if (const float strain = strainOfRoof(c); strain > 1.0f) {

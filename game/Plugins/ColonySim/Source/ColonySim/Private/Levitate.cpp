@@ -47,7 +47,12 @@ constexpr int kLevitateRiseMost = 60;     // steps, whatever holds it down
 LevitateSystem::LevitateSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ParkourSystem& parkour, AbilitySystem& abilities,
                                const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), parkour_(parkour), abilities_(abilities) {
-    for (const AbilityDef& a : abilities.abilities()) {
+    readNumbers(defs);
+}
+
+void LevitateSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
+    for (const AbilityDef& a : abilities_.abilities()) {
         if (a.kind != AbilityKind::Levitation) {
             continue;
         }

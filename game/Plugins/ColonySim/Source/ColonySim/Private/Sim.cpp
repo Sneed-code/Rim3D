@@ -121,6 +121,10 @@
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Surge.h"
+#include "ColonySim/Martial.h"
+#include "ColonySim/Push.h"
+#include "ColonySim/Spares.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/EggLaying.h"
@@ -3579,6 +3583,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         quests_->tune(tuning->set);
         return;
     }
+    if (const auto* tuned = std::get_if<AbilityTuningCommand>(&command)) {
+        tuneAbilities(tuned->set);
+        return;
+    }
     if (const auto* squad = std::get_if<SquadCommand>(&command)) {
         std::string why;
         bool ok = true;
@@ -4177,6 +4185,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             // Under a glider: GliderCommand steers it; the same, no failure.
         } else if (reg.all_of<Levitating>(move->pawn)) {
             // Held up by a spell: AbilityAction::Fly steers it; the same, no failure.
+        } else if (martial_->carries(move->pawn)) {
+            // Dashing, leaping, striking all round: the move carries them; the same, no failure.
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -5346,6 +5356,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
     { SimLap lap(profile_, "autoPickUp"); autoPickUp(); }  // the player's colonist picks up resources it walks past
     travel_->noteVisits();
+    { SimLap lap(profile_, "martial"); martial_->step(rng_); }  // dashes, leaps, whirls (martial-arts.md)
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
@@ -5356,6 +5367,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (oil_->pendingBlasts() > 0) {
         oil_->stepBlasts((static_cast<uint64_t>(rng_.next()) << 32) | rng_.next());  // drums, tanks and gas pipes that were hit
     }
+    martial_->gain(events_, eventsBefore);  // blows that landed fill the focus
     { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     if (children_) {
         SimLap lap(profile_, "townChildren");
@@ -8322,6 +8334,12 @@ uint64_t Sim::stateHash() const {
     volcano_->hashState(h);
     gravity_->hashState(h);
     surge_->hashState(h);
+    martial_->hashState(h);
+    h.add(static_cast<int>(spares_->friends) + 2 * static_cast<int>(spares_->built));
+    for (const AbilityTune& t : abilityTuning_->changed()) {
+        h.add(t.key.data(), t.key.size());
+        h.add(t.value);
+    }
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

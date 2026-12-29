@@ -1,0 +1,11 @@
+[
+  {
+    "defName": "MartialRules",
+    "label": "focus",
+    "source": "sneed 2026-12-29: \"dash (martial arts) these use a different resource to use for ow call it focus\". How much of it there is and how it fills is ours, to be tuned in the master menu. docs/design/martial-arts.md.",
+    "focusMost": {"value": 100, "min": 20, "max": 500, "name": "Focus, full", "note": "How much focus somebody can hold."},
+    "focusPerSecond": {"value": 1.5, "min": 0, "max": 20, "name": "Focus coming back", "note": "Every second, whatever they do.", "unit": "a second"},
+    "focusPerBlow": {"value": 3, "min": 0, "max": 50, "name": "Focus for a blow that lands", "note": "Ordinary attacks fill it as well; the moves themselves don't."},
+    "ours": ["focusMost", "focusPerSecond", "focusPerBlow"]
+  }
+]

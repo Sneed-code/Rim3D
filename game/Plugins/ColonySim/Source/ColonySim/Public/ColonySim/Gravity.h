@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/GravityWell.h"
@@ -67,8 +69,10 @@ class COLONY_API GravitySystem {
 public:
     GravitySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, ThrowSystem& thrown, CycloneSystem& cyclones,
                   Plants& plants, Rooms& rooms, const DefDatabase& defs, const GameTime& time);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     // Off a mount, a wing, a glider: whoever it takes falls by the one rule for bodies in the air. False: they can't be taken.
     void setUnseat(std::function<void(Entity)> hook) { unseat_ = std::move(hook); }
     const GravityRules& rules() const { return rules_; }
@@ -135,6 +139,7 @@ private:
     std::vector<GravityWell> wells_;
     std::function<void(Entity)> unseat_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
     uint32_t next_ = 1;
 };
 

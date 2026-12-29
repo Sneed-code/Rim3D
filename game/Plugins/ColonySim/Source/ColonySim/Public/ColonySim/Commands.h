@@ -12,6 +12,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
@@ -1685,7 +1686,7 @@ struct WaterOrderCommand {
 // pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
 // that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
 // the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
-// Spare: whether the blast wave leaves the player's own people and things alone from now on (`open`).
+// Spare: whether the player's spells and moves leave alone from now on (`open`) what `key` says: "friends", "buildings", "" both (Spares.h).
 enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land, Spare };
 inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Spare); }
 struct AbilityCommand {
@@ -1766,6 +1767,10 @@ struct ClaimPlaceCommand {
 // (docs/design/world-quests.md "The tuning menu"). Unknown knobs are dropped and values held to their range.
 struct QuestTuningCommand {
     std::vector<QuestTune> set;
+};
+// The same for the master menu of spells, moves and talents (docs/design/ability-tuning.md).
+struct AbilityTuningCommand {
+    std::vector<AbilityTune> set;
 };
 // The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
 // every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
@@ -1885,7 +1890,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand>;
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand,
+                             AbilityTuningCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

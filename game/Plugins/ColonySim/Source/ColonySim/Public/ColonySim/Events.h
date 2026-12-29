@@ -337,6 +337,9 @@ enum class EventType : uint8_t {
                 // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
     Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
                 // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
+    Martial,    // a martial art (docs/design/martial-arts.md): `thing` who, `def` the ability, (x, y, z) where, `message` "begin" (`amount` seconds it takes,
+                // `target` whom it is aimed at), "go", "through" and "shove" (dashed into `target`), "stopped" (`amount` metres a second), "land" (`amount` its
+                // radius), "swing" (once round), "clang" (the blade on something built), "flash" (off to `target`, `amount` metres), "cut" (at the `amount`th) or "broken"
 };
 
 // What stopped a projectile (ProjectileHit).
