@@ -3022,6 +3022,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
+	UpdateRaceBlink();
 	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty() && !KinParts && !RaceParts))
 	{
 		return;

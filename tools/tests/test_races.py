@@ -79,11 +79,32 @@ class Races(unittest.TestCase):
         for name, (file, _, _, fur) in self.kinds.items():
             if not name:
                 continue
-            for sheet in ["T_Race" + name, "T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
+            hide = "RaceHasHide(int32 Race) { return Race == Race%s; }" % name in read("game", "Source", "Rim3D", "RaceArt.h")
+            own = ["T_Race%s%s" % (name, x) for x in ("F", "M", "FRelief", "MRelief")] if hide else ["T_Race" + name]
+            for sheet in own + ["T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
                 self.assertGreater(os.path.getsize(os.path.join(ROOT, "assets", "mh_races", sheet + ".png")), 100000)
             made = [m for m in steps["race-parts"]["makes"] if "_%s_" % file in m]
             grown = os.path.exists(os.path.join(ROOT, "assets", "mh_races", "parts_%s_f.npz" % file))
             self.assertEqual(len(made), 2 if grown else 0, name)
+
+    def test_tusks_know_every_mans_face(self):
+        """An orc's teeth have a shape for each of the men's faces, and one that breaks them off there (tools/races/parts.py)."""
+        import numpy as np
+        faces = len(json.loads(read("data", "defs", "Rules", "RaceFaces.json"))[0]["Orc"]["men"]["names"])
+        with np.load(os.path.join(ROOT, "assets", "mh_races", "parts_orc_m.npz")) as d:
+            want = {"Face%d" % i for i in range(faces)} | {"Chip%d%s" % (i, s) for i in range(faces) for s in ("Left", "Right")} | {"TuskLeft", "TuskRight"}
+            self.assertEqual({k[5:] for k in d.files if k.startswith("move_")}, want)
+            tusk = d["kind"] == 1
+            self.assertTrue(tusk.any())
+            for name in want:
+                self.assertEqual(np.abs(d["move_" + name][~tusk]).max(), 0)
+        with np.load(os.path.join(ROOT, "assets", "mh_races", "parts_orc_f.npz")) as d:
+            self.assertFalse((d["kind"] == 1).any())
+
+    def test_lids_shut_on_every_painted_face(self):
+        for base in self.bases.values():
+            faces = [m for m in base["morphs"] if m.startswith("RaceOrcFace")]
+            self.assertEqual([m.replace("Face", "Blink") for m in faces], [m for m in base["morphs"] if m.startswith("RaceOrcBlink")])
 
     def test_lineages_name_races_that_exist(self):
         lineages = json.loads(read("data", "defs", "Lineages", "Lineages.json"))

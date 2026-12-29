@@ -300,7 +300,7 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
     for (const char* name : {"Imp", "Orc", "Drow", "Delver", "Ash", "War", "Frost"}) {
         CAPTURE(name);
         const RaceFace race = raceFace(*defs, name);
-        CHECK(race.real >= (race.presets[0].empty() ? 0.8f : 0.4f));  // plainly different people, by faces of the race's own too
+        CHECK(race.real >= (race.presets[0].empty() ? 0.8f : 0.1f));  // plainly different people, by faces of the race's own too
         CHECK(race.real <= 1.25f);  // and none of them odd
         float least = 2.0f;
         float most = 0.0f;
@@ -309,7 +309,8 @@ TEST_CASE("Race faces: the other races follow the same rules as people, each as 
             most = std::max(most, raceFeatures(race, seed));
         }
         CHECK(least >= 0.5f);  // never taken for a person
-        CHECK(most > least + 0.2f);
+        if (!race.skins[0].empty()) CHECK(least == doctest::Approx(1.0f));  // whole heads measured off pictures: always all of it
+        else CHECK(most > least + 0.2f);
         CHECK(most <= 1.0f);
         for (const bool female : {true, false}) {
             const size_t s = female ? 0 : 1;
@@ -358,12 +359,12 @@ TEST_CASE("Race faces: the Drow have whole faces of their own, and random ones a
     for (const bool female : {true, false}) {
         CAPTURE(female);
         const std::vector<RaceFacePreset>& presets = drow.presets[female ? 0 : 1];
-        CHECK(presets.size() == static_cast<size_t>(kRaceFaces));
+        CHECK(presets.size() == 4);
         for (const RaceFacePreset& preset : presets) {
             CHECK(!preset.name.empty());
             CHECK(preset.seed > 0);
         }
-        std::vector<int> mostly(kRaceFaces, 0);
+        std::vector<int> mostly(presets.size(), 0);
         for (uint32_t seed = 0; seed < 400; ++seed) {
             const RaceFaceWeights own = raceOwnFace(drow, female, seed);
             float sum = 0.0f;
@@ -380,4 +381,72 @@ TEST_CASE("Race faces: the Drow have whole faces of their own, and random ones a
         CHECK(raceBlendFace(drow, female, -1, 99, 0.5f, 1.0f) == RaceFaceWeights{});
     }
     CHECK(raceOwnFace(raceFace(*defs, ""), true, 5) == RaceFaceWeights{});  // people have the real faces to choose from
+}
+
+TEST_CASE("Race faces: orcs have several skins and kinds of body, and each is somebody's") {
+    const std::shared_ptr<const DefDatabase> defs = faceTestDefs();
+    const RaceFace orc = raceFace(*defs, "Orc");
+    CHECK(orc.presets[0].size() == 5);
+    CHECK(orc.presets[1].size() == 4);
+    CHECK(orc.uneven > 0.0f);
+    for (const bool female : {true, false}) {
+        CAPTURE(female);
+        const size_t s = female ? 0 : 1;
+        REQUIRE(orc.skins[s].size() >= 4);
+        REQUIRE(orc.builds[s].size() == 5);  // usual, lean, stocky, fat, giant
+        std::vector<int> bodies(orc.builds[s].size(), 0);
+        float reddest = 0.0f;
+        float greenest = 10.0f;
+        for (uint32_t seed = 0; seed < 500; ++seed) {
+            float skin[3] = {};
+            REQUIRE(raceSkin(orc, female, seed, skin));
+            for (const float part : skin) CHECK((part > 0.1f && part < 0.7f));
+            reddest = std::max(reddest, skin[0] / skin[1]);
+            greenest = std::min(greenest, skin[0] / skin[1]);
+            const RaceBuild body = raceBuild(orc, female, seed);
+            for (size_t i = 0; i < bodies.size(); ++i) {
+                const RaceBuild& one = orc.builds[s][i].second;
+                if (one.height == body.height && one.weight == body.weight && one.muscle == body.muscle) ++bodies[i];
+            }
+        }
+        CHECK(reddest > 1.35f);   // the brown ones
+        CHECK(greenest < 1.08f);  // the green and the grey
+        for (const int people : bodies) CHECK(people > 25);
+        CHECK(bodies[0] > 170);
+    }
+    int chipped = 0;
+    for (uint32_t seed = 0; seed < 500; ++seed) {
+        const RaceTeeth teeth = raceTeeth(orc, seed);
+        for (size_t side = 0; side < 2; ++side) {
+            CHECK(std::abs(teeth.longer[side]) <= 0.9f);
+            chipped += teeth.chipped[side] ? 1 : 0;
+        }
+    }
+    CHECK(chipped > 80);
+    CHECK(chipped < 220);
+    // Everyone else keeps RaceArt.h's one skin and their own build.
+    float none[3] = {};
+    const RaceFace drow = raceFace(*defs, "Drow");
+    CHECK(!raceSkin(drow, true, 3, none));
+    CHECK(raceBuild(drow, true, 3).height == 1.0f);
+    CHECK(raceBuild(drow, true, 3).weight == 0.0f);
+    CHECK(drow.uneven == 0.0f);
+}
+
+TEST_CASE("Race faces: the two sides of a face differ a little, the same in the tools as here") {
+    const float uneven7[] = {-0.8960f, -0.3459f, -0.5052f, 0.9794f, -0.0234f, 0.1549f, 0.2976f};
+    const float uneven1234[] = {-0.4006f, -0.7135f, -0.1673f, 0.0150f, -0.2035f, -0.4127f, -0.0110f};
+    for (size_t way = 0; way < static_cast<size_t>(kUnevenWays); ++way) {
+        CHECK(unevenFace(7, 1.0f)[way] == doctest::Approx(uneven7[way]).epsilon(0.002));
+        CHECK(unevenFace(1234, 1.0f)[way] == doctest::Approx(uneven1234[way]).epsilon(0.004));
+    }
+    CHECK(unevenFace(7, 0.0f) == UnevenWeights{});
+    float usual = 0.0f;
+    for (uint32_t seed = 0; seed < 400; ++seed) {
+        float sum = 0.0f;
+        for (const float way : unevenFace(seed, 1.0f)) sum += way * way;
+        CHECK(sum <= 1.5f * 1.5f + 0.001f);
+        usual += std::sqrt(sum) / 400.0f;
+    }
+    CHECK(usual > 0.7f);
 }

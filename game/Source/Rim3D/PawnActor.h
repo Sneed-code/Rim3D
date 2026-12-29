@@ -811,6 +811,8 @@ private:
 	TObjectPtr<USkeletalMeshComponent> RaceParts;
 	int32 RaceEarCover = 0;
 	void DestroyRace();
+	/** Shuts the eyes of a race's own faces all the way, whatever moved the lids. */
+	void UpdateRaceBlink();
 	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)

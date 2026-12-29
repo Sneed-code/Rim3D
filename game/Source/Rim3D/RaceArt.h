@@ -54,8 +54,8 @@ inline const FRaceKind RaceKinds[] = {
 		{0.49f, 0.185f, 0.15f, 1.0f}, {0.125f, 0.085f, 0.083f, 1.0f}, {0.6f, 0.31f, 0.225f, 1.0f}, {1.12f, 0.62f, 0.56f, 1.0f}, 0.8f, 1.08f,
 		{0.3f, 0.12f, 0.06f, 1.0f}, {0.88f, 0.52f, 0.12f, 1.0f}, {0.06f, 0.05f, 0.05f, 1.0f}, true, false},
 	{TEXT("Orc"), TEXT("orc"), TEXT("Orcoid"), {1.02f, 1.1f}, {0.1f, 0.15f}, {0.87f, 1.38f}, {0.5f, 0.8f},
-		{{0.0118f, 1.1247f, 1.1922f, 0.9413f, 1.121f}, {0.0118f, 1.1048f, 1.152f, 0.9526f, 1.1013f}},
-		{0.43f, 0.45f, 0.33f, 1.0f}, {0.23f, 0.255f, 0.185f, 1.0f}, {0.57f, 0.545f, 0.42f, 1.0f}, {1.18f, 0.7f, 0.66f, 1.0f}, 0.9f, 1.22f,
+		{{0.0f, 0.97f, 1.1965f, 1.0f, 1.25f}, {0.05f, 1.1391f, 1.36f, 1.0f, 1.25f}},
+		{0.48f, 0.455f, 0.215f, 1.0f}, {0.211f, 0.2f, 0.077f, 1.0f}, {0.684f, 0.647f, 0.35f, 1.0f}, {1.28f, 0.76f, 0.66f, 1.0f}, 1.0f, 1.22f,
 		{0.1f, 0.085f, 0.075f, 1.0f}, {0.62f, 0.42f, 0.14f, 1.0f}, {0.115f, 0.1f, 0.075f, 1.0f}, false, false},
 	{TEXT("Drow"), TEXT("drow"), TEXT("Drow"), {0.99f, 1.04f}, {-0.35f, -0.35f}, {0.25f, 0.4f}, {0.0f, 0.0f},
 		{{0.0f, 0.9645f, 1.0f, 1.4378f, 1.0f}, {0.0f, 0.9702f, 1.0f, 1.3486f, 1.0f}},
@@ -99,8 +99,14 @@ inline const FRaceCoat RaceCoat[] = {
 
 inline FString RacePartsName(int32 Race, const FString& Base) { return FString::Printf(TEXT("SK_Race%s_%s"), RaceKinds[Race].Name, *Base); }
 /** The skin's masks: R dark, G blood, B pale, A height (tools/races/skin.py); and a furred race's own two (fur.py). */
+/** Whether a race's skin was painted for its women and its men apart, with a relief of its own beside the masks (tools/races/orc/bake.py). */
+inline bool RaceHasHide(int32 Race) { return Race == RaceOrc; }
 /** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
-inline FString RaceSheetName(int32 Race, bool bLifelike = true) { return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, bLifelike ? TEXT("") : TEXT("Before")); }
+inline FString RaceSheetName(int32 Race, bool bLifelike = true, bool bFemale = false)
+{
+	return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, !bLifelike ? TEXT("Before") : !RaceHasHide(Race) ? TEXT("") : bFemale ? TEXT("F") : TEXT("M"));
+}
+inline FString RaceReliefName(int32 Race, bool bFemale) { return FString::Printf(TEXT("T_Race%s%sRelief"), RaceKinds[Race].Name, bFemale ? TEXT("F") : TEXT("M")); }
 inline FString RaceFurName(int32 Race) { return FString::Printf(TEXT("T_Race%sFur"), RaceKinds[Race].Name); }
 inline FString RaceCoatName(int32 Race) { return FString::Printf(TEXT("T_Race%sCoat"), RaceKinds[Race].Name); }
 /** Whether a race has pieces of its own on top of its shape (a Warbred has none). */

@@ -202,6 +202,9 @@ try:
             # "{people}/00": one way real people's faces differ (people_faces.py, in Git).
             elif name.startswith("{people}/"):
                 path = os.path.join(repo, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
+            # "{uneven}/jaw": one way in which the two sides of a face differ (mh_uneven.py, in Git).
+            elif name.startswith("{uneven}/"):
+                path = os.path.join(repo, "assets", "mh_uneven", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:

@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -18,12 +19,35 @@ namespace colony {
 // data/defs/Rules/RaceFaces.json, by the race's name in the game's own list ("Drow"). Cosmetic and pure.
 
 // Whole faces a race has of its own, each a shape of the head (tools/makehuman/mh_races.py "faces", Race<Name>Face0 and on).
-constexpr int kRaceFaces = 4;
+constexpr int kRaceFaces = 5;
 using RaceFaceWeights = std::array<float, kRaceFaces>;
 
 struct RaceFacePreset {
     std::string name;
     uint32_t seed = 0;  // the real face's number (RealFaces.h) that goes with it
+};
+
+// No face is the same left and right: the few small ways in which one side differs from the other (tools/makehuman/mh_uneven.py, with the
+// same names and numbers; morphs Uneven<Way>), each -1 to 1 and hardly ever all of them at once.
+constexpr int kUnevenWays = 7;
+inline constexpr const char* kUnevenNames[kUnevenWays] = {"Brow", "Lid", "Nose", "Cheek", "Jaw", "Mouth", "Ear"};
+using UnevenWeights = std::array<float, kUnevenWays>;
+
+// A kind of body among a race's people, on top of what each has of their own (BodyBuild.h's sliders).
+struct RaceBuild {
+    float height = 1.0f;  // times the race's usual
+    float weight = 0.0f;
+    float muscle = 0.0f;
+    float frame = 0.0f;
+    float belly = 0.0f;
+    float hips = 0.0f;
+    float upper = 0.0f;
+};
+
+// Teeth that stand out of the mouth: how much longer (1: a quarter more) each is than usual, and whether its tip is broken off. Left, right.
+struct RaceTeeth {
+    float longer[2] = {0.0f, 0.0f};
+    bool chipped[2] = {false, false};
 };
 
 struct RaceFace {
@@ -45,6 +69,15 @@ struct RaceFace {
     // How often random women [0] and men [1] have each brow shape and put on each makeup; empty: as people do.
     std::vector<float> browWear[2];
     std::vector<float> makeupWear[2];
+    float uneven = 0.0f;     // how much unlike the two sides of a face are, times mh_uneven.py's: 0 the same
+    float chipped = 0.0f;    // of a hundred teeth that stand out of the mouth, how many are broken
+    // Its women's [0] and men's [1] skins and kinds of body, each with how often it comes. Empty: RaceArt.h's one skin, everybody's builds.
+    struct Skin {
+        float share = 0.0f;
+        float colour[3] = {1.0f, 1.0f, 1.0f};  // as seen (sRGB)
+    };
+    std::vector<Skin> skins[2];
+    std::vector<std::pair<float, RaceBuild>> builds[2];
 };
 
 // The race's own; everything as on people for "" and for a race without numbers.
@@ -62,6 +95,17 @@ COLONY_API RaceFaceWeights raceBlendFace(const RaceFace& race, bool female, int 
 
 // How light the skin of the person of this number is, times the race's usual.
 COLONY_API float raceSkinShade(const RaceFace& race, uint32_t seed);
+
+// The skin of the person of this number, one of the race's own with a little of another in it; false if the race has only its usual one.
+COLONY_API bool raceSkin(const RaceFace& race, bool female, uint32_t seed, float (&colour)[3]);
+
+// The kind of body of the person of this number.
+COLONY_API RaceBuild raceBuild(const RaceFace& race, bool female, uint32_t seed);
+
+// How one side of this person's face differs from the other, `much` times the usual.
+COLONY_API UnevenWeights unevenFace(uint32_t seed, float much);
+
+COLONY_API RaceTeeth raceTeeth(const RaceFace& race, uint32_t seed);
 
 // How strongly the race's own head shows on the person of this number: people of one race are not all as far from ours.
 COLONY_API float raceFeatures(const RaceFace& race, uint32_t seed);

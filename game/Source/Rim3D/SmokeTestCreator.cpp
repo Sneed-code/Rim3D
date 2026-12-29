@@ -592,6 +592,8 @@ namespace
 		int32 Makeup = 0;         // lifelike people: LifelikePeople::Looks().looks, 0 none
 		float MakeupAmount = 1.0f;
 		colony::RaceFaceWeights RaceFace = {};  // the race's own whole faces, how much of each
+		colony::UnevenWeights Uneven = {};  // how the two sides of their face differ
+		colony::RaceTeeth Teeth;    // an orcoid's tusks: how long, and which have lost their tip
 		float RaceFeatures = 1.0f;  // how strongly the race's own head shows
 		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
 		colony::BrowStyle Brows;  // lifelike people: their eyebrows (BrowHairs.h)
@@ -1093,11 +1095,22 @@ namespace
 			P.RaceFeatures = Seed < 0 ? 1.0f : colony::raceFeatures(Theirs, RaceNumber);
 			if (Seed >= 0 && IsLifelikeOn())
 			{
+				colony::raceSkin(Theirs, P.bFemale, RaceNumber, P.Skin);
 				const float Shade = colony::raceSkinShade(Theirs, RaceNumber);
 				for (float& Part : P.Skin)
 				{
 					Part = FMath::Clamp(Part * Shade, 0.0f, 1.0f);
 				}
+				const colony::RaceBuild Build = colony::raceBuild(Theirs, P.bFemale, RaceNumber);
+				P.Height *= Build.height;
+				P.Weight = FMath::Clamp(P.Weight + Build.weight, -1.0f, 2.0f);
+				P.Muscle = FMath::Clamp(P.Muscle + Build.muscle, -1.0f, 2.0f);
+				P.Frame = FMath::Clamp(P.Frame + Build.frame, -1.0f, 1.0f);
+				P.FatBelly = FMath::Clamp(P.FatBelly + Build.belly, -1.0f, 1.0f);
+				P.FatHips = FMath::Clamp(P.FatHips + Build.hips, -1.0f, 1.0f);
+				P.FatUpper = FMath::Clamp(P.FatUpper + Build.upper, -1.0f, 1.0f);
+				P.Uneven = colony::unevenFace(RaceNumber, Theirs.uneven);
+				P.Teeth = colony::raceTeeth(Theirs, RaceNumber);
 			}
 			P.Brows = colony::raceBrows(Theirs, LifelikePeople::BrowShapes(), P.bFemale, RaceNumber);
 			P.Makeup = colony::raceMakeup(Theirs, LifelikePeople::Looks(), P.bFemale, RaceNumber);
@@ -1548,6 +1561,21 @@ namespace
 		for (int32 Way = 0; Way < colony::kRealFaceWays; ++Way)
 		{
 			Mesh->SetMorphTarget(LifelikePeople::RealMorph(Way), RealWays[Way], false);
+		}
+		for (int32 Way = 0; Way < colony::kUnevenWays; ++Way)
+		{
+			Mesh->SetMorphTarget(LifelikePeople::UnevenMorph(Way), bRealFace ? P.Uneven[Way] : 0.0f);
+		}
+		// The race's teeth take these from the body as every worn piece does its sliders (SyncGarmentMorphs); the body has no such shapes.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const TCHAR* Named = Side == 0 ? TEXT("Left") : TEXT("Right");
+			const bool bTeeth = bRealFace && P.Race == RaceOrc;
+			Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcTusk%s"), Named), bTeeth ? P.Teeth.longer[Side] : 0.0f);
+			for (int32 Face = 0; Face < colony::kRaceFaces; ++Face)
+			{
+				Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcChip%d%s"), Face, Named), bTeeth && P.Teeth.chipped[Side] ? P.RaceFace[Face] : 0.0f);
+			}
 		}
 		Set(TEXT("NoHorns"), 1.0f - P.Horns);
 		Set(TEXT("NoTusks"), 1.0f - P.Tusks);
