@@ -563,6 +563,24 @@
       "reinstall": "unzip serpentrix_pack.zip at the repo root, or run leather_paint.py and build_leather.py again"
     },
     {
+      "name": "100STYLE motion capture (walks, runs and standing in a hundred moods)",
+      "source": "Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases (zenodo.org/records/8127870); as GLB from huggingface.co/datasets/codepawl/100style-glb",
+      "licence": "CC BY 4.0: credit the authors",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (moves, from) are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
+      "name": "CMU motion capture: monsters' blows, roars and runs",
+      "source": "mocap.cs.cmu.edu, subjects 02, 09, 14, 35, 56, 79, 80, 104, 120, 124 and 143; as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (\"cmu ...\") are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
       "name": "CMU motion capture: a front kick and a sword cut",
       "source": "mocap.cs.cmu.edu, subject 135 take 04 and subject 02 take 08",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
@@ -720,6 +738,7 @@
       "installedTo": "assets/textures/volcano_rock_0.png to _2.png (in Git, 9.9 MB), packed by tools/volcano/textures.py --rock",
       "usedFor": "docs/design/volcano.md: lava rock, obsidian and cinder",
       "reinstall": "already in Git; to make them again: tools/volcano/textures.py <folder> --rock"
-    }
+    },
+    {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"}
   ]
 }

@@ -394,7 +394,7 @@ class OnWalls:
             self.u = (self.u + way / (9.5 * 16 / 60)) % 1
         self.was = (at, n, h)
         fast = 1.0
-        G, J = self.run.step(dt, tuple(self.at), self.yaw, acts.GO[WHAT](RIG, self.u, fast))
+        G, J = self.run.step(dt, tuple(self.at), self.yaw, acts.going(RIG, self.u, fast))
         flying = a[2] == 2
         self.new = [i for i, (x, y) in enumerate(zip(self.stands, self.run.stands)) if y and not x and not flying]
         self.leapt = flying and a[3] <= 1 and self.leap < 0.5

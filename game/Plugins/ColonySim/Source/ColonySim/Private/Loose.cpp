@@ -23,6 +23,8 @@ constexpr float kScuff = 0.45f;       // what lies flat under a foot or a wheel 
 constexpr float kFlat = 0.11f;        // flat: from its middle down is less than this much of the foot's or wheel's height
 constexpr float kLongest = 14.0f;     // seconds something may keep it moving
 constexpr float kTiresAfter = 3.5f;   // seconds after which what bends at joints tires of trembling
+constexpr float kHeapTires = 22.0f;    // how fast what only shuffles about in a heap comes to lie: per second, more for each second of it
+constexpr float kEases = 0.004f;       // metres a step that two things which lie in one another ease apart, at most: 0.5 m/s, no jolt
 constexpr float kLeastBounce = 0.45f; // metres a second: slower landings don't bounce
 constexpr int kNone = -1;
 
@@ -600,7 +602,7 @@ Rules readRules(const DefDatabase& defs) {
         const std::string base = "joints." + std::to_string(i) + ".";
         JointKind kind;
         const std::string way = def->text((base + "way").c_str(), "ball");
-        kind.way = way == "hinge" ? JointKind::Way::Hinge : way == "finger" ? JointKind::Way::Finger : way == "fixed" ? JointKind::Way::Fixed : JointKind::Way::Ball;
+        kind.way = way == "hinge" ? JointKind::Way::Hinge : way == "finger" ? JointKind::Way::Finger : way == "fixed" ? JointKind::Way::Fixed : way == "drape" ? JointKind::Way::Drape : JointKind::Way::Ball;
         kind.bend = static_cast<float>(def->number((base + "bend").c_str(), 35.0)) * 0.01745329f;
         kind.twist = static_cast<float>(def->number((base + "twist").c_str(), 15.0)) * 0.01745329f;
         for (size_t k = 0; k < def->count((base + "words").c_str()); ++k) kind.words.push_back(def->textAt((base + "words").c_str(), k));
@@ -725,6 +727,7 @@ struct LooseWorld::Body {
     std::shared_ptr<Whole> whole;  // one of the parts of a thing with joints
     int part = 0;
     float flown = 0.0f;    // seconds since it was let go
+    float shuffled = 0.0f; // seconds it has moved only a little, on and among others
     bool easing = false;   // rolling over the last of the way to `lies`
     Quat lies;
     // What is round it, looked up again as it moves.
@@ -1536,8 +1539,8 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
         t.weigh2 = weigh(t.cross2);
         touches_.push_back(t);
     };
-    const auto shove = [&](const V3& out, float deep, float share) {
-        const float by = std::min(std::max(0.0f, deep - kSlop) * 0.35f, 0.03f) * share;
+    const auto shove = [&](const V3& out, float deep, float share, float limit = 0.03f) {
+        const float by = std::min(std::max(0.0f, deep - kSlop) * 0.35f, limit) * share;
         // The farthest any one of them asks, not all of them added up.
         const float have = dot(body.shift, out);
         if (by > have) body.shift += out * (by - have);
@@ -1658,7 +1661,7 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
         const bool lies = other->how == How::Rest;
         if (!lies && (other->how != How::Full || other->id < body.id)) continue;  // each pair once
         if (!meet(mine, other->placed(), out, spots)) continue;
-        if (lies && (length(body.speed) > 0.35f || out.z < -0.5f)) {
+        if (lies && (length(body.speed) > 0.35f || (out.z < -0.5f && length(body.speed) > 2.0f * kQuietSpeed + kG * h))) {
             wake(*other);  // struck: it joins in from the next step
         }
         body.leaning = true;
@@ -1666,12 +1669,12 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
         const float all = body.light + (lies ? 0.0f : other->light);
         for (const Spot& s : spots) {
             touch(s.at, out, s.deep, lies ? nullptr : other, kNone);
-            shove(out, s.deep, body.light / all);
+            shove(out, s.deep, body.light / all, kEases);
         }
         if (!lies) {
             float deep = 0.0f;
             for (const Spot& s : spots) deep = std::max(deep, s.deep);
-            other->shift -= out * (std::min(std::max(0.0f, deep - kSlop) * 0.35f, 0.03f) * other->light / all);
+            other->shift -= out * (std::min(std::max(0.0f, deep - kSlop) * 0.35f, kEases) * other->light / all);
         }
     }
 }
@@ -1749,6 +1752,18 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
                 b->spin = b->spin * std::max(0.0f, 1.0f - held / turning);
             }
         }
+        if (!b->whole) {
+            // In a heap each one's push wakes the next one's for ever. Real rubble grinds to a halt: so does this, the sooner the longer it only shuffles.
+            const float pace = length(b->speed) + length(b->spin) * b->shape->reach;
+            if (b->leaning && !b->pressed && pace < 1.1f) {
+                b->shuffled += h;
+                const float left = 1.0f / (1.0f + kHeapTires * std::min(b->shuffled, 1.0f) * h);
+                b->speed = b->speed * left;
+                b->spin = b->spin * left;
+            } else if (pace > 1.6f || b->pressed) {
+                b->shuffled = 0.0f;
+            }
+        }
         b->at += b->speed * h + b->shift;
         b->turned = turnedBy(b->turned, b->spin * h);
         b->flown += h;
@@ -1811,7 +1826,8 @@ void LooseWorld::quieten(Body& body, float h) {
         body.spin = body.spin * std::max(0.0f, 1.0f - 5.0f * h);
         return;
     }
-    const bool slow = length(body.speed) < kQuietSpeed + kG * h && length(body.spin) < kQuietSpin;
+    const float patient = body.shuffled > 0.5f ? 2.0f : 1.0f;
+    const bool slow = length(body.speed) < patient * (kQuietSpeed + kG * h) && length(body.spin) < patient * kQuietSpin;
     if (!slow || (!body.grounded && !body.leaning)) {
         body.quiet = 0.0f;
         body.easing = false;
@@ -2216,11 +2232,16 @@ void LooseWorld::rank() {
     std::vector<Body*> awake;
     for (const auto& b : bodies_) {
         if ((b->how == How::Full || b->how == How::Plain) && (!b->whole || b->part == 0)) {
+            // What is worked out in full stays so unless something is a good deal nearer. Two lumps of one heap that swapped places in the
+            // order from frame to frame sank into each other and were thrown apart again, for ever.
             b->away = length(b->at - eye_);
             awake.push_back(b.get());
         }
     }
-    std::sort(awake.begin(), awake.end(), [](const Body* a, const Body* b) { return a->away != b->away ? a->away < b->away : a->id < b->id; });
+    std::sort(awake.begin(), awake.end(), [](const Body* a, const Body* b) {
+        const float da = a->away * (a->how == How::Full ? 0.7f : 1.0f), db = b->away * (b->how == How::Full ? 0.7f : 1.0f);
+        return da != db ? da < db : a->id < b->id;
+    });
     // Things with joints have a purse of their own, by their parts: a heap of bodies must not take the rubble's.
     int full = 0, all = 0, limbsFull = 0, limbs = 0;
     for (Body* b : awake) {

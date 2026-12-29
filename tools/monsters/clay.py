@@ -27,7 +27,8 @@ def mesh(name, p, f, col):
     S.collection.objects.link(bpy.data.objects.new(name, me))
 
 
-mesh("skin", G["P"], G["F"], (.5, .47, .44))
+if "P" in G.files:
+    mesh("skin", G["P"], G["F"], (.5, .47, .44))
 for k in G["kinds"]:
     mesh(str(k), G[f"H_{k}_P"], G[f"H_{k}_F"], COLOR.get(str(k), (.5, .5, .5)))
 mesh("floor", np.array([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], float), np.array([(0, 1, 2, 3)]), (.25, .25, .25))

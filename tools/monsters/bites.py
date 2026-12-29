@@ -23,17 +23,19 @@ hinge = rig.d["hinge_at"]
 hard = np.zeros(len(P), bool)
 hard[np.unique(F[slot == 1])] = True
 jaw, body = rig.at["Jaw"], rig.parent[rig.at["Jaw"]]
+low, high = (0.55, 0.95) if rig.names[body] == "Body" else (hinge[2] - 0.30, hinge[2] + 0.25)   # a mouth in a body, or in a head
 fangs = []
 for c in np.unique(lab[hard]):
     v = np.nonzero(lab == c)[0]
     p = P[v]
-    if len(v) < 12 or main[v[0]] not in (jaw, body) or p[:, 1].mean() > hinge[1] - 0.05 or not 0.55 < p[:, 2].mean() < 0.95 or np.ptp(p[:, 2]) > 0.25:
+    if len(v) < 12 or main[v[0]] not in (jaw, body) or p[:, 1].mean() > hinge[1] - 0.05 or not low < p[:, 2].mean() < high or np.ptp(p[:, 2]) > 0.25:
         continue
     fangs.append((c, int(main[v[0]]), v, ConvexHull(p).equations))
 own = {n: (rig.W * np.isin(rig.I, [i for i, q in enumerate(rig.names) if q.startswith(n)])).sum(1) for n in ("Tongue", "Lip")}
 soft = {"tongue": np.nonzero((own["Tongue"] > 0.5) & ~hard)[0], "lips": np.nonzero((own["Lip"] > 0.15) & ~hard)[0]}
 for name, b in (("upper teeth", body), ("lower teeth", jaw)):
-    soft[name] = np.concatenate([v for _, q, v, _ in fangs if q == b])
+    soft[name] = np.concatenate([np.zeros(0, int)] + [v for _, q, v, _ in fangs if q == b])
+soft = {k: v for k, v in soft.items() if len(v)}
 print(len(fangs), "teeth;", {k: len(v) for k, v in soft.items()}, "points against them")
 
 

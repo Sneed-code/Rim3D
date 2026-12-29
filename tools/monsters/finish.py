@@ -16,6 +16,7 @@ Image.MAX_IMAGE_PIXELS = None
 LEAST = 0.2                                                # light left in the deepest fold of the shadow map: it is seen when it moves
 IRIS = 34.0                                                # degrees from the middle of the eye to the edge of its iris, measured on the sheet
 z = np.load(f"{FOLDER}/Body.npz")
+EYED = "eye_at" in z and len(z["eye_at"]) > 0              # eyes with nothing said of them were painted as they should be
 P, UV, F, SLOT = z["P"], z["UV"], z["F"], z["slot"]
 
 
@@ -100,7 +101,8 @@ def round_eyes():
 
 sheets = [os.path.basename(f)[len(WHO) + 3:-4] for f in sorted(glob.glob(f"{FOLDER}/T_{WHO}_*.png"))]
 os.makedirs(OUT, exist_ok=True)
-round_eyes()
+if EYED:
+    round_eyes()
 missed = {}
 for tag, slot in (("Skin", 0), ("Hard", 1)):
     faces = F[SLOT == slot]
@@ -124,7 +126,7 @@ for tag, slot in (("Skin", 0), ("Hard", 1)):
         a = np.where(gone[..., None], full, a).astype(np.float32)
         if what == "AO":
             a = 255 * LEAST + (1 - LEAST) * a
-        if slot == 1:
+        if slot == 1 and EYED:
             away, up = eyes(side)
             eye = ~np.isnan(away)
             if what == "BaseColor":

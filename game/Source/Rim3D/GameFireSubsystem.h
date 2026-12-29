@@ -47,6 +47,8 @@ public:
 	void AddTree(int32 Cell, const FBox& Bounds, float TrunkCm, float Size, float Seconds);
 	/** Somebody or some animal that burns: its body where it is drawn now. False: nothing is drawn for it. */
 	bool AddBody(uint32 Thing, float Size);
+	/** One limb of something that is made of fire (`live.burns` in the art table): it burns all along and is none the worse for it. */
+	void AddLimb(uint32 Thing, int32 Limb, const FVector& From, const FVector& To, float FatCm, float Burn);
 	/** The sim's burnt ground is drawn as well. */
 	void ShowBurnt() { bBurntAsked = true; }
 
@@ -83,6 +85,7 @@ private:
 		uint64 Frame = 0;
 	};
 	TMap<uint32, FBeast> Beasts;
+	TMap<int64, FBeast> Limbs;  // the same of burning limbs, by their shapes' keys
 	/** The sim the kit was hooked to: only compared with the bridge's, never read. */
 	const colony::Sim* HookedSim = nullptr;
 	int32 HookedGeneration = -1;

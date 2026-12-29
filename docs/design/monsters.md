@@ -412,6 +412,7 @@ There was a third, a stone gateway; sneed didn't like it (2026-12-25), so no mor
 - Hit: china chips and the shot may ring off; wood splinters and shows a little white sap. Never blood. `race.bloodFilth` says what lies about after (`BrokenChina`, `FigSap`).
 - The rule of all monsters holds: never downed, nothing lost while alive, the killing blow takes the part it hit (`rig.sever`).
 - Dead: china all at once into its pieces. Wood goes over limp, its trunk stiff and its roots and arms loose, and once its crown is halfway down boughs and arms break off and leaves fly.
+- `bone` and `shroud`: [undead.md](undead.md).
 - Code: `HardBreak.h/.cpp` (stuff, bits, spills), `ASimAnimalActor::BreakHard`. Pieces are real ones of the model, by bone, through the same code as the machines' lost parts.
 
 ## All eyes (sneed 2026-12-26)

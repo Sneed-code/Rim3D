@@ -98,6 +98,8 @@ public:
 	/** A war machine with a procedural rig (MachineRig.h): the drawn body (the skeletal one then only runs the clips,
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
+	/** Its own build, colour and marks out of its kind's `vary` (docs/design/monster-making.md "No two alike"), always the same for the same `Id`. */
+	void SetVary(const FSimVary& Vary, uint32 Id);
 	const FSimMachineRigState& GetRigState() const { return RigState; }
 	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
@@ -339,9 +341,26 @@ private:
 	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
 	float HardAge = -1.0f;  // game seconds since it died, -1 while it lives
 	int32 HardStage = 0;
+	float HardFrom = -1.0f;     // the HardAge its first piece goes at, -1 while it has not struck the ground yet
+	float HardStoodCm = 0.0f;   // how high its topmost bone stood
+	FString BreakCue;           // what it sounds like as it comes apart (the def's `break` sound)
+	TArray<float> HardOrder;    // when each bone lets go, 0 to 1 (BodyShards.h)
+	/** Bodies that come apart in lumps of themselves (HardBreak::FallOf): one step of it. */
+	void BreakToLumps(const bodyshards::FFall& Fall, bool bBurst);
 	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
 	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
 	bool bOnWall = false;
+	/** One that flies (a def's `flight` block) and has a Fly clip: placed and leaned as the sim flies it. False: on its feet. */
+	bool PlaceFlying(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	/** Which of Fly, Glide, Hover and Dive it is in, and where in it. */
+	void PoseFlying(const colony::ThingView& Now, float Alpha, float GameDelta);
+	float FlyMiddleCm() const;
+	/** Where its landing's clip is now, its feet this close to the ground; -1 while it is still further up than that. */
+	float LandingAt(const colony::ThingView& Now, float GameDelta) const;
+	bool bFlies = false;
+	bool bTouched = false;       // down on its feet this frame: the rest of its landing plays out
+	float LandingClipAt = -1.0f;
+	FVector2D FlyLean = FVector2D::ZeroVector;  // nose up and right wing down, degrees
 	bool bWallLeap = false;
 	FTransform WallPlace = FTransform::Identity;
 	/** The same place in a flat space of its own, where its feet are planted: as far on as it has run, turned as it has turned. */
@@ -434,6 +453,8 @@ private:
 	};
 	TArray<FGazeAim> GazeAims;  // by Model.GazeEyes, the great one last
 	void AimEyes(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Its own fire and lightning, where its limbs are now (AnimalActorLive.cpp, docs/design/elementals.md). */
+	void FeedLive(const colony::ThingView& Now) const;
 	/** Tells UDroolSubsystem where its mouth is now and how wet (AnimalActorDrool.cpp, docs/design/drool.md). */
 	void FeedDrool(const colony::ThingView& Now) const;
 	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
@@ -442,6 +463,10 @@ private:
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
 	void TintCoat(const colony::AnimalLook& Look);
+	/** What makes it itself among others of its kind (AnimalActorVary.cpp): how big each part is, by index of the bone. */
+	TArray<TPair<int32, float>> OwnBuild;
+	void ApplyBuild();
+	float OwnGlow = 1.0f;  // how hot its fire burns
 	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
 	/** Material slots tinted, with the colour each had. */
 	UPROPERTY()
