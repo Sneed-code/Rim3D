@@ -202,6 +202,9 @@ try:
             # "{people}/00": one way real people's faces differ (people_faces.py, in Git).
             elif name.startswith("{people}/"):
                 path = os.path.join(repo, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
+            # "{uneven}/jaw": one way in which the two sides of a face differ (mh_uneven.py, in Git).
+            elif name.startswith("{uneven}/"):
+                path = os.path.join(repo, "assets", "mh_uneven", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -424,7 +427,7 @@ try:
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
         if cfg.get("builds"):
             from mh_build_keys import lift_off_skin
-            lift_off_skin(body, garments, log=log)
+            lift_off_skin(body, garments, log=log, female=cfg["macro"].get("gender", 0.0) < 0.5)
         # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
         # them from the pawn's joints, GarmentBends.h).
         if cfg.get("bend_shapes", True) and garments and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_QUICK")):

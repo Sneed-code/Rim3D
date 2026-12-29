@@ -1,0 +1,13 @@
+{
+ "comment": "Our own hairstyles made strand by strand on another head (tools/races/orc/hairgame.py; hair_own/<Style>.strands.xz), moved onto the creator's heads as the MetaHuman ones are (tools/makehuman/hair_own.py; settings as in metahuman_hair.json). 'head': which plain head in hair_own they lie on. The orcs' seven, after sneed's pictures of 2026-12-29.",
+ "defaults": {"count": 60000, "seg_len": 0.0045, "max_segments": 220, "clearance": 0.0012, "width_root": 8e-05, "width_tip": 4.5e-05, "lift": 0.004, "volume": 0.004, "no_under": true, "trim_fringe": false},
+ "styles": {
+  "OrcTopknot": {"head": "m", "width_root": 9e-05},
+  "OrcCrest": {"head": "m", "seg_len": 0.004},
+  "OrcBraids": {"head": "f", "width_root": 0.00016, "width_tip": 0.00014},
+  "OrcTousled": {"head": "f", "seg_len": 0.004},
+  "OrcCrown": {"head": "f", "width_root": 0.00014, "width_tip": 0.00012},
+  "OrcCurls": {"head": "f", "seg_len": 0.003},
+  "OrcSweep": {"head": "f"}
+ }
+}

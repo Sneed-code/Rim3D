@@ -1,0 +1,8 @@
+# tools/makehuman/eye_pieces.py; the game's own material: M_MH_EyePieces (MakeHumanArtCommandlet.cpp)
+name eyelash_pieces
+
+diffuseColor 0.80 0.55 0.50
+specularColor 1 1 1
+shininess 0.9
+opacity 0.5
+transparent True

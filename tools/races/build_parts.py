@@ -117,6 +117,7 @@ def assemble(body, race, sex, folder, plain, lined, k, reach, level):
     file = os.path.join(folder, f"parts_{race}_{sex}.npz")
     furry = os.path.join(folder, f"fur_{race}_{sex}.npz")
     rng = np.random.default_rng(3)
+    mine_race = "Race" + race.capitalize()
 
     def rooted(root):
         """Where a bit of plain skin is on the finished body, and the three points of it nearest: they carry the piece."""
@@ -149,10 +150,16 @@ def assemble(body, race, sex, folder, plain, lined, k, reach, level):
             at = pick[used]
             kind, place = parts.KINDS[d["kind"][at[0]]], ("head", "hands", "feet", "tail")[d["place"][at[0]]]
             mine = [tuple(int(back[i]) for i in f) for f in mine]
+            # Its own shapes beside those of the skin it grows from (an orc's tusks): the piece's own move on top of its root's.
+            extra = {}
+            for name in (key[5:] for key in d if key.startswith("move_") and np.abs(d[key][at]).max() > 1e-5):
+                skin_move = body.keys.get(mine_race + name)
+                here = 0.0 if skin_move is None else (skin_move[tri[at]] * bary[at][..., None]).sum(1)
+                extra[mine_race + name] = here + d["move_" + name][at].astype(np.float64) * k
             cell = next((c for c in CELL[level::-1] if c == 0 or merged(p[at], mine, c) >= FEWEST), 0.0)
             out.add(p[at], mine, 0, tri[at], bary[at], uv[used], body.uv[tri[at][:, 0]], kind, uv[used][:, 1:] / max(uv[used][:, 1].max(), 1e-6),
                     np.c_[np.clip(d["col"][at] / TONE, 0, 1), np.ones(len(at))], n[at], bones=[[("head", 1.0)]] * len(at) if place == "head" and kind == "horn" else None,
-                    place=place, cell=cell)
+                    place=place, cell=cell, extra=extra)
     if race in parts.TAILS:
         bones, line = tail_line(body.rig, body.scale)
         q = parts.tail(None, line, parts.TAILS[race])

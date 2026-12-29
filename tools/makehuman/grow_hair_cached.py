@@ -9,6 +9,7 @@
 import json
 import os
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import grow_hair  # noqa: E402
 import hair_keys  # noqa: E402
+import hair_own  # noqa: E402
 
 
 def log(*a):
@@ -45,6 +47,7 @@ def main():
     ap.add_argument("--joints", default="")
     ap.add_argument("--config", default=os.path.join(HERE, "hair_styles.json"))
     ap.add_argument("--metahuman", default=os.path.join(REPO, "assets", "metahuman_hair.json"))
+    ap.add_argument("--own", default=os.path.join(REPO, "assets", "hair_own.json"))
     ap.add_argument("--count-scale", type=float, default=1.0)
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     body_path, out = os.path.abspath(a.body), os.path.abspath(a.out)
@@ -58,6 +61,11 @@ def main():
     for name, entry in mh_config.get("styles", {}).items():
         if isinstance(entry, dict) and os.path.exists(os.path.join(mh_dir, entry["groom"] + ".strands")):
             styles[name] = dict(mh_config.get("defaults", {}), **entry, metahuman=entry["groom"])
+    # Our own strand by strand styles (hair_own.py) go through grow_hair.py in a pass of their own.
+    own_config = hair_keys.load_json(a.own, {}) if a.own else {}
+    own_dir = os.path.join(REPO, "assets", "hair_own")
+    own = {name: dict(own_config.get("defaults", {}), **entry, metahuman=name) for name, entry in own_config.get("styles", {}).items()}
+    styles.update(own)
     still = set(hair_keys.load_json(os.path.join(REPO, "assets", "hair_grooms.json"), {}).get("still", []))
     wanted = list(styles)
 
@@ -67,7 +75,7 @@ def main():
     # Every module of ours grow_hair.py loaded (mh_hair_import.py, and any it imports later, such as a hair check).
     ours = sorted({os.path.abspath(m.__file__) for m in list(sys.modules.values())
                    if getattr(m, "__file__", None) and os.path.dirname(os.path.abspath(m.__file__)) == HERE}
-                  - {os.path.abspath(__file__), os.path.join(HERE, "hair_keys.py")})
+                  - {os.path.abspath(__file__), os.path.join(HERE, "hair_keys.py"), os.path.join(HERE, "hair_own.py")})
     code = hair_keys.sha(*(os.path.basename(f) + ":" + hair_keys.file_sha(f) for f in ours))
     log("grown by", ", ".join(os.path.basename(f) for f in ours))
     mh_shared = {}
@@ -80,7 +88,9 @@ def main():
     for name in wanted:
         st = styles[name]
         mh_files = {}
-        if st.get("metahuman"):
+        if name in own:
+            mh_files = {f: hair_keys.file_sha(os.path.join(own_dir, f)) for f in (name + ".strands.xz", "head_%s.json.xz" % st["head"])}
+        elif st.get("metahuman"):
             mh_files = dict(mh_shared)
             mh_files[st["metahuman"] + ".strands"] = hair_keys.file_sha(os.path.join(mh_dir, st["metahuman"] + ".strands"))
         keys_now[name] = hair_keys.style_key(name, st, geometry, code, hat, False, still, seed, count_scale, mh_files)
@@ -100,9 +110,23 @@ def main():
     keep = [n for n in wanted if n not in grow]
     log(f"{len(grow)} of {len(wanted)} styles to grow ({round(time.time() - t0, 1)} s to check):", ",".join(grow) or "none")
 
+    more = ["--count-scale", str(count_scale)] + (["--joints", joints] if joints else [])
     sys.argv = [sys.argv[0], "--", body_path, out, "--skip", ",".join(keep), "--config", a.config,
-                "--metahuman", a.metahuman, "--count-scale", str(count_scale)] + (["--joints", joints] if joints else [])
+                "--metahuman", a.metahuman] + more
     grow_hair.main()
+    mine = [n for n in grow if n in own]
+    if mine:
+        with tempfile.TemporaryDirectory() as made:
+            heads = {n: own[n]["head"] for n in mine}
+            hair_own.unpack(own_dir, mine, heads, made)
+            for sex in sorted(set(heads.values())):
+                entries = {n: dict({k: v for k, v in own[n].items() if k not in ("head", "metahuman")}, groom=n) for n in mine if heads[n] == sex}
+                listed = os.path.join(made, sex + ".json")
+                with open(listed, "w") as f:
+                    json.dump({"styles": entries}, f)
+                sys.argv = [sys.argv[0], "--", body_path, out, "--styles", ",".join(entries), "--config", a.config, "--metahuman", listed,
+                            "--metahuman-dir", os.path.join(made, sex)] + more
+                grow_hair.main()
     gone = hair_keys.prune(out, manifest_path, {j for n in wanted for j in jobs[n]})
     if gone:
         log("taken out (no longer listed):", ",".join(gone))

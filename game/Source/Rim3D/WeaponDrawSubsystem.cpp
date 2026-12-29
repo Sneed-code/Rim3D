@@ -37,6 +37,7 @@
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
+#include "RaceArt.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
@@ -1191,6 +1192,9 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			TorsoBulk = FMath::Max(TorsoBulk, Actor.GetSuitBackCm());
 			HipBulk = FMath::Max(HipBulk, 5.0f + 100.0f * Actor.GetSuitBody().leg);
 		}
+		const FVector2f RaceBulk = RaceBulkCm(Actor.GetRace(), Actor.GetLooks().bFemale);
+		TorsoBulk += RaceBulk.X;
+		HipBulk += RaceBulk.Y;
 		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetBodyGirth(), TorsoBulk, HipBulk, HolsterBody);
 	}
 	// What is shown of the shield and of put-away weapons (docs/design/shields.md "Where it is drawn").

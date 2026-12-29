@@ -1,10 +1,11 @@
 """What a race has that a human body has not (docs/design/races.md "The looks"): horns, tusks, claws, nails, a tail. Shapes made by
 rule on the race's own skin (tools/makehuman/mh_races.py), so they sit right on any body the rules make:
 
-    python tools/races/parts.py <MakeHuman data folder>        writes assets/mh_races/parts_<race>_<f|m>.npz
+    python tools/races/parts.py <MakeHuman data folder> [race ...]        writes assets/mh_races/parts_<race>_<f|m>.npz
 
 Each piece: p (metres, on the race's body), faces, uv, col (a tone against the piece's own colour, rgb), root (the point of MakeHuman's
 skin it grows from, one per point: it goes where that skin goes), kind (KINDS) and place (head, hands, feet, tail)."""
+import json
 import os
 import sys
 
@@ -75,7 +76,7 @@ class Skin:
 
     def __init__(self, human, race, sex):
         self.plain = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
-        self.p = self.plain + sum(mh_races.shapes(human, race, sex).values())
+        self.p = self.plain + mh_races.usual(mh_races.shapes(human, race, sex))
         self.n = human.normals(mh_builds.units(self.p))
         self.n = np.stack([self.n[:, 0], self.n[:, 1], self.n[:, 2]], -1)
         c = self.p[:mh_builds.SKIN]
@@ -155,25 +156,54 @@ def turned(uv, faces):
     return out
 
 
-def tusks(skin, at, line, radius, seed=4, rows=34, around=16):
-    """The lower canines, out between the lips and up over the upper one. line in the head's centimetres from the point between the eyes."""
-    out = []
-    for side in (1.0, -1.0):
-        flip = np.array([side, 1, 1])
-        root = skin.spot(np.array(at) * flip)
-        move = skin.p[root] - skin.plain[root]
-        short = 1.0 if side > 0 else 0.93         # no two teeth alike
-        q = np.array(line, float)
-        q = q[0] + (q - q[0]) * np.array([1, 1, short])
-        path = skin.head.zero + bezier(q, rows) * flip * skin.head.unit + move
-        t = np.linspace(0, 1, rows)
-        size = radius * skin.head.unit * np.sqrt(np.clip(1 - t ** 2.3, 0.035, 1)) * (1 + 0.03 * wobble(t * 14, seed + (side > 0)))
-        p, faces, uv, a = tube(path, np.tile(np.array([1.0, 0, 0]) * side, (rows, 1)), size[:, None] * (1 + 0.04 * np.cos(3 * np.linspace(0, 2 * np.pi, around, endpoint=False))), size * 1.18, around)
-        stain = 1 - step(0.30, 0.62, t + 0.05 * wobble(t * 20, seed))
-        tone = np.array([1.0, 0.96, 0.86]) * (1 - stain[:, None]) + np.array([0.62, 0.45, 0.24]) * stain[:, None]
-        tone *= (0.94 + 0.08 * wobble(t * 30, seed + 9))[:, None]
-        col = np.r_[np.repeat(tone, around, 0), tone[-1:]]
-        out.append(piece(p, faces if side > 0 else [f[::-1] for f in faces], uv if side > 0 else turned(uv, faces), col, root, "tusk", "head"))
+def orc_tusks(skin, rows=36, around=16):
+    """The men's lower teeth, a big one and a small one each side, as measured off sneed's pictures (tools/races/orc_tusks.json, written by
+    orc/tuskfit.py): lines in millimetres from the bit of lip each stands behind. Made as the four men's mean; `moves` are the shapes that
+    turn them into a face's own (Face<n>, worn with the head of that number), let one side grow longer (TuskLeft, TuskRight: 1 is a
+    quarter more, -1 a quarter less) and break a tip off (Chip<n>Left, Chip<n>Right)."""
+    with open(os.path.join(HERE, "orc_tusks.json"), encoding="utf-8") as f:
+        spec = json.load(f)
+    men, out = spec["men"], []
+    t = np.linspace(0, 1, rows)
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    for kind, thick, seed in (("line", "r", 4), ("small", "rs", 7)):
+        have = [m for m in men if kind in m]
+        middle = np.mean([m[kind] for m in have], 0)
+        hidden = np.tile(middle[0], (len(middle), 1)) * 0.98 + middle * 0.02        # a man without the small ones: all of it behind the lip
+        for at, side in enumerate((1.0, -1.0)):
+            flip, root = np.array([side, 1, 1]), spec["lip"][at]
+            short = 1.0 if side > 0 else 0.94       # no two teeth alike
+
+            def shape(line, radius, longer=0.0, broken=None):
+                q = np.array(line, float) * 0.001
+                q = q[0] + (q - q[0]) * np.array([1, short, 1])
+                path = bezier(q, rows) * flip
+                path = path + step(0.25, 1.0, t)[:, None] * (path[-1] - path[rows // 3]) * 0.40 * longer
+                size = radius * 0.001 * np.clip(1 - t ** 2.1, 0, 1) ** 0.62 * (1 + 0.03 * wobble(t * 12, seed + at)) + 0.0004
+                p, faces, uv, _ = tube(path, np.tile([side, 0, 0], (rows, 1)), size[:, None] * (1 + 0.03 * np.cos(3 * a)), size * 1.12, around)
+                if broken is not None:              # everything past a rough, leaning cut lies on it
+                    k = int(rows * broken)
+                    d = unit(path[k + 1] - path[k - 1])
+                    lean = unit(d + np.array([0.35 * side, -0.25, 0]))
+                    far = (p - path[k]) @ lean
+                    rough = 0.0006 * wobble(np.arange(len(p)) * 0.7, seed + 40 + at)
+                    past = far > rough
+                    p[past] = p[past] - ((far - rough)[past] / (d @ lean))[:, None] * d
+                return p, faces, uv
+            r = float(np.mean([m[thick] for m in have]))
+            p, faces, uv = shape(middle, r)
+            moves = {"Tusk" + ("Left" if side > 0 else "Right"): shape(middle, r, 1.0)[0] - p}
+            for n, m in enumerate(men):
+                own = (m[kind], m[thick]) if kind in m else (hidden, 0.0)
+                moves[f"Face{n}"] = shape(*own)[0] - p
+                if kind == "line":
+                    moves[f"Chip{n}" + ("Left" if side > 0 else "Right")] = shape(*own, broken=0.70 if side > 0 else 0.78)[0] - shape(*own)[0]
+            stain = 1 - step(0.12, 0.62, t + 0.06 * wobble(t * 20, seed + at))
+            tone = np.array([1.0, 0.92, 0.80]) * (1 - stain[:, None]) + np.array([0.56, 0.41, 0.25]) * stain[:, None]
+            tone = tone * (0.92 + 0.12 * wobble(t * 32, seed + 9 + at))[:, None] + step(0.75, 1, t)[:, None] * [0.12, 0.15, 0.17]
+            col = np.repeat(tone, around, 0).reshape(rows, around, 3) * (1 + 0.12 * wobble(np.add.outer(t * 3, np.arange(around) * 1.7), seed + 5))[..., None]
+            col = np.r_[col.reshape(-1, 3), tone[-1:]]
+            out.append(piece(p + skin.p[root], faces if side > 0 else [f[::-1] for f in faces], uv if side > 0 else turned(uv, faces), col, root, "tusk", "head", moves=moves))
     return out
 
 
@@ -253,9 +283,8 @@ def make(human, race, sex):
     man = sex == "m"
     skin = Skin(human, race, sex)
     if race == "orc":
-        tusk = dict(line=[(1.80, 1.6, -8.0), (1.95, -0.1, -7.2), (2.45, -1.55, -7.1), (2.60, -1.15, -4.3)], radius=0.52) if man else \
-            dict(line=[(1.65, 1.5, -7.8), (1.80, 0.0, -7.1), (2.15, -1.25, -7.0), (2.20, -0.95, -5.3)], radius=0.38)
-        return tusks(skin, (2.0, -0.6, -8.2), **tusk) + claws(skin, "fingernails", 0.0022, 0.0022, 0.10, 0.25, 1.04) + claws(skin, "toenails", 0.002, 0.0026, 0.10, 0.3, 1.04)
+        nails = claws(skin, "fingernails", 0.0022, 0.0022, 0.10, 0.25, 1.04) + claws(skin, "toenails", 0.002, 0.0026, 0.10, 0.3, 1.04)
+        return (orc_tusks(skin) if man else []) + nails
     if race == "imp":
         horn = dict(line=[(-0.2, 0.9, -0.9), (0.7, -0.5, 3.6), (2.6, 2.2, 6.6), (3.4, 6.4, 7.4), (3.0, 9.6, 9.6)], radius=1.42, rings=17) if man else \
             dict(line=[(-0.2, 0.8, -0.8), (0.7, -0.6, 3.6), (2.2, 1.8, 6.2), (3.0, 5.2, 6.8), (2.7, 8.0, 8.8)], radius=1.12, rings=15)
@@ -275,17 +304,21 @@ def make(human, race, sex):
 TAILS = {"imp": dict(radius=0.021, barb=0.026)}
 
 
-def main(data):
+def main(data, only=()):
     human = mh_builds.Human(data)
-    for race in mh_races.RACES:
+    for race in only or mh_races.RACES:
         for sex in "fm":
             pieces = make(human, race, sex)
             if not pieces:
                 continue
             skin = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))[:mh_builds.SKIN]
-            shift = sum(mh_races.shapes(human, race, sex).values())
+            shift = mh_races.usual(mh_races.shapes(human, race, sex))
             at, p, col, root, kind, place, size, corner, uv = 0, [], [], [], [], [], [], [], []
+            names = sorted({name for q in pieces for name in q.get("moves", ())})
+            moves = {name: [] for name in names}
             for q in pieces:
+                for name in names:
+                    moves[name].append(q.get("moves", {}).get(name, np.zeros((len(q["p"]), 3))))
                 p.append(q["p"] - shift[q["root"]])           # as it lies on the plain body: the race's shape carries it back
                 col.append(q["col"])
                 root.append(skin[q["root"]])
@@ -298,9 +331,10 @@ def main(data):
             path = os.path.join(mh_races.OUT, f"parts_{race}_{sex}.npz")
             np.savez_compressed(path, p=np.concatenate(p).astype("f4"), col=np.concatenate(col).astype("f2"), root=np.concatenate(root).astype("f4"),
                                 kind=np.concatenate(kind).astype("u1"), place=np.concatenate(place).astype("u1"), size=np.array(size, "u1"),
-                                corner=np.array(corner, "u2"), uv=np.concatenate(uv).astype("f4"), box=np.array([skin.min(0), skin.max(0)], "f4"))
+                                corner=np.array(corner, "u2"), uv=np.concatenate(uv).astype("f4"), box=np.array([skin.min(0), skin.max(0)], "f4"),
+                                **{"move_" + name: np.concatenate(m).astype("f4") for name, m in moves.items()})
             print(os.path.basename(path), at, "points,", os.path.getsize(path) // 1024, "KB")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

@@ -541,3 +541,11 @@ Long with bangs and Bob with bangs, "trim" for the pixie); otherwise a style wit
 down in front of the eyes is a bangs style and those strands are cut back to a 1.5 cm stub at their roots (the undercoat
 keeps the scalp covered), and one with fewer is only cut at the brows as before. The grow log prints each style's share.
 
+## Styles of our own (2026-12-29)
+
+`assets/hair_own.json` lists styles whose strands come from our own files (`assets/hair_own/<style>.strands.xz`, read by
+`tools/makehuman/hair_own.py`), grown on a head of ours and carried onto each creator body by the same steps as the MetaHuman ones
+(`grow_hair_cached.py --own`). They were made for the orcs by `tools/races/orc/hairgame.py`: Topknot, Crest, Heavy braids, Tousled crop,
+Crown braids, Tight curls, Long sweep. Everybody can pick them in the creator; by chance only the races whose row in `RaceFaces.json` names
+them get them. A strand's first point lies in the skin (`rooted`), or the import would pull a plait flat onto the head. `loosen_hair.py`
+leaves them as they are.

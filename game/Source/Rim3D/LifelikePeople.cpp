@@ -203,6 +203,11 @@ FName LifelikePeople::RealMorph(int32 Way)
 	return FName(*FString::Printf(TEXT("Real%02d"), Way));
 }
 
+FName LifelikePeople::UnevenMorph(int32 Way)
+{
+	return FName(*FString::Printf(TEXT("Uneven%s"), UTF8_TO_TCHAR(colony::kUnevenNames[FMath::Clamp(Way, 0, colony::kUnevenWays - 1)])));
+}
+
 void LifelikePeople::Uneven(const FPawnFaceMocapLibrary& Library, const colony::LivingFace& Face, FCurves& Curves)
 {
 	for (int32 c = 0; c < FMath::Min(Library.ChannelNames.Num(), FPawnFaceMocapLibrary::Channels); ++c)

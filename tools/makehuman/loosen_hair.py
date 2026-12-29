@@ -25,6 +25,9 @@ import hair_life  # noqa: E402
 
 # Styles that are already what they should be: nothing to lift or loosen on a shaved head or a rounded afro.
 LEAVE = ("Buzz", "Afro")
+# Our own strand by strand styles (hair_own.py) were made with their locks and loose ends.
+with open(os.path.join(HERE, "..", "..", "assets", "hair_own.json"), encoding="utf-8") as _own:
+    LEAVE += tuple(json.load(_own)["styles"])
 
 
 def log(*a):

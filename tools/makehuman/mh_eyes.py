@@ -1,0 +1,176 @@
+"""Do the eyes of a race look straight ahead? Any race, any face (docs/design/eyes.md "Eyes that sit right").
+
+From the front, as a person who stands before it sees it: which part of the eyeball shows between the lids (skin that hangs over it counts), and where in
+that part the iris sits. The ball itself points straight ahead and the game turns only the picture on it, so an eye looks crossed when the ball sits too far
+towards the nose for its lids. `python3 tools/makehuman/mh_eyes.py <MakeHuman data> [race ...]` prints a table; tools/tests/test_races.py holds the limits."""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mh_builds   # noqa: E402
+import mh_races    # noqa: E402
+
+BALL = {1: np.arange(14598, 14670), -1: np.arange(14670, 14742)}       # MakeHuman's own marks of the eyeballs (helper-l-eye, helper-r-eye)
+RIM = {1: np.arange(13352, 13380), -1: np.arange(6756, 6784)}                 # the edge of the lids, all round the eye
+IRIS = 0.0059        # metres: how wide the iris is from its middle (MhEye: .111 of the texture on a ball of 1.44 cm)
+STEP = 0.0002
+OFF = 0.0010         # metres the iris may stand off the middle of what shows of the eye
+
+
+def triangles(human):
+    f = np.asarray(human.faces)[:, :4]
+    return np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
+
+
+def ball(p, side):
+    """(middle, radius) of the eyeball."""
+    e = p[BALL[side]]
+    return (e.max(0) + e.min(0)) / 2, np.ptp(e[:, 0]) / 2
+
+
+def shows(p, tri, centre, radius, reach=0.024):
+    """What of the ball is seen from the front: (x, z of the grid, seen or not)."""
+    n = int(reach / STEP)
+    gx, gz = centre[0] + np.arange(-n, n + 1) * STEP, centre[2] + np.arange(-n, n + 1) * STEP
+    depth = np.full((len(gz), len(gx)), 1e9)
+    q = p[tri]
+    lo, hi = q.min(1), q.max(1)
+    near = (hi[:, 0] > gx[0]) & (lo[:, 0] < gx[-1]) & (hi[:, 2] > gz[0]) & (lo[:, 2] < gz[-1]) & (lo[:, 1] < centre[1])
+    for a, b, c in q[near]:
+        i0, i1 = np.searchsorted(gx, [min(a[0], b[0], c[0]), max(a[0], b[0], c[0])])
+        j0, j1 = np.searchsorted(gz, [min(a[2], b[2], c[2]), max(a[2], b[2], c[2])])
+        if i0 == i1 or j0 == j1:
+            continue
+        x, z = np.meshgrid(gx[i0:i1], gz[j0:j1])
+        d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+        if abs(d) < 1e-14:
+            continue
+        u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d
+        v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d
+        y = np.where((u >= 0) & (v >= 0) & (u + v <= 1), a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]), 1e9)
+        depth[j0:j1, i0:i1] = np.minimum(depth[j0:j1, i0:i1], y)
+    x, z = np.meshgrid(gx, gz)
+    r2 = (x - centre[0]) ** 2 + (z - centre[2]) ** 2
+    front = centre[1] - np.sqrt(np.maximum(radius ** 2 - r2, 0))
+    return x, z, (r2 < radius ** 2) & (front < depth)
+
+
+def middle(x, z, seen, side):
+    """(inner end, outer end, middle, foot, top) of the part that shows, x counted away from the nose. The last thin bit of each corner, where the eye
+    is under 1.2 mm open, is left out: nobody sees white there."""
+    high = seen.sum(0) * STEP
+    cols = np.nonzero(high > 0.0012)[0]
+    if len(cols) < 5:
+        return None
+    out = np.sort(x[0, cols] * side)
+    rows = z[:, 0][seen.any(1)]
+    return out[0], out[-1], (out[0] + out[-1]) / 2, rows.min(), rows.max()
+
+
+def measure(p, tri, side=1):
+    """{off, inner, outer, up}: metres the iris stands outward of the middle, white on the nose's side and on the outer side, iris over the middle."""
+    c, r = ball(p, side)
+    m = middle(*shows(p, tri, c, r), side)
+    if m is None:
+        return None
+    at = c[0] * side
+    return {"off": at - m[2], "inner": at - IRIS - m[0], "outer": m[1] - at - IRIS, "up": c[2] - (m[3] + m[4]) / 2, "wide": m[1] - m[0], "open": m[4] - m[3]}
+
+
+def apart(human):
+    """How far a plain person's lids stand off the ball, all round (metres, by RIM): the corner by the nose 3 mm, the rest 1 to 2."""
+    p = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE["f"]))
+    c, r = ball(p, 1)
+    return {1: np.linalg.norm(p[RIM[1]] - c, axis=1) - r, -1: np.linalg.norm(p[RIM[-1]] - ball(p, -1)[0], axis=1) - r}
+
+
+def where(p, tri, gap, first, rise=0.0004):
+    """{side: the ball's middle} that the lids of `p` ask for: the iris in the middle of what shows of the eye (at `first`, before the lids lie round it: in
+    the middle of their rim) and a hair above its half, the ball as deep as the outer half of the lids has it. The two sides alike."""
+    out, up, at, deep = [], [], {}, []
+    for side in (1, -1):
+        c, r = ball(p, side)
+        w = p[RIM[side]]
+        m = None if first else measure(p, tri, side)
+        out.append(m["off"] if m else c[0] * side - (w[:, 0].max() + w[:, 0].min()) / 2 * side)
+        up.append(m["up"] - rise if m else c[2] - (w[:, 2].max() + w[:, 2].min()) / 2)
+    for side in (1, -1):
+        c, r = ball(p, side)
+        w = p[RIM[side]]
+        c = c - [np.mean(out) * side, 0, np.mean(up)]
+        d2 = ((w - c)[:, [0, 2]] ** 2).sum(1)
+        outer = w[:, 0] * side > c[0] * side
+        deep.append(np.median((w[:, 1] + np.sqrt(np.maximum((r + gap[side]) ** 2 - d2, 1e-6)))[outer]))
+        at[side] = c
+    for side in (1, -1):
+        at[side][1] = np.mean(deep)
+    return at
+
+
+def seated(human, p, reach=0.020, rounds=8):
+    """A reshaped head with its eyes set right: lids that lie round the ball, as a plain person's do (only their depth changes, so the face looks the same from
+    the front), the skin about them following smoothly, and the ball in the middle. A head fitted to pictures has no measure for how deep the corner by
+    the nose lies; left too far forward the inner half of the eye sinks into a dark hole and the person looks crossed."""
+    from scipy.sparse import coo_matrix, diags
+    from scipy.sparse.linalg import spsolve
+    from scipy.spatial import cKDTree
+    n, tri, gap, q = mh_builds.SKIN, triangles(human), apart(human), p.copy()
+    rim = np.concatenate([RIM[1], RIM[-1]])
+    far = cKDTree(p[rim]).query(p[:n])[0]
+    free = np.nonzero((far < reach) & (np.abs(p[:n, 0]) > 0.005))[0]
+    e = human.edges
+    link = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    lap = diags(np.ones(n)) - diags(1.0 / human.degree[:, 0]) @ link
+    stiff = (lap.T @ lap).tocsr()
+    inner = np.setdiff1d(free, rim)
+    for i in range(rounds):
+        at = where(q, tri, gap, i == 0)
+        dy = np.zeros(n)
+        for side in (1, -1):
+            r = ball(q, side)[1]
+            q[BALL[side]] += at[side] - ball(q, side)[0]
+            w = q[RIM[side]]
+            d2 = ((w - at[side])[:, [0, 2]] ** 2).sum(1)
+            dy[RIM[side]] = at[side][1] - np.sqrt(np.maximum((r + gap[side]) ** 2 - d2, 1e-6)) - w[:, 1]
+        dy[inner] = spsolve(stiff[inner][:, inner].tocsc(), -(stiff[inner][:, rim] @ dy[rim]))
+        dy[inner] = np.clip(dy[inner], min(dy[rim].min(), 0), max(dy[rim].max(), 0))
+        q[:n, 1] += dy
+        if i and np.abs(dy).max() < 2e-4:
+            break
+    return q
+
+
+def people(human, race, sex):
+    """(name, all of MakeHuman's points) of every face a race has, uneven sides not counted. race None: plain people."""
+    p = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
+    if race is None:
+        yield "plain", p
+        return
+    made = mh_races.shapes(human, race, sex)
+    base = p + mh_races.usual(made)
+    faces = sorted(k for k in made if k.startswith("face"))
+    if not faces:
+        yield "all", base
+    for f in faces:
+        yield f, base + made[f]
+
+
+def main(data, races):
+    human, bad = mh_builds.Human(data), 0
+    tri = triangles(human)
+    for race in races or [None] + list(mh_races.RACES):
+        for sex in "fm":
+            for name, p in people(human, race, sex):
+                for side in (1, -1):
+                    m = measure(p, tri, side)
+                    wrong = m is None or abs(m["off"]) > OFF
+                    bad += wrong
+                    print(f"{race or 'human':8} {sex} {name:6} {'left ' if side > 0 else 'right'} ",
+                          "shut" if m is None else " ".join(f"{k} {v * 1000:5.1f}" for k, v in m.items()), "  CROSSED OR WALL-EYED" if wrong else "")
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main(sys.argv[1], sys.argv[2:]) else 0)

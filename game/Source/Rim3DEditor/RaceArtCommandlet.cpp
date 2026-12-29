@@ -215,7 +215,13 @@ int32 URaceArtCommandlet::Main(const FString& Params)
 	int32 Count = 0;
 	for (int32 Race = 1; Race < RaceCount; ++Race)
 	{
-		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race));
+		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, true, false));
+		if (RaceHasHide(Race))
+		{
+			bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, true, true));
+			bGood &= RaceArtTexture(Sheets, RaceReliefName(Race, false));
+			bGood &= RaceArtTexture(Sheets, RaceReliefName(Race, true));
+		}
 		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, false));
 		if (RaceKinds[Race].bFur)
 		{
