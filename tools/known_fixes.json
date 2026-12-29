@@ -23,5 +23,6 @@
   {"lesson": 76, "what": "a gun back in the fist after floating hung out of the left hand's reach, which kept pointing after it (gunrange, doomsday launcher)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponOffHandShare"},
   {"lesson": 77, "what": "the power wires' art step could not save over its own mesh the second time it ran", "file": "game/Source/Rim3DEditor/WireArtCommandlet.cpp", "has": "FullyLoad()"},
   {"lesson": 78, "what": "Blender on Windows found no picture by a path from the working folder (kin-parts)", "file": "tools/kin/build_parts.py", "has": "os.path.abspath(p) for p in args"},
-  {"lesson": 79, "what": "the art step that brings the creator's bodies in ran out of memory (104 GB) with all four in one run", "file": "tools/art_steps.json", "has": "-Body=CreatorMaleMH"}
+  {"lesson": 79, "what": "the art step that brings the creator's bodies in ran out of memory (104 GB) with all four in one run", "file": "tools/art_steps.json", "has": "-Body=CreatorMaleMH"},
+  {"lesson": 80, "what": "the cloth's art step crashed: the package for a material's copy was made before its parent was copied and saved, and was gone by then", "file": "game/Source/Rim3DEditor/ClothArtCommandlet.cpp", "has": "ClothArtPackage(Name)"}
 ]
