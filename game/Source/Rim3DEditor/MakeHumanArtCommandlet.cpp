@@ -87,6 +87,17 @@ namespace
 	const TCHAR* const MhGenericRetargetAnim = TEXT("/Game/Blueprints/RetargetedCharacters/ABP_GenericRetarget.ABP_GenericRetarget_C");
 	const TCHAR* const MhUE4MannequinBlueprint = TEXT("/Game/Blueprints/RetargetedCharacters/BP_UE4_Mannequin.BP_UE4_Mannequin_C");
 
+	/** What the bodies share (materials, textures): made in this run, or by the run for the body before it (-Body). */
+	template <typename T>
+	T* MhAlreadyMade(const FString& Path)
+	{
+		if (T* Here = FindObject<T>(nullptr, *Path))
+		{
+			return Here;
+		}
+		return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)) ? LoadObject<T>(nullptr, *Path) : nullptr;
+	}
+
 	bool MhSave(UObject* Asset)
 	{
 		UPackage* Package = Asset->GetOutermost();
@@ -600,7 +611,7 @@ namespace
 	{
 		const FString Name = TEXT("T_MH_SoftContacts");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UTexture2D* Existing = FindObject<UTexture2D>(nullptr, *Path))
+		if (UTexture2D* Existing = MhAlreadyMade<UTexture2D>(Path))
 		{
 			return Existing;
 		}
@@ -629,7 +640,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_SkinDetail");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1280,7 +1291,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_PubicHair");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1385,7 +1396,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Eye");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1664,7 +1675,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Metal");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1698,16 +1709,9 @@ namespace
 	{
 		const FString Name = BaseName + TEXT("_Wet2");  // the current version (wetness, hair colour); earlier ones stay on disk unused
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
-		}
-		if (FPackageName::DoesPackageExist(FString(MakeHumanFolder) / Name))
-		{
-			if (UMaterial* Loaded = LoadObject<UMaterial>(nullptr, *Path))
-			{
-				return Loaded;
-			}
 		}
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
 		if (!Material)
@@ -2433,6 +2437,10 @@ namespace
 						{
 							const FString AtlasFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MakeHuman/Markings/markings.png"));
 							static TWeakObjectPtr<UTexture2D> AtlasTexture;
+							if (!AtlasTexture.IsValid())
+							{
+								AtlasTexture = MhAlreadyMade<UTexture2D>(MakeHumanAssetPath(MakeHumanFolder, TEXT("T_MH_Markings")));
+							}
 							if (!AtlasTexture.IsValid() && FPaths::FileExists(AtlasFile))
 							{
 								AtlasTexture = MhImportTexture(AtlasFile, MakeHumanFolder, TEXT("T_MH_Markings"), true);
@@ -2919,7 +2927,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Garment");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -3087,7 +3095,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Limb");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -3511,7 +3519,20 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	}
 	// -Garments: only the garments of the characters already imported (the clothes the bodies wear), made again.
 	const bool bGarmentsOnly = Params.Contains(TEXT("-Garments"));
-	if (bGarmentsOnly)
+	// -Body=<name>,<name>: only these characters, added to what the runs before made; the first of such runs adds -StartClean.
+	// One body with its thousand shapes and sixty garments needs tens of gigabytes, which the editor gives back only at its
+	// end: all four in one run took 104 GB (PC, 2026-12-29), so tools/art_steps.json has a run for each.
+	FString BodyText;
+	TArray<FString> Bodies;
+	if (FParse::Value(FCommandLine::Get(), TEXT("Body="), BodyText, false))
+	{
+		BodyText.ParseIntoArray(Bodies, TEXT(","));
+	}
+	if (!Bodies.IsEmpty() && !Params.Contains(TEXT("-StartClean")))
+	{
+		UE_LOG(LogMakeHumanArt, Display, TEXT("Only %s, added to what is there"), *BodyText);
+	}
+	else if (bGarmentsOnly)
 	{
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(MakeHumanGarmentFolder), false, true);
 		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().ScanPathsSynchronous({MakeHumanGarmentFolder}, true);
@@ -3528,6 +3549,10 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	for (const FMhCharacter& Character : MakeHumanCharacters(Root))
 	{
 		const FMakeHumanCharacterFiles& Files = Character.Files;
+		if (!Bodies.IsEmpty() && !Bodies.Contains(Files.Name))
+		{
+			continue;
+		}
 		const FString Folder = Files.bLocalOnly ? FString(MakeHumanLocalFolder) : FString(MakeHumanFolder);
 		if (!FPaths::FileExists(Files.Fbx))
 		{
