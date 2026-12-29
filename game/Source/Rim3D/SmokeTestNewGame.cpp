@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -22,6 +23,7 @@
 #include "HorizonSubsystem.h"
 #include "CreatorPeople.h"
 #include "LifelikePeople.h"
+#include "MetaHumanEyes.h"
 #include "RaceArt.h"
 #include "PawnActor.h"
 #include "PawnLipSync.h"
@@ -1003,6 +1005,94 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				SetLifelikeOn(true);
 				Hud()->SetPeopleClothesForTest(false);
 				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
+	// 3z3. Eyes and skin a hand's width away (sneed 2026-12-29: "skin still looks like a plastic doll", "eyes still look bad in game"; docs/design/
+	// eyes.md "The lifelike eye"): one woman and one man, each the same face, pose and light as before the new eyes, lashes, lids and pores
+	// (_old) and with them (_new): the whole face from the front and turned, and the eyes close. The person's own eyes, not MetaHuman's.
+	struct FCloseShot
+	{
+		const TCHAR* Name;
+		bool bFemale;
+		float Distance;
+		float Orbit;
+		float Lift;
+	};
+	static const FCloseShot CloseShots[] = {
+		{TEXT("woman_front"), true, 46.0f, 0.0f, 2.0f},
+		{TEXT("woman_turned"), true, 46.0f, 38.0f, 2.0f},
+		{TEXT("woman_eyes"), true, 27.0f, 14.0f, 3.2f},
+		{TEXT("man_front"), false, 48.0f, 0.0f, 3.0f},
+		{TEXT("man_turned"), false, 48.0f, 38.0f, 3.0f},
+		{TEXT("man_eyes"), false, 28.0f, 14.0f, 4.2f},
+	};
+	for (const FCloseShot& Shot : CloseShots)
+	{
+		for (int32 New = 0; New < 2; ++New)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_close_%s_%s"), Shot.Name, New ? TEXT("new") : TEXT("old"));
+			Phase.WarmupSeconds = New ? 2.0f : 4.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				CreatorPeople::FLook Look;
+				if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				Look.bFemale = Shot.bFemale;
+				Look.Values.Add(TEXT("mhEyes"), 0.0f);
+				Look.Values.Add(TEXT("race"), 0.0f);
+				Look.Values.Add(TEXT("facePreset"), 1.0f);
+				Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);
+				Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
+				SetLifelikeOn(true);
+				SetLifelikeCloseOn(New == 1);
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				Hud()->SetPeopleClothesForTest(true);
+				Hud()->SetPeopleExpressionForTest(0, false);
+				Hud()->SetPeopleDistanceForTest(Shot.Distance);
+				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+				Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
+				Hud()->SetPeopleLiftForTest(Shot.Lift);
+			};
+			Phase.Verify = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				bool bLifeEyes = false;
+				bool bLifeLashes = false;
+				bool bPores = false;
+				const TArray<FName> CloseSlots = Mesh ? Mesh->GetMaterialSlotNames() : TArray<FName>();
+				for (int32 Slot = 0; Slot < CloseSlots.Num(); ++Slot)
+				{
+					const UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
+					const UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
+					bLifeEyes |= Base && Base->GetName() == MakeHumanEyeLifeMaterial;
+					bLifeLashes |= Base && Base->GetName() == MakeHumanLashLifeMaterial && Mesh->IsMaterialSectionShown(Slot, 0);
+					float Close = 0.0f;
+					bPores |= Worn && Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinClose")), Close) && Close > 0.5f;
+				}
+				const float EyesSet = Mesh ? Mesh->GetMorphTarget(TEXT("EyesSet")) : 0.0f;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: lifelike eyes %d, lashes %d, pores %d, eyes set right %.2f"), *PhaseName, bLifeEyes ? 1 : 0, bLifeLashes ? 1 : 0, bPores ? 1 : 0, EyesSet);
+				if (bLifeEyes != (New == 1) || bLifeLashes != (New == 1) || bPores != (New == 1) || (EyesSet > 0.5f) != (New == 1))
+				{
+					Fail(FString::Printf(TEXT("%s: the new eyes, lashes, lids or pores are %s (art steps creator-bodies, makehuman-bodies, skin-rules, eye-life)"), *PhaseName, New ? TEXT("missing") : TEXT("still on")));
+				}
+				SetLifelikeCloseOn(true);
+				Hud()->SetPeopleClothesForTest(false);
+				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleLiftForTest(0.0f);
 				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
 			};
 			Phases.Add(MoveTemp(Phase));

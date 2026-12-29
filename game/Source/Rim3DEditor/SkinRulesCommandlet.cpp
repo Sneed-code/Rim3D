@@ -173,7 +173,7 @@ float moist = 0.0, thin = 0.0, temple = 0.0;
   c *= 1.0 + thin * broken * pale * (float3(0.950, 0.915, 0.950) - 1.0);
   // The lids are the thinnest skin of all: a shade darker and rosier than the face, never paler.
   float2 lid = (f - float2(0.8325, 0.0427)) / float2(0.0125, 0.0220);
-  c *= 1.0 + saturate(1.6 - 1.6 * dot(lid, lid)) * broken * pale * (float3(0.93, 0.82, 0.82) - 1.0);
+  c *= 1.0 + Close * saturate(1.6 - 1.6 * dot(lid, lid)) * broken * pale * (float3(0.93, 0.82, 0.82) - 1.0);
   c *= 1.0 + wing * broken * pale * Flush * (float3(1.00, 0.80, 0.78) - 1.0);
   float2 h = (f - float2(0.8530, 0.0520)) / float2(0.0110, 0.0210);
   float2 n = (f - float2(0.8640, 0.0000)) / float2(0.0220, 0.0050);
@@ -192,7 +192,7 @@ float pore = 0.0, cave = 0.0;
   c *= 1.0 + pore * lerp(0.55, 0.40, deep) * (float3(0.74, 0.52, 0.46) - 1.0);
   // Within arm's length: the net of fine furrows and the pores in it (tools/makehuman/skin_micro.py), six times finer than any picture of a
   // whole face holds. Laid twice, the second turned a quarter and larger, so no repeat shows. face_preview.py does the same.
-  float close = 1.0 - smoothstep(0.00025, 0.00070, span);
+  float close = Close * (1.0 - smoothstep(0.00025, 0.00070, span));
   [branch] if (close > 0.01)
   {
     float4 m1 = Texture2DSampleGrad(MicroMap, View.MaterialTextureBilinearWrapedSampler, UV * 50.0, DX * 50.0, DY * 50.0);
@@ -207,7 +207,7 @@ float pore = 0.0, cave = 0.0;
   [branch] if (all(real > 0.0) && all(real < 0.995))
   {
     float4 fine = Texture2DSampleGrad(ReliefMap, View.MaterialTextureBilinearClampedSampler, real, DX / 0.2600, DY / 0.2600);
-    float much = near * (1.0 - 0.35 * deep * (1.0 - lips)) * lerp(0.7 * (0.75 + 0.35 * Age) * (1.0 - 0.45 * thin) * (1.0 + 0.30 * body.b), 1.25, lips);
+    float much = near * (1.0 - 0.35 * deep * (1.0 - lips)) * lerp(lerp(1.0, 0.7, Close) * (0.75 + 0.35 * Age) * (1.0 - 0.45 * thin) * (1.0 + 0.30 * body.b), 1.25, lips);
     bump += (fine.rg * 2.0 - 1.0) * float2(1.0, UV.y < 0.5166 ? -1.0 : 1.0) * much;
     // Wet lips shine on the ridges between the creases, not in them: many small glints, never one smooth blob.
     float ridge = saturate((fine.b - 0.40) * 5.0);
@@ -276,7 +276,7 @@ float keep = 1.0 - own * (0.55 + 0.4 * nail) * shown;
 OutNormal = normalize(float3(OutNormal.xy * keep + bump * (1.0 + 0.45 * Age * (1.0 - nail)) * shown, OutNormal.z));
 // Shine is uneven too: oil on the nose, forehead and cheeks, dry palms, smooth nails, wet inner lips.
 float rough = R - Oil * 0.12 * body.b * (1.0 - own) * (1.0 - lips) + (0.03 * palm + 0.07 * deep) * own - little * 0.05 + slow * 0.04;
-rough += 0.09 * temple - 0.45 * cave + pore * 0.10 - moist * 0.13 * (0.8 + 0.4 * little);
+rough += 0.09 * Close * temple - 0.45 * cave + pore * 0.10 - moist * 0.13 * (0.8 + 0.4 * little);
 rough = lerp(lerp(rough, 0.28 + 0.12 * own2, nail), 0.24, wet * (1.0 - sheen));
 OutRough = lerp(R, rough, shown);
 OutSpec = lerp(S, 0.5, max(nail, wet) * shown);
@@ -522,7 +522,7 @@ return SKIN_LIGHT(c);
 		const struct { const TCHAR* Input; const TCHAR* Parameter; float Default; } Scalars[] = {
 			{TEXT("Freckles"), TEXT("SkinFreckles"), 0.10f}, {TEXT("Moles"), TEXT("SkinMoles"), 0.30f}, {TEXT("Veins"), TEXT("SkinVeins"), 0.40f},
 			{TEXT("Hair"), TEXT("SkinBodyHair"), 0.15f}, {TEXT("Flush"), TEXT("SkinFlush"), 0.90f}, {TEXT("Dirt"), TEXT("SkinNailDirt"), 0.15f},
-			{TEXT("Age"), TEXT("SkinAge"), 0.0f}, {TEXT("Seed"), TEXT("SkinSeed"), 0.37f}, {TEXT("Oil"), TEXT("SkinOil"), 0.40f},
+			{TEXT("Age"), TEXT("SkinAge"), 0.0f}, {TEXT("Seed"), TEXT("SkinSeed"), 0.37f}, {TEXT("Close"), TEXT("SkinClose"), 0.0f}, {TEXT("Oil"), TEXT("SkinOil"), 0.40f},
 			{TEXT("Muscle"), TEXT("MuscleDefinition"), 0.0f}, {TEXT("Scalp"), *LifelikeScalpName, 0.0f},
 			{TEXT("Stubble"), *LifelikeStubbleName, 0.0f},
 			{TEXT("Liner"), *LifelikeLinerName, 0.0f}, {TEXT("Blush"), *LifelikeBlushName, 0.0f}, {TEXT("Gloss"), *LifelikeGlossName, 0.35f}};

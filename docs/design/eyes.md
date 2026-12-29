@@ -43,8 +43,30 @@ of the cloud machine).
   middle and lets the skin round it follow. Only depth and the ball move, so the eye keeps its shape from the front.
 - What was wrong with the orcs: the lids' inner corners stood 13 to 17 mm in front of the ball (a plain woman: 3.5), so its nose side lay in a
   dark hole, and the iris sat 0.9 to 2.2 mm too near the nose. Now within 0.1 mm on all nine.
-- **Open:** MakeHuman's own man, and with him every male race but the orc, has the iris 1.5 to 2.7 mm towards the nose and about 2.4 mm high.
-  Left alone on purpose: the human version is settled first, then the races take it over.
+- MakeHuman's own man has the iris 1.5 to 2.7 mm towards the nose and about 2.4 mm high. For humans the shape `EyesSet` puts it right
+  (`mh_eyes.py <data> set`, below). The other male races still have it: they follow once sneed accepts the human.
+
+## The lifelike eye
+
+sneed, 2026-12-29: "why cant we get real-looking eyes", "are you just painting the eyes". The old eye was a flat picture under an ordinary shine: clean
+white, no depth, no shade from the lids. Humans wear the new one while "Lifelike people" is ticked; `Pawns.LifelikeClose 0` puts the old one back on
+the same face, to compare. The "MetaHuman eyes" box still wins where it is ticked.
+
+- **Material** `M_MH_EyeLife` (`EyeLifeCommandlet.cpp`, shader text `EyeLife.h`, art step `eye-life`): Unreal's own eye shading; the view ray is bent
+  by the cornea and meets the iris behind it; fibres with relief, a warm zone, a dark soft rim; off-white whites, pinker to the corners, with
+  veins; shade from the lids. It turns as the old eye does (`EyeTurn.h`).
+- **Pictures** `assets/eye_life/` are drawn by `eye_sheet.py` (iris unrolled, white) and `lash_cards.py picture`. Kept in Git: the PC's Python lacks
+  what draws them.
+- **Every species by numbers**, the same names as the old eye's: `IrisSize`, `IrisColour`, `EyeWhite`, `LimbusDark`, `IrisMuted` (0 vivid), `IrisWarm`,
+  `EyeDepth`, `EyeBulge`; with `KinEye` 1 also `KinPupil` (half height, half width by day and by night: slit, upright, lying or round),
+  `KinEyeLean`, `KinEyesInner`. Only humans use it so far.
+- **Lids** `EyesSet` (`mh_eyes.py`: `folded`, numbers `LIDS` per sex): a crease above the lid, the skin over it hanging a little, the upper lid over the top
+  of the iris, the lower one lowest at its outer third. Blinks were measured on both bodies: they close as before.
+- **Lashes** `assets/eye_lashes/` (`lash_cards.py`): three bands of single hairs hung on the lids' edge, slot `eyelash_life`, material `M_MH_LashLife`; `LashLong`
+  .72 on men. The old lashes hide while they show.
+- **Without Unreal:** `eye_preview.py` runs the shader text itself (slangpy on Vulkan), `face_preview.py` draws a whole face in Blender with the game's shapes,
+  sheets and hair. The light and the skin's glow there are Blender's: judge in the game.
+- **In the game:** `newgame` smoke, phases `newgame_close_<woman|man>_<front|turned|eyes>_<old|new>`.
 
 ## Eye pieces
 

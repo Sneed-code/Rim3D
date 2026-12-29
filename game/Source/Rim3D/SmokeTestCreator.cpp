@@ -1483,6 +1483,7 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
 					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
+					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), IsLifelikeCloseOn() && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f);  // humans first
 					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
 					// No bare scalp under a hairstyle; none painted on a head that shows its skin on purpose.
 					const int32 HairWorn = CreatorHairless(P) || P.Kin.Kin > 0 ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
@@ -1579,7 +1580,7 @@ namespace
 			Mesh->SetMorphTarget(LifelikePeople::RealMorph(Way), RealWays[Way], false);
 		}
 		// The iris in the middle of its lids (mh_eyes.py: MakeHuman's own man looks towards his nose). Humans first; the races follow.
-		Mesh->SetMorphTarget(TEXT("EyesSet"), bRealFace && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f, false);
+		Mesh->SetMorphTarget(TEXT("EyesSet"), bRealFace && IsLifelikeCloseOn() && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f, false);
 		for (int32 Way = 0; Way < colony::kUnevenWays; ++Way)
 		{
 			Mesh->SetMorphTarget(LifelikePeople::UnevenMorph(Way), bRealFace ? P.Uneven[Way] : 0.0f);
@@ -1762,7 +1763,7 @@ namespace
 		const float BrowShade = IsLifelikeOn() ? LifelikePeople::Race(P.Race).browShade : 1.0f;  // Drow: dark brows under platinum hair
 		// "Lifelike people" ticked: the eye with real depth and lashes of single hairs (EyeLife commandlet, docs/design/eyes.md). Humans first; the
 		// races follow once sneed likes them. The wet pieces round the eyes are everybody's, under the same box.
-		const bool bLifeEye = IsLifelikeOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+		const bool bLifeEye = IsLifelikeCloseOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
 		static TWeakObjectPtr<UMaterialInterface> CreatorLifeLash;
 		if (bLifeEye && !CreatorLifeLash.IsValid())
 		{
@@ -1776,7 +1777,7 @@ namespace
 			if (Slot.Contains(TEXT("eyelash")))
 			{
 				const bool bLifeSlot = Slot.Contains(MakeHumanLashLifeSlot);
-				Mesh->ShowMaterialSection(i, 0, bLifeSlot ? bLifeLash : Slot.Contains(TEXT("eyelash_pieces")) ? IsLifelikeOn() : !bLifeLash, 0);
+				Mesh->ShowMaterialSection(i, 0, bLifeSlot ? bLifeLash : Slot.Contains(TEXT("eyelash_pieces")) ? IsLifelikeCloseOn() : !bLifeLash, 0);
 				if (bLifeSlot && bLifeLash)
 				{
 					UMaterialInstanceDynamic* Lash = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));

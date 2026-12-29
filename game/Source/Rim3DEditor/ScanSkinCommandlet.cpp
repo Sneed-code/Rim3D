@@ -19,7 +19,9 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "SkeletalMeshAttributes.h"
+#include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogScanSkin, Log, All);
 
@@ -302,6 +304,49 @@ namespace
 		return Best.IsEmpty() ? FString() : Content / ScanSkinSynthesisFolder / Best;
 	}
 
+	// The colour a preset gives its grey body map: a gain and a bias per channel among its skin settings. Read by name, so that a
+	// version of the plugin that calls them something else still builds: every setting is logged, and scan_skin_blend.py (toned_body)
+	// then takes the colour from the face's neck instead.
+	TArray<TSharedPtr<FJsonValue>> ScanSkinBodyTone(const UScriptStruct* Struct, const void* Skin)
+	{
+		TMap<FString, FVector> Found;
+		FString All;
+		for (TFieldIterator<FProperty> It(Struct); It; ++It)
+		{
+			FString Value;
+			It->ExportTextItem_Direct(Value, It->ContainerPtrToValuePtr<void>(Skin), nullptr, nullptr, PPF_None);
+			All += It->GetName() + TEXT("=") + Value + TEXT(" ");
+			FVector Read = FVector::ZeroVector;
+			const TCHAR* Text = *Value;
+			if (It->GetName().StartsWith(TEXT("Body")) && (FParse::Value(Text, TEXT("X="), Read.X) || FParse::Value(Text, TEXT("R="), Read.X)))
+			{
+				if (!FParse::Value(Text, TEXT("Y="), Read.Y))
+				{
+					FParse::Value(Text, TEXT("G="), Read.Y);
+				}
+				if (!FParse::Value(Text, TEXT("Z="), Read.Z))
+				{
+					FParse::Value(Text, TEXT("B="), Read.Z);
+				}
+				Found.Add(It->GetName(), Read);
+			}
+		}
+		UE_LOG(LogScanSkin, Display, TEXT("Skin settings: %s"), *All);
+		TArray<TSharedPtr<FJsonValue>> Out;
+		const FVector* Gain = Found.Find(TEXT("BodyGain"));
+		const FVector* Bias = Found.Find(TEXT("BodyBias"));
+		if (Gain && Bias)
+		{
+			const auto Three = [](const FVector& V) { return TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueNumber>(V.X), MakeShared<FJsonValueNumber>(V.Y), MakeShared<FJsonValueNumber>(V.Z)}; };
+			const TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
+			Entry->SetStringField(TEXT("name"), TEXT("BodyGain and BodyBias"));
+			Entry->SetArrayField(TEXT("gain"), Three(*Gain));
+			Entry->SetArrayField(TEXT("bias"), Three(*Bias));
+			Out.Add(MakeShared<FJsonValueObject>(Entry));
+		}
+		return Out;
+	}
+
 	// Each listed Creator preset's own face colour and normal map from the texture synthesis model (as PawnFaces makes
 	// the face skins), written as face_<Preset>_albedo.png and face_<Preset>_normal.png.
 	int32 ScanSkinFaces(const TSharedPtr<FJsonObject>& Config, bool bForce)
@@ -320,6 +365,7 @@ namespace
 			return 1;
 		}
 		int32 Failures = 0;
+		const TSharedRef<FJsonObject> Tones = MakeShared<FJsonObject>();
 		TArray<FString> Names;
 		for (const TSharedPtr<FJsonValue>& Value : *Presets)
 		{
@@ -340,10 +386,7 @@ namespace
 			const FString& Name = Names[NameIndex];
 			const FString ColorFile = ScanSkinOutDir() / FString::Printf(TEXT("face_%s_albedo.png"), *Name);
 			const FString NormalFile = ScanSkinOutDir() / FString::Printf(TEXT("face_%s_normal.png"), *Name);
-			if (!bForce && IFileManager::Get().FileSize(*ColorFile) > 0 && IFileManager::Get().FileSize(*NormalFile) > 0)
-			{
-				continue;
-			}
+			const bool bHaveFace = !bForce && IFileManager::Get().FileSize(*ColorFile) > 0 && IFileManager::Get().FileSize(*NormalFile) > 0;
 			const UMetaHumanCharacter* Preset = LoadObject<UMetaHumanCharacter>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), ScanSkinPresetFolder, *Name, *Name));
 			if (!Preset)
 			{
@@ -352,6 +395,11 @@ namespace
 				continue;
 			}
 			const FMetaHumanCharacterSkinProperties& Skin = Preset->SkinSettings.Skin;
+			Tones->SetArrayField(Name, ScanSkinBodyTone(FMetaHumanCharacterSkinProperties::StaticStruct(), &Skin));
+			if (bHaveFace)
+			{
+				continue;
+			}
 			FMetaHumanFaceTextureSynthesizer::FTextureSynthesisParams Params{FVector2f(Skin.U, Skin.V),
 				FMath::Clamp(Skin.FaceTextureIndex, 0, Synthesizer.GetMaxHighFrequencyIndex() - 1), FMetaHumanFaceTextureSynthesizer::EMapType::Base};
 			FImage Color(Synthesizer.GetTextureSizeX(), Synthesizer.GetTextureSizeY(), Synthesizer.GetTextureFormat(), Synthesizer.GetTextureColorSpace());
@@ -367,6 +415,9 @@ namespace
 			UE_LOG(LogScanSkin, Display, TEXT("Face %s: %dx%d, texture %d, tone (%.2f, %.2f)%s"), *Name, Color.SizeX, Color.SizeY, Params.HighFrequencyIndex, Skin.U, Skin.V,
 				bSaved ? TEXT("") : TEXT(" (WRITE FAILED)"));
 		}
+		FString TonesText;
+		const TSharedRef<TJsonWriter<>> TonesWriter = TJsonWriterFactory<>::Create(&TonesText);
+		Failures += FJsonSerializer::Serialize(Tones, TonesWriter) && FFileHelper::SaveStringToFile(TonesText, *(ScanSkinOutDir() / TEXT("body_tones.json"))) ? 0 : 1;
 		return Failures;
 	}
 }

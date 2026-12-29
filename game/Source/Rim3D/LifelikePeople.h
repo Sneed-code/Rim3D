@@ -34,6 +34,9 @@ inline FString LifelikeSkinSuffix(const FString& Scan) { return TEXT("4K_") + Sc
 
 bool IsLifelikeOn();
 void SetLifelikeOn(bool bOn);
+/** The eyes, lashes, lids and pores up close: on with "Lifelike people" unless a test puts them back to compare (Pawns.LifelikeClose). */
+bool IsLifelikeCloseOn();
+void SetLifelikeCloseOn(bool bOn);
 
 namespace LifelikePeople
 {

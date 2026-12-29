@@ -602,7 +602,7 @@
       "name": "scan-skin-export",
       "what": "Write the MetaHuman body and face, the Creator's scanned skin textures and synthesized faces to game/Saved/ScanSkin (for scan-skin-bake)",
       "inputs": ["assets/scan_skin.json"],
-      "makes": ["game/Saved/ScanSkin/mesh_body.json", "game/Saved/ScanSkin/mesh_face.json", "game/Saved/ScanSkin/textures.json"],
+      "makes": ["game/Saved/ScanSkin/mesh_body.json", "game/Saved/ScanSkin/mesh_face.json", "game/Saved/ScanSkin/textures.json", "game/Saved/ScanSkin/body_tones.json"],
       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
     },
     {

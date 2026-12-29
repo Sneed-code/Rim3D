@@ -28,6 +28,6 @@
   "eyeSlots": ["eyeLeft", "eyeRight"],
   "size": 4096,
   "colour": "scan",
-  "bodyColour": "detail",
+  "bodyColour": "toned",
   "rayCm": 2.5
 }
