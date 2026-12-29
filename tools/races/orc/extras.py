@@ -6,7 +6,7 @@ from scipy.optimize import least_squares
 S=L.S; G=json.load(open('ext/mpfb2/src/mpfb/data/mesh_metadata/basemesh_vertex_groups.json')); 
 def ids(name): return np.concatenate([np.arange(a,b+1) for a,b in G[name]]).astype(int)
 def at(hw,Y,X): return np.array([hw/4/ref.SF,float(ref.sy(90+X/4.318)),float(ref.fz(Y/4))])
-def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.165,lid=0.):
+def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.165,lid=0.,spark=False,coat=1.):
     import inner; out=[]
     for side,nm in((1,'helper-l-eye'),(-1,'helper-r-eye')):
         ir0=ir_; e=P0[ids(nm)]; c=(e.max(0)+e.min(0))/2; R=np.ptp(e[:,0])/2*scale; ring=np.nonzero(inner.SETS[0 if side*P0[:S][inner.SETS[0][0]][:,0].mean()>0 else 1][0])[0]; w=P[ring]; m=(w.max(0)+w.min(0))/2; d2=(w[:,0]-m[0])**2+(w[:,2]-m[2])**2
@@ -17,7 +17,16 @@ def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.16
         rng=np.random.default_rng(4); ray=np.interp(th%(2*np.pi),np.linspace(0,2*np.pi,241),np.r_[rng.random(240),.5]); ir=np.array(iris)*(.55+.9*ray)[:,None]*(1-.6*PT.step(ir_-.09,ir_,a))[:,None]+np.array([.16,.05,.0])*np.exp(-((a-.22)/.08)**2)[:,None]
         wh=np.array(white)*(1-.45*PT.step(.6,1.1,a))[:,None]*np.array([1,.93,.85]); k=PT.step(ir0-.01,ir0+.03,a)[:,None]; col=ir*(1-k)+wh*k; col*=PT.step(pupil-.015,pupil+.015,a)[:,None]; col*=(1-lid*PT.step(.02,.30,np.sin(a)*np.sin(th)))[:,None]
         F=[(i*96+j,i*96+(j+1)%96,(i+1)*96+(j+1)%96,(i+1)*96+j) for i in range(96) for j in range(96)]; out.append(dict(p=p,faces=F,col=col)); print('eye',np.round(c1,4),'r',round(R,4),'moved',np.round((c1-c)*1000,1),len(rim))
-    p=np.r_[out[0]['p'],out[1]['p']]; n=len(out[0]['p']); return dict(mat='eye',p=p,faces=out[0]['faces']+[tuple(i+n for i in f) for f in out[1]['faces']],col=np.r_[out[0]['col'],out[1]['col']],rough=.35,coat=1.)
+    p=np.r_[out[0]['p'],out[1]['p']]; n=len(out[0]['p']); return dict(mat='eye',p=p,faces=out[0]['faces']+[tuple(i+n for i in f) for f in out[1]['faces']],col=np.r_[out[0]['col'],out[1]['col']],rough=.35,coat=coat)
+def lashes(P,up=130,low=60,seed=3,length=.0085):
+    "single hairs along the lids' edges, longer to the outside -> strands, radii"
+    import fitface as FF; rng=np.random.default_rng(seed); O=[];R=[]
+    for sg in(1,-1):
+        for v,n,L_,dz in((FF.LIDS[0],up,length,1.),(FF.LIDS[1],low,length*.5,-.55)):
+            v=v if sg>0 else Q.MIR[v]; e=P[v]; l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(e,axis=0),axis=1))]; t=np.sort(rng.random(n)*.93+.05); p=np.stack([np.interp(t*l[-1],l,e[:,k]) for k in range(3)],1); p[:,1]-=.0006
+            out=np.clip((t-.25)/.75,-.3,1); d=np.c_[sg*(.75*out),-np.ones(n)*.85,dz*.18*np.ones(n)]+rng.normal(0,.09,(n,3)); d/=np.linalg.norm(d,axis=1)[:,None]; le=L_*(.55+.55*np.clip(t*1.25,0,1))*rng.uniform(.8,1.1,n)*(1-.4*(t>.95)); u=np.linspace(0,1,8)[None,:,None]
+            O.append(p[:,None]+d[:,None]*le[:,None,None]*u+np.array([0,0,dz])*le[:,None,None]*.62*u**2.2); R.append(np.linspace(1,.15,8)[None]*8.5e-5*np.ones((n,1)))
+    return np.concatenate(O),np.concatenate(R)
 BIG=[(110,735,235),(168,738,168),(210,662,128),(176,585,150)]; SMALL=[(98,705,190),(103,690,150),(104,672,138),(95,645,146)]
 def tusks(line=BIG,small=SMALL,r=.0092,rs=.0036,chip=(0,0),seed=4,short=(1,.94),at=at,ivory=(.60,.44,.28),root=(.36,.20,.10)):
     p,F,col=[],[],[]

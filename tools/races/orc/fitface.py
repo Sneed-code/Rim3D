@@ -36,7 +36,7 @@ def lids():
     return up
 LIDS=lids()
 def lidrails(face):
-    m=face.h; i,o,u,l=[np.array(m[k][:3],float) for k in('eye_in','eye_out','lid_up','lid_low')]; mid=lambda a,b,t,dy,dx:a+(b-a)*t+np.array([0,dy,dx]); u=u+[0,-.5,0]; l=l+[0,3.,0]
+    m=face.h; i,o,u,l=[np.array(m[k][:3],float) for k in('eye_in','eye_out','lid_up','lid_low')]; mid=lambda a,b,t,dy,dx:a+(b-a)*t+np.array([0,dy,dx]); op=1.35 if ref.SEX=='f' else 0; u=u+[0,-.5+op*1.6,0]; l=l+[0,3.-op,0]
     return [(LIDS[0],[face.p(*v) for v in(i,mid(i,u,.5,-1.6,-1.),u+[0,-1.,0],mid(u,o,.55,-2.4,-3.),o)]),(LIDS[1],[face.p(*v) for v in(i,mid(i,l,.5,.9,-1.),l,mid(l,o,.55,1.2,-3.),o)])]
 def rows(q,face,w=1.5,wm=1.6):
     out=[]
@@ -119,7 +119,7 @@ def big(n,views='fqs',out='/tmp/z.png'):
     o.resize((2000,667)).save(out)
 def outline(q,face):
     "the front view's own outline from cheekbone to chin: the sides of the face moved out or in as a whole"
-    T=face.h['outline']; z=face.z(np.array([r for _,r in T],float)); w=np.array([w for w,_ in T])/face.k; f=(~h.EARS)&(q[:,1]<face.y(face.h['root']-6))&(q[:,2]>z[-1]-.002)&(q[:,2]<z[0]+.03); q=q.copy(); H_=face.h; jr=[(0,-6),(H_['gonion'][1]-14,-6),(H_['gonion'][1],-10),(H_['jaw'][1],-54),(H_['jaw_fr'][1],-100),(face.h['outline'][-1][1]+3,-120)]; jy=np.interp(H_['eye']-(q[:,2]-face.z0)*face.k,*np.array(jr,float).T); f&=(q[:,1]-face.y0)*face.k<jy+5
+    T=face.h['outline']; H0=face.h['eye']; z=face.z(np.array([r for _,r in T],float)); w=np.array([w*(1+.045*np.clip((r-H0-55)/20,0,1)) for w,r in T])/face.k; f=(~h.EARS)&(q[:,1]<face.y(face.h['root']-6))&(q[:,2]>z[-1]-.002)&(q[:,2]<z[0]+.03); q=q.copy(); H_=face.h; jr=[(0,-6),(H_['gonion'][1]-14,-6),(H_['gonion'][1],-10),(H_['jaw'][1],-54),(H_['jaw_fr'][1],-100),(face.h['outline'][-1][1]+3,-120)]; jy=np.interp(H_['eye']-(q[:,2]-face.z0)*face.k,*np.array(jr,float).T); f&=(q[:,1]-face.y0)*face.k<jy+5
     for _ in range(3):
         g=np.linspace(z[-1],z[0],40); i=np.nonzero(f)[0]; sil=np.array([np.sort(np.abs(q[i[np.abs(q[i,2]-a)<.004],0]))[-2:].mean() for a in g]); want=np.interp(g,z[::-1],w[::-1]); s=np.clip(want/sil,.8,1.35); s=np.convolve(np.r_[[s[0]]*3,s,[s[-1]]*3],np.ones(7)/7,'valid')
         r=np.interp(q[:,2],g,s,left=1.,right=1.); r=1+(r-1)*np.clip((z[0]+.03-q[:,2])/.03,0,1); u=np.clip((np.abs(q[:,0])/np.interp(q[:,2],g,want)-.30)/.5,0,1); u=u*u*(3-2*u)*np.clip((face.y(face.h['root']+4)-q[:,1])/.03,0,1)*(~h.EARS)*np.clip((q[:,2]-z[-1]+.012)/.012,0,1); q[:,0]*=1+(r-1)*u
