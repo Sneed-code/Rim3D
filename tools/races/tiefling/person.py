@@ -202,7 +202,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     cl = .5 + (.32 + .43 * s.on_head) * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
     C = mix(C, pale, .34 * step(.45, .95, cl) + .10 * step(.6, 1, cl2)); C = mix(C, deep, .34 * step(.5, .98, 1 - cl) + .10 * step(.62, 1, 1 - cl2) + .06 * step(.7, 1, cl3))
     nose = mm([(0, -2.4, -3.0), (.9, -1.5, -3.4)], 1.0); chk = mm([(3.6, .6, -2.9), (5.0, 2.2, -2.7)], 1.7)
-    C = mix(C, red, .48 * nose + .36 * chk * (.6 + .6 * cl2) + .5 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
+    C = mix(C, red, .24 * nose + .20 * chk * (.6 + .6 * cl2) + .5 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
     under = mm([(1.7, .1, -.9), (3.2, -.1, -1.35), (4.5, 1.1, -.9)], .62); lidm = mm([(1.6, .3, .35), (3.1, 0., .85), (4.6, 1.3, .55)], .55); C = mix(C, deep * c(1.02, .92, 1.10), .42 * under + .45 * lidm); C = mix(C, deep, .30 * mm([(1.25, .2, .3), (1.35, .3, -1.)], .5) + .22 * mm([(5.6, 4.4, -5.0), (6., 6., -6.5)], 1.8))
     C = mix(C, cool, .22 * mm([(1.6, 0, -5.4), (3.0, 1., -7.8), (1.2, -.2, -9.2)], 1.6))
     fr, fo = cells(s, .0042, 33); 
@@ -228,7 +228,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
     # brow: the skin under the hairs is shaded too
-    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .10, .50 * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
+    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .25, .42 * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
     s.bare = C.astype('f4')
     if 'scalp' in k or 1:    # hair roots
         c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(*((-2, 9) if men else (-6, 6)), el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, (.85 if n != 9 else 0) * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
@@ -347,6 +347,8 @@ def eyes(P, n, ring):
         fib = ray(17, 3 + sd) * .6 + ray(34, 5 + sd) * .5; ir = np.array(k['iris']); ct = np.exp(-((r_ - .45 - .05 * ray(6, 8)) / .11) ** 2); 
         I = ir * (.62 + .55 * np.clip(fib, -.8, 1.2))[..., None]; I = I + (np.minimum(ir * 1.9 + .06, 1) - I) * (.55 * ct)[..., None]; I = I * (1 - .82 * PT.step(.80, 1.02, r_))[..., None] * (.80 + .3 * PT.step(.95, .5, r_))[..., None]; I = I * (.55 + .45 * PT.step(.30, .40, r_))[..., None]
         ve = np.exp(-(np.abs(noise((g * .012).reshape(-1, 3), .0042, 31 + sd, 3).reshape(A.shape)) / .045) ** 2) * PT.step(.6, 1.0, A) ; W = np.array([.66, .585, .545]) * (1 - .10 * PT.step(.7, 1.3, A))[..., None]; W = W + (np.array([.50, .16, .13]) - W) * (.42 * ve)[..., None]; W = W + (np.array([.55, .27, .24]) - W) * (.55 * PT.step(.75, 1.25, A) * PT.step(.2, 1., -np.cos(H) * sg * 1.0))[..., None]
+        # whites: never white, dim in the lids' shadow, most under the upper one
+        dn = lambda e: cKDTree(CubicSpline(np.linspace(0, 1, 9), ring[sd][e])(np.linspace(0, 1, 80))).query(p.reshape(-1, 3))[0].reshape(A.shape); du, dl = dn(0), dn(1); shade = (1 - .62 * np.exp(-(du / .0026) ** 1.3)) * (1 - .28 * np.exp(-(dl / .0014) ** 1.3)); W = W * np.array([.93, .90, .87]) * shade[..., None]; I = I * (1 - .55 * np.exp(-(du / .0030) ** 1.3))[..., None]
         t = PT.step(ia - .035, ia + .045, A)[..., None]; col = I * (1 - t) + W * t; AA = A if not k.get('fiend', {}).get('slit') else np.sqrt((np.sin(A) * np.cos(H) / .36) ** 2 + (np.sin(A) * np.sin(H) / 2.05) ** 2) + 9 * (A > 1.2); col = col * PT.step(pa - .015, pa + .02, AA + .008 * ray(9, 12))[..., None] + .002
         Fc = [(i * V + j, (i + 1) * V + j, (i + 1) * V + (j + 1) % V, i * V + (j + 1) % V) for i in range(U - 1) for j in range(V)]; out.append(dict(mat='eyeball', p=p.reshape(-1, 3), faces=Fc, col=np.clip(col, 0, 1).reshape(-1, 3), rough=.5))
         cp = c + g * (R * (1.004 + .058 * np.exp(-(A / .50) ** 2.6)))[..., None]; out.append(dict(mat='cornea', p=cp.reshape(-1, 3), faces=Fc, col=np.ones((U * V, 3)), rough=.02, clear=1))
@@ -361,7 +363,7 @@ def eyes(P, n, ring):
 def lashes(P, n, ring, seed=3):
     men = n in MAN; rng = np.random.default_rng(seed); O, Rr = [], []
     for sd, sg in ((0, 1), (1, -1)):
-        for up, cnt, ln, wd in ((1, 210 if not men else 170, .0098 if not men else .0072, 8e-5), (0, 90 if not men else 80, .0050 if not men else .0042, 4.6e-5)):
+        for up, cnt, ln, wd in ((1, 300 if not men else 230, .0098 if not men else .0074, 1.15e-4), (0, 110 if not men else 90, .0050 if not men else .0042, 6.5e-5)):
             e = CubicSpline(np.linspace(0, 1, 9), ring[sd][0 if up else 1][::-1])(np.linspace(0, 1, 50)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))]; t = np.sort(rng.random(cnt) ** .85 * .86 + .13); p = np.stack([np.interp(t * l[-1], l, e[:, j]) for j in range(3)], 1); c_, R_, _ = eyeplace(P, ring, sd); p = c_ + unit(p - c_) * (R_ + rng.uniform(.0010, .0021, cnt))[:, None]; p[:, 2] += rng.uniform(-.0002, .0004, cnt) * (1 if up else -1)
             tuft = np.round(t * cnt / 5) * 5 / cnt; fan = np.clip((tuft - .35) / .65, -.4, 1); d = np.c_[sg * fan * .80, -np.ones(cnt) * (.90 if up else .75), (.02 if up else -.42) * np.ones(cnt)] + rng.normal(0, .10, (cnt, 3)); d = unit(d); L_ = ln * (.45 + .65 * np.clip(np.sin(np.clip(t, .05, .92) * 2.5), .1, 1)) * rng.uniform(.7, 1.12, cnt); a = np.linspace(0, 1, 12)[None, :, None]
             O.append(p[:, None] + d[:, None] * L_[:, None, None] * a + np.array([0, 0, 1 if up else -.35]) * L_[:, None, None] * .62 * a ** 2.1); Rr.append(np.linspace(1, .12, 12)[None] ** .8 * wd * np.ones((cnt, 1)))
@@ -386,10 +388,10 @@ def brows(P, n, seed=5):
     lm = np.load(f'{T}marks_{n}.npy'); pc = Pic(n); rng = np.random.default_rng(seed); O, R = [], []; men = n in MAN
     for sg, up, lo in ((1, [336, 296, 334, 293, 300], [285, 295, 282, 283, 276]), (-1, [107, 66, 105, 63, 70], [55, 65, 52, 53, 46])):
         A, B = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]
-        t5 = np.linspace(0, 1, 5); t4 = np.linspace(0, 1, 4); fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t4, B); cnt = 2300 if men else 1800; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
+        t5 = np.linspace(0, 1, 5); t4 = np.linspace(0, 1, 4); fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t4, B); cnt = 1050 if men else 760; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
         v = .04 + .92 * v; xz = fa(t) * v[:, None] + fb(t) * (1 - v[:, None]); al = unit(np.c_[(fa(np.minimum(t + .03, 1)) + fb(np.minimum(t + .03, 1)) - fa(np.maximum(t - .03, 0)) - fb(np.maximum(t - .03, 0)))]); pr = np.c_[-al[:, 1], al[:, 0]] * sg
         lean = np.where(v < .55, 1.15 - 1.1 * PT.step(.0, .45, t), .55 - 1.05 * PT.step(.0, .5, t)) + rng.normal(0, .14, len(t)); d2 = unit(al + pr * lean[:, None]); ln = (.0088 if men else .0074) * rng.uniform(.65, 1.15, len(t)) * (1 - .35 * t) * np.clip(.55 + t * 3, 0, 1); K = 9; a = np.linspace(0, 1, K); bend = -.30 * pr
-        pts = xz[:, None] + (d2[:, None] * a[None, :, None] + bend[:, None] * (a ** 2)[None, :, None] * (v > .5)[:, None, None]) * ln[:, None, None]; p3, nn = onskin(P, pts.reshape(-1, 2)); lift = (.00035 + .0010 * np.sin(a * np.pi * .85))[None].repeat(len(t), 0).ravel(); O.append((p3 + nn * lift[:, None]).reshape(len(t), K, 3)); R.append(np.linspace(1, .25, K)[None] * rng.uniform(6.2e-5, 9.0e-5, (len(t), 1)))
+        pts = xz[:, None] + (d2[:, None] * a[None, :, None] + bend[:, None] * (a ** 2)[None, :, None] * (v > .5)[:, None, None]) * ln[:, None, None]; p3, nn = onskin(P, pts.reshape(-1, 2)); lift = (.00035 + .0010 * np.sin(a * np.pi * .85))[None].repeat(len(t), 0).ravel(); O.append((p3 + nn * lift[:, None]).reshape(len(t), K, 3)); R.append(np.linspace(1, .25, K)[None] * rng.uniform(4.2e-5, 7.0e-5, (len(t), 1)))
     return np.concatenate(O), np.concatenate(R)
 
 
