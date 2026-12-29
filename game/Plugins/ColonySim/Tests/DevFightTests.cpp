@@ -9,6 +9,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
@@ -195,7 +196,7 @@ TEST_CASE("DevFights: targets stand where they are, hurt or not, and the colony 
         const Position aim = sim->things().registry().get<Position>(targets.front());
         shot.x = aim.x;
         shot.y = aim.y;
-        shot.z = aim.z + 1.2f;
+        shot.z = sim->map().landHeight(aim.x, aim.y) + 1.2f;
         for (int i = 0; i < 600; ++i) {
             sim->submit(shot);
             sim->step();
@@ -216,6 +217,37 @@ TEST_CASE("DevFights: targets stand where they are, hurt or not, and the colony 
         MESSAGE(std::string(way) << ": hurt " << devFightHurt(*sim, targets));
         CHECK(devFightHurt(*sim, targets) >= 1);
     }
+}
+
+// The sim half of smoke `devevents`, phases devevents_armed to devevents_sides (SmokeTestDevEvents.cpp).
+TEST_CASE("DevFights: what the automatic check of the menu asks for happens") {
+    auto sim = devFightSim();
+    ControlPawnCommand control;
+    control.pawn = devFightHero(*sim);
+    sim->submit(control);
+    sim->step();
+    CHECK(sim->controlledPawn() == control.pawn);
+    CHECK(devFightArm(*sim, "Gun_AssaultRifle") == "");
+    CHECK(sim->combat().roundsLeft(control.pawn) > 0);
+    CHECK(devFightFire(*sim, kDevFightTargets) == "");
+    CHECK(devFightMarked<DevStill>(*sim).size() == 8);
+    sim->stepMany(180);
+    DevEventCommand clear;
+    clear.action = DevEventAction::Clear;
+    clear.record = 1;
+    sim->submit(clear);
+    sim->step();
+    CHECK(devFightMarked<DevStill>(*sim).empty());
+    CHECK(devFightFire(*sim, kDevFightSides, 0.0f, "Pirate", "Concord") == "");
+    const std::vector<Entity> people = devFightMarked<DevApart>(*sim);
+    CHECK(people.size() == 30);
+    sim->stepMany(25 * 15);  // half as fast as real time, for a slow PC
+    MESSAGE("hurt after half the time: " << devFightHurt(*sim, people));
+    CHECK(devFightHurt(*sim, people) >= 5);
+    clear.record = 2;
+    sim->submit(clear);
+    sim->step();
+    CHECK(devFightMarked<DevApart>(*sim).empty());
 }
 
 TEST_CASE("DevFights: a saved game goes on just as the one it was saved from") {

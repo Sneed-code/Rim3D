@@ -1727,6 +1727,18 @@ void RaidSystem::step() {
                                            return true;
                                        }),
                         state_.squads.end());
+    // One of the developer menu's two sides who got up when its squad was over already: gone at the edge like the rest.
+    std::vector<Entity> late;
+    for (const auto [pawn, f, pos] : things_.registry().view<const DevApart, const Fighter, const Position>().each()) {
+        if (f.mode == FightMode::Flee && things_.spawned(pawn) && !health_.incapacitated(pawn) && atMapEdge(cellOf(pos), map_.width(), map_.height()) &&
+            std::none_of(state_.squads.begin(), state_.squads.end(), [&](const Squad& q) { return q.id == f.squad; })) {
+            late.push_back(pawn);
+        }
+    }
+    std::sort(late.begin(), late.end());
+    for (const Entity pawn : late) {
+        leaveMap(pawn);
+    }
     if (now() >= state_.nextAlarmThink) {
         state_.nextAlarmThink = now() + rules_.alarmThinkEvery;
         thinkAlarm();
