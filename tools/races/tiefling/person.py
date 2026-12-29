@@ -131,7 +131,7 @@ def grown(horns, P, skin, hn, s, d):
         near = np.nonzero(h['up'] < .03)[0]; g = (lambda i: ((h['p'][near][:, None] - pt[i]) * nt[i]).sum(2).mean(1))(tn.query(h['p'][near], k=5)[1]); jag = .0022 * noise(h['p'][near], .0050, 74, 3); m = step(.0125, .0035, h['up'][near] + jag)
         h['p'][near] -= h['out'][near] * (np.clip(g + .0007, -.002, .006) * m)[:, None]      # it dives under the skin at a grazing angle, along a ragged line
         p = h['p']; w = h['up'] + .0040 * noise(p * [1, 1, 1], .0045, 71, 3) + .0025 * noise(p, .0016, 72, 2); a = 1 - step(.006, .021, w); e = np.exp(-((w - .017) / .005) ** 2); sk = lin(np.array(skin) * [.66, .56, .62])
-        if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]); sk = np.where((sk.mean(1) < .45 * lin(np.array(skin)).mean())[:, None], lin(np.array(skin)) * .55, sk) * (1 - .30 * step(.004, .016, w))[:, None]
+        if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]); sk = np.where((sk.mean(1) < .72 * lin(np.array(skin)).mean() * .6)[:, None], lin(np.array(skin)) * .55, sk) * (1 - .30 * step(.004, .016, w))[:, None]
         else: sk = np.tile(sk, (len(p), 1))
         h['col'] = np.clip(h['col'] + (sk * (1 + .20 * noise(p, .003, 73, 2))[:, None] - h['col']) * (.92 * a)[:, None], .002, 1) * (1 - .22 * e)[:, None]
 

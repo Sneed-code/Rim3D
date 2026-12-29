@@ -6,6 +6,8 @@ import relief, strokes, figure as FG
 unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 P = np.load(f'{T}body_{SEX}.npy'); relief.FRONT, relief.BACK, relief.ARMS = [], [], []; relief.BULK = [(a, r, h * (.8 if SEX == 'm' else .35)) for a, r, h in relief.BULK]; Z = relief.body(P.copy(), 1.); st = FG.Stand(0 if SEX == 'm' else 4)
 q, A = L.pose(Z, st.turns(Z)); q = q[:S]; n = Q.normals(q); ns = unit(L.H.smooth(n, 3)); m = strokes.height(st, q, n, 11); Z[:S] += np.einsum('vji,vj->vi', A[:S], ns * m[:, None])
-if SEX == 'f':      # cloth over the breasts: one round form
-    for sg in (1, -1): k = np.nonzero((Z[:S, 0] * sg > .02) & (abs(Z[:S, 0]) < .16) & (Z[:S, 2] > .15) & (Z[:S, 2] < .45))[0]; c = Z[k[np.argmin(Z[k, 1])]]; w = np.exp(-(np.linalg.norm(Z[:S] - c, axis=1) / .036) ** 4); s = L.H.smooth(Z[:S], 24); Z[:S] += (s - Z[:S] + [0, -.005, 0]) * w[:, None]; w = np.exp(-(np.linalg.norm(Z[:S] - c, axis=1) / .024) ** 4); s = L.H.smooth(Z[:S], 220); Z[:S] += (s - Z[:S]) * w[:, None]
+if SEX == 'f':      # cloth over the breasts: one round form, the bowl round the tip carried on over it
+    for sg in (1, -1):
+        k = np.nonzero((Z[:S, 0] * sg > .02) & (abs(Z[:S, 0]) < .16) & (Z[:S, 2] > .15) & (Z[:S, 2] < .45))[0]; c = Z[k[np.argmin(Z[k, 1])]].copy(); d = Z[:S] - c; r = np.hypot(d[:, 0], d[:, 2]); fr = (d[:, 1] < .05) & (r < .05); g = np.nonzero(fr & (r > .022))[0]
+        B = lambda i: np.c_[np.ones(len(i)), d[i, 0], d[i, 2], d[i, 0] ** 2, d[i, 2] ** 2, d[i, 0] * d[i, 2]]; w = np.linalg.lstsq(B(g), d[g, 1], rcond=None)[0]; i = np.nonzero(fr & (r < .034))[0]; mv = (B(i) @ w - d[i, 1]) * np.clip((.034 - r[i]) / .010, 0, 1); Z[i, 1] += mv; print('tip mm', mv.min() * 1000, mv.max() * 1000)
 print('most mm', np.linalg.norm(Z - P, axis=1).max() * 1000); np.save(f'{T}form_{SEX}.npy', Z)
