@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from drive import grip, palms
 from spear import fist, fists
-import live, supple
+import live, supple, weight
 from acts import Z, about, at_key, behind, blade, lying, man, pose, rolled
 
 KNEE, FOOT = np.array([.17, .03, .27]), np.array([.14, -.56, .05])      # the left knee on the back; where the right foot stands beside it
@@ -365,9 +365,12 @@ def build(name, made=None):
     vP, vR = supple.supple(V, vP, vR, leans, seed=4, much=.8); return (m, P, R), (V, vP, vR), short
 
 
+HELD_UP = dict(slash1=[(1.45, 4.8)], fists=[(.75, 1.5)])      # by the hair, by the arm: from when to when the killer carries the chest
+
+
 def made_(name, made=None):
     """Both parts as recorded and put together, before the arms get their weight."""
-    a = ACTS[name]; n = int(a["length"] * FPS) + 1; closed = fists(); nv = int(round((a["die"] + .2) * FPS)) + 1; V = [victim(name, f / FPS) for f in range(nv)]; vm = V[0][0]; vR = [v[1] for v in V]; vP = np.array([vm.fk(v[1], v[2]) for v in V]); vP = np.array(calm(vm, vP, vR, 1.6))
+    a = ACTS[name]; n = int(a["length"] * FPS) + 1; closed = fists(); nv = int(round((a["die"] + .2) * FPS)) + 1; V = [victim(name, f / FPS) for f in range(nv)]; vm = V[0][0]; vR = [v[1] for v in V]; vP = np.array([vm.fk(v[1], v[2]) for v in V]); vP = np.array(calm(vm, vP, vR, 1.6)); vP, vR = weight.settle(vm, vP, vR, HELD_UP.get(name, ())); vP = np.array(calm(vm, vP, vR, 1.6))
     if name == "axe1": m, P, R = chops(); T = np.arange(len(P)) / FPS; P, R = enliven(name, m, P, R, T, {}, None, ("Left", np.array([float(ease(.6, .85, t)) * (1 - float(ease(5.1, 5.4, t))) for t in T]))); R = list(R); P = np.array(calm(m, P, R, 1.6)); return (m, P, np.array(R)), (vm, vP, np.array(vR)), 0.
     if name == "fists": m, P, R = by_fists(); return (m, P, R), (vm, vP, np.array(vR)), 0.
     film = name in FILMED; m = filmed(name) if film else back_in(name, made or f"Kimodo_{name}_k"); slid = planted(m); R0_, H = m.R.copy(), m.P[:, m.i["Hips"]].copy(); n = min(n, len(R0_)); bend = np.zeros((n, 3)); g = np.exp(-.5 * (np.arange(-12, 13) / 4.) ** 2); g /= g.sum(); even = lambda x: np.array([np.convolve(np.pad(c, 12, "edge"), g, "valid") for c in x.T]).T; A, B = "Left", "Right"; T = np.arange(n) / FPS

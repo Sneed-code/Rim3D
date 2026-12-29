@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from drive import grip, palms
 from spear import fist, fists
-import live, supple
+import live, supple, weight
 
 Z = lambda deg: about((0, 0, 1), deg)
 SIDE = dict(left=0., right=180.)             # on which side of the one on the ground the killer stands: which way they face (they face -y as recorded)
@@ -164,6 +164,7 @@ def build(name, made_k=None, made_v=None):
     a = ACTS[name]; k, v, more = keys(name); K, V = back_in(name, "k", made_k or f"Kimodo_{name}_k", k), back_in(name, "v", made_v or f"Kimodo_{name}_v", v); end = a["begin"] + a["length"]; n = int(round(end * FPS)) + 1; closed = fists(); late = .28 if name == "slash2" else 0.      # a long blade stays up at the side until he has stepped back, or it sweeps across the one on the knees
     # The one on the ground.
     vP, vR = laid_down(V, int(round((more["hit"] + .15) * FPS)) + 1, v, PACE[a["victim"]])
+    vP, vR = weight.settle(V, vP, vR, [(GRAB - .05, HELD[a["victim"]])])
     if a["victim"] == "knees": vP, vR = knees_down(V, vP, vR)
     # The killer: Kimodo's motion, then the recorded swing, one into the other over a tenth of a second.
     R, P = [], []; b = a["begin"]
@@ -205,6 +206,7 @@ def build(name, made_k=None, made_v=None):
     T = np.arange(n) / FPS; hit = more["hit"]; firm = np.array([max(float(ease(hit - .25, hit - .08, t)) * (1 - float(ease(hit + .10, hit + .35, t))), 1 - float(ease(0, .3, t))) for t in T]); hold = np.array([float(ease(GRAB - .40, GRAB - .02, t)) * (1 - float(ease(held, held + .35, t))) for t in T])
     K.P, K.R = live.loosen(K, K.P, K.R, ("Right",), [(hit, 1.2)], dict(Right=firm, Left=np.maximum(firm, hold))); tv = np.arange(len(vP)) / FPS
     vP, vR = live.loosen(V, vP, vR, ("Left", "Right"), [(GRAB + .15, .7)], {}, np.array([float(ease(0, .5, t)) for t in tv]), breath=(3.2, 0.), seed=2, plead=np.array([float(ease(1.7, 2.4, t)) * (1. if a["victim"] == "knees" else .7) for t in tv]))
+    vP, vR = weight.settle(V, vP, vR, [(GRAB - .05, held)]); vP = np.array(calm(V, vP, vR, 1.6))
     if a["swing"] == "HammerSledgeSlam":      # on its way up the recorded hammer passes so close that the left forearm goes through the chest: both hands go round it
         for f in range(n):
             by = float(ease(b + .02, b + .17, f / FPS)) * (1 - float(ease(b + .32, b + .52, f / FPS)))

@@ -5,7 +5,7 @@ back where they hold something, and from the moment of death a limp, weighted bo
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene import *
-import acts, apart, kneel, limp, shoulders
+import acts, apart, kneel, limp, shoulders, weight
 from man import ease
 
 WEAPON = dict(slash2=("Longsword", 1.10, .20, .02), axe2=("Axe", .80, .42, .016), blunt2=("Hammer", .86, .46, .017), slash1=("Sword", .80, .12, .016), blunt1=("Mace", .62, .16, .014), axe1=("Hatchet", .60, .12, .014), fists=(None, 0., 0., .001))    # to the point or head, behind the hand, how thick (m from the right palm)
@@ -26,6 +26,7 @@ class Arms:
                 if both: D, X = arm_to(D, X, "l", go)
         for i, d in enumerate("lr"):
             if s.elbows is not None: D, X = swing(D, X, d, float(np.interp(t, s.beat, s.elbows[i])))
+            D, X = limber(s.K.b["head"], D, X, d)
         return D, X
 
     def held_at(s, X): return grip(X)
@@ -64,6 +65,19 @@ class Arms:
             g = np.exp(-.5 * (np.arange(-5, 6) / 1.6) ** 2); s.elbows[i] = np.convolve(np.pad(s.TURNS[k[::-1]], 5, "edge"), g / g.sum(), "valid")
 
 
+def limber(H, D, X, d, most=78., free=60.):
+    """An arm moved to a place keeps its hand's turn: where that bends the wrist further than a wrist goes, the hand gives way and the palm stays where it is."""
+    a, h = I["lowerarm_" + d], I["hand_" + d]; u = unit(H[h] - H[a]); mine = [j for j in range(len(BONES)) if within(j, h)]
+    for _ in range(3):
+        r = D[a].T @ D[h] @ u; w = np.cross(u, r); far = np.degrees(np.arctan2(np.linalg.norm(w), u @ r)); to = free + (most - free) * np.tanh((far - free) / (most - free))
+        if far < free or far - to < .3: break
+        T = about(D[a] @ w, to - far); p = palm(X, d); D, X = D.copy(), X.copy(); o = X[h].copy()
+        for j in mine: D[j], X[j] = T @ D[j], o + T @ (X[j] - o)
+        go = p - palm(X, d)
+        if np.linalg.norm(go) > .002: D, X = arm_to(D, X, d, go)
+    return D, X
+
+
 def swing(D, X, d, turn):
     if abs(turn) < .3: return D, X
     a, e, h = (I[n + d] for n in ("upperarm_", "lowerarm_", "hand_")); K = shoulders.KIDS; u = unit(X[h] - X[a]); T = acts.about(u, turn); D, X = D.copy(), X.copy(); at = X[a].copy()
@@ -86,10 +100,8 @@ class Act(Arms):
     def cutoff(s): return s.a["victim"] == "knees"
 
     def ground(s):
-        """How far each body has to come up for its skin to lie on the ground (but for a few stray points of the clothes)."""
-        S = Skin(s.V.b, 2); s.when = np.arange(0, s.hit + .2, 1 / 15); up = []
-        for t in s.when: D, X = s.V.fk(*s.V.at(s.vc, t)); up.append(float(np.clip(-.012 - np.partition(S.at(D, X, BONES[1:])[:, 2], 25)[25], -.05, .2)))
-        s.up = soft(np.array(up), 1, 1.2)
+        """This body's weight on the ground, whatever it is built like (weight.py has settled the clip): trunk, thighs and shins say how high it lies, never a hand or the head; those lift themselves off it."""
+        s.when, s.up, s.nods, s.hands, s.drops = weight.on_skin(Skin(s.V.b, 2), lambda t: s.V.fk(*s.V.at(s.vc, t)), s.hit + .2)
 
     def reaching(s, t):
         t = float(np.clip(t, 0, s.end)); D, X = s.K.fk(*s.K.at(s.kc, t)); X = X + s.shift; low = min(X[I["ball_" + d]][2] - s.K.flat[2 + "lr".index(d)] for d in "lr"); X = X - [0, 0, min(0., low)]; up = s.raised * float(ease(s.hit - .55, s.hit - .06, t)) * (1 - float(ease(s.hit + .12, s.hit + .7, t)))
@@ -109,7 +121,7 @@ class Act(Arms):
 
     def lies(s, t, alive=False):
         if not alive and s.dead is not None and t >= s.hit: return s.dead[min(len(s.dead) - 1, int(round((t - s.hit) * FPS)))]
-        D, X = s.V.fk(*s.V.at(s.vc, min(t, s.hit + .1))); return D, X + [0, 0, float(np.interp(t, s.when, s.up))]
+        return weight.laid_on(*s.V.fk(*s.V.at(s.vc, min(t, s.hit + .1))), *(np.interp(t, s.when, c) for c in (s.up, s.nods, *s.hands, *s.drops)), H=s.V.b["head"])
 
     def weapon(s, t): X = s.killer(t)[1]; p, w = grip(X); return p, w
 

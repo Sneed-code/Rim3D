@@ -89,7 +89,7 @@ def swung(D, d0, d): return between(D @ d0, d) @ D      # a turn, bent the short
 def frame(a, b): a = unit(a); b = unit(b - a * (a @ b)); return np.array([a, b, np.cross(a, b)]).T
 
 
-def halfway(a, b, u): q = a.T @ b; w = np.degrees(np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1))); v = np.array([q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]]); return a if w < .1 else a @ about(v, w * u)
+def halfway(a, b, u): q = a.T @ b; w = np.degrees(np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1))); v = np.array([q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]]); return a if w < .1 or v @ v < 1e-12 else a @ about(v, w * u)
 
 
 def elbows(m, R, X, poles=None):
@@ -176,7 +176,10 @@ def planted(m, low=.07, slow=.45, least=4):
     m.P = np.array([m.fk(r, h) for r, h in zip(m.R, hips)]); return most
 
 
-def keep(m, P, R, name): np.savez(f"{WORK}/clips/{name}.npz", names=m.names, P=P.astype("f4"), R=R.astype("f4"), R0=m.R0, H0=m.H0)
+def keep(m, P, R, name):
+    """Saves a made clip, its wrists eased by the one rule for all (a raw try of Kimodo stays as it is)."""
+    if not name.startswith(("Try_", "DriveKeys")): from wrists import eased; P, R = eased(m, P, R)
+    np.savez(f"{WORK}/clips/{name}.npz", names=m.names, P=P.astype("f4"), R=R.astype("f4"), R0=m.R0, H0=m.H0)
 
 
 def knees(m, P):

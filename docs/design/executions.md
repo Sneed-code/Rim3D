@@ -124,6 +124,14 @@ A plasma sword burns the cut shut (embers, hardly any blood); a Zeus hammer stri
   kicks and weakens with every blow; the kneeling one rocks, sobs and shakes the head; breath and sway never stop. It adds only what a clip lacks, so recorded swings stay as they are. Feet, knees
   and whatever a hand holds or hits stay in place; a hand that holds on limits how far the trunk rears up. A new act gets it by calling `loosen` (and `straining` for someone on the ground).
 
+## Weight and wrists, two rules for every move (sneed 2026-12-28)
+
+- **Nobody floats** (`weight.py`). Two ends carry a body: hips or knees behind; in front the chest, hands and elbows that push off, or the killer's hand in hair or collar. An end nothing
+  carries falls until something does. Legs and feet lie down between two kicks. Squirming is fine, but only by pushing off the ground.
+- **No hand spins** (`wrists.py`, run by `man.keep()` on every clip saved): a wrist bends at most 72 degrees and turns against the forearm at most 900 degrees a second. A hand that turns
+  over on a shaft opens, rolls with the forearm and closes again (`drive.grips`).
+- A new or changed move: build it, `weight.py --bake NAME`, then `weight.py NAME` (floating and wrists on three pairs of bodies must say ok), `clear.py NAME`, `togame.py NAME`, `tofbx.py`.
+
 ## Weapons
 
 By kind (`kinds`: hold style, hands, edge, name), so a new weapon has its move without anyone naming it; a weapon's own `execution` wins (the pila

@@ -14,6 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from man import *
 from spear import LENGTH, fist, fists
+from wrists import wrist, bent
 
 NAME, CLIP, MADE, STAGED = "ExecSpearHeld", "Motion_Exec_SpearHeld", "KimodoDrive", "FirstSpearLong"
 END, SET, IN, OUT, FREE = 8.65, 3.74, 4.80, 6.60, 7.10            # the point touches the back; is all the way in; starts out; is out
@@ -31,8 +32,8 @@ GRIP = [(0, LENGTH), (.25, LENGTH), (1.1, 1.13), (7.2, 1.13), (8.5, LENGTH), (EN
 APART = [(0, .36), (.3, .36), (1.2, .42), (7.4, .42), (END, .36)]            # between the fists: over a foot apart, or they can't push
 # How a person drives a pole into the ground (sneed 2026-12-28: "think logically how it's done"): both thumbs toward the butt, the upper fist lifted over the head and the lower one
 # before the chest; both arms come down together with the back behind them; then he hangs his weight on straight arms; and it is his legs and back that draw it out, the arms only
-# bend at the end. In his guard the thumbs point to the point; each hand turns over by itself while the other one holds the shaft: (the upper, the lower one), from when to when.
-OVER = dict(Right=((.35, .95), (7.7, 8.25)), Left=((.95, 1.45), (7.2, 7.7)))
+# bend at the end. In his guard the thumbs point to the point; the hands turn over with the shaft as it swings up and down again, or the wrists would have to: from when to when.
+OVER = dict(Right=((.12, 1.20), (7.45, 8.52)), Left=((.05, 1.10), (7.35, 8.45)))
 SIDEWAYS = 10.
 RISE = [(0, 7.), (3.15, 9.), (SET, 5.), (IN, -2.), (5.4, 0.), (5.9, -5.), (OUT, -5.), (FREE, 6.), (END, 7.)]      # the first film bent him double: the hips so many centimetres higher; the left shoulder leads by so many degrees
 LEAN = [(0, 8.), (1.2, 8.), (2.2, 1.), (3.1, -3.), (SET, 10.), (4.3, 17.), (IN, 21.), (5.4, 17.), (5.9, 22.), (OUT, 21.), (FREE, 8.), (END, 8.)]      # how far his back leans over the spear (degrees from upright): the weight he puts on it
@@ -73,14 +74,28 @@ def poles(t): u = float(ease(SET - .25, 4.4, t)) * (1 - float(ease(OUT + .1, FRE
 def turned_over(t): return {S: float(ease(*a, t)) * (1 - float(ease(*b, t))) for S, (a, b) in OVER.items()}
 
 
+SURE = {}                       # how each wrist is with the thumb this way and that, with the shaft where it is held so: in between, a fist round it is no pose for an arm
+BENDS, OPEN = 50., .6           # how far a wrist bends while the hand turns over; how far the fingers open for it
+
+
 def grips(m, R, hip, hands, v, closed, pole, over):
-    """grip() with each hand's thumb toward the point (0), toward the butt (1), or on its way from the one to the other; the palm stays on the shaft."""
+    """grip() with each hand's thumb toward the point (0), toward the butt (1), or on its way from the one to the other. A hand turns over as a real one does (sneed 2026-12-29:
+    "their hands go crazy and rotate around the wrist"): the fingers open, the forearm rolls, never past what an arm can do, the wrist hardly bends, and they close again."""
     for S, to in hands.items():
-        u = over[S]; r = [R.copy() for _ in range(2)]; kids = m.kids[m.i[S + "Arm"]]
+        u = over[S]; r = [R.copy() for _ in range(2)]; kids = m.kids[m.i[S + "Arm"]]; h = m.i[S + "Hand"]
         for k, way in enumerate((v, -v)):
             if (u < 1, u > 0)[k]: grip(m, r[k], hip, {S: to}, way, closed, pole)
-        for k in kids: R[k] = r[0][k] if u <= 0 else r[1][k] if u >= 1 else halfway(r[0][k], r[1][k], u)
-        if 0 < u < 1: X = m.fk(R, hip); m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to + X[m.i[S + "Hand"]] - palms(m, X, S), pole=pole and pole[S])
+        if not 0 < u < 1:
+            for k in kids: R[k] = r[int(u >= 1)][k]
+            SURE.setdefault((S, int(u >= 1)), wrist(m, R, S)); continue
+        (b0, t0), (b1, t1) = (SURE.get((S, k)) or wrist(m, r[k], S) for k in (0, 1)); edge = float(np.sin(np.pi * u)); bend = b0 * (1 - u) + b1 * u; far = np.linalg.norm(bend); bend = bend * (1 - edge + edge * min(1., BENDS / max(far, 1e-6))); roll = t0 * (1 - u) + t1 * u
+        for _ in range(4):
+            bent(m, R, S, bend, roll); fist(m, R, S, closed)
+            for k in m.kids[h]:
+                if k != h: R[k] = halfway(R[k], R[h] @ m.R0[h].T @ m.R0[k], OPEN * edge)
+            X = m.fk(R, hip); m.limb(R, X, (S + "Arm", S + "ForeArm", S + "Hand"), to + X[h] - palms(m, X, S), pole=pole and pole[S]); elbows(m, R, m.fk(R, hip), pole)
+        bent(m, R, S, bend, roll)
+        for k in kids: R[k] = ortho(R[k])
 
 
 def guard():

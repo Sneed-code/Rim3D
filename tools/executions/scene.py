@@ -72,9 +72,9 @@ def soft(x, reach=3, wide=2.5):
     x = np.array([x[max(0, i - reach):i + reach + 1].max() for i in range(len(x))]); g = np.exp(-.5 * (np.arange(-6, 7) / wide) ** 2); return np.convolve(np.pad(x, 6, "edge"), g / g.sum(), "valid")
 
 
-def swung_leg(D, X, d, by):
-    """A whole leg let down from the hip by so many degrees (up, if below 0)."""
-    a = I["thigh_" + d]; way = X[I["foot_" + d]] - X[a]; T = about(np.cross(way * [1, 1, 0], [0, 0, -1.]), by); D, X, o = D.copy(), X.copy(), X[a].copy()
+def swung_leg(D, X, d, by, at="thigh_"):
+    """A whole leg let down from the hip (or the shin from the knee) by so many degrees (up, if below 0)."""
+    a = I[at + d]; way = X[I["foot_" + d]] - X[a]; T = about(np.cross(way * [1, 1, 0], [0, 0, -1.]), by); D, X, o = D.copy(), X.copy(), X[a].copy()
     for j in range(N):
         if within(j, a): X[j] = o + T @ (X[j] - o); D[j] = T @ D[j]
     return D, X
