@@ -75,7 +75,7 @@ class Skin:
 
     def __init__(self, human, race, sex):
         self.plain = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
-        self.p = self.plain + sum(mh_races.shapes(human, race, sex).values())
+        self.p = self.plain + mh_races.usual(mh_races.shapes(human, race, sex))
         self.n = human.normals(mh_builds.units(self.p))
         self.n = np.stack([self.n[:, 0], self.n[:, 1], self.n[:, 2]], -1)
         c = self.p[:mh_builds.SKIN]
@@ -283,7 +283,7 @@ def main(data):
             if not pieces:
                 continue
             skin = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))[:mh_builds.SKIN]
-            shift = sum(mh_races.shapes(human, race, sex).values())
+            shift = mh_races.usual(mh_races.shapes(human, race, sex))
             at, p, col, root, kind, place, size, corner, uv = 0, [], [], [], [], [], [], [], []
             for q in pieces:
                 p.append(q["p"] - shift[q["root"]])           # as it lies on the plain body: the race's shape carries it back

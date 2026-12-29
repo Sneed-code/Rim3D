@@ -2,8 +2,10 @@
 import numpy as np,lab as L,ref,solve as Q,body as Y,sys
 S=L.S
 ARM=[([(944,290),(949,322),(952,360),(959,397),(962,412),(957,431),(949,460),(944,501),(935,527),(923,549)],1),([(1023,290),(1022,312),(1018,342),(1016,368),(1009,397),(1007,420),(999,449),(981,490),(968,520),(967,542)],-1)]
+def before(s):
+    import rules_before; L.MR.RACES['before']=rules_before.ORC; return L.MR.shapes(L.H,'before',s)
 def start(k=.35,extra=.9):
-    p=L.base('f'); a=lambda n:L.asset('mh_builds','f_'+n); sh=L.MR.shapes(L.H,'orc','f'); return p+L.muscular('f')*.9+k*a('massive')+extra*(a('muscle_torso')+a('muscle_arms')+a('muscle_legs'))+.4*a('bigboned')+1.15*sh['hands']+.8*sh['feet']
+    p=L.base('f'); a=lambda n:L.asset('mh_builds','f_'+n); sh=before('f'); return p+L.muscular('f')*.9+k*a('massive')+extra*(a('muscle_torso')+a('muscle_arms')+a('muscle_legs'))+.4*a('bigboned')+1.15*sh['hands']+.8*sh['feet']
 def cut(v,rP):
     x,y=rP.T
     if v=='front': return ~((abs(x-ref.CF)<113)&(y<577))&(y>300)

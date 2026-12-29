@@ -31,5 +31,5 @@ def sheet(p,out,sub=1,views=('front','side','back'),h=1000):
     for t in T: W.paste(t,(x,0)); x+=t.width
     W.save(out)
 def start(k=1.0,extra=1.0):
-    p=L.base('m'); a=lambda n:L.asset('mh_builds','m_'+n); sh=L.MR.shapes(L.H,'orc','m')
+    p=L.base('m'); a=lambda n:L.asset('mh_builds','m_'+n); import rules_before; L.MR.RACES['before']=rules_before.ORC; sh=L.MR.shapes(L.H,'before','m'); a=lambda n:L.asset('mh_builds','m_'+n)
     return p+L.muscular('m')+k*a('massive')+extra*(a('muscle_torso')+a('muscle_arms')+a('muscle_legs'))+.8*a('bigboned')+.15*L.heavy('m')+sh['hands']*1.3+sh['feet']

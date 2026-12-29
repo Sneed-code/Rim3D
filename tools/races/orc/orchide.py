@@ -28,9 +28,9 @@ def leather(p,size=.0021,seed=440,run=1.5):
     "the fine grain of thick hide, all over and even: short ridges that bend, fork and stop. -1 in the groove .. 1 on the ridge"
     w=np.c_[noise(p,size*2.6,seed+1,1),noise(p,size*2.6,seed+2,1),noise(p,size*2.6,seed+3,1)]*size*.55; a=noise(p,.02,seed+4,1); q=p+w; k=np.where(a>0,1.,1./run)
     n=np.where(a>0,noise(q*np.array([1,1,1/run]),size,seed,1),noise(q*np.array([1/run,1,1]),size,seed+7,1)); m=noise(q,size*1.9,seed+9,1); return np.tanh(2.6*(n+.35*m))
-def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None):
+def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None,mus=1.):
     N=len(s.p); face=np.clip(o.u+o.v,0,1)*o.head; q=o.p*np.array([1,1,1.])
-    wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*1.6; form,high=H.heights(s,f,face=False); form=form*(1-o.head)   # the body's own muscles below the head
+    wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*1.6; form,high=H.heights(s,f,face=False); form=form*(1-o.head)*mus   # the body's own muscles below the head
     fine=1.5*(draw(o.a+wp,FINE,o.u)+draw(o.b+wp,SIDE,o.v*(o.y<395),1.3,.0005)); ear=1.8*draw(o.b,EAR,o.e); broad=draw(o.a,sum(folds.FR.values(),[]),o.u)+draw(o.b,sum(folds.SD.values(),[]),o.v)
     arm,leg=s.arm,s.leg; g1,r1=swirl(s.p,410); g2,r2=swirl(s.p,420,.030,.0052); hands=np.maximum(s.palm,s.sole)
     brow_=1-.75*step(190,172,o.y)*(s.ears<.3)
@@ -45,8 +45,8 @@ def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None):
     cloud=.5+.5*noise(s.p,.06,5,4,.55); spot=.5+.5*noise(s.p,.010,6,3,.6); C=np.tile(skin,(N,1)); C=mix(C,dark,.22*step(.4,.95,cloud)+.16*step(.55,.95,spot)); C=mix(C,pale,.16*step(.4,.95,1-cloud))
     # where flesh stands proud the hide is worn pale, in the folds it is dark: from the drawn forms, never from the mesh
     b=broad/.004; C=mix(C,dark,.55*np.clip(-fold/.0010,0,1)); C=mix(C,pale,.25*np.clip(fold/.0003,0,1)); C=mix(C,pale,.30*np.clip(b,0,1)); C=mix(C,dark,.42*np.clip(-b,0,1)+.32*np.clip(-(fine+ear*.6)/.0018,0,1))
-    C=mix(C,dark,.72*np.clip(-f.curv2/.006,0,1)*(1-o.head)+.45*np.clip(-f.curv/.0016,0,1)*(1-o.head)); C=mix(C,pale,.10*np.clip(f.curv2/.007,0,1)*(1-o.head)); C=mix(C,skin*1.3+.02,(.30*np.clip(f.curv2/.007,0,1)+.22*step(.002,.010,blur(s,high,.003)-blur(s,high,.016)))*(1-o.head))
-    bf=f.form/.0055*(1-o.head); C=mix(C,dark,.46*np.clip(-bf,0,1)); C=mix(C,skin*1.32+.02,.42*np.clip(bf,0,1))
+    C=mix(C,dark,.72*np.clip(-f.curv2/.006,0,1)*(1-o.head)*mus+.45*np.clip(-f.curv/.0016,0,1)*(1-o.head)*mus); C=mix(C,pale,.10*np.clip(f.curv2/.007,0,1)*(1-o.head)); C=mix(C,skin*1.3+.02,(.30*np.clip(f.curv2/.007,0,1)+.22*step(.002,.010,blur(s,high,.003)-blur(s,high,.016)))*(1-o.head))
+    bf=f.form/.0055*(1-o.head)*mus; C=mix(C,dark,.46*np.clip(-bf,0,1)); C=mix(C,skin*1.32+.02,.42*np.clip(bf,0,1))
     C=mix(C,pale,(.24*r1+.16*r2)*keep*(1-.62*o.head*brow_)); C=mix(C,dark,(.24*g1+.20*g2)*keep*(1-.62*o.head*brow_))
     C=mix(C,dark,.17*np.clip(-grain,0,1)*gw); C=mix(C,pale,.13*np.clip(grain,0,1)*gw)
     X,Y=o.a.T; g=lambda x,y,rx,ry:np.exp(-((X-x)/rx)**2-((Y-y)/ry)**2)*o.u
@@ -61,14 +61,14 @@ def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None):
     cav=np.clip((h-blur(s,h,.007))/.0018,-1,1); shade=1+.30*np.minimum(cav,0)+.12*np.maximum(cav,0)
     for pts,r,view in scars:   # a cut that healed badly
         m_=me or o; xy=np.c_[m_.p[:,0]*F.K,m_.y] if view=='f' else m_.b; w=np.clip((-m_.n[:,1]+.15)/.3,0,1)*(s.ears<.5)*(m_.y<300) if view=='f' else np.clip(np.sign(m_.p[:,0])*m_.n[:,0]*2,0,1)*(m_.p[:,0]>0)*(s.ears<.5); a=np.array(pts,float); d=folds.seg(xy+wp*.5,pts); k=np.exp(-(d/r)**2)*w; t=(xy@(a[-1]-a[0])/np.linalg.norm(a[-1]-a[0])); bead=.5+.5*np.sin(t*1.25); C=mix(C,c(.50,.31,.25),.55*k*(.6+.4*bead)); C=mix(C,c(.24,.08,.065),.75*np.exp(-(d/(r*.28))**2)*w); h=h+(.0010*k*(.5+.5*bead)-.0012*np.exp(-(d/(r*.4))**2)*w); C=mix(C,pale*c(1.1,1,1),.4*k*bead)
-    bt=np.interp(X,[36,55,70,86],[208,196,194,203]); bb=np.interp(X,[36,55,70,86],[213,210,207,208]); ax=abs(o.p[:,0]); gr=step(.15,.6,.5+.5*noise(np.c_[(ax*.45-o.p[:,2]*.9),(ax*.9+o.p[:,2]*.45)*.10+np.sign(o.p[:,0]),o.p[:,1]*.02],.0017,61,2)); br=step(-2,3,Y-bt)*step(1.5,-1.5,Y-bb)*step(34,52,X)*step(90,78,X)*o.u*(.45+.55*gr); C=mix(C,c(.07,.06,.05),.92*br*brows); h=h+br*gr*.0004
+    bt=np.interp(X,[36,55,70,86],[208,196,194,203]); bb=np.interp(X,[36,55,70,86],[213,210,207,208]); ax=abs(o.p[:,0]); gr=step(.15,.6,.5+.5*noise(np.c_[(ax*.45-o.p[:,2]*.9),(ax*.9+o.p[:,2]*.45)*.10+np.sign(o.p[:,0]),o.p[:,1]*.02],.0017,61,2)); br=step(-2,3,Y-bt)*step(1.5,-1.5,Y-bb)*step(34,52,X)*step(90,78,X)*o.u*(.45+.55*gr); C=mix(C,c(.07,.06,.05),.92*br*brows); h=h+br*gr*.0004*brows
     if cover:
         bz,edge=H.briefs(f); weave=.5+.5*noise(s.p,.0011,88,2); wr=noise(s.p*np.array([1,1,.45]),.03,89,3); C=mix(C,c(.345,.255,.215)*(.86+.22*weave+.10*wr)[:,None],bz); shade=shade*(1-bz)+bz*(1-.45*edge[1]); h=h*(1-.75*bz)+bz*(.0028+.0010*edge[0]+.0003*weave+.0009*wr)
     else: bz=0*h
     lin=np.where(C<=.04045,C/12.92,((C+.055)/1.055)**2.4)*np.clip(shade,.4,1.3)[:,None]
-    rough=np.clip(.60+.20*bz+.08*noise(s.p,.02,12,2)-.05*grain*gw-.10*s.lips-.07*g(0,240,18,16)-.03*g(0,170,50,20),.36,.85); return dict(lin=lin,h=h,rough=rough)
+    rough=np.clip(.60+.20*bz+.08*noise(s.p,.02,12,2)-.05*grain*gw-.10*s.lips-.07*g(0,240,18,16)-.03*g(0,170,50,20),.36,.85); return dict(lin=lin,h=h,rough=rough,C=C,shade=shade)
 SCARS=dict(m1=[([(-61,95),(-47,137),(-29,180)],2.6,'f')],m2=[([(60,137),(38,165),(27,192)],1.8,'f'),([(1048,682),(1062,697),(1086,722)],1.8,'s')])
-def write(n,P,d,s=None):
-    import cv2; s=s or H.sheet(); f=H.Fig(s,P); o=Head(s,np.load('bare_m0.npy')); r=make(s,f,o,TONE[n],SCARS.get(n,()),brows=BROW.get(n,1.),me=Head(s,P,n)); os.makedirs(d,exist_ok=True); H.save(s,r['lin'],d+'/colour.png'); H.save(s,r['rough'],d+'/rough.png'); cv2.imwrite(d+'/normal.png',(H.normalmap(s,f,r['h'])[...,::-1]*255+.5).astype('u1')); return s,f,o
+def write(n,P,d,s=None,mus=1.):
+    import cv2; s=s or H.sheet(); f=H.Fig(s,P); o=Head(s,np.load('bare_m0.npy')); r=make(s,f,o,TONE[n],SCARS.get(n,()),brows=BROW.get(n,1.),me=Head(s,P,n),mus=mus); os.makedirs(d,exist_ok=True); H.save(s,r['lin'],d+'/colour.png'); H.save(s,r['rough'],d+'/rough.png'); cv2.imwrite(d+'/normal.png',(H.normalmap(s,f,r['h'])[...,::-1]*255+.5).astype('u1')); return s,f,o
 if __name__=='__main__':
     import time; t=time.time(); n=sys.argv[1]; write(n,np.load(f'face_{n}.npy'),f'/tmp/tex_{n}'); print('sheet',round(time.time()-t))

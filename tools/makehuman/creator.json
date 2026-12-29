@@ -197,11 +197,11 @@
         "smooth_outline": true,
         "races": {
           "RaceOrc": {
-            "arm": 0.0118,
-            "armLength": 1.1247,
-            "hand": 1.1922,
-            "finger": 0.9413,
-            "foot": 1.121
+            "arm": 0.0,
+            "armLength": 0.97,
+            "hand": 1.1965,
+            "finger": 1.0,
+            "foot": 1.25
           },
           "RaceImp": {
             "arm": 0.0,
@@ -5271,6 +5271,61 @@
             "{races}/f_orc_feet": 1.0
           }
         },
+        "RaceOrcEars": {
+          "targets": {
+            "{races}/f_orc_ears": 1.0
+          }
+        },
+        "RaceOrcFace0": {
+          "targets": {
+            "{races}/f_orc_face0": 1.0
+          }
+        },
+        "RaceOrcFace1": {
+          "targets": {
+            "{races}/f_orc_face1": 1.0
+          }
+        },
+        "RaceOrcFace2": {
+          "targets": {
+            "{races}/f_orc_face2": 1.0
+          }
+        },
+        "RaceOrcFace3": {
+          "targets": {
+            "{races}/f_orc_face3": 1.0
+          }
+        },
+        "RaceOrcFace4": {
+          "targets": {
+            "{races}/f_orc_face4": 1.0
+          }
+        },
+        "RaceOrcBlink0": {
+          "targets": {
+            "{races}/f_orc_blink0": 1.0
+          }
+        },
+        "RaceOrcBlink1": {
+          "targets": {
+            "{races}/f_orc_blink1": 1.0
+          }
+        },
+        "RaceOrcBlink2": {
+          "targets": {
+            "{races}/f_orc_blink2": 1.0
+          }
+        },
+        "RaceOrcBlink3": {
+          "targets": {
+            "{races}/f_orc_blink3": 1.0
+          }
+        },
+        "RaceOrcBlink4": {
+          "targets": {
+            "{races}/f_orc_blink4": 1.0
+          }
+        },
         "RaceImpHead": {
           "targets": {
             "{races}/f_imp_head": 1.0
@@ -5725,11 +5780,11 @@
         "smooth_outline": true,
         "races": {
           "RaceOrc": {
-            "arm": 0.0118,
-            "armLength": 1.1048,
-            "hand": 1.152,
-            "finger": 0.9526,
-            "foot": 1.1013
+            "arm": 0.05,
+            "armLength": 1.1391,
+            "hand": 1.36,
+            "finger": 1.0,
+            "foot": 1.25
           },
           "RaceImp": {
             "arm": 0.0,
@@ -10781,6 +10836,51 @@
         "RaceOrcFeet": {
           "targets": {
             "{races}/m_orc_feet": 1.0
+          }
+        },
+        "RaceOrcEars": {
+          "targets": {
+            "{races}/m_orc_ears": 1.0
+          }
+        },
+        "RaceOrcFace0": {
+          "targets": {
+            "{races}/m_orc_face0": 1.0
+          }
+        },
+        "RaceOrcFace1": {
+          "targets": {
+            "{races}/m_orc_face1": 1.0
+          }
+        },
+        "RaceOrcFace2": {
+          "targets": {
+            "{races}/m_orc_face2": 1.0
+          }
+        },
+        "RaceOrcFace3": {
+          "targets": {
+            "{races}/m_orc_face3": 1.0
+          }
+        },
+        "RaceOrcBlink0": {
+          "targets": {
+            "{races}/m_orc_blink0": 1.0
+          }
+        },
+        "RaceOrcBlink1": {
+          "targets": {
+            "{races}/m_orc_blink1": 1.0
+          }
+        },
+        "RaceOrcBlink2": {
+          "targets": {
+            "{races}/m_orc_blink2": 1.0
+          }
+        },
+        "RaceOrcBlink3": {
+          "targets": {
+            "{races}/m_orc_blink3": 1.0
           }
         },
         "RaceImpHead": {
