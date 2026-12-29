@@ -1826,6 +1826,13 @@
       "loop": false,
       "comment": "Video mocap (grok_167_cower_rise, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/CowerRise/CowerRise.fbx"
+    },
+    {
+      "name": "TrollWalk",
+      "fbx": "game/Saved/Mocap/TrollWalk/TrollWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_160_troll_walk, 7.73 s, 0.0-7.73 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TrollWalk/TrollWalk.fbx"
     }
   ],
   "sets": [
