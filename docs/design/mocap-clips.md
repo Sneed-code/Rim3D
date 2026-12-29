@@ -110,6 +110,11 @@ A clip in this table is ready only if it is also in `assets/animations.json`. Le
 | LadderClimb, ClimbWall, ForceDoor | two rungs up (0.23 m each) a leaning ladder; jumps, hangs and pulls up onto a wall 2 m high, ends sitting on it; shoulder against a door | storeys, raids |
 | PushCart, DragCrate, ShoulderSack, ThrowOverWall, ClearRubble | moving heavy things (PushCart: the feet skate 16 cm a second, so use its upper body over a slow walk) | hauling, clearing |
 | CprPress (loop), CarryBeamEnd, ArmWrestle, ToastDrink | one person of a pair, tracked alone: kneeling chest presses (hands near the floor: IK them up onto the chest); squats, lifts one end of a beam, carries it, puts it down; arm on a table; raises a mug and drinks | first aid, building, evenings; the other person plays the same clip (a lying patient needs none) |
+| ScreamCower, PanicRun (loop, on the spot), CowerRise | hands over the ears: struck and sinking into a half crouch; running; getting up again from a deep crouch (blend 0.5 s from ScreamCower's end) | psychic scream, any fear |
+| TrollWalk (loop), TrollSmash | bent far forward, arms hanging; two-handed club overhead to the ground, then a swing to the side | troll, big brutes |
+| SkeletonWalk, SkeletonGuardWalk (loops) | stiff walk, arms hanging; the same with bent, raised arms | skeletons |
+| LichGesture | right arm slowly up from the side, thrust with a step, left hand low as on a staff | lich, casters |
+| FlayerGlide (loop), FlayerPush | small smooth steps, hands held before the body; still, then both open hands pushed forward | mind flayers |
 | MarshalAircraft | two lit wands, waves an aircraft in | landing pads |
 
 ### From real recordings (2026-12-24)

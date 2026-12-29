@@ -1861,6 +1861,13 @@
       "loop": false,
       "comment": "Video mocap (grok_168_lich_gesture, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/LichGesture/LichGesture.fbx"
+    },
+    {
+      "name": "FlayerPush",
+      "fbx": "game/Saved/Mocap/FlayerPush/FlayerPush.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_163_flayer_push, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlayerPush/FlayerPush.fbx"
     }
   ],
   "sets": [
