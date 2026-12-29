@@ -152,6 +152,8 @@ namespace
 	constexpr float ProtagonistZoomPerNotch = 0.85f;
 	// How quickly the body gets up to speed and stops, per second (higher is snappier).
 	constexpr float ProtagonistAcceleration = 12.0f;
+	// A sprint interrupted by shooting has this long to be taken up by the sim again before a breather turns the key off (s).
+	constexpr float ProtagonistShotSprintBack = 0.5f;
 	/** The local walk is swept in pieces no longer than this (metres): a slow frame's long step goes as far as fits, up to
 	 *  the face, instead of standing still because the whole step would end inside it (PC smoke 2026-12-08: at 12 fps the
 	 *  body stopped 0.5 m short of a wall, so its push never reached the face and it never climbed; after a 0.4 s hitch it
@@ -305,6 +307,31 @@ void AProtagonistPawn::SetWalkToggle(bool bOn)
 colony::Gait AProtagonistPawn::GetGait() const
 {
 	return bSprinting ? colony::Gait::Sprint : (bWalking ? colony::Gait::Walk : colony::Gait::Run);
+}
+
+void AProtagonistPawn::NoteOwnShot()
+{
+	if (!bScriptedShotSlow && !Rim3DKeys::IsShotSlowEnabled())
+	{
+		return;
+	}
+	ShotSlowPace = 1.0f - (bScriptedShotSlow ? 0.75f : Rim3DKeys::GetShotSlowShare());
+	ShotSlowSeconds = bScriptedShotSlow ? 0.4f : Rim3DKeys::GetShotSlowSeconds();
+	ShotSlowLeft = ShotSlowSeconds;
+}
+
+void AProtagonistPawn::KeepShotSlow()
+{
+	if (ShotSlowLeft <= 0.0f)
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (View && !View->reloading && View->ammoLeft != 0 && HasGunDrawn())
+	{
+		ShotSlowLeft = ShotSlowSeconds;
+	}
 }
 
 float AProtagonistPawn::GetMouseTurn()
@@ -627,6 +654,10 @@ void AProtagonistPawn::Tick(float DeltaTime)
 	bool bWalk = false;
 	bSprinting = false;
 	bWalking = false;
+	if (const USimSubsystem* ShotBridge = GetBridge(); ShotBridge && ShotBridge->GetSpeed() != 0)
+	{
+		ShotSlowLeft = FMath::Max(-10.0f, ShotSlowLeft - DeltaTime);
+	}
 	if (bScripted)
 	{
 		Right = ScriptRight;
@@ -654,7 +685,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		}
 		// Out of stamina the sprint key turns off (the sim has already turned the sprint into a run) and stays off until
 		// pressed again (sneed 2026-11-30: "make sure the toggle-to run turns off when stamina reaches 0 so it doesn't perma
-		// drain it"). Within one step's drain of empty counts as empty, and so does the sim already running us out of breath
+		// drain it"). Shooting only interrupts a sprint: it goes on once the slowing is over, unless the stamina is gone. Within one step's drain of empty counts as empty, and so does the sim already running us out of breath
 		// while the key still says sprint: either way the key no longer asks the sim to sprint on a sliver of stamina.
 		if (IsSprintToggleOn())
 		{
@@ -662,7 +693,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			{
 				const colony::ThingView* StaminaMe = StaminaBridge->GetCurrentSnapshot().find(Thing);
 				if (StaminaMe && StaminaBridge->GetCurrentSnapshot().souls &&
-					(StaminaMe->stamina <= ProtagonistSprintEmptyShare || (StaminaMe->breathing && StaminaMe->gait != colony::Gait::Sprint)))
+					(StaminaMe->stamina <= ProtagonistSprintEmptyShare || (StaminaMe->breathing && StaminaMe->gait != colony::Gait::Sprint && ShotSlowLeft < -ProtagonistShotSprintBack)))
 				{
 					SetSprintToggle(false);
 				}
@@ -742,7 +773,19 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			Look(bFocusLocked && !bFirstPerson ? 0.0f : MouseX * Turn, bMeleeLock ? 0.0f : MouseY * Turn);
 		}
 	}
-	bWalking = bWalk && !bSprinting;
+	bool bShotWalk = false;
+	if (IsShotSlowed())
+	{
+		// Shooting slows you down: no sprint, and the walk's legs where that pace is nearer to a walk than to a run.
+		bSprinting = false;
+		if (const USimSubsystem* PaceBridge = GetBridge(); PaceBridge && PaceBridge->GetSim())
+		{
+			const colony::GaitRules& Paces = PaceBridge->GetSim()->gaitRules();
+			const float RunShare = Paces.factor(colony::Gait::Run);
+			bShotWalk = ShotSlowPace * RunShare < 0.5f * (RunShare + Paces.factor(colony::Gait::Walk));
+		}
+	}
+	bWalking = (bWalk || bShotWalk) && !bSprinting;
 	if (Thing != colony::kNoEntity)
 	{
 		FollowFocus(DeltaTime);
@@ -939,6 +982,11 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// (40%, 140%, 210%).
 		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();
 		float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk || bCrouched ? colony::Gait::Walk : colony::Gait::Run));
+		// Shooting slows you down (sneed 2026-12-28): walking, running and sprinting all come down to one pace.
+		if (IsShotSlowed())
+		{
+			Speed = FMath::Min(Speed, CruiseSpeed * Gaits.factor(colony::Gait::Run) * ShotSlowPace);
+		}
 		// Through one of its own sword attacks the feet only shuffle (PC recording 2026-11-29: a heavy started from a sprint
 		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
 		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)

@@ -56,6 +56,9 @@ namespace
 		float WorstShort = 0.0f;
 		bool bReloading = false;
 		bool bAsked = false;
+		float RunSpeed = 0.0f;
+		float ShotSpeed = 0.0f;
+		float BackSpeed = 0.0f;
 	};
 }
 
@@ -289,4 +292,39 @@ void USmokeTestSubsystem::BuildFirstPersonPhases()
 			Fail(TEXT("firstperson_off: the camera did not go back behind the body"));
 		}
 	});
+
+	// "Shooting slows you down" (gait.md): running, a shot, and the running pace again. Only writes its numbers down so far.
+	AddPhase(TEXT("firstperson_shotslow"), [=]()
+	{
+		State->Shots = Fight()->GetShotsSeen();
+		State->RunSpeed = State->ShotSpeed = State->BackSpeed = 0.0f;
+		Prot()->GetBody()->ScriptShotSlow(true);
+		Prot()->GetBody()->SetScriptedInput(0.0, 1.0, false);
+	}, 1.0f, 1.5f, [=, this]()
+	{
+		Notes.Add(FString::Printf(TEXT("SHOT SLOW CHECK (advisory): running %.2f m/s, shooting %.2f, after it %.2f (a quarter, then all of it)"),
+			State->RunSpeed, State->ShotSpeed, State->BackSpeed));
+		Prot()->GetBody()->ScriptShotSlow(false);
+		Prot()->GetBody()->SetScriptedInput(0.0, 0.0, false);
+	});
+	Phases.Last().OnFrame = [=, this]()
+	{
+		const AProtagonistPawn* const Runner = Prot()->GetBody();
+		if (Fight()->GetShotsSeen() == State->Shots)
+		{
+			State->RunSpeed = Runner->GetTargetSpeed();
+			if (PhaseTime > 0.5f)
+			{
+				Fight()->Fire(1.0f);
+			}
+		}
+		else if (Runner->IsShotSlowed())
+		{
+			State->ShotSpeed = Runner->GetTargetSpeed();
+		}
+		else
+		{
+			State->BackSpeed = Runner->GetTargetSpeed();
+		}
+	};
 }

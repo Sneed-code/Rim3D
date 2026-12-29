@@ -650,6 +650,16 @@ void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;  // the colony's, while another map is drawn: its thing numbers are other things here
 	}
+	// Its own gun or bow went off (not a grenade, a spell, or the guns of what it rides): "Shooting slows you down".
+	if (bDirect && !bDead && Event.type == colony::EventType::ShotFired && Event.thing == Controlled && IsValid(Body.Get()))
+	{
+		const USimSubsystem* const ShotBridge = BridgeSource.Get();
+		const colony::ThingView* const Shooter = ShotBridge ? ShotBridge->GetCurrentSnapshot().find(Controlled) : nullptr;
+		if (Shooter && Shooter->weapon == Event.def && !RideDraw::Rides(*Shooter))
+		{
+			Body->NoteOwnShot();
+		}
+	}
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
 	// The protagonist dying is the death screen instead (docs/design/protagonist.md "Death"): the view stays on the body.
