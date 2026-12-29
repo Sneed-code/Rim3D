@@ -2091,6 +2091,108 @@
      "to": 9.9
     }
    ]
+  },
+  {
+   "video": "grok_160_troll_walk",
+   "name": "TrollWalk",
+   "pieces": [
+    {
+     "name": "TrollWalk",
+     "from": 0,
+     "to": 8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_161_skeleton_walk",
+   "name": "SkeletonWalk",
+   "pieces": [
+    {
+     "name": "SkeletonWalk",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_162_flayer_glide",
+   "name": "FlayerGlide",
+   "pieces": [
+    {
+     "name": "FlayerGlide",
+     "from": 0,
+     "to": 8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_163_flayer_push",
+   "name": "FlayerPush",
+   "pieces": [
+    {
+     "name": "FlayerPush",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_164_troll_smash",
+   "name": "TrollSmash",
+   "pieces": [
+    {
+     "name": "TrollSmash",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_165_scream_cower",
+   "name": "ScreamCower",
+   "pieces": [
+    {
+     "name": "ScreamCower",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_166_panic_run",
+   "name": "PanicRun",
+   "pieces": [
+    {
+     "name": "PanicRun",
+     "from": 0,
+     "to": 5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_167_cower_rise",
+   "name": "CowerRise",
+   "pieces": [
+    {
+     "name": "CowerRise",
+     "from": 2,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_168_lich_gesture",
+   "name": "LichGesture",
+   "pieces": [
+    {
+     "name": "LichGesture",
+     "from": 0,
+     "to": 9.9
+    }
+   ]
   }
  ]
 }

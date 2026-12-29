@@ -1805,6 +1805,13 @@
       "loop": false,
       "comment": "Video mocap (grok_141_toast_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ToastDrink/ToastDrink.fbx"
+    },
+    {
+      "name": "ScreamCower",
+      "fbx": "game/Saved/Mocap/ScreamCower/ScreamCower.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_165_scream_cower, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ScreamCower/ScreamCower.fbx"
     }
   ],
   "sets": [
