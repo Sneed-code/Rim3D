@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath };
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound };  // Bound: not a spell cast but one suffered, roots round the body
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -38,7 +38,7 @@ struct Input {
     bool both = false;        // or both
                               // (knell: `swing` is how far it is from one pulse to the next, `left` the hand the last came out of)
     bool more = false;        // another pulse is still to come
-    bool armed = false;       // something in their hands: blinking leaves the arms alone, stopping time gathers with the left one only
+    bool armed = false;       // something in their hands: blinking and being bound leave the arms alone, stopping time gathers with the left one only
     float speed = 0.0f;       // how fast the body itself moves, m/s
 };
 
@@ -112,6 +112,8 @@ private:
     void shock(const Input& in);
     void ring(const Input& in);
     void breath(const Input& in);
+    void roots(const Input& in);
+    void bound(const Input& in);
     V3 noise(double pace, int which) const;
 
     // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.

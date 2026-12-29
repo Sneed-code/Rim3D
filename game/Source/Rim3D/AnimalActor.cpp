@@ -5,6 +5,7 @@
 #include "ColonySim/ClimbOut.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/StrikeDrive.h"
+#include "RootsSubsystem.h"
 #include "SoundSubsystem.h"
 #include "WaterDraw.h"
 
@@ -482,7 +483,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
 	// enough. Their clips stand still too, so they go on from there when it breaks.
 	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
-	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bCarcass && !bWreckRagdoll;
+	// Bound by roots (abilities.md "Entangling roots") it stands as stiff, and heaves against them as a whole.
+	const URootsSubsystem* Roots = GetWorld()->GetSubsystem<URootsSubsystem>();
+	const bool bRooted = Roots && Roots->IsStiff(Thing);
+	const bool bIced = ((Frost && Frost->IsStiff(Thing)) || bRooted) && bPlaced && !Now.dead && !Now.downed && !bCarcass && !bWreckRagdoll;
 	if (bIced != IceHold.bOn)
 	{
 		IceHold.Set(*this, bIced, GetActorLocation() - Location);
@@ -490,6 +494,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	if (bIced)
 	{
 		SetActorLocation(Location + IceHold.Off);
+		if (bRooted)
+		{
+			SetActorRotation(Roots->Heave(Thing) * IceHold.Turn);
+		}
 		return;
 	}
 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > AnimalTeleportDistance;

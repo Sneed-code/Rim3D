@@ -164,6 +164,7 @@ class VolcanoSystem;
 class GravitySystem;
 class SurgeSystem;
 class FrostSystem;
+class RootSystem;
 class Economy;
 class ConvoySystem;
 struct ConvoyView;
@@ -900,6 +901,8 @@ public:
     const SurgeSystem& surge() const { return *surge_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
+    RootSystem& roots() { return *roots_; }
+    const RootSystem& roots() const { return *roots_; }
     FlungSystem& flung() { return *flung_; }
     const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
@@ -1660,6 +1663,7 @@ private:
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<RootSystem> roots_;          // after fire_ (abilities.md "Entangling roots")
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     TimeStopState timeStop_;

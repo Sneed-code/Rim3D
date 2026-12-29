@@ -20,6 +20,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Rifts.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Spells.h"
@@ -67,6 +68,10 @@ void Sim::setUpSpells() {
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
     spells_->setFrost(frost_.get());
+    roots_ = std::make_unique<RootSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    roots_->setEventLog(&events_);
+    roots_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
+    spells_->setRoots(roots_.get());
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
     spells_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
@@ -327,6 +332,7 @@ void Sim::writeSpells(Snapshot& out) const {
         }
         out.chains.push_back(std::move(view));
     }
+    out.rooted = roots_->rooted();
     out.coldBlasts.clear();
     out.frozen.clear();
     const FrostSystem::Saved now = frost_->blasts().empty() ? FrostSystem::Saved{} : frost_->save();

@@ -74,6 +74,7 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "BlastWave" ? AbilityKind::BlastWave
                  : kind == "DragonBreath" ? AbilityKind::DragonBreath
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
+                 : kind == "Roots"     ? AbilityKind::Roots
                  : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };

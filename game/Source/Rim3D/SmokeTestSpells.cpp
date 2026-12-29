@@ -21,6 +21,7 @@
 #include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
 #include "PawnActor.h"
+#include "RootsSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "RiftFxSubsystem.h"
 #include "ProtagonistSubsystem.h"
@@ -113,6 +114,11 @@ namespace
 		colony::Entity Blown = colony::kNoEntity;
 		FVector2D BlownFrom = FVector2D::ZeroVector;
 		float BlownFar = 0.0f;  // metres it was thrown, at most
+		// Entangling roots (2026-12-28).
+		FRootsStats RootsBefore;
+		colony::Entity Held = colony::kNoEntity;
+		FVector2D HeldAt = FVector2D::ZeroVector;
+		float HeldMoved = 0.0f;  // metres it was drawn away from where they caught it, at worst
 	};
 
 	/** The head of the body that is drawn. */
@@ -187,7 +193,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1122,6 +1128,118 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		};
 		Phases.Add(MoveTemp(Rush));
 	}
+
+	// Roots round a man, and then round a muffalo, which are torn off it by a blast.
+	const auto Roots = [this]() { return GetWorld()->GetSubsystem<URootsSubsystem>(); };
+	for (const bool bBeast : {false, true})
+	{
+		FPhase Bind;
+		Bind.Name = bBeast ? TEXT("spells_roots_beast") : TEXT("spells_roots");
+		Bind.WarmupSeconds = bBeast ? 1.0f : 0.5f;
+		Bind.MeasureSeconds = 2.4f;
+		Bind.ScreenshotAt = bBeast ? 1.9f : 2.2f;
+		Bind.Setup = [=, this]()
+		{
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (!Me || !Roots())
+			{
+				Fail(TEXT("spells_roots: the protagonist is gone, or URootsSubsystem did not start"));
+				return;
+			}
+			State->RootsBefore = Roots()->GetStats();
+			State->Held = colony::kNoEntity;
+			State->HeldMoved = 0.0f;
+			const colony::CellPos Stand{FMath::FloorToInt32(Me->x) + (bBeast ? 8 : 6), FMath::FloorToInt32(Me->y) + (bBeast ? 5 : 2), Me->level};
+			State->HeldAt = FVector2D(Stand.x + 0.5, Stand.y + 0.5);
+			Bridge()->Submit(colony::SpawnThingCommand{bBeast ? "Muffalo" : "Human", Stand, 1});
+			Bridge()->StepOnce();
+			for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Held == colony::kNoEntity && FVector2D::Distance(State->HeldAt, FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Held = View.id;
+					State->HeldAt = FVector2D(View.x, View.y);
+				}
+			}
+			if (State->Held != colony::kNoEntity && !bBeast)
+			{
+				Bridge()->Submit(colony::SetFactionCommand{State->Held, 2});
+				Bridge()->StepOnce();
+			}
+			Spells()->CastForTest(22, FVector(State->HeldAt.X, State->HeldAt.Y, Me->z + 1.0));
+		};
+		Bind.OnFrame = [=, this]()
+		{
+			const colony::ThingView* View = State->Held != colony::kNoEntity ? Bridge()->GetCurrentSnapshot().find(State->Held) : nullptr;
+			if (View && Roots()->IsBound(State->Held))
+			{
+				State->HeldMoved = FMath::Max(State->HeldMoved, static_cast<float>(FVector2D::Distance(State->HeldAt, FVector2D(View->x, View->y))));
+			}
+		};
+		Bind.Ready = [=]() { return Roots() && Roots()->GetStats().Wrapped > State->RootsBefore.Wrapped && Roots()->GetStats().Frames > State->RootsBefore.Frames + 10; };
+		Bind.Verify = [=, this]()
+		{
+			const FRootsStats& Seen = Roots()->GetStats();
+			PhaseNumbers.Add(TEXT("rootsFrames"), Seen.Frames - State->RootsBefore.Frames);
+			PhaseNumbers.Add(TEXT("rootsStrands"), Seen.Strands);
+			PhaseNumbers.Add(TEXT("rootsTriangles"), Seen.MostTriangles);
+			PhaseNumbers.Add(TEXT("rootsClods"), Seen.Clods - State->RootsBefore.Clods);
+			PhaseNumbers.Add(TEXT("rootsLateSeconds"), Seen.LateSeconds);
+			PhaseNumbers.Add(TEXT("rootsMakeMs"), Seen.WorstMakeMs);
+			PhaseNumbers.Add(TEXT("rootsWorstMs"), Seen.WorstFrameMs);
+			PhaseNumbers.Add(TEXT("rootsHeldMoved"), State->HeldMoved);
+			// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+			if (Seen.Bound == State->RootsBefore.Bound)
+			{
+				Notes.Add(TEXT("ROOTS CHECK (record only): nobody was bound"));
+			}
+			else if (Seen.Wrapped == State->RootsBefore.Wrapped)
+			{
+				Notes.Add(TEXT("ROOTS CHECK (record only): they held but were not drawn (M_Root, art step roots-art)"));
+			}
+			else if (Seen.Clods == State->RootsBefore.Clods)
+			{
+				Notes.Add(TEXT("ROOTS CHECK (record only): the ground never broke"));
+			}
+			else if (State->HeldMoved > 1.0f)
+			{
+				Notes.Add(TEXT("ROOTS CHECK (record only): whoever they hold walked off"));
+			}
+			if (bBeast)
+			{
+				// Torn: the same blow the sim takes for a blast beside them.
+				colony::Explosion Blow;
+				Blow.x = static_cast<float>(State->HeldAt.X);
+				Blow.y = static_cast<float>(State->HeldAt.Y);
+				const colony::ThingView* Whom = Bridge()->GetCurrentSnapshot().find(State->Held);
+				Blow.z = Whom ? static_cast<float>(Whom->z) + 0.5f : 0.0f;
+				Blow.radius = 2.0f;
+				Blow.damage = 5000.0f;
+				const_cast<colony::Sim*>(Bridge()->GetSim())->roots().blast(Blow);
+			}
+		};
+		Phases.Add(MoveTemp(Bind));
+	}
+	FPhase Tear;
+	Tear.Name = TEXT("spells_roots_torn");
+	Tear.WarmupSeconds = 0.1f;
+	Tear.MeasureSeconds = 0.9f;
+	Tear.ScreenshotAt = 0.4f;
+	Tear.Verify = [=, this]()
+	{
+		const FRootsStats& Seen = Roots()->GetStats();
+		PhaseNumbers.Add(TEXT("rootsPieces"), Seen.Pieces);
+		PhaseNumbers.Add(TEXT("rootsSnapped"), Seen.Snapped);
+		if (Seen.Snapped == 0 || Seen.Pieces == 0)
+		{
+			Notes.Add(TEXT("ROOTS CHECK (record only): torn roots did not come apart in pieces"));
+		}
+		else if (State->Held != colony::kNoEntity && Roots()->IsStiff(State->Held))
+		{
+			Notes.Add(TEXT("ROOTS CHECK (record only): freed, it still stands stiff"));
+		}
+	};
+	Phases.Add(MoveTemp(Tear));
 
 	// Late: it tears down what stands near.
 	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };

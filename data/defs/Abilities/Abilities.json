@@ -179,5 +179,15 @@
               "surge": {"kind": "Breath", "reach": 8, "mouth": 0.07, "wide": 1.9, "speed": 30, "seconds": 0.7, "parcels": 320, "rise": 2.5, "push": 10, "lift": 0.2, "fling": 7,
                         "damage": [30, 0], "damageDef": "Burn", "penetration": 0.15, "touch": 0.55, "knock": 22, "burn": 2, "ignite": 0.45, "alight": 0.6}},
     "ours": ["range", "breakBlow", "spell"]
+  },
+  {
+    "defName": "EntanglingRoots",
+    "label": "entangling roots",
+    "description": "Call up what lies in the ground under somebody. Roots burst out all round them, wind about them from the feet up and pull tight, whatever their size: a man, a bull, a war machine. For five seconds they can do nothing. The roots stop no shot and no blade, but what goes through them tears them, and fire eats them; once enough of them is gone, whoever they hold is free.",
+    "source": "sneed 2026-12-28: \"next spell is entanglsih roots ... roots burst out over a target and wrap around it constricting them ... it has to adjust to the target size. it restrains them like a stun for 5 seconds. the roots are destructible but offer no protection. 10 mana.\" How much the roots stand and the range are ours.",
+    "kind": "Roots", "slot": 22, "bar": 24, "icon": "ability_entanglingroots",
+    "mana": 10, "range": 25, "breakBlow": 12,
+    "spell": {"charge": 0.5, "throwSteps": 12, "life": 5, "roots": {"hold": 90, "shot": 0.35, "blast": 0.6, "burn": 12, "high": 4}},
+    "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.roots"]
   }
 ]

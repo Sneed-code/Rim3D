@@ -85,6 +85,7 @@ constexpr double kBreathAfter = 0.60;
 constexpr double kStampHigh = 0.38;   // of the leg: the knee comes up to the hip
 constexpr double kStampAhead = 0.20;  // and the foot down this far before where it stood
 constexpr double kStampFall = 0.17;   // seconds; it lands as the shockwave goes
+constexpr double kRootsAfter = 0.34;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -104,6 +105,8 @@ double followed(const Input& last) {
         case Kind::Shock: return last.swing > 0.2f ? kShockAfter : 0.0;
         case Kind::Ring: return last.swing > 0.2f ? kRingAfter : 0.0;
         case Kind::Breath: return last.swing > 0.2f ? kBreathAfter : 0.0;
+        case Kind::Roots: return last.swing > 0.3f ? kRootsAfter : 0.0;
+        case Kind::Bound: return 0.0;
     }
     return 0.0;
 }
@@ -757,6 +760,61 @@ void Motion::breath(const Input& in) {
     }
     trunk((29.0 - 0.25 * raised) * held * mix(1.0, 0.8, run) + 1.2 * sway(clock_ * 27.0, 4) * held, 0.35 * turned * held, 0.0, (-0.95 * raised - 2.0) * held, 0.7 * turned * held, 5.0 * held, 5.0 * held, 0.165 * held * calm, in.on ? 21.0 : 12.0);
     drive(mix(0.05, 0.15, still) * held, 18.0 * still * held, -13.0 * held, in.on ? 18.0 : 11.0);
+// The roots: down on the knees' give, both hands sink into the ground as it were and close on what lies in it; then the back heaves it
+// out, hand over hand, and the fists wring it shut before the breastbone.
+void Motion::roots(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double turned = yawOf(normal(in.way));
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double down = part(p, 0.0, 0.50);
+        const double grip = part(p, 0.40, 0.80);
+        const double strain = part(p, 0.60, 1.0);
+        const V3 shake = mul(noise(19.0, 1), 0.003 + 0.013 * strain);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            const V3 hand = mix(mix({0.44, own * 0.10, -0.40}, {0.50, own * 0.06, -0.80}, down), {0.40, own * 0.10, -0.70}, strain);
+            aimArm(arm, add(hand, mul(shake, own)), mix({0.35, -own * 0.10, -0.92}, {-0.45, -own * 0.55, -0.70}, grip), mix({0.92, own * 0.12, -0.20}, {0.55, -own * 0.15, -0.82}, grip), {-0.45, own * 0.85, -0.10},
+                   part(for_, 0.0, 0.22), 6.0 + 50.0 * grip, 13.0);
+        }
+        trunk((22.0 * down + 5.0 * strain) * calm, 0.35 * turned, 0.0, 12.0 * down * (1.0 - 0.6 * strain), 0.7 * turned, 7.0 * strain, 7.0 * strain, 0.105 * down * calm, 11.0);
+        drive(-0.035 * down * calm, 0.0, 8.0 * down, 10.0);
+        return;
+    }
+    const double gone = in.on ? std::clamp(static_cast<double>(in.swing), 0.0, 1.0) : 1.0;
+    const double wring = part(gone, 0.35, 0.85);
+    const double held = in.on ? 1.0 : 1.0 - 0.6 * part(since_, 0.12, kRootsAfter);
+    const V3 shake = mul(noise(23.0, 2), 0.013 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        // Up along the body, then one fist over the other, turned against each other.
+        const V3 up{0.46, own * 0.12, 0.02};
+        const V3 shut{0.50, -own * 0.19, -0.13 + own * 0.09};
+        aimArm(arm, add(mix(up, shut, wring), mul(shake, own)), mix({-0.70, -own * 0.55, 0.30}, {-0.35 * own, -own * 0.45, own * 0.85}, wring), mix({0.20, -own * 0.55, 0.80}, {0.75, -own * 0.65, 0.05}, wring),
+               {-0.20, own * 0.90, -0.35}, 1.0, 64.0, 20.0);
+    }
+    trunk((-7.0 + 11.0 * wring) * held * calm, 0.35 * turned - 7.0 * wring * held, 0.0, 0.0, 0.7 * turned, 9.0 * held, 9.0 * held, (0.018 + 0.020 * wring) * calm, 17.0);
+    drive(0.030 * held * calm, 0.0, 6.0 * wring, 14.0);
+}
+
+// Bound by roots (`power`: how fast they hold): the arms are drawn in against the body, one across the belly and one half up before
+// the chest where it was caught, the knees give, and the whole of them pulls against it in heaves, with a breath between. Whoever has
+// something in their hands keeps the arms round that.
+void Motion::bound(const Input& in) {
+    const double fast = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+    // Heaves: a hard pull that is held and trembles, then slack. Never two alike.
+    const double beat = clock_ * 1.15 + 0.35 * sway(clock_ * 0.9, 3);
+    const double cycle = beat - std::floor(beat);
+    const double heave = part(cycle, 0.10, 0.26) * (1.0 - part(cycle, 0.58, 0.88));
+    const double way = sway(std::floor(beat) * 2.7, 1) > 0.0 ? 1.0 : -1.0;
+    const V3 shake = mul(noise(27.0, 1), 0.012 * heave);
+    if (!in.armed) {
+        aimArm(0, add({0.26 + 0.05 * heave, 0.13, -0.60 + 0.02 * heave}, shake), {-0.75, 0.10, -0.55}, {0.35, 0.90, -0.10}, {-0.55, -0.80, -0.35}, fast, 22.0 + 34.0 * heave, 13.0);
+        aimArm(1, add({0.33 + 0.07 * heave, -0.05, -0.27 + 0.05 * heave}, mul(shake, -1.0)), {0.10, -0.95, -0.10}, {0.30, -0.35, 0.88}, {-0.40, 0.75, -0.62}, fast, 18.0 + 30.0 * heave, 13.0);
+    }
+    trunk((7.0 + 9.0 * heave * (way > 0.0 ? 1.0 : -0.9)) * fast, 11.0 * way * heave * fast, (3.0 + 5.0 * heave) * -way * fast, (6.0 - 20.0 * heave) * fast, 16.0 * way * heave, (4.0 + 7.0 * heave) * fast, (5.0 + 7.0 * heave) * fast,
+          (0.050 + 0.020 * heave) * fast, 10.0);
 }
 
 const Pose& Motion::step(const Input& in, float seconds) {
@@ -802,6 +860,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Shock: shock(now); break;
                 case Kind::Ring: ring(now); break;
                 case Kind::Breath: breath(now); break;
+                case Kind::Roots: roots(now); break;
+                case Kind::Bound: bound(now); break;
             }
         } else {
             rest(5.2);

@@ -19,6 +19,7 @@
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
 #include "SpellGasSubsystem.h"
@@ -393,7 +394,7 @@ void USurgeSubsystem::Tick(float DeltaTime)
 	for (TPair<uint32, FLook>& Pair : Looks)
 	{
 		Pair.Value.bSeen = false;
-		Pair.Value.Age += Delta;
+		Pair.Value.Age += Rim3DSlowTime::EffectSeconds(GetWorld(), Pair.Value.Age, Delta);
 	}
 	for (const colony::SurgeView& View : Now)
 	{

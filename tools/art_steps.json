@@ -222,7 +222,7 @@
       "name": "astra-gun-sounds",
       "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
@@ -427,6 +427,13 @@
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/SurgeLook.ush"],
       "makes": ["game/Content/Rim3D/Generated/Surge"],
       "run": [{"commandlet": "SpellArt", "args": ["-Surge", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "roots-art",
+      "what": "Entangling roots: the bark and the earth they throw up, two scans and two materials (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/RootLook.ush", "assets/textures/root_bark.png", "assets/textures/root_soil.png"],
+      "makes": ["game/Content/Rim3D/Generated/Roots"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Roots", "-AllowCommandletRendering"]}]
     },
     {
       "name": "water-art",
