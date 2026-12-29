@@ -60,4 +60,5 @@ times alone after this pack's build. If a spot over 4 cm still shows, it is real
 
 **Mended 12-29 after PR 737's test (37 of 38 smokes passed, `gunrange` failed):** the holds of 13 guns fitted to the new models, and guns
 that are loaded far from the body come within reach of the loading hand (docs/design/weapon-hold.md, reloading.md). `gunrange` had
-its pass from before the new guns: `pack_gate.py` now refuses a pass older than what the smoke draws.
+its pass from before the new guns: `pack_gate.py` now refuses a pass older than what the smoke draws. `gunrange` passed twice in a row on the PC on
+fd4035f89 (before: 1295 frames with an arm in the gun and 760 with a hand off its grip; now about 110 and 20). Still open: the rocket launcher at rest touches the right arm by up to 3.2 cm.

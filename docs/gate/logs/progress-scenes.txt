@@ -9,6 +9,7 @@ And in commit 1c06c24e890e2590172249ee21d7737f64d8c3b6: only SmokeTestQuests cha
 flymode, devevents, profile, devtravel, gunflash, clusters and allies passed on 45963686e.
 And in commit e3bf365f94bd3b086e237973664f498a7bb97e0a: since then only the places of 13 guns in the hands (hold.places) and a flag only the drawing reads (reloadHeld) changed in the
 defs, compared line by line (21 defs, nothing else differs), and the drawing of guns; no PC test changed. All of them but GunRange passed on the PC on 4a911c36e, 2026-12-29.
+And in commit fd4035f893b265beb89e7a8f01c16c3506e4c424: only the drawing of guns and the places of the charge lance and the rocket launcher changed again. GunRange passed 2 of 2 on the PC on it.
 Sources: project files mks6fz-tools/sim-halves/<name>.cpp and mbb1ej/fights.cpp
 
 == devev2

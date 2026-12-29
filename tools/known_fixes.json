@@ -19,5 +19,6 @@
   {"lesson": 71, "what": "the wire tool picked before the build menu had read the new game's list", "file": "tools/check_lessons.py", "has": "menu-at-start"},
   {"lesson": 72, "what": "a carried body on a jump pack counted as 5 to 8 cm deep on a slope of 70 degrees", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/CarryPose.cpp", "if": "kCarryDeepestPack", "has": "depthIn(c, true)"},
   {"lesson": 73, "what": "the test shot burst the body whose fall it then judged (fights, ragdoll)", "file": "game/Source/Rim3D/SmokeTestFights.cpp", "has": "never enough to burst the trunk"},
-  {"lesson": 76, "what": "a gun loaded far from the body (belts, tubes, drums) kept its place, out of the loading hand's reach (gunrange)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponLoadPullMax"}
+  {"lesson": 76, "what": "a gun loaded far from the body (belts, tubes, drums) kept its place, out of the loading hand's reach (gunrange)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponLoadPullMax"},
+  {"lesson": 76, "what": "a gun back in the fist after floating hung out of the left hand's reach, which kept pointing after it (gunrange, doomsday launcher)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponOffHandShare"}
 ]
