@@ -112,6 +112,30 @@ namespace
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
 	constexpr double WeaponReadyReach = 0.9;
+	/** A reload with the gun at its own place: how far it is drawn along its barrel for the loading hand at most, how much of
+	 *  the reach is left to the chest's turn and the shoulder (cm), and how long the gun takes to get there (s). */
+	constexpr double WeaponLoadPullMax = 30.0;
+	constexpr double WeaponLoadNudgeMax = 6.0;
+	constexpr double WeaponLoadNearCm = 14.0;
+	constexpr double WeaponLoadFarCm = 25.0;
+	constexpr double WeaponLoadSpanCm = 75.0;
+	constexpr double WeaponLoadLetGoCm = 6.0;
+	constexpr double WeaponLoadLeanCm = 1.5;
+	constexpr float WeaponLoadPullSeconds = 0.35f;
+
+	// How far the left hand still holds on to a place in the world for its wrist (or its grip, Palm cm before the wrist): all of
+	// it within the arm's length, none from WeaponLoadLetGoCm past it. Without the bones it holds on.
+	float WeaponOffHandShare(const USkeletalMeshComponent* Mesh, const FVector& Place, double Palm = 0.0)
+	{
+		if (!Mesh || Mesh->GetBoneIndex(TEXT("upperarm_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("lowerarm_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("hand_l")) == INDEX_NONE)
+		{
+			return 1.0f;
+		}
+		const FVector Shoulder = Mesh->GetSocketLocation(TEXT("upperarm_l"));
+		const FVector Elbow = Mesh->GetSocketLocation(TEXT("lowerarm_l"));
+		const double Arm = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Mesh->GetSocketLocation(TEXT("hand_l")));
+		return 1.0f - static_cast<float>(FMath::SmoothStep(0.0, WeaponLoadLetGoCm, FVector::Dist(Place, Shoulder) - Arm - Palm));
+	}
 	constexpr double WeaponReadySlideMax = 12.0;
 	constexpr double WeaponReadyNear = 0.8;
 	constexpr double WeaponReadyFrontCm = 24.0;
@@ -1660,7 +1684,11 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
 		const UStaticMeshComponent* HandsGun = HandsHold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? GetHandsComponent(View.id) : nullptr;
-		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand : 0.0f, FVector::ZeroVector,
+		// The weapon goes where the main hand takes it (a gun back in the fist after floating, WeaponForceHandSeconds): what that
+		// takes out of the other hand's reach it lets go of (the doomsday launcher hung 56 cm away, PC 2026-12-29).
+		const float OffReach = HandsHold.grip == colony::HoldGrip::Gun && HandsHold.hand == colony::HoldHand::Right
+			? WeaponOffHandShare(Mesh, HandsWeapon.TransformPosition(FVector(HandsHold.off.x, HandsHold.off.y, HandsHold.off.z)), 5.0) : 1.0f;
+		HoldDraw::SetOffHand(Mesh, HandsWeapon, HandsHold, HandsSize, bHandsHold ? Pawn.OffHand * OffReach : 0.0f, FVector::ZeroVector,
 			HandsGun ? &HoldDraw::WeaponShape(HandsGun) : nullptr);
 		Pawn.bOffHandSet = Pawn.OffHand > 0.0f;
 	}
@@ -1817,10 +1845,22 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// weapon stays in the hand that holds it, as the rest stance's own fist has it (sneed 2026-12-03: "I'm not actually
 	// holding the zeushammer").
 	const bool bRestFist = !bGun && Hold.hands == 2 && Hold.rest.set && Pawn.RestBlend > 0.5f;
-	// Through a reload the gun rides in the hand of the captured motion (docs/design/reloading.md).
+	// Through a reload the gun rides in the hand of the captured motion (docs/design/reloading.md), unless this body's other
+	// hand turns out not to reach the gun from there: then the gun goes to its own place, now and in its later reloads.
+	if (bGun && Pawn.Reload.bOn && Pawn.Reload.bRide && Pawn.HandFree >= 1.0f && Pawn.Reload.Pose.HandOn >= 0.99f)
+	{
+		const UMakeHumanAnimInstance* RideAnim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
+		colony::arm::ArmAngles RideArm;
+		float RideShort = 0.0f;
+		if (RideAnim && RideAnim->GetSolvedAlpha(false) >= 0.99f && RideAnim->GetSolvedArm(false, RideArm, RideShort) && RideShort > 2.0f)
+		{
+			Pawn.Reload.bRide = false;
+			Pawn.Reload.NoRide = View.weapon.value;
+		}
+	}
 	const bool bReloadRide = bGun && Pawn.Reload.bOn && !Pawn.Reload.bCycle && Pawn.Reload.bRide && Pawn.Reload.BodyClip.IsValid();
 	const bool bHandsFree = bReloadRide || bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) || bRestFist;
-	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bHandsFree ? 1.0f : 0.0f, FrameDelta, bHandsFree || View.blocking || View.shieldUp ? 8.0f : WeaponHandsBackRate);
+	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bHandsFree ? 1.0f : 0.0f, FrameDelta, bHandsFree || View.blocking || View.shieldUp || (bGun && Pawn.Reload.bOn) ? 8.0f : WeaponHandsBackRate);
 	Pawn.SwingBlend = FMath::FInterpConstantTo(Pawn.SwingBlend, bWeaponSwing ? 1.0f : 0.0f, FrameDelta, 10.0f);
 
 	// The anchors in the world from this frame's pose: between the shoulder joints, or the head; the body's facing.
@@ -2054,6 +2094,79 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 			StockSlideCm = static_cast<float>(FMath::Max(static_cast<double>(StockSlideCm), Slide));
 		}
 	}
+	float LoadLetGo = 1.0f;
+	if (bGun && Points.bOff && !bReloadRide && Pawn.Reload.bOn && !Pawn.Reload.bCycle && Pawn.Reload.Places.Num() > 0 &&
+		Mesh->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("lowerarm_l")) != INDEX_NONE && Mesh->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
+	{
+		// Held at its place through a reload, the gun is drawn back along its own barrel as far as brings every place the other
+		// hand goes to within its reach, for the whole of the reload, in and out over its first and last third of a second. The
+		// shoulder gives the last cm or two.
+		const FVector LoadShoulder = Mesh->GetSocketLocation(TEXT("upperarm_l"));
+		const FVector LoadElbow = Mesh->GetSocketLocation(TEXT("lowerarm_l"));
+		const double LoadReach = 0.97 * (FVector::Dist(LoadShoulder, LoadElbow) + FVector::Dist(LoadElbow, Mesh->GetSocketLocation(TEXT("hand_l")))) +
+			WeaponLoadLeanCm * Actor.GetBodyScale();
+		const FVector LoadBarrel = Weapon.GetRotation().GetAxisX();
+		// Places further off than any two-armed hold spans (a tube's cover swung away behind) are not reached for.
+		TArray<FVector> LoadPlaces;
+		for (const FVector& LoadPlace : Pawn.Reload.Places)
+		{
+			if (FVector::Dist(LoadPlace, Points.Main) < WeaponLoadSpanCm)
+			{
+				LoadPlaces.Add(LoadPlace * Size);
+			}
+		}
+		// Back along the barrel first.
+		double Least = 0.0;
+		double Most = WeaponLoadPullMax;
+		for (const FVector& LoadPlace : LoadPlaces)
+		{
+			// |Rel - s * LoadBarrel| <= LoadReach: between the two roots, or as near as sliding gets.
+			const FVector Rel = Weapon.TransformPosition(LoadPlace) - LoadShoulder;
+			const double Along = FVector::DotProduct(Rel, LoadBarrel);
+			const double Root = FMath::Sqrt(FMath::Max(0.0, Along * Along - Rel.SizeSquared() + LoadReach * LoadReach));
+			Least = FMath::Max(Least, Along - Root);
+			Most = FMath::Min(Most, Along + Root);
+		}
+		FVector LoadShift = LoadBarrel * -FMath::Clamp(Least <= Most ? FMath::Clamp(0.0, Least, Most) : (Least + Most) * 0.5, 0.0, WeaponLoadPullMax);
+		// Then what is still missing, straight towards the loading shoulder, or away from it where the arm would have to fold up.
+		FVector LoadNudge = FVector::ZeroVector;
+		for (int32 Pass = 0; Pass < 12; ++Pass)
+		{
+			for (const FVector& LoadPlace : LoadPlaces)
+			{
+				const FVector Rel = Weapon.TransformPosition(LoadPlace) + LoadShift + LoadNudge - LoadShoulder;
+				const double Dist = Rel.Size();
+				LoadNudge += Rel.GetSafeNormal() * (FMath::Clamp(Dist, FMath::Min(WeaponLoadNearCm, LoadReach), LoadReach) - Dist);
+			}
+		}
+		LoadShift += LoadNudge.GetClampedToMaxSize(WeaponLoadNudgeMax);
+		// A gun that can't be brought within reach of all its places stays where it is held: moved half way it only drove the
+		// arm that carries it through its own tube (the rocket launcher, PC 2026-12-29).
+		// So does one whose places all lie close before the grip (a break-open launcher): only the captured motion's turning chest
+		// takes them out of reach for a moment, and drawn back for that, the elbow behind it went through the stock.
+		bool bFarPlace = false;
+		for (const FVector& LoadPlace : LoadPlaces)
+		{
+			bFarPlace |= FVector::Dist(LoadPlace, Points.Main * Size) > WeaponLoadFarCm * Size;
+			if (FVector::Dist(Weapon.TransformPosition(LoadPlace) + LoadShift, LoadShoulder) > LoadReach + 1.0)
+			{
+				bFarPlace = false;
+				break;
+			}
+		}
+		if (!bFarPlace)
+		{
+			LoadShift = FVector::ZeroVector;
+		}
+		const float LoadTime = FMath::Max(Pawn.Reload.Time, 0.0f);
+		const float LoadEase = FMath::SmoothStep(0.0f, WeaponLoadPullSeconds, LoadTime) *
+			(1.0f - FMath::SmoothStep(Pawn.Reload.Seconds - WeaponLoadPullSeconds, Pawn.Reload.Seconds, LoadTime));
+		Weapon.AddToTranslation(LoadShift * LoadEase);
+		// Whatever even so is past the arm's end is let go of: the hand goes on with the captured motion instead of
+		// pointing after it with a straight arm.
+		const double LoadPast = FVector::Dist(Weapon.TransformPosition(Points.Off * Size), LoadShoulder) - LoadReach;
+		LoadLetGo = 1.0f - static_cast<float>(FMath::SmoothStep(0.0, WeaponLoadLetGoCm, LoadPast));
+	}
 	if (bGun && GWeaponRecoil.GetValueOnGameThread() > 0.0f)
 	{
 		// The gun kicks when it fires (sneed 2026-12-03: "the tech shotgun has extreme kick back / recoil when fired,
@@ -2168,12 +2281,16 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	// The block's second hand (blockOff) only as far as the block is up.
 	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
-	const float ReloadHandOn = bGun && Pawn.Reload.bOn && Pawn.Reload.Gun ? Pawn.Reload.Pose.HandOn : 1.0f;
+	// In a hand that a whole-body motion swings about (blown over by one's own doomsday rocket), the gun can be far out of the
+	// other hand's reach: that hand lets go instead of pointing after it, straight as a pole (PC 2026-12-29).
+	const float FreeLetGo = bGun && Points.bOff && !bReloadRide && Pawn.HandFree >= 1.0f
+		? WeaponOffHandShare(Mesh, (Pinned.OffInMain * Mesh->GetSocketTransform(TEXT("hand_r"))).GetLocation()) : 1.0f;
+	const float ReloadHandOn = bGun && Pawn.Reload.bOn && Pawn.Reload.Gun ? Pawn.Reload.Pose.HandOn * LoadLetGo : 1.0f;
 	// Release before the rest clip takes the main hand, and reverse the same path on the way back.
 	const float RestGrip = !bGun && Hold.rest.set ? 1.0f - MeleePose::EaseInOut(FMath::Min(2.0f * Pawn.RestBlend, 1.0f)) : 1.0f;
 	// The far grip comes within reach later than the main one on a back draw.
 	const float SupportAlpha = Alpha < 1.0f && !bHandsFree ? MeleePose::EaseInOut(FMath::Clamp((Alpha - 0.4f) / 0.6f, 0.0f, 1.0f)) : GripAlpha;
-	const float OffAlpha = SupportAlpha * ReloadHandOn * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
+	const float OffAlpha = SupportAlpha * ReloadHandOn * FreeLetGo * (bBlockOffGrip ? MeleePose::EaseInOut(Pawn.BlockBlend) : RestGrip);
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
 	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:

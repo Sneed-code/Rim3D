@@ -10,9 +10,9 @@
   "proof": "commit:214954c3d"
  },
  "old-rule": {
-  "digest": "b04a314e06",
+  "digest": "23ed37def7",
   "proof": "log:docs/gate/logs/progress-scenes.txt",
-  "answer": "Played where a number a test needs changed: Concord (landers: envoy, trader and assault lander all come, 4 shots, a wreck), FrayCompact and Pirate (allies: one contingent, 16 marked friends, 18 raiders; hud's +100 makes an ally from 10), Errand_Hunt (3 choices, state 2 after the first, Offer now brings one), Story_PlaceToStand (chapter 1 with 3 steps), RemnantCluster (1 cluster falls), Electricity (wires: 5 stand), SteadyAim (three ranks, Overclock and dark vision bought). trade: goodwill starts at 10, 60 less is -50 and so hostile; a gift isn't refused for that (Trade.cpp asks for a powered console and the ship) and the ship stays; trade_gift is off the list all the same. Only looks, sounds and reload times: all guns; fights stops after 12 shots and gunflash fires 3 from a rifle, below any magazine; gunflash's row of six only holds flashes. Fuel: every vehicle starts with a full tank (Aircraft.h, fuel -1), which lasts at least 25 minutes of full power. Chemfuel looks different, burns the same. BulkGoods brings 250 to 400 steel, the test wants 40. Construction only gained the mending of wires; handson sets the skill, wires the priority."
+  "answer": "Played where a number a test needs changed: Concord (landers: envoy, trader and assault lander all come, 4 shots, a wreck), FrayCompact and Pirate (allies: one contingent, 16 marked friends, 18 raiders; hud's +100 makes an ally from 10), Errand_Hunt (3 choices, state 2 after the first, Offer now brings one), Story_PlaceToStand (chapter 1 with 3 steps), RemnantCluster (1 cluster falls), Electricity (wires: 5 stand), SteadyAim (three ranks, Overclock and dark vision bought). trade: goodwill starts at 10, 60 less is -50 and so hostile; a gift isn't refused for that (Trade.cpp asks for a powered console and the ship) and the ship stays; trade_gift is off the list all the same. Only looks, sounds and reload times: all guns; fights stops after 12 shots and gunflash fires 3 from a rifle, below any magazine; gunflash's row of six only holds flashes. Fuel: every vehicle starts with a full tank (Aircraft.h, fuel -1), which lasts at least 25 minutes of full power. Chemfuel looks different, burns the same. BulkGoods brings 250 to 400 steel, the test wants 40. Construction only gained the mending of wires; handson sets the skill, wires the priority. 12-29: hold.places and reloadHeld are read by the drawing only; no test but gunrange measures how a gun lies in the hands, and gunrange is run again."
  },
  "scene": {
   "digest": "c339aca87d",
@@ -25,9 +25,9 @@
   "answer": "All ran on the PC with its real files on 12-28, none failed: 45 made, 4 from the art cache. wire-art, astra-guns, astra-polish and astra-gun-sounds are new, codex-models, district-art and wet-look changed. pack_files.py found no model or picture missing. After it hud, oil, wires, railway, melee, fights and carry were looked at on this art."
  },
  "compiled": {
-  "digest": "574263a71e",
+  "digest": "118a355c81",
   "proof": "log:docs/gate/logs/progress-compiled.txt",
-  "answer": "Built in Unreal on the PC on 12-28 with exactly this code, 0 errors."
+  "answer": "Built in Unreal on the PC on 12-29 with exactly this code, 0 errors, and gunrange passed twice on it."
  },
  "files-there": {
   "digest": "b2b0baed9f",

@@ -132,8 +132,15 @@ void UWeaponDrawSubsystem::UpdateReloadDraw(ASimPawnActor& Actor, const colony::
 		Draw.Share = FMath::Clamp(1.0f - static_cast<float>(View.reloadLeft) / static_cast<float>(View.reloadTotal), 0.0f, 1.0f);
 		Draw.Time = -1.0f;
 		// The gun rides the captured motion's hand, except where that hand works the bolt itself (the gun then stays at its
-		// place, held by the other).
-		Draw.bRide = GWeaponReloadRide.GetValueOnGameThread() != 0 && Draw.Gun && !GunReloads::UsesBoltHand(*Draw.Gun, Draw.Steps);
+		// place, held by the other), and except a heavy gun or a tube (`reloadHeld`), whose far points the other hand can't
+		// reach from there (PR 737, 2026-12-29: hands up to 55 cm short), and a gun this body has once failed to reach so.
+		Draw.bRide = GWeaponReloadRide.GetValueOnGameThread() != 0 && Draw.Gun && !Def.flag("reloadHeld") && Draw.NoRide != View.weapon.value &&
+			!GunReloads::UsesBoltHand(*Draw.Gun, Draw.Steps);
+		Draw.Places.Reset();
+		if (Draw.Gun)
+		{
+			GunReloads::HandPlaces(*Draw.Gun, Draw.Steps, GripAt, Draw.Places);
+		}
 		++ReloadsDrawn;
 		if (!Draw.Gun)
 		{
