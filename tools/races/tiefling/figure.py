@@ -59,7 +59,7 @@ def cloth(st, s, f):
     m = HD.blur(s, m, .0012); w = HD.blur(s, (m > .5).astype('f4'), .006); return np.clip((m - .5) * 6 + .5, 0, 1), np.clip(1 - abs(w - .72) / .2, 0, 1) * (m > .5)
 
 
-def dressed(st, s, f, C, h, rough, skin):
+def dressed(st, s, f, C, h, rough, skin, wear=True):
     "muscle, veins, nipples and cloth on the finished skin (colour, height in metres, roughness)"
     from hide import noise, step
     HD.texel(s) if not hasattr(s, 'texel') else 0; men = st.men; off = 1 - s.on_head
@@ -72,4 +72,5 @@ def dressed(st, s, f, C, h, rough, skin):
     ve = np.exp(-(np.abs(noise(s.p * np.array([1, 1, .45]), .020, 202, 2)) / .055) ** 2) * step(.25, .7, noise(s.p, .09, 203, 1) * .5 + .5) * off; lim = np.clip(s.on_arm * 1.0 + .35 * (s.leg != 0), 0, 1); C = mix(C, sk * [.70, .62, .78], .16 * ve * lim); h = h + .00030 * ve * lim * (1 if men else .3)
     if men:
         c = np.array([80., 367.]); q = st.px(f.p); r = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) / st.SF; on = (f.n[:, 1] < -.2) * (s.on_arm < .3); ar = step(.0135, .0095, r + .0012 * noise(s.p, .004, 205, 2)) * on; C = mix(C, sk * [.62, .48, .50], .8 * ar); nip = np.exp(-(r / .0040) ** 4) * on; h = h + .0022 * nip + .00012 * ar * noise(s.p, .0018, 206, 2)
+    if not wear: return C, h, rough, 0 * h      # the game's sheets: the whole body, no cloth painted on it
     m, hem = cloth(st, s, f); w = noise(s.p, .0016, 207, 1); crease = noise(s.p * np.array([1, 1, 2.2]), .035, 208, 3); C = mix(C, np.array([.175, .175, .19]) * (1 + .10 * w + .14 * crease + .10 * hem)[:, None], m); h = h * (1 - m) + m * (.0014 + .00005 * w + .0010 * crease + .0005 * hem); rough = np.clip(rough + .06 * off + .05 * noise(s.p, .02, 209, 3) * off, 0, 1) * (1 - m) + .82 * m; return C, h, rough, m
