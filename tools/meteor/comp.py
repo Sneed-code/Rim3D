@@ -53,7 +53,7 @@ for n in range(span[0], span[1] + 1):
         if T > 0: c = over(c, t + '.e', h, w)
     c = np.clip(c * EXP, 0, None); sm = Image.fromarray((np.clip(np.minimum(c, 12) - .9, 0, None) / 12 * 255).astype('u1')).resize((w // 4, h // 4), Image.BOX)  # the camera's own bloom
     c += sum(np.asarray(sm.filter(ImageFilter.GaussianBlur(q * w / 1280 / 4)).resize((w, h), Image.BILINEAR)).astype('f4') / 255 * 12 * g for q, g in ((4, .10), (16, .07), (60, .045)))
-    if T > 0: d = shake * w * .055; c = np.roll(c, (int(d[2]), int(d[0])), (0, 1))
+    if T > 0: d = shake * w * .055; e, q = int(d[2]), int(d[0]); c = np.pad(c, ((48, 48), (48, 48), (0, 0)), 'reflect')[48 - e:48 - e + h, 48 - q:48 - q + w]
     c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{OUT}/{n:04d}.jpg', quality=94)
 for e in ('.z', '.txt', '.o', '.e', '.l'):
     if os.path.exists(f'{OUT}/t{e}'): os.remove(f'{OUT}/t{e}')

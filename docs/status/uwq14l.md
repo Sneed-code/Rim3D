@@ -25,3 +25,4 @@ sneed on the first film: the stream goes on long after it has landed, it is smok
 - New in the sim: `Fire::scorch`, `MeteorSystem::scars` (saved in section "meteors").
 - Look at first on the PC: the colour of the skin's edge against the terrain round it, grass that stands through it, `meteorGroundTriangles` (about 62,000 for one hollow, no LOD), and how long the hitch is when the skin is handed over.
 - Film: `meteor-3.mp4` in the project files. The smoke that rises from the hollow and the dust that jumps up as the shake goes by are not in it.
+- Checks 2026-12-29: unit test files, the long runs, check_defs, uecheck, simcheck of the 12 files that see the changed headers and the shader compile check pass.
