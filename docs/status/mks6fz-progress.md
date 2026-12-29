@@ -57,3 +57,7 @@ times alone after this pack's build. If a spot over 4 cm still shows, it is real
   once the target is healed first (on a torso shot in the phases before it burst too).
 - `carry` with a jump pack, second round: backs right in four of four runs, heads 0.3 and 0.6 cm into each other in one. Over a pack the fit now keeps 5.5 cm between them instead of 3.
 - `quests`, quests_list: it looked for the story's list after quests_errand had started a game of its own without the story. It now comes before the errand.
+
+**Mended 12-29 after PR 737's test (37 of 38 smokes passed, `gunrange` failed):** the holds of 13 guns fitted to the new models, and guns
+that are loaded far from the body come within reach of the loading hand (docs/design/weapon-hold.md, reloading.md). `gunrange` had
+its pass from before the new guns: `pack_gate.py` now refuses a pass older than what the smoke draws.

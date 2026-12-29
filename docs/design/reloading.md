@@ -48,7 +48,12 @@ steps of its reload. `tools/astra_guns/gun_reloads.py` makes it from Astra's rig
    magazine is in it. The hand on the grip works the bolt of the two bolt rifles.
 3. **An empty magazine falls** and clatters by what it is and what it lands on; one with rounds left goes back to the pouch.
 4. **The body** plays a captured reload, timed so its hand is at the pouch, the well and the bolt when the gun's is.
-5. **Sounds** are Astra's, on the moments in the gun's own motion.
+5. **A gun comes to the hand that loads it.** Rifles and shotguns ride in the hands of the captured motion. Guns with
+   `reloadHeld` in their def (break-open, tube, belt, box and revolver) stay at their own place, but slide along their barrel (30 cm at most),
+   turn their loading side up and come a little towards the shoulder until every marked point is within the arm's reach. A
+   rifle whose hand can't reach its grip while riding does the same from then on. What is still too far (the open cover
+   behind a rocket tube) is let go of, never pointed at with a stiff arm.
+6. **Sounds** are Astra's, on the moments in the gun's own motion.
 
 | Family | Captured motion | Guns |
 | --- | --- | --- |
