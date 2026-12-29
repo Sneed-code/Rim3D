@@ -1,7 +1,7 @@
 [
  {
   "defName": "Gun_ChargeLance", "keepBurst": true,
-  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-19.3, -11.5, 29.6], "turn": [0, -0.6, 0.8]}, "ready": {"anchor": "Underarm", "at": [28.1, -5.5, -27.9], "under": [-11.2, -1.8, -18.4], "turn": [0, 0, 12.5]}}},
+  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-19.3, -11.5, 29.6], "turn": [0, -0.6, 0.8]}, "ready": {"anchor": "Underarm", "at": [22.8, 5.3, -27.8], "under": [13.2, 15.3, -17.7], "turn": [0, 0, 8.3]}}},
   "parent": "GunBase",
   "label": "charge lance",
   "source": "RimWorld wiki",
