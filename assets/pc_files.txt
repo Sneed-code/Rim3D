@@ -335,6 +335,7 @@
 2633788	game/Saved/Mocap/SadHuddle/SadHuddle.fbx	Mocap/clean
 2840044	game/Saved/Mocap/SadSlump/SadSlump.fbx	Mocap/clean
 2653868	game/Saved/Mocap/SawBench/SawBench.fbx	Mocap/clean
+3754940	game/Saved/Mocap/ScreamCower/ScreamCower.fbx	Mocap/clean
 3385116	game/Saved/Mocap/Sculpt/Sculpt.fbx	Mocap/clean
 3374876	game/Saved/Mocap/SeatedIdle/SeatedIdle.fbx	Mocap/clean
 3311596	game/Saved/Mocap/SelfBandage/SelfBandage.fbx	Mocap/clean

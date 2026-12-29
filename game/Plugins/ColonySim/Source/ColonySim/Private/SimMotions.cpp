@@ -208,7 +208,7 @@ void Sim::addMotions(Snapshot& out) const {
         ThingView* v = terror.cowers ? viewOf(entity) : nullptr;
         const WorkMotion* cower = v != nullptr && v->motion < 0 && looksOf(entity) != nullptr && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 &&
                                           !v->swimming && v->carriedBy == kNoEntity && !v->motionClip.valid() && v->climb <= 0.0f && !v->wallClimb && !reg.all_of<Flight>(entity)
-                                      ? motionBook_.during("cowering")
+                                      ? motionBook_.during("terrified")
                                       : nullptr;
         if (cower != nullptr) {
             MotionView m;

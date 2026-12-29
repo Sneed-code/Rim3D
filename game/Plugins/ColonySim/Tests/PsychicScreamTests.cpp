@@ -10,6 +10,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
@@ -84,6 +85,9 @@ struct DreadScene {
     // A raider, with a mind to fight.
     Entity foe(float x, float y, const char* def = "Human") const {
         const Entity e = spawn(def, x, y);
+        if (std::string(def) == "Human") {
+            reg().emplace_or_replace<PawnLooks>(e);  // without looks a body plays no motions
+        }
         std::string why;
         CHECK_MESSAGE(sim->fighters().setFaction(e, 2, why), why);
         return e;
@@ -237,7 +241,14 @@ TEST_CASE("Psychic scream: some cower where they are, some run a bit, and all of
             } else {
                 ++cowered;
                 CHECK(s.away(foes[k]) == doctest::Approx(was[k]).epsilon(0.02));
-                CHECK(s.shown(foes[k]).cowering);
+                Snapshot now;
+                s.sim->writeSnapshot(now);
+                const ThingView* view = now.find(foes[k]);
+                DREAD_REQUIRE(view != nullptr);
+                CHECK(view->cowering);
+                // Its own motion, not the one of an overseen slave.
+                DREAD_REQUIRE(view->motion >= 0);
+                CHECK(dreadTestDefs()->get(now.motions[static_cast<size_t>(view->motion)].def).defName() == "CowerInTerror");
             }
         }
         s.run(60);

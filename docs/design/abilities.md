@@ -310,7 +310,7 @@ sneed, 2026-12-27: living enemies in a cone cower in fear or flee a bit, 25 mana
   A cowering one is held by the ordinary `Stunned`, so whatever ends a stun ends this. Other effects can use `terrify()`.
 - **On screen**: the scream is kind 5 of `SpellStreak.ush`, one box with the ray marched through it: skins of light that race out one after another (worked out, not searched for, so
   they stay sharp), rays out of the head that beat like a scream, and darkness behind them. `UArcaneFxSubsystem::DrawScreams` adds haze rings that bend the air, two lights and a gust.
-  At each victim something of them is torn out behind the head. People cower with the clip `Cower` and a frightened face; animals lie flat.
+  At each victim something of them is torn out behind the head. People cower with the motion `CowerInTerror` (clip `ScreamCower`: head jerks back, hands to the ears, down into a trembling half crouch) and a frightened face; animals lie flat.
 - **The caster's body**: `cast::Kind::Scream`. The hands press the temples, the back curls, then the head is thrown forward and the hands are torn away. The mouth stays shut:
   the player's character never speaks, so neither look nor sound may be a voice.
 

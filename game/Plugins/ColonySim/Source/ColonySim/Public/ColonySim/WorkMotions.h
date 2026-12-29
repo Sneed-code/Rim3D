@@ -88,7 +88,7 @@ struct WorkMotion {
     float shift[3] = {0.0f, 0.0f, 0.0f};
     float rollOver = 0.0f;          // seconds the partner takes to turn over into it from lying on the back, and back again after
     int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
-    // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
+    // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "terrified" (Dread.h), "carrying" (getting a
     // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch), "petting"
     // (a dog or cat came to it for that; `apart` from its middle line), or the stroke it swims by its name
     // (swimStrokeName in Pools.h). Empty: none.

@@ -66,6 +66,7 @@
   {"defName": "ResearchLong", "seconds": 15.033, "loop": true},
   {"defName": "SadHuddle", "seconds": 2.633, "loop": true},
   {"defName": "SawBench", "seconds": 2.733, "loop": true},
+  {"defName": "ScreamCower", "seconds": 9.867, "loop": false},
   {"defName": "SeatedIdle", "seconds": 7.433, "loop": true},
   {"defName": "SelfBandage", "seconds": 6.967, "loop": false},
   {"defName": "SetTrap", "seconds": 9.567, "loop": false},

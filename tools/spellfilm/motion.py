@@ -220,11 +220,11 @@ elif SPELL == 'scream':
     # DreadSystem's own numbers: it leaves 0.55 s in, runs 12 m at 40 m/s, 35 degrees to each side; 0.3 s of flinching, then they cower or run, 4.5 s in all.
     from pose import Clip, Retarget
     D, X = hero('scream', 'stand'); people['woman'] = D, X; info['sky'] = .34; goes = BEGIN + .55; gf_ = int(math.ceil(goes * FPS)); REACH, PACE, OPENS, DREAD = 12., 40., math.tan(math.radians(35)), (.50, .30, 1.)
-    head = X[gf_][I['head']] + [0, .13, .07]; way = np.array([0, 1., -.05]); way /= np.linalg.norm(way); COWER = Clip('Cower')
+    head = X[gf_][I['head']] + [0, .13, .07]; way = np.array([0, 1., -.05]); way /= np.linalg.norm(way); COWER = Clip('ScreamCower')
     def blend(b, A, B, w):
         U = A[0] * (1 - w) + B[0] * w; u, _, v = np.linalg.svd(U); d = u @ v; return d, fk(b, d, A[1][I['pelvis']] * (1 - w) + B[1][I['pelvis']] * w)
-    def cower(b, t, yaw):
-        q = Retarget(b, COWER); d, x = q.at((t * 30) % (COWER.L - 1)); d0, x0 = q.at(0); f = np.cross(x0[I['thigh_l']] - x0[I['thigh_r']], [0, 0, 1.]); a = -(math.atan2(f[1], f[0]) + math.pi / 2); h = x0[I['pelvis']] * [1, 1, 0]
+    def cower(b, t, yaw):  # the motion CowerInTerror: from 1.1 s in, 1.2 times as fast, once
+        q = Retarget(b, COWER); d, x = q.at(min(33 + max(t, 0) * 36, COWER.L - 1)); d0, x0 = q.at(33); f = np.cross(x0[I['thigh_l']] - x0[I['thigh_r']], [0, 0, 1.]); a = -(math.atan2(f[1], f[0]) + math.pi / 2); h = x0[I['pelvis']] * [1, 1, 0]
         d, x = place(np.asarray(d), np.asarray(x - h), (0, 0, 0), a + yaw); return d, x - [0, 0, x[:, 2].min() - .015]  # (at nobody's place yet)
     foes = [('man', (-1.0, 5.6), 1., 0), ('bigman', (2.1, 7.4), 3., 0), ('smallwoman', (-2.9, 8.4), 2., 2.1), ('tallman', (.7, 9.8), 5., 2.7)]
     for n, (k, at, t0, runs) in enumerate(foes):
@@ -235,9 +235,9 @@ elif SPELL == 'scream':
             j = float(ease(min(1, q / .10)) * (1 - ease((q - .16) / .30))); D2 = FD[i].copy()  # it goes through the head: thrown back, the hands on their way up
             for bone, ax, deg in (('spine_01', (1, 0, 0), 7), ('spine_03', (1, 0, 0), 9), ('head', (1, 0, 0), 20), ('upperarm_l', (0, 1, 0), 30), ('upperarm_r', (0, 1, 0), -30), ('lowerarm_l', (1, 0, 0), -45), ('lowerarm_r', (1, 0, 0), -45)): D2[KIDS[I[bone]]] = rot(ax, deg * j + 1.6 * j * math.sin(q * 71 + n)) @ D2[KIDS[I[bone]]]
             now = D2, fk(b, D2, FX[i][I['pelvis']])
-            if not runs: FD[i], FX[i] = blend(b, now, (lambda c: (c[0], c[1] + at))(cower(b, q + n, .25 * (n - .5))), float(ease((q - .22) / .55))); continue
+            if not runs: FD[i], FX[i] = blend(b, now, (lambda c: (c[0], c[1] + at))(cower(b, q - .3, .25 * (n - .5))), float(ease((q - .3) / .25))); continue
             v = 4.6 * float(ease((q - .28) / .45) * (1 - ease((q - runs) / .5))); yaw = off * float(ease((q - .2) / .5)); p = p + np.array([math.sin(yaw), -math.cos(yaw), 0]) * v / FPS
-            d, x = T.at(q * 1.12); d, x = place(np.asarray(d), np.asarray(x), (0, 0, 0), yaw); go = d, x + p; lean = float(ease((q - .22) / .4)); d, x = cower(b, q + n, yaw); down = d, x + p; FD[i], FX[i] = blend(b, blend(b, now, go, lean), down, float(ease((q - runs) / .6)))
+            d, x = T.at(q * 1.12); d, x = place(np.asarray(d), np.asarray(x), (0, 0, 0), yaw); go = d, x + p; lean = float(ease((q - .22) / .4)); d, x = cower(b, q - runs, yaw); down = d, x + p; FD[i], FX[i] = blend(b, blend(b, now, go, lean), down, float(ease((q - runs) / .25)))
         people[k] = FD, FX; hf = min(N - 1, int(round(hit * FPS))); a = FX[max(0, hf - 1)][I['head']] + [0, 0, .08]; w = a - head; w /= np.linalg.norm(w)
         for i in range(N):
             streak(a - w * .12, a + w * 1.5, hit - .02, 16, .34, 2, 3. + 5 * n, .9, i); u = (i / FPS - hit) / .24
