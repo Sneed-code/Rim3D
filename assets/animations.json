@@ -1868,6 +1868,13 @@
       "loop": false,
       "comment": "Video mocap (grok_163_flayer_push, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/FlayerPush/FlayerPush.fbx"
+    },
+    {
+      "name": "FlayerGlide",
+      "fbx": "game/Saved/Mocap/FlayerGlide/FlayerGlide.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_162_flayer_glide, 4.67 s, 1.9-6.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlayerGlide/FlayerGlide.fbx"
     }
   ],
   "sets": [
