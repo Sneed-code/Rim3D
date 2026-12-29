@@ -1812,6 +1812,13 @@
       "loop": false,
       "comment": "Video mocap (grok_165_scream_cower, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ScreamCower/ScreamCower.fbx"
+    },
+    {
+      "name": "PanicRun",
+      "fbx": "game/Saved/Mocap/PanicRun/PanicRun.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_166_panic_run, 3.33 s, 0.23-3.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PanicRun/PanicRun.fbx"
     }
   ],
   "sets": [
