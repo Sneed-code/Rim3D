@@ -1698,6 +1698,68 @@ namespace
 		return Material;
 	}
 
+	// The small wet things round the eyes (tools/makehuman/eye_pieces.py, docs/design/eyes.md "Eye pieces"): the wet line on the lower
+	// lid, the shadow under the upper one, the pink corners. Which is which stands in the texture place. The same numbers as look() there.
+	UMaterial* MhEyePiecesMaterial(IAssetTools& Tools)
+	{
+		const FString Name = TEXT("M_MH_EyePieces");
+		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
+		{
+			return Existing;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
+		Material->BlendMode = BLEND_AlphaComposite;  // the wet line's shine keeps its full strength however thin the film is
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		Material->TwoSided = true;
+		auto* Place = UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -900, 0);
+		auto* Look = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -600, 0));
+		Look->Description = TEXT("EyePieces");
+		Look->OutputType = CMOT_Float3;
+		Look->Inputs.Reset();
+		FCustomInput& PlaceIn = Look->Inputs.AddDefaulted_GetRef();
+		PlaceIn.InputName = TEXT("UV");
+		PlaceIn.Input.Connect(0, Place);
+		FCustomOutput& CoverOut = Look->AdditionalOutputs.AddDefaulted_GetRef();
+		CoverOut.OutputName = TEXT("OutCover");
+		CoverOut.OutputType = CMOT_Float1;
+		FCustomOutput& ShineOut = Look->AdditionalOutputs.AddDefaulted_GetRef();
+		ShineOut.OutputName = TEXT("OutShine");
+		ShineOut.OutputType = CMOT_Float1;
+		Look->Code = TEXT(
+			"float v = saturate(1.0 - UV.y);\n"  // the FBX import turns pictures upside down
+			"float k = frac(UV.x);\n"
+			"float3 colour = float3(0.30, 0.13, 0.11);\n"  // the lining behind the corners
+			"OutCover = 1.0;\n"
+			"OutShine = 0.6;\n"
+			"if (UV.x < 1.0) { colour = float3(0.46, 0.22, 0.18); OutCover = 0.88 * (1.0 - smoothstep(0.25, 0.90, v)); OutShine = 1.0; }\n"
+			"else if (UV.x < 2.0) { colour = float3(0.020, 0.010, 0.007); OutCover = 0.72 * pow(1.0 - v, 1.4); OutShine = 0.0; }\n"
+			"else if (UV.x < 3.0) { colour = float3(0.50, 0.21, 0.18) * (0.45 + 0.55 * pow(saturate(sin(3.14159 * v)), 0.7));\n"
+			"\tOutCover = 1.0 - smoothstep(0.45, 1.0, k); OutShine = 1.0 - smoothstep(0.6, 1.0, k); }\n"
+			"return colour * OutCover;\n");
+		Look->PostEditChange();
+		auto* Rough = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -600, 300));
+		Rough->ParameterName = TEXT("Roughness");
+		Rough->DefaultValue = 0.12f;
+		auto* Mirror = Cast<UMaterialExpressionMultiply>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionMultiply::StaticClass(), -300, 200));
+		UMaterialEditingLibrary::ConnectMaterialExpressions(Look, TEXT("OutShine"), Mirror, TEXT("A"));
+		Mirror->ConstB = 0.5f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("OutCover"), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Mirror, TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		Material->PostEditChange();
+		MhSave(Material);
+		return Material;
+	}
+
 	UMaterial* MhBaseMaterial(IAssetTools& Tools, const FString& BaseName, bool bMasked, bool bSkin, bool bAlphaFromColor = false)
 	{
 		const FString Name = BaseName + TEXT("_Wet2");  // the current version (wetness, hair colour); earlier ones stay on disk unused
@@ -2539,7 +2601,7 @@ namespace
 				const bool bEye = Key.Contains(TEXT("high_poly")) || Key.Contains(TEXT("low_poly"));
 				bool bMetal = false;
 				(*Entry)->TryGetBoolField(TEXT("metal"), bMetal);
-				UMaterial* Base = bPubic ? MhPubicMaterial(Tools) : bMetal ? MhMetalMaterial(Tools) : bEye ? MhEyeMaterial(Tools) : MhBaseMaterial(Tools, !bMasked ? (bSkin ? TEXT("M_MH_Skin") : TEXT("M_MH_Lit")) : (Opacity.IsEmpty() ? TEXT("M_MH_MaskedA") : TEXT("M_MH_Masked")),
+				UMaterial* Base = Key.Contains(TEXT("eyelash_pieces")) ? MhEyePiecesMaterial(Tools) : bPubic ? MhPubicMaterial(Tools) : bMetal ? MhMetalMaterial(Tools) : bEye ? MhEyeMaterial(Tools) : MhBaseMaterial(Tools, !bMasked ? (bSkin ? TEXT("M_MH_Skin") : TEXT("M_MH_Lit")) : (Opacity.IsEmpty() ? TEXT("M_MH_MaskedA") : TEXT("M_MH_Masked")),
 					bMasked, bSkin, Opacity.IsEmpty() && bAlpha);
 				auto* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
 				Factory->InitialParent = Base;

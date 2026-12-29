@@ -876,7 +876,7 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * FocusShare);
 		if (!PeopleBoneForTest.IsNone())
 		{
-			Focus = Mesh->GetBoneLocation(PeopleBoneForTest);
+			Focus = Mesh->GetBoneLocation(PeopleBoneForTest) + FVector(0.0, 0.0, PeopleLiftForTest);
 			PeoplePitch = PeopleBonePitchForTest;
 		}
 	}

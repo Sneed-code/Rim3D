@@ -32,6 +32,7 @@
 #include "PawnSubsystem.h"
 #include "RaceArt.h"
 #include "MakeHumanArt.h"
+#include "LifelikePeople.h"
 #include "MetaHumanEyes.h"
 #include "PawnEyes.h"
 #include "SoftContactSubsystem.h"
@@ -1307,7 +1308,12 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinFreckles"), P.Freckles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinMoles"), P.Moles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinBodyHair"), CreatorBodyHair(P));
-					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), 1.5f * P.Flush);
+					const bool bSkinClose = IsLifelikeCloseOn() && P.bFemale && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;  // pictures only
+					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), (bSkinClose ? 0.85f : 1.5f) * P.Flush);
+					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), bSkinClose ? 1.0f : 0.0f);
+					Dynamic->SetScalarParameterValue(LifelikeScalpParam, bSkinClose && P.HairStyle != 0 && !CreatorHairless(P) ? 1.0f : 0.0f);
+					Dynamic->SetVectorParameterValue(LifelikeLipParam, LifelikePeople::BareLips(FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false))));
+					Dynamic->SetScalarParameterValue(LifelikeGlossParam, 0.35f);
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
 					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
@@ -1383,6 +1389,13 @@ namespace
 			Set(*(FString(CreatorFaceShapes[f].Morph) + TEXT("Lo")), -Skull[f]);
 			Set(*(FString(CreatorFaceShapes[f].Morph) + TEXT("Hi")), Skull[f]);
 		}
+		// Pictures only: a real woman's face for the close pictures, and the lids that go with the new eyes.
+		const bool bPlainWoman = P.bFemale && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+		for (int32 Way = 0; Way < LifelikePeople::TestFaceWays; ++Way)
+		{
+			Mesh->SetMorphTarget(*FString::Printf(TEXT("Real%02d"), Way), bPlainWoman && LifelikePeople::IsTestFaceOn() ? LifelikePeople::TestFace[Way] : 0.0f, false);
+		}
+		Mesh->SetMorphTarget(TEXT("EyesSet"), bPlainWoman && IsLifelikeCloseOn() ? 1.0f : 0.0f, false);
 		Set(TEXT("NoHorns"), 1.0f - P.Horns);
 		Set(TEXT("NoTusks"), 1.0f - P.Tusks);
 		Set(TEXT("NoTail"), 1.0f - P.Tail);
@@ -1545,10 +1558,36 @@ namespace
 			P.Kind == ECreatorKind::Drow ? P.Hair[1] : FMath::Lerp(0.030f, P.Hair[1], 0.18f),
 			P.Kind == ECreatorKind::Drow ? P.Hair[2] : FMath::Lerp(0.027f, P.Hair[2], 0.18f)};
 		const FLinearColor LashTint = Linear(LashColour);
+		// "Lifelike people" ticked: the eye with real depth and lashes of single hairs (EyeLife commandlet, docs/design/eyes.md). Humans first; the
+		// races follow once sneed likes them. The wet pieces round the eyes are everybody's, under the same box.
+		const bool bLifeEye = IsLifelikeCloseOn() && !bKin && P.bFemale && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+		static TWeakObjectPtr<UMaterialInterface> CreatorLifeLash;
+		if (bLifeEye && !CreatorLifeLash.IsValid())
+		{
+			CreatorLifeLash = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanLashLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
 		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
+		const bool bLifeLash = bLifeEye && CreatorLifeLash.IsValid() && Slots.ContainsByPredicate([](const FName& Name) { return Name.ToString().Contains(MakeHumanLashLifeSlot); });
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			const FString Slot = Slots[i].ToString();
+			if (Slot.Contains(TEXT("eyelash")))
+			{
+				const bool bLifeSlot = Slot.Contains(MakeHumanLashLifeSlot);
+				Mesh->ShowMaterialSection(i, 0, bLifeSlot ? bLifeLash : Slot.Contains(TEXT("eyelash_pieces")) ? IsLifelikeCloseOn() : !bLifeLash, 0);
+				if (bLifeSlot && bLifeLash)
+				{
+					UMaterialInstanceDynamic* Lash = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
+					if (!Lash || Lash->Parent != CreatorLifeLash.Get())
+					{
+						Lash = Mesh->CreateDynamicMaterialInstance(i, CreatorLifeLash.Get());
+					}
+					if (Lash)
+					{
+						Lash->SetScalarParameterValue(TEXT("LashLong"), P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive) ? 0.72f : 1.0f);
+					}
+				}
+			}
 			const bool bPubic = Slot.Contains(TEXT("Pubic"));
 			const bool bBrow = Slot.Contains(TEXT("eyebrow"));
 			const bool bLash = Slot.Contains(TEXT("eyelash"));
@@ -1625,6 +1664,15 @@ namespace
 			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
 			// A kin's eye is always our own material: MetaHuman's has no slit pupil and a person's small iris.
 			UMaterialInterface* EyeWanted = P.bMhEyes && !bKin && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
+			static TWeakObjectPtr<UMaterialInterface> CreatorLifeEye;
+			if (bLifeEye && !CreatorLifeEye.IsValid())
+			{
+				CreatorLifeEye = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanEyeLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			}
+			if (bLifeEye && EyeWanted == EyeOwn && CreatorLifeEye.IsValid())
+			{
+				EyeWanted = CreatorLifeEye.Get();
+			}
 			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
 			if (!Dynamic || (EyeWanted && Dynamic->Parent != EyeWanted))
 			{
@@ -1650,6 +1698,7 @@ namespace
 				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
+				Dynamic->SetScalarParameterValue(TEXT("EyeSeed"), P.SkinSeed);
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
 				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), bKin ? 1.95f : 1.0f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);

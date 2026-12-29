@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "LifelikePeople.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Stats/Stats.h"
 
@@ -24,7 +25,7 @@ void USkinDetailSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("skin detail");
 	Super::Tick(DeltaTime);
-	const int32 Wanted = IsSkinDetailOn() ? 1 : 0;
+	const int32 Wanted = (IsSkinDetailOn() ? 1 : 0) + (IsLifelikeOn() ? 2 : 0);
 	if (Wanted == Shown)
 	{
 		return;
@@ -39,7 +40,8 @@ void USkinDetailSubsystem::Tick(float DeltaTime)
 	{
 		if (UMaterialParameterCollectionInstance* Instance = GetWorld()->GetParameterCollectionInstance(Collection))
 		{
-			Instance->SetScalarParameterValue(SkinDetailOnParam, static_cast<float>(Wanted));
+			Instance->SetScalarParameterValue(SkinDetailOnParam, IsSkinDetailOn() ? 1.0f : 0.0f);
+			Instance->SetScalarParameterValue(LifelikeOnParam, IsLifelikeOn() ? 1.0f : 0.0f);
 		}
 	}
 }

@@ -19,6 +19,7 @@ if not os.path.isabs(cfg["out"]):
 # {mh_user}: the MakeHuman user data folder (assets you made or downloaded); {mh_system}: MakeHuman's own install.
 # Override with the MH_USER_DATA and MH_SYSTEM_DATA environment variables.
 places = {
+    "repo": repo,
     "mh_user": os.environ.get("MH_USER_DATA", os.path.expanduser("~/OneDrive/Documents/makehuman/v1py3/data")),
     "mh_system": os.environ.get("MH_SYSTEM_DATA", os.path.join(os.environ.get("LOCALAPPDATA", ""), "makehuman-community", "makehuman", "data")),
     "codex": os.environ.get("MH_CHARACTERS", os.path.expanduser("~/Documents/Codex/2026-10-25/dow/outputs")),
@@ -198,6 +199,9 @@ try:
             # "{races}/m_orc_head": a race's head, ears, body, hands or feet (mh_races.py, in Git).
             elif name.startswith("{races}/"):
                 path = os.path.join(repo, "assets", "mh_races", name.split("/", 1)[1] + ".target.gz")
+            # "{people}/00": one way real people's faces differ (in Git).
+            elif name.startswith("{people}/"):
+                path = os.path.join(repo, "assets", "people_faces", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:

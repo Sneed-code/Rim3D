@@ -1,0 +1,32 @@
+# Pictures only: one woman's new eyes and skin (2026-12-29)
+
+**Never merge this.** It stands on bodies 93a10d52f, holds nothing of the orcs, and exists to show sneed the new eyes and skin in Unreal, in about an hour of PC time.
+The real work is branch h25p5u. Everything new is off (`Pawns.LifelikeClose 0`) except in the smoke phases `newgame_close_*`. One woman only; the man comes with the pack.
+Not compiled or seen in Unreal, and the body step was not run anywhere: only its new files and entries were read through.
+
+**Where:** a copy of its own, never the bodies trial copy. It needs the trial copy's finished art: `game\Content\Rim3D\Generated`, `game\Content\ThirdParty`, `game\Saved\MakeHuman`,
+`assets\raw`, real copies and not junctions (three steps below write into `Generated` and `Saved\MakeHuman`). `tools\update.py` must NOT run there: it would remake all four bodies, clothes and hair.
+
+**By hand, in this order** (times are guesses from the full steps' times; nothing here opens a window except the game itself). `CMD` is `UnrealEditor-Cmd.exe <copy>\game\Rim3D.uproject -unattended -nosplash`.
+
+| | What | Command | About |
+|---|---|---|---|
+| 1 | Build the editor (`BodyLife.h`, `PawnActor.h` changed, so much of the game module) | as always | 10 to 20 min |
+| 2 | The woman's body in Blender: new lids (`EyesSet`), real face shapes, lashes, wet pieces | `python tools\makehuman\mh_creator.py tools\makehuman\creator.json CreatorFemale` | 8 to 15 min |
+| 3 | Bring her in, without `-StartClean` | `CMD -run=MakeHumanArt -Body=CreatorFemale -nullrhi` | 24 min |
+| 4 | Skin pictures | `python tools\makehuman\skin_rules.py`, then `scalp_sheet.py`, then `makeup_sheet.py` (same folder) | 1 min |
+| 5 | Skin rules | `CMD -run=SkinRules -nullrhi` | 2 min |
+| 6 | Eye and lashes | `CMD -run=EyeLife -nullrhi` | 1 min |
+| 7 | One start of the game, 6 stills and the film | below | 5 min |
+
+Left out on purpose: the skin bake (so the old body colour stays, not MetaHuman's), clothes fitting, hair, micro-surfaces, wet-look.
+Step 2 needs the old scanned pictures to stay: before it, check that `game\Saved\MakeHuman\CreatorFemale\skin_scan.png` is there, and again after it. Without it step 3 uses the plainer 4K skin.
+
+```
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_old+newgame_close_woman_front_new+newgame_close_woman_turned_old+newgame_close_woman_turned_new+newgame_close_woman_eyes_old+newgame_close_woman_eyes_new+newgame_close_woman_film -EyesFilm"
+```
+
+Stills and film are in `game\Saved\Smoke\newgame` (`newgame_close_woman_*`, and `eyes_woman_000.png` to `_089.png`).
+
+**If it goes wrong:** a phase says which of eyes, lashes, lids, pores is missing. Steps 5 and 6 fail with the shader's own error line in the log and save nothing then: send that line to thread h25p5u.
+If time runs out after step 1, steps 4 to 6 and the stills still show the new skin and the new eye on the old body (lashes and lids missing, so the `_new` phases report a fail, but their pictures are good).

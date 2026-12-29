@@ -145,6 +145,12 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     num("eyes.lidUp", r.lidUp);
     num("eyes.lidFear", r.lidFear);
     num("eyes.fearSeconds", r.fearSeconds);
+    num("eyes.foeTall", r.foeTall);
+    num("eyes.squintAiming", r.squintAiming);
+    num("eyes.squintSeconds", r.squintSeconds);
+    num("eyes.hitWide", r.hitWide);
+    num("eyes.hitSeconds", r.hitSeconds);
+    num("eyes.hitAgain", r.hitAgain);
     const auto span = [&](const char* key, float& low, float& high) {
         low = static_cast<float>(def->numberAt(key, 0, low));
         high = std::max(low, static_cast<float>(def->numberAt(key, 1, high)));
@@ -216,9 +222,24 @@ void BodyLife::hear(const Event& event, const Snapshot& snap) {
             bang(static_cast<float>(event.cell.x) + 0.5f, static_cast<float>(event.cell.y) + 0.5f, view != nullptr ? view->z + 1.0f : event.z, rules_.crashReachM, 0.6f);
             break;
         }
+        case EventType::PawnInjured:
+        case EventType::PawnPartLost: {
+            // The eyes snap shut and come open wide. Many wounds at once are one hit.
+            const auto it = states_.find(event.thing);
+            if (it != states_.end() && it->second.sinceHit > rules_.hitAgain) {
+                it->second.sinceHit = 0.0f;
+                it->second.blinkIn = 0.0f;
+            }
+            break;
+        }
         default:
             break;
     }
+}
+
+bool BodyLife::eyesOnFoe(Entity id) const {
+    const auto it = states_.find(id);
+    return it != states_.end() && it->second.foe;
 }
 
 const BodyLifePose* BodyLife::poseOf(Entity id) const {
@@ -319,7 +340,7 @@ void BodyLife::choose(State& s, const BodyLifeBody& me, const ThingView& view, c
     }
 }
 
-void BodyLife::turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds) {
+void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds) {
     float yaw = 0.0f;
     float pitch = 0.0f;
     float omega = rules_.headSpring;
@@ -385,6 +406,35 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const std::vector<Body
     pitch += (-9.0f - 16.0f * s.pose.tongueHang - pitch) * raised;
     s.toYaw = yaw;
     s.toPitch = pitch;
+    // Weapon up, the head belongs to the swing or the sights, but the eyes stay on the enemy through all of it (over a raised guard, a
+    // wind-up, a reload); with nobody to fight, the player's own body looks where it aims.
+    s.foe = false;
+    if (me.aiming) {
+        const Entity whom = view.meleePhase != MeleePhase::Ready && view.meleeTarget != kNoEntity ? view.meleeTarget : view.fightTarget;
+        const ThingView* them = whom != kNoEntity && whom != me.id ? snap.find(whom) : nullptr;
+        if (them != nullptr) {
+            const BodyLifeBody* drawn = lifeBody(bodies, whom);
+            const float headYaw = yaw;
+            const float headPitch = pitch;
+            if (drawn != nullptr) {
+                aimAt(drawn->x, drawn->y, drawn->z + drawn->eyeM * rules_.foeTall * (them->downed || them->dead ? 0.15f : 1.0f));
+            } else {
+                aimAt(them->x, them->y, them->z + std::clamp(them->bodySize, 0.3f, 2.5f));
+            }
+            s.foe = std::fabs(yaw) < rules_.loseBehind;
+            s.toYaw = s.foe ? yaw : 0.0f;
+            s.toPitch = s.foe ? pitch : 0.0f;
+            yaw = headYaw;
+            pitch = headPitch;
+        } else if (me.hasView) {
+            const float round = lifeWrapDeg((me.viewYaw - me.yaw) * kLifeDeg);
+            if (std::fabs(round) < rules_.loseBehind) {
+                s.foe = true;
+                s.toYaw = round;
+                s.toPitch = me.viewPitch * kLifeDeg;
+            }
+        }
+    }
     // The eyes take small looks nearly by themselves; the further round it is, the more of the way the head goes.
     const float eyesTake = rules_.eyeFirst * rules_.eyeFirst;
     yaw *= yaw * yaw / (yaw * yaw + eyesTake);
@@ -500,7 +550,7 @@ void BodyLife::moveEyes(State& s, const BodyLifeBody& me, const ThingView& view,
     Rng& rng = s.eyeRng;
     const bool talk = s.why == LookWhy::Talk;
     const bool grooming = s.groomShow > 0.0f;
-    const bool at = (s.why != LookWhy::Ahead && s.toM > 0.0f) || s.why == LookWhy::View || s.why == LookWhy::Glance || grooming;
+    const bool at = (s.why != LookWhy::Ahead && s.toM > 0.0f) || s.why == LookWhy::View || s.why == LookWhy::Glance || grooming || s.foe;
     const float headYaw = s.pose.headYaw + me.clipYaw;
     const float headPitch = s.pose.headPitch + me.clipPitch;
 
@@ -515,6 +565,8 @@ void BodyLife::moveEyes(State& s, const BodyLifeBody& me, const ThingView& view,
         s.restIn = 0.0f;
         s.awayLeft = 0.0f;
     }
+    if (s.foe != s.eyeFoe) s.restIn = 0.0f;
+    s.eyeFoe = s.foe;
     // A clip that swings the head right round takes the eyes along when they have nothing to hold on to.
     if (!at && std::fabs(s.restYaw - me.clipYaw) > (me.aiming ? 4.0f : rules_.eyeYawMax * 0.8f)) s.restIn = 0.0f;
     if (talk && s.awayIn <= 0.0f && s.awayLeft <= 0.0f) {
@@ -580,12 +632,12 @@ void BodyLife::moveEyes(State& s, const BodyLifeBody& me, const ThingView& view,
         yaw /= round;
         pitch /= round;
     }
-    s.pose.eyesOn = s.on;
-    s.pose.eyeYaw = yaw * s.on;
-    s.pose.eyePitch = pitch * s.on;
+    s.pose.eyesOn = s.eyeOn;
+    s.pose.eyeYaw = yaw * s.eyeOn;
+    s.pose.eyePitch = pitch * s.eyeOn;
     const float close = at && s.awayLeft <= 0.0f && s.toM > 0.0f ? std::min(7.0f, std::atan2(0.032f, s.toM) * kLifeDeg) : 0.0f;
     s.verge += (close - s.verge) * lifeFollow(seconds, 0.12f);
-    s.pose.eyeVerge = s.verge * s.on;
+    s.pose.eyeVerge = s.verge * s.eyeOn;
 
     // Blinks: every few seconds, with a big jump of the eyes, rarely over the sights; now and then two in a row.
     const float whole = rules_.blinkShut + rules_.blinkHeld + rules_.blinkOpen;
@@ -611,12 +663,17 @@ void BodyLife::moveEyes(State& s, const BodyLifeBody& me, const ThingView& view,
     s.fright *= 1.0f - lifeFollow(seconds, rules_.fearSeconds);
     const float fear = std::max({s.fright, lifeClamp01((view.pain - 0.25f) * 1.6f), s.why == LookWhy::Threat && !view.fighting && !view.drafted ? 0.7f : 0.0f});
     s.fear += (fear - s.fear) * lifeFollow(seconds, fear > s.fear ? 0.35f : 1.2f);
-    s.pose.pupilFear = s.fear * s.on;
+    s.pose.pupilFear = s.fear * s.eyeOn;
 
     // The upper lid goes with the eye.
     const float down = lifeClamp01(-s.pose.eyePitch / rules_.eyeDownMax) * rules_.lidDown;
-    s.pose.lidShut = (down + (1.0f - down) * shut) * s.on;
-    s.pose.lidWide = lifeClamp01(lifeClamp01(s.pose.eyePitch / rules_.eyeUpMax) * rules_.lidUp + s.pose.pupilFear * rules_.lidFear) * (1.0f - shut);
+    s.pose.lidShut = (down + (1.0f - down) * shut) * s.eyeOn;
+    // Hit: once the blink is over they stand wide open for a moment. Over the sights they narrow.
+    s.sinceHit += seconds;
+    const float hit = rules_.hitWide * (1.0f - lifeEase((s.sinceHit - rules_.blinkShut - rules_.blinkHeld) / std::max(rules_.hitSeconds, 0.01f)));
+    s.squint += ((me.sights && !out && hit <= 0.0f ? rules_.squintAiming : 0.0f) - s.squint) * lifeFollow(seconds, rules_.squintSeconds);
+    s.pose.lidSquint = s.squint * s.eyeOn * (1.0f - shut);
+    s.pose.lidWide = lifeClamp01(std::max(lifeClamp01(s.pose.eyePitch / rules_.eyeUpMax) * rules_.lidUp + s.pose.pupilFear * rules_.lidFear, hit * s.eyeOn) - s.pose.lidSquint) * (1.0f - shut);
 }
 
 float animalEarsFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch) {
@@ -754,7 +811,7 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
             s.think = rules_.thinkEvery * s.rng.range(0.8f, 1.2f);
             choose(s, me, view, snap, bodies);
         }
-        turnHead(s, me, bodies, seconds);
+        turnHead(s, me, view, snap, bodies, seconds);
 
         // Out of breath: hard running and work build it up, blood loss and pain keep it there.
         float want = view.sprinting ? 1.0f : speed > 2.6f ? 0.5f : speed > 0.3f ? 0.12f : view.atWork ? 0.3f : 0.0f;
@@ -816,7 +873,9 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
             moveEars(s, me, view, seconds);
         }
 
-        moveEyes(s, me, view, out, speed, seconds);
+        const bool eyesOut = (me.off && !me.eyesFree) || view.dead || view.downed || view.asleep;
+        s.eyeOn += ((eyesOut ? 0.0f : 1.0f) - s.eyeOn) * lifeFollow(seconds, eyesOut ? 0.08f : 0.35f);
+        moveEyes(s, me, view, eyesOut, speed, seconds);
 
         // Somebody on its back: the two backs lie against each other as they were fitted (pawn-carry.md), so this one may not
         // round, twist or heave under the other. The lean for the weight is the carry's own bend.
