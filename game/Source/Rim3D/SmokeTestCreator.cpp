@@ -1578,6 +1578,8 @@ namespace
 		{
 			Mesh->SetMorphTarget(LifelikePeople::RealMorph(Way), RealWays[Way], false);
 		}
+		// The iris in the middle of its lids (mh_eyes.py: MakeHuman's own man looks towards his nose). Humans first; the races follow.
+		Mesh->SetMorphTarget(TEXT("EyesSet"), bRealFace && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f, false);
 		for (int32 Way = 0; Way < colony::kUnevenWays; ++Way)
 		{
 			Mesh->SetMorphTarget(LifelikePeople::UnevenMorph(Way), bRealFace ? P.Uneven[Way] : 0.0f);
@@ -1852,6 +1854,17 @@ namespace
 			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
 			// A kin's eye is always our own material: MetaHuman's has no slit pupil and a person's small iris.
 			UMaterialInterface* EyeWanted = P.bMhEyes && !bKin && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
+			// "Lifelike people" ticked: the eye with real depth (EyeLife commandlet). Humans first; the races follow once sneed likes it.
+			static TWeakObjectPtr<UMaterialInterface> CreatorLifeEye;
+			const bool bLifeEye = IsLifelikeOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+			if (bLifeEye && !CreatorLifeEye.IsValid())
+			{
+				CreatorLifeEye = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanEyeLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			}
+			if (bLifeEye && EyeWanted == EyeOwn && CreatorLifeEye.IsValid())
+			{
+				EyeWanted = CreatorLifeEye.Get();
+			}
 			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
 			if (!Dynamic || (EyeWanted && Dynamic->Parent != EyeWanted))
 			{
@@ -1877,6 +1890,7 @@ namespace
 				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
+				Dynamic->SetScalarParameterValue(TEXT("EyeSeed"), P.SkinSeed);
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
 				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? RaceIris : Animal.bPersonFace ? 1.24f : 1.95f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);

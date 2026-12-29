@@ -640,6 +640,15 @@
       "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/makeup_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
+      "name": "eye-life",
+      "what": "The lifelike eye people wear while \"Lifelike people\" is ticked: its two pictures and its material (docs/design/eyes.md; no bodies are remade, a minute)",
+      "inputs": ["tools/makehuman/eye_sheet.py", "game/Source/Rim3DEditor/EyeLifeCommandlet.cpp", "game/Source/Rim3DEditor/EyeLife.h", "game/Source/Rim3DEditor/EyeTurn.h"],
+      "after": ["makehuman-bodies"],
+      "makes": ["game/Saved/EyeLife/iris.png", "game/Saved/EyeLife/sclera.png", "game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeLife.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_Iris.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_White.uasset"],
+      "run": [{"python": ["tools/makehuman/eye_sheet.py", "game/Saved/EyeLife"]}, {"commandlet": "EyeLife", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "metahuman-eyes",
       "what": "MetaHuman's own eye material fitted to the MakeHuman eyeballs (the MetaHuman eyes tick box)",
       "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp", "game/Source/Rim3DEditor/EyeTurn.h"],

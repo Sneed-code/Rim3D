@@ -170,6 +170,9 @@ float moist = 0.0, thin = 0.0;
   c *= 1.0 + brow * broken * pale * (float3(1.012, 1.005, 0.930) - 1.0);
   c *= 1.0 + jaw * broken * pale * (1.0 - lips) * (float3(0.965, 0.985, 0.985) - 1.0);
   c *= 1.0 + thin * broken * pale * (float3(0.950, 0.915, 0.950) - 1.0);
+  // The lids are the thinnest skin of all: a shade darker and rosier than the face, never paler.
+  float2 lid = (f - float2(0.8325, 0.0427)) / float2(0.0125, 0.0220);
+  c *= 1.0 + saturate(1.6 - 1.6 * dot(lid, lid)) * broken * pale * (float3(0.93, 0.82, 0.82) - 1.0);
   c *= 1.0 + wing * broken * pale * Flush * (float3(1.00, 0.80, 0.78) - 1.0);
   float2 h = (f - float2(0.8530, 0.0520)) / float2(0.0110, 0.0210);
   float2 n = (f - float2(0.8640, 0.0000)) / float2(0.0220, 0.0050);

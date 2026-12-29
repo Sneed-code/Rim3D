@@ -6,3 +6,6 @@
  *  MakeHuman's eyeballs by the MetaHumanEyes commandlet, an instance with MetaHuman's preset look, in MakeHumanFolder.
  *  (Kept out of MakeHumanArt.h so the long MakeHuman body import does not run again when this changes.) */
 inline const TCHAR* const MakeHumanMhEyeInstance = TEXT("MI_MH_EyeReal");
+
+/** The lifelike eye (docs/design/eyes.md): what people wear while "Lifelike people" is ticked (EyeLife commandlet). */
+inline const TCHAR* const MakeHumanEyeLifeMaterial = TEXT("M_MH_EyeLife");

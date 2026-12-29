@@ -2,7 +2,8 @@
 
 From the front, as a person who stands before it sees it: which part of the eyeball shows between the lids (skin that hangs over it counts), and where in
 that part the iris sits. The ball itself points straight ahead and the game turns only the picture on it, so an eye looks crossed when the ball sits too far
-towards the nose for its lids. `python3 tools/makehuman/mh_eyes.py <MakeHuman data> [race ...]` prints a table; tools/tests/test_races.py holds the limits."""
+towards the nose for its lids. `python3 tools/makehuman/mh_eyes.py <MakeHuman data> [race ...]` prints a table; tools/tests/test_races.py holds the limits.
+`python3 tools/makehuman/mh_eyes.py <MakeHuman data> set` writes the shape that sets a plain person's eyes right (assets/mh_races/*_human_eyes)."""
 import os
 import sys
 
@@ -172,5 +173,23 @@ def main(data, races):
     return bad
 
 
+def set_right(data):
+    """The plain man's and woman's own shape "EyesSet" (creator.json): seated() on MakeHuman's own faces, worn while "Lifelike people" is ticked."""
+    import gzip
+    human = mh_builds.Human(data)
+    tri = triangles(human)
+    for sex in "fm":
+        p = next(people(human, None, sex))[1]
+        q = seated(human, p)
+        u = mh_builds.units(q - p)
+        at = np.nonzero(np.abs(u).max(1) > 5e-4)[0]
+        with gzip.GzipFile(os.path.join(mh_races.OUT, f"{sex}_human_eyes.target.gz"), "wb", mtime=0) as f:
+            f.write(("# Rim3D: a plain person's eyes in the middle of their lids, tools/makehuman/mh_eyes.py\n" + "".join("%d %.4g %.4g %.4g\n" % (i, *u[i]) for i in at)).encode())
+        m = measure(q, tri)
+        print(sex, len(at), "points, up to %.1f mm;" % (np.linalg.norm(q - p, axis=1).max() * 1000), "the iris now stands %.2f mm off" % (m["off"] * 1000))
+
+
 if __name__ == "__main__":
+    if sys.argv[2:] == ["set"]:
+        sys.exit(set_right(sys.argv[1]))
     sys.exit(1 if main(sys.argv[1], sys.argv[2:]) else 0)

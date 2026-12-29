@@ -5587,6 +5587,11 @@
             "{people}/23": 1.0
           }
         },
+        "EyesSet": {
+          "targets": {
+            "{races}/f_human_eyes": 1.0
+          }
+        },
         "UnevenBrow": {
           "targets": {
             "{uneven}/brow": 1.0
@@ -11178,6 +11183,11 @@
         "Real23": {
           "targets": {
             "{people}/23": 1.0
+          }
+        },
+        "EyesSet": {
+          "targets": {
+            "{races}/m_human_eyes": 1.0
           }
         },
         "UnevenBrow": {
