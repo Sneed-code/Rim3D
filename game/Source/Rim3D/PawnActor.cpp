@@ -1811,7 +1811,8 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	const bool bBuilds = CreatorPeople::BuildsOn();
 	const bool bRaces = CreatorPeople::RaceLooksOn();
 	const bool bLifelike = IsLifelikeOn();
-	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike)
+	const bool bClose = IsLifelikeCloseOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && bLifelike == bAppliedLifelike && bClose == bAppliedLifelikeClose)
 	{
 		return;
 	}
@@ -1826,6 +1827,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 		bAppliedBuilds = bBuilds;
 		bAppliedRaces = bRaces;
 		bAppliedLifelike = bLifelike;
+		bAppliedLifelikeClose = bClose;
 		AppliedCreatorLook = Text;
 	}
 }

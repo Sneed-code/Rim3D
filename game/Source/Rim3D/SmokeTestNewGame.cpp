@@ -1045,6 +1045,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			{
 				const colony::Sim* Sim = Bridge()->GetSim();
 				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* CloseLooks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				if (CloseLooks && State->YourLook.empty())  // only these phases run (-SmokePhases)
+				{
+					State->YourLook = CloseLooks->creator;
+				}
 				CreatorPeople::FLook Look;
 				if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
 				{
@@ -1122,6 +1127,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			const colony::Sim* Sim = Bridge()->GetSim();
 			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			const colony::PawnLooks* CloseLooks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+			if (CloseLooks && State->YourLook.empty())  // only these phases run (-SmokePhases)
+			{
+				State->YourLook = CloseLooks->creator;
+			}
 			CreatorPeople::FLook Look;
 			if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
 			{
