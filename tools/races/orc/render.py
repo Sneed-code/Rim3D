@@ -20,8 +20,20 @@ n=img(t,T+'/normal.png',True); s=t.nodes.new('ShaderNodeSeparateColor'); k=t.nod
 t.links.new(n.outputs[0],s.inputs[0]); t.links.new(s.outputs[0],k.inputs[0]); t.links.new(s.outputs[1],inv.inputs[1]); t.links.new(inv.outputs[0],k.inputs[1]); t.links.new(s.outputs[2],k.inputs[2]); nm=t.nodes.new('ShaderNodeNormalMap'); nm.inputs[0].default_value=C.get('bump',1.); t.links.new(k.outputs[0],nm.inputs[1]); t.links.new(nm.outputs[0],b.inputs['Normal'])
 b.inputs['Subsurface Weight'].default_value=.06; b.inputs['Subsurface Radius'].default_value=(.008,.004,.002); b.inputs['Subsurface Scale'].default_value=1; b.inputs['Specular IOR Level'].default_value=.38
 F=[list(dict.fromkeys(f)) for f in D['faces'].tolist()]; mesh('body',D['p'],F,m,D['uv'],sub=1)
+def cornea():
+    m=bpy.data.materials.new('cornea'); m.use_nodes=True; t=m.node_tree; t.nodes.clear(); N=t.nodes.new; o=N('ShaderNodeOutputMaterial'); g=N('ShaderNodeBsdfRefraction'); g.inputs['IOR'].default_value=1.33; g.inputs['Roughness'].default_value=0; s=N('ShaderNodeBsdfGlossy'); s.inputs['Roughness'].default_value=.03; f=N('ShaderNodeFresnel'); f.inputs['IOR'].default_value=1.4
+    a=N('ShaderNodeMixShader'); t.links.new(f.outputs[0],a.inputs[0]); t.links.new(g.outputs[0],a.inputs[1]); t.links.new(s.outputs[0],a.inputs[2]); T_=N('ShaderNodeBsdfTransparent'); T_.inputs[0].default_value=(.97,.97,.97,1); lp=N('ShaderNodeLightPath'); mx=N('ShaderNodeMath'); mx.operation='MAXIMUM'; t.links.new(lp.outputs['Is Shadow Ray'],mx.inputs[0]); t.links.new(lp.outputs['Is Diffuse Ray'],mx.inputs[1])
+    z=N('ShaderNodeMixShader'); t.links.new(mx.outputs[0],z.inputs[0]); t.links.new(a.outputs[0],z.inputs[1]); t.links.new(T_.outputs[0],z.inputs[2]); t.links.new(z.outputs[0],o.inputs[0]); return m
+def small(q):
+    m=bpy.data.materials.new('pieces'); m.use_nodes=True; t=m.node_tree; t.nodes.clear(); N=t.nodes.new; o=N('ShaderNodeOutputMaterial'); c=N('ShaderNodeVertexColor'); c.layer_name='col'; k=N('ShaderNodeVertexColor'); k.layer_name='ag'; sp=N('ShaderNodeSeparateColor'); t.links.new(k.outputs[0],sp.inputs[0]); d=N('ShaderNodeBsdfDiffuse'); t.links.new(c.outputs[0],d.inputs[0]); T_=N('ShaderNodeBsdfTransparent'); a=N('ShaderNodeMixShader'); t.links.new(sp.outputs[0],a.inputs[0]); t.links.new(T_.outputs[0],a.inputs[1]); t.links.new(d.outputs[0],a.inputs[2])
+    s=N('ShaderNodeBsdfGlossy'); s.inputs['Roughness'].default_value=.10; f=N('ShaderNodeFresnel'); f.inputs['IOR'].default_value=1.45; mu=N('ShaderNodeMath'); mu.operation='MULTIPLY'; t.links.new(f.outputs[0],mu.inputs[0]); t.links.new(sp.outputs[1],mu.inputs[1]); z=N('ShaderNodeMixShader'); t.links.new(mu.outputs[0],z.inputs[0]); t.links.new(a.outputs[0],z.inputs[1]); t.links.new(s.outputs[0],z.inputs[2]); t.links.new(z.outputs[0],o.inputs[0]); return m
 for i in range(int(D['parts'])):
-    q=D['part%d'%i].item(); m,t,b=mat(q['mat']); a=t.nodes.new('ShaderNodeVertexColor'); a.layer_name='col'; t.links.new(a.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=q['rough']; b.inputs['Coat Weight'].default_value=q.get('coat',0); b.inputs['Coat Roughness'].default_value=.05
+    q=D['part%d'%i].item()
+    if q['mat'] in('cornea','pieces'):
+        o=mesh(q['mat'],q['p'],[list(f) for f in q['faces']],cornea() if q['mat']=='cornea' else small(q),col=q['col'],sub=q.get('sub',0))
+        if 'alpha' in q: a=o.data.color_attributes.new('ag','FLOAT_COLOR','POINT'); a.data.foreach_set('color',np.c_[q['alpha'],q['gloss'],0*q['gloss'],0*q['gloss']+1].astype('f4').ravel())
+        o.visible_shadow=q['mat']!='pieces'; continue
+    m,t,b=mat(q['mat']); a=t.nodes.new('ShaderNodeVertexColor'); a.layer_name='col'; t.links.new(a.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=q['rough']; b.inputs['Coat Weight'].default_value=q.get('coat',0); b.inputs['Coat Roughness'].default_value=.05
     if q.get('sss'): b.inputs['Subsurface Weight'].default_value=.3; b.inputs['Subsurface Radius'].default_value=(.004,.003,.002); b.inputs['Subsurface Scale'].default_value=1
     if q.get('grain'):
         bn=t.nodes.new('ShaderNodeBump'); no=t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=q['grain']; bn.inputs['Distance'].default_value=.0004; t.links.new(no.outputs[0],bn.inputs['Height']); t.links.new(bn.outputs[0],b.inputs['Normal'])

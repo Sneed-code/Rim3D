@@ -31,11 +31,13 @@ def mixed(P,m,lid):
     return P
 def balls(P):
     "the eyeballs as they are drawn: middle and radius"
-    q,_=L.pose(P,ref.turns(P)); import io,contextlib
-    with contextlib.redirect_stdout(io.StringIO()): e=X.eyes(q,L.base(ref.SEX))
-    p=e['p']; n=len(p)//2; o=[]
-    for a in(p[:n],p[n:]): c=np.array([(a[:,0].max()+a[:,0].min())/2,0,(a[:,2].max()+a[:,2].min())/2]); R=np.ptp(a[:,0])/2; c[1]=a[:,1].max()-R; o.append((c,R))
-    return o
+    import mh_eyes as ME; q,_=L.pose(P,ref.turns(P)); return [ME.ball(q,1),ME.ball(q,-1)]
+def proud(q):
+    "the eye pieces seen from the front: how far the furthest one stands in front of the skin or, in the open eye, of the ball (mm), and which"
+    import eye_pieces as EP,mh_eyes as ME; p,f,uv=EP.on(q,L.base('f')); F_=np.array([a for a in L.H.faces if max(a)<S]); m=q[F_].mean(1); F_=F_[(np.linalg.norm(m-(q[13365]+q[13377])/2,axis=1)<.03)]; T=np.r_[F_[:,:3],F_[:,[0,2,3]]]; from pk import hit; c,R=ME.ball(q,1); o=[]
+    for k in range(len(p)//2):
+        y=hit(q,T,p[k,0],p[k,2]); d=R*R-(p[k,0]-c[0])**2-(p[k,2]-c[2])**2; ff=min(np.r_[y,c[1]-np.sqrt(d) if d>0 else 1.]); o.append((ff-p[k,1])*1e3)
+    o=np.array(o); w=np.floor(uv[:len(o),0]).astype(int); return ' '.join('%s %.1f'%(n,o[w==i].max()) for i,n in enumerate(('wet','shadow','corner','lining')))
 def shut(P,over=.0009):
     """What this face needs on top of the blink shape so that its eye is shut: the upper lid's edge comes down on the lower one, no further, and the lids
     lie over the ball. A shape of its own, worn as far as the eye is shut"""
@@ -65,15 +67,15 @@ def inside(t,q):
     v=np.nonzero(q[:S,1]<q[LD[0],1]+.09)[0]; n=Q.normals(q[:S]); p=t['p']; d,i=KT(q[v]).query(p); s=((p-q[v][i])*n[v][i]).sum(1); return s,d
 if __name__=='__main__' and sys.argv[1]=='check':
     for n in sys.argv[2:]:
-        P=person(n); q0,_=L.pose(P,ref.turns(P)); k,b,g=lidshare(P); print(f'{n}: eye open {g*1000:.1f} mm (plain body {b*1000:.1f}), blink x{k:.2f}'); r0=None if ref.SEX=='f' else inside(tusk(q0,n,q0),q0)
+        P=person(n); q0,_=L.pose(P,ref.turns(P)); k,b,g=lidshare(P); print(f'{n}: eye open {g*1000:.1f} mm (plain body {b*1000:.1f}), blink x{k:.2f}'); print('          open:',proud(q0)); r0=None if ref.SEX=='f' else inside(tusk(q0,n,q0),q0)
         for m,w in MIX.items():
             q,_=L.pose(mixed(P,w,k),ref.turns(P)); a=gap(q)*1000; lu,ll=q[LU],q[LD]; j=KT(ll[:,[0]]).query(lu[:,[0]])[1]; ap=(lu[:,2]-ll[j,2])*1000; tx=''
             if r0: s,d=inside(tusk(q,n,q0),q); worse=np.minimum(s-r0[0],0)*(s<0)*(d<.02); tx=f' tusks deeper by {-worse.min()*1000:.1f} mm'
-            print(f'   {m:6} lids {a.min():5.1f}..{a.max():4.1f}  lips cross {max(-ap[:-3].min(),0):.1f} open {ap.max():.0f}{tx}')
+            print('          pieces proud of skin and ball, mm:',proud(q)) if m=='blink' else None; print(f'   {m:6} lids {a.min():5.1f}..{a.max():4.1f}  lips cross {max(-ap[:-3].min(),0):.1f} open {ap.max():.0f}{tx}')
 def one(n,m):
     P=person(n); k=lidshare(P)[0]; q0,_=L.pose(P,ref.turns(P)); R=K.stiff(mixed(P,MIX[m],k),P) if m else P; q,_=L.pose(R,ref.turns(P)); W=ref.SEX=='f'; f=F.Face(n)
     kw=dict(iris=(.21,.092,.007),white=(.24,.19,.145),ir_=.42,pupil=.21,lid=.9,spark=True,coat=.06) if W else dict(iris=(.24,.098,.007),white=(.24,.18,.13),ir_=.56,pupil=.19,lid=.45,spark=True,coat=.08)
-    parts=[X.eyes(q0,L.base(ref.SEX),**kw)]; t=tusk(q,n,q0); parts+=[t] if t else []; parts+=K.teeth(q,None); z=np.load(f'hair_{n}.npz',allow_pickle=True) if os.path.exists(f'hair_{n}.npz') else {}; d={a:z[a] for a in z if a.startswith('hair')}; parts+=[z[a].item() for a in z if a.startswith('part')]
+    kw=dict(iris=(.62,.27,.03),ir_=.43,pupil=.17); parts=[*X.eyes(q0,None,**kw),X.pieces(q,None)]; t=tusk(q,n,q0); parts+=[t] if t else []; parts+=K.teeth(q,None); z=np.load(f'hair_{n}.npz',allow_pickle=True) if os.path.exists(f'hair_{n}.npz') else {}; d={a:z[a] for a in z if a.startswith('hair')}; parts+=[z[a].item() for a in z if a.startswith('part')]
     if W: lh,lr=X.lashes(q); d.update(hair19=lh,hairr19=lr,haircol19=np.array([.006,.005,.004]))
     g=f'x_{n}_{m}'; np.savez(f'/tmp/{g}.npz',p=q[:S],faces=L.H.faces,uv=L.H.uv[L.H.uv_faces].reshape(-1,2),parts=len(parts),**{f'part{i}':np.array(v,dtype=object) for i,v in enumerate(parts)},**d)
     j=FF.jobs(q0,f,n)[0]; j={k:v for k,v in j.items() if k not in('p','sub')}; j['out']=f'/tmp/{g}.png'; j['view']=tuple(map(float,os.environ.get('VIEW','22,2').split(','))); show.render(g,[j],tex=f'/tmp/tex_{n}',samples=10,lights=[((-.95,.85,.75),44),((.95,.25,.45),9),((.5,.9,-.9),16)],sky=.24); return j['out']

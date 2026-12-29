@@ -6,18 +6,23 @@ from scipy.optimize import least_squares
 S=L.S; G=json.load(open('ext/mpfb2/src/mpfb/data/mesh_metadata/basemesh_vertex_groups.json')); 
 def ids(name): return np.concatenate([np.arange(a,b+1) for a,b in G[name]]).astype(int)
 def at(hw,Y,X): return np.array([hw/4/ref.SF,float(ref.sy(90+X/4.318)),float(ref.fz(Y/4))])
-def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.165,lid=0.,spark=False,coat=1.):
-    import inner; out=[]
-    for side,nm in((1,'helper-l-eye'),(-1,'helper-r-eye')):
-        ir0=ir_; e=P0[ids(nm)]; c=(e.max(0)+e.min(0))/2; R=np.ptp(e[:,0])/2*scale; ring=np.nonzero(inner.SETS[0 if side*P0[:S][inner.SETS[0][0]][:,0].mean()>0 else 1][0])[0]; w=P[ring]; m=(w.max(0)+w.min(0))/2; d2=(w[:,0]-m[0])**2+(w[:,2]-m[2])**2
-        c1=np.array([m[0]+side*.0009,(w[:,1]+np.sqrt(np.maximum(R*R-d2,0))).max()-.0004,m[2]]); rim=ring
-        u=np.linspace(0,np.pi,97)[:,None]; v=np.linspace(0,2*np.pi,96,endpoint=False)[None]; 
-        g=np.stack([np.sin(u)*np.cos(v),-np.cos(u)*np.ones_like(v),np.sin(u)*np.sin(v)],-1); a=u*np.ones_like(v)   # pole forward
-        bulge=1+.055*np.exp(-(a/.42)**2); p=(c1+[0,0,0]+g*(R*bulge)[...,None]).reshape(-1,3); a=a.ravel(); th=(v*np.ones_like(u)).ravel()
-        rng=np.random.default_rng(4); ray=np.interp(th%(2*np.pi),np.linspace(0,2*np.pi,241),np.r_[rng.random(240),.5]); ir=np.array(iris)*(.55+.9*ray)[:,None]*(1-.6*PT.step(ir_-.09,ir_,a))[:,None]+np.array([.16,.05,.0])*np.exp(-((a-.22)/.08)**2)[:,None]
-        wh=np.array(white)*(1-.45*PT.step(.6,1.1,a))[:,None]*np.array([1,.93,.85]); k=PT.step(ir0-.01,ir0+.03,a)[:,None]; col=ir*(1-k)+wh*k; col*=PT.step(pupil-.015,pupil+.015,a)[:,None]; col*=(1-lid*PT.step(.02,.30,np.sin(a)*np.sin(th)))[:,None]
-        F=[(i*96+j,i*96+(j+1)%96,(i+1)*96+(j+1)%96,(i+1)*96+j) for i in range(96) for j in range(96)]; out.append(dict(p=p,faces=F,col=col)); print('eye',np.round(c1,4),'r',round(R,4),'moved',np.round((c1-c)*1000,1),len(rim))
-    p=np.r_[out[0]['p'],out[1]['p']]; n=len(out[0]['p']); return dict(mat='eye',p=p,faces=out[0]['faces']+[tuple(i+n for i in f) for f in out[1]['faces']],col=np.r_[out[0]['col'],out[1]['col']],rough=.35 if coat>.2 else .6,coat=coat)
+def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.46,.40,.35),ir_=.47,pupil=.165,lid=0.,spark=False,coat=1.):
+    """the eyeballs as the game builds them (M_MH_Eye): a white ball with a dished iris, and over it a clear shell that bends the light; where they sit: mh_eyes.py"""
+    import mh_eyes as ME; I=[];O=[]; rng=np.random.default_rng(4); st=PT.step
+    n1,n2=150,192; u=np.r_[np.linspace(0,ir_*1.15,70),np.linspace(ir_*1.15,2.2,n1-70+1)[1:]][:,None]; v=np.linspace(0,2*np.pi,n2,endpoint=False)[None]; g=np.stack([np.sin(u)*np.cos(v),-np.cos(u)*np.ones_like(v),np.sin(u)*np.sin(v)],-1); a=(u*np.ones_like(v)); th=(v*np.ones_like(u))
+    F=[(i*n2+j,i*n2+(j+1)%n2,(i+1)*n2+(j+1)%n2,(i+1)*n2+j) for i in range(n1-1) for j in range(n2)]
+    fib=lambda k,sd:np.interp(th%(2*np.pi),np.linspace(0,2*np.pi,k+1),(lambda r:np.r_[r,r[0]])(np.random.default_rng(sd).random(k)))
+    for side in(1,-1):
+        c1,R=ME.ball(P,side); R*=scale; r=a/ir_
+        dish=np.where(a<ir_,(np.cos(ir_)-.030-.055*np.clip(1-r,0,1))/np.cos(a),1-.012*np.exp(-((a-ir_)/.03)**2)); I.append((c1+g*(R*.992*dish)[...,None]).reshape(-1,3))
+        bulge=1+.050*np.clip(1-(a/(ir_*1.12))**2,0,1); O.append((c1+g*(R*bulge)[...,None]).reshape(-1,3))
+    f1,f2,f3=fib(170,1),fib(61,2),fib(23,3); ray=.45*f1+.35*f2+.2*f3; col=np.array(iris)*(.45+1.25*ray*st(.30,.75,r))[...,None]; frill=.42+.10*(f2-.5); col=col*(1-.45*st(frill,frill-.06,r))[...,None]+np.array(iris)[[0,1,2]]*[1.1,.75,.4]*(np.exp(-((r-frill)/.06)**2)*.8)[...,None]
+    col=col*(1-.80*st(.80,1.02,r))[...,None]; red=np.clip(st(.55,.9,abs(np.cos(th)))*st(ir_+.1,1.0,a),0,1)*(.35+.65*fib(90,5)**3); wh=np.array(white)*(1-.25*st(.7,1.2,a))[...,None]*(1-red[...,None]*[.05,.38,.40]); k=st(.97,1.10,r)[...,None]; col=col*(1-k)+wh*k; col=col*st(pupil/ir_-.05,pupil/ir_+.03,r)[...,None]
+    n=len(I[0]); two=lambda f:f+[tuple(i+n for i in q) for q in f]; col=np.clip(col.reshape(-1,3),.001,1)
+    return dict(mat='eye',p=np.r_[I[0],I[1]],faces=two(F),col=np.r_[col,col],rough=.55,coat=0),dict(mat='cornea',p=np.r_[O[0],O[1]],faces=two([f[::-1] for f in F]),col=np.ones((2*n,3)),rough=.0)
+def pieces(P,P0):
+    "the wet line, the lid's shadow and the corner by the nose (tools/makehuman/eye_pieces.py), drawn as M_MH_EyePieces does"
+    import eye_pieces as EP; plain=L.base('f'); p,f,uv=EP.on(P,plain); look=EP.look(uv); return dict(mat='pieces',p=p,faces=f,col=look[:,:3],alpha=look[:,3],gloss=look[:,4],sub=1)
 def lashes(P,up=130,low=60,seed=3,length=.0085):
     "single hairs along the lids' edges, longer to the outside -> strands, radii"
     import fitface as FF; rng=np.random.default_rng(seed); O=[];R=[]

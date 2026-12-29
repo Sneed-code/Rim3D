@@ -34,3 +34,26 @@ at is the head's choice ([body-life.md](body-life.md)).
 
 Film without Unreal: `tools/makehuman/eye_film_dump.cpp` prints the rule's numbers per frame, `eye_film.py` draws them (workshop scripts, paths
 of the cloud machine).
+
+## Eyes that sit right (any race)
+
+- `python3 tools/makehuman/mh_eyes.py <MakeHuman data> [race]` looks at every face from the front and says how far each iris is from the middle
+  of its lid opening: more than 1 mm and the face reads as cross-eyed or wall-eyed (exit code 1). **Run it on every new or changed head.**
+- `mh_eyes.seated(human, points)` is the cure: it lays the edge of both lids round the ball with a plain person's gap, puts the ball in the
+  middle and lets the skin round it follow. Only depth and the ball move, so the eye keeps its shape from the front.
+- What was wrong with the orcs: the lids' inner corners stood 13 to 17 mm in front of the ball (a plain woman: 3.5), so its nose side lay in a
+  dark hole, and the iris sat 0.9 to 2.2 mm too near the nose. Now within 0.1 mm on all nine.
+- **Open:** MakeHuman's own man, and with him every male race but the orc, has the iris 1.5 to 2.7 mm towards the nose and about 2.4 mm high.
+  Left alone on purpose: the human version is settled first, then the races take it over.
+
+## Eye pieces
+
+One small mesh for everybody, `assets/eye_pieces/` (written by `tools/makehuman/eye_pieces.py`), in `creator.json`'s "clothes": the wet line on the
+lower lid, a soft shadow under the upper lid, the pink corner by the nose, and a pink lining behind both corners.
+
+- Every point hangs on the lids' own edge, so it fits any head, race and uneven face and closes with the blink. On the nine shut orc heads
+  nothing stands more than 0.3 mm in front of the lids (`tools/races/orc/express.py check`).
+- Material `M_MH_EyePieces` (`MakeHumanArtCommandlet.cpp`), one see-through section more per person. Its numbers are `look()`'s in
+  `eye_pieces.py`: change both (`test_races.py` compares the colours).
+- "eyelash" is in the name on purpose: blood, gore, fur and animal heads already treat lashes right.
+- Previews: `eye_pieces.on(points, plain)` lays them on any body; `extras.py` and `render.py` in `tools/races/orc` draw them and a two-shell eye.

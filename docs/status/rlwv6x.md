@@ -22,3 +22,10 @@ flipped for Unreal), tight curls at the crown (a little thin), guns on the back.
 clothes could not be tested here (their site is blocked in the cloud), only the clothes made by our own rules.
 
 **Women, round 4 (12-29):** noses round and broad, cheekbones, narrower jaws, softer lips, the five heads further apart (`sculpt.py`); uneven hairlines, red hair swept aside, finer white hair; engraved lines in the hide of both sexes (`hide()` in `orchide.py`). Same art steps as before. Blinks, expressions, clothes, tool tests and `check_defs.py` checked again; no code changed. Not seen yet: the body's anatomy parts on the wide orc shape (previews use the plain body).
+
+**Eyes (12-29, last round):** the irises sat too near the nose and the inner eye lay in a hole; the lids now lie round the ball (`mh_eyes.py`,
+with a check for any race). New for EVERY person: a small mesh round the eyes, `assets/eye_pieces`, with its own material (docs/design/eyes.md
+"Eye pieces"). This round changes C++ (editor only, `MakeHumanArtCommandlet.cpp`), `creator.json` ("clothes") and `art_steps.json` (creator-bodies
+reads the new folder): creator-bodies and everything after it run again, same list as above. Look at in Unreal: the wet line's shine, that the pink
+corners are pink (if the shadow fades upwards, the picture's v is the wrong way round in the material), cost of one more see-through
+section per person in a crowd. The thread "Get human eyes and skin right" takes the pieces over from here.

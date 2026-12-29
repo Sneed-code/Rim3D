@@ -118,5 +118,32 @@ class Races(unittest.TestCase):
                     self.assertAlmostEqual(size, drawn[at] / human[at], 2, d["defName"])
 
 
+class EyePieces(unittest.TestCase):
+    """The wet line, the shadow and the corners round every eye (docs/design/eyes.md "Eye pieces")."""
+
+    def test_everybody_has_them(self):
+        for base in json.loads(read("tools", "makehuman", "creator.json"))["bases"]:
+            if base["name"] in ("CreatorFemale", "CreatorMale"):
+                self.assertIn("{repo}/assets/eye_pieces/eyelash_pieces.mhclo", base["config"]["clothes"])
+
+    def test_they_hang_on_the_lids(self):
+        lines = read("assets", "eye_pieces", "eyelash_pieces.mhclo").splitlines()
+        rows = [[float(n) for n in line.split()] for line in lines[lines.index("verts 0") + 1:] if line.strip()]
+        obj = read("assets", "eye_pieces", "eyelash_pieces.obj").splitlines()
+        self.assertEqual(len(rows), sum(line.startswith("v ") for line in obj))
+        rim = set(range(13352, 13380)) | set(range(6756, 6784))
+        for r in rows:
+            self.assertTrue({int(n) for n in r[:3]} <= rim)
+            self.assertAlmostEqual(sum(r[3:6]), 1.0, 3)
+
+    def test_the_game_draws_what_the_preview_draws(self):
+        """Every colour of look() stands in the game's material too."""
+        look = read("tools", "makehuman", "eye_pieces.py").split("def look(", 1)[1].split("\ndef ", 1)[0]
+        game = read("game", "Source", "Rim3DEditor", "MakeHumanArtCommandlet.cpp").split("UMaterial* MhEyePiecesMaterial", 1)[1].split("\n\t}", 1)[0]
+        mine = {tuple(float(n) for n in c) for c in re.findall(r"\[(0\.\d+), (0\.\d+), (0\.\d+)\]", look)}
+        self.assertEqual(len(mine), 4)
+        self.assertEqual(mine, {tuple(float(n) for n in c) for c in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", game)})
+
+
 if __name__ == "__main__":
     unittest.main()

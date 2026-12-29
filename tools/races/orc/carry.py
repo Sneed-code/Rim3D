@@ -8,13 +8,13 @@ def near(P,B,i,on,k=8):
     d,j=KT(B[on]).query(B[i],k=k); w=1/np.maximum(d,.0015)**2; w/=w.sum(1,keepdims=True); return ((P[on]-B[on])[j]*w[...,None]).sum(1)
 def width(P,ring): return np.ptp(P[ring][:,0])
 def carry(P,B,balls=None):
-    P=P.copy(); inside=np.zeros(S,bool)
+    own=P; P=P.copy(); inside=np.zeros(S,bool)
     for r,i in inner.SETS: inside|=i
     skin=np.nonzero(~inside)[0]; out=np.arange(S,13606); rest=np.r_[np.arange(13380,13606),np.arange(14598,19150)]; P[rest]=B[rest]+near(P,B,rest,skin)
     for sg,n in((1,'helper-l-eye'),(-1,'helper-r-eye')):
         e=ids(n); c=(B[e].max(0)+B[e].min(0))/2; 
         ring=np.nonzero(inner.SETS[0 if sg*B[inner.SETS[0][0].nonzero()[0]][:,0].mean()>0 else 1][0])[0]
-        R=np.ptp(B[e][:,0])/2; w=P[ring]; m=(w.max(0)+w.min(0))/2; d2=(w[:,0]-m[0])**2+(w[:,2]-m[2])**2; c1=np.array([m[0]+sg*.0009,(w[:,1]+np.sqrt(np.maximum(R*R-d2,0))).max()-.0004,m[2]]); P[e]=B[e]+c1-c       # as extras.eyes draws it
+        R=np.ptp(B[e][:,0])/2; import mh_eyes as ME; c1=ME.ball(own,sg)[0]; P[e]=B[e]+c1-c       # as extras.eyes draws it
     ring=np.nonzero(inner.SETS[2][0])[0]; mid=ring[abs(B[ring][:,0])<.008]; z=np.median(B[mid][:,2]); lipU=np.nonzero(inner.RA.LIPS&(abs(B[:S,0])<.010)&(B[:S,2]>z+.0005))[0]; lipL=np.nonzero(inner.RA.LIPS&(abs(B[:S,0])<.010)&(B[:S,2]<z-.0005))[0]
     k=np.clip(width(P,ring)/width(B,ring),.9,1.3)
     for names,lip in((('helper-upper-teeth',),lipU),(('helper-lower-teeth','helper-tongue'),lipL)):
