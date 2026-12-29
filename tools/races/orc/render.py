@@ -26,9 +26,12 @@ for i in range(int(D['parts'])):
     if q.get('grain'):
         bn=t.nodes.new('ShaderNodeBump'); no=t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=q['grain']; bn.inputs['Distance'].default_value=.0004; t.links.new(no.outputs[0],bn.inputs['Height']); t.links.new(bn.outputs[0],b.inputs['Normal'])
     mesh(q['mat'],q['p'],[list(f) for f in q['faces']],m,col=q['col'],sub=q.get('sub',0))
-if 'hair' in D.files and len(D['hair']):
-    H=D['hair']; cu=bpy.data.hair_curves.new('h'); cu.add_curves([H.shape[1]]*len(H)); cu.attributes['position'].data.foreach_set('vector',H.astype('f4').ravel()); ra=cu.attributes.get('radius') or cu.attributes.new('radius','FLOAT','POINT'); rr=D['hairr'] if 'hairr' in D.files else np.tile(np.linspace(1,.35,H.shape[1])*7e-5,(len(H),1)); ra.data.foreach_set('value',rr.astype('f4').ravel()); o=bpy.data.objects.new('h',cu); sc.collection.objects.link(o)
-    m=bpy.data.materials.new('hair'); m.use_nodes=True; t=m.node_tree; t.nodes.clear(); h=t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization='COLOR'; h.inputs['Color'].default_value=(*D['haircol'],1); h.inputs['Roughness'].default_value=.38; h.inputs['Radial Roughness'].default_value=.5; ou=t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(h.outputs[0],ou.inputs[0]); cu.materials.append(m)
+def hair(H,rr,colour):
+    cu=bpy.data.hair_curves.new('h'); cu.add_curves([H.shape[1]]*len(H)); cu.attributes['position'].data.foreach_set('vector',H.astype('f4').ravel()); ra=cu.attributes.get('radius') or cu.attributes.new('radius','FLOAT','POINT'); ra.data.foreach_set('value',rr.astype('f4').ravel()); o=bpy.data.objects.new('h',cu); sc.collection.objects.link(o)
+    m=bpy.data.materials.new('hair'); m.use_nodes=True; t=m.node_tree; t.nodes.clear(); h=t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization='COLOR'; h.inputs['Color'].default_value=(*colour,1); h.inputs['Roughness'].default_value=.38; h.inputs['Radial Roughness'].default_value=.5; ou=t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(h.outputs[0],ou.inputs[0]); cu.materials.append(m)
+if 'hair' in D.files and len(D['hair']): hair(D['hair'],D['hairr'] if 'hairr' in D.files else np.tile(np.linspace(1,.35,D['hair'].shape[1])*7e-5,(len(D['hair']),1)),D['haircol'])
+for i in range(20):
+    if 'hair%d'%i in D.files: hair(D['hair%d'%i],D['hairr%d'%i],D['haircol%d'%i])
 w_=bpy.data.worlds.new('w'); sc.world=w_; w_.use_nodes=True; w_.node_tree.nodes['Background'].inputs[1].default_value=C.get('sky',.30); w_.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1)
 for i,j in enumerate(C['views']):
     v=j['view']; yaw,pit={'front':(0,0),'side':(90,0),'back':(180,0)}.get(v,v) if isinstance(v,str) else v

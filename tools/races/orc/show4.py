@@ -8,9 +8,9 @@ def one(n,hair=True):
     t=TUSK.get(n,{}); f=F.Face(n); W=ref.SEX=='f'
     for k in('line','small'):
         if t.get(k) and len(t[k])==4: a=np.array(t[k][0]); t[k]=[tuple(a+[-9,5,20])]+t[k]
-    P=np.load(f'face_{n}.npy'); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.30,.130,.012),white=(.27,.22,.175),ir_=.56,pupil=.25,lid=.75)] if W else [X.eyes(q,L.base('m')),X.tusks(at=f.p,**TUSK[n])]; d={}
-    if hair and os.path.exists(f'hair_{n}.npz'): z=np.load(f'hair_{n}.npz',allow_pickle=True); d=dict(hair=z['hair'],hairr=z['hairr'],haircol=z['haircol']); parts+=[x.item() for k,x in z.items() if k.startswith('part')]
+    P=np.load(f'face_{n}.npy'); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.30,.130,.012),white=(.27,.22,.175),ir_=.56,pupil=.25,lid=.75)] if W else [X.eyes(q,L.base('m'),iris=(.32,.13,.018),white=(.26,.20,.15),ir_=.56,pupil=.24,lid=.6),X.tusks(at=f.p,**TUSK[n])]; d={}
+    if hair and os.path.exists(f'hair_{n}.npz'): z=np.load(f'hair_{n}.npz',allow_pickle=True); d={k:z[k] for k in z.files if k.startswith('hair')}; parts+=[x.item() for k,x in z.items() if k.startswith('part')]
     np.savez(f'/tmp/s_{n}.npz',p=q[:L.S],faces=L.H.faces,uv=L.H.uv[L.H.uv_faces].reshape(-1,2),parts=len(parts),**{f'part{i}':np.array(v,dtype=object) for i,v in enumerate(parts)},**d)
-    vs=[{k:v for k,v in j.items() if k not in('p','sub')} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16))); FF.sheet(f,n,f't_{n}.png')
+    vs=[{**{k:v for k,v in j.items() if k not in('p','sub')},'k':float(os.environ.get('RES',1))} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16))); FF.sheet(f,n,f't_{n}.png')
 if __name__=='__main__':
     for n in sys.argv[1:]: one(n)

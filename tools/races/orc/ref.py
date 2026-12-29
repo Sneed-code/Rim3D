@@ -8,7 +8,7 @@ def fz(py): return Z0+(GF-np.asarray(py,float))/SF
 def sy(px): return YH+(np.asarray(px,float)-HEEL)/SS
 def sz(py): return Z0+(GS-np.asarray(py,float))/SS
 def turns(p,arm=None):
-    J=L.joints(p); T={}; t=arm or dict(up=(.058,.01,-.279),low=(.027,-.178,-.24),hand=(-.02,-.06,-1.))
+    J=L.joints(p); T={}; t=arm or (dict(up=(.075,.01,-.279),low=(.035,-.12,-.24),hand=(-.01,-.06,-1.)) if SEX=='f' else None) or dict(up=(.058,.01,-.279),low=(.027,-.178,-.24),hand=(-.02,-.06,-1.))
     for s,sg in(('_l',1),('_r',-1)):
         f=np.array([sg,1,1]); a,b,c,d=(J[x+s] for x in('upperarm','lowerarm','hand','middle_01'))
         ru=L.rot(b-a,np.array(t['up'])*f); rl=L.rot(ru@(c-b),np.array(t['low'])*f)@ru; rh=L.rot(rl@(d-c),np.array(t['hand'])*f)@rl

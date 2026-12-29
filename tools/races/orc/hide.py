@@ -49,10 +49,10 @@ def heights(s,f,fine=True,face=True):
     head=s.on_head; neck=step(.58,.50,s.p[:,2]*0+f.p[:,2])
     lane=across/np.maximum(.35+.65*np.sin(np.pi*np.clip(al,.05,.95)),.3)/.0062; fibre=np.sin(lane*6.283+2.1*np.sin(al*9+lane*.37))*(.6+.4*np.sin(lane*1.7+al*5))*(1-block)
     torso=(s.arm<.02)&(s.leg==0)&(head<.5)
-    lo=blur(s,high,.022); hp=np.clip(blur(s,high,.0045)-lo,-.008,.007); hp=np.where(hp<0,-.0052*np.tanh(-hp/.0052),hp); belly=(ref.SEX=='m')*f.front*step(150,120,f.F[:,0])*step(365,385,f.F[:,1])*step(600,570,f.F[:,1])*torso; hp*=1-belly; m=hp*np.where(torso,.9,.30)*(1-head)*(1-.6*step(.42,.50,f.p[:,2]))
+    lo=blur(s,high,.022); hp=np.clip(blur(s,high,.0045)-lo,-.008,.007); hp=np.where(hp<0,-.0052*np.tanh(-hp/.0052),hp); belly=(ref.SEX=='m')*f.front*step(150,120,f.F[:,0])*step(365,385,f.F[:,1])*step(600,570,f.F[:,1])*torso; hp*=1-belly; m=(1 if ref.SEX=='m' else np.where(s.on_arm>.3,1.3,.22))*hp*np.where(torso,.9,.30)*(1-head)*(1-.6*step(.42,.50,f.p[:,2]))
     bare=(abs(f.p[:,0])<.045)&(f.F[:,1]>560)&(f.F[:,1]<720); 
-    m+=fibre*.00034*np.clip(high/.012,0,1)*(1-head)
-    wp=np.c_[noise(s.p,.05,301,2),noise(s.p,.05,302,2)]*7; fr=f.front*(1-s.on_arm)*(1-head)
+    m+=(1 if ref.SEX=='m' else .25)*fibre*.00034*np.clip(high/.012,0,1)*(1-head)
+    wp=np.c_[noise(s.p,.05,301,2),noise(s.p,.05,302,2)]*(7 if ref.SEX=='m' else 2.5); fr=f.front*(1-s.on_arm)*(1-head)
     up=lambda T,g=1.9:[(p,r,h*(g if h>0 else 1.)) for p,r,h in T]
     arms=(s.on_arm>.3)*(1-head)*step(1.0,.8,s.arm)
     form=f.lines(up(RL.FRONT),f.F+wp,fr*(1-(.45 if ref.SEX=='m' else 0)*step(640,690,f.F[:,1])),.00085,rmin=8)+f.lines(up(RL.BACK),f.B+wp*.8,f.back*(1-s.on_arm)*(1-head),.0005,rmin=8)+f.lines(up(RL.ARMS,1.4),f.F+wp,f.front*(f.F[:,1]>300)*(s.on_arm>.05)*(1-head),.0008,rmin=6)+f.lines(up(RL.ARMB,1.4),f.B+wp*.8,f.back*(s.on_arm>.05)*(1-head),.0006,rmin=7)
