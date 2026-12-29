@@ -36,6 +36,9 @@ namespace SpellFxData
 	inline const TCHAR* const TimeStopMaterial = TEXT("/Game/Rim3D/Generated/TimeStop/M_TimeStop.M_TimeStop");
 	/** Custom stencil of the caster, what they wear and what they hold (the others: MindArtData.h, 1 to 4 and 77). */
 	constexpr int32 StencilTimeStop = 49;
+	/** A shockwave (art step surge-art, SurgeLook.ush), likewise. */
+	inline const TCHAR* const SurgeFolder = TEXT("/Game/Rim3D/Generated/Surge");
+	inline const TCHAR* const SurgeMaterial = TEXT("/Game/Rim3D/Generated/Surge/M_Surge.M_Surge");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

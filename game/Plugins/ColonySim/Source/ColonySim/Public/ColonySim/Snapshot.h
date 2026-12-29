@@ -29,6 +29,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/SurgeFront.h"
 #include "ColonySim/Wounds.h"
 #include "ColonySim/Zones.h"
 
@@ -2040,6 +2041,8 @@ struct Snapshot {
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
+    std::vector<SurgeView> surges;         // shockwaves, blast waves, dragon's breath (abilities.md, SurgeFront.h)
+    bool spareOwn = false;                 // the blast wave leaves the player's own alone
     std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

@@ -300,6 +300,8 @@ EVENT_CUES = {
     # a singularity (USpellSubsystem, UGravitySubsystem)
     "Spell_WellCall", "Spell_WellGather", "Spell_WellOpen", "Spell_WellHold", "Spell_WellCreak", "Spell_WellBuckle", "Spell_WellGrind", "Spell_WellShut",
     "Spell_StopCall", "Spell_StopHit", "Spell_StopHold", "Spell_StopLast", "Spell_StopRuns",
+    # shockwave, blast wave and dragon's breath (USpellSubsystem, USurgeSubsystem)
+    "Spell_ShockRaise", "Spell_ShockBlast", "Spell_RingGather", "Spell_RingBurst", "Spell_BreathIn", "Spell_BreathFire",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

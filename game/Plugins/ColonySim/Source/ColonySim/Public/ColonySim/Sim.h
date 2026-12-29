@@ -162,6 +162,7 @@ class LevitateSystem;
 class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
+class SurgeSystem;
 class FrostSystem;
 class Economy;
 class ConvoySystem;
@@ -895,6 +896,8 @@ public:
     const TimeStopState& timeStop() const { return timeStop_; }
     GravitySystem& gravity() { return *gravity_; }
     const GravitySystem& gravity() const { return *gravity_; }
+    SurgeSystem& surge() { return *surge_; }
+    const SurgeSystem& surge() const { return *surge_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
     FlungSystem& flung() { return *flung_; }
@@ -1401,6 +1404,7 @@ private:
     void writeAbilities(Snapshot& out) const;
     // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
     void setUpSpells();
+    bool parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t);  // a dome, a parcel of cold or flame
     void writeSpells(Snapshot& out) const;
     void showLevitation(Entity entity, ThingView& view) const;  // SimWings.cpp
     void showGlide(Entity entity, ThingView& view) const;
@@ -1661,6 +1665,7 @@ private:
     TimeStopState timeStop_;
     std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
+    std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)

@@ -359,6 +359,28 @@ move until it hits something so you'd see the beginning of an explosion". Slot 2
 
 Every sound that is playing runs down like a tape brought to a halt (0.42 s), hangs silent and is spun up again (0.26 s), music too (`USoundSubsystem::UpdateStoppedTime`). What the caster does sounds as always; a sound that
 begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (1.1 s, all through the charge), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
+## Shockwave, Blast wave, Dragon's breath
+
+sneed, 2026-12-28. Shockwave: 20 mana, "a quick raise of the right foot arms up then a stomp and roar", a sonic boom in a large cone "with alot of force pushing everything back", weaker the further it goes, "like wind".
+Blast wave: "blasts a 5m radius around you with fire with great force burning and igniting everything near you. can be toggled to not hit friendlies (or stuff you own!)". Dragon's breath: 30 mana, a deep breath, then
+"a quick cone of fire infront of you ignitin everything with force as well", short reach. They wait 10, 20 and 20 seconds by his rule for cheap and dear spells. Blast wave's 30 mana and every other number are ours.
+Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
+
+| | Shockwave | Blast wave | Dragon's breath |
+|---|---|---|---|
+| Cast | 0.75 s, held back while the foot is up | 0.5 s | 0.55 s |
+| Goes | 26 m, 34 degrees to each side | 5 m all round | 8 m, 1.9 m to each side at its end, for 0.7 s |
+| Does | throws, 10 blunt right by it, a fifth of its force left at its end | 30 to 16 burn, throws, lights whoever and whatever burns | 30 burn, drives back, lights |
+
+- **One formula**, `ColonySim/SurgeFront.h`: where the front is at any moment and how much force is left there. The sim, the screen and the films all ask it.
+- **Rules**, `SurgeSystem` (`Surge.h`, numbers in the `surge` block of each def). Everything is hit as the front reaches it, not at once. People fall by the one rule for thrown bodies (`ThrowSystem`), loose things fly by
+  `FlungSystem`. What is built, glass and trees meet the shockwave as a storm (`WindMeets.h`, the rule `CycloneSystem` uses too), with `load` as its pressure. Walls stop all three. The breath runs in parcels, as the cone of cold does, so it splashes and rolls round corners.
+- **Shockwave and breath ask nobody whose side they are on.** The blast wave does so only when told to: Ctrl and its key, or the tick box on the action bar page (`AbilityAction::Spare`). Then own people, animals, buildings and goods are left alone, and own ground doesn't catch. Off at first; saved with the game.
+- **The body**: `CastMotion`, kinds `Shock`, `Ring`, `Breath`. The mouth opens with the roar and the breath (`USpellSubsystem::GetOpenMouth`, `ASimPawnActor`).
+  The breath (sneed 2026-12-28): clenched fists forward as they breathe in, then a slight crouch with both arms flung back while the fire comes, and a long smooth recovery. The fire starts 8 cm **in front of the lips** of the drawn head, a kin's muzzle counted (`USurgeSubsystem::MouthOf`), never in the head.
+- **On screen**, `USurgeSubsystem`. The shockwave's front bends what is seen through it, whitens for its first metres and carries earth off the ground (`SurgeLook.ush`, art step `surge-art`); gusts go with it for grass, hair, cloth and smoke
+  (`UWindSubsystem::Blow`). Ring and breath are live gas (`FLiveGasFlame`): the fire is driven outwards or out of the drawn mouth and does the rest itself.
+- Console: `Surge.Steps`. Films without the game: `tools/spellfilm` (`shock`, `blast`, `breath`) and `tools/surge`.
 
 ## Getting clear (one rule for every charge)
 

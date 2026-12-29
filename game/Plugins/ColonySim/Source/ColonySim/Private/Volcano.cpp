@@ -688,7 +688,7 @@ void VolcanoSystem::burnPawns(Rng& rng) {
     for (const Entity e : pawns) {
         const bool dead = reg.get<Health>(e).dead;
         if (!dead) {
-            fire_.setPawnAlight(e, time_.seconds, true);
+            fire_.setPawnAlight(e, time_.steps, true);
             combat_.hurtPawn(e, burn_, rules_.touchDamage, rng);
         }
     }

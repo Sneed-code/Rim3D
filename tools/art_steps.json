@@ -422,6 +422,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-TimeStop", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "surge-art",
+      "what": "The shockwave spell: the material of the pressed air that rushes out, and the noise in its dust (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/SurgeLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Surge"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Surge", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

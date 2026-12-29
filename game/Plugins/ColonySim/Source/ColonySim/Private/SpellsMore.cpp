@@ -305,11 +305,16 @@ void SpellSystem::openDark(const SpellCast& c, const AbilityDef&, const SpellNum
 
 float SpellSystem::moveFactor(Entity pawn) const {
     const entt::registry& reg = things_.registry();
+    float slow = 1.0f;
+    if (const SpellCast* c = casts_.empty() ? nullptr : castOf(pawn); c != nullptr && c->phase == SpellPhase::Charge) {
+        if (const SpellNumbers* n = numbers(c->ability)) {
+            slow = n->windUp;
+        }
+    }
     if (zones_.empty() || !reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
-        return 1.0f;
+        return slow;
     }
     const Position& at = reg.get<Position>(pawn);
-    float slow = 1.0f;
     const uint32_t side = sides_ ? sides_(pawn) : 0;
     for (const DarkZone& zone : zones_) {
         if (zone.side != 0 && zone.side == side) {

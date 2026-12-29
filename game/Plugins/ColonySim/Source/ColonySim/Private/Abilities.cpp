@@ -70,6 +70,9 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "Twister"   ? AbilityKind::Twister
                  : kind == "Singularity" ? AbilityKind::Singularity
                  : kind == "TimeStop"  ? AbilityKind::TimeStop
+                 : kind == "Shockwave" ? AbilityKind::Shockwave
+                 : kind == "BlastWave" ? AbilityKind::BlastWave
+                 : kind == "DragonBreath" ? AbilityKind::DragonBreath
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Levitation" ? AbilityKind::Levitation
                                        : AbilityKind::Telekinesis;

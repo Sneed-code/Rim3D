@@ -31,6 +31,8 @@ struct FSpellGasStats
 	int32 LiveBursts = 0;    // of the bursts, those worked out live
 	int32 LiveFrames = 0;    // frames x live bursts on the screen
 	int32 LiveSteps = 0;     // steps worked out for them
+	int32 Flames = 0;        // breaths and rings of fire that were worked out live
+	int32 FlameFrames = 0;   // frames x those on the screen
 	int32 ColdBlasts = 0;    // blasts of icy wind
 	int32 ColdFrames = 0;    // frames x such blasts on the screen
 	int32 Maws = 0;          // starless maws that were worked out live
@@ -76,6 +78,11 @@ public:
 	 * card has enough to do (Spells.LiveFires), and there is no wind to see.
 	 */
 	uint32 Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level);
+	/**
+	 * Fire that is breathed out of `Flame.Mouth`, or runs out in a ring from there (docs/design/abilities.md "Dragon's breath", "Blast
+	 * wave"), `ReachM` far, with its light and its cinders. Flame.Mouth is set here from `Mouth`. MoveBlow moves the mouth and breaks it off.
+	 */
+	uint32 Flame(const FVector& Floor, const FVector& Mouth, FLiveGasFlame Flame, float ReachM, int32 Level);
 	/** Its hands move; `bBlows` false: broken off. What is out goes on by itself. */
 	void MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows);
 	/**
