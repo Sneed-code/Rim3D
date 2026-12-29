@@ -1,5 +1,7 @@
 #include "ColonySim/Battlefield.h"
 
+#include "BattleDeal.h"
+
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
@@ -54,6 +56,88 @@ bool battleBuild(Sim& sim, DefId def, DefId stuff, CellPos cell, Rot4 rot) {
 }
 
 }  // namespace
+
+std::vector<std::string> battlePeoples(const Def& rules) {
+    std::vector<std::string> out;
+    for (size_t i = 0; i < rules.count("lineages"); ++i) {
+        out.push_back(rules.textAt("lineages", i));
+    }
+    return out;
+}
+
+bool battleDeal(const DefDatabase& defs, const Def& rules, int count, double more, const std::vector<std::string>& peoples,
+                Rng& rng, BattleDealt& out, std::string& error) {
+    out = BattleDealt{};
+    std::vector<std::string> arms;
+    for (size_t i = 0; i < rules.count("weapons"); ++i) {
+        arms.push_back(rules.textAt("weapons", i));
+    }
+    if (arms.empty()) {
+        error = "BattlefieldRules lists no weapons";
+        return false;
+    }
+    for (const std::string& people : peoples) {
+        if (defs.find("Lineages", people) == nullptr) {
+            error = "BattlefieldRules names no such lineage: " + people;
+            return false;
+        }
+    }
+    const auto scaled = [](int64_t n, double by) { return static_cast<int>(std::lround(static_cast<double>(n) * by)); };
+    std::vector<RaidSystem::SkirmishFighter> fighters;
+    std::vector<bool> armoured;
+    const int naked = std::min(count, scaled(rules.integer("naked", count / 2), more));
+    for (int i = 0; i < naked; ++i) {
+        fighters.emplace_back();
+        armoured.push_back(false);
+    }
+    for (size_t g = 0; g < rules.count("gearSets") && static_cast<int>(fighters.size()) < count; ++g) {
+        bool heavy = false;
+        const RaidSystem::SkirmishFighter dressed = battleGearSet(rules, g, heavy);
+        const int many = scaled(rules.integer(("gearSets." + std::to_string(g) + ".count").c_str(), 1), std::max(1.0, more));
+        for (int i = 0; i < many && static_cast<int>(fighters.size()) < count; ++i) {
+            fighters.push_back(dressed);
+            armoured.push_back(heavy);
+        }
+    }
+    while (static_cast<int>(fighters.size()) < count) {
+        fighters.push_back(fighters.size() > static_cast<size_t>(naked) ? fighters[static_cast<size_t>(naked)] : RaidSystem::SkirmishFighter{});
+        armoured.push_back(false);
+    }
+    std::vector<size_t> order(fighters.size());
+    for (size_t i = 0; i < order.size(); ++i) {
+        order[i] = i;
+    }
+    battleShuffle(order, rng);
+    battleShuffle(arms, rng);
+    std::vector<std::string> born = peoples;
+    battleShuffle(born, rng);
+    out.races = std::min(count, static_cast<int>(born.size()));
+    for (size_t i = 0; i < order.size(); ++i) {
+        RaidSystem::SkirmishFighter f = fighters[order[i]];
+        f.weapon = arms[i % arms.size()];
+        if (!born.empty()) {
+            f.lineage = born[i % born.size()];
+            out.winged += lineageFlies(defs, f.lineage) ? 1 : 0;
+        }
+        out.naked += f.apparel.empty() ? 1 : 0;
+        out.armoured += armoured[order[i]] ? 1 : 0;
+        out.fighters.push_back(std::move(f));
+    }
+    return true;
+}
+
+RaidSystem::SkirmishFighter battleGearSet(const Def& rules, size_t set, bool& heavy) {
+    const std::string base = "gearSets." + std::to_string(set);
+    RaidSystem::SkirmishFighter dressed;
+    heavy = false;
+    for (size_t a = 0; a < rules.count((base + ".apparel").c_str()); ++a) {
+        const std::string at = base + ".apparel." + std::to_string(a);
+        RaidSystem::SkirmishWear wear{rules.text((at + ".thing").c_str()), rules.text((at + ".stuff").c_str())};
+        heavy = heavy || wear.thing == "Apparel_MarineArmor" || wear.thing == "Apparel_ReconArmor" || wear.thing == "Apparel_CataphractArmor";
+        dressed.apparel.push_back(std::move(wear));
+    }
+    return dressed;
+}
 
 int battlefieldMapSize(const DefDatabase& defs) {
     const Def* rules = defs.find("Rules", "BattlefieldRules");
@@ -199,76 +283,24 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
 
     // The fighters: per side the naked share, then each gear set, the rest in plain clothes, dealt out at random; every
     // fighter on a side has a different weapon (the list shuffled; it wraps round only if a side is bigger than it).
-    std::vector<std::string> weapons;
-    for (size_t i = 0; i < rules->count("weapons"); ++i) {
-        weapons.push_back(rules->textAt("weapons", i));
-    }
-    if (weapons.empty()) {
-        return "BattlefieldRules lists no weapons";
-    }
     // People of every race on both sides, as many of each as it comes out, dealt out like the weapons: so winged people come with
     // bows, guns and blades alike.
-    std::vector<std::string> peoples;
-    for (size_t i = 0; i < rules->count("lineages"); ++i) {
-        peoples.push_back(rules->textAt("lineages", i));
-        if (defs.find("Lineages", peoples.back()) == nullptr) {
-            return "BattlefieldRules names no such lineage: " + peoples.back();
-        }
-    }
+    const std::vector<std::string> peoples = battlePeoples(*rules);
     for (int side = 0; side < 2; ++side) {
         const std::string sideBase = "sides." + std::to_string(side);
         const std::string faction = rules->text((sideBase + ".faction").c_str());
         const int count = std::clamp(perSide > 0 ? perSide : static_cast<int>(rules->integer((sideBase + ".count").c_str(), 30)), 1, 400);
         counts.factions[side] = faction;
-        std::vector<RaidSystem::SkirmishFighter> fighters;
-        std::vector<bool> armoured;
-        const int naked = std::min(count, scaled(rules->integer("naked", count / 2), more));
-        for (int i = 0; i < naked; ++i) {
-            fighters.emplace_back();
-            armoured.push_back(false);
+        BattleDealt dealtSide;
+        std::string wrong;
+        if (!battleDeal(defs, *rules, count, more, peoples, rng, dealtSide, wrong)) {
+            return wrong;
         }
-        for (size_t g = 0; g < rules->count("gearSets") && static_cast<int>(fighters.size()) < count; ++g) {
-            const std::string gb = "gearSets." + std::to_string(g);
-            RaidSystem::SkirmishFighter dressed;
-            bool heavy = false;
-            for (size_t a = 0; a < rules->count((gb + ".apparel").c_str()); ++a) {
-                const std::string ab = gb + ".apparel." + std::to_string(a);
-                RaidSystem::SkirmishWear wear{rules->text((ab + ".thing").c_str()), rules->text((ab + ".stuff").c_str())};
-                heavy = heavy || wear.thing == "Apparel_MarineArmor" || wear.thing == "Apparel_ReconArmor" || wear.thing == "Apparel_CataphractArmor";
-                dressed.apparel.push_back(std::move(wear));
-            }
-            const int many = scaled(rules->integer((gb + ".count").c_str(), 1), std::max(1.0, more));
-            for (int i = 0; i < many && static_cast<int>(fighters.size()) < count; ++i) {
-                fighters.push_back(dressed);
-                armoured.push_back(heavy);
-            }
-        }
-        while (static_cast<int>(fighters.size()) < count) {
-            fighters.push_back(fighters.size() > static_cast<size_t>(naked) ? fighters[static_cast<size_t>(naked)] : RaidSystem::SkirmishFighter{});
-            armoured.push_back(false);
-        }
-        std::vector<size_t> order(fighters.size());
-        for (size_t i = 0; i < order.size(); ++i) {
-            order[i] = i;
-        }
-        battleShuffle(order, rng);
-        std::vector<std::string> arms = weapons;
-        battleShuffle(arms, rng);
-        std::vector<std::string> born = peoples;
-        battleShuffle(born, rng);
-        counts.races[side] = std::min(count, static_cast<int>(born.size()));
-        std::vector<RaidSystem::SkirmishFighter> dealt;
-        for (size_t i = 0; i < order.size(); ++i) {
-            RaidSystem::SkirmishFighter f = fighters[order[i]];
-            f.weapon = arms[i % arms.size()];
-            if (!born.empty()) {
-                f.lineage = born[i % born.size()];
-                counts.winged[side] += lineageFlies(defs, f.lineage) ? 1 : 0;
-            }
-            counts.naked[side] += f.apparel.empty() ? 1 : 0;
-            counts.armoured[side] += armoured[order[i]] ? 1 : 0;
-            dealt.push_back(std::move(f));
-        }
+        counts.races[side] = dealtSide.races;
+        counts.winged[side] = dealtSide.winged;
+        counts.naked[side] = dealtSide.naked;
+        counts.armoured[side] = dealtSide.armoured;
+        const std::vector<RaidSystem::SkirmishFighter>& dealt = dealtSide.fighters;
 
         // Where they stand: a band behind their first sandbag line, a metre apart (every other cell), in random order.
         const int x0 = side == 0 ? ax - kBattleSpawnDepth : bx;

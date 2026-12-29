@@ -40,6 +40,14 @@ struct DevEventInfo {
     bool spot = false;
     std::vector<DevEventFaction> factions;                 // empty: no choice
     std::vector<std::pair<std::string, std::string>> ways;  // SpawnWish::way and its name in plain words; empty: no choice
+    // The menu's own words where the usual ones don't fit (empty: the usual ones).
+    std::string factionAsk;   // the heading over `factions`
+    std::string anyFaction;   // no choice made there
+    std::string wayAsk;       // the same over `ways`
+    std::string anyWay;
+    std::string anyPlace;
+    std::string each;         // `points` counts these: "targets", "on each side"; empty: it is a raid's size
+    int most = 0;             // the highest count that can be asked for
 };
 
 // On everything a developer event put on the map (entity ids get used again, so a list of ids alone would not do).
@@ -75,5 +83,9 @@ struct DevEventState {
     static constexpr size_t kKept = 60;   // older ones can't be cleared any more
     static constexpr int kFollowSteps = 30;
 };
+
+// "Fights and targets", our own events (DevFights.cpp): DevEventInfo::key. For the fight SpawnWish::way is the other side's faction.
+inline constexpr const char* kDevFightSides = "fight:sides";
+inline constexpr const char* kDevFightTargets = "fight:targets";
 
 }  // namespace colony

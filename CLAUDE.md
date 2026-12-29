@@ -95,8 +95,8 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   (plus your status note): that PR takes the fast lane (short CI check, no PC build, game updated in minutes,
   `docs/setup/fastlane.md`). Never mix a tweak into a code PR.
 - Write your status note in `docs/status/<branch-suffix>.md` in the same PR (never `STATUS.md`). New ideas from sneed go in `BACKLOG.md`.
-- One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (test scenes under Debug on the
-  title). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
+- One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (no test scenes on the
+  title: they are for the checks only). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
   PR (`docs/setup/update.md`); never ask sneed to run one by hand.
 - Routine work: Sonnet, medium effort. Architecture, combat AI, hard bugs: Opus, high effort.
 

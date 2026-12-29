@@ -629,7 +629,7 @@ FactionId FighterSystem::fightingSide(Entity e, bool& calm) const {
     // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
     // Visitors and traders (C23) are nobody's target either.
     calm = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-           reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
+           reg.all_of<NobodysTarget>(e) || (clusterAsleep(reg, e) && !reg.all_of<DevApart>(e)) || peace_;
     if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
         // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
         // others, its side, never saw it as an enemy (seed 42 of the year run).
@@ -655,7 +655,7 @@ bool FighterSystem::foes(Entity one, Entity other) const {
     const FactionId mine = sideOf(one);
     if (reg.get<Thing>(other).category == ThingCategory::Pawn) {
         const FactionId side = fightingSide(other, calm);
-        return !calm && side != mine;
+        return !calm && side != mine && reg.all_of<DevApart>(one) == reg.all_of<DevApart>(other);
     }
     if (!reg.all_of<Turret>(other) || reg.all_of<ConstructionSite>(other) || peace_) {
         return false;
@@ -706,6 +706,7 @@ void FighterSystem::step() {
         PawnInfo p;
         p.pawn = e;
         p.faction = fightingSide(e, p.animal);
+        p.apart = reg.all_of<DevApart>(e);
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;
@@ -776,6 +777,13 @@ void FighterSystem::step() {
             if (f.mode == FightMode::Rescue) {
                 endRescue(pawn, f, false);  // it lets go of the friend it carried
             }
+            if (f.walk != 0 || f.hasSpot) {
+                stop(pawn, f);
+                f.hasSpot = false;
+            }
+            continue;
+        }
+        if (reg.all_of<DevStill>(pawn)) {  // a target of the developer menu's
             if (f.walk != 0 || f.hasSpot) {
                 stop(pawn, f);
                 f.hasSpot = false;
@@ -1120,7 +1128,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
     float stepsY = 0.0f;
     learned_.clear();
     for (const PawnInfo& p : pawns_) {
-        if (p.faction == self.faction || p.animal || p.level != self.level || (p.turret && !turrets)) {
+        if (p.faction == self.faction || p.animal || p.apart != self.apart || p.level != self.level || (p.turret && !turrets)) {
             continue;
         }
         const float dx = p.x - self.x;
@@ -1716,7 +1724,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
             const PawnInfo* nearest = nullptr;
             float bestD = 0.0f;
             for (const PawnInfo& p : pawns_) {
-                if (p.faction == self.faction || p.animal || !p.able || p.level != self.level) {
+                if (p.faction == self.faction || p.animal || p.apart != self.apart || !p.able || p.level != self.level) {
                     continue;
                 }
                 const float d = fightDist(p.x, p.y, self.x, self.y);
@@ -2542,7 +2550,7 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
             if (hunts && info(f.target) != nullptr && !threatensInMelee(p.pawn, pawn)) {
                 continue;
             }
-            if (self == nullptr || at == nullptr || p.animal || p.faction == self->faction || !p.able || p.level != self->level ||
+            if (self == nullptr || at == nullptr || p.animal || p.apart != self->apart || p.faction == self->faction || !p.able || p.level != self->level ||
                 !fightWithin(reg, at, p.pawn, bound) || !melee_->inReach(pawn, p.pawn)) {
                 continue;
             }
@@ -2689,7 +2697,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
     uint64_t swingSeed = 0;
     float nearest = 0.0f;
     for (const PawnInfo& p : pawns_) {
-        if (p.pawn == pawn || p.faction == self->faction || p.animal || !p.able || p.level != self->level) {
+        if (p.pawn == pawn || p.faction == self->faction || p.animal || p.apart != self->apart || !p.able || p.level != self->level) {
             continue;
         }
         const Shooter* s = reg.try_get<Shooter>(p.pawn);
@@ -2723,7 +2731,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
             const float bound = melee_->reachBound(pawn);
             const Position* at = reg.try_get<Position>(pawn);
             for (const PawnInfo& p : pawns_) {
-                if (p.faction != self->faction && !p.animal && p.able && p.level == self->level && !p.turret &&
+                if (p.faction != self->faction && !p.animal && p.apart == self->apart && p.able && p.level == self->level && !p.turret &&
                     at != nullptr && fightWithin(reg, at, p.pawn, bound) && melee_->inReach(pawn, p.pawn)) {
                     strike = true;
                     break;

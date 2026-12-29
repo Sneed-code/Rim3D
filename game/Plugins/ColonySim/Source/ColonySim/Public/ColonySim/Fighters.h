@@ -70,6 +70,13 @@ struct Faction {
 // fighters keep it out of their line of fire as they do a friend. Not saved (the battle scene is never saved).
 struct NobodysTarget {};
 
+// People from the developer menu's "Fights and targets" (docs/design/dev-events.md). DevStill: a target that stands where it is
+// and does nothing, whatever happens to it. DevApart: one of two sides that fight each other and nobody else; whoever isn't in
+// such a fight is nothing to them, and they are nothing to him (stray shots still hit). Not saved: Sim::markDevPeople puts them
+// back from the menu's own records.
+struct DevStill {};
+struct DevApart {};
+
 // An enemy a fighter knows about: where it was last seen (metres) and when (game second).
 struct KnownEnemy {
     Entity pawn = kNoEntity;
@@ -535,6 +542,7 @@ private:
         bool able = false;    // not downed
         bool fighter = false;
         bool animal = false;  // wild animals are nobody's enemy unless ordered or provoked (animal-life.md, N5)
+        bool apart = false;   // DevApart: only the others who are too are its enemies
         bool turret = false;  // the colony's turret: an enemy to shoot at, never charged or carried off (fighters.md)
         float speed = 0.0f;   // metres a step it moves at now: its footsteps are heard (stealth.md)
         Stance stance = Stance::Standing;  // as it stands now (prone when downed)

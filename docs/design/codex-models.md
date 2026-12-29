@@ -323,6 +323,6 @@ the picture only sets the look (a picture can't give sizes, pivots or what moves
   magazine and other feet by health. Their hull (10% off blunt, 20% off sharp), guns, part loss and death are checked in
   `MonsterTests`.
 - **Shots leave the turret.** Machine muzzle flashes and bullets start at the rig's muzzle bone, not the body centre.
-- **Gun range.** M (or Debug > "Gun range, machines", `-GunRangeMachines`) puts two troopers, a centroid, a **reaper**
+- **Gun range.** M (or `-GunRangeMachines`) puts two troopers, a centroid, a **reaper**
   (Mech_Scyther) and a **dragoon** (Mech_Pikeman) down range (sneed 2026-12-01), neutral. Shoot one and it turns hostile and fights with its own gun using the normal raid AI (cover, range keeping).
   The scripted run reports `machines_turned` and fails if a machine is ever downed.

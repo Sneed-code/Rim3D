@@ -7,6 +7,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Crafting.h"
 #include "ColonySim/Designations.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Jobs.h"
@@ -42,6 +43,8 @@ DefId godModeIngredient(const DefDatabase& defs, const RecipeIngredient& ingredi
 
 // The most cells god mode plants or ripens in one step, so a huge zone fills over a moment instead of stopping the game.
 constexpr int kGodModeCropsPerStep = 1000;
+
+constexpr int kGodModeGrenades = 10;  // as many of one kind as the belt has room for, up to this
 
 bool godModeTreeBeside(const Plants& plants, const Map& map, const DefDatabase& defs, CellPos c) {
     for (int dy = -1; dy <= 1; ++dy) {
@@ -185,6 +188,11 @@ void Sim::applyGodModeCommand(const GodModeCommand& command, uint64_t id) {
             }
             return;
         }
+        case GodModeAction::Arm:
+            if (!godModeArm(command.pawn, command.recipe, error)) {
+                commandFailed(id, error);
+            }
+            return;
     }
     commandFailed(id, "no such god mode action");
 }
@@ -194,8 +202,7 @@ void Sim::godModeGiveWeapons(Entity pawn) {
     // Every weapon a person can hold (no machine-only guns), lightest first so the most fit in the bag.
     std::vector<std::pair<double, DefId>> weapons;
     for (const DefId def : defs_->idsOfKind("Things")) {
-        const Def& d = defs_->get(def);
-        if ((combat_->isGun(def) || combat_->isMeleeWeapon(def)) && !d.flag("mechOnly") && d.text("category", "Item") == "Item") {
+        if (handWeapon(def)) {
             weapons.emplace_back(jobs_->massFor(pawn, def), def);
         }
     }
@@ -217,6 +224,97 @@ void Sim::godModeGiveWeapons(Entity pawn) {
         reg.emplace<GodGift>(item);
         godMode_.gifts.push_back(item);
     }
+}
+
+bool Sim::godModeArm(Entity pawn, const std::string& weapon, std::string& error) {
+    entt::registry& reg = things_->registry();
+    if (pawn == kNoEntity) {
+        pawn = controlledPawn();
+    }
+    for (const auto [entity, colonist] : reg.view<const Colonist>().each()) {
+        if (pawn == kNoEntity && colonist.protagonist && things_->spawned(entity)) {
+            pawn = entity;
+        }
+    }
+    const Health* health = things_->spawned(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    if (health == nullptr || health->dead) {
+        error = "nobody here can take it";
+        return false;
+    }
+    const DefId def = defs_->idOf("Things", weapon);
+    if (!def.valid()) {
+        error = "there is no weapon '" + weapon + "'";
+        return false;
+    }
+    if (explosives_->isThrown(def)) {
+        if (explosives_->give(pawn, def, kGodModeGrenades) == 0) {
+            error = "no more grenades fit on the belt";
+            return false;
+        }
+        return true;
+    }
+    if (!handWeapon(def)) {
+        error = defs_->get(def).label() + " can't be held by a person";
+        return false;
+    }
+    const Entity item = things_->spawn(def, cellOf(reg.get<Position>(pawn)));
+    if (item == kNoEntity) {
+        error = "it couldn't be made";
+        return false;
+    }
+    // What is in the way goes in the bag first: equipping would drop it. If this one can't be held, all is as it was.
+    const Gear before = reg.get_or_emplace<Gear>(pawn);
+    Gear& gear = reg.get<Gear>(pawn);
+    WeaponSlot slot = WeaponSlot::Primary;
+    combat_->weaponSlot(def, slot);
+    const Entity held = gear.weapon;
+    if (held != kNoEntity) {
+        gear.inventory.push_back(held);
+        gear.weapon = kNoEntity;
+    }
+    std::erase_if(gear.stowed, [&](Entity other) {
+        WeaponSlot otherSlot = WeaponSlot::Primary;
+        const bool same = combat_->weaponSlot(reg.get<Thing>(other).def, otherSlot) && otherSlot == slot;
+        if (same) {
+            gear.inventory.push_back(other);
+        }
+        return same;
+    });
+    if (!combat_->equip(pawn, item, &error)) {
+        reg.replace<Gear>(pawn, before);
+        things_->destroy(item);
+        return false;
+    }
+    if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn)) {
+        *change = WeaponSwitch{};
+    }
+    reg.emplace_or_replace<GodGift>(item);
+    godMode_.gifts.push_back(item);
+    if (held != kNoEntity && reg.all_of<GodGift>(held)) {
+        std::erase(reg.get<Gear>(pawn).inventory, held);  // given the same way: another try, not a pile of weapons
+        std::erase(godMode_.gifts, held);
+        reg.remove<EquippedBy>(held);
+        jobs_->forget(held);
+        things_->destroy(held);
+    }
+    if (const DefId ammo = combat_->ammoOf(def); ammo.valid()) {
+        combat_->fillAmmo(pawn);
+        if (jobs_->loadMass(pawn) + jobs_->massFor(pawn, ammo) <= jobs_->carryCapacity(pawn) + 1e-9) {
+            const Entity crate = things_->make(ammo, std::max(1, jobs_->stackLimit(ammo)));
+            if (crate != kNoEntity) {
+                reg.get<Gear>(pawn).inventory.push_back(crate);
+                reg.emplace_or_replace<EquippedBy>(crate, EquippedBy{pawn});
+                reg.emplace_or_replace<GodGift>(crate);
+                godMode_.gifts.push_back(crate);
+            }
+        }
+    }
+    return true;
+}
+
+bool Sim::handWeapon(DefId def) const {
+    const Def& d = defs_->get(def);
+    return (combat_->isGun(def) || combat_->isMeleeWeapon(def)) && !d.flag("mechOnly") && d.text("category", "Item") == "Item";
 }
 
 void Sim::godModeTakeWeapons() {

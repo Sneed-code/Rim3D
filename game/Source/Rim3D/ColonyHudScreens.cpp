@@ -1511,10 +1511,6 @@ void UColonyHudSubsystem::DrawMainMenu(USimSubsystem& Bridge)
 		{
 			DrawScenarioPage(Bridge, Scale);
 		}
-		else if (MainMenuPage == 5)
-		{
-			DrawDebugPage(Scale);
-		}
 		else
 		{
 			DrawLoadPage(Bridge, Scale);

@@ -42,6 +42,14 @@ F10 (the game menu) has **God mode: on / off**, and Developer options has the sa
 mode gave that still exists is taken away, wherever it is (bag, hands, belt, ground). Buildings built, things made
 and crops grown stay.
 
+## Any weapon, with ammo
+
+F10, Developer options, **Any weapon, with ammo** (sneed 2026-12-29), god mode on or not: every gun, launcher, hand weapon and grenade
+a person can hold, with a search box. A click puts it in the hands of whoever you control (else the main pawn), loaded; a launcher
+brings a crate of its ammo when the bag has room; grenades go on the belt. What was held before goes in the bag, or is gone if it
+came from here too, so nothing piles up. `GodModeAction::Arm`, `ColonyHudDevWeapons.cpp`; the weapons are `GodGift`s, so switching
+god mode on and off again takes them away. A new weapon is in the list by itself. Test: `Tests/DevFightTests.cpp`.
+
 The switches "Can't be hurt" and "Nobody turns hostile" and instant travel, on the same menu page: [dev-travel.md](dev-travel.md).
 
 Test: `Tests/GodModeTests.cpp`.

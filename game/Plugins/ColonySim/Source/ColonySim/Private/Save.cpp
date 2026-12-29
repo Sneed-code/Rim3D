@@ -1826,7 +1826,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("pawn", c.pawn);
             ar.value("building", c.building);
             ar.text("recipe", c.recipe);
-            ar.require(static_cast<int>(c.action) <= static_cast<int>(GodModeAction::Travel), "the save file has a bad god mode command");
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(GodModeAction::Arm), "the save file has a bad god mode command");
         } else if constexpr (std::is_same_v<Type, ThingMarkCommand>) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
@@ -11362,6 +11362,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             sim.things_->registry().emplace_or_replace<DevSpawned>(e, DevSpawned{event});
         }
     }
+    sim.markDevPeople();
     sim.dev_ = d.dev;
     for (const TravelPoint& p : d.fastTravel.points) {
         if (p.tile >= 0 && (sim.world_ == nullptr || p.tile >= sim.world_->tileCount())) {
