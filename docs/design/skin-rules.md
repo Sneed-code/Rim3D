@@ -57,7 +57,7 @@ Faces and feet were judged by eye without a photo set beside them.
 sneed, 2026-12-29: "close up the skins a bit blurry?" A picture of the whole face has a dot every 0.13 mm at best, so pores melt. `assets/people_skin/micro.png`
 (drawn by `tools/makehuman/skin_micro.py`) is a 2 cm patch with one every 0.02 mm: the net of fine furrows and the pores in it. It repeats, laid twice at two
 sizes and a quarter turned, so no repeat shows. It gives relief, colour and shine, less on lids and lips, and fades out past arm's length.
-With it come rosier lids and drier temples. Per person `SkinClose` (1 on humans while "Lifelike people" is ticked, 0 on everybody else for now).
+With it come rosier lids and drier temples. The blush is .85 of the person's own instead of 1.5 there: the scans are flushed already and noses came out orange. Per person `SkinClose` (1 on humans while "Lifelike people" is ticked, 0 on everybody else for now).
 The relief picture `assets/people_skin/relief.png` was cleaned of the scanned man's nostril ring, scars and ear outlines (`relief_clean.py`).
 
 ## Before and after in the game

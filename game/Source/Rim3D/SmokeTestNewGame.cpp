@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstance.h"
@@ -35,7 +36,9 @@
 #include "SoundSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "TitleStage.h"
+#include "UnrealClient.h"
 
+#include "ColonySim/BodyLife.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -1097,6 +1100,94 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			};
 			Phases.Add(MoveTemp(Phase));
 		}
+	}
+	// 2e-film. -EyesFilm: the same woman's and man's eyes moving (docs/design/eyes.md): to the sides, down, up, a blink, narrowed over the sights, hit.
+	// One picture every 1/15 s of the script, however slow the pictures are: Saved/Smoke/newgame/eyes_<woman|man>_<n>.png.
+	for (int32 Who = 0; Who < 2 && FParse::Param(FCommandLine::Get(), TEXT("EyesFilm")); ++Who)
+	{
+		struct FEyesFilmKey
+		{
+			float At, Yaw, Pitch, Shut, Wide, Squint;
+		};
+		static const FEyesFilmKey EyesFilmKeys[] = {{0.0f, 0, 0, 0, 0, 0}, {0.6f, 24, 0, 0, 0, 0}, {1.3f, -24, 2, 0, 0, 0}, {2.0f, 0, -16, 0.40f, 0, 0}, {2.6f, 10, 12, 0, 0.33f, 0},
+			{3.2f, 0, 0, 1, 0, 0}, {3.35f, 0, 0, 0, 0, 0}, {3.8f, 3, 0, 0, 0, 0.45f}, {4.8f, 0, 0, 1, 0, 0}, {4.95f, 0, 0, 0, 0.75f, 0}, {5.5f, 0, 0, 0, 0, 0}};
+		constexpr int32 EyesFilmShots = 90;
+		const TSharedRef<int32> Shot = MakeShared<int32>(0);
+		const TCHAR* const Name = Who == 0 ? TEXT("woman") : TEXT("man");
+		FPhase Film;
+		Film.Name = FString::Printf(TEXT("newgame_close_%s_film"), Name);
+		Film.WarmupSeconds = 4.0f;
+		Film.MeasureSeconds = 45.0f;
+		Film.Setup = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			CreatorPeople::FLook Look;
+			if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
+			{
+				Fail(FString::Printf(TEXT("newgame_close_%s_film: your creator look did not read"), Name));
+				return;
+			}
+			Look.bFemale = Who == 0;
+			Look.Values.Add(TEXT("mhEyes"), 0.0f);
+			Look.Values.Add(TEXT("race"), 0.0f);
+			Look.Values.Add(TEXT("facePreset"), 1.0f);
+			Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);
+			Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
+			SetLifelikeOn(true);
+			SetLifelikeCloseOn(true);
+			Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+			Hud()->SetPeopleClothesForTest(true);
+			Hud()->SetPeopleExpressionForTest(0, false);
+			Hud()->SetPeopleDistanceForTest(Who == 0 ? 27.0f : 28.0f);
+			Hud()->SetPeopleOrbitForTest(8.0f);
+			Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
+			Hud()->SetPeopleLiftForTest(Who == 0 ? 3.2f : 4.2f);
+		};
+		Film.OnFrame = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+			if (!Actor || PhaseTime < 4.0f || *Shot > EyesFilmShots || FScreenshotRequest::IsScreenshotRequested())
+			{
+				return;
+			}
+			if (*Shot == EyesFilmShots)
+			{
+				Actor->SetEyesForTest(nullptr);
+				++*Shot;
+				return;
+			}
+			const float At = static_cast<float>(*Shot) / 15.0f;
+			colony::BodyLifePose Pose;
+			Pose.eyesOn = 1.0f;
+			for (const FEyesFilmKey& Key : EyesFilmKeys)
+			{
+				// A jump of the eyes takes about 0.07 s.
+				const float In = FMath::Clamp((At - Key.At) / 0.07f, 0.0f, 1.0f);
+				Pose.eyeYaw = FMath::Lerp(Pose.eyeYaw, Key.Yaw, In);
+				Pose.eyePitch = FMath::Lerp(Pose.eyePitch, Key.Pitch, In);
+				Pose.lidShut = FMath::Lerp(Pose.lidShut, Key.Shut, In);
+				Pose.lidWide = FMath::Lerp(Pose.lidWide, Key.Wide, In);
+				Pose.lidSquint = FMath::Lerp(Pose.lidSquint, Key.Squint, In);
+			}
+			Actor->SetEyesForTest(&Pose);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Smoke/newgame") / FString::Printf(TEXT("eyes_%s_%03d.png"), Name, *Shot), false, false);
+			++*Shot;
+		};
+		Film.Verify = [=, this]()
+		{
+			if (*Shot < EyesFilmShots)
+			{
+				Fail(FString::Printf(TEXT("newgame_close_%s_film: only %d of %d pictures"), Name, *Shot, EyesFilmShots));
+			}
+			Hud()->SetPeopleClothesForTest(false);
+			Hud()->SetPeopleOrbitForTest(0.0f);
+			Hud()->SetPeopleLiftForTest(0.0f);
+			Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
+		};
+		Phases.Add(MoveTemp(Film));
 	}
 	{
 		// Back to your own look and the usual distance for the pages after.

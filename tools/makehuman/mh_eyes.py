@@ -218,14 +218,36 @@ def main(data, races):
     return bad
 
 
+# What a face needs to read as bone under skin and not as a balloon: the groove over the lip, the edge of the lips, cheekbones, the bridge of the nose, the jaw. MakeHuman's
+# own shapes, a little of each, the same for everybody of a sex: whose face it is stays with the real faces and the sliders. "x-" names a pair.
+FORM = {
+    "f": {"mouth-philtrum-volume-incr": 0.55, "mouth-cupidsbow-incr": 0.50, "mouth-lowerlip-volume-incr": 0.15, "x-cheek-bones-incr": 0.35, "x-cheek-inner-decr": 0.20,
+          "nose-width1-decr": 0.40, "nose-width2-decr": 0.35, "nose-point-width-decr": 0.25, "nose-scale-vert-decr": 0.18, "chin-width-decr": 0.12, "chin-bones-incr": 0.10},
+    "m": {"mouth-philtrum-volume-incr": 0.28, "mouth-cupidsbow-incr": 0.35, "x-cheek-bones-incr": 0.45, "x-cheek-volume-decr": 0.25, "x-cheek-inner-decr": 0.15,
+          "nose-width1-decr": 0.40, "nose-width2-decr": 0.30, "nose-point-width-decr": 0.20, "nose-scale-vert-decr": 0.18, "chin-bones-incr": 0.35, "chin-prominent-incr": 0.15},
+}
+
+
+def form(human, p, sex):
+    """How far FORM moves each point (metres). The eyes keep out of it: seated() has set them to the tenth of a millimetre."""
+    d = np.zeros_like(p)
+    for name, much in FORM[sex].items():
+        for n in ([name.replace("x-", s + "-", 1) for s in "lr"] if name.startswith("x-") else [name]):
+            d += mh_builds.metres(human.target(n, much))
+    for s in (1, -1):
+        d *= np.interp(np.linalg.norm(p - ball(p, s)[0], axis=1), [0.021, 0.032], [0.0, 1.0])[:, None]
+    return d
+
+
 def set_right(data):
-    """The plain man's and woman's own shape "EyesSet" (creator.json): seated() on MakeHuman's own faces, worn while "Lifelike people" is ticked."""
+    """The plain man's and woman's own shape "EyesSet" (creator.json): seated() on MakeHuman's own faces and their form(), worn while "Lifelike people" is ticked."""
     import gzip
     human = mh_builds.Human(data)
     tri = triangles(human)
     for sex in "fm":
         p = next(people(human, None, sex))[1]
         q = seated(human, folded(human, p, **LIDS[sex]), rise=0.0010)
+        q = q + form(human, q, sex)
         u = mh_builds.units(q - p)
         at = np.nonzero(np.abs(u).max(1) > 5e-4)[0]
         with gzip.GzipFile(os.path.join(mh_races.OUT, f"{sex}_human_eyes.target.gz"), "wb", mtime=0) as f:

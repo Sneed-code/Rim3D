@@ -39,6 +39,13 @@ namespace
 			Actor.IsWallClimbing() || Actor.IsTraversing() || Actor.IsJumping() || View.stance == colony::Stance::Prone;
 	}
 
+	/** Awake, with only a clip on its body (a swing, a stagger, a roll, a jump): the eyes still do as they like. */
+	bool BodyLifeEyesFree(const ASimPawnActor& Actor, const colony::ThingView& View)
+	{
+		return !Actor.IsRagdoll() && !Actor.IsGibbed() && !View.dead && !View.downed && !View.asleep && !View.lovin && !View.inPod && !View.swimming &&
+			View.carriedBy == colony::kNoEntity && View.posture != colony::PawnPosture::Lie;
+	}
+
 	/** An animal's tail follows its mood too; the tail's own swish does the moving (FMakeHumanTailNode). */
 	void BodyLifeTail(const ASimPawnActor& Actor, const colony::BodyLifePose& Pose)
 	{
@@ -206,7 +213,10 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		Body.vx = One.View->vx * static_cast<float>(colony::kStepsPerRealSecondAt1x);
 		Body.vy = One.View->vy * static_cast<float>(colony::kStepsPerRealSecondAt1x);
 		Body.off = BodyLifeOff(*One.Actor, *One.View);
+		Body.eyesFree = Body.off && BodyLifeEyesFree(*One.Actor, *One.View);
 		Body.aiming = BodyLifeAiming(*One.View);
+		Body.sights = Body.aiming && One.View->meleePhase == colony::MeleePhase::Ready && !One.View->blocking && !One.View->shieldUp && !One.View->reloading &&
+			One.View->weapon.valid() && Sim->combat().isGun(One.View->weapon);
 		Body.tongue = One.Actor->GetKin().Kin > 0 && One.Actor->GetKinHeadWeight() > 0.0f;
 		if (Body.tongue)
 		{
@@ -215,7 +225,7 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 			Body.hurt = One.Actor->GetPainFace();
 		}
 		Body.handFree = Body.tongue && BodyLifeHandFree(*One.Actor, *One.View, Source->GetDefs().get());
-		if (!Body.off && One.Actor->IsLiveFaceActive())
+		if ((!Body.off || Body.eyesFree) && One.Actor->IsLiveFaceActive())
 		{
 			BodyLifeClipHead(One.Actor->GetAnim()->GetSkelMeshComponent(), One.Actor->GetAnim()->Inputs.Life, Body);
 		}
@@ -223,7 +233,9 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		{
 			Body.mine = true;
 			const AProtagonistPawn* Player = Protagonist->GetBody();
-			Body.aiming |= Player && Player->HasGunDrawn() && Player->GetAimBlend() > 0.05f;
+			const bool bAlongGun = Player && Player->HasGunDrawn() && Player->GetAimBlend() > 0.05f;
+			Body.aiming |= bAlongGun;
+			Body.sights |= bAlongGun;
 			const FRotator View = Camera->GetCameraRotation();
 			Body.hasView = true;
 			Body.viewYaw = FMath::DegreesToRadians(FRotator::NormalizeAxis(View.Yaw));

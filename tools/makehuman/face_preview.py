@@ -2,7 +2,7 @@
 Blender's Cycles with our own light and the game's picture curve. A PREVIEW: the light and the skin's inner glow are Blender's, so the last word is the game's own picture.
 
     python3 tools/makehuman/face_preview.py <work folder> <MakeHuman data> f|m [seed=7] [yaw=18] [px=1500] [s=64] [old]
-Work folder: eye/ (eye_sheet.py, lash_cards.py picture), Creator*.npz (the game's bodies), skin_<f|m>_{colour,rough,normal}.png (u .70-.96, v .2566-.7766), brow_<f|m>.raw"""
+Work folder: eye/ (eye_sheet.py, lash_cards.py picture), Creator*.npz (the game's bodies), skin_ and trunk_<f|m>_*.png (skin_preview.py), brow_<f|m>.raw"""
 import gzip
 import json
 import os
@@ -23,7 +23,7 @@ def target(path, n):
     """A MakeHuman shape file, in metres."""
     import mh_builds
     d = np.zeros((n, 3))
-    with gzip.open(path, "rt") as f:
+    with (gzip.open if path.endswith(".gz") else open)(path, "rt") as f:
         for line in f:
             if line[0] != "#":
                 i, *v = line.split()
@@ -60,6 +60,7 @@ def main(work, data, sex, opt):
     import eye_turn as ET
     import mh_builds
     import mh_eyes
+    import skin_preview
     g = lambda k, d: next((type(d)(a[len(k) + 1:]) for a in opt if a.startswith(k + "=")), d)
     old = "old" in opt
     human = mh_builds.Human(data)
@@ -67,10 +68,27 @@ def main(work, data, sex, opt):
     n = len(base["f"])
     rng = np.random.default_rng(g("seed", 7))
     p = base[sex].copy()
+    who = g("who", "")        # one of the game's own faces (Rules/RealFaces.json) by name; presets.json: its 24 ways, written by the game's code (RealFaces.h)
+    ways = json.load(open(os.path.join(work, "presets.json")))[sex][who] if who else np.clip(rng.normal(0, 0.55, 24), -1, 1)
     for way in range(24):
-        p += target(os.path.join(REPO, "assets", "people_faces", "%02d.target.gz" % way), n) * np.clip(rng.normal(0, 0.55), -1, 1)
+        p += target(os.path.join(REPO, "assets", "people_faces", "%02d.target.gz" % way), n) * ways[way]
+    if who:
+        rules = json.load(open(os.path.join(REPO, "data", "defs", "Rules", "RealFaces.json")))[0][{"f": "women", "m": "men"}[sex]]["sliders"]
+        for more in filter(None, g("more", "").split(",")):
+            rules[more.split(":")[0]] = rules.get(more.split(":")[0], 0) + float(more.split(":")[1])
+        shapes = json.load(open(os.path.join(HERE, "creator.json")))["bases"]["fm".index(sex)]["morphs"]
+        for key, much in rules.items():
+            for name, share in shapes["Shape" + key[4:] + ("Hi" if much > 0 else "Lo")]["targets"].items():
+                p += mh_builds.metres(human.target(name, share * abs(much)))
     if not old:
         p += target(os.path.join(REPO, "assets", "mh_races", sex + "_human_eyes.target.gz"), n)
+    # The eyes to one side: gaze=<degrees to the person's right>,<up>; the lids go along as BodyLife has them (lidDown, lidUp); wide=, squint=, shut= by hand.
+    turn, lift = (float(x) for x in g("gaze", "0,0").split(","))
+    lids = dict(eyeBlink=max(g("shut", 0.0), 0.52 * min(max(-lift, 0) / 21, 1)), eyeWide=max(g("open", 0.0), 0.55 * min(max(lift, 0) / 20, 1)), eyeSquint=g("squint", 0.0))
+    for shape, much in lids.items():
+        for end in ("Left", "Right"):
+            if much:
+                p += target(os.path.join(REPO, "assets", "mh_faceshapes", shape + end + ".target"), n) * much
     print("iris off the middle, mm:", [round(mh_eyes.measure(p, mh_eyes.triangles(human), s)["off"] * 1000, 2) for s in (1, -1)])
     skin = mh_builds.SKIN
     f = np.array([a for a, b in zip(human.faces, human.uv_faces) if max(a) < skin and p[a][:, 2].min() > p[:skin, 2].max() - 0.36])
@@ -97,8 +115,8 @@ def main(work, data, sex, opt):
         c0 = fit[:3]
         q = q - c0 + mid[s]
         way = cam - mid[s]
-        col, rough, open_, lean = e.bake(s, (way[0], -way[1], way[2]), pixel=0.012, Seed=0.21 if sex == "f" else 0.64, Pupil=0.30, **EYES[sex])
-        d = (ET.look(raw(PV), s, 0.0, 0.0) - ET.CENTRE[s]) / ET.IRIS_R
+        col, rough, open_, lean = e.bake(s, (way[0], -way[1], way[2]), (np.radians(turn), np.radians(lift), 0, 0), pixel=0.012, Seed=0.21 if sex == "f" else 0.64, Pupil=0.30, **EYES[sex])
+        d = (ET.look(raw(PV), s, np.radians(turn), np.radians(lift)) - ET.CENTRE[s]) / ET.IRIS_R
         r = np.hypot(d[..., 0], d[..., 1])
         dome = 0.075 * np.clip(1 - (r / 1.12) ** 2, 0, 1) ** 1.5
         out.update({f"eye{s}_p": q, f"eye{s}_f": np.array(faces), f"eye{s}_uv": uv, f"eye{s}_col": col, f"eye{s}_rough": rough, f"eye{s}_dome": dome.astype("f4"), f"eye{s}_iris": lean[..., 2]})
@@ -108,7 +126,7 @@ def main(work, data, sex, opt):
         names = [str(b) for b in z["bones"]]
         move = (mid[1] + mid[-1]) / 2 - np.mean([np.r_[0, z["eyes_co"][z["eyes_co"][:, 0] * s > 0].mean(0)[1:]] for s in (1, -1)], 0)
         head, neck = (z["bh"][names.index(b)] + move for b in ("head", "neck_01"))
-        home = os.path.join(work, f"hair_{sex}{g('seed', 7)}_{style}")
+        home = os.path.join(work, f"hair_{sex}{g('seed', 7)}{who}{g('more', '')}_{style}")
         if not os.path.exists(os.path.join(home, "out", style + ".abc")):
             os.makedirs(home, exist_ok=True)
             with open(os.path.join(home, "body.obj"), "w") as h:
@@ -134,7 +152,7 @@ def main(work, data, sex, opt):
     tag = f"{sex}{'_old' if old else ''}{g('tag', '')}"
     np.savez(os.path.join(work, f"scene_{tag}.npz"), **out)
     job = dict(scene=os.path.join(work, f"scene_{tag}.npz"), sex=sex, work=work, cam=cam.tolist(), look=look.tolist(), centre=centre.tolist(), px=g("px", 1500), py=g("py", 1000), wide=g("wide", 0.150),
-               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), lash=LASH[sex], hair=HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0), tone=[float(x) for x in g("tone", {"f": "0.16,0.075,0.032", "m": "0.055,0.030,0.017"}[sex]).split(",")], **extra)
+               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), parts={k: v[0] for k, v in skin_preview.PARTS.items()}, shine=g("shine", 1.2), lash=LASH[sex], hair=[0.8 * float(x) for x in g("tone", "").split(",")] if g("tone", "") else HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0), tone=[float(x) for x in g("tone", {"f": "0.16,0.075,0.032", "m": "0.055,0.030,0.017"}[sex]).split(",")], **extra)
     path = os.path.join(work, f"job_{tag}.json")
     json.dump(job, open(path, "w"))
     done = subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", path], capture_output=True, text=True)
@@ -195,68 +213,74 @@ def draw(job):
         t = node(nt, "TexImage")
         t.image, t.extension, t.interpolation = im, "EXTEND", "Cubic"
         return t
-    # the head
+    def skin(nt, b, part, u, v, wide, high):
+        place = node(nt, "UVMap")
+        m = node(nt, "Mapping")
+        m.inputs["Location"].default_value = (-u / wide, -(1 - v - high) / high, 0)
+        m.inputs["Scale"].default_value = (1 / wide, 1 / high, 1)
+        nt.links.new(place.outputs[0], m.inputs[0])
+        sheets = {k: file(nt, os.path.join(work, f"{part}_{sex}_{k}.png"), k == "colour") for k in ("colour", "rough", "normal", "micro")}
+        for t in sheets.values():
+            nt.links.new(m.outputs[0], t.inputs[0])
+        split, join = node(nt, "SeparateColor"), node(nt, "CombineColor")
+        turn = node(nt, "Math", operation="SUBTRACT")
+        turn.inputs[0].default_value = 1
+        nt.links.new(sheets["normal"].outputs[0], split.inputs[0])
+        nt.links.new(split.outputs[0], join.inputs[0])
+        nt.links.new(split.outputs[1], turn.inputs[1])
+        nt.links.new(turn.outputs[0], join.inputs[1])
+        nt.links.new(split.outputs[2], join.inputs[2])
+        nm = node(nt, "NormalMap", uv_map="uv")
+        # the net of furrows and pores (skin_micro.py), twice: as it lies, and turned a quarter and larger
+        vec = lambda op, *a: (lambda q: ([nt.links.new(x, q.inputs[i]) if hasattr(x, "links") else setattr(q.inputs[i], "default_value", x) for i, x in enumerate(a)], q.outputs[0])[1])(node(nt, "VectorMath", operation=op))
+        flat = node(nt, "SeparateXYZ")
+        nt.links.new(place.outputs[0], flat.inputs[0])
+        turned = node(nt, "CombineXYZ")
+        minus = [node(nt, "Math", operation="MULTIPLY") for _ in "uv"]
+        for k, q in enumerate(minus):
+            nt.links.new(flat.outputs[1 - k], q.inputs[0])
+            q.inputs[1].default_value = -1
+            nt.links.new(q.outputs[0], turned.inputs[k])
+        amount, bump, cave = sheets["micro"].outputs[0], [], []
+        for at, times, much in ((place.outputs[0], 50.0, 0.75), (turned.outputs[0], 31.0, 0.55)):
+            t = file(nt, os.path.join(work, "micro.png"), False)
+            t.extension, t.image.alpha_mode = "REPEAT", "CHANNEL_PACKED"
+            nt.links.new(vec("MULTIPLY", at, (times, times, 1)), t.inputs[0])
+            cut, glue = node(nt, "SeparateColor"), node(nt, "CombineXYZ")
+            nt.links.new(vec("SUBTRACT", t.outputs[0], (0.5, 0.5, 0.5)), cut.inputs[0])
+            nt.links.new(cut.outputs[0], glue.inputs[len(bump)])
+            nt.links.new(cut.outputs[1], glue.inputs[1 - len(bump)])
+            bump.append(vec("MULTIPLY", vec("MULTIPLY", glue.outputs[0], amount), (much * job["micro"], -much * job["micro"], 0)))
+            same = node(nt, "CombineXYZ")
+            for k in range(3):
+                nt.links.new(cut.outputs[2], same.inputs[k])
+            cave.append(vec("MULTIPLY", vec("MULTIPLY", same.outputs[0], amount), (much * job["micro"],) * 3))
+        cave = vec("ADD", *cave)
+        nt.links.new(vec("MULTIPLY", sheets["colour"].outputs[0], vec("ADD", (1, 1, 1), vec("MULTIPLY", cave, (0.50, 0.85, 0.90)))), b.inputs["Base Color"])
+        nt.links.new(vec("ADD", sheets["rough"].outputs[0], vec("MULTIPLY", cave, (-0.45,) * 3)), b.inputs["Roughness"])
+        nt.links.new(vec("ADD", join.outputs[0], vec("ADD", *bump)), nm.inputs[1])
+        nt.links.new(nm.outputs[0], b.inputs["Normal"])
+        b.inputs["Subsurface Weight"].default_value = 1.0
+        b.inputs["Subsurface Radius"].default_value = (1.0, 0.32, 0.20)
+        held_t, cut = node(nt, "VertexColor", layer_name="t"), node(nt, "SeparateColor")
+        nt.links.new(held_t.outputs[0], cut.inputs[0])
+        nt.links.new(cut.outputs[0], b.inputs["Subsurface Scale"])
+        b.inputs["Specular IOR Level"].default_value = 0.42
+        b.inputs["Coat Weight"].default_value = 0.04
+        b.inputs["Coat Roughness"].default_value = 0.30
+    # the skin: one material for the head, one for neck, shoulders and chest, each with its own sheets (skin_preview.PARTS)
     o, nt, b = mesh("body", d["body_p"], d["body_f"], d["body_uv"])
     sub = o.modifiers.new("s", "SUBSURF")
     sub.render_levels = sub.levels = 3
     sub.boundary_smooth = "PRESERVE_CORNERS"
-    place = node(nt, "UVMap")
-    # the sheets: u .70 to .96, v (down) .2566 to .7766
-    m = node(nt, "Mapping")
-    m.inputs["Location"].default_value = (-0.70 / 0.26, -(1 - 0.7766) / 0.52, 0)
-    m.inputs["Scale"].default_value = (1 / 0.26, 1 / 0.52, 1)
-    nt.links.new(place.outputs[0], m.inputs[0])
-    sheets = {k: file(nt, os.path.join(work, f"skin_{sex}_{k}.png"), k == "colour") for k in ("colour", "rough", "normal", "micro")}
-    for t in sheets.values():
-        nt.links.new(m.outputs[0], t.inputs[0])
-    split, join = node(nt, "SeparateColor"), node(nt, "CombineColor")
-    turn = node(nt, "Math", operation="SUBTRACT")
-    turn.inputs[0].default_value = 1
-    nt.links.new(sheets["normal"].outputs[0], split.inputs[0])
-    nt.links.new(split.outputs[0], join.inputs[0])
-    nt.links.new(split.outputs[1], turn.inputs[1])
-    nt.links.new(turn.outputs[0], join.inputs[1])
-    nt.links.new(split.outputs[2], join.inputs[2])
-    nm = node(nt, "NormalMap", uv_map="uv")
-    # the net of furrows and pores (skin_micro.py), twice: as it lies, and turned a quarter and larger
-    vec = lambda op, *a: (lambda q: ([nt.links.new(x, q.inputs[i]) if hasattr(x, "links") else setattr(q.inputs[i], "default_value", x) for i, x in enumerate(a)], q.outputs[0])[1])(node(nt, "VectorMath", operation=op))
-    flat = node(nt, "SeparateXYZ")
-    nt.links.new(place.outputs[0], flat.inputs[0])
-    turned = node(nt, "CombineXYZ")
-    minus = [node(nt, "Math", operation="MULTIPLY") for _ in "uv"]
-    for k, q in enumerate(minus):
-        nt.links.new(flat.outputs[1 - k], q.inputs[0])
-        q.inputs[1].default_value = -1
-        nt.links.new(q.outputs[0], turned.inputs[k])
-    amount, bump, cave = sheets["micro"].outputs[0], [], []
-    for at, times, much in ((place.outputs[0], 50.0, 0.75), (turned.outputs[0], 31.0, 0.55)):
-        t = file(nt, os.path.join(work, "micro.png"), False)
-        t.extension, t.image.alpha_mode = "REPEAT", "CHANNEL_PACKED"
-        nt.links.new(vec("MULTIPLY", at, (times, times, 1)), t.inputs[0])
-        cut, glue = node(nt, "SeparateColor"), node(nt, "CombineXYZ")
-        nt.links.new(vec("SUBTRACT", t.outputs[0], (0.5, 0.5, 0.5)), cut.inputs[0])
-        nt.links.new(cut.outputs[0], glue.inputs[len(bump)])
-        nt.links.new(cut.outputs[1], glue.inputs[1 - len(bump)])
-        bump.append(vec("MULTIPLY", vec("MULTIPLY", glue.outputs[0], amount), (much * job["micro"], -much * job["micro"], 0)))
-        same = node(nt, "CombineXYZ")
-        for k in range(3):
-            nt.links.new(cut.outputs[2], same.inputs[k])
-        cave.append(vec("MULTIPLY", vec("MULTIPLY", same.outputs[0], amount), (much * job["micro"],) * 3))
-    cave = vec("ADD", *cave)
-    nt.links.new(vec("MULTIPLY", sheets["colour"].outputs[0], vec("ADD", (1, 1, 1), vec("MULTIPLY", cave, (0.50, 0.85, 0.90)))), b.inputs["Base Color"])
-    nt.links.new(vec("ADD", sheets["rough"].outputs[0], vec("MULTIPLY", cave, (-0.45,) * 3)), b.inputs["Roughness"])
-    nt.links.new(vec("ADD", join.outputs[0], vec("ADD", *bump)), nm.inputs[1])
-    nt.links.new(nm.outputs[0], b.inputs["Normal"])
-    b.inputs["Subsurface Weight"].default_value = 1.0
-    b.inputs["Subsurface Radius"].default_value = (1.0, 0.32, 0.20)
     layer = o.data.color_attributes.new("t", "FLOAT_COLOR", "CORNER")
     layer.data.foreach_set("color", np.c_[d["body_thick"] * 0.0020, d["body_hole"], d["body_hole"], np.ones(len(d["body_hole"]))].astype("f4").ravel())
-    held_t, cut = node(nt, "VertexColor", layer_name="t"), node(nt, "SeparateColor")
-    nt.links.new(held_t.outputs[0], cut.inputs[0])
-    nt.links.new(cut.outputs[0], b.inputs["Subsurface Scale"])
-    b.inputs["Specular IOR Level"].default_value = 0.42
-    b.inputs["Coat Weight"].default_value = 0.04
-    b.inputs["Coat Roughness"].default_value = 0.30
+    skin(nt, b, "skin", *job["parts"]["skin"])
+    m = bpy.data.materials.new("trunk")
+    m.use_nodes = True
+    o.data.materials.append(m)
+    skin(m.node_tree, m.node_tree.nodes["Principled BSDF"], "trunk", *job["parts"]["trunk"])
+    o.data.polygons.foreach_set("material_index", (d["body_uv"].reshape(len(d["body_f"]), -1, 2)[..., 0].mean(1) < 0.62).astype("i4"))
     # the eyes
     for k in ("1", "-1"):
         o, nt, b = mesh("eye" + k, d[f"eye{k}_p"], d[f"eye{k}_f"], d[f"eye{k}_uv"])
@@ -332,6 +356,7 @@ def draw(job):
                 b.parametrization = "COLOR"
                 b.inputs["Color"].default_value = (*job["tone"], 1)
                 b.inputs["Roughness"].default_value, b.inputs["Radial Roughness"].default_value = 0.30, 0.45
+                b.inputs["IOR"].default_value = job["shine"]
                 if "Random Color" in b.inputs:
                     b.inputs["Random Color"].default_value = 0.35
                 nt.links.new(b.outputs[0], end.inputs[0])
@@ -351,9 +376,9 @@ def draw(job):
         a.location = at + Vector((np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el))) * far
         a.rotation_euler = (a.location - at).to_track_quat("Z", "Y").to_euler()
         s.collection.objects.link(a)
-    area(job["key"], 30, 1.5, 0.45, 26, (1.0, 0.94, 0.86))
+    area(job["key"], 30, 1.5, 0.45, 26, (1.0, 0.965, 0.92))
     area(50, 8, 1.8, 1.6, 7, (0.80, 0.90, 1.0))
-    area(150, 25, 1.2, 0.5, 22, (0.88, 0.94, 1.0))
+    area(150, 25, 1.2, 0.5, 9, (0.88, 0.94, 1.0))
     w = bpy.data.worlds.new("w")
     s.world, w.use_nodes = w, True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.72, 1)

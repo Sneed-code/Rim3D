@@ -424,6 +424,75 @@ TEST_CASE("BodyLife: eyes stay inside their lids' reach, rest and jump, and blin
     }
 }
 
+TEST_CASE("BodyLife: eyes stay on the enemy while the weapon is up, whatever the head does") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t foe = f.add(22.5f, 21.3f);  // 21.8 degrees round
+    f.bodies[me].aiming = true;
+    f.view(me).fighting = true;
+    f.view(me).fightTarget = f.bodies[foe].id;
+    const auto on = [&](float want) {
+        int held = 0;
+        for (int i = 0; i < 120; ++i) {
+            f.run(0.5f / 60.0f);
+            const BodyLifePose& p = f.pose(me);
+            CHECK(p.headYaw == doctest::Approx(0.0f).epsilon(0.01));  // the swing or the sights keep the head
+            if (std::fabs(f.bodies[me].clipYaw + p.eyeYaw - want) < 2.5f) ++held;
+        }
+        return held;
+    };
+    f.run(0.8f);
+    CHECK(f.life.eyesOnFoe(f.bodies[me].id));
+    CHECK(on(21.8f) > 115);
+    // A swing takes the whole body and turns the head from one side to the other: they hold on.
+    f.bodies[me].off = true;
+    f.bodies[me].eyesFree = true;
+    f.view(me).meleePhase = MeleePhase::Windup;
+    f.view(me).meleeTarget = f.bodies[foe].id;
+    f.run(0.8f);
+    for (const float clip : {25.0f, 0.0f, 35.0f, 8.0f}) {
+        f.bodies[me].clipYaw = clip;
+        CHECK(on(21.8f) > 112);
+    }
+    // Nobody there any more, or right behind: they let go.
+    f.view(me).meleeTarget = kNoEntity;
+    f.view(me).fightTarget = kNoEntity;
+    f.run(0.5f);
+    CHECK_FALSE(f.life.eyesOnFoe(f.bodies[me].id));
+}
+
+TEST_CASE("BodyLife: lids narrow over the sights, and a hit shuts them and leaves them wide for a moment") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.bodies[me].aiming = true;
+    f.bodies[me].sights = true;
+    f.run(3.0f);
+    float squint = 0.0f;
+    for (int i = 0; i < 30; ++i) {
+        f.run(0.5f / 60.0f);
+        squint = std::max(squint, f.pose(me).lidSquint);
+    }
+    CHECK(squint > 0.4f);
+    Event hit;
+    hit.type = EventType::PawnInjured;
+    hit.thing = f.bodies[me].id;
+    f.life.hear(hit, f.snap);
+    float shut = 0.0f;
+    float wide = 0.0f;
+    for (int i = 0; i < 24; ++i) {
+        f.run(0.5f / 60.0f);
+        shut = std::max(shut, f.pose(me).lidShut);
+        wide = std::max(wide, f.pose(me).lidWide);
+    }
+    CHECK(shut > 0.9f);
+    CHECK(wide > 0.3f);
+    f.bodies[me].aiming = false;
+    f.bodies[me].sights = false;
+    f.run(2.0f);
+    CHECK(f.pose(me).lidWide < 0.4f);
+    CHECK(f.pose(me).lidSquint < 0.01f);
+}
+
 TEST_CASE("BodyLife: fright opens the eyes and pupils and wears off; limp and paused eyes do nothing") {
     LivelyField f;
     const size_t me = f.add(20.5f, 20.5f);

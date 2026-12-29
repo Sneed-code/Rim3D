@@ -1479,11 +1479,12 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinFreckles"), P.Freckles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinMoles"), P.Moles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinBodyHair"), CreatorBodyHair(P));
-					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), 1.5f * P.Flush);
+					const bool bSkinClose = IsLifelikeCloseOn() && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;  // humans first
+					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), (bSkinClose ? 0.85f : 1.5f) * P.Flush);  // the scan's own colour is flushed already
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
 					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
-					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), IsLifelikeCloseOn() && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f);  // humans first
+					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), bSkinClose ? 1.0f : 0.0f);
 					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
 					// No bare scalp under a hairstyle; none painted on a head that shows its skin on purpose.
 					const int32 HairWorn = CreatorHairless(P) || P.Kin.Kin > 0 ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));

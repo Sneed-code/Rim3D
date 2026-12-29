@@ -3553,7 +3553,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
 	// Its own eyes (colony::BodyLife, docs/design/eyes.md): what it looks at, its blinks and fright. The capture's eyes looked at
 	// something in the studio, and give way to them.
-	const colony::BodyLifePose EyeLife = GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
+	const colony::BodyLifePose EyeLife = bEyesForTest ? EyesForTest : GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
 	const auto Channel = [&Library](float (&Set)[FPawnFaceMocapLibrary::Channels], const TCHAR* Name) -> float&
 	{
 		static float Nothing = 0.0f;
@@ -3731,6 +3731,10 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	for (const TCHAR* Lid : {TEXT("eyeWideLeft"), TEXT("eyeWideRight")})
 	{
 		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidWide);
+	}
+	for (const TCHAR* Lid : {TEXT("eyeSquintLeft"), TEXT("eyeSquintRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidSquint);
 	}
 	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
 	float TongueSide = 0.0f;
