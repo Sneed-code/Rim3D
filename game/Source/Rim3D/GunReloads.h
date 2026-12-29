@@ -123,6 +123,8 @@ namespace GunReloads
 
 	/** Whether any step has the hand that holds the gun work the bolt. */
 	bool UsesBoltHand(const FGun& Gun, const TArray<FStep>& Steps);
+	/** Every place on the gun the other hand goes to in these steps, its own grip left out. */
+	void HandPlaces(const FGun& Gun, const TArray<FStep>& Steps, const FVector& GripAt, TArray<FVector>& Out);
 	/** Seconds into the body's clip at `Time` seconds of a plan that takes `Seconds`. */
 	float BodyTime(const FBody& Body, const FPlan& Plan, float Time, float Seconds);
 	/** Whether a part leaves with the hand: a magazine, its rounds, a belt box, loose rounds. */
@@ -142,6 +144,8 @@ struct FReloadDraw
 	bool bParts = false;   // the gun is drawn in pieces now
 	bool bDropped = false;
 	bool bRide = false;    // the gun rides in the hand of the body's motion
+	uint32 NoRide = 0;     // the weapon this body's other hand could not reach while riding: held at its place from then on
+	TArray<FVector> Places;  // where on the gun the other hand goes in this reload
 	float Seconds = 0.0f;  // the gun's motion at its own pace
 	float Share = 0.0f;    // of the sim's reload that is done, smoothed
 	float Time = 0.0f;     // seconds into the gun's motion
