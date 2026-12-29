@@ -4,7 +4,7 @@ braid() is the orc women's (tools/races/orc/hairf.py)."""
 import sys, pickle, numpy as np
 from fit import *
 from scipy.interpolate import CubicSpline
-HAIRLINE = {0: 372, 4: 358}
+HAIRLINE = {0: 372, 4: 358, 1: 345, 2: 366, 3: 335, 5: 352, 6: 350, 7: 366}
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 X0 = lambda n: int(n * 2172 / 8)
@@ -21,9 +21,9 @@ class Skull:
     def at(o, d, lift=0.):
         d = unit(np.asarray(d, float)); g, k = o.dt.query(d, k=6); w = 1 / (g + .02) ** 2; return o.c + d * (((o.rad[k] * w).sum(-1) / w.sum(-1)) + lift)[..., None]
     def frame(o, p): d = unit(p - o.c); return np.degrees(np.arctan2(d[..., 0], -d[..., 1])), np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1))), d
-    def inside(o, p, soft=2.5): a, e, d = o.frame(p); return np.clip((e - np.interp(abs(a), *o.HL) - 1.5 * np.sin(a * .35) - np.sin(a * .9 + 1)) / soft, 0, 1)
+    def inside(o, p, soft=2.5): a, e, d = o.frame(p); return np.clip((e - np.interp(abs(a), *o.HL) - 1.5 * np.sin(a * .35) - np.sin(a * .9 + 1) - 1.6 * np.sin(a * .21 + 2)) / soft, 0, 1)
     def roots(o, count, rng, mask=None, soft=2.5):
-        i = rng.choice(len(o.T), count * 5, p=o.area / o.area.sum()); u = rng.random((len(i), 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u); w = np.c_[1 - u.sum(1), u]; p = np.einsum('ik,ikj->ij', w, o.q[o.T[i]]); n = unit(np.einsum('ik,ikj->ij', w, o.nv[o.T[i]])); m = o.inside(p, soft) * (1 if mask is None else mask(p)); m = m * (o.hornd(p) > .0002); k = np.nonzero(rng.random(len(p)) < m)[0][:count]; return p[k], n[k]
+        i = rng.choice(len(o.T), count * 5, p=o.area / o.area.sum()); u = rng.random((len(i), 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u); w = np.c_[1 - u.sum(1), u]; p = np.einsum('ik,ikj->ij', w, o.q[o.T[i]]); n = unit(np.einsum('ik,ikj->ij', w, o.nv[o.T[i]])); m = o.inside(p, soft) ** (2.2 if soft > 12 else 1) * (1 if mask is None else mask(p)); m = m * (o.hornd(p) > .0002); k = np.nonzero(rng.random(len(p)) < m)[0][:count]; return p[k], n[k]
     def hornd(o, p):
         h = o.horn; q = p * [1, 1, 1]; q = np.c_[abs(q[:, 0]), q[:, 1:]]; d, k = cKDTree(h['line']).query(q); return d - h['rad'][k] * 1.05
     def spare(o, H, most=.015, side=.020):

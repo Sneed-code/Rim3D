@@ -39,8 +39,8 @@ LOOK = {
     5: dict(skin=(.59, .225, .22), lip=(.46, .15, .16), iris=(.60, .44, .10), beard=0., brow=(.010, .005, .004), age=.28, freck=0., hair=(.45, .30, .28)),
     6: dict(skin=(.39, .47, .67), lip=(.27, .25, .36), iris=(.62, .07, .05), beard=0., brow=(.004, .0036, .004), age=.25, freck=0., hair=(.02, .02, .025)),
     7: dict(skin=(.75, .51, .50), lip=(.60, .31, .32), iris=(.44, .46, .47), beard=0., brow=(.018, .009, .006), age=.25, freck=.8, hair=(.09, .055, .04)),
-    0: dict(skin=(.64, .345, .30), lip=(.66, .33, .30), iris=(.62, .33, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
-    4: dict(skin=(.66, .465, .525), lip=(.64, .30, .35), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
+    0: dict(skin=(.64, .345, .30), lip=(.56, .255, .235), iris=(.62, .33, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
+    4: dict(skin=(.66, .465, .525), lip=(.53, .28, .315), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
 }
 
 
@@ -106,7 +106,7 @@ def horn_mesh(hn, seed, side, rows=520, around=128):
     n_ = lambda c, sd, o=1, m=(1, 1, 1): noise(p0 * np.array(m), c, sd + seed * 17 + side, o).reshape(A.shape)
     fib = n_(.0022, 3, 3, (1, 1, .10)); fib2 = n_(.0010, 5, 2, (1, 1, .16)); pit = n_(.0035, 7, 3); big = n_(.012, 9, 2); crk = np.exp(-(np.abs(n_(.006, 11, 2, (1, 1, .35))) / .06) ** 2)
     skin = 1 - PT.step(-.06, .05, U + .035 * big + .03 * fib)
-    rough = (.020 * fib + .008 * fib2 + .014 * pit + .030 * big - .020 * crk * (U < .8)) * (1 - .65 * skin) * (1 - .55 * PT.step(.75, .95, U))
+    rough = (.020 * fib + .008 * fib2 + .014 * pit + .030 * big - .020 * crk * (U < .8)) * (1 - .92 * skin) * (1 - .55 * PT.step(.75, .95, U))
     r = hn.r(t)[:, None] * (1 + bulge * (1 - .25 * skin) + rough); r *= 1 + .10 * np.exp(-(np.angle(np.exp(1j * (A - np.pi / 2))) / .5) ** 2) * (1 - PT.step(.6, 1, U)); r[-1] *= .3
     p = line[:, None] + (np.cos(A) * r)[..., None] * s[:, None] + (np.sin(A) * r)[..., None] * b[:, None]
     tr, q0, n0 = hn.skin0; f = np.array([side, 1, 1]); out = np.cos(A)[..., None] * s[:, None] + np.sin(A)[..., None] * b[:, None]; dh = lambda x: (lambda i: ((x - q0[i]) * n0[i]).sum(-1).mean(-1))(tr.query(x * f, k=4)[1]) if 0 else (lambda i: (((x * f)[..., None, :] - q0[i]) * n0[i]).sum(-1).mean(-1))(tr.query(x * f, k=4)[1])
@@ -125,12 +125,12 @@ def horn_mesh(hn, seed, side, rows=520, around=128):
 blurred = lambda c, i: c[i].mean(1)
 def grown(horns, P, skin, hn, s, d):
     "skin creeps up the root in fingers, dark where it ends"
-    im = cv2.imread(d + '/colour.png'); im = lin(im[s.have][:, ::-1] / 255.) if im is not None else None; pick = np.nonzero(cKDTree(np.concatenate([hn.cs(np.linspace(0, .3, 60)) * [a, 1, 1] for a in (1, -1)])).query(s.p, distance_upper_bound=.07)[0] < .07)[0][::3]; ts = cKDTree(s.p[pick]) if im is not None else None
+    im = cv2.imread(d + '/colour.png'); im = lin(np.clip(s.bare, 0, 1)) if hasattr(s, 'bare') else lin(im[s.have][:, ::-1] / 255.) if im is not None else None; pick = np.nonzero(cKDTree(np.concatenate([hn.cs(np.linspace(0, .3, 60)) * [a, 1, 1] for a in (1, -1)])).query(s.p, distance_upper_bound=.07)[0] < .07)[0][::3]; ts = cKDTree(s.p[pick]) if im is not None else None
     npk = np.nonzero(cKDTree(np.concatenate([hn.cs(np.linspace(0, .3, 60)) * [a, 1, 1] for a in (1, -1)])).query(s.p, distance_upper_bound=.07)[0] < .07)[0][::2]; tn = cKDTree(s.p[npk]); nt = Tex(s, P).n[npk]; pt = s.p[npk]
     for h in horns:
-        near = np.nonzero(h['up'] < .03)[0]; g = (lambda i: ((h['p'][near][:, None] - pt[i]) * nt[i]).sum(2).mean(1))(tn.query(h['p'][near], k=5)[1]); jag = .0022 * noise(h['p'][near], .0050, 74, 3); m = step(.0125, .0035, h['up'][near] + jag)
-        h['p'][near] -= h['out'][near] * (np.clip(g + .0007, -.002, .006) * m)[:, None]      # it dives under the skin at a grazing angle, along a ragged line
-        p = h['p']; w = h['up'] + .0040 * noise(p * [1, 1, 1], .0045, 71, 3) + .0025 * noise(p, .0016, 72, 2); a = 1 - step(.006, .021, w); e = np.exp(-((w - .017) / .005) ** 2); sk = lin(np.array(skin) * [.66, .56, .62])
+        near = np.nonzero(h['up'] < .03)[0]; g = (lambda i: ((h['p'][near][:, None] - pt[i]) * nt[i]).sum(2).mean(1))(tn.query(h['p'][near], k=5)[1]); jag = .0008 * noise(h['p'][near], .0070, 74, 2); m = step(.0125, .0035, h['up'][near] + jag)
+        mv = np.zeros((len(h['p']) // 128, 128), 'f4'); mv.reshape(-1)[near] = np.clip(g + .0014, -.002, .008) * m; mv = cv2.GaussianBlur(np.concatenate([mv, mv, mv], 1), (0, 0), 6)[:, 128:256]; h['p'] = h['p'] - h['out'] * mv.reshape(-1, 1)      # it dives under the skin at a grazing angle, along a ragged line
+        p = h['p']; w = h['up'] + .0022 * noise(p * [1, 1, 1], .0070, 71, 2) + .0008 * noise(p, .0016, 72, 2); a = 1 - step(.006, .021, w); e = np.exp(-((w - .017) / .005) ** 2); sk = lin(np.array(skin) * [.66, .56, .62])
         if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]); sk = np.where((sk.mean(1) < .72 * lin(np.array(skin)).mean() * .6)[:, None], lin(np.array(skin)) * .55, sk) * (1 - .30 * step(.004, .016, w))[:, None]
         else: sk = np.tile(sk, (len(p), 1))
         h['col'] = np.clip(h['col'] + (sk * (1 + .20 * noise(p, .003, 73, 2))[:, None] - h['col']) * (.92 * a)[:, None], .002, 1) * (1 - .22 * e)[:, None]
@@ -167,7 +167,7 @@ def skin(s, P, n, hn, d, st):
     re = np.where(on, re_, .5); eyeball = np.exp(-(((q[:, 0].__abs__() - 3.1) / 1.0) ** 2 + ((q[:, 2] + .1) / .45) ** 2) ** 2) ; re = .5 + (re - .5) * (1 - eyeball)
     near = lambda pts, w: np.exp(-(s.near(pts) / w) ** 2)
     h_, ez = measures(P, n); xy = np.c_[abs(f.p[:, 0]) * 1300, (ez - f.p[:, 2]) * 1300]; face = np.clip((-f.n[:, 1] - .05) / .3, 0, 1) * (s.on_head > .3) * (s.ears < .5) * (f.p[:, 1] < P[IDS['e_root'], 1] - .015)
-    lip = blur(s, s.lips, .0007)
+    lip = blur(s, s.lips, .0013)
     fam = WR.families(h_, men); calm = (1 - mm_(P, f, [IDS['wing']], .016)) * (1 if men else step(4, 1, q[:, 2])); wr = calm * WR.depth(xy, fam, face * (1 - lip) * (1 - eyeball), s.p, noise) * (.55 + .5 * k['age'])
     neckl = WR.depth(xy, WR.neck(h_), np.clip((-f.n[:, 1]) / .3, 0, 1) * (f.p[:, 2] < P[IDS['chin'], 2] - .02), s.p, noise) * .55
     # pores where the scan has none: neck, scalp, ears, body
@@ -193,18 +193,19 @@ def skin(s, P, n, hn, d, st):
     # stubble: dark roots under the skin and a cold shade
     if k['beard']:
         bd = np.clip(mm([(0, -1., -5.1), (1.8, -.4, -5.4), (3.2, .9, -6.6), (3.4, 1.2, -8.6), (5.2, 4., -8.6), (6.2, 6.5, -6.2), (6.4, 7.2, -4.2)], 1.05) + mm([(0, -.6, -8.4), (0, -.7, -10.4), (2.4, .4, -10.2), (3., 2.2, -11.5)], 1.7) * .6, 0, 1) * (1 - lip) * (s.ears < .5) * step(-12.5, -9.5, q[:, 2]) * (.75 + .25 * noise(s.p, .012, 77, 2)); bd = blur(s, bd, .004); dot, _ = cells(s, .00095, 71); C = mix(C, sk * c(.62, .70, .78), .24 * k['beard'] * bd * (.7 + .5 * cl2)); C = mix(C, c(.10, .07, .07), .50 * k['beard'] * bd * step(.30, .10, dot) * step(.2, .5, cl3))
-    hol = mm([(5.2, 3.2, -5.6), (5.8, 4.6, -4.8), (4.6, 2.0, -7.0)], 1.5); C = mix(C, deep, .20 * hol * (1 if men else .4) + .30 * step(-10, -13, q[:, 2]) * (s.on_head > .3)); sock = mm([(1.5, .4, .9), (3.0, .2, 1.2), (4.6, 1.1, 1.1)], .55); C = mix(C, deep * .85, .55 * sock)
+    hol = mm([(5.2, 3.2, -5.6), (5.8, 4.6, -4.8), (4.6, 2.0, -7.0)], 1.5); C = mix(C, deep, .40 * hol * (1 if men else .7) + .30 * step(-10, -13, q[:, 2]) * (s.on_head > .3)); C = mix(C, pale, .30 * mm([(4.4, 1.4, -1.9), (5.4, 2.6, -1.7)], 1.0)); C = mix(C, deep, .26 * mm([(1.15, -.5, -.6), (1.25, -.9, -1.7)], .5)); sock = mm([(1.5, .4, .9), (3.0, .2, 1.2), (4.6, 1.1, 1.1)], .55); C = mix(C, deep * .85, .55 * sock)
     # lips: own colour, deeper to the seam and at the edge, paler on the full of the lower one, creased
-    m_ = landmarks(P, n); U_, Lo = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]; seam = np.interp(f.p[:, 0], m_[U_, 0], (m_[U_, 2] + m_[Lo, 2]) / 2); ds = np.abs(f.p[:, 2] - seam); low = f.p[:, 2] < seam; L_ = c(*k['lip']); C = mix(C, np.where(low[:, None], L_ * 1.14 + .02, L_ * .80), .92 * step(.12, .75, lip)); C = mix(C, L_ * .42, .85 * np.exp(-(ds / .0010) ** 2) * step(.3, .8, lip)); lc = np.clip((.5 - re) * 6, 0, 1); C = mix(C, L_ * .72, .5 * lc * lip); C = mix(C, pale, .30 * np.exp(-((lip - .10) / .10) ** 2) * face * (lip > .01) * (~low))
+    m_ = landmarks(P, n); U_, Lo = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]; seam = np.interp(f.p[:, 0], m_[U_, 0], (m_[U_, 2] + m_[Lo, 2]) / 2); ds = np.abs(f.p[:, 2] - seam); low = f.p[:, 2] < seam; L_ = c(*k['lip']); C = mix(C, np.where(low[:, None], L_ * 1.14 + .02, L_ * .80), .86 * step(.10, .85, lip) * (.90 + .20 * cl3)); C = mix(C, L_ * .42, .85 * np.exp(-(ds / .0010) ** 2) * step(.3, .8, lip)); lc = np.clip((.5 - re) * 6, 0, 1); C = mix(C, L_ * .72, .5 * lc * lip); C = mix(C, pale, .30 * np.exp(-((lip - .10) / .10) ** 2) * face * (lip > .01) * (~low))
     lr = np.concatenate([CubicSpline(np.linspace(0, 1, 9), e)(np.linspace(0, 1, 60)) for r_ in lidring(P, n) for e in r_[:1]]); C = mix(C, sk * c(.22, .15, .16), (.55 if men else .8) * np.exp(-(cKDTree(lr).query(f.p)[0] / .0013) ** 2))
     # nostrils and the corner of the eye
     C = mix(C, deep * .25, .95 * step(-.35, -.75, f.n[:, 2]) * mm([(.75, -1.2, -3.9)], .62)); 
     # round the horns: dark, purple, veined, running out in fingers
     for sg in (1, -1):
         g = np.array([sg, 1, 1]); w = f.p - hn.o * g; a = hn.ax * g; hh = w @ a; rad = np.linalg.norm(w - hh[:, None] * a, axis=1); e = (rad / hn.rr - 1) + .22 * noise(s.p, .010, 51, 3) + .10 * noise(s.p, .003, 52, 2); on_ = np.linalg.norm(w, axis=1) < 5 * hn.rr; tl = np.linspace(.09, 1, 150); lp = hn.cs(tl) * g; dl, il = cKDTree(lp).query(f.p[on_]); e = np.full(N, 9., 'f4'); e[on_] = (dl / hn.r(tl)[il] - 1) * hn.r(tl)[il] / hn.rr; e += .12 * noise(s.p, .010, 51, 3) + .05 * noise(s.p, .003, 52, 2)
-        C = mix(C, sk * c(.52, .44, .50), .62 * step(.75, .0, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00014 * np.sin(e * 16 + .5 * noise(s.p, .012, 55, 1)) * step(1.0, .15, e) * on_ + .00006 * noise(s.p, .0022, 53, 3) * step(.7, 0, e) * on_ - .00010 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.6, 0, e) * on_
+        C = mix(C, sk * c(.52, .44, .50), .62 * step(.75, .0, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00014 * np.sin(e * 16 + .5 * noise(s.p, .012, 55, 1)) * step(1.0, .15, e) * on_ + 0 * noise(s.p, .0022, 53, 3) * step(.7, 0, e) * on_ - .00010 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.6, 0, e) * on_
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
+    s.bare = C.astype('f4')
     if 'scalp' in k or 1:    # hair roots
         c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(*((-2, 9) if men else (-6, 6)), el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, .85 * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
     rough = np.clip(.50 - .10 * nose - .06 * chk - .05 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) - .13 * lip + .05 * cl2 + .10 * under * 0 - .05 * cav, .25, .8)
@@ -226,7 +227,7 @@ def _rims():
             if b in wet and 6784 <= a <= 6850: nb.add(a)
     return np.array(sorted(nb))
 RIM = _rims()
-HAIRLINE = {0: 372, 4: 358}      # its row in the middle, ref<n>.png
+HAIRLINE = {0: 372, 4: 358, 1: 345, 2: 366, 3: 335, 5: 352, 6: 350, 7: 366}      # its row in the middle, ref<n>.png
 
 
 def lidring(P, n, count=9):
@@ -242,7 +243,7 @@ def lidring(P, n, count=9):
 
 def eyeplace(P, ring, sd):
     "the ball's middle and radius: it lies against the middle of the lids"
-    q = P[EYE[sd]]; c = (q.max(0) + q.min(0)) / 2; m = (ring[sd][0][4] + ring[sd][1][4]) / 2; c[2] = m[2] + .0004; c[0] = .5 * c[0] + .5 * (ring[sd][0][0][0] + ring[sd][0][-1][0]) / 2; return c, np.ptp(q[:, 0]) / 2, np.concatenate(ring[sd])
+    q = P[EYE[sd]]; c = (q.max(0) + q.min(0)) / 2; m = (ring[sd][0][4] + ring[sd][1][4]) / 2; c[2] = m[2] + .0009; c[0] = .5 * c[0] + .5 * (ring[sd][0][0][0] + ring[sd][0][-1][0]) / 2; return c, np.ptp(q[:, 0]) / 2, np.concatenate(ring[sd])
 
 
 def draped(P, ring, gap=.0007):
@@ -270,20 +271,26 @@ def shut(P, over=.0005):
 def lipped(P, n):
     "a rounder pair of lips, and corners that don't hang"
     m = landmarks(P, n); q = P[:S]; D = np.zeros((S, 3)); g = lambda pts, r: np.exp(-(cKDTree(pts).query(q)[0] / r) ** 2); men = n in MAN
+    up_ = (m[[37, 0, 267]] + m[[82, 13, 312]]).mean(0) / 2; se = np.interp(q[:, 0], np.sort(m[[61, 13, 291], 0]), m[[61, 13, 291], 2][np.argsort(m[[61, 13, 291], 0])]); wide_ = abs(m[291, 0] - m[61, 0]) / 2; near_ = np.exp(-(np.clip(abs(q[:, 2] - se) - .006, 0, None) / .005) ** 2) * np.clip(1.15 - (abs(q[:, 0]) / wide_) ** 2, 0, 1) * (abs(q[:, 1] - m[13, 1]) < .02); D[:, 2] += (.30 if men else .20) * (q[:, 2] - se) * near_ * (abs(q[:, 2] - se) < .02); D[:, 2] += .0011 * g(m[[37, 267]], .0030) - .0006 * g(m[[0]], .0026)
     D[:, 1] -= (.0042 if men else .0044) * g((m[[37, 0, 267]] + m[[82, 13, 312]]) / 2, .0032) + (.0026 if men else .0028) * g((m[[84, 17, 314, 181, 405]] + m[[87, 14, 317, 178, 402]]) / 2, .0036); D[:, 2] += (.0004 if men else .0008) * g(m[[61, 291]], .0065); P = P.copy(); P[:S] += D; return P
 
 
 def carved(P, n):
     "the pictures' cheekbones, hollow cheeks and jaw line, which landmarks can't see"
     m = landmarks(P, n); q = P[:S]; nn = Q.normals(q); D = np.zeros(S); k = 1.5 if n in MAN else 1.0; g = lambda p, r: np.exp(-(((q * np.where(q[:, :1] < 0, [-1, 1, 1], [1, 1, 1]) - p) / np.array(r)) ** 2).sum(1)); at = lambda *i: np.mean([m[j] * [np.sign(m[j, 0]), 1, 1] for j in i], 0)
-    D -= .0036 * k * g((at(205, 425) * .45 + at(215, 435) * .55), (.013, .020, .017)); D += .0030 * k * g(at(117, 346, 123, 352), (.014, .018, .008)); ch = P[IDS['chin']]; jaw = at(172, 397); D += .0012 * k * g(jaw, (.012, .022, .010)); D -= .0045 * k * g(jaw - [.004, -.004, .024], (.022, .026, .013)); D += .0012 * k * g(at(105, 334, 107, 336) - [0, 0, .003], (.018, .012, .005))
+    D -= .0048 * k * g((at(205, 425) * .45 + at(215, 435) * .55), (.013, .020, .017)); D += .0044 * k * g(at(117, 346, 123, 352), (.014, .018, .008)); ch = P[IDS['chin']]; jaw = at(172, 397); D += .0012 * k * g(jaw, (.012, .022, .010)); D -= .0045 * k * g(jaw - [.004, -.004, .024], (.022, .026, .013)); D += .0012 * k * g(at(105, 334, 107, 336) - [0, 0, .003], (.018, .012, .005))
     br = np.concatenate([[pc_x(n, a), pc_z(n, b)] for a, b in BROW[n][1]]).reshape(-1, 2); br[:, 0] = abs(br[:, 0]); ax = np.c_[abs(q[:, 0]), q[:, 2]]; db = cKDTree(CubicSpline(np.linspace(0, 1, len(br)), br)(np.linspace(0, 1, 40))).query(ax)[0]; fr = np.clip((-nn[:, 1] - .1) / .4, 0, 1) * (q[:, 1] < P[IDS['e_root'], 1] - .02)
-    D += (.0034 if n in MAN else .0014) * np.exp(-(db / .0085) ** 2) * fr
+    D += (.0044 if n in MAN else .0024) * np.exp(-(db / .0085) ** 2) * fr
+    lidl = np.array([m[j] * [np.sign(m[j, 0]), 1, 1] for j in (246, 161, 160, 159, 158, 157, 173, 466, 388, 387, 386, 385, 384, 398)])[:, [0, 2]]; dl = cKDTree(lidl).query(ax)[0]; fold = np.exp(-((dl / (dl + db + 1e-6) - .62) / .22) ** 2) * (dl + db < .030) * (ax[:, 1] > lidl[:, 1].mean() - .002); D += (.0030 if n in MAN else .0022) * fold * fr      # the skin under the brow hangs over the lid
+    pt = lambda i, dx=0., dz=0.: m[i] * [np.sign(m[i, 0]), 1, 1] + [dx, 0, dz]; br_ = np.array([m[i] for i in (168, 6, 197, 195, 5)]); br_ = CubicSpline(np.linspace(0, 1, 5), br_)(np.linspace(0, 1, 30)); da = np.linalg.norm((q - br_[cKDTree(br_[:, 1:]).query(q[:, 1:])[1]]) * [0, 1, 1], axis=1) < .012; D += .0016 * np.exp(-(q[:, 0] / .0036) ** 2) * da * (cKDTree(br_).query(q)[0] < .012) - .0016 * np.exp(-((abs(q[:, 0]) - .0100) / .0036) ** 2) * (cKDTree(br_).query(q)[0] < .020)
+    D += .0014 * np.exp(-(np.linalg.norm(q - m[4], axis=1) / .0055) ** 2) - .0015 * np.exp(-(cKDTree(m[[198, 420, 209, 429, 49, 279]]).query(q)[0] / .0032) ** 2)
     P = P.copy(); P[:S] += L.H.smooth(nn * D[:, None], 1); return jawline(P, n)
 
 
 JAW = {0: [(186, 660), (186, 690), (182, 728), (174, 764), (159, 800), (130, 824), (74, 848)], 4: [(176, 650), (171, 692), (165, 728), (148, 764), (119, 800), (87, 824), (52, 843)]}      # half width, row in ref<n>.png
 BROW = {0: ([(524, 500), (564, 491), (606, 480), (634, 487), (654, 505)], [(526, 524), (570, 516), (612, 506), (654, 509)]), 4: ([(552, 511), (590, 503), (638, 488), (660, 495), (676, 511)], [(554, 531), (596, 520), (644, 505), (676, 513)])}      # upper and lower edge, inner end first
+JAW.update({1: [(188, 660), (187, 700), (180, 740), (165, 780), (135, 820), (90, 850)], 2: [(180, 660), (178, 700), (170, 740), (152, 780), (118, 820), (75, 846)], 3: [(177, 650), (172, 690), (163, 725), (145, 760), (112, 795), (66, 828)], 5: [(181, 640), (178, 680), (168, 720), (150, 760), (118, 800), (75, 835)], 6: [(187, 640), (184, 680), (175, 720), (160, 760), (128, 800), (80, 840)], 7: [(185, 640), (181, 680), (174, 720), (158, 760), (128, 800), (80, 840)]})
+BROW.update({1: ([(550, 498), (580, 486), (620, 475), (660, 482), (688, 500)], [(552, 510), (590, 503), (635, 492), (688, 502)]), 2: ([(560, 499), (595, 489), (630, 480), (662, 480), (686, 493)], [(562, 512), (600, 505), (645, 495), (686, 495)]), 3: ([(515, 492), (552, 482), (592, 471), (620, 474), (644, 492)], [(517, 506), (555, 499), (600, 487), (644, 494)]), 5: ([(560, 498), (595, 490), (635, 478), (665, 476), (682, 488)], [(562, 514), (600, 504), (640, 490), (682, 490)]), 6: ([(515, 534), (550, 517), (585, 502), (608, 496), (648, 516)], [(517, 547), (555, 536), (600, 518), (648, 519)]), 7: ([(505, 533), (540, 520), (575, 507), (597, 503), (622, 521)], [(507, 546), (545, 540), (590, 521), (623, 523)])})
 pc_x = lambda n, a: float(Pic(n).x(X0(n) + a / 3))
 pc_z = lambda n, b: float(Pic(n).z(b / 3))
 def jawline(P, n):
@@ -309,7 +316,7 @@ def eyes(P, n, ring):
         c, R, w = eyeplace(P, ring, sd); m = (w.max(0) + w.min(0)) / 2; sg = 1 if sd == 0 else -1
         U, V = 300, 256; a1 = np.linspace(0, np.pi, U); a1 = np.pi * (a1 / np.pi) ** 1.5; A, H = np.meshgrid(a1, np.linspace(0, 2 * np.pi, V, endpoint=False), indexing='ij'); H = H + 0; ta = .015 * sg
         g = np.stack([np.sin(A) * np.cos(H), -np.cos(A), np.sin(A) * np.sin(H)], -1); g = g @ L.axis((0, 0, 1), np.degrees(ta)).T; rng = np.random.default_rng(6 + sd)
-        ia, pa = .415, .145; p = c + g * R * (1 - .045 * np.exp(-(A / (ia * .75)) ** 4))[..., None]     # iris lies a little back, the clear shell stands before it
+        ia, pa = .475, .160; p = c + g * R * (1 - .045 * np.exp(-(A / (ia * .75)) ** 4))[..., None]     # iris lies a little back, the clear shell stands before it
         pt = np.stack([np.cos(H) * A / ia, np.sin(H) * A / ia, 0 * A], -1); r_ = A / ia; ray = lambda f_, sd_: noise(np.stack([np.cos(H) * f_, np.sin(H) * f_, r_ * .5], -1).reshape(-1, 3), 1., sd_, 3).reshape(A.shape)
         fib = ray(17, 3 + sd) * .6 + ray(34, 5 + sd) * .5; ir = np.array(k['iris']); ct = np.exp(-((r_ - .45 - .05 * ray(6, 8)) / .11) ** 2); 
         I = ir * (.62 + .55 * np.clip(fib, -.8, 1.2))[..., None]; I = I + (np.minimum(ir * 1.9 + .06, 1) - I) * (.55 * ct)[..., None]; I = I * (1 - .82 * PT.step(.80, 1.02, r_))[..., None] * (.80 + .3 * PT.step(.95, .5, r_))[..., None]; I = I * (.55 + .45 * PT.step(.30, .40, r_))[..., None]
@@ -371,7 +378,7 @@ def opened(P, n):
     for sd, (U_, Lo) in enumerate(lidring(P, n, 40)):
         a, b = U_[0], U_[-1]; c, R, _ = eyeplace(P, ring, sd); A, G, B = [], [], []
         for e, up in ((U_, 1), (Lo, 0)):
-            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0053 if men else .0058) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0030 if men else .0033) * np.sin(np.pi * t ** 1.2) ** .8
+            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0042 if men else .0048) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0030 if men else .0033) * np.sin(np.pi * t ** 1.2) ** .8
             g = e.copy(); g[:, 2] = b[2] + (a[2] - b[2]) * t + h; v = g - c; r = R + .0012; hyp = np.hypot(v[:, 0], v[:, 2]); ok = hyp < r * .85; g[ok, 1] = c[1] - np.sqrt(r * r - hyp[ok] ** 2); A.append(e); G.append(g - e)
         A, G = np.concatenate(A), np.concatenate(G); d, i = cKDTree(A).query(q, k=4); w = 1 / (d + 2e-4) ** 2; w /= w.sum(1, keepdims=True); D += (G[i] * w[..., None]).sum(1) * np.exp(-(d[:, 0] / .0042) ** 2)[:, None]
     P = P.copy(); P[:S] += D; return P
