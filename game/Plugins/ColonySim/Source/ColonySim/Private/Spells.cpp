@@ -16,6 +16,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -78,6 +79,7 @@ SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         num("detour", n.detour);
         num("jumpRange", n.jumpRange);
         num("fade", n.fade);
+        num("windUp", n.windUp);
         n.jumps = std::max(0, static_cast<int>(def.number("spell.jumps", 0.0)));
         num("core", n.stormCore);
         num("outer", n.stormOuter);
@@ -98,6 +100,15 @@ SpellSystem::SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             n.reach = cold.flow.reach;
             n.wide = cold.flow.wide;
             n.throwSteps = std::max(1, spellSteps(cold.flow.seconds));
+        }
+        if (def.has("spell.surge")) {
+            const SurgeNumbers surge = SurgeSystem::read(def, defs);
+            n.reach = surge.shape.reach;
+            n.wide = surge.shape.half;
+            if (surge.kind == SurgeKind::Breath) {
+                n.wide = surge.flow.wide;
+                n.throwSteps = std::max(n.throwSteps, spellSteps(surge.flow.seconds));
+            }
         }
         n.damageType = defs.idOf("DamageTypes", def.text("spell.damageDef", "Burn"));
         numbers_.emplace_back(a.defName, n);
@@ -220,6 +231,28 @@ bool SpellSystem::bothHands(const SpellCast& c, float& x, float& y, float& z, fl
     return true;
 }
 
+bool SpellSystem::surgeFrom(const SpellCast& c, const AbilityDef& a, float& x, float& y, float& z, float& dx, float& dy, float& dz) const {
+    if (!bothHands(c, x, y, z, dx, dy, dz)) {
+        return false;
+    }
+    const Position& at = things_.registry().get<Position>(c.caster);
+    if (a.kind == AbilityKind::DragonBreath) {
+        // In front of the lips. Crouched and bent forward as they breathe out (CastMotion), the mouth is half a metre ahead of the
+        // hips and hardly over where the breastbone was.
+        z += 0.08f * combat_.hitboxScale(c.caster);
+        return true;
+    }
+    // Out of the ground under the foot, or all round them.
+    const float flat = std::max(1.0e-3f, std::hypot(dx, dy));
+    dx /= flat;
+    dy /= flat;
+    dz = 0.0f;
+    x = at.x;
+    y = at.y;
+    z = map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + combat_.liftOf(c.caster);
+    return true;
+}
+
 // ---- Casting --------------------------------------------------------------------------------------------------------
 
 bool SpellSystem::canStrike(Entity caster, const AbilityDef& a, float x, float y, float z, int& level, std::string& why) const {
@@ -321,7 +354,7 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         blink(caster, *a, way);  // all of it, at once
         return true;
     }
-    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+    if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
         c.open = false;
         c.lock = kNoEntity;
         if (!canOpen(caster, *a, c.aimX, c.aimY, c.aimZ, c.level, why)) {
@@ -363,7 +396,7 @@ void SpellSystem::aim(Entity caster, float ax, float ay, float az, bool open, En
     }
     for (SpellCast& c : casts_) {
         const AbilityDef* a = c.caster == caster ? abilities_.find(c.ability) : nullptr;
-        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
+        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
             continue;  // the spot was fixed when the cast began
         }
         c.aimX = ax;
@@ -416,10 +449,12 @@ void SpellSystem::breakOff(Entity caster) {
     }
     const SpellCast c = *found;
     drop(caster);
-    if (c.blast != 0) {
-        frost_->stop(c.blast);  // what is out goes on without them
-    }
     if (const AbilityDef* a = abilities_.find(c.ability)) {
+        if (c.blast != 0 && a->kind == AbilityKind::DragonBreath) {
+            surge_->stop(c.blast);
+        } else if (c.blast != 0 && a->kind == AbilityKind::ColdCone) {
+            frost_->stop(c.blast);  // what is out goes on without them
+        }
         abilities_.rest(caster, *a);
     }
     float x = c.aimX, y = c.aimY, z = c.aimZ;
@@ -815,7 +850,7 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
                 if (c.step >= n->charge) {
@@ -823,6 +858,10 @@ void SpellSystem::step(Rng& rng) {
                     c.step = 0;
                     if (a->kind == AbilityKind::DarkZone) {
                         openDark(c, *a, *n);
+                    } else if (a->kind == AbilityKind::Singularity) {
+                        if (gravity_) {
+                            gravity_(c, *n);  // GravitySystem tells of it
+                        }
                     } else if (twister_) {
                         twister_(c, *n);
                         tell("open", caster, c.ability, c.aimX, c.aimY, c.aimZ, c.level, n->stormCore);
@@ -886,6 +925,25 @@ void SpellSystem::step(Rng& rng) {
             if (c.shot >= n->shots && c.step >= (n->shots - 1) * n->gap + n->throwSteps) {
                 drop(caster);
                 abilities_.rest(caster, *a);
+            }
+            continue;
+        }
+        if (spellSurges(a->kind)) {
+            float dx = 1.0f, dy = 0.0f, dz = 0.0f;
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (c.step >= n->charge && surge_ != nullptr && surgeFrom(c, *a, x, y, z, dx, dy, dz)) {
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                    const uint64_t seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
+                    c.blast = surge_->start(caster, c.ability, x, y, z, dx, dy, dz, level, seed);
+                    tell("blast", caster, c.ability, x, y, z, level, n->reach);
+                }
+            } else if (c.step >= n->throwSteps) {
+                drop(caster);
+                abilities_.rest(caster, *a);
+            } else if (a->kind == AbilityKind::DragonBreath && surgeFrom(c, *a, x, y, z, dx, dy, dz)) {
+                surge_->moveMouth(c.blast, x, y, z);
             }
             continue;
         }
@@ -1036,6 +1094,31 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
+        if (spellSurges(a->kind)) {
+            // A breath drawn deep, arms over the head: whoever sees it gets out of the way it will go.
+            float dx = 1.0f, dy = 0.0f, dz = 0.0f;
+            if (c.phase != SpellPhase::Charge || !surgeFrom(c, *a, d.x, d.y, d.z, dx, dy, dz)) {
+                continue;
+            }
+            d.level = reg.get<Position>(c.caster).level;
+            d.stepsToBlast = std::max(1, n->charge - c.step);
+            d.age = c.step;
+            d.mustSee = true;
+            if (a->kind == AbilityKind::BlastWave) {
+                d.radius = n->reach;
+                out.push_back(d);
+                continue;
+            }
+            const float reach = std::min(n->reach, 12.0f);  // farther off a shockwave only shoves
+            d.radius = reach * 0.3f;
+            const float mx = d.x, my = d.y;
+            for (const float share : {0.3f, 0.75f}) {
+                d.x = mx + dx * reach * share;
+                d.y = my + dy * reach * share;
+                out.push_back(d);
+            }
+            continue;
+        }
         if (a->kind == AbilityKind::ColdCone) {
             // Two circles down the way it will go: whoever has it before them has the length of a breath.
             float dx = 1.0f, dy = 0.0f, dz = 0.0f;
@@ -1055,7 +1138,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity) {
             // The light goes out of the spot before it opens.
             d.x = c.aimX;
             d.y = c.aimY;

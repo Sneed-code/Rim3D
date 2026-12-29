@@ -14,6 +14,7 @@
 #include "ColonySim/Levitate.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -246,6 +247,9 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::Mark:
             ok = spells_->mark(c.pawn, c.target, why);
             break;
+        case AbilityAction::Spare:
+            surge_->spareOwn = c.open;
+            break;
         case AbilityAction::Drag:
             abilities_->drag(c.pawn, c.open, c.x, c.y, c.z);
             break;
@@ -262,6 +266,7 @@ void Sim::writeAbilities(Snapshot& out) const {
     out.grips.clear();
     out.freeMana = abilities_->freeMana;
     out.noAbilityWait = abilities_->noWait;
+    out.spareOwn = surge_->spareOwn;
     for (const auto& [pawn, s] : abilities_->states()) {
         AbilityView view;
         view.pawn = pawn;

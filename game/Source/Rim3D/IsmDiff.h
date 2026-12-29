@@ -34,6 +34,21 @@ struct FIsmDiff
 	/** Forgets what it knows, for a component cleared or filled by someone else; the next Apply fills it afresh. */
 	void Reset() { Held.Reset(); }
 
+	/** A component and what keeps count of its instances, for whoever moves them for a while (FGravityFlex) and puts them back. */
+	struct FHeld
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		const FIsmDiff* Diff = nullptr;
+	};
+	/** The instances it put there. */
+	void GetIds(TArray<FPrimitiveInstanceId>& Out) const
+	{
+		for (const auto& Pair : Held)
+		{
+			Out.Append(Pair.Value.GetData(), Pair.Value.Num());
+		}
+	}
+
 	/** Bases.Incremental: 0 redraws bases the way they were before, for measuring (the `bigbase` smoke test). */
 	static bool IsOn();
 

@@ -61,7 +61,7 @@ namespace
 	FVector3f GasAbout(const FLiveGasFire& Gas, const FVector3f& Foot)
 	{
 		const FLiveGasBox Box = Gas.BoxOf(Gas.GetBoxes() - 1);
-		if (!Gas.IsCold() && !Gas.IsInk() && !Gas.IsMiasma())
+		if (!Gas.IsCold() && !Gas.IsInk() && !Gas.IsMiasma() && !Gas.IsFlame())
 		{
 			return FVector3f(Foot.X, Foot.Y, 0.55f * Box.Wide());
 		}
@@ -409,6 +409,40 @@ void USpellGasSubsystem::AddBurst(FCloud&& Cloud)
 		Bursts.RemoveAt(Oldest);
 	}
 	Bursts.Add(MoveTemp(Cloud));
+}
+
+uint32 USpellGasSubsystem::Flame(const FVector& Floor, const FVector& Mouth, FLiveGasFlame Flame, float ReachM, int32 Level)
+{
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	FCloud Cloud;
+	if (!IsReady() || !Source)
+	{
+		return 0;
+	}
+	if (!TakeSlot(Cloud, Mouth, LiveMaterial))
+	{
+		// Far off, or the graphics card has enough to do: a burst that was worked out before, where most of its fire would be.
+		const FVector Heart = Flame.bRing ? Floor + FVector(0.0, 0.0, 80.0) : Mouth + FVector(Flame.Way) * (45.0 * static_cast<double>(ReachM));
+		Burst(FVector(Heart.X, Heart.Y, Floor.Z), Flame.bRing ? ReachM : 0.32f * ReachM, Heart, Level);
+		return 0;
+	}
+	Cloud.Level = Level;
+	Cloud.Reach = FMath::Clamp(ReachM, 1.0f, 12.0f);
+	Cloud.At = FVector(Mouth.X, Mouth.Y, Floor.Z);
+	Flame.Mouth = FVector3f((Mouth - Cloud.At) * 0.01);
+	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+	const FVector Air = Wind ? Wind->GetVelocityAt(Mouth) * 0.01 : FVector::ZeroVector;
+	const uint32 Seed = static_cast<uint32>(Random.RandRange(1, 1 << 24));
+	Cloud.Live = MakeShared<FLiveGasFire>(Flame, Cloud.Reach, Seed, FVector2f(static_cast<float>(Air.X), static_cast<float>(Air.Y)), FVector3f(ToSun()));
+	GatherSolids(Cloud, *Source);
+	FillBox(Cloud, *Source, 0);
+	Cloud.SolidsUpTo = 1;
+	Cloud.Number = ++LastBlow;
+	AddLight(Cloud, Cloud.Reach);
+	FlingCinders(Flame.bRing ? Floor : Mouth + FVector(Flame.Way) * (55.0 * static_cast<double>(ReachM)), Flame.bRing ? ReachM : 0.4f * ReachM, Flame.bRing ? 60.0f : 45.0f);
+	AddBurst(MoveTemp(Cloud));
+	++Stats.Flames;
+	return LastBlow;
 }
 
 float USpellGasSubsystem::GroundOf(const USimSubsystem& Source, const FCloud& Cloud, float X, float Y) const
@@ -759,6 +793,32 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 		Material->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(LiveGasPlan::Cold::Lasts - 1.4f, LiveGasPlan::Cold::Lasts, T));
 		Mesh->SetVisibility(bShown);
 		Stats.ColdFrames += bShown ? 1 : 0;
+		return true;
+	}
+	if (Fire.IsFlame())
+	{
+		const FLiveGasFlame& Flame = Fire.GetFlame();
+		const float Blows = Flame.bRing ? 0.35f : Flame.Seconds;
+		// One box from first to last: round toward its sides, never square.
+		Material->SetVectorParameterValue(TEXT("Veil"), FLinearColor(Box.Low.X + 0.5f * Box.Wide(), Box.Low.Y + 0.5f * Box.Wide(), 0.5f * Box.Wide()));
+		Material->SetScalarParameterValue(TEXT("VeilTop"), Box.Low.Z + Box.Wide());
+		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Flame::GrainOf(Fire.GetReach(), Flame.bRing));
+		Material->SetScalarParameterValue(TEXT("Age"), T);
+		Material->SetScalarParameterValue(TEXT("Steps"), FMath::Clamp(GSpellGasSteps.GetValueOnGameThread() * 1.4f, 16.0f, 160.0f));
+		Material->SetScalarParameterValue(TEXT("Sooty"), 0.12f + 0.75f * FMath::SmoothStep(0.15f, 1.3f, T));
+		Material->SetScalarParameterValue(TEXT("Fade"), 1.0f - FMath::SmoothStep(LiveGasPlan::Flame::Lasts - 1.6f, LiveGasPlan::Flame::Lasts, T));
+		Mesh->SetVisibility(bShown);
+		Stats.FlameFrames += bShown ? 1 : 0;
+		if (UPointLightComponent* Light = Cloud.Light.Get())
+		{
+			// In the thick of its flames, gone with them; a ring's stands over whoever it bursts from.
+			const float Glow = LiveGasPlan::Flame::FlameAt(T, Blows, Flame.bRing) * (1.0f + 0.13f * FMath::PerlinNoise1D(Cloud.Clock * 13.0f));
+			const float ReachCm = Cloud.Reach * 100.0f;
+			const double Along = static_cast<double>(ReachCm) * static_cast<double>(FMath::Min(0.45f, 0.12f + T));
+			Light->SetWorldLocation(Flame.bRing ? Cloud.At + FVector(0.0, 0.0, 250.0) : Cloud.At + FVector(Fire.GetBlast().Mouth) * 100.0 + FVector(Flame.Way) * Along + FVector(0.0, 0.0, 30.0));
+			Light->SetIntensity((Flame.bRing ? 0.60f : 0.22f) * ReachCm * ReachCm * Glow * Day);
+			Light->SetVisibility(Glow > 0.001f);
+		}
 		return true;
 	}
 	// Smoothly wider, whatever the box does: nothing drawn may jump when it grows.

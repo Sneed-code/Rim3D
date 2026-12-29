@@ -38,10 +38,19 @@ public:
 	int32 Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall,
 		const FString& Sheet = FString(), double WallMetres = 0.0);
 
+	/** Every roof and ceiling it laid, and how often: whoever bends them (FGravityFlex) sees when one was laid again. */
+	struct FMade
+	{
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+		uint32 Serial = 0;
+	};
+	const TArray<FMade>& GetMade() const { return Laid; }
+
 private:
 	void Load();
 	/** A material from a surface's three scans; null when they aren't there. */
 	UMaterialInterface* MakeSurface(const FString& Surface, float Roughness, bool bMetal);
+	TArray<FMade> Laid;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInterface>> Materials;

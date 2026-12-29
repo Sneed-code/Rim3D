@@ -21,14 +21,14 @@ def L_beat(seed, age):
 
 
 SPELL, OUT = sys.argv[1], sys.argv[2]; FPS = 24; BEGIN = .5  # seconds into the film the cast begins
-N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228}[SPELL]
+N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228, 'shock': 78, 'blast': 78, 'breath': 78}[SPELL]
 ease = C.ease
 
 
 def hero(name, way, quick=1.):
     at0 = C.Take.at
     if quick != 1: C.Take.at = lambda s, t: at0(s, t * quick)
-    K = C.play(who('woman'), {'flight': 'rise'}.get(name, name), way, fps=96, seconds=.6 - BEGIN + N / FPS + .1); C.Take.at = at0; A, X = [], []
+    K = C.play(who('woman'), {'flight': 'rise', 'blast': 'ring'}.get(name, name), way, fps=96, seconds=.6 - BEGIN + N / FPS + .1); C.Take.at = at0; A, X = [], []
     for i in range(N):
         D, x = Solid.back(K[int(round((.6 - BEGIN + i / FPS) * 96))][1]); D, x = place(np.asarray(D), np.asarray(x), (0, 0, 0), math.pi); A.append(D); X.append(x)
     return np.array(A), np.array(X)
@@ -170,6 +170,30 @@ elif SPELL == 'frostbolt':
     for p, v in zip(bd['parts'], skin(bd, FD[-1], FX[-1])):
         q = p['f']; t = np.concatenate([q[:, :3], q[:, [0, 2, 3]]]); A, B, C_ = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; n = R.poisson(np.linalg.norm(np.cross(B - A, C_ - A), axis=1) / 2 / .011 ** 2); k = np.repeat(np.arange(len(t)), n); u, z = R.random(len(k)), R.random(len(k)); o = u + z > 1; u[o] = 1 - u[o]; z[o] = 1 - z[o]; pts.append(A[k] + (B[k] - A[k]) * u[:, None] + (C_[k] - A[k]) * z[:, None])
     pts = np.concatenate(pts); pts = pts[np.unique(np.round(pts / .012).astype(int), axis=0, return_index=True)[1]]; np.savetxt(OUT + '/skin.txt', pts, fmt='%.4f', header=' '.join(map(str, info['struck'] + info['way'])), comments='')
+elif SPELL in ('shock', 'blast', 'breath'):
+    # The numbers of data/defs/Abilities, and the sim's own rule for a push (Surge.cpp shove): speed by force and weight.
+    DEF = next(d for d in json.load(open(HERE + '/../../data/defs/Abilities/Abilities.json')) if d['defName'] == {'shock': 'Shockwave', 'blast': 'BlastWave', 'breath': 'DragonsBreath'}[SPELL])['spell']; U = DEF['surge']; GOES = BEGIN + DEF['charge']; loses = 1 - U.get('slows', .5)
+    when = lambda r: -math.log(max(1e-4, 1 - min(r, U['reach']) * loses / U['reach'])) * U['reach'] / (U['speed'] * loses); out = lambda t: min(U['reach'], U['reach'] / loses * (1 - math.exp(-U['speed'] * loses * max(0, t) / U['reach'])))
+    force = lambda r: 1 / (1 + (1 / U.get('far', 1) - 1) * min(1, max(0, (r - U.get('full', 1)) / (U['reach'] - U.get('full', 1)))))
+    D, X = hero(SPELL, 'stand'); people['woman'] = D, X
+    who_ = {'shock': [('man', .5, 4.4, 78), ('bigman', -2.3, 7.4, 104), ('smallwoman', 2.6, 10.5, 52)], 'blast': [('man', .9, 2.6, 78), ('bigman', -2.7, .4, 104), ('smallwoman', 2.4, -1.5, 52)], 'breath': [('man', .25, 3.6, 78), ('smallwoman', -.9, 5.6, 52)]}[SPELL]
+    for n, (k, x, y, kg) in enumerate(who_):
+        r = math.hypot(x, y); f = max(1, int(round((GOES + (when(r) if SPELL != 'breath' else .10 + r / 22)) * FPS))); v = min(17, U['push'] * (force(r) if SPELL != 'breath' else 1) * (75 / kg) ** .55); up = 1.1 + U['lift'] * v
+        FD, FX = idle(k, (x, y), 1.3 * n); go = [x / r * v, y / r * v, up]; people[k] = thrown(k, FD, FX, kg, kg * float(np.linalg.norm(go)), [(f, go)])
+    for m, s, x, y, kg in {'shock': [('wooden_crate_02', .6, -1.1, 3.3, 14), ('wooden_crate_02', .6, 1.9, 6.2, 14), ('Barrel_01', .8, -.7, 9.4, 25)], 'blast': [('wooden_crate_02', .6, -1.6, 2.7, 14)], 'breath': [('wooden_crate_02', .6, 1.1, 4.8, 14)]}[SPELL]:
+        r = math.hypot(x, y); v = min(17, U['fling'] * (force(r) if SPELL != 'breath' else 1) * kg ** -.36); go = [x / r * v, y / r * v, .8 + .3 * v]; size = [s, s, s] if 'crate' in m else [.58, .58, .88]
+        info['things'].append(dict(model=m, size=size, at=crate((x, y), size, kg, kg * float(np.linalg.norm(go)), go, int(round((GOES + (when(r) if SPELL != 'breath' else .10 + r / 22)) * FPS)), .1)))
+    # The mouth as USurgeSubsystem::MouthOf has it: a little before the lips, frame by frame.
+    info['goes'] = GOES; info['surge'] = U; info['sky'] = 1.; big = who('woman')['head'][I['head']][2] / 1.55; mouth = X[:, I['head']] + [0, .13 * big + .08, -.03 * big]; info['mouth'] = [[float(q) for q in m] for m in mouth]; info['front'] = [out(i / FPS - GOES) for i in range(N)]
+    for i in range(N):
+        t = i / FPS - GOES
+        if SPELL == 'blast' and 0 <= t < 1.6:
+            r = max(.5, out(t) * .8); e = 420 * min(1, t / .04) * math.exp(-t / .38)
+            for q in range(6): a = q * math.pi / 3 + .3; info['glints'][i].append([r * math.cos(a), r * math.sin(a), .9 + 1.2 * min(1, t), 1., .42, .12, e / 6 * .38])
+        if SPELL == 'breath' and 0 <= t < 1.8:
+            e = 300 * min(1, t / .05) * (1 if t < .65 else math.exp(-(t - .65) / .35)); m = info['mouth'][i]
+            for q in range(5): y = min(7.5, .8 + 1.5 * q); info['glints'][i].append([m[0], m[1] + y, 1.25, 1., .43, .13, e / 5 * .32 * (1 if t * 24 > y else 0)])
+    cams(*{'shock': ((7.6, -3.6, 2.0), (-.5, 4.6, 1.0), 25), 'blast': ((7.2, -8.6, 2.5), (0, .4, .9), 30), 'breath': ((5.9, -1.3, 1.6), (0, 2.3, 1.1), 24)}[SPELL])
 elif SPELL == 'maw':
     # From the caster's side, then inside with the outlines of whoever is in it, then as the others see it.
     D, X = hero('maw', 'stand'); people['woman'] = D, X; people['man'] = idle('man', (-1.6, 10.2), 1.); people['bigwoman'] = idle('bigwoman', (2.2, 12.6), 3.); people['smallwoman'] = idle('smallwoman', (1.3, 9.), 2.); info['maw'] = dict(at=[0, 11., 0], opens=BEGIN + .9 + .2, reach=6)

@@ -8,6 +8,7 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
 #include "ColonySim/Gaze.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Levitate.h"
@@ -40,6 +41,18 @@ constexpr float kWarnThrownSpeed = 5.0f;  // metres a second: a body slower than
 
 }  // namespace
 
+bool Sim::parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
+    const size_t before = events_.size();
+    const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
+    // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
+    for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
+        if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
+            events_.resize(before);
+        }
+    }
+    return stops;
+}
+
 void Sim::setUpSpells() {
     spells_ = std::make_unique<SpellSystem>(*things_, map_, *combat_, *health_, *abilities_, *fire_, *defs_);
     spells_->setEventLog(&events_);
@@ -52,17 +65,7 @@ void Sim::setUpSpells() {
     });
     fighters_->setGaze(gaze_.get());
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
-    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
-        const size_t before = events_.size();
-        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
-        // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
-        for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
-            if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
-                events_.resize(before);
-            }
-        }
-        return stops;
-    });
+    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
     spells_->setFrost(frost_.get());
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
@@ -92,6 +95,7 @@ void Sim::setUpSpells() {
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
         gaze_->warn(out);
+        gravity_->warn(out);
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {
@@ -216,7 +220,7 @@ void Sim::writeSpells(Snapshot& out) const {
         view.phase = static_cast<uint8_t>(c.phase);
         view.power = c.power;
         const bool bolt = a->kind == AbilityKind::Thunderbolt;
-        const bool cold = a->kind == AbilityKind::ColdCone;
+        const bool cold = a->kind == AbilityKind::ColdCone || spellSurges(a->kind);
         const int whole = bolt || c.phase == SpellPhase::Charge ? n->charge : c.phase == SpellPhase::Hold ? n->hold : n->throwSteps;
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);

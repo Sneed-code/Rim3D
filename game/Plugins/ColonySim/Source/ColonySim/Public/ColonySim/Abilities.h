@@ -30,7 +30,7 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation };  // all but the first: Spells.h
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, Shockwave, BlastWave, DragonBreath };  // all but the first: Spells.h
 
 // One Abilities def.
 struct AbilityDef {
@@ -41,7 +41,7 @@ struct AbilityDef {
     AbilityKind kind = AbilityKind::Telekinesis;
     int slot = 0;             // its number key on the bar
     float mana = 20.0f;
-    float cooldown = 15.0f;   // real seconds at 1x, from letting go
+    float cooldown = 10.0f;   // real seconds at 1x, from letting go; without one in the def it is by its mana (AbilityRules)
     float range = 20.0f;      // metres
     float maxKg = 300.0f;
     float lightKg = 75.0f;    // up to this it is held `holdLight` seconds, at maxKg `holdHeavy`, in between by its weight
@@ -98,6 +98,10 @@ struct AbilityState {
 struct AbilityRules {
     float manaMost = 100.0f;
     float manaPerSecond = 1.0f;  // real seconds at 1x
+    // How long an ability waits before its next use when its def names no `cooldown`, real seconds at 1x: by its mana.
+    float dearFrom = 25.0f;  // from this much mana on it is a dear one
+    float waitCheap = 10.0f;
+    float waitDear = 20.0f;
 };
 
 // Where a throw would go, for the aim display and for the throw itself.

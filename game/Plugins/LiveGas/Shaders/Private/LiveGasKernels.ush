@@ -235,9 +235,9 @@ void KPutRight(int3 p)
 }
 
 // Whether nothing stands between that place and where it went off: what the blast's own front can reach.
-bool Sees(float3 m)
+bool SeesFrom(float3 m, float3 eye)
 {
-	float3 to = Heart + float3(0.0, 0.0, 0.3 * Scale) - m;
+	float3 to = eye - m;
 	int bits = clamp(int(length(to) / (Cell * 0.6)), 2, 110);  // finer than a wall is thick, or it shows through in stripes
 	for (int i = 1; i < bits; ++i)
 	{
@@ -245,6 +245,11 @@ bool Sees(float3 m)
 		if (TAP(OpenIn, q).w < 0.4) { return false; }
 	}
 	return true;
+}
+
+bool Sees(float3 m)
+{
+	return SeesFrom(m, Heart + float3(0.0, 0.0, 0.3 * Scale));
 }
 
 // ---- What burns, rises, whirls and is stirred.
@@ -336,6 +341,89 @@ void KBurn(int3 p)
 			v.x = lerp(v.x, d.x / Dt * 0.35, in1 * 0.5);
 			v.y = lerp(v.y, d.y / Dt * 0.35, in1 * 0.5);
 			v.z = lerp(v.z, d.z / Dt * 0.35, in1 * 0.5);
+		}
+	}
+	// Fire that is driven, not burst: a breath of it out of a mouth, or a ring that runs out over the ground
+	// (docs/design/abilities.md "Dragon's breath", "Blast wave"). JetWay.w: how fast, metres a second; under 0 for the ring.
+	if (JetWay.w > 0.1 && on.w > 0.5)
+	{
+		// JetAt: the mouth and how wide it is; Ring.x: how wide the cone is at the end of its reach.
+		float3 way = float3(JetWay.x, JetWay.y, JetWay.z);
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float s = dot(o, way);
+		float3 e = o - way * s;
+		float r = length(e);
+		float far = saturate(s / (4.5 * Scale));
+		float lane = JetAt.w + (Ring.x - JetAt.w) * far;
+		// It comes in gulps, and each is thrown a little aside of the last.
+		float gulp = Cloud(float3(0.0, 0.0, Clock * 9.0 - s * 0.55), Seed + 11);
+		float3 q = o * (1.0 / max(lane, 0.2)) - way * (Clock * 7.0);
+		float torn = Cloud(q, Seed + 12);
+		float in1 = saturate((JetAt.w * (0.8 + 0.5 * torn) - r) / (0.35 * JetAt.w) + 0.5) * saturate(s / Cell + 0.5) * saturate((JetAt.w * 3.0 - s) / (Cell * 2.0));
+		if (in1 > 0.0)
+		{
+			float hard = JetWay.w * (0.75 + 0.5 * gulp);
+			v.x = lerp(v.x, way.x * hard, in1);
+			v.y = lerp(v.y, way.y * hard, in1);
+			v.z = lerp(v.z, way.z * hard, in1);
+			k.y = max(k.y, in1 * (2.2 + 2.6 * gulp));
+			k.x = max(k.x, in1 * (0.9 + 0.7 * torn));
+		}
+		// The breath opens on its way: what is in the cone is carried on and outward, ragged at its rim and thicker here than there.
+		float front = Clock * JetWay.w * 0.95;
+		float in2 = saturate((lane * (0.55 + 0.95 * torn) - r) / (0.40 * lane)) * saturate((front - s) * 1.5) * saturate((4.5 * Scale - s) * 0.6);
+		if (s > 0.0 && in2 > 0.01 && Sees(m))
+		{
+			float hard = JetWay.w * (0.45 + 0.8 * gulp) * (1.0 - 0.62 * far);
+			float draw = in2 * (1.0 - exp(-Dt * 20.0));
+			float3 out1 = way + e * ((Ring.x - JetAt.w) / (4.5 * Scale) / max(lane, 0.1));
+			v.x = lerp(v.x, out1.x * hard, draw);
+			v.y = lerp(v.y, out1.y * hard, draw);
+			v.z = lerp(v.z, out1.z * hard, draw);
+			// The jet draws in air as it widens; what vapour is left there flares.
+			k.y = max(k.y, in2 * saturate(torn * 2.6 - 0.75) * (1.5 - 1.1 * far));
+			k.x = max(k.x, in2 * saturate(torn * 2.6 - 0.75) * (1.35 - 0.6 * far));
+		}
+	}
+	if (JetWay.w < -0.1 && on.w > 0.5)
+	{
+		// JetAt: the foot of whoever it bursts from, and how far out it is now.
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float r = max(length(float2(o.x, o.y)), 0.05);
+		float2 out1 = float2(o.x / r, o.y / r);
+		float lobe = Cloud(float3(out1.x * 2.6, out1.y * 2.6, o.z * 0.7 + Clock * 1.5), Seed + 14);
+		float fine = Cloud(m * 1.9 - float3(0.0, 0.0, Clock * 4.0), Seed + 15);
+		float edge = JetAt.w * (0.80 + 0.42 * lobe);
+		float deep = 0.30 + 0.13 * JetAt.w;
+		float d = (r - edge) / deep;
+		// Steep in front and drawn out behind; a wall of it near the middle, lower and curling over farther out.
+		float in1 = (d > 0.0 ? saturate(1.0 - d * 1.6) : exp(-d * d * 0.8)) * saturate(1.25 - o.z / (0.75 + 1.1 * lobe + 0.10 * JetAt.w));
+		if (in1 > 0.02 && SeesFrom(m, float3(JetAt.x + out1.x * 0.6, JetAt.y + out1.y * 0.6, JetAt.z + 0.7)))  // from beside whoever it bursts from
+		{
+			float hard = (0.0 - JetWay.w) * (0.70 + 0.65 * lobe);
+			float draw = in1 * (1.0 - exp(-Dt * 45.0));
+			v.x = lerp(v.x, out1.x * hard, draw);
+			v.y = lerp(v.y, out1.y * hard, draw);
+			v.z = lerp(v.z, hard * 0.16 * saturate(o.z), draw * 0.6);
+			float rich = in1 * saturate(fine * 2.4 - 0.55);
+			k.y = max(k.y, rich * (1.55 - 0.75 * saturate(JetAt.w / (4.5 * Scale))));
+			k.x = max(k.x, rich * 1.7);
+		}
+	}
+	// Ring.z: such a fire, from first to last. Past its reach the air takes the speed out of it, and it stands up there and burns out.
+	if (Ring.z > 0.5)
+	{
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float past = saturate((length(float2(o.x, o.y)) - 4.5 * Scale * 0.70) / (4.5 * Scale * 0.35));
+		float hold = exp(-Dt * 26.0 * past);
+		v.x *= hold;
+		v.y *= hold;
+		// A ring that has run its way is a skin of flame and no ball: with air on both sides of it, it is gone in half a second.
+		if (JetAt.w > 0.8 && JetWay.w > -0.1)
+		{
+			k.y *= exp(-Dt * 5.0);
+			k.x *= exp(-Dt * 1.5);
+			k.z *= exp(-Dt * 1.1);
 		}
 	}
 	// Hot gas rises, heavy smoke and dust hold it down.

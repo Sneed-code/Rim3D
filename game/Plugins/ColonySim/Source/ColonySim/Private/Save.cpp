@@ -130,6 +130,8 @@
 #include "ColonySim/Frost.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Volcano.h"
+#include "ColonySim/Gravity.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -939,6 +941,8 @@ struct SaveData {
     FrostSystem::Saved frost;         // section "frost"
     VolcanoSystem::Saved volcano;     // section "volcano" (docs/design/volcano.md)
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
+    GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
+    SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -6819,6 +6823,82 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.cyclones.next);
     });
+    ar.section("singularities", 1, [&] {  // docs/design/abilities.md "Singularity"
+        ar.list("wells", d.gravity.wells, [&](GravityWell& w) {
+            ar.value("id", w.id);
+            ar.value("caster", w.caster);
+            ar.value("x", w.x);
+            ar.value("y", w.y);
+            ar.value("z", w.z);
+            ar.value("floor", w.floor);
+            ar.value("level", w.level);
+            ar.value("reach", w.reach);
+            ar.value("peak", w.peak);
+            ar.value("core", w.core);
+            ar.value("spin", w.spin);
+            ar.value("age", w.age);
+            ar.value("life", w.life);
+            ar.value("seed", w.seed);
+            ar.require(w.level >= 0 && w.level < Map::kAllLevels && w.age >= 0 && w.life > 0 && w.reach > 0.0f && w.reach < 100.0f && w.core > 0.0f &&
+                           std::isfinite(w.x + w.y + w.z + w.floor + w.peak + w.spin),
+                       "the save file has a bad singularity");
+        });
+        ar.value("next", d.gravity.next);
+    });
+    ar.section("surges", 1, [&] {  // shockwaves, blast waves, dragon's breath (docs/design/abilities.md)
+        ar.list("surges", d.surge.surges, [&](SurgeSystem::Saved::One& one) {
+            Surge& s = one.surge;
+            const auto place = [&](const char* x, const char* y, const char* z, cold::Vec& v) {
+                ar.value(x, v.x);
+                ar.value(y, v.y);
+                ar.value(z, v.z);
+                ar.require(std::isfinite(v.x + v.y + v.z), "the save file has a bad surge");
+            };
+            ar.value("id", s.id);
+            ar.value("caster", s.caster);
+            ar.text("ability", s.ability);
+            ar.value("level", s.level);
+            ar.value("x", s.x);
+            ar.value("y", s.y);
+            ar.value("z", s.z);
+            ar.value("dx", s.dx);
+            ar.value("dy", s.dy);
+            ar.value("dz", s.dz);
+            ar.value("age", s.age);
+            ar.value("blowing", s.blowing);
+            ar.value("seed", s.seed);
+            ar.value("flung", s.flung);
+            ar.list("done", s.done, [&](Entity& hit) { ar.value("thing", hit); });
+            ar.list("doses", s.doses, [&](Surge::Dose& o) {
+                ar.value("thing", o.thing);
+                ar.value("parcels", o.parcels);
+                ar.value("due", o.due);
+                ar.value("dealt", o.dealt);
+                ar.value("wayX", o.wayX);
+                ar.value("wayY", o.wayY);
+                ar.value("thrown", o.thrown);
+                ar.require(std::isfinite(o.parcels + o.due + o.dealt + o.wayX + o.wayY), "the save file has a bad surge");
+            });
+            place("startX", "startY", "startZ", one.stream.start);
+            place("goesX", "goesY", "goesZ", one.stream.way);
+            ar.value("streamSeed", one.stream.seed);
+            ar.value("seconds", one.stream.age);
+            ar.value("out", one.stream.out);
+            ar.value("stopped", one.stream.stopped);
+            ar.list("parcels", one.stream.parcels, [&](cold::Parcel& p) {
+                place("x", "y", "z", p.at);
+                place("vx", "vy", "vz", p.speed);
+                ar.value("heat", p.cold);
+                ar.value("gone", p.gone);
+                ar.value("knocks", p.knocks);
+                ar.value("last", p.last);
+            });
+            ar.require(s.level >= 0 && s.level < Map::kAllLevels && s.age >= 0 && one.stream.out >= 0 && std::isfinite(one.stream.age + s.x + s.y + s.z + s.dx + s.dy + s.dz),
+                       "the save file has a bad surge");
+        });
+        ar.value("next", d.surge.next);
+        ar.value("spareOwn", d.surge.spareOwn);
+    });
     ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
@@ -10324,6 +10404,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.frost = sim.frost_->save();
     d.cyclones = sim.cyclones_->save();
     d.volcano = sim.volcano_->save();
+    d.gravity = sim.gravity_->save();
+    d.surge = sim.surge_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -11179,6 +11261,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.abilities_->restore(d.abilities);
     sim.frost_->restore(d.frost);
     sim.cyclones_->restore(d.cyclones);
+    sim.gravity_->restore(d.gravity);
+    sim.surge_->restore(d.surge);
     sim.spells_->restore(d.spells);
     sim.rifts_->restore(d.rifts);
     if (!sim.wires_->restore(d.wires, error)) {

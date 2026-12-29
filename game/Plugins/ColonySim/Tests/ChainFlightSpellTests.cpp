@@ -285,7 +285,7 @@ TEST_CASE("Flight: up by itself, where they like, and gently down after twenty s
     s.run(30);
     CHECK(s.health(s.caster) >= whole - 0.01f);
     CHECK_FALSE(s.reg().any_of<Thrown, KnockedDown>(s.caster));
-    CHECK(s.sim->abilities().state(s.caster)->known.at("Flight") > 1000);  // the wait began when it was over
+    CHECK(s.sim->abilities().state(s.caster)->known.at("Flight") > 500);  // the wait began when it was over
 }
 
 TEST_CASE("Flight: lasts twenty seconds") {

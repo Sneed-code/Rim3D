@@ -72,6 +72,14 @@ when the calls stop. `Look` picks what it is made of:
 All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
 `node tools/spellguide/preview.js job.json out.jpg` draws that same code over any picture.
 
+## How long they wait
+
+sneed, 2026-12-28: every spell has a cooldown, 10 seconds for those that cost little mana and 20 for the dear ones, "we can refine that later", unless he named a number for one.
+
+- The rule is `Rules/AbilityRules.json`: `dearFrom` (25 mana, ours), `waitCheap` (10), `waitDear` (20). An ability without a `cooldown` in its def waits by it.
+- A def has a `cooldown` only where sneed named one, and its `source` says so ("cooldown 90 s"): telekinesis 15 s, fireball and thunderbolt 25 s. `check_defs.py` minds it.
+- It counts from the end of the cast; for flight from when it is over.
+
 ## Spells
 
 sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
@@ -98,7 +106,7 @@ sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one
 
 sneed, 2026-12-25: 30 mana, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
 huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
-damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
+damage is all the harm there is. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
 
 **The rules (sim).** `ColdFlow.h` lets 280 parcels of air out of the mouth over 0.42 s at 38 m/s. They swell, slow down, sink, bounce off walls and things and run along them, so
 the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
@@ -150,9 +158,9 @@ line per pulse. **All three may be for the same one** (sneed 2026-12-26): a lock
 the last one has thrown it, and each push comes on top of the last. A thrown body's hitboxes fly with it (`Sim::setAloft`), for shots too. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
 
 **Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
-the first blow breaks it, as with the cone. Waits 8 s.
+the first blow breaks it, as with the cone.
 
-**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away, waits 25 s (`DarkZone`).
+**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away (`DarkZone`).
 
 - Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side, allies of the colony included (`sideOf`). So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
   shooting at them. Machines are blinded like everybody.
@@ -161,7 +169,7 @@ the first blow breaks it, as with the cone. Waits 8 s.
 - Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
 
 **Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
-door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had. Waits 15 s.
+door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had.
 
 **On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
 
@@ -274,11 +282,11 @@ meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDr
 
 ## Twister
 
-Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
+Key `/`, 40 mana. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
 
 ## Chain lightning
 
-sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`, waits 12 s.
+sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`.
 
 - **Whom** (`SpellsChain.cpp`): whoever they are locked on to, else whoever the crosshair meets, else the enemy nearest to the way they aim, within 25 m. Then the nearest
   enemy that can be seen from the last one struck. Nobody twice, never own people. People don't stop it; walls, rock and the ground do. A force field takes it and ends it.
@@ -289,7 +297,7 @@ sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each
 
 ## Flight
 
-sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours), waits 40 s. The key again: down now.
+sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours). The key again: down now.
 
 - **Rules** (`Levitate.h`): up 1.3 m by itself, then where they like: 8 m/s, 14 with sprint, up with the dive or jump key, down with crouch, up to 40 m over the ground. Walls, roofs
   and trunks stop them, doors open. Hands are free: casting and shooting work. Three seconds before the end it falters; then it sets them down gently from any height. Knocked senseless, they drop.
@@ -298,6 +306,51 @@ sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana 
   air, and a faint shimmer close round them. Nothing glows.
 
 Nobody but the player casts these two: no AI casts any spell of this list yet.
+
+## Singularity
+
+sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks things in (everything loose, but some weaker rigid structures would get sucked at it and flex), 30 mana, lasts 8 seconds". Slot 18 (Delete). Every other number is ours.
+
+- **One formula**, `ColonySim/GravityWell.h`: how hard it pulls (46 m/s² right by it, half of that at 4.5 m, nothing past 14 m), how it opens (0.45 s) and
+  draws together at the end, how what falls in goes round, how far what stands leans. The sim, the screen and the films all ask it.
+- **Rules**, `GravitySystem` (`Gravity.h`, numbers in `Rules/GravityRules.json`). It hangs 2.4 m over the floor, 1.7 m under a roof; at most four at once.
+  - *Loose things* near it are picked up and fly by the one rule for flying things (`FlungSystem`); up to 400 kg all fall alike, heavier ones slower. When it shuts it lets go of them.
+  - *People*, your own too, but never its caster: they walk slower away from it; within about 7.5 m a standing body loses its hold (crouched and lying ones hold longer)
+    and falls in as any thrown body does (`ThrowSystem`); in the last two metres it wrings them, 5 blunt twice a second. Those who see it get out of its reach.
+  - *What is built* bears what it bears in a storm (`CycloneSystem::bears`). Under that it leans and groans; over it, it breaks and is sucked in. A wooden wall gives way within about 4 m,
+    glass earlier, thin roofs peel off within about 4 m; granite bends and holds. Trees go by the thickness of their trunk.
+  - Not affected: vehicles and flying craft.
+- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` bends the way of the light by the real rule for light near a great weight, in a ball of 6 m: the black, the bright ring, the
+  far side of the disc standing up over the top and everything behind it seen in rings come by themselves. It samples the finished picture, so other see-through things (fire, smoke) behind it aren't in it.
+  A small one hangs over the palm while it is called.
+- **Leaning walls**, `FGravityFlex`: every board, stone and post near it is tilted by itself, its foot fixed (`gravity::leanOf`), roofs corner by corner; when it shuts they swing past and come to rest, and each is
+  put back exactly. It works on the instances of wall kits and buildings through `FIsmDiff::GetIds`. Doors that slide and parts that turn stay upright.
+- **What it tears off** flies by `UCycloneSubsystem` (`CycloneDebris.h`): each piece finds its own ring and is slowly ground up. Plants, smoke, cloth, hair and pebbles go by
+  `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
+- Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
+
+## Shockwave, Blast wave, Dragon's breath
+
+sneed, 2026-12-28. Shockwave: 20 mana, "a quick raise of the right foot arms up then a stomp and roar", a sonic boom in a large cone "with alot of force pushing everything back", weaker the further it goes, "like wind".
+Blast wave: "blasts a 5m radius around you with fire with great force burning and igniting everything near you. can be toggled to not hit friendlies (or stuff you own!)". Dragon's breath: 30 mana, a deep breath, then
+"a quick cone of fire infront of you ignitin everything with force as well", short reach. They wait 10, 20 and 20 seconds by his rule for cheap and dear spells. Blast wave's 30 mana and every other number are ours.
+Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
+
+| | Shockwave | Blast wave | Dragon's breath |
+|---|---|---|---|
+| Cast | 0.75 s, held back while the foot is up | 0.5 s | 0.55 s |
+| Goes | 26 m, 34 degrees to each side | 5 m all round | 8 m, 1.9 m to each side at its end, for 0.7 s |
+| Does | throws, 10 blunt right by it, a fifth of its force left at its end | 30 to 16 burn, throws, lights whoever and whatever burns | 30 burn, drives back, lights |
+
+- **One formula**, `ColonySim/SurgeFront.h`: where the front is at any moment and how much force is left there. The sim, the screen and the films all ask it.
+- **Rules**, `SurgeSystem` (`Surge.h`, numbers in the `surge` block of each def). Everything is hit as the front reaches it, not at once. People fall by the one rule for thrown bodies (`ThrowSystem`), loose things fly by
+  `FlungSystem`. What is built, glass and trees meet the shockwave as a storm (`WindMeets.h`, the rule `CycloneSystem` uses too), with `load` as its pressure. Walls stop all three. The breath runs in parcels, as the cone of cold does, so it splashes and rolls round corners.
+- **Shockwave and breath ask nobody whose side they are on.** The blast wave does so only when told to: Ctrl and its key, or the tick box on the action bar page (`AbilityAction::Spare`). Then own people, animals, buildings and goods are left alone, and own ground doesn't catch. Off at first; saved with the game.
+- **The body**: `CastMotion`, kinds `Shock`, `Ring`, `Breath`. The mouth opens with the roar and the breath (`USpellSubsystem::GetOpenMouth`, `ASimPawnActor`).
+  The breath (sneed 2026-12-28): clenched fists forward as they breathe in, then a slight crouch with both arms flung back while the fire comes, and a long smooth recovery. The fire starts 8 cm **in front of the lips** of the drawn head, a kin's muzzle counted (`USurgeSubsystem::MouthOf`), never in the head.
+- **On screen**, `USurgeSubsystem`. The shockwave's front bends what is seen through it, whitens for its first metres and carries earth off the ground (`SurgeLook.ush`, art step `surge-art`); gusts go with it for grass, hair, cloth and smoke
+  (`UWindSubsystem::Blow`). Ring and breath are live gas (`FLiveGasFlame`): the fire is driven outwards or out of the drawn mouth and does the rest itself.
+- Console: `Surge.Steps`. Films without the game: `tools/spellfilm` (`shock`, `blast`, `breath`) and `tools/surge`.
 
 ## Getting clear (one rule for every charge)
 

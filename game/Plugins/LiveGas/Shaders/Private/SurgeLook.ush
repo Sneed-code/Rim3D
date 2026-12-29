@@ -1,0 +1,133 @@
+#pragma once
+
+// A shockwave, looked at (docs/design/abilities.md "Shockwave: the look"). The air of its front is pressed so hard that it bends the light
+// that comes through it, as over a fire but a hundred times harder: what lies behind it swims, jumps at the front itself and is drawn out after
+// it. Close to where it set off the wet in the air shows white for a moment, and along the ground it carries earth and grit with it as wind
+// does. Nothing glows and nothing is a picture. Metres and seconds, seen from the foot it came out from under, z up. The material M_Surge
+// includes this file; tools/surge/look.cpp draws the previews with the same text.
+//
+// SU_NOISE(q): the repeating block of CycloneNoise.h at q (1 = once across): soft lumps, billows. The rest as in SingularityLook.ush.
+
+#ifndef SU_ARGS
+#define SU_ARGS Texture3D SuGrain, SamplerState SuGrainSampler, float4 SuEye,
+#define SU_PASS SuGrain, SuGrainSampler, SuEye,
+#define SU_NOISE(q) SuGrain.SampleLevel(SuGrainSampler, (q), 0.0).xy
+float3 SuScreen(float3 Way)
+{
+	float4 clip = mul(float4(Way * 100.0 + ResolvedView.TranslatedWorldCameraOrigin, 1.0), ResolvedView.TranslatedWorldToClip);
+	float w = max(abs(clip.w), 0.0001);
+	return float3(0.5 + 0.5 * clip.x / w, 0.5 - 0.5 * clip.y / w, clip.w * 0.01);
+}
+#define SU_SCREEN(p) SuScreen((p) - SuEye.xyz)
+#define SU_DEPTH(uv) (CalcSceneDepth(ViewportUVToBufferUV(uv)) * 0.01)
+#endif
+
+struct SuSeen
+{
+	float4 Look;   // premultiplied colour, and how much of what lies behind it is covered
+	float2 Behind; // where on the screen what lies behind it is to be taken from
+	float Bent;    // 0: the way is as good as straight; 1: take it from there
+};
+
+// How hard the air is pressed there: x the front itself, y what trails after it. Aim: the way it goes, flat; Half: the cone's half angle, radians.
+float2 SuPress(SU_ARGS float3 p, float2 Aim, float Half, float Front, float Seed)
+{
+	float r = max(length(p), 0.05);
+	float flat1 = max(length(float2(p.x, p.y)), 0.01);
+	float along = clamp((p.x * Aim.x + p.y * Aim.y) / flat1, -1.0, 1.0);
+	float off = acos(along) / Half;
+	float up = p.z / r;
+	// The front isn't a sheet of glass: it runs ahead here and hangs back there.
+	float3 d = p / r;
+	float2 n = SU_NOISE(d * 0.42 + float3(Seed, Seed * 1.7, Front * 0.012));
+	float at = r - Front * (0.95 + 0.10 * n.x) ;
+	float thin = 0.10 + 0.016 * Front;
+	float deep = 0.9 + 0.16 * Front;
+	float cone = smoothstep(1.08, 0.72, off + 0.25 * (n.y - 0.5)) * smoothstep(0.80, 0.30, up);
+	float lead = exp(-(at * at) / (thin * thin));
+	float tail = at < 0.0 ? exp(at / deep) * (1.0 - exp(at / (0.5 * thin))) : 0.0;
+	return float2(lead, tail) * cone;
+}
+
+// Eye: metres from the foot; Way one long, Ahead the way the camera looks; Stop: metres along the way to the first solid thing.
+// Front: how far out it is; Force: how much of its strength is left, 0 to 1; Rush: how far its wind has gone, metres.
+// Settle: what is left of its dust, 1 while it runs, then down to 0: earth hangs in the air after the wind is spent.
+SuSeen SurgeLook(SU_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float2 Aim, float Half, float Front, float Force, float Rush, float Seed,
+	float Steps, float Jitter, float3 Sun, float3 SunLight, float3 SkyLight, float3 Dirt, float Settle)
+{
+	SuSeen o;
+	o.Look = float4(0.0, 0.0, 0.0, 0.0);
+	o.Behind = float2(0.5, 0.5);
+	o.Bent = 0.0;
+	float outer = Front * 1.06 + 0.6;
+	float b = dot(Eye, Way);
+	float d = b * b - dot(Eye, Eye) + outer * outer;
+	if (d <= 0.0 || Force + Settle <= 0.003 || Front <= 0.05) { return o; }
+	d = sqrt(d);
+	float from = max(0.0, -b - d);
+	float to = min(Stop, -b + d);
+	// Nothing of it is under the ground or higher than its cone.
+	float high = 0.80 * outer;
+	if (Way.z > 0.0001) { to = min(to, (high - Eye.z) / Way.z); from = max(from, (-0.2 - Eye.z) / Way.z); }
+	if (Way.z < -0.0001) { from = max(from, (high - Eye.z) / Way.z); to = min(to, (-0.2 - Eye.z) / Way.z); }
+	if (to <= from) { return o; }
+	float pace = (to - from) / Steps;
+	float thin = 0.10 + 0.016 * Front;
+	float at = from + pace * Jitter;
+	float3 bend = float3(0.0, 0.0, 0.0);
+	float3 sum = float3(0.0, 0.0, 0.0);
+	float keep = 1.0;
+	float mid = 0.0;
+	float weight = 0.0;
+	for (int i = 0; i < int(Steps) * 3; ++i)
+	{
+		if (at >= to || keep < 0.02) { break; }
+		float3 p = Eye + Way * at;
+		float r = length(p);
+		// Short steps only through the front.
+		float go = clamp(abs(r - Front) * 0.45, min(0.4 * thin, pace), pace);
+		at += go;
+		float2 k = SuPress(SU_PASS p, Aim, Half, Front, Seed);
+		if (k.x + k.y < 0.004) { continue; }
+		float3 d1 = p / max(r, 0.05);
+		// Folds in the air behind it, drawn out the way it goes.
+		float3 q = (p - d1 * (0.80 * r + 0.20 * Rush)) * 0.33 + d1 * Seed;
+		float2 n = SU_NOISE(q);
+		float2 m = SU_NOISE(q * 2.7 + float3(0.3, 0.1, 0.7));
+		float3 wild = float3(n.x - 0.5, m.x - 0.5, n.y - 0.5);
+		float side = r > Front * (0.95 + 0.05) ? 1.0 : -1.0;
+		bend += d1 * (side * k.x * go * 1.15) + wild * ((0.9 * k.x + 1.35 * k.y) * go);
+		mid += at * (k.x + 0.4 * k.y) * go;
+		weight += (k.x + 0.4 * k.y) * go;
+		// Wet air pressed white: a torn skin on the front that thins as it goes.
+		float torn = smoothstep(0.36, 0.60, n.y * 0.6 + m.x * 0.4);
+		float white = k.x * torn * (1.25 * saturate(1.0 - Front / 20.0) + 0.35) + 0.14 * k.y * torn * saturate(1.0 - Front / 14.0);
+		// Earth and grit off the ground, in long wisps after the front; most just behind it.
+		float low = exp(-max(p.z, 0.0) / (0.40 + 0.055 * Front));
+		float wisp = smoothstep(0.40, 0.72, 0.55 * m.y + 0.45 * n.x);
+		float dust = low * (0.55 * k.x + 1.25 * k.y) * wisp * (0.55 + 0.45 * Force) * 2.8 * Settle;
+		float thick = 1.0 - exp(-(white * 1.6 * (0.35 + 0.65 * Force) * saturate(Force * 8.0) + dust) * go);
+		float3 lit = lerp(Dirt * (SunLight * 0.62 + SkyLight * 0.85), SunLight * 0.55 + SkyLight * 0.55, white / max(white + dust, 0.0001));
+		sum += lit * (0.65 + 0.7 * m.y) * (keep * thick);
+		keep *= 1.0 - thick;
+	}
+	o.Look = float4(sum.x, sum.y, sum.z, 1.0 - keep);
+	if (weight < 0.0005) { return o; }
+	// What it is bent by, seen from the eye: across the way only. Light through pressed air is thrown aside a little, never turned round.
+	float where = mid / weight;
+	float3 off1 = (bend - Way * dot(bend, Way)) * (Force * 0.85);
+	float much = length(off1);
+	off1 = off1 * (0.50 / max(0.50, much));
+	float reach = clamp(Stop - where, 0.0, 6.0);
+	float3 there = Eye + Way * (where + reach) + off1 * (reach * 0.55 + 0.05);
+	float3 s = SU_SCREEN(there);
+	float2 uv = float2(clamp(s.x, 0.002, 0.998), clamp(s.y, 0.002, 0.998));
+	// Never what stands before it.
+	float3 mark = SU_SCREEN(Eye + Way * where);
+	if (s.z > 0.0 && SU_DEPTH(uv) > mark.z - 0.3)
+	{
+		o.Behind = uv;
+		o.Bent = smoothstep(0.0, 0.004, much);
+	}
+	return o;
+}
