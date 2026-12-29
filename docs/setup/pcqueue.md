@@ -172,6 +172,7 @@ green checks and queues the update (`docs/setup/fastlane.md`).
 
 **Game updates are batched** (sneed 2026-12-19): one when the line is empty; a docs/tools PR merged by the queue's light PR sweep waits for that one too. To update after every merge instead, set
 `"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
+`"holdGameUpdate": true` there holds the game update back until it is taken out again; the last tested copy stays the art source meanwhile.
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 
@@ -201,6 +202,14 @@ without a mistake got through 1 time in 3.
 - **A round goes to its end**, also when an old fail comes back or an art step failed (then until its fix is pushed).
 - **"every time" or "sometimes"**: a failed smoke runs once more only to say which. It stays a fail. One that failed "sometimes" must pass
   3 times in a row after its fix.
+
+**A trial counts for its PR (line version 15, sneed 2026-12-29: "at least two a day").** A pack is tried on the PC before its PR; until now
+the PR then made the same art and ran the same smokes a second time. `backlog.py add <pr> [smokes] --tried <copy>` goes on in the trial's
+copy as in one kept from a last test: it merges what the PR has on top, compiles, lets `update.py` look at every art step, and keeps a
+trial's pass by the same rule as above. The trial's script writes `game\Saved\Warm\trial.json` there when it ends:
+`{"sha": <the branch's commit>, "head": <HEAD of the copy>, "passes": {"flight": {"spec": "flight", "log": "<its log>"}}}`, only passes
+that happened. A pass whose log is older than the last art step doesn't count. The copy isn't deleted after the merge: the next pack is
+tried in it.
 
 **Before a branch with new models goes in the line**, run `python tools\pack_files.py --ref origin/<branch>` on the PC: it names every
 source file the branch's art steps need that isn't there. It only looks. The branch's own list is `assets/pc_files.txt` (bytes, place,
