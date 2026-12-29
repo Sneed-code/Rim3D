@@ -57,7 +57,7 @@ enum class EventType : uint8_t {
     AnimalSlaughtered,    // a colonist killed a tame animal
     AnimalStarved,        // a tame animal died of hunger
     MeleeSwing,      // a pawn began a melee swing: the hit comes `amount` steps later (docs/design/melee.md)
-    MeleeHit,        // the hit moment of a swing: `message` says "hit", "deflected", "blocked", "dodged" or "missed"
+    MeleeHit,        // the hit moment of a swing: `message` says "hit", "deflected", "blocked", "parried", "dodged" or "missed"
     PawnTended,      // a doctor finished tending a patient (docs/design/medicine.md)
     PawnScarred,     // a healed injury left a scar or an old wound (docs/design/medicine.md)
     PawnSick,        // a pawn caught a disease, or a wound turned infected (docs/design/diseases.md)
@@ -337,6 +337,9 @@ enum class EventType : uint8_t {
                 // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
     Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
                 // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
+    MeleeParried,  // a blow met by a timed parry (docs/design/parry.md), just before its MeleeHit ("parried", or "hit" when only softened): `thing` who
+                   // parried, `target` whose blow, `def` and `stuff` the parrying weapon, `struckDef` and `struckStuff` the weapon (or the body)
+                   // it met, (x, y, z) where they met, `amount` the damage kept off, `count` 1 if the blow was too strong and only softened
 };
 
 // What stopped a projectile (ProjectileHit).

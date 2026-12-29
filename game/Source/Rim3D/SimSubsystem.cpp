@@ -933,9 +933,10 @@ void USimSubsystem::RunSteps(int64 Steps)
 	// starts with the default and gets it again here.
 	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
 	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
-	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove)
+	const bool bParry = Rim3DKeys::IsParryEnabled();
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove || Sim->combat().parryAllowed() != bParry)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove, bParry});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();

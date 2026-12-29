@@ -4,7 +4,7 @@
 //   duel --weapon Melee_Gladius --gap 1.6 --play "L L L wait30 H" --out light.json
 //
 // Presses: L light, H heavy, T thrust, RL running light, RH running heavy, J jump, JH jump heavy, B block (held 20
-// steps), rollF rollB rollL rollR, walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
+// steps), rollF rollB rollL rollR, P parry (Pn: once the other one's blow is n steps from landing), walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -113,6 +113,17 @@ void act(Sim& sim, Player& p, Entity foe) {
         }
         return;
     }
+    if (w[0] == 'P') {
+        const Melee* blow = reg.valid(foe) ? reg.try_get<Melee>(foe) : nullptr;
+        const int at = std::atoi(w.c_str() + 1);
+        if (at > 0 && (blow == nullptr || blow->phase != MeleePhase::Windup || blow->stepsLeft > at)) {
+            return;
+        }
+        if (sim.melee().parry(p.pawn, &why)) {
+            ++p.next;
+        }
+        return;
+    }
     const Melee* now = reg.try_get<Melee>(p.pawn);
     if (now != nullptr && (now->phase == MeleePhase::Windup || now->buffered != SoulsAttack::None)) {
         return;  // chained as the blow lands, not mashed
@@ -142,11 +153,11 @@ void write(std::FILE* out, Sim& sim, Entity pawn) {
     const BodyMotion* bm = reg.try_get<BodyMotion>(pawn);
     const Melee* m = reg.try_get<Melee>(pawn);
     const MotionClip* clip = bm != nullptr ? sim.combat().motion().clip(bm->clip) : nullptr;
-    std::fprintf(out, "[%.4f,%.4f,%.4f,%.4f,\"%s\",%.4f,%.4f,%d,%d,%d,%d,%d]", static_cast<double>(at.x), static_cast<double>(at.y),
+    std::fprintf(out, "[%.4f,%.4f,%.4f,%.4f,\"%s\",%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d]", static_cast<double>(at.x), static_cast<double>(at.y),
                  static_cast<double>(way.facingX), static_cast<double>(way.facingY), clip != nullptr ? clip->name.c_str() : (bm != nullptr ? "push" : ""),
                  bm != nullptr ? static_cast<double>(bm->time) : 0.0, bm != nullptr ? static_cast<double>(bm->rate) : 0.0,
                  bm != nullptr && bm->upper ? 1 : 0, bm != nullptr && bm->freeFeet ? 1 : 0, m != nullptr ? static_cast<int>(m->phase) : 0,
-                 m != nullptr ? static_cast<int>(m->kind) : 255, reg.all_of<Blocking>(pawn) ? 1 : 0);
+                 m != nullptr ? static_cast<int>(m->kind) : 255, reg.all_of<Blocking>(pawn) ? 1 : 0, sim.melee().parryView(pawn).in, sim.melee().parryView(pawn).since, sim.melee().parryView(pawn).part ? 1 : 0);
 }
 
 }  // namespace
@@ -164,6 +175,7 @@ int main(int argc, char** argv) {
     bool shield = false;
     bool foeShield = false;
     bool noFoe = false;
+    std::vector<std::pair<std::string, double>> parryRules;  // --parry name=value, as the tuning menu does
     bool frail = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -192,6 +204,10 @@ int main(int argc, char** argv) {
                 data = v;
             } else if (a == "--gap") {
                 gap = std::strtof(v, nullptr);
+            } else if (a == "--parry") {
+                const std::string rule = v;
+                const size_t eq = rule.find('=');
+                parryRules.emplace_back(rule.substr(0, eq), eq == std::string::npos ? 1.0 : std::atof(rule.c_str() + eq + 1));
             } else if (a == "--steps") {
                 steps = std::atoi(v);
             } else if (a == "--seed") {
@@ -215,6 +231,12 @@ int main(int argc, char** argv) {
     settings.flatMap = true;
     Sim sim(settings, defs);
     entt::registry& reg = sim.things().registry();
+    for (const auto& [name, value] : parryRules) {
+        if (!sim.melee().setParryRule(name, value)) {
+            std::fprintf(stderr, "no parry number %s\n", name.c_str());
+            return 2;
+        }
+    }
     Player hero;
     Player foe;
     hero.pawn = spawn(sim, 30.5f, 30.5f, weapon, shield);

@@ -1522,7 +1522,7 @@ void saveCommandTail(Ar& ar, Type& c) {
         ar.value("pawn", melee->pawn);
         ar.value("target", melee->target);
         ar.value("mode", melee->mode);
-        ar.require(melee->mode <= MeleeMode::Release, "the save file has a bad melee mode");
+        ar.require(melee->mode <= MeleeMode::Parry, "the save file has a bad melee mode");
         if (ar.sectionVersion() >= 9) {  // Elden Ring style presses (souls-combat.md)
             ar.value("heavy", melee->heavy);
             ar.value("running", melee->running);
@@ -2038,6 +2038,9 @@ void saveTradeCommand(Ar& ar, Type& c) {
         if (ar.sectionVersion() >= 16) {  // moving while attacking (sneed 2026-12-27)
             ar.value("swingMove", c.swingMove);
             ar.require(c.swingMove <= SwingMove::Free, "the save file has an impossible way of moving while attacking");
+        }
+        if (ar.sectionVersion() >= 17) {  // the timed parry (sneed 2026-12-29)
+            ar.value("parry", c.parry);
         }
     } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
         ar.value("pawn", c.pawn);
@@ -3655,6 +3658,16 @@ void saveMeleePart(Ar& ar, Melee& m) {
         ar.value("bufferedTurnX", m.bufferedTurnX);
         ar.value("bufferedTurnY", m.bufferedTurnY);
         ar.value("leadUsed", m.leadUsed);
+    }
+    if (ar.sectionVersion() >= 17) {  // the timed parry (sneed 2026-12-29)
+        ar.value("parryFrom", m.parry.from);
+        ar.value("parryUntil", m.parry.until);
+        ar.value("parryAgain", m.parry.again);
+        ar.value("parryPlanAt", m.parry.planAt);
+        ar.value("parryPlanFor", m.parry.planFor);
+        ar.value("parryMetAt", m.parry.metAt);
+        ar.value("parryMetWho", m.parry.metWho);
+        ar.value("parryMetPart", m.parry.metPart);
     }
 }
 
@@ -5358,7 +5371,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 16, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 17, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -5642,7 +5655,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<uint8_t>(g.chosen) < kGaitCount && g.sprintSteps >= 0, "the save file has an impossible gait");
         });
     });
-    ar.section("melee", 16, [&] {
+    ar.section("melee", 17, [&] {
         saveParts(ar, "melee", e, &SaveEntity::melee, [&](Melee& m) { saveMeleePart(ar, m); });
         if (ar.sectionVersion() >= 8) {  // Elden Ring style stamina and poise (souls-combat.md)
             saveParts(ar, "stamina", e, &SaveEntity::stamina, [&](Stamina& st) {

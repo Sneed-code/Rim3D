@@ -249,6 +249,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         if (options->swingMove != SwingMove::Off) {
             j["swingMove"] = static_cast<int>(options->swingMove);
         }
+        if (!options->parry) {
+            j["parry"] = false;
+        }
         return j;
     }
     if (const auto* department = std::get_if<DepartmentCommand>(&logged.command)) {
@@ -788,7 +791,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, MeleeCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["target"] = entt::to_integral(c.target);
-                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : c.mode == MeleeMode::Block ? "Block" : "Release";
+                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : c.mode == MeleeMode::Block ? "Block" : c.mode == MeleeMode::Parry ? "Parry" : "Release";
                 if (c.heavy) {
                     j["heavy"] = true;
                 }
@@ -2276,8 +2279,10 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.mode = MeleeMode::Block;
         } else if (mode == "Release") {
             c.mode = MeleeMode::Release;
+        } else if (mode == "Parry") {
+            c.mode = MeleeMode::Parry;
         } else {
-            return r.fail(where + ".mode must be Attack, Block or Release");
+            return r.fail(where + ".mode must be Attack, Block, Release or Parry");
         }
         if (!r.flag(j, "heavy", c.heavy, where) || !r.flag(j, "running", c.running, where) || !r.flag(j, "jumping", c.jumping, where) ||
             !r.flag(j, "hold", c.hold, where) || !r.flag(j, "thrust", c.thrust, where) || !r.number(j, "aimX", c.aimX, where) ||
@@ -3325,7 +3330,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         if (type == "SetCombatOptions") {
             SetCombatOptionsCommand c;
             int swingMove = 0;
-            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where)) {
+            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where) ||
+                !r.flag(j, "parry", c.parry, where)) {
                 return false;
             }
             if (swingMove < 0 || swingMove > static_cast<int>(SwingMove::Free)) {

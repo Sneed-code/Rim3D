@@ -1,0 +1,85 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/ArmPose.h"
+
+namespace colony {
+
+// The parry as it is drawn (docs/design/parry.md "How it looks"): on top of whatever either fighter's animation does, the
+// defender's weapon is brought up across the blow that comes, the two meet, both give a little, and the arms go back into
+// the animation. No clip and no weapon is named: only where both weapons are this frame, so it works for every weapon, body,
+// blow and half-finished swing. Plain geometry, no Unreal: the game and the films (tools/melee) both draw through it.
+//
+// Any space and unit: lengths are measured by the defender's arm.
+
+// This frame, from the two animations.
+struct ParryArmIn {
+    // The defender's weapon: the middle of the main hand's grip, the way it runs to its tip, and how far either way.
+    arm::V3 grip, way;
+    double above = 0.0;
+    double below = 0.0;
+    double radius = 0.0;
+    arm::V3 fingers, palm;  // the main hand (ArmPose.h HandFrame)
+    bool right = true;      // which hand that is
+    bool twoHands = false;
+    arm::V3 offGrip;        // the other hand's grip, when it holds too
+    arm::V3 shoulder[2];    // left, right
+    double upper = 0.0, lower = 0.0;  // the arm
+    arm::V3 waist, chest, head;       // up the body's middle
+    arm::V3 up, forward, side;        // the body's own; `side` is its right
+    // What comes: from the attacker's hand to the tip of its weapon (its forearm and fist, a paw, a jaw: from where it is
+    // held to where it strikes), and the shoulder it swings from.
+    arm::V3 foeFrom, foeTo, foeShoulder;
+    double foeRadius = 0.0;
+};
+
+// A stiff turn about a point, then a move: p -> to + turn(p - from).
+struct ParryMove {
+    arm::V3 from, to;
+    arm::V3 axis{0.0, 0.0, 1.0};
+    double degrees = 0.0;
+    arm::V3 at(const arm::V3& p) const { return arm::add(to, arm::rotate(arm::sub(p, from), axis, degrees)); }
+    arm::V3 turn(const arm::V3& v) const { return arm::rotate(v, axis, degrees); }
+};
+
+struct ParryArmOut {
+    double weight = 0.0;   // 0: the animation alone
+    ParryMove weapon;      // the defender's weapon with the hands on it
+    ParryMove foe;         // the attacker's arm and weapon, about its shoulder
+    // The same two at full strength, for whoever blends arms by itself (the game's arm solver): `weight` and `foeWeight` of it.
+    ParryMove weaponFull;
+    ParryMove foeFull;
+    double foeWeight = 0.0;
+    arm::V3 touch;         // where they meet
+    double twist = 0.0;    // degrees the defender's chest turns to it, from `forward` towards `side`
+    double bow = 0.0;      // degrees it leans into it (towards `forward`)
+    double sink = 0.0;     // how far the hips go down
+};
+
+class COLONY_API ParryArm {
+public:
+    // `stepsTo` steps until they meet (-1 none coming), `stepsSince` since they did (-1 not lately): ParryView. `back` steps
+    // the arms take to return. `dt` seconds of game time.
+    const ParryArmOut& step(const ParryArmIn& in, double dt, double stepsTo, double stepsSince, double back);
+    bool active() const { return w_ > 0.0; }
+    const ParryArmOut& out() const { return out_; }
+    void reset() { *this = ParryArm(); }
+
+private:
+    struct Pick {
+        arm::V3 way;
+        double along = 0.0;  // from the grip to where they touch
+        double roll = 0.0;
+    };
+    Pick choose(const ParryArmIn& in, const arm::V3& touch, const arm::V3& foeWay) const;
+
+    ParryArmOut out_;
+    double w_ = 0.0;      // the arms', before easing
+    double foeW_ = 0.0;
+    double jolt_ = 0.0;   // seconds since they met, -1 not yet
+    bool met_ = false;
+    bool picked_ = false;
+    Pick pick_;
+};
+
+}  // namespace colony

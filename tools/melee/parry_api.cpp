@@ -1,0 +1,71 @@
+// The drawn parry (ColonySim/ParryArm.h) and the arms' own rule (ArmPose.h) for parry.py: plain numbers in and out.
+#include "ColonySim/ParryArm.h"
+
+using namespace colony;
+using arm::V3;
+
+namespace {
+V3 at(const double* p, int i) { return {p[3 * i], p[3 * i + 1], p[3 * i + 2]}; }
+void put(double* p, int i, const V3& v) {
+    p[3 * i] = v.x;
+    p[3 * i + 1] = v.y;
+    p[3 * i + 2] = v.z;
+}
+}  // namespace
+
+extern "C" {
+void* parry_new() { return new ParryArm(); }
+
+// v: grip way fingers palm offGrip shoulderL shoulderR waist chest head up forward side foeFrom foeTo foeShoulder.
+// n: above below radius right two upper lower foeRadius. out: weapon from to axis, foe from axis, touch (6 vectors), then
+// weight weaponDegrees foeDegrees twist bow sink.
+void parry_step(void* self, const double* v, const double* n, double dt, double to, double since, double back, double* out) {
+    ParryArmIn in;
+    V3* vs[] = {&in.grip, &in.way, &in.fingers, &in.palm, &in.offGrip, &in.shoulder[0], &in.shoulder[1], &in.waist, &in.chest, &in.head,
+                &in.up, &in.forward, &in.side, &in.foeFrom, &in.foeTo, &in.foeShoulder};
+    for (int i = 0; i < 16; ++i) {
+        *vs[i] = at(v, i);
+    }
+    in.above = n[0];
+    in.below = n[1];
+    in.radius = n[2];
+    in.right = n[3] > 0.0;
+    in.twoHands = n[4] > 0.0;
+    in.upper = n[5];
+    in.lower = n[6];
+    in.foeRadius = n[7];
+    const ParryArmOut& o = static_cast<ParryArm*>(self)->step(in, dt, to, since, back);
+    put(out, 0, o.weapon.from);
+    put(out, 1, o.weapon.to);
+    put(out, 2, o.weapon.axis);
+    put(out, 3, o.foe.from);
+    put(out, 4, o.foe.axis);
+    put(out, 5, o.touch);
+    const double rest[] = {o.weight, o.weapon.degrees, o.foe.degrees, o.twist, o.bow, o.sink};
+    for (int i = 0; i < 6; ++i) {
+        out[18 + i] = rest[i];
+    }
+}
+
+// v: shoulder, wrist wanted, fingers, palm, up, forward, side, the clip's elbow. out: elbow wrist fingers palm, then flex,
+// short, excess. `mix`: how much of the chosen elbow against the clip's.
+void arm_step(const double* v, double upper, double lower, int right, double mix, double* out) {
+    const V3 s = at(v, 0), t = at(v, 1), up = at(v, 4), f = at(v, 5), side = at(v, 6), was = at(v, 7);
+    const arm::HandFrame h{at(v, 2), at(v, 3)};
+    const arm::SwivelChoice c = arm::chooseSwivel(s, upper, lower, t, arm::naturalPole(s, t, up, f, side, right != 0), h, up, f, side, right != 0);
+    const V3 line = arm::normal(arm::sub(t, s));
+    const auto off = [&](const V3& p) { return arm::normal(arm::sub(p, arm::mul(line, arm::dot(p, line)))); };
+    const V3 pole = arm::normal(arm::add(arm::mul(off(arm::sub(was, s)), 1.0 - mix), arm::mul(off(c.pole), mix)));
+    const arm::ArmSolve r = arm::solveArm(s, upper, lower, t, pole);
+    const V3 fore = arm::normal(arm::sub(r.wrist, r.elbow));
+    const V3 hinge = arm::medialHinge(arm::normal(arm::sub(r.elbow, s)), fore, up, f, side, right != 0);
+    const arm::HandFrame k = arm::clampHand(fore, hinge, h);
+    put(out, 0, r.elbow);
+    put(out, 1, r.wrist);
+    put(out, 2, k.fingers);
+    put(out, 3, k.palm);
+    out[12] = r.elbowFlex;
+    out[13] = r.shortBy;
+    out[14] = c.excess;
+}
+}

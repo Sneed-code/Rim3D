@@ -180,6 +180,7 @@ namespace
 	constexpr float WeaponSoulsRunSpeed = 2.5f;
 	// A souls press kept this long (real seconds) without going (paused, busy) is dropped.
 	constexpr double WeaponSoulsPressSeconds = 0.6;
+	constexpr double WeaponParryPressSeconds = 0.1;  // a parry can't wait: later it would meet another moment
 	// Held this long, the attack button gives a heavy instead of a light (Elden Ring's R1/R2 on one button, sneed 2026-11-27).
 	TAutoConsoleVariable<float> GWeaponSoulsHeavyHold(TEXT("Melee.HeavyHoldSeconds"), 0.22f,
 		TEXT("Seconds the attack button is held before the swing is a heavy attack (kept held, it charges)."), ECVF_Default);
@@ -280,6 +281,9 @@ void UWeaponDrawSubsystem::OnSimEvent(const colony::Event& Event)
 			break;
 		case colony::EventType::MeleeHit:
 			OnMeleeHit(Event);
+			break;
+		case colony::EventType::MeleeParried:
+			OnMeleeParried(Event);
 			break;
 		case colony::EventType::PawnAction:
 			OnPawnAction(Event);
@@ -1512,6 +1516,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Hands = FTransform(FQuat::Slerp(WeaponPlaced.GetRotation(), InHandWorld.GetRotation(), Free),
 				FMath::Lerp(WeaponPlaced.GetLocation(), InHandWorld.GetLocation(), static_cast<double>(Free)));
 			Hands = ImpaleAim(View, Pawn, Hands);
+			Hands = DrawParry(Actor, View, Pawn, Hold, WeaponPlaced, WeaponInHand, Free, Size, &HoldDraw::WeaponShape(Shown.Component.Get()), Hands);
 		}
 		else if (bInHandFrame)
 		{
@@ -3960,6 +3965,16 @@ void UWeaponDrawSubsystem::UpdatePlayerInput()
 	USimSubsystem* Bridge = nullptr;
 	const colony::ThingView* Me = ControlledView(Bridge);
 	const bool bRight = bScriptedRight ? bScriptRightHeld : Rim3DKeys::IsDown(PC, ERim3DAction::AimBlock);
+	// The timed parry (sneed 2026-12-29, docs/design/parry.md): one press of its own key, or of the right mouse button with a
+	// melee weapon and no shield on the arm (that button did nothing there). Kept only for this step's order to clear.
+	if (Rim3DKeys::WasPressed(PC, ERim3DAction::Parry) || (Rim3DKeys::WasPressed(PC, ERim3DAction::AimBlock) && Me && !HasShieldOnArm(*Me)))
+	{
+		ParryPressedAt = RealNow;
+	}
+	if (ParryPressedAt >= 0.0 && (ParryPress() || RealNow - ParryPressedAt > WeaponParryPressSeconds))
+	{
+		ParryPressedAt = -1.0;
+	}
 	if (!Me)
 	{
 		// Paused, downed or dead: leave the shield as it is (the sim lowers it for a downed pawn).

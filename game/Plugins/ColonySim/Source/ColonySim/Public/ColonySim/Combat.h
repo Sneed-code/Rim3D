@@ -765,6 +765,9 @@ public:
     // Moving while attacking (sneed 2026-12-27, SetCombatOptionsCommand): the player's grounded attacks only. Off by default.
     SwingMove swingMove() const { return swingMove_; }
     void setSwingMove(SwingMove mode) { swingMove_ = mode; }
+    // The timed parry (sneed 2026-12-29, SetCombatOptionsCommand; docs/design/parry.md), for everybody. On by default.
+    bool parryAllowed() const { return parryAllowed_; }
+    void setParryAllowed(bool on) { parryAllowed_ = on; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -933,6 +936,7 @@ private:
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     SwingMove swingMove_{};         // the same (Off)
+    bool parryAllowed_ = true;     // the same
     bool dualWieldAllowed_ = false;
     Things& things_;
     Map& map_;

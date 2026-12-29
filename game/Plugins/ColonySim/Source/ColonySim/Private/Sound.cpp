@@ -746,6 +746,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::MeleeHit:
+            if (e.message == "parried") break;  // MeleeParried sounds
             if (e.hit == ProjectileHitKind::Pawn && e.message == "hit" && soundMachineStruck(db, defOf, e.target)) {
                 // A blow on a machine: the blade screeches on plate, a club or hammer clangs (Hit_Sharp_Steel,
                 // Hit_Blunt_Steel), with a deep clunk under it.
@@ -766,6 +767,15 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             if (e.count == 4) soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Effort, "Vicious", false, out);
             if (e.message == "blocked" && voiced(e.target)) soundMoodVoice(db, genderOf, personOf, e.target, SoundVoice::Guard, "Block", false, out);
             break;
+        // A timed parry (docs/design/parry.md): the clash of the two weapons, or a duller knock when it met a fist, a claw or a horn.
+        case EventType::MeleeParried: {
+            const Def* met = soundDef(db, e.struckDef);
+            const bool armed = met != nullptr && !met->has("race");
+            const std::string cue = armed ? soundFirstCue(db, {"Parry_Clash", "Hit_Sharp_Steel", "Melee_Clang"}) : soundFirstCue(db, {"Parry_Body", "Melee_Block"});
+            if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            if (voiced(e.thing)) soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out);
+            break;
+        }
         case EventType::ShieldShoved: soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out); break;
         // A hit softened by a raised shield (docs/design/shields.md); one it stopped already sounds as a blocked blow or an
         // armour impact.
