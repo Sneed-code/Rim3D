@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/MeteorFall.h"
+#include "ColonySim/MeteorGround.h"
 #include "ColonySim/Things.h"
 
 #include <cstdint>
@@ -72,6 +73,8 @@ public:
 
     const MeteorRules& rules() const { return rules_; }
     const std::vector<MeteorFall>& all() const { return falls_; }
+    // Where they broke up the ground, the oldest first.
+    const std::vector<MeteorScar>& scars() const { return scars_; }
 
     // Whether one can be called down there, else why not. `level` and `z`: the ground it will strike.
     bool canCall(float x, float y, int& level, float& z, std::string& why) const;
@@ -93,8 +96,9 @@ public:
         std::vector<MeteorFall> falls;
         std::vector<Blow> blows;
         uint32_t next = 1;
+        std::vector<MeteorScar> scars;
     };
-    Saved save() const { return Saved{falls_, blows_, next_}; }
+    Saved save() const { return Saved{falls_, blows_, next_, scars_}; }
     void restore(Saved saved);
 
 private:
@@ -135,6 +139,7 @@ private:
     std::vector<MeteorFall> falls_;
     std::vector<Blow> blows_;
     uint32_t next_ = 1;
+    std::vector<MeteorScar> scars_;
     DomeTest domes_;
     std::function<void(Entity)> unseat_;
     std::vector<Event>* events_ = nullptr;

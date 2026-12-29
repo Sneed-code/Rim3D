@@ -194,7 +194,7 @@ TEST_CASE("meteor: a roof and two upper floors don't hold it, each has a hole in
     const MeteorFall& m = s.sim->meteors().all().front();
     CHECK(m.whole == doctest::Approx(0.88f * 0.88f * 0.88f).epsilon(0.01));
     CHECK(m.chunks.size() >= 12u + 10u);
-    CHECK(s.sim->map().groundHeight(CellPos{64, 64, 0}) < m.z + 0.2f);
+    CHECK(s.sim->map().groundHeight(CellPos{64, 64, 0}) < m.z - 0.8f);  // under a house as well, whose ground was levelled for it
     // Lumps that lay on a floor that is gone, or struck a wall, don't hang in the air.
     s.run(150);
     CHECK_FALSE(s.sim->meteors().all().empty());
@@ -313,4 +313,48 @@ TEST_CASE("meteor: called through the spell it costs 70 mana, takes a short cast
         CHECK(loaded.sim->stateHash() == s.sim->stateHash());
     }
     CHECK(s.impacts == 1);
+}
+
+TEST_CASE("meteor: the ground it broke up is black, is remembered and is laid over the hollow") {
+    MeteorScene s;
+    CHECK(s.call(64.0f, 64.0f) != 0);
+    s.run(215);
+    const std::vector<MeteorScar>& scars = s.sim->meteors().scars();
+    CHECK(scars.size() == 1);
+    if (scars.size() != 1) {
+        return;
+    }
+    const MeteorScar scar = scars[0];
+    CHECK(scar.radius > 3.0f);
+    CHECK(s.sim->fire().burnt(CellPos{64, 64, 0}));
+    CHECK(s.sim->fire().burnt(CellPos{static_cast<int>(64.0f + scar.radius), 64, 0}));
+    CHECK_FALSE(s.sim->fire().burnt(CellPos{64, static_cast<int>(66.0f + 2.8f * scar.radius), 0}));
+
+    const Map& map = s.sim->map();
+    const auto height = [&](float x, float y) { return map.heightAt(x, y, 0); };
+    const meteor::BrokenSkin skin = meteor::brokenSkin(scar, 0.10f, height, [](float, float) { return true; });
+    CHECK(skin.corners.size() > 5000);
+    CHECK(skin.triangles.size() % 3 == 0);
+    float hottest = 0.0f, highest = 0.0f;
+    bool sound = true;
+    for (const meteor::BrokenSkin::Corner& c : skin.corners) {
+        sound = sound && std::isfinite(c.x + c.y + c.z + c.nx + c.ny + c.nz) && std::hypot(c.x - scar.x, c.y - scar.y) < 3.3f * scar.radius;
+        hottest = std::max(hottest, std::max(c.is.skin, c.is.crack));
+        highest = std::max(highest, c.z - height(c.x, c.y));
+    }
+    for (const uint32_t i : skin.triangles) {
+        sound = sound && i < skin.corners.size();
+    }
+    CHECK(sound);
+    CHECK(hottest > 0.6f);
+    CHECK(highest > 0.08f);  // clods and slabs...
+    CHECK(highest < 0.45f);  // ...that nobody wades in
+    // Nothing of it where it may not show.
+    const meteor::BrokenSkin half = meteor::brokenSkin(scar, 0.10f, height, [&](float x, float) { return x < scar.x; });
+    CHECK(half.corners.size() < skin.corners.size());
+    bool kept = true;
+    for (size_t i = 0; i < half.triangles.size(); ++i) {
+        kept = kept && half.corners[half.triangles[i]].x < scar.x + 0.3f;
+    }
+    CHECK(kept);
 }

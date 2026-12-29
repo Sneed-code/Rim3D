@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "Async/Async.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -15,6 +16,7 @@
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
 
 #include "BlastFxSubsystem.h"
 #include "FrameCost.h"
@@ -28,6 +30,7 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Meteors.h"
 #include "ColonySim/Sim.h"
@@ -40,8 +43,16 @@ namespace
 	TAutoConsoleVariable<int32> GMeteorLumps(
 		TEXT("Meteor.Lumps"), 40, TEXT("Most burning lumps drawn of one meteor (0: none)."), ECVF_Default);
 
-	constexpr float MeteorSmokeStays = 14.0f;    // seconds its smoke stands in the sky once it has struck
-	constexpr float MeteorSmokeThins = 9.0f;     // and thins out over the last of them
+	constexpr float MeteorSmokeStays = 6.5f;     // seconds until the last of its smoke has drifted off once it has struck (tools/meteor/comp.py has the same)
+	constexpr float MeteorSmokeThins = 4.5f;     // and thins out over the last of them
+	constexpr float MeteorGrain = 0.06f;         // metres from corner to corner of the ground it broke up
+	constexpr float MeteorGroundSeen = 160.0f;   // metres from the eye it is laid
+	constexpr float MeteorGroundGone = 190.0f;   // and taken up again
+	constexpr float MeteorReeks = 75.0f;         // seconds smoke rises out of the hollow
+	constexpr float MeteorWashed = 6.0f;         // days until rain and feet have the black out of it, as burnt ground (Fire)
+	constexpr float MeteorTremorPace = 150.0f;   // metres a second the blow runs out through the ground; slower than in earth, so that it is seen to come
+	constexpr float MeteorTremorReach = 240.0f;  // metres it is felt
+	constexpr float MeteorDustReach = 46.0f;     // metres round it dust jumps off the ground
 	constexpr float MeteorEarthFlies = 4.6f;     // seconds till the last of the earth is down again
 	constexpr float MeteorHotFor = 34.0f;        // seconds the stones in the hollow glow
 	constexpr float MeteorStays = 90.0f;         // seconds they lie there; then they sink into the ground
@@ -57,6 +68,19 @@ namespace
 		float X = 0.0f, Y = 0.0f, Z = 0.0f;
 		colony::meteor::at(Fall, AgeSteps, X, Y, Z);
 		return FVector(X, Y, Z);
+	}
+
+	/** How far what is left of its smoke has risen: slowly at first, then as warm air does. */
+	float MeteorLift(float Since)
+	{
+		return Since <= 0.0f ? 0.0f : 2.6f * (Since - 0.8f * (1.0f - FMath::Exp(-Since / 0.8f)));
+	}
+
+	/** Whether the broken ground may show on that cell: open soil, nothing built or laid on it. */
+	bool MeteorOpen(const colony::Sim& Sim, const colony::CellPos& Cell)
+	{
+		const colony::Map& Map = Sim.map();
+		return Map.inBounds(Cell) && Map.terrain(Cell) != colony::Terrain::Rock && Map.terrain(Cell) != colony::Terrain::Water && Map.buildingAt(Cell) == colony::kNoEntity && !Sim.floors().at(Cell).valid();
 	}
 
 	/** A number between 0 and 1 of its own for each of a meteor's stones and lumps. */
@@ -144,6 +168,15 @@ void UMeteorSubsystem::Forget()
 		Drop(Pair.Value);
 	}
 	Looks.Reset();
+	for (TPair<uint64, FGround>& Pair : Grounds)
+	{
+		if (UProceduralMeshComponent* Mesh = Pair.Value.Mesh.Get())
+		{
+			Mesh->DestroyComponent();
+		}
+	}
+	Grounds.Reset();
+	Tremors.Reset();
 }
 
 bool UMeteorSubsystem::IsReady()
@@ -156,6 +189,7 @@ bool UMeteorSubsystem::IsReady()
 		TrailMaterial = Load(SpellFxData::MeteorTrailMaterial);
 		EarthMaterial = Load(SpellFxData::MeteorEarthMaterial);
 		RockMaterial = Load(SpellFxData::MeteorRockMaterial);
+		GroundMaterial = Load(SpellFxData::MeteorGroundMaterial);
 		for (int32 I = 0; I < SpellFxData::MeteorStoneModels; ++I)
 		{
 			const FString Name = FString::Printf(TEXT("%s_%d"), SpellFxData::MeteorStoneModel, I);
@@ -279,17 +313,10 @@ void UMeteorSubsystem::OnSimEvent(const colony::Event& Event)
 				Blast->AddSlamImpact(At + FVector(0.0, 0.0, 30.0), FVector::DownVector, 2.6f, Dust);
 			}
 		}
-		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-		if (UShooterFeelSubsystem* Feel = PC && PC->PlayerCameraManager ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
-		{
-			const float Away = static_cast<float>(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), At)) * 0.01f;
-			const float Near = FMath::Clamp(1.0f - Away / 160.0f, 0.0f, 1.0f);
-			if (Near > 0.0f)
-			{
-				Feel->AddShake(2.4f * Near * Near, 1.1f, 13.0f);
-				Feel->AddShake(0.8f * Near, 2.4f, 6.0f);
-			}
-		}
+		FTremor& Tremor = Tremors.AddDefaulted_GetRef();
+		Tremor.At = At;
+		Tremor.Whole = What == "impact" ? 1.0f : What == "splash" ? 0.6f : 0.35f;
+		Tremor.bDust = What == "impact" && Event.cell.level == 0;
 	}
 	if (Cue && Sounds)
 	{
@@ -356,7 +383,9 @@ void UMeteorSubsystem::DrawFall(const USimSubsystem& Source, FLook& Look, float 
 	const double Long = static_cast<double>(Track) + Ahead;
 	const FQuat Turn = FRotationMatrix::MakeFromX(Go).ToQuat();
 	const FVector Middle(Ahead - 0.5 * Long, 0.0, 0.0);
-	DrawBox(Look.Trail, TrailMaterial, FTransform(Turn, At + Turn.RotateVector(Middle) * 100.0, FVector(Long, 2.0 * Half, 2.0 * Half)), true);
+	// Nothing feeds it any more: it comes away from the ground and drifts up.
+	const FVector Risen(0.0, 0.0, 100.0 * static_cast<double>(MeteorLift(Look.Since)));
+	DrawBox(Look.Trail, TrailMaterial, FTransform(Turn, At + Risen + Turn.RotateVector(Middle) * 100.0, FVector(Long, 2.0 * Half, 2.0 * Half)), true);
 	if (UMaterialInstanceDynamic* Material = Look.Trail.Material.Get())
 	{
 		if (const USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
@@ -574,6 +603,260 @@ void UMeteorSubsystem::LayStones(const USimSubsystem& Source, FLook& Look)
 	}
 }
 
+void UMeteorSubsystem::LayGround(const USimSubsystem& Source, FGround& Ground) const
+{
+	// What it needs of the map is copied, a point every quarter of a metre; the rest is worked out beside the game.
+	struct FUnder
+	{
+		float X0 = 0.0f;
+		float Y0 = 0.0f;
+		int32 Side = 0;
+		int32 CellX = 0;
+		int32 CellY = 0;
+		int32 Cells = 0;
+		TArray<float> High;
+		TArray<uint8> Open;
+	};
+	constexpr float Apart = 0.25f;
+	const colony::Sim& Sim = *Source.GetSim();
+	const colony::MeteorScar Scar = Ground.Scar;
+	const float Reach = 3.4f * Scar.radius;
+	FUnder Under;
+	Under.X0 = Scar.x - Reach;
+	Under.Y0 = Scar.y - Reach;
+	Under.Side = FMath::CeilToInt32(2.0f * Reach / Apart) + 2;
+	Under.High.Reserve(Under.Side * Under.Side);
+	for (int32 J = 0; J < Under.Side; ++J)
+	{
+		for (int32 I = 0; I < Under.Side; ++I)
+		{
+			Under.High.Add(Sim.map().heightAt(Under.X0 + Apart * static_cast<float>(I), Under.Y0 + Apart * static_cast<float>(J), 0));
+		}
+	}
+	Under.CellX = FMath::FloorToInt32(Under.X0);
+	Under.CellY = FMath::FloorToInt32(Under.Y0);
+	Under.Cells = FMath::CeilToInt32(2.0f * Reach) + 2;
+	Under.Open.Reserve(Under.Cells * Under.Cells);
+	for (int32 J = 0; J < Under.Cells; ++J)
+	{
+		for (int32 I = 0; I < Under.Cells; ++I)
+		{
+			Under.Open.Add(MeteorOpen(Sim, colony::CellPos{Under.CellX + I, Under.CellY + J, 0}) ? 1 : 0);
+		}
+	}
+	Ground.Coming = Async(EAsyncExecution::Thread, [Scar, Under = MoveTemp(Under)]() {
+		const auto Height = [&Under](float X, float Y) {
+			const float U = FMath::Clamp((X - Under.X0) / Apart, 0.0f, static_cast<float>(Under.Side) - 1.01f);
+			const float V = FMath::Clamp((Y - Under.Y0) / Apart, 0.0f, static_cast<float>(Under.Side) - 1.01f);
+			const int32 I = FMath::FloorToInt32(U);
+			const int32 J = FMath::FloorToInt32(V);
+			const int32 K = J * Under.Side + I;
+			return FMath::Lerp(FMath::Lerp(Under.High[K], Under.High[K + 1], U - static_cast<float>(I)), FMath::Lerp(Under.High[K + Under.Side], Under.High[K + Under.Side + 1], U - static_cast<float>(I)), V - static_cast<float>(J));
+		};
+		const auto Open = [&Under](float X, float Y) {
+			const int32 I = FMath::FloorToInt32(X) - Under.CellX;
+			const int32 J = FMath::FloorToInt32(Y) - Under.CellY;
+			return I >= 0 && J >= 0 && I < Under.Cells && J < Under.Cells && Under.Open[J * Under.Cells + I] != 0;
+		};
+		return colony::meteor::brokenSkin(Scar, MeteorGrain, Height, Open);
+	});
+}
+
+void UMeteorSubsystem::ShowGround(const USimSubsystem& Source, FGround& Ground)
+{
+	const colony::meteor::BrokenSkin Broken = Ground.Coming.Get();
+	Ground.Coming = TFuture<colony::meteor::BrokenSkin>();
+	Ground.Under = Ground.UnderComing;
+	UProceduralMeshComponent* Mesh = Ground.Mesh.Get();
+	if (!Mesh)
+	{
+		Mesh = NewObject<UProceduralMeshComponent>(Holder);
+		Mesh->bUseAsyncCooking = false;
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->SetCastShadow(true);
+		Mesh->SetupAttachment(Holder->GetRootComponent());
+		Mesh->SetUsingAbsoluteLocation(true);
+		Mesh->RegisterComponent();
+		Ground.Mesh = Mesh;
+		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(GroundMaterial, this);
+		const EImpactDust Dust = UBlastFxSubsystem::DustOf(Source, Ground.Scar.x, Ground.Scar.y, 0);
+		Skin->SetVectorParameterValue(TEXT("Dirt"), MeteorDirt(Dust == EImpactDust::Water ? EImpactDust::Mud : Dust));
+		Ground.Skin = Skin;
+	}
+	Mesh->SetWorldLocation(Source.GetWorldOrigin() + FVector(Ground.Scar.x, Ground.Scar.y, 0.0f) * 100.0);
+	TArray<FVector> Positions;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UV0;  // burnt, melted
+	TArray<FVector2D> UV1;  // how hot its skin and its cracks were
+	TArray<FVector2D> UV2;  // how deep in a crack
+	TArray<int32> Triangles;
+	const int32 Count = static_cast<int32>(Broken.corners.size());
+	Positions.Reserve(Count);
+	Normals.Reserve(Count);
+	UV0.Reserve(Count);
+	UV1.Reserve(Count);
+	UV2.Reserve(Count);
+	for (const colony::meteor::BrokenSkin::Corner& Corner : Broken.corners)
+	{
+		Positions.Add(FVector(Corner.x - Ground.Scar.x, Corner.y - Ground.Scar.y, Corner.z) * 100.0);
+		Normals.Add(FVector(Corner.nx, Corner.ny, Corner.nz));
+		UV0.Add(FVector2D(Corner.is.burnt, Corner.is.crust));
+		UV1.Add(FVector2D(Corner.is.skin, Corner.is.crack));
+		UV2.Add(FVector2D(Corner.is.deep, 0.0));
+	}
+	// Unreal's front is the other way round.
+	Triangles.Reserve(static_cast<int32>(Broken.triangles.size()));
+	for (size_t I = 0; I + 2 < Broken.triangles.size(); I += 3)
+	{
+		Triangles.Append({static_cast<int32>(Broken.triangles[I]), static_cast<int32>(Broken.triangles[I + 2]), static_cast<int32>(Broken.triangles[I + 1])});
+	}
+	Mesh->ClearAllMeshSections();
+	if (!Triangles.IsEmpty())
+	{
+		Mesh->CreateMeshSection(0, Positions, Triangles, Normals, UV0, UV1, UV2, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+		Mesh->SetMaterial(0, Ground.Skin.Get());
+	}
+	++Stats.Skins;
+	Stats.SkinTriangles = FMath::Max(Stats.SkinTriangles, Triangles.Num() / 3);
+}
+
+void UMeteorSubsystem::DrawGround(const USimSubsystem& Source, const FVector& Eye, float Delta, float RealDelta)
+{
+	const colony::Sim& Sim = *Source.GetSim();
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	for (const colony::MeteorScar& Scar : Sim.meteors().scars())
+	{
+		const FVector Middle = Source.GetWorldOrigin() + FVector(Scar.x, Scar.y, Sim.map().heightAt(Scar.x, Scar.y, 0)) * 100.0;
+		const double Away = FVector::Dist(Eye, Middle) * 0.01;
+		const uint64 Key = (static_cast<uint64>(Scar.seed) << 32) ^ static_cast<uint64>(Scar.at);
+		FGround* Known = Grounds.Find(Key);
+		if (Away > static_cast<double>(Known ? MeteorGroundGone : MeteorGroundSeen))
+		{
+			continue;
+		}
+		FGround& Ground = Known ? *Known : Grounds.Add(Key);
+		Ground.bSeen = true;
+		Ground.Scar = Scar;
+		if (Ground.Coming.IsValid())
+		{
+			if (Ground.Coming.IsReady())
+			{
+				ShowGround(Source, Ground);
+			}
+		}
+		else if ((Ground.LookIn -= RealDelta) <= 0.0f)
+		{
+			// Somebody may have built, paved or dug there since.
+			Ground.LookIn = 1.5f;
+			uint64 Hash = 1469598103934665603ull;
+			const int32 Reach = FMath::CeilToInt32(3.3f * Scar.radius);
+			for (int32 Y = FMath::FloorToInt32(Scar.y) - Reach; Y <= FMath::FloorToInt32(Scar.y) + Reach; ++Y)
+			{
+				for (int32 X = FMath::FloorToInt32(Scar.x) - Reach; X <= FMath::FloorToInt32(Scar.x) + Reach; ++X)
+				{
+					const colony::CellPos Cell{X, Y, 0};
+					const uint64 There = Sim.map().inBounds(Cell) ? static_cast<uint64>(FMath::RoundToInt32(Sim.map().groundHeight(Cell) * 100.0f)) * 2u + (MeteorOpen(Sim, Cell) ? 1u : 0u) : 7u;
+					Hash = (Hash ^ There) * 1099511628211ull;
+				}
+			}
+			if (Hash != Ground.Under || !Ground.Mesh.IsValid())
+			{
+				Ground.UnderComing = Hash;
+				LayGround(Source, Ground);
+			}
+		}
+		const float Since = FMath::Max(0.0f, (static_cast<float>(Sim.time().steps - Scar.at) + Source.GetBlendAlpha()) / colony::meteor::kStepsASecond);
+		if (UMaterialInstanceDynamic* Skin = Ground.Skin.Get())
+		{
+			const float Days = static_cast<float>(Sim.time().steps - Scar.at) / 86400.0f;
+			Skin->SetScalarParameterValue(TEXT("Since"), FMath::Min(Since, 1000.0f));
+			Skin->SetScalarParameterValue(TEXT("Black"), 1.0f - FMath::SmoothStep(0.4f, MeteorWashed, Days));
+		}
+		if (Blast && Delta > 0.0f && Since > 0.8f && Since < MeteorReeks && Away < 90.0)
+		{
+			// Thin smoke out of the hollow, less and less of it.
+			Ground.SmokeOwed += Delta * 5.0f * FMath::Square(1.0f - Since / MeteorReeks);
+			for (; Ground.SmokeOwed > 1.0f; Ground.SmokeOwed -= 1.0f)
+			{
+				const float Turn = Random.FRandRange(0.0f, UE_TWO_PI);
+				const float Out = 0.65f * Scar.radius * FMath::Sqrt(Random.FRand());
+				const float X = Scar.x + Out * FMath::Cos(Turn);
+				const float Y = Scar.y + Out * FMath::Sin(Turn);
+				const FVector From = Source.GetWorldOrigin() + FVector(X, Y, Sim.map().heightAt(X, Y, 0) + 0.05f) * 100.0;
+				Blast->AddEntrySmoke(From, FVector(0.0, 0.0, 75.0) + Random.VRand() * 14.0, 16.0f, 135.0f, 3.2f, 0.15f, FLinearColor(0.26f, 0.25f, 0.24f), 0.0f);
+			}
+		}
+	}
+	for (auto It = Grounds.CreateIterator(); It; ++It)
+	{
+		if (!It.Value().bSeen)
+		{
+			if (UProceduralMeshComponent* Mesh = It.Value().Mesh.Get())
+			{
+				Mesh->DestroyComponent();
+			}
+			It.RemoveCurrent();
+			continue;
+		}
+		It.Value().bSeen = false;
+	}
+}
+
+void UMeteorSubsystem::Shake(const FVector& Eye, float Delta)
+{
+	UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>();
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	const USimSubsystem* Source = Bridge.Get();
+	for (int32 I = Tremors.Num() - 1; I >= 0; --I)
+	{
+		FTremor& Tremor = Tremors[I];
+		const float Was = Tremor.Since * MeteorTremorPace;
+		Tremor.Since += Delta;
+		const float Now = Tremor.Since * MeteorTremorPace;
+		const float Away = static_cast<float>(FVector::Dist(Eye, Tremor.At)) * 0.01f;
+		if (!Tremor.bFelt && Away <= Now)
+		{
+			Tremor.bFelt = true;
+			const float Near = Tremor.Whole * FMath::Clamp(1.0f - Away / MeteorTremorReach, 0.0f, 1.0f);
+			if (Feel && Near > 0.0f)
+			{
+				// The jolt, then the ground rolling under it, then a long low trembling: each weaker with the distance.
+				Feel->AddShake(3.4f * Near * Near * Near, 0.8f, 14.0f);
+				Feel->AddShake(1.5f * Near * Near, 2.6f, 6.5f);
+				Feel->AddShake(0.55f * Near, 5.0f, 3.2f);
+			}
+		}
+		// Dust jumps off the ground where it goes by.
+		if (Tremor.bDust && Blast && Source && Source->GetSim() && Away < 180.0f)
+		{
+			constexpr float Apart = 5.5f;
+			for (float Ring = Apart * FMath::CeilToFloat(FMath::Max(Was, 12.0f) / Apart); Ring < FMath::Min(Now, MeteorDustReach); Ring += Apart)
+			{
+				const int32 Puffs = 6 + FMath::RoundToInt32(Ring * 0.25f);
+				const float First = Random.FRandRange(0.0f, UE_TWO_PI);
+				for (int32 Puff = 0; Puff < Puffs; ++Puff)
+				{
+					const float Turn = First + UE_TWO_PI * (static_cast<float>(Puff) + Random.FRandRange(-0.35f, 0.35f)) / static_cast<float>(Puffs);
+					const FVector Place = (Tremor.At - Source->GetWorldOrigin()) * 0.01 + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * static_cast<double>(Ring + Random.FRandRange(-1.5f, 1.5f));
+					const float X = static_cast<float>(Place.X);
+					const float Y = static_cast<float>(Place.Y);
+					const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), 0};
+					if (Source->GetSim()->map().inBounds(Cell) && Source->GetSim()->map().buildingAt(Cell) == colony::kNoEntity)
+					{
+						const FVector From = Source->GetWorldOrigin() + FVector(X, Y, Source->GetSim()->map().heightAt(X, Y, 0) + 0.03f) * 100.0;
+						Blast->AddSurfaceImpact(From, FVector::UpVector, FVector::UpVector, 2.4f * (1.1f - Ring / MeteorDustReach), UBlastFxSubsystem::DustOf(*Source, X, Y, 0));
+					}
+				}
+			}
+		}
+		if ((Tremor.bFelt && Now > MeteorDustReach) || Now > MeteorTremorReach + 10.0f)
+		{
+			Tremors.RemoveAt(I);
+		}
+	}
+}
+
 void UMeteorSubsystem::Hear(const USimSubsystem& Source, FLook& Look, float Pace)
 {
 	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
@@ -627,7 +910,7 @@ void UMeteorSubsystem::Tick(float DeltaTime)
 		Forget();  // another game, or a load
 	}
 	const std::vector<colony::MeteorFall>& Now = Source->GetCurrentSnapshot().meteors;
-	if (Now.empty() && Looks.IsEmpty())
+	if (Now.empty() && Looks.IsEmpty() && Tremors.IsEmpty() && Grounds.IsEmpty() && Source->GetSim()->meteors().scars().empty())
 	{
 		return;
 	}
@@ -670,6 +953,15 @@ void UMeteorSubsystem::Tick(float DeltaTime)
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
 	float Trembles = 0.0f;
+	Shake(Eye, Delta);
+	if (GroundMaterial && Holder)
+	{
+		DrawGround(*Source, Eye, Delta, DeltaTime);
+	}
+	else if (!Source->GetSim()->meteors().scars().empty() && EnsureScene())
+	{
+		IsReady();
+	}
 	for (auto It = Looks.CreateIterator(); It; ++It)
 	{
 		FLook& Look = It.Value();
@@ -718,7 +1010,7 @@ void UMeteorSubsystem::Tick(float DeltaTime)
 		if (UShooterFeelSubsystem* Feel = ShakeIn <= 0.0f ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
 		{
 			ShakeIn = 0.25f;
-			Feel->AddShake(0.55f * Trembles, 0.45f, 16.0f);
+			Feel->AddShake(0.85f * Trembles, 0.45f, 14.0f);
 		}
 	}
 	Stats.WorstMs = FMath::Max(Stats.WorstMs, static_cast<float>((FPlatformTime::Seconds() - Began) * 1000.0));

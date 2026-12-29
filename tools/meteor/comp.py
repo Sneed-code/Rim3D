@@ -26,17 +26,18 @@ def plate(n):
     return seen[1].copy(), seen[2]
 
 
-def over(c, name, h, w): a = np.fromfile(name, 'f4').reshape(h, w, 4); return c * (1 - a[..., 3:]) + a[..., :3]
+def over(c, name, h, w, much=1.): a = np.fromfile(name, 'f4').reshape(h, w, 4) * much; return c * (1 - a[..., 3:]) + a[..., :3]
 
 
 for n in range(span[0], span[1] + 1):
     c, z = plate(n); h, w = z.shape; k = rock.get(n); T = (n - STRUCK) / 30; t = f'{OUT}/t'
-    shake = .16 * np.exp(-T * 3.) * np.array([np.sin(T * 61), 0, np.sin(T * 77 + 1)]) if T > 0 else np.zeros(3); to = TO + shake * 0
+    J = T - np.linalg.norm(CAM - HIT) / 150; shake = (.30 * np.exp(-J * 3.4) + .13 * np.exp(-J * 1.3)) * np.array([np.sin(J * 61) + .5 * np.sin(J * 23), 0, np.sin(J * 77 + 1) + .6 * np.sin(J * 29)]) if J > 0 else np.zeros(3); to = TO + shake * 0
     if k is None and T > 0: k = rock[max(rock)]
     if ROCKWARDS: q = np.array(k[:3]); to = q - np.array(k[3:6]) * .07 * np.linalg.norm(q - CAM)  # as film.py aims
     if k:
-        way = np.array(k[3:6]); z.tofile(t + '.z'); at = k[:3] if T < 0 else rock[STRUCK][:3]; fire = 3. * np.exp(-max(T, 0) / .35) if T >= 0 else 0
-        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((14 - T) / 9, 0, 1), .37, 3.2, 4.4 if T > 0 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 2 if T > 0 or ROCKWARDS else 1])))
+        way = np.array(k[3:6]); z.tofile(t + '.z'); at = k[:3] if T < 0 else [*rock[STRUCK][:2], rock[STRUCK][2] + 2.6 * (T - .8 * (1 - np.exp(-T / .8)))];  # nothing feeds the smoke any more: it lifts off (MeteorLift)
+        fire = 3. * np.exp(-max(T, 0) / .35) if T >= 0 else 0
+        open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *CAM, *to, LENS, *SUN, *SUNL, *SKY, *DIRT, *WIND, *at, *way, k[6], rock[max(f for f in rock if rock[f][10] < 0)][7], k[6] * min(n + 1, STRUCK) / 30, max(T, 0), np.clip((6.5 - T) / 4.5, 0, 1), .37, 3.2, 4.4 if T > 0 else 0, np.hypot(*way[:2]), max(T, 0), fire, fire * .38, fire * .09, 2 if T > 0 or ROCKWARDS else 1])))
         fly = []
         for p in lump.values():
             f0 = min(p)
@@ -48,7 +49,7 @@ for n in range(span[0], span[1] + 1):
         liv = f'{LIV}/{1000 + n - STRUCK}.liv'
         if T >= 0 and os.path.exists(liv):
             low = [HIT[0], HIT[1], HIT[2]]; sooty = np.interp(T, [0, .12, .45, 1.2], [0, .12, .6, 1.]); e = CAM - low; q = to - low
-            open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *e, *q, LENS, sooty, 3.2, *SUN, *SUNL, *SKY, REACH, *WIND]))); subprocess.run([GAS, t + '.txt', liv, t + '.o', t + '.z'], check=True); c = over(c, t + '.o', h, w)
+            open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *e, *q, LENS, sooty, 3.2, *SUN, *SUNL, *SKY, REACH, *WIND]))); subprocess.run([GAS, t + '.txt', liv, t + '.o', t + '.z'], check=True); c = over(c, t + '.o', h, w, np.clip((float(os.environ.get('GASEND', 4.8)) - T) / 2, 0, 1))  # the frames of it end there
         if T > 0: c = over(c, t + '.e', h, w)
     c = np.clip(c * EXP, 0, None); sm = Image.fromarray((np.clip(np.minimum(c, 12) - .9, 0, None) / 12 * 255).astype('u1')).resize((w // 4, h // 4), Image.BOX)  # the camera's own bloom
     c += sum(np.asarray(sm.filter(ImageFilter.GaussianBlur(q * w / 1280 / 4)).resize((w, h), Image.BILINEAR)).astype('f4') / 255 * 12 * g for q, g in ((4, .10), (16, .07), (60, .045)))

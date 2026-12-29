@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
             const float sx = float(x) + (float(q % S) + 0.5f) / float(S), sy = float(y) + (float(q / S) + 0.5f) / float(S);
             const float3 way = normalize(F + R * ((sx / float(W) * 2 - 1) * kx) + U * ((1 - sy / float(H) * 2) * ky));
             // Smoke is soft: one look a pixel is enough for it, the clods get S by S.
-            const float j = frac(52.9829189f * frac(0.06711056f * sx * float(S) + 0.00583715f * sy * float(S)));
+            const float j = frac(52.9829189f * frac(0.06711056f * float(x) + 0.00583715f * float(y)) + float(q) / float(S * S));  // the looks of one pixel fall between each other
             if (q == 0) sum = MeteorTrail(eye - rock, way, depth[o], go, side, rise, float3(0, 0, 1), v[29], v[30], v[31], v[32], v[33], v[34], wind, 48, j, v[35], sun, sunL, sky);
             if (v[38] > 0.0f) {
                 soil = soil + MeteorEarth(eye - rock, way, depth[o], v[38], v[36], float3(v[37], 0, 0), v[34], 72, j, sun, sunL, sky, dirt, V(39), 0.0f);

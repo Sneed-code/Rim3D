@@ -1129,6 +1129,8 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("meteorTrailFrames"), Seen.TrailFrames - State->MeteorBefore.TrailFrames);
 		PhaseNumbers.Add(TEXT("meteorEarthFrames"), Seen.EarthFrames - State->MeteorBefore.EarthFrames);
 		PhaseNumbers.Add(TEXT("meteorLumps"), Seen.MostLumps);
+		PhaseNumbers.Add(TEXT("meteorGroundLaid"), Seen.Skins - State->MeteorBefore.Skins);
+		PhaseNumbers.Add(TEXT("meteorGroundTriangles"), Seen.SkinTriangles);
 		PhaseNumbers.Add(TEXT("meteorWorstMs"), Seen.WorstMs);
 		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
 		if (Seen.Struck == State->MeteorBefore.Struck)

@@ -6888,6 +6888,16 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.text("type", b.type);
         });
         ar.value("next", d.meteors.next);
+        ar.list("scars", d.meteors.scars, [&](MeteorScar& s) {
+            ar.value("x", s.x);
+            ar.value("y", s.y);
+            ar.value("radius", s.radius);
+            ar.value("dirX", s.dirX);
+            ar.value("dirY", s.dirY);
+            ar.value("seed", s.seed);
+            ar.value("at", s.at);
+            ar.require(s.radius > 0.1f && s.radius < 30.0f && std::isfinite(s.x + s.y + s.dirX + s.dirY), "the save file has a bad crater");
+        });
     });
     ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {

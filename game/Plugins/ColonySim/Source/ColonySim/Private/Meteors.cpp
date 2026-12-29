@@ -32,6 +32,7 @@ constexpr float kMeteorPi = 3.14159265f;
 constexpr float kMeteorStride = 0.25f;  // metres it is followed by where there is something to hit
 constexpr float kMeteorRockTop = 3.0f;  // a mountain cell stands at least this high over its foot
 constexpr int kMeteorChunksMost = 60;
+constexpr size_t kMeteorScars = 48;   // the ground of so many is remembered as broken, the oldest is forgotten first
 constexpr int kMeteorAfter = 240;       // steps it is kept once it has burst, for the lumps in the air
 
 CellPos meteorCell(float x, float y, int level) { return CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level}; }
@@ -542,7 +543,7 @@ void MeteorSystem::dig(const MeteorFall& m, const Spot& at) {
             return true;
         }
         const Terrain t = map_.terrain(c);
-        return t == Terrain::Water || t == Terrain::Rock || map_.buildingAt(c) != kNoEntity || map_.firm(c);
+        return t == Terrain::Water || t == Terrain::Rock || map_.buildingAt(c) != kNoEntity || (map_.firm(c) && std::isnan(map_.levelBase(c)));  // ground levelled for a house gives way with it
     };
     const int reach = static_cast<int>(std::ceil(outer)) + 1;
     const int mx = static_cast<int>(std::lround(at.x)), my = static_cast<int>(std::lround(at.y));
@@ -565,6 +566,25 @@ void MeteorSystem::dig(const MeteorFall& m, const Spot& at) {
     for (const auto& [corner, height] : moves) {
         map_.dent(corner, height);
     }
+    // Black round it, farther here than there.
+    meteorCells(at.x, at.y, radius * 2.7f, 0, [&](CellPos c, float d) {
+        const uint64_t salt = (static_cast<uint64_t>(static_cast<uint32_t>(c.x)) << 24) ^ static_cast<uint64_t>(static_cast<uint32_t>(c.y)) ^ 0x53000000ULL;
+        if (map_.inBounds(c) && d < radius * (1.35f + 1.35f * chance(m, salt))) {
+            fire_.scorch(c, time_.steps);
+        }
+    });
+    MeteorScar scar;
+    scar.x = at.x;
+    scar.y = at.y;
+    scar.radius = radius;
+    scar.dirX = m.dirX;
+    scar.dirY = m.dirY;
+    scar.seed = m.seed;
+    scar.at = time_.steps;
+    if (scars_.size() >= kMeteorScars) {
+        scars_.erase(scars_.begin());
+    }
+    scars_.push_back(scar);
 }
 
 void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool ground, Rng& rng) {
@@ -693,6 +713,7 @@ void MeteorSystem::restore(Saved saved) {
     blows_ = std::move(saved.blows);
     blows_.resize(falls_.size());
     next_ = std::max(1u, saved.next);
+    scars_ = std::move(saved.scars);
 }
 
 void MeteorSystem::hashState(StateHasher& h) const {
@@ -714,6 +735,13 @@ void MeteorSystem::hashState(StateHasher& h) const {
             h.add(c.land);
             h.add(c.down);
         }
+    }
+    for (const MeteorScar& s : scars_) {
+        for (const float v : {s.x, s.y, s.radius, s.dirX, s.dirY}) {
+            h.add(v);
+        }
+        h.add(static_cast<uint64_t>(s.seed));
+        h.add(static_cast<uint64_t>(s.at));
     }
 }
 

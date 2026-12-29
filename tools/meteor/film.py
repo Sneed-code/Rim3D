@@ -96,13 +96,24 @@ STRUCK = next((f for f in rock if rock[f][10] >= 0), 10 ** 9); HIT = rock[STRUCK
 def G(x, y): return float(Z0[min(160, max(0, round((y - Y0) / ST))), min(160, max(0, round((x - X0) / ST)))])
 
 
+# ground.cpp's folder: the broken ground as the game has it, and what it looks like some seconds after the strike.
+NEW = os.environ.get('GROUND')
+def skin():
+    raw = open(NEW + '/skin.bin', 'rb').read(); cn, tn = np.frombuffer(raw, 'i4', 2); v = np.frombuffer(raw, 'f4', cn * 6, 8).reshape(-1, 6); f = np.frombuffer(raw, 'i4', tn * 3, 8 + cn * 24).reshape(-1, 3); me = bpy.data.meshes.new('skin'); me.from_pydata(v[:, :3].tolist(), [], f.tolist()); me.polygons.foreach_set('use_smooth', [True] * tn)
+    R = float(os.environ['REACH']); uv = me.uv_layers.new(name='uv'); li = f.reshape(-1); uv.data.foreach_set('uv', ((v[li, :2] - np.array(HIT[:2]) + R) / (2 * R)).reshape(-1).astype('f4'))
+    m = mat('brown_mud_02', 1.1, own=False, name='skin'); N = m.node_tree; L = N.links.new; b = next(x for x in N.nodes if x.type == 'BSDF_PRINCIPLED'); im = [node(m, 'ShaderNodeTexImage', extension='EXTEND') for _ in range(2)]; u = node(m, 'ShaderNodeUVMap', uv_map='uv')
+    for x in im: L(u.outputs[0], x.inputs[0])
+    L(im[0].outputs[0], b.inputs['Base Color']); L(im[1].outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 3.2; bu = next(x for x in N.nodes if x.type == 'BUMP'); bu.inputs['Strength'].default_value = 1.; bu.inputs['Distance'].default_value = .02; me.materials.append(m); return new(me), im
+
+
 # The ground, finer than the game's metre but its own heights, and far out as high as its rim.
 def lay(z, broken):
     n = z.shape[0]; far = np.array([3, 8, 20, 50, 120, 300, 700]); xs = np.concatenate([X0 - far[::-1], X0 + ST * np.arange(n), X0 + ST * (n - 1) + far]); ys = np.concatenate([Y0 - far[::-1], Y0 + ST * np.arange(n), Y0 + ST * (n - 1) + far]); zz = np.pad(z, 7, 'edge').copy(); q = np.concatenate([np.linspace(1, 0, 7) ** .5, np.zeros(n), np.linspace(0, 1, 7) ** .5]); sh = np.maximum(q[None], q[:, None]); zz = zz * (1 - sh) + float(z.mean()) * sh
     XX, YY = np.meshgrid(xs, ys); d = np.hypot(XX - HIT[0], YY - HIT[1]); rn = np.random.default_rng(5); an = np.arctan2(YY - HIT[1], XX - HIT[0]); ray = sum(np.sin(k * an + rn.uniform(0, 6)) * .5 / k ** .5 for k in (3, 5, 8, 13, 21))
-    if broken: zz += (d < 8) * (rn.normal(size=d.shape) * .035 + .05 * np.sin(XX * 3.1 + YY) * np.sin(YY * 2.7 - XX)) * np.clip(1.5 - d / 6, 0, 1)
+    if broken and not NEW: zz += (d < 8) * (rn.normal(size=d.shape) * .035 + .05 * np.sin(XX * 3.1 + YY) * np.sin(YY * 2.7 - XX)) * np.clip(1.5 - d / 6, 0, 1)
     m = zz.shape[0]; v = np.stack([XX, YY, zz], -1).reshape(-1, 3); i = np.arange(m * m).reshape(m, m); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); me = bpy.data.meshes.new('land'); me.from_pydata(v.tolist(), [], f.tolist()); me.materials.append(GROUND); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); c = me.color_attributes.new('burn', 'FLOAT_COLOR', 'POINT')
-    if broken: q = np.stack([np.clip((6.6 + 1.6 * ray - d) / 1.8, 0, 1), np.clip((11 + 3.5 * ray - d) / 7, 0, 1), np.clip((3.2 - d) / 2.4, 0, 1), np.ones_like(d)], -1); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
+    if broken and NEW: q = np.stack([np.zeros_like(d), np.clip((13.5 + 4.5 * ray - d) / 6., 0, 1) * np.clip(1.1 + .6 * np.sin(XX * 2.3 + YY * .7) * np.sin(YY * 1.9 - XX * .8) + rn.normal(size=d.shape) * .25, 0, 1.5), np.zeros_like(d), np.ones_like(d)], -1); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
+    elif broken: q = np.stack([np.clip((6.6 + 1.6 * ray - d) / 1.8, 0, 1), np.clip((11 + 3.5 * ray - d) / 7, 0, 1), np.clip((3.2 - d) / 2.4, 0, 1), np.ones_like(d)], -1); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
     else: q = np.tile([0., 0., 0., 1.], (d.size, 1)); c.data.foreach_set('color', q.reshape(-1).astype('f4'))
     return new(me)
 
@@ -170,11 +181,21 @@ if STRUCK in rock:
     for i in range(14):
         an, out = random.uniform(0, 6.283), 4.4 * .62 * random.random() ** .75; half = (.1 + .42 * random.random() ** 2.2) * (1.15 - .5 * out / 4.4); o = new(stone(60 + i, ROCK, 16, 4, .45)); x, y = HIT[0] + out * math.cos(an), HIT[1] + out * math.sin(an); z1 = LAND[-1][4]
         o.location = (x, y, float(z1[round((y - Y0) / ST), round((x - X0) / ST)]) + half * random.uniform(-.35, .35)); o.scale = (half,) * 3; o.rotation_euler = (random.uniform(0, 6), random.uniform(0, 6), 0); STONES.append(o)
+TIMES = [float(q) for q in os.environ.get('TIMES', '').split(',') if q]  # without SHOTS: the seconds ground.cpp's pictures stand for
+if NEW: SKIN, PICS = skin()
+
+
+def picture(n):
+    for x, kind in zip(PICS, ('soil', 'glow')): old = x.image; x.image = bpy.data.images.load(f'{NEW}/{kind}_{n:03d}.hdr'); old and bpy.data.images.remove(old)
+
+
 c = new(bpy.data.cameras.new('c')); s.camera = c; c.location = CAM; c.rotation_euler = (Vector(TO) - Vector(CAM)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = LENS; c.data.clip_end = 6000
 body = new(stone(7, ROCK, 18, 5)); body.rotation_mode = 'XYZ'
 lamp = new(bpy.data.lights.new('g', 'POINT')); lamp.data.shadow_soft_size = 1.6; lamp.data.color = (1, .55, .25)
 v = s.view_layers[0]; v.use_pass_z = True; r.image_settings.media_type = 'MULTI_LAYER_IMAGE'; r.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; r.image_settings.color_depth = '16'; r.image_settings.exr_codec = 'ZIP'; os.makedirs(WK + '/plates', exist_ok=True)
-for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.environ else range(FIRST, LAST + 1, EVERY)):
+SHOTS = [q.split('/') for q in open(os.environ['SHOTS']).read().split()] if 'SHOTS' in os.environ else []  # name/frame/picture of the ground/seconds since/cam/to
+for shot in SHOTS or ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.environ else range(FIRST, LAST + 1, EVERY)):
+    f = int(shot[1]) if SHOTS else shot
     stand(f); fly(f); k = rock.get(f); t = (f - STRUCK) / 30
     for i, g in enumerate(GROUNDS): g.hide_render = (i == 1) != (t >= 0) if len(GROUNDS) > 1 else False
     body.hide_render = not k or t >= 0; lamp.data.energy = 0.
@@ -182,4 +203,10 @@ for f in ([int(q) for q in os.environ["FRAMES"].split(",")] if "FRAMES" in os.en
     if t >= 0: lamp.location = (HIT[0], HIT[1], HIT[2] + 2 + 4 * min(1, t * 1.5)); lamp.data.energy = 70000 * min(1, (t + .02) / .06) * math.exp(-t / .5) + 1500 * math.exp(-t / 5); GLOW.outputs[0].default_value = 14 * math.exp(-t / 5); HEAT.outputs[0].default_value = math.exp(-t / 5)
     for o in STONES: o.hide_render = t < 0
     if ROCKWARDS: q = Vector(k[:3]); q -= Vector(k[3:6]) * .07 * (q - c.location).length; c.rotation_euler = (q - c.location).to_track_quat('-Z', 'Y').to_euler()  # follows it down, itself low in the picture
+    if NEW and not SHOTS:
+        SKIN.hide_render = t < 0
+        if t >= 0: picture(min(range(len(TIMES)), key=lambda q: abs(TIMES[q] - t))); GLOW.outputs[0].default_value = 0.
+    if SHOTS:
+        t = float(shot[3]); GLOW.outputs[0].default_value = 0.; HEAT.outputs[0].default_value = max(0., .62 * math.exp(-t / 13.6) - .03); lamp.location = (HIT[0], HIT[1], HIT[2] + 1.); lamp.data.energy = 260 * math.exp(-t / 9)
+        picture(int(shot[2])); c.location = [float(q) for q in shot[4].split(',')]; c.rotation_euler = (Vector([float(q) for q in shot[5].split(',')]) - c.location).to_track_quat('-Z', 'Y').to_euler(); f = int(shot[0])
     s.frame_set(1); r.filepath = f'{WK}/plates/{f:04d}.exr'; bpy.ops.render.render(write_still=True); print('FRAME', f, flush=True)

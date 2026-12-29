@@ -339,14 +339,19 @@ Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilitie
 - **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground.
   - *Roofs, floors and walls* on its way are holed (1.7 m round) and don't stop it. Each costs it 12% of itself, takes four burning lumps off it, hurts who stands within 3.5 m of the hole and starts fires on that storey.
   - *Solid ground* stops it, and it bursts: an Explosion of the damage type `Meteor`, 12 m, 150 in the middle, twice that on buildings; everything within 7 m may catch fire; 18 lumps are thrown out, which burn where they land.
-    The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it. In deep water there is a splash, no fire and no hollow.
+    The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it, also where it had been levelled for a house. Round it the ground is burnt, as by any fire (`Fire::scorch`), and that fades in 6 days. In deep water there is a splash, no fire and no hollow.
+    `MeteorSystem::scars` keeps where the ground was broken up (the last 48, saved).
   - *Everybody sees it coming*: from 4 seconds before it strikes, people who can get clear do (`GrenadeDanger`), from 1.8 seconds the ones who only hear it too. It hurts your own as well.
 - **On screen**, `UMeteorSubsystem`. The rock is a lava boulder with its cracks aglow (`MeteorGlow`). `MeteorLook.ush` has the rest, marched through: `MeteorTrail`, the fire torn off it and the rope of smoke that swells, leans on the wind
-  and stands in the sky for 14 seconds; `MeteorEarth`, the earth it throws up, worked out from where each clod must have started to be where it is now. The burst itself is the live gas of the fireball.
+  and leans on it. Once it has struck nothing feeds it: the fire in it is out at once, its smoke comes away from the ground, drifts up, breaks into puffs and is gone after 6.5 seconds (`MeteorLift`, sneed 2026-12-28); `MeteorEarth`, the earth it throws up, worked out from where each clod must have started to be where it is now. The burst itself is the live gas of the fireball.
   Its light runs shadows over the ground, the ground trembles for the last three seconds. Hot stones lie in the hollow for a minute and a half, then sink away.
+- **The broken ground** (sneed 2026-12-28: the hot parts fade until only the ground is left, damaged). `ColonySim/MeteorGround.h` makes one skin over the hollow from the scar's seed: slabs tipped outwards on the rim, clods, a melted and cracked floor,
+  loose lumps out to three times the hollow, never over floors, walls, rock or water, and laid afresh when somebody builds or digs there. It is worked out beside the game and drawn within 160 m. Material `M_MeteorGround`: the terrain's own scanned mud, burnt and baked (`MeteorSoil`).
+  It glows from the cracks and is dark after about 45 seconds (`MeteorEmbers`), smokes for 75, and the black washes out in 6 days: then it is bare torn soil. The game's own rules see only the hollow; the skin is to look at.
+- **The ground shakes**: a blow that runs out from the strike at 150 m/s, felt up to 240 m, a jolt and then a rolling that is weaker the farther you stand (`Shake`, `UShooterFeelSubsystem::AddShake`). Dust jumps off the ground where it goes by, out to 46 m.
 - **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
 - **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
-- Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`).
+- Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`; `ground.cpp` for the broken ground).
 
 ## Getting clear (one rule for every charge)
 

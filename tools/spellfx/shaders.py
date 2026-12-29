@@ -80,6 +80,7 @@ RWTexture2D<float4> Out; float4 P; float4 Q;
 	float3 v = float3(id) * 0.01 + P.xyz;
 	float3 n = normalize(v);
 	Out[id.xy] = MeteorTrail(v, n, 900.0, float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, 0.0, 1.0), normalize(Q.xyz), P.x, P.y, P.z, P.w, Q.x, Q.y, Q.xyz, 48.0, 0.5, Q.w, n, Q.xyz, Q.xyz)
-		+ MeteorEarth(v, n, 900.0, P.x, P.y, Q.xyz, P.z, 72.0, 0.5, n, Q.xyz, Q.xyz, Q.xyz, P.xyz, Q.w) + float4(MeteorGlow(v, P.w), 1.0);
+		+ MeteorEarth(v, n, 900.0, P.x, P.y, Q.xyz, P.z, 72.0, 0.5, n, Q.xyz, Q.xyz, Q.xyz, P.xyz, Q.w) + float4(MeteorGlow(v, P.w), 1.0)
+		+ float4(MeteorSoil(Q.xyz, 0.2, v, n, P.x, P.y, P.z, Q.xyz, Q.w) + MeteorEmbers(v, P.x, P.y, P.w), 0.0);
 }''')
 sys.exit(bad > 0)

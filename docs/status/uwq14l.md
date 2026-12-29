@@ -15,3 +15,13 @@ On top of h7utny (singularity, the shared cooldown rule, 25 bar slots). sneed as
 - Sounds: Astra's `Meteor_Sounds_1` (10 cues, 28 files, project files `uwq14l/`), not on the PC yet: unpack into `Rim3D_Codex\_backlog`, then art step `astra-gun-sounds`. Nobody has heard them in the game; `Spell_MeteorCrackle` is quiet, so it is held at 1.9 times.
 - Films: `tools/meteor` (`film_sim`, `film.py`, `comp.py`, `mix.py` for the sound; `rock` in place of the point looked at follows it down).
 - Checks 2026-12-28: all 397 unit test files, the 50 long runs, check_defs, uecheck, simcheck (395 files) and the shader compile check pass.
+
+## Second round (2026-12-29)
+
+sneed on the first film: the stream goes on long after it has landed, it is smoke, so it should stop and drift up; the hollow looks basic, the hot parts should fade until only damaged ground is left; near it the ground should shake.
+
+- The trail lifts off, breaks up and is gone 6.5 s after the strike. The broken ground: `MeteorGround.h` (the skin), `MeteorSoil` and `MeteorEmbers` in `MeteorLook.ush`, material `M_MeteorGround` (art step `meteor-art`, needs the terrain's mud scan). The shake runs out from the strike.
+- **Fixed: a meteor on a house left no hollow**, because ground levelled for a house counts as firm. Only ground that carries something else that is firm holds now (`MeteorSystem::dig`).
+- New in the sim: `Fire::scorch`, `MeteorSystem::scars` (saved in section "meteors").
+- Look at first on the PC: the colour of the skin's edge against the terrain round it, grass that stands through it, `meteorGroundTriangles` (about 62,000 for one hollow, no LOD), and how long the hitch is when the skin is handed over.
+- Film: `meteor-3.mp4` in the project files. The smoke that rises from the hollow and the dust that jumps up as the shake goes by are not in it.

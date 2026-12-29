@@ -1,9 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/MeteorFall.h"
+#include "ColonySim/MeteorGround.h"
 
 #include "MeteorSubsystem.generated.h"
 
@@ -11,6 +13,7 @@ class AActor;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USimSubsystem;
@@ -25,6 +28,8 @@ struct FMeteorStats
 	int32 MostLumps = 0;
 	int32 Punches = 0;
 	int32 Struck = 0;
+	int32 Skins = 0;        // pieces of broken ground laid
+	int32 SkinTriangles = 0;  // of the largest
 	float WorstMs = 0.0f;
 };
 
@@ -89,7 +94,25 @@ private:
 		bool bSeen = false;
 	};
 
+	/** The ground one of them broke up, laid over the hollow (ColonySim/MeteorGround.h). It stays as long as the game remembers it. */
+	struct FGround
+	{
+		colony::MeteorScar Scar;
+		TFuture<colony::meteor::BrokenSkin> Coming;  // being worked out on another thread
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Skin;
+		uint64 Under = 0;       // what the map had there when it was laid
+		uint64 UnderComing = 0;
+		float LookIn = 0.0f;    // seconds until the map is asked again
+		float SmokeOwed = 0.0f;
+		bool bSeen = false;
+	};
+
 	void OnSimEvent(const colony::Event& Event);
+	void DrawGround(const USimSubsystem& Source, const FVector& Eye, float Delta, float RealDelta);
+	void LayGround(const USimSubsystem& Source, FGround& Ground) const;
+	void ShowGround(const USimSubsystem& Source, FGround& Ground);
+	void Shake(const FVector& Eye, float Delta);
 	bool EnsureScene();
 	void Forget();
 	static void Drop(FLook& Look);
@@ -105,6 +128,17 @@ private:
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FDelegateHandle EventHandle;
 	TMap<uint32, FLook> Looks;
+	TMap<uint64, FGround> Grounds;
+	/** The blow running out through the ground from where one struck. */
+	struct FTremor
+	{
+		FVector At = FVector::ZeroVector;
+		float Since = 0.0f;
+		float Whole = 1.0f;
+		bool bFelt = false;
+		bool bDust = true;
+	};
+	TArray<FTremor> Tremors;
 	FMeteorStats Stats;
 	FRandomStream Random{7307};
 	float ShakeIn = 0.0f;
@@ -123,4 +157,6 @@ private:
 	TObjectPtr<UMaterialInterface> EarthMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> RockMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> GroundMaterial;
 };
