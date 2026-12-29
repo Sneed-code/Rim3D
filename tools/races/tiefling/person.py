@@ -10,7 +10,7 @@ from scipy.interpolate import PchipInterpolator, CubicSpline
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
-X0 = lambda n: int(n * 2172 / 8)
+X0 = lambda n: int(n % 8 * 2172 / 8)
 # --- what the pictures say, enlarged crops ref<n>.png (three times the sheet; the side view starts at 813) ---
 # horns: middle line (front column, front row, side column, side row) and width, root to tip
 HORNS = {
@@ -39,8 +39,8 @@ LOOK = {
     5: dict(skin=(.59, .225, .22), lip=(.46, .15, .16), iris=(.60, .44, .10), beard=0., brow=(.010, .005, .004), age=.28, freck=0., hair=(.45, .30, .28)),
     6: dict(skin=(.39, .47, .67), lip=(.27, .25, .36), iris=(.62, .07, .05), beard=0., brow=(.004, .0036, .004), age=.25, freck=0., hair=(.02, .02, .025)),
     7: dict(skin=(.75, .51, .50), lip=(.60, .31, .32), iris=(.44, .46, .47), beard=0., brow=(.018, .009, .006), age=.25, freck=.8, hair=(.09, .055, .04)),
-    0: dict(skin=(.64, .345, .30), lip=(.56, .255, .235), iris=(.62, .33, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
-    4: dict(skin=(.66, .465, .525), lip=(.53, .28, .315), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
+    0: dict(skin=(.64, .345, .30), lip=(.60, .275, .25), iris=(.72, .35, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
+    4: dict(skin=(.66, .465, .525), lip=(.59, .29, .35), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
 }
 
 
@@ -282,7 +282,7 @@ def carved(P, n):
     br = np.concatenate([[pc_x(n, a), pc_z(n, b)] for a, b in BROW[n][1]]).reshape(-1, 2); br[:, 0] = abs(br[:, 0]); ax = np.c_[abs(q[:, 0]), q[:, 2]]; db = cKDTree(CubicSpline(np.linspace(0, 1, len(br)), br)(np.linspace(0, 1, 40))).query(ax)[0]; fr = np.clip((-nn[:, 1] - .1) / .4, 0, 1) * (q[:, 1] < P[IDS['e_root'], 1] - .02)
     D += (.0044 if n in MAN else .0024) * np.exp(-(db / .0085) ** 2) * fr
     lidl = np.array([m[j] * [np.sign(m[j, 0]), 1, 1] for j in (246, 161, 160, 159, 158, 157, 173, 466, 388, 387, 386, 385, 384, 398)])[:, [0, 2]]; dl = cKDTree(lidl).query(ax)[0]; fold = np.exp(-((dl / (dl + db + 1e-6) - .62) / .22) ** 2) * (dl + db < .030) * (ax[:, 1] > lidl[:, 1].mean() - .002); D += (.0030 if n in MAN else .0022) * fold * fr      # the skin under the brow hangs over the lid
-    pt = lambda i, dx=0., dz=0.: m[i] * [np.sign(m[i, 0]), 1, 1] + [dx, 0, dz]; br_ = np.array([m[i] for i in (168, 6, 197, 195, 5)]); br_ = CubicSpline(np.linspace(0, 1, 5), br_)(np.linspace(0, 1, 30)); da = np.linalg.norm((q - br_[cKDTree(br_[:, 1:]).query(q[:, 1:])[1]]) * [0, 1, 1], axis=1) < .012; D += .0016 * np.exp(-(q[:, 0] / .0036) ** 2) * da * (cKDTree(br_).query(q)[0] < .012) - .0016 * np.exp(-((abs(q[:, 0]) - .0100) / .0036) ** 2) * (cKDTree(br_).query(q)[0] < .020)
+    pt = lambda i, dx=0., dz=0.: m[i] * [np.sign(m[i, 0]), 1, 1] + [dx, 0, dz]; br_ = np.array([m[i] for i in (168, 6, 197, 195, 5)]); br_ = CubicSpline(np.linspace(0, 1, 5), br_)(np.linspace(0, 1, 30)); da = np.linalg.norm((q - br_[cKDTree(br_[:, 1:]).query(q[:, 1:])[1]]) * [0, 1, 1], axis=1) < .012; D += .0016 * np.exp(-(q[:, 0] / .0036) ** 2) * da * (cKDTree(br_).query(q)[0] < .012) - (.0016 if n in MAN else .0009) * np.exp(-((abs(q[:, 0]) - .0100) / .0036) ** 2) * (cKDTree(br_).query(q)[0] < .020)
     D += .0014 * np.exp(-(np.linalg.norm(q - m[4], axis=1) / .0055) ** 2) - .0015 * np.exp(-(cKDTree(m[[198, 420, 209, 429, 49, 279]]).query(q)[0] / .0032) ** 2)
     P = P.copy(); P[:S] += L.H.smooth(nn * D[:, None], 1); return jawline(P, n)
 
@@ -400,7 +400,7 @@ def build(n, tex=True, size=4096):
     D = dict(p=P[:S], faces=F, uv=np.asarray(L.H.uv)[L.H.uv_faces].reshape(-1, 4, 2), parts=len(prt)); 
     for i, q in enumerate(prt): D[f'part{i}'] = np.array(q, object)
     for i, (H, r, col, kind) in enumerate([(*lashes(P, n, ring), (.012, .009, .008), 0), (*brows(P, n), LOOK[n]['brow'], 0), (*fuzz(s, f), (.75, .62, .58), 0)]): D[f'hair{i}'] = H.astype('f4'); D[f'hairr{i}'] = r.astype('f4'); D[f'haircol{i}'] = np.array(col)
-    np.savez(f'{T}scene_{n}.npz', **D); np.save(f'{T}head_{n}.npy', P); pickle.dump(dict(o=hn.o, ax=hn.ax, r=hn.rr, t0=hn.t0, line=hn.cs(np.linspace(hn.t0, 1, 80)), rad=hn.r(np.linspace(hn.t0, 1, 80))), open(f'{T}horn_{n}.pkl', 'wb')); print(n, 'built', round(time.time() - t0))
+    np.savez(f'{T}scene_{n}.npz', **D); np.save(f'{T}head_{n}.npy', P); np.save(f'{T}lm_{n}.npy', landmarks(P, n)); pickle.dump(dict(o=hn.o, ax=hn.ax, r=hn.rr, t0=hn.t0, line=hn.cs(np.linspace(hn.t0, 1, 80)), rad=hn.r(np.linspace(hn.t0, 1, 80)) + .0065 * np.clip(1 - np.linspace(0, 1, 80) / .5, 0, 1) ** .5), open(f'{T}horn_{n}.pkl', 'wb')); print(n, 'built', round(time.time() - t0))
 
 
 if __name__ == '__main__':

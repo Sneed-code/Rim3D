@@ -27,20 +27,25 @@ def grey_lit(im):
 
 def crop(i, side=False):
     "one head of the sheet: picture and its left top corner"
-    H = cv2.imread(T + 'heads.png'); W = H.shape[1] / 8
+    H = cv2.imread(T + ('fiend.png' if i > 7 else 'heads.png')); W = H.shape[1] / 8; i = i % 8
     x0, x1 = int(i * W), int((i + 1) * W); y0, y1 = (362, 712) if side else (0, 352)
     return H[y0:y1, x0:x1], (x0, y0)
 
 
 if __name__ == '__main__':
     O = []
-    for i in range(8):
+    for i in (map(int, sys.argv[1:]) if sys.argv[1:] else range(8)):
         im, (x0, y0) = crop(i); p = find(grey_lit(im))
         if p is None: p = find(im)
         if p is None: print('no face', i); continue
         np.save(f'{T}marks_{i}.npy', p + [x0, y0, 0])
         v = cv2.resize(im, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         for a, b, _ in p: cv2.circle(v, (int(a * 3), int(b * 3)), 1, (0, 255, 0), -1)
+        H = cv2.imread(T + ('fiend.png' if i > 7 else 'heads.png')); a = i % 8 * 2172 // 8; up = lambda y0, y1, x0, x1, k: cv2.resize(cv2.copyMakeBorder(H, 0, 0, 12, 40, cv2.BORDER_REPLICATE)[y0:y1, x0 + 12:x1 + 12], None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC); cv2.imwrite(f'{T}ref{i}.png', np.hstack([up(0, 362, a, a + 271, 3), up(362, 724, a, a + 271, 3)]))
+        g = up(412, 662, a - 6, a + 278, 5)
+        for x in range(0, 1420, 100): cv2.line(g, (x, 0), (x, 1250), (220, 220, 60), 1); cv2.putText(g, str(x), (x + 2, 12), 0, .5, (0, 0, 0), 1)
+        for y in range(0, 1250, 100): cv2.line(g, (0, y), (1420, y), (220, 220, 60), 1); cv2.putText(g, str(y), (2, y - 2), 0, .5, (0, 0, 0), 1)
+        cv2.imwrite(f'{T}gs{i}.png', g)
         O.append(v[250:900, 120:-120] if v.shape[1] > 700 else v)
     h = min(o.shape[0] for o in O); w = min(o.shape[1] for o in O)
-    cv2.imwrite(T + 'marks.png', np.vstack([np.hstack([o[:h, :w] for o in O[k:k + 4]]) for k in (0, 4)]))
+    cv2.imwrite(T + 'marks.png', np.vstack([np.hstack([o[:h, :w] for o in O[k:k + 4]]) for k in range(0, len(O), 4)]))

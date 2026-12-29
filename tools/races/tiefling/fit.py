@@ -10,18 +10,26 @@ import marks as MK
 from PIL import Image
 T = '/home/user/tf/'; S = L.S; F = L.H.faces
 IDS = json.load(open('/home/user/rim3d/tools/races/orc/ids.json'))
-MAN = {0, 1, 2, 3}
+MAN = {0, 1, 2, 3, 8, 9, 10, 11}      # 0-7 the human-like sheet, 8-15 the fiendish one
 # On the side picture, in the sheet's own pixels: rows of eye, under the nose, mouth line, chin; then places (column, row).
-def _g(i, x, y): return (int(i * 2172 / 8) - 6 + x / 5, 412 + y / 5)
+def _g(i, x, y): return (int(i % 8 * 2172 / 8) - 6 + x / 5, 412 + y / 5)
 SIDE = {
     0: dict(eye=585, sub=800, mouth=903, chin=1120, at=dict(eye_out=(592, 585), corner=(475, 900), wing=(440, 765), e_tip=(1112, 522), e_lobe=(920, 812), e_root=(885, 595), e_low=(885, 790), e_up=(960, 550), e_back=(1075, 690)), clear=520),
     4: dict(eye=612, sub=828, mouth=933, chin=1125, at=dict(eye_out=(488, 612), corner=(380, 935), wing=(348, 785), e_tip=(1003, 525), e_lobe=(850, 822), e_root=(825, 590), e_low=(818, 800), e_up=(900, 545), e_back=(975, 690)), clear=350),
     1: dict(eye=580, sub=795, mouth=900, chin=1125, at=dict(eye_out=(570, 580), corner=(460, 900), wing=(430, 755), e_tip=(1052, 515), e_lobe=(915, 800), e_root=(860, 585), e_low=(890, 790), e_up=(950, 535), e_back=(1035, 660)), clear=330),
     2: dict(eye=590, sub=795, mouth=905, chin=1115, at=dict(eye_out=(615, 590), corner=(490, 905), wing=(460, 760), e_tip=(1145, 540), e_lobe=(950, 815), e_root=(910, 630), e_low=(925, 800), e_up=(1025, 572), e_back=(1115, 690)), clear=400),
     3: dict(eye=585, sub=800, mouth=912, chin=1132, at=dict(eye_out=(540, 585), corner=(420, 912), wing=(385, 760), e_tip=(1077, 465), e_lobe=(880, 800), e_root=(840, 600), e_low=(855, 790), e_up=(920, 530), e_back=(1040, 650)), clear=290),
-    5: dict(eye=632, sub=835, mouth=942, chin=1138, at=dict(eye_out=(595, 630), corner=(452, 942), wing=(425, 790), e_tip=(1135, 585), e_lobe=(920, 850), e_root=(890, 655), e_low=(890, 835), e_up=(980, 610), e_back=(1090, 725)), clear=400),
-    6: dict(eye=635, sub=835, mouth=942, chin=1137, at=dict(eye_out=(505, 630), corner=(380, 945), wing=(360, 795), e_tip=(1015, 600), e_lobe=(830, 860), e_root=(828, 665), e_low=(805, 850), e_up=(890, 628), e_back=(985, 740)), clear=370),
-    7: dict(eye=610, sub=820, mouth=925, chin=1118, at=dict(eye_out=(475, 610), corner=(355, 925), wing=(330, 775), e_tip=(1005, 575), e_lobe=(820, 845), e_root=(790, 665), e_low=(790, 830), e_up=(880, 605), e_back=(960, 720)), clear=320),
+    5: dict(eye=632, sub=835, mouth=942, chin=1138, at=dict(eye_out=(595, 630), corner=(452, 942), wing=(425, 790), e_tip=(1135, 585), e_lobe=(920, 850), e_root=(890, 655), e_low=(890, 835), e_up=(980, 610), e_back=(1090, 725)), clear=580),
+    6: dict(eye=635, sub=835, mouth=942, chin=1137, at=dict(eye_out=(505, 630), corner=(380, 945), wing=(360, 795), e_tip=(1015, 600), e_lobe=(830, 860), e_root=(828, 665), e_low=(805, 850), e_up=(890, 628), e_back=(985, 740)), clear=735),
+    7: dict(eye=610, sub=820, mouth=925, chin=1118, at=dict(eye_out=(475, 610), corner=(355, 925), wing=(330, 775), e_tip=(1005, 575), e_lobe=(820, 845), e_root=(790, 665), e_low=(790, 830), e_up=(880, 605), e_back=(960, 720)), clear=565),
+    8: dict(eye=638, sub=870, mouth=990, chin=1235, at=dict(eye_out=(540, 635), corner=(435, 990), wing=(400, 845), e_tip=(1145, 585), e_lobe=(930, 875), e_root=(890, 650), e_low=(890, 860), e_up=(975, 605), e_back=(1090, 730)), clear=700),
+    9: dict(eye=630, sub=855, mouth=985, chin=1235, at=dict(eye_out=(540, 632), corner=(425, 980), wing=(410, 820), e_tip=(1175, 560), e_lobe=(920, 860), e_root=(905, 640), e_low=(900, 840), e_up=(990, 585), e_back=(1090, 730)), clear=440),
+    10: dict(eye=600, sub=840, mouth=955, chin=1190, at=dict(eye_out=(440, 600), corner=(345, 955), wing=(300, 800), e_tip=(1050, 520), e_lobe=(810, 825), e_root=(785, 610), e_low=(785, 810), e_up=(880, 555), e_back=(990, 680)), clear=612),
+    11: dict(eye=600, sub=850, mouth=965, chin=1210, at=dict(eye_out=(430, 600), corner=(345, 965), wing=(300, 810), e_tip=(1000, 475), e_lobe=(800, 805), e_root=(780, 590), e_low=(780, 790), e_up=(860, 510), e_back=(965, 650)), clear=375),
+    12: dict(eye=635, sub=860, mouth=985, chin=1180, at=dict(eye_out=(355, 635), corner=(260, 985), wing=(225, 830), e_tip=(960, 535), e_lobe=(760, 830), e_root=(735, 620), e_low=(735, 810), e_up=(810, 570), e_back=(920, 690)), clear=300),
+    13: dict(eye=640, sub=870, mouth=995, chin=1200, at=dict(eye_out=(365, 640), corner=(255, 995), wing=(220, 835), e_tip=(950, 560), e_lobe=(715, 865), e_root=(690, 690), e_low=(695, 850), e_up=(790, 610), e_back=(900, 720)), clear=420),
+    14: dict(eye=650, sub=870, mouth=1000, chin=1205, at=dict(eye_out=(375, 650), corner=(280, 1000), wing=(240, 835), e_tip=(960, 545), e_lobe=(775, 855), e_root=(760, 640), e_low=(760, 840), e_up=(830, 580), e_back=(925, 690)), clear=700),
+    15: dict(eye=645, sub=870, mouth=1000, chin=1210, at=dict(eye_out=(380, 650), corner=(265, 1000), wing=(230, 840), e_tip=(1015, 560), e_lobe=(765, 870), e_root=(740, 660), e_low=(740, 850), e_up=(850, 600), e_back=(960, 720)), clear=640),
 }
 SP = L.asset  # noqa
 
@@ -127,11 +135,11 @@ def hairline(P, pc, back, n):
 
 def outline(i):
     "the face's front edge on the side picture: column by row (sheet pixels)"
-    im, (x0, y0) = MK.crop(i, True); g = im.min(2).astype(float); o = {}
+    im, (x0, y0) = MK.crop(i, True); g = im.min(2).astype(float); o = {}; sk_ = 22 if i in (5, 6, 7, 9) else 12 if i > 11 else 8      # past the neighbour's hair
     for r in range(im.shape[0]):
-        k = np.nonzero(g[r, 8:] < 205)[0]
+        k = np.nonzero(g[r, sk_:] < 205)[0]
         if len(k):
-            c = k[0] + 8; a, b = g[r, c - 1], g[r, c]; o[r + y0] = x0 + c - 1 + np.clip((a - 205) / max(a - b, 1), 0, 1)
+            c = k[0] + sk_; a, b = g[r, c - 1], g[r, c]; o[r + y0] = x0 + c - 1 + np.clip((a - 205) / max(a - b, 1), 0, 1)
     return o
 
 
