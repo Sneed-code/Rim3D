@@ -1854,6 +1854,13 @@
       "loop": true,
       "comment": "Video mocap (grok_161_skeleton_walk, 2.67 s, 6.57-9.23 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SkeletonGuardWalk/SkeletonGuardWalk.fbx"
+    },
+    {
+      "name": "LichGesture",
+      "fbx": "game/Saved/Mocap/LichGesture/LichGesture.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_168_lich_gesture, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LichGesture/LichGesture.fbx"
     }
   ],
   "sets": [
