@@ -25,6 +25,7 @@
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "MeshDescription.h"
+#include "Misc/FeedbackContext.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
@@ -51,7 +52,7 @@ namespace
 		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
 		FSavePackageArgs Args;
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
-		Args.SaveFlags = SAVE_NoError;
+		Args.Error = GWarn;  // a refused save says why in the log
 		const bool bSaved = UPackage::SavePackage(Package, Asset, *File, Args);
 		UE_LOG(LogWireArt, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *File);
 		return bSaved;
@@ -242,6 +243,8 @@ namespace
 	bool WireArtMesh(UMaterialInterface* Material)
 	{
 		UPackage* const Package = CreatePackage(*(FString(WireShared::Folder) / WireShared::MeshName));
+		// The mesh of an earlier run is still on disk: a package that isn't fully loaded can't be saved over it (PC, 2026-12-29).
+		Package->FullyLoad();
 		UStaticMesh* const Mesh = NewObject<UStaticMesh>(Package, WireShared::MeshName, RF_Public | RF_Standalone);
 		Mesh->InitResources();
 		Mesh->SetLightingGuid();
