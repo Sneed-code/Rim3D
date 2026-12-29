@@ -5,3 +5,8 @@ Result: Succeeded
 commit 1c06c24e890e2590172249ee21d7737f64d8c3b6
 PC build in the same copy, 2026-12-28 9:10pm QLD, 1 job, 0 errors (results\progress-trial-compile6.txt)
 Result: Succeeded
+
+commit fd4035f893b265beb89e7a8f01c16c3506e4c424
+PC build of the gun fix in the PR's own copy C:\Dev\Rim3D-pr737 (this commit's assets, data and game on the line's merge of 4a911c36e), 2026-12-29 12:28:36pm QLD, 4.6 min, 1 job, 0 errors
+Result: Succeeded
+gunrange twice right after: passed, passed (arm through the gun 116 of 14228 and 101 of 12266 hand-frames, hand off its grip 18 of 14258 and 20 of 12295; results\pr737-gunfix4)
