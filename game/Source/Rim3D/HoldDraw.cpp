@@ -889,7 +889,12 @@ const FMakeHumanShape& HoldDraw::WeaponShape(const UStaticMeshComponent* Body)
 	};
 	AddMesh(Asset, FTransform::Identity);
 	TArray<USceneComponent*> Children;
-	Body->GetChildrenComponents(false, Children);
+	// A gun in its pieces for a reload (RL_Core): its loose parts move, in the hand or thrown open, so where they happen to
+	// be now is no shape to keep (PR 737: a doomsday launcher's rocket on its way in made the gun 2 m long for good).
+	if (!Asset->GetName().Contains(TEXT("RL_Core")))
+	{
+		Body->GetChildrenComponents(false, Children);
+	}
 	for (const USceneComponent* Child : Children)
 	{
 		if (const UStaticMeshComponent* Part = Cast<UStaticMeshComponent>(Child))
@@ -1035,6 +1040,11 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 		// The main hand follows a clip (a swing): the other hand stays on the weapon in it.
 		Off.Space = EMakeHumanGoalSpace::OtherHand;
 		Off.Target = OffCS;
+		if (Main.Alpha <= 0.0f)
+		{
+			// No place of the main hand carries the weapon's shape: it goes with this goal, in the main hand's own frame.
+			Off.Obstacles = Main.Obstacles;
+		}
 	}
 	Anim->SetHandGoal(!bRight, Off);
 }
