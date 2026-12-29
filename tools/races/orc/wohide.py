@@ -3,7 +3,7 @@ import sys,os,numpy as np,lab as L,ref,hide as H,folds,faces as F,solve as Q,rel
 import orchide as O,wrinkles as WR
 from hide import step,noise,cells,blur
 def tone(*c): c=np.array(c); return tuple(c),tuple(c*[.52,.52,.45]),tuple(np.minimum(c*1.28+[.07,.065,.075],1))
-TONE=dict(f0=tone(.475,.43,.18),f1=tone(.55,.475,.30),f2=tone(.385,.365,.20),f3=tone(.50,.335,.195),f4=tone(.405,.40,.32))
+TONE=dict(f0=tone(.50,.455,.18),f1=tone(.55,.475,.30),f2=tone(.385,.365,.20),f3=tone(.50,.335,.195),f4=tone(.405,.40,.32))
 LIPS=dict(f0=((.36,.205,.15),(.53,.335,.25)),f1=((.38,.235,.18),(.49,.325,.25)),f2=((.31,.20,.145),(.44,.295,.215)),f3=((.38,.20,.145),(.55,.315,.23)),f4=((.27,.20,.195),(.39,.295,.28)))
 FRONT=[([(0,445),(0,512)],6,-4),([(0,535),(0,590)],6,-2),([(32,462),(33,463)],17,6),([(28,491),(29,492)],15,5),([(22,545),(24,580)],20,3),([(6,478),(50,470)],6,-4),([(6,503),(48,500)],6,-3.5),([(50,452),(58,480),(48,505),(42,545),(36,585)],7,-5),([(66,470),(74,500)],9,3),([(70,533),(80,545)],14,4),([(86,550),(62,568),(44,590)],7,-5),([(62,455),(76,470)],6,-2),([(0,523),(0,525)],4,-7),
  ([(10,300),(55,297),(95,292)],5,4),([(20,290),(52,287)],7,-2),([(0,301),(0,305)],6,-2.5),([(29,262),(12,298)],5,4),([(0,330),(0,362)],6,-5),([(105,345),(112,375)],7,-4),
@@ -26,21 +26,22 @@ def clothes(f):
     ruck=np.where(up&(z>.12),np.exp(-(X/22)**4)*f.front*np.sin((z-.1)*2*np.pi/.017+1.5*noise(f.s.p,.03,95,2))*np.clip((d-.012)/.008,0,1),0); return step(-.0006,.0006,d),np.clip(band,0,1),np.clip(st,0,1),ruck
 WK=.62
 def make(s,f,o,n,cover=True,me=None):
-    N=len(s.p); wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*.9; form,high=H.heights(s,f,face=False); form=form*(1-o.head)*(1-.6*np.exp(-((o.y-375)/45)**2)*(o.x<150))
+    N=len(s.p); wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*.9; import flesh as FL; old,high=H.heights(s,f,face=False); ex=1.25*FL.field(f.p,f.n,*[f.on(v) for v in FL.parts()]); form=ex-f.on(np.load('flesh_f.npy')); form=form*(1-o.head)+.22*(old-f.form)*(1-o.head)*np.clip(s.on_arm*1.5+.3,0,1)
     fine=1.25*(O.draw(o.a+wp*.4,FINE,o.u)+O.draw(o.b+wp,SIDE,o.v)); ear=1.5*O.draw(o.b,EAR,o.e); broad=0*o.a[:,0]
     arm,leg=s.arm,s.leg; hands=np.maximum(s.palm,s.sole); X,Y=o.a.T; g=lambda x,y,rx,ry:np.exp(-((X-x)/rx)**2-((Y-y)/ry)**2)*o.u
     line=np.interp(X,[0,7.4,16.7,26.8,31.8,33.5],[257.9,256.4,256.2,257.1,257.4,257.6]); lt=np.interp(X,[0,4,8,14,22,29,33.5],[247.8,246.4,245.6,247.6,251.,254.6,257.3]); lb=np.interp(X,[0,8,16,24,29,33.5],[271,270.4,268,263.6,260.6,257.3]); near=o.u*(o.p[:,1]<F.Face('f0').y(150)); lipu=step(-.8,.8,Y-lt)*step(.5,-.5,Y-line)*near; lipl=step(.8,-.9,Y-lb)*step(-.5,.5,Y-line)*near; lips=np.clip(lipu+lipl,0,1)*(X<34.5)
-    g1,r1=O.swirl(s.p,410,.013,.0036); g2,r2=O.swirl(s.p,420,.030,.0046); keep=np.clip(.75+.25*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-lips)*(1-.8*(s.ears>.5)); hk=1-.72*o.head; lines=((-.00026*g1+.00014*r1)+(-.00030*g2+.00014*r2))*keep*hk
-    pore,_=cells(s,.0021,3); pores=-.00008*step(.3,0,pore)*(1-lips); lipc=lips*step(.35,.85,noise(np.c_[s.p[:,0],s.p[:,1]*.1,s.p[:,2]*.1],.0022,66,2)); lump=.00018*noise(s.p,.012,4,3)*(1-lips)
+    g1,r1=O.swirl(s.p,410,.013,.0036); g2,r2=O.swirl(s.p,420,.030,.0046); keep=(1-.65*step(275,300,o.y)*step(470,400,o.y)*(s.arm<.05))*np.clip(.75+.25*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-lips)*(1-.8*(s.ears>.5)); hk=1-.72*o.head; lines=((-.00026*g1+.00014*r1)+(-.00030*g2+.00014*r2))*keep*hk
+    pore,_=cells(s,.0021,3); pores=-.00008*step(.3,0,pore)*(1-lips); lipc=lips*step(.35,.85,noise(np.c_[s.p[:,0],s.p[:,1]*.1,s.p[:,2]*.1],.0022,66,2)); grain=O.leather(s.p,.0018); gw=np.clip(.80+.35*noise(s.p,.045,451,2),.3,1.2)*(1-lips)*(1-.6*(s.ears>.5))*(1-.8*hands); lump=(.00018*noise(s.p,.012,4,3)+.000085*grain*gw)*(1-lips)
     v=H.veins(s,f,.075,74,.06)*np.clip(step(.35,.55,arm)*.5+step(.6,1.,arm)*.4,0,1)*(1-hands); v2=H.veins(s,f,.036,174,.05)*step(.9,1.1,arm)*step(1.7,1.3,arm)*(1-s.palm)*.5; vein=blur(s,np.maximum(v,v2),.0014)
-    fh=F.HEADS['f0']; fold=WR.depth(o.a,WR.families(fh),o.u*np.where(s.ears>.3,0,1)*(1-.8*lips),s.p,noise)+.8*WR.depth(o.a,WR.neck(fh),f.front*step(250,300,o.y)*step(420,380,o.y)*(abs(s.p[:,0])<.09),s.p,noise,19); net,_=cells(s,.0036,8); pores=pores*1.3-.00008*step(.16,0,net)*(1-lips)*(1-hands)
+    fh=F.HEADS['f0']; fold=WR.depth(o.a,WR.families(fh),o.u*np.where(s.ears>.3,0,1)*(1-.8*lips),s.p,noise)+.8*WR.depth(o.a,WR.neck(fh),f.front*step(250,300,o.y)*step(420,380,o.y)*(abs(s.p[:,0])<.09)*.55,s.p,noise,19); net,_=cells(s,.0036,8); pores=pores*1.3-.00008*step(.16,0,net)*(1-lips)*(1-hands)
     lcr=np.maximum(0,.5+.5*np.sin(s.p[:,0]*2*np.pi/.0032+2.2*noise(s.p,.009,71,2)))**3*step(.2,.7,.5+.5*noise(s.p,.007,72,2))*lips
     h=form-.00011*lcr+fine*.6+fold*WK+ear+lines+pores+lump+vein*.0016-.00012*lipc
     c=lambda *v:np.array(v,'f4'); skin,dark,pale=[c(*t) for t in TONE[n]]; tan=skin*.5+c(.62,.38,.24)*.5; mix=lambda C,t,k:C+(t-C)*np.clip(k,0,1)[:,None]
     cloud=.5+.5*noise(s.p,.06,5,4,.55); spot=.5+.5*noise(s.p,.010,6,3,.6); C=np.tile(skin,(N,1)); C=mix(C,dark,.16*step(.4,.95,cloud)+.10*step(.55,.95,spot)); C=mix(C,pale,.14*step(.4,.95,1-cloud))
+    C=mix(C,dark,.15*np.clip(-grain,0,1)*gw); C=mix(C,pale,.09*np.clip(grain,0,1)*gw)
     b=broad/.004; C=mix(C,pale,.22*np.clip(b,0,1)); C=mix(C,dark,.40*np.clip(-b,0,1)+.34*np.clip(-(fine+ear*.6)/.0016,0,1)); nb=1-o.head; nk=1-.75*step(395,350,o.y)
-    C=mix(C,dark,.30*np.clip(-fold/.0009,0,1)); C=mix(C,pale,.25*np.clip(fold/.0002,0,1)); C=mix(C,dark,.55*np.clip(-f.curv2/.006,0,1)*nb*nk+.35*np.clip(-f.curv/.0016,0,1)*nb); C=mix(C,skin*1.25+.02,(.28*np.clip(f.curv2/.007,0,1)+.04*step(.002,.010,blur(s,high,.003)-blur(s,high,.016)))*nb)
-    bf=f.form/.0055*nb*nk; C=mix(C,dark,.44*np.clip(-bf,0,1)); C=mix(C,skin*1.28+.02,.38*np.clip(bf,0,1)); C=mix(C,pale,(.22*r1+.18*r2)*keep*hk); C=mix(C,dark,(.20*g1+.20*g2)*keep*hk)
+    C=mix(C,dark,.30*np.clip(-fold/.0009,0,1)); C=mix(C,pale,.25*np.clip(fold/.0002,0,1)); 
+    bf=blur(s,ex,.006)/.0055*nb; C=mix(C,dark,.09*np.clip(-bf,0,1)); C=mix(C,pale,.10*np.clip(bf,0,1)); C=mix(C,pale,(.22*r1+.18*r2)*keep*hk); C=mix(C,dark,(.20*g1+.20*g2)*keep*hk)
     le=lambda T,r:np.exp(-(folds.seg(o.a,T)/r)**2)*o.u
     # the face: shade round the eyes and under the cheekbone, warmth on nose, cheeks and ears
     C=mix(C,dark*.8,.42*le([(26,193),(40,194),(54,190)],4.5)+.35*le([(18,176),(38,168),(60,174)],6)); C=mix(C,dark,.46*g(20,181,9,10)+.36*g(42,170,20,6)+.35*g(38,192,16,5)+.30*g(62,236,16,14)+.22*g(0,276,16,4)+.22*g(17,205,5,16)); C=mix(C,pale,.30*g(0,205,3.5,14)+.32*g(50,205,14,7)+.30*g(0,288,11,8)+.22*g(14,152,9,9)+.20*g(0,150,40,12)); C=mix(C,tan,.55*g(0,220,20,11)+.35*g(54,214,16,11)+.10*g(0,285,20,12))
@@ -53,16 +54,16 @@ def make(s,f,o,n,cover=True,me=None):
     # lids: a dark lash line, the lid's crease, brows
     C=mix(C,dark*.45,.62*le([(21,183),(28,176.5),(40,172.2),(52,175),(62,180)],2.2)); C=mix(C,c(.03,.022,.018),.97*np.clip(1.35*le([(20.5,187.),(24,183.6),(31,178.8),(39,176.6),(47,178.),(55,182),(61,179.5)],1.25),0,1)); C=mix(C,c(.16,.07,.045),.75*le([(21,189),(30,188.8),(41,188.2),(50,186.4),(56,184)],1.1))
     top=np.interp(X,[11,14,30,48,58,66],[167,167,160.5,153.5,157.5,164.5]); bot=np.interp(X,[11,14,30,40,50,60,66],[174,175,171,167,161,161.8,165.5]); gr=step(.15,.6,.5+.5*noise(np.c_[(X*.5-Y*.85)/1240,(X*.85+Y*.5)*.08/1240+np.sign(o.p[:,0]),o.p[:,1]*.02],.0012,61,2)); br=step(-1.2,1.4,Y-top)*step(1.2,-1.2,Y-bot)*step(10.5,16,X)*step(67,62,X)*o.u; br=br*(.62+.38*gr); C=mix(C,c(.050,.042,.036),.96*br); h=h+br*gr*.0004
-    C=mix(C,tan,.75*s.palm+.7*s.sole+.45*s.knuckle+.25*step(1.25,1.9,arm)+.40*np.where(s.toes>0,s.toes,0)); C=mix(C,pale,.25*s.knuckle); P=np.c_[abs(s.p[:,0]),s.p[:,1:]]; j=s.joint
+    C=mix(C,tan,.75*s.palm+.7*s.sole+.45*s.knuckle+.25*step(1.25,1.9,arm)+.22*np.where(s.toes>0,s.toes,0)); C=mix(C,pale,.25*s.knuckle); nl=np.clip(np.maximum(s.fnail,s.tnail),0,1); C=mix(C,c(.55,.43,.33),.75*step(.4,.7,nl)); C=mix(C,dark*.8,.5*np.exp(-((nl-.35)/.14)**2)*(nl>.02)); P=np.c_[abs(s.p[:,0]),s.p[:,1:]]; j=s.joint
     for bn,r,k in(('lowerarm_l',.040,.40),('calf_l',.050,.50)): C=mix(C,pale*.5+tan*.5,k*np.exp(-((P-j[bn])**2).sum(1)/r**2/2)*(f.front if bn[0]=='c' else f.back)*(.55+.45*spot))
     C=mix(C,skin*c(.75,.88,.95),.25*vein); cav=np.clip((h-blur(s,h,.007))/.0018,-1,1); shade=1+.26*np.minimum(cav,0)+.10*np.maximum(cav,0)
     for pts,r in SCARS.get(n,()):
-        m_=me or o; k_=F.Face(n).k; xy=np.c_[m_.p[:,0]*k_,m_.y]; w=np.clip((-m_.n[:,1]+.15)/.3,0,1)*(s.ears<.5); a=np.array(pts,float); d=folds.seg(xy+wp*.6,pts); k=np.exp(-(d/r)**2)*w; t=xy@(a[-1]-a[0])/np.linalg.norm(a[-1]-a[0]); bead=.5+.5*np.sin(t*1.5); C=mix(C,c(.58,.30,.25),.9*k); C=mix(C,c(.33,.11,.09),.7*np.exp(-(d/(r*.4))**2)*w); h=h+(.0007*k*(.5+.5*bead)-.0008*np.exp(-(d/(r*.4))**2)*w)
+        m_=me or o; k_=F.Face(n).k; xy=np.c_[m_.p[:,0]*k_,m_.y]; w=np.clip((-m_.n[:,1]+.15)/.3,0,1)*(s.ears<.5); a=np.array(pts,float); d=folds.seg(xy+wp*.6,pts); k=np.exp(-(d/r)**2)*w; t=xy@(a[-1]-a[0])/np.linalg.norm(a[-1]-a[0]); bead=.5+.5*np.sin(t*1.5); C=mix(C,c(.50,.30,.25),.55*k); C=mix(C,c(.26,.09,.075),.75*np.exp(-(d/(r*.32))**2)*w); h=h+(.0007*k*(.5+.5*bead)-.0008*np.exp(-(d/(r*.4))**2)*w)
     if cover:
         bz,band,st,ruck=clothes(f); weave=.5+.5*noise(s.p,.0011,88,2); wr=noise(s.p*np.array([1,1,.45]),.03,89,3); C=mix(C,c(.33,.25,.215)*(.86+.22*weave+.10*wr+.16*ruck)[:,None],bz); shade=shade*(1-bz)+bz*(1-.42*st); h=h*(1-.75*bz)+bz*(.0028+.0010*band+.0003*weave+.0009*wr+.0014*ruck)
     else: bz=0*h
     lin=np.where(C<=.04045,C/12.92,((C+.055)/1.055)**2.4)*np.clip(shade,.4,1.3)[:,None]
-    rough=np.clip(.50+.27*bz+.08*noise(s.p,.02,12,2)+.04*g1-.02*lips-.09*g(0,218,12,16)-.06*g(50,205,16,9)-.05*g(0,150,40,16),.30,.85); return dict(lin=lin,h=h,rough=rough)
+    rough=np.clip(.57+.22*bz+.07*noise(s.p,.02,12,2)-.03*grain*gw-.02*lips-.09*g(0,218,12,16)-.06*g(50,205,16,9)-.05*g(0,150,40,16),.30,.85); return dict(lin=lin,h=h,rough=rough)
 def write(n,P,d):
     import cv2; s=H.sheet(); f=H.Fig(s,P); o=O.Head(s,np.load('face_f0.npy'),'f0'); o.head=step(float(ref.fz(268)),float(ref.fz(252)),o.p[:,2]); r=make(s,f,o,n,me=O.Head(s,P,n)); os.makedirs(d,exist_ok=True); H.save(s,r['lin'],d+'/colour.png'); H.save(s,r['rough'],d+'/rough.png'); cv2.imwrite(d+'/normal.png',(H.normalmap(s,f,r['h'])[...,::-1]*255+.5).astype('u1'))
 if __name__=='__main__':

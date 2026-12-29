@@ -10,7 +10,7 @@ def eyes(P,P0,iris=(.36,.13,.022),scale=1.,white=(.27,.20,.14),ir_=.47,pupil=.16
     import inner; out=[]
     for side,nm in((1,'helper-l-eye'),(-1,'helper-r-eye')):
         ir0=ir_; e=P0[ids(nm)]; c=(e.max(0)+e.min(0))/2; R=np.ptp(e[:,0])/2*scale; ring=np.nonzero(inner.SETS[0 if side*P0[:S][inner.SETS[0][0]][:,0].mean()>0 else 1][0])[0]; w=P[ring]; m=(w.max(0)+w.min(0))/2; d2=(w[:,0]-m[0])**2+(w[:,2]-m[2])**2
-        c1=np.array([m[0],(w[:,1]+np.sqrt(np.maximum(R*R-d2,0))).max()-.0004,m[2]]); rim=ring
+        c1=np.array([m[0]+side*.0009,(w[:,1]+np.sqrt(np.maximum(R*R-d2,0))).max()-.0004,m[2]]); rim=ring
         u=np.linspace(0,np.pi,97)[:,None]; v=np.linspace(0,2*np.pi,96,endpoint=False)[None]; 
         g=np.stack([np.sin(u)*np.cos(v),-np.cos(u)*np.ones_like(v),np.sin(u)*np.sin(v)],-1); a=u*np.ones_like(v)   # pole forward
         bulge=1+.055*np.exp(-(a/.42)**2); p=(c1+[0,0,0]+g*(R*bulge)[...,None]).reshape(-1,3); a=a.ravel(); th=(v*np.ones_like(u)).ravel()

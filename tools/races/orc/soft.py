@@ -79,4 +79,4 @@ def shut(P,over=.0004):
 if __name__=='__main__':
     B=np.load('bodyf.npy')
     for n in sys.argv[1:]:
-        f=F.Face(n); P=np.load(f'face_{n}.npy') if 0 else np.load(f'ears_{n}.npy'); q,A,D=onto(P,f); q1=q+D; q1=FF.outline(q1,f); P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(q1-q)); P=folds.woman(P,n); P=nostrils(P,f); P=shut(shut(P)); np.save(f'face_{n}.npy',P); q2,_=L.pose(P,ref.turns(P)); L.clay(FF.jobs(q2,f,n)); FF.sheet(f,n,f'c_{n}.png'); FF.big(n,out=f'/tmp/z_{n}.png')
+        f=F.Face(n); P=np.load(f'face_{n}.npy') if 0 else np.load(f'ears_{n}.npy'); q,A,D=onto(P,f); q1=q+D; q1=FF.outline(q1,f); P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(q1-q)); P=folds.woman(P,n); P=nostrils(P,f); import own,keel; P=own.shape(P,n); P=keel.round_(P,n); P=shut(shut(P)); np.save(f'face_{n}.npy',P); q2,_=L.pose(P,ref.turns(P)); L.clay(FF.jobs(q2,f,n)); FF.sheet(f,n,f'c_{n}.png'); FF.big(n,out=f'/tmp/z_{n}.png')
