@@ -7,7 +7,7 @@ from fit import *
 CV = '/mnt/project-files/eae9vc/curve/tools/look'; sys.path.insert(0, CV)
 LIGHTS = [((-1.15, .55, .85), 105, 1.0), ((1.0, .1, .9), 5, 1.8), ((-.30, .42, 1.2), 5, .10), ((1.0, .75, -.95), 60, .5), ((-.8, .5, -1.0), 18, .6)]
 def go(n, opt):
-    g = lambda k, d: next((type(d)(o[len(k) + 1:]) for o in opt if o.startswith(k + '=')), d); P = np.load(f'{T}head_{n}.npy'); ez = np.mean([P[e][:, 2].mean() for e in EYE]); yaw = g('yaw', 32.); y0 = P[:S][abs(P[:S, 2] - ez) < .1][:, 1].mean(); cx = y0 * np.sin(np.radians(yaw)) * .25
+    g = lambda k, d: next((type(d)(o[len(k) + 1:]) for o in opt if o.startswith(k + '=')), d); P = np.load(f'{T}head_{n}.npy'); ez = np.mean([P[e][:, 2].mean() for e in EYE]); yaw = g('yaw', 32.); y0 = P[:S][abs(P[:S, 2] - ez) < .1][:, 1].mean(); cx = y0 * np.sin(np.radians(yaw)) * .45
     j = dict(data=f'{T}scene_{n}.npz', tex=f'/tmp/tf_{n}', samples=g('s', 48), sky=.05, lights=LIGHTS, k=g('k', 1.), views=[dict(dir=[yaw, 2.], px_m=g('px', 4600.), centre=[cx + g('dx', 0.), ez + g('dz', -.005)], size=[g('w', 1300), g('h', 1500)], out=f'{T}raw_{n}.png', raw=1)])
     if 'nohair' not in opt: j['hair'] = f'{T}hair_{n}.npz'
     json.dump(j, open(f'{T}jobc{n}.json', 'w')); r = subprocess.run(['blender', '-b', '--python-exit-code', '1', '-P', os.path.dirname(os.path.abspath(__file__)) + '/shot.py', '--', f'{T}jobc{n}.json'], capture_output=True, text=True)

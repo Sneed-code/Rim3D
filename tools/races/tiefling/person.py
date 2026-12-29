@@ -202,7 +202,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     cl = .5 + (.32 + .43 * s.on_head) * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
     C = mix(C, pale, .34 * step(.45, .95, cl) + .10 * step(.6, 1, cl2)); C = mix(C, deep, .34 * step(.5, .98, 1 - cl) + .10 * step(.62, 1, 1 - cl2) + .06 * step(.7, 1, cl3))
     nose = mm([(0, -2.4, -3.0), (.9, -1.5, -3.4)], 1.0); chk = mm([(3.6, .6, -2.9), (5.0, 2.2, -2.7)], 1.7)
-    C = mix(C, red, .24 * nose + .20 * chk * (.6 + .6 * cl2) + .5 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
+    C = mix(C, red, .24 * nose + .20 * chk * (.6 + .6 * cl2) + .22 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
     under = mm([(1.7, .1, -.9), (3.2, -.1, -1.35), (4.5, 1.1, -.9)], .62); lidm = mm([(1.6, .3, .35), (3.1, 0., .85), (4.6, 1.3, .55)], .55); C = mix(C, deep * c(1.02, .92, 1.10), .42 * under + .45 * lidm); C = mix(C, deep, .30 * mm([(1.25, .2, .3), (1.35, .3, -1.)], .5) + .22 * mm([(5.6, 4.4, -5.0), (6., 6., -6.5)], 1.8))
     C = mix(C, cool, .22 * mm([(1.6, 0, -5.4), (3.0, 1., -7.8), (1.2, -.2, -9.2)], 1.6))
     fr, fo = cells(s, .0042, 33); 
@@ -406,7 +406,7 @@ def opened(P, n):
     for sd, (U_, Lo) in enumerate(lidring(P, n, 40)):
         a, b = U_[0], U_[-1]; c, R, _ = eyeplace(P, ring, sd); A, G, B = [], [], []
         for e, up in ((U_, 1), (Lo, 0)):
-            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0042 if men else .0048) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0030 if men else .0033) * np.sin(np.pi * t ** 1.2) ** .8
+            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0050 if men else .0057) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0030 if men else .0033) * np.sin(np.pi * t ** 1.2) ** .8
             g = e.copy(); g[:, 2] = b[2] + (a[2] - b[2]) * t + h; v = g - c; r = R + .0012; hyp = np.hypot(v[:, 0], v[:, 2]); ok = hyp < r * .85; g[ok, 1] = c[1] - np.sqrt(r * r - hyp[ok] ** 2); A.append(e); G.append(g - e)
         A, G = np.concatenate(A), np.concatenate(G); d, i = cKDTree(A).query(q, k=4); w = 1 / (d + 2e-4) ** 2; w /= w.sum(1, keepdims=True); D += (G[i] * w[..., None]).sum(1) * np.exp(-(d[:, 0] / .0042) ** 2)[:, None]
     P = P.copy(); P[:S] += D; return P

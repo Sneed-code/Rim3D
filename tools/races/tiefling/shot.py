@@ -21,7 +21,7 @@ def mesh(name, p, f, m, uv=None, col=None, sub=0):
 if C.get('clay'):
     m, t, b = mat('skin'); b.inputs['Base Color'].default_value = (.42, .40, .38, 1); b.inputs['Roughness'].default_value = .55
 else:
-    m, t, b = mat('skin'); t.links.new(img(t, X + '/colour.png').outputs[0], b.inputs['Base Color']); t.links.new(img(t, X + '/rough.png', True).outputs[0], b.inputs['Roughness']); n = img(t, X + '/normal.png', True); s = t.nodes.new('ShaderNodeSeparateColor'); k = t.nodes.new('ShaderNodeCombineColor'); v = t.nodes.new('ShaderNodeMath'); v.operation = 'SUBTRACT'; v.inputs[0].default_value = 1
+    m, t, b = mat('skin'); t.links.new(img(t, X + '/body_colour.png').outputs[0], b.inputs['Base Color']); t.links.new(img(t, X + '/rough.png', True).outputs[0], b.inputs['Roughness']); n = img(t, X + '/normal.png', True); s = t.nodes.new('ShaderNodeSeparateColor'); k = t.nodes.new('ShaderNodeCombineColor'); v = t.nodes.new('ShaderNodeMath'); v.operation = 'SUBTRACT'; v.inputs[0].default_value = 1
     t.links.new(n.outputs[0], s.inputs[0]); t.links.new(s.outputs[0], k.inputs[0]); t.links.new(s.outputs[1], v.inputs[1]); t.links.new(v.outputs[0], k.inputs[1]); t.links.new(s.outputs[2], k.inputs[2]); nm = t.nodes.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = C.get('bump', 1.); t.links.new(k.outputs[0], nm.inputs[1]); t.links.new(nm.outputs[0], b.inputs['Normal'])
     b.inputs['Subsurface Weight'].default_value = C.get('sss', .55); b.inputs['Subsurface Radius'].default_value = (.0026, .0008, .0007); b.inputs['Subsurface Scale'].default_value = 1; b.inputs['Specular IOR Level'].default_value = .5
     # the finest layer, as the game lays it on: a real face's pores from the free scan (relief.png, blue = height), and grown pores where the scan has none
@@ -43,7 +43,7 @@ else:
     bp = t.nodes.new('ShaderNodeBump'); bp.inputs['Distance'].default_value = C.get('pore', .0011); t.links.new(hgt, bp.inputs['Height']); t.links.new(nm.outputs[0], bp.inputs['Normal']); t.links.new(bp.outputs[0], b.inputs['Normal'])
     ci = [l for l in t.links if l.to_socket == b.inputs['Base Color']][0].from_socket; ro = [l for l in t.links if l.to_socket == b.inputs['Roughness']][0].from_socket
     dark = math_('ADD', 1.0, math_('MULTIPLY', math_('MINIMUM', hgt, .04), 1.5)); hs = t.nodes.new('ShaderNodeVectorMath'); hs.operation = 'SCALE'; t.links.new(ci, hs.inputs[0]); t.links.new(dark, hs.inputs['Scale']); t.links.new(hs.outputs[0], b.inputs['Base Color'])
-    rr = math_('ADD', ro, math_('MULTIPLY', hgt, -1.1), None, True); t.links.new(rr, b.inputs['Roughness']); oil = math_('MULTIPLY', math_('SUBTRACT', .50, ro), 2.2, None, True); t.links.new(oil, b.inputs['Coat Weight']); t.links.new(math_('ADD', .20, math_('MULTIPLY', hgt, -1.6), None, True), b.inputs['Coat Roughness']); t.links.new(bp.outputs[0], b.inputs['Coat Normal'])
+    rr = math_('ADD', ro, math_('MULTIPLY', hgt, -1.1), None, True); t.links.new(rr, b.inputs['Roughness']); oil = math_('MULTIPLY', math_('SUBTRACT', .47, ro), 1.3, None, True); t.links.new(oil, b.inputs['Coat Weight']); t.links.new(math_('ADD', .20, math_('MULTIPLY', hgt, -1.6), None, True), b.inputs['Coat Roughness']); t.links.new(bp.outputs[0], b.inputs['Coat Normal'])
 mesh('body', D['p'], [list(dict.fromkeys(f)) for f in D['faces'].tolist()], m, D['uv'], sub=1)
 for i in range(int(D['parts'])):
     q = D[f'part{i}'].item(); m, t, b = mat(q['mat'])
