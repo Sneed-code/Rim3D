@@ -51,7 +51,7 @@ steps of its reload. `tools/astra_guns/gun_reloads.py` makes it from Astra's rig
 5. **A gun comes to the hand that loads it.** Rifles and shotguns ride in the hands of the captured motion. Guns with
    `reloadHeld` in their def (break-open, tube, belt, box and revolver) stay at their own place, but come back along their barrel (30 cm at most) and a little towards
    the shoulder until every marked point is within the arm's reach. If that isn't enough for all of them (rocket launcher, heavy
-   charge blaster) the gun stays where it is held, and the hand lets go of what is too far instead of pointing at it with a stiff
+   charge blaster), or if they all lie within 25 cm of the grip (break-open launchers), the gun stays where it is held, and the hand lets go of what is too far instead of pointing at it with a stiff
    arm. A rifle whose hand can't reach its grip while riding is held at its place from then on.
 6. **Sounds** are Astra's, on the moments in the gun's own motion.
 

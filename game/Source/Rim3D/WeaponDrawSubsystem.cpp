@@ -116,6 +116,7 @@ namespace
 	constexpr double WeaponLoadPullMax = 30.0;
 	constexpr double WeaponLoadNudgeMax = 6.0;
 	constexpr double WeaponLoadNearCm = 14.0;
+	constexpr double WeaponLoadFarCm = 25.0;
 	constexpr double WeaponLoadSpanCm = 75.0;
 	constexpr double WeaponLoadLetGoCm = 6.0;
 	constexpr double WeaponLoadLeanCm = 1.5;
@@ -2045,13 +2046,21 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		LoadShift += LoadNudge.GetClampedToMaxSize(WeaponLoadNudgeMax);
 		// A gun that can't be brought within reach of all its places stays where it is held: moved half way it only drove the
 		// arm that carries it through its own tube (the rocket launcher, PC 2026-12-29).
+		// So does one whose places all lie close before the grip (a break-open launcher): only the captured motion's turning chest
+		// takes them out of reach for a moment, and drawn back for that, the elbow behind it went through the stock.
+		bool bFarPlace = false;
 		for (const FVector& LoadPlace : LoadPlaces)
 		{
+			bFarPlace |= FVector::Dist(LoadPlace, Points.Main * Size) > WeaponLoadFarCm * Size;
 			if (FVector::Dist(Weapon.TransformPosition(LoadPlace) + LoadShift, LoadShoulder) > LoadReach + 1.0)
 			{
-				LoadShift = FVector::ZeroVector;
+				bFarPlace = false;
 				break;
 			}
+		}
+		if (!bFarPlace)
+		{
+			LoadShift = FVector::ZeroVector;
 		}
 		const float LoadTime = FMath::Max(Pawn.Reload.Time, 0.0f);
 		const float LoadEase = FMath::SmoothStep(0.0f, WeaponLoadPullSeconds, LoadTime) *
