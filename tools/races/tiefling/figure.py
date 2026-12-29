@@ -1,7 +1,7 @@
 """What the whole figure adds to the head: body and stance, tail, underwear and the body's own skin detail (places in sneed's front and side pictures)."""
 import numpy as np, cv2, os
 from fit import *
-import hide as HD, parts as PT
+import hide as HD, parts as PT, strokes
 from scipy.interpolate import CubicSpline, PchipInterpolator
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 MAN_ = dict(sf=(405., 1236., 1115.), ss=(298., 874., 778., 652.), up=(.069, -.017, -.264), low=(.022, -.115, -.24), hand=(-.01, -.05, -1.),
@@ -14,12 +14,13 @@ class Stand:
     "the pictures' own places on the standing figure"
     def __init__(o, n):
         o.men = n in MAN; o.sex = 'm' if o.men else 'f'; o.k = MAN_ if o.men else WOMAN_; o.B = B = L.base(o.sex); o.foot = B[:S, 2].min(); o.eye = np.mean([B[e][:, 2].mean() for e in EYE]); h = o.eye - o.foot; o.SF, o.SS = o.k['sf'][2] / h, o.k['ss'][2] / h; o.heel = B[:S][B[:S, 2] < o.foot + .04][:, 1].max(); o.form = np.load(f'{T}form_{o.sex}.npy')
-    def body(o, P):
+    def turns(o, P):
         "our body under this head, arms down as in the pictures"
-        P = P + (o.form - o.B); J = L.joints(P); Tn = {}
+        J = L.joints(P); Tn = {}
         for s, sg in (('_l', 1), ('_r', -1)):
             f = np.array([sg, 1, 1]); a, b, c, d = (J[x + s] for x in ('upperarm', 'lowerarm', 'hand', 'middle_01')); ru = L.rot(b - a, np.array(o.k['up']) * f); rl = L.rot(ru @ (c - b), np.array(o.k['low']) * f) @ ru; Tn['upperarm' + s], Tn['lowerarm' + s], Tn['hand' + s] = ru, rl, L.rot(rl @ (d - c), np.array(o.k['hand']) * f) @ rl
-        return L.pose(P, Tn)[0]
+        return Tn
+    def body(o, P): P = P + (o.form - o.B); q = L.pose(P, o.turns(P))[0]; o.done = strokes.height(o, q[:S], Q.normals(q[:S]), 11); return q
     def side(o, x, y, back): return np.array([(o.k['ss'][3] - back) / o.SS, o.heel + (x - o.k['ss'][0]) / o.SS, o.foot + (o.k['ss'][1] - y) / o.SS])
     def px(o, p, back=False): return (np.c_[abs(p[:, 0]) * o.SS, o.k['ss'][1] - (p[:, 2] - o.foot) * o.SS] if back else np.c_[abs(p[:, 0]) * o.SF, o.k['sf'][1] - (p[:, 2] - o.foot) * o.SF])
 
@@ -65,9 +66,9 @@ def dressed(st, s, f, C, h, rough, skin):
     if True:
         import mh_muscles as MU, mh_muscle_map as MM
         def rel(): fig = MU.Figure.load(MM.MUSCLES); spot = np.einsum('tk,tkj->tj', s.share, fig.p[s.corner]); return np.stack(MU.relief(fig, spot, fibres=True))
-        high = HD.kept(('m', len(s.p)), rel)[0]; hp = np.clip(HD.blur(s, high, .0045) - HD.blur(s, high, .022), -.006, .006); h = h + hp * (.10 if men else .05) * off * np.clip(s.on_arm + (s.leg != 0), 0, 1); C = C * (1 + (1.5 if men else 2) * np.minimum(hp, 0) * off)[:, None]
+        high = HD.kept(('m', len(s.p)), rel)[0]; hp = np.clip(HD.blur(s, high, .0045) - HD.blur(s, high, .022), -.006, .006); fine = (strokes.height(st, f.p, f.n, 7.5) - f.on(st.done)) * off; soft = f.on(st.done) * off; h = h + fine * .7; C = C * (1 + (np.array([.01, -.12, -.13], 'f4') if men else np.array([-.03, -.05, -.03], 'f4')) * off[:, None]) * (1 + 16 * np.clip(fine + .6 * soft, -.006, .003))[:, None]; h = h + hp * (.04 if men else .02) * off * np.clip(s.on_arm + (s.leg != 0), 0, 1); C = C * (1 + .6 * np.minimum(hp, 0) * off)[:, None]
     sk = np.array(skin, 'f4'); mix = lambda C, t, a: C + (np.asarray(t, 'f4') - C) * np.clip(a, 0, 1)[:, None]
-    big = noise(s.p, .07, 201, 3); C = mix(C, sk * [.80, .70, .74], .30 * step(.0, .9, big) * off); C = mix(C, np.minimum(sk * 1.12, 1), .22 * step(.1, .9, -big) * off)
+    big = noise(s.p, .07, 201, 3); C = mix(C, sk * [.80, .70, .74], .16 * step(.0, .9, big) * off); C = mix(C, np.minimum(sk * 1.12, 1), .12 * step(.1, .9, -big) * off)
     ve = np.exp(-(np.abs(noise(s.p * np.array([1, 1, .45]), .020, 202, 2)) / .055) ** 2) * step(.25, .7, noise(s.p, .09, 203, 1) * .5 + .5) * off; lim = np.clip(s.on_arm * 1.0 + .35 * (s.leg != 0), 0, 1); C = mix(C, sk * [.70, .62, .78], .16 * ve * lim); h = h + .00030 * ve * lim * (1 if men else .3)
     if men:
         c = np.array([80., 367.]); q = st.px(f.p); r = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) / st.SF; on = (f.n[:, 1] < -.2) * (s.on_arm < .3); ar = step(.0135, .0095, r + .0012 * noise(s.p, .004, 205, 2)) * on; C = mix(C, sk * [.62, .48, .50], .8 * ar); nip = np.exp(-(r / .0040) ** 4) * on; h = h + .0022 * nip + .00012 * ar * noise(s.p, .0018, 206, 2)

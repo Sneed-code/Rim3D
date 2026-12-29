@@ -122,7 +122,7 @@ def earpart(P):
 def hairline(P, pc, back, n):
     "middle of the skull and the hairline over it: degrees round, degrees up"
     eye = np.mean([P[e][:, 2].mean() for e in EYE]); c = np.array([0, P[IDS['e_root'], 1] - .002, eye + .022]); z = pc.z(back / 3) - c[2]; q = P[:S]; f = q[(abs(q[:, 0]) < .012) & (abs(q[:, 2] - pc.z(back / 3)) < .012) & (q[:, 1] < c[1])]; a0 = float(np.degrees(np.arctan2(z, abs(f[:, 1].min() - c[1]))))
-    H = [(0, a0), (16, a0 + 2), (28, a0 + 2), (40, a0 - 3), (52, a0 - 10), (62, 0 if n in MAN else 4), (72, -17 if n in MAN else -8), (80, -24 if n in MAN else -14), (90, -2), (100, -2), (112, -22), (135, -38), (180, -44)]; return c, np.array(H, float).T
+    H = [(0, a0), (16, a0 + 2), (28, a0 + 2)] if n in MAN else [(0, a0 - .5), (7, a0 + 1.5), (18, a0 + 4.5), (30, a0 + 1.5)]; H += [(40, a0 - 3), (52, a0 - 10), (62, 0 if n in MAN else 4), (72, -17 if n in MAN else -8), (80, -24 if n in MAN else -14), (90, -2), (100, -2), (112, -22), (135, -38), (180, -44)]; return c, np.array(H, float).T
 
 
 def outline(i):
