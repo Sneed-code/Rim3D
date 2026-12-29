@@ -16,6 +16,12 @@ def _g(i, x, y): return (int(i * 2172 / 8) - 6 + x / 5, 412 + y / 5)
 SIDE = {
     0: dict(eye=585, sub=800, mouth=903, chin=1120, at=dict(eye_out=(592, 585), corner=(475, 900), wing=(440, 765), e_tip=(1112, 522), e_lobe=(920, 812), e_root=(885, 595), e_low=(885, 790), e_up=(960, 550), e_back=(1075, 690)), clear=520),
     4: dict(eye=612, sub=828, mouth=933, chin=1125, at=dict(eye_out=(488, 612), corner=(380, 935), wing=(348, 785), e_tip=(1003, 525), e_lobe=(850, 822), e_root=(825, 590), e_low=(818, 800), e_up=(900, 545), e_back=(975, 690)), clear=350),
+    1: dict(eye=580, sub=795, mouth=900, chin=1125, at=dict(eye_out=(570, 580), corner=(460, 900), wing=(430, 755), e_tip=(1052, 515), e_lobe=(915, 800), e_root=(860, 585), e_low=(890, 790), e_up=(950, 535), e_back=(1035, 660)), clear=330),
+    2: dict(eye=590, sub=795, mouth=905, chin=1115, at=dict(eye_out=(615, 590), corner=(490, 905), wing=(460, 760), e_tip=(1145, 540), e_lobe=(950, 815), e_root=(910, 630), e_low=(925, 800), e_up=(1025, 572), e_back=(1115, 690)), clear=400),
+    3: dict(eye=585, sub=800, mouth=912, chin=1132, at=dict(eye_out=(540, 585), corner=(420, 912), wing=(385, 760), e_tip=(1077, 465), e_lobe=(880, 800), e_root=(840, 600), e_low=(855, 790), e_up=(920, 530), e_back=(1040, 650)), clear=290),
+    5: dict(eye=632, sub=835, mouth=942, chin=1138, at=dict(eye_out=(595, 630), corner=(452, 942), wing=(425, 790), e_tip=(1135, 585), e_lobe=(920, 850), e_root=(890, 655), e_low=(890, 835), e_up=(980, 610), e_back=(1090, 725)), clear=400),
+    6: dict(eye=635, sub=835, mouth=942, chin=1137, at=dict(eye_out=(505, 630), corner=(380, 945), wing=(360, 795), e_tip=(1015, 600), e_lobe=(830, 860), e_root=(828, 665), e_low=(805, 850), e_up=(890, 628), e_back=(985, 740)), clear=370),
+    7: dict(eye=610, sub=820, mouth=925, chin=1118, at=dict(eye_out=(475, 610), corner=(355, 925), wing=(330, 775), e_tip=(1005, 575), e_lobe=(820, 845), e_root=(790, 665), e_low=(790, 830), e_up=(880, 605), e_back=(960, 720)), clear=320),
 }
 SP = L.asset  # noqa
 
@@ -111,6 +117,12 @@ BROW = [70, 63, 105, 66, 107, 46, 53, 52, 65, 55, 300, 293, 334, 296, 336, 276, 
 def earpart(P):
     "the skin points of the ears themselves"
     w = np.linalg.norm(sum(L.H.target(s + 'ear-trans-backward') for s in ('l-', 'r-')), axis=1)[:S]; r = P[IDS['e_root']]; return (w > .55 * w.max()) & (P[:S, 1] > r[1] - .006) & (abs(P[:S, 0]) > r[0] - .006)
+
+
+def hairline(P, pc, back, n):
+    "middle of the skull and the hairline over it: degrees round, degrees up"
+    eye = np.mean([P[e][:, 2].mean() for e in EYE]); c = np.array([0, P[IDS['e_root'], 1] - .002, eye + .022]); z = pc.z(back / 3) - c[2]; q = P[:S]; f = q[(abs(q[:, 0]) < .012) & (abs(q[:, 2] - pc.z(back / 3)) < .012) & (q[:, 1] < c[1])]; a0 = float(np.degrees(np.arctan2(z, abs(f[:, 1].min() - c[1]))))
+    H = [(0, a0), (16, a0 + 2), (28, a0 + 2), (40, a0 - 3), (52, a0 - 10), (62, 0 if n in MAN else 4), (72, -17 if n in MAN else -8), (80, -24 if n in MAN else -14), (90, -2), (100, -2), (112, -22), (135, -38), (180, -44)]; return c, np.array(H, float).T
 
 
 def outline(i):

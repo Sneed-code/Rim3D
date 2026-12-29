@@ -10,19 +10,38 @@ from scipy.interpolate import PchipInterpolator, CubicSpline
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
+X0 = lambda n: int(n * 2172 / 8)
 # --- what the pictures say, enlarged crops ref<n>.png (three times the sheet; the side view starts at 813) ---
 # horns: middle line (front column, front row, side column, side row) and width, root to tip
 HORNS = {
     0: dict(line=[(628, 392, 1190, 340), (697, 320, 1275, 268), (742, 238, 1402, 190), (717, 175, 1468, 125), (704, 130, 1512, 83), (733, 104, 1550, 66), (771, 98, 1589, 64)], width=[112, 112, 92, 66, 45, 26, 3], rings=11, tone=(.36, .29, .285)),
     4: dict(line=[(395, 385, 1118, 340), (322, 297, 1212, 262), (245, 250, 1330, 228), (165, 300, 1440, 268), (113, 385, 1505, 350), (113, 480, 1508, 445), (143, 552, 1462, 524), (180, 585, 1412, 538), (206, 578, 1384, 502)], width=[108, 122, 122, 122, 112, 96, 74, 52, 14], rings=24, tone=(.37, .31, .30)),
 }
+def seen_(n, fr, sd, w, rings, tone):
+    "places read off the whole sheet shown 2000 wide: front line, side line, widths"
+    k, x0 = 2172 / 2000, X0(n); return dict(line=[((a * k - x0) * 3, b * k * 3, 813 + (c * k - x0) * 3, (d * k - 362) * 3) for (a, b), (c, d) in zip(fr, sd)], width=[v * k * 3 for v in w], rings=rings, tone=tone)
+BROWN, BLACK, WINE, NIGHT = (.37, .31, .30), (.165, .16, .19), (.37, .22, .26), (.24, .26, .38)
+HORNS.update({
+    1: seen_(1, [(365, 105), (345, 75), (315, 72), (290, 95), (283, 130), (293, 160), (313, 165), (322, 148)], [(352, 430), (385, 408), (430, 407), (470, 430), (482, 465), (462, 497), (435, 500), (422, 478)], [38, 42, 42, 36, 30, 22, 14, 4], 30, BROWN),
+    2: seen_(2, [(703, 105), (716, 88), (727, 68), (732, 48)], [(618, 432), (640, 415), (668, 397), (691, 380)], [30, 25, 14, 2], 7, WINE),
+    3: seen_(3, [(845, 100), (838, 75), (832, 50), (830, 28), (820, 12)], [(873, 425), (888, 395), (905, 370), (930, 348), (958, 333)], [30, 27, 21, 13, 2], 20, BLACK),
+    5: seen_(5, [(1462, 100), (1467, 90), (1473, 75), (1476, 60)], [(1362, 437), (1368, 425), (1375, 412), (1381, 398)], [26, 22, 13, 2], 5, WINE),
+    6: seen_(6, [(1605, 100), (1600, 75), (1590, 50), (1582, 30), (1577, 12)], [(1603, 430), (1617, 400), (1640, 375), (1675, 352), (1715, 336)], [31, 28, 21, 13, 2], 17, NIGHT),
+    7: seen_(7, [(1855, 110), (1830, 95), (1813, 78), (1818, 62), (1840, 57)], [(1855, 432), (1890, 415), (1930, 408), (1965, 395), (1976, 375)], [33, 29, 21, 12, 2], 15, BROWN)})
 # ears, front crop (column, row) of tip, lobe, upper root, and SIDE's five
 EARS = {0: dict(e_tip=(779, 521), e_lobe=(688, 682), e_root=(692, 560)), 4: dict(e_tip=(227, 485), e_lobe=(326, 665), e_root=(318, 545))}
+EARS.update({n: {k: ((a * 1.086 - X0(n)) * 3, b * 1.086 * 3) for k, (a, b) in zip(('e_tip', 'e_lobe', 'e_root'), v)} for n, v in {
+    1: [(490, 150), (478, 208), (470, 165)], 2: [(743, 147), (722, 202), (720, 165)], 3: [(813, 150), (838, 208), (840, 170)], 5: [(1491, 158), (1472, 208), (1470, 170)], 6: [(1728, 167), (1708, 212), (1706, 180)], 7: [(1982, 167), (1957, 213), (1955, 180)]}.items()})
 LOOK = {
-    0: dict(skin=(.60, .275, .23), lip=(.60, .275, .25), iris=(.62, .33, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
-    4: dict(skin=(.60, .385, .43), lip=(.56, .265, .30), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
+    1: dict(skin=(.32, .40, .62), lip=(.32, .32, .47), iris=(.60, .10, .05), beard=1., brow=(.004, .0036, .004), age=.45, freck=0., hair=(.018, .017, .02)),
+    2: dict(skin=(.76, .52, .48), lip=(.70, .40, .38), iris=(.42, .44, .44), beard=.18, brow=(.035, .012, .006), age=.35, freck=1., hair=(.16, .07, .04)),
+    3: dict(skin=(.45, .30, .47), lip=(.36, .21, .33), iris=(.64, .36, .06), beard=.10, brow=(.006, .005, .006), age=.50, freck=0., hair=(.45, .36, .45)),
+    5: dict(skin=(.59, .225, .22), lip=(.46, .15, .16), iris=(.60, .44, .10), beard=0., brow=(.010, .005, .004), age=.28, freck=0., hair=(.45, .30, .28)),
+    6: dict(skin=(.39, .47, .67), lip=(.27, .25, .36), iris=(.62, .07, .05), beard=0., brow=(.004, .0036, .004), age=.25, freck=0., hair=(.02, .02, .025)),
+    7: dict(skin=(.75, .51, .50), lip=(.60, .31, .32), iris=(.44, .46, .47), beard=0., brow=(.018, .009, .006), age=.25, freck=.8, hair=(.09, .055, .04)),
+    0: dict(skin=(.59, .295, .245), lip=(.60, .30, .28), iris=(.62, .33, .05), beard=.42, brow=(.005, .0038, .0034), age=.55, freck=0., hair=(.018, .015, .014)),
+    4: dict(skin=(.60, .385, .43), lip=(.56, .27, .31), iris=(.40, .42, .46), beard=0., brow=(.008, .0052, .0045), age=.30, freck=0., hair=(.028, .019, .016)),
 }
-X0 = lambda n: int(n * 2172 / 8)
 
 
 def f3(pc, n, a): return pc.x(X0(n) + a[0] / 3), pc.z(a[1] / 3)
@@ -62,14 +81,16 @@ class Horn:
         q = P[:S]; n = Q.normals(q); t = np.linspace(0, .5, 300); x = o.cs(t); tr = cKDTree(q); d, i = tr.query(x); out = ((x - q[i]) * n[i]).sum(1); k = np.nonzero(out < 0)[0]; return t[k[-1]] if len(k) else 0.
 
 
+def smin(a, b, k):
+    h = np.clip(k - abs(a - b), 0, None) / k; return np.minimum(a, b) - h * h * k / 4
+
+
 def raised(P, hn):
-    "the skin swells towards the horn and climbs a little up its sides"
-    P = P.copy(); q = P[:S]; n = Q.normals(q); t0 = hn.root(P); o = hn.cs(t0 + .01); ax = unit(hn.cs(t0 + .06) - hn.cs(max(t0 - .02, 0))); r = float(hn.r(t0)); D = np.zeros((S, 3))
-    line = hn.cs(np.linspace(.09, 1, 120)); rl = hn.r(np.linspace(.09, 1, 120)); dl, il = cKDTree(line).query(q * [1, 1, 1] * np.where(q[:, :1] < 0, [-1, 1, 1], [1, 1, 1])); gap = np.maximum(dl - rl[il], 0)
-    for sg in (1, -1):
-        f = np.array([sg, 1, 1]); v = q - o * f; a = ax * f; h = v @ a; rad = np.linalg.norm(v - h[:, None] * a, axis=1); near = (np.linalg.norm(v, axis=1) < 5 * r) * (q[:, 0] * sg > 0)
-        up = .27 * r * np.exp(-(gap / (.40 * r)) ** 1.4); D += (.35 * a + .75 * n) * (up * near)[:, None]
-    P[:S] += L.H.smooth(D, 2); hn.t0 = t0; hn.o, hn.ax, hn.rr = o, ax, r; return P
+    "skin and horn run into each other in one round sweep: head and horn as one solid with a soft joint, and the skin lies on it"
+    P = P.copy(); q = P[:S].copy(); n = L.H.smooth(Q.normals(q), 3); n = unit(n); hn.t0 = t0 = hn.root(P); r = float(hn.r(t0)); hn.k = 1.7 * r; hn.skin0 = (cKDTree(q), q, n); t = np.linspace(0, .5, 160); line, rl = hn.cs(t), hn.r(t); tr = cKDTree(line); h = np.zeros(S); f = np.where(q[:, :1] < 0, [-1, 1, 1], [1, 1, 1])
+    for _ in range(14):
+        d, i = tr.query((q + n * h[:, None]) * f); h = np.clip(h - .7 * smin(h, d - rl[i], hn.k), 0, .012)
+    h = L.H.smooth(h[:, None], 1)[:, 0]; P[:S] = q + n * h[:, None]; hn.o, hn.ax, hn.rr = hn.cs(t0 + .01), unit(hn.cs(t0 + .06) - hn.cs(max(t0 - .02, 0))), r; print('root swells mm', round(h.max() * 1000, 1)); return P
 
 
 def horn_mesh(hn, seed, side, rows=520, around=128):
@@ -88,20 +109,35 @@ def horn_mesh(hn, seed, side, rows=520, around=128):
     rough = (.020 * fib + .008 * fib2 + .014 * pit + .030 * big - .020 * crk * (U < .8)) * (1 - .65 * skin) * (1 - .55 * PT.step(.75, .95, U))
     r = hn.r(t)[:, None] * (1 + bulge * (1 - .25 * skin) + rough); r *= 1 + .10 * np.exp(-(np.angle(np.exp(1j * (A - np.pi / 2))) / .5) ** 2) * (1 - PT.step(.6, 1, U)); r[-1] *= .3
     p = line[:, None] + (np.cos(A) * r)[..., None] * s[:, None] + (np.sin(A) * r)[..., None] * b[:, None]
+    tr, q0, n0 = hn.skin0; f = np.array([side, 1, 1]); out = np.cos(A)[..., None] * s[:, None] + np.sin(A)[..., None] * b[:, None]; dh = lambda x: (lambda i: ((x - q0[i]) * n0[i]).sum(-1).mean(-1))(tr.query(x * f, k=4)[1]) if 0 else (lambda i: (((x * f)[..., None, :] - q0[i]) * n0[i]).sum(-1).mean(-1))(tr.query(x * f, k=4)[1])
+    near = np.nonzero(t < hn.t0 + .16)[0]; pn = p[near]; e_ = np.zeros(pn.shape[:2])
+    for _ in range(10): e_ = np.clip(e_ - .7 * smin(np.maximum(dh(pn + out[near] * e_[..., None]), 0), e_, hn.k), 0, .012)
+    e_ *= (dh(pn) > -.001); p[near] = pn + out[near] * (e_ - .0002)[..., None]; hd = np.full(A.shape, .1); hd[near] = dh(p[near])
     base = lin(h['tone']); cav = np.clip(bulge / .05, -1, 1); rim = np.exp(-((x - .90) / .06) ** 2) * amp
     c = base * (1 + .30 * cav + .30 * fib + .18 * pit + .22 * big)[..., None]; c = c + (lin((.70, .62, .60)) - c) * np.clip(.72 * rim * (.6 + .6 * n_(.004, 21, 2)) + .16 * np.clip(fib2, 0, 1), 0, .8)[..., None]
     c = c + (lin((.13, .095, .10)) - c) * np.clip(.40 * np.exp(-(np.minimum(x, 1 - x) / .05) ** 2) * amp + .45 * crk * (U < .8) + .40 * PT.step(.72, 1., U), 0, .85)[..., None]
     sk = lin(np.array(LOOK[hn.n]['skin']) * [.62, .55, .60]); c = c + (sk - c) * (.50 * skin * (1 - .5 * np.clip(crk + .5 * np.clip(-fib, 0, 1), 0, 1)))[..., None]
     F = [(i * around + j, i * around + (j + 1) % around, (i + 1) * around + (j + 1) % around, (i + 1) * around + j) for i in range(rows - 1) for j in range(around)]
     p = p.reshape(-1, 3) * [side, 1, 1]; F = F if side < 0 else [f[::-1] for f in F]; F = [f[::-1] for f in F]
-    return dict(mat='horn', p=p, faces=F, col=np.clip(c, .002, 1).reshape(-1, 3), rough=.46, coat=.10, grain=1500)
+    return dict(mat='horn', p=p, faces=F, col=np.clip(c, .002, 1).reshape(-1, 3), rough=.46, coat=.10, grain=1500, up=hd.reshape(-1))
+
+
+blurred = lambda c, i: c[i].mean(1)
+def grown(horns, P, skin, hn, s, d):
+    "skin creeps up the root in fingers, dark where it ends"
+    im = cv2.imread(d + '/colour.png'); im = lin(im[s.have][:, ::-1] / 255.) if im is not None else None; pick = np.nonzero(cKDTree(np.concatenate([hn.cs(np.linspace(0, .3, 60)) * [a, 1, 1] for a in (1, -1)])).query(s.p, distance_upper_bound=.07)[0] < .07)[0][::3]; ts = cKDTree(s.p[pick]) if im is not None else None
+    for h in horns:
+        p = h['p']; w = h['up'] + .0040 * noise(p * [1, 1, 1], .0045, 71, 3) + .0025 * noise(p, .0016, 72, 2); a = 1 - step(.006, .021, w); e = np.exp(-((w - .017) / .005) ** 2); sk = lin(np.array(skin) * [.66, .56, .62])
+        if ts: sk = blurred(im[pick], ts.query(p, k=12)[1]) * (1 - .30 * step(.004, .016, w))[:, None]
+        else: sk = np.tile(sk, (len(p), 1))
+        h['col'] = np.clip(h['col'] + (sk * (1 + .20 * noise(p, .003, 73, 2))[:, None] - h['col']) * (.92 * a)[:, None], .002, 1) * (1 - .45 * e)[:, None]
 
 
 # ---------------------------------------------------------------- skin
 RING = {}
 class Tex:
     def __init__(o, s, P):
-        q = P[:S]; n = Q.normals(q); on = lambda v: np.einsum('tk,tk...->t...', s.share, v[s.corner]); o.p = on(q).astype('f4'); o.n = unit(on(n))
+        q = P[:S]; n = Q.normals(q); on = lambda v: np.einsum('tk,tk...->t...', s.share, v[s.corner]); o.p = on(q).astype('f4'); o.n = unit(on(n)); o.on = on
 def landmarks(P, n):
     C, W = fetch('m' if n in MAN else 'f'); return np.einsum('kj,kji->ki', W, P[C])
 
@@ -133,40 +169,42 @@ def skin(s, P, n, hn, d, st):
     neckl = WR.depth(xy, WR.neck(h_), np.clip((-f.n[:, 1]) / .3, 0, 1) * (f.p[:, 2] < P[IDS['chin'], 2] - .02), s.p, noise) * .55
     # pores where the scan has none: neck, scalp, ears, body
     por, own = cells(s, .00115, 3); po2, _ = cells(s, .0021, 5); off = np.where(on, 1 - np.clip(abs(re - .5) * 0 + 1, 0, 1), 1.); off = np.where(on & (Y < 700), .75, 1.)
-    fine = -.000045 * step(.35, 0, por) * off - .00005 * step(.30, 0, po2) * off + .00007 * noise(s.p, .0045, 6, 3)
+    body_ = (s.on_head < .4) * 1.6 + 1; fine = -.000045 * step(.35, 0, por) * off - .00005 * step(.30, 0, po2) * off + .00007 * noise(s.p, .0045, 6, 3)
     mm = lambda pts, w: near(pts, w)
-    h = (re - .5) * .00032 + wr * (.42 if men else .20) + neckl * .6 + fine
+    fine = fine * body_; h = (re - .5) * .00032 + wr * (.42 if men else .20) + neckl * .6 + fine
     # --- colour
     sk = c(*k['skin']); C = np.tile(sk, (N, 1)); mix = lambda C, t, a: C + (np.asarray(t, 'f4') - C) * np.clip(a, 0, 1)[:, None]
     red = sk * c(1.10, .80, .82); deep = sk * c(.72, .60, .66); pale = np.minimum(sk * 1.13 + .03, 1); cool = sk * c(.86, .97, 1.08)
-    cl = .5 + .5 * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
-    C = mix(C, pale, .20 * step(.45, .95, cl) + .10 * step(.6, 1, cl2)); C = mix(C, deep, .16 * step(.5, .98, 1 - cl) + .10 * step(.62, 1, 1 - cl2) + .06 * step(.7, 1, cl3))
+    cl = .5 + .75 * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
+    C = mix(C, pale, .34 * step(.45, .95, cl) + .10 * step(.6, 1, cl2)); C = mix(C, deep, .34 * step(.5, .98, 1 - cl) + .10 * step(.62, 1, 1 - cl2) + .06 * step(.7, 1, cl3))
     nose = mm([(0, -2.4, -3.0), (.9, -1.5, -3.4)], 1.0); chk = mm([(3.6, .6, -2.9), (5.0, 2.2, -2.7)], 1.7)
-    C = mix(C, red, .34 * nose + .32 * chk * (.6 + .6 * cl2) + .5 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
+    C = mix(C, red, .55 * nose + .50 * chk * (.6 + .6 * cl2) + .5 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
     under = mm([(1.7, .1, -.9), (3.2, -.1, -1.35), (4.5, 1.1, -.9)], .62); lidm = mm([(1.6, .3, .35), (3.1, 0., .85), (4.6, 1.3, .55)], .55); C = mix(C, deep * c(1.02, .92, 1.10), .42 * under + .45 * lidm); C = mix(C, deep, .30 * mm([(1.25, .2, .3), (1.35, .3, -1.)], .5) + .22 * mm([(5.6, 4.4, -5.0), (6., 6., -6.5)], 1.8))
     C = mix(C, cool, .22 * mm([(1.6, 0, -5.4), (3.0, 1., -7.8), (1.2, -.2, -9.2)], 1.6))
     fr, fo = cells(s, .0042, 33); 
-    if k['freck']: C = mix(C, sk * c(.55, .42, .36), .75 * k['freck'] * step(.42, .60, fr) * 0 + .7 * k['freck'] * step(.30, .16, 1 - fr) * chk)
+    if k['freck']:
+        fr2, own2 = cells(s, .0028, 35); fr3, own3 = cells(s, .0050, 37); pick = lambda o_, a: step(a, a + .25, np.sin(o_ * 127.1) * .5 + .5); where = np.clip(1.1 * mm([(3.6, .6, -2.4), (2.0, -.6, -2.0), (0, -1.8, -1.6), (5.2, 2., -2.6)], 1.9) + .35 * face * step(-9, 0, q[:, 2]) + .15, 0, 1); C = mix(C, sk * c(.66, .50, .44), k['freck'] * where * np.clip(.75 * step(.30, .12, fr2) * pick(own2, .45) + .6 * step(.26, .10, fr3) * pick(own3, .6), 0, 1))
     # moles, a few
     rng = np.random.default_rng(40 + n); 
     for _ in range(5): a = np.array([rng.uniform(-6, 6), 0, rng.uniform(-9, 5)]); j = ((q[:, 0] - a[0]) ** 2 + (q[:, 2] - a[2]) ** 2) ** .5; rr = rng.uniform(.05, .09); C = mix(C, sk * c(.42, .34, .36), .7 * np.exp(-(j / rr) ** 4) * face)
     # stubble: dark roots under the skin and a cold shade
     if k['beard']:
         bd = np.clip(mm([(0, -1., -5.1), (1.8, -.4, -5.4), (3.2, .9, -6.6), (3.4, 1.2, -8.6), (5.2, 4., -8.6), (6.2, 6.5, -6.2), (6.4, 7.2, -4.2)], 1.05) + mm([(0, -.6, -8.4), (0, -.7, -10.4), (2.4, .4, -10.2), (3., 2.2, -11.5)], 1.7) * .6, 0, 1) * (1 - lip) * (s.ears < .5) * step(-12.5, -9.5, q[:, 2]) * (.75 + .25 * noise(s.p, .012, 77, 2)); bd = blur(s, bd, .004); dot, _ = cells(s, .00095, 71); C = mix(C, sk * c(.62, .70, .78), .42 * k['beard'] * bd * (.7 + .5 * cl2)); C = mix(C, c(.10, .07, .07), .75 * k['beard'] * bd * step(.30, .10, dot) * step(.2, .5, cl3))
+    hol = mm([(5.2, 3.2, -5.6), (5.8, 4.6, -4.8), (4.6, 2.0, -7.0)], 1.5); C = mix(C, deep, .34 * hol * (1 if men else .45) + .30 * step(-10, -13, q[:, 2]) * (s.on_head > .3)); sock = mm([(1.5, .4, .9), (3.0, .2, 1.2), (4.6, 1.1, 1.1)], .55); C = mix(C, deep * .85, .55 * sock)
     # lips: own colour, deeper to the seam and at the edge, paler on the full of the lower one, creased
-    m_ = landmarks(P, n); U_, Lo = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]; seam = np.interp(f.p[:, 0], m_[U_, 0], (m_[U_, 2] + m_[Lo, 2]) / 2); ds = np.abs(f.p[:, 2] - seam); low = f.p[:, 2] < seam; L_ = c(*k['lip']); C = mix(C, np.where(low[:, None], L_ * 1.12 + .015, L_ * .92), .92 * step(.12, .75, lip)); C = mix(C, L_ * .42, .85 * np.exp(-(ds / .0010) ** 2) * step(.3, .8, lip)); lc = np.clip((.5 - re) * 6, 0, 1); C = mix(C, L_ * .72, .5 * lc * lip); C = mix(C, pale, .30 * np.exp(-((lip - .10) / .10) ** 2) * face * (lip > .01) * (~low))
+    m_ = landmarks(P, n); U_, Lo = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308]; seam = np.interp(f.p[:, 0], m_[U_, 0], (m_[U_, 2] + m_[Lo, 2]) / 2); ds = np.abs(f.p[:, 2] - seam); low = f.p[:, 2] < seam; L_ = c(*k['lip']); C = mix(C, np.where(low[:, None], L_ * 1.14 + .02, L_ * .80), .92 * step(.12, .75, lip)); C = mix(C, L_ * .42, .85 * np.exp(-(ds / .0010) ** 2) * step(.3, .8, lip)); lc = np.clip((.5 - re) * 6, 0, 1); C = mix(C, L_ * .72, .5 * lc * lip); C = mix(C, pale, .30 * np.exp(-((lip - .10) / .10) ** 2) * face * (lip > .01) * (~low))
     lr = np.concatenate([CubicSpline(np.linspace(0, 1, 9), e)(np.linspace(0, 1, 60)) for r_ in lidring(P, n) for e in r_[:1]]); C = mix(C, sk * c(.22, .15, .16), (.55 if men else .8) * np.exp(-(cKDTree(lr).query(f.p)[0] / .0013) ** 2))
     # nostrils and the corner of the eye
     C = mix(C, deep * .25, .95 * step(-.35, -.75, f.n[:, 2]) * mm([(.75, -1.2, -3.9)], .62)); 
     # round the horns: dark, purple, veined, running out in fingers
     for sg in (1, -1):
         g = np.array([sg, 1, 1]); w = f.p - hn.o * g; a = hn.ax * g; hh = w @ a; rad = np.linalg.norm(w - hh[:, None] * a, axis=1); e = (rad / hn.rr - 1) + .22 * noise(s.p, .010, 51, 3) + .10 * noise(s.p, .003, 52, 2); on_ = np.linalg.norm(w, axis=1) < 5 * hn.rr; tl = np.linspace(.09, 1, 150); lp = hn.cs(tl) * g; dl, il = cKDTree(lp).query(f.p[on_]); e = np.full(N, 9., 'f4'); e[on_] = (dl / hn.r(tl)[il] - 1) * hn.r(tl)[il] / hn.rr; e += .22 * noise(s.p, .010, 51, 3) + .10 * noise(s.p, .003, 52, 2)
-        C = mix(C, sk * c(.50, .42, .50), .85 * step(.62, .02, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00022 * noise(s.p, .0022, 53, 3) * step(.8, 0, e) * on_ - .0004 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.7, 0, e) * on_
+        C = mix(C, sk * c(.50, .42, .50), .85 * step(.62, .02, e) * on_); C = mix(C, sk * c(.80, .70, .80), .5 * step(1.5, .4, e) * on_); h += .00045 * np.sin(e * 19 + 2 * noise(s.p, .008, 55, 2)) * step(1.0, .15, e) * on_ + .00030 * noise(s.p, .0022, 53, 3) * step(.8, 0, e) * on_ - .0004 * step(.35, 0, abs(noise(s.p, .007, 54, 2))) * step(.7, 0, e) * on_
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
     if 'scalp' in k or 1:    # hair roots
-        az = np.abs(np.arctan2(q[:, 0], -(q[:, 1] - 8))); hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); C = mix(C, np.array(k['hair']) ** .45, .80 * sc * (.75 + .35 * cl3))
-    rough = np.clip(.51 - .10 * nose - .06 * chk - .05 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) - .13 * lip + .05 * cl2 + .10 * under * 0 - .05 * cav, .25, .8)
+        c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(-2, 9, el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, .85 * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
+    rough = np.clip(.56 - .10 * nose - .06 * chk - .05 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) - .13 * lip + .05 * cl2 + .10 * under * 0 - .05 * cav, .25, .8)
     C, h, rough, cl = FG.dressed(st, s, f, C, h, rough, k['skin'])
     os.makedirs(d, exist_ok=True); HD.save(s, lin(np.clip(C, 0, 1)).astype('f4'), d + '/colour.png'); HD.save(s, rough, d + '/rough.png'); cv2.imwrite(d + '/normal.png', (HD.normalmap(s, f, h)[..., ::-1] * 255 + .5).astype('u1')); return f
 
@@ -185,6 +223,7 @@ def _rims():
             if b in wet and 6784 <= a <= 6850: nb.add(a)
     return np.array(sorted(nb))
 RIM = _rims()
+HAIRLINE = {0: 372, 4: 358}      # its row in the middle, ref<n>.png
 
 
 def lidring(P, n, count=9):
@@ -228,14 +267,31 @@ def shut(P, over=.0005):
 def lipped(P, n):
     "a rounder pair of lips, and corners that don't hang"
     m = landmarks(P, n); q = P[:S]; D = np.zeros((S, 3)); g = lambda pts, r: np.exp(-(cKDTree(pts).query(q)[0] / r) ** 2); men = n in MAN
-    D[:, 1] -= (.0013 if men else .0014) * g((m[[37, 0, 267]] + m[[82, 13, 312]]) / 2, .0032) + (.0016 if men else .0015) * g((m[[84, 17, 314, 181, 405]] + m[[87, 14, 317, 178, 402]]) / 2, .0036); D[:, 2] += (.0016 if men else .0028) * g(m[[61, 291]], .0065); P = P.copy(); P[:S] += D; return P
+    D[:, 1] -= (.0034 if men else .0036) * g((m[[37, 0, 267]] + m[[82, 13, 312]]) / 2, .0032) + (.0026 if men else .0028) * g((m[[84, 17, 314, 181, 405]] + m[[87, 14, 317, 178, 402]]) / 2, .0036); D[:, 2] += (.0004 if men else .0008) * g(m[[61, 291]], .0065); P = P.copy(); P[:S] += D; return P
 
 
 def carved(P, n):
     "the pictures' cheekbones, hollow cheeks and jaw line, which landmarks can't see"
-    m = landmarks(P, n); q = P[:S]; nn = Q.normals(q); D = np.zeros(S); k = 1. if n in MAN else .55; g = lambda p, r: np.exp(-(((q * np.where(q[:, :1] < 0, [-1, 1, 1], [1, 1, 1]) - p) / np.array(r)) ** 2).sum(1)); at = lambda *i: np.mean([m[j] * [np.sign(m[j, 0]), 1, 1] for j in i], 0)
-    D -= .0036 * k * g((at(205, 425) * .45 + at(215, 435) * .55), (.013, .020, .017)); D += .0020 * k * g(at(117, 346, 123, 352), (.014, .018, .008)); ch = P[IDS['chin']]; jaw = at(172, 397); D += .0022 * k * g(jaw, (.012, .022, .010)); D -= .0045 * k * g(jaw - [.004, -.004, .024], (.022, .026, .013)); D += .0012 * k * g(at(105, 334, 107, 336) - [0, 0, .003], (.018, .012, .005))
-    P = P.copy(); P[:S] += L.H.smooth(nn * D[:, None], 1); return P
+    m = landmarks(P, n); q = P[:S]; nn = Q.normals(q); D = np.zeros(S); k = 1.5 if n in MAN else 1.0; g = lambda p, r: np.exp(-(((q * np.where(q[:, :1] < 0, [-1, 1, 1], [1, 1, 1]) - p) / np.array(r)) ** 2).sum(1)); at = lambda *i: np.mean([m[j] * [np.sign(m[j, 0]), 1, 1] for j in i], 0)
+    D -= .0036 * k * g((at(205, 425) * .45 + at(215, 435) * .55), (.013, .020, .017)); D += .0030 * k * g(at(117, 346, 123, 352), (.014, .018, .008)); ch = P[IDS['chin']]; jaw = at(172, 397); D += .0012 * k * g(jaw, (.012, .022, .010)); D -= .0045 * k * g(jaw - [.004, -.004, .024], (.022, .026, .013)); D += .0012 * k * g(at(105, 334, 107, 336) - [0, 0, .003], (.018, .012, .005))
+    br = np.concatenate([[pc_x(n, a), pc_z(n, b)] for a, b in BROW[n][1]]).reshape(-1, 2); br[:, 0] = abs(br[:, 0]); ax = np.c_[abs(q[:, 0]), q[:, 2]]; db = cKDTree(CubicSpline(np.linspace(0, 1, len(br)), br)(np.linspace(0, 1, 40))).query(ax)[0]; fr = np.clip((-nn[:, 1] - .1) / .4, 0, 1) * (q[:, 1] < P[IDS['e_root'], 1] - .02)
+    D += (.0034 if n in MAN else .0014) * np.exp(-(db / .0085) ** 2) * fr
+    P = P.copy(); P[:S] += L.H.smooth(nn * D[:, None], 1); return jawline(P, n)
+
+
+JAW = {0: [(186, 660), (186, 690), (182, 728), (174, 764), (159, 800), (130, 824), (74, 848)], 4: [(176, 650), (171, 692), (165, 728), (148, 764), (119, 800), (87, 824), (52, 843)]}      # half width, row in ref<n>.png
+BROW = {0: ([(524, 500), (564, 491), (606, 480), (634, 487), (654, 505)], [(526, 524), (570, 516), (612, 506), (654, 509)]), 4: ([(552, 511), (590, 503), (638, 488), (660, 495), (676, 511)], [(554, 531), (596, 520), (644, 505), (676, 513)])}      # upper and lower edge, inner end first
+pc_x = lambda n, a: float(Pic(n).x(X0(n) + a / 3))
+pc_z = lambda n, b: float(Pic(n).z(b / 3))
+def jawline(P, n):
+    "the outline of cheek and jaw as drawn; the middle of the face stays"
+    pc = Pic(n); g = np.array(JAW[n], float); z = pc.z(g[:, 1] / 3); want = g[:, 0] / 3 * pc.s; q = P[:S].copy(); back = P[IDS['e_root'], 1] - .004; ch = P[IDS['chin'], 2]; up = z > ch + .001; z, want = z[up], want[up]
+    for it in range(3):
+        nn = Q.normals(q); have = []
+        for z0 in z: m = (abs(q[:, 2] - z0) < .006) & (q[:, 1] < back) & (nn[:, 1] < .5) & (q[:, 2] > ch - .004); have.append(abs(q[m, 0]).max())
+        have = np.array(have); f = (want - have); o = np.argsort(z); d = np.interp(q[:, 2], np.r_[z[o][0] - .012, z[o], z[o][-1] + .025], np.r_[0, f[o], 0]); lim = np.interp(q[:, 2], z[o], have[o]); w = np.clip(abs(q[:, 0]) / lim, 0, 1.05) ** 2.5 * np.clip((back + .012 - q[:, 1]) / .02, 0, 1); D = np.zeros((S, 3)); D[:, 0] = np.sign(q[:, 0]) * d * w; q += L.H.smooth(D, 1)
+        if it in (0, 2): print('jaw off mm', np.round(f * 1000, 1))
+    P = P.copy(); P[:S] = q; return P
 
 
 def uneven(P, n, much=1.):
@@ -293,8 +349,8 @@ def brows(P, n, seed=5):
     "hair by hair inside the picture's own brow: up at the inner end, lying outward, the two rows meeting"
     lm = np.load(f'{T}marks_{n}.npy'); pc = Pic(n); rng = np.random.default_rng(seed); O, R = [], []; men = n in MAN
     for sg, up, lo in ((1, [336, 296, 334, 293, 300], [285, 295, 282, 283, 276]), (-1, [107, 66, 105, 63, 70], [55, 65, 52, 53, 46])):
-        A = np.array([[pc.x(lm[j, 0]), pc.z(lm[j, 1])] for j in up]); B = np.array([[pc.x(lm[j, 0]), pc.z(lm[j, 1])] for j in lo]); B[-1] = A[-1] = (A[-1] + B[-1]) / 2; dx = (A[-1] - A[-2]) * .28; A[-1] += dx; B[-1] += dx
-        t5 = np.linspace(0, 1, 5); B = B - (A - B) * (.30 if men else .05) * np.array([1, 1, 1, .7, 0])[:, None]; fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t5, B); cnt = 950 if men else 720; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
+        A, B = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]
+        t5 = np.linspace(0, 1, 5); t4 = np.linspace(0, 1, 4); fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t4, B); cnt = 1500 if men else 1150; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
         v = .04 + .92 * v; xz = fa(t) * v[:, None] + fb(t) * (1 - v[:, None]); al = unit(np.c_[(fa(np.minimum(t + .03, 1)) + fb(np.minimum(t + .03, 1)) - fa(np.maximum(t - .03, 0)) - fb(np.maximum(t - .03, 0)))]); pr = np.c_[-al[:, 1], al[:, 0]] * sg
         lean = np.where(v < .55, 1.15 - 1.1 * PT.step(.0, .45, t), .55 - 1.05 * PT.step(.0, .5, t)) + rng.normal(0, .14, len(t)); d2 = unit(al + pr * lean[:, None]); ln = (.0088 if men else .0074) * rng.uniform(.65, 1.15, len(t)) * (1 - .35 * t) * np.clip(.55 + t * 3, 0, 1); K = 9; a = np.linspace(0, 1, K); bend = -.30 * pr
         pts = xz[:, None] + (d2[:, None] * a[None, :, None] + bend[:, None] * (a ** 2)[None, :, None] * (v > .5)[:, None, None]) * ln[:, None, None]; p3, nn = onskin(P, pts.reshape(-1, 2)); lift = (.00035 + .0010 * np.sin(a * np.pi * .85))[None].repeat(len(t), 0).ravel(); O.append((p3 + nn * lift[:, None]).reshape(len(t), K, 3)); R.append(np.linspace(1, .25, K)[None] * rng.uniform(4.2e-5, 6.2e-5, (len(t), 1)))
@@ -312,7 +368,7 @@ def opened(P, n):
     for sd, (U_, Lo) in enumerate(lidring(P, n, 40)):
         a, b = U_[0], U_[-1]; c, R, _ = eyeplace(P, ring, sd); A, G, B = [], [], []
         for e, up in ((U_, 1), (Lo, 0)):
-            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0055 if men else .0060) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0030 if men else .0033) * np.sin(np.pi * t ** 1.2) ** .8
+            t = np.clip((abs(e[:, 0]) - abs(b[0])) / (abs(a[0]) - abs(b[0])), 0, 1); h = (.0045 if men else .0049) * np.sin(np.pi * t ** .86) ** .70 if up else -(.0027 if men else .0030) * np.sin(np.pi * t ** 1.2) ** .8
             g = e.copy(); g[:, 2] = b[2] + (a[2] - b[2]) * t + h; v = g - c; r = R + .0012; hyp = np.hypot(v[:, 0], v[:, 2]); ok = hyp < r * .85; g[ok, 1] = c[1] - np.sqrt(r * r - hyp[ok] ** 2); A.append(e); G.append(g - e)
         A, G = np.concatenate(A), np.concatenate(G); d, i = cKDTree(A).query(q, k=4); w = 1 / (d + 2e-4) ** 2; w /= w.sum(1, keepdims=True); D += (G[i] * w[..., None]).sum(1) * np.exp(-(d[:, 0] / .0042) ** 2)[:, None]
     P = P.copy(); P[:S] += D; return P
@@ -321,9 +377,9 @@ def opened(P, n):
 def build(n, tex=True, size=4096):
     import time; t0 = time.time(); P = ears(np.load(f'{T}face_{n}.npy'), n); hn = Horn(n); P = raised(carved(P, n), hn)
     for _ in range(2): P = opened(P, n)
-    P = shut(shut(uneven(lipped(P, n), n))); ring = lidring(P, n); P = draped(P, ring); st = FG.Stand(n); P = st.body(P); s = HD.sheet(size); HD.texel(s) if 0 else None
+    P = shut(shut(uneven(lipped(P, n), n))); ring = lidring(P, n); P = draped(P, ring); np.save(f'{T}bare_{n}.npy', P); st = FG.Stand(n); P = st.body(P); s = HD.sheet(size); HD.texel(s) if 0 else None
     if not hasattr(s, 'texel'): im = np.full((s.size, s.size, 3), np.nan, 'f4'); im[s.have] = s.p; s.texel = float(np.nanmedian(np.linalg.norm(im[2000:2400, 1:] - im[2000:2400, :-1], axis=2)))
-    d = f'/tmp/tf_{n}'; f = skin(s, P, n, hn, d, st) if tex else Tex(s, P); print('skin', round(time.time() - t0)); ring = lidring(P, n); prt = eyes(P, n, ring) + [horn_mesh(hn, 1 + n, 1), horn_mesh(hn, 1 + n, -1)] + FG.tail(st, P, LOOK[n]['skin'], n)
+    d = f'/tmp/tf_{n}'; f = skin(s, P, n, hn, d, st) if tex else Tex(s, P); print('skin', round(time.time() - t0)); ring = lidring(P, n); prt = eyes(P, n, ring) + [horn_mesh(hn, 1 + n, 1), horn_mesh(hn, 1 + n, -1)]; grown(prt[-2:], P, LOOK[n]['skin'], hn, s, d); prt = prt + FG.tail(st, P, LOOK[n]['skin'], n)
     D = dict(p=P[:S], faces=F, uv=np.asarray(L.H.uv)[L.H.uv_faces].reshape(-1, 4, 2), parts=len(prt)); 
     for i, q in enumerate(prt): D[f'part{i}'] = np.array(q, object)
     for i, (H, r, col, kind) in enumerate([(*lashes(P, n, ring), (.012, .009, .008), 0), (*brows(P, n), LOOK[n]['brow'], 0), (*fuzz(s, f), (.75, .62, .58), 0)]): D[f'hair{i}'] = H.astype('f4'); D[f'hairr{i}'] = r.astype('f4'); D[f'haircol{i}'] = np.array(col)

@@ -4,6 +4,7 @@ braid() is the orc women's (tools/races/orc/hairf.py)."""
 import sys, pickle, numpy as np
 from fit import *
 from scipy.interpolate import CubicSpline
+HAIRLINE = {0: 372, 4: 358}
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 X0 = lambda n: int(n * 2172 / 8)
@@ -16,7 +17,7 @@ class Skull:
         F_ = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); F_ = F_[(q[F_][:, :, 2] > o.eye - .16).all(1) & ~ear[F_].any(1)]; d = unit(q[F_].mean(1) - o.c); a, e = np.degrees(np.arctan2(abs(d[:, 0]), -d[:, 1])), np.degrees(np.arcsin(d[:, 2])); near = ((o.nv[F_].mean(1) * d).sum(1) > .15); F_ = F_[near]
         o.T = F_; k = q[F_]; o.area = np.linalg.norm(np.cross(k[:, 1] - k[:, 0], k[:, 2] - k[:, 0]), axis=1); ok = np.nonzero((q[:, 2] > o.eye - .30) & (abs(q[:, 0]) < .2))[0]; o.tree = cKDTree(q[ok]); o.sp, o.sn = q[ok], o.nv[ok]
         v = np.unique(F_); v = v[np.linalg.norm(q[v] - o.c, axis=1) > .05]; o.dirs = unit(q[v] - o.c); o.rad = np.linalg.norm(q[v] - o.c, axis=1); o.dt = cKDTree(o.dirs)
-        z = o.pc.z(362 / 3) - o.c[2]; y = o.at(np.array([[0, -1, z / .09]]))[0]; a0 = np.degrees(np.arctan2(z, abs(y[1] - o.c[1]))) - 3; o.a0 = a0; o.HL = np.array([(0, a0), (16, a0 + 1.5), (30, a0 - 1), (44, a0 - 8), (56, a0 - 14), (66, 2), (74, -12), (82, -20), (90, -4), (100, -2), (112, -22), (135, -38), (180, -44)], float).T
+        o.c, o.HL = hairline(P, o.pc, HAIRLINE[n], n); o.a0 = o.HL[1, 0]
     def at(o, d, lift=0.):
         d = unit(np.asarray(d, float)); g, k = o.dt.query(d, k=6); w = 1 / (g + .02) ** 2; return o.c + d * (((o.rad[k] * w).sum(-1) / w.sum(-1)) + lift)[..., None]
     def frame(o, p): d = unit(p - o.c); return np.degrees(np.arctan2(d[..., 0], -d[..., 1])), np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1))), d
@@ -56,23 +57,29 @@ def under(sk, rng, count, flow, length): r, n = sk.roots(count, rng); return gro
 def width(H, r, rng, tip=.35): return np.linspace(1, tip, H.shape[1])[None] ** .8 * r * rng.uniform(.75, 1.25, (len(H), 1))
 
 
-def curls(sk, rng, count=44000, nl=1500):
-    "locks of loose rings: every lock turns about its own middle line, the hairs of a lock keep together and open a little at the end"
-    r, n = sk.roots(nl, rng); a, e, d = sk.frame(r); W = sk.at(np.array([[.22, .55, .80]]))[0]; wob = field(rng, 40, .35); up = sm(5, 45, e); fr = sm(75, 35, abs(a)) * sm(-5, 20, e); low = 1 - sm(-30, 0, e); rng0 = np.where(a < 5, rng.random(nl), 1.)
-    def flow(p, t): nn = unit(p - sk.c); f = unit(p - W) * .8 + np.where((rng0 < .05)[:, None], np.array([.25, -1.0, -.5]), np.array([-.85, .15, .55])) * fr[:, None] * (1 - .6 * t) + np.array([0, .55, -.65]) * (1 - fr)[:, None] + wob(r); return unit(f - nn * (f * nn).sum(1, keepdims=True) * .8)
-    Ln = .74 * (.076 + .020 * fr + .012 * up - .018 * sm(60, 80, abs(a)) * sm(100, 85, abs(a)) * low) * rng.uniform(.72, 1.12, nl); M = 64; lift = (.002 + .015 * rng.random(nl) ** 1.3) * (.35 + .65 * np.clip(up + .5 * (abs(a) > 110), 0, 1)); G = relax(grow(sk, r, n, flow, Ln, rng, M, .75, .55, lift, .86), 4)
-    u = np.linspace(0, 1, M); T_ = unit(np.gradient(G, axis=1)); ref = unit(G - sk.c); o1 = unit(ref - T_ * (ref * T_).sum(-1, keepdims=True)); o2 = np.cross(T_, o1); per = rng.uniform(.046, .072, nl); ph = rng.uniform(0, 6.28, nl); sg = rng.choice([-1, 1], nl); amp = rng.uniform(.0040, .0080, nl)[:, None] * sm(.05, .55, u)[None]; an = sg[:, None] * 6.283 * (Ln / per)[:, None] * u ** 1.25 + ph[:, None]; G = G + (np.cos(an) * amp)[..., None] * o1 * .8 + (np.sin(an) * amp)[..., None] * o2 + o1 * (amp * .6)[..., None]; keep = np.linalg.norm(sk.clear(G, -1.) - G, axis=2).max(1) < .006; G, r, n = G[keep], r[keep], n[keep]; G = relax(sk.clear(G, .0025), 3); G = relax(sk.clear(G, .0025), 1); far = np.linalg.norm(np.diff(G, axis=1), axis=2).max(1) > .0045; print('locks thrown out', far.sum()); keep = ~far & (np.linalg.norm(G - sk.c, axis=2).max(1) < .150); G, r, n = G[keep], r[keep], n[keep]
-    R, N = sk.roots(count, rng); dd, k = cKDTree(r).query(R, k=3); w = 1 / (dd + .001) ** 2; k = k[np.arange(len(R)), (rng.random((len(R), 1)) > np.cumsum(w / w.sum(1, keepdims=True), 1)).sum(1).clip(0, 2)]
-    off = R - r[k]; b = rng.normal(0, 1, (len(R), 2)); b = unit(b) * rng.random((len(R), 1)) ** .55 * rng.uniform(.0014, .0036, len(r))[k][:, None]; join = sm(0, .38, u)[None, :, None]; loose = (1 + .5 * u ** 3)[None, :, None]; T2 = unit(np.gradient(G, axis=1)); p1 = unit(np.cross(T2, unit(G[:, -1:] - G[:, :1]) + 1e-3)); p2 = np.cross(T2, p1); H = G[k] + off[:, None] * (1 - join) + (p1[k] * b[:, None, :1] + p2[k] * b[:, None, 1:]) * join * loose * (1 - .85 * u[None, :, None] ** 1.5)
-    st = rng.random(len(R)) < .025; H = H + (np.cumsum(rng.normal(0, .00011, H.shape), 1)) * np.where(st, 2.5, .25)[:, None, None]; H = sk.clear(relax(H, 1), .0006); cut = rng.uniform(.86, 1, len(H)); idx = (u[None] * cut[:, None]) * (M - 1); lo = np.minimum(idx.astype(int), M - 2); f = (idx - lo)[..., None]; q = np.arange(len(H))[:, None]; H = H[q, lo] * (1 - f) + H[q, lo + 1] * f
-    U = under(sk, rng, 22000, lambda p, t: unit(p - W), .016); return [(H, width(H, 6.5e-5, rng)), (U, width(U, 8e-5, rng))]
+def curls(sk, rng, count=62000, nl=460):
+    "big loose curls combed back from the forehead: fat locks that turn about their own line, one falling over the brow on her right"
+    r, n = sk.roots(nl * 2, rng); keep = np.ones(len(r), bool); tr = cKDTree(r)      # evenly spread
+    for i in range(len(r)):
+        if keep[i]: j = np.array(tr.query_ball_point(r[i], .0058)); keep[j[j > i]] = False
+    r, n = r[keep], n[keep]; nl = len(r); a, e, d = sk.frame(r); W = sk.at(np.array([[.10, .55, .80]]))[0]; wob = field(rng, 34, .30); up = sm(5, 45, e); fr = sm(80, 40, abs(a)) * sm(0, 18, e); side = sm(50, 75, abs(a)) * sm(125, 100, abs(a)) * (1 - up)
+    lock = (a < -4) & (a > -26) & (e < sk.a0 + 13)
+    def flow(p, t):
+        nn = unit(p - sk.c); f = np.array([0, 1., .15]) * fr[:, None] + np.c_[np.sign(p[:, 0]) * .25, np.full(nl, .8), np.full(nl, -.75)] * (1 - fr)[:, None] + wob(r); f = np.where(lock[:, None], np.array([-.25 + .5 * t, -.75 + 1. * t, -.25 - 1.2 * t]), f); return unit(f - nn * (f * nn).sum(1, keepdims=True) * .8)
+    Ln = (.070 + .024 * fr + .016 * up - .028 * side) * rng.uniform(.8, 1.15, nl); Ln = np.where(lock, .058 * rng.uniform(.8, 1.1, nl), Ln); M = 72; lift = (.002 + .0075 * rng.random(nl)) * (.30 + .70 * np.clip(up + .4 * (abs(a) > 110), 0, 1)); G = relax(grow(sk, r, n, flow, Ln, rng, M, np.where(lock, .9, 1.0)[:, None], .35, lift, .86), 5)
+    u = np.linspace(0, 1, M); T_ = unit(np.gradient(G, axis=1)); ref = unit(G - sk.c); o1 = unit(ref - T_ * (ref * T_).sum(-1, keepdims=True)); o2 = np.cross(T_, o1); per = rng.uniform(.056, .085, nl); ph = rng.uniform(0, 6.28, nl); sg = rng.choice([-1, 1], nl); amp = rng.uniform(.0065, .0105, nl)[:, None] * sm(.08, .7, u)[None] * (1 - .35 * side)[:, None]; an = sg[:, None] * 6.283 * (Ln / per)[:, None] * u ** 1.35 + ph[:, None]; G = G + (np.cos(an) * amp)[..., None] * o1 * .8 + (np.sin(an) * amp)[..., None] * o2 + o1 * (amp * .45)[..., None]
+    ok = np.linalg.norm(sk.clear(G, -1.) - G, axis=2).max(1) < .007; ok &= (sk.hornd(r) > .0035); el = np.degrees(np.arcsin(np.clip(unit(G - sk.c)[..., 2], -1, 1))); azz = abs(np.degrees(np.arctan2(G[..., 0], -(G[..., 1] - sk.c[1])))); low = ((el < sk.a0 - 1) & (azz < 50)).any(1); ok &= ~low | lock; G, r, n, Ln = G[ok], r[ok], n[ok], Ln[ok]; G = relax(sk.clear(G, .003), 2); far = np.linalg.norm(np.diff(G, axis=1), axis=2).max(1) > .005; G, r, n = G[~far], r[~far], n[~far]; print('locks', len(r), 'left out', (~ok).sum(), far.sum())
+    R, N = sk.roots(count, rng, soft=8); dd, k = cKDTree(r).query(R, k=3); w = 1 / (dd + .001) ** 3; k = k[np.arange(len(R)), (rng.random((len(R), 1)) > np.cumsum(w / w.sum(1, keepdims=True), 1)).sum(1).clip(0, 2)]; near = np.linalg.norm(R - r[k], axis=1) < .016; R, k = R[near], k[near]
+    fat = rng.uniform(.0038, .0074, len(r)); off = R - r[k]; b = rng.normal(0, 1, (len(R), 2)); sub = rng.integers(0, 5, len(R)); cen = unit(rng.normal(0, 1, (len(r) * 5, 2))) * .62; b = cen[k * 5 + sub] + unit(b) * rng.random((len(R), 1)) ** .6 * .40; b = b * fat[k][:, None]; join = sm(0, .30, u)[None, :, None]; T2 = unit(np.gradient(G, axis=1)); flat = unit(np.cross(T2, unit(G - sk.c))); p2 = np.cross(T2, flat); shape = (.55 + .45 * np.sin(np.pi * np.clip(u * .9 + .1, 0, 1))) * (1 - .80 * sm(.55, 1, u)); H = G[k] + off[:, None] * (1 - join) + (flat[k] * b[:, None, :1] * 1.35 + p2[k] * b[:, None, 1:] * .75) * join * shape[None, :, None]
+    st = rng.random(len(R)) < .02; H = H + np.cumsum(rng.normal(0, .00011, H.shape), 1) * np.where(st, 2.2, .22)[:, None, None]; H = sk.clear(relax(H, 1), .0006); cut = rng.uniform(.88, 1, len(H)); ix = (u[None] * cut[:, None]) * (M - 1); lo = np.minimum(ix.astype(int), M - 2); f = (ix - lo)[..., None]; q = np.arange(len(H))[:, None]; H = H[q, lo] * (1 - f) + H[q, lo + 1] * f
+    U = under(sk, rng, 24000, lambda p, t: unit(np.array([0, 1., -.2]) + 0 * p), .016); return [(H, width(H, 6.2e-5, rng)), (U, width(U, 7e-5, rng))]
 
 
 def bun(sk, rng, count=42000):
     n, pc = sk.n, sk.pc; sd = lambda a: np.array([0, pc.y(X0(n) + (a[0] - 813) / 3), pc.zs(362 + a[1] / 3)]); tie = sd((1395, 205)); td = unit(tie - sk.c); G = []
-    r, nn = sk.roots(count, rng, soft=7); a, e, d = sk.frame(r); M = 60; u = np.linspace(0, 1, M); om = np.arccos(np.clip(d @ td, -1, 1))[:, None]; D = (np.sin((1 - u) * om)[..., None] * d[:, None] + np.sin(u * om)[..., None] * td) / np.maximum(np.sin(om), 1e-3)[..., None]; sag = np.array([0, .10, -.35]) * (np.sin(np.pi * u)[None] * sm(20, -20, e)[:, None] * .8)[..., None]; D = unit(D + sag)
-    clump = rng.choice(len(r), 900, replace=False); _, k = cKDTree(r[clump]).query(r); lay = rng.uniform(.0006, .0062, 900)[k] * .65 + rng.uniform(.0004, .0040, len(r)) * .5; lift = lay[:, None] * sm(0, .22, u)[None] + .010 * sm(.70, 1, u)[None] * rng.uniform(.3, 1.2, len(r))[:, None]; H = sk.at(D.reshape(-1, 3), lift.ravel()).reshape(len(r), M, 3); H = H + (H[clump][k] - H) * (.45 * np.sin(np.pi * u) ** .8)[None, :, None] * .8
-    ph = rng.uniform(0, 6.28, 900)[k]; side = unit(np.cross(D, np.gradient(D, axis=1))); H = H + side * (.0011 * np.sin(u[None] * 9 + ph[:, None]) * np.sin(np.pi * u)[None])[..., None] + np.cumsum(rng.normal(0, .00004, H.shape), 1); H = sk.clear(sk.spare(relax(H, 2)), .0005); G.append((H, width(H, 6.2e-5, rng, .8)))
+    r, nn = sk.roots(count, rng, soft=15); a, e, d = sk.frame(r); M = 60; u = np.linspace(0, 1, M); om = np.arccos(np.clip(d @ td, -1, 1))[:, None]; D = (np.sin((1 - u) * om)[..., None] * d[:, None] + np.sin(u * om)[..., None] * td) / np.maximum(np.sin(om), 1e-3)[..., None]; sag = np.array([0, .10, -.35]) * (np.sin(np.pi * u)[None] * sm(20, -20, e)[:, None] * .8)[..., None] + np.array([1., 0, 0]) * (np.sin(np.pi * u ** .7)[None] * (np.clip(a / 26, -1, 1) * sm(75, 40, abs(a)) * .20)[:, None])[..., None]; D = unit(D + sag)
+    clump = rng.choice(len(r), 900, replace=False); _, k = cKDTree(r[clump]).query(r); lay = rng.uniform(.0006, .0062, 900)[k] * .65 + rng.uniform(.0004, .0040, len(r)) * .5; lift = lay[:, None] * sm(0, .30, u)[None] + .0085 * (np.sin(np.pi * np.clip(u * 1.35, 0, 1)) ** .8 * sm(40, 10, abs(a))[:, None]) + .010 * sm(.70, 1, u)[None] * rng.uniform(.3, 1.2, len(r))[:, None]; H = sk.at(D.reshape(-1, 3), lift.ravel()).reshape(len(r), M, 3); H = H + (H[clump][k] - H) * (.45 * np.sin(np.pi * u) ** .8)[None, :, None] * .8
+    ph = rng.uniform(0, 6.28, 900)[k]; side = unit(np.cross(D, np.gradient(D, axis=1))); H = H + side * (.0011 * np.sin(u[None] * 9 + ph[:, None]) * np.sin(np.pi * u)[None])[..., None] + np.cumsum(rng.normal(0, .00004, H.shape), 1); H = sk.clear(sk.spare(relax(H, 2)), .0005); ww = width(H, 6.2e-5, rng, .8); ww *= np.where(sk.inside(H[:, 0], 12) < .9, 1, 0)[:, None] * (np.clip(u / .22, .12, 1) ** .8 - 1)[None] + 1; G.append((H, ww))
     # the roll: a thick plait wound round the tie, over a full core
     ax = unit(np.array([0, .42, 1.])); e1 = np.array([1., 0, 0]); e2 = np.cross(ax, e1); C = tie + ax * .002 + e2 * .004 * np.sign(e2[1]); t = np.linspace(-.6, 2 * np.pi * 1.55, 220); ra = .030 - .010 * sm(5.2, 9.7, t); line = C + ra[:, None] * (np.cos(t + 2.2)[:, None] * e1 + np.sin(t + 2.2)[:, None] * e2) + ax * (.004 + .020 * sm(4.5, 8.5, t))[:, None]; B = braid(line, (line - C) + ax * .025, .0165, rng, 9000, taper=.9, M=230, period=.105); G.append((B, width(B, 7.5e-5, rng, .9)))
     m = 5000; q = unit(rng.normal(0, 1, (m, 3))); t2 = np.linspace(0, 1.9, 26); a_ = rng.uniform(0, 6.28, m); rr = .031 * rng.random(m) ** .5; core = C + (np.cos(a_[:, None] + t2) * rr[:, None])[..., None] * e1 + (np.sin(a_[:, None] + t2) * rr[:, None])[..., None] * e2 + ax * ((rng.random(m) * .032 - .010) * (1 - .3 * (rr / .036) ** 2))[:, None, None]; G.append((core, width(core, 7e-5, rng, .9)))
@@ -93,6 +100,6 @@ def bun(sk, rng, count=42000):
 
 
 STYLE = {0: curls, 4: bun}
-COLOUR = {0: (.0045, .0036, .0034), 4: (.0085, .0055, .0046)}
+COLOUR = {0: (.0045, .0036, .0034), 4: (.0052, .0036, .0032)}
 if __name__ == '__main__':
     for n in map(int, sys.argv[1:]): sk = Skull(n); G = STYLE[n](sk, np.random.default_rng(5)); np.savez(f'{T}hair_{n}.npz', **{f'h{i}': g[0].astype('f4') for i, g in enumerate(G)}, **{f'r{i}': g[1].astype('f4') for i, g in enumerate(G)}, col=np.array(COLOUR[n])); print(n, 'hairline', round(sk.a0, 1), [g[0].shape[:2] for g in G])

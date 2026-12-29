@@ -48,13 +48,13 @@ def tail(st, P, skin, seed=0, rows=420, around=72):
 CLOTH = dict(m=(None, None), f=([np.array(v, float) for v in ([(0, 605), (110, 577), (150, 570), (150, 600), (110, 602), (75, 624), (40, 655), (12, 684), (0, 684)], [(0, 438), (110, 434), (110, 385), (92, 380), (80, 352), (64, 312), (62, 262), (51, 262), (48, 310), (32, 346), (0, 361)])], [np.array(v, float) for v in ([(0, 419), (75, 405), (110, 402), (110, 420), (75, 428), (50, 447), (25, 464), (8, 480), (0, 480)], [(0, 319), (90, 317), (90, 290), (64, 291), (44, 279), (27, 232), (33, 185), (23, 185), (14, 210), (0, 215)])]))
 def cloth(st, s, f):
     "0..1: under cloth, and how near its hem"
-    men = st.men; z = f.p[:, 2] - st.foot; arm = s.on_arm
+    men = st.men; z = f.p[:, 2] - st.foot; arm = s.on_arm; ia = [i for i, b in enumerate(L.BN) if b.startswith(('upperarm', 'lowerarm', 'hand'))]; Wa = f.on(L.W[:S][:, ia].sum(1))
     if men: m = ((z > .797) & (z < 1.0 + .01 * f.n[:, 1]) & (arm < .3)).astype('f4')
     else:
         m = np.zeros(len(z), 'f4')
         for back, polys in ((False, CLOTH['f'][0]), (True, CLOTH['f'][1])):
-            q = st.px(f.p, back); side = (f.n[:, 1] > -.45) if back else (f.n[:, 1] < .45)
-            for g in polys: im = np.zeros((1400, 400), 'u1'); cv2.fillPoly(im, [np.round(g * 2).astype(int) * [1, 1]], 1) if g[:, 1].max() * 2 < 1400 else cv2.fillPoly(im, [np.round(g).astype(int)], 1); k = 2 if g[:, 1].max() * 2 < 1400 else 1; x = np.clip((q[:, 0] * k).astype(int), 0, 399); y = np.clip((q[:, 1] * k).astype(int), 0, 1399); m = np.maximum(m, im[y, x] * side * (arm < .55))
+            q = st.px(f.p, back); band = (st.px(f.p)[:, 1] > 384) & (st.px(f.p)[:, 1] < 640); side = ((f.n[:, 1] > 0) == back) | band; arm = Wa
+            for g in polys: im = np.zeros((1400, 400), 'u1'); cv2.fillPoly(im, [np.round(g * 2).astype(int) * [1, 1]], 1) if g[:, 1].max() * 2 < 1400 else cv2.fillPoly(im, [np.round(g).astype(int)], 1); k = 2 if g[:, 1].max() * 2 < 1400 else 1; x = np.clip((q[:, 0] * k).astype(int), 0, 399); y = np.clip((q[:, 1] * k).astype(int), 0, 1399); m = np.maximum(m, im[y, x] * side * (Wa < .42))
     m = HD.blur(s, m, .0012); w = HD.blur(s, (m > .5).astype('f4'), .006); return np.clip((m - .5) * 6 + .5, 0, 1), np.clip(1 - abs(w - .72) / .2, 0, 1) * (m > .5)
 
 
@@ -65,10 +65,10 @@ def dressed(st, s, f, C, h, rough, skin):
     if True:
         import mh_muscles as MU, mh_muscle_map as MM
         def rel(): fig = MU.Figure.load(MM.MUSCLES); spot = np.einsum('tk,tkj->tj', s.share, fig.p[s.corner]); return np.stack(MU.relief(fig, spot, fibres=True))
-        high = HD.kept(('m', len(s.p)), rel)[0]; hp = np.clip(HD.blur(s, high, .0045) - HD.blur(s, high, .022), -.006, .006); h = h + hp * (.05 if men else .05) * off; C = C * (1 + (1.5 if men else 2) * np.minimum(hp, 0) * off)[:, None]
+        high = HD.kept(('m', len(s.p)), rel)[0]; hp = np.clip(HD.blur(s, high, .0045) - HD.blur(s, high, .022), -.006, .006); h = h + hp * (.10 if men else .05) * off * np.clip(s.on_arm + (s.leg != 0), 0, 1); C = C * (1 + (1.5 if men else 2) * np.minimum(hp, 0) * off)[:, None]
     sk = np.array(skin, 'f4'); mix = lambda C, t, a: C + (np.asarray(t, 'f4') - C) * np.clip(a, 0, 1)[:, None]
     big = noise(s.p, .07, 201, 3); C = mix(C, sk * [.80, .70, .74], .30 * step(.0, .9, big) * off); C = mix(C, np.minimum(sk * 1.12, 1), .22 * step(.1, .9, -big) * off)
     ve = np.exp(-(np.abs(noise(s.p * np.array([1, 1, .45]), .020, 202, 2)) / .055) ** 2) * step(.25, .7, noise(s.p, .09, 203, 1) * .5 + .5) * off; lim = np.clip(s.on_arm * 1.0 + .35 * (s.leg != 0), 0, 1); C = mix(C, sk * [.70, .62, .78], .16 * ve * lim); h = h + .00030 * ve * lim * (1 if men else .3)
     if men:
         c = np.array([80., 367.]); q = st.px(f.p); r = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) / st.SF; on = (f.n[:, 1] < -.2) * (s.on_arm < .3); ar = step(.0135, .0095, r + .0012 * noise(s.p, .004, 205, 2)) * on; C = mix(C, sk * [.62, .48, .50], .8 * ar); nip = np.exp(-(r / .0040) ** 4) * on; h = h + .0022 * nip + .00012 * ar * noise(s.p, .0018, 206, 2)
-    m, hem = cloth(st, s, f); w = noise(s.p, .0016, 207, 1); crease = noise(s.p * np.array([1, 1, 2.2]), .035, 208, 3); C = mix(C, np.array([.175, .175, .19]) * (1 + .10 * w + .14 * crease + .10 * hem)[:, None], m); h = h * (1 - m) + m * (.0014 + .00005 * w + .0010 * crease + .0005 * hem); rough = rough * (1 - m) + .82 * m; return C, h, rough, m
+    m, hem = cloth(st, s, f); w = noise(s.p, .0016, 207, 1); crease = noise(s.p * np.array([1, 1, 2.2]), .035, 208, 3); C = mix(C, np.array([.175, .175, .19]) * (1 + .10 * w + .14 * crease + .10 * hem)[:, None], m); h = h * (1 - m) + m * (.0014 + .00005 * w + .0010 * crease + .0005 * hem); rough = np.clip(rough + .06 * off + .05 * noise(s.p, .02, 209, 3) * off, 0, 1) * (1 - m) + .82 * m; return C, h, rough, m
