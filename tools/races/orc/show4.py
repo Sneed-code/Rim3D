@@ -4,14 +4,19 @@ TUSK=dict(m0=dict(line=[(50,304,132),(70,328,140),(90,300,148),(77,262,150)],sma
  m1=dict(line=[(60,303,534),(108,354,548),(130,290,562),(93,242,560)],small=[(55,305,527),(65,303,528),(67,292,531),(64,280,533)],r=.0130,rs=.0052,ivory=(.56,.38,.20),root=(.26,.13,.05)),
  m2=dict(line=[(40,310,974),(53,324,982),(60,300,986),(53,269,986)],small=None,r=.0068,ivory=(.62,.50,.30),root=(.34,.20,.09)),
  m3=dict(line=[(44,293,1383),(61,306,1390),(70,282,1394),(62,256,1393)],small=None,r=.0092,ivory=(.58,.49,.30),root=(.30,.19,.09)))
+def uneven(P,n,much=float(os.environ.get('UNEVEN',1))):
+    import mh_uneven as U
+    f=f'/tmp/uneven_{ref.SEX}.npz'
+    if not os.path.exists(f): np.savez(f,**U.shapes(L.H,ref.SEX))
+    z=np.load(f); w=U.roll({'m0':3,'m1':8,'m2':12,'m3':21,'f0':5,'f1':14,'f2':23,'f3':31,'f4':44}[n],much); print(n,{k:round(v,2) for k,v in w.items()}); return P+sum(z[k]*v for k,v in w.items())
 def one(n,hair=True):
     t=TUSK.get(n,{}); f=F.Face(n); W=ref.SEX=='f'
     for k in('line','small'):
-        if t.get(k) and len(t[k])==4: a=np.array(t[k][0]); t[k]=[tuple(a+[-9,5,20])]+t[k]
-    P=np.load(f'face_{n}.npy'); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.20,.066,.004),white=(.24,.19,.145),ir_=.42,pupil=.21,lid=.9,spark=True,coat=.25)] if W else [X.eyes(q,L.base('m'),iris=(.32,.13,.018),white=(.26,.20,.15),ir_=.56,pupil=.24,lid=.6),X.tusks(at=f.p,**TUSK[n])]; d={}
+        if t.get(k) and len(t[k])==4: a=np.array(t[k][0]); t[k]=[tuple(a+[-2,17,13])]+t[k]
+    P=uneven(np.load(f'face_{n}.npy'),n); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.21,.092,.007),white=(.24,.19,.145),ir_=.42,pupil=.21,lid=.9,spark=True,coat=.06)] if W else [X.eyes(q,L.base('m'),iris=(.24,.098,.007),white=(.24,.18,.13),ir_=.56,pupil=.19,lid=.45,spark=True,coat=.08),X.tusks(at=f.p,**TUSK[n])]; d={}
     if hair and os.path.exists(f'hair_{n}.npz'): z=np.load(f'hair_{n}.npz',allow_pickle=True); d={k:z[k] for k in z.files if k.startswith('hair')}; parts+=[x.item() for k,x in z.items() if k.startswith('part')]
     if W: lh,lr=X.lashes(q); d.update(hair19=lh,hairr19=lr,haircol19=np.array([.006,.005,.004]))
     np.savez(f'/tmp/s_{n}.npz',p=q[:L.S],faces=L.H.faces,uv=L.H.uv[L.H.uv_faces].reshape(-1,2),parts=len(parts),**{f'part{i}':np.array(v,dtype=object) for i,v in enumerate(parts)},**d)
-    vs=[{**{k:v for k,v in j.items() if k not in('p','sub')},'k':float(os.environ.get('RES',1))} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16))); FF.sheet(f,n,f't_{n}.png')
+    vs=[{**{k:v for k,v in j.items() if k not in('p','sub')},'k':float(os.environ.get('RES',1))} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16)),**({'lights':[((-1.3,.35,.25),46),((.9,.2,-.6),5)],'sky':.12} if os.environ.get('LIGHT')=='side' else {'lights':[((-.95,.85,.75),44),((.95,.25,.45),9),((.5,.9,-.9),16)],'sky':.24})); OUT='s' if os.environ.get('LIGHT')=='side' else 't'; FF.sheet(f,n,f'{OUT}_{n}.png')
 if __name__=='__main__':
     for n in sys.argv[1:]: one(n)

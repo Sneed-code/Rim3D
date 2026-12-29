@@ -29,23 +29,26 @@ def make(s,f,o,tone=TONE['m0'],scars=(),brows=1.,cover=True,me=None):
     wp=np.c_[noise(s.p,.012,401,2),noise(s.p,.012,402,2)]*1.6; form,high=H.heights(s,f,face=False); form=form*(1-o.head)   # the body's own muscles below the head
     fine=1.5*(draw(o.a+wp,FINE,o.u)+draw(o.b+wp,SIDE,o.v*(o.y<395),1.3,.0005)); ear=1.8*draw(o.b,EAR,o.e); broad=draw(o.a,sum(folds.FR.values(),[]),o.u)+draw(o.b,sum(folds.SD.values(),[]),o.v)
     arm,leg=s.arm,s.leg; g1,r1=swirl(s.p,410); g2,r2=swirl(s.p,420,.030,.0052); hands=np.maximum(s.palm,s.sole)
-    keep=np.clip(.8+.2*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-.75*s.lips)*(1-.55*(s.ears>.5)); lines=(-.00060*g1+.00034*r1)*keep*(1-.35*o.head)+(-.00060*g2+.00028*r2)*keep*1.
+    brow_=1-.75*step(190,172,o.y)*(s.ears<.3)
+    keep=np.clip(.8+.2*noise(s.p,.05,9),0,1)*(1-.8*hands)*(1-.75*s.lips)*(1-.55*(s.ears>.5)); lines=(-.00060*g1+.00034*r1)*keep*(1-.72*o.head*brow_)+(-.00060*g2+.00028*r2)*keep*(1-.70*o.head*brow_)
     pore,_=cells(s,.0021,3); pores=-.00010*step(.3,0,pore); mid,_=cells(s,.0052,2); net=-.00022*step(.18,0,mid)*np.clip(.6*step(.2,1,arm)+.5*leg+.4*s.knuckle,0,1)
     v1=H.veins(s,f,.075,74,.075); v2=H.veins(s,f,.036,174,.05); where=np.clip(step(.25,.45,arm)*.8+step(.5,1.,arm)*.5+.45*step(.35,.8,leg)*(leg<1),0,1)*(1-hands); hd=step(.9,1.1,arm)*step(1.7,1.3,arm)*(1-s.palm); vein=blur(s,np.maximum(v1*where*step(-.4,.1,noise(s.p,.12,5)),v2*hd*.8),.0012)
+    import wrinkles as WR; fh=F.HEADS['m0']; fold=WR.depth(o.a,WR.families(fh,True),o.u*np.where(s.ears>.3,0,1)*(1-.8*s.lips)*o.head,s.p,noise)+WR.depth(o.a,WR.neck(fh),f.front*step(fh['eye']+60,fh['eye']+110,o.y)*step(fh['eye']+260,fh['eye']+200,o.y)*(abs(s.p[:,0])<.11),s.p,noise,19)
     lipc=s.lips*step(.35,.85,noise(np.c_[s.p[:,0],s.p[:,1]*.1,s.p[:,2]*.1],.0026,66,2))
-    lump=.00030*noise(s.p,.012,4,3)*(1-.6*s.lips); h=form+fine+ear+lines+pores+net+vein*.0026+lump-.0004*lipc
+    lcr=np.maximum(0,.5+.5*np.sin(s.p[:,0]*2*np.pi/.0040+2.6*noise(s.p,.010,71,2)))**3*step(.15,.6,.5+.5*noise(s.p,.008,72,2))*s.lips; mz=np.exp(-((o.a[:,0]/62)**4+((o.a[:,1]-278)/22)**4))*o.u; ch_=np.exp(-((o.a[:,0]/75)**4+((o.a[:,1]-352)/26)**4))*o.u; m1,m2=swirl(s.p*np.array([1,1,.62]),430,.011,.0031); lines=lines+(-.00042*m1+.00024*m2)*np.clip(mz+.7*ch_,0,1)*(1-s.lips)
+    lump=.00030*noise(s.p,.012,4,3)*(1-.6*s.lips); h=form+fine*.8+fold*1.4+ear+lines+pores+net+vein*.0026+lump-.00055*lcr-.0002*lipc
     c=lambda *v:np.array(v,'f4'); skin,dark,pale=[c(*t) for t in tone]; tan=skin*.55+c(.62,.40,.25)*.45; mix=lambda C,t,k:C+(t-C)*np.clip(k,0,1)[:,None]
     cloud=.5+.5*noise(s.p,.06,5,4,.55); spot=.5+.5*noise(s.p,.010,6,3,.6); C=np.tile(skin,(N,1)); C=mix(C,dark,.22*step(.4,.95,cloud)+.16*step(.55,.95,spot)); C=mix(C,pale,.16*step(.4,.95,1-cloud))
     # where flesh stands proud the hide is worn pale, in the folds it is dark: from the drawn forms, never from the mesh
-    b=broad/.004; C=mix(C,pale,.30*np.clip(b,0,1)); C=mix(C,dark,.42*np.clip(-b,0,1)+.32*np.clip(-(fine+ear*.6)/.0018,0,1))
+    b=broad/.004; C=mix(C,dark,.55*np.clip(-fold/.0010,0,1)); C=mix(C,pale,.25*np.clip(fold/.0003,0,1)); C=mix(C,pale,.30*np.clip(b,0,1)); C=mix(C,dark,.42*np.clip(-b,0,1)+.32*np.clip(-(fine+ear*.6)/.0018,0,1))
     C=mix(C,dark,.72*np.clip(-f.curv2/.006,0,1)*(1-o.head)+.45*np.clip(-f.curv/.0016,0,1)*(1-o.head)); C=mix(C,pale,.10*np.clip(f.curv2/.007,0,1)*(1-o.head)); C=mix(C,skin*1.3+.02,(.30*np.clip(f.curv2/.007,0,1)+.22*step(.002,.010,blur(s,high,.003)-blur(s,high,.016)))*(1-o.head))
     bf=f.form/.0055*(1-o.head); C=mix(C,dark,.46*np.clip(-bf,0,1)); C=mix(C,skin*1.32+.02,.42*np.clip(bf,0,1))
-    C=mix(C,pale,(.34*r1+.24*r2)*keep*(1-.3*o.head)); C=mix(C,dark,(.34*g1+.30*g2)*keep*(1-.3*o.head))
+    C=mix(C,pale,(.34*r1+.24*r2)*keep*(1-.62*o.head*brow_)); C=mix(C,dark,(.34*g1+.30*g2)*keep*(1-.62*o.head*brow_))
     X,Y=o.a.T; g=lambda x,y,rx,ry:np.exp(-((X-x)/rx)**2-((Y-y)/ry)**2)*o.u
     C=mix(C,dark,.80*g(44,222,30,9)+.45*g(24,222,12,9)+.35*g(62,336,34,12)+.25*g(0,317,34,7)); C=mix(C,dark*.55,.55*g(46,220,20,6)); C=mix(C,pale,.45*g(0,240,9,9)+.30*g(0,342,20,12)+.22*g(26,196,12,12)+.22*g(84,239,18,9))
     C=mix(C,tan,.30*g(26,248,10,10)+.18*g(0,250,20,10)); under=step(-.2,-.7,o.n[:,2])*step(5,9,X)*step(29,23,X)*(Y>240)*(Y<258)*(o.u+.6*(o.p[:,1]<F.Face('m0').y(140))); C=mix(C,c(.05,.028,.016),.96*under)
     er=s.ears*o.e; C=mix(C,tan*.80,.45*er); con=np.exp(-(folds.seg(o.b,[(270,646),(284,636)])/8)**2)*er; C=mix(C,c(.15,.085,.045),.85*con)
-    low=step(-.0006,.0006,.7505-s.p[:,2]); up=np.interp(X,[0,14,25,40,60,84],[289,285,288,296,306,314]); upm=step(-1.5,1.5,Y-up); lipin=s.lips*step(-.138,-.146,s.p[:,1]); C=mix(C,(skin*.62+c(.56,.43,.31)*.42*skin.mean()/.345),.6*s.lips*low); C=mix(C,dark*c(1.0,.72,.62),.85*s.lips*(1-low)*upm); C=mix(C,c(.33,.19,.12),.45*lipc*low); C=mix(C,c(.10,.05,.035),.9*s.lips*(1-step(-.135,-.144,s.p[:,1]))*(X<70)*upm)
+    low=step(-.0006,.0006,.7505-s.p[:,2]); up=np.interp(X,[0,14,25,40,60,84],[289,285,288,296,306,314]); upm=step(-1.5,1.5,Y-up); lipin=s.lips*step(-.138,-.146,s.p[:,1]); ls=blur(s,s.lips.astype('f4'),.0014); C=mix(C,skin*.30+c(.50,.33,.245)*.70*skin.mean()/.345,.78*ls*low); C=mix(C,dark*.8,.55*lcr*low); C=mix(C,dark*c(1.0,.72,.62),.80*ls*(1-low)*upm); C=mix(C,c(.10,.05,.035),.9*s.lips*(1-step(-.135,-.144,s.p[:,1]))*(X<70)*upm)
     C=mix(C,tan,.75*s.palm+.7*s.sole+.45*s.knuckle+.30*step(1.25,1.9,arm)+.45*np.where(s.toes>0,s.toes,0)); C=mix(C,pale,.35*s.knuckle)
     P=np.c_[abs(s.p[:,0]),s.p[:,1:]]; j=s.joint
     for bn,r,k in(('lowerarm_l',.045,.45),('calf_l',.055,.55)): C=mix(C,pale*.5+tan*.5,k*np.exp(-((P-j[bn])**2).sum(1)/r**2/2)*(f.front if bn[0]=='c' else f.back)*(.55+.45*spot))

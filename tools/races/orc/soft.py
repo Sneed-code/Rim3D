@@ -19,7 +19,7 @@ def pairs(face):
     # the mouth's line: a bow, not a slot, its corners a little in and tucked back
     w,ln,_=H['low'][-1]; ux=H['up'][0][2]; lx=H['low'][0][2]; w*=.95; c=(w,H['low'][-1][1]+.3,H['low'][-1][2]+3); BOW=H.get('bow',1.8); ln=H['low'][0][1]
     mid=lambda x0,e:[(0,ln+.55*BOW+e,x0),(w*.22,ln-.35*BOW+e,x0+1.5),(w*.5,ln-.45*BOW+e,x0+6),(w*.8,ln+.1*BOW+e*.5,x0+15),c]
-    line(UP,[face.p(*q) for q in mid(ux,-.2)],1.); line(LOW,[face.p(*q) for q in mid(lx,.2)],1.)
+    line(UP,[face.p(*q) for q in mid(ux,.35)],1.); line(LOW,[face.p(*q) for q in mid(lx,-.35)],1.)
     for v,t in FF.lidrails(face): line(v,t,.7)
     for k,a in face.marks().items():
         if k in IDS and k[:2]!='e_' and k not in('lid_up','lid_low','eye_in','eye_out','nose_side','tip_side','nostril','wing_top'): o.append((IDS[k],a,dict(wing=.8,chin_side=3,jaw=3,jaw_fr=3,under=4,cheek=4,fold=4,bone=3,temple=3).get(k,2.)))
@@ -66,7 +66,17 @@ def nostrils(P,face):
     for _ in range(6): q=q+.6*(L.H.smooth(q,1)-q)*w[:,None]
     n=Q.normals(q); d=np.exp(-(((X-12)+.5*(b-223.5))/4.6)**2-((b-223.5)/2.9)**2)*free; q=q+np.array([0,.0036,.0006])*d[:,None]; ball=np.exp(-((X-19)/4.)**2-((b-219)/5.5)**2)*free; q=q+n*(.0012*ball)[:,None]
     P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(q-o)); return P
+def shut(P,over=.0004):
+    "no gap left between the lips anywhere: where the upper lip's edge stands over the lower one's, both go half way, and the lips with them"
+    q,A=L.pose(P,ref.turns(P)); q=q[:S]; D=np.zeros((S,3)); lu,ll=np.array(UP),np.array(LOW); par=lambda v:(lambda c:c/c[-1])(np.r_[0,np.cumsum(np.linalg.norm(np.diff(q[v],axis=0),axis=1))])
+    zu=np.interp(par(ll),par(lu),q[lu,2]); zl=np.interp(par(lu),par(ll),q[ll,2]); gu=np.maximum(q[lu,2]-zl+over,0)/2; gl=np.maximum(zu-q[ll,2]+over,0)/2
+    gu[0]=gu[0]; gu[-1]=gl[-1]=0
+    X=abs(q[:,0]); line=np.interp(X,np.sort(q[lu,0]),q[lu[np.argsort(q[lu,0])],2]); near=(np.abs(q[:,2]-line)<.02)&(X<abs(q[lu,0]).max()+.004)&(~EARS)
+    from scipy.spatial import cKDTree as KT
+    for v,g,sg in((lu,gu,-1),(ll,gl,1)):
+        d,i=KT(q[v]).query(np.c_[X,q[:,1:]]); other=KT(q[ll if sg<0 else lu]).query(np.c_[X,q[:,1:]])[0]; mine=near&(d<=other); D[:,2]+=sg*np.where(mine,g[i]*np.exp(-(d/.004)**2),0)
+    print('   lips apart, mm',round(float(max(gu.max(),gl.max())*2000),2)); P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(D)); return P
 if __name__=='__main__':
     B=np.load('bodyf.npy')
     for n in sys.argv[1:]:
-        f=F.Face(n); P=np.load(f'face_{n}.npy') if 0 else np.load(f'ears_{n}.npy'); q,A,D=onto(P,f); q1=q+D; q1=FF.outline(q1,f); P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(q1-q)); P=folds.woman(P,n); P=nostrils(P,f); np.save(f'face_{n}.npy',P); q2,_=L.pose(P,ref.turns(P)); L.clay(FF.jobs(q2,f,n)); FF.sheet(f,n,f'c_{n}.png'); FF.big(n,out=f'/tmp/z_{n}.png')
+        f=F.Face(n); P=np.load(f'face_{n}.npy') if 0 else np.load(f'ears_{n}.npy'); q,A,D=onto(P,f); q1=q+D; q1=FF.outline(q1,f); P=P.copy(); P[:S]+=np.einsum('vji,vj->vi',A[:S],Q.sym(q1-q)); P=folds.woman(P,n); P=nostrils(P,f); P=shut(shut(P)); np.save(f'face_{n}.npy',P); q2,_=L.pose(P,ref.turns(P)); L.clay(FF.jobs(q2,f,n)); FF.sheet(f,n,f'c_{n}.png'); FF.big(n,out=f'/tmp/z_{n}.png')
