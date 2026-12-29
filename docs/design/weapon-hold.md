@@ -477,3 +477,10 @@ short of it by up to 15 cm in every pose (gunrange on the PC). Now it is carried
 other big guns) and aimed with its back end low on the shoulder. Fitted in the cloud with the game's own arm solver: in none of
 604 looks (ready, aimed, looking up and down, turning) does a hand leave its handle. `WeaponHoldTests` keeps every gun's grip
 within the arm's reach.
+
+## New gun models need new holds (2026-12-29)
+
+Astra's 26 guns are longer, thicker or gripped elsewhere than the ones the holds were fitted to: for 13 of them an arm ran through
+the gun (gunrange on the PC, 1171 of 13774 hand-frames). Their places (`hold.places`) and the other hand's grip (`offHand` in
+`assets/guns.json`) are fitted again in the cloud against the real models with the game's own arm solver, which gave the
+PC's numbers for the old places to about a centimetre. A new or remade gun model always needs this and a new pass of `gunrange`.
