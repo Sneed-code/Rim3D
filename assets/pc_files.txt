@@ -335,6 +335,7 @@
 2633788	game/Saved/Mocap/SadHuddle/SadHuddle.fbx	Mocap/clean
 2840044	game/Saved/Mocap/SadSlump/SadSlump.fbx	Mocap/clean
 2653868	game/Saved/Mocap/SawBench/SawBench.fbx	Mocap/clean
+3754940	game/Saved/Mocap/ScreamCower/ScreamCower.fbx	Mocap/clean
 3385116	game/Saved/Mocap/Sculpt/Sculpt.fbx	Mocap/clean
 3374876	game/Saved/Mocap/SeatedIdle/SeatedIdle.fbx	Mocap/clean
 3311596	game/Saved/Mocap/SelfBandage/SelfBandage.fbx	Mocap/clean
@@ -5252,3 +5253,16 @@
 172844	{codex}/_backlog/Spell_Sounds_Roots/Spell_RootsWither/Spell_RootsWither_01.wav	wlaftr/Spell_Sounds_Roots.tar.gz
 172844	{codex}/_backlog/Spell_Sounds_Roots/Spell_RootsWither/Spell_RootsWither_02.wav	wlaftr/Spell_Sounds_Roots.tar.gz
 172844	{codex}/_backlog/Spell_Sounds_Roots/Spell_RootsWither/Spell_RootsWither_03.wav	wlaftr/Spell_Sounds_Roots.tar.gz
+33	{codex}/_backlog/Psychic_Sounds_1/DONE.txt	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+217010	{codex}/_backlog/Psychic_Sounds_1/Spell_Scream/Spell_Scream_04.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+58610	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamDraw/Spell_ScreamDraw_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_01.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_02.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_03.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_04.wav	vfyhgz/Psychic_Sounds_1.tar.gz
+111410	{codex}/_backlog/Psychic_Sounds_1/Spell_ScreamGrip/Spell_ScreamGrip_05.wav	vfyhgz/Psychic_Sounds_1.tar.gz

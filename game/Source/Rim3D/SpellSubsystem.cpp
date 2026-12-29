@@ -92,6 +92,7 @@ namespace
 		case 19: return FLinearColor(1.0f, 0.62f, 0.14f);
 		case 22: return FLinearColor(0.62f, 0.50f, 0.26f);
 		case 23: return FLinearColor(1.0f, 0.42f, 0.14f);
+		case 17: return FLinearColor(0.66f, 0.40f, 1.0f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
 	}
@@ -283,7 +284,7 @@ FVector USpellSubsystem::TowardOf(const colony::SpellCastView& Spell) const
 	const FVector Spot(Spell.spotX, Spell.spotY, Spell.spotZ);
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::SpellCast* Held = Source && Source->GetSim() ? Source->GetSim()->spells().castOf(Spell.caster) : nullptr;
-	if (SpellIs(Spell.kind, colony::AbilityKind::ColdCone) || SpellRushes(static_cast<colony::AbilityKind>(Spell.kind)) || (Held && Held->open))
+	if (SpellIs(Spell.kind, colony::AbilityKind::ColdCone) || SpellRushes(static_cast<colony::AbilityKind>(Spell.kind)) || SpellIs(Spell.kind, colony::AbilityKind::PsychicScream) || (Held && Held->open))
 	{
 		return Spot.GetSafeNormal();  // the spot is the way it goes
 	}
@@ -451,7 +452,7 @@ void USpellSubsystem::PressSpell(int32 Slot)
 	{
 		return;
 	}
-	if (Def->kind == colony::AbilityKind::ColdCone || Def->kind == colony::AbilityKind::ChainLightning || Def->kind == colony::AbilityKind::Levitation || Def->kind == colony::AbilityKind::TimeStop || SpellRushes(Def->kind))
+	if (Def->kind == colony::AbilityKind::ColdCone || Def->kind == colony::AbilityKind::ChainLightning || Def->kind == colony::AbilityKind::Levitation || Def->kind == colony::AbilityKind::TimeStop || Def->kind == colony::AbilityKind::PsychicScream || SpellRushes(Def->kind))
 	{
 		bScripted = false;
 		Aim(Slot);
@@ -776,17 +777,18 @@ void USpellSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	// Icy wind and leaping lightning till they go, a splinter thrown before it was grown, and every pulse of a knell follow the crosshair.
+	// Icy wind, leaping lightning and a scream till they go, a splinter thrown before it was grown, and every pulse of a knell follow the crosshair.
 	if (const colony::SpellCastView* Drawing = FindMyCast(); bKeys && !bScripted && AimSlot < 0 && Drawing && Source->GetSteps() != AimedStep)
 	{
 		const bool bKnell = SpellIs(Drawing->kind, colony::AbilityKind::Knell);
 		const bool bChain = SpellIs(Drawing->kind, colony::AbilityKind::ChainLightning);
 		const bool bRush = SpellRushes(static_cast<colony::AbilityKind>(Drawing->kind));
-		const bool bTill = bChain || bRush || SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) || SpellIs(Drawing->kind, colony::AbilityKind::Frostbolt);
+		const bool bScream = SpellIs(Drawing->kind, colony::AbilityKind::PsychicScream);
+		const bool bTill = bChain || bRush || bScream || SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) || SpellIs(Drawing->kind, colony::AbilityKind::Frostbolt);
 		if (bKnell || (bTill && Drawing->phase != static_cast<uint8>(colony::SpellPhase::Throw)))
 		{
 			AimedStep = Source->GetSteps();
-			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 20 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : 11;
+			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 20 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : bScream ? 17 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : 11;
 			Aim(Slot);
 			Send(colony::AbilityAction::Aim, Slot, false);
 		}
@@ -1101,7 +1103,7 @@ void USpellSubsystem::DrawReadout()
 		SpellText(Draw, Note, 18.0f * Scale, ImVec2(Middle.x, Middle.y + 118.0f * Scale), ImGui::GetColorU32(Color));
 	}
 	if (Spell && Spell->phase != static_cast<uint8>(colony::SpellPhase::Hands) && !SpellIs(Spell->kind, colony::AbilityKind::ColdCone) && !SpellIs(Spell->kind, colony::AbilityKind::Knell) &&
-		!SpellIs(Spell->kind, colony::AbilityKind::ChainLightning) && !SpellIs(Spell->kind, colony::AbilityKind::Levitation) && !SpellIs(Spell->kind, colony::AbilityKind::TimeStop && !SpellIs(Spell->kind, colony::AbilityKind::Roots))
+		!SpellIs(Spell->kind, colony::AbilityKind::ChainLightning) && !SpellIs(Spell->kind, colony::AbilityKind::Levitation) && !SpellIs(Spell->kind, colony::AbilityKind::TimeStop && !SpellIs(Spell->kind, colony::AbilityKind::Roots && !SpellIs(Spell->kind, colony::AbilityKind::PsychicScream))
 	{
 		// Round the crosshair: it fills as the fire swells or the lightning nears, then runs out while a full fire is held.
 		const bool bHeld = Spell->phase == static_cast<uint8>(colony::SpellPhase::Hold);
@@ -1655,6 +1657,7 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::BlastWave: In.kind = colony::cast::Kind::Ring; break;
 	case colony::AbilityKind::DragonBreath: In.kind = colony::cast::Kind::Breath; break;
 	case colony::AbilityKind::Roots: In.kind = colony::cast::Kind::Roots; break;
+	case colony::AbilityKind::PsychicScream: In.kind = colony::cast::Kind::Scream; break;
 	default: In.kind = colony::cast::Kind::Storm; break;
 	}
 	In.power = Own->power;
@@ -1806,7 +1809,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("charge"))
 	{
-		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : TEXT("Spell_BoltCall");
+		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : TEXT("Spell_BoltCall");
 	}
 	else if (What == TEXT("full"))
 	{
@@ -1858,6 +1861,19 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 		{
 			Feel->AddShake(0.70f, 0.32f, 26.0f);
 		}
+	}
+	else if (What == TEXT("scream"))
+	{
+		// It is a mind that screams, no throat: the sound comes from the head and goes through everybody's.
+		Cue = TEXT("Spell_Scream");
+		if (UShooterFeelSubsystem* Feel = bMe ? GetWorld()->GetSubsystem<UShooterFeelSubsystem>() : nullptr)
+		{
+			Feel->AddShake(0.85f, 0.60f, 31.0f);
+		}
+	}
+	else if (What == TEXT("terror"))
+	{
+		Cue = TEXT("Spell_ScreamGrip");
 	}
 	else if (What == TEXT("shock"))
 	{

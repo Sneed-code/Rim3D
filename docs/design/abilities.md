@@ -423,6 +423,20 @@ Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilitie
 - **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
 - **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
 - Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`; `ground.cpp` for the broken ground).
+## Psychic scream
+
+sneed, 2026-12-27: living enemies in a cone cower in fear or flee a bit, 25 mana, 4.5 seconds. Key End, waits 25 s (ours). It goes where the crosshair is, 0.55 s after the key.
+
+- **Whom** (`DreadSystem`, `Dread.h`): enemies with a mind that can be reached (people, animals, monsters; not machines, not the psychically deaf), 35 degrees to each side, up to 12 m.
+  The front runs at 40 m/s, and each is taken when it gets to them. Walls, rock and closed doors stop it; force fields don't. Never own people. No warning, so nobody jumps clear.
+- **What it does** (component `Terrified`): 0.3 s of flinching, then they cower (85% close by, 35% at the far end) or run straight away from the caster, at most 14 m, and cower
+  where they stop or are cornered. Weapons are put away; nobody shoots, strikes, casts or thinks. Harm doesn't end it, and it does no harm. After 4.5 s they go on as before.
+  A cowering one is held by the ordinary `Stunned`, so whatever ends a stun ends this. Other effects can use `terrify()`.
+- **On screen**: the scream is kind 5 of `SpellStreak.ush`, one box with the ray marched through it: skins of light that race out one after another (worked out, not searched for, so
+  they stay sharp), rays out of the head that beat like a scream, and darkness behind them. `UArcaneFxSubsystem::DrawScreams` adds haze rings that bend the air, two lights and a gust.
+  At each victim something of them is torn out behind the head. People cower with the motion `CowerInTerror` (clip `ScreamCower`: head jerks back, hands to the ears, down into a trembling half crouch) and a frightened face; animals lie flat.
+- **The caster's body**: `cast::Kind::Scream`. The hands press the temples, the back curls, then the head is thrown forward and the hands are torn away. The mouth stays shut:
+  the player's character never speaks, so neither look nor sound may be a voice.
 
 ## Getting clear (one rule for every charge)
 

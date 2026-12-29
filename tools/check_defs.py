@@ -307,6 +307,7 @@ EVENT_CUES = {
     # a meteor (USpellSubsystem, UMeteorSubsystem); its impact is the explosion's own cue
     "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
     "Spell_MeteorCrackle",
+    "Spell_ScreamDraw", "Spell_Scream", "Spell_ScreamGrip",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

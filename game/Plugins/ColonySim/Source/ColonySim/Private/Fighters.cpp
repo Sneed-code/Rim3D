@@ -13,6 +13,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Genes.h"
@@ -792,6 +793,15 @@ void FighterSystem::step() {
             }
             continue;
         }
+        // Out of its mind with fear, it runs where DreadSystem sends it and does nothing else (abilities.md "Psychic scream").
+        if (reg.all_of<Terrified>(pawn)) {
+            if (f.mode == FightMode::Rescue) {
+                endRescue(pawn, f, false);
+            }
+            combat_.cancelAim(pawn);
+            f.nextPlan = now();
+            continue;
+        }
         // Alight, it runs about instead of fighting, drafted or not (wiki: "the effects of fire take precedence over
         // drafting"). A colony that burned at its posts shot on until it was dead (soak, swamp seed 6 day 5).
         if (fire_ != nullptr && reg.all_of<Burning>(pawn) && !reg.all_of<Rider>(pawn) && !pouncing(pawn)) {
@@ -943,6 +953,9 @@ bool FighterSystem::sprinting(Entity pawn) const {
     const Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
     if (f == nullptr || f->walk != 2 || reg.all_of<PlayerControl>(pawn)) {
         return false;
+    }
+    if (reg.all_of<Terrified>(pawn)) {
+        return true;  // for its life
     }
     if (f->mode == FightMode::Flee || f->mode == FightMode::Shelter) {
         // Running from enemies it knows of, or routed; an ally going home when all is over just walks.
@@ -3124,6 +3137,61 @@ void FighterSystem::runTo(Entity pawn, CellPos best, float distance) {
     }
     combat_.setStance(pawn, Stance::Standing);
     things_.registry().get<Mover>(pawn).walkTo(pos.x, pos.y, std::move(route));
+}
+
+void FighterSystem::shaken(Entity pawn, Entity by) {
+    entt::registry& reg = things_.registry();
+    Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
+    if (f == nullptr) {
+        return;
+    }
+    stop(pawn, *f);
+    f->hasSpot = false;
+    f->dodgeUntil = 0;
+    if (!things_.spawned(by) || !reg.all_of<Position>(by) || !foes(pawn, by)) {
+        return;
+    }
+    const Position& at = reg.get<Position>(by);
+    const KnownEnemy seen{by, at.x, at.y, at.level, now(), true};
+    const auto it = std::lower_bound(f->known.begin(), f->known.end(), by, [](const KnownEnemy& k, Entity e) { return k.pawn < e; });
+    if (it != f->known.end() && it->pawn == by) {
+        *it = seen;
+    } else {
+        f->known.insert(it, seen);
+    }
+}
+
+float FighterSystem::bolt(Entity pawn, float fromX, float fromY, float most, float turn) {
+    entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || !reg.all_of<Position, Mover>(pawn)) {
+        return 0.0f;
+    }
+    const Position pos = reg.get<Position>(pawn);
+    const float away = std::atan2(pos.y - fromY, pos.x - fromX) + turn;
+    for (const float share : {1.0f, 0.65f, 0.35f}) {
+        for (const float aside : {0.0f, 0.4f, -0.4f, 0.8f, -0.8f, 1.25f, -1.25f}) {
+            const CellPos c{static_cast<int>(std::floor(pos.x + std::cos(away + aside) * most * share)), static_cast<int>(std::floor(pos.y + std::sin(away + aside) * most * share)), pos.level};
+            if (!map_.walkable(c) || map_.obstacleDm(c) > 0 || map_.isDoor(c)) {
+                continue;
+            }
+            const float distance = fightDist(pos.x, pos.y, fightCentre(c.x), fightCentre(c.y));
+            if (distance < 1.5f || !straightWalkIsClear(map_, pos.x, pos.y, fightCentre(c.x), fightCentre(c.y), kPawnRadius, pos.level)) {
+                continue;
+            }
+            const bool fresh = !reg.all_of<Fighter>(pawn);
+            Fighter& f = enlist(pawn, "out of their mind with fear");
+            if (fresh) {
+                f.defending = true;
+                f.leash = 0.0f;
+            }
+            stop(pawn, f);
+            combat_.cancelAim(pawn);
+            runTo(pawn, c, distance);
+            f.walk = 2;
+            return distance;
+        }
+    }
+    return 0.0f;
 }
 
 // People at work, not in the fight, get out of the way of a charged attack too; then they go back to what there is to do.

@@ -3,6 +3,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flung.h"
@@ -38,6 +39,7 @@ constexpr int kSpellFlightMost = 240;
 constexpr float kSpellSteady = 2.5f;     // metres the aim may wander and still be going for the same people
 constexpr float kSpellSky = 60.0f;       // metres over the spot the lightning is looked at from
 constexpr float kSpellPi = 3.14159265f;
+constexpr float kSpellBrow = 0.12f;      // metres from where a gun is aimed from up to between the eyes
 
 float spellLen(float x, float y, float z) { return std::sqrt(x * x + y * y + z * z); }
 
@@ -187,6 +189,43 @@ bool SpellSystem::hand(Entity caster, float towardX, float towardY, bool letGo, 
         y = at.y;
         z = cz + 0.3f;
     }
+    return true;
+}
+
+bool SpellSystem::brow(const SpellCast& c, float& x, float& y, float& z, float& dx, float& dy, float& dz) const {
+    float cx = 0.0f, cy = 0.0f, cz = 0.0f;
+    if (!combat_.aimPoint(c.caster, cx, cy, cz)) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position& at = reg.get<Position>(c.caster);
+    const Posture& posture = reg.get<Posture>(c.caster);
+    x = at.x;
+    y = at.y;
+    z = cz + kSpellBrow;
+    dx = c.aimX;
+    dy = c.aimY;
+    dz = c.aimZ;
+    if (!c.open) {
+        float tx = c.aimX, ty = c.aimY, tz = c.aimZ;
+        if (c.lock != kNoEntity) {
+            lockAt(c.lock, tx, ty, tz);
+        }
+        dx = tx - x;
+        dy = ty - y;
+        dz = tz - z;
+    }
+    float flat = std::hypot(dx, dy);
+    if (flat < 0.3f) {  // at their own feet or straight up: the way they look
+        dx = posture.facingX * std::max(0.3f, flat);
+        dy = posture.facingY * std::max(0.3f, flat);
+        flat = std::hypot(dx, dy);
+    }
+    dz = std::clamp(dz, -1.1f * flat, 1.7f * flat);
+    const float l = std::max(1.0e-3f, spellLen(dx, dy, dz));
+    dx /= l;
+    dy /= l;
+    dz /= l;
     return true;
 }
 
@@ -952,6 +991,21 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
+        if (a->kind == AbilityKind::PsychicScream) {
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                float dx = 1.0f, dy = 0.0f, dz = 0.0f;
+                if (c.step >= n->charge && dread_ != nullptr && brow(c, x, y, z, dx, dy, dz)) {
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                    dread_->scream(caster, c.ability, x, y, z, dx, dy, dz, level);
+                }
+            } else if (c.step >= n->throwSteps) {
+                drop(caster);
+                abilities_.rest(caster, *a);
+            }
+            continue;
+        }
         if (a->kind == AbilityKind::Knell) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
@@ -1220,7 +1274,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Roots || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
+        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Roots || a->kind == AbilityKind::PsychicScream || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
         const ThrowPath p = path(c.caster, *n, c.power, c.aimX, c.aimY, c.aimZ, c.open, c.lock);

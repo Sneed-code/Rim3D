@@ -159,6 +159,7 @@ class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
 class LevitateSystem;
+class DreadSystem;
 class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
@@ -889,6 +890,8 @@ public:
     const AbilitySystem& abilities() const { return *abilities_; }
     LevitateSystem& levitate() { return *levitate_; }
     const LevitateSystem& levitate() const { return *levitate_; }
+    DreadSystem& dread() { return *dread_; }
+    const DreadSystem& dread() const { return *dread_; }
     SpellSystem& spells() { return *spells_; }
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
@@ -1675,6 +1678,7 @@ private:
     std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
     std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
+    std::unique_ptr<DreadSystem> dread_;         // after spells_ (abilities.md "Psychic scream")
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
     std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)

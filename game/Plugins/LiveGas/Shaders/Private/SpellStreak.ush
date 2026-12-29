@@ -5,7 +5,8 @@
 //
 // Kind 0, a knell's pulse: a beam of two wound strands of sea-green light with a white drop at its head. Kind 1, a frostbolt: thin mist that
 // curls off it and sinks. Kind 2, a blink: light torn into threads and motes the way somebody went. Kind 3, black smoke that gathers about whoever
-// draws a knell. Kind 4, where its pulse strikes.
+// draws a knell. Kind 4, where its pulse strikes. Kind 5, a psychic scream: thin torn skins of light, one after another, that race out of a head in a cone
+// (Room over Long is how wide it opens), and the threads and the darkness they drag behind them.
 
 #ifndef SS_OUT
 #include "/Plugin/LiveGas/Private/LiveGasLook.ush"
@@ -162,6 +163,79 @@ float4 SsBlink(float s, float r, float turn, float3 q, float Head, float Pace, f
 	return float4(light.x, light.y, light.z, 0.8 * body * fade * warp) * Strong;
 }
 
+// Kind 5: the eye's ray meets each skin at most twice, and those two places are worked out, not searched for: they stay sharp at any distance.
+// Dir is the way from the head to the place, R how far off it is, Edge the cosine of the cone's edge. How much of it is there, 0 to 1.
+float SsScreamOpen(float3 dir, float3 Along, float Edge, float Seed)
+{
+	float n = LgLump(dir * 6.0 + float3(Seed * 1.7, Seed, 2.0)) * 0.65 + LgLump(dir * 15.0 + float3(Seed, 4.0, Seed)) * 0.35;
+	float c = (dot(dir, Along) - Edge) / (1.0 - Edge);
+	return smoothstep(-0.04, 0.42, c + 0.34 * (n - 0.55));
+}
+
+float3 SsScreamHue(float n)
+{
+	return lerp(float3(0.40, 0.24, 1.0), float3(0.74, 0.36, 1.0), smoothstep(0.35, 0.75, n));
+}
+
+// The skins, from the first that leaves to the last breath of it.
+float3 SsScreamSkins(float3 Eye, float3 Way, float From, float To, float3 Along, float Long, float Head, float Pace, float Edge, float Seed)
+{
+	float3 light = float3(0.0, 0.0, 0.0);
+	float b = dot(Eye, Way);
+	float ee = dot(Eye, Eye);
+	for (int k = 0; k < 7; ++k)
+	{
+		float n = float(k);
+		float R = Head - (n * 1.35 + 0.28 * n * n) * Pace / 40.0;
+		if (R < 0.12 || R > Long) { continue; }
+		float d = b * b - ee + R * R;
+		if (d <= 0.0) { continue; }
+		d = sqrt(d);
+		float strong = (k == 0 ? 1.0 : 0.62 * exp(-n * 0.16)) * smoothstep(Long, 0.55 * Long, R) * smoothstep(0.1, 0.8, R);
+		for (int two = 0; two < 2; ++two)
+		{
+			float at = two == 0 ? -b - d : -b + d;
+			if (at < From || at > To) { continue; }
+			float3 dir = (Eye + Way * at) / R;
+			float open = SsScreamOpen(dir, Along, Edge, Seed + n);
+			if (open <= 0.0) { continue; }
+			// Creased like a cloth that is shaken: soft folds of light, torn open between them.
+			float3 q = dir * 5.5 + float3(Seed + 3.0 * n, 0.22 * R, Seed * 0.7);
+			float warp = LgLump(q * 0.8 + float3(1.0, 8.0, 3.0));
+			float fold = abs(LgLump(q * 1.9 + float3(2.6 * warp, 0.0, 2.6 * warp)) - 0.5) + 0.30 * abs(LgLump(q * 3.7 + float3(4.0, 2.0 * warp, 1.0)) - 0.5);
+			float line = smoothstep(0.16, 0.0, fold);
+			float torn = smoothstep(0.30, 0.68, LgLump(q * 0.9 + float3(7.0, 5.0, 2.0 * n)));
+			float slant = min(1.0 / max(abs(dot(Way, dir)), 0.12), 5.0);
+			light += (SsScreamHue(warp) * (0.055 * torn * slant + 0.20 * line * line * torn) + float3(0.95, 0.88, 1.0) * (0.03 * torn * torn * slant)) * (open * strong);
+		}
+	}
+	return light;
+}
+
+// What hangs in the air behind them: threads drawn out along the way, and a darkness that thins.
+float4 SsScreamWake(float3 p, float3 Along, float Long, float Head, float Pace, float Edge, float Seed, SS_OUT(float) Own)
+{
+	Own = 0.03;
+	float R = max(length(p), 0.001);
+	float past = (Head - R) / Pace;
+	if (past < 0.0 || R > Long) { return float4(0.0, 0.0, 0.0, 0.0); }
+	float3 dir = p / R;
+	float open = SsScreamOpen(dir, Along, Edge, Seed);
+	// Two foldings of the way crossed give rays out of the head, not sheets; they sway a little, more the longer they hang.
+	float3 sway = Along * (0.22 * R - 2.6 * past);
+	float3 q = dir * 13.0 + float3(Seed, 0.0, Seed * 0.6) + sway;
+	float n = LgLump(q);
+	float ray = smoothstep(0.17, 0.0, abs(n - 0.5)) * smoothstep(0.17, 0.0, abs(LgLump(dir * 17.0 + float3(2.0, Seed, 6.0) + sway * 1.3) - 0.5));
+	// It comes in beats, as a scream does: rings that run out with it.
+	float beat = 0.35 + 0.65 * smoothstep(-0.2, 0.9, sin((R - Head) * 5.2 + 5.0 * n));
+	float ends = smoothstep(Long, 0.5 * Long, R) * smoothstep(0.1, 0.9, R);
+	float3 light = SsScreamHue(LgLump(q * 0.5)) * ((1.9 * ray + 0.07) * beat * open * ends * exp(-past * 6.5));
+	// Close by the head it is white with it.
+	light += float3(0.80, 0.62, 1.0) * (7.0 * SsBand(R, 0.34) * open * exp(-past * 5.0));
+	float dark = 0.55 * open * ends * smoothstep(0.35, 0.75, n) * smoothstep(0.0, 0.05, past) * exp(-past * 3.6);
+	return float4(light.x, light.y, light.z, dark);
+}
+
 // Eye and Way of the ray, metres seen from A; Along: from A to B, one long; Long: how far that is. Head: how far along it has got, past B
 // once it has gone on; Tail: seconds since it was there. Room: how far out from the way anything of it is.
 float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long, float Head, float Tail, float Pace, float Room, float Kind, float Seed, float Strong, float Steps, float3 SunLight, float3 SkyLight)
@@ -193,6 +267,8 @@ float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long,
 	float at = from + pace * LgHash(Way * 913.0 + float3(Head, Tail, Seed) * 7.0);
 	float3 light = float3(0.0, 0.0, 0.0);
 	float left = 1.0;
+	float edge = Long / sqrt(Long * Long + Room * Room);
+	if (Kind > 4.5) { light += SsScreamSkins(Eye, Way, from, to, Along, Long, Head + Tail * Pace, Pace, edge, Seed) * Strong; }
 	for (int i = 0; i < 96; ++i)
 	{
 		if (at >= to || left < 0.02) { break; }
@@ -209,6 +285,7 @@ float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long,
 		float4 k = none;
 		if (Kind < 0.5) { k = SsKnell(s, x, y, q, head, Pace, Tail, Room, Strong, own); }
 		else if (Kind < 1.5) { k = SsFrost(s, r, 0.0, q, head, Pace, Tail, Room, Strong, own); }
+		else if (Kind > 4.5) { k = SsScreamWake(p, Along, Long, head, Pace, edge, Seed, own) * Strong; }
 		else if (Kind > 3.5) { k = SsBurst(s - 0.5 * Long, x, y, q, Tail, Room, Seed, Strong, own); }
 		else if (Kind > 2.5) { k = SsGather(s, x, y, q, Long, Tail, Strong, own); }
 		else { k = SsBlink(s, r, 0.0, q, head, Pace, Tail, Room, Strong, own); }

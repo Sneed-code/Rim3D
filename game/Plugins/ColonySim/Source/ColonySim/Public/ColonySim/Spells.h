@@ -15,6 +15,7 @@ namespace colony {
 
 class CombatSystem;
 class DefDatabase;
+class DreadSystem;
 class Fire;
 class FrostSystem;
 class SurgeSystem;
@@ -41,6 +42,7 @@ struct TraceHit;
 // side sees into, through or out of. Blink: at once somewhere else, as far as feet could have gone.
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
+// Psychic scream (sneed 2026-12-27) goes like the cone of cold, out of the head; what it does is DreadSystem's (Dread.h).
 
 // The three that rush away from their caster (Surge.h): cast in one go, the way being what matters.
 inline bool spellSurges(AbilityKind kind) { return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath; }
@@ -209,6 +211,9 @@ public:
     // Whether the second is an enemy of the first as fighters see it (FighterSystem::foes).
     void setFoes(std::function<bool(Entity, Entity)> hook) { foes_ = std::move(hook); }
     void setLevitate(LevitateSystem* levitate) { levitate_ = levitate; }
+    void setDread(DreadSystem* dread) { dread_ = dread; }
+    // Nothing solid between a point and somebody's middle (SpellsChain.cpp): walls, rock and the ground stop it, people don't.
+    bool chainClear(float x0, float y0, float z0, int level0, Entity from, Entity to, float x1, float y1, float z1) const;
     // Whether something else has their body (a climb, a vault, a body on the back), and what to tell once they are elsewhere.
     void setHeld(std::function<bool(Entity)> hook) { heldBody_ = std::move(hook); }
     void setMoved(std::function<void(Entity)> hook) { moved_ = std::move(hook); }
@@ -254,6 +259,8 @@ public:
     bool bothHands(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
     // Where a shockwave, a blast wave or a breath of flame starts, and the way it goes.
     bool surgeFrom(const SpellCast& cast, const AbilityDef& ability, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
+    // Between the eyes, and the way a scream goes from there: at what is aimed at, up and down as far as a neck bends.
+    bool brow(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
     // The way a fireball thrown now would fly, for the aim display and for the throw itself.
     ThrowPath path(Entity caster, const SpellNumbers& n, float power, float ax, float ay, float az, bool open, Entity lock, int thrust = 0) const;
 
@@ -284,7 +291,6 @@ private:
     void chain(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);  // SpellsChain.cpp
     Entity chainFirst(const SpellCast& cast, const AbilityDef& ability, float x, float y, float z) const;
     bool chainPoint(Entity whom, float& x, float& y, float& z) const;
-    bool chainClear(float x0, float y0, float z0, int level0, Entity from, Entity to, float x1, float y1, float z1) const;
     template <typename Fn>
     void chainNear(float x, float y, float reach, Fn&& each) const;
     void openDark(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n);
@@ -315,6 +321,7 @@ private:
     std::vector<BlinkSeen> blinks_;
     std::vector<ChainSeen> chains_;
     LevitateSystem* levitate_ = nullptr;
+    DreadSystem* dread_ = nullptr;
     std::function<bool(Entity, Entity)> foes_;
     FlungSystem* flung_ = nullptr;
     std::function<uint32_t(Entity)> sides_;

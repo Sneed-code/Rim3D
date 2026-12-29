@@ -451,7 +451,7 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
-    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md)
+    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md), or out of terror (Terror)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
     uint8_t visitRole = 0;
@@ -638,6 +638,14 @@ struct ThingView {
         float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     };
     Levitation levitation;
+    // Out of their mind with fear (Dread.h): cowering where they are (`cowering` is set too), else running.
+    struct Terror {
+        bool on = false;
+        bool cowers = false;
+        float seconds = 0.0f;  // since it took them
+        float left = 0.0f;     // seconds of it that are left
+    };
+    Terror terror;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
@@ -1804,6 +1812,19 @@ struct ChainView {
     std::vector<Point> points;
 };
 
+// A psychic scream on its way, and for a second and a half after it is through (Dread.h).
+struct ScreamView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the head it came from
+    float dx = 1.0f, dy = 0.0f, dz = 0.0f;  // the way it goes, 1 long
+    float reach = 0.0f;  // metres
+    float angle = 0.0f;  // degrees to each side
+    float speed = 0.0f;  // metres a second its front runs
+    float age = 0.0f;    // real seconds at 1x
+};
+
 // Something shut in ice (Frost.h).
 struct FrozenView {
     Entity thing = kNoEntity;
@@ -2033,6 +2054,7 @@ struct Snapshot {
     std::vector<DarkZoneView> darkZones;
     std::vector<RiftView> rifts;
     std::vector<ChainView> chains;
+    std::vector<ScreamView> screams;
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt

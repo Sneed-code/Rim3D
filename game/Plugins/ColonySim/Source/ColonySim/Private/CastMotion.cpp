@@ -87,6 +87,7 @@ constexpr double kStampAhead = 0.20;  // and the foot down this far before where
 constexpr double kStampFall = 0.17;   // seconds; it lands as the shockwave goes
 constexpr double kRootsAfter = 0.34;
 constexpr double kHaulAfter = 0.42;
+constexpr double kScreamAfter = 0.24;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -109,6 +110,7 @@ double followed(const Input& last) {
         case Kind::Roots: return last.swing > 0.3f ? kRootsAfter : 0.0;
         case Kind::Bound: return 0.0;
         case Kind::Haul: return last.swing > 0.3f ? kHaulAfter : 0.0;
+        case Kind::Scream: return last.swing > 0.3f ? kScreamAfter : 0.0;
     }
     return 0.0;
 }
@@ -859,6 +861,44 @@ void Motion::haul(const Input& in) {
     const double held = 1.0 - 0.8 * back;
     trunk(mix(-6.0, 34.0, part(s, 0.05, 0.60)) * held, 0.40 * turned, 0.0, mix(-24.0, 2.0, part(s, 0.1, 0.6)) * held, 0.7 * turned, 5.0, 5.0, 0.085 * calm * held, 15.0);
     drive(0.085 * held * calm, 16.0 * still * held, 10.0 * held, 13.0);
+// The scream: both hands come up to the temples as if to hold the head together, the back curls over it and the face goes down. Then
+// it gets out: the head is thrown at them, the chest after it, the hands torn away back and out, and the whole body shakes with it
+// until there is no more. The mouth stays shut: it is no voice.
+void Motion::scream(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    const V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.7f) ? 0.36 : 0.0, 0.24);
+    if (in.on && in.swing < 0.0f) {
+        const double load = part(in.power, 0.0, 0.85);
+        const V3 shake = mul(noise(27.0, 1), 0.003 + 0.013 * load);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            // Up past the chest and in beside the head, a hand's breadth off it, the fingers over the temples: there early, then they press.
+            const double up = part(in.power, 0.0, 0.42);
+            const V3 hand = mix({0.44, own * 0.22, 0.02}, {0.30, -own * (0.02 + 0.05 * load), 0.42}, up);
+            aimArm(arm, add(hand, shake), {-0.20, -own * 1.0, 0.05}, mix({0.5, 0.0, 0.8}, {-0.15, -own * 0.30, 1.0}, up), {0.30, own * 0.85, -0.55}, part(for_, 0.0, 0.10), 24.0 + 8.0 * load, 16.0);
+        }
+        trunk(16.0 * load, 0.30 * turned, 0.0, 30.0 * load, 0.45 * turned, 11.0 * load, 11.0 * load, (0.030 + 0.055 * load) * calm, 13.0);
+        drive(-0.045 * load * calm, 0.0, 12.0 * load, 12.0);
+        return;
+    }
+    // Hard at first, then it runs out of them.
+    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double held = in.on ? 1.0 - 0.25 * part(gone, 0.55, 1.0) : 0.75 - 0.35 * part(since_, 0.04, kScreamAfter);
+    const V3 shake = mul(noise(43.0, 2), 0.026 * held * (1.0 - 0.5 * gone));
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        // Off the head to the front first, then wide and back.
+        const double torn = in.on ? part(gone, 0.0, 0.42) : 1.0;
+        const V3 out = mix(mix({0.40, own * 0.20, 0.30}, {0.34, own * 0.62, 0.0}, std::min(2.0 * torn, 1.0)), mix({0.05, own * 0.42, -0.70}, {-0.30, own * 0.64, -0.42}, held), torn);
+        aimArm(arm, add(out, mul(shake, own)), {0.60, -own * 0.15, -0.60}, {0.10, own * 0.70, -0.60}, {-0.75, own * 0.55, 0.10}, 1.0, 26.0, 17.0);
+    }
+    trunk((19.0 * calm + 2.6 * sway(clock_ * 31.0, 4)) * held, 0.35 * turned, 1.4 * sway(clock_ * 29.0, 9) * held, -0.8 * raised - 7.0 * held, 0.85 * turned, 3.0, 3.0, 0.050 * calm, 21.0);
+    drive(0.10 * still * held, 12.0 * still * held, -16.0 * held, 17.0);
 }
 
 const Pose& Motion::step(const Input& in, float seconds) {
@@ -907,6 +947,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Roots: roots(now); break;
                 case Kind::Bound: bound(now); break;
                 case Kind::Haul: haul(now); break;
+                case Kind::Scream: scream(now); break;
             }
         } else {
             rest(5.2);

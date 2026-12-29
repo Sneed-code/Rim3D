@@ -1,8 +1,10 @@
 // Spells, the Sim's side (docs/design/abilities.md): what they borrow from the rest of the game, the snapshot, and the one list of
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
@@ -97,6 +99,25 @@ void Sim::setUpSpells() {
     spells_->setMachineStun([this](float x, float y, float z, int level, float radius, int steps) {
         empBurst(x, y, z, level, radius, steps, kNoEntity, kPlayerFaction, true);
     });
+    dread_ = std::make_unique<DreadSystem>(*things_, *combat_, *health_, *abilities_, *defs_);
+    dread_->setEventLog(&events_);
+    dread_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
+    dread_->setSensitivity([this](Entity pawn) { return resonance_->sensitivity(pawn); });
+    dread_->setClear([this](float x, float y, float z, int level, Entity from, Entity to, float tx, float ty, float tz) {
+        return spells_->chainClear(x, y, z, level, from, to, tx, ty, tz);
+    });
+    dread_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
+    dread_->setShaken([this](Entity pawn, Entity by) {
+        coverTaker_->leave(pawn);
+        combat_->setStance(pawn, Stance::Standing);
+        fighters_->shaken(pawn, by);
+    });
+    dread_->setRun([this](Entity pawn, float x, float y, float most, float turn) {
+        const Terrified* t = dread_->of(pawn);
+        return things_->registry().all_of<Animal>(pawn) ? animals_->frighten(pawn, x, y, most, t != nullptr ? t->stepsLeft : 30) : fighters_->bolt(pawn, x, y, most, turn);
+    });
+    dread_->setOver([this](Entity pawn) { fighters_->replan(pawn); });
+    spells_->setDread(dread_.get());
     abilities_->setBusy([this](Entity pawn) { return spells_->castOf(pawn) != nullptr || resonance_->casting(pawn); });
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
@@ -250,6 +271,11 @@ void Sim::writeSpells(Snapshot& out) const {
             spells_->bothHands(c, view.x, view.y, view.z, view.spotX, view.spotY, view.spotZ);
             view.radius = n->wide;
         }
+        if (a->kind == AbilityKind::PsychicScream) {
+            // Between the eyes; the spot: the way it will go.
+            spells_->brow(c, view.x, view.y, view.z, view.spotX, view.spotY, view.spotZ);
+            view.radius = a->range;
+        }
         out.spellCasts.push_back(view);
     }
     for (const SpellBall& b : spells_->balls()) {
@@ -335,6 +361,29 @@ void Sim::writeSpells(Snapshot& out) const {
         out.chains.push_back(std::move(view));
     }
     out.rooted = roots_->rooted();
+    out.screams.clear();
+    for (const DreadWave& w : dread_->waves()) {
+        const AbilityDef* a = abilities_->find(w.ability);
+        const DreadNumbers* n = dread_->numbers(w.ability);
+        if (a == nullptr || n == nullptr) {
+            continue;
+        }
+        ScreamView view;
+        view.id = w.id;
+        view.caster = w.caster;
+        view.ability = a->def;
+        view.x = w.x;
+        view.y = w.y;
+        view.z = w.z;
+        view.dx = w.dx;
+        view.dy = w.dy;
+        view.dz = w.dz;
+        view.reach = n->reach;
+        view.angle = n->angle;
+        view.speed = n->speed;
+        view.age = static_cast<float>(w.age) / kSpellSimSteps;
+        out.screams.push_back(view);
+    }
     out.coldBlasts.clear();
     out.frozen.clear();
     const FrostSystem::Saved now = frost_->blasts().empty() ? FrostSystem::Saved{} : frost_->save();
