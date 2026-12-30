@@ -1225,6 +1225,11 @@ void ASeveredPieceActor::Release(const FVector& InVelocity, const FRotator& InSp
 	Spin = InSpin;
 }
 
+void ASeveredPieceActor::AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest)
+{
+	LimpBones.Add({Mesh, Bone, Parent, Rest});
+}
+
 void ASeveredPieceActor::Push(const FVector& DeltaVelocity, const FVector& At)
 {
 	if (bHeld || DeltaVelocity.IsNearlyZero())

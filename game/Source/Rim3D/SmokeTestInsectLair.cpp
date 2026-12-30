@@ -155,7 +155,7 @@ void USmokeTestSubsystem::BuildInsectLairPhases()
 			Fail(TEXT("insectlair_start: nobody can stand in the lair"));
 			return;
 		}
-		Sim->things().registry().get_or_emplace<colony::Colonist>(Visitor);
+		(void)Sim->things().registry().get_or_emplace<colony::Colonist>(Visitor);
 		Bridge()->StepOnce();
 		if (!Sim->lair().state().entered)
 		{
