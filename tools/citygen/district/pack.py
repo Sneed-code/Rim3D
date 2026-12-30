@@ -132,13 +132,15 @@ def wrong(into, files):
 def unpack(a, listed):
     if not wrong(a.into, listed["files"]):
         return
-    chunks = {}
+    chunks, away = {}, set()
     for name, size, sha in listed["parts"]:
         path = next((p for p in (os.path.join(folder, name) for folder in a.unpack) if os.path.exists(p)), None)
-        if path is None or digest(path) != sha:
-            sys.exit("part missing or damaged: " + name)
+        if path is None:  # an older pack, unpacked long ago: the check at the end names what is really missing
+            away.add(name.split("-")[1])
+        elif digest(path) != sha:
+            sys.exit("part damaged, or of another pack: " + name)
         chunks.setdefault(name.split("-")[1], []).append(path)
-    for paths in chunks.values():
+    for paths in (v for k, v in chunks.items() if k not in away):
         data = b"".join(open(p, "rb").read() for p in paths)
         with tarfile.open(fileobj=io.BytesIO(lzma.decompress(data))) as tar:
             for info in tar:
