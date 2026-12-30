@@ -384,6 +384,21 @@ void smoothPath(const Map& map, float startX, float startY, std::vector<CellPos>
     if (startLevel < 0) {
         startLevel = path[0].level;
     }
+    // Two cells that don't touch are the two ends of a dimensional door (Portals.h): each side of it is straightened by itself.
+    for (size_t k = 1; k < path.size(); ++k) {
+        if (std::abs(path[k].x - path[k - 1].x) > 1 || std::abs(path[k].y - path[k - 1].y) > 1) {
+            std::vector<CellPos> after(path.begin() + static_cast<std::ptrdiff_t>(k), path.end());
+            path.resize(k);
+            smoothPath(map, startX, startY, path, startLevel);
+            const CellPos out = after.front();
+            smoothPath(map, static_cast<float>(out.x) + 0.5f, static_cast<float>(out.y) + 0.5f, after, out.level);
+            if (after.empty() || !(after.front() == out)) {
+                after.insert(after.begin(), out);
+            }
+            path.insert(path.end(), after.begin(), after.end());
+            return;
+        }
+    }
     // A path that climbs stairs or a ladder is straightened a level at a time: the cell in front of
     // a climb and the cell it comes out at are always kept (MovementSystem climbs between them).
     size_t end = 0;

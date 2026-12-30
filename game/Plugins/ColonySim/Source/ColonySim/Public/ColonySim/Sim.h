@@ -164,6 +164,7 @@ class DreadSystem;
 class CycloneSystem;
 class VolcanoSystem;
 class GravitySystem;
+class PortalSystem;
 class SurgeSystem;
 class MeteorSystem;
 class AbilityTuning;
@@ -906,6 +907,8 @@ public:
     VolcanoSystem& volcano() { return *volcano_; }
     const VolcanoSystem& volcano() const { return *volcano_; }
     const TimeStopState& timeStop() const { return timeStop_; }
+    PortalSystem& portals() { return *portals_; }
+    const PortalSystem& portals() const { return *portals_; }
     GravitySystem& gravity() { return *gravity_; }
     const GravitySystem& gravity() const { return *gravity_; }
     SurgeSystem& surge() { return *surge_; }
@@ -1696,6 +1699,7 @@ private:
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     TimeStopState timeStop_;
     std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
+    std::unique_ptr<PortalSystem> portals_;      // after spells_, levitate_, flood_ (abilities.md "Dimensional door")
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
     std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
@@ -1709,6 +1713,7 @@ private:
     std::unique_ptr<AbilityTuning> abilityTuning_;  // what the master menu changed (ability-tuning.md)
     std::unique_ptr<PushSystem> push_;           // after flung_ and melee_ (pushing.md)
     std::unique_ptr<MartialSystem> martial_;     // after push_, abilities_ and parkour_ (martial-arts.md)
+    void setUpPortals();  // SimPortals.cpp
     void setUpMartial();
     void tuneAbilities(const std::vector<AbilityTune>& set);
     std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")

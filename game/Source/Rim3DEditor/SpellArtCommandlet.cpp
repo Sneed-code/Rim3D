@@ -166,6 +166,45 @@ namespace
 		"SgSeen seen = SingularityLook(float4(eye, Unit), eye, way / far1, ResolvedView.ViewForward, stop, Weight, Reach, Strong, Steps, Clock, jitter);\n"
 		"return float4(seen.Behind, seen.Bent, seen.Black);\n");
 
+	// A dimensional door (DoorLook.ush): the cube is BoxSize metres wide each way, the ball `Radius`. `Seen` is what a second camera sees that
+	// stands to the other end as this one stands to this end; CamF, CamR and CamU are its axes, the last two as long as half its picture is
+	// wide and high a metre ahead (so straight through it lies where it is needed). Out come the edge's own light, the picture behind, how much
+	// of what lies behind the ball is left, and where on the screen that is to be taken from.
+	const TCHAR* const SpellArtDoorCode = TEXT(
+		"Behold = float3(0.0, 0.0, 0.0); Left = 1.0; Dim = 1.0; UvR = float2(0.5, 0.5); UvG = UvR; UvB = UvR; Bent = 0.0;\n"
+		"if (Side > 0.0) { return float3(0.0, 0.0, 0.0); }\n"
+		"float unit = Radius * 100.0;\n"
+		"float3 eye = Eye / 100.0 * BoxSize / Radius;\n"
+		"float3 way = Out / 100.0 * BoxSize / Radius - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0); way = way / far1;\n"
+		"float ahead = max(dot(way, ResolvedView.ViewForward), 0.05);\n"
+		"float fine = max(-dot(eye, way), 0.05) * ahead * ResolvedView.ViewSizeAndInvSize.z / ResolvedView.ViewToClip[0][0] * 2.0;\n"
+		"DoorSeen seen = DoorLook(eye, way, Open, Clock, Seed, fine);\n"
+		"float along = -dot(eye, way); float miss = length(seen.At);\n"
+		"float deep = sqrt(max(Open * Open - miss * miss, 0.0));\n"
+		"bool own = abs(StencilHere.r - 50.0) < 0.5 || abs(StencilHere.r - 49.0) < 0.5;\n"
+		// What stands before it, or is on its way into it, is seen as it is.
+		"if (stop < along - deep || (own && stop < along + deep)) { return float3(0.0, 0.0, 0.0); }\n"
+		"float3 to = seen.At + seen.Off - eye;\n"
+		"float z = max(dot(to, CamF), 0.0001);\n"
+		"float2 uv = float2(0.5 + 0.5 * dot(to, CamR) / z, 0.5 - 0.5 * dot(to, CamU) / z);\n"
+		"Behold = Texture2DSampleLevel(Seen, SeenSampler, clamp(uv, 0.002, 0.998), 0.0).rgb * (seen.Window * (1.0 - seen.Shade) * Ready);\n"
+		"Left = 1.0 - seen.Window * Ready;\n"
+		"if (dot(seen.Bend, seen.Bend) > 0.0000001 && stop > along)\n"
+		"{\n"
+		"  Bent = 1.0;\n"
+		"  for (int k = 0; k < 3; ++k)\n"
+		"  {\n"
+		"    float3 p = (seen.At + seen.Bend * (1.0 + seen.Split * float(1 - k)) - eye) * unit + ResolvedView.TranslatedWorldCameraOrigin;\n"
+		"    float4 clip = mul(float4(p, 1.0), ResolvedView.TranslatedWorldToClip);\n"
+		"    float2 on = float2(0.5 + 0.5 * clip.x / max(clip.w, 0.0001), 0.5 - 0.5 * clip.y / max(clip.w, 0.0001));\n"
+		"    on = clamp(1.0 - abs(1.0 - abs(on)), 0.001, 0.999);\n"
+		"    if (k == 0) { UvR = on; } else if (k == 1) { UvG = on; } else { UvB = on; }\n"
+		"  }\n"
+		"}\n"
+		"Dim = 1.0 - seen.Shade;\n"
+		"return seen.Glow * Bright;\n");
+
 	// Time stop (TimeStopLook.ush), over the finished picture. Where a pixel lies in the world is worked out from its depth; `Middle` is where
 	// the bent space has its middle, seen from the camera, `Centre` the same on the screen. The picture and the scene's depth are not laid out
 	// alike (one may be scaled up): KA and KG say how much of each a whole screen is. Whoever stopped time is marked in the custom stencil.
@@ -881,6 +920,84 @@ namespace
 		Both->Inputs.Reset();
 		SpellArtInput(Both, TEXT("Seen"), Custom);
 		SpellArtInput(Both, TEXT("Scene"), Scene);
+		for (const bool bColor : {true, false})
+		{
+			auto* Part = SpellArtNode<UMaterialExpressionComponentMask>(Material, 450, bColor ? 50 : 200);
+			Part->Input.Connect(0, Both);
+			Part->R = Part->G = Part->B = bColor ? 1 : 0;
+			Part->A = bColor ? 0 : 1;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Part, TEXT(""), bColor ? MP_EmissiveColor : MP_Opacity);
+		}
+		return SpellArtFinish(Material);
+	}
+
+	/** One end of a dimensional door (docs/design/abilities.md "Dimensional door"). */
+	bool SpellArtDoor()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_Door"), BLEND_AlphaComposite, SpellFxData::DoorFolder);
+		UTexture* Stand = LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+		if (!Material || !Stand)
+		{
+			return false;
+		}
+		Material->bUseTranslucencyVertexFog = false;  // both pictures have their haze already
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("Door"), TEXT("/Plugin/LiveGas/Private/DoorLook.ush"), SpellArtDoorCode, CMOT_Float3, 0);
+		SpellArtRay(Material, Custom);
+		auto* Seen = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100);
+		Seen->ParameterName = TEXT("Seen");
+		Seen->Texture = Stand;
+		Seen->AutoSetSampleType();
+		SpellArtInput(Custom, TEXT("Seen"), Seen);
+		auto* Marked = SpellArtNode<UMaterialExpressionSceneTexture>(Material, -900, 0);
+		Marked->SceneTextureId = PPI_CustomStencil;
+		SpellArtInput(Custom, TEXT("StencilHere"), Marked);
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(4.8f, 4.8f, 4.8f));
+		SpellArtVector(Material, Custom, TEXT("CamF"), FLinearColor(1.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("CamR"), FLinearColor(0.0f, 1.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("CamU"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtScalar(Material, Custom, TEXT("Radius"), 1.5f);
+		SpellArtScalar(Material, Custom, TEXT("Open"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.17f);
+		SpellArtScalar(Material, Custom, TEXT("Bright"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Ready"), 1.0f);
+		const TPair<const TCHAR*, ECustomMaterialOutputType> Outs[] = {{TEXT("Behold"), CMOT_Float3}, {TEXT("Left"), CMOT_Float1}, {TEXT("UvR"), CMOT_Float2},
+			{TEXT("UvG"), CMOT_Float2}, {TEXT("UvB"), CMOT_Float2}, {TEXT("Bent"), CMOT_Float1}, {TEXT("Dim"), CMOT_Float1}};
+		for (const TPair<const TCHAR*, ECustomMaterialOutputType>& One : Outs)
+		{
+			FCustomOutput& Output = Custom->AdditionalOutputs.AddDefaulted_GetRef();
+			Output.OutputName = One.Key;
+			Output.OutputType = One.Value;
+		}
+		Custom->RebuildOutputs();
+		// The edge's light through the inverse of the camera's exposure; both pictures are as bright as they are.
+		auto* Unexposed = SpellArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, 0, 0);
+		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(Custom, TEXT(""), Unexposed, TEXT("LightValue")) &&
+			!UMaterialEditingLibrary::ConnectMaterialExpressions(Custom, TEXT(""), Unexposed, TEXT("LightValueInput")))
+		{
+			Unexposed->LightValueInput.Connect(0, Custom);
+		}
+		auto* Both = SpellArtNode<UMaterialExpressionCustom>(Material, 200, 100);
+		Both->Description = TEXT("DoorOver");
+		Both->OutputType = CMOT_Float4;
+		Both->Code = TEXT("float left = Left * Bent;\nreturn float4(Glow.rgb + Behold.rgb + float3(SceneR.r, SceneG.g, SceneB.b) * (left * Dim), 1.0 - Left * (1.0 - Bent) * Dim);\n");
+		Both->Inputs.Reset();
+		SpellArtInput(Both, TEXT("Glow"), Unexposed);
+		const TCHAR* const Names[] = {TEXT("SceneR"), TEXT("SceneG"), TEXT("SceneB")};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			auto* Scene = SpellArtNode<UMaterialExpressionSceneColor>(Material, -150, 300 + 120 * I);
+			Scene->InputMode = EMaterialSceneAttributeInputMode::Coordinates;
+			Scene->Input.Connect(3 + I, Custom);
+			SpellArtInput(Both, Names[I], Scene);
+		}
+		const TPair<const TCHAR*, int32> Links[] = {{TEXT("Behold"), 1}, {TEXT("Left"), 2}, {TEXT("Bent"), 6}, {TEXT("Dim"), 7}};
+		for (const TPair<const TCHAR*, int32>& Link : Links)
+		{
+			FCustomInput& In = Both->Inputs.AddDefaulted_GetRef();
+			In.InputName = Link.Key;
+			In.Input.Connect(Link.Value, Custom);
+		}
 		for (const bool bColor : {true, false})
 		{
 			auto* Part = SpellArtNode<UMaterialExpressionComponentMask>(Material, 450, bColor ? 50 : 200);
@@ -1731,6 +1848,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::SingularityFolder), false, true);
 		const bool bMade = SpellArtSingularity();
 		UE_LOG(LogSpellArt, Display, TEXT("Singularity art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Door")))
+	{
+		// The art step door-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::DoorFolder), false, true);
+		const bool bMade = SpellArtDoor();
+		UE_LOG(LogSpellArt, Display, TEXT("Dimensional door art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-TimeStop")))

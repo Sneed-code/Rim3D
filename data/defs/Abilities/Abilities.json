@@ -201,6 +201,26 @@
     "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.radius", "spell.damage", "spell.penetration"]
   },
   {
+    "defName": "DimensionalDoor",
+    "label": "dimensional door",
+    "description": "Tear two holes in the air that are the same place: one in front of you, the other up to 133 metres off, on the ground or hanging in the sky. From every side they look like a round window onto the other end. For eight seconds anybody and anything that fits walks, falls, flies or runs through: friends, enemies, bullets, crates, water. One door at a time.",
+    "source": "sneed 2026-12-30: a portal up to 133 m away, like the one in the game Portal but round and larger, about 3 m across, the same from every side, anybody can go through, lasts 8 seconds, 30 mana. The time to cast it is ours.",
+    "kind": "DimensionalDoor",
+    "slot": 28,
+    "bar": 30,
+    "icon": "ability_dimensional_door",
+    "mana": 30,
+    "range": 133,
+    "breakBlow": 12,
+    "spell": {
+      "charge": 0.5,
+      "throwSteps": 10,
+      "life": 8,
+      "radius": [1.5, 1.5]
+    },
+    "ours": ["breakBlow", "spell.charge", "spell.throwSteps"]
+  },
+  {
     "defName": "PsychicScream",
     "label": "psychic scream",
     "description": "Let go of every fear you have ever had, all at once, at whoever stands before you. Living enemies in a wide cone ahead lose their nerve: some cower on the spot with their arms over their heads, some run a short way first. For four and a half seconds none of them shoots, strikes or thinks. It makes no sound a throat could make and does no harm. Walls stop it, and machines have no fear to find.",

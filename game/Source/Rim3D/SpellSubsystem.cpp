@@ -25,6 +25,7 @@
 #include "ColonyHudSubsystem.h"
 #include "FreeHandSubsystem.h"
 #include "GravitySubsystem.h"
+#include "PortalSubsystem.h"
 #include "KeyBindings.h"
 #include "LightningBoltSubsystem.h"
 #include "MakeHumanAnimInstance.h"
@@ -47,6 +48,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -66,7 +68,10 @@ namespace
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The places of the bar that are spells, from the first to the last: a new spell needs no line here. */
 	constexpr int32 SpellSlotFirst = 6;
-	constexpr int32 SpellSlotLast = 23;  // 24 to 27 are martial arts (UMartialSubsystem)
+	constexpr int32 SpellSlotLast = 29;
+	bool SpellIsSlot(int32 Slot) { return Slot >= SpellSlotFirst && Slot <= SpellSlotLast && !(Slot >= 24 && Slot <= 27); }  // 24 to 27 are martial arts (UMartialSubsystem)
+	constexpr float SpellDoorNear = 4.0f;          // metres: the least a door in the air is sent off
+	constexpr float SpellDoorNotch = 1.09f;        // the wheel's step, times the distance
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -93,6 +98,7 @@ namespace
 		case 22: return FLinearColor(0.62f, 0.50f, 0.26f);
 		case 23: return FLinearColor(1.0f, 0.42f, 0.14f);
 		case 17: return FLinearColor(0.66f, 0.40f, 1.0f);
+		case 28: return FLinearColor(0.46f, 0.82f, 1.0f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
 	}
@@ -104,7 +110,7 @@ namespace
 	/** Comes out of the ground, or opens over it for a while, and asks SpellSystem::canOpen. */
 	bool SpellOpensSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::DarkZone || Kind == colony::AbilityKind::Twister || Kind == colony::AbilityKind::Singularity || Kind == colony::AbilityKind::Meteor; }
 	/** Comes down on a spot that is picked first. */
-	bool SpellTakesSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Thunderbolt || SpellOpensSpot(Kind); }
+	bool SpellTakesSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Thunderbolt || Kind == colony::AbilityKind::DimensionalDoor || SpellOpensSpot(Kind); }
 	/** A tap casts it at what the crosshair is on; held, it shows first what it would do, and goes when the key is let go. */
 	bool SpellIsTapped(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Blink || Kind == colony::AbilityKind::Roots; }
 	bool SpellIs(uint8 Kind, colony::AbilityKind Which) { return Kind == static_cast<uint8>(Which); }
@@ -296,7 +302,7 @@ FVector USpellSubsystem::TowardOf(const colony::SpellCastView& Spell) const
 
 bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 {
-	if (Slot < SpellSlotFirst || Slot > SpellSlotLast)
+	if (!SpellIsSlot(Slot))
 	{
 		return false;
 	}
@@ -545,6 +551,34 @@ void USpellSubsystem::Aim(int32 Slot)
 	{
 		return;
 	}
+	if (Def->kind == colony::AbilityKind::DimensionalDoor)
+	{
+		// On the ground where the crosshair is, or hung in the air so and so far along it (the wheel). The sim says where it really fits.
+		const FVector Chest(Me->x, Me->y, Me->z + 1.2f);
+		const double Reach = static_cast<double>(Def->range) - 0.5;
+		const double Met1 = bOpen ? static_cast<double>(SpellAimFar) : FVector::Dist(Eye, AimPoint);
+		FVector To1 = bDoorAir ? Eye + Way * FMath::Min(static_cast<double>(DoorFar), Met1) : Eye + Way * FMath::Max(Met1 - 0.05, 0.0);
+		if (const FVector Off = To1 - Chest; Off.Size() > Reach)
+		{
+			To1 = Chest + Off.GetSafeNormal() * Reach;
+		}
+		if (!bDoorAir)
+		{
+			const colony::CellPos Under{FMath::FloorToInt32(To1.X), FMath::FloorToInt32(To1.Y), 0};
+			if (bOpen && Sim->map().inBounds(Under))
+			{
+				To1.Z = Sim->map().heightAt(static_cast<float>(To1.X), static_cast<float>(To1.Y), 0);  // aimed at the sky: the ground as far off as it goes
+			}
+		}
+		Lock = colony::kNoEntity;
+		bOpen = bDoorAir;  // for the sim: a place in the air
+		AimPoint = To1;
+		std::string DoorWhy;
+		const colony::SpellNumbers* DoorNumbers = Sim->spells().numbers(Def->defName);
+		bSpotOk = DoorNumbers && Sim->portals().place(Me->id, Def->range, DoorNumbers->radius[1], static_cast<float>(To1.X), static_cast<float>(To1.Y), static_cast<float>(To1.Z), bDoorAir, Door, DoorWhy);
+		SpotWhy = bSpotOk ? FString() : FString(UTF8_TO_TCHAR(DoorWhy.c_str()));
+		return;
+	}
 	const bool bOpens = SpellOpensSpot(Def->kind);
 	// Lightning needs a spot: under whoever the crosshair is on, else what it is on, and never farther than it can be called.
 	const FVector Feet(Me->x, Me->y, Me->z);
@@ -610,7 +644,20 @@ void USpellSubsystem::ReadMouse()
 	}
 	if (SpellTakesSpot(Def->kind))
 	{
-		if (bAway || (bRight && !bFocus))
+		const bool bDoor = Def->kind == colony::AbilityKind::DimensionalDoor;
+		if (bDoor && PC->WasInputKeyJustPressed(EKeys::MiddleMouseButton))
+		{
+			bDoorAir = !bDoorAir;
+			// It goes up where it stood on the ground, so nothing jumps.
+			const AProtagonistPawn* Walker = GetWalker();
+			const colony::ThingView* Me = Walker ? Source->GetCurrentSnapshot().find(Walker->GetThing()) : nullptr;
+			if (bDoorAir && Me)
+			{
+				DoorFar = FMath::Clamp(static_cast<float>(FVector::Dist(FVector(Me->x, Me->y, Me->z), AimPoint)), SpellDoorNear, Def->range);
+			}
+			return;
+		}
+		if (bAway || (bRight && (bDoor || !bFocus)))
 		{
 			StopAiming();
 			return;
@@ -732,7 +779,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 	{
 		for (int32 Slot = SpellSlotFirst; Slot <= SpellSlotLast; ++Slot)
 		{
-			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
+			if (SpellIsSlot(Slot) && Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
 				PressSpell(Slot);
 			}
@@ -785,9 +832,14 @@ void USpellSubsystem::Tick(float DeltaTime)
 	{
 		Rim3DKeys::SetSuppressed(ERim3DAction::Attack, true);
 		Rim3DKeys::SetSuppressed(ERim3DAction::AimBlock, true);
+		const colony::AbilityDef* Aimed = DefOf(AimSlot);
+		if (Aimed && Aimed->kind == colony::AbilityKind::DimensionalDoor)
+		{
+			Rim3DKeys::SetSuppressed(ERim3DAction::Thrust, true);  // the wheel's click is the door's
+		}
 		bMouseTaken = true;
 	}
-	else if (bMouseTaken && PC && !PC->IsInputKeyDown(EKeys::LeftMouseButton) && !PC->IsInputKeyDown(EKeys::RightMouseButton))
+	else if (bMouseTaken && PC && !PC->IsInputKeyDown(EKeys::LeftMouseButton) && !PC->IsInputKeyDown(EKeys::RightMouseButton) && !PC->IsInputKeyDown(EKeys::MiddleMouseButton))
 	{
 		const AProtagonistPawn* Walker = GetWalker();
 		const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
@@ -796,6 +848,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 		{
 			Rim3DKeys::SetSuppressed(ERim3DAction::Attack, false);
 			Rim3DKeys::SetSuppressed(ERim3DAction::AimBlock, false);
+			Rim3DKeys::SetSuppressed(ERim3DAction::Thrust, false);
 			bMouseTaken = false;
 		}
 	}
@@ -923,6 +976,49 @@ void USpellSubsystem::DrawGuide()
 				Guides->Draw(Names[I], For);
 			}
 		}
+		return;
+	}
+	if (Def && Def->kind == colony::AbilityKind::DimensionalDoor)
+	{
+		// The trail runs from in front of the hands to the middle of the far ball, sagging a little like something hung between the two.
+		const AProtagonistPawn* Walker = GetWalker();
+		const colony::ThingView* Me = Walker ? Source->GetCurrentSnapshot().find(Walker->GetThing()) : nullptr;
+		if (!Me)
+		{
+			return;
+		}
+		const FVector From = ToWorld(Me->x, Me->y, Me->z + 1.25f);
+		const FVector Far1 = ToWorld(Door.end[1].x, Door.end[1].y, Door.end[1].z);
+		const double Long = FVector::Dist(From, Far1);
+		if (Long < 50.0)
+		{
+			return;
+		}
+		FSpellGuide Guide;
+		Guide.Look = ESpellLook::Door;
+		const FVector Side1 = FVector::CrossProduct(FVector::UpVector, Far1 - From).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		for (int32 I = 0; I <= 40; ++I)
+		{
+			const double Share = static_cast<double>(I) / 40.0;
+			const double Bow = 4.0 * Share * (1.0 - Share);
+			Guide.Line.Add(FMath::Lerp(From, Far1, Share) + FVector(0.0, 0.0, Bow * FMath::Min(90.0, Long * 0.03)) + Side1 * (Bow * FMath::Min(18.0, Long * 0.02)));
+		}
+		Guide.WideCm = 34.0f;
+		Guide.bReaches = bSpotOk;
+		Guide.Target = Far1;
+		Guide.TargetCm = 172.0f;  // the ball is 150; the threads round it stand off a little
+		// Under one in the air a faint mark on the ground, so its height can be read.
+		if (bDoorAir)
+		{
+			const colony::CellPos Under{FMath::FloorToInt32(Door.end[1].x), FMath::FloorToInt32(Door.end[1].y), 0};
+			if (Sim.map().inBounds(Under))
+			{
+				Guide.At = ToWorld(Door.end[1].x, Door.end[1].y, Sim.map().heightAt(Door.end[1].x, Door.end[1].y, 0));
+				Guide.RadiusCm = 95.0f;
+			}
+		}
+		Guides->Draw(TEXT("SpellDoor"), Guide);
+		++Stats.GuideFrames;
 		return;
 	}
 	const bool bChoosing = Def && SpellTakesSpot(Def->kind);
@@ -1117,6 +1213,17 @@ void USpellSubsystem::DrawReadout()
 		SpellText(Draw, FString::Printf(TEXT("left button: this pulse is for them (the same one again if you like)    let go of %s: send    right button: never mind"), *Key), 14.0f * Scale, Foot, Dim);
 		return;
 	}
+	if (Def->kind == colony::AbilityKind::DimensionalDoor)
+	{
+		DrawDoorReadout(Scale, *Def);
+		if (!bSpotOk && !SpotWhy.IsEmpty())
+		{
+			SpellText(Draw, SpotWhy, 15.0f * Scale, ImVec2(Middle.x, Middle.y + 46.0f * Scale), Bad);
+		}
+		SpellText(Draw, FString::Printf(TEXT("left button: open it there    wheel click: %s    %s%s: never mind"), bDoorAir ? TEXT("back on the ground") : TEXT("hang it in the air"),
+			bDoorAir ? TEXT("wheel: nearer or farther    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
+		return;
+	}
 	if (SpellTakesSpot(Def->kind))
 	{
 		if (!bSpotOk && !SpotWhy.IsEmpty())
@@ -1131,6 +1238,82 @@ void USpellSubsystem::DrawReadout()
 		SpellText(Draw, TEXT("out of reach"), 14.0f * Scale, ImVec2(Middle.x, Middle.y + 46.0f * Scale), Bad);
 	}
 	SpellText(Draw, FString::Printf(TEXT("left button: throw    %s%s: put it out"), bFocus ? TEXT("right button: throw at your target    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
+}
+
+bool USpellSubsystem::HandleWheel(float Notches)
+{
+	const colony::AbilityDef* Def = DefOf(AimSlot);
+	if (!Def || Def->kind != colony::AbilityKind::DimensionalDoor)
+	{
+		return false;
+	}
+	// On the ground the crosshair alone says where, but the wheel mustn't move the camera in the middle of it.
+	if (bDoorAir)
+	{
+		DoorFar = FMath::Clamp(DoorFar * FMath::Pow(SpellDoorNotch, Notches), SpellDoorNear, Def->range);
+	}
+	return true;
+}
+
+/** The metres along the trail: small ticks at every so many of them, and the whole way beside the far end. */
+void USpellSubsystem::DrawDoorReadout(float Scale, const colony::AbilityDef& Def)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const AProtagonistPawn* Walker = GetWalker();
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const colony::ThingView* Me = Source && Walker ? Source->GetCurrentSnapshot().find(Walker->GetThing()) : nullptr;
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (!Me || !PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector From = ToWorld(Me->x, Me->y, Me->z + 1.25f);
+	const FVector Far1 = ToWorld(Door.end[1].x, Door.end[1].y, Door.end[1].z);
+	const double Metres = FVector::Dist(From, Far1) * 0.01;
+	ImDrawList* Draw = ImGui::GetForegroundDrawList();
+	const auto OnScreen = [PC, Viewport](const FVector& At, ImVec2& Out)
+	{
+		FVector2D Spot;
+		if (!PC->ProjectWorldLocationToScreen(At, Spot, true))
+		{
+			return false;
+		}
+		Out = ImVec2(Viewport->Pos.x + static_cast<float>(Spot.X), Viewport->Pos.y + static_cast<float>(Spot.Y));
+		return true;
+	};
+	const ImU32 Pale = bSpotOk ? IM_COL32(188, 230, 255, 235) : IM_COL32(255, 120, 96, 235);
+	const ImU32 Faint = bSpotOk ? IM_COL32(150, 205, 255, 150) : IM_COL32(255, 120, 96, 130);
+	const double Every = Metres > 60.0 ? 20.0 : Metres > 25.0 ? 10.0 : 5.0;
+	ImVec2 Last(-1.0e6f, -1.0e6f);
+	for (double At = Every; At < Metres - Every * 0.4; At += Every)
+	{
+		ImVec2 Spot;
+		if (OnScreen(FMath::Lerp(From, Far1, At / Metres), Spot) && FMath::Abs(Spot.x - Last.x) + FMath::Abs(Spot.y - Last.y) > 26.0f * Scale)
+		{
+			SpellText(Draw, FString::Printf(TEXT("%.0f"), At), 11.0f * Scale, ImVec2(Spot.x + 15.0f * Scale, Spot.y - 5.0f * Scale), Faint);
+			Last = Spot;
+		}
+	}
+	ImVec2 End;
+	const FVector Right1 = PC->PlayerCameraManager->GetCameraRotation().RotateVector(FVector::RightVector);
+	if (OnScreen(Far1 + Right1 * 190.0, End))
+	{
+		// A small dial: how much of what it can reach that is.
+		const float Radius = 12.0f * Scale;
+		const ImVec2 Dial(End.x + 18.0f * Scale, End.y);
+		const float Share = FMath::Clamp(static_cast<float>(Metres) / FMath::Max(Def.range, 1.0f), 0.01f, 1.0f);
+		Draw->AddCircleFilled(Dial, Radius + 3.0f * Scale, IM_COL32(6, 12, 20, 120));
+		Draw->PathArcTo(Dial, Radius, 0.0f, UE_TWO_PI, 32);
+		Draw->PathStroke(IM_COL32(120, 160, 190, 80), 1.2f * Scale);
+		Draw->PathArcTo(Dial, Radius, -UE_HALF_PI, -UE_HALF_PI + UE_TWO_PI * Share, 32);
+		Draw->PathStroke(Pale, 2.2f * Scale);
+		SpellText(Draw, FString::Printf(TEXT("%.0f m"), Metres), 19.0f * Scale, ImVec2(Dial.x + 46.0f * Scale, Dial.y - 9.0f * Scale), Pale);
+		if (bDoorAir)
+		{
+			const float Ground = Source->GetSim()->map().heightAt(Door.end[1].x, Door.end[1].y, 0);
+			SpellText(Draw, FString::Printf(TEXT("%.0f m up"), FMath::Max(0.0f, Door.end[1].z - Ground)), 12.0f * Scale, ImVec2(Dial.x + 46.0f * Scale, Dial.y + 12.0f * Scale), Faint);
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1424,6 +1607,17 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 					Sounds->HoldLoop(TEXT("Spell_WellGather"), It.Key(), Look.Palm, 0.2f + 0.8f * Look.Power);
 				}
 			}
+			else if (SpellIs(Look.Kind, colony::AbilityKind::DimensionalDoor))
+			{
+				if (UPortalSubsystem* Doors = GetWorld()->GetSubsystem<UPortalSubsystem>())
+				{
+					Doors->HoldSeed(It.Key(), Look.Palm, Look.Power);
+				}
+				if (Sounds)
+				{
+					Sounds->HoldLoop(TEXT("Spell_DoorGather"), It.Key(), Look.Palm, 0.2f + 0.8f * Look.Power);
+				}
+			}
 			else if (SpellRushes(static_cast<colony::AbilityKind>(Look.Kind)))
 			{
 				if (USurgeSubsystem* Surges = GetWorld()->GetSubsystem<USurgeSubsystem>(); Surges && Look.Phase != static_cast<uint8>(colony::SpellPhase::Throw))
@@ -1608,6 +1802,7 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::ChainLightning: In.kind = colony::cast::Kind::Chain; break;
 	case colony::AbilityKind::Singularity: In.kind = colony::cast::Kind::Crush; break;
 	case colony::AbilityKind::Meteor: In.kind = colony::cast::Kind::Haul; break;
+	case colony::AbilityKind::DimensionalDoor: In.kind = colony::cast::Kind::Crush; break;  // both hands press the air till it gives
 	case colony::AbilityKind::Levitation: In.kind = colony::cast::Kind::Rise; break;
 	case colony::AbilityKind::TimeStop:
 	{
@@ -1754,6 +1949,10 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;  // over its spot: UGravitySubsystem
 	}
+	if (Kind == "DimensionalDoor" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
+	{
+		return;  // its two ends and what goes through: UPortalSubsystem
+	}
 	if (Kind == "TimeStop" && What != TEXT("charge") && What != TEXT("broken"))
 	{
 		return;  // the world: UTimeStopSubsystem
@@ -1773,7 +1972,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("charge"))
 	{
-		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : TEXT("Spell_BoltCall");
+		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "DimensionalDoor" ? TEXT("Spell_DoorCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : TEXT("Spell_BoltCall");
 	}
 	else if (What == TEXT("full"))
 	{

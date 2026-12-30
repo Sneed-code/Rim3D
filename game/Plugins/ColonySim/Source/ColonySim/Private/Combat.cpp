@@ -3891,9 +3891,16 @@ void CombatSystem::step(Rng& rng) {
             float impactSpeed = 0.0f;
             const float wasX = p.x;
             const float wasY = p.y;
+            const float wasZ = p.z;
             const BounceResult result = flyBouncing(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.launcher, p.startCell,
                                                     flying.gravityFactor, flying.bounce, hit, impactSpeed);
             p.level = map_.levelAcross(wasX, wasY, p.x, p.y, p.level);
+            if (float dx = wasX, dy = wasY, dz = wasZ; result == BounceResult::Flew && doorway_ && doorway_(dx, dy, dz, p.x, p.y, p.z, 1.0f, p.level)) {
+                p.x = dx;
+                p.y = dy;
+                p.z = dz;
+                p.startCell = CellPos{-1, -1, 0};
+            }
             bool burst = result == BounceResult::Pawn;
             if (result == BounceResult::Gone && overEdge_ && !map_.inBounds(CellPos{static_cast<int>(std::floor(p.x + p.vx)), static_cast<int>(std::floor(p.y + p.vy)), p.level})) {
                 Projectile over = p;
@@ -3955,6 +3962,12 @@ void CombatSystem::step(Rng& rng) {
         }
         const bool leaves = overEdge_ && hit.kind == ProjectileHitKind::Gone && !map_.inBounds(next) &&
                             p.age <= (flying.maxFlight > 0 ? flying.maxFlight : model_->maxFlight);
+        // Into a dimensional door before it meets anything: on from the same place of the other end, the way it was going.
+        if (doorway_ && doorway_(p.x, p.y, p.z, nx, ny, nz, hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t, p.level)) {
+            p.startCell = CellPos{-1, -1, 0};
+            p.drawn = DrawnAim{};
+            continue;
+        }
         // A flying machine in the way first (Aircraft.h): the shot ends on it.
         if (airTest_) {
             float airT = 1.0f;

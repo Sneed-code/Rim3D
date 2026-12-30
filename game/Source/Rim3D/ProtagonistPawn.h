@@ -119,6 +119,8 @@ public:
 	void SetSimPosition(const FVector2D& SimPosition);
 	/** Blinked (docs/design/abilities.md): at once there, eyes and all, and running on as before. */
 	void BlinkTo(const FVector2D& SimPosition, int32 InLevel);
+	/** Went through a dimensional door (docs/design/abilities.md): the local body goes on at the other end; the camera follows them in. */
+	void PassDoors();
 	/** The level the body is on. */
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets
@@ -278,6 +280,8 @@ private:
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
 	float ExecutionCam = 0.0f;     // 0..1: the execution's camera swing (sneed 2026-12-01)
+	int64 DoorStep = -1;           // the sim's step of the last dimensional door they went through
+	FVector DoorShift = FVector::ZeroVector;  // cm that took them, while the camera still stands on the side they came from
 	float RockOverDrop = 0.0f;     // cm the camera is held down under a tunnel's rock ceiling
 	float LockShoulderNow = 0.0f;  // cm to the right: locked on with a blade, the view sits off the shoulder
 	bool bAimHeld = false;

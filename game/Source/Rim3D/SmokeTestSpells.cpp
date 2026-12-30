@@ -26,6 +26,7 @@
 #include "RootsSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "RiftFxSubsystem.h"
+#include "PortalSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -36,12 +37,14 @@
 #include "SurgeSubsystem.h"
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/DevEvents.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/PortalWay.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -130,6 +133,12 @@ namespace
 		float HeldMoved = 0.0f;  // metres it was drawn away from where they caught it, at worst
 		// The meteor (2026-12-28).
 		FMeteorStats MeteorBefore;
+		// The dimensional door (2026-12-30): a man of the colony goes through it.
+		FPortalStats DoorBefore;
+		colony::Entity Walker = colony::kNoEntity;
+		bool bDoorSent = false;
+		bool bDoorCast = false;
+		int64 DoorWaitFrom = 0;
 	};
 
 	/** The head of the body that is drawn. */
@@ -204,7 +213,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:DimensionalDoor"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1536,6 +1545,90 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Still));
+	// A dimensional door on open ground 20 m off, and one of the colony sent through it; both ends are on the screen or behind it.
+	const auto Doors = [this]() { return GetWorld()->GetSubsystem<UPortalSubsystem>(); };
+	FPhase Door;
+	Door.Name = TEXT("spells_door");
+	Door.WarmupSeconds = 0.5f;
+	Door.MeasureSeconds = 14.0f;
+	Door.ScreenshotAt = 6.0f;
+	Door.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const colony::ThingView* Me = B->GetCurrentSnapshot().find(State->Me);
+		if (!Me || !Doors())
+		{
+			Fail(TEXT("spells_door: the protagonist is gone, or UPortalSubsystem did not start"));
+			return;
+		}
+		State->DoorBefore = Doors()->GetStats();
+		State->bDoorSent = false;
+		State->bDoorCast = false;
+		State->DoorWaitFrom = B->GetCurrentSnapshot().steps;
+		State->Walker = colony::kNoEntity;
+		for (const colony::ThingView& Thing : B->GetCurrentSnapshot().things)
+		{
+			if (State->Walker == colony::kNoEntity && Thing.id != State->Me && Thing.category == colony::ThingCategory::Pawn && B->GetSim()->things().registry().all_of<colony::Colonist>(Thing.id))
+			{
+				State->Walker = Thing.id;
+			}
+		}
+		if (State->Walker != colony::kNoEntity)
+		{
+			B->Submit(colony::DraftCommand{State->Walker, true});
+			B->Submit(colony::MoveOrderCommand{State->Walker, colony::CellPos{FMath::FloorToInt32(Me->x) + 1, FMath::FloorToInt32(Me->y) - 2, 0}});
+		}
+	};
+	Door.OnFrame = [=, this]()
+	{
+		// Once it is open: walk to beyond the far end. On foot that is 20 m, through it 3.
+		USimSubsystem* B = Bridge();
+		const colony::Snapshot& Now = B->GetCurrentSnapshot();
+		const colony::ThingView* Me = Now.find(State->Me);
+		const colony::ThingView* Walker = Now.find(State->Walker);
+		if (!State->bDoorCast && Me && ((Walker && FVector2D::Distance(FVector2D(Walker->x, Walker->y), FVector2D(Me->x, Me->y)) < 4.0) || Now.steps - State->DoorWaitFrom > 240))
+		{
+			State->bDoorCast = true;  // they are here, or not coming: eight seconds are enough
+			Spells()->CastForTest(28, FVector(Me->x + 20.0, Me->y + 3.0, Me->z));
+		}
+		const std::vector<colony::PortalPair>& Pairs = Now.portals;
+		if (State->bDoorSent || Pairs.empty() || !colony::portal::passable(Pairs.back()) || State->Walker == colony::kNoEntity)
+		{
+			return;
+		}
+		State->bDoorSent = true;
+		const colony::PortalEnd& Far = Pairs.back().end[1];
+		B->Submit(colony::DraftCommand{State->Walker, true});
+		B->Submit(colony::MoveOrderCommand{State->Walker, colony::CellPos{FMath::FloorToInt32(Far.x) + 3, FMath::FloorToInt32(Far.y), 0}});
+	};
+	Door.Ready = [=]() { return Doors() && Doors()->GetStats().Shut > State->DoorBefore.Shut; };
+	Door.Verify = [=, this]()
+	{
+		const FPortalStats& Seen = Doors()->GetStats();
+		PhaseNumbers.Add(TEXT("doorFrames"), Seen.EndFrames - State->DoorBefore.EndFrames);
+		PhaseNumbers.Add(TEXT("doorPictures"), Seen.Captures - State->DoorBefore.Captures);
+		PhaseNumbers.Add(TEXT("doorThrough"), Seen.Through - State->DoorBefore.Through);
+		PhaseNumbers.Add(TEXT("doorMarked"), Seen.MarkedMost);
+		PhaseNumbers.Add(TEXT("doorWorstMs"), Seen.WorstMs);
+		// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+		if (Seen.Opened == State->DoorBefore.Opened)
+		{
+			Notes.Add(TEXT("DOOR CHECK (record only): no door opened"));
+		}
+		else if (Seen.EndFrames == State->DoorBefore.EndFrames)
+		{
+			Notes.Add(TEXT("DOOR CHECK (record only): it opened but was not drawn (M_Door, art step door-art)"));
+		}
+		else if (Seen.Captures == State->DoorBefore.Captures)
+		{
+			Notes.Add(TEXT("DOOR CHECK (record only): nothing was seen through it"));
+		}
+		else if (Seen.Through == State->DoorBefore.Through)
+		{
+			Notes.Add(TEXT("DOOR CHECK (record only): nobody went through"));
+		}
+	};
+	Phases.Add(MoveTemp(Door));
 	// And last of all: it leaves a hole. Off to the other side, on open ground.
 	const auto Meteor = [this]() { return GetWorld()->GetSubsystem<UMeteorSubsystem>(); };
 	FPhase Rock;

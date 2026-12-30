@@ -21,6 +21,7 @@
 #include "ColonySim/OutfitLook.h"
 #include "ColonySim/Wires.h"
 #include "ColonySim/GravityWell.h"
+#include "ColonySim/PortalWay.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/MeteorFall.h"
 #include "ColonySim/JobType.h"
@@ -2103,6 +2104,8 @@ struct Snapshot {
     VolcanoState volcano;
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
+    std::vector<PortalPair> portals;       // dimensional doors (PortalWay.h)...
+    std::vector<PortalPass> portalPasses;  // ...and who went through in the last two seconds
     std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
     std::vector<MartialView> martial;      // dashes, leaps, whirls, steel wind strikes (martial-arts.md)
     std::vector<SurgeView> surges;         // shockwaves, blast waves, dragon's breath (abilities.md, SurgeFront.h)

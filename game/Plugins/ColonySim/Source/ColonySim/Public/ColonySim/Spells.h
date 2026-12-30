@@ -25,10 +25,12 @@ class HealthSystem;
 class Map;
 class FlungSystem;
 class LevitateSystem;
+class PortalSystem;
 class Rng;
 class RootSystem;
 class StateHasher;
 class Things;
+struct DarkBall;
 struct GrenadeDanger;
 struct TraceHit;
 
@@ -205,6 +207,17 @@ public:
         meteor_ = std::move(meteor);
         canMeteor_ = std::move(can);
     }
+    void setPortals(PortalSystem* portals) { portals_ = portals; }  // Portals.h
+    // More that eyes don't get past, beside the dark of its own.
+    void setDarks(std::function<void(std::vector<DarkBall>&)> more) { moreDarks_ = std::move(more); }
+    void showDark() const;  // to Cover: what nobody sees through
+    // Every ball and pulse in the air, to be put elsewhere (a dimensional door).
+    template <typename Fn>
+    void eachBall(Fn&& fn) {
+        for (SpellBall& b : balls_) {
+            fn(b);
+        }
+    }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -300,7 +313,6 @@ private:
     void openDark(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n);
     void stepDark(Rng& rng);
     void spreadDark(DarkZone& zone) const;
-    void showDark() const;  // to Cover: what nobody sees through
     bool machine(Entity pawn) const;
     int floorNear(float x, float y, float z, int level) const;
     void burst(const SpellBall& ball, Rng& rng);
@@ -335,6 +347,8 @@ private:
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
     std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
     std::function<void(const SpellCast&, const SpellNumbers&)> timeStop_;
+    PortalSystem* portals_ = nullptr;
+    std::function<void(std::vector<DarkBall>&)> moreDarks_;
     RootSystem* roots_ = nullptr;
     std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
     std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;

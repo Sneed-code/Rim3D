@@ -701,6 +701,8 @@ public:
     }
     uint64_t airHits() const { return airHits_; }
     // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
+    // A dimensional door in a shot's way (Portals.h): its stretch this step up to `most` of it; true: x, y, z and level are where it goes on.
+    void setDoorway(std::function<bool(float& x, float& y, float& z, float nx, float ny, float nz, float most, int& level)> hook) { doorway_ = std::move(hook); }
     void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
     // Energy shield domes (MechWarfare.h) and belts' bubbles (ShieldBelt.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
@@ -961,6 +963,7 @@ private:
     std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
+    std::function<bool(float&, float&, float&, float, float, float, float, int&)> doorway_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;

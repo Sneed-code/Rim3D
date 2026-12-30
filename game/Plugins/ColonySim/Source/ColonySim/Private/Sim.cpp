@@ -121,6 +121,7 @@
 #include "ColonySim/LavaField.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Surge.h"
 #include "ColonySim/Meteors.h"
 #include "ColonySim/Martial.h"
@@ -4260,7 +4261,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else {
             giveGenes(lineage->pawn);
         }
-    } else if (const auto* move = std::get_if<DirectMoveCommand>(&command)) {
+    } else if (const auto* moveAsked = std::get_if<DirectMoveCommand>(&command)) {
+        DirectMoveCommand moveHere = *moveAsked;
+        const DirectMoveCommand* move = &moveHere;
+        if (std::isfinite(moveHere.x) && std::isfinite(moveHere.y) && things_->exists(moveHere.pawn)) {
+            portals_->follow(moveHere.pawn, moveHere.x, moveHere.y);  // sent before they had seen themselves go through a dimensional door
+        }
         entt::registry& reg = things_->registry();
         if (!std::isfinite(move->x) || !std::isfinite(move->y)) {
             commandFailed(id, "that position isn't a number");
@@ -8507,6 +8513,7 @@ uint64_t Sim::stateHash() const {
     cyclones_->hashState(h);
     volcano_->hashState(h);
     gravity_->hashState(h);
+    portals_->hashState(h);
     surge_->hashState(h);
     meteors_->hashState(h);
     martial_->hashState(h);

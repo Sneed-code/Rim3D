@@ -25,11 +25,13 @@
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "PortalSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "SlowTime.h"
+#include "SpellSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
@@ -814,6 +816,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			&& !(View->shield.valid() && !View->shieldSlung);
 	}
 	bAimHeld = bWantAim;
+	PassDoors();
 	// The view and the gun coming up keep up with the hand however slow the world is (focus).
 	const float OwnDelta = Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime);
 	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, OwnDelta, ProtagonistAimBlendPerSecond);
@@ -1175,6 +1178,11 @@ void AProtagonistPawn::Zoom(float Notches)
 		{
 			return;
 		}
+		// A dimensional door is being aimed: nearer or farther.
+		if (USpellSubsystem* Spells = World->GetSubsystem<USpellSubsystem>(); Spells && Spells->HandleWheel(Notches))
+		{
+			return;
+		}
 	}
 	ArmLength = FMath::Clamp(ArmLength * FMath::Pow(ProtagonistZoomPerNotch, Notches), kMinArm, kMaxArm);
 }
@@ -1393,6 +1401,41 @@ void AProtagonistPawn::BlinkTo(const FVector2D& SimPosition, int32 InLevel)
 	Level = InLevel;
 	bClimbing = false;
 	SnapCamera();
+}
+
+void AProtagonistPawn::PassDoors()
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
+	if (DoorStep > Now.steps)
+	{
+		DoorStep = -1;  // another game
+		DoorShift = FVector::ZeroVector;
+	}
+	const colony::ThingView* Me = nullptr;
+	for (const colony::PortalPass& Pass : Now.portalPasses)
+	{
+		if (Pass.what != Thing || Pass.step <= DoorStep)
+		{
+			continue;
+		}
+		DoorStep = Pass.step;
+		const FVector Shift(Pass.dx, Pass.dy, Pass.dz);
+		Me = Me ? Me : Now.find(Thing);
+		// Only if the local body isn't there already (set by the sim meanwhile).
+		if (Me && FVector2D::Distance(Position + FVector2D(Shift), FVector2D(Me->x, Me->y)) < FVector2D::Distance(Position, FVector2D(Me->x, Me->y)))
+		{
+			Position += FVector2D(Shift);
+			Level = Me->level;
+		}
+		SmoothFeet += Shift * 100.0;
+		// Straight back through while the camera had not followed yet: it is where it belongs again.
+		DoorShift = (DoorShift + Shift * 100.0).IsNearlyZero(5.0) ? FVector::ZeroVector : Shift * 100.0;
+	}
 }
 
 void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
@@ -1658,6 +1701,27 @@ void AProtagonistPawn::UpdateCamera()
 		Executions->BlendCamera(Location, View, ViewFov, CameraDelta);
 	}
 	SetActorLocationAndRotation(Location, View);
+	// Gone through a dimensional door ahead of the camera: it goes on looking in from the other side till it is in as well. The actor itself, and
+	// with it every aim, is on the side they are on; only the camera component stands back.
+	FVector DoorBack = FVector::ZeroVector;
+	if (!DoorShift.IsNearlyZero())
+	{
+		UPortalSubsystem* Doors = GetWorld() ? GetWorld()->GetSubsystem<UPortalSubsystem>() : nullptr;
+		DoorBack = Doors && !bFirstPerson && !bScopeView && !bFreeHandView ? Doors->CameraBack(Location, Feet + FVector(0.0, 0.0, 100.0), DoorShift) : FVector::ZeroVector;
+		if (DoorBack.IsZero())
+		{
+			DoorShift = FVector::ZeroVector;
+		}
+		else
+		{
+			// Not in the ground of the side it still stands on.
+			const FVector Stands = (Location + DoorBack - Bridge->GetWorldOrigin()) / 100.0;
+			const double Low = Bridge->SimToWorld(static_cast<float>(Stands.X), static_cast<float>(Stands.Y), 0).Z + ProtagonistMinCameraHeight;
+			DoorBack.Z += FMath::Max(0.0, Low - (Location.Z + DoorBack.Z));
+		}
+		DoorBack = View.UnrotateVector(DoorBack);
+	}
+	Camera->SetRelativeLocation(DoorBack);
 
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
 	// above is not: the crosshair stays where the bullet goes).
@@ -1671,7 +1735,7 @@ void AProtagonistPawn::UpdateCamera()
 			const float FeelShare = IsMeleeCamera() ? ProtagonistMeleeFeelShare : 1.0f;
 			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend) + Nudge.FovAdd * FeelShare);
 			Camera->SetRelativeRotation(Nudge.Rotation * FeelShare);
-			Camera->SetRelativeLocation(Nudge.Location * FeelShare);
+			Camera->SetRelativeLocation(DoorBack + Nudge.Location * FeelShare);
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
 			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
