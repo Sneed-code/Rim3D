@@ -1103,7 +1103,7 @@ void USpellSubsystem::DrawReadout()
 		SpellText(Draw, Note, 18.0f * Scale, ImVec2(Middle.x, Middle.y + 118.0f * Scale), ImGui::GetColorU32(Color));
 	}
 	if (Spell && Spell->phase != static_cast<uint8>(colony::SpellPhase::Hands) && !SpellIs(Spell->kind, colony::AbilityKind::ColdCone) && !SpellIs(Spell->kind, colony::AbilityKind::Knell) &&
-		!SpellIs(Spell->kind, colony::AbilityKind::ChainLightning) && !SpellIs(Spell->kind, colony::AbilityKind::Levitation) && !SpellIs(Spell->kind, colony::AbilityKind::TimeStop && !SpellIs(Spell->kind, colony::AbilityKind::Roots && !SpellIs(Spell->kind, colony::AbilityKind::PsychicScream))
+		!SpellIs(Spell->kind, colony::AbilityKind::ChainLightning) && !SpellIs(Spell->kind, colony::AbilityKind::Levitation) && !SpellIs(Spell->kind, colony::AbilityKind::TimeStop) && !SpellIs(Spell->kind, colony::AbilityKind::Roots) && !SpellIs(Spell->kind, colony::AbilityKind::PsychicScream))
 	{
 		// Round the crosshair: it fills as the fire swells or the lightning nears, then runs out while a full fire is held.
 		const bool bHeld = Spell->phase == static_cast<uint8>(colony::SpellPhase::Hold);
@@ -1467,11 +1467,13 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 			{
 				if (USurgeSubsystem* Surges = GetWorld()->GetSubsystem<USurgeSubsystem>(); Surges && Look.Phase != static_cast<uint8>(colony::SpellPhase::Throw))
 				{
-					Surges->Gather(Caster, static_cast<colony::AbilityKind>(Look.Kind), Look.Palm, Look.Power, Delta);
+					Surges->Gather(Caster, static_cast<colony::AbilityKind>(Look.Kind), Look.Palm, Look.Power, HandDelta);
+				}
+			}
 			else if (SpellIs(Look.Kind, colony::AbilityKind::Meteor))
 			{
 				// Embers lift off the palms and are drawn up, faster and faster, to what is on its way.
-				if (Blast && Random.FRand() < DeltaTime * (10.0f + 44.0f * Look.Power))
+				if (Blast && Random.FRand() < HandDelta * (10.0f + 44.0f * Look.Power))
 				{
 					Blast->AddTrail(Look.Palm + Random.VRand() * 7.0, FVector(Random.VRand() * 0.35 + FVector::UpVector).GetSafeNormal(), TEXT("flame"), 0.04f);
 					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 6.0, Look.PalmSpeed * 0.3 + FVector(0.0, 0.0, 90.0 + 260.0 * static_cast<double>(Look.Power)), 2.0f, 9.0f + 7.0f * Look.Power, 0.55f, 0.34f, FLinearColor(0.10f, 0.085f, 0.075f), 0.5f * Look.Power);
@@ -1492,9 +1494,9 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 				if (Blast && Whom && Look.Phase == static_cast<uint8>(colony::SpellPhase::Charge))
 				{
 					float Debt = Random.FRand();
-					Blast->AddLiftDust(ToWorld(Whom->x, Whom->y, Whom->z), 70.0f, 0.2f + 0.5f * Look.Power, Delta, Debt);
+					Blast->AddLiftDust(ToWorld(Whom->x, Whom->y, Whom->z), 70.0f, 0.2f + 0.5f * Look.Power, HandDelta, Debt);
 				}
-				if (Blast && Random.FRand() < DeltaTime * (6.0f + 14.0f * Look.Power))
+				if (Blast && Random.FRand() < HandDelta * (6.0f + 14.0f * Look.Power))
 				{
 					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 5.0, Look.PalmSpeed * 0.2 - FVector(0.0, 0.0, 45.0), 1.5f, 8.0f, 0.5f, 0.4f, FLinearColor(0.16f, 0.12f, 0.08f), 0.0f);
 				}
@@ -1794,6 +1796,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	if (Kind == "TimeStop" && What != TEXT("charge") && What != TEXT("broken"))
 	{
 		return;  // the world: UTimeStopSubsystem
+	}
 	if (Kind == "Meteor" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
 	{
 		return;  // on its way and where it strikes: UMeteorSubsystem

@@ -1739,18 +1739,24 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::TimeStopFolder), false, true);
 		const bool bMade = SpellArtTimeStop();
 		UE_LOG(LogSpellArt, Display, TEXT("Time stop art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
 	if (Params.Contains(TEXT("-Surge")))
 	{
 		// The art step surge-art, likewise.
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::SurgeFolder), false, true);
 		const bool bMade = SpellArtSurge();
 		UE_LOG(LogSpellArt, Display, TEXT("Shockwave art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
 	if (Params.Contains(TEXT("-Roots")))
 	{
 		// The art step roots-art, likewise.
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::RootsFolder), false, true);
 		const bool bMade = SpellArtRoots();
 		UE_LOG(LogSpellArt, Display, TEXT("Roots art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
 	if (Params.Contains(TEXT("-Meteor")))
 	{
 		// The art step meteor-art, likewise.
