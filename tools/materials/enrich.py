@@ -13,6 +13,7 @@ def go(k):
     im=lambda p:np.asarray(Image.open(p).convert('RGB').resize((N,N),3)).astype('f')/255
     fs=glob.glob(L+s+'/*'); q=lambda *w:next(p for x in w for p in fs if x in os.path.basename(p)); rep=max(1,round(T/Ts)); S=im(q('_Color','_Diffuse','_diff')).mean(2); R=im(q('_Rough')).mean(2)
     t_=G.CAT.get(k,{}).get('turn',0) if k not in SRC and G.CAT.get(k,{}).get('family')=='wood' else 0; S,R=np.rot90(S,t_).copy(),np.rot90(R,t_).copy()      # the grain runs along the board
+    if G.CAT.get(k,{}).get('even'): from forge import evened; e=evened(dict(c=np.dstack([S]*3),r=R)); S,R=e['c'][...,0],e['r']
     if rep>1: tl=lambda a:np.tile(np.asarray(Image.fromarray(a).resize((N//rep,N//rep),3)),(rep,rep)); S,R=tl(S),tl(R); S=np.pad(S,((0,N-S.shape[0]),(0,N-S.shape[1])),'wrap'); R=np.pad(R,((0,N-R.shape[0]),(0,N-R.shape[1])),'wrap')
     c,o,n=im(P%'BaseColor'),im(P%'ORM'),im(P%'Normal')*2-1
     for step in range(5):

@@ -1,4 +1,4 @@
-"""fetch.py [-1] id ...: 2K (or 1K) CC0 scans into /home/user/astra/texlib/<id>/ : _Color _NormalGL _Roughness (_Displacement _Metalness _AO)"""
+"""fetch.py [-1] id ...: 2K (or 1K) CC0 scans into /home/user/astra/texlib/<id>/ (tile scans for forge.pottery: <id>_8k) : _Color _NormalGL _Roughness (_Displacement _Metalness _AO)"""
 import sys,os,io,json,re,zipfile,urllib.request
 from concurrent.futures import ThreadPoolExecutor as T
 import os; L=os.environ.get('SCANS','/home/user/astra/texlib')+'/'
@@ -14,9 +14,9 @@ def get(i):
                 b=os.path.basename(m)
                 if re.search(r'_(Color|NormalGL|Roughness|Displacement|Metalness|AmbientOcclusion|Opacity)\.jpg$',b): open(f'{d}/{b}','wb').write(z.read(m))
         else:
-            f=json.loads(op(f'https://api.polyhaven.com/files/{i}'))
-            for k,n in(('Diffuse','Diffuse'),('nor_gl','nor_gl'),('Rough','Rough'),('Displacement','disp'),('AO','AO')):
-                if k in f: open(f'{d}/{i}_{n}.jpg','wb').write(op(f[k]['2k']['jpg']['url']))
+            q='8k' if i.endswith('_8k') else '2k'; i=i.removesuffix('_8k'); f=json.loads(op(f'https://api.polyhaven.com/files/{i}'))
+            for k,n in(('Diffuse','Diffuse'),('nor_gl','nor_gl'),('Rough','Rough'),('Displacement','Displacement' if q=='8k' else 'disp'),('AO','AO')):
+                if k in f: open(f'{d}/{i}_{n}.jpg','wb').write(op(f[k][q]['jpg']['url']))
         return i,'ok %d'%len(os.listdir(d))
     except Exception as e: return i,'ERR '+repr(e)[:150]
 if __name__=='__main__':

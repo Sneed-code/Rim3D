@@ -9,7 +9,7 @@ this game and the later fantasy city game so nothing is done twice.
 |---|---|---|
 | 1 Everything | grain at real size from three sides, worn edges, dirty corners, rain streaks, its own shade for every part and every placed copy | city: `tools/materials/surface.py`; this game: `MicroSurfaceShader.hlsl` |
 | 2 Family | metal shines where rubbed and is dull where left alone; wood grain follows the board and ends show rings; stone runs on from block to block | table `CL` in `surface.py`; the shader's metal branch |
-| 3 Exact material | its own photo scan, real size, colour, gloss: oak is not recoloured pine | `assets/materials.json`, 117 rows, written by `tools/materials/catalogue.py` |
+| 3 Exact material | its own photo scan, real size, colour, gloss: oak is not recoloured pine | `assets/materials.json`, 119 rows, written by `tools/materials/catalogue.py` |
 | 4 Kind of thing | a door has hinges, a lock, a handle; a wall has courses | the city's `gate.py` (table `NEED`); this game: art guide |
 | 5 Place | palace, harbour, slum; old or new | the city's `COMMON.md`; this game: `wear`, `dirt`, `rust` in `micro_surfaces.json` |
 
@@ -28,9 +28,10 @@ A new piece only picks names from layer 3. Nobody paints grain by hand.
 `check_surfaces.py --sheets <folder>` (materials) fails on: soft clouds instead of marks of 2 to 8 and 8 to 40 mm; the same scan as
 another material, however coloured, turned or mirrored; one mark that stands out at every repeat; too dark or too bright; no row in the list;
 and for metal: no smooth part, one gloss all over, grain in the colour (reads as sand or cork), or hand-sized
-patches in the colour (camouflage on a big door).
+patches in the colour and shine (camouflage on a big door), dents all over (crumpled foil). It also fails on a pattern of another family:
+streaks both ways in clay, stone, leather or plastic read as cloth, strong streaks one way in clay or stone as wood.
 `check_surfaces.py <models>` fails on: plain, blurred or missing pictures; parts with no texture placement; pictures pulled out of shape;
-clay-like carving; the same ornament stamped three times. A slot called `KD_<name>` finds its sheet in `textures/` beside the models.
+round flat faces whose marks run to the middle (sunburst); clay-like carving; the same ornament stamped three times. A slot called `KD_<name>` finds its sheet in `textures/` beside the models.
 `swatch.py` prints whether a metal still shines on the finished test plate: brightest to darkest at least 4.4 to 1 (the metals that
 looked like cork had 2.0 to 4.35).
 
@@ -54,6 +55,11 @@ ornament needs several variants, and single actors that are not instanced get no
 - Woven cloth looks alike to a computer because threads are regular; the look-alike check flattens those peaks first.
 - A scan's name lies. Look at it before use.
 - Round ends and lids need the sheet laid flat; laid round, all marks meet in the middle like a sunburst (`kd.lathe` does this).
+- Pots: grit, burnt specks and pits of a real fired tile (`forge.pottery` joins pieces from the middle of tiles, 8K scans); turning rings are
+  faint and broad. Deep or fine rings look like boards, a clay scan with streaks looks like cloth.
+- Smooth things stay smooth: pots, suede, sail canvas and paper have the lower limit. Forced up to the full limit they turned blotchy or into
+  felt. If a material only passes by getting blotchy, the limit is wrong for it.
+- Big ironwork is dark, oily and flat; hammer dents only on armour and kettles. Look at a new metal in a whole scene, not only on the plate.
 - Velvet and other pile: fine quiet marks and light caught at the rim. Strong grain makes it carpet.
 
 ## Proof (2026-12-30)

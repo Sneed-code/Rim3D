@@ -41,8 +41,9 @@ stone1=('stone',.6,2.5,.35,.30,.20,0,.22,.8,0),
  bone  =('ceramic',.20,.06,.22,.40,.08,0,.18,.25,0),
  pot   =('stone',.20,.35,.25,.30,.12,0,.22,.35,0),
  concrete=('stone',.6,2.2,.35,.30,.10,0,.15,.9,0),
- thatch=('wood',.5,1.5,.45,.30,.15,0,.05,.7,0))
-OF=dict(PalStone='stone',PalGrey='stone',StoneCream='stone',StoneGrey='stone',RuinStone='stone',Mortar='stone',Plaster='plaster',DeckStone='paving',DeckStoneB='paving',PaveWarm='paving',CeilRock='rock',Sand='rock',
+ thatch=('wood',.5,1.5,.45,.30,.15,0,.05,.7,0),
+ liquid=('ceramic',.18,.02,.10,.20,.03,0,0,.05,.5),roast=('leather',.09,.12,.40,.35,.20,0,.10,0.,0))
+OF=dict(Liquid='liquid',Roast='roast',PalStone='stone',PalGrey='stone',StoneCream='stone',StoneGrey='stone',RuinStone='stone',Mortar='stone',Plaster='plaster',DeckStone='paving',DeckStoneB='paving',PaveWarm='paving',CeilRock='rock',Sand='rock',
  Clay='clay',ClayPale='clay',Firebrick='clay',Marble='marble',MarbleRed='marble',BlackStone='basalt',Glaze='marble',Iron='forged',IronWorn='forged',IronRust='patina',Blade='sheet',PlateDark='sheet',Walnut='oak',Ash='oak',Maple='oak',Teak='oak',Mahogany='polish',Rosewood='polish',BlackOak='oak',Cedar='wood',Driftwood='wood',Plywood='oak',Bamboo='oak',
  Granite='stone1',GraniteRed='stone1',Slate='stone1',Sandstone='stone',Limestone='stone',Basalt='stone1',Travertine='polstone',Concrete='concrete',ConcreteSmooth='concrete',MarbleGreen='marble',MarbleBlack='marble',MarbleBlue='marble',PaintedSteel='paint',PaintedWood='paint',PowderCoat='soft',Enamel='glazed',Porcelain='glazed',
  Cotton='weave',Linen='weave',SailCloth='weave',Wool='pile',Felt='pile',Knit='weave',Fleece='pile',Velvet='velvet',Silk='satin',Denim='weave',Twill='weave',Ballistic='weave',Quilt='weave',Cord='weave',Hide='hide',HideDark='hide',HideRed='hide',HideWorn='hide',Suede='hide',ScaleHide='hide',Rubber='soft',Plastic='soft',Cardboard='soft',Paper='soft',Wax='soft',Bone='bone',Horn='bone',Terracotta='pot',Pottery='pot',PotteryPale='pot',BrickRed='clay',RoofTile='clay',Thatch='thatch',Soil='rock',Mail='patina',Brass='cast',BrassDull='cast',Bronze='cast',Verdigris='patina',Steel='sheet',CastIron='cast',SteelBrushed='sheet',Plate='sheet',Galvanised='sheet',Aluminium='sheet',Titanium='sheet',Plasteel='sheet',Copper='sheet',Gold='sheet',Silver='sheet',Gilt='sheet',Lead='cast',Rust='patina',
@@ -105,6 +106,7 @@ def lay(m):
             if n.type=='TEX_IMAGE' and n.image and 'T_KD_' in n.image.name and n not in new:
                 if not uvs: ov=N('ShaderNodeCombineXYZ'); L(math('FRACT',math('MULTIPLY',rnd,37.7)),ov.inputs[0]); L(math('FRACT',math('MULTIPLY',rnd,91.3)),ov.inputs[1]); uvs.append(ov.outputs[0])
                 vi=n.inputs['Vector']; frm=vi.links[0].from_socket if vi.links else N('ShaderNodeTexCoord').outputs['UV']; av=N('ShaderNodeVectorMath',operation='ADD'); L(frm,av.inputs[0]); L(uvs[0],av.inputs[1]); shifted.append((t,vi,vi.links[0].from_socket if vi.links else None)); L(av.outputs[0],vi)
+    pr=N('ShaderNodeAttribute',attribute_type='GEOMETRY',attribute_name='prop').outputs['Fac']      # 1 on hand-size props (CP_ pieces): bumps stay small
     A=tex(size); B=tex(size*(6 if not metal else 4.3),.35); sheen=None
     def noise(s,d=3.,v=pos,sc=None):
         n=N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=s; n.inputs['Detail'].default_value=d
@@ -132,8 +134,9 @@ def lay(m):
     if metal: mm=mm*.30
     height=math('ADD',h(A[0],mm/1000),h(B[0],mm/1000*(.5 if OF[k] in('cloth','canvas') else 3.2)))
     if metal: height=math('MULTIPLY',height,math('ADD',.12,math('MULTIPLY',sheen,.88)))      # the grain lies in the dull ground, rubbed metal is smooth
+    height=math('MULTIPLY',height,math('SUBTRACT',1.,math('MULTIPLY',pr,{'clay':.8,'stone':.45,'stone1':.3,'soil':.3,'leather':.55,'cloth':.4,'canvas':.35,'wood':.35,'thatch':.4,'forged':.5}.get(OF[k],0.))))
     if OF[k] in('cloth','canvas','leather'):      # soft creases, sun-bleached and handled patches
-        w=noise(5.5,4.,tc,(1.6,1.6,.55)); height=math('ADD',height,h(w,.022)); tone=math('ADD',tone,h(w,.55)); tone=math('ADD',tone,h(noise(1.1,3.,tc),.35))
+        w=noise(5.5,4.,tc,(1.6,1.6,.55)); height=math('ADD',height,math('MULTIPLY',h(w,.022),math('SUBTRACT',1.,math('MULTIPLY',pr,.93)))); tone=math('ADD',tone,h(w,.55)); tone=math('ADD',tone,h(noise(1.1,3.,tc),.35))
     if joints:       # fine block joints, laid in courses in the world, only seen where a face is plain
         def course(vec):
             br=N('ShaderNodeTexBrick',offset=.5); L(vec,br.inputs['Vector']); br.inputs['Scale'].default_value=1.; br.inputs['Brick Width'].default_value=1.7; br.inputs['Row Height'].default_value=.78; br.inputs['Mortar Size'].default_value=.018; br.inputs['Mortar Smooth'].default_value=.6; br.inputs['Color1'].default_value=(0,0,0,1); br.inputs['Color2'].default_value=(1,1,1,1); br.inputs['Mortar'].default_value=(.5,.5,.5,1); return br.outputs
@@ -265,6 +268,17 @@ def smooth():      # carved round things must not show their flat faces; hard ed
     import resource; print('SHAPED',ns,'meshes, +%.1fM triangles, %.0f s, %.1f GB'%(add/1e6,time.time()-t0,resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6),flush=True)
 def on():
     smooth()
+    import numpy as np
+    pm=set()
+    for o in bpy.data.objects:
+        if o.type!='MESH': continue
+        q=o; 
+        while q: 
+            if q.name.startswith('CP_') or q.get('prop'): pm.add(o.data.name); break
+            q=q.parent
+        if any(c.name.startswith('CP_') for c in o.users_collection) or (os.environ.get('PROPS') and not o.name.lower().startswith(('floor','ground','wall','stage','pav','back'))): pm.add(o.data.name)
+    for me in bpy.data.meshes:
+        if me.name in pm: a=me.attributes.get('prop') or me.attributes.new('prop','FLOAT','CORNER'); a.data.foreach_set('value',np.ones(len(me.loops),'f4'))
     for me in bpy.data.meshes:      # the stain layer is always the one that is drawn
         ca=me.color_attributes
         if len(ca): i=max(ca.find('Col'),0); ca.active_color_index=i; ca.render_color_index=i
@@ -272,7 +286,7 @@ def on():
     for m in bpy.data.materials:      # imported materials ask for it by the name of the first piece
         if m.name.startswith('KD_') and m.use_nodes:
             for n in m.node_tree.nodes:
-                if n.type=='ATTRIBUTE' and n.attribute_type=='GEOMETRY' and n.attribute_name not in('isl','jt','gw','em1','em2','em3','em4','eg'): n.attribute_name='Col'
+                if n.type=='ATTRIBUTE' and n.attribute_type=='GEOMETRY' and n.attribute_name not in('isl','jt','prop','gw','em1','em2','em3','em4','eg'): n.attribute_name='Col'
     [lay(m) for m in list(bpy.data.materials) if m.name.startswith('KD_')]; mirror()
 def off():
     for t,vi,frm in shifted:

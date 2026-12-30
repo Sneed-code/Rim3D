@@ -89,7 +89,7 @@ J=dict(
  RuinStone=lambda:ruinstone(), PalStone=lambda:palstone('PalStone',(.83,.735,.575),(.75,.65,.49)), PalGrey=lambda:palstone('PalGrey',(.58,.50,.395),(.49,.425,.335)),
  PaveWarm=lambda:stone('PaveWarm','rock_surface','Rock029',(.40,.365,.32),(.46,.415,.355),1.1,'rock_3'),
  Plaster=lambda:plaster(), GreenPaint=lambda:greenpaint(),
- BlackStone=lambda:blackstone(), Lacquer=lambda:lacquer(), Verdigris=lambda:verdigris(), Glaze=lambda:glaze(),
+ BlackStone=lambda:blackstone(), Lacquer=lambda:lacquer(), Verdigris=lambda:verdigris(), Glaze=lambda:glaze(), Liquid=lambda:liquid(), Roast=lambda:roast(), Paper=lambda:paper(),
  Bronze=lambda:scuffed('Bronze',(.58,.40,.225),(.255,.165,.10),.36,.5,.3,'Metal017',green=.5,turn=2),      # cast: brown skin, bare where hands rub, green in the lows
  Cherry=lambda:timber2('Cherry','lacquered_cherry_wood',(.30,.135,.075)), Leather=lambda:cloth('Leather','brown_leather',(.30,.17,.095),1.2),
  Canvas=lambda:cloth('Canvas','rough_linen',(.50,.455,.37),2.),
@@ -116,6 +116,26 @@ def blackstone():      # near-black polished basalt, faint grey cloud, a few thi
     A,B,C=scan('dark_rock_02'),scan('Granite007A'),scan('marble_cliff_01'); m=ss(.45,.7,noise(90)); c=mix(grade(A['c'],(.115,.115,.125),.1,.35),grade(B['c'],(.15,.145,.15),.15,.35),m)
     q=noise(70)*.8+noise(16)*.2; v=ss(.012,.0,np.abs(q-.5))*ss(.5,.75,noise(110)); c=mix(c,np.broadcast_to(np.array([.42,.34,.24]),c.shape),v*.55)
     out('BlackStone',c,mix(A['n']*[.35,.35,1],B['n']*[.2,.2,1],m),np.clip(.30+.22*noise(60)+.12*(B['r']-.5)+.1*noise(4),.16,.85),0,None,1.)
+def roast():      # browned meat and crust: patches from pink-brown to char, fat gloss, fibres
+    st=np.repeat(rng.random((N,N//8)).astype('f'),8,1); fb=nz(blur(st,3.)); b=noise(60)*.55+noise(16)*.3+fb*.15; q=ss(.35,.65,b); ch=ss(.66,.9,noise(34)*.6+noise(8)*.4)
+    c=mix(np.ones((N,N,3),'f')*np.array([.54,.33,.15]),np.ones((N,N,3),'f')*np.array([.35,.18,.07]),q)*(.82+.36*fb[...,None]); c=mix(c,np.ones_like(c)*np.array([.085,.055,.04]),ch*.85)
+    out('Roast',c,fromh(noise(9)*5+fb*2.2+noise(3)*1.1+ch*2,1.),np.clip(.40+.34*ch+.2*(noise(20)-.5),.18,.92),0,None,1.)
+def liquid():      # milk, soup, tea, paint, dirty water; tile 1 m: level surface, clear-cut eyes of fat and tiny bubbles in loose rafts, thin torn film; no veins, no cracks
+    y,x=np.mgrid[-40:41,-40:41].astype('f'); dep=np.zeros((N,N),'f'); rim=dep.copy(); R=np.random.default_rng(8); raft=ss(.45,.8,noise(110)*.6+noise(30)*.4); s=2048/N
+    for _ in range(9000):
+        a,b=R.integers(0,N,2)
+        if raft[a,b]<R.random(): continue
+        r=min(30.,(1.5+R.exponential(3.2))/s*(1.6 if R.random()<.1 else 1)); q=np.hypot(x,y*(1+.15*R.random())); d=np.clip(r-q+.5,0,1); e=np.exp(-((q-r)/1.1)**2); iy=(np.arange(-40,41)+a)%N; ix=(np.arange(-40,41)+b)%N; k=np.ix_(iy,ix)
+        dep[k]=np.maximum(dep[k],d*R.uniform(.4,1)); rim[k]=np.maximum(rim[k],e)
+    film=ss(.49,.53,noise(75)*.55+noise(22)*.3+noise(7)*.15); c=np.ones((N,N,3),'f')*np.array([.79,.75,.69]); c=c*(1+.10*film[...,None])*(1+.16*dep[...,None])*(1-.20*rim[...,None])*(.97+.06*noise(200)[...,None])
+    out('Liquid',c,fromh(dep*1.3+film*.5+noise(60)*3,1.),np.clip(.10+.22*film+.16*rim-.03*dep,.05,.6),0,None,1.)
+def paper():
+    A=scan('Paper001'); B=scan('Paper006'); m=ss(.4,.65,noise(120)); c=mix(grade(A['c'],(.80,.73,.58),.3,1.3),grade(B['c'],(.72,.63,.46),.3,1.3),m); f=ss(.66,.95,noise(70)*.6+noise(18)*.4)      # damp foxing
+    folds=np.zeros((N,N),'f'); yy,xx=np.mgrid[0:N,0:N].astype('f')      # straight fold lines, as a sheet once folded in a pocket; never wandering contours (they read as worms)
+    for q,w in((.21*N,1.),(.71*N,.6)): folds+=w*np.exp(-((yy-q)/3.)**2); folds+=w*.7*np.exp(-((xx-q*1.13)/3.)**2)
+    folds*=.35+.65*noise(60); fib=blur(rng.random((N,N)).astype('f'),1.1); fib=(fib-fib.mean())/fib.std()
+    c=c*(1-.22*f[...,None]*np.array([.6,1.,1.5]))*(1-.13*np.clip(folds,0,1)[...,None])*(1+.018*fib[...,None]); n=mix(A['n'],B['n'],m)*[.6,.6,1]+fromh(folds*1.1+fib*.12+noise(50)*2.5,1.)*np.array([1,1,0])
+    out('Paper',c,n,np.clip(.78+.12*(noise(30)-.5),.5,.95),0,None,1.)
 def crackle(n,seed,w=.045):
     """fine craze lines as in old glaze and lacquer: cell borders of a tiling random pattern, 1 on the line"""
     R=np.random.default_rng(seed); J=R.random((n,n,2)); y,x=np.mgrid[:N,:N].astype('f')*(n/N); wa=blur(R.random((N,N)).astype('f'),9); wa=(wa-wa.mean())/wa.std()*.10; y=y+wa; x=x+np.roll(wa,300,1); i,j=np.floor(y).astype(int),np.floor(x).astype(int); a=np.full((N,N),9.,'f'); b=a.copy()
@@ -132,7 +152,7 @@ def glaze():          # potter's glaze, near white so that kd.tone gives it any 
     B=scan('grey_plaster_02'); l=noise(60)*.55+noise(16)*.25+nz(B['c'].mean(2))*.2; c=np.array([.80,.765,.70])*(.86+.24*l)[...,None]
     G_=scan('Granite004A')['c'].mean(2); G_=G_-blur(G_,14); G_/=G_.std(); w=blur(rng.random((N,N)).astype('f'),1.6); sp=ss(np.percentile(w,99.0),np.percentile(w,99.7),w); p=noise(90)
     k=np.maximum(crackle(34,5)*ss(.2,.6,p),crackle(95,6,.07)*.6*ss(.75,.35,p)); run=blur(rng.random((N,N)).astype('f'),3); run=np.fft.irfft2(np.fft.rfft2(run)*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*60**2)),(N,N)); run=nz(run)      # glaze runs down as it melts
-    c=c*(1-.40*k[...,None]*np.array([.8,1,1.2]))*(1-.55*sp[...,None])*(.96+.07*run)[...,None]*(1+.045*np.clip(G_,-2.5,2.5))[...,None]; out('Glaze',np.clip(c,.02,1),fromh(k*-.7+run*1.2+l*1.5+G_*.04,.8),np.clip(.16+.12*noise(40)+.3*k+.08*run,.08,.7),0,None,.9)
+    c=c*(1-.40*k[...,None]*np.array([.8,1,1.2]))*(1-.55*sp[...,None])*(.96+.07*run)[...,None]*(1+.045*np.clip(G_,-2.5,2.5))[...,None]; out('Glaze',np.clip(c,.02,1),fromh(k*-.7+run*.12+l*1.5+G_*.04,.8),np.clip(.16+.12*noise(40)+.3*k+.08*run,.08,.7),0,None,.9)
 def verdigris():       # old copper sheet: sea-green bloom with brown metal showing through and pale runs
     A,B,D=scan('Metal058A'),scan('Metal018'),scan('rusty_metal_04'); m=ss(.02,.34,noise(55)*.5+nz(D['h'])*.25+nz(B['h'])*.25); g=grade(B['c'],(.36,.47,.42),.05,.8)*(.82+.36*noise(22))[...,None]
     r=ss(.55,.9,blur(rng.random((N,N)).astype('f'),1)*0+noise(12)*nz(A['c'].mean(2))); g=mix(g,g*np.array([1.25,1.2,1.18]),r*.6); c=mix(grade(A['c'],(.33,.215,.14),.2,.9),g,m); out('Verdigris',c,mix(A['n']*[.4,.4,1],B['n']*[.3,.3,1],m),np.clip(.38+.35*m+.12*noise(8),.2,.95),1-m*.85,None,1.)
