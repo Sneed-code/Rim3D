@@ -34,15 +34,9 @@ namespace
 		return Out;
 	}
 
-	float ParrySmooth(double X)
-	{
-		const float C = FMath::Clamp(static_cast<float>(X), 0.0f, 1.0f);
-		return C * C * (3.0f - 2.0f * C);
-	}
-
 	/** Both hands on a weapon placed at `Weapon`, and the arms behind them, as the arm solver would have them. */
 	bool ParryHandsOn(const USkeletalMeshComponent& Mesh, const UMakeHumanAnimInstance& Anim, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
-		float Size, const FTransform& Weapon, colony::ParryHands& Out)
+		float Size, const FTransform& Weapon, bool bFreeHand, colony::ParryHands& Out)
 	{
 		for (const TCHAR* Bone : {TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("spine_01"), TEXT("spine_03"), TEXT("head")})
 		{
@@ -72,6 +66,14 @@ namespace
 			Out.offWrist = ParryTo(Hand[1].GetLocation());
 			Out.offFingers = Carried(1, Fingers[1]);
 			Out.offPalm = Carried(1, Palm[1]);
+		}
+		else if (bFreeHand && Anim.GetAnimatedHand(!bRight, Clip[1], Fingers[1], Palm[1]))
+		{
+			// Nothing in it: as its clip has it, and the parry puts it up as a guard.
+			Out.offFree = true;
+			Out.offWrist = ParryTo(Clip[1].GetLocation());
+			Out.offFingers = ParryTo(Fingers[1]);
+			Out.offPalm = ParryTo(Palm[1]);
 		}
 		Out.shoulder[0] = ParryTo(Mesh.GetSocketLocation(TEXT("upperarm_l")));
 		Out.shoulder[1] = ParryTo(Mesh.GetSocketLocation(TEXT("upperarm_r")));
@@ -108,7 +110,7 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	FTransform Alone(FQuat::Slerp(Placed.GetRotation(), InClip.GetRotation(), Free), FMath::Lerp(Placed.GetLocation(), InClip.GetLocation(), static_cast<double>(Free)));
 	Pawn.ParryGrip = Alone.TransformPosition(Pawn.PinMain);
 	Pawn.ParryTip = Alone.TransformPosition(Pawn.PinTip);
-	if (!ParryHandsOn(*Mesh, *Anim, Hold, HoldDraw::PointsOf(Hold, HasShieldOnArm(View)), Size, Alone, Pawn.ParryHands))
+	if (!ParryHandsOn(*Mesh, *Anim, Hold, HoldDraw::PointsOf(Hold, HasShieldOnArm(View)), Size, Alone, !HasShieldOnArm(View), Pawn.ParryHands))
 	{
 		Pawn.Parry.reset();
 		return Hands;
@@ -124,6 +126,8 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 		StepsTo = Late;  // it met in the step still being drawn
 	}
 	colony::ParryMove Move;
+	colony::ParryMove GuardMove;
+	bool bGuards = false;
 	double Weight = 0.0;
 	if (View.parryFoe != colony::kNoEntity)
 	{
@@ -133,7 +137,9 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	{
 		const colony::ParryArmOut& Out = Pawn.Parry.step(Pawn.ParryIn, Dt, StepsTo, StepsSince, Sim->melee().parryRules().returnSteps);
 		Weight = Out.weight;
-		Move = Out.weaponFull;
+		Move = Out.weapon;
+		bGuards = Out.guards;
+		GuardMove = Out.guard;
 		if (Weight > 0.0)
 		{
 			ParriedBy.Add(entt::to_integral(Pawn.ParryFoe), {entt::to_integral(View.id), GFrameCounter});
@@ -156,7 +162,7 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 		if (Other && Other->Parry.active())
 		{
 			Weight = Other->Parry.out().foeWeight;
-			Move = Other->Parry.out().foeFull;
+			Move = Other->Parry.out().foe;
 		}
 	}
 	if (Weight <= 0.0)
@@ -164,20 +170,34 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 		Pawn.ParryIn = colony::ParryArmIn();
 		return Hands;
 	}
-	// At its place the goal itself eases over; in a clip the solver blends from the clip's hand.
+	// The rule gives the way there too, round the shoulder: a straight blend from the clip's hand would lead through it. So the
+	// solver holds the hands to that way, and only its first and last moments are blended.
 	const float W = static_cast<float>(Weight);
-	const FTransform Full = ParryMoved(Alone, Move);
-	const float Share = FMath::Lerp(W, 1.0f, Free);
-	FTransform Goal(FQuat::Slerp(Alone.GetRotation(), Full.GetRotation(), Share), FMath::Lerp(Alone.GetLocation(), Full.GetLocation(), static_cast<double>(Share)));
-	const FTransform Drawn(FQuat::Slerp(Alone.GetRotation(), Full.GetRotation(), W), FMath::Lerp(Alone.GetLocation(), Full.GetLocation(), static_cast<double>(W)));
+	const FTransform Drawn = ParryMoved(Alone, Move);
+	const float Held = FMath::Clamp(5.0f * W, 0.0f, 1.0f);
 	const HoldDraw::FPoints Points = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
 	HoldDraw::FPinned Pinned;
-	if (!HoldDraw::PinHands(Mesh, Hold, Points, Size, Goal, Pinned))
+	if (!HoldDraw::PinHands(Mesh, Hold, Points, Size, Drawn, Pinned))
 	{
 		return Hands;
 	}
-	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(EMakeHumanGoalSpace::Component), NAME_None, FMath::Lerp(1.0f, W, Free),
+	HoldDraw::ApplyPinned(Mesh, Hold, Pinned, static_cast<uint8>(EMakeHumanGoalSpace::Component), NAME_None, FMath::Lerp(1.0f, Held, Free),
 		Points.bOff ? 1.0f : 0.0f, Shape);
+	if (bGuards)
+	{
+		FTransform Free0;
+		FVector FreeFingers, FreePalm;
+		if (UMakeHumanAnimInstance* Arms = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()); Arms && Arms->GetAnimatedHand(!bRight, Free0, FreeFingers, FreePalm))
+		{
+			FMakeHumanHandGoal Guard;
+			Guard.Alpha = Held;
+			Guard.Target = ParryMoved(Free0, GuardMove).GetRelativeTransform(Mesh->GetComponentTransform());
+			Guard.Target.SetScale3D(FVector::OneVector);
+			Guard.bRotation = true;
+			Guard.bCurl = true;
+			Arms->SetHandGoal(!bRight, Guard);
+		}
+	}
 	return Drawn;
 }
 

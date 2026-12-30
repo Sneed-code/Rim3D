@@ -44,15 +44,17 @@ def held(X, kind):
 def shape(kind): return next(s[1:] for s in SHAPE if s[0] in kind)
 
 
-def arm_to(D, X, d, move, fwd, side, mix, shaft=None):
+def arm_to(D, X, d, move, fwd, side, mix, shaft=None, last=None):
     """The hand where `move` puts it, with the elbow and wrist people have."""
     u, f, h = (I[f"{b}_{d}"] for b in ("upperarm", "lowerarm", "hand")); l1, l2 = np.linalg.norm(X[f] - X[u]), np.linalg.norm(X[h] - X[f]); R, to, frm = move
     want = to + R @ (X[h] - frm); F, P = hand(X, d); out = (ctypes.c_double * 15)()
-    best = None
+    best = None; none = ctypes.c_double(0)
     for by in (0, -20, 20, -40, 40) if shaft is not None else (0,):  # a second hand may turn about the shaft it holds
         S = rot(shaft, by) if by else np.eye(3)
-        L.arm_step(arr([X[u], want, S @ R @ F, S @ R @ P, UP, fwd, side, X[f]]), ctypes.c_double(l1), ctypes.c_double(l2), int(d == "r"), ctypes.c_double(mix), out)
-        if best is None or out[14] + .1 * abs(by) < best: best = out[14] + .1 * abs(by); o = np.array(out)
+        L.arm_step(arr([X[u], want, S @ R @ F, S @ R @ P, UP, fwd, side, X[f]]), ctypes.c_double(l1), ctypes.c_double(l2), int(d == "r"), ctypes.c_double(mix), out, None, none)
+        if best is None or out[14] + .1 * abs(by) < best: best = out[14] + .1 * abs(by); o = np.array(out); T = S
+    if last is not None:  # the elbow swings round, it never jumps
+        L.arm_step(arr([X[u], want, T @ R @ F, T @ R @ P, UP, fwd, side, X[f]]), ctypes.c_double(l1), ctypes.c_double(l2), int(d == "r"), ctypes.c_double(mix), out, last, ctypes.c_double(600 / FPS)); o = np.array(out)
     elbow, wrist, F2, P2 = o[:12].reshape(4, 3)
     a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1)
     Rh = a(F2, P2) @ a(F, P).T
@@ -66,11 +68,11 @@ def frame(f, w): return np.stack([w, unit(f - w * (f @ w)), np.cross(w, unit(f -
 def part(R, k):
     """A share of a turn."""
     a = np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))); ax = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
-    return rot(ax, a * k) if a > .01 and np.linalg.norm(ax) > 1e-6 else np.eye(3)
+    return rot(unit(ax), a * k) if a > .01 and np.linalg.norm(ax) > 1e-6 else np.eye(3)
 
 
 class Parry:
-    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []
+    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []; s.e = {}
 
     def __call__(s, F, rows, before, u, dt, back=7):
         for q in (0, 1):
@@ -78,7 +80,8 @@ class Parry:
             if to >= 0: to = to + 1 - u
             if since >= 0: since = since - 1 + u if since > 0 else 0
             if s.k[q] == "none" or (to < 0 and since < 0 and s.p[q] is None): continue
-            if s.p[q] is None: s.p[q] = ctypes.c_void_p(L.parry_new())
+            if s.p[q] is None: s.p[q] = ctypes.c_void_p(L.parry_new()); s.e = {}
+            el = lambda who, d, Z: s.e.setdefault((who, d), arr(unit(Z[I[f"lowerarm_{d}"]] - (Z[I[f"upperarm_{d}"]] + Z[I[f"hand_{d}"]]) / 2)))
             me, foe = F[q].out[-1], F[1 - q].out[-1]; X, D = me["X"], me["D"]; Y, E = foe["X"], foe["D"]; fwd = unit((Y[I["pelvis"]] - X[I["pelvis"]]) * [1, 1, 0]); side = np.cross(fwd, UP)
             g, way = held(X, s.k[q]); ab, be, ra = shape(s.k[q]); F1, P1 = hand(X, "r"); two = any(t in s.k[q] for t in TWO)
             # The other hand's place on the weapon stays what it was as the parry began: the game holds it there (PinHands); a clip lets go.
@@ -88,16 +91,16 @@ class Parry:
             if s.k[1 - q] == "none":
                 d = max("lr", key=lambda d: -np.linalg.norm(Y[I[f"hand_{d}"]] - X[I["spine_03"]])); fa, fb, fr = Y[I[f"lowerarm_{d}"]], Y[I[f"middle_01_{d}"]] + .04 * unit(Y[I[f"middle_01_{d}"]] - Y[I[f"lowerarm_{d}"]]), .045
             else: d = "r"; c, w = held(Y, s.k[1 - q]); fa, fb, fr = c, c + w * shape(s.k[1 - q])[0], shape(s.k[1 - q])[2]
-            l1, l2 = np.linalg.norm(X[I["lowerarm_r"]] - X[I["upperarm_r"]]), np.linalg.norm(X[I["hand_r"]] - X[I["lowerarm_r"]]); out = (ctypes.c_double * 27)()
+            l1, l2 = np.linalg.norm(X[I["lowerarm_r"]] - X[I["upperarm_r"]]), np.linalg.norm(X[I["hand_r"]] - X[I["lowerarm_r"]]); out = (ctypes.c_double * 38)()
             L.parry_step(s.p[q], arr([g, way, X[I["hand_r"]], F1, P1, *O, X[I["upperarm_l"]], X[I["upperarm_r"]], X[I["spine_01"]], X[I["spine_03"]], X[I["head"]], UP, fwd, side, fa, fb, Y[I[f"upperarm_{d}"]], Y[I[f"hand_{d}"]], *hand(Y, d), *[Y[I["hand_l"]], *hand(Y, "l")], Y[I["upperarm_l"]], Y[I["upperarm_r"]], Y[I["spine_01"]], Y[I["spine_03"]], Y[I["head"]]]),
-                         arr([ab, be, ra, 1, two, l1, l2, fr, d == "r", any(t in s.k[1 - q] for t in TWO), np.linalg.norm(Y[I[f"lowerarm_{d}"]] - Y[I[f"upperarm_{d}"]]), np.linalg.norm(Y[I[f"hand_{d}"]] - Y[I[f"lowerarm_{d}"]])]), *map(ctypes.c_double, (dt, to, since, back)), out); o = np.array(out); v = o[:21].reshape(7, 3); w, wd, fd, twist, bow, sink = o[21:]
+                         arr([ab, be, ra, 1, two, l1, l2, fr, d == "r", any(t in s.k[1 - q] for t in TWO), np.linalg.norm(Y[I[f"lowerarm_{d}"]] - Y[I[f"upperarm_{d}"]]), np.linalg.norm(Y[I[f"hand_{d}"]] - Y[I[f"lowerarm_{d}"]])]), *map(ctypes.c_double, (dt, to, since, back)), out); o = np.array(out); v = o[:21].reshape(7, 3); w, wd, fd, twist, bow, sink = o[21:27]; G = o[29:].reshape(3, 3)
             if w <= 0: s.p[q], s.o[q] = (None, None) if to < 0 and since < 0 else (s.p[q], s.o[q]); continue
             # The attacker's arm, both on a two-hander.
             R = rot(v[5], fd); Rg = lambda p: v[4] + R @ (p - v[3]); yf = -fwd; k = 0; hh = Y[I[f"hand_{d}"]].copy(); oh = Y[I["hand_l"]].copy()
             if fd > .01 or np.linalg.norm(v[4] - v[3]) > .001:
                 k = min(1, np.linalg.norm(v[4] - v[3]) * 5 + fd / 30)
-                arm_to(E, Y, d, (R, v[4], v[3]), yf, np.cross(yf, UP), k)
-                if any(t in s.k[1 - q] for t in TWO): arm_to(E, Y, "l", (R, v[4], v[3]), yf, np.cross(yf, UP), k)
+                arm_to(E, Y, d, (R, v[4], v[3]), yf, np.cross(yf, UP), k, None, el(1, d, Y))
+                if any(t in s.k[1 - q] for t in TWO): arm_to(E, Y, "l", (R, v[4], v[3]), yf, np.cross(yf, UP), k, None, el(1, "l", Y))
             # The body goes into it, then the arms.
             feet = X[[I["foot_l"], I["foot_r"]]].copy(); knees = X[[I["calf_l"], I["calf_r"]]].copy()
             X[1:] -= UP * sink; dirs = [unit(np.cross(X[I[f"calf_{e}"]] - X[I[f"thigh_{e}"]], X[I[f"foot_{e}"]] - X[I[f"calf_{e}"]])) for e in "lr"]
@@ -106,11 +109,12 @@ class Parry:
             for n in ("spine_01", "spine_02", "spine_03"): about(D, X, I[n], rot(np.cross(fwd, side), twist / 3) @ rot(np.cross(UP, fwd), bow / 3), X[I[n]].copy())
             # The hands were carried by the body: the move is from where they are now to where the rule wants them.
             RB = np.eye(3); g1, w1 = held(X, s.k[q]); Rw = rot(v[2], wd); want = v[1] + Rw @ (g - v[0]); wv = Rw @ way; f1, p1 = hand(X, "r"); fr2 = lambda f, w: np.stack([w, unit(f - w * (f @ w)), np.cross(w, unit(f - w * (f @ w)))], 1)
-            M = fr2(Rw @ F1, wv) @ fr2(f1, w1).T; rep = arm_to(D, X, "r", (M, want, g1), fwd, side, w); left = [0, 0, 0]
+            M = fr2(Rw @ F1, wv) @ fr2(f1, w1).T; rep = arm_to(D, X, "r", (M, want, g1), fwd, side, w, None, el(0, "r", X)); left = [0, 0, 0]
             g2, w2 = held(X, s.k[q])
+            if o[27]: h = X[I["hand_l"]].copy(); Fg, Pg = hand(X, "l"); Rg2 = rot(G[2], o[28]); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); left = arm_to(D, X, "l", (a(Rg2 @ O[1], Rg2 @ O[2]) @ a(Fg, Pg).T, G[1], h), fwd, side, w, None, el(0, "l", X))
             if two: 
                 wl = min(1, 5 * w); A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
-                left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, wl), h + wl * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2)
+                left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, wl), h + wl * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2, el(0, "l", X))
             # Both hands are on a shaft: read off two hands that close together its way wobbles, so it is told.
             if "Spear" in s.k[q]: w2 = me["way"] = unit(w2 * (1 - w) + wv * w)
             c, wy = held(Y, s.k[1 - q]) if s.k[1 - q] != "none" else (Rg(fa), unit(Rg(fb) - Rg(fa))); ln = np.linalg.norm(fb - fa)

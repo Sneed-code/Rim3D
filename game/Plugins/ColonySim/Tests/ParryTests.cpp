@@ -672,3 +672,57 @@ TEST_CASE("ParryArm: the weapons meet before the body, within the arm's reach, a
         }
     }
 }
+
+// sneed 2026-12-30, of the first film: "the defenders arm goes all funny".
+TEST_CASE("ParryArm: the hands meet the blow out before the chest, not folded against it, and come back round the shoulder") {
+    const V3 forward{1.0, 0.0, 0.0};
+    int bouts = 0;
+    int wrapped = 0;
+    int folded = 0;
+    for (const double height : {1.0, 1.2, 1.45, 1.6}) {
+        for (const double aside : {-0.3, 0.0, 0.3}) {
+            for (const double length : {0.72, 1.1}) {
+                CAPTURE(height);
+                CAPTURE(aside);
+                CAPTURE(length);
+                ParryArmIn in = parryTestArms(height, aside, length, length > 1.0);
+                in.offFree = !in.twoHands;
+                in.offWrist = in.twoHands ? in.offWrist : arm::add(in.shoulder[0], V3{0.05, 0.0, -0.5});
+                in.offFingers = in.twoHands ? in.offFingers : V3{0.0, 0.0, -1.0};
+                in.offPalm = in.twoHands ? in.offPalm : forward;
+                const V3 shoulder = in.shoulder[in.right ? 1 : 0];
+                const double reach = in.upper + in.lower;
+                ParryArm drawn;
+                for (int frame = 0; frame < 60; ++frame) {
+                    const double step = 0.5 * frame;
+                    if (step > 9.0) {  // the animation goes on underneath: the hand is far back for the blow that answers
+                        in.grip = arm::add(shoulder, V3{-0.4, 0.2, 0.1});
+                    }
+                    const ParryArmOut& out = drawn.step(in, 1.0 / 60.0, step < 5.0 ? 5.0 - step : -1.0, step >= 5.0 && step < 12.0 ? step - 5.0 : -1.0, 7.0);
+                    if (!drawn.active()) {
+                        continue;
+                    }
+                    const V3 hand = arm::sub(out.weapon.at(in.grip), shoulder);
+                    if (step > 9.0) {
+                        CHECK(arm::length(hand) > 0.4 * reach);  // never through its own shoulder
+                    }
+                    CHECK(out.guards == in.offFree);
+                    if (step == 6.0) {
+                        ++bouts;
+                        folded += arm::dot(hand, forward) < 0.3 * reach ? 1 : 0;
+                        const double across = arm::dot(hand, in.side) * (in.right ? 1.0 : -1.0);
+                        wrapped += across < -0.6 * reach ? 1 : 0;
+                        if (out.guards) {
+                            const V3 fist = arm::sub(out.guard.at(in.offWrist), in.shoulder[in.right ? 0 : 1]);
+                            CHECK(arm::dot(fist, forward) > 0.25 * reach);
+                            CHECK(fist.z > -0.35 * reach);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(bouts == 24);
+    CHECK(folded == 0);
+    CHECK(wrapped == 0);
+}

@@ -17,7 +17,8 @@ struct ParryHands {
     arm::V3 wrist, fingers, palm;  // the main hand (ArmPose.h HandFrame)
     bool right = true;             // which hand that is
     bool twoHands = false;
-    arm::V3 offWrist, offFingers, offPalm;  // the other hand, when it holds too
+    arm::V3 offWrist, offFingers, offPalm;  // the other hand, when it holds too (or is free: `offFree`)
+    bool offFree = false;  // the other hand holds nothing: it goes up before the chest as a guard
     arm::V3 shoulder[2];              // left, right
     double upper = 0.0, lower = 0.0;  // the arm
 };
@@ -52,10 +53,9 @@ struct ParryArmOut {
     double weight = 0.0;   // 0: the animation alone
     ParryMove weapon;      // the defender's weapon with the hands on it
     ParryMove foe;         // the attacker's weapon with its hands on it
-    // The same two at full strength, for whoever blends arms by itself (the game's arm solver): `weight` and `foeWeight` of it.
-    ParryMove weaponFull;
-    ParryMove foeFull;
     double foeWeight = 0.0;
+    bool guards = false;   // `guard` moves the free hand (from its wrist), all of it: no blending needed
+    ParryMove guard;
     arm::V3 touch;         // where they meet
     double twist = 0.0;    // degrees the defender's chest turns to it, from `forward` towards `side`
     double bow = 0.0;      // degrees it leans into it (towards `forward`)

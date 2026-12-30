@@ -31,6 +31,9 @@ max. While the game runs: `MeleeSystem::setParryRule(name, value)`, `getParryRul
 Right mouse button with a melee weapon and no shield on the arm (it did nothing there), or its own key (thumb mouse button,
 rebindable), which also works with a shield.
 
+**Moves without an answer** (steel wind, sneed 2026-12-30): a strike with `Melee::noAnswer` set is stopped with a clash, but its user doesn't
+stagger and there is no counter. Off with `noAnswerMoves`.
+
 ## How it looks (ParryArm.h; game: WeaponDrawParry.cpp; films: tools/melee/parry.py)
 
 One rule for every weapon, body and blow, no clip. The snapshot says `parryIn` (steps until they meet, told only for a press
@@ -40,10 +43,18 @@ that works) and `parrySince`. From where both weapons are in their own animation
    the head, because a fighter leans) and inside the arms' reach. Once met it stays there, whatever the attacker's clip does.
 2. **How the attacker's weapon stops**: swung about its shoulder, then turned as little as its own wrists need (`giveWay`), never further off than
    its arm is long.
-3. **How the weapon stands across it**: directions all round are tried, the cheapest wins (crossing the blow, tip up, arms in their reach, no
-   blade through either body); of the best 24 the one where wrists bend least and no elbow comes up beside the face (`parryStrain`).
-   The arms are judged from where the chest's own turn leaves the shoulders. A second hand may turn 40 degrees about the shaft it holds.
+3. **How the weapon stands across it**: directions all round are tried, the cheapest wins (crossing the blow, tip up, the hands out before the
+   chest and not wrapped round it, no blade through either body); of the best 72 the one whose wrists and elbows look least bent
+   (`parryStrain`). The arms are judged from where the chest's own turn leaves the shoulders. A second hand may turn 40 degrees about the
+   shaft it holds. The meeting place is at least half way to the attacker, so that both have room for their arms. About 1 ms a frame, only
+   while a blow that will be parried comes.
 4. **Both give**: a short jolt apart at the clash; chest and hips go into it; back in `returnSteps`.
+5. **The way there and back goes round the shoulder** (`parrySwing`), never through it: the game holds the hands to that way (`out.weapon`).
+6. **A free hand comes up as a guard** (`offFree`, `out.guard`): one-handed weapon, no shield.
+
+sneed on the first film (2026-12-30): "the defenders arm goes all funny". Causes: hands met the blow against the own chest and across
+it, the hand came back through its own shoulder, elbows jumped, and the preview turned the second hand wrongly. Look at both arms from the
+press to the strike back, and measure elbow speed and how far the hand is before its shoulder.
 
 The rule starts from the arms as the clip alone has them (`GetAnimatedHand`), never from its own last frame.
 
