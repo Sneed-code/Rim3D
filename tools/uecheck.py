@@ -400,6 +400,8 @@ def ucOutsideNames(node, out):
                     if d.type == "function_declarator" and d.child_by_field_name("declarator") is not None:
                         out.add(ucText(d.child_by_field_name("declarator")).split("::")[-1])
         return
+    if t == "enum_specifier" and any(c.type in ("class", "struct") for c in node.children):
+        return  # `enum class` values are only seen as EFoo::Value
     if t == "parameter_list":  # a prototype's parameter names are not visible anywhere
         return
     if t == "identifier":  # (type names are left out: a local `Mesh` is not excused by some header's struct Mesh)

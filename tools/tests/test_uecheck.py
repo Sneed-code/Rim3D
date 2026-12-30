@@ -112,6 +112,21 @@ void USmoke::Other() { int32 Face = 0; Face += Global; }
 """)
         self.assertEqual(self.codes(), [("A.cpp", 15, "C2065")])
 
+    def test_name_of_a_closed_block(self):
+        # town, 2026-12-30: a merge used Colony after the block that declares it; an `enum class` value of that name hid it.
+        self.write("game/Source/Rim3D/A.cpp", """enum class EWho : uint8 { Colony, Other };
+void USmoke::Lines(int32 Place)
+{
+\tif (Place > 0)
+\t{
+\t\tconst int32 Colony = Place;
+\t\tUse(Colony);
+\t}
+\tUse(Colony);
+}
+""")
+        self.assertEqual(self.codes(), [("A.cpp", 9, "C2065")])
+
     def test_main_is_clean(self):
         uecheck.ROOT, uecheck.SRC, uecheck.SIM_INC = self.old
         self.assertEqual(uecheck.ucRun(), [])
