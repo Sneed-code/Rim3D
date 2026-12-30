@@ -99,8 +99,20 @@ private:
         set(head_ % w_, head_ / w_, Cell::Way);
     }
 
-    // Stairs up: their foot and head clear, along a wall if they can, their foot not right at the door.
+    // Stairs up: their foot and head clear, along a wall if they can, their foot not right at the door. In a hut too small
+    // for that they may cross the way in, never the cell inside the door.
     bool stairs() {
+        if (climb()) return true;
+        const std::vector<Cell> before = cells_;
+        for (size_t i = 0; i < cells_.size(); ++i) {
+            if (cells_[i] == Cell::Way && std::find(doors_.begin(), doors_.end(), static_cast<int>(i)) == doors_.end()) cells_[i] = Cell::Free;
+        }
+        if (climb()) return true;
+        cells_ = before;
+        return false;
+    }
+
+    bool climb() {
         const TownRoomJson& kinds = townRoomAt(style_, "stairs");
         for (size_t k = 0; kinds.is_array() && k < kinds.size(); ++k) {
             const std::string name = kinds[k].is_string() ? kinds[k].get<std::string>() : std::string();

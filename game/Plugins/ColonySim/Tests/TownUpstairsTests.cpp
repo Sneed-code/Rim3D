@@ -190,7 +190,7 @@ TEST_CASE("town upstairs: a town's tall houses stand on the map with floors, wal
         const Map& map = sim->map();
         const auto& reg = sim->things().registry();
         CellPos outside{t.mapX - 5, t.mapY - 5, 0};
-        int tall = 0, floors = 0, unreached = 0, open = 0, bare = 0, roofless = 0;
+        int tall = 0, floors = 0, unreached = 0, open = 0, bare = 0, roofless = 0, windy = 0;
         for (const TownSite& s : t.sites) {
             const int storeys = upStoreys(t, s);
             const CellRect r{t.mapX + s.x, t.mapY + s.y, s.w, s.h, 0};
@@ -213,7 +213,10 @@ TEST_CASE("town upstairs: a town's tall houses stand on the map with floors, wal
                             continue;
                         }
                         ++floors;
-                        roofless += map.roof(c) != Roof::None || map.floorAbove(c) || map.stairwell(CellPos{x, y, f + 1}) ? 0 : 1;
+                        const bool under = map.roof(c) != Roof::None || map.floorAbove(c) || map.stairwell(CellPos{x, y, f + 1});
+                        if (!under) MESSAGE("no roof: ", s.preset, " ", r.sizeX, "x", r.sizeY, " cell ", x - r.minX, ",", y - r.minY, " floor ", f);
+                        roofless += under ? 0 : 1;
+                        if (const RoomId room = sim->rooms().roomAt(c); room != kNoRoom) windy += sim->rooms().rooms()[static_cast<size_t>(room)].outdoors() ? 1 : 0;
                         if (e == kNoEntity) unreached += sim->jobs().canReach(outside, c) ? 0 : 1;
                     }
                 }
@@ -224,6 +227,7 @@ TEST_CASE("town upstairs: a town's tall houses stand on the map with floors, wal
         CHECK(bare == 0);
         CHECK(open == 0);
         CHECK(roofless == 0);
+        CHECK(windy == 0);  // a room, not a terrace: it keeps warm and dry
         CHECK(unreached == 0);
         CHECK(t.lost.empty());
         // The look: both floors have their insides, the hole its rail, and no ceiling of boards hides an empty shell.
