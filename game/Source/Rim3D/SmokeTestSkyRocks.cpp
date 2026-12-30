@@ -293,6 +293,7 @@ void USmokeTestSubsystem::BuildSkyRocksPhases()
 				Bridge()->Submit(colony::SpawnThingCommand{K == 2 ? "Door" : "Wall", colony::CellPos{State->Hut.x + K % 5, State->Hut.y + K / 5, State->Hut.level}, 1});
 			}
 		}
+		Bridge()->StepOnce();  // the sim is paused for this whole test: without a step nothing is put up. Before the view is set: the ground rises
 		if (AOverseerPawn* Body = O->GetOverseerPawn())
 		{
 			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())

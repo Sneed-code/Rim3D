@@ -140,6 +140,13 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 7, "control-at-start"), self.codes())
 
+    def test_paused_order(self):
+        head = "void USmokeTestSubsystem::BuildRidingPhases()\n{\n\tMaxPhaseStep = 0.1f;\n\tB->SetSpeed(0);\n\tB->Submit(colony::SpawnThingCommand{\"Wall\"});\n"
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + "\tB->StepOnce();\n}\n")
+        self.assertNotIn("paused-order", [c for _p, _l, c in self.codes()])
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + "}\n")
+        self.assertIn(("SmokeTestRiding.cpp", 5, "paused-order"), self.codes())
+
     def test_menu_at_start(self):
         early = "\tPhase.Setup = [=, this]()\n\t{\n\t\tif (!B->StartSim(Options)) { return; }\n\t\tOrders()->SelectBuilding(TEXT(\"Wall\"));\n\t};\n"
         head = "void USmokeTestSubsystem::BuildRidingPhases()\n{\n\tMaxPhaseStep = 0.1f;\n"
