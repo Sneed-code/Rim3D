@@ -8,7 +8,7 @@
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
 // Martial arts (docs/design/martial-arts.md): DASH, LEAP, WHIRL, STEEL, each with @x,y for where it is aimed, metres
 // from where the first one began (x the way they face, y to their right); walk@x,y sets off for there under what comes
-// next. --crowd "x,y,weapon;..." puts more enemies in, --wall x,stuff a wall across the way.
+// next. --crowd "x,y,weapon;..." puts more enemies in, --wall x,stuff a wall across the way, --loose "x,y,Thing;..." goods that lie about.
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -17,6 +17,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Flung.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Jobs.h"
@@ -256,6 +257,7 @@ int main(int argc, char** argv) {
     bool still = false;
     std::string crowd;
     std::string wall;
+    std::string loose;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const char* v = i + 1 < argc ? argv[i + 1] : "";
@@ -285,6 +287,8 @@ int main(int argc, char** argv) {
                 crowd = v;
             } else if (a == "--wall") {
                 wall = v;
+            } else if (a == "--loose") {
+                loose = v;
             } else if (a == "--data") {
                 data = v;
             } else if (a == "--gap") {
@@ -347,6 +351,17 @@ int main(int argc, char** argv) {
         all.push_back(spawn(sim, 30.5f + std::strtof(x.c_str(), nullptr), 30.5f + std::strtof(y.c_str(), nullptr), weapons.back(), false));
         sim.submit(SetFactionCommand{all.back(), 3});
     }
+    std::vector<Entity> goods;
+    std::istringstream lies(loose);
+    for (std::string one; std::getline(lies, one, ';');) {
+        std::istringstream in(one);
+        std::string x, y, what;
+        std::getline(in, x, ',');
+        std::getline(in, y, ',');
+        std::getline(in, what, ',');
+        goods.push_back(sim.things().spawn(what, CellPos{static_cast<int>(30.5f + std::strtof(x.c_str(), nullptr)), static_cast<int>(30.5f + std::strtof(y.c_str(), nullptr)), 0}, 1));
+    }
+    std::string lay;  // where each of them is, by step
     std::vector<Entity> walls;
     if (!wall.empty()) {
         const size_t comma = wall.find(',');
@@ -432,6 +447,20 @@ int main(int argc, char** argv) {
             write(out, sim, all[i]);
         }
         std::fprintf(out, "]");
+        lay += s > 0 ? ",\n[" : "[";
+        for (size_t i = 0; i < goods.size(); ++i) {
+            char text[200];
+            const FlungBody* b = reg.valid(goods[i]) ? sim.flung().find(goods[i]) : nullptr;
+            const Position* p = reg.valid(goods[i]) ? reg.try_get<Position>(goods[i]) : nullptr;
+            if (b != nullptr) {
+                std::snprintf(text, sizeof(text), "%s[%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f]", i > 0 ? "," : "", static_cast<double>(b->x), static_cast<double>(b->y),
+                              static_cast<double>(b->z - sim.map().heightAt(30.5f, 30.5f, 0)), static_cast<double>(b->qw), static_cast<double>(b->qx), static_cast<double>(b->qy), static_cast<double>(b->qz));
+            } else {
+                std::snprintf(text, sizeof(text), "%s[%.3f,%.3f,0]", i > 0 ? "," : "", p != nullptr ? static_cast<double>(p->x) : 0.0, p != nullptr ? static_cast<double>(p->y) : 0.0);
+            }
+            lay += text;
+        }
+        lay += "]";
         const bool busy = hero.next < hero.presses.size() || foe.next < foe.presses.size() || hero.hold > 0 || foe.hold > 0 || !sim.melee().ready(hero.pawn) ||
                           !sim.melee().ready(foe.pawn) || reg.all_of<BodyMotion>(hero.pawn) || reg.all_of<BodyMotion>(foe.pawn) ||
                           hero.walks || sim.martial().moveOf(hero.pawn) != nullptr;
@@ -459,7 +488,7 @@ int main(int argc, char** argv) {
             break;
         }
     }
-    std::fprintf(out, "\n],\"wall\":\"%s\",\"marks\":[%s]}\n", wall.c_str(), marks.c_str());
+    std::fprintf(out, "\n],\"goods\":[%s],\"wall\":\"%s\",\"marks\":[%s]}\n", lay.c_str(), wall.c_str(), marks.c_str());
     std::fclose(out);
     return 0;
 }

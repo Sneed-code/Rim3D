@@ -13,9 +13,9 @@ from stage import *
 OUT = WORK + "/arts"; DUEL = os.environ.get("DUEL", REPO + "/build/duel")
 # play: what the hero does; crowd: x ahead, y to the right, weapon; cam: from where, at what (x along, y towards us, z), lens; wall: metres ahead, stuff; cut: seconds of it shown
 SCENES = {
-    "dash": dict(weapon="Melee_Longsword", play="wait15 DASH@8,0 wait25 DASH@-2,0 wait45", crowd="2.6,-.12,Melee_Gladius;4.2,-.25,Melee_Mace", cam=((3.2, 7.2, 1.7), (3.2, 0, .9), 30)),
+    "dash": dict(weapon="Melee_Longsword", play="wait15 DASH@8,0 wait25 DASH@-2,0 wait45", crowd="2.6,-.12,Melee_Gladius;4.2,-.25,Melee_Mace", loose="1,1,Cloth;1.6,-1,WoodLog;3,1,Cloth;4,-1.2,Steel;4.6,1.2,WoodLog;5.6,1,Cloth;6,-1,Cloth", cam=((3.2, 7.2, 1.9), (3.2, 0, .8), 30)),
     "wall": dict(weapon="Melee_Spear", play="wait15 DASH@8,0 wait45", crowd="5.2,-.45,Melee_Gladius", wall="3,WoodLog", cam=((7.6, 6.4, 1.9), (4., 0, .95), 30)),
-    "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,-.1,Melee_Gladius;7.6,-1.7,Melee_Mace;6.,-1.6,none", cam=((3.9, 7.8, 2.), (3.9, 0, 1.25), 28)),
+    "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,-.1,Melee_Gladius;7.6,-1.7,Melee_Mace;6.,-1.6,none", loose="5,1.3,Cloth;4.,-1,WoodLog;8,1.8,Cloth;7,2.6,WoodLog;3.,1.6,Steel;9,.8,Cloth;6,3,Cloth", cam=((4.6, 8.6, 2.6), (4.6, 0, 1.05), 27)),
     "whirl": dict(weapon="Melee_Longsword", play="wait15 walk@6,0 WHIRL@8,0 wait20", crowd="2.3,-1.1,Melee_Gladius;3.8,-1.2,none;5.3,-1.,Melee_Mace", cam=((3.2, 6.2, 2.4), (3.2, 0, .85), 30)),
     "steel": dict(weapon="Melee_Longsword", play="wait15 STEEL@6,0 wait45", crowd="2.8,-.5,Melee_Gladius;5.,.9,none;7.4,-.3,Melee_Mace;5.6,-2.4,Melee_Gladius;2.4,-3.2,none", cam=((4.2, 8.6, 4.2), (4.2, 0.1, .5), 28)),
 }
@@ -24,7 +24,7 @@ WHO = ("man", "tallman", "bigman", "tallman", "bigman", "tallman", "bigman")
 
 def pose(name):
     s = SCENES[name]; os.makedirs(OUT, exist_ok=True); path = f"{OUT}/{name}.json"
-    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", "--no-foe", "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", REPO + "/data"] + (["--wall", s["wall"]] if "wall" in s else []), check=True)
+    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", "--no-foe", "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", REPO + "/data"] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
     j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1]
     print(name, len(rows), "steps; marks", [m[:2] for m in j["marks"]])
     for k in keep:
@@ -48,13 +48,13 @@ def pose(name):
     fast = np.zeros(len(out[0]))
     x = np.array([X[I["pelvis"]] for D, X in out[0]]); fast[1:] = np.linalg.norm(np.diff(x, axis=0), axis=1) * FPS
     hand = np.array([grip(X)[0] + grip(X)[1] * .8 for D, X in out[0]]); tip = np.r_[0, np.linalg.norm(np.diff(hand, axis=0), axis=1) * FPS]
-    pickle.dump(dict(frames=out, weapons=[j["weapons"][k] for k in keep], who=[WHO[k] for k in keep], marks=j["marks"], wall=j["wall"], fast=fast, tip=tip, start=rows[0][0][:2]), open(f"{OUT}/{name}.pkl", "wb"))
+    pickle.dump(dict(frames=out, weapons=[j["weapons"][k] for k in keep], who=[WHO[k] for k in keep], marks=j["marks"], wall=j["wall"], goods=j.get("goods"), kinds=[g.split(",")[2] for g in s.get("loose", "").split(";") if g], fast=fast, tip=tip, start=rows[0][0][:2]), open(f"{OUT}/{name}.pkl", "wb"))
     print("   fastest", round(fast.max(), 1), "m/s, the blade", round(tip.max(), 1))
 
 
 def draw():
     import argparse, bpy, rend as R
-    from mathutils import Matrix, Vector
+    from mathutils import Matrix, Quaternion, Vector
     from pose import skin
     a = argparse.ArgumentParser(); a.add_argument("draw"); a.add_argument("scene"); a.add_argument("out"); a.add_argument("--at"); a.add_argument("--fps", type=int, default=30); a.add_argument("--part", default="0/1"); a.add_argument("--size", default="960x540")
     a.add_argument("--samples", type=int, default=8); a.add_argument("--no-blur", action="store_true"); a.add_argument("--cam"); a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -99,6 +99,56 @@ def draw():
                     o = bpy.data.objects.new("board", me); sc.collection.objects.link(o); p = np.array([base, -(27 + c + .1 + .2 * b), 1.3]); o.scale = (1, 1, 1)
                     if half is not None: o.scale = (1, 1, .5); p[2] = .65 + 1.3 * half
                     boards.append((o, p, gone.get(c), np.array([rng.uniform(2, 6), rng.uniform(-2, 2), rng.uniform(.5, 3.)]), rng.uniform(-6, 6, 3)))
+    # What lies about: billets of steel, logs, bundles of cloth, where the sim has them.
+    luck = np.random.default_rng(7); per = FPS // 30; kinds = S.get("kinds") or []; goods = []; mats = {"Steel": metal("billet", (.42, .43, .45), .45), "WoodLog": tex("wood_floor_deck", .8), "Cloth": R.flat("cloth", (.35, .10, .08), .95)}
+    for q, kind in enumerate(kinds):
+        if kind == "WoodLog": bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=.075, depth=.62, rotation=(0, math.pi / 2, 0)); size = .075
+        else: bpy.ops.mesh.primitive_cube_add(size=1, scale=(.30, .16, .07) if kind == "Steel" else (.26, .2, .1)); size = .035 if kind == "Steel" else .05
+        o = bpy.context.object; bpy.ops.object.transform_apply(rotation=True, scale=True); b = o.modifiers.new("edge", "BEVEL"); b.width = .012 if kind != "Cloth" else .035; b.segments = 3; o.data.materials.append(mats[kind]); goods.append((o, size, luck.uniform(0, 3)))
+    def good(q, u):
+        w = min(u, n - 1) / per; i = int(w); g = S["goods"]; a_, b_ = g[min(i, len(g) - 1)][q], g[min(i + 1, len(g) - 1)][q]; f = w - i; size, yaw = goods[q][1:]
+        def mat(r):
+            if len(r) > 3: turn = Quaternion((r[3], r[4], -r[5], -r[6])); z = max(size, r[2])
+            else:
+                late = next((x[q] for x in reversed(g[:i + 1]) if len(x[q]) > 3), None); turn = Quaternion((late[3], late[4], -late[5], -late[6])) if late else Quaternion((1, 0, 0, 0)); z = size
+                if late: turn = Quaternion((0, 0, 1), turn.to_euler().z)     # come to rest: flat
+            return Vector((r[0], -r[1], z)), turn @ Quaternion((0, 0, 1), yaw)
+        (p0, q0), (p1, q1) = mat(a_), mat(b_); return Matrix.LocRotScale(p0.lerp(p1, f), q0.slerp(q1, f), None)
+    # The air: dust it lifts, as soft cards turned to the eye; and round a landing a ring in which the light bends. Ours, near the game's.
+    puffs = []; land = next((m for m in S["marks"] if m[1] == "land"), None); hero = [X[I["pelvis"]] for D, X in S["frames"][0]]; dashes = "DASH" in s.get("play", ""); whirls = "WHIRL" in s.get("play", "")
+    def front(t): return 7. / .6 * (1 - math.exp(-24 * .6 * t / 7.))     # SurgeFront.h with the leap's numbers
+    if dashes or "STEEL" in s.get("play", ""):
+        for i in range(1, n):
+            v = (hero[i] - hero[i - 1]) * FPS; sp = math.hypot(v[0], v[1])
+            if sp > 7:
+                for side in (-1, 1): d = v / sp; puffs.append((i / FPS, np.array([hero[i][0], hero[i][1], .08]) - d * .2 + side * np.array([-d[1], d[0], 0]) * .15, d * 1.6 + side * np.array([-d[1], d[0], 0]) * luck.uniform(1.2, 2.6) + [0, 0, luck.uniform(.1, .5)], luck.uniform(.5, .9), .16, luck.uniform(.45, .8), .6))
+    if land:
+        for j in range(110): a_ = 2 * math.pi * (j + luck.uniform(-.9, .9)) / 55; d = np.array([math.cos(a_), math.sin(a_), 0]); far = j % 2; puffs.append((land[0] / 30, np.array([land[2], -land[3], .1]) + d * .4, d * (luck.uniform(15, 19) if far else luck.uniform(7, 14)) + [0, 0, luck.uniform(.2, .7)], luck.uniform(.7, 1.1), .25, luck.uniform(.45, .95), .5))
+    if whirls:
+        for i in range(1, n, 3):
+            if S["tip"][i] > 9: a_ = luck.uniform(0, 2 * math.pi); d = np.array([math.cos(a_), math.sin(a_), 0]); puffs.append((i / FPS, np.array([hero[i][0], hero[i][1], .06]) + d * .5, d * 1.5 + np.array([d[1], -d[0], 0]) * 2 + [0, 0, .2], .6, .12, .55, .3))
+    dm = bpy.data.materials.new("dust"); dm.use_nodes = True; nt = dm.node_tree; nt.nodes.clear(); N = nt.nodes.new; L_ = nt.links.new
+    co, oi, ns, gr, mp, sb, mu, mu2, tr, df, mx, out = (N("ShaderNode" + x) for x in ("TexCoord", "ObjectInfo", "TexNoise", "TexGradient", "Mapping", "Math", "Math", "Math", "BsdfTransparent", "BsdfDiffuse", "MixShader", "OutputMaterial"))
+    gr.gradient_type = "SPHERICAL"; ns.noise_dimensions = "4D"; ns.inputs["Scale"].default_value = 1.6; ns.inputs["Detail"].default_value = 4; df.inputs["Color"].default_value = (.50, .43, .34, 1); L_(co.outputs["Object"], gr.inputs[0]); L_(co.outputs["Object"], ns.inputs["Vector"]); L_(oi.outputs["Random"], mp.inputs["Location"])
+    rs = N("ShaderNodeMath"); rs.operation = "MULTIPLY"; rs.inputs[1].default_value = 40; L_(oi.outputs["Random"], rs.inputs[0]); L_(rs.outputs[0], ns.inputs["W"]); sb.operation = "MULTIPLY"; L_(gr.outputs["Fac"], sb.inputs[0]); ct = N("ShaderNodeMapRange"); ct.inputs["From Min"].default_value = .38; ct.inputs["From Max"].default_value = .72; L_(ns.outputs["Fac"], ct.inputs["Value"]); L_(ct.outputs["Result"], sb.inputs[1]); mu.operation = "MULTIPLY"; mu.inputs[1].default_value = 3.6; L_(sb.outputs[0], mu.inputs[0]); mu2.operation = "MULTIPLY"; L_(mu.outputs[0], mu2.inputs[0]); L_(oi.outputs["Alpha"], mu2.inputs[1])
+    L_(mu2.outputs[0], mx.inputs[0]); L_(tr.outputs[0], mx.inputs[1]); L_(df.outputs[0], mx.inputs[2]); L_(mx.outputs[0], out.inputs["Surface"]); card = bpy.data.meshes.new("card"); card.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)]); card.materials.append(dm); cards = []
+    for p in puffs: o = bpy.data.objects.new("puff", card); sc.collection.objects.link(o); o.visible_shadow = False; o.hide_render = True; cards.append(o)
+    sc.cycles.transparent_max_bounces = 48
+    def air(t):
+        eye = sc.camera.matrix_world.to_quaternion()
+        for (t0, p, v, life, r0, r1, al), o in zip(puffs, cards):
+            e = (t - t0) / life; o.hide_render = not 0 <= e < 1
+            if o.hide_render: continue
+            drag = (1 - math.exp(-3.2 * e * life)) / 3.2; w = p + v * drag; r = r0 + (r1 - r0) * math.sqrt(e); o.location = (w[0], w[1], max(w[2], .72 * r)); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = eye; o.scale = (r, r, r); o.color = (1, 1, 1, al * min(1, 12 * e) * (1 - e) ** 1.3)
+    def bend(t, path):
+        """The front of the wave: the light bends where the air is pressed. The picture is shifted there."""
+        e = t - land[0] / 30 if land else -1; f = front(max(e, 0)); k_ = 1 - f / 7.
+        if e <= 0 or k_ < .03: return
+        import bpy_extras; from PIL import Image
+        P = np.asarray(Image.open(path).convert("RGB")).astype(float); h_, w_ = P.shape[:2]; M = np.array(sc.camera.matrix_world); fr = [np.array(v) for v in sc.camera.data.view_frame(scene=sc)]; tr_, br_, bl_, tl_ = fr
+        x_, y_ = np.meshgrid((np.arange(w_) + .5) / w_, (np.arange(h_) + .5) / h_); way = (tl_ + (tr_ - tl_) * x_[..., None] + (bl_ - tl_) * y_[..., None]) @ M[:3, :3].T; eye = M[:3, 3]; q = (.35 - eye[2]) / np.where(way[..., 2] < -1e-3, way[..., 2], -1e-3); g_ = eye[None, None, :2] + way[..., :2] * q[..., None] - np.array([land[2], -land[3]]); rad = np.hypot(g_[..., 0], g_[..., 1])
+        z_ = (rad - f) / .42; push = -np.exp(-z_ * z_ / 2) * z_ * 1.65 * (11 * k_ ** .7 + 2) * w_ / 960 * (way[..., 2] < -1e-3); gy, gx = np.gradient(rad); l_ = np.maximum(1e-9, np.hypot(gx, gy)); sx, sy = np.clip(np.arange(w_)[None] + push * gx / l_, 0, w_ - 1.001), np.clip(np.arange(h_)[:, None] + push * gy / l_, 0, h_ - 1.001); x0_, y0_ = sx.astype(int), sy.astype(int); fx, fy = (sx - x0_)[..., None], (sy - y0_)[..., None]
+        P = (P[y0_, x0_] * (1 - fx) + P[y0_, x0_ + 1] * fx) * (1 - fy) + (P[y0_ + 1, x0_] * (1 - fx) + P[y0_ + 1, x0_ + 1] * fx) * fy; P *= (1 + .16 * k_ * np.exp(-z_ * z_ / 2) * (way[..., 2] < -1e-3))[..., None]; Image.fromarray(np.clip(P, 0, 255).astype("u1")).save(path, quality=93)
     when = [float(x) for x in a.at.split(",")] if a.at else [i / a.fps for i in range(int(n / FPS * a.fps))]
     c = s["cam"]; R.cam(at(c[0]), at(c[1]), c[2]); pi, pn = map(int, a.part.split("/"))
     # The blur is Cycles' own: every body and thing as it stands when the shutter opens and when it shuts.
@@ -165,7 +215,8 @@ def draw():
                 continue
             (q0, r0), (q1, r1) = board(p, g0, v, spin, u0), board(p, g0, v, spin, u1); s0 = Matrix.Diagonal((1, 1, .5, 1))
             moved(o, Matrix.Translation(q0) @ Euler(r0).to_matrix().to_4x4() @ s0, Matrix.Translation(q1) @ Euler(r1).to_matrix().to_4x4() @ s0)
-        was = k; sc.frame_set(1); R.shot(f"{a.out}/{k:04d}.jpg")
+        for q in range(len(goods)): moved(goods[q][0], good(q, u0), good(q, u1))
+        was = k; sc.frame_set(1); air(t); bpy.context.view_layer.update(); R.shot(f"{a.out}/{k:04d}.jpg"); bend(t, f"{a.out}/{k:04d}.jpg")
     print("FILMED", len(when))
 
 

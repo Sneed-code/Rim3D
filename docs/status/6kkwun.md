@@ -10,7 +10,8 @@ On frontier with the shockwave spells (ilc35j). sneed asked for it on 2026-12-29
 - Defaults: friends are spared, buildings are not (so a dash breaks a wall). Whoever you are locked on to is always hit.
 - Slots 24 to 27, bar places 26 to 29, keys Num 1, 2, 3, 0. Joining with the other spell branches: no two may share one.
 - **Meeting the time stop branch (8ygtzg):** `MartialSystem::step` and the focus that comes back skip whoever is stopped; `UMartialSubsystem::Tick` takes its frame from `Rim3DSlowTime`.
-- Holds the parry branch (kbs340, f6a4a9e99): its numbers have a page in the master menu; save sections "commands" and "melee" are 17. The moves' blows can be parried.
-- On the PC: three new clips, `Mocap/clean/Whirlwind`, `DashTwo`, `DashOne` (`assets/pc_files.txt`), taken in by the art step that reads `assets/animations.json`. Smoke: `spells`.
-- Look at first on the PC: the whirl's blade on small and huge bodies, the blur's strength, the camera in a leap and between the cuts of a steel wind strike.
+- **sneed, 2026-12-30:** "looks good"; then done: a dash's wind blows loose things about, the leap lands in a crouch with a wave of air, whirl nine times round instead of six, steel wind about a fifth faster and not to be answered by a parry. His legs in the whirl are "ok for now".
+- Holds the parry branch (kbs340, 2d1b30425): its numbers have a page in the master menu; save sections "commands" and "melee" are 17. The moves' blows can be parried.
+- On the PC: five new clips, `Mocap/clean/Whirlwind`, `DashTwo`, `DashOne`, `LeapTwo`, `LeapOne` (`assets/pc_files.txt`), taken in by the art step that reads `assets/animations.json`. Smoke: `spells`.
+- Look at first on the PC: the wave of air all round a landing (the shockwave's own look with no edge), the whirl's blade on small and huge bodies, the blur's strength, the camera in a leap and between the cuts of a steel wind strike.
 - Films without Unreal: `tools/melee/arts.py` (needs the ragdolls of branch 0xse71, `tools/executions`, in `LIMP`).

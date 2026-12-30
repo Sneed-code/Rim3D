@@ -10,7 +10,8 @@ LOW, STOOP = .40, 26                                # how high the hips are at t
 ARMS = {"LeapTwo": ("SwordLanding", 22), "LeapOne": ("ProMeleeAxeStandingMeleeAttackDownward", 13.5)}
 LIKE = {"LeapTwo": "DashTwo", "LeapOne": "DashOne"}
 FEET = {"Left": (.17, -.34), "Right": (-.17, .30)}   # where they stand in the crouch, from the hips (x to the left, y back)
-BLOW = ((-.06, -.60, .02), (.02, -.93, -.34))        # the right hand from the hips at the lowest, and which way the blade points
+BLOW = {"LeapTwo": ((-.06, -.60, .02), (.02, -.93, -.34)), "LeapOne": ((-.35, -.44, .18), (.10, -.93, -.34))}     # the right hand from the hips at the lowest, and which way the blade points
+FREE = (.46, .04, .20)                               # the other hand of a one-handed blow, out to the side for balance
 LEGS = ("UpLeg", "Leg", "Foot", "ToeBase", "Toe_End")
 
 
@@ -77,9 +78,11 @@ def main(name):
         if k < HIT: continue
         # The weapon: from where the blow has it down to the ground, then up into the stance.
         u = ease(min(1, (k - HIT) / (DEEP - HIT))); w = ease(np.clip((k - STAY) / (LONG - STAY), 0, 1)); hb, wb = B.at(base, hips[HIT], "RightHand") - hips[HIT], B.blade(base, hips[HIT])
-        hand = h + (hb * (1 - u) + np.array(BLOW[0]) * u) * (1 - w) + back * w + [-.10 * np.sin(np.pi * w), 0, 0]; way = unit(unit(unit(wb) * (1 - u) + unit(np.array(BLOW[1])) * u) * (1 - w) + way0 * w)
-        if not two: hand[0] -= .10 * u * (1 - w)
+        hand = h + (hb * (1 - u) + np.array(BLOW[name][0]) * u) * (1 - w) + back * w + [-.10 * np.sin(np.pi * w), 0, 0]; way = unit(unit(unit(wb) * (1 - u) + unit(np.array(BLOW[name][1])) * u) * (1 - w) + way0 * w)
         T = mix(base[i["RightHand"]], between(way0, way) @ st[i["RightHand"]], u); short = max(short, B.reach(D[k], h, "Right", hand, T, np.array([-.8, .4, -.3])))
+        if not two:
+            lh = B.at(D[k], h, "LeftHand"); s_ = ease(np.clip((k - STAY) / (LONG - STAY - 3), 0, 1)); b = B.at(base, hips[HIT], "LeftHand") - hips[HIT]; e = X("LeftHand") - sh
+            out = h + (b * (1 - u) + np.array(FREE) * u) * (1 - s_) + e * s_ + [.08 * np.sin(np.pi * s_), 0, 0]; short = max(short, B.reach(D[k], h, "Left", out, mix(base[i["LeftHand"]], D[k][i["LeftHand"]], u), np.array([.8, .5, -.2])))
         if two:
             right = B.at(D[k], h, "RightHand"); lb = B.at(base, hips[HIT], "LeftHand") - B.at(base, hips[HIT], "RightHand"); l = base[i["RightHand"]].T @ lb; lD = base[i["RightHand"]].T @ base[i["LeftHand"]]
             short = max(short, B.reach(D[k], h, "Left", right + T @ (l * (1 - u) + rel * u), T @ mix(lD, relD, u), np.array([.8, .1, -.6])))
