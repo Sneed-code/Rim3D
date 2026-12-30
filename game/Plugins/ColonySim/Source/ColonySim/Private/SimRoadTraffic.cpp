@@ -37,6 +37,12 @@ namespace colony {
 
 namespace {
 
+constexpr float kRoadLineM = 9.0f;  // so far short of the line a car or a rider is still on its way over it
+
+}  // namespace
+
+namespace {
+
 constexpr float kRoadsOutingJoy = 0.45f;  // of the need, what a day in town gives back
 constexpr int kRoadsLateHours = 20;       // later than this they stay the night and set out in the morning
 
@@ -85,6 +91,12 @@ bool Sim::passRoad(Sim& from, int fromTile, const RoadRun& run, Sim& to, int toT
     const Position lead = src.get<Position>(group.front());
     const float x = (car != nullptr ? car->x : lead.x) + static_cast<float>(fx - tx);
     const float y = (car != nullptr ? car->y : lead.y) + static_cast<float>(fy - ty);
+    // A way that had to go out by another side ends in sight of a tile that isn't theirs: they are gone, not set down far off.
+    const float w = static_cast<float>(to.map_.width());
+    const float h = static_cast<float>(to.map_.height());
+    if (x < -kRoadLineM || y < -kRoadLineM || x > w + kRoadLineM || y > h + kRoadLineM) {
+        return false;
+    }
     const CellPos cell{std::clamp(static_cast<int>(std::floor(x)), 1, to.map_.width() - 2), std::clamp(static_cast<int>(std::floor(y)), 1, to.map_.height() - 2), 0};
     // The people, then the horses.
     const size_t people = group.size();

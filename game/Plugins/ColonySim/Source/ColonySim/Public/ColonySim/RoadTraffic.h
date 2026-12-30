@@ -231,6 +231,7 @@ private:
     void look();
     bool come(const RoadTraveller& t, const Passage& p, std::string& error);
     bool planWay(const RoadTraveller& t, const Passage& p, RoadRun& run) const;
+    bool passageFrom(const RoadTraveller& t, int fromTile, Passage& p) const;
     void lay(const std::vector<CellPos>& path, int callAt, bool out, RoadRun& run) const;
     bool think(RoadRun& run);  // false: it is over
     bool thinkOwn(RoadRun& run);

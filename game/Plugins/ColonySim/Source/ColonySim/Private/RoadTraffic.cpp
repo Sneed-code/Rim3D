@@ -36,10 +36,16 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kRoadPi = 3.14159265f;
 constexpr int kRoadStuckSteps = 60;
-constexpr int kRoadBackSteps = 45;
+constexpr int kRoadBackSteps = 75;
+constexpr float kRoadBackMps = 1.8f;
 constexpr int kRoadRoundSteps = 200;      // back from whoever won't move, far enough to swing out round them
 constexpr float kRoadBehindM = 4.2f;      // from the car's middle: it doesn't back into anybody nearer than this
 constexpr int kRoadPatience = 240;       // steps behind somebody in the way before it goes round them
+constexpr int kRoadBoardSteps = 900;      // half a minute to walk back to the car and get in
+constexpr float kRoadOffM = 6.0f;        // so far from its lane a car is off the road
+constexpr float kRoadOffMps = 3.5f;
+constexpr float kRoadHardTurn = 0.12f;    // radians off its nose
+constexpr float kRoadLongStepM = 5.0f;
 constexpr int kRoadTries = 7;            // ways looked for before they leave the car and walk
 constexpr int kRoadEdgeSteps = 90;       // it waits so long at the line for the next map to take it
 constexpr float kRoadEdgeM = 3.5f;
@@ -768,6 +774,7 @@ bool RoadTraffic::think(RoadRun& run) {
         }
         trade_.convoyArms(run.visit, false);
         run.staying = false;  // they have had enough of this place
+        run.held = 0;
         run.phase = run.craft != 0 ? RoadPhase::Board : reg.any_of<OwnRide>(run.people.front()) ? RoadPhase::Drive : RoadPhase::Walk;
         again(run);
         return true;
@@ -802,7 +809,11 @@ bool RoadTraffic::think(RoadRun& run) {
             if (t != travellers().end()) {
                 placeOf(*t, now(), outward, standing);
             }
-            if (t == travellers().end() || (!outward && !standing) || now() >= run.until) {
+            // Whoever has come all this way stays a while, also when they were late.
+            const auto least = static_cast<int64_t>((rules_.awayHoursMax + 1.0f - rules_.awayHoursMin) * static_cast<float>(kSecondsPerHour));
+            const bool rested = now() >= run.until - least;
+            if (t == travellers().end() || (rested && !outward && !standing) || now() >= run.until) {
+                run.held = 0;
                 run.phase = run.craft != 0 ? RoadPhase::Board : RoadPhase::Drive;
                 run.staying = false;
                 break;
@@ -813,9 +824,16 @@ bool RoadTraffic::think(RoadRun& run) {
         case RoadPhase::Board:
             if (allIn(run)) {
                 run.phase = RoadPhase::Drive;
+                run.held = 0;
                 run.stuck = 0;
                 run.backing = 0;
                 run.tries = 0;
+            } else if (++run.held > 4 * kRoadBoardSteps) {
+                getOut(run);  // one of them can't get back to it: they all walk
+                tag(run, false);
+                run.craft = 0;
+                run.held = 0;
+                run.phase = RoadPhase::Walk;
             }
             break;
         default: break;
@@ -847,6 +865,12 @@ bool RoadTraffic::allIn(RoadRun& run) {
             continue;
         }
         const Position& pos = reg.get<Position>(e);
+        // It stands so on a bank or by a wall that they can't come right up to it: a long step in, or nobody is there to see it.
+        if (run.held > kRoadBoardSteps && (roadDist(pos.x, pos.y, a->x, a->y) < kRoadLongStepM || colonyNear(pos.x, pos.y, kRoadGoneM) == 0) &&
+            riding_.mountCraft(e, run.craft, 255, false, ignored)) {
+            reg.emplace_or_replace<RoadDriver>(e, RoadDriver{run.id});
+            continue;
+        }
         const CellPos goal = besideCar(run.craft, pos.x, pos.y);
         const Fighter* f = reg.try_get<Fighter>(e);
         if (goal.x >= 0 && f != nullptr && !(f->hasGoal && f->goal == goal)) {
@@ -1108,6 +1132,7 @@ void RoadTraffic::drive(RoadRun& run) {
     const Aircraft* const car = aircraft_.find(run.craft);
     const AircraftSpec* const spec = car != nullptr ? aircraft_.spec(car->def) : nullptr;
     if (spec == nullptr || car->rider == kNoEntity) {
+        run.held = 0;
         run.phase = car != nullptr && run.phase == RoadPhase::Drive ? RoadPhase::Board : run.phase;
         return;
     }
@@ -1137,7 +1162,7 @@ void RoadTraffic::drive(RoadRun& run) {
         if (d > 1.8f && !(along >= leg - 0.4f && d < 6.0f)) {
             break;
         }
-        if (run.next == stop && std::fabs(speed) > 0.5f && !joined_) {
+        if (run.next == stop && std::fabs(speed) > 0.5f && (!joined_ || run.staying || (run.key == 0 && !run.leaving))) {
             break;  // it has to stand first
         }
         ++run.next;
@@ -1204,6 +1229,10 @@ void RoadTraffic::drive(RoadRun& run) {
         const float round = dist / (2.0f * std::sin(std::min(off, kRoadPi * 0.5f)));
         want = std::min(want, std::max(2.2f, std::sqrt(0.45f * s.rollG * 9.81f * round)));
     }
+    // Beside its road the ground is rough and may fall away: slowly, back to it.
+    if (roadDist(a.x, a.y, fx + (wx - fx) / leg * along, fy + (wy - fy) / leg * along) > kRoadOffM) {
+        want = std::min(want, kRoadOffMps);
+    }
     // Slow for every bend it can't take at speed, as far ahead as it would have to brake for it.
     float far = roadDist(a.x, a.y, wx, wy);
     const float seen = speed * speed / (2.0f * brake) + 10.0f;
@@ -1265,7 +1294,8 @@ void RoadTraffic::drive(RoadRun& run) {
     }
     if (run.backing > 0) {
         --run.backing;
-        const float back = -std::min(1.0f, s.reverseSpeed);
+        // At a walk, as anybody backs: at full speed it turned over on a slope.
+        const float back = speed > -kRoadBackMps ? -std::min(1.0f, s.reverseSpeed) : 0.0f;
         in.fx = noseX * back;
         in.fy = noseY * back;
     } else if (waits) {
@@ -1274,9 +1304,23 @@ void RoadTraffic::drive(RoadRun& run) {
         const float throttle = shut ? 0.0f : std::clamp(want / s.maxSpeed, 0.11f, 1.0f);
         in.fx = dx / dist * throttle;
         in.fy = dy / dist * throttle;
+        if (speed > want + 1.5f && off > kRoadHardTurn) {
+            // Too fast for so sharp a turn: brake first, then turn in. It rolled over on a hillside.
+            const float yaw = a.yaw + (roadAngle(a.yaw, std::atan2(dy, dx)) > 0.0f ? kRoadHardTurn : -kRoadHardTurn);
+            in.fx = std::cos(yaw) * throttle;
+            in.fy = std::sin(yaw) * throttle;
+        }
         if (std::fabs(speed) < 0.4f) {
             if (++run.stuck > kRoadStuckSteps) {
                 run.stuck = 0;
+                const float w = static_cast<float>(map_.width());
+                const float h = static_cast<float>(map_.height());
+                if (out && !run.staying && (a.x < kRoadEdgeM || a.y < kRoadEdgeM || a.x > w - kRoadEdgeM || a.y > h - kRoadEdgeM) &&
+                    roadDist(a.x, a.y, run.way.back().first, run.way.back().second) < 12.0f) {
+                    run.phase = RoadPhase::Edge;  // a step in the ground right at the line: it is as good as over
+                    run.atEdge = 0;
+                    return;
+                }
                 run.backing = kRoadBackSteps;
                 ++run.tries;
                 // Another way to a corner a little further on.
@@ -1331,12 +1375,13 @@ CellPos RoadTraffic::besideCar(uint32_t craft, float x, float y) const {
     // Near enough to get in from anywhere in that cell.
     const AircraftSpec* const spec = a != nullptr ? aircraft_.spec(a->def) : nullptr;
     const float reach = spec != nullptr ? std::clamp(spec->mountReach - 0.6f, 1.5f, 2.6f) : 2.6f;
+    const CellPos from{static_cast<int>(x), static_cast<int>(y), 0};
     float best = std::numeric_limits<float>::max();
     for (int i = 0; a != nullptr && i < 49; ++i) {
         const CellPos c{static_cast<int>(a->x) + i % 7 - 3, static_cast<int>(a->y) + i / 7 - 3, 0};
         const float off = map_.inBounds(c) ? roadDist(roadMid(c.x), roadMid(c.y), a->x, a->y) : 0.0f;
         const float d = roadDist(roadMid(c.x), roadMid(c.y), x, y);
-        if (off >= 1.2f && off <= reach && d < best && map_.walkable(c)) {
+        if (off >= 1.2f && off <= reach && d < best && map_.walkable(c) && map_.regions().canReach(from, c)) {
             best = d;
             goal = c;
         }
@@ -1608,13 +1653,28 @@ bool RoadTraffic::canTakeOver(const RoadRun& from, int fromTile) const {
     if (economy_ == nullptr || world_ == nullptr || from.key == 0) {
         return false;
     }
-    return std::any_of(travellers().begin(), travellers().end(), [&](const RoadTraveller& t) {
-        if (t.key != from.key) {
-            return false;
-        }
-        const std::vector<int>& way = routeOf(t);
-        return std::find(way.begin(), way.end(), tile_) != way.end() && std::find(way.begin(), way.end(), fromTile) != way.end();
-    });
+    const auto t = std::find_if(travellers().begin(), travellers().end(), [&](const RoadTraveller& k) { return k.key == from.key; });
+    if (t == travellers().end()) {
+        return false;
+    }
+    Passage p;
+    RoadRun trial;
+    return passageFrom(*t, fromTile, p) && planWay(*t, p, trial);  // asked before anybody is taken off their own map
+}
+
+// Where somebody who comes over from that tile goes on to, on this one.
+bool RoadTraffic::passageFrom(const RoadTraveller& t, int fromTile, Passage& p) const {
+    const std::vector<int>& way = routeOf(t);
+    const auto here = std::find(way.begin(), way.end(), tile_);
+    const auto there = std::find(way.begin(), way.end(), fromTile);
+    if (here == way.end() || there == way.end()) {
+        return false;
+    }
+    const int next = static_cast<int>(here - way.begin()) + (here > there ? 1 : -1);
+    p.in = world_->directionTo(tile_, fromTile);
+    p.out = next >= 0 && next < static_cast<int>(way.size()) ? world_->directionTo(tile_, way[static_cast<size_t>(next)]) : -1;
+    p.staying = p.out < 0;
+    return true;
 }
 
 bool RoadTraffic::takeOver(const RoadRun& from, const std::vector<Entity>& people, uint32_t craft, int fromTile, uint32_t visit) {
@@ -1622,14 +1682,10 @@ bool RoadTraffic::takeOver(const RoadRun& from, const std::vector<Entity>& peopl
     if (t == travellers().end()) {
         return false;
     }
-    const std::vector<int>& way = routeOf(*t);
-    const auto at = static_cast<int>(std::find(way.begin(), way.end(), tile_) - way.begin());
-    const auto was = static_cast<int>(std::find(way.begin(), way.end(), fromTile) - way.begin());
-    const int next = at + (at > was ? 1 : -1);
     Passage p;
-    p.in = world_->directionTo(tile_, fromTile);
-    p.out = next >= 0 && next < static_cast<int>(way.size()) ? world_->directionTo(tile_, way[static_cast<size_t>(next)]) : -1;
-    p.staying = p.out < 0;
+    if (!passageFrom(*t, fromTile, p)) {
+        return false;
+    }
     RoadRun run;
     run.key = from.key;
     run.faction = from.faction;
@@ -1644,7 +1700,7 @@ bool RoadTraffic::takeOver(const RoadRun& from, const std::vector<Entity>& peopl
     run.fromTile = fromTile;
     run.nextTile = world_->neighbour(tile_, p.out >= 0 ? p.out : p.in);
     run.staying = p.staying;
-    run.homecoming = p.staying && way.front() == tile_;
+    run.homecoming = p.staying && routeOf(*t).front() == tile_;
     run.phase = craft != 0 ? RoadPhase::Drive : RoadPhase::Walk;
     run.id = state_.nextId++;
     tag(run, true);
