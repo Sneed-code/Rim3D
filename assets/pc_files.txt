@@ -5406,3 +5406,21 @@
 2796652	game/Saved/Mocap/ExecPushSpear/ExecPushSpear.fbx	Mocap/clean
 2797084	game/Saved/Mocap/ExecPushTwo/ExecPushTwo.fbx	Mocap/clean
 2721148	game/Saved/Mocap/ExecRollBack/ExecRollBack.fbx	Mocap/clean
+-	assets/raw/mixamo/extra/LeadJab.fbx	Mixamo, on the PC only (mixamo-inplace reads it)
+-	game/Saved/Mocap/MixamoNew/Rig.blend	made on the PC by mixamo_prep.py (melee-clips, sleep poses read it)
+-	game/Saved/Mocap/Mixamo/mixamo.json	made on the PC by mixamo_prep.py (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordJumpAttack.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordSlash.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordSlash2.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordSlash3.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordSlash4.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/GreatSwordGreatSwordSlash5.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProMeleeAxeStandingMeleeAttackBackhand.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProMeleeAxeStandingMeleeAttackHorizontal.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProMeleeAxeStandingMeleeComboAttackVer2.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProMeleeAxeStandingMeleeRunJumpAttack.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldAttack3.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldSlash.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldSlash2.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldSlash3.fbx	Mixamo, on the PC only (melee-clips reads it)
+-	game/Saved/Mocap/Mixamo/SpearStabLow.fbx	Mixamo, on the PC only (melee-clips reads it)
