@@ -71,6 +71,44 @@ def part(R, k):
     return rot(unit(ax), a * k) if a > .01 and np.linalg.norm(ax) > 1e-6 else np.eye(3)
 
 
+# A stagger that cuts a swing off (WeaponDrawSubsystem's ride): per second onto the ride; how long the weapon stays where the blow left it, and its way back to the guard.
+ON, STAY, HOME = 8., .12, .6
+
+
+class Ride:
+    """Both hands stay on a two-handed weapon while its owner reels: it goes with the neck from where the swing was cut off,
+    back to the guard. What WeaponDrawSubsystem does in the game."""
+
+    def __init__(s, kind): s.k = kind; s.two = any(t in kind for t in TWO); s.ready = s.at = s.start = s.off = None; s.a = 0.; s.t = 0.; s.e = {}; s.shut = {}
+
+    def __call__(s, f, dt):
+        o = f.out[-1]; X, D = o["X"], o["D"]; n = I["neck_01"]
+        if s.k == "none": return
+        # The fingers stay shut on what they hold (the arm solver's curl), whatever the clip does with them.
+        for d in "lr" if s.two else "r":
+            h = I[f"hand_{d}"]; F = [i for i in KIDS[h] if i != h]
+            if d not in s.shut: s.shut[d] = [(D[h].T @ (X[i] - X[h]), D[h].T @ D[i]) for i in F]
+            for i, (x, R) in zip(F, s.shut[d]): X[i] = X[h] + D[h] @ x; D[i] = D[h] @ R
+        if not s.two: return
+        hit = lambda n: "Stagger" in n or "Flinch" in n; reel = hit(o["name"]) or (not o["name"] and any(hit(m.c["defName"]) for m in f.m)); g, way = held(X, s.k); A = frame(hand(X, "r")[0], way); here = (D[n].T @ (g - X[n]), D[n].T @ A)
+        if s.off is None: s.ready = here; s.off = [A.T @ (X[I["hand_l"]] - g)] + [A.T @ x for x in hand(X, "l")]
+        if not reel and s.a <= 0:
+            if not o["name"]: s.ready = here
+            s.at = here; return
+        if reel and s.start is None: s.start = s.at or here; s.t = 0.; s.a = 1.; s.e = {}
+        s.t += dt; s.a = min(1, s.a + ON * dt) if reel else max(0, s.a - ON * dt)
+        if s.a <= 0: s.start = None; return
+        k = np.clip((s.t - STAY) / HOME, 0, 1); k = k * k * (3 - 2 * k); a = s.a * s.a * (3 - 2 * s.a)
+        P = X[n] + D[n] @ (s.start[0] * (1 - k) + s.ready[0] * k); W = D[n] @ part(s.ready[1] @ s.start[1].T, k) @ s.start[1]
+        P = g * (1 - a) + P * a; W = part(W @ A.T, a) @ A; fwd = unit(np.array([o["w"][0], -o["w"][1], 0])); side = np.cross(fwd, UP)
+        el = lambda d: s.e.setdefault(d, arr(unit(X[I[f"lowerarm_{d}"]] - (X[I[f"upperarm_{d}"]] + X[I[f"hand_{d}"]]) / 2)))
+        pose = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1)
+        r = arm_to(D, X, "r", (W @ A.T, P, g), fwd, side, a, None, el("r")); g2, _ = held(X, s.k); h = X[I["hand_l"]].copy(); w2 = W[:, 0]
+        l = arm_to(D, X, "l", (part(pose(W @ s.off[1], W @ s.off[2]) @ pose(*hand(X, "l")).T, a), h + a * (P + W @ s.off[0] - h), h), fwd, side, a, w2, el("l"))
+        o["ride"] = (round(a, 2), *(round(float(100 * v[1]), 1) for v in (r, l)), round(r[2]), round(l[2]))
+        if "Spear" in s.k: o["way"] = w2
+
+
 class Parry:
     def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []; s.e = {}; s.met = [False, False]
 
@@ -133,10 +171,11 @@ class Parry:
 
 def run(path, who=("man", "tallman"), feet=True, table=None, back=7):
     global L
-    L = L or lib(); j = json.load(open(path)); rows = j["steps"]; table = table or clips(); F = [Fighter(Body2(n), w, table, feet) for n, w in zip(who, j["weapons"])]; P = Parry(j["weapons"]); per = FPS // 30
+    L = L or lib(); j = json.load(open(path)); rows = j["steps"]; table = table or clips(); F = [Fighter(Body2(n), w, table, feet) for n, w in zip(who, j["weapons"])]; P = Parry(j["weapons"]); R = [Ride(k) for k in j["weapons"]]; per = FPS // 30
     for i in range(1, len(rows)):
         for a in range(per):
             for k, f in enumerate(F): f.frame(rows[i][k], rows[i - 1][k], (a + 1) / per, 1 / FPS)
+            for r, f in zip(R, F): r(f, 1 / FPS)
             P(F, rows[i], rows[i - 1], (a + 1) / per, 1 / FPS, back)
     return j, F, P
 

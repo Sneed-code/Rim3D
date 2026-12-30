@@ -109,6 +109,9 @@ namespace
 	constexpr float WeaponGripRate = 12.0f;
 	/** The hands going back onto a weapon's held place after a blow or the rest (per second; 0.6 s, as the clip settles). */
 	constexpr float WeaponHandsBackRate = 1.7f;
+	/** A two-handed weapon knocked back in the middle of its swing: how long it stays where the blow left it, then its way back to the guard (seconds). */
+	constexpr float WeaponReelStay = 0.12f;
+	constexpr float WeaponReelHome = 0.6f;
 	// A long gun at the low ready: the grip hand at most this share of the arm's length from the shoulder joint (the
 	// elbow a little bent), never at arm's length along the gun, and slid back at most WeaponReadySlideMax cm. (0.72 and
 	// 30 cm, PC run 5: every long gun slid back into the chest and the grip hand vanished into the body.)
@@ -1871,12 +1874,25 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// hands stay on it (they used to let go: the main hand followed the clip and the other arm reached across the
 	// tumbling body to the weapon, then snapped back as the clip ended, sneed 2026-11-24).
 	const bool bRideClip = bFullBodyClip && !bClipSwing && !bFinisher && Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE;
-	Pawn.ClipRide = FMath::FInterpConstantTo(Pawn.ClipRide, bRideClip && Pawn.bWeaponInNeck ? 1.0f : 0.0f, FrameDelta, 8.0f);
 	// After a blow the hands go back onto the weapon's held place as slowly as the clip settles out (PawnActor's
 	// PawnMotionAttackSettle; sneed 2026-12-03: no snap back to a reset pose after the third blow). At rest a two-handed
 	// weapon stays in the hand that holds it, as the rest stance's own fist has it (sneed 2026-12-03: "I'm not actually
 	// holding the zeushammer").
 	const bool bRestFist = !bGun && Hold.hands == 2 && Hold.rest.set && Pawn.RestBlend > 0.5f;
+	// Knocked back in the middle of a swing (a parry, sneed 2026-12-30: "when someones parried their arm shouldn't fly off
+	// their weapon"), both hands stay on a two-handed weapon from the first frame: it rides on from where the swing had it and
+	// comes back to the guard. Going back slowly, the main hand followed the reeling arm, out of the other hand's reach.
+	if (bRideClip && !bGun && Hold.hands == 2 && Pawn.HandFree > 0.0f && Pawn.bWeaponInNeck && Pawn.bAloneInNeck && !bRestFist)
+	{
+		Pawn.RideFrom = Pawn.AloneInNeck;
+		Pawn.bRideFrom = true;
+		Pawn.RideSeconds = 0.0f;
+		Pawn.ClipRide = 1.0f;
+		Pawn.HandFree = 0.0f;
+	}
+	Pawn.ClipRide = FMath::FInterpConstantTo(Pawn.ClipRide, bRideClip && Pawn.bWeaponInNeck ? 1.0f : 0.0f, FrameDelta, 8.0f);
+	Pawn.RideSeconds += FrameDelta;
+	Pawn.bRideFrom = Pawn.bRideFrom && Pawn.ClipRide > 0.0f && !bClipSwing;
 	// Through a reload the gun rides in the hand of the captured motion (docs/design/reloading.md), unless this body's other
 	// hand turns out not to reach the gun from there: then the gun goes to its own place, now and in its later reloads.
 	if (bGun && Pawn.Reload.bOn && Pawn.Reload.bRide && Pawn.HandFree >= 1.0f && Pawn.Reload.Pose.HandOn >= 0.99f)
@@ -2283,7 +2299,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		}
 		if (Pawn.ClipRide > 0.0f && Pawn.bWeaponInNeck)
 		{
-			Weapon = Blend(Weapon, Pawn.WeaponInNeck * NeckWorld, Pawn.ClipRide);
+			const FTransform Ride = Pawn.bRideFrom ? Blend(Pawn.RideFrom, Pawn.WeaponInNeck, (Pawn.RideSeconds - WeaponReelStay) / WeaponReelHome) : Pawn.WeaponInNeck;
+			Weapon = Blend(Weapon, Ride * NeckWorld, Pawn.ClipRide);
 		}
 	}
 

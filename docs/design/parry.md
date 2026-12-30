@@ -60,6 +60,11 @@ The rule starts from the arms as the clip alone has them (`GetAnimatedHand`), ne
 
 Sound: `Parry_Clash` (two weapons), `Parry_Wood` (one of them is wood: `visual.sound.material`) or `Parry_Body` (a fist, a claw) (by Astra, set `Melee_Sounds_Parry`), with the older steel clang, wood knock and block as a fallback without those cues.
 
+**The one who is parried** (sneed 12-30: "their arm shouldn't fly off their weapon"). The stagger clips were recorded with empty hands. Whenever
+a stagger cuts off the swing of any two-handed weapon (a parry or not), both hands stay on it from the first frame: the weapon goes with the neck
+from where the swing had it (`WeaponReelStay` 0.12 s), then back to the guard (`WeaponReelHome` 0.6 s). WeaponDrawSubsystem.cpp, "Knocked
+back in the middle of a swing"; the films do the same (`Ride` in tools/melee/parry.py). One-handed weapons stay in their hand as before.
+
 ## Joining with other branches
 
 - Time stop (8ygtzg): the press window, the lock and a computer fighter's plan are step numbers in `Melee::parry`: they must stand

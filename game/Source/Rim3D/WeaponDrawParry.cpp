@@ -108,6 +108,15 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	FTransform InClip = InHand * HandAlone;
 	InClip.SetScale3D(FVector::OneVector);
 	FTransform Alone(FQuat::Slerp(Placed.GetRotation(), InClip.GetRotation(), Free), FMath::Lerp(Placed.GetLocation(), InClip.GetLocation(), static_cast<double>(Free)));
+	// Where it is on the neck, should a stagger cut this swing off (WeaponDrawSubsystem, "Knocked back in the middle of a swing").
+	Pawn.bAloneInNeck = Mesh->GetBoneIndex(TEXT("neck_01")) != INDEX_NONE;
+	if (Pawn.bAloneInNeck)
+	{
+		FTransform Neck = Mesh->GetSocketTransform(TEXT("neck_01"), RTS_World);
+		Neck.SetScale3D(FVector::OneVector);
+		Pawn.AloneInNeck = Alone.GetRelativeTransform(Neck);
+		Pawn.AloneInNeck.SetScale3D(FVector::OneVector);
+	}
 	Pawn.ParryGrip = Alone.TransformPosition(Pawn.PinMain);
 	Pawn.ParryTip = Alone.TransformPosition(Pawn.PinTip);
 	if (!ParryHandsOn(*Mesh, *Anim, Hold, HoldDraw::PointsOf(Hold, HasShieldOnArm(View)), Size, Alone, !HasShieldOnArm(View), Pawn.ParryHands))

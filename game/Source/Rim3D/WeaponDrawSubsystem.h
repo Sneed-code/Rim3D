@@ -421,6 +421,12 @@ private:
 		FTransform WeaponInNeck = FTransform::Identity;
 		bool bWeaponInNeck = false;
 		float ClipRide = 0.0f;
+		// A two-handed weapon whose swing a stagger cut off: where that swing had it on the neck, and for how long it has ridden from there.
+		FTransform AloneInNeck = FTransform::Identity;
+		bool bAloneInNeck = false;
+		FTransform RideFrom = FTransform::Identity;
+		bool bRideFrom = false;
+		float RideSeconds = 0.0f;
 		bool bPinned = false;
 		/** A held weapon drawn away from its hand this long (real seconds), and how long it is kept on the hand's own
 		 *  grip after that (no place, no pinned hands) so it never floats. */
