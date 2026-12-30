@@ -319,9 +319,12 @@ def raw_named(step, folder, root=ROOT):
     return set(re.findall(re.escape(folder) + r'/([^/"]+)', text)) or None
 
 
-def raw_listing(folders, root=ROOT, only=None):
+def raw_listing(folders, root=ROOT, only=None, skip=()):
     """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
-    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
+    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all.
+    skip: a step's "rawSkip", patterns of paths under the folder that it need not run again for, because another step brings
+    them in (makehuman-bodies ran again, and all skins, hair and kin after it, whenever only a garment was fitted anew though
+    makehuman-garments had just imported it: over two hours, PC 2026-12-30)."""
     rows = []
     for folder in folders:
         base = root / expand(folder)
@@ -334,6 +337,8 @@ def raw_listing(folders, root=ROOT, only=None):
             dirnames.sort()
             for f in sorted(filenames):
                 p = Path(dirpath) / f
+                if skip and any(fnmatch.fnmatch(p.relative_to(base).as_posix(), pattern) for pattern in skip):
+                    continue
                 try:
                     st = p.stat()
                 except OSError:
@@ -363,7 +368,7 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     only = raw_subdirs(step, root)
     for folder in step.get("raw", []):
         named = raw_named(step, folder, root)
-        for row in raw_listing([folder], root, only if named is None else named | (only or set())):
+        for row in raw_listing([folder], root, only if named is None else named | (only or set()), step.get("rawSkip", ())):
             h.update((row + "\n").encode())
     return h.hexdigest()
 
