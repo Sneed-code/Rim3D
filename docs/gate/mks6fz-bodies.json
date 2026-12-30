@@ -1,22 +1,37 @@
 {
- "both-sides": {
-  "digest": "e20a4a690b",
-  "answer": "Read 12-26 by thread 90pglz, every function on the list whole, against both parents (Sim, Save, movePawns, BodyLife, MakeHumanAnimInstance, PawnActor, HUD, graphics options, smoke parts, raids, melee, cover, flight). Both sides' changes are in each. Counted at the tip: every hashThing/hashState call, StartSteadyClock, moveEyes and moveEars stand once; the options list holds body builds, race looks and bounced light, in reset too. Joined with progress 12-28: every line either side added since their common base was looked for in the result by script; only eight were rewritten (four in Combat, where the ground height now takes both the level and liftOf, one each in Narrator and BuildingSubsystem with both conditions, one gun's row) and each carries both sides. One call of readPawnKind lacked the new argument, found by the compiler, mended.",
-  "proof": "commit:588419d1b"
- },
- "lost-lines": {
-  "digest": "24b653fde8",
-  "answer": "All lines looked at 12-26 by thread 90pglz: each one is an older form of a line that now carries both sides' change (heightAt with level, rider or body lift; girth range up to kFitWidest; ThrowCause::Flight; art steps' inputs and after lists as unions, checked by set with jsonmerge.py). Left out on purpose: the harpies' 'later: flight' note, since flight is built, and the old wing fold calls, replaced by the flight clips. The join with progress on 12-28 dropped none but those eight rewritten ones. 12-29, joining the gun fix of PR 737: against the list from before only three older forms of Gun_TechShotgun's line are new; field by field the def now has main's hold and everything else as both sides had it.",
-  "proof": "commit:588419d1b"
- },
- "scene": {
-  "digest": "65c92d6f0c",
-  "answer": "Played on this pack's data at 588419d1b: SkyRocks (seed 5: 29 rocks, 2 waterfalls, 4 nests, lowest 62 m up), Flight (4 nests, 5 harpies in the air, first blow at step 4,886, which the test hurries to at 10 steps a frame). Sky's two new cloth phases hang up models by themselves, no sim scene. Creator is a play mode that never ends and is on no list.",
-  "proof": "log:docs/gate/logs/bodies-scenes.txt"
- },
- "old-rule": {
-  "digest": "624cb44bfa",
-  "answer": "Only looks changed: the visual of seven lineages and the tear pattern of six garments. Clothes, Holsters, Inventory, Profile, Bodies, Looks and GunRange put these on people and expect no number of them.",
-  "proof": "log:docs/gate/logs/bodies-scenes.txt"
- }
+  "both-sides": {
+    "digest": "e20a4a690b",
+    "answer": "Read 12-26 by thread 90pglz, every function on the list whole, against both parents (Sim, Save, movePawns, BodyLife, MakeHumanAnimInstance, PawnActor, HUD, graphics options, smoke parts, raids, melee, cover, flight). Both sides' changes are in each. Counted at the tip: every hashThing/hashState call, StartSteadyClock, moveEyes and moveEars stand once; the options list holds body builds, race looks and bounced light, in reset too. Joined with progress 12-28: every line either side added since their common base was looked for in the result by script; only eight were rewritten (four in Combat, where the ground height now takes both the level and liftOf, one each in Narrator and BuildingSubsystem with both conditions, one gun's row) and each carries both sides. One call of readPawnKind lacked the new argument, found by the compiler, mended.",
+    "proof": "commit:588419d1b"
+  },
+  "lost-lines": {
+    "digest": "24b653fde8",
+    "answer": "All lines looked at 12-26 by thread 90pglz: each one is an older form of a line that now carries both sides' change (heightAt with level, rider or body lift; girth range up to kFitWidest; ThrowCause::Flight; art steps' inputs and after lists as unions, checked by set with jsonmerge.py). Left out on purpose: the harpies' 'later: flight' note, since flight is built, and the old wing fold calls, replaced by the flight clips. The join with progress on 12-28 dropped none but those eight rewritten ones. 12-29, joining the gun fix of PR 737: against the list from before only three older forms of Gun_TechShotgun's line are new; field by field the def now has main's hold and everything else as both sides had it.",
+    "proof": "commit:588419d1b"
+  },
+  "scene": {
+    "digest": "ae94de5fff",
+    "answer": "Sim halves ran in the cloud with this data; the changed tests also passed on the PC in the trial (flight, skyrocks, sky, water, flood). creator is a play mode that no pack starts.",
+    "proof": "log:docs/gate/logs/bodies-scenes.txt"
+  },
+  "old-rule": {
+    "digest": "624cb44bfa",
+    "answer": "Only looks changed: the visual of seven lineages and the tear pattern of six garments. Clothes, Holsters, Inventory, Profile, Bodies, Looks and GunRange put these on people and expect no number of them.",
+    "proof": "log:docs/gate/logs/bodies-scenes.txt"
+  },
+  "art-run": {
+    "digest": "b85a9b0d3f",
+    "answer": "Every changed step but codex-models ran on the PC with the real files, 0 failed on the last pass.",
+    "proof": "log:docs/gate/logs/bodies-art.txt"
+  },
+  "compiled": {
+    "digest": "b3698cc884",
+    "answer": "The whole game built in the trial's copy on the PC, 0 errors, on commit 2916a97b5; since then only docs and tools/smoke_passes.json changed, so it is exactly this code. The tests water, flood and gunrange passed on that build.",
+    "proof": "log:docs/gate/logs/bodies-compiled.txt"
+  },
+  "files-there": {
+    "digest": "4062296b2e",
+    "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists (commit 2916a97b5): every file that is not in Git is there with the right size, 0 missing, and all art steps found what they read.",
+    "proof": "log:docs/gate/logs/bodies-files.txt"
+  }
 }
