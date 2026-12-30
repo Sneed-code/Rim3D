@@ -26,12 +26,12 @@
   },
   "compiled": {
     "digest": "b3698cc884",
-    "answer": "Built on the PC with exactly this code.",
+    "answer": "The whole game built in the trial's copy on the PC, 0 errors, on commit 2916a97b5; since then only docs and tools/smoke_passes.json changed, so it is exactly this code. The tests water, flood and gunrange passed on that build.",
     "proof": "log:docs/gate/logs/bodies-compiled.txt"
   },
   "files-there": {
     "digest": "4062296b2e",
-    "answer": "pack_files.py on the PC: 0 missing.",
+    "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists (commit 2916a97b5): every file that is not in Git is there with the right size, 0 missing, and all art steps found what they read.",
     "proof": "log:docs/gate/logs/bodies-files.txt"
   }
 }
