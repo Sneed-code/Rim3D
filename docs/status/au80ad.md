@@ -9,7 +9,7 @@ Branch `claude/project-thread-au80ad`, on top of `mks6fz-more`. No PR until the 
 - New: `TownChildren` (sim), `CityGround::doors`, `Snapshot::children`, `UTownChildrenSubsystem`, `ChildArtCommandlet`, art step
   `child-art`, smoke phase `devtravel_children`, `tools/children/`.
 
-**On the PC, before its test:** copy the four `Child_*.glb` from project files `au80ad/children/` to `assets/raw/children/`.
+**On the PC, before its test:** copy the four `Child_*.glb` from project files `mks6fz-children/` (the same, joined to one mesh each by `tools/children/join_parts.py`; Unreal made three of the old ones) to `assets/raw/children/`.
 
 **Look at in the game:** that they face the way they walk, that the feet don't slide, and that the hair's edges are clean.
 
