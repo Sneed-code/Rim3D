@@ -14,6 +14,7 @@
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Misc/FeedbackContext.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
@@ -34,7 +35,7 @@ namespace
 		Package->MarkPackageDirty();
 		FSavePackageArgs Args;
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
-		Args.SaveFlags = SAVE_NoError;
+		Args.Error = GWarn;  // says why, if it can't
 		const bool bSaved = UPackage::SavePackage(Package, Object, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
 		UE_LOG(LogLairHide, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *Package->GetName());
 		return bSaved;
@@ -53,6 +54,7 @@ namespace
 		Image.GammaSpace = bColour ? EGammaSpace::sRGB : EGammaSpace::Linear;
 		const FString Name = FString::Printf(TEXT("T_LairHide_%s"), Kind);
 		UPackage* Package = CreatePackage(*(FString(LairHideFolder) / Name));
+		Package->FullyLoad();  // on a second run its file is there: one not loaded whole can't be saved over
 		UTexture2D* Texture = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
 		Texture->PreEditChange(nullptr);
 		// Its settings before its pixels: the texture is built on another thread as soon as it has them.

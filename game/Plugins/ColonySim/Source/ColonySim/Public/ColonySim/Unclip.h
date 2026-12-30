@@ -96,6 +96,7 @@ struct Tuning {
     double lips = 0.0;
     V3 up{0.0, 0.0, 1.0};
     unsigned fixed = 0;       // one bit a limb: its end must stay where it is (a hand on a rifle's grip), only the joints between give way
+    unsigned still = 0;       // one bit a limb: something else poses all of it (the arm solver, an arm on a gun), nothing here touches it or gives way to it
     int rounds = 18;
     double unit = 1.0;        // 100 when the caller counts in centimetres
 };
