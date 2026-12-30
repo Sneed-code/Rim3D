@@ -36,6 +36,9 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    compiles beside a neighbour that does and fails alone (OrdersSubsystem.cpp, ULineBatchComponent, 2026-12-27).
   clip-rate        a clip's frame rate set from a number worked out: the engine takes only a multiple or a factor of the rate the
                    clip has (43 a second was refused, art step heavy-walk, 2026-12-27). Keep its rate, set RateScale.
+  early-package    a package made, then the same function calls itself (recompiling a material collects garbage), then the package is used: nothing holds
+                   an empty package, so it may be gone by then (crash in art step cloth-art, 2026-12-30). Make it right
+                   before what goes into it.
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -105,6 +108,7 @@ class Lessons:
         self.newInclude()
         self.lostInclude()
         self.clipRate()
+        self.earlyPackage()
         self.noApi()
         self.slowPhysics()
         self.smokes()
@@ -195,6 +199,15 @@ class Lessons:
         for path, code in self.code.items():
             for m in re.finditer(r"(?:\.|->)SetFrameRate\(\s*FFrameRate\(\s*(?!\d)", code):
                 self.report(path, lineOf(code, m.start()), "clip-rate", "the engine takes only a multiple or a factor of the clip's own rate: keep that, set RateScale")
+
+    def earlyPackage(self):
+        for path, code in self.code.items():
+            for m in re.finditer(r"^\t(?:static )?[\w:<>]+[*&]* ?(\w+)\([^;{}]*\)\n\t\{\n(.*?)^\t\}\n", code, re.M | re.S):
+                name, body = m.group(1), m.group(2)
+                for made in re.finditer(r"(\w+) = CreatePackage\(", body):
+                    again = re.search(r"\b%s\(" % name, body[made.end():])
+                    if again and re.search(r"\b%s\b" % made.group(1), body[made.end() + again.end():]):
+                        self.report(path, lineOf(code, m.start(2) + made.start()), "early-package", "%s() calls itself before %s is used: an empty package may be cleared away by then" % (name, made.group(1)))
 
     def noApi(self):
         """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,

@@ -14,7 +14,7 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
 2. **The solver** (`unclip::Solver`), after every other move of arms, legs and head. It pushes each limb out of what it is deepest in, keeps
    every bone's length, and repeats. Rules that matter:
    - Out of a trunk is out from its line, never along it. A limb stays on the side it took. If stuck it tries afresh, then round either side.
-   - A hand holds its place as long as the elbow can clear the arm; a hand on a grip, a rein or a tool never moves (`fixed`).
+   - A hand holds its place as long as the elbow can clear the arm; with `fixed` it never moves. An arm on a weapon, a rein or a tool is `still`: the arm solver has posed all of it within what a joint can do, so this rule leaves it alone and nothing gives way to it (12-30: moved elbows pulled hands off guns and bent wrists too far).
    - An arm that reaches for somebody's back goes round them. Two trunks in one place step apart, level (at most 20 cm).
    - A free hand that touches somebody lies flat along them, as far as its curled fingers stay out.
    - Someone held in jaws has their legs led out along the gap between the jaws (`gripped`, `lane`): each thigh slopes from the hip to the gap between the lips (`gap`, `open`, `lips`),
