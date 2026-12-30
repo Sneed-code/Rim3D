@@ -4368,6 +4368,12 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 		{
 			ShownTime = FMath::Lerp(Prev->motionTime, Now.motionTime, Bridge.GetBlendAlpha());
 		}
+		else if (Prev && Clip->loop && Prev->motionClip.value == Now.motionClip.value)
+		{
+			// Gone round since the last step: on from its end to its beginning.
+			ShownTime = FMath::Lerp(Prev->motionTime - Clip->seconds, Now.motionTime, Bridge.GetBlendAlpha());
+			ShownTime += ShownTime < 0.0f ? Clip->seconds : 0.0f;
+		}
 		// The ragdoll's side may require a different get-up from the sim's. Match their endpoints,
 		// easing in while still low, so the final rise uses the chosen clip's actual remaining steps.
 		GetUpPlantOffset = FVector::ZeroVector;
@@ -4400,10 +4406,10 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 		// montage stopped playing at its end a few frames before the sim's clip was over and was taken up again every frame
 		// from then, each new copy blending in from nothing while the one it replaced was dropped from the set-back: the body
 		// leapt a whole lunge ahead and slid back to its place, sneed's "reset").
-		const bool bHeldAtEnd = MotionClipDef == Now.motionClip.value && MotionMontage.IsValid() && Now.motionUpper == bMotionUpper &&
+		const bool bHeldAtEnd = !Clip->loop && MotionClipDef == Now.motionClip.value && MotionMontage.IsValid() && Now.motionUpper == bMotionUpper &&
 			Anim->Montage_IsActive(MotionMontage.Get()) && Now.motionTime >= MotionClipTime - 0.02f &&
 			(Anim->Montage_GetPosition(MotionMontage.Get()) >= FileEnd - 0.05f || !Anim->Montage_IsPlaying(MotionMontage.Get()));
-		if (!bHeldAtEnd && (MotionClipDef != Now.motionClip.value || Now.motionTime < MotionClipTime - 0.02f || Now.motionUpper != bMotionUpper || !MotionMontage.IsValid() ||
+		if (!bHeldAtEnd && (MotionClipDef != Now.motionClip.value || (!Clip->loop && Now.motionTime < MotionClipTime - 0.02f) || Now.motionUpper != bMotionUpper || !MotionMontage.IsValid() ||
 			!Anim->Montage_IsPlaying(MotionMontage.Get())))
 		{
 			// A stagger, a flinch or the player's own swing plays on the upper body, over legs that walk the way the body
@@ -4432,7 +4438,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			const bool bSameLayer = Now.motionUpper == bMotionUpper;
 			bMotionUpper = Now.motionUpper;
 			bMotionReaction = Clip->name.rfind("Motion_Stagger", 0) == 0 || Clip->name.rfind("Motion_Flinch", 0) == 0;
-			bMotionOnFeet = bMotionReaction || Clip->kind == "Attack" || Clip->name.rfind("Motion_Dodge", 0) == 0 || Clip->name.rfind("Motion_Sidestep", 0) == 0;
+			bMotionOnFeet = bMotionReaction || (Clip->kind == "Attack" && !Clip->loop) || Clip->name.rfind("Motion_Dodge", 0) == 0 || Clip->name.rfind("Motion_Sidestep", 0) == 0;
 			// One attack flowing into the next (sneed 2026-12-02: "a full motion of attack, then it seamlessly moves into the next
 			// strike"): a blow cut from the same animation right where the last one ended carries straight on (its first frame
 			// is the last one's pose); one from another animation flows over the longer PawnMotionFlowBlendIn, the time the sim
@@ -4473,7 +4479,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 				// Taken up at the animation's last frame (the sim's clip runs a little past it): held there at rate 0. Played on,
 				// it ran off the end in the same frame and was let go, and the clip's end had nothing left to settle out of: the
 				// body snapped to its stance (PC recording 2026-12-10, the mace's lunge: the hips 12 cm up in one frame).
-				if (Want >= AssetEnd - 1.0e-3f || (Clip->kind == "Attack" && Now.motionRate == 0.0f))
+				if (Clip->loop || Want >= AssetEnd - 1.0e-3f || (Clip->kind == "Attack" && Now.motionRate == 0.0f))
 				{
 					Anim->Montage_SetPlayRate(Held, 0.0f);
 				}
@@ -4504,6 +4510,13 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 				MotionPelvisStart.X = 0.0;
 				MotionPelvisStart.Y = 0.0;
 			}
+		}
+		else if (Clip->loop)
+		{
+			// Round and round (Whirlwind, docs/design/martial-arts.md): only ever put at the sim's moment, never played on,
+			// so that it can't run off its end between two steps. Its last frame is its first.
+			Anim->Montage_SetPosition(MotionMontage.Get(), Want);
+			Anim->Montage_SetPlayRate(MotionMontage.Get(), 0.0f);
 		}
 		else if (Rate <= 0.0f)
 		{

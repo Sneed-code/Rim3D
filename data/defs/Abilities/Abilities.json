@@ -196,7 +196,7 @@
     "focus": 20,
     "range": 11,
     "breakBlow": 0,
-    "move": {"windUp": 0.25, "recover": 0.4, "speed": 12, "rise": 3.5, "radius": 3.5, "landing": 11, "force": 3, "far": 0.35, "damage": 1.6, "poise": 3.5, "guard": 1.6, "around": 6},
+    "move": {"windUp": 0.25, "recover": 0.4, "speed": 12, "rise": 3.5, "radius": 3.5, "landing": 15, "force": 3, "far": 0.35, "damage": 1.6, "poise": 3.5, "guard": 1.6, "around": 6},
     "ours": ["range", "breakBlow", "move"]
   },
   {

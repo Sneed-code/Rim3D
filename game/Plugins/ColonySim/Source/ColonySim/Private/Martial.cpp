@@ -3,6 +3,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Hash.h"
@@ -35,6 +36,9 @@ constexpr float kMartialAhead = 0.85f;     // metres the point is ahead of whoev
 constexpr float kMartialSide = 0.42f;      // half as wide as the lane they need
 constexpr float kMartialSpent = 0.22f;     // with less than this share of its speed left it is over
 constexpr int kMartialBackSteps = 5;
+constexpr float kMartialAlong = 0.6f;  // which way a dash throws whoever it goes through
+constexpr float kMartialAside = 0.8f;
+constexpr const char* kMartialWhirl = "Motion_Whirlwind";
 constexpr int kMartialThings = 30;         // loose things a landing sends flying
 
 int martialSteps(float seconds) { return std::max(1, static_cast<int>(std::lround(seconds * kMartialSteps))); }
@@ -195,6 +199,19 @@ void MartialSystem::begin(MartialMove& m, MartialPhase phase, float seconds) {
 void MartialSystem::finish(MartialMove& m, const MartialNumbers& n) {
     begin(m, MartialPhase::End, n.recover);
     hold(m.pawn, false, n.recover);
+    // Where it took them is where they stand now: a drafted one doesn't walk back to where it began.
+    entt::registry& reg = things_.registry();
+    if (Fighter* f = reg.try_get<Fighter>(m.pawn); f != nullptr && reg.all_of<Position>(m.pawn)) {
+        f->anchor = cellOf(reg.get<Position>(m.pawn));
+        f->spot = f->anchor;
+        f->fireCell = f->anchor;
+        f->walk = 0;
+    }
+    if (Mover* mover = reg.try_get<Mover>(m.pawn)) {
+        mover->path.clear();  // found while they were under way: it leads back
+        mover->vx = 0.0f;
+        mover->vy = 0.0f;
+    }
 }
 
 bool MartialSystem::clearWay(Entity pawn, float x0, float y0, float x1, float y1, int level) const {
@@ -385,7 +402,7 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
             play(m, melee_.moveClip(pawn, SoulsAttack::JumpHeavy), m.steps, false);
             break;
         case AbilityKind::Whirlwind:
-            play(m, melee_.moveClip(pawn, SoulsAttack::Heavy), m.steps + 2, true);
+            play(m, combat_.motion().clip(combat_.motion().clipId(kMartialWhirl)), m.steps, true);
             break;
         default: break;
     }
@@ -481,7 +498,14 @@ void MartialSystem::dash(MartialMove& m, const MartialNumbers& n, Rng& rng) {
             return;
         }
         if (reg.valid(one.who) && things_.spawned(one.who)) {
-            push_.pawn(m.pawn, mover, one.who, m.dx, m.dy);
+            // Whoever is run through is thrown out of the way, to the side they stand on: nobody goes through a body.
+            float px = m.dx, py = m.dy;
+            if (what.outcome == PushOutcome::Through) {
+                const float side = (at.x - from.x) * -m.dy + (at.y - from.y) * m.dx >= -0.02f ? 1.0f : -1.0f;
+                px = m.dx * kMartialAlong - m.dy * side * kMartialAside;
+                py = m.dy * kMartialAlong + m.dx * side * kMartialAside;
+            }
+            push_.pawn(m.pawn, mover, one.who, px, py);
         }
         tell(m, what.outcome == PushOutcome::Through ? "through" : "shove", at.x, at.y, z, what.speed, one.who);
         slowed(what.keeps);
@@ -765,7 +789,8 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
             }
             break;
         case AbilityKind::Leap:
-            if (!reg.all_of<Traverse>(m.pawn)) {
+            if (const Traverse* flight = reg.try_get<Traverse>(m.pawn); flight == nullptr || flight->kind != TraverseKind::Jet) {
+                reg.remove<Traverse>(m.pawn);  // the blow is how they land, not a crouch
                 slam(m, n, rng);
                 finish(m, n);
             } else if (m.step > m.steps + 60) {
@@ -773,10 +798,14 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
             }
             break;
         case AbilityKind::Whirlwind:
-            if (const BodyMotion* bm = reg.try_get<BodyMotion>(m.pawn)) {
+            if (BodyMotion* bm = reg.try_get<BodyMotion>(m.pawn)) {
+                // One time through the clip is once round, and its last frame is its first.
                 const MotionClip* c = combat_.motion().clip(bm->clip);
-                if (c != nullptr && bm->rate > 0.0f && bm->time >= c->hitSeconds - 1.0e-3f) {
-                    hold(m.pawn, true, 0.0f);  // held out while they turn
+                if (c != nullptr && c->loop) {
+                    bm->rate = c->seconds * n.turns / std::max(0.1f, n.seconds);
+                    if (bm->time + bm->rate / kMartialSteps >= c->seconds - 1.0e-3f) {
+                        bm->time -= c->seconds;
+                    }
                 }
             }
             whirl(m, n, rng);
@@ -817,6 +846,8 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
                     blow.guard = n.guard;
                     blow.push = n.push;
                     melee_.moveBlow(m.pawn, blow);
+                    // The cut is followed through until they are on their way to the next.
+                    hold(m.pawn, false, static_cast<float>(m.steps - m.step) / kMartialSteps + 0.3f);
                     tell(m, "cut", to.x, to.y, map_.heightAt(to.x, to.y, to.level) + 1.1f, static_cast<float>(m.at), e);
                 }
             }

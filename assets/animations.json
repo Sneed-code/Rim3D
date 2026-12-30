@@ -861,6 +861,13 @@
       "source": "project files Mocap/clean/Sculpt/Sculpt.fbx"
     },
     {
+      "name": "Whirlwind",
+      "fbx": "game/Saved/Mocap/Whirlwind/Whirlwind.fbx",
+      "loop": true,
+      "comment": "Spinning round with a two-handed weapon held out, once round, its turning taken out: the sim turns the body (tools/melee/whirl.py, tofbx.py).",
+      "source": "project files Mocap/clean/Whirlwind/Whirlwind.fbx"
+    },
+    {
       "name": "BeatOutFire",
       "fbx": "game/Saved/Mocap/BeatOutFire/BeatOutFire.fbx",
       "loop": true,

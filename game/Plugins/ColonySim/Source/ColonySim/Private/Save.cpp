@@ -513,6 +513,7 @@ struct SaveMotion {
 
 struct SaveEntity {
     uint32_t id = 0;
+    bool martial = false;  // not in the file: a martial art of theirs is under way, which may hold their clip still
     std::optional<SaveThing> thing;
     std::optional<Position> position;
     std::optional<Footprint> footprint;
@@ -6896,8 +6897,8 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("stopped", m.stopped);
             ar.value("landed", m.landed);
             ar.value("at", m.at);
-            ar.list("targets", m.targets, [&](Entity& e) { ar.value("thing", e); });
-            ar.list("met", m.met, [&](Entity& e) { ar.value("thing", e); });
+            ar.list("targets", m.targets, [&](Entity& aimed) { ar.value("thing", aimed); });
+            ar.list("met", m.met, [&](Entity& hit) { ar.value("thing", hit); });
             ar.require(m.phase <= MartialPhase::End && m.steps > 0 && m.step >= 0 && m.at >= 0 &&
                            std::isfinite(m.dx + m.dy + m.left + m.pace + m.angle + m.x + m.y + m.health),
                        "the save file has a bad martial art");
@@ -9656,7 +9657,7 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
         // A clip this game no longer has ends the motion where the body is.
         BodyMotion m = e.motion->m;
         // Only the two deliberate holds have a stopped clock and a way to restart it.
-        if (m.rate == 0.0f && (e.motion->clip.empty() || !e.melee ||
+        if (m.rate == 0.0f && !(e.martial && !e.motion->clip.empty()) && (e.motion->clip.empty() || !e.melee ||
             !((e.melee->impaleResumeAt > 0 && e.melee->impaleRate > 0.0f && std::isfinite(e.melee->impaleRate)) ||
               (e.melee->chargeSteps >= 0 && e.melee->chargeRate > 0.0f && std::isfinite(e.melee->chargeRate))))) {
             error = "the save has a stopped motion with no way to resume";
@@ -9667,7 +9668,7 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             const bool impale = e.melee && e.melee->impaleResumeAt > 0 && std::isfinite(e.melee->impaleRate) && e.melee->impaleRate > 0.0f;
             const bool charging = e.melee && e.melee->kind == SoulsAttack::Heavy && e.melee->chargeSteps >= 0 &&
                                   std::isfinite(e.melee->chargeRate) && e.melee->chargeRate > 0.0f;
-            if (e.motion->clip.empty() || (!impale && !charging)) {
+            if (e.motion->clip.empty() || (!impale && !charging && !e.martial)) {
                 error = "the save file has a paused body motion without a held attack";
                 return false;
             }
@@ -10668,6 +10669,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
 
     // Components. A thing's def is looked up by name; the rest is copied back.
     for (SaveEntity& e : d.entities) {
+        e.martial = std::any_of(d.martial.begin(), d.martial.end(), [&](const MartialMove& m) { return entt::to_integral(m.pawn) == e.id; });
         if (!restoreEntity(sim, e, error)) {
             return false;
         }
