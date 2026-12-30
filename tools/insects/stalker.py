@@ -18,7 +18,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gait  # noqa: E402
 
-SRC, OUT, LEGS = sys.argv[sys.argv.index("--") + 1:][:3]
+SRC, OUT, LEGS = map(os.path.abspath, sys.argv[sys.argv.index("--") + 1:][:3])
 SPAN = 2.1  # metres across its legs
 FPS = 30
 NAME = "Chitinid_Stalker"

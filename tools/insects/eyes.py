@@ -20,7 +20,7 @@ from mathutils.geometry import barycentric_transform, intersect_point_tri
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from solid import floors, solid  # noqa: E402
 
-SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+SRC, OUT = map(os.path.abspath, sys.argv[sys.argv.index("--") + 1:][:2])
 SIZE = 1024
 RIM = 0.80  # the share of the round patch that is eye; the rest is the rim of shell round it
 # Where the eye sits and how big, in lengths of the head: back from the feeler's root, up (and `out` to the side), half long, half wide, how far it bulges;
