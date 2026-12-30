@@ -1,0 +1,3 @@
+commit d3f9494479e9e423faff3f8416e717e1ab132dc0
+tools/pack_files.py on the PC, C:\Dev\Rim3D-base733 and C:\Dev\Rim3D, 2026-12-30 5pm QLD:
+0 missing for d3f9494479e9e423faff3f8416e717e1ab132dc0
