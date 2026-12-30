@@ -23,6 +23,7 @@
 #include "LightningBoltSubsystem.h"
 #include "MartialSubsystem.h"
 #include "PawnActor.h"
+#include "BlizzardSubsystem.h"
 #include "RootsSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "RiftFxSubsystem.h"
@@ -125,6 +126,7 @@ namespace
 		float BlownFar = 0.0f;  // metres it was thrown, at most
 		// Entangling roots (2026-12-28).
 		FRootsStats RootsBefore;
+		FBlizzardStats BlizzardBefore;
 		colony::Entity Held = colony::kNoEntity;
 		FVector2D HeldAt = FVector2D::ZeroVector;
 		float HeldMoved = 0.0f;  // metres it was drawn away from where they caught it, at worst
@@ -204,7 +206,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:Blizzard"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1324,6 +1326,72 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Tear));
+
+	// A blizzard over a raider, and the ground and the man after it (docs/design/abilities.md "Blizzard").
+	const auto Blizzards = [this]() { return GetWorld()->GetSubsystem<UBlizzardSubsystem>(); };
+	for (const bool bAfter : {false, true})
+	{
+		FPhase Freeze;
+		Freeze.Name = bAfter ? TEXT("spells_blizzard_thaw") : TEXT("spells_blizzard");
+		Freeze.WarmupSeconds = bAfter ? 0.1f : 0.5f;
+		Freeze.MeasureSeconds = bAfter ? 6.0f : 7.0f;
+		Freeze.ScreenshotAt = bAfter ? 4.5f : 5.0f;
+		if (!bAfter)
+		{
+			Freeze.Setup = [=, this]()
+			{
+				const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+				if (!Me || !Blizzards())
+				{
+					Fail(TEXT("spells_blizzard: the protagonist is gone, or UBlizzardSubsystem did not start"));
+					return;
+				}
+				State->BlizzardBefore = Blizzards()->GetStats();
+				State->Held = colony::kNoEntity;
+				const colony::CellPos Stand{FMath::FloorToInt32(Me->x) + 11, FMath::FloorToInt32(Me->y) + 2, Me->level};
+				State->HeldAt = FVector2D(Stand.x + 0.5, Stand.y + 0.5);
+				Bridge()->Submit(colony::SpawnThingCommand{"Human", Stand, 1});
+				Bridge()->StepOnce();
+				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+				{
+					if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Held == colony::kNoEntity && FVector2D::Distance(State->HeldAt, FVector2D(View.x, View.y)) < 1.0)
+					{
+						State->Held = View.id;
+					}
+				}
+				Spells()->CastForTest(29, FVector(State->HeldAt.X, State->HeldAt.Y, Me->z));
+			};
+			Freeze.Ready = [=]() { return Blizzards() && Blizzards()->GetStats().StormFrames > State->BlizzardBefore.StormFrames + 20; };
+		}
+		Freeze.Verify = [=, this]()
+		{
+			if (!Blizzards())
+			{
+				return;
+			}
+			const FBlizzardStats& Seen = Blizzards()->GetStats();
+			PhaseNumbers.Add(TEXT("blizzardGatherFrames"), Seen.GatherFrames - State->BlizzardBefore.GatherFrames);
+			PhaseNumbers.Add(TEXT("blizzardFrames"), Seen.StormFrames - State->BlizzardBefore.StormFrames);
+			PhaseNumbers.Add(TEXT("blizzardHail"), Seen.MostHail);
+			PhaseNumbers.Add(TEXT("blizzardBraced"), Seen.BracedFrames - State->BlizzardBefore.BracedFrames);
+			PhaseNumbers.Add(TEXT("blizzardRime"), Seen.MostRime);
+			PhaseNumbers.Add(TEXT("blizzardWorstMs"), Seen.WorstMs);
+			// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+			if (Seen.Opened == State->BlizzardBefore.Opened)
+			{
+				Notes.Add(TEXT("BLIZZARD CHECK (record only): it never broke loose"));
+			}
+			else if (Seen.StormFrames == State->BlizzardBefore.StormFrames)
+			{
+				Notes.Add(TEXT("BLIZZARD CHECK (record only): it blew but was not drawn (M_BlizzardLook, art step blizzard-art)"));
+			}
+			else if (Seen.MostHail == 0 || Seen.MostRime <= 0.0f)
+			{
+				Notes.Add(TEXT("BLIZZARD CHECK (record only): no hail fell, or nobody in it got white"));
+			}
+		};
+		Phases.Add(MoveTemp(Freeze));
+	}
 
 	// Martial arts (docs/design/martial-arts.md), with a longsword at a raider who stands four metres off. New: they only write down.
 	struct FMartialPart

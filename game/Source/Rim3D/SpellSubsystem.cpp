@@ -66,7 +66,9 @@ namespace
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The places of the bar that are spells, from the first to the last: a new spell needs no line here. */
 	constexpr int32 SpellSlotFirst = 6;
-	constexpr int32 SpellSlotLast = 23;  // 24 to 27 are martial arts (UMartialSubsystem)
+	constexpr int32 SpellSlotLast = 29;
+	/** 24 to 27 are martial arts (UMartialSubsystem). */
+	bool SpellHasSlot(int32 Slot) { return Slot >= SpellSlotFirst && Slot <= SpellSlotLast && (Slot < 24 || Slot > 27); }
 
 	const TCHAR* const SpellSpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 
@@ -93,6 +95,7 @@ namespace
 		case 22: return FLinearColor(0.62f, 0.50f, 0.26f);
 		case 23: return FLinearColor(1.0f, 0.42f, 0.14f);
 		case 17: return FLinearColor(0.66f, 0.40f, 1.0f);
+		case 29: return FLinearColor(0.58f, 0.80f, 0.96f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
 	}
@@ -102,7 +105,7 @@ namespace
 	/** Grows in a hand till it is thrown: a fireball, a frostbolt. */
 	bool SpellIsHeld(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Fireball || Kind == colony::AbilityKind::Frostbolt; }
 	/** Comes out of the ground, or opens over it for a while, and asks SpellSystem::canOpen. */
-	bool SpellOpensSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::DarkZone || Kind == colony::AbilityKind::Twister || Kind == colony::AbilityKind::Singularity || Kind == colony::AbilityKind::Meteor; }
+	bool SpellOpensSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::DarkZone || Kind == colony::AbilityKind::Twister || Kind == colony::AbilityKind::Singularity || Kind == colony::AbilityKind::Meteor || Kind == colony::AbilityKind::Blizzard; }
 	/** Comes down on a spot that is picked first. */
 	bool SpellTakesSpot(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Thunderbolt || SpellOpensSpot(Kind); }
 	/** A tap casts it at what the crosshair is on; held, it shows first what it would do, and goes when the key is let go. */
@@ -296,7 +299,7 @@ FVector USpellSubsystem::TowardOf(const colony::SpellCastView& Spell) const
 
 bool USpellSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 {
-	if (Slot < SpellSlotFirst || Slot > SpellSlotLast)
+	if (!SpellHasSlot(Slot))
 	{
 		return false;
 	}
@@ -732,7 +735,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 	{
 		for (int32 Slot = SpellSlotFirst; Slot <= SpellSlotLast; ++Slot)
 		{
-			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
+			if (SpellHasSlot(Slot) && Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
 				PressSpell(Slot);
 			}
@@ -978,6 +981,15 @@ void USpellSubsystem::DrawGuide()
 			++Stats.GuideFrames;
 			return;
 		}
+		if (Def->kind == colony::AbilityKind::Blizzard)
+		{
+			// All of the circle it will freeze, in ice.
+			Guide.Look = ESpellLook::Frost;
+			Guide.Strength = 1.0f;
+			Guides->Draw(TEXT("SpellBlizzard"), Guide);
+			++Stats.GuideFrames;
+			return;
+		}
 		Guides->Draw(bMaw ? TEXT("SpellMaw") : TEXT("SpellStorm"), Guide);
 		++Stats.GuideFrames;
 		return;
@@ -1123,7 +1135,7 @@ void USpellSubsystem::DrawReadout()
 		{
 			SpellText(Draw, SpotWhy, 15.0f * Scale, ImVec2(Middle.x, Middle.y + 46.0f * Scale), Bad);
 		}
-		SpellText(Draw, FString::Printf(TEXT("left button: %s there    %s%s: never mind"), Def->kind == colony::AbilityKind::DarkZone || Def->kind == colony::AbilityKind::Singularity ? TEXT("open it") : Def->kind == colony::AbilityKind::Twister || Def->kind == colony::AbilityKind::Meteor ? TEXT("call it down") : TEXT("strike"), bFocus ? TEXT("right button: on your target    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
+		SpellText(Draw, FString::Printf(TEXT("left button: %s there    %s%s: never mind"), Def->kind == colony::AbilityKind::DarkZone || Def->kind == colony::AbilityKind::Singularity ? TEXT("open it") : Def->kind == colony::AbilityKind::Twister || Def->kind == colony::AbilityKind::Meteor || Def->kind == colony::AbilityKind::Blizzard ? TEXT("call it down") : TEXT("strike"), bFocus ? TEXT("right button: on your target    ") : TEXT(""), *Key), 14.0f * Scale, Foot, Dim);
 		return;
 	}
 	if (bPath && !Path.reaches)
@@ -1440,6 +1452,14 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 6.0, Look.PalmSpeed * 0.3 + FVector(0.0, 0.0, 90.0 + 260.0 * static_cast<double>(Look.Power)), 2.0f, 9.0f + 7.0f * Look.Power, 0.55f, 0.34f, FLinearColor(0.10f, 0.085f, 0.075f), 0.5f * Look.Power);
 				}
 			}
+			else if (SpellIs(Look.Kind, colony::AbilityKind::Blizzard))
+			{
+				// Cold breath runs off the hands as they stir the sky, and snow is drawn up from them; the cloud over there is UBlizzardSubsystem's.
+				if (Blast && Random.FRand() < HandDelta * (14.0f + 34.0f * Look.Power))
+				{
+					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 6.0, Look.PalmSpeed * 0.45 + Random.VRand() * 22.0 + FVector(0.0, 0.0, 30.0 + 90.0 * static_cast<double>(Look.Power)), 2.0f, 9.0f + 9.0f * Look.Power, 0.50f, 0.30f, FLinearColor(0.62f, 0.72f, 0.82f), 0.0f);
+				}
+			}
 			else if (SpellIs(Look.Kind, colony::AbilityKind::ChainLightning))
 			{
 				DrawChainHands(Look, Caster, *Spell);
@@ -1608,6 +1628,7 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::ChainLightning: In.kind = colony::cast::Kind::Chain; break;
 	case colony::AbilityKind::Singularity: In.kind = colony::cast::Kind::Crush; break;
 	case colony::AbilityKind::Meteor: In.kind = colony::cast::Kind::Haul; break;
+	case colony::AbilityKind::Blizzard: In.kind = colony::cast::Kind::Blizzard; break;
 	case colony::AbilityKind::Levitation: In.kind = colony::cast::Kind::Rise; break;
 	case colony::AbilityKind::TimeStop:
 	{
@@ -1762,6 +1783,10 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;  // on its way and where it strikes: UMeteorSubsystem
 	}
+	if (Kind == "Blizzard" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
+	{
+		return;  // over its spot: UBlizzardSubsystem
+	}
 	if (Kind == "Levitation" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
 	{
 		return;  // in the air: ULevitateSubsystem
@@ -1773,7 +1798,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("charge"))
 	{
-		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : TEXT("Spell_BoltCall");
+		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : Kind == "Blizzard" ? TEXT("Spell_BlizzardCall") : TEXT("Spell_BoltCall");
 	}
 	else if (What == TEXT("full"))
 	{

@@ -1,5 +1,6 @@
 #include "WindSubsystem.h"
 
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/CycloneWind.h"
 #include "ColonySim/Gravity.h"
@@ -164,6 +165,19 @@ void UWindSubsystem::Tick(float DeltaTime)
 					StormA = FLinearColor(static_cast<float>(Origin.X) + Well.x * 100.0f, static_cast<float>(Origin.Y) + Well.y * 100.0f, 200.0f, Well.reach * 100.0f);
 					StormB = FLinearColor(Plants * 40.0f * Strong / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Well.spin, 0.0f, 1.0f);
 				}
+				// A blizzard whips them round as a small twister would.
+				for (const colony::Blizzard& Storm : Sim->blizzards().storms())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Storm.x, Storm.y));
+					const float Strong = colony::blizzard::strength(static_cast<float>(Storm.age) / colony::blizzard::kSteps, static_cast<float>(Storm.life) / colony::blizzard::kSteps);
+					if (Strong <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Storm.x * 100.0f, static_cast<float>(Origin.Y) + Storm.y * 100.0f, Storm.radius * 50.0f, Storm.radius * 120.0f);
+					StormB = FLinearColor(Plants * colony::blizzard::kWind * Strong / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), 1.0f, 0.0f, 0.0f);
+				}
 			}
 			Instance->SetVectorParameterValue(TEXT("StormA"), StormA);
 			Instance->SetVectorParameterValue(TEXT("StormB"), StormB);
@@ -215,6 +229,22 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 		// A singularity draws the air in too, through any roof.
 		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
 		Air += UGravitySubsystem::AirAt(*Sim, Metres.X, Metres.Y, Metres.Z) * 100.0;
+	}
+	if (Sim && !Sim->blizzards().storms().empty())
+	{
+		// A blizzard: inside, under a roof too, and as far as the walls let it.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::Blizzard& Storm : Sim->blizzards().storms())
+		{
+			const float Up = static_cast<float>(Metres.Z) - Storm.z;
+			if (Storm.blows() && Up > -1.0f && Sim->blizzards().inside(Storm, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), Storm.level, FMath::Max(Up, 0.0f)))
+			{
+				float Wind[3];
+				colony::blizzard::windAt(static_cast<float>(Metres.X) - Storm.x, static_cast<float>(Metres.Y) - Storm.y, Up, Storm.radius, Storm.high, static_cast<float>(Storm.age) / colony::blizzard::kSteps,
+					colony::blizzard::strength(static_cast<float>(Storm.age) / colony::blizzard::kSteps, static_cast<float>(Storm.life) / colony::blizzard::kSteps), Storm.seed, Wind);
+				Air += FVector(Wind[0], Wind[1], Wind[2]) * 100.0;
+			}
+		}
 	}
 	if (!Blasts.still())
 	{

@@ -222,7 +222,7 @@
       "name": "astra-gun-sounds",
       "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop", "{codex}/_backlog/Psychic_Sounds_1", "{codex}/_backlog/Melee_Sounds_Parry"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/Spell_Sounds_Blizzard", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop", "{codex}/_backlog/Psychic_Sounds_1", "{codex}/_backlog/Melee_Sounds_Parry"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
@@ -434,6 +434,13 @@
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/RootLook.ush", "assets/textures/root_bark.png", "assets/textures/root_soil.png"],
       "makes": ["game/Content/Rim3D/Generated/Roots"],
       "run": [{"commandlet": "SpellArt", "args": ["-Roots", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "blizzard-art",
+      "what": "The blizzard spell: its cloud and snow, and the rime it leaves on the ground (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush", "game/Plugins/LiveGas/Shaders/Private/BlizzardLook.ush", "assets/textures/snow_crust.png"],
+      "makes": ["game/Content/Rim3D/Generated/Blizzard"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Blizzard", "-AllowCommandletRendering"]}]
     },
     {
       "name": "meteor-art",
@@ -1129,8 +1136,8 @@
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
       "inputs": ["game/Source/Rim3DEditor/BloodArtCommandlet.cpp", "game/Source/Rim3DEditor/SkinBloodMaterial.h",
-                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/GoreFrayShader.h", "game/Source/Rim3DEditor/GoreOrganShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
-      "after": ["makehuman-bodies", "makehuman-garments"],
+                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/GoreFrayShader.h", "game/Source/Rim3DEditor/GoreOrganShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h", "game/Plugins/LiveGas/Shaders/Private/BlizzardLook.ush"],
+      "after": ["makehuman-bodies", "makehuman-garments", "blizzard-art"],
       "makes": ["game/Content/Rim3D/Generated/Blood"],
       "run": [{"commandlet": "BloodArt", "args": ["-force", "-nullrhi"]}]
     },

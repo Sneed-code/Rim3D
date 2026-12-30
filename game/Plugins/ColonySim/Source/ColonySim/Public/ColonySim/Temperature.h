@@ -100,6 +100,8 @@ public:
     // The temperature of a cell: its room's if it is in an enclosed room under a roof, else (the
     // outdoors, a room with an open roof) the outdoor temperature. A door is the mean of its sides.
     float temperatureAt(CellPos cell);
+    // Cold (or heat) that something lays over a place for a while, whatever the air there is (a blizzard: Blizzard.h).
+    void setCold(std::function<float(CellPos cell, float air)> cold) { cold_ = std::move(cold); }
     // Whether anywhere at all can be between the two: false saves searching the map cell by cell.
     bool mayBeBetween(float low, float high);
     // What a pawn feels: the temperature at the cell it stands in.
@@ -202,6 +204,8 @@ private:
     std::function<bool(Entity)> running_;
     std::function<void(Entity, double)> drawFactor_;
     std::vector<Entity> working_;  // pushers that changed a room's temperature at the last interval, by id
+    std::function<float(CellPos, float)> cold_;
+    float airOf(CellPos cell);
     std::function<void(Entity, float&, float&)> modifier_;
 
     std::vector<SourceDef> sourceDefs_;  // by def id

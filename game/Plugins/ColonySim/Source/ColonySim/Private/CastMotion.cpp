@@ -88,6 +88,7 @@ constexpr double kStampFall = 0.17;   // seconds; it lands as the shockwave goes
 constexpr double kRootsAfter = 0.34;
 constexpr double kHaulAfter = 0.42;
 constexpr double kScreamAfter = 0.24;
+constexpr double kBlizzardAfter = 0.40;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -111,6 +112,8 @@ double followed(const Input& last) {
         case Kind::Bound: return 0.0;
         case Kind::Haul: return last.swing > 0.3f ? kHaulAfter : 0.0;
         case Kind::Scream: return last.swing > 0.3f ? kScreamAfter : 0.0;
+        case Kind::Blizzard: return last.swing > 0.3f ? kBlizzardAfter : 0.0;
+        case Kind::Braced: return 0.0;
     }
     return 0.0;
 }
@@ -907,6 +910,62 @@ void Motion::scream(const Input& in) {
     drive(0.10 * still * held, 12.0 * still * held, -16.0 * held, 17.0);
 }
 
+// The blizzard: both arms go up from low at the sides and stir the sky round over the head, wider and harder, the whole body turning under
+// them, until the cloud over there hangs on their hands; then they tear it open, both arms down and apart as if through a heavy curtain.
+void Motion::blizzard(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    const V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.80f) ? 0.34 : 0.0, 0.26);
+    if (in.on && in.swing < 0.0f) {
+        const double up = part(in.power, 0.0, 0.45);
+        const double hard = part(in.power, 0.25, 1.0);
+        const double round = 1.1 + 7.2 * for_;
+        const V3 shake = mul(noise(14.0, 1), 0.003 + 0.012 * hard);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            const double at = round + (arm == 1 ? 0.0 : 2.2);  // one hand after the other, never into each other
+            const V3 stir{0.17 * std::cos(at), 0.15 * std::sin(at), 0.05 * std::sin(at + 0.8)};
+            const V3 hand = add(mix({0.26, own * 0.40, -0.66}, {0.32, own * 0.20, 0.72}, up), mul(stir, (0.35 + 0.65 * hard) * up));
+            aimArm(arm, add(hand, shake), mix({0.35, -own * 0.2, 0.9}, {0.55, -own * 0.25, 0.75}, up), mix({0.7, own * 0.45, 0.1}, {0.10, own * 0.30, 0.95}, up), {0.10, own * 0.9, -0.45}, part(for_, 0.0, 0.25), 14.0 + 12.0 * hard, 12.0);
+        }
+        trunk(-11.0 * up * calm + 2.5 * std::cos(round - 0.6) * hard, 0.35 * turned + 7.0 * std::sin(round - 0.6) * hard * calm, 3.0 * std::cos(round + 0.7) * hard * calm, mix(4.0, -20.0, up), 0.7 * turned, 13.0 * up, 13.0 * up,
+              mix(0.045, 0.012, up) * calm, 9.0);
+        drive(-0.030 * hard * calm * still, 0.0, 0.0, 9.0);
+        return;
+    }
+    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double torn = in.on ? part(gone, 0.05, 0.62) : 1.0;
+    const double held = in.on ? 1.0 : 1.0 - 0.6 * part(since_, 0.10, kBlizzardAfter);
+    const V3 shake = mul(noise(24.0, 2), 0.010 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const V3 hand = mix(mix({0.40, own * 0.16, 0.66}, {0.80, own * 0.18, 0.02}, std::min(1.0, 2.0 * torn)), {0.34, own * 0.50, -0.62}, std::max(0.0, 2.0 * torn - 1.0));
+        aimArm(arm, add(hand, shake), mix({0.6, -own * 0.1, -0.7}, {0.1, own * 0.35, -0.9}, torn), mix({0.4, 0.0, 0.9}, {0.75, own * 0.35, -0.5}, torn), {-0.15, own * 0.9, -0.2}, 1.0, mix(38.0, 20.0, torn), 22.0);
+    }
+    trunk(mix(-6.0, 25.0, torn) * calm * mix(0.5, 1.0, held), 0.35 * turned, 0.0, mix(-6.0, -12.0, torn), 0.8 * turned, mix(12.0, 1.0, torn), mix(12.0, 1.0, torn), mix(0.012, 0.070, torn) * calm * mix(0.6, 1.0, held), 16.0);
+    drive(0.10 * torn * still * held, 14.0 * torn * still * held, 12.0 * torn * held, 15.0);
+}
+
+// In a blizzard: bent into the wind, the shoulders up round the ears, a forearm before the brow and the other arm pressed to the ribs. The
+// colder they are (power) the smaller they make themselves, and the more they shake. With something in their hands only the trunk does it.
+void Motion::braced(const Input& in) {
+    const double cold = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+    const double firm = part(for_, 0.0, 0.5);
+    const V3 way = normal(in.way);
+    const double gust = 0.5 + 0.5 * sway(clock_ * 2.1, 2);
+    const V3 shiver = mul(noise(34.0, 1), 0.004 + 0.012 * cold);
+    if (!in.armed) {
+        const V3 before = add(V3{0.44, -0.20, 0.30}, V3{-0.03 * gust, 0.10 * std::clamp(way.y, -1.0, 1.0), 0.03 * gust});
+        aimArm(1, add(before, shiver), {0.75, 0.10, -0.60}, {0.05, -0.90, 0.35}, {0.45, 0.75, -0.45}, 0.95 * firm, 26.0, 7.5);
+        aimArm(0, add(V3{0.30, 0.16, -0.40 + 0.06 * cold}, mul(shiver, -1.0)), {-0.90, 0.05, -0.20}, {0.25, 0.95, 0.10}, {-0.35, -0.85, -0.50}, 0.95 * firm, 34.0, 6.5);
+    }
+    trunk((9.0 + 9.0 * cold + 5.0 * gust) * std::clamp(0.55 + 0.45 * way.x, 0.0, 1.0) * firm, 6.0 * way.y * firm + 0.8 * sway(clock_ * 30.0, 6) * cold, (5.0 + 4.0 * gust) * way.y * firm, (12.0 + 8.0 * cold) * firm, -12.0 * way.y,
+          (8.0 + 7.0 * cold) * firm, (8.0 + 7.0 * cold) * firm, (0.025 + 0.035 * cold) * firm, 7.0);
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -954,6 +1013,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Bound: bound(now); break;
                 case Kind::Haul: haul(now); break;
                 case Kind::Scream: scream(now); break;
+                case Kind::Blizzard: blizzard(now); break;
+                case Kind::Braced: braced(now); break;
             }
         } else {
             rest(5.2);

@@ -8,6 +8,7 @@
 #include "AssetToolsModule.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
+#include "Engine/VolumeTexture.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
@@ -59,6 +60,7 @@
 #include "MakeHumanArt.h"
 #include "SkinBloodArt.h"
 #include "SkinBloodMaterial.h"
+#include "SpellFxData.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBloodArt, Log, All);
 
@@ -779,6 +781,43 @@ return cover;
 		DirtDeep->ConstB = 0.55f;
 		auto* DirtShade = BloodArtLerp(Material, -550, -530, DirtPale, TEXT(""), DirtDeep, TEXT(""), DirtDark, TEXT(""));
 		auto* Base = BloodArtLerp(Material, -500, -450, DirtShade, TEXT(""), BloodColor, TEXT(""), BloodCover, TEXT(""));
+		// Rime over all of it: a blizzard's, on whoever stands in one (BlizzardLook.ush, UBlizzardSubsystem). The block of noise is the art step
+		// blizzard-art's; without it there is only no rime. Rime 0 costs nothing.
+		UMaterialExpressionCustom* Rime = nullptr;
+		if (UVolumeTexture* Noise = LoadObject<UVolumeTexture>(nullptr, SpellFxData::BlizzardNoise, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Rime = BloodArtNode<UMaterialExpressionCustom>(Material, -700, 1500);
+			Rime->Description = TEXT("GrimeRime");
+			Rime->OutputType = CMOT_Float4;
+			Rime->IncludeFilePaths.Add(TEXT("/Plugin/LiveGas/Private/BlizzardLook.ush"));
+			Rime->Code = TEXT(
+				"if (Amount <= 0.001) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+				// More on what looks up: head and shoulders, whichever way the body is turned.
+				"return BlRime(Grain, GrainSampler, Pre / 100.0, normalize(Facing), Amount, 0.5, float3(1.0, 1.0, 1.0));\n");
+			Rime->Inputs.Reset();
+			auto* Grain = BloodArtNode<UMaterialExpressionTextureObjectParameter>(Material, -1000, 1500);
+			Grain->ParameterName = TEXT("Grain");
+			Grain->Texture = Noise;
+			Grain->SamplerType = SAMPLERTYPE_LinearColor;
+			const TPair<const TCHAR*, UMaterialExpression*> In[] = {{TEXT("Grain"), Grain}, {TEXT("Pre"), Position},
+				{TEXT("Facing"), BloodArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, 1600)}, {TEXT("Amount"), BloodArtScalar(Material, TEXT("Rime"), 0.0f, -1000, 1700)}};
+			for (const TPair<const TCHAR*, UMaterialExpression*>& One : In)
+			{
+				FCustomInput& Pin = Rime->Inputs.AddDefaulted_GetRef();
+				Pin.InputName = One.Key;
+				Pin.Input.Connect(0, One.Value);
+			}
+		}
+		else
+		{
+			UE_LOG(LogBloodArt, Warning, TEXT("No %s (art step blizzard-art): no rime on bodies"), SpellFxData::BlizzardNoise);
+		}
+		UMaterialExpression* RimeHides = Rime ? BloodArtMask(Material, -500, 1500, Rime, TEXT(""), false, false, false, true) : nullptr;
+		if (Rime)
+		{
+			auto* RimeHue = BloodArtMask(Material, -500, 1600, Rime, TEXT(""), true, true, true, false);
+			Base = BloodArtLerp(Material, -350, -450, Base, TEXT(""), RimeHue, TEXT(""), RimeHides, TEXT(""));
+		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Base, TEXT(""), MP_BaseColor);
 
 		// Wet blood is glossy, dry blood and dirt matte.
@@ -792,6 +831,12 @@ return cover;
 		DirtRough->ConstB = 0.78f;
 		BloodArtConnect(DirtDark, TEXT(""), DirtRough, TEXT("Alpha"));
 		auto* Roughness = BloodArtLerp(Material, -450, 450, DirtRough, TEXT(""), BloodRough, TEXT(""), BloodCover, TEXT(""));
+		if (Rime)
+		{
+			auto* RimeRough = BloodArtNode<UMaterialExpressionConstant>(Material, -450, 550);
+			RimeRough->R = 0.62f;
+			Roughness = BloodArtLerp(Material, -300, 450, Roughness, TEXT(""), RimeRough, TEXT(""), RimeHides, TEXT(""));
+		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Roughness, TEXT(""), MP_Roughness);
 		auto* BloodSpec = BloodArtNode<UMaterialExpressionLinearInterpolate>(Material, -650, 600);
 		BloodSpec->ConstA = 0.35f;
@@ -812,6 +857,13 @@ return cover;
 		auto* Opacity = BloodArtNode<UMaterialExpressionMax>(Material, -300, 0);
 		BloodArtConnect(DirtOpacity, TEXT(""), Opacity, TEXT("A"));
 		BloodArtConnect(BloodOpacity, TEXT(""), Opacity, TEXT("B"));
+		if (Rime)
+		{
+			auto* WithRime = BloodArtNode<UMaterialExpressionMax>(Material, -200, 100);
+			BloodArtConnect(Opacity, TEXT(""), WithRime, TEXT("A"));
+			BloodArtConnect(RimeHides, TEXT(""), WithRime, TEXT("B"));
+			Opacity = WithRime;
+		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Opacity, TEXT(""), MP_Opacity);
 
 		UMaterialEditingLibrary::RecompileMaterial(Material);

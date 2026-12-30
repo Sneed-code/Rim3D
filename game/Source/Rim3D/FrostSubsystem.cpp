@@ -193,6 +193,11 @@ namespace
 	}
 }
 
+UStaticMesh* UFrostSubsystem::MakeSplinter(UObject* Outer, UMaterialInterface* Material, int32 Which)
+{
+	return FrostSplinter(Outer, Material, Which);
+}
+
 bool UFrostSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;

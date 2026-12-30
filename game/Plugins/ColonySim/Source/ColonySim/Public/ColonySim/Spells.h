@@ -44,8 +44,13 @@ struct TraceHit;
 // side sees into, through or out of. Blink: at once somewhere else, as far as feet could have gone.
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
+// Blizzard (sneed 2026-12-30) is opened on a spot like the maw; what it does is BlizzardSystem's (Blizzard.h).
 // Psychic scream (sneed 2026-12-27) goes like the cone of cold, out of the head; what it does is DreadSystem's (Dread.h).
 
+// The ones that open on a spot of ground, which is fixed when the cast begins.
+inline bool spellOpens(AbilityKind kind) {
+    return kind == AbilityKind::DarkZone || kind == AbilityKind::Twister || kind == AbilityKind::Singularity || kind == AbilityKind::Meteor || kind == AbilityKind::Blizzard;
+}
 // The three that rush away from their caster (Surge.h): cast in one go, the way being what matters.
 inline bool spellSurges(AbilityKind kind) { return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath; }
 
@@ -205,6 +210,8 @@ public:
         meteor_ = std::move(meteor);
         canMeteor_ = std::move(can);
     }
+    // A blizzard breaks loose over the spot of the cast (Blizzard.h).
+    void setBlizzard(std::function<void(const SpellCast&, uint32_t seed)> blizzard) { blizzard_ = std::move(blizzard); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -338,6 +345,7 @@ private:
     RootSystem* roots_ = nullptr;
     std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
     std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;
+    std::function<void(const SpellCast&, uint32_t)> blizzard_;
     FrostSystem* frost_ = nullptr;
     SurgeSystem* surge_ = nullptr;
     std::function<void(Entity, int)> stun_;

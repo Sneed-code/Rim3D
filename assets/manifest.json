@@ -722,6 +722,15 @@
       "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
     },
     {
+      "name": "The blizzard's snow, packed from Poly Haven snow_02",
+      "source": "https://polyhaven.com/a/snow_02",
+      "licence": "CC0",
+      "version": "2026-12-30",
+      "installedTo": "assets/textures/snow_crust.png (in Git), packed by tools/blizzard/scan.py",
+      "usedFor": "docs/design/abilities.md, Blizzard: colour over its own mean, and height in the fourth channel",
+      "reinstall": "already in Git; to make it again: tools/blizzard/scan.py <folder>"
+    },
+    {
       "name": "Bark and earth of the entangling roots, packed from Poly Haven chinese_cedar_bark and brown_mud_leaves_01",
       "source": "https://polyhaven.com/a/chinese_cedar_bark, https://polyhaven.com/a/brown_mud_leaves_01",
       "licence": "CC0",

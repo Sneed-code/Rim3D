@@ -1,3 +1,4 @@
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/MountCalls.h"
 #include "ColonySim/Attendants.h"
@@ -963,6 +964,7 @@ struct SaveData {
     RootSystem::Saved roots;          // section "roots"
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
+    BlizzardSystem::Saved blizzards;  // section "blizzards" (the same)
     MeteorSystem::Saved meteors;      // section "meteors" (the same)
     // Section "martial" (docs/design/martial-arts.md): focus and charges, moves under way, and what the master menu changed.
     struct Focus {
@@ -7045,6 +7047,36 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.roots.next);
     });
+    ar.section("blizzards", 1, [&] {  // docs/design/abilities.md "Blizzard"
+        ar.list("storms", d.blizzards.storms, [&](Blizzard& b) {
+            ar.value("id", b.id);
+            ar.value("caster", b.caster);
+            ar.text("ability", b.ability);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("radius", b.radius);
+            ar.value("high", b.high);
+            ar.value("level", b.level);
+            ar.value("age", b.age);
+            ar.value("life", b.life);
+            ar.value("thaw", b.thaw);
+            ar.value("seed", b.seed);
+            ar.require(std::isfinite(b.x + b.y + b.z + b.radius + b.high) && b.radius > 0.0f && b.radius < 60.0f && b.level >= 0 && b.level < Map::kAllLevels && b.age >= 0 && b.life > 0 &&
+                           b.thaw > 0 && b.life < 1000000 && b.thaw < 1000000,
+                       "the save file has a bad blizzard");
+            ar.list("cells", b.cells, [&](uint8_t& cell) { ar.value("in", cell); });
+            const int wide = 2 * b.half() + 1;
+            ar.require(b.cells.size() == static_cast<size_t>(wide * wide), "the save file has a bad blizzard");
+        });
+        ar.list("chilled", d.blizzards.chilled, [&](Chilled& c) {
+            ar.value("thing", c.thing);
+            ar.value("slow", c.slow);
+            ar.value("peak", c.peak);
+            ar.require(c.slow >= 0.0f && c.slow < 1.0f && c.peak >= 0.0f && c.peak < 1.0f, "the save file has somebody badly chilled");
+        });
+        ar.value("next", d.blizzards.next);
+    });
     ar.section("meteors", 1, [&] {  // docs/design/abilities.md "Meteor"
         ar.list("falls", d.meteors.falls, [&](MeteorFall& m) {
             ar.value("id", m.id);
@@ -10478,6 +10510,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.dread_->forget(e);
         from.frost_->forget(e);
         from.roots_->forget(e);
+        from.blizzards_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -10740,6 +10773,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.surge = sim.surge_->save();
     d.roots = sim.roots_->save();
     d.meteors = sim.meteors_->save();
+    d.blizzards = sim.blizzards_->save();
     d.focus.clear();
     for (const auto& [pawn, s] : sim.abilities_->states()) {
         d.focus.push_back({pawn, s.focus, {s.used.begin(), s.used.end()}});
@@ -11617,6 +11651,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.surge_->restore(d.surge);
     sim.roots_->restore(d.roots);
     sim.meteors_->restore(d.meteors);
+    sim.blizzards_->restore(d.blizzards);
     sim.tuneAbilities(d.abilityTuning);
     for (auto& [pawn, s] : sim.abilities_->states()) {
         s.focus = sim.abilities_->rules().focusMost;  // one saved before there was any: full

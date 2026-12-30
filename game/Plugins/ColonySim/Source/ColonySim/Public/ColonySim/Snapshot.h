@@ -31,6 +31,7 @@
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/SurgeFront.h"
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Wounds.h"
 #include "ColonySim/Zones.h"
@@ -2110,6 +2111,8 @@ struct Snapshot {
     bool spareFriends = true;              // the player's spells and moves leave alone (Spares.h): whoever is no enemy,
     bool spareBuilt = false;               // and buildings and what lies about
     std::vector<FrozenView> frozen;        // by thing
+    std::vector<Blizzard> blizzards;       // storms that blow and ground that still thaws (Blizzard.h): all of each
+    std::vector<Chilled> chilled;          // who is slowed by them and white with rime, by thing
     std::vector<Rooted> rooted;            // bound by roots (Roots.h): all of each, by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind

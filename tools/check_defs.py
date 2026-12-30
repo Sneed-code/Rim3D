@@ -308,6 +308,8 @@ EVENT_CUES = {
     "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
     "Spell_MeteorCrackle",
     "Spell_ScreamDraw", "Spell_Scream", "Spell_ScreamGrip",
+    # a blizzard (USpellSubsystem, UBlizzardSubsystem)
+    "Spell_BlizzardCall", "Spell_BlizzardBreak", "Spell_BlizzardHowl", "Spell_BlizzardHail", "Spell_BlizzardFreeze", "Spell_BlizzardThaw",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
@@ -571,8 +573,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 29:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 29")
+            if not isinstance(home, int) or not 1 <= home <= 31:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 31")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name
