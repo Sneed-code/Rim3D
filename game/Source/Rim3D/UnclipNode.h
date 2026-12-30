@@ -23,7 +23,7 @@ struct FUnclipInput
 	};
 	std::vector<FOther> Others;
 	bool bMayShift = false;                      // it stands on its feet: the whole body may step back from another's
-	unsigned Fixed = 0;                          // hands that hold on to something: bit 0 left, 1 right
+	unsigned Still = 0;                          // arms the arm solver poses (a hand on a grip): bit 0 left, 1 right
 };
 
 /**

@@ -110,6 +110,7 @@ int32 UAnimalRagdollsCommandlet::Main(const FString& Params)
 		const FString AssetName = Mesh->GetName() + TEXT("_PhysicsAsset");
 		const FString PackageName = FPackageName::GetLongPackagePath(Mesh->GetOutermost()->GetName()) / AssetName;
 		UPackage* Package = CreatePackage(*PackageName);
+		Package->FullyLoad();  // a mesh made afresh may have lost its asset while the old file is still there
 		UPhysicsAsset* Asset = NewObject<UPhysicsAsset>(Package, *AssetName, RF_Public | RF_Standalone);
 		FText Error;
 		if (!FPhysicsAssetUtils::CreateFromSkeletalMesh(Asset, Mesh, Create, Error, true, false) || Asset->SkeletalBodySetups.IsEmpty())

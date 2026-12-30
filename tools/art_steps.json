@@ -451,7 +451,7 @@
       "name": "insect-shells",
       "cacheDirs": ["assets/raw/insects"],
       "what": "Give the hive insects a real shell, bristles and compound eyes, and make the stalker from a real tarantula (docs/design/insect-motion.md)",
-      "inputs": ["tools/insects/surface.py", "tools/insects/queen.py", "tools/insects/eyes.py", "tools/insects/stalker.py", "tools/insects/gait.py", "tools/insects/legbridge.cpp"],
+      "inputs": ["tools/insects/surface.py", "tools/insects/queen.py", "tools/insects/eyes.py", "tools/insects/stalker.py", "tools/insects/gait.py", "tools/insects/legbridge.cpp", "tools/insects/solid.py", "tools/insects/stalker_clips.npz"],
       "after": ["codex-models"],
       "needs": ["blender"],
       "makes": ["assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Queen.glb"],
