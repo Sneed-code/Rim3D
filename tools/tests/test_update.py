@@ -233,6 +233,21 @@ class Fingerprints(unittest.TestCase):
         (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
         self.assertNotEqual(before, update.fingerprint(step, repo))
 
+    def test_raw_skip_leaves_out_what_another_step_brings_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "game/Saved/MakeHuman"
+            for rel in ("Ann/Ann.fbx", "Ann/Garments/Hat/Hat.fbx", "Ann/Garments/cover.png"):
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                (base / rel).write_text("1")
+            step = {"name": "bodies", "raw": ["game/Saved/MakeHuman"], "rawSkip": ["*/Garments/*"], "run": []}
+            before = update.fingerprint(step, root, [], {})
+            (base / "Ann/Garments/Hat/Hat.fbx").write_text("a new cut")
+            (base / "Ann/Garments/cover.png").write_text("a new cover")
+            self.assertEqual(update.fingerprint(step, root, [], {}), before)
+            (base / "Ann/Ann.fbx").write_text("a new body")
+            self.assertNotEqual(update.fingerprint(step, root, [], {}), before)
+
     def test_raw_named_in_sees_only_the_folders_its_list_names(self):
         repo, _, _ = self._codex()
         for d in ("Mine", "Other"):
