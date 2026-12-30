@@ -3741,6 +3741,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
         combat_->setSwingMove(options->swingMove);
+        combat_->setParryAllowed(options->parry);
         return;
     }
     if (const auto* day = std::get_if<SetDayLengthCommand>(&command)) {
@@ -4695,6 +4696,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         press.thrust = melee->thrust;
         const bool done = melee->mode == MeleeMode::Block     ? melee_->block(melee->pawn, &error)
                           : melee->mode == MeleeMode::Release ? melee_->soulsRelease(melee->pawn) || true
+                          : melee->mode == MeleeMode::Parry   ? melee_->parry(melee->pawn) || true
                           : melee_->soulsOn()                 ? melee_->soulsAttack(melee->pawn, target, player, press, &error)
                                                               : melee_->attack(melee->pawn, target, player, &error, false, press.aimX, press.aimY);
         if (!done) {
@@ -7661,6 +7663,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.meleeCombo = melee->combo;
             view.meleeCharging = melee_->charging(entity);
             view.meleeStunned = melee_->soulsStunned(entity);
+            if (melee->parry.from >= 0) {
+                const ParryView parry = melee_->parryView(entity);
+                view.parryIn = parry.in;
+                view.parrySince = parry.since;
+                view.parryFoe = parry.foe;
+                view.parryPart = parry.part;
+            }
         }
         if (const Thrown* t = reg.try_get<Thrown>(entity)) {
             view.thrown = true;

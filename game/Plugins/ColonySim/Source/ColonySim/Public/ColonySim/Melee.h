@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/Parry.h"
 #include "ColonySim/Souls.h"
 
 #include <cstdint>
@@ -162,6 +163,11 @@ struct Melee {
     float bufferedTurnX = 0.0f;
     float bufferedTurnY = 0.0f;
     float leadUsed = 0.0f;  // metres of extra step already taken to reach where its target will be (soulsLead)
+    // The timed parry (melee section 17, sneed 2026-12-29; docs/design/parry.md).
+    ParryState parry;
+    // Set while a strike of this one's lands that a parry stops but can't answer (steel wind, sneed 2026-12-30): never true
+    // from one step to the next, so not saved.
+    bool noAnswer = false;
     bool aimed() const { return turnX != 0.0f || turnY != 0.0f; }
 };
 
@@ -505,6 +511,17 @@ public:
     // while it is up (the button held) it stays up playerBlockHoldSteps longer. Not with a gun in hand.
     bool block(Entity pawn, std::string* why = nullptr);
 
+    // The timed parry (Parry.h, docs/design/parry.md): a press that meets a blow landing in the next `windowSteps`. False,
+    // with a reason, if it can't be pressed now. Its numbers can be changed while the game runs.
+    bool parry(Entity pawn, std::string* why = nullptr);
+    ParryView parryView(Entity pawn) const;
+    const ParryRules& parryRules() const { return parry_; }
+    bool setParryRule(const std::string& name, double value) { return colony::setParryRule(parry_, name, value); }
+    void reloadParryRules(const DefDatabase& defs) { readParryRules(defs, parry_); }
+    uint64_t parries() const { return parries_; }          // blows stopped
+    uint64_t parriesPart() const { return parriesPart_; }  // blows only softened
+    uint64_t parryTries() const { return parryTries_; }    // presses
+
     // Whether the pawn could start a swing now (not winding up or recovering, able).
     bool ready(Entity pawn) const;
     bool winding(Entity pawn) const;
@@ -733,7 +750,7 @@ private:
     void turnToAim(Entity pawn, const Melee& m);
     SoulsAttack soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const;
     bool soulsGuard(Entity attacker, const Melee& m, Entity victim, float power, DefId damageType, Event& e);
-    void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from);
+    void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from, float share = 1.0f);
     SoulsSwing soulsSwingOf(Entity attacker, const Melee& m, Entity victim) const;
     bool soulsReact(Entity attacker, const Melee& m, Entity victim, bool stagger);
     bool soulsStringEnds(Entity pawn, const Melee& m) const;
@@ -749,6 +766,14 @@ private:
     bool soulsFightPair(Entity a, Entity b) const;
     float soulsFightRoomFor(Entity a, Entity b) const;
     float bodySizeOf(Entity pawn) const;
+    // The parry (Parry.cpp).
+    enum class ParryOutcome : uint8_t { None, Clean, Part };
+    bool parryOn() const;
+    float parryBase(Entity pawn) const;  // the hardest its weapon in hand hits, by its def; 0 without a melee weapon
+    bool parryMeets(Entity attacker, const Melee& m, Entity victim, int64_t at) const;
+    ParryOutcome parryBlow(Entity attacker, Melee& m, Entity victim, float toolPower, float power, Event& e);
+    bool parryPlan(Entity defender, Entity attacker, int stepsToHit, uint64_t seed);
+    void parryPress(Entity defender, Melee& d);
     float bodyKg(Entity pawn) const;  // BodyMass.h
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
@@ -783,6 +808,7 @@ private:
     uint64_t seed_;
     MeleeRules rules_;
     SoulsRules souls_;
+    ParryRules parry_;
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
     int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
     int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1
@@ -797,6 +823,9 @@ private:
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree
     uint64_t corpseSureHits_ = 0;
     uint64_t dodges_ = 0;
+    uint64_t parries_ = 0;
+    uint64_t parriesPart_ = 0;
+    uint64_t parryTries_ = 0;
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;

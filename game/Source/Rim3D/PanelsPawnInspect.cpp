@@ -376,7 +376,7 @@ void UPanelsSubsystem::PawnLogEvent(const colony::Sim& Sim, const colony::Event&
 			}
 			else
 			{
-				const FString How = Event.message == "blocked" || Event.message == "dodged" || Event.message == "deflected" ? FString(UTF8_TO_TCHAR(Event.message.c_str())) : FString(TEXT("missed"));
+				const FString How = Event.message == "blocked" || Event.message == "parried" || Event.message == "dodged" || Event.message == "deflected" ? FString(UTF8_TO_TCHAR(Event.message.c_str())) : FString(TEXT("missed"));
 				Text = How == TEXT("missed") ? FString::Printf(TEXT("%s swung at %s and missed."), *Who, *Whom)
 											 : FString::Printf(TEXT("%s %s %s's blow."), *Whom, *How, *Who);
 			}

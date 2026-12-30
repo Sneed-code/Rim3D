@@ -1922,6 +1922,18 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	bool bFinal[2] = {false, false};
 	bSolved[0] = bSolved[1] = false;
 	SolvedAlpha[0] = SolvedAlpha[1] = 0.0f;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FArm& Arm = Arms[Side];
+		bAnimated[Side] = false;
+		if (Arm.bValid)
+		{
+			const auto Place = [&Output, &Container](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Container)).GetLocation(); };
+			AnimatedHand[Side] = Output.Pose.GetComponentSpaceTransform(Arm.Hand.GetCompactPoseIndex(Container));
+			bAnimated[Side] = MhHandFrame(AnimatedHand[Side].GetLocation(), Place(Arm.Index), Place(Arm.Pinky), Place(Arm.Middle), nullptr, Side == 1,
+				AnimatedFingers[Side], AnimatedPalm[Side]);
+		}
+	}
 	// A hand given in the other hand's space goes after that one.
 	int32 Order[2] = {1, 0};
 	if (Goals[1].Space == EMakeHumanGoalSpace::OtherHand && Goals[0].Space != EMakeHumanGoalSpace::OtherHand)
@@ -3202,6 +3214,22 @@ bool UMakeHumanAnimInstance::GetSolvedGoal(bool bRight, FTransform& OutGoalWorld
 	OutGoalWorld = Node.GoalCS[Side] * Mesh->GetComponentTransform();
 	OutGoalWorld.SetScale3D(FVector::OneVector);
 	OutShoulderReach = Node.ShoulderReach[Side];
+	return true;
+}
+
+bool UMakeHumanAnimInstance::GetAnimatedHand(bool bRight, FTransform& OutWorld, FVector& OutFingers, FVector& OutPalm) const
+{
+	const FMakeHumanArmsNode& Node = GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK;
+	const int32 Side = bRight ? 1 : 0;
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (!Node.bAnimated[Side] || !Mesh)
+	{
+		return false;
+	}
+	OutWorld = Node.AnimatedHand[Side] * Mesh->GetComponentTransform();
+	OutWorld.SetScale3D(FVector::OneVector);
+	OutFingers = Mesh->GetComponentTransform().TransformVectorNoScale(Node.AnimatedFingers[Side]);
+	OutPalm = Mesh->GetComponentTransform().TransformVectorNoScale(Node.AnimatedPalm[Side]);
 	return true;
 }
 
