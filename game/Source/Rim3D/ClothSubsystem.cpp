@@ -24,6 +24,9 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
+#if WITH_EDITOR
+#include "TextureCompiler.h"
+#endif
 #include "UObject/UObjectIterator.h"
 
 #include "ClothShared.h"
@@ -158,6 +161,12 @@ void UClothSubsystem::Load()
 		UE_LOG(LogCloth, Display, TEXT("No cloth assets (run the art step cloth-art): cloth stays as its models have it"));
 		return;
 	}
+#if WITH_EDITOR
+	// In an editor build a loaded texture may still be building in the background, with a stand-in of another size (as with the
+	// weather's cover, WetnessSubsystem.cpp): wait for it, once, or the films below are taken for old ones.
+	UTexture* Compiling = Picture.Get();
+	FTextureCompilingManager::Get().FinishCompilation(MakeArrayView(&Compiling, 1));
+#endif
 	FString Text;
 	std::string Error;
 	const FString RulesFile = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), TEXT("data/defs/Rules/ClothRules.json")));
@@ -181,7 +190,9 @@ void UClothSubsystem::Load()
 		static_cast<size_t>(Bytes.Num()) != Points * sizeof(colony::cloth::Vec) || Picture->GetSizeX() != Film.shape.cols * colony::cloth::kLiveSides ||
 		Picture->GetSizeY() != colony::cloth::kLiveTop + colony::cloth::kLiveSlots * Film.shape.rows)
 	{
-		UE_LOG(LogCloth, Warning, TEXT("The cloth films are of other rules (run the art step cloth-art): near cloth is not simulated"));
+		UE_LOG(LogCloth, Warning, TEXT("The cloth films are of other rules (run the art step cloth-art): near cloth is not simulated; the film %d bytes of %lld, the live picture %d x %d of %d x %d"),
+			Bytes.Num(), static_cast<int64>(Points * sizeof(colony::cloth::Vec)), Picture->GetSizeX(), Picture->GetSizeY(), Film.shape.cols * 2,
+			colony::cloth::kLiveTop + colony::cloth::kLiveSlots * Film.shape.rows);
 		return;
 	}
 	Film.film.resize(Points);
