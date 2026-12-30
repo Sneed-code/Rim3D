@@ -793,7 +793,7 @@ return cover;
 			Rime->Code = TEXT(
 				"if (Amount <= 0.001) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
 				// More on what looks up: head and shoulders, whichever way the body is turned.
-				"return BlRime(Grain, GrainSampler, Pre / 100.0, normalize(Facing), Amount, 0.5, float3(1.0, 1.0, 1.0));\n");
+				"return BlBodyRime(Grain, GrainSampler, Pre / 100.0, normalize(Facing), Amount);\n");
 			Rime->Inputs.Reset();
 			auto* Grain = BloodArtNode<UMaterialExpressionTextureObjectParameter>(Material, -1000, 1500);
 			Grain->ParameterName = TEXT("Grain");

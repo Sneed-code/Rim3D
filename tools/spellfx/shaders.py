@@ -57,7 +57,7 @@ RWTexture2D<float4> Out; Texture3D A; Texture2D B; SamplerState S; float4 P; flo
 {
 	float3 v = float3(id) * 0.01 + P.xyz;
 	Out[id.xy] = BlizzardLook(A, S, B, S, Q.xyz, v, normalize(v), 90.0, 5.0, 7.0, P.x, P.y, P.z, P.w, 0.3, 40.0, 0.5, 0.001, normalize(P.xyz), Q.xyz, Q.xyz)
-		+ BlRime(A, S, v, normalize(Q.xyz), BlGroundRime(A, S, v, 5.0, P.x, 0.3), BlDrift(A, S, v, 5.0, 0.3), Q.xyz) + BlRimeHigh(A, S, v, normalize(Q.xyz), P.x, P.y, P.z);
+		+ BlRime(A, S, v, normalize(Q.xyz), BlGroundRime(A, S, v, 5.0, P.x, 0.3), BlDrift(A, S, v, 5.0, 0.3), Q.xyz) + BlRimeHigh(A, S, v, normalize(Q.xyz), P.x, P.y, P.z) + BlBodyRime(A, S, v, normalize(Q.xyz), P.x);
 }''')
 build('roots', read('RootLook.ush').replace('#pragma once', '') + '''
 RWTexture2D<float4> Out; Texture2D A; SamplerState ASampler; float4 P; float4 Q;

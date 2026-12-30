@@ -728,7 +728,7 @@ void UBlizzardSubsystem::Hear(const FLook& Look, const FVector& Eye, float Delta
 		// From the nearest part of it.
 		const FVector From = Middle + Off.GetSafeNormal() * FMath::Min(Off.Size(), Wide);
 		Sounds->HoldLoop(TEXT("Spell_BlizzardHowl"), BlizzardHowlKey + (Look.Storm.id & 0xffffu), From, FMath::Sqrt(Look.Strong));
-		Sounds->HoldLoop(TEXT("Spell_BlizzardHail"), BlizzardHailKey + (Look.Storm.id & 0xffffu), Look.At, Look.Strong);
+		Sounds->HoldLoop(TEXT("Spell_BlizzardHail"), BlizzardHailKey + (Look.Storm.id & 0xffffu), Look.At, 1.8f * Look.Strong);  // recorded some 7 dB under the wind
 	}
 	// In it, or close by, the view trembles.
 	const float Near = static_cast<float>(1.0 - FMath::Clamp((Off.Size() - Wide * 0.8) / 600.0, 0.0, 1.0)) * Look.Strong;

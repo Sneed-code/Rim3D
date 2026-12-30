@@ -54,12 +54,14 @@ static int rime(char** argv) {
         // What of the picture is sun and what is sky.
         const float3 direct = sunlight * (facing * lit), whole = direct + sky; float3 c = pic * ((direct * left.x + sky * left.y) / whole);
         if (much > 0.001f && base.x + base.y + base.z > 0.0f) {
-            const float4 s = snow(G, N); const float4 r = BlRime(G, N, much, drift, float3(s.x, s.y, s.z)); const float e = 0.006f;
-            const auto hi = [&](float3 g) { return BlRimeHigh(g, N, much, drift, snow(g, N).w); };
+            const float4 s = snow(G, N); const float4 r = ground ? BlRime(G, N, much, drift, float3(s.x, s.y, s.z)) : BlBodyRime(G, N, much); const float e = 0.006f;
+            const auto hi = [&](float3 g) { return !ground ? 0.004f * BlBodyRime(g, N, much).w : BlRimeHigh(g, N, much, drift, snow(g, N).w); };
             const float h0 = hi(G); float3 g = float3(hi(G + float3(e, 0, 0)) - h0, hi(G + float3(0, e, 0)) - h0, hi(G + float3(0, 0, e)) - h0) / e; g = g - N * dot(g, N); const float3 n = normalize(N - g * 1.2f);
             const float3 light = sunlight * (max(dot(n, sun), 0.0f) * lit * left.x) + sky * (left.y * (0.66f + 0.34f * n.z));
             // It hands light on inside itself: never quite dark on the side away from it.
-            c = lerp(c, float3(r.x, r.y, r.z) * light, r.w); }
+            // On a body it gets the very light the body got, what the snow round it throws back too.
+            const float got = (c.x + c.y + c.z) / std::max(0.12f, base.x + base.y + base.z), of = std::max(0.01f, (light.x + light.y + light.z) / 3.0f); const float3 own = ground ? light : lerp(light / of, float3(1.0f, 1.0f, 1.0f), 0.5f) * (got * (0.88f + 0.12f * n.z));
+            c = lerp(c, float3(r.x, r.y, r.z) * own, r.w); }
         out[o * 3] = c.x; out[o * 3 + 1] = c.y; out[o * 3 + 2] = c.z; }
     f = fopen(argv[4], "wb"); if (!f) return 1; fwrite(out.data(), 4, out.size(), f); fclose(f); return 0;
 }

@@ -284,6 +284,23 @@ float4 BlRime(CY_ARGS float3 P, float3 N, float Amount, float Drift, float3 Scan
 	return float4(color.x, color.y, color.z, hides);
 }
 
+// The same on a body, its clothes, hair or fur: no patches there, which look like a printed cloth, but powder. Finest grains first, on what looks up:
+// hair, brows, shoulders, forearms; then closer and closer together until all of it is white. Never darker than what it lies on for long: it is white.
+float4 BlBodyRime(CY_ARGS float3 P, float3 N, float Amount)
+{
+	if (Amount <= 0.001) { return float4(0.0, 0.0, 0.0, 0.0); }
+	float2 a = CY_NOISE(BlAskew(P) * 1.9 + float3(0.17, 0.61, 0.29));
+	float2 b = CY_NOISE(P * 61.0 + float3(0.53, 0.11, 0.79));
+	float2 c = CY_NOISE(BlAskew(P) * 143.0 + float3(0.41, 0.27, 0.93));
+	float up = smoothstep(-0.55, 0.95, N.z);
+	float g = saturate(1.10 * Amount * (0.42 + 0.75 * up) + 0.50 * Amount * (a.x - 0.5));
+	float grain = saturate((0.40 * b.y + 0.60 * c.x - 0.28) / 0.44);
+	float lies = smoothstep(0.94 - g * 1.25, 1.50 - g * 1.25, grain);
+	float veil = 0.45 * g;  // what is too fine to see
+	float tone = 0.90 + 0.20 * c.y;
+	return float4(0.88 * tone, 0.92 * tone, 0.96 * tone, 0.94 * (1.0 - (1.0 - lies) * (1.0 - veil)));
+}
+
 // Long tails of snow behind everything, the way the wind goes round. P from the middle of the storm.
 float BlDrift(CY_ARGS float3 P, float Radius, float Seed)
 {

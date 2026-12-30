@@ -24,6 +24,7 @@ def frame(i):
     for k, a in enumerate(J['amount']): much[ob == 2 + k] = a[i]
     G = np.where((ob == 1)[..., None], P, rest); face = np.clip(n_ @ SUN, 0, None); E = c / np.maximum(alb, .03); lit = np.clip((E.mean(2) - SKY.mean() * .8) / np.maximum(face * LIGHT.mean(), .05), 0, 1) * (face > .02)
     np.concatenate([P, n_, G, much[..., None], alb, c, lit[..., None]], 2).astype('f4').tofile(t + '.in'); open(t + '.txt', 'w').write(view(1)); subprocess.run([WK + '/look', 'rime', t + '.txt', t + '.in', t + '.o', scan], check=True, env=env); m = np.fromfile(t + '.o', 'f4').reshape(h, w, 3); c = np.where((ob > 0)[..., None], m, c)
+    c = np.where((ob == 60)[..., None], c + np.array([.80, .90, .98]) * SKY * .9, c)  # light goes through ice, as in the game's own ice
     z2 = np.repeat(np.repeat(z * ln, SS, 0), SS, 1); z2.astype('f4').tofile(t + '.z'); open(t + '.txt', 'w').write(view(SS)); subprocess.run([WK + '/look', t + '.txt', t + '.o', t + '.z'], check=True, env=env); a = np.fromfile(t + '.o', 'f4').reshape(h, SS, w, SS, 4).mean((1, 3)); c = c * (1 - a[..., 3:]) + a[..., :3]
     [os.remove(t + q) for q in ('.in', '.o', '.z', '.txt')]; c = c * float(os.environ.get('EXP', '.9')); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{OUT}/{i:04d}.jpg', quality=94)
 
