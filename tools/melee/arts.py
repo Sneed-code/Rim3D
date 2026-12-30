@@ -133,7 +133,7 @@ def draw():
     rs = N("ShaderNodeMath"); rs.operation = "MULTIPLY"; rs.inputs[1].default_value = 40; L_(oi.outputs["Random"], rs.inputs[0]); L_(rs.outputs[0], ns.inputs["W"]); sb.operation = "MULTIPLY"; L_(gr.outputs["Fac"], sb.inputs[0]); ct = N("ShaderNodeMapRange"); ct.inputs["From Min"].default_value = .38; ct.inputs["From Max"].default_value = .72; L_(ns.outputs["Fac"], ct.inputs["Value"]); L_(ct.outputs["Result"], sb.inputs[1]); mu.operation = "MULTIPLY"; mu.inputs[1].default_value = 3.6; L_(sb.outputs[0], mu.inputs[0]); mu2.operation = "MULTIPLY"; L_(mu.outputs[0], mu2.inputs[0]); L_(oi.outputs["Alpha"], mu2.inputs[1])
     L_(mu2.outputs[0], mx.inputs[0]); L_(tr.outputs[0], mx.inputs[1]); L_(df.outputs[0], mx.inputs[2]); L_(mx.outputs[0], out.inputs["Surface"]); card = bpy.data.meshes.new("card"); card.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)]); card.materials.append(dm); cards = []
     for p in puffs: o = bpy.data.objects.new("puff", card); sc.collection.objects.link(o); o.visible_shadow = False; o.hide_render = True; cards.append(o)
-    sc.cycles.transparent_max_bounces = 48
+    sc.cycles.transparent_max_bounces = 200; sc.cycles.max_bounces = max(sc.cycles.max_bounces, 8)
     def air(t):
         eye = sc.camera.matrix_world.to_quaternion()
         for (t0, p, v, life, r0, r1, al), o in zip(puffs, cards):
@@ -150,7 +150,7 @@ def draw():
         z_ = (rad - f) / .42; push = -np.exp(-z_ * z_ / 2) * z_ * 1.65 * (11 * k_ ** .7 + 2) * w_ / 960 * (way[..., 2] < -1e-3); gy, gx = np.gradient(rad); l_ = np.maximum(1e-9, np.hypot(gx, gy)); sx, sy = np.clip(np.arange(w_)[None] + push * gx / l_, 0, w_ - 1.001), np.clip(np.arange(h_)[:, None] + push * gy / l_, 0, h_ - 1.001); x0_, y0_ = sx.astype(int), sy.astype(int); fx, fy = (sx - x0_)[..., None], (sy - y0_)[..., None]
         P = (P[y0_, x0_] * (1 - fx) + P[y0_, x0_ + 1] * fx) * (1 - fy) + (P[y0_ + 1, x0_] * (1 - fx) + P[y0_ + 1, x0_ + 1] * fx) * fy; P *= (1 + .16 * k_ * np.exp(-z_ * z_ / 2) * (way[..., 2] < -1e-3))[..., None]; Image.fromarray(np.clip(P, 0, 255).astype("u1")).save(path, quality=93)
     when = [float(x) for x in a.at.split(",")] if a.at else [i / a.fps for i in range(int(n / FPS * a.fps))]
-    c = s["cam"]; R.cam(at(c[0]), at(c[1]), c[2]); pi, pn = map(int, a.part.split("/"))
+    c = eval(a.cam) if a.cam else s["cam"]; R.cam(at(c[0]), at(c[1]), c[2]); pi, pn = map(int, a.part.split("/"))
     # The blur is Cycles' own: every body and thing as it stands when the shutter opens and when it shuts.
     from bpy_extras import anim_utils
     def ways(o): return list(anim_utils.action_get_channelbag_for_slot(o.animation_data.action, o.animation_data.action_slot).fcurves) if hasattr(anim_utils, "action_get_channelbag_for_slot") else list(o.animation_data.action.fcurves)
