@@ -50,3 +50,11 @@ ornament needs several variants, and single actors that are not instanced get no
 - Rust sits in corners, under fittings, in runs. Never as even blotches.
 - Woven cloth looks alike to a computer because threads are regular; the look-alike check flattens those peaks first.
 - A scan's name lies. Look at it before use.
+- Round ends and lids need the sheet laid flat; laid round, all marks meet in the middle like a sunburst (`kd.lathe` does this).
+- Velvet and other pile: fine quiet marks and light caught at the rim. Strong grain makes it carpet.
+
+## Proof (2026-12-30)
+
+`tools/materials/proof.py`: a chest, a telescope, pots, a pump, an upholstered bench and a fountain, shapes and material names only.
+Four were right the first time. The bench's velvet looked like carpet and the telescope's round brass ends had a sunburst; both causes
+are now rules above. Pictures: project files `materials/pictures/`.

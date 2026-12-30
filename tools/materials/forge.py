@@ -49,13 +49,13 @@ def metal(r):
     """Metal reads as metal through its SHINE, not through its colour: smooth rubbed ground (gloss 'rough') with fine scratches, next to dull tarnished ground (gloss 'dull') that carries the scan's own skin.
     tarnish = share of the sheet that is dull; hammer / cast = the shape the tool or the mould left; rust = share with rust in the lows; green = verdigris in the lows"""
     A=turned(scan(r['scan']),r.get('turn',0)); l=A['c'].mean(2); d=np.clip(z(l-blur(l,40)),-3,3); fine=np.clip(z(l-blur(l,4)),-3,3); seed=int(K.rng.integers(1<<30)); mm=2.048/r['metres']      # pixels per mm
-    f=z(noise(26*mm))*.55+z(noise(9*mm))*.4+.38*d; f=f-f.mean(); e=np.quantile(f,1-r['tarnish']); k=ss(e-.30,e+.34,f)      # an edge that follows the scan's marks
+    f=z(noise(26*mm))*.55+z(noise(9*mm))*.4+r.get('speck',.38)*d; f=f-f.mean(); e=np.quantile(f,1-r['tarnish']); k=ss(e-.30,e+.34,f)      # an edge that follows the scan's marks
     q=hair(int(2600*r['metres']**2),8*mm+4,90*mm,r.get('ang',12),seed,.3); q2=hair(int(5200*r['metres']**2),3*mm+3,22*mm,r.get('ang',12)+70,seed+1,.8); sc=r.get('scratch',.3); lines=np.clip(q+q2*.8,0,1)
     b=r.get('brush',0.); br=0.
     if b: g=K.rng.random((N,N)).astype('f'); br=z(np.fft.irfft2(np.fft.rfft2(g)*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*.7**2+np.fft.rfftfreq(N)[None]**2*70**2)),(N,N)))+.6*z(np.fft.irfft2(np.fft.rfft2(np.roll(g,99,0))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*2.6**2+np.fft.rfftfreq(N)[None]**2*150**2)),(N,N))); br=np.clip(br/1.17,-3,3)*b
     low=ss(1.2,2.6,-fine-.4*d)*k                                              # pits only where it is dull
     t1,t2=np.array(r['color']),np.array(r['tarnishColor']); c=mix(t1*np.ones((N,N,3)),t2*np.ones((N,N,3)),k*(.80+.20*noise(14*mm)))
-    c=c*(1+(.012+1.15*r.get('skin',.030)*k)*d+(.008+r.get('skin',.030)*k)*fine+.012*br*(1-k))[...,None]*(1-.40*low)[...,None]; c=mix(c,np.minimum(t1*1.10,.95)*np.ones((N,N,3)),np.clip(lines*sc*k*1.2,0,.7))
+    c=c*(1+(.012+1.15*r.get('skin',.030)*k)*d+(.008+r.get('skin',.030)*k)*fine+.012*br*(1-k))[...,None]*(1-13.*r.get('skin',.030)*low)[...,None]; c=mix(c,np.minimum(t1*1.10,.95)*np.ones((N,N,3)),np.clip(lines*sc*k*1.2,0,.7))
     R=(r['rough']+.030*d+.022*fine+.045*br+lines*.34*sc)*(1-k)+(r.get('dull',.56)+.055*d+.045*fine-.30*lines*sc)*k+.10*low
     h=-lines*sc*.45+.10*br+k*(.16*fine+.14*d)-.9*low; m=1-.12*k; big=0.
     if r.get('hammer'): 
@@ -85,7 +85,7 @@ def cloth(r):
     A=scan(r['scan']); c,d=base(r,A,r.get('tone',.12)); l=A['c'].mean(2); fine=np.clip(z(l-blur(l,4)),-3,3); w=noise(140); f=ss(.5,.9,noise(60))
     c=c*(.94+.12*w)[...,None]*(1+.05*fine)[...,None]*(1-.07*f)[...,None]; n=slope(A['n'],r.get('bump',.24))
     if r.get('quilt'):      # sewn in diamonds: padded between the seams, a stitch every 4 mm
-        k=r['quilt']; y,x=np.mgrid[:N,:N].astype('f')/N*k; u,v=np.abs((x+y)%1-.5),np.abs((x-y)%1-.5); e=.5-np.maximum(u,v); st=ss(.035,.012,e); pad=ss(0,.42,e); al=np.where(u>v,x-y,x+y); dash=ss(-.2,.2,np.sin(al*2*np.pi*12)); c=c*(1-.38*st*(1-dash)-.10*st+.08*pad)[...,None]; n=n+fromh(pad*26+st*dash*2.2,1.)*[1,1,0]
+        k=r['quilt']; y,x=np.mgrid[:N,:N].astype('f')/N*k; u,v=np.abs((x+y)%1-.5),np.abs((x-y)%1-.5); e=.5-np.maximum(u,v); st=ss(.035,.012,e); pad=np.sqrt(np.clip(np.cos(np.pi*u)*np.cos(np.pi*v),0,1)); al=np.where(u>v,x-y,x+y); dash=ss(-.2,.2,np.sin(al*2*np.pi*12)); c=c*(1-.38*st*(1-dash)-.10*st+.08*pad)[...,None]; n=n+fromh(pad*20+st*dash*2.2,1.)*[1,1,0]
     save(r['name'],c,n+fromh(.12*fine,.5)*[1,1,0],r.get('rough',.86)+.06*(noise(30)-.5)-.03*fine-.08*r.get('gloss',0)*d,r.get('metal',0),A['a']*.7+.3)
 mail=cloth
 def leather(r):

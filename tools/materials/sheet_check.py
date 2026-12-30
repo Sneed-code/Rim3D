@@ -9,7 +9,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); LIST=next(p for p in(HERE+'/../
 DOC=json.load(open(LIST)); CAT={r['name']:r for r in DOC['materials']}; TILE={k:r['metres'] for k,r in CAT.items()}
 N=1024; TWIN=.34
 EASY={'marble','glaze'}      # polished: lower, never free. Everything else has the full limit
-WOVEN={'Silk','Cloth','Cotton','Felt','Fleece'}      # fine dyed cloth: threads under 2 mm carry it
+WOVEN={'Silk','Velvet','Cloth','Cotton','Felt','Fleece'}      # fine dyed cloth: threads under 2 mm carry it
 _f=np.fft.rfftfreq(N)[None,:]**2+np.fft.fftfreq(N)[:,None]**2
 def bl(a,s): return np.fft.irfft2(np.fft.rfft2(a)*np.exp(-2*np.pi**2*s*s*_f),(N,N))
 def limits(k): return (.030,.032) if CAT.get(k,{}).get('family') in EASY or k in WOVEN else (.045,.050)

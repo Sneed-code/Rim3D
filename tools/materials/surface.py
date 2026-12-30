@@ -33,6 +33,8 @@ stone1=('stone',.6,2.5,.35,.30,.20,0,.22,.8,0),
  polstone=('ceramic',.35,.10,.25,.40,.12,0,.08,.20,.15),
  glazed=('ceramic',.25,.04,.10,.40,.05,0,.10,.15,.30),
  weave =('canvas',.14,0.12,.18,.20,.05,0,.04,.3,0),
+ satin =('canvas',.14,0.05,.08,.30,.05,0,.04,.2,.35),
+ velvet=('finecloth',.12,0.05,.10,.20,.05,0,.03,.2,0),
  pile  =('finecloth',.30,0.25,.35,.20,.05,0,.05,.3,0),
  hide  =('leather',.2,0.22,.30,.45,.08,0,.22,.2,0),
  soft  =('painted',.16,0.04,.10,.35,.05,0,.12,.15,0),
@@ -43,7 +45,7 @@ stone1=('stone',.6,2.5,.35,.30,.20,0,.22,.8,0),
 OF=dict(PalStone='stone',PalGrey='stone',StoneCream='stone',StoneGrey='stone',RuinStone='stone',Mortar='stone',Plaster='plaster',DeckStone='paving',DeckStoneB='paving',PaveWarm='paving',CeilRock='rock',Sand='rock',
  Clay='clay',ClayPale='clay',Firebrick='clay',Marble='marble',MarbleRed='marble',BlackStone='basalt',Glaze='marble',Iron='forged',IronWorn='forged',IronRust='patina',Blade='sheet',PlateDark='sheet',Walnut='oak',Ash='oak',Maple='oak',Teak='oak',Mahogany='polish',Rosewood='polish',BlackOak='oak',Cedar='wood',Driftwood='wood',Plywood='oak',Bamboo='oak',
  Granite='stone1',GraniteRed='stone1',Slate='stone1',Sandstone='stone',Limestone='stone',Basalt='stone1',Travertine='polstone',Concrete='concrete',ConcreteSmooth='concrete',MarbleGreen='marble',MarbleBlack='marble',MarbleBlue='marble',PaintedSteel='paint',PaintedWood='paint',PowderCoat='soft',Enamel='glazed',Porcelain='glazed',
- Cotton='weave',Linen='weave',SailCloth='weave',Wool='pile',Felt='pile',Knit='weave',Fleece='pile',Velvet='pile',Silk='weave',Denim='weave',Twill='weave',Ballistic='weave',Quilt='weave',Cord='weave',Hide='hide',HideDark='hide',HideRed='hide',HideWorn='hide',Suede='hide',ScaleHide='hide',Rubber='soft',Plastic='soft',Cardboard='soft',Paper='soft',Wax='soft',Bone='bone',Horn='bone',Terracotta='pot',Pottery='pot',PotteryPale='pot',BrickRed='clay',RoofTile='clay',Thatch='thatch',Soil='rock',Mail='patina',Brass='cast',BrassDull='cast',Bronze='cast',Verdigris='patina',Steel='sheet',CastIron='cast',SteelBrushed='sheet',Plate='sheet',Galvanised='sheet',Aluminium='sheet',Titanium='sheet',Plasteel='sheet',Copper='sheet',Gold='sheet',Silver='sheet',Gilt='sheet',Lead='cast',Rust='patina',
+ Cotton='weave',Linen='weave',SailCloth='weave',Wool='pile',Felt='pile',Knit='weave',Fleece='pile',Velvet='velvet',Silk='satin',Denim='weave',Twill='weave',Ballistic='weave',Quilt='weave',Cord='weave',Hide='hide',HideDark='hide',HideRed='hide',HideWorn='hide',Suede='hide',ScaleHide='hide',Rubber='soft',Plastic='soft',Cardboard='soft',Paper='soft',Wax='soft',Bone='bone',Horn='bone',Terracotta='pot',Pottery='pot',PotteryPale='pot',BrickRed='clay',RoofTile='clay',Thatch='thatch',Soil='rock',Mail='patina',Brass='cast',BrassDull='cast',Bronze='cast',Verdigris='patina',Steel='sheet',CastIron='cast',SteelBrushed='sheet',Plate='sheet',Galvanised='sheet',Aluminium='sheet',Titanium='sheet',Plasteel='sheet',Copper='sheet',Gold='sheet',Silver='sheet',Gilt='sheet',Lead='cast',Rust='patina',
  Timber='wood',TimberPale='wood',Cherry='polish',OakFine='oak',Lacquer='polish',GreenPaint='paint',RedPaint='paint',Cloth='cloth',Canvas='canvas',Hessian='canvas',Leather='leather')
 RUSTS=dict(Iron=.35,IronWorn=1.)      # how readily it rusts
 PALE={'PalStone','PalGrey','StoneCream','StoneGrey','RuinStone','Mortar','Plaster','Marble','DeckStone','DeckStoneB','PaveWarm','CeilRock'}      # pale quarry stone may differ in hue from block to block, strong colours hardly
@@ -201,6 +203,7 @@ def lay(m):
     if coat and OF[k]=='marble': L(math('MULTIPLY',ramp(up.outputs[2],.80,.97),coat),b.inputs['Coat Weight']); b.inputs['Coat Roughness'].default_value=.08
     elif coat: b.inputs['Coat Weight'].default_value=coat; b.inputs['Coat Roughness'].default_value=.08
     if OF[k] in('cloth','canvas'): b.inputs['Sheen Weight'].default_value=.08; b.inputs['Sheen Roughness'].default_value=.4
+    if OF[k] in('velvet','pile'): b.inputs['Sheen Weight'].default_value=.9 if OF[k]=='velvet' else .25; b.inputs['Sheen Roughness'].default_value=.35; b.inputs['Sheen Tint'].default_value=(*[min(1.,c_*3+.12) for c_ in mean_col(next(n_.image for n_ in t.nodes if n_.type=='TEX_IMAGE' and n_.image and 'BaseColor' in n_.image.name))[:3]],1)      # standing threads catch the light at the rim
     m['surf']=1; undo.append((m,b,old,new))
 def nojoints(me,w,lab):
     import numpy as np
