@@ -29,5 +29,6 @@
   {"lesson": 77, "what": "the insect lair's hide pictures could not be saved a second time: their file was on disk but not loaded", "file": "game/Source/Rim3DEditor/LairHideCommandlet.cpp", "has": "FullyLoad()", "if": "LairHide"},
   {"lesson": 82, "what": "the water and flood tests looked for a river on map seed 42, which has none since the hills came: they try several maps now", "file": "game/Source/Rim3D/SmokeTestWater.cpp", "has": "WaterSmokeServes("},
   {"lesson": 82, "what": "the flood test's part of the same", "file": "game/Source/Rim3D/SmokeTestFlood.cpp", "has": "FloodSmokeRuns("},
-  {"lesson": 87, "what": "the floating rocks test built its hut while the sim was paused and never let it step: nothing stood there", "file": "game/Source/Rim3D/SmokeTestSkyRocks.cpp", "has": "StepOnce()", "if": "skyrocks_tops"}
+  {"lesson": 87, "what": "the floating rocks test built its hut while the sim was paused and never let it step: nothing stood there", "file": "game/Source/Rim3D/SmokeTestSkyRocks.cpp", "has": "StepOnce()", "if": "skyrocks_tops"},
+  {"lesson": 90, "what": "a child of the big city came as three skinned meshes on one skin and Unreal imported three (child-art): joined into one before", "file": "assets/pc_files.txt", "has": "tools/children/join_parts.py", "if": "assets/raw/children/"}
 ]
