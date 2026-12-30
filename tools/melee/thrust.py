@@ -86,4 +86,5 @@ def main(name):
     np.savez(f"{CLIPS}/{name}.npz", names=B.names, P=P.astype("f4"), R=(D @ B.R0).astype("f4"), R0=B.R0.astype("f4"), H0=B.H0.astype("f4")); print(name, LONG / 30, "s; an arm short by at most", round(worst, 3), "m")
 
 
-for n in STANCE: main(n)
+if __name__ == "__main__":
+    for n in STANCE: main(n)

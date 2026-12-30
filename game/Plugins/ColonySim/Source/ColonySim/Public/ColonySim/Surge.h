@@ -101,6 +101,7 @@ public:
     // Lets one go from there, that way. Its id, 0 when there is no such.
     uint32_t start(Entity caster, const std::string& ability, float x, float y, float z, float dx, float dy, float dz, int level, uint64_t seed);
     void moveMouth(uint32_t id, float x, float y, float z);
+    void reached(uint32_t id, Entity thing);  // something else struck it already: this one leaves it alone
     void stop(uint32_t id);  // no more comes out; what is out goes on
 
     // Before what flies moves.

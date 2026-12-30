@@ -2530,6 +2530,7 @@ bool MeleeSystem::moveBlow(Entity pawn, const MoveBlow& blow) {
     m.startY = at.y;
     m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL) ^
                         (uint64_t{entt::to_integral(blow.target)} << 7));
+    m.noAnswer = blow.noAnswer;
     moveBlow_ = &blow;
     ++swings_;
     strike(pawn, m);
@@ -2544,6 +2545,7 @@ bool MeleeSystem::moveBlow(Entity pawn, const MoveBlow& blow) {
     after.weaponTool = before.weaponTool;
     after.offhandBlow = before.offhandBlow;
     after.finisher = before.finisher;
+    after.noAnswer = before.noAnswer;
     after.committed = before.committed;
     after.low = before.low;
     after.turnX = before.turnX;

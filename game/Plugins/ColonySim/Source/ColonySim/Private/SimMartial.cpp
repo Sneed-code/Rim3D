@@ -57,6 +57,7 @@ void Sim::setUpMartial() {
     martial_->setEventLog(&events_);
     martial_->setFoes([this](Entity pawn, Entity other) { return fighters_->foes(pawn, other); });
     martial_->setSpares(spares_.get());
+    martial_->setSurge(surge_.get());
     martial_->setHeld([this](Entity pawn) {
         return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || pawnCarrier_->carrying(pawn) != kNoEntity || melee_->finisherOf(pawn) != nullptr;
     });

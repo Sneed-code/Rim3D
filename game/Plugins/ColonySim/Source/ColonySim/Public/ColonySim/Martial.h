@@ -25,6 +25,7 @@ class MeleeSystem;
 class ParkourSystem;
 class PushSystem;
 class Rng;
+class SurgeSystem;
 class StateHasher;
 class Things;
 struct GameTime;
@@ -62,6 +63,8 @@ struct MartialNumbers {
     float landing = 11.0f;  // Leap: metres a second it comes down with, for the push
     float far = 0.35f;      // Leap: how much of it is left at the rim
     float around = 8.0f;    // Leap: damage to those the weapon doesn't reach, where it is strongest
+    float wind = 7.0f;      // Dash: metres a second the air it drags along gives a loose thing of a kilogram
+    float wake = 1.6f;      // Dash: how far to each side
     float rise = 3.5f;      // Leap: metres it can go up
     float turns = 6.0f;     // Whirlwind: times round
     float pace = 0.8f;      // Whirlwind: share of their walk
@@ -98,6 +101,7 @@ public:
     void setFoes(std::function<bool(Entity, Entity)> hook) { foes_ = std::move(hook); }
     // Whether something else holds their body (climbing, carrying somebody, a finisher).
     void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what the moves leave alone; all else they hit (Spares.h)
+    void setSurge(SurgeSystem* surge) { surge_ = surge; }  // the air a landing drives out (Surge.h, the ability's `air` block)
     void setHeld(std::function<bool(Entity)> hook) { held_ = std::move(hook); }
 
     const MartialNumbers* numbers(const std::string& ability) const;
@@ -130,6 +134,7 @@ private:
     void finish(MartialMove& m, const MartialNumbers& n);
     bool stepOne(MartialMove& m, const AbilityDef& a, const MartialNumbers& n, Rng& rng);  // false: over
     void dash(MartialMove& m, const MartialNumbers& n, Rng& rng);
+    void gust(MartialMove& m, const MartialNumbers& n, float went);  // what lies beside a dash is blown away
     void slam(MartialMove& m, const MartialNumbers& n, Rng& rng);
     void whirl(MartialMove& m, const MartialNumbers& n, Rng& rng);
     bool nextMark(MartialMove& m, const MartialNumbers& n);  // on to the next of them; false: there is none
@@ -160,6 +165,7 @@ private:
     std::function<bool(Entity, Entity)> foes_;
     std::function<bool(Entity)> held_;
     const Spares* spares_ = nullptr;
+    SurgeSystem* surge_ = nullptr;
 };
 
 }  // namespace colony

@@ -233,6 +233,7 @@ struct MoveBlow {
     float guard = 1.0f;   // times the stamina a guard pays for it
     float push = 0.0f;    // times the push of an ordinary blow; 0 when the move pushes by itself (Push.h)
     bool knocks = false;  // a broken stance goes down
+    bool noAnswer = false;  // a parry stops it and wins nothing by it
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge

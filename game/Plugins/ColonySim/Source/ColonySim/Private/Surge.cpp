@@ -47,10 +47,12 @@ float surgeChance(uint64_t a, uint64_t salt) { return static_cast<float>(splitMi
 
 SurgeNumbers SurgeSystem::read(const Def& def, const DefDatabase& defs) {
     SurgeNumbers n;
+    // A spell has it in its `spell` block, what else lets one go (a landing, Martial.h) in one of its own.
+    const std::string at = def.has("spell.surge") ? "spell.surge." : "air.";
     const auto num = [&](const char* key, float& value) {
-        value = std::max(0.0f, static_cast<float>(def.number((std::string("spell.surge.") + key).c_str(), static_cast<double>(value))));
+        value = std::max(0.0f, static_cast<float>(def.number((at + key).c_str(), static_cast<double>(value))));
     };
-    const std::string kind = def.text("spell.surge.kind", "Shock");
+    const std::string kind = def.text((at + "kind").c_str(), "Shock");
     n.kind = kind == "Ring" ? SurgeKind::Ring : kind == "Breath" ? SurgeKind::Breath : SurgeKind::Shock;
     num("reach", n.shape.reach);
     num("half", n.shape.half);
@@ -80,9 +82,9 @@ SurgeNumbers SurgeSystem::read(const Def& def, const DefDatabase& defs) {
     n.shape.half = std::clamp(n.shape.half, 5.0f, 180.0f);
     n.flow.reach = n.shape.reach;
     n.flow.speed = std::max(5.0f, n.shape.speed);
-    n.flow.parcels = std::clamp(static_cast<int>(def.number("spell.surge.parcels", 240.0)), 1, 2000);
-    n.flow.sink = -static_cast<float>(def.number("spell.surge.rise", 2.0));  // hot air goes up
-    n.damageType = defs.idOf("DamageTypes", def.text("spell.surge.damageDef", "Blunt"));
+    n.flow.parcels = std::clamp(static_cast<int>(def.number((at + "parcels").c_str(), 240.0)), 1, 2000);
+    n.flow.sink = -static_cast<float>(def.number((at + "rise").c_str(), 2.0));  // hot air goes up
+    n.damageType = defs.idOf("DamageTypes", def.text((at + "damageDef").c_str(), "Blunt"));
     return n;
 }
 
@@ -96,7 +98,7 @@ void SurgeSystem::readNumbers(const TunedDefs& defs) {
     numbers_.clear();
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
-        if (def.has("spell.surge")) {
+        if (def.has("spell.surge") || def.has("air")) {
             numbers_.emplace_back(def.defName(), read(def, defs.all()));
         }
     }
@@ -145,6 +147,14 @@ void SurgeSystem::moveMouth(uint32_t id, float x, float y, float z) {
             s.x = x;
             s.y = y;
             s.z = z;
+        }
+    }
+}
+
+void SurgeSystem::reached(uint32_t id, Entity thing) {
+    for (Surge& s : surges_) {
+        if (s.id == id) {
+            (void)first(s, thing);
         }
     }
 }

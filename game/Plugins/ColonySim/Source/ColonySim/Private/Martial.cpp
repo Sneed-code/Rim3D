@@ -18,6 +18,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -42,7 +43,9 @@ constexpr const char* kMartialThrust = "Motion_SS_Riposte";  // the one thrust t
 constexpr const char* kMartialDashTwo = "Motion_DashTwo";  // what a dash looks like, both hands on the weapon
 constexpr const char* kMartialDashOne = "Motion_DashOne";
 constexpr const char* kMartialWhirl = "Motion_Whirlwind";
-constexpr int kMartialThings = 30;         // loose things a landing sends flying
+constexpr const char* kMartialLeapTwo = "Motion_LeapTwo";  // down on them into a crouch, both hands on the weapon
+constexpr const char* kMartialLeapOne = "Motion_LeapOne";
+constexpr float kMartialGustTop = 14.0f;   // metres a second the wind of a dash gives at most
 
 int martialSteps(float seconds) { return std::max(1, static_cast<int>(std::lround(seconds * kMartialSteps))); }
 
@@ -91,10 +94,13 @@ void MartialSystem::readNumbers(const TunedDefs& defs) {
         num("far", n.far);
         num("around", n.around);
         num("rise", n.rise);
+        num("wind", n.wind);
+        num("wake", n.wake);
         num("turns", n.turns);
         num("pace", n.pace);
         num("strike", n.strike);
         n.strikes = std::clamp(static_cast<int>(std::lround(def.number("move.strikes", 5.0))), 1, 30);
+        n.wake = std::min(6.0f, n.wake);
         n.speed = std::max(1.0f, n.speed);
         n.far = std::min(1.0f, n.far);
         n.radius = std::clamp(n.radius, 0.5f, 20.0f);
@@ -407,7 +413,10 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
         case AbilityKind::Leap:
             m.steps = reg.get<Traverse>(pawn).steps;
             begin(m, MartialPhase::Go, static_cast<float>(m.steps) / kMartialSteps);
-            play(m, melee_.moveClip(pawn, SoulsAttack::JumpHeavy), m.steps, false);
+            {
+                const MotionClip* land = combat_.motion().clip(melee_.twoHander(pawn) ? kMartialLeapTwo : kMartialLeapOne);
+                play(m, land != nullptr && land->hitSeconds > 0.0f ? land : melee_.moveClip(pawn, SoulsAttack::JumpHeavy), m.steps, false);
+            }
             break;
         case AbilityKind::Whirlwind:
             play(m, combat_.motion().clip(combat_.motion().clipId(kMartialWhirl)), m.steps, true);
@@ -575,6 +584,7 @@ void MartialSystem::dash(MartialMove& m, const MartialNumbers& n, Rng& rng) {
     if (want > 0.0f) {
         const float went = combat_.motion().sweep(m.pawn, m.dx * want, m.dy * want);
         m.left -= std::max(went, 0.35f * want);
+        gust(m, n, went);
     }
     face(m.pawn, m.dx, m.dy);
 }
@@ -631,34 +641,51 @@ void MartialSystem::slam(MartialMove& m, const MartialNumbers& n, Rng& rng) {
         mover.speed = n.landing * force;
         push_.pawn(m.pawn, mover, e, d > 0.05f ? ox / d : m.dx, d > 0.05f ? oy / d : m.dy);
     }
-    // Whatever lies about jumps away, by weight.
-    if (spares_ != nullptr && spares_->buildings(m.pawn)) {
+    // The air it drives out goes on over the ground, to whom and what the blow itself didn't reach.
+    if (surge_ == nullptr) {
         return;
     }
-    int flown = 0;
-    const int r = static_cast<int>(n.radius) + 1;
+    const uint64_t seed = splitMix64((static_cast<uint64_t>(time_.steps) << 20) ^ uint64_t{entt::to_integral(m.pawn)});
+    if (const uint32_t air = surge_->start(m.pawn, m.ability, at.x, at.y, floor, m.dx, m.dy, 0.0f, at.level, seed); air != 0) {
+        for (const Entity e : near) {
+            surge_->reached(air, e);
+        }
+    }
+}
+
+// The air a dash drags along: loose things beside its way are blown aside and after it, the light ones far.
+void MartialSystem::gust(MartialMove& m, const MartialNumbers& n, float went) {
+    if (n.wind <= 0.0f || n.wake <= 0.0f || (spares_ != nullptr && spares_->buildings(m.pawn))) {
+        return;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position at = reg.get<Position>(m.pawn);
+    const int r = static_cast<int>(n.wake + went) + 1;
     const int mx = static_cast<int>(std::floor(at.x)), my = static_cast<int>(std::floor(at.y));
     for (int cy = my - r; cy <= my + r; ++cy) {
         for (int cx = mx - r; cx <= mx + r; ++cx) {
             const CellPos c{cx, cy, at.level};
-            const float ox = static_cast<float>(cx) + 0.5f - at.x, oy = static_cast<float>(cy) + 0.5f - at.y;
-            const float d = std::hypot(ox, oy);
-            if (!map_.inBounds(c) || d > n.radius) {
+            if (!map_.inBounds(c)) {
                 continue;
+            }
+            const float ox = static_cast<float>(cx) + 0.5f - at.x, oy = static_cast<float>(cy) + 0.5f - at.y;
+            const float along = ox * m.dx + oy * m.dy;
+            const float side = oy * m.dx - ox * m.dy;  // to their left
+            if (along > 0.3f || along < -went - 0.7f || std::fabs(side) > n.wake) {
+                continue;  // it comes behind them
             }
             std::vector<Entity> loose = things_.itemsAt(c);
             if (const Entity b = map_.buildingAt(c); b != kNoEntity && reg.valid(b) && reg.all_of<Position, Thing>(b)) {
                 loose.push_back(b);
             }
             for (const Entity e : loose) {
-                if (flown >= kMartialThings || !reg.valid(e) || flung_.find(e) != nullptr || !flung_.loose(e)) {
+                if (!reg.valid(e) || flung_.find(e) != nullptr || !flung_.loose(e) || !hits(m.pawn, e) || !first(m, e)) {
                     continue;
                 }
-                const float weight = mover.kg * mover.force;
-                const float goes = n.landing * (1.0f - (1.0f - n.far) * d / n.radius) * weight / (weight + std::max(0.1f, flung_.massKg(e))) * 0.5f;
-                const float l = std::max(0.2f, d);
-                if (goes > flung_.rules().loose && flung_.fling(e, ox / l * goes, oy / l * goes, 1.0f + 0.35f * goes, m.pawn)) {
-                    ++flown;
+                const float goes = std::min(kMartialGustTop, n.wind * m.pace * (1.0f - 0.5f * std::fabs(side) / n.wake) * std::pow(std::max(0.05f, flung_.massKg(e)), -0.36f));
+                const float aside = side >= 0.0f ? kMartialAside : -kMartialAside;
+                if (goes > flung_.rules().loose) {
+                    (void)flung_.fling(e, (m.dx * kMartialAlong - m.dy * aside) * goes, (m.dy * kMartialAlong + m.dx * aside) * goes, 0.8f + 0.3f * goes, m.pawn);
                 }
             }
         }
@@ -799,7 +826,7 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
             break;
         case AbilityKind::Leap:
             if (const Traverse* flight = reg.try_get<Traverse>(m.pawn); flight == nullptr || flight->kind != TraverseKind::Jet) {
-                reg.remove<Traverse>(m.pawn);  // the blow is how they land, not a crouch
+                reg.remove<Traverse>(m.pawn);  // the clip of the blow has the crouch they land in
                 slam(m, n, rng);
                 finish(m, n);
             } else if (m.step > m.steps + 60) {
@@ -854,6 +881,7 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
                     blow.poise = n.poise;
                     blow.guard = n.guard;
                     blow.push = n.push;
+                    blow.noAnswer = true;  // sneed: it can be parried, but not answered
                     melee_.moveBlow(m.pawn, blow);
                     // The cut is followed through until they are on their way to the next.
                     hold(m.pawn, false, static_cast<float>(m.steps - m.step) / kMartialSteps + 0.3f);
