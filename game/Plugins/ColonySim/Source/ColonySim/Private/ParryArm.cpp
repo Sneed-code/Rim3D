@@ -283,6 +283,9 @@ ParryArm::Pick ParryArm::choose(const ParryArmIn& in, const V3& touch, const V3&
                 // Out before the chest and on its own side: an arm folded in tight or wrapped round the chest looks broken.
                 cost += 150.0 * parrySquare(std::max(0.0, -dot(arm, across) / reach - kParryCross));
                 cost += 150.0 * parrySquare(std::max(0.0, kParryAhead - dot(arm, in.forward) / reach));
+                if (offAlong > 0.5 * reach) {
+                    cost += 4.0 * std::fabs(along - 0.5 * offAlong) / reach;  // a staff held wide takes it between the hands, not on one
+                }
                 if (in.twoHands) {
                     const V3 off = sub(add(grip, mul(one.way, offAlong)), in.shoulder[1 - main]);
                     cost += 200.0 * parrySquare(parryOutside(length(off) / reach, 0.5, 0.92));

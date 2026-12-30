@@ -72,7 +72,7 @@ def part(R, k):
 
 
 class Parry:
-    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []; s.e = {}
+    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []; s.e = {}; s.met = [False, False]
 
     def __call__(s, F, rows, before, u, dt, back=7):
         for q in (0, 1):
@@ -80,13 +80,17 @@ class Parry:
             if to >= 0: to = to + 1 - u
             if since >= 0: since = since - 1 + u if since > 0 else 0
             if s.k[q] == "none" or (to < 0 and since < 0 and s.p[q] is None): continue
-            if s.p[q] is None: s.p[q] = ctypes.c_void_p(L.parry_new()); s.e = {}
+            if s.p[q] is None: s.p[q] = ctypes.c_void_p(L.parry_new()); s.e = {}; s.met[q] = False
+            s.met[q] |= since >= 0
             el = lambda who, d, Z: s.e.setdefault((who, d), arr(unit(Z[I[f"lowerarm_{d}"]] - (Z[I[f"upperarm_{d}"]] + Z[I[f"hand_{d}"]]) / 2)))
             me, foe = F[q].out[-1], F[1 - q].out[-1]; X, D = me["X"], me["D"]; Y, E = foe["X"], foe["D"]; fwd = unit((Y[I["pelvis"]] - X[I["pelvis"]]) * [1, 1, 0]); side = np.cross(fwd, UP)
             g, way = held(X, s.k[q]); ab, be, ra = shape(s.k[q]); F1, P1 = hand(X, "r"); two = any(t in s.k[q] for t in TWO)
             # The other hand's place on the weapon stays what it was as the parry began: the game holds it there (PinHands); a clip lets go.
             A = frame(F1, way)
-            if two and s.o[q] is None: s.o[q] = [A.T @ (X[I["hand_l"]] - g)] + [A.T @ x for x in hand(X, "l")]
+            if two and s.o[q] is None:
+                s.o[q] = [A.T @ (X[I["hand_l"]] - g)] + [A.T @ x for x in hand(X, "l")]
+                # A spear's hold in the game: the other hand half a metre further to the point (MeleeWeapons.json "hold"), whatever the clip does.
+                if "Spear" in s.k[q]: s.o[q][0][0] += .5 - ((X[I["hand_l"]] + X[I["middle_01_l"]]) / 2 - g) @ way
             O = [g + A @ s.o[q][0], A @ s.o[q][1], A @ s.o[q][2]] if two else [X[I["hand_l"]], *hand(X, "l")]
             if s.k[1 - q] == "none":
                 d = max("lr", key=lambda d: -np.linalg.norm(Y[I[f"hand_{d}"]] - X[I["spine_03"]])); fa, fb, fr = Y[I[f"lowerarm_{d}"]], Y[I[f"middle_01_{d}"]] + .04 * unit(Y[I[f"middle_01_{d}"]] - Y[I[f"lowerarm_{d}"]]), .045
@@ -113,10 +117,10 @@ class Parry:
             g2, w2 = held(X, s.k[q])
             if o[27]: h = X[I["hand_l"]].copy(); Fg, Pg = hand(X, "l"); Rg2 = rot(G[2], o[28]); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); left = arm_to(D, X, "l", (a(Rg2 @ O[1], Rg2 @ O[2]) @ a(Fg, Pg).T, G[1], h), fwd, side, w, None, el(0, "l", X))
             if two: 
-                wl = min(1, 5 * w); A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
+                wl = float(w) if "Spear" in s.k[q] and not s.met[q] else min(1, 5 * w); A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
                 left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, wl), h + wl * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2, el(0, "l", X))
             # Both hands are on a shaft: read off two hands that close together its way wobbles, so it is told.
-            if "Spear" in s.k[q]: w2 = me["way"] = unit(w2 * (1 - w) + wv * w)
+            if "Spear" in s.k[q]: w2 = me["way"] = wv
             c, wy = held(Y, s.k[1 - q]) if s.k[1 - q] != "none" else (Rg(fa), unit(Rg(fb) - Rg(fa))); ln = np.linalg.norm(fb - fa)
             if "Spear" in s.k[1 - q] and k: wy = foe["way"] = unit(wy * (1 - k) + unit(Rg(fb) - Rg(fa)) * k)
             gap = min(np.linalg.norm(g2 + w2 * a - (c + wy * b)) for a in np.linspace(0, ab, 40) for b in np.linspace(0, ln, 40)) - ra - fr
