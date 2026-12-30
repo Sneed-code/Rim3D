@@ -37,7 +37,7 @@ def about(D, X, bone, R, at):
 
 def held(X, kind):
     p, way = grip(X)
-    if "Spear" in kind and np.linalg.norm(X[I["hand_l"]] - p) > .2: way = unit((X[I["hand_l"]] + X[I["middle_01_l"]]) / 2 - p)
+    if "Spear" in kind and np.linalg.norm(X[I["hand_l"]] - p) > .2: line = unit((X[I["hand_l"]] + X[I["middle_01_l"]]) / 2 - p); way = line * (1 if line @ way > 0 else -1)  # (the point is where the main thumb is, whichever hand is ahead)
     return p, way
 
 
@@ -109,8 +109,8 @@ class Parry:
             M = fr2(Rw @ F1, wv) @ fr2(f1, w1).T; rep = arm_to(D, X, "r", (M, want, g1), fwd, side, w); left = [0, 0, 0]
             g2, w2 = held(X, s.k[q])
             if two: 
-                A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
-                left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, w), h + w * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2)
+                wl = min(1, 5 * w); A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
+                left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, wl), h + wl * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2)
             # Both hands are on a shaft: read off two hands that close together its way wobbles, so it is told.
             if "Spear" in s.k[q]: w2 = me["way"] = unit(w2 * (1 - w) + wv * w)
             c, wy = held(Y, s.k[1 - q]) if s.k[1 - q] != "none" else (Rg(fa), unit(Rg(fb) - Rg(fa))); ln = np.linalg.norm(fb - fa)

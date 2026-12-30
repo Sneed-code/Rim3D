@@ -210,9 +210,9 @@ ParryTestBout parryTestBout(const ParryTestAsk& ask) {
 
 TEST_CASE("Parry: a press in the last moment before the blow lands stops it, costs stamina and makes the attacker reel") {
     for (const char* theirs : {"Melee_Gladius", "Melee_Longsword", "Melee_Club", "Melee_Spear", "Melee_Knife", "Melee_Zeushammer"}) {
-        for (const char* mine : {"Melee_Knife", "Melee_Longsword", "Melee_Spear"}) {
-            CAPTURE(theirs);
-            CAPTURE(mine);
+        for (const char* mine : {"Melee_Gladius", "Melee_Longsword", "Melee_Spear"}) {
+            CAPTURE(std::string(theirs));
+            CAPTURE(std::string(mine));
             ParryTestAsk ask;
             ask.mine = mine;
             ask.theirs = theirs;
@@ -232,6 +232,15 @@ TEST_CASE("Parry: a press in the last moment before the blow lands stops it, cos
             }
             CHECK_FALSE(b.sim->melee().soulsStunned(b.foe));
         }
+    }
+    // A knife (its base damage is halved in tuning.json) stops a sword its own size, and only softens the big ones.
+    for (const auto& [theirs, soft] : {std::pair<const char*, int>{"Melee_Gladius", 0}, {"Melee_Longsword", 1}, {"Melee_Zeushammer", 1}}) {
+        ParryTestAsk ask;
+        ask.mine = "Melee_Knife";
+        ask.theirs = theirs;
+        ParryTestBout b = parryTestBout(ask);
+        CHECK(b.parried);
+        CHECK(b.met.count == soft);
     }
 }
 
@@ -460,8 +469,12 @@ TEST_CASE("Parry: computer fighters parry by skill, often enough and never alway
             press.pawn = foe;
             press.target = man;
             sim->submit(press);
-            for (int s = 0; s < 60; ++s) {
+            bool landed = false;
+            for (int s = 0; s < 60 && !landed; ++s) {
                 sim->step();
+                for (const Event& e : sim->events()) {
+                    landed = landed || (e.type == EventType::MeleeHit && e.thing == foe);
+                }
             }
             ++swings;
             parried += sim->melee().parries() > 0 ? 1 : 0;
@@ -522,7 +535,7 @@ TEST_CASE("Parry: it sounds as one clash of the weapons, and a save and a replay
     SaveLoadResult half = loadSim(saveSim(*sim), parryTestDefs());
     PARRY_REQUIRE(half.sim != nullptr);
     CHECK(half.sim->stateHash() == sim->stateHash());
-    CHECK_FALSE(half.sim->combat().parryAllowed());
+    CHECK(half.sim->combat().parryAllowed());  // a setting of the player's, not of the save: the game sends it again
     Replay log;
     std::string error;
     PARRY_REQUIRE(readReplay(writeReplay(recordReplay(*sim)), log, error));

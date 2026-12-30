@@ -94,6 +94,7 @@ for k, t in enumerate(when):
             p, x = grip(o["X"]); h = o["X"]
             if "Spear" in j["weapons"][q] and np.linalg.norm(h[I["hand_l"]] - p) > .3:  # both hands are on a shaft (the game's hold)
                 x = (h[I["hand_l"]] + h[I["middle_01_l"]]) / 2 - p; x /= np.linalg.norm(x)
+                x = x * (1 if x @ grip(h)[1] > 0 else -1)
             if "way" in o: x = o["way"]
             z = h[I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
             # The cutting edge leads the knuckles.

@@ -36,18 +36,25 @@ rebindable), which also works with a shield.
 One rule for every weapon, body and blow, no clip. The snapshot says `parryIn` (steps until they meet, told only for a press
 that works) and `parrySince`. From where both weapons are in their own animations it finds:
 
-1. **Where they meet**: the near part of the attacker's weapon, kept before the defender's chest or face and inside the arms' reach.
-2. **How the weapon stands across it**: directions all round are tried, the cheapest wins (crossing the blow, tip up, arms and wrist
-   easy, clear of the own body, near the animation). Chosen while it comes, fixed once they touch.
-3. **Both give**: the attacker's arm turns about its shoulder so that its weapon stops there; a short jolt at the clash; chest and
-   knees go into it. Then both ease back into whatever their animation does by then.
+1. **Where they meet**: the near part of the attacker's weapon, brought ahead of the defender's face (measured from between the shoulders and
+   the head, because a fighter leans) and inside the arms' reach. Once met it stays there, whatever the attacker's clip does.
+2. **How the attacker's weapon stops**: swung about its shoulder, then turned as little as its own wrists need (`giveWay`), never further off than
+   its arm is long.
+3. **How the weapon stands across it**: directions all round are tried, the cheapest wins (crossing the blow, tip up, arms in their reach, no
+   blade through either body); of the best 24 the one where wrists bend least and no elbow comes up beside the face (`parryStrain`).
+   The arms are judged from where the chest's own turn leaves the shoulders. A second hand may turn 40 degrees about the shaft it holds.
+4. **Both give**: a short jolt apart at the clash; chest and hips go into it; back in `returnSteps`.
 
 The rule starts from the arms as the clip alone has them (`GetAnimatedHand`), never from its own last frame.
 
-Sound: `Parry_Clash` (two weapons) or `Parry_Body` (a fist, a claw), until those are recorded the steel clang and the block.
+Sound: `Parry_Clash` (two weapons), `Parry_Wood` (one of them is wood: `visual.sound.material`) or `Parry_Body` (a fist, a claw), until those are recorded the steel clang and the block.
 
 ## Joining with other branches
 
 - Time stop (8ygtzg): the press window, the lock and a computer fighter's plan are step numbers in `Melee::parry`: they must stand
   still for whoever stands still (shift `from`, `until`, `again`, `planAt`, `metAt` as that branch does with `stunUntil`).
 - Save sections "melee" and "commands" are 17 here.
+
+Checking the drawn rule: `python3 tools/melee/parry.py duel.json` prints for every frame the gap between the weapons, how far a hand falls
+short, degrees past what wrists do, and how deep each blade is in either body (`me_foe` = the defender's blade in the attacker). A duel
+comes from `build/duel --play "P4 L"`.

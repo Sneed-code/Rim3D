@@ -771,7 +771,9 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::MeleeParried: {
             const Def* met = soundDef(db, e.struckDef);
             const bool armed = met != nullptr && !met->has("race");
-            const std::string cue = armed ? soundFirstCue(db, {"Parry_Clash", "Hit_Sharp_Steel", "Melee_Clang"}) : soundFirstCue(db, {"Parry_Body", "Melee_Block"});
+            const Def* mine = soundDef(db, e.def);
+            const bool wood = armed && (soundSlot(*met, "material") == "Wood" || (mine != nullptr && soundSlot(*mine, "material") == "Wood"));
+            const std::string cue = wood ? soundFirstCue(db, {"Parry_Wood", "Hit_Blunt_Wood", "Melee_Block"}) : armed ? soundFirstCue(db, {"Parry_Clash", "Hit_Sharp_Steel", "Melee_Clang"}) : soundFirstCue(db, {"Parry_Body", "Melee_Block"});
             if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             if (voiced(e.thing)) soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out);
             break;
