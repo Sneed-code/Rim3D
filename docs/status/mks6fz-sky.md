@@ -29,3 +29,11 @@ Insects and lair: finished models in project files `ud3xgp/insects/`; art steps 
 - Test older than the rule: the insects' new bodies (`tracker`, `bodyAheadM`, `reach`) are named by `aircraft` and `animals`; both only let them stand or be shot at and
   look at whether they are drawn, no number of theirs is tested.
 - The other smokes' sim halves (`gliders`, `lair`) ran in the cloud with `mks6fz-more`, which holds this pack. The scripts find nothing else new here.
+
+## Its trial on the PC, 2026-12-30
+
+Compiled, all 32 art steps, 12 smokes passed: gliders mechs aircraft workshop holes levels animals fire colonyview railway hud skyrocks. skyrocks failed first: its new phase put up a hut
+while the sim stood paused and never let it step (fixed in the test, d3f949447).
+
+**Seen in the pictures, no smoke fails on it, to be mended later:** the gliders `canopy` and `parachute_round` are drawn as the stiff orange wing (or the picture was taken too early);
+people landing under trees at that hour are nearly black; the mist round the floating rocks is big flat white blobs. The new cave and lair pieces were in no picture.
