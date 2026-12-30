@@ -1768,7 +1768,7 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 			const float Left = FMath::Clamp(Tile.ActiveLeft / Tile.ActiveFor, 0.0f, 1.0f);
 			Draw->AddRectFilled(ImVec2(A.x, B.y - 4.0f * Scale), ImVec2(A.x + Side * Left, B.y), Own);
 		}
-		Draw->AddRect(A, B, bWorks || Tile.bSelected ? Own : Border, 3.0f * Scale, 0, (bWorks || Tile.bSelected ? 2.5f : 1.2f) * Scale);
+		Draw->AddRect(A, B, bWorks || Tile.bSelected ? Own : Border, 3.0f * Scale, (bWorks || Tile.bSelected ? 2.5f : 1.2f) * Scale);
 		AbilityText(Draw, Tile.Key, 14.0f * Scale, ImVec2(Centre.x, B.y + 9.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()), 0.5f);
 		X += Side + Gap;
 		++Stats.TilesDrawn;
@@ -1862,11 +1862,11 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 	const float Radius = 27.0f * Scale;
 	const float From = -UE_HALF_PI;
 	Draw->PathArcTo(Middle, Radius, 0.0f, UE_TWO_PI, 48);
-	Draw->PathStroke(IM_COL32(0, 0, 0, 90), 0, 3.5f * Scale);
+	Draw->PathStroke(IM_COL32(0, 0, 0, 90), 3.5f * Scale);
 	if (Left > 0.0f)
 	{
 		Draw->PathArcTo(Middle, Radius, From, From + UE_TWO_PI * Left, 48);
-		Draw->PathStroke(Grip->holdLeft < 1.0f ? Bad : IM_COL32(200, 214, 255, 235), 0, 2.4f * Scale);
+		Draw->PathStroke(Grip->holdLeft < 1.0f ? Bad : IM_COL32(200, 214, 255, 235), 2.4f * Scale);
 	}
 	Draw->AddCircleFilled(Middle, 2.2f * Scale, IM_COL32(225, 232, 255, 240));
 	// What it weighs and how fast it would leave, beside the ring.
