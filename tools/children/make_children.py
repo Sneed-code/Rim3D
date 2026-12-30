@@ -19,6 +19,7 @@ sys.path[:0] = [HERE]
 import child_hair as ch  # noqa: E402
 import child_moves as cm  # noqa: E402
 import child_shape as cs  # noqa: E402
+import join_parts  # noqa: E402
 
 
 def srgb(c):
@@ -992,6 +993,7 @@ def main():
             ob.select_set(True)
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"Child_{who['name']}.glb"), use_selection=True, export_animation_mode="ACTIONS",
                                   export_force_sampling=True, export_image_format="JPEG", export_jpeg_quality=92)
+        join_parts.join(join_parts.Path(out) / f"Child_{who['name']}.glb")  # one mesh, or Unreal imports three
         if look:
             show(out, made["H"], who["name"], arm)
 
