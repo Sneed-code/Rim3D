@@ -17,6 +17,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <cmath>
 
@@ -252,26 +254,15 @@ namespace
 	}
 
 	/** Whether this map serves the whole test: a river at least ten metres wide between low banks, with waist-deep and deep water by
-	 *  it, near enough for the colonists to be there within the walk. */
-	bool WaterSmokeServes(const colony::Map& Map, const colony::Snapshot& Now, const FWaterSmokeShot& River)
+	 *  it. */
+	bool WaterSmokeServes(const colony::Map& Map, const FWaterSmokeShot& River)
 	{
 		if (!River.bFound || River.Score < 10.0)
 		{
 			return false;
 		}
 		const FIntPoint Wade = WaterSmokeCellWithDepth(Map, River.Look, 0.6f, 1.0f, FIntPoint(-1, -1), 0.0f);
-		if (Wade.X < 0 || WaterSmokeCellWithDepth(Map, River.Look, 2.0f, 10.0f, FIntPoint(-1, -1), 0.0f).X < 0)
-		{
-			return false;
-		}
-		for (const colony::ThingView& View : Now.things)
-		{
-			if (View.category == colony::ThingCategory::Pawn && FVector2D::Distance(FVector2D(View.x, View.y), FVector2D(Wade)) < 110.0)
-			{
-				return true;
-			}
-		}
-		return false;
+		return Wade.X >= 0 && WaterSmokeCellWithDepth(Map, River.Look, 2.0f, 10.0f, FIntPoint(-1, -1), 0.0f).X >= 0;
 	}
 }
 
@@ -358,10 +349,14 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		GEngine->Exec(GetWorld(), TEXT("r.SetRes 1920x1080w"));
 		WaterSmokeSet(TEXT("Water.Enable"), 1.0f);
 		B->SetWorldOrigin(WaterSmokeOrigin);
-		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (18 on 12-30).
+		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (18, 14, 23 and 4
+		// on 12-30). When none of those does any more, the seeds from 1 on are tried.
+		constexpr uint64 Known[] = {18, 14, 23, 4};
+		constexpr int32 KnownCount = UE_ARRAY_COUNT(Known);
 		uint64 Used = 0;
-		for (const uint64 Seed : {18ull, 26ull, 17ull, 23ull, 35ull, 7ull, 42ull})
+		for (int32 Try = 0; Try < KnownCount + 40; ++Try)
 		{
+			const uint64 Seed = Try < KnownCount ? Known[Try] : static_cast<uint64>(Try - KnownCount + 1);
 			FSimStartOptions Options;
 			Options.Seed = Seed;
 			Options.MapSize = 512;
@@ -373,7 +368,7 @@ void USmokeTestSubsystem::BuildWaterPhases()
 				return;
 			}
 			Used = Seed;
-			if (WaterSmokeServes(B->GetSim()->map(), B->GetCurrentSnapshot(), WaterSmokeFindRiver(B->GetSim()->map())))
+			if (WaterSmokeServes(B->GetSim()->map(), WaterSmokeFindRiver(B->GetSim()->map())))
 			{
 				break;
 			}
@@ -592,6 +587,25 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		{
 			Fail(TEXT("water: fewer than two colonists"));
 			return;
+		}
+		// They start on the bank: how far from the landing the river runs is the map's business, not this test's.
+		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
+		const int32 BankX = FMath::FloorToInt32(State->River.Eye.X);
+		const int32 BankY = FMath::FloorToInt32(State->River.Eye.Y);
+		int32 Beside = 0;
+		for (const colony::Entity Who : {State->Wader, State->Swimmer})
+		{
+			colony::Position* const At = Sim->things().registry().try_get<colony::Position>(Who);
+			for (; At && Beside < 6; ++Beside)
+			{
+				if (Map.walkable(colony::CellPos{BankX + Beside, BankY, 0}))
+				{
+					At->x = BankX + Beside + 0.5f;
+					At->y = BankY + 0.5f;
+					++Beside;
+					break;
+				}
+			}
 		}
 		B->Submit(colony::DraftCommand{State->Wader, true});
 		B->Submit(colony::DraftCommand{State->Swimmer, true});
