@@ -16,5 +16,5 @@ Nothing here plays in the game yet: it needs the FBX files copied to `game\Saved
 No PR until the line is clear.
 
 2026-12-30, everyday life for towns, villages and the fantasy city: 17 more clips from the free CMU recordings (246 registered in all),
-16 videos planned (4 Omni, 12 Meta Muse), not tracked yet: they wait on the PC's Desktop for a gap between tests. What was filmed and what
+16 videos filmed (4 Omni, 12 Meta Muse), not tracked yet: they wait on the PC's Desktop for a gap between tests. What was filmed and what
 comes next: project files `Mocap/prompts/batch8.md`. The one index of all clips: project files `Mocap/INDEX.md` (`tools/mocap/clip_index.py`).
