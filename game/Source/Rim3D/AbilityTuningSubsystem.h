@@ -69,6 +69,7 @@ private:
 	void SubmitSet(USimSubsystem& Bridge);
 	void SubmitSpares(USimSubsystem& Bridge, bool bFriends, bool bBuildings);
 	void DrawKnob(const colony::AbilityKnob& Knob, float Value, float Scale);
+	void DrawKnobSlider(const colony::AbilityKnob& Knob, float Value, float Scale);
 
 	std::vector<colony::AbilityTune> Set;
 	/** The slider being dragged and its value until it is let go. */

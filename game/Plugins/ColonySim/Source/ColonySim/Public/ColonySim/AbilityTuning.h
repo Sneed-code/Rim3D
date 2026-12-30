@@ -34,6 +34,7 @@ struct AbilityKnob {
     float high = 1.0f;
     float step = 0.05f;
     float usual = 0.0f;  // what the game ships with
+    bool onOff = false;  // 0 is off, 1 is on
     DefId def;
     std::string path;    // in the def
 };

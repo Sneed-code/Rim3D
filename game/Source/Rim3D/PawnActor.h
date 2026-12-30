@@ -453,6 +453,8 @@ public:
 	void PlayDodge(const FVector& TowardWorld);
 	/** Freezes the swing, the animation and the flinch for `Seconds` of real time (the hit-stop). */
 	void HitStop(float Seconds, bool bStruck = false);
+	/** A parry's lean of the chest in the world, for the next animation update only (WeaponDrawParry.cpp sets it each frame). */
+	void SetParryLean(const FQuat& World) { ParryLean = World; }
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */
@@ -984,6 +986,7 @@ private:
 	float LeanDegrees = 0.0f;
 	/** The hit lean drawn last, and the one a new hit took over from (eased out under the new one). */
 	FQuat LeanShown = FQuat::Identity;
+	FQuat ParryLean = FQuat::Identity;
 	FQuat LeanCarry = FQuat::Identity;
 	int32 HitReactions = 0;
 	int32 FleshKicks = 0;

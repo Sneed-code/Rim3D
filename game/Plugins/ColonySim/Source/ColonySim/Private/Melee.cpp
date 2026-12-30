@@ -326,6 +326,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
     : things_(things), map_(map), combat_(combat), health_(health), defs_(defs), time_(time), seed_(seed) {
     meleeReadRules(defs_, rules_);
     soulsReadRules(defs_, souls_);
+    readParryRules(defs_, parry_);
     arcTypes_.assign(defs_.size(), 0);
     for (const std::string& name : rules_.arcDamageTypes) {
         const DefId id = defs_.idOf("DamageTypes", name);
@@ -1357,6 +1358,9 @@ void MeleeSystem::prepareDefense(Entity defender, Entity attacker, int stepsToHi
     d.threat = attacker;
     d.defense = MeleeDefense::None;
     d.dodged = false;
+    if (parryPlan(defender, attacker, stepsToHit, seed)) {
+        return;  // it means to parry this one (docs/design/parry.md), reeling or not
+    }
     // Busy with its own swing or a shot, or just after a sidestep or its own strike: no defense.
     const Shooter* s = reg.try_get<Shooter>(defender);
     if (d.phase == MeleePhase::Windup || (s != nullptr && (s->phase == ShotPhase::Aiming || s->phase == ShotPhase::Firing)) ||
@@ -1999,7 +2003,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     if (impale != nullptr) {
         blow *= impale->damage;
     }
-    const float power = tool->power * blow;
+    float power = tool->power * blow;
     const float penetration = combat_.pierce(pawn, tool->penetration * blow);
     const Position& pos = reg.get<Position>(pawn);
     const float ox = pos.x;
@@ -2254,6 +2258,26 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);
         const bool facing = vpost.facingX * (pos.x - vp.x) + vpost.facingY * (pos.y - vp.y) > 0.0f;
+        // The timed parry (sneed 2026-12-29, docs/design/parry.md): every blow that lands on somebody comes through here.
+        float poiseShare = 1.0f;
+        if (!execution && sureBlow == nullptr) {
+            const float toolPower = tool->power;
+            switch (parryBlow(pawn, m, victim, toolPower, power, e)) {
+                case ParryOutcome::None: break;
+                case ParryOutcome::Clean:
+                    if (events_ != nullptr) {
+                        events_->push_back(std::move(e));
+                    }
+                    if (parry_.fullPoise > 0.0f) {
+                        soulsPoise(pawn, m, victim, toolPower, HitFrom{true, pos.x, pos.y, true}, parry_.fullPoise);
+                    }
+                    return;
+                case ParryOutcome::Part:
+                    power *= std::clamp(parry_.gapTaken, 0.0f, 1.0f);
+                    poiseShare = std::clamp(parry_.gapPoise, 0.0f, 1.0f);
+                    break;
+            }
+        }
         // Bare fists up against a weapon (sneed 2026-11-22): the blow is stopped on the forearm, which takes it.
         const Gear* victimGear = reg.try_get<Gear>(victim);
         const bool victimArmed = victimGear != nullptr && victimGear->weapon != kNoEntity && reg.valid(victimGear->weapon);
@@ -2310,7 +2334,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             ++hits_;
             combat_.noteHurt(victim, pawn);
             if (souls_.enabled) {
-                soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});
+                soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true}, poiseShare);
                 soulsPushBack(pawn, m, victim);
             }
         } else {
@@ -2389,7 +2413,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             combat_.wearApparel(victim, result);
             if (!result.deflected && !corpse) {
                 if (souls_.enabled) {
-                    soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true});  // Elden Ring poise (souls-combat.md)
+                    soulsPoise(pawn, m, victim, tool->power, HitFrom{true, pos.x, pos.y, true}, poiseShare);  // Elden Ring poise (souls-combat.md)
                 } else {
                     combat_.jolt(victim, result.part, tool->damageType, power, result.amount, HitFrom{true, pos.x, pos.y, true});  // poise and stagger (part C)
                 }
@@ -2553,6 +2577,9 @@ void MeleeSystem::step() {
     // Defenders first: a sidestep or a raised weapon that is due happens before this step's strikes.
     for (const Entity pawn : order_) {
         Melee& d = reg.get<Melee>(pawn);
+        if (d.parry.planAt != 0 && now() >= d.parry.planAt) {
+            parryPress(pawn, d);
+        }
         if (d.defense != MeleeDefense::None && now() < d.stunUntil) {
             d.defense = MeleeDefense::None;  // reeling: it can't defend (souls-combat.md)
         } else if (d.defense != MeleeDefense::None && now() >= d.reactAt) {
@@ -2745,6 +2772,17 @@ void MeleeSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (m->leadUsed != 0.0f) {
         h.add(m->leadUsed);
+    }
+    if (m->parry.touched()) {
+        h.add(uint64_t{0x9A44E});
+        h.add(m->parry.from);
+        h.add(m->parry.until);
+        h.add(m->parry.again);
+        h.add(m->parry.planAt);
+        h.add(entt::to_integral(m->parry.planFor));
+        h.add(m->parry.metAt);
+        h.add(entt::to_integral(m->parry.metWho));
+        h.add(m->parry.metPart);
     }
 }
 

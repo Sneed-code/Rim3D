@@ -10,3 +10,5 @@ sneed, 2026-12-29: "a master menu to edit all the variables with these spells / 
   touches nothing else. That is a number tweak and takes the fast lane.
 - **For code**: read numbers through `TunedDefs` in a `readNumbers(const TunedDefs&)`, which the sim calls again after every change. Don't keep a pointer to a def's
   numbers. Changes go through `AbilityTuningCommand`, so a replay has them.
+
+On/off numbers (`"value": true`) are tick boxes; in the copied text they read 1 and 0. The timed parry (`Rules/ParryRules.json`, [parry.md](parry.md)) has its page like this; `Sim::tuneAbilities` hands its numbers to `MeleeSystem::setParryRule`.

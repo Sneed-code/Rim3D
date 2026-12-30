@@ -411,6 +411,12 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
+	/** Each hand as the animation alone had it, before any goal (component space), and its frame (ArmPose.h HandFrame): what the
+	 *  parry's own rule starts from (WeaponDrawParry.cpp), so it never builds on its own last frame. */
+	FTransform AnimatedHand[2];
+	FVector AnimatedFingers[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector AnimatedPalm[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	bool bAnimated[2] = {false, false};
 	float GripDelta = 0.0f;              // seconds since the last update
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
 	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
@@ -812,6 +818,9 @@ public:
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
+	/** The hand as the animation alone had it in the last pose, before the arms' goals (world space), and the way its fingers and
+	 *  palm point; false before a pose. */
+	bool GetAnimatedHand(bool bRight, FTransform& OutWorld, FVector& OutFingers, FVector& OutPalm) const;
 	/** How deep (cm) an arm sank into its own body (torso, head, hips, thighs, breasts, pack) as animated and as drawn
 	 *  after the body-clear fix, the elbow's swing (degrees) and how far the hand was moved (cm); false before a solve. */
 	bool GetBodyClip(bool bRight, float& OutAnimated, float& OutFinal, float& OutSwivel, float& OutPushed) const;

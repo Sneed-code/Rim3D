@@ -138,6 +138,13 @@ void AbilityTuning::add(const Def& def, const std::string& group, const Def* men
             k.unit = def.text((home + ".unit").c_str(), k.unit);
             k.low = static_cast<float>(def.number((home + ".min").c_str(), static_cast<double>(k.low)));
             k.high = static_cast<float>(def.number((home + ".max").c_str(), static_cast<double>(k.high)));
+            whole = whole || (home.size() > 5 && home.compare(home.size() - 5, 5, "Steps") == 0);
+            const std::string raw = def.json(path.c_str());
+            if (raw == "true" || raw == "false") {
+                k.onOff = whole = true;
+                k.low = 0.0f;
+                k.high = 1.0f;
+            }
         }
         k.low = std::min(k.low, k.usual);
         k.high = std::max(k.high, k.usual);

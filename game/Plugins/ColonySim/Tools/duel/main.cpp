@@ -4,7 +4,7 @@
 //   duel --weapon Melee_Gladius --gap 1.6 --play "L L L wait30 H" --out light.json
 //
 // Presses: L light, H heavy, T thrust, RL running light, RH running heavy, J jump, JH jump heavy, B block (held 20
-// steps), rollF rollB rollL rollR, walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
+// steps), rollF rollB rollL rollR, P parry (Pn: once the other one's blow is n steps from landing), walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
 // Martial arts (docs/design/martial-arts.md): DASH, LEAP, WHIRL, STEEL, each with @x,y for where it is aimed, metres
 // from where the first one began (x the way they face, y to their right); walk@x,y sets off for there under what comes
@@ -175,6 +175,17 @@ void act(Sim& sim, Player& p, Entity foe) {
         }
         return;
     }
+    if (w[0] == 'P') {
+        const Melee* blow = reg.valid(foe) ? reg.try_get<Melee>(foe) : nullptr;
+        const int lead = std::atoi(w.c_str() + 1);
+        if (lead > 0 && (blow == nullptr || blow->phase != MeleePhase::Windup || blow->stepsLeft > lead)) {
+            return;
+        }
+        if (sim.melee().parry(p.pawn, &why)) {
+            ++p.next;
+        }
+        return;
+    }
     const Melee* now = reg.try_get<Melee>(p.pawn);
     if (now != nullptr && (now->phase == MeleePhase::Windup || now->buffered != SoulsAttack::None)) {
         return;  // chained as the blow lands, not mashed
@@ -215,8 +226,9 @@ void write(std::FILE* out, Sim& sim, Entity pawn) {
     if (whirls) {
         std::snprintf(round, sizeof round, "%.4f", static_cast<double>(std::atan2(art->dy, art->dx) + art->angle));
     }
-    char more[96];
-    std::snprintf(more, sizeof more, "%.4f,%s,%d", high, round, thrown != nullptr ? thrown->steps + 1 : 0);
+    char more[128];
+    const ParryView parry = sim.melee().parryView(pawn);
+    std::snprintf(more, sizeof more, "%.4f,%s,%d,%d,%d,%d", high, round, thrown != nullptr ? thrown->steps + 1 : 0, parry.in, parry.since, parry.part ? 1 : 0);
     std::fprintf(out, "[%.4f,%.4f,%.4f,%.4f,\"%s\",%.4f,%.4f,%d,%d,%d,%d,%d,%s]", static_cast<double>(at.x), static_cast<double>(at.y),
                  static_cast<double>(way.facingX), static_cast<double>(way.facingY), clip != nullptr ? clip->name.c_str() : (bm != nullptr ? "push" : ""),
                  bm != nullptr ? static_cast<double>(bm->time) : 0.0, bm != nullptr ? static_cast<double>(bm->rate) : 0.0,
@@ -239,6 +251,7 @@ int main(int argc, char** argv) {
     bool shield = false;
     bool foeShield = false;
     bool noFoe = false;
+    std::vector<std::pair<std::string, double>> parryRules;  // --parry name=value, as the tuning menu does
     bool frail = false;
     bool still = false;
     std::string crowd;
@@ -276,6 +289,10 @@ int main(int argc, char** argv) {
                 data = v;
             } else if (a == "--gap") {
                 gap = std::strtof(v, nullptr);
+            } else if (a == "--parry") {
+                const std::string rule = v;
+                const size_t eq = rule.find('=');
+                parryRules.emplace_back(rule.substr(0, eq), eq == std::string::npos ? 1.0 : std::atof(rule.c_str() + eq + 1));
             } else if (a == "--steps") {
                 steps = std::atoi(v);
             } else if (a == "--seed") {
@@ -299,6 +316,12 @@ int main(int argc, char** argv) {
     settings.flatMap = true;
     Sim sim(settings, defs);
     entt::registry& reg = sim.things().registry();
+    for (const auto& [name, value] : parryRules) {
+        if (!sim.melee().setParryRule(name, value)) {
+            std::fprintf(stderr, "no parry number %s\n", name.c_str());
+            return 2;
+        }
+    }
     Player hero;
     Player foe;
     hero.pawn = spawn(sim, 30.5f, 30.5f, weapon, shield);

@@ -81,6 +81,14 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     talents_->readNumbers(defs);
     push_->readNumbers(defs);
     martial_->readNumbers(defs);
+    melee_->reloadParryRules(*defs_);
+    if (const Def* parry = defs.find("Rules", "ParryRules"); parry != nullptr) {
+        for (const auto& [path, value] : parry->numbers()) {
+            if (const size_t end = path.rfind(".value"); end != std::string::npos) {
+                melee_->setParryRule(path.substr(0, end), value);
+            }
+        }
+    }
     for (const auto& known : talents_->states()) {
         if (things_->exists(known.first)) {
             health_->refresh(known.first);

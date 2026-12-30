@@ -511,7 +511,9 @@ struct SetBreedingCommand {
 // swings have no spread (the player aims). Block: `pawn` raises its melee weapon for a moment.
 // Fails if the pawn can't swing or block now (downed, mid-shot, still swinging, out of reach, no
 // melee weapon to block with).
-enum class MeleeMode : uint8_t { Attack, Block, Release };
+// Parry (sneed 2026-12-29, docs/design/parry.md): one press; a blow landing in the next moment is met with the weapon. A press
+// that can't be made does nothing and says nothing.
+enum class MeleeMode : uint8_t { Attack, Block, Release, Parry };
 
 // Elden Ring style melee (SoulsRules, docs/design/souls-combat.md): an Attack press says whether it is the heavy one,
 // made sprinting or in the air, and whether the button is held (a heavy charges until a Release).
@@ -1642,6 +1644,7 @@ enum class SwingMove : uint8_t {
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
     SwingMove swingMove = SwingMove::Off;
+    bool parry = true;  // the timed parry, for everybody (sneed 2026-12-29; CombatSystem::parryAllowed)
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,

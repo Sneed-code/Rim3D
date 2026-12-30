@@ -97,6 +97,7 @@ enum class ERim3DAction : uint8
 	ActionSlot28,
 	ActionSlot29,
 	CallMount,
+	Parry,           // the timed parry (sneed 2026-12-29, docs/design/parry.md); the right mouse button does it too without a shield
 	Count
 };
 
@@ -144,6 +145,9 @@ namespace Rim3DKeys
 	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
 	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API bool IsRecoveryTurnLockEnabled();
+	/** The timed parry, for everybody (sneed 2026-12-29, docs/design/parry.md); on by default. Sent to the sim the same way. */
+	RIM3D_API bool IsParryEnabled();
+	RIM3D_API void SetParryEnabled(bool bEnabled);
 	RIM3D_API void SetRecoveryTurnLockEnabled(bool bEnabled);
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();

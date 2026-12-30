@@ -412,6 +412,31 @@ void UAbilityTuningSubsystem::DrawKnob(const colony::AbilityKnob& Knob, float Va
 		ColonyHud::Tip(UTF8_TO_TCHAR(Knob.help.c_str()));
 	}
 	ImGui::SameLine(300.0f * Scale);
+	if (Knob.onOff)
+	{
+		bool bOn = Value > 0.5f;
+		if (ImGui::Checkbox("##value", &bOn))
+		{
+			SetKnob(Knob.key, bOn ? 1.0f : 0.0f);
+		}
+	}
+	else
+	{
+		DrawKnobSlider(Knob, Value, Scale);
+	}
+	if (bChanged)
+	{
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Normal"))
+		{
+			Reset(Knob.key);
+		}
+	}
+	ImGui::PopID();
+}
+
+void UAbilityTuningSubsystem::DrawKnobSlider(const colony::AbilityKnob& Knob, float Value, float Scale)
+{
 	float Now = DragKey == Knob.key ? DragValue : Value;
 	ImGui::SetNextItemWidth(190.0f * Scale);
 	const FTCHARToUTF8 Format(*AtunFormat(Knob));
@@ -430,13 +455,4 @@ void UAbilityTuningSubsystem::DrawKnob(const colony::AbilityKnob& Knob, float Va
 		DragKey.clear();
 		SetKnob(Knob.key, DragValue);
 	}
-	if (bChanged)
-	{
-		ImGui::SameLine();
-		if (ImGui::SmallButton("Normal"))
-		{
-			Reset(Knob.key);
-		}
-	}
-	ImGui::PopID();
 }

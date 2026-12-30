@@ -1578,7 +1578,7 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
 
 // A melee hit's poise damage. At zero the victim's poise breaks: a stagger, or a knockdown (a knocking-down kind, or a
 // second break soon after the first), never a knockdown within knockdownImmuneSteps of the last.
-void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from) {
+void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from, float share) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !things_.spawned(victim) || !soulsAble(reg, victim) || !reg.all_of<Posture, Position>(victim)) {
         return;
@@ -1630,6 +1630,7 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
     }
     const SoulsMoveset* ms = m.kind != SoulsAttack::None ? soulsSetFor(attacker, m.kind) : nullptr;
     float damage = ms != nullptr ? ms->weaponPoise * (moveBlow_ != nullptr ? moveBlow_->poise : souls_.kinds[soulsIndex(m.kind)].poise) : toolPower * souls_.animalPoisePerPower;
+    damage *= share;  // what a parry let through
     const Melee* vm = reg.try_get<Melee>(victim);
     const bool armoured = (vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
                            souls_.kinds[soulsIndex(vm->kind)].hyperArmor) ||

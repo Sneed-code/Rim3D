@@ -529,6 +529,12 @@ struct ThingView {
     bool meleeAimed = false;  // a swing where the player clicked, from its start to the end of its recovery: the body faces it, not its walk
     bool meleeWalks = false;  // the player may walk under this attack (SwingMove): the sim moves the body, the keys only steer
     bool blocking = false;
+    // The timed parry (docs/design/parry.md): steps until its weapon meets parryFoe's (-1: none that will work), and steps
+    // since it last did (-1: not lately); parryPart: that one only softened the blow.
+    int parryIn = -1;
+    int parrySince = -1;
+    Entity parryFoe = kNoEntity;
+    bool parryPart = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
     // now. In a beast's jaws: whose. `thrownLift`: the middle of the body over the ground, metres, for both. A beast at its grab: steps

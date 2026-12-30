@@ -173,6 +173,8 @@ namespace {
 void defsNumbers(const Json& j, const std::string& at, std::vector<std::pair<std::string, double>>& out) {
     if (j.is_number()) {
         out.emplace_back(at, j.get<double>());
+    } else if (j.is_boolean() && at.size() > 6 && at.compare(at.size() - 6, 6, ".value") == 0) {
+        out.emplace_back(at, j.get<bool>() ? 1.0 : 0.0);  // an on/off entry of a rules def ({value, name, note})
     } else if (j.is_object()) {
         for (auto it = j.begin(); it != j.end(); ++it) {
             defsNumbers(it.value(), at.empty() ? it.key() : at + "." + it.key(), out);
@@ -207,6 +209,8 @@ Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const 
             const Json* found = defsFindPath(out.data_->json, path.c_str());
             if (found != nullptr && found->is_number()) {
                 *const_cast<Json*>(found) = value;  // the copy just made here
+            } else if (found != nullptr && found->is_boolean()) {
+                *const_cast<Json*>(found) = value > 0.5;
             }
         }
     }

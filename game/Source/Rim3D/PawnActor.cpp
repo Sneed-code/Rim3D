@@ -992,7 +992,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.bHoldFacing = bHoldFacing;
 		In.bCarriedStep = bCarriedStep;
 		const FQuat MeshFrame = Body->GetComponentQuat();
-		In.HitLean = MeshFrame.Inverse() * LeanShown * MeshFrame;
+		In.HitLean = MeshFrame.Inverse() * (ParryLean * LeanShown) * MeshFrame;
+		ParryLean = FQuat::Identity;
 		// Through a melee swing the whole body turns with the weapon, feet and all (sneed 2026-11-22: turning mid-swing
 		// with a mace contorted the body, the feet held and the spine twisted up to 60 degrees under the swing).
 		// (Not in a finisher: it steps to its place and holds still, feet planted.)

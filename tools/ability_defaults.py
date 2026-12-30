@@ -82,9 +82,10 @@ def lock_in(wanted, defs=DEFS, check=False):
                 place = where.get((names.get(name), *path.split("."))) if its_kind == kind else None
                 if place is None:
                     continue
-                value = left.pop(key)
-                done.append((key, raw[place[0]:place[1]], written(value)))
-                edits.append((place, written(value)))
+                value, old = left.pop(key), raw[place[0]:place[1]]
+                new = ("true" if value > .5 else "false") if old in ("true", "false") else written(value)
+                done.append((key, old, new))
+                edits.append((place, new))
             for (a, b), value in sorted(edits, reverse=True):
                 raw = raw[:a] + value + raw[b:]
             if edits and not check:

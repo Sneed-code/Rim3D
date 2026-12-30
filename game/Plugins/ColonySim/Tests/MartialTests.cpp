@@ -455,10 +455,21 @@ TEST_CASE("the master menu: a knob for every number, changed while it runs, back
     CHECK(abilityTuningRead(abilityTuningText(t.changed()), back, error));
     CHECK(t.tidy(back).size() == 3);
     CHECK(!abilityTuningRead("Abilities/Dash/range = far", back, error));
+    // The timed parry's, on/off ones too.
+    REQUIRE(t.knob("Rules/ParryRules/opensRiposte.value") != nullptr);
+    CHECK(t.knob("Rules/ParryRules/opensRiposte.value")->onOff);
+    CHECK(t.knob("Rules/ParryRules/windowSteps.value")->step == 1.0f);
+    s.sim->submit(AbilityTuningCommand{{AbilityTune{"Rules/ParryRules/windowSteps.value", 15.0f}, AbilityTune{"Rules/ParryRules/opensRiposte.value", 1.0f}, AbilityTune{"Rules/ParryRules/ai.value", 0.0f}}});
+    s.steps(2);
+    CHECK(s.sim->melee().parryRules().windowSteps == 15);
+    CHECK(s.sim->melee().parryRules().opensRiposte);
+    CHECK(!s.sim->melee().parryRules().ai);
     s.sim->submit(AbilityTuningCommand{});
     s.steps(2);
     CHECK(t.changed().empty());
     CHECK(s.sim->abilities().find("Dash")->range == doctest::Approx(6.6f));
+    CHECK(s.sim->melee().parryRules().windowSteps == 9);
+    CHECK(s.sim->melee().parryRules().ai);
 }
 
 }
