@@ -7,7 +7,7 @@ kd.shot() lays it over every KD_ material just for the picture and takes it off 
  4 edges    raised edges are worn: lighter, smoother; metal bright
  5 weather  broad stains, rain streaks down the faces, damp and darker near the ground, moss tint in the damp"""
 import bpy,os,re,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-ROOT=os.environ.get('OUT','/home/user/astra/dock')
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); WX=float(os.environ.get('SURF_WX','1'))   # gear and insides stay out of the rain: SURF_WX=.15
 #        grain, metres, slope(bump mm), grain tone, gloss change, own tone per part, block joints, edge, weather, coat
 CL=dict(
  stone =('stone',.6,5.,.60,.30,.30,1,.22,1.,0),
@@ -75,13 +75,13 @@ def mean_col(im):
         c=im.copy(); c.scale(32,32); a=np.array(c.pixels[:]).reshape(-1,im.channels)[:,:3]; bpy.data.images.remove(c); a=np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4); MC[im.name]=(*a.mean(0),1.)
     return MC[im.name]
 def lay(m):
-    k=m.name.split('.')[0].replace('KD_',''); 
+    k=m.name.split('.')[0].replace('KD_','').replace('_scan',''); 
     if k not in OF or not m.use_nodes or m.get('surf'): return
     t=m.node_tree; b=next((n for n in t.nodes if n.type=='BSDF_PRINCIPLED'),None)
     for n in t.nodes:
         if n.type=='VERTEX_COLOR': n.layer_name=''      # whatever the piece calls its stain layer
     if not b or not b.inputs['Base Color'].links: return
-    g,size,mm,gt,gg,own,joints,edge,wx,coat=CL[OF[k]]; new=[]; L=t.links.new; metal=OF[k] in('forged','cast','copper','sheet')
+    g,size,mm,gt,gg,own,joints,edge,wx,coat=CL[OF[k]]; wx*=WX; new=[]; L=t.links.new; metal=OF[k] in('forged','cast','copper','sheet')
     def N(ty,**kw):
         n=t.nodes.new(ty); new.append(n)
         for a,v in kw.items(): setattr(n,a,v)
@@ -206,7 +206,7 @@ def lay(m):
     if coat and OF[k]=='marble': L(math('MULTIPLY',ramp(up.outputs[2],.80,.97),coat),b.inputs['Coat Weight']); b.inputs['Coat Roughness'].default_value=.08
     elif coat: b.inputs['Coat Weight'].default_value=coat; b.inputs['Coat Roughness'].default_value=.08
     if OF[k] in('cloth','canvas'): b.inputs['Sheen Weight'].default_value=.08; b.inputs['Sheen Roughness'].default_value=.4
-    if OF[k] in('velvet','pile'): b.inputs['Sheen Weight'].default_value=.9 if OF[k]=='velvet' else .25; b.inputs['Sheen Roughness'].default_value=.35; b.inputs['Sheen Tint'].default_value=(*[min(1.,c_*3+.12) for c_ in mean_col(next(n_.image for n_ in t.nodes if n_.type=='TEX_IMAGE' and n_.image and 'BaseColor' in n_.image.name))[:3]],1)      # standing threads catch the light at the rim
+    if OF[k] in('velvet','pile'): b.inputs['Sheen Weight'].default_value=.9 if OF[k]=='velvet' else .25; b.inputs['Sheen Roughness'].default_value=.35; sv_=N('ShaderNodeVectorMath',operation='SCALE'); L(col,sv_.inputs[0]); sv_.inputs['Scale'].default_value=2.5; L(sv_.outputs[0],b.inputs['Sheen Tint'])      # the rim takes the DYED colour: dyed by vertex stain, a pale rim greys dark cloth
     m['surf']=1; undo.append((m,b,old,new))
 def nojoints(me,w,lab):
     import numpy as np
@@ -217,7 +217,7 @@ def nojoints(me,w,lab):
 def endgrain(me,k,P,n):
     """'eg' per corner of a wooden part: where it was sawn across (x, y in metres round the heart of the log, z = 1). A part has an end when it is 2.2 times longer than it is wide"""
     import numpy as np
-    if not any(m and OF.get(m.name.split('.')[0][3:]) in('wood','oak','polish') for m in me.materials): return
+    if not any(m and OF.get(m.name.split('.')[0][3:].replace('_scan','')) in('wood','oak','polish') for m in me.materials): return
     c=np.bincount(k,minlength=n).astype('f8'); mu=np.stack([np.bincount(k,P[:,a],n) for a in range(3)],1)/c[:,None]; D=P-mu[k]
     C=np.zeros((n,3,3))
     for a in range(3):
@@ -239,7 +239,7 @@ def smooth():      # carved round things must not show their flat faces; hard ed
     import time; t0=time.time(); add=0; ns=0
     for me in sorted(bpy.data.meshes,key=lambda m:m.get('lod',0)):
         if me.get('sm') or not me.materials or not any(m and m.name.startswith('KD_') for m in me.materials) or len(me.polygons)<1: continue
-        me['sm']=1; lim=.15 if me.materials[0] and OF.get(me.materials[0].name.split('.')[0][3:]) in('cloth','canvas') else .62
+        me['sm']=1; lim=.15 if me.materials[0] and OF.get(me.materials[0].name.split('.')[0][3:].replace('_scan','')) in('cloth','canvas') else .62
         import numpy as np
         n=len(me.vertices); 
         if n<3: continue

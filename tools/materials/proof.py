@@ -76,7 +76,7 @@ def bench():
     bm=kd.bmesh.new(); kd.bmesh.ops.create_uvsphere(bm,u_segments=96,v_segments=48,radius=1); se=lambda v,p:math.copysign(abs(v)**p,v)
     for v in bm.verts:       # a filled cushion: four corners, a seam round it, a few folds
         x,y,z=v.co; x,z=se(x,.42),se(z,.42); q=max(abs(x),abs(z)); v.co=(x*.22*(1-.06*(1-z*z)),y*.085*(1-q**6*.55)*(1+.05*math.sin(9*x+3*z)*q),z*.18*(1-.06*(1-x*x)))
-    c=kd._obj(bm,'cushion','Velvet',70); kd.boxuv(c); c.data.transform(kd.M.Translation((.27,.12,.665))@kd.M.Rotation(math.radians(-16),4,'X')@kd.M.Rotation(math.radians(6),4,'Y')); B.append(c)
+    c=kd._obj(bm,'cushion','Velvet',70); kd.boxuv(c); c.data.transform(kd.M.Translation((.27,.12,.665))@kd.M.Rotation(math.radians(-16),4,'X')@kd.M.Rotation(math.radians(6),4,'Y')); kd.stain([c],lambda *a:(.42,.035,.06)); B.append(c)      # dyed oxblood
     return B,(1.05,-1.35,1.08),(0,0,.42)
 def fountain():
     B=[]

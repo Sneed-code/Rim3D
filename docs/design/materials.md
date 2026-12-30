@@ -60,6 +60,7 @@ ornament needs several variants, and single actors that are not instanced get no
 - Smooth things stay smooth: pots, suede, sail canvas and paper have the lower limit. Forced up to the full limit they turned blotchy or into
   felt. If a material only passes by getting blotchy, the limit is wrong for it.
 - Big ironwork is dark, oily and flat; hammer dents only on armour and kettles. Look at a new metal in a whole scene, not only on the plate.
+- Cloth sheets are undyed; dye comes from the stain on the piece, and the bright rim of velvet takes the dyed colour.
 - Velvet and other pile: fine quiet marks and light caught at the rim. Strong grain makes it carpet.
 
 ## Proof (2026-12-30)
