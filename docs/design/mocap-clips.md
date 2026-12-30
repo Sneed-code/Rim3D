@@ -133,6 +133,13 @@ fetches a take and writes it where `clip_clean.py` looks (`cmu_<take>` in `asset
 | PoolLadderUp, PoolLadderDown | two or three rungs, 0.58 m, facing the ladder, hands on rails | 143_37 |
 | EdgeSitKick | sits on an edge, hands beside the hips, swings the legs, loop | 14_29 |
 | CaneStroke, WhipStroke | one-handed stroke sideways, feet planted; overhand stroke with a step, right hand | 02_09, 113_24 |
+| WashWindow, MopFloor, PushBroom, RakeLeaves (loops) | wiping a pane; mopping while moving about; short push broom strokes; raking | 13_20, 14_13, 143_28, 80_34 |
+| StandingRow (loop) | rowing on one's feet, like a gondolier or raftsman | 79_95 |
+| PickUpBasket, PlantTree | lifts a laundry basket off the floor and turns away; bends and sets a young tree in the ground | 143_13, 79_26 |
+| WaitRestless, WaitHandOnHip, BentOldWait (loops) | waiting for somebody, turning about; hands on hips, shifting the weight; bent very low, hands near the knees | 40_10, 137_28, 137_32 |
+| ShiverCold, LaughHard, SwatBugs | arms wrapped, shivering (loop); doubles over laughing, slaps the knees; fights off insects | 79_68, 14_17, 76_05 |
+| DirectTraffic (loop), SitGroundRelax (loop) | waves and points carts along; sits on the ground, knees up | 14_24, 82_05 |
+| PairPassDrink (+ Partner) | one hands the other a drink, who drinks it | 22_13 + 23_13 |
 
 The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py pairs`: 8 to 18 cm of clipping between different body sizes.
 

@@ -2200,6 +2200,233 @@
      "to": 9.9
     }
    ]
+  },
+  {
+   "video": "cmu_13_20",
+   "name": "WashWindow",
+   "pieces": [
+    {
+     "name": "WashWindow",
+     "from": 10,
+     "to": 30,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_14_13",
+   "name": "MopFloor",
+   "pieces": [
+    {
+     "name": "MopFloor",
+     "from": 13,
+     "to": 26.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_143_28",
+   "name": "PushBroom",
+   "pieces": [
+    {
+     "name": "PushBroom",
+     "from": 0.7,
+     "to": 3.7,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_143_13",
+   "name": "PickUpBasket",
+   "pieces": [
+    {
+     "name": "PickUpBasket",
+     "from": 0.4,
+     "to": 2.4
+    }
+   ]
+  },
+  {
+   "video": "cmu_80_34",
+   "name": "RakeLeaves",
+   "pieces": [
+    {
+     "name": "RakeLeaves",
+     "from": 4,
+     "to": 14,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_95",
+   "name": "StandingRow",
+   "pieces": [
+    {
+     "name": "StandingRow",
+     "from": 2.7,
+     "to": 14,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_14_30",
+   "name": "SitStepChin",
+   "drop": "the hand never reaches the chin; SeatedIdle is better",
+   "pieces": [
+    {
+     "name": "SitStepChin",
+     "from": 2.7,
+     "to": 5.4,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_40_10",
+   "name": "WaitRestless",
+   "pieces": [
+    {
+     "name": "WaitRestless",
+     "from": 8,
+     "to": 28,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_137_28",
+   "name": "WaitHandOnHip",
+   "pieces": [
+    {
+     "name": "WaitHandOnHip",
+     "from": 17.5,
+     "to": 23,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_68",
+   "name": "ShiverCold",
+   "pieces": [
+    {
+     "name": "ShiverCold",
+     "from": 3.2,
+     "to": 9.6,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_76_05",
+   "name": "SwatBugs",
+   "pieces": [
+    {
+     "name": "SwatBugs",
+     "from": 0.2,
+     "to": 6.9
+    }
+   ]
+  },
+  {
+   "video": "cmu_14_24",
+   "name": "DirectTraffic",
+   "pieces": [
+    {
+     "name": "DirectTraffic",
+     "from": 1,
+     "to": 23,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_72",
+   "name": "CryHands",
+   "drop": "hands and arms sink 6 to 10 cm into very big bodies",
+   "pieces": [
+    {
+     "name": "CryHands",
+     "from": 7.2,
+     "to": 14,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_82_05",
+   "name": "SitGroundRelax",
+   "pieces": [
+    {
+     "name": "SitGroundRelax",
+     "from": 0,
+     "to": 12.8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_79_26",
+   "name": "PlantTree",
+   "pieces": [
+    {
+     "name": "PlantTree",
+     "from": 1.8,
+     "to": 16
+    }
+   ]
+  },
+  {
+   "video": "cmu_14_17",
+   "name": "LaughHard",
+   "pieces": [
+    {
+     "name": "LaughHard",
+     "from": 0.2,
+     "to": 10.6
+    }
+   ]
+  },
+  {
+   "video": "cmu_70_04",
+   "name": "CarrySuitcase",
+   "drop": "the legs hardly move in the recording",
+   "pieces": [
+    {
+     "name": "CarrySuitcase",
+     "from": 3.2,
+     "to": 10.8,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_137_32",
+   "name": "BentOldWait",
+   "pieces": [
+    {
+     "name": "BentOldWait",
+     "from": 12,
+     "to": 40,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "cmu_pair_22_13",
+   "name": "PairPassDrink",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairPassDrink",
+     "from": 0,
+     "to": 7.5
+    }
+   ]
   }
  ]
 }

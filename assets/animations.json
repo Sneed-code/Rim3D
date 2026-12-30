@@ -1875,6 +1875,141 @@
       "loop": true,
       "comment": "Video mocap (grok_162_flayer_glide, 4.67 s, 1.9-6.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/FlayerGlide/FlayerGlide.fbx"
+    },
+    {
+      "name": "WashWindow",
+      "fbx": "game/Saved/Mocap/WashWindow/WashWindow.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_13_20, 10.77 s, 13.03-23.8 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WashWindow/WashWindow.fbx"
+    },
+    {
+      "name": "MopFloor",
+      "fbx": "game/Saved/Mocap/MopFloor/MopFloor.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_13, 13.3 s, 13.0-26.3 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MopFloor/MopFloor.fbx"
+    },
+    {
+      "name": "PushBroom",
+      "fbx": "game/Saved/Mocap/PushBroom/PushBroom.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_143_28, 1.73 s, 1.67-3.4 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PushBroom/PushBroom.fbx"
+    },
+    {
+      "name": "PickUpBasket",
+      "fbx": "game/Saved/Mocap/PickUpBasket/PickUpBasket.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_13, 2.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PickUpBasket/PickUpBasket.fbx"
+    },
+    {
+      "name": "RakeLeaves",
+      "fbx": "game/Saved/Mocap/RakeLeaves/RakeLeaves.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_34, 5.0 s, 6.6-11.6 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RakeLeaves/RakeLeaves.fbx"
+    },
+    {
+      "name": "StandingRow",
+      "fbx": "game/Saved/Mocap/StandingRow/StandingRow.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_79_95, 5.9 s, 5.43-11.33 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StandingRow/StandingRow.fbx"
+    },
+    {
+      "name": "WaitRestless",
+      "fbx": "game/Saved/Mocap/WaitRestless/WaitRestless.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_40_10, 14.47 s, 12.7-27.17 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaitRestless/WaitRestless.fbx"
+    },
+    {
+      "name": "WaitHandOnHip",
+      "fbx": "game/Saved/Mocap/WaitHandOnHip/WaitHandOnHip.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_137_28, 2.83 s, 19.37-22.2 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaitHandOnHip/WaitHandOnHip.fbx"
+    },
+    {
+      "name": "ShiverCold",
+      "fbx": "game/Saved/Mocap/ShiverCold/ShiverCold.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_79_68, 3.97 s, 5.4-9.37 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShiverCold/ShiverCold.fbx"
+    },
+    {
+      "name": "SwatBugs",
+      "fbx": "game/Saved/Mocap/SwatBugs/SwatBugs.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_76_05, 6.7 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SwatBugs/SwatBugs.fbx"
+    },
+    {
+      "name": "DirectTraffic",
+      "fbx": "game/Saved/Mocap/DirectTraffic/DirectTraffic.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_24, 16.93 s, 3.07-20.0 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DirectTraffic/DirectTraffic.fbx"
+    },
+    {
+      "name": "SitGroundRelax",
+      "fbx": "game/Saved/Mocap/SitGroundRelax/SitGroundRelax.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_82_05, 11.4 s, 0.07-11.47 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SitGroundRelax/SitGroundRelax.fbx"
+    },
+    {
+      "name": "PlantTree",
+      "fbx": "game/Saved/Mocap/PlantTree/PlantTree.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_26, 14.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlantTree/PlantTree.fbx"
+    },
+    {
+      "name": "LaughHard",
+      "fbx": "game/Saved/Mocap/LaughHard/LaughHard.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_14_17, 10.4 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LaughHard/LaughHard.fbx"
+    },
+    {
+      "name": "BentOldWait",
+      "fbx": "game/Saved/Mocap/BentOldWait/BentOldWait.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_137_32, 14.83 s, 21.77-36.6 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BentOldWait/BentOldWait.fbx"
+    },
+    {
+      "name": "PairPassDrink",
+      "fbx": "game/Saved/Mocap/PairPassDrink/PairPassDrink.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_pair_22_13, 7.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPassDrinkPartner starts [0.782, -0.639] m away.",
+      "source": "project files Mocap/clean/PairPassDrink/PairPassDrink.fbx",
+      "pair": {
+        "initiator": "PairPassDrink",
+        "partner": "PairPassDrinkPartner",
+        "offset": [
+          0.782,
+          -0.639
+        ]
+      }
+    },
+    {
+      "name": "PairPassDrinkPartner",
+      "fbx": "game/Saved/Mocap/PairPassDrinkPartner/PairPassDrinkPartner.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_pair_22_13, 7.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py. Partner half of PairPassDrink: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPassDrinkPartner/PairPassDrinkPartner.fbx",
+      "pair": {
+        "initiator": "PairPassDrink",
+        "partner": "PairPassDrinkPartner",
+        "offset": [
+          0.782,
+          -0.639
+        ]
+      }
     }
   ],
   "sets": [
