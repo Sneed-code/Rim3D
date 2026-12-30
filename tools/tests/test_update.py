@@ -565,6 +565,19 @@ class SideBySide(unittest.TestCase):
         code = update.run_steps(steps, stamps, {}, decisions, "", "", failed, ran, jobs)
         return code, stamps, ran
 
+    def test_owed_step_runs_by_itself(self):
+        """A step owed a run from a paused update waited for ever: no step before it ran today (PC, 2026-12-31)."""
+        steps = [{"name": "a", "run": [{"python": ["a.py"]}]}, {"name": "b", "after": ["a"], "run": [{"python": ["b.py"]}]}]
+        old = update.run_logged
+        update.run_logged = self.fake_run
+        self.addCleanup(setattr, update, "run_logged", old)
+        why = "after a, which ran in an update that stopped before this step"
+        for first, fails, expect in (("skip", set(), {"b"}), ("run", {"a"}, set())):
+            self.fail = fails
+            ran, stamps = set(), {"b": {"done": "b-fp", "owed": ["a"]}}
+            update.run_steps(steps, stamps, {}, [(steps[0], first, "x"), (steps[1], "run", why)], "", "", [], ran, 1)
+            self.assertEqual(ran, expect)
+
     def peak(self, names=None):
         live, top = set(), 0
         for kind, name in self.events:
