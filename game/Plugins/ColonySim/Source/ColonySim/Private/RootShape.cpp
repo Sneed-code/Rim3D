@@ -589,6 +589,15 @@ Bundle Bundle::wrap(const Numbers& numbers, const std::vector<Skin>& skin, const
             for (int j = 0; j < 3; ++j) {
                 o.at = o.at + field.clear(o.at, o.fat * kRootSnug, skin);
             }
+            // Last, out of the creases between two limbs, where getting off one skin led into the other: 4 seeds in 100 had a
+            // fork's first places 3 to 5 cm deep.
+            for (int j = 0; j < 8; ++j) {
+                const float in = o.fat * kRootSnug - field.body(o.at);
+                if (in <= 0.0f) {
+                    break;
+                }
+                o.at = o.at + field.away(o.at) * (in + 0.0004f);
+            }
             o.out = field.slope(o.at);
             const int n = field.nearest(o.at);
             o.bone = n >= 0 ? skin[static_cast<size_t>(n)].bone : 0;

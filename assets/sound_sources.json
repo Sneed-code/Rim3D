@@ -40,6 +40,7 @@
     {"cues": "^Gun_(Reload|Switch|Pump)$", "from": ["oga-firearms", "kenney-rpg"], "pick": "bolt, slide, shotgun pump and metal click"},
     {"cues": "^Impact_", "from": ["kenney-impact"], "pick": "metal (Armor), wood (Building), dirt thud (Ground), stone (Rock)"},
     {"cues": "^Flesh_|^Punch$|^Pawn_Hurt$", "from": ["kenney-impact", "kenney-rpg"], "pick": "soft and punch impacts, knife slice (Cut, Stab), bite from sonniss-gdc"},
+    {"cues": "^Parry_", "from": ["rim3d-made"], "pick": "a timed parry: steel, wood and body, made for Rim3D with Astra's Sound tool (docs/design/parry.md); wavs in Rim3D_Codex/_backlog/Melee_Sounds_Parry, brought in by tools/astra_guns/install_sounds.py"},
     {"cues": "^Swing_|^Melee_|^Dodge$", "from": ["kenney-rpg", "kenney-impact"], "pick": "blade whoosh, metal clang, cloth for Dodge"},
     {"cues": "^Explosion_|^Grenade_|^Molotov_|^Window_|^Shot_Rocket$|^Missile_Launch$|^Trap_|^Short_Circuit$|^Roof_Collapse$", "from": ["sonniss-gdc", "kenney-impact"], "pick": "explosions, rubble, sparks, spring and snap"},
     {"cues": "^Step_(Grass|Dirt|Sand|Mud|Water|Tile|Wood)$", "from": ["oga-footsteps", "kenney-impact"], "pick": "one short step clip per surface, several variants"},
