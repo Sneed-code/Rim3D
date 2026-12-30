@@ -14,6 +14,9 @@ Design: [road-traffic.md](../design/road-traffic.md), [railway.md](../design/rai
 New save sections: "roadTraffic" 1, "trainFolk" 1; "aircraft" is version 8. Changed on Unreal's side: RailwaySubsystem, ProtagonistPawn,
 AircraftSubsystem, TravelPanelSubsystem, SmokeTestJoinedWalk. Tests: `RoadTrafficTests` (8), one more in `JoinedWorldTests`, `test_carriage.py`.
 
+Checked in the cloud 2026-12-30 on Linux: all 3,938 unit tests in parts, all 50 simulated games, check_defs, uecheck, simcheck of the five changed
+Unreal files. NOT yet: the Windows build and its replay compare (the online run was called off for PR 739; start it again before packing).
+
 Files for the PC, not in Git: `eumb53/city-district-add/part-27-0.bin` (11 MB, on top of esyscu's part 26), listed in
 `data/city/district_files.json`. Then the art step `district-art` once.
 
