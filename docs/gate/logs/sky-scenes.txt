@@ -1,0 +1,9 @@
+Sky pack, sim halves of its new PC tests, played in the cloud on 2026-12-30, commit a2a527959d4dd6e660188529ea6b05b71699abe9, with this pack's own data.
+
+gliders: all five gliders open and land unhurt; first parachute at step 386, 11 people under parachutes at once.
+skyrocks: the same rocks, falls and nests as in bodies-scenes.txt (sky changes none of it).
+landers, devevents, the insect lair, shuttle: their setups play through; every craft lands, every spawned party is there.
+Paratroopers: only a raid with no edge and no way given (edge -1), strategy Assault, 600 points or more, one time in seven or so. DevEvents, Landers, Allies,
+  Shuttle, Hud and Trade all give an edge or a way, so none of them can turn into a jump. `perf` gives none, but isn't on this pack's list.
+Changed defs: the hive insects' bodies (tracker, bodyAheadM, reach) are only drawn or shot at in aircraft and animals; Skyrider gained comesWhenCalled,
+  Shuttle_Flyer its seats; no test expects a number of them.
