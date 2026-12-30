@@ -46,6 +46,7 @@ struct COLONY_API MotionClip {
     // of its middle as the blow lands, and how far ahead the weapon still lies while the body gets up out of it.
     float handsAhead = 0.0f;
     float weaponAfter = 0.0f;
+    bool loop = false;  // its last frame is its first: who plays it takes the time back round (Whirlwind)
     bool keepWhenDown = false;  // knockdowns and falls go on when the pawn is down; others stop
     std::vector<float> forward;
     std::vector<float> right;

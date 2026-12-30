@@ -15,6 +15,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 
@@ -56,6 +57,7 @@ struct FrostScene {
 
     explicit FrostScene(uint64_t seed = 7) {
         sim = std::make_unique<Sim>(SimSettings{seed, 128, 0, 0, true}, frostTestDefs());
+        sim->spares().friends = false;  // the people struck here are colonists
         for (int y = 0; y < 128; ++y) {
             for (int x = 0; x < 128; ++x) {
                 sim->plants().remove(CellPos{x, y, 0});

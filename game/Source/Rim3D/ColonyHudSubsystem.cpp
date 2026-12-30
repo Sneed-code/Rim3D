@@ -1,5 +1,6 @@
 #include "ColonyHudSubsystem.h"
 
+#include "AbilityTuningSubsystem.h"
 #include "ActionBar.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
@@ -66,7 +67,6 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
-#include "SpellSubsystem.h"
 #include "TradePanelSubsystem.h"
 #include "WorldScreenSubsystem.h"
 
@@ -227,6 +227,19 @@ void UColonyHudSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			else
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Start or load a game first."));
+			}
+		}
+		ImGui::EndChild();
+	});
+	// sneed 2026-12-29: every number of every spell and move, and what they spare (docs/design/ability-tuning.md).
+	AddSettingsPage(TEXT("Spells and moves"), [this](float Scale)
+	{
+		UAbilityTuningSubsystem* Powers = GetWorld() ? GetWorld()->GetSubsystem<UAbilityTuningSubsystem>() : nullptr;
+		if (ImGui::BeginChild("##PowersPage", ImVec2(680.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.62f)))
+		{
+			if (Powers)
+			{
+				Powers->Draw(Scale);
 			}
 		}
 		ImGui::EndChild();
@@ -2002,14 +2015,6 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Action bar"));
 	Rim3DBar::DrawPage(Scale);
-	if (USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>(); Spells && Spells->KnowsBlastWave())
-	{
-		bool bSpares = Spells->IsSparing();
-		if (ImGui::Checkbox("Blast wave leaves my own people and things alone (or Ctrl and its key)", &bSpares))
-		{
-			Spells->ToggleSpare();
-		}
-	}
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Playing as a pawn (click a key to change it)"));
 	Rim3DKeys::DrawControlsPage(Scale);

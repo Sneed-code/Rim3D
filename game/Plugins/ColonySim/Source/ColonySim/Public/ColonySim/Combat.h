@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -283,6 +284,7 @@ struct Explosion {
     Entity instigator = kNoEntity;  // who threw or planted it
     uint64_t seed = 0;          // where its random choices come from
     DefId sourceDef;            // the projectile, grenade or shell def that burst (for its sound), invalid if none
+    bool ability = false;       // a spell's or a move's: it leaves alone what its caster's spells do (Spares.h)
 };
 
 struct ExplosionResult {
@@ -427,6 +429,7 @@ public:
     CombatSystem& operator=(const CombatSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // for blasts of abilities (Spares.h)
     // Weather and snow cut a shooter's hit chance under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The plant layer: traces meet tree trunks, and blows, shots and blasts hurt plants (docs/design/structure-damage.md).
@@ -946,6 +949,7 @@ private:
     std::unique_ptr<ApparelStats> apparelStats_;
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
     std::function<void(const Projectile&)> overEdge_;
     std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> shieldTest_;

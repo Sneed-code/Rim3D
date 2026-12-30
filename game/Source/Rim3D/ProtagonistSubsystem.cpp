@@ -30,6 +30,7 @@
 #include "FightSubsystem.h"
 #include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
+#include "MartialSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -976,7 +977,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		// began (sneed 2026-11-27: "the player jars suddenly").
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
+		const bool bMartialGoes = UMartialSubsystem::Carries(Bridge->GetCurrentSnapshot(), Controlled);  // a dash, a steel wind strike
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body
@@ -989,7 +991,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			{
 				const float A = FMath::Clamp(Bridge->GetBlendAlpha(), 0.0f, 1.0f);
 				const FVector2D From(Prev->x, Prev->y);
-				if (FVector2D::Distance(From, SimAt) < 1.0)
+				if (FVector2D::Distance(From, SimAt) < (bMartialGoes ? 4.0 : 1.0))
 				{
 					SimAt = FMath::Lerp(From, SimAt, static_cast<double>(A));
 				}

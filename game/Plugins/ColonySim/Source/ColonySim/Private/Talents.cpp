@@ -70,8 +70,13 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
 
 TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(things), defs_(defs) {
     rules_ = TalentRules::read(defs_);
-    for (const DefId id : defs_.idsOfKind("Talents")) {
-        const Def& def = defs_.get(id);
+    readNumbers(defs);
+}
+
+void TalentSystem::readNumbers(const TunedDefs& defs) {
+    talents_.clear();
+    for (const DefId id : defs.idsOfKind("Talents")) {
+        const Def& def = defs.get(id);
         TalentDef t;
         t.def = id;
         t.defName = def.defName();

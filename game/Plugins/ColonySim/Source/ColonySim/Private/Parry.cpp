@@ -335,7 +335,9 @@ void MeleeSystem::parryPress(Entity defender, Melee& d) {
     d.parry.planAt = 0;
     d.parry.planFor = kNoEntity;
     const Melee* swing = reg.valid(foe) ? reg.try_get<Melee>(foe) : nullptr;
-    if (swing == nullptr || swing->phase != MeleePhase::Windup || swing->target != defender || reg.all_of<PlayerControl>(defender) ||
+    // A move's blow (Martial.h) has no wind-up of its own: whoever makes one was seen coming (moveWarn).
+    const bool move = swing != nullptr && moveArmour_ && moveArmour_(foe);
+    if (swing == nullptr || (!move && (swing->phase != MeleePhase::Windup || swing->target != defender)) || reg.all_of<PlayerControl>(defender) ||
         !reg.all_of<Position>(foe)) {
         return;  // the swing is off, or landed before it pressed
     }

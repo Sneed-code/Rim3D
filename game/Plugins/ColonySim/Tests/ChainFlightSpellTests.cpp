@@ -18,6 +18,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -59,6 +60,7 @@ struct AirScene {
 
     explicit AirScene(float x = 40.5f, float y = 40.5f) {
         sim = std::make_unique<Sim>(SimSettings{7, 128, 0, 0, true}, airTestDefs());
+        sim->spares().friends = false;  // the people struck here are colonists
         for (int cy = 0; cy < 128; ++cy) {
             for (int cx = 0; cx < 128; ++cx) {
                 sim->plants().remove(CellPos{cx, cy, 0});

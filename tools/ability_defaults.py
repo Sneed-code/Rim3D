@@ -1,0 +1,111 @@
+"""Makes settings from the game's master menu of spells, moves and talents the game's own numbers ("locking them in").
+
+  python3 tools/ability_defaults.py settings.txt           (the text the menu's Copy button gives, or Saved/AbilityTuning.txt)
+  python3 tools/ability_defaults.py settings.txt --check   (only says what would change)
+
+Each line is "Kind/DefName/path = number" (docs/design/ability-tuning.md). The number is put in the def file where the old one
+stands and nothing else in the file is touched. This is a number tweak: it can take the fast lane (docs/setup/fastlane.md).
+"""
+
+import json
+import pathlib
+import re
+import sys
+
+DEFS = pathlib.Path(__file__).resolve().parent.parent / "data/defs"
+SPACE = re.compile(r"\s*")
+NUMBER = re.compile(r"-?\d+(\.\d+)?([eE][-+]?\d+)?")
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def spans(text):
+    """Where every number and string of a JSON text stands: {path as a tuple: (from, to)}."""
+    out = {}
+
+    def value(at, path):
+        at = SPACE.match(text, at).end()
+        if text[at] in "[{":
+            close = "]" if text[at] == "[" else "}"
+            listed = text[at] == "["
+            at = SPACE.match(text, at + 1).end()
+            count = 0
+            while text[at] != close:
+                key = str(count)
+                if not listed:
+                    name = STRING.match(text, at)
+                    key = json.loads(name.group())
+                    at = SPACE.match(text, name.end()).end() + 1  # the colon
+                at = SPACE.match(text, value(at, path + (key,))).end()
+                if text[at] == ",":
+                    at = SPACE.match(text, at + 1).end()
+                count += 1
+            return at + 1
+        found = STRING.match(text, at) or NUMBER.match(text, at) or re.compile(r"true|false|null").match(text, at)
+        out[path] = (at, found.end())
+        return found.end()
+
+    value(0, ())
+    return out
+
+
+def read(text):
+    out = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, equals, value = (part.strip() for part in line.partition("="))
+        try:
+            out[key] = float(value)
+        except ValueError:
+            sys.exit(f"line {number} is not one of these settings: {line}")
+        if not equals or key.count("/") != 2:
+            sys.exit(f"line {number} is not one of these settings: {line}")
+    return out
+
+
+def written(value):
+    return f"{value:.6g}"
+
+
+def lock_in(wanted, defs=DEFS, check=False):
+    """Puts the numbers into the files. Gives [(key, old, new)] and the keys it found nowhere."""
+    done, left = [], dict(wanted)
+    for kind in sorted({key.split("/")[0] for key in wanted}):
+        for file in sorted((defs / kind).glob("*.json")):
+            raw = file.read_bytes().decode("utf-8")
+            where = spans(raw)
+            names = {json.loads(raw[a:b]): path[0] for path, (a, b) in where.items() if len(path) == 2 and path[1] == "defName"}
+            edits = []
+            for key in list(left):
+                its_kind, name, path = key.split("/")
+                place = where.get((names.get(name), *path.split("."))) if its_kind == kind else None
+                if place is None:
+                    continue
+                value, old = left.pop(key), raw[place[0]:place[1]]
+                new = ("true" if value > .5 else "false") if old in ("true", "false") else written(value)
+                done.append((key, old, new))
+                edits.append((place, new))
+            for (a, b), value in sorted(edits, reverse=True):
+                raw = raw[:a] + value + raw[b:]
+            if edits and not check:
+                json.loads(raw)
+                file.write_bytes(raw.encode("utf-8"))
+    return done, sorted(left)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    if len(args) != 1:
+        sys.exit(__doc__)
+    done, left = lock_in(read(pathlib.Path(args[0]).read_text(encoding="utf-8-sig")), check="--check" in sys.argv)
+    for key, old, new in done:
+        print(f"{key}: {old} -> {new}")
+    for key in left:
+        print(f"NOT FOUND: {key}")
+    print(f"{len(done)} numbers are now the game's own" if "--check" not in sys.argv else f"{len(done)} numbers would change")
+    return 1 if left else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

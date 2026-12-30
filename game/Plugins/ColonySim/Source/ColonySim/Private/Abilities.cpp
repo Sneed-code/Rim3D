@@ -43,6 +43,12 @@ float mindLen(float x, float y, float z) { return std::sqrt(x * x + y * y + z * 
 AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ThrowSystem& thrown, FlungSystem& flung,
                              const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), health_(health), thrown_(thrown), flung_(flung), defs_(defs), time_(time) {
+    readNumbers(defs);
+}
+
+void AbilitySystem::readNumbers(const TunedDefs& defs) {
+    rules_ = AbilityRules{};
+    abilities_.clear();
     if (const Def* r = defs.find("Rules", "AbilityRules")) {
         rules_.manaMost = std::max(1.0f, static_cast<float>(r->number("manaMost", 100.0)));
         rules_.manaPerSecond = std::max(0.0f, static_cast<float>(r->number("manaPerSecond", 1.0)));
@@ -50,6 +56,15 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         rule("dearFrom", rules_.dearFrom);
         rule("waitCheap", rules_.waitCheap);
         rule("waitDear", rules_.waitDear);
+    }
+    if (const Def* r = defs.find("Rules", "MartialRules")) {
+        const auto rule = [&](const char* key, float& value) {
+            value = std::max(0.0f, static_cast<float>(r->number((std::string(key) + ".value").c_str(), static_cast<double>(value))));
+        };
+        rule("focusMost", rules_.focusMost);
+        rule("focusPerSecond", rules_.focusPerSecond);
+        rule("focusPerBlow", rules_.focusPerBlow);
+        rules_.focusMost = std::max(1.0f, rules_.focusMost);
     }
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
@@ -74,14 +89,23 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
                  : kind == "BlastWave" ? AbilityKind::BlastWave
                  : kind == "DragonBreath" ? AbilityKind::DragonBreath
                  : kind == "Meteor"     ? AbilityKind::Meteor
+                 : kind == "Dash"      ? AbilityKind::Dash
+                 : kind == "Leap"      ? AbilityKind::Leap
+                 : kind == "Whirlwind" ? AbilityKind::Whirlwind
+                 : kind == "SteelWind" ? AbilityKind::SteelWind
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Roots"     ? AbilityKind::Roots
                  : kind == "Levitation" ? AbilityKind::Levitation
                  : kind == "PsychicScream" ? AbilityKind::PsychicScream
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
+        if (abilityMartial(a.kind)) {
+            a.mana = 0.0f;
+        }
         num("mana", a.mana);
-        a.cooldown = a.mana >= rules_.dearFrom ? rules_.waitDear : rules_.waitCheap;  // the one rule for all...
+        num("focus", a.focus);
+        a.charges = std::clamp(static_cast<int>(std::lround(def.number("charges", 1.0))), 1, 9);
+        a.cooldown = std::max(a.mana, a.focus) >= rules_.dearFrom ? rules_.waitDear : rules_.waitCheap;  // the one rule for all...
         num("cooldown", a.cooldown);                                                  // ...but where sneed gave a number
         num("range", a.range);
         num("maxKg", a.maxKg);
@@ -139,6 +163,7 @@ bool AbilitySystem::grant(Entity pawn, const std::string& ability, std::string& 
     const auto fresh = states_.try_emplace(pawn);
     if (fresh.second) {
         fresh.first->second.mana = rules_.manaMost;
+        fresh.first->second.focus = rules_.focusMost;
     }
     fresh.first->second.known.try_emplace(ability, 0);
     return true;
@@ -153,6 +178,7 @@ void AbilitySystem::take(Entity pawn, const std::string& ability) {
     if (found != states_.end()) {
         found->second.known.erase(ability);
         found->second.cooldownFrom.erase(ability);
+        found->second.used.erase(ability);
         if (found->second.known.empty() && found->second.granted.empty()) {
             states_.erase(found);
         }
@@ -530,10 +556,12 @@ bool AbilitySystem::ready(Entity pawn, const AbilityDef& a, std::string& why) co
         why = "they are holding something already";
     } else if (busy_ && busy_(pawn)) {
         why = "they are casting already";
-    } else if (!noWait && known->second > 0) {
+    } else if (!noWait && known->second > 0 && chargesLeft(pawn, a) <= 0) {
         why = "not yet";
     } else if (!freeMana && s->mana < a.mana) {
         why = "not enough mana";
+    } else if (!freeMana && s->focus < a.focus) {
+        why = "not enough focus";
     } else {
         return true;
     }
@@ -544,6 +572,7 @@ void AbilitySystem::pay(Entity pawn, const AbilityDef& a) {
     const auto s = states_.find(pawn);
     if (s != states_.end() && !freeMana) {
         s->second.mana = std::max(0.0f, s->second.mana - a.mana);
+        s->second.focus = std::max(0.0f, s->second.focus - a.focus);
     }
 }
 
@@ -551,13 +580,43 @@ void AbilitySystem::giveBack(Entity pawn, const AbilityDef& a) {
     const auto s = states_.find(pawn);
     if (s != states_.end() && !freeMana) {
         s->second.mana = std::min(rules_.manaMost, s->second.mana + a.mana);
+        s->second.focus = std::min(rules_.focusMost, s->second.focus + a.focus);
     }
+}
+
+void AbilitySystem::addFocus(Entity pawn, float amount) {
+    const auto s = states_.find(pawn);
+    if (s != states_.end()) {
+        s->second.focus = std::clamp(s->second.focus + amount, 0.0f, rules_.focusMost);
+    }
+}
+
+int AbilitySystem::chargesLeft(Entity pawn, const AbilityDef& a) const {
+    const AbilityState* s = state(pawn);
+    if (s == nullptr) {
+        return 0;
+    }
+    const auto known = s->known.find(a.defName);
+    if (known == s->known.end()) {
+        return 0;
+    }
+    if (a.charges <= 1) {
+        return known->second <= 0 ? 1 : 0;
+    }
+    const auto used = s->used.find(a.defName);
+    return std::max(0, a.charges - (used != s->used.end() ? used->second : 0));
 }
 
 void AbilitySystem::rest(Entity pawn, const AbilityDef& a) {
     const auto s = states_.find(pawn);
     const auto known = s != states_.end() ? s->second.known.find(a.defName) : std::map<std::string, int>::iterator{};
     if (s != states_.end() && known != s->second.known.end() && !noWait) {
+        if (a.charges > 1) {
+            // One after the other: the wait for the first that went runs on.
+            if (++s->second.used[a.defName] > 1 && known->second > 0) {
+                return;
+            }
+        }
         known->second = static_cast<int>(std::lround(a.cooldown * kMindSteps));
         s->second.cooldownFrom[a.defName] = known->second;
     }
@@ -933,9 +992,21 @@ void AbilitySystem::step(Rng& rng) {
             continue;
         }
         s->second.mana = freeMana ? rules_.manaMost : std::min(rules_.manaMost, s->second.mana + rules_.manaPerSecond * kMindDt);
+        s->second.focus = freeMana ? rules_.focusMost : std::min(rules_.focusMost, s->second.focus + rules_.focusPerSecond * kMindDt);
         for (auto& [name, left] : s->second.known) {
-            (void)name;
             left = noWait ? 0 : std::max(0, left - 1);
+            const auto used = left == 0 ? s->second.used.find(name) : s->second.used.end();
+            if (used == s->second.used.end()) {
+                continue;
+            }
+            // One use is back; the next one's wait begins.
+            const AbilityDef* a = find(name);
+            if (noWait || a == nullptr || --used->second <= 0) {
+                s->second.used.erase(used);
+            } else {
+                left = static_cast<int>(std::lround(a->cooldown * kMindSteps));
+                s->second.cooldownFrom[name] = left;
+            }
         }
         ++s;
     }
@@ -1096,6 +1167,13 @@ void AbilitySystem::hashState(StateHasher& h) const {
     for (const auto& [pawn, s] : states_) {
         h.add(static_cast<uint64_t>(entt::to_integral(pawn)));
         h.add(s.mana);
+        if (s.focus != rules_.focusMost || !s.used.empty()) {
+            h.add(s.focus);
+            for (const auto& [name, gone] : s.used) {
+                h.add(name.data(), name.size());
+                h.add(gone);
+            }
+        }
         for (const auto& [name, left] : s.known) {
             h.add(name.data(), name.size());
             h.add(left);

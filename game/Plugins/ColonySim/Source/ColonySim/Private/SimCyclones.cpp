@@ -120,25 +120,6 @@ void Sim::setUpCyclones(uint64_t seed) {
     surge_->setEventLog(&events_);
     surge_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
     surge_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
-    surge_->setOwn([this](Entity caster, Entity thing) {
-        const entt::registry& reg = things_->registry();
-        if (reg.valid(caster) && reg.get<Thing>(thing).category == ThingCategory::Pawn) {
-            return fighters_->sideOf(caster) == fighters_->sideOf(thing);
-        }
-        return !(reg.valid(caster) && fighters_->foes(caster, thing)) && (towns_ == nullptr || towns_->ownerOf(static_cast<uint64_t>(entt::to_integral(thing))) == 0);
-    });
-    surge_->setOwnGround([this](Entity, CellPos cell) {
-        // Fire spreads: none is laid within two metres of anything of theirs.
-        for (int dy = -2; dy <= 2; ++dy) {
-            for (int dx = -2; dx <= 2; ++dx) {
-                const CellPos near{cell.x + dx, cell.y + dy, cell.level};
-                if (map_.inBounds(near) && (map_.buildingAt(near) != kNoEntity || !things_->itemsAt(near).empty())) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    });
     spells_->setSurge(surge_.get());
     // Meteors go through what people built and burst on the ground (abilities.md "Meteor").
     meteors_ = std::make_unique<MeteorSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *fire_, *floors_, *rooms_, *roofCollapse_, *plants_, *defs_, time_);
@@ -155,6 +136,7 @@ void Sim::setUpCyclones(uint64_t seed) {
                            static_cast<float>(n.life) / meteor::kStepsASecond, n.radius[1], n.damage[1], n.damageType.valid() ? defs_->get(n.damageType).defName() : std::string(), roll);
         },
         [this](float x, float y, int& level, float& z, std::string& why) { return meteors_->canCall(x, y, level, z, why); });
+    setUpMartial();
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {

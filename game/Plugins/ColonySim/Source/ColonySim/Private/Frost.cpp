@@ -61,6 +61,11 @@ FrostNumbers FrostSystem::read(const Def& def) {
 
 FrostSystem::FrostSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, Fire& fire, const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), flung_(flung), fire_(fire), defs_(defs) {
+    readNumbers(defs);
+}
+
+void FrostSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
         if (def.has("spell.cold")) {
@@ -302,7 +307,7 @@ void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
     b.stream.step(kFrostDt, mouth, b.blowing, meets, b.strikes, passes);
     for (size_t i = before; i < b.strikes.size(); ++i) {
         const cold::Strike s = b.strikes[i];
-        if (s.thing != kNoEntity) {
+        if (s.thing != kNoEntity && (spares_ == nullptr || !(*spares_)(b.caster, s.thing))) {
             chill(s.thing, s.cold, s.way, *n);
         }
     }
@@ -317,6 +322,9 @@ void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
         const cold::Vec speed{t.speed.x / static_cast<float>(t.count), t.speed.y / static_cast<float>(t.count), 0.0f};
         const float l = std::max(0.01f, std::hypot(speed.x, speed.y));
         for (const Entity item : items) {
+            if (spares_ != nullptr && (*spares_)(b.caster, item)) {
+                continue;
+            }
             chill(item, t.cold, cold::Vec{speed.x / l, speed.y / l, 0.0f}, *n);
             sweep(b, item, speed, *n);
         }

@@ -571,8 +571,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 25:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 25")
+            if not isinstance(home, int) or not 1 <= home <= 29:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 29")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name

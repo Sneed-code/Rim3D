@@ -607,7 +607,7 @@ TEST_CASE("Saved with a person hanging and a stone in the air, it goes on the sa
     }
 }
 
-TEST_CASE("Abilities: each waits by its mana, but for those sneed gave a wait") {
+TEST_CASE("Abilities: each waits by its mana or focus, but for those sneed gave a wait") {
     const auto defs = mindTestDefs();
     MindScene s = mindTestScene();
     const AbilityRules& r = s.sim->abilities().rules();
@@ -622,7 +622,7 @@ TEST_CASE("Abilities: each waits by its mana, but for those sneed gave a wait") 
             continue;
         }
         ++byRule;
-        CHECK(a.cooldown == (a.mana >= r.dearFrom ? r.waitDear : r.waitCheap));
+        CHECK(a.cooldown == (std::max(a.mana, a.focus) >= r.dearFrom ? r.waitDear : r.waitCheap));
     }
     CHECK(byRule >= 9);
     CHECK(s.sim->abilities().find("Knell")->cooldown == 10.0f);

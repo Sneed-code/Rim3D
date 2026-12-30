@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -69,6 +70,7 @@ class COLONY_API LevitateSystem {
 public:
     LevitateSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ParkourSystem& parkour, AbilitySystem& abilities,
                    const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // A trunk within `reach` of there at that height; a floating rock's inside.

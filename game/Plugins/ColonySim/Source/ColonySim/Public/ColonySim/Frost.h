@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/ColdFlow.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -66,8 +68,10 @@ struct ColdBlast {
 class COLONY_API FrostSystem {
 public:
     FrostSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, Fire& fire, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Whether an energy dome stops this stretch.
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t)>;
@@ -134,6 +138,7 @@ private:
     std::function<void(Entity, int)> stun_;
     DomeTest domes_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
 };
 
 }  // namespace colony

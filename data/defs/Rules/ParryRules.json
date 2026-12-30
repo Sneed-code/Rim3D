@@ -1,6 +1,7 @@
 [
   {
     "defName": "ParryRules",
+    "label": "timed parry",
     "source": "sneed 2026-12-29: everybody can parry with a melee weapon; no held-up pose; pressed in about the last 0.3 s before the blow lands; costs stamina, staggers the attacker briefly; somebody staggered can still parry; a blow of 3 times the base damage or more is only softened. All other numbers are ours (docs/design/parry.md). Steps: 30 a second. Every entry has its limits and a line for the tuning menu.",
     "enabled": {"value": true, "name": "Parrying", "note": "Off: nobody can parry."},
     "windowSteps": {"value": 9, "min": 1, "max": 30, "name": "Parry window", "note": "How long before the blow lands a press still counts, in steps of 1/30 second (9 is 0.3 s)."},

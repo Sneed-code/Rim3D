@@ -170,6 +170,55 @@ std::string Def::json(const char* path) const {
 
 namespace {
 
+void defsNumbers(const Json& j, const std::string& at, std::vector<std::pair<std::string, double>>& out) {
+    if (j.is_number()) {
+        out.emplace_back(at, j.get<double>());
+    } else if (j.is_boolean() && at.size() > 6 && at.compare(at.size() - 6, 6, ".value") == 0) {
+        out.emplace_back(at, j.get<bool>() ? 1.0 : 0.0);  // an on/off entry of a rules def ({value, name, note})
+    } else if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            defsNumbers(it.value(), at.empty() ? it.key() : at + "." + it.key(), out);
+        }
+    } else if (j.is_array()) {
+        for (size_t i = 0; i < j.size(); ++i) {
+            defsNumbers(j[i], at + "." + std::to_string(i), out);
+        }
+    }
+}
+
+}  // namespace
+
+std::vector<std::pair<std::string, double>> Def::numbers() const {
+    std::vector<std::pair<std::string, double>> out;
+    if (data_) {
+        defsNumbers(data_->json, std::string(), out);
+    }
+    return out;
+}
+
+Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const {
+    Def out;
+    out.id_ = id_;
+    out.kind_ = kind_;
+    out.defName_ = defName_;
+    out.label_ = label_;
+    out.parents_ = parents_;
+    if (data_) {
+        out.data_ = std::make_unique<Data>(*data_);
+        for (const auto& [path, value] : numbers) {
+            const Json* found = defsFindPath(out.data_->json, path.c_str());
+            if (found != nullptr && found->is_number()) {
+                *const_cast<Json*>(found) = value;  // the copy just made here
+            } else if (found != nullptr && found->is_boolean()) {
+                *const_cast<Json*>(found) = value > 0.5;
+            }
+        }
+    }
+    return out;
+}
+
+namespace {
+
 // Content hash of a database with no defs and no tuning values (see DefDatabase::build).
 // "{persona:ShipPersona}" in a text is that Personas def's label, so a name is written down once (docs/design/persona.md).
 void defsFillNames(Json& value, const std::map<std::string, std::string>& labels, const std::string& where,

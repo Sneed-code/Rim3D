@@ -16,7 +16,9 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/Replay.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -357,4 +359,29 @@ TEST_CASE("meteor: the ground it broke up is black, is remembered and is laid ov
         kept = kept && half.corners[half.triangles[i]].x < scar.x + 0.3f;
     }
     CHECK(kept);
+}
+
+TEST_CASE("meteor: with friends and buildings spared, one of the player's leaves both alone and still strikes an enemy") {
+    for (const bool spare : {true, false}) {
+        CAPTURE(spare);
+        MeteorScene s;
+        s.sim->spares().friends = spare;
+        s.sim->spares().built = spare;
+        std::vector<Entity> people;
+        for (const int x : {20, 63, 66}) {  // who calls it, a friend, an enemy
+            people.push_back(s.sim->things().spawn("Human", CellPos{x, 64, 0}, 1));
+            (void)s.reg().get_or_emplace<Colonist>(people.back());
+        }
+        const Entity wall = s.sim->things().spawn("Wall", CellPos{64, 68, 0});
+        CHECK(wall != kNoEntity);
+        s.sim->submit(SetFactionCommand{people[2], 3});
+        s.sim->step();
+        CHECK(s.sim->meteors().call(people[0], 64.5f, 64.5f, 0, 0.0f, 1.0f, 1.0f, 12.0f, 150.0f, "Meteor", 5) != 0);
+        s.run(34);
+        const auto dead = [&](Entity e) { return !s.reg().valid(e) || s.reg().get<Health>(e).dead; };
+        CHECK(dead(people[1]) == !spare);
+        CHECK(dead(people[2]));
+        CHECK(s.reg().valid(wall) == spare);
+        CHECK_FALSE(dead(people[0]));
+    }
 }

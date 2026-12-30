@@ -1985,7 +1985,9 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         blow = item != kNoEntity ? combat_.meleeDamageFactor(item, tool->damageType) : 1.0f;
     }
     blow *= swingDamage(pawn) * combat_.traitMeleeDamage(pawn);  // melee skill (real-time-combat.md) and traits (Wimp)
-    if (m.kind != SoulsAttack::None) {
+    if (moveBlow_ != nullptr) {
+        blow *= moveBlow_->damage;
+    } else if (m.kind != SoulsAttack::None) {
         blow *= souls_.kinds[static_cast<size_t>(m.kind)].damage;  // a heavy, charged or jumping blow (souls-combat.md)
         if (soulsStringEnds(pawn, m)) {
             if (const SoulsMoveset* lastSet = soulsSetFor(pawn, SoulsAttack::Light); lastSet != nullptr) {
@@ -2431,6 +2433,132 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     if (events_ != nullptr) {
         events_->push_back(std::move(e));
     }
+}
+
+bool MeleeSystem::armed(Entity pawn) const {
+    bool weapon = false;
+    const ToolSet* set = toolsOf(pawn, weapon);
+    return set != nullptr && weapon && !set->tools.empty();
+}
+
+bool MeleeSystem::twoHander(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    return gear != nullptr && armed(pawn) && reg.valid(gear->weapon) && combat_.apparelStats().twoHanded(reg.get<Thing>(gear->weapon).def);
+}
+
+void MeleeSystem::holdAttacks(Entity pawn, int steps) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !things_.spawned(pawn)) {
+        return;
+    }
+    Melee& m = reg.get_or_emplace<Melee>(pawn);
+    if (m.phase != MeleePhase::Ready) {  // whatever it was swinging is over
+        combat_.motion().stop(pawn);
+        m.phase = MeleePhase::Ready;
+        m.stepsLeft = 0;
+        m.finisher = 0;
+        m.holding = false;
+        m.advanceLeft = 0.0f;
+        m.advanceSteps = 0;
+        m.lungeSpeed = 0.0f;
+        m.endedAt = now();
+    }
+    m.attackAfter = std::max(m.attackAfter, now() + steps);
+    m.blockUntil = std::min(m.blockUntil, now());
+    reg.remove<Blocking>(pawn);
+}
+
+void MeleeSystem::moveWarn(Entity attacker, Entity target, int steps) {
+    if (things_.spawned(attacker) && things_.spawned(target)) {
+        prepareDefense(target, attacker, std::max(1, steps),
+                       splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(target)} * 0x9E3779B97F4A7C15ULL)));
+    }
+}
+
+const MotionClip* MeleeSystem::moveClip(Entity pawn, SoulsAttack kind, int n) const {
+    const SoulsMoveset* ms = soulsSetFor(pawn, kind);
+    if (ms != nullptr && n > 0) {
+        const std::vector<std::string>& list = ms->clips[static_cast<size_t>(kind)];
+        if (!list.empty()) {
+            const MotionClip* c = combat_.motion().clip(list[static_cast<size_t>(n) % list.size()]);
+            if (c != nullptr && c->hitSeconds > 0.0f) {
+                return c;
+            }
+        }
+    }
+    return soulsFirstClip(pawn, kind);
+}
+
+bool MeleeSystem::moveBlow(Entity pawn, const MoveBlow& blow) {
+    entt::registry& reg = things_.registry();
+    bool weapon = false;
+    const ToolSet* set = things_.spawned(pawn) ? toolsOf(pawn, weapon) : nullptr;
+    if (set == nullptr || set->tools.empty() || !things_.spawned(blow.target) || !reg.all_of<Position, Posture>(pawn)) {
+        return false;
+    }
+    uint8_t tool = 0;
+    if (blow.kind == SoulsAttack::Thrust) {
+        tool = impaleTool(*set);
+    } else {
+        float best = -1.0f;
+        for (size_t i = 0; i < set->tools.size(); ++i) {
+            const float score = set->tools[i].power + (arcSwing(set->tools[i].damageType) ? 1000.0f : 0.0f);
+            if (score > best) {
+                best = score;
+                tool = static_cast<uint8_t>(i);
+            }
+        }
+    }
+    const Position at = reg.get<Position>(pawn);
+    const Posture posture = reg.get<Posture>(pawn);
+    Melee& m = reg.get_or_emplace<Melee>(pawn);
+    // Struck through the pawn's own swing state, so whatever the blow does to the one who strikes it (a guard that puts the
+    // next attack back, a parry) stays; what describes the swing is put back afterwards.
+    const Melee before = m;
+    m.kind = blow.kind;
+    m.target = blow.target;
+    m.tool = tool;
+    m.weaponTool = weapon;
+    m.offhandBlow = false;
+    m.finisher = 0;
+    m.committed = false;
+    m.low = false;
+    m.turnX = 0.0f;
+    m.turnY = 0.0f;
+    m.startX = at.x;
+    m.startY = at.y;
+    m.seed = splitMix64(seed_ ^ (static_cast<uint64_t>(now()) << 20) ^ (uint64_t{entt::to_integral(pawn)} * 0x9E3779B97F4A7C15ULL) ^
+                        (uint64_t{entt::to_integral(blow.target)} << 7));
+    m.noAnswer = blow.noAnswer;
+    moveBlow_ = &blow;
+    ++swings_;
+    strike(pawn, m);
+    moveBlow_ = nullptr;
+    if (!reg.valid(pawn) || !reg.all_of<Melee, Posture>(pawn)) {
+        return true;
+    }
+    Melee& after = reg.get<Melee>(pawn);
+    after.kind = before.kind;
+    after.target = before.target;
+    after.tool = before.tool;
+    after.weaponTool = before.weaponTool;
+    after.offhandBlow = before.offhandBlow;
+    after.finisher = before.finisher;
+    after.noAnswer = before.noAnswer;
+    after.committed = before.committed;
+    after.low = before.low;
+    after.turnX = before.turnX;
+    after.turnY = before.turnY;
+    after.startX = before.startX;
+    after.startY = before.startY;
+    after.aimX = before.aimX;
+    after.aimY = before.aimY;
+    after.aimZ = before.aimZ;
+    after.seed = before.seed;
+    reg.get<Posture>(pawn).facingX = posture.facingX;
+    reg.get<Posture>(pawn).facingY = posture.facingY;
+    return true;
 }
 
 bool MeleeSystem::arcSwing(DefId damageType) const {

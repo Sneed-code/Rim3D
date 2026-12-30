@@ -4327,6 +4327,9 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
     for (const Entity pawn : pawns) {
         const Health* health = reg.try_get<Health>(pawn);
         const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
+        if (ex.ability && spares_ != nullptr && (*spares_)(ex.instigator, pawn)) {
+            continue;
+        }
         if (kind == nullptr || (health != nullptr && health->dead && !health_.takesCorpseHits(pawn))) {
             continue;
         }
@@ -4582,6 +4585,10 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             }
         }
     }
+    const bool sparesBuilt = ex.ability && spares_ != nullptr && spares_->buildings(ex.instigator);
+    if (sparesBuilt) {
+        targets.clear();
+    }
     for (const BlastTarget& target : targets) {
         if (reg.all_of<Window>(target.building)) {
             // The blast blows the glass out (docs/design/windows.md).
@@ -4645,7 +4652,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
     }
     blastRock(ex, blast.buildingFactor * blast.impassableFactor * blast.wallFactor, falloff);
     // Knock-overs (solids.md): the blast tips over the free-standing things it reaches, once the damage is done.
-    if (blastHook_) {
+    if (blastHook_ && !sparesBuilt) {
         blastHook_(ex);
     }
     return result;

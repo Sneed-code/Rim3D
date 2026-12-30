@@ -2,6 +2,7 @@
 #include "FrameCost.h"
 #include "ExecutionSubsystem.h"
 #include "GroundMarkerSubsystem.h"
+#include "MartialSubsystem.h"
 #include "AbilitySubsystem.h"
 
 #include "Camera/CameraComponent.h"
@@ -996,6 +997,11 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			// "Move while attacking" (sneed 2026-12-27): asked for in full, the sim lets through what the attack allows.
 			Speed = Self->meleeWalks ? FMath::Min(Speed, CruiseSpeed * Gaits.factor(colony::Gait::Run)) : FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
 		}
+		// Whirling, at the share of a run that the move allows (docs/design/martial-arts.md).
+		if (const colony::MartialView* Whirl = UMartialSubsystem::Find(Bridge->GetCurrentSnapshot(), Thing); Whirl && Whirl->pace > 0.0f)
+		{
+			Speed = CruiseSpeed * Gaits.factor(colony::Gait::Run) * Whirl->pace;
+		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
@@ -1669,9 +1675,13 @@ void AProtagonistPawn::UpdateCamera()
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
 			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
+			// A dash or a whirl smears by its own switch, in a sword fight's camera too (Feel.MoveBlur).
+			PostProcess.MotionBlurAmount = FMath::Max(PostProcess.MotionBlurAmount, 0.85f * Nudge.MoveBlur);
+			PostProcess.bOverride_MotionBlurMax = true;
+			PostProcess.MotionBlurMax = 5.0f + 7.0f * Nudge.MoveBlur;
 			// Unreal blurs as if a frame lasted 1/30 s, whatever the real frame rate; this is half of that.
 			PostProcess.bOverride_MotionBlurTargetFPS = true;
-			PostProcess.MotionBlurTargetFPS = ProtagonistBlurFps;
+			PostProcess.MotionBlurTargetFPS = Nudge.MoveBlur > 0.3f ? ProtagonistBlurFps / 2 : ProtagonistBlurFps;
 			PostProcess.bOverride_VignetteIntensity = true;
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;

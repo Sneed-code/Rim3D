@@ -60,7 +60,7 @@ optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (
 | Tree | Talents (root first) |
 | --- | --- |
 | Cybernetics | TraceNanites, DarkVision; SteadyAim, DeadEye, HotStreak; QuickHands, Gunslinger, SkinPlating; move **Overclock** |
-| Biology | HighJump, Resilient, StrongBack, FocusedAim ("focus", below); FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
+| Biology | HighJump, Resilient, StrongBack, FocusedAim ("steady hand", below); FleetFoot, Sprinter, RememberedStride*; HeavyHands, FastHealing, RememberedStrength*; move **AdrenalSurge** |
 | Psy | Focus (shown as "still mind"), SlowedTime, ClearMind; Foresight, OldReflexes*, ForceOfWill*; move **ForceWave** |
 | Engineering | DeepMagazines, ArmourPiercing, PractisedHands; HotLoads, PiercingRounds, OpeningShot; RecoilBrace, ShapedCharges, Demolition; move **FieldBarrier** |
 
@@ -114,7 +114,7 @@ Smoke: `profile` learns Overclock on the page and uses it.
 
 ## Focus
 
-sneed, 2026-12-26: "slows time while aiming (like the gta focus) to help aim". Def `FocusedAim`, biology, 1 point. Its key (5 at first) switches
+sneed, 2026-12-26: "slows time while aiming (like the gta focus) to help aim". Def `FocusedAim`, biology, 1 point, shown as "steady hand" since the martial arts have a pool called focus ([martial-arts.md](martial-arts.md)). Its key (5 at first) switches
 it on and off while you aim a gun or a bow. The world goes 80% slower, you with it, but the view, the gun coming up and the body
 turning after the crosshair keep up with your hand. It ends when the aim is let go, on the key again, when it is used up, when she is down or
 stunned, or without a ranged weapon in hand. No wait: 25% goes a second, and 30 seconds fill it from empty; what is left can be used at any time.

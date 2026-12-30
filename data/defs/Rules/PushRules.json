@@ -1,0 +1,24 @@
+[
+  {
+    "defName": "PushRules",
+    "label": "pushing",
+    "source": "sneed 2026-12-29: \"you push through most things - limited with weight / size so you can punch through weaker structures or enemies of enemy size but not massive things\", \"can knock down people etc based on weight\". One rule for every push that is meant; the numbers are ours. docs/design/pushing.md.",
+    "give": {"value": 0.2, "min": 0, "max": 1, "name": "Springiness", "note": "How much of a knock springs back."},
+    "stopShare": {"value": 0.3, "min": 0, "max": 1, "name": "Stopped below", "note": "Whoever would keep less than this share of their speed is stopped by what they run into."},
+    "throughShare": {"value": 0.42, "min": 0, "max": 1, "name": "Through from", "note": "From this share of their speed on they go on through whoever they took off their feet."},
+    "downSpeed": {"value": 7, "min": 0.5, "max": 30, "name": "Knock that takes somebody down", "note": "For ordinary poise; more poise takes more.", "unit": "m/s"},
+    "shoveSpeed": {"value": 0.9, "min": 0, "max": 10, "name": "Knock that moves somebody", "note": "Below this they stand.", "unit": "m/s"},
+    "steadyPoise": {"value": 10, "min": 1, "max": 100, "name": "Ordinary poise", "note": "Somebody with twice as much needs twice the knock."},
+    "steadyLeast": {"value": 0.4, "min": 0.05, "max": 1, "name": "Least steadiness", "note": "Of ordinary, with their poise worn down."},
+    "steadyMost": {"value": 3, "min": 1, "max": 20, "name": "Most steadiness", "note": "Of ordinary, however much poise they have."},
+    "shovePerSpeed": {"value": 0.22, "min": 0, "max": 2, "name": "Ground given", "note": "For every metre a second of the knock.", "unit": "m"},
+    "shoveMost": {"value": 1.8, "min": 0, "max": 10, "name": "Ground given at most", "note": "", "unit": "m"},
+    "throwMost": {"value": 7.5, "min": 1, "max": 30, "name": "Fastest throw", "note": "However light they are.", "unit": "m/s"},
+    "lift": {"value": 0.22, "min": 0, "max": 1, "name": "Upwards", "note": "Share of a throw that goes up."},
+    "joulesPerHitPoint": {"value": 90, "min": 5, "max": 1000, "name": "Toughness of what is built", "note": "Energy for each hit point it takes to break through. Lower: walls give way sooner."},
+    "hurtShare": {"value": 0.5, "min": 0, "max": 1, "name": "Harm to what holds", "note": "Share of the energy a wall that stands takes as damage."},
+    "wideFactor": {"value": 0.6, "min": 0, "max": 3, "name": "Big buildings hold more", "note": "For every square more it stands on."},
+    "back": {"value": 0.45, "min": 0, "max": 3, "name": "Thrown back", "note": "How far whoever is stopped bounces off.", "unit": "m"},
+    "ours": ["give", "stopShare", "throughShare", "downSpeed", "shoveSpeed", "steadyPoise", "steadyLeast", "steadyMost", "shovePerSpeed", "shoveMost", "throwMost", "lift", "joulesPerHitPoint", "hurtShare", "wideFactor", "back"]
+  }
+]

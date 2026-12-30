@@ -1,6 +1,8 @@
 // The meteor spell: docs/design/abilities.md "Meteor".
 #include "ColonySim/Meteors.h"
 
+#include "ColonySim/Spares.h"
+
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
@@ -331,12 +333,22 @@ void MeteorSystem::fly(MeteorFall& m, const Blow& blow, Rng& rng) {
     }
 }
 
+// "Friends and buildings" (Spares.h): whom and what a player's rock leaves alone.
+bool MeteorSystem::spared(const MeteorFall& m, Entity thing) const { return spares_ != nullptr && (*spares_)(m.caster, thing); }
+
+bool MeteorSystem::sparesBuilt(const MeteorFall& m) const { return spares_ != nullptr && spares_->buildings(m.caster); }
+
+void MeteorSystem::burn(const MeteorFall& m, float x, float y, int level, float radius, float often) {
+    fire_.igniteRadius(x, y, level, radius, often, time_.steps, [&](CellPos c) { return spares_ != nullptr && spares_->ground(m.caster, c); },
+                       [&](Entity e) { return spared(m, e); });
+}
+
 void MeteorSystem::smash(MeteorFall& m, const Spot& at, Rng& rng) {
     entt::registry& reg = things_.registry();
     const float r = meteor::sizeNow(m) + 0.45f;
     std::vector<Entity> hit;
     meteorCells(at.x, at.y, r, at.level, [&](CellPos c, float) {
-        if (map_.inBounds(c)) {
+        if (map_.inBounds(c) && !sparesBuilt(m)) {
             if (const Entity e = map_.buildingAt(c); e != kNoEntity && reg.valid(e) && reg.all_of<HitPoints>(e)) {
                 const float top = map_.heightAt(at.x, at.y, at.level) + 0.1f * static_cast<float>(map_.obstacleDm(c));
                 if (map_.obstacleDm(c) == kObstacleTallDm || at.z - r < top) {
@@ -361,7 +373,7 @@ void MeteorSystem::smash(MeteorFall& m, const Spot& at, Rng& rng) {
     std::vector<Entity> under;
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (pos.level == at.level && std::hypot(pos.x - at.x, pos.y - at.y) < r && things_.spawned(e) && reg.all_of<Health>(e)) {
+        if (pos.level == at.level && std::hypot(pos.x - at.x, pos.y - at.y) < r && things_.spawned(e) && reg.all_of<Health>(e) && !spared(m, e)) {
             under.push_back(e);
         }
     }
@@ -378,6 +390,9 @@ void MeteorSystem::smash(MeteorFall& m, const Spot& at, Rng& rng) {
 
 // Through a roof or a floor. `at.level`: the storey whose roof it was, or whose floor.
 void MeteorSystem::punch(MeteorFall& m, const Spot& at, bool floor, Rng& rng) {
+    if (sparesBuilt(m)) {
+        return;  // it goes by without a hole
+    }
     std::vector<CellPos> gone;
     const float r = rules_.hole * std::cbrt(std::clamp(m.whole, 0.1f, 1.0f));
     meteorCells(at.x, at.y, r + 0.6f, at.level, [&](CellPos c, float d) {
@@ -415,7 +430,7 @@ void MeteorSystem::punch(MeteorFall& m, const Spot& at, bool floor, Rng& rng) {
     for (int i = 0; i < rules_.punchChunks; ++i) {
         throwOff(m, Spot{at.x, at.y, at.z - 0.4f, under}, 5.0f, -0.4f, half, 100ULL + m.chunks.size());
     }
-    fire_.igniteRadius(at.x, at.y, under, r + 0.8f, 0.5f, time_.steps);
+    burn(m, at.x, at.y, under, r + 0.8f, 0.5f);
     hurl(m, Spot{at.x, at.y, map_.heightAt(at.x, at.y, under), under}, rules_.punchReach, 0.45f * rules_.push, rules_.punchHurt, rng);
 }
 
@@ -428,7 +443,7 @@ void MeteorSystem::hurl(const MeteorFall& m, const Spot& at, float reach, float 
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
         const float d = std::hypot(pos.x - at.x, pos.y - at.y);
-        if (pos.level == at.level && d < reach && things_.spawned(e) && !reg.all_of<Held>(e)) {
+        if (pos.level == at.level && d < reach && things_.spawned(e) && !reg.all_of<Held>(e) && !spared(m, e)) {
             near.emplace_back(e, d);
         }
     }
@@ -507,12 +522,12 @@ void MeteorSystem::land(MeteorFall& m, MeteorChunk& c, Rng& rng) {
     entt::registry& reg = things_.registry();
     tell("lump", m, Spot{x, y, z, c.level}, c.size);
     if (map_.waterDepthAt(x, y, c.level) < 0.1f) {
-        fire_.igniteRadius(x, y, c.level, rules_.chunkFire * std::clamp(c.size / 0.3f, 0.5f, 1.5f), 0.7f, time_.steps);
+        burn(m, x, y, c.level, rules_.chunkFire * std::clamp(c.size / 0.3f, 0.5f, 1.5f), 0.7f);
     }
     std::vector<Entity> under;
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (pos.level == c.level && std::hypot(pos.x - x, pos.y - y) < 0.45f + c.size && things_.spawned(e) && reg.all_of<Health>(e)) {
+        if (pos.level == c.level && std::hypot(pos.x - x, pos.y - y) < 0.45f + c.size && things_.spawned(e) && reg.all_of<Health>(e) && !spared(m, e)) {
             under.push_back(e);
         }
     }
@@ -608,7 +623,7 @@ void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool 
             if (!map_.inBounds(c)) {
                 return;
             }
-            if (const Entity e = map_.buildingAt(c); e != kNoEntity) {
+            if (const Entity e = map_.buildingAt(c); e != kNoEntity && !sparesBuilt(m)) {
                 built.emplace_back(e, d);
             }
             if (at.level == 0 && plants_.has(c)) {
@@ -638,6 +653,7 @@ void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool 
     ex.damageType = defs_.idOf("DamageTypes", blow.type);
     ex.penetration = 0.5f;
     ex.instigator = reg.valid(m.caster) ? m.caster : kNoEntity;
+    ex.ability = true;  // spares whom it should
     ex.seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
     ex.sourceDef = defs_.idOf("Abilities", "Meteor");
     combat_.explode(ex);
@@ -656,7 +672,7 @@ void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool 
     std::sort(loose.begin(), loose.end());
     int thrown = 0;
     for (const auto& [e, d] : loose) {
-        if (thrown >= 40 || !things_.exists(e) || !flung_.loose(e)) {
+        if (thrown >= 40 || !things_.exists(e) || !flung_.loose(e) || spared(m, e)) {
             continue;
         }
         const Position pos = reg.get<Position>(e);
@@ -667,7 +683,7 @@ void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool 
         }
     }
     if (!wet) {
-        fire_.igniteRadius(at.x, at.y, at.level, rules_.ignite * share, rules_.igniteChance, time_.steps);
+        burn(m, at.x, at.y, at.level, rules_.ignite * share, rules_.igniteChance);
     }
     const float half = m.size * std::cbrt(m.whole / std::max(1.0f, static_cast<float>(rules_.chunks)) * 0.6f);
     for (int i = 0; i < rules_.chunks; ++i) {

@@ -23,6 +23,7 @@ class Map;
 class Plants;
 class Rng;
 class RoofCollapse;
+class Spares;
 class Rooms;
 class StateHasher;
 class ThrowSystem;
@@ -70,6 +71,7 @@ public:
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     // Whoever rides comes off before they are thrown.
     void setUnseat(std::function<void(Entity)> hook) { unseat_ = std::move(hook); }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
 
     const MeteorRules& rules() const { return rules_; }
     const std::vector<MeteorFall>& all() const { return falls_; }
@@ -114,6 +116,9 @@ private:
     bool clearWay(float x, float y, float z, float dx, float dy, float dz) const;
     void fly(MeteorFall& m, const Blow& blow, Rng& rng);
     void punch(MeteorFall& m, const Spot& at, bool floor, Rng& rng);
+    bool spared(const MeteorFall& m, Entity thing) const;
+    bool sparesBuilt(const MeteorFall& m) const;
+    void burn(const MeteorFall& m, float x, float y, int level, float radius, float often);
     void smash(MeteorFall& m, const Spot& at, Rng& rng);  // walls and people it goes through
     void strike(MeteorFall& m, const Blow& blow, const Spot& at, bool ground, Rng& rng);
     void dig(const MeteorFall& m, const Spot& at);
@@ -142,6 +147,7 @@ private:
     std::vector<MeteorScar> scars_;
     DomeTest domes_;
     std::function<void(Entity)> unseat_;
+    const Spares* spares_ = nullptr;
     std::vector<Event>* events_ = nullptr;
 };
 

@@ -25,6 +25,7 @@ list when it is a real check again. Whoever adds a rule that only records adds i
 | Three raiders are afraid of a psychic scream and it is drawn (phase spells_scream) | spells | 12-27, new, never run on the PC | `SCREAM CHECK` in the notes; `screamAfraid`, `screamCower`, `screamReels` | One PC round without the note: `Notes.Add` to `Fail` in `SmokeTestSpells.cpp` |
 | Shooting slows a run to a quarter, and it comes back (phase firstperson_shotslow) | firstperson | 12-28, new, never run on the PC | `SHOT SLOW CHECK (advisory)` in the notes | One PC round with shooting at a quarter of the running speed and the same speed after it: `Notes.Add` to `Fail` in `SmokeTestFirstPerson.cpp` |
 | Any weapon at a click, still targets, two sides that fight each other and not the colony (phases devevents_weapons_page to devevents_sides) | devevents | 12-29, new, never run on the PC. Their sim half passes in the cloud (`Tests/DevFightTests.cpp`) | `DEV FIGHT CHECK (advisory)` in the notes | One PC round without a note: `Record` to `Fail` in `SmokeTestDevEvents.cpp` |
+=======
 | A press just before a blow lands parries it, the weapon is drawn up against it (phase parry) | melee | 12-30, new, never run on the PC | `PARRY CHECK (advisory)` in the notes | One PC round with a parry and over 3 frames drawn fully up: `Notes.Add` to `Fail` in `SmokeTestMelee.cpp` |
 | Battle frame rate against the last run | battle | 12-19, sneed uses the PC during tests | `FPS WARNING (report only...)` | Stays a report: the frame rate depends on what else runs |
 

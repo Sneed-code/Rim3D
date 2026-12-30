@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -30,7 +31,10 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream };  // all but the first: Spells.h
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream,
+                                   Dash, Leap, Whirlwind, SteelWind };  // the first here, the last four in Martial.h, the rest in Spells.h
+// Martial arts: they cost focus instead of mana and need a melee weapon.
+inline constexpr bool abilityMartial(AbilityKind kind) { return kind >= AbilityKind::Dash; }
 
 // One Abilities def.
 struct AbilityDef {
@@ -41,6 +45,8 @@ struct AbilityDef {
     AbilityKind kind = AbilityKind::Telekinesis;
     int slot = 0;             // its number key on the bar
     float mana = 20.0f;
+    float focus = 0.0f;       // martial arts: focus instead of mana
+    int charges = 1;          // how many times before it has to wait; each use comes back after `cooldown`
     float cooldown = 10.0f;   // real seconds at 1x, from letting go; without one in the def it is by its mana (AbilityRules)
     float range = 20.0f;      // metres
     float maxKg = 300.0f;
@@ -92,12 +98,17 @@ struct AbilityState {
     float mana = 0.0f;
     std::map<std::string, int> known;     // ability -> steps of cooldown left
     std::map<std::string, int> cooldownFrom;
+    float focus = 0.0f;                   // saved with the martial arts (Martial.h)
+    std::map<std::string, int> used;      // of an ability with several charges: those gone, saved there too
     std::map<std::string, int> granted;   // developer ticks: "talent:X" -> the rank before, "power:X" -> the attunement before
 };
 
 struct AbilityRules {
     float manaMost = 100.0f;
     float manaPerSecond = 1.0f;  // real seconds at 1x
+    float focusMost = 100.0f;    // Rules/MartialRules
+    float focusPerSecond = 1.5f;
+    float focusPerBlow = 3.0f;   // for every melee blow of theirs that lands
     // How long an ability waits before its next use when its def names no `cooldown`, real seconds at 1x: by its mana.
     float dearFrom = 25.0f;  // from this much mana on it is a dear one
     float waitCheap = 10.0f;
@@ -130,6 +141,8 @@ public:
     AbilitySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ThrowSystem& thrown, FlungSystem& flung,
                   const DefDatabase& defs, const GameTime& time);
 
+    // Reads every ability's numbers again: the master menu changed some (AbilityTuning.h).
+    void readNumbers(const TunedDefs& defs);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     const std::vector<AbilityDef>& abilities() const { return abilities_; }
     const AbilityDef* find(const std::string& defName) const;
@@ -148,6 +161,8 @@ public:
     bool ready(Entity pawn, const AbilityDef& ability, std::string& why) const;
     void pay(Entity pawn, const AbilityDef& ability);
     void giveBack(Entity pawn, const AbilityDef& ability);
+    int chargesLeft(Entity pawn, const AbilityDef& ability) const;
+    void addFocus(Entity pawn, float amount);
     void rest(Entity pawn, const AbilityDef& ability);
     bool composed(Entity pawn, float breakBlow, float& health) const;
     float hitPoints(Entity pawn) const;

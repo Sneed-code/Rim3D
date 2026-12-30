@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Spares.h"
 
 #include <cstdint>
 #include <functional>
@@ -151,7 +152,8 @@ public:
     bool ignite(CellPos cell, float size = 0.0f, bool force = false);
     // Lights every cell within `radius` metres of a point that can burn, each with `chance`, and sets the pawns there
     // alight with the same chance (a flame blast, a molotov). Returns whether anything caught.
-    bool igniteRadius(float x, float y, int level, float radius, float chance, int64_t now);
+    bool igniteRadius(float x, float y, int level, float radius, float chance, int64_t now, const std::function<bool(CellPos)>& notHere = {}, const std::function<bool(Entity)>& notHim = {});
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what an ability's blast doesn't light (Spares.h)
     // Sets a pawn on fire. False if it can't burn (dead, no body, already burning, fire-resistant) unless `force`.
     bool setPawnAlight(Entity pawn, int64_t now, bool force = false);
     // Puts out a burning pawn.
@@ -276,6 +278,7 @@ private:
     std::function<bool(CellPos)> shelter_;
     std::function<bool(Entity, DefId, float, Rng&)> pawnHurt_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
 
     void mark(int index, bool alight);  // in the layer; with every change of which cells are in fires_
     FireLayer layer_;

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 
@@ -181,8 +183,10 @@ struct ChainSeen {
 class COLONY_API SpellSystem {
 public:
     SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, Fire& fire, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     // Domes: whether one stops this stretch, taking `damage`, and where on it (Sim::shieldStops). `bolt`: a pulse or a splinter, that a
     // field takes whole like a shot; else it goes off there.
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t)>;
@@ -339,6 +343,7 @@ private:
     std::function<void(Entity, int)> stun_;
     std::function<void(float, float, float, int, float, int)> machines_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
 };
 
 }  // namespace colony

@@ -20,6 +20,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -57,6 +58,7 @@ struct CycloneScene {
 
     CycloneScene() {
         sim = std::make_unique<Sim>(SimSettings{7, 128, 0, 0, true}, cycloneDefs());
+        sim->spares().friends = false;  // the people struck here are colonists
         for (int y = 0; y < 128; ++y) {
             for (int x = 0; x < 128; ++x) {
                 sim->plants().remove(CellPos{x, y, 0});

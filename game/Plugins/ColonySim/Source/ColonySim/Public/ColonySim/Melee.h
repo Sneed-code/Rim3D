@@ -226,6 +226,19 @@ struct MeleeFinisher {
     float blowLeft = 0.0f;
 };
 
+// A blow that is part of a move of its own (a dash, a whirlwind; Martial.h): it lands by the same rules as any swing (guards,
+// parries, dodges, armour, poise), at one body, with its own strength.
+struct MoveBlow {
+    Entity target = kNoEntity;
+    SoulsAttack kind = SoulsAttack::Heavy;  // whose point or edge it is struck with
+    float damage = 1.0f;  // times the weapon's
+    float poise = 1.0f;   // times the weapon's poise damage
+    float guard = 1.0f;   // times the stamina a guard pays for it
+    float push = 0.0f;    // times the push of an ordinary blow; 0 when the move pushes by itself (Push.h)
+    bool knocks = false;  // a broken stance goes down
+    bool noAnswer = false;  // a parry stops it and wins nothing by it
+};
+
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
 // chances are gone (docs/decisions/0010-real-time-combat.md).
 // One step of the melee AI by skill (sneed 2026-12-04): amateurs charge and never dodge; trained fighters roll back;
@@ -453,6 +466,17 @@ public:
     // attack or a guard counter), or keeps it for when the attack under way lets it chain. False, with a reason, if
     // it can't: out of stamina, staggered, nothing to swing.
     bool soulsAttack(Entity pawn, Entity target, bool player, const SoulsPress& press, std::string* why = nullptr);
+    // Moves of their own (Martial.h). moveBlow: one blow of the weapon in hand at that body, now; false with nothing to strike
+    // with. moveClip: the clip the weapon swings with for `kind` (the n-th of its chain), null: none. holdAttacks: no attack
+    // of its own for so long, a press meanwhile is kept. moveWarn: whoever can read a blow coming in `steps` does something
+    // about it, as with any swing.
+    bool moveBlow(Entity pawn, const MoveBlow& blow);
+    const MotionClip* moveClip(Entity pawn, SoulsAttack kind, int n = 0) const;
+    void holdAttacks(Entity pawn, int steps);
+    void moveWarn(Entity attacker, Entity target, int steps);
+    void setMoveArmour(std::function<bool(Entity)> hook) { moveArmour_ = std::move(hook); }  // whom a move of their own makes hard to stagger
+    bool armed(Entity pawn) const;     // a melee weapon in the hands
+    bool twoHander(Entity pawn) const;  // that takes both of them
     // The heavy's button let go: a held charge goes on (charged if held long enough).
     bool soulsRelease(Entity pawn);
     // Stamina (absent: full) and its share of the bar; poise's share of its meter.
@@ -812,6 +836,8 @@ private:
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
     int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
     int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1
+    std::function<bool(Entity)> moveArmour_;
+    const MoveBlow* moveBlow_ = nullptr;  // the one being struck, within moveBlow alone
     std::vector<ToolSet> tools_;  // by Things DefId value: a melee weapon's tools, or a pawn def's body tools
     std::vector<Entity> order_;
     std::vector<Event>* events_ = nullptr;

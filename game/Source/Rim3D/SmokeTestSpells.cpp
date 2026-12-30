@@ -21,6 +21,7 @@
 #include "MeteorSubsystem.h"
 #include "LevitateSubsystem.h"
 #include "LightningBoltSubsystem.h"
+#include "MartialSubsystem.h"
 #include "PawnActor.h"
 #include "RootsSubsystem.h"
 #include "ProtagonistPawn.h"
@@ -117,6 +118,8 @@ namespace
 
 		// Shockwave, blast wave and dragon's breath (2026-12-28).
 		FSurgeStats SurgeBefore;
+		FMartialStats MartialBefore;
+		int32 MartialSeen = 0;
 		colony::Entity Blown = colony::kNoEntity;
 		FVector2D BlownFrom = FVector2D::ZeroVector;
 		float BlownFar = 0.0f;  // metres it was thrown, at most
@@ -1321,6 +1324,84 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Tear));
+
+	// Martial arts (docs/design/martial-arts.md), with a longsword at a raider who stands four metres off. New: they only write down.
+	struct FMartialPart
+	{
+		const TCHAR* Name;
+		int32 Slot;
+		float Seconds;
+		float Shot;
+	};
+	const auto Martial = [this]() { return GetWorld()->GetSubsystem<UMartialSubsystem>(); };
+	for (const FMartialPart& Part : {FMartialPart{TEXT("spells_dash"), 24, 1.4f, 0.3f}, FMartialPart{TEXT("spells_leap"), 25, 2.2f, 0.8f}, FMartialPart{TEXT("spells_whirl"), 26, 4.2f, 1.6f},
+			 FMartialPart{TEXT("spells_steelwind"), 27, 2.4f, 0.6f}})
+	{
+		FPhase Move;
+		Move.Name = Part.Name;
+		Move.WarmupSeconds = 1.0f;
+		Move.MeasureSeconds = Part.Seconds;
+		Move.ScreenshotAt = Part.Shot;
+		Move.Setup = [=, this]()
+		{
+			State->MartialSeen = 0;
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (!Me || !Martial())
+			{
+				Fail(FString::Printf(TEXT("%s: the protagonist is gone, or UMartialSubsystem did not start"), Part.Name));
+				return;
+			}
+			State->MartialBefore = Martial()->GetStats();
+			colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge()->GetSim());
+			if (Part.Slot == 24)
+			{
+				Sim.combat().equip(State->Me, Sim.things().make(Sim.defs().idOf("Things", "Melee_Longsword")));
+				for (const char* Key : {"Dash", "HeroicLeap", "Whirlwind", "SteelWindStrike"})
+				{
+					colony::AbilityCommand Tick;
+					Tick.action = colony::AbilityAction::Grant;
+					Tick.pawn = State->Me;
+					Tick.key = Key;
+					Bridge()->Submit(Tick);
+				}
+			}
+			const int32 X = FMath::FloorToInt32(Me->x) + (Part.Slot == 26 ? 2 : 4);
+			const int32 Y = FMath::FloorToInt32(Me->y);
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X, Y, Me->level}, 1});
+			Bridge()->StepOnce();
+			for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(FVector2D(X + 0.5, Y + 0.5), FVector2D(View.x, View.y)) < 1.0)
+				{
+					Bridge()->Submit(colony::SetFactionCommand{View.id, 2});
+				}
+			}
+			Bridge()->StepOnce();
+			Martial()->UseForTest(Part.Slot, FVector(X + 0.5, Y + 0.5, Me->z + 1.0));
+		};
+		Move.OnFrame = [=, this]()
+		{
+			const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
+			State->MartialSeen += UMartialSubsystem::Find(Now, State->Me) ? 1 : 0;
+		};
+		Move.Ready = [=]() { return State->MartialSeen > 0; };
+		Move.Verify = [=, this]()
+		{
+			const FMartialStats& Seen = Martial()->GetStats();
+			PhaseNumbers.Add(TEXT("moveFrames"), State->MartialSeen);
+			PhaseNumbers.Add(TEXT("moveHits"), Seen.Hits - State->MartialBefore.Hits);
+			PhaseNumbers.Add(TEXT("moveBlur"), Seen.MostBlur);
+			if (State->MartialSeen == 0)
+			{
+				Notes.Add(FString::Printf(TEXT("MARTIAL CHECK (record only): %s never began"), Part.Name));
+			}
+			else if (Seen.Hits == State->MartialBefore.Hits)
+			{
+				Notes.Add(FString::Printf(TEXT("MARTIAL CHECK (record only): %s struck nobody"), Part.Name));
+			}
+		};
+		Phases.Add(MoveTemp(Move));
+	}
 
 	// Late: it tears down what stands near.
 	const auto Gravity = [this]() { return GetWorld()->GetSubsystem<UGravitySubsystem>(); };

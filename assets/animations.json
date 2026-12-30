@@ -861,6 +861,37 @@
       "source": "project files Mocap/clean/Sculpt/Sculpt.fbx"
     },
     {
+      "name": "LeapTwo",
+      "fbx": "game/Saved/Mocap/LeapTwo/LeapTwo.fbx",
+      "comment": "The heroic leap: a blow from the air into a deep crouch and up again, both hands on the weapon (tools/melee/landing.py, tofbx.py).",
+      "source": "project files Mocap/clean/LeapTwo/LeapTwo.fbx"
+    },
+    {
+      "name": "LeapOne",
+      "fbx": "game/Saved/Mocap/LeapOne/LeapOne.fbx",
+      "comment": "The heroic leap: a blow from the air into a deep crouch and up again, one-handed (tools/melee/landing.py, tofbx.py).",
+      "source": "project files Mocap/clean/LeapOne/LeapOne.fbx"
+    },
+    {
+      "name": "DashTwo",
+      "fbx": "game/Saved/Mocap/DashTwo/DashTwo.fbx",
+      "comment": "The dash: a straight thrust, both hands on the weapon (tools/melee/thrust.py, tofbx.py).",
+      "source": "project files Mocap/clean/DashTwo/DashTwo.fbx"
+    },
+    {
+      "name": "DashOne",
+      "fbx": "game/Saved/Mocap/DashOne/DashOne.fbx",
+      "comment": "The dash: a straight thrust, one-handed (tools/melee/thrust.py, tofbx.py).",
+      "source": "project files Mocap/clean/DashOne/DashOne.fbx"
+    },
+    {
+      "name": "Whirlwind",
+      "fbx": "game/Saved/Mocap/Whirlwind/Whirlwind.fbx",
+      "loop": true,
+      "comment": "Spinning round with a two-handed weapon held out, once round, its turning taken out: the sim turns the body (tools/melee/whirl.py, tofbx.py).",
+      "source": "project files Mocap/clean/Whirlwind/Whirlwind.fbx"
+    },
+    {
       "name": "BeatOutFire",
       "fbx": "game/Saved/Mocap/BeatOutFire/BeatOutFire.fbx",
       "loop": true,
