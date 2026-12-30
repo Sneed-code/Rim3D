@@ -13,11 +13,11 @@ from stage import *
 OUT = WORK + "/arts"; DUEL = os.environ.get("DUEL", REPO + "/build/duel")
 # play: what the hero does; crowd: x ahead, y to the right, weapon; cam: from where, at what (x along, y towards us, z), lens; wall: metres ahead, stuff; cut: seconds of it shown
 SCENES = {
-    "dash": dict(weapon="Melee_Longsword", play="wait15 DASH@8,0 wait25 DASH@-2,0 wait45", crowd="2.6,0.1,Melee_Gladius;4.2,-.25,Melee_Mace", cam=((3.4, 7.4, 1.8), (3.4, 0, .9), 30)),
-    "wall": dict(weapon="Melee_Spear", play="wait15 DASH@8,0 wait45", crowd="4.6,0,Melee_Gladius", wall="3,WoodLog", cam=((8.6, 4.4, 2.3), (3.2, 0, .95), 30)),
-    "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,0.1,Melee_Gladius;6.3,1.5,Melee_Mace;6.2,-1.5,none", cam=((3.9, 7.8, 2.), (3.9, 0, 1.25), 28)),
-    "whirl": dict(weapon="Melee_Longsword", play="wait15 walk@6,0 WHIRL@8,0 wait20", crowd="2.3,-1.2,Melee_Gladius;3.7,1.3,none;5.2,-1.1,Melee_Mace", cam=((3.2, 6.2, 2.4), (3.2, 0, .85), 30)),
-    "steel": dict(weapon="Melee_Longsword", play="wait15 STEEL@6,0 wait45", crowd="3.,1.2,Melee_Gladius;5.4,-1.4,none;7.4,1.2,Melee_Mace;5.2,3.0,Melee_Gladius;2.2,-2.6,none", cam=((4.2, 8.6, 4.2), (4.2, 0.1, .5), 28)),
+    "dash": dict(weapon="Melee_Longsword", play="wait15 DASH@8,0 wait25 DASH@-2,0 wait45", crowd="2.6,-.12,Melee_Gladius;4.2,-.25,Melee_Mace", cam=((3.4, 7.4, 1.8), (3.4, 0, .9), 30)),
+    "wall": dict(weapon="Melee_Spear", play="wait15 DASH@8,0 wait45", crowd="5.2,-.45,Melee_Gladius", wall="3,WoodLog", cam=((7.6, 6.4, 1.9), (4., 0, .95), 30)),
+    "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,-.1,Melee_Gladius;7.6,-1.7,Melee_Mace;6.,-1.6,none", cam=((3.9, 7.8, 2.), (3.9, 0, 1.25), 28)),
+    "whirl": dict(weapon="Melee_Longsword", play="wait15 walk@6,0 WHIRL@8,0 wait20", crowd="2.3,-1.1,Melee_Gladius;3.8,-1.2,none;5.3,-1.,Melee_Mace", cam=((3.2, 6.2, 2.4), (3.2, 0, .85), 30)),
+    "steel": dict(weapon="Melee_Longsword", play="wait15 STEEL@6,0 wait45", crowd="2.8,-.5,Melee_Gladius;5.,.9,none;7.4,-.3,Melee_Mace;5.6,-2.4,Melee_Gladius;2.4,-3.2,none", cam=((4.2, 8.6, 4.2), (4.2, 0.1, .5), 28)),
 }
 WHO = ("man", "tallman", "bigman", "tallman", "bigman", "tallman", "bigman")
 
