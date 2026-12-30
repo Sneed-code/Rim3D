@@ -1,0 +1,16 @@
+commit d3f9494479e9e423faff3f8416e717e1ab132dc0
+The tests this pack changes or that name what it changes, 2026-12-30.
+
+skyrocks, phase skyrocks_tops, its own search and walls played against the sim in the cloud with this commit's data ("before the step" is what failed on the PC):
+seed 5 hut 332,262 z 172.29 before the step: fill 0 made 0; after: fill 25 made 49 standing 16 z 172.49
+seed 8 hut 114,188 z 199.92 before the step: fill 0 made 0; after: fill 25 made 49 standing 16 z 201.11
+seed 21 hut 89,52 z 232.18 before the step: fill 0 made 0; after: fill 25 made 49 standing 16 z 233.40
+seed 42 hut 250,214 z 208.27 before the step: fill 0 made 0; after: fill 25 made 48 standing 16 z 208.52
+seed 7 hut 301,283 z 186.16 before the step: fill 0 made 0; after: fill 25 made 49 standing 16 z 187.55
+seed 3: no fall
+On the PC on this commit it passed: 49 cells of made ground, 167 trees, no refused order.
+
+gliders: its sim half ran in the cloud (sky-scenes.txt) and it passed on the PC on 2401e4841, whose game code, data and gliders test are the same as this commit's.
+aircraft, animals, hud, mechs (they name creatures, craft and factions whose numbers changed): passed on the PC on 2401e4841 the same day, with the new bodies in place.
+landers, shuttle and gunrange also name such factions or craft: they only spawn or call them and expect no number that changed; they run in the PR.
+Allies, DevEvents, Perf, ShuttleTrip and Trade are not among this pack's tests.
