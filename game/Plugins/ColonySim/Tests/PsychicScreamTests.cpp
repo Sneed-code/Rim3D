@@ -335,7 +335,7 @@ TEST_CASE("Psychic scream: the caster needs their mind for it, and has to wait a
     s.run(30);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
     const AbilityState* state = s.sim->abilities().state(s.caster);
-    CHECK(state->known.at("PsychicScream") > 600);
+    CHECK(state->known.at("PsychicScream") > 540);  // 20 s for every dear spell (waitDear), less what the cast took
     s.order(AbilityAction::Cast, 1.0f, 0.0f);
     s.run(3);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);

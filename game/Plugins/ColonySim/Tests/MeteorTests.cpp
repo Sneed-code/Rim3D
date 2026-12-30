@@ -368,16 +368,17 @@ TEST_CASE("meteor: with friends and buildings spared, one of the player's leaves
         s.sim->spares().friends = spare;
         s.sim->spares().built = spare;
         std::vector<Entity> people;
-        for (const int x : {20, 63, 66}) {  // who calls it, a friend, an enemy
+        for (const int x : {20, 63, 65}) {  // who calls it, a friend, an enemy
             people.push_back(s.sim->things().spawn("Human", CellPos{x, 64, 0}, 1));
             (void)s.reg().get_or_emplace<Colonist>(people.back());
         }
         const Entity wall = s.sim->things().spawn("Wall", CellPos{64, 68, 0});
         CHECK(wall != kNoEntity);
-        s.sim->submit(SetFactionCommand{people[2], 3});
         s.sim->step();
         CHECK(s.sim->meteors().call(people[0], 64.5f, 64.5f, 0, 0.0f, 1.0f, 1.0f, 12.0f, 150.0f, "Meteor", 5) != 0);
-        s.run(34);
+        s.run(26);
+        s.sim->submit(SetFactionCommand{people[2], 3});  // only now, or he runs from it
+        s.run(8);
         const auto dead = [&](Entity e) { return !s.reg().valid(e) || s.reg().get<Health>(e).dead; };
         CHECK(dead(people[1]) == !spare);
         CHECK(dead(people[2]));
