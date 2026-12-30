@@ -9,7 +9,7 @@ KARTH=dict(
  PalStone=('stone',4.,'worn_rock_natural_01'),PalGrey=('stone',4.,'worn_rock_natural_01'),StoneCream=('stone',2.,'Rock042S'),StoneGrey=('stone',2.,'rock_boulder_dry'),RuinStone=('stone',2.,'rock_face_03'),Mortar=('stone',2.,'rock_3'),
  DeckStone=('stone',2.,'Rock030'),DeckStoneB=('stone',2.,'Rock060'),PaveWarm=('stone',2.,'rock_surface'),CeilRock=('stone',4.,'rock_face_04'),Sand=('ground',3.,'coast_sand_01'),Coal=('stone',1.,'gray_rocks'),
  Marble=('marble',3.,'Marble012'),MarbleRed=('marble',3.,'Marble016'),BlackStone=('stone',3.,'dark_rock_02'),
- Clay=('clay',2.,'Clay002'),ClayPale=('clay',2.,'Clay005'),Firebrick=('clay',2.,'factory_brick'),Plaster=('plaster',3.,'rough_plaster_03'),Glaze=('glaze',2.,'crackle'),Liquid=('glaze',1.,'none: bubbles, eyes of fat and film are drawn'),Paper=('paper',.4,'Paper001'),Roast=('food',.25,'none: drawn'),
+ Clay=('clay',2.,'Clay002'),ClayPale=('clay',2.,'Clay005'),Firebrick=('clay',2.,'factory_brick'),Plaster=('plaster',3.,'rough_plaster_03'),Glaze=('glaze',2.,'crackle'),Liquid=('glaze',1.,'none: bubbles, eyes of fat and film are drawn'),Paper=('paper',.4,'Paper001'),Wax=('wax',0.5,'none: drawn'),Roast=('food',.25,'none: drawn'),
  IronRust=('metal',2.,'rusty_metal_04'),Verdigris=('metal',2.,'Metal018'),
  GreenPaint=('paint',2.,'rough_wood'),RedPaint=('paint',1.,'PaintedMetal004'),Lacquer=('glaze',2.,'crackle'),Cloth=('cloth',.8,'Fabric036'),Hessian=('cloth',.5,'hessian_230'),Leather=('leather',.5,'brown_leather'))
 W=lambda scan,m,c,turn=1,**k:dict(family='wood',scan=scan,metres=m,color=c,turn=turn,**k)
@@ -92,7 +92,6 @@ NEW=dict(
  ScaleHide=L('Leather008',.35,(.16,.15,.12),tone=.3,bump=.4),
  Horn=L('Wood040',.4,(.30,.215,.145),family='bone',tone=.13,bump=.05,rough=.26,turn=1),
  Quilt=C('Fabric081A',.35,(.60,.55,.46),quilt=7),
- Wax=L('Onyx015',.5,(.80,.72,.55),family='plastic',tone=.018,bump=.05,rough=.34),
  Soil=S('farm_soil',1.,(.25,.18,.125),family='ground',tone=.3,bump=.4,rough=.95,flat=0,hue=.6),
  Rubber=L('Rubber004',.5,(.11,.11,.113),family='rubber',tone=.18,bump=.12,rough=.78),
  Plastic=L('Plastic018B',.5,(.30,.305,.31),family='plastic',tone=.025,bump=.06,rough=.38),

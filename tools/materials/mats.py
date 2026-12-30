@@ -89,7 +89,7 @@ J=dict(
  RuinStone=lambda:ruinstone(), PalStone=lambda:palstone('PalStone',(.83,.735,.575),(.75,.65,.49)), PalGrey=lambda:palstone('PalGrey',(.58,.50,.395),(.49,.425,.335)),
  PaveWarm=lambda:stone('PaveWarm','rock_surface','Rock029',(.40,.365,.32),(.46,.415,.355),1.1,'rock_3'),
  Plaster=lambda:plaster(), GreenPaint=lambda:greenpaint(),
- BlackStone=lambda:blackstone(), Lacquer=lambda:lacquer(), Verdigris=lambda:verdigris(), Glaze=lambda:glaze(), Liquid=lambda:liquid(), Roast=lambda:roast(), Paper=lambda:paper(),
+ BlackStone=lambda:blackstone(), Lacquer=lambda:lacquer(), Verdigris=lambda:verdigris(), Glaze=lambda:glaze(), Liquid=lambda:liquid(), Roast=lambda:roast(), Paper=lambda:paper(), Wax=lambda:wax(),
  Bronze=lambda:scuffed('Bronze',(.58,.40,.225),(.255,.165,.10),.36,.5,.3,'Metal017',green=.5,turn=2),      # cast: brown skin, bare where hands rub, green in the lows
  Cherry=lambda:timber2('Cherry','lacquered_cherry_wood',(.30,.135,.075)), Leather=lambda:cloth('Leather','brown_leather',(.30,.17,.095),1.2),
  Canvas=lambda:cloth('Canvas','rough_linen',(.50,.455,.37),2.),
@@ -136,6 +136,13 @@ def paper():
     folds*=.35+.65*noise(60); fib=blur(rng.random((N,N)).astype('f'),1.1); fib=(fib-fib.mean())/fib.std()
     c=c*(1-.22*f[...,None]*np.array([.6,1.,1.5]))*(1-.13*np.clip(folds,0,1)[...,None])*(1+.018*fib[...,None]); n=mix(A['n'],B['n'],m)*[.6,.6,1]+fromh(folds*1.1+fib*.12+noise(50)*2.5,1.)*np.array([1,1,0])
     out('Paper',c,n,np.clip(.78+.12*(noise(30)-.5),.5,.95),0,None,1.)
+def wax():      # candle wax, dough, tile .5 m or so: milky ground, soft beads and runs that set, shallow dents, dust and soot specks caught in it; no lines (they read as wood)
+    R=np.random.default_rng(12); y,x=np.mgrid[-40:41,-40:41].astype('f'); bead=np.zeros((N,N),'f'); 
+    for _ in range(1900):
+        a,b=R.integers(0,N,2); r=4+R.exponential(7.); r=min(r,34); q=np.hypot(x*(1+.5*R.random()),y); d=np.clip(1-(q/r)**2,0,1)**.7*R.choice([1,1,-.7]); k=np.ix_((np.arange(-40,41)+a)%N,(np.arange(-40,41)+b)%N); bead[k]=np.where(np.abs(d)>np.abs(bead[k]),d,bead[k])
+    sp=blur((R.random((N,N))>.99994-.0002*ss(.6,.9,noise(120))).astype('f')*R.random((N,N)).astype('f'),1.1); sp=np.clip(sp/sp.max()*1.3,0,1); s=noise(170)*.6+noise(45)*.4; g=noise(12)*.6+noise(5)*.4
+    c=np.array([.86,.79,.63])*(.93+.10*s[...,None])*(1+.055*bead[...,None])*(1+.05*(g[...,None]-.5)); c=mix(c,np.ones_like(c)*np.array([.36,.28,.19]),sp*.75)
+    out('Wax',c,fromh(bead*2.0+noise(60)*6+g*.8,1.),np.clip(.40-.10*bead+.22*(noise(26)-.5)+.12*(g-.5),.16,.75),0,None,1.)
 def crackle(n,seed,w=.045):
     """fine craze lines as in old glaze and lacquer: cell borders of a tiling random pattern, 1 on the line"""
     R=np.random.default_rng(seed); J=R.random((n,n,2)); y,x=np.mgrid[:N,:N].astype('f')*(n/N); wa=blur(R.random((N,N)).astype('f'),9); wa=(wa-wa.mean())/wa.std()*.10; y=y+wa; x=x+np.roll(wa,300,1); i,j=np.floor(y).astype(int),np.floor(x).astype(int); a=np.full((N,N),9.,'f'); b=a.copy()

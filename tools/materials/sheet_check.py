@@ -9,7 +9,7 @@ import sys,glob,os,json; import numpy as np; from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); LIST=next(p for p in(HERE+'/../../assets/materials.json',HERE+'/materials.json') if os.path.exists(p))
 DOC=json.load(open(LIST)); CAT={r['name']:r for r in DOC['materials']}; TILE={k:r['metres'] for k,r in CAT.items()}
 N=1024; TWIN=.34
-EASY={'marble','glaze','paper'}      # polished or smooth: lower, never free. Everything else has the full limit
+EASY={'marble','glaze','paper','wax'}      # polished or smooth: lower, never free. Everything else has the full limit
 WOVEN={'Silk','Velvet','Cloth','Cotton','Felt','Fleece','Suede','SailCloth','Terracotta','Pottery','PotteryPale'}      # fine dyed cloth, nap, sieved clay: threads and grit under 2 mm carry it; forced to the full limit they turn blotchy
 _f=np.fft.rfftfreq(N)[None,:]**2+np.fft.fftfreq(N)[:,None]**2
 def bl(a,s): return np.fft.irfft2(np.fft.rfft2(a)*np.exp(-2*np.pi**2*s*s*_f),(N,N))
@@ -59,10 +59,10 @@ def foreign(f,k,im):
     if x>(2. if fam=='metal' else 1.45): why.append(f'woven: streaks both ways, {x:.1f} times what the other directions have (at most 1.45); only cloth and mail may')      # metal: scratches cross
     for q,where in((o,'colour'),(b,'bumps')):
         w=max(max(v) for v in(q[:1] if k in THROWN and where=='bumps' else q))      # wheel rings of 8-40 mm belong to a pot, finer ones look like boards
-        if fam in STREAKFREE and w>ONEWAY: why.append(f'grain like wood in the {where}: streaks one way {w:.1f} times the other directions (at most {ONEWAY})')
+        if fam in STREAKFREE and w>(3. if fam=='wax' else ONEWAY): why.append(f'grain like wood in the {where}: streaks one way {w:.1f} times the other directions (at most {3. if fam=="wax" else ONEWAY})')
     return why
 THROWN={'Pottery','PotteryPale','Terracotta'}
-STREAKFREE={'clay','stone','marble','plaster','ground','glaze'}; ONEWAY=6.
+STREAKFREE={'wax','clay','stone','marble','plaster','ground','glaze'}; ONEWAY=6.
 def light(f): a=np.asarray(f.convert('RGB').resize((64,64),Image.BOX)).astype('f')/255; return float(((a**2.2)@np.array([.2126,.7152,.0722])).mean())
 def one(f):
     im=Image.open(f).convert('RGB'); k,o=bands(f,None,im); s=[seen(x) for x in o]; L=limits(k); why=[]
