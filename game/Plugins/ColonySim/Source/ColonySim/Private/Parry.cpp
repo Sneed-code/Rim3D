@@ -34,6 +34,7 @@ void parryEach(Rules& r, Flag flag, Whole whole, Number number) {
     number("staggerMaxSize", r.staggerMaxSize);
     flag("opensRiposte", r.opensRiposte);
     whole("counterSteps", r.counterSteps);
+    flag("noAnswerMoves", r.noAnswerMoves);
     flag("whileStaggered", r.whileStaggered);
     flag("duringRecovery", r.duringRecovery);
     flag("duringWindup", r.duringWindup);
@@ -253,7 +254,9 @@ MeleeSystem::ParryOutcome MeleeSystem::parryBlow(Entity attacker, Melee& m, Enti
         events_->push_back(met);
     }
 
-    if (!part) {
+    // Some moves are gone again at once: stopped with a clash, but nobody reels and there is no opening.
+    const bool answer = !(m.noAnswer && parry_.noAnswerMoves);
+    if (!part && answer) {
         // Free to strike: whatever held it (a stagger, its own swing coming back, the opening after a chain) is over. An attack
         // pressed after the parry is already on its way and goes on.
         if (d.phase == MeleePhase::Recovery) {
@@ -273,13 +276,15 @@ MeleeSystem::ParryOutcome MeleeSystem::parryBlow(Entity attacker, Melee& m, Enti
         if (d.phase == MeleePhase::Ready) {
             face(victim, ap.x, ap.y);
         }
+    }
+    if (!part) {
         e.message = "parried";
         e.stopped = power;
         e.x = met.x;
         e.y = met.y;
         e.z = met.z;
     }
-    if ((!part || parry_.gapStaggers) && parry_.staggerSteps > 0 && bodySizeOf(attacker) <= parry_.staggerMaxSize) {
+    if (answer && (!part || parry_.gapStaggers) && parry_.staggerSteps > 0 && bodySizeOf(attacker) <= parry_.staggerMaxSize) {
         soulsInterrupt(attacker, parry_.staggerSteps, true);
         if (!parry_.opensRiposte) {
             m.critImmuneUntil = std::max(m.critImmuneUntil, now() + parry_.staggerSteps + 1);

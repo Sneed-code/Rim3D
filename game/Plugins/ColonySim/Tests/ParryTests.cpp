@@ -244,6 +244,22 @@ TEST_CASE("Parry: a press in the last moment before the blow lands stops it, cos
     }
 }
 
+TEST_CASE("Parry: a move that can't be answered is stopped, but nobody reels and there is no counter") {
+    for (const bool rule : {true, false}) {
+        CAPTURE(rule);
+        ParryTestAsk ask;
+        ask.rules = {{"noAnswerMoves", rule ? 1.0 : 0.0}};
+        ask.atPress = [](ParryTestBout& b) { parryTestMelee(*b.sim, b.foe).noAnswer = true; };
+        ParryTestBout b = parryTestBout(ask);
+        CHECK(b.parried);
+        CHECK(b.message == "parried");
+        CHECK(b.hurt == 0.0f);
+        const int64_t now = parryTestMelee(*b.sim, b.hero).parry.metAt;
+        CHECK((parryTestMelee(*b.sim, b.foe).stunUntil > now) == !rule);
+        CHECK((parryTestMelee(*b.sim, b.hero).counterUntil > now) == !rule);
+    }
+}
+
 TEST_CASE("Parry: only inside the window; too early or not at all, and the blow lands") {
     int window = 0;
     for (int early = 0; early <= 16; ++early) {

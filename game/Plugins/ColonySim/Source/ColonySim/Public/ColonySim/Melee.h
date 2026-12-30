@@ -165,6 +165,9 @@ struct Melee {
     float leadUsed = 0.0f;  // metres of extra step already taken to reach where its target will be (soulsLead)
     // The timed parry (melee section 17, sneed 2026-12-29; docs/design/parry.md).
     ParryState parry;
+    // Set while a strike of this one's lands that a parry stops but can't answer (steel wind, sneed 2026-12-30): never true
+    // from one step to the next, so not saved.
+    bool noAnswer = false;
     bool aimed() const { return turnX != 0.0f || turnY != 0.0f; }
 };
 

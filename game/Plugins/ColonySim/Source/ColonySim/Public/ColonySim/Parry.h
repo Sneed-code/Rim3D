@@ -28,6 +28,7 @@ struct ParryRules {
     float staggerMaxSize = 2.5f;
     bool opensRiposte = false;
     int counterSteps = 24;
+    bool noAnswerMoves = true;
     bool whileStaggered = true;
     bool duringRecovery = true;
     bool duringWindup = false;
