@@ -111,7 +111,7 @@ namespace
 
 	void ExecSmokeSteady(bool bOn)
 	{
-		FApp::SetUseFixedTimeStep(bOn);
+		FApp::SetUseFixedTimeStep(bOn == true);  // (a bare name in there reads as a declaration to tools/simcheck)
 		FApp::SetFixedDeltaTime(1.0 / 30.0);
 	}
 }
