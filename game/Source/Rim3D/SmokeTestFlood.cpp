@@ -38,6 +38,7 @@ namespace
 	{
 		bool bFound = false;
 		FIntPoint River = FIntPoint::ZeroValue;
+		float Rise = 0.0f;  // between that land's lowest and highest spot, metres
 		int32 Dir = 1;  // +1: the land is east of the river, -1 west
 	};
 
@@ -89,6 +90,7 @@ namespace
 					{
 						BestRise = Hi - Lo;
 						Best.bFound = true;
+						Best.Rise = BestRise;
 						Best.River = FIntPoint(X + Dir * (Bank - 1), Y);
 						Best.Dir = Dir;
 					}
@@ -96,6 +98,25 @@ namespace
 			}
 		}
 		return Best;
+	}
+
+	/** Whether shallow water runs anywhere at 0.3 m/s or more, 30 m in from the edges: where the sandbags go later. */
+	bool FloodSmokeRuns(const colony::Map& Map)
+	{
+		for (int32 Y = 30; Y < Map.height() - 30; ++Y)
+		{
+			for (int32 X = 30; X < Map.width() - 30; ++X)
+			{
+				const colony::CellPos C{X, Y, 0};
+				float Vx = 0.0f, Vy = 0.0f;
+				Map.flowAt(C, Vx, Vy);
+				if (Map.terrain(C) == colony::Terrain::ShallowWater && Vx * Vx + Vy * Vy > 0.09f)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	struct FFloodSmokeState
@@ -166,16 +187,27 @@ void USmokeTestSubsystem::BuildFloodPhases()
 			Fail(TEXT("flood: M_Water missing (run the WaterArt commandlet) or Water.Enable is 0"));
 		}
 		GEngine->Exec(GetWorld(), TEXT("r.SetRes 1920x1080w"));
-		FSimStartOptions Options;
-		Options.Seed = 42;
-		Options.MapSize = 512;
-		Options.Scenario = TEXT("CrashlandedRainforest");
-		Options.bWorld = true;
 		B->SetWorldOrigin(FloodSmokeOrigin);
-		if (!B->StartSim(Options))
+		// The first map with level land by a river and water that runs: which seeds have both changes with the rules the land is made
+		// by (27 on 12-30).
+		for (const uint64 Seed : {27ull, 5ull, 23ull, 28ull, 41ull, 42ull})
 		{
-			Fail(TEXT("The game's data did not load"));
-			return;
+			FSimStartOptions Options;
+			Options.Seed = Seed;
+			Options.MapSize = 512;
+			Options.Scenario = TEXT("CrashlandedRainforest");
+			Options.bWorld = true;
+			if (!B->StartSim(Options))
+			{
+				Fail(TEXT("The game's data did not load"));
+				return;
+			}
+			State->Place = FloodSmokeFind(B->GetSim()->map());
+			if (State->Place.bFound && State->Place.Rise < 2.5f && FloodSmokeRuns(B->GetSim()->map()))
+			{
+				Notes.Add(FString::Printf(TEXT("map seed %llu, the land rises and falls %.2f m"), Seed, State->Place.Rise));
+				break;
+			}
 		}
 		B->SetSpeed(0);
 		Overseer->EnterOverseerMode();
@@ -183,10 +215,9 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		B->StepOnce();
 		FloodSmokeSet(TEXT("Sky.Hour"), 10.5f);
 		colony::Sim* Sim = MutableSim();
-		State->Place = FloodSmokeFind(Sim->map());
 		if (!State->Place.bFound)
 		{
-			Fail(TEXT("flood: no river with level land beside it on the seed-42 map"));
+			Fail(TEXT("flood: no river with level land beside it on any of the maps tried"));
 			return;
 		}
 		const FFloodSmokePlace& P = State->Place;
