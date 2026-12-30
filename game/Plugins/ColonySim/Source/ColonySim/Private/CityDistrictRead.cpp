@@ -121,13 +121,32 @@ std::vector<std::string> readNames(const nlohmann::json& j, const char* key) {
     return out;
 }
 
+RoomPart readRoomPart(const nlohmann::json& q) {
+    RoomPart t;
+    t.backRow = readNames(q, "backRow");
+    t.sideRow = readNames(q, "sideRow");
+    t.back = readChoices(q, "back");
+    t.side = readChoices(q, "side");
+    t.hang = readChoices(q, "hang");
+    t.high = readChoices(q, "high");
+    t.counter = readNames(q, "counter");
+    t.counterOut = q.value("counterOut", t.counterOut);
+    t.middle = readChoices(q, "middle");
+    t.step = std::max(1.0, q.value("step", t.step));
+    t.guests = readNames(q, "guests");
+    t.staff = std::max(1, q.value("staff", t.staff));
+    return t;
+}
+
 // The rooms one can go into (CityRooms.cpp).
 void readRooms(const nlohmann::json& j, Rules& rules) {
     rules.roomReach = j.value("reach", rules.roomReach);
+    rules.roomSpread = j.value("spread", rules.roomSpread);
     rules.roomApart = j.value("apart", rules.roomApart);
     rules.roomFronts.clear();
     rules.roomTrades.clear();
     rules.roomAsks.clear();
+    rules.roomUses.clear();
     const nlohmann::json fronts = j.value("fronts", nlohmann::json::object());
     const nlohmann::json trades = j.value("trades", nlohmann::json::object());
     for (const auto& [name, q] : fronts.items()) {
@@ -139,24 +158,51 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
         f.high = std::max(2.2, q.value("high", f.high));
         f.doorX = q.value("doorX", f.doorX);
         f.halfDoor = q.value("halfDoor", f.halfDoor);
+        f.whole = q.value("whole", f.whole);
+        f.deep = q.value("deep", f.deep);
+        f.porch = q.value("porch", f.porch);
+        f.shift = q.value("shift", f.shift);
+        f.trades = readNames(q, "for");
+        f.gang = q.value("gang", "");
+        f.walks = readNames(q, "walks");
         for (const std::string& closed : readNames(q, "of")) {
             rules.roomFronts[closed] = f;
         }
     }
     for (const auto& [name, q] : trades.items()) {
         RoomTrade t;
+        static_cast<RoomPart&>(t) = readRoomPart(q);
         t.wide = q.value("wide", t.wide);
         t.deep = q.value("deep", t.deep);
-        t.back = readChoices(q, "back");
-        t.side = readChoices(q, "side");
-        t.counter = readNames(q, "counter");
-        t.counterOut = q.value("counterOut", t.counterOut);
-        t.middle = readChoices(q, "middle");
-        t.step = std::max(1.0, q.value("step", t.step));
-        t.guests = readNames(q, "guests");
-        t.staff = std::max(1, q.value("staff", t.staff));
         t.sign = q.value("sign", "");
+        t.floor = q.value("floor", "");
+        t.walls = readNames(q, "walls");
+        t.part = q.value("part", "");
+        t.watts = q.value("watts", t.watts);
+        t.spread = q.value("spread", t.spread);
+        t.innerDoor = q.value("innerDoor", t.innerDoor);
+        t.from = q.value("from", t.from);
+        t.to = q.value("to", t.to);
+        if (q.contains("behind")) {
+            t.behindDeep = std::max(1.5, q["behind"].value("deep", 2.6));
+            t.behind = readRoomPart(q["behind"]);
+        }
         rules.roomTrades[name] = t;
+    }
+    const nlohmann::json uses = j.value("uses", nlohmann::json::object());
+    for (const auto& [piece, list] : uses.items()) {
+        for (const nlohmann::json& q : list) {
+            RoomUse u;
+            u.x = q.value("x", 0.0);
+            u.y = q.value("y", 0.0);
+            u.yaw = q.value("yaw", 0.0);
+            u.seat = q.value("seat", 0.0);
+            u.who = q.value("who", "work");
+            u.act = q.value("act", "");
+            u.from = q.value("from", u.from);
+            u.to = q.value("to", u.to);
+            rules.roomUses[piece].push_back(u);
+        }
     }
     const std::string own = rules.character.id.empty() ? "harbourside" : rules.character.id;
     if (j.contains("districts") && j["districts"].contains(own)) {

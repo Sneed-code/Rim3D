@@ -2,30 +2,61 @@
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
  "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
  "rooms": {
-  "about": "Rooms one can go into (docs/design/city-rooms.md). fronts: which closed bays have an open twin, how thick it is and where its door is. trades: what stands inside. districts: how many of each, nearest the square first.",
-  "reach": 220, "apart": 14,
+  "about": "Rooms one can go into (docs/design/city-rooms.md). fronts: which closed bays have an open twin, how thick it is, where its door is and what may be behind it. trades: what stands inside. uses: who has something to do at a piece, where and when. districts: how many of each; shops nearest the square first, homes, offices and workshops all over.",
+  "reach": 300,
+  "apart": 12,
   "fronts": {
-   "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"]},
-   "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"]},
-   "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"]},
-   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"]},
-   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"]}
+   "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office"]},
+   "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office", "villa"]},
+   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "lobby": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeLobby", "CC_ArcadeWall"], "for": ["office"]},
+   "hall": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderDoor"], "for": ["office", "villa"]},
+   "door": {"open": "DX_EntryOpen", "style": "old", "wide": 3, "back": 0.25, "high": 3.0, "doorX": -0.2, "halfDoor": 0.66, "for": ["home"], "of": ["DX_Entry3"]},
+   "stackhome": {"open": "ST_UnderHome", "style": "old", "wide": 6, "back": 0.52, "high": 3.3, "doorX": -1.4, "halfDoor": 0.6, "for": ["home", "office"], "of": ["ST_UnderDoor"]},
+   "villa": {"open": "HG_VerandaOpen", "style": "fine", "wide": 6, "back": 2.52, "high": 3.8, "doorX": 1.5, "halfDoor": 0.7, "for": ["villa", "office"], "of": ["HG_FaceVeranda"]},
+   "brick": {"open": "FU_BrickOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 0, "halfDoor": 1.3, "for": ["workshop", "office", "cookshop"], "of": ["FU_FaceBrick0"]},
+   "cottage": {"open": "GB_HouseOpen", "style": "old", "whole": true, "wide": 6.5, "deep": 5.1, "back": -2.6, "high": 2.35, "doorX": -1.6, "halfDoor": 0.44, "porch": 1.6, "for": ["hut"], "of": ["GB_House"]},
+   "barn": {"open": "GB_BarnOpen", "style": "old", "whole": true, "wide": 15.4, "deep": 9.6, "back": -4.8, "high": 4.2, "doorX": -2.0, "halfDoor": 1.7, "for": ["barn"], "of": ["GB_Barn"]},
+   "stilt": {"open": "DC_StiltOpen", "style": "old", "whole": true, "wide": 6.3, "deep": 4.9, "back": -2.5, "high": 2.35, "doorX": -1.55, "halfDoor": 0.44, "porch": 1.6, "gang": "DC_Gang", "walks": ["DC_Walk0", "DC_Walk1"], "for": ["hut"], "of": ["DC_Stilt0", "DC_Stilt1", "DC_Stilt2"]}
   },
   "trades": {
-   "bar": {"wide": 5.2, "deep": 5.4, "back": ["RM_GoodsBar"], "side": {"RM_GoodsBench": 3, "": 1}, "counter": ["RM_CounterBar", "RM_CounterBar"], "counterOut": 1.65, "middle": {"RM_TableRound": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignBar"},
-   "cookshop": {"wide": 5.2, "deep": 5.2, "back": ["RM_GoodsCook"], "side": {"RM_GoodsCrates": 1, "RM_GoodsBench": 1, "": 1}, "counter": ["RM_CounterCook", "RM_CounterCook"], "counterOut": 1.7, "middle": {"RM_TableLong": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignCook"},
+   "bar": {"wide": 5.2, "deep": 5.4, "back": ["RM_GoodsBar"], "side": {"RM_GoodsBench": 3, "": 1}, "counter": ["RM_CounterBar", "RM_CounterBar"], "counterOut": 1.65, "middle": {"RM_TableRound": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignBar", "from": 11, "to": 3},
+   "cookshop": {"wide": 5.2, "deep": 5.2, "back": ["RM_GoodsCook"], "side": {"RM_GoodsCrates": 1, "RM_GoodsBench": 1, "": 1}, "counter": ["RM_CounterCook", "RM_CounterCook"], "counterOut": 1.7, "middle": {"RM_TableLong": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignCook", "from": 6, "to": 23},
    "shop": {"wide": 2.8, "deep": 4.4, "back": {"RM_GoodsShelf0": 1, "RM_GoodsShelf1": 1, "RM_GoodsShelf2": 1}, "side": {"RM_GoodsShelf0": 2, "RM_GoodsShelf1": 2, "RM_GoodsShelf2": 2, "RM_GoodsCrates": 2}, "counter": ["RM_CounterShop"], "counterOut": 1.55, "middle": ["RM_TableShow"], "step": 2.6, "guests": ["stand", "browse"], "staff": 1, "sign": "RM_SignShop"},
    "clinic": {"wide": 5.2, "deep": 6.2, "back": ["RM_GoodsClinic"], "side": {"RM_GoodsClinic": 1, "RM_GoodsBench": 2}, "counter": ["RM_CounterClinic"], "counterOut": 1.7, "middle": ["RM_TableCouch"], "step": 3.4, "guests": ["stand"], "staff": 1, "sign": "RM_SignClinic"},
-   "tailor": {"wide": 2.8, "deep": 4.4, "back": ["RM_GoodsCloth"], "side": ["RM_GoodsCloth"], "counter": ["RM_CounterTailor"], "counterOut": 1.6, "middle": ["RM_TableDummy"], "step": 2.6, "guests": ["stand"], "staff": 1, "sign": "RM_SignTailor"}
+   "tailor": {"wide": 2.8, "deep": 4.4, "back": ["RM_GoodsCloth"], "side": ["RM_GoodsCloth"], "counter": ["RM_CounterTailor"], "counterOut": 1.6, "middle": ["RM_TableDummy"], "step": 2.6, "guests": ["stand"], "staff": 1, "sign": "RM_SignTailor"},
+   "home": {"wide": 2.7, "deep": 7.5, "spread": true, "innerDoor": false, "back": {"RM_HomeSettee": 2, "RM_HomeParlour": 1}, "side": {"RM_HomeKitchen": 3, "RM_HomeParlour": 2, "RM_HomeWardrobe": 1}, "middle": ["RM_TableHome"], "step": 3.4, "sign": "RM_SignHome", "sideRow": ["RM_HomeKitchen", "RM_HomeParlour"], "behind": {"deep": 3.0, "backRow": ["RM_HomeBed"], "back": {"RM_HomeBed": 1, "RM_HomeWardrobe": 1}, "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 2}, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}}, "floor": "RM_Floor_boards", "walls": ["RM_Wall_home0", "RM_Wall_home1", "RM_Wall_home2"], "watts": 150, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}},
+   "villa": {"wide": 5.2, "deep": 7.5, "spread": true, "innerDoor": false, "back": {"RM_HomeSettee": 2, "RM_HomeParlour": 1}, "side": {"RM_HomeKitchen": 1, "RM_HomeParlour": 2, "RM_HomeConsole": 3, "": 3}, "middle": {"RM_TableHome": 1, "RM_TableLounge": 2}, "step": 3.4, "sign": "RM_SignHome", "sideRow": ["RM_HomeKitchen", "RM_HomeConsole"], "behind": {"deep": 3.2, "backRow": ["RM_HomeBedFine"], "back": ["RM_HomeParlour"], "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 2}, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt2": 1, "RM_HangArt3": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}}, "floor": "RM_Floor_parquet", "walls": ["RM_Wall_villa0", "RM_Wall_villa1", "RM_Wall_villa2"], "part": "RM_Part_villa", "watts": 400, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt2": 1, "RM_HangArt3": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}},
+   "hut": {"wide": 5, "deep": 4.5, "spread": true, "innerDoor": false, "backRow": ["RM_HomeKitchen", "RM_HomeBed"], "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 1}, "middle": ["RM_TableHome"], "step": 3.4, "sign": "RM_SignHome", "watts": 130, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}},
+   "office": {"wide": 5.2, "deep": 7.0, "spread": true, "from": 8, "to": 18, "backRow": ["RM_OfficeBoard"], "back": {"RM_OfficeFiles": 2, "RM_OfficeBoard": 1}, "side": {"RM_OfficeFiles": 3, "RM_GoodsBench": 1, "RM_OfficeBoard": 1, "": 1}, "middle": ["RM_OfficeDesk"], "step": 2.9, "guests": [], "sign": "RM_SignOffice", "floor": "RM_Floor_boards", "watts": 300, "hang": {"RM_HangOffice": 2, "RM_HangArt1": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1}},
+   "workshop": {"wide": 5.2, "deep": 6.6, "spread": true, "from": 7, "to": 19, "backRow": ["RM_WorkMachine"], "back": {"RM_WorkBench": 2, "RM_WorkRack": 1}, "side": {"RM_WorkBench": 2, "RM_WorkRack": 2, "": 1}, "middle": ["RM_WorkTable"], "step": 3.4, "guests": [], "sign": "RM_SignWork", "floor": "RM_Floor_shed", "walls": ["RM_Wall_shed"], "watts": 240, "hang": {"RM_HangTools": 1}},
+   "barn": {"wide": 12, "deep": 8, "spread": true, "from": 6, "to": 18, "innerDoor": false, "backRow": ["RM_WorkBench", "RM_WorkRack", "RM_WorkMachine"], "back": {"RM_WorkRack": 1, "RM_GoodsCrates": 2}, "middle": {"RM_WorkTable": 2, "": 1}, "step": 4.6, "guests": [], "watts": 220}
   },
   "districts": {
-   "harbourside": {"shop": 5, "cookshop": 3, "bar": 3, "clinic": 1, "tailor": 1},
-   "crown_centre": {"shop": 3, "bar": 2, "tailor": 2, "cookshop": 1, "clinic": 1},
-   "stacks": {"shop": 4, "cookshop": 3, "bar": 2, "clinic": 1, "tailor": 1},
-   "palatine": {"tailor": 1, "clinic": 1, "bar": 1, "shop": 1},
-   "highgarden": {"shop": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
-   "furnace": {"cookshop": 2, "bar": 1, "shop": 1, "clinic": 1},
-   "docks": {"bar": 2, "cookshop": 2, "shop": 2, "clinic": 1}
+   "harbourside": {"home": 18, "shop": 10, "cookshop": 5, "bar": 4, "workshop": 4, "tailor": 2, "clinic": 1},
+   "crown_centre": {"office": 14, "shop": 7, "bar": 3, "tailor": 4, "cookshop": 3, "clinic": 1},
+   "stacks": {"home": 14, "shop": 7, "cookshop": 5, "workshop": 4, "bar": 3, "clinic": 1, "tailor": 1},
+   "palatine": {"villa": 10, "office": 9, "tailor": 2, "bar": 2, "shop": 2, "clinic": 1},
+   "highgarden": {"villa": 12, "shop": 3, "office": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
+   "furnace": {"workshop": 12, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
+   "docks": {"workshop": 7, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
+   "drowned_coast": {"hut": 12},
+   "greenbelt": {"hut": 12, "barn": 5}
+  },
+  "spread": 360,
+  "uses": {
+   "RM_HomeBed": [{"x": -0.02, "y": -0.5, "yaw": 90, "seat": 0.48, "who": "home", "act": "Sleep", "from": 22, "to": 6}],
+   "RM_HomeBedFine": [{"x": -0.42, "y": -1.08, "yaw": 0, "seat": 0.57, "who": "home", "act": "Sleep", "from": 22, "to": 6}, {"x": 0.42, "y": -1.08, "yaw": 0, "seat": 0.57, "who": "home", "act": "Sleep", "from": 22, "to": 6}],
+   "RM_HomeKitchen": [{"x": -1.0, "y": -0.85, "yaw": 180, "who": "home", "act": "Lay", "from": 17, "to": 18}],
+   "RM_TableHome": [{"x": -0.98, "y": 0, "yaw": 90, "seat": 0.46, "who": "home", "act": "Sup", "from": 18, "to": 20}, {"x": 0.98, "y": 0, "yaw": -90, "seat": 0.46, "who": "home", "act": "Sup", "from": 18, "to": 20}],
+      "RM_TableLounge": [{"x": -0.95, "y": 0, "yaw": 90, "seat": 0.46, "who": "home", "act": "Sit", "from": 14, "to": 16}],
+   "RM_HomeSettee": [{"x": -0.3, "y": -0.5, "yaw": 0, "seat": 0.46, "who": "home", "act": "Sit", "from": 20, "to": 22}],
+   "RM_OfficeDesk": [{"x": 0, "y": 0.82, "yaw": 0, "seat": 0.47, "who": "work", "act": "Type"}],
+   "RM_WorkBench": [{"x": -0.2, "y": -0.88, "yaw": 180, "who": "work", "act": "Fix"}],
+   "RM_WorkTable": [{"x": -0.2, "y": -0.86, "yaw": 180, "who": "work", "act": "Fix"}],
+   "RM_WorkMachine": [{"x": -0.5, "y": -0.95, "yaw": 180, "who": "work", "act": "Turn"}]
   }
  },
  "plainShore": [

@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
         j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
     }
     for (const Room& r : o.rooms) {
-        j["rooms"].push_back({{"trade", r.trade}, {"style", r.style}, {"house", r.house}, {"x", r3(r.x)}, {"y", r3(r.y)}, {"yaw", r3(r.yaw)}, {"w", r3(r.w)}, {"d", r3(r.d)}, {"h", r3(r.h)}, {"doorX", r3(r.doorX)}});
+        j["rooms"].push_back({{"trade", r.trade}, {"style", r.style}, {"house", r.house}, {"x", r3(r.x)}, {"y", r3(r.y)}, {"yaw", r3(r.yaw)}, {"w", r3(r.w)}, {"d", r3(r.d)}, {"h", r3(r.h)}, {"doorX", r3(r.doorX)}, {"front", r3(r.front)}, {"split", r3(r.split)}});
     }
     j["closedRoutes"] = o.closedRoutes;
     if (o.slaveMarket.built) {

@@ -75,8 +75,8 @@ cloth between rails, orbit star. Street lamps and windows are the district's own
 ## Not done
 
 - Never compiled into or seen in Unreal. Needs the `VN_*` models packed for the PC (`pack.py`) and art step `district-art` again.
-- Only one bay of the stands can be climbed; the rest is scenery with seated people. No fights or games are held, no tickets, no soldiers on duty.
-- Crowd and guards are placed figures; the game should fill the places near the player with living pawns.
+- Only one bay of the stands can be climbed; the rest is scenery with seated people. No fights or games are held, no tickets.
+- The stadium's crowd is placed figures. The garrison's guards are living people since 12-29: [garrison.md](garrison.md).
 
 ## Lamps, breaks, screens, cloth (12-23)
 

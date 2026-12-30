@@ -65,7 +65,7 @@
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},
     {"paths": ["game/Source/Rim3D/*Belt*", "game/Source/Rim3D/*FieldBubble*", "game/Plugins/ColonySim/Source/*Belt*", "game/Source/Rim3DEditor/*Belt*", "game/Source/Rim3DEditor/FieldBubbleShader.hlsl"], "smokes": ["belts"]},
     {"paths": ["game/Source/Rim3D/*Wire*", "game/Plugins/ColonySim/Source/*Wire*", "game/Source/Rim3DEditor/*Wire*"], "smokes": ["wires"]},
-    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
+    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*", "game/Plugins/ColonySim/Source/*CityRooms*", "game/Plugins/ColonySim/Source/*CityVenue*", "game/Plugins/ColonySim/Source/*CityLife*"], "smokes": ["district"]},
     {"paths": ["game/Source/Rim3D/*PowersPanel*", "game/Source/Rim3D/SmokeTestBinders*"], "smokes": ["binders"]},
     {"paths": ["game/Source/Rim3D/*Horizon*"], "smokes": ["horizon"]},
     {"paths": ["game/Source/Rim3D/*Joined*", "game/Source/Rim3D/*Beyond*", "game/Plugins/ColonySim/Source/*JoinedWorld*", "game/Plugins/ColonySim/Source/*TrainRide*", "data/defs/Rules/JoinedWorldRules.json"], "smokes": ["joinedwalk"]},

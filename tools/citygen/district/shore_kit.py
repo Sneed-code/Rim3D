@@ -9,6 +9,7 @@ import random
 import detail
 from core_kit import STOREY, TAU, bush, grown, leaf_quad, rail, share, tint, trail
 from kit import Mesh
+from palace_kit import box_hull
 from stacks_kit import hoop, lines, pots
 from works_kit import PAINT, bolts, ladder, ribbed
 
@@ -228,9 +229,11 @@ def boards(m, r, a, b, z0, z1, mat, w=.2, holes=()):
 
 def stilt_house(kind):
     """A home on legs: a porch with nets and pots, shutters, a ladder down to the boat, a tank for rain, a lamp at the door."""
+    way = kind > 3  # 4: a cottage on the ground, 5: a hut just over the water; both stand open (docs/design/city-rooms.md)
     r = random.Random(1250 + kind)
     m = Mesh()
-    X, Y, F = ((3.0, 2.4), (3.6, 2.2), (2.5, 2.6), (3.2, 2.5))[kind] + (2.1 if kind < 3 else .7,)
+    X, Y, F = ((3.0, 2.4), (3.6, 2.2), (2.5, 2.6), (3.2, 2.5), (3.4, 2.7), (3.3, 2.6))[kind] + (.06 if way else 2.1 if kind < 3 else .7,)
+    look = {4: 3, 5: 1}.get(kind, kind)
     P = 1.5  # the porch
     for x in (-X + .15, -X / 3, X / 3, X - .15):
         for y in (-Y - P + .1, -Y + .1, 0, Y - .1):
@@ -247,52 +250,73 @@ def stilt_house(kind):
         a, b = -X + 2 * X * k / n, -X + 2 * X * (k + 1) / n
         t = r.uniform(.6, 1.1)
         m.box(a + .008, b - .008, -Y - P - r.uniform(0, .1), Y, F - .02, F + .03, "PLANKS", (t, t, t))
-    wall = ("PAINTWOOD", "SHUTTERWOOD", "PLANKS", "PAINTWOOD")[kind]
+    wall = ("PAINTWOOD", "SHUTTERWOOD", "PLANKS", "PAINTWOOD")[look]
     top = F + 2.5
     d0, w0 = X * .5, 2 * X - 1.7
     boards(m, r, (-X + .1, -Y), (X - .1, -Y), F + .03, top, wall, holes=((d0 - .45, d0 + .45, F + .03, F + 2.05), (w0, w0 + 1.1, F + .95, F + 1.95)))
-    boards(m, r, (X - .1, Y - .1), (-X + .1, Y - .1), F + .03, top, wall, holes=((1.2, 2.3, F + .95, F + 1.95),))
-    boards(m, r, (-X + .1, Y - .1), (-X + .1, -Y), F + .03, top, wall, holes=((Y - .5, Y + .5, F + .95, F + 1.95),))
+    boards(m, r, (X - .1, Y - .1), (-X + .1, Y - .1), F + .03, top, wall, holes=() if way else ((1.2, 2.3, F + .95, F + 1.95),))
+    boards(m, r, (-X + .1, Y - .1), (-X + .1, -Y), F + .03, top, wall, holes=() if way else ((Y - .5, Y + .5, F + .95, F + 1.95),))
     boards(m, r, (X - .1, -Y), (X - .1, Y - .1), F + .03, top, wall)
-    m.box(-X + .2, X - .2, -Y + .1, Y - .2, F + .03, F + 2.4, "INTERIOR", skip="-z+z")
+    if way:  # lined with boards inside, rafters and a ceiling of matting
+        t0, t1, u0, u1 = -X + .12, X - .12, -Y + .02, Y - .12
+        for a, b, holes in (((t0, u0), (t1, u0), ((d0 - .47, d0 + .43, 0, 2.05), (w0 - .02, w0 + 1.08, .95, 1.95))), ((t1, u1), (t0, u1), ()),
+                            ((t0, u1), (t0, u0), ()), ((t1, u0), (t1, u1), ())):
+            boards(m, r, a, b, F + .03, F + 2.44, "RM_WOOD", .24, tuple((q0, q1, F + lo if lo else F + .03, F + hi) for q0, q1, lo, hi in holes))
+        m.box(t0, t1, u0, u1, F + 2.42, F + 2.45, "WICKER")
+        for k in range(5):
+            x = t0 + (t1 - t0) * (k + .5) / 5
+            m.box(x - .05, x + .05, u0, u1, F + 2.3, F + 2.42, "RM_WOOD", (.7, .6, .5))
+        m.tube([(0, .2, F + 2.3), (0, .2, F + 1.98)], .006, "CABLE", 4)
+        detail.shade(m, 0, .2, F + 1.78, .2, .2, "WICKER")
+        detail.bulb(m, 0, .2, F + 1.86, .045, .1, 12)
+    else:
+        m.box(-X + .2, X - .2, -Y + .1, Y - .2, F + .03, F + 2.4, "INTERIOR", skip="-z+z")
     wx = -X + .1 + w0
-    m.face([(wx, -Y + .03, F + .95), (wx + 1.1, -Y + .03, F + .95), (wx + 1.1, -Y + .03, F + 1.95), (wx, -Y + .03, F + 1.95)], "LITWIN", uv=[(kind * 8 + 2, 0), (kind * 8 + 6, 0), (kind * 8 + 6, 1), (kind * 8 + 2, 1)])
+    m.face([(wx, -Y + .0, F + .95), (wx + 1.1, -Y + .0, F + .95), (wx + 1.1, -Y + .0, F + 1.95), (wx, -Y + .0, F + 1.95)], "VN_ROOFGLASS") if way else m.face([(wx, -Y + .03, F + .95), (wx + 1.1, -Y + .03, F + .95), (wx + 1.1, -Y + .03, F + 1.95), (wx, -Y + .03, F + 1.95)], "LITWIN", uv=[(kind * 8 + 2, 0), (kind * 8 + 6, 0), (kind * 8 + 6, 1), (kind * 8 + 2, 1)])
     for q in (wx, wx + .55, wx + 1.1):
         m.box(q - .025, q + .025, -Y - .04, -Y + .04, F + .93, F + 1.97, "WOODPOLE")
     for q, s in ((wx - .3, 1), (wx + 1.4, 1)):  # shutters folded back
         boards(m, r, (q - .27, -Y - .05), (q + .27, -Y - .05), F + .95, F + 1.95, "SHUTTERWOOD", .13)
     dx = -X + .1 + d0
-    boards(m, r, (dx - .45, -Y + .04), (dx + .1, -Y - .4), F + .05, F + 2.0, "DARKWOOD", .15)
+    if way:  # the door hooked back on the wall
+        boards(m, r, (dx + .5, -Y - .06), (dx + 1.35, -Y - .06), F + .05, F + 2.0, "DARKWOOD", .15)
+    else:
+        boards(m, r, (dx - .45, -Y + .04), (dx + .1, -Y - .4), F + .05, F + 2.0, "DARKWOOD", .15)
     for s in (-1, 1):  # gables
         g = [(s * (X - .1), -Y, top), (s * (X - .1), Y - .1, top), (s * (X - .1), 0, top + 1.25)]
         m.face(g if s > 0 else g[::-1], wall)
         m.face(g[::-1] if s > 0 else g, "INTERIOR")
-    pitched(m, r, X + .35, Y + .75, top - .32, 1.75, ("GB_THATCH", "SHEET", "SHEET", "GB_THATCH")[kind], ((1, 1, 1), (.75, .85, .85), (1.0, .6, .45), (1, 1, 1))[kind])
+    pitched(m, r, X + .35, Y + .75, top - .32, 1.75, ("GB_THATCH", "SHEET", "SHEET", "GB_THATCH")[look], ((1, 1, 1), (.75, .85, .85), (1.0, .6, .45), (1, 1, 1))[look])
     ph = top - .55
     m.grid(lambda u, v: (-X - .2 + (2 * X + .4) * u, -Y - P - .35 + (P + .3) * v, ph - .4 + .5 * v + (.02 * math.sin(u * TAU * 22) if detail.LOD < 2 else 0)), (88, 88, 6, 2)[detail.LOD], 1, "SHEET", smooth=False)
     m.grid(lambda u, v: (X + .2 - (2 * X + .4) * u, -Y - P - .35 + (P + .3) * v, ph - .43 + .5 * v), 4, 1, "SHEET", smooth=False)
     for x in (-X + .1, 0, X - .1):
         m.tube([(x, -Y - P + .06, F), (x, -Y - P + .06, ph - .3)], .05, "WOODPOLE", 7)
-    for h in (.5, .95):
+    for h in () if way else (.5, .95):
         m.tube([(-X + .1, -Y - P + .06, F + h), (.0, -Y - P + .06, F + h + .02), (X * .45, -Y - P + .06, F + h)], .03, "WOODPOLE", 6)
     # On the porch.
     pots(m, r, -X + .4, -Y - P + .35, F + .03, 5)
     lines(m, r, .2, X - .2, -Y - P + .3, ph - .5, 5)
-    detail.bevel_box(m, X - 1.6, X - .5, -Y - .55, -Y - .15, F + .4, F + .46, "WOOD", .01)
-    for q in (X - 1.5, X - .6):
+    if not way:
+        detail.bevel_box(m, X - 1.6, X - .5, -Y - .55, -Y - .15, F + .4, F + .46, "WOOD", .01)
+    for q in () if way else (X - 1.5, X - .6):
         m.box(q - .04, q + .04, -Y - .5, -Y - .2, F + .03, F + .4, "WOOD")
     for k in range(3):
         detail.turned(m, -.1 - .32 * k, -Y - .3, F + .03, [(.16, 0), (.2, .12), (.19, .3), (.13, .36), (.13, .4), (.1, .36)], "WICKER" if k % 2 else "BRICK", 14)
     if detail.LOD < 2:
         detail.bulb(m, dx + .7, -Y - .3, F + 1.95, .06, .16)
         m.tube([(dx + .7, -Y - .02, F + 2.25), (dx + .7, -Y - .3, F + 2.22), (dx + .7, -Y - .3, F + 2.1)], .008, "CABLE", 4)
+    if way:
+        c = lambda *b: box_hull(*b)
+        m.hulls = [c(-X, dx - .47, -Y - .1, -Y + .1, F + 2.5), c(dx + .47, X, -Y - .1, -Y + .1, F + 2.5), c(-X, X, Y - .2, Y, F + 2.5), c(-X, -X + .2, -Y, Y, F + 2.5), c(X - .2, X, -Y, Y, F + 2.5),
+                   c(X + .05, X + 1.05, .1, 1.1, 1.4), c(-X + .15, -X + 1.15, -Y - P + .1, -Y - P + .6, .5)]
     if kind < 3:
         for s in (-.28, .28):
             m.bar((X * .72 + s, -Y - P - .75, -.5), (X * .72 + s, -Y - P - .02, F + .5), .035, "WOODPOLE")
         for k in range(8):
             t = k / 8
             m.bar((X * .72 - .3, -Y - P - .75 + .73 * t, -.5 + (F + .9) * t), (X * .72 + .3, -Y - P - .75 + .73 * t, -.5 + (F + .9) * t), .022, "WOODPOLE")
-    detail.turned(m, X + .55, .6, .0 if kind == 3 else F - .5, [(.5, 0), (.52, .1), (.5, .5), (.52, .9), (.5, 1.35), (.2, 1.5), (0, 1.5)], "VN_NAVY" if kind % 2 else "VN_GREY", 20)
+    detail.turned(m, X + .55, .6, .0 if kind > 2 else F - .5, [(.5, 0), (.52, .1), (.5, .5), (.52, .9), (.5, 1.35), (.2, 1.5), (0, 1.5)], "VN_NAVY" if kind % 2 else "VN_GREY", 20)
     if kind < 3:
         m.box(X - .1, X + 1.15, 0, 1.2, F - .6, F - .5, "PLANKS")
         for y in (.05, 1.1):
@@ -487,7 +511,7 @@ def beds(kind):
     return m
 
 
-def barn():
+def barn(way=False):
     """A drying barn 16 by 10: poles, sheet and boards, a loft under the ridge, sacks, a cart, tools on nails."""
     r = random.Random(1320)
     m = Mesh()
@@ -508,11 +532,19 @@ def barn():
     pitched(m, r, X + .7, Y + 1.0, H - .45, 3.2, "SHEET", (.6, .42, .36))
     for s in (-1, 1):
         boards(m, r, (s * X, -Y * .75), (s * X, Y * .75), H, H + 1.0, "PLANKS", .24)
-    for k in range(16):
+    for k in () if way else range(16):
         x, y, z = -6.5 + (k % 4) * .75 + r.uniform(-.05, .05), 3.6 - .55 * ((k // 4) % 2), .02 + .3 * (k // 8)
         m.ball(x, y, z + .17, .38, .25, .18, "VN_SACK", 12, 8)
-    for k in range(6):
+    for k in () if way else range(6):
         detail.turned(m, 5.8 - 1.3 * (k % 3), 3.4, .0 + 1.0 * (k // 3), [(0, -.55), (.5, -.55), (.55, 0), (.5, .55), (0, .55)] if False else [(.0, 0), (.55, 0), (.58, .5), (.55, 1.0), (0, 1.0)], "GB_THATCH", 18)
+    if way:  # a room to work in: the boards lined, a lamp in each half (docs/design/city-rooms.md)
+        for x in (-4.0, 4.0):
+            m.tube([(x, 0, H + 1.9), (x, 0, 3.6)], .01, "CABLE", 5)
+            detail.shade(m, x, 0, 3.25, .32, .3, "VN_ENAMEL", 24)
+            detail.turned(m, x, 0, 3.27, [(0, 0), (.08, .03), (.09, .14), (0, .2)], "BULBGLASS", 14)
+        m.hulls = [box_hull(-X, -4, -Y - .1, -Y + .2, 4.4), box_hull(4, X, -Y - .1, -Y + .2, 4.4), box_hull(-X, X, Y - .2, Y + .1, 4.4), box_hull(X - .2, X + .1, -Y, Y, 4.4),
+                   box_hull(-X - .1, -X + .2, -Y, -1.5, 4.4), box_hull(-X - .1, -X + .2, 1.5, Y, 4.4), box_hull(-.15, .15, -Y - .1, -Y + .2, 4.4)]
+        return m
     # The cart.
     m.box(-1.6, .9, -2.2, -1.0, .75, .82, "PLANKS")
     for s in (-1, 1):
@@ -679,7 +711,7 @@ PIECES = {
     "DC_Stilt0": lambda: stilt_house(0), "DC_Stilt1": lambda: stilt_house(1), "DC_Stilt2": lambda: stilt_house(2),
     "DC_Walk0": lambda: walkway(0), "DC_Walk1": lambda: walkway(1), "DC_Nets": nets, "DC_Lamp": shore_lamp,
     "DC_SeaWall0": lambda: sea_wall(0), "DC_SeaWall1": lambda: sea_wall(1),
-    "GB_House": lambda: stilt_house(3), "GB_Paddy0": lambda: paddy(0), "GB_Paddy1": lambda: paddy(1),
+    "GB_HouseOpen": lambda: stilt_house(4), "DC_StiltOpen": lambda: stilt_house(5), "GB_BarnOpen": lambda: barn(True), "GB_House": lambda: stilt_house(3), "GB_Paddy0": lambda: paddy(0), "GB_Paddy1": lambda: paddy(1),
     "GB_Beds0": lambda: beds(0), "GB_Beds1": lambda: beds(1), "GB_Beds2": lambda: beds(2), "GB_Barn": barn,
     "GB_Fence0": lambda: field_fence(0), "GB_Fence1": lambda: field_fence(1), "GB_Pump": wind_pump, "GB_Tower": water_tower,
     "GB_Tractor": tractor, "GB_Scarecrow": scarecrow, "GB_Grass": wild_grass, "GB_Scrap": scrap,

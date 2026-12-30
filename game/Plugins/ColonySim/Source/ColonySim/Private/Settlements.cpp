@@ -2,6 +2,7 @@
 // map gets the faction's base (walled rooms round a yard, furniture, a wall round it for industrial factions) and its
 // people (TradeSystem::startSettlement): a trader to deal with, guards and villagers, or defenders if the faction is
 // the colony's enemy. Built once; the map keeps it like anything else on it.
+#include "ColonySim/CityLife.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -146,7 +147,7 @@ bool Sim::buildSettlement(std::string& error) {
         world_->tile(cityHome).settlement != kNoSettlement && !settlementRazed(cityHome)) {
         uint32_t stay = 0;
         const std::string whose = world_->settlements()[static_cast<size_t>(world_->tile(cityHome).settlement)].faction;
-        return trade_->startSettlement(whose, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
+        return trade_->startSettlement(whose, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error, cityLife_->rules().workers);
     }
     if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement || settlementRazed(tile)) {
         return true;  // no settlement here (or the colony razed it): nothing to build
@@ -159,7 +160,7 @@ bool Sim::buildSettlement(std::string& error) {
     }
     if (city_) {  // the town stands already; only its people come, to the crowd places round the square
         uint32_t stay = 0;
-        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error)) {
+        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error, cityLife_->rules().workers)) {
             return false;
         }
         uint32_t market = 0;

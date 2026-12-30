@@ -1,6 +1,6 @@
 # Rooms one can go into in Thalassa
 
-Asked by sneed 2026-12-27: the important buildings, not every one. Code: `CityRooms.cpp`, `CityPresets.cpp`, `CityVenuePreset.cpp`; models `tools/citygen/district/room_kit.py`; data: "rooms" in `data/city/districts.json`.
+Asked by sneed 2026-12-27 (the important buildings), and 2026-12-29: many more, homes, offices and workshops too. 224 rooms in nine districts now. Code: `CityRooms.cpp`, `CityPresets.cpp`, `CityVenuePreset.cpp`; models `tools/citygen/district/room_kit.py`, `home_kit.py`, `hang_kit.py`; who is in them: `CityLife.cpp`; data: "rooms" in `data/city/districts.json`.
 
 ## Shops, bars, cookshops, clinics, tailors
 
@@ -17,11 +17,23 @@ house open, clears the way in and furnishes. A trade that finds no bay is left o
 stands along a wall has its back at y = 0, is 3 m wide and at most 0.5 m deep; counters stand round y = 0, tables round the origin with seats at x = +-1.15.
 
 - **In the sim** the house stays solid round the room, the room has a roof (`Map::setCovered`: rain and sun stay out), counters and tables are solid as measured.
-- **Who works there**: the first of the town's living people get a post behind a counter and stay there, facing whoever comes in (`TradeSystem::setPosts`). They are the same people one can talk to and trade with.
+- **Who works and lives there**: `uses` says at which piece somebody has something to do, where, what it looks like (`act`) and at which hours; `who` is `work` or `home`. Shops, offices and
+  workshops have their `from` and `to`. `CityLife` gives 44 of the town's living people (`CityLifeRules.json`) such a place each; they work by day, eat, sit and sleep at home, and can be talked to like
+  anybody. There are more places than people: whoever is far from the player and out of sight takes a place in a room nearer by.
 - **Light**: rooms have lamps that burn by day too (light kind "indoor", `lit` 2). Signs outside burn at night.
-- **Cost**: about ten rooms a district, instanced like everything else. Tables and goods are drawn to 35/50/70/100 m by quality, walls and counters farther; real lights go to the nearest lamps only.
+- **Cost**: 12 to 44 rooms a district, instanced like everything else. Tables, goods and what hangs are drawn to 35/50/70/100 m by quality, walls and counters farther; real lights go to the nearest lamps only.
 
-Not in the Drowned Coast and Greenbelt: huts and glasshouses have no front that would open.
+## Homes, villas, huts, offices, workshops, barns
+
+The same rule. What they add:
+
+- `spread`: all over the district, no two near one another, not the nearest to the square first.
+- `behind`: a second room behind a wall with a doorway (bedrooms). `part` is that wall, if not the house's plain one.
+- `floor`, `walls` (one kind picked for all of a room), `watts`: a trade's own shell. Homes: boards and washed plaster. Villas: parquet, cloth between pilasters with lamps. Workshops: concrete, painted block.
+- `hang`: on every stretch of side wall where nothing stands, and on both faces of the wall between two rooms; `high`: a second row where the room is at least 3.6 m high.
+- A front with `whole` is a house of its own that is one room (hut, barn, house on stilts): it has its walls and floor, `RM_LampHung` hangs from its roof. `gang` lays a gangway from its door to the next walk.
+- **Pictures** are eight old paintings and prints, all in the public domain, on one sheet (`art_sheet.py`, slot `RM_ART`). `hang_kit.art()` frames one; it is cut to its frame's shape, never pulled.
+- Indoor cloth is `RM_CLOTH` (neutral, clean; it takes any dye), not `VN_SACK`.
 
 ## Whole buildings: the hospital and the hangar
 
@@ -35,7 +47,7 @@ had never been named**, so scenes may name one that is still being made: the hos
 
 ## Not done
 
-- Buying at a shop's counter works through the town's trader, not per shop. Upstairs, homes, toilets: closed.
+- Buying at a shop's counter works through the town's trader, not per shop. Upstairs and toilets: closed. Taking things from a home isn't theft yet: what stands there is scenery.
 - Shutters don't close at night.
 
 ## People at work in pre-made buildings

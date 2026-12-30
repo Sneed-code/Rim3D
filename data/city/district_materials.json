@@ -1740,6 +1740,133 @@
   "sheet": false,
   "spec": 0.5
  },
+ "RM_ART": {
+  "diff": "RM_Art_col.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": false,
+  "name": "RM_ART",
+  "nor": "RM_Art_nor.jpg",
+  "orm": "RM_Art_orm.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "RM_CLOTH": {
+  "base": false,
+  "grime": 0.04,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_CLOTH",
+  "palette": null,
+  "rough": 0.95,
+  "sid": "rough_linen",
+  "spec": 0.4,
+  "strength": 0.8,
+  "tile": 0.4,
+  "tint": [
+   0.93,
+   0.64,
+   0.4
+  ],
+  "worn": 0.5
+ },
+ "RM_COAT": {
+  "base": false,
+  "grime": 0.06,
+  "kind": "scan_mat",
+  "metal": 0.15,
+  "name": "RM_COAT",
+  "palette": null,
+  "rough": 0.5,
+  "sid": "painted_plaster_wall",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 0.9,
+  "tint": [
+   1.36,
+   1.42,
+   1.36
+  ],
+  "worn": 0.5
+ },
+ "RM_COATGREY": {
+  "base": false,
+  "grime": 0.08,
+  "kind": "scan_mat",
+  "metal": 0.25,
+  "name": "RM_COATGREY",
+  "palette": null,
+  "rough": 0.5,
+  "sid": "painted_plaster_wall",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 0.9,
+  "tint": [
+   0.62,
+   0.68,
+   0.7
+  ],
+  "worn": 0.5
+ },
+ "RM_COATNAVY": {
+  "base": false,
+  "grime": 0.08,
+  "kind": "scan_mat",
+  "metal": 0.2,
+  "name": "RM_COATNAVY",
+  "palette": null,
+  "rough": 0.45,
+  "sid": "painted_plaster_wall",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 0.9,
+  "tint": [
+   0.085,
+   0.13,
+   0.22
+  ],
+  "worn": 0.5
+ },
+ "RM_CONC": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_CONC",
+  "palette": null,
+  "rough": 0.75,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.6,
+  "tile": 1.9,
+  "tint": [
+   0.95,
+   0.98,
+   1.18
+  ],
+  "worn": 0.5
+ },
+ "RM_COPPER": {
+  "base": false,
+  "grime": 0.1,
+  "kind": "scan_mat",
+  "metal": 0.95,
+  "name": "RM_COPPER",
+  "palette": null,
+  "rough": 0.3,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.2,
+  "tile": 0.5,
+  "tint": [
+   2.2,
+   1.25,
+   0.95
+  ],
+  "worn": 0.5
+ },
  "RM_FLOOR": {
   "base": false,
   "grime": 0.12,
@@ -1775,6 +1902,25 @@
    1.34,
    1.42,
    1.34
+  ],
+  "worn": 0.5
+ },
+ "RM_PARQUET": {
+  "base": false,
+  "grime": 0.03,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "RM_PARQUET",
+  "palette": null,
+  "rough": 0.4,
+  "sid": "worn_planks",
+  "spec": 0.4,
+  "strength": 0.3,
+  "tile": 1.1,
+  "tint": [
+   1.9,
+   1.75,
+   1.5
   ],
   "worn": 0.5
  },

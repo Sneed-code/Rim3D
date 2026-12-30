@@ -225,9 +225,7 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
         const Output out = build(s.in, s.rules, s.seed);
         const Output twin = build(s.in, s.rules, s.seed);
         CHECK(out.rooms.size() == twin.rooms.size());
-        if (name != "drowned_coast" && name != "greenbelt") {  // nothing but huts and glasshouses there
-            CHECK(out.rooms.size() >= 4);
-        }
+        CHECK(out.rooms.size() >= 12);  // the quiet ones too: huts and barns
         for (const Room& r : out.rooms) {
             CAPTURE(r.trade);
             CAPTURE(r.house);
@@ -237,7 +235,7 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
             for (const Person& p : out.people) {
                 const Vec2 q = roomsInside(r, p.x, p.y);
                 if (std::fabs(q.x) < r.w * 0.5 && q.y > 0.0 && q.y < r.d && p.z < 1.0f) {
-                    keepers += p.action == "keeper" ? 1 : 0;
+                    keepers += p.action == "keeper" || p.action == "work" || p.action == "home" ? 1 : 0;
                 }
             }
             CHECK(keepers >= 1);
@@ -267,7 +265,7 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
             CHECK(things >= 3);  // the smallest: a shelf, a counter, what lies on the floor
         }
     }
-    for (const char* const t : {"bar", "shop", "cookshop", "clinic", "tailor"}) {
+    for (const char* const t : {"bar", "shop", "cookshop", "clinic", "tailor", "home", "villa", "hut", "office", "workshop", "barn"}) {
         INFO(t);
         CHECK(trades[t] >= 3);
     }
@@ -319,10 +317,10 @@ TEST_CASE("the railway climbs from the big station onto its viaduct and leaves t
     }
 }
 
-TEST_CASE("one can walk from the square into every open room of the city, and somebody works in each") {
+TEST_CASE("one can walk from the square into every open room of the city, and somebody works or lives in each") {
     const colony::DefDatabase& defs = roomsDefs();
     const int size = colony::CityRules::read(defs).mapSize;
-    for (const char* const name : {"", "crown_centre", "palatine", "docks"}) {
+    for (const char* const name : {"", "crown_centre", "palatine", "docks", "drowned_coast"}) {
         CAPTURE(name);
         colony::MapSettings settings;
         settings.width = size;
@@ -348,7 +346,9 @@ TEST_CASE("one can walk from the square into every open room of the city, and so
             CHECK((map.roof(in) != colony::Roof::None));
             CHECK_FALSE(map.covered(roomsCell(roomsPoint(r, r.doorX, -r.front - 3.0))));
             int posts = 0;
-            for (const colony::CrowdPlace& p : city.posts) {
+            std::vector<colony::CrowdPlace> places = city.posts;
+            places.insert(places.end(), city.homes.begin(), city.homes.end());
+            for (const colony::CrowdPlace& p : places) {
                 const Vec2 q = roomsInside(r, p.x, p.y);
                 if (std::fabs(q.x) < r.w * 0.5 && q.y > 0.0 && q.y < r.d) {
                     ++posts;

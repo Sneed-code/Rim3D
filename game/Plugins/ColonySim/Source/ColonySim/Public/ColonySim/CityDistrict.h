@@ -262,20 +262,55 @@ struct RoomFront {             // a closed ground floor bay that can be opened
     double high = 3.2;         // of the room
     double doorX = 0.0;        // the way in, from the bay's middle, and half its width
     double halfDoor = 1.1;
+    bool whole = false;        // not a bay but a small house with walls, floor and roof of its own: the rule only furnishes it
+    double deep = 0.0;         // whole: how far its room goes in; `wide` is the room's too, `back` counts from the house's middle
+    double porch = 0.0;        // whole: how far its boards reach before the door
+    double shift = 0.0;        // whole: the room's middle, across, from the house's
+    std::vector<std::string> trades;  // what may be behind it; empty: anything
+    std::string gang;          // whole: it stands in water; this piece, three metres long, leads to the nearest of `walks`
+    std::vector<std::string> walks;
 };
 
-struct RoomTrade {             // what is in one
-    double wide = 5.0;         // the least room it takes
-    double deep = 5.5;
+struct RoomPart {              // what stands in a room, or in the one behind it
+    std::vector<std::string> backRow;  // along the back wall in this order, the rest of the wall as `back` says
+    std::vector<std::string> sideRow;  // the first along either side wall: a home wants its kitchen
     std::vector<Choice> back;  // along the back wall, one every `kRoomCell` metres
     std::vector<Choice> side;  // along both side walls
+    std::vector<Choice> hang;  // on every stretch of side wall where nothing stands
+    std::vector<Choice> high;  // and, where the room is tall, above everything
     std::vector<std::string> counter;  // one after the other in a line before the back wall
     double counterOut = 2.0;   // this far from it; who works there stands behind
     std::vector<Choice> middle;        // what stands free on the floor, on a grid
     double step = 3.0;
     std::vector<std::string> guests;   // what people come to do there
-    int staff = 1;
+    int staff = 1;             // who stands behind the counter; without a counter only what stands there says who is there (Rules::roomUses)
+};
+
+struct RoomTrade : RoomPart {  // what is in one
+    double wide = 5.0;         // the least room it takes
+    double deep = 5.5;
     std::string sign;          // hangs over the door
+    std::string floor;         // its own instead of the house's plain one, and its walls: one kind for all of a room
+    std::vector<std::string> walls;
+    std::string part;          // likewise the wall between the two rooms
+    double watts = 0.0;        // of each lamp; 0: as the house has them
+    bool spread = false;       // all over the district, not the nearest to its square first
+    bool innerDoor = true;     // a door in the back wall leads on into the house
+    int from = 8;              // the hours somebody works there
+    int to = 20;
+    double behindDeep = 0.0;   // a second room behind a wall with a doorway, at least this deep; 0: none
+    RoomPart behind;
+};
+
+struct RoomUse {               // somebody has something to do at a piece that stands in a room
+    double x = 0.0;            // from the piece's middle, metres
+    double y = 0.0;
+    double yaw = 0.0;
+    double seat = 0.0;         // the height one sits or lies at; 0: standing
+    std::string who;           // work (somebody's job), home (who lives there), else what a passer-by does there
+    std::string act;           // Motions act; Sleep: lies there
+    int from = 0;              // the hours of it; both 0: as the trade has them
+    int to = 0;
 };
 
 struct RoomAsk {
@@ -314,8 +349,10 @@ struct Rules {
     std::map<std::string, BuildingRule> buildings;
     std::map<std::string, RoomFront> roomFronts;  // by the closed piece
     std::map<std::string, RoomTrade> roomTrades;
+    std::map<std::string, std::vector<RoomUse>> roomUses;  // by the piece
     std::vector<RoomAsk> roomAsks;     // what this district opens, the most important first
     double roomReach = 75.0;           // no further from the square, so that its people come there
+    double roomSpread = 330.0;         // and those that are spread over the district
     double roomApart = 16.0;           // from the door of one to the next
     std::map<std::string, FarLook> looks;  // by the two letters that name a part of the city; the others keep the patched houses
 };
@@ -365,6 +402,8 @@ struct Room {                  // a room one can walk into: its floor, on the gr
     double doorX = 0.0;        // the way in
     double halfDoor = 1.1;
     double front = 0.0;        // how far before it the street begins
+    double split = 0.0;        // where the wall to the room behind stands; 0: one room
+    bool bare = false;         // the walls are the house's own (RoomFront::whole)
 };
 
 struct Instance {
@@ -380,8 +419,12 @@ struct Cable {
 
 struct Person {
     float x, y, z, yaw;
-    std::string action;            // keeper (works in a room), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
+    std::string action;            // keeper and work (work in a room), home (lives in one), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
     std::uint32_t seed = 0;
+    float seat = 0.0f;             // the height of what one sits or lies on just there; 0: on one's feet
+    std::string act = {};          // what one is seen doing (RoomUse::act)
+    int from = 0;                  // the hours it is somebody's place; both 0: always
+    int to = 0;
 };
 
 struct Light {
@@ -420,8 +463,19 @@ struct Slope {
     double half = 1.0;  // half its width
 };
 
+// Ground of a venue that isn't for everybody (docs/design/garrison.md): an oblong, x and y its middle.
+struct GuardedArea {
+    std::string name;  // command, cells, armoury, bunks
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+    double yaw = 0.0;
+};
+
 struct Output {
     SlaveYard slaveMarket;
+    std::vector<GuardedArea> guarded;
     std::vector<Lot> lots;
     std::vector<Block> blocks;
     std::vector<Room> rooms;

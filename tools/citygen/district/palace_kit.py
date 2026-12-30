@@ -404,7 +404,13 @@ def villa(kind):
     """One storey of a villa, 4 m: tall folding shutters, a veranda with timber posts, a bay of glass, a plain wall with a creeper."""
     r = random.Random(1100 + kind)
     m = Mesh()
-    m.box(-3, 3, 2.35, 2.5, 0, 4, "FINISH", skip="+z-z") if kind in (0, 3) else None
+    way = kind == 9  # one pair of its doors stands open, and nothing is behind it but the room (docs/design/city-rooms.md)
+    kind = 0 if way else kind
+    if way:
+        for x0, x1, z0 in ((-3, .7, 0), (2.3, 3, 0), (.7, 2.3, 3.0)):
+            m.box(x0, x1, 2.35, 2.5, z0, 4, "FINISH")
+    elif kind in (0, 3):
+        m.box(-3, 3, 2.35, 2.5, 0, 4, "FINISH", skip="+z-z")
     if kind in (0, 3):  # veranda, 2.3 m deep
         m.box(-3, 3, .0, 2.4, -.12, .03, "FINISH")
         n = (24, 24, 8, 1)[detail.LOD]
@@ -422,7 +428,19 @@ def villa(kind):
         if kind == 3:
             rail(m, .12, 2.88, .16, .05, "bars", r)
         for i, x in enumerate((-1.5, 1.5)):  # folding doors, their shutters open flat on the wall
-            glazing(m, x - .8, x + .8, .1, 3.0, 2.36, 1 + i, 2, "VN_WHITE", transom=.78)
+            if way and x > 0:  # the leaves stand out over the boards, before the shutters
+                for s in (-1, 1):
+                    detail.bevel_box(m, *sorted((x + s * .8, x + s * .72)), 2.3, 2.5, .05, 3.0, "VN_WHITE", .008)
+                    a, b = sorted((x + s * .8, x + s * .85))
+                    for z0, z1 in ((.08, .5), (1.2, 1.28), (2.88, 2.97)):
+                        m.box(a, b, 1.56, 2.3, z0, z1, "VN_WHITE")
+                    for y0 in (1.56, 2.22):
+                        m.box(a, b, y0, y0 + .08, .08, 2.97, "VN_WHITE")
+                    m.box((a + b) / 2 - .004, (a + b) / 2 + .004, 1.64, 2.22, .5, 2.88, "VN_ROOFGLASS")
+                detail.bevel_box(m, x - .8, x + .8, 2.3, 2.5, 2.96, 3.04, "VN_WHITE", .008)
+                m.box(x - .8, x + .8, 2.3, 2.52, .03, .07, "VN_BONE")
+            else:
+                glazing(m, x - .8, x + .8, .1, 3.0, 2.36, 1 + i, 2, "VN_WHITE", transom=.78)
             for s in (-1, 1):
                 a = x + s * 1.08
                 detail.bevel_box(m, a - .26, a + .26, 2.26, 2.33, .1, 3.0, "SHUTTERWOOD", .01)
@@ -433,13 +451,13 @@ def villa(kind):
             m.tube([(x, 1.2, 3.72), (x, 1.2, 3.1)], .008, "CABLE", 4)
             detail.shade(m, x, 1.2, 2.9, .2, .2, "WICKER")
             detail.bulb(m, x, 1.2, 2.98, .045, .1, 12)
-        for q, turn in ((-.6, 1), (1.9, -1)):  # cane chairs, a low table
+        for q, turn in ((-2.3, 1), (-.75, -1)) if way else ((-.6, 1), (1.9, -1)):  # cane chairs, a low table
             detail.turned(m, q, 1.3, .055, [(.3, 0), (.24, .1), (.3, .36), (.34, .42), (.3, .46), (0, .44)], "WICKER", 18)
             nn = (16, 8, 5, 3)[detail.LOD]
             m.grid(lambda u, v: (q - turn * (.3 + .06 * v) * math.cos(math.pi * (u - .5)), 1.3 + (.34 + .05 * v) * math.sin(math.pi * (u - .5)), .5 + .5 * v), nn, 2, "WICKER")
             m.grid(lambda u, v: (q - turn * (.3 + .06 * v) * math.cos(math.pi * (.5 - u)), 1.3 + (.34 + .05 * v) * math.sin(math.pi * (.5 - u)), .5 + .5 * v), nn, 2, "WICKER")
             m.ball(q, 1.3, .52, .22, .22, .07, "GOODS", 14, 8, (.5, .1, .08) if turn > 0 else (.6, .56, .44))
-        detail.turned(m, .65, 1.3, .055, [(.2, 0), (.06, .06), (.05, .4), (.3, .44), (.3, .48), (0, .48)], "DARKWOOD", 20)
+        detail.turned(m, -1.53 if way else .65, 1.3, .055, [(.2, 0), (.06, .06), (.05, .4), (.3, .44), (.3, .48), (0, .48)], "DARKWOOD", 20)
         for _ in range(5 if kind == 3 else 0):
             trail(m, r, r.uniform(-3, 3), .02, 4.0, r.uniform(.5, 1.8), .11)
     elif kind == 1:  # a bay window with a stone sill and planting under it
@@ -482,6 +500,9 @@ def villa(kind):
         for z in (.8, 2.8):
             detail.ring(m, -2.6, .04, z, .05, .012, "VN_COPPER", 12, 5)
     m.box(-3, 3, .02, .14, 0, .12, "VN_BONE") if kind in (1, 2) else None
+    if way:
+        m.hulls = [box_hull(-3, .7, 2.2, 2.5, 4), box_hull(2.3, 3, 2.2, 2.5, 4), box_hull(-3, 0, .05, .28, 1.1), box_hull(-3.12, -2.88, .02, .32, 3.6), box_hull(-.12, .12, .02, .32, 3.6),
+                   box_hull(-2.66, -.4, .94, 1.66, .95)]
     return m
 
 
@@ -634,7 +655,7 @@ PIECES = {
     "PA_FaceHall0": lambda: face_hall(0), "PA_FaceHall1": lambda: face_hall(1), "PA_FaceCloth": lambda: face_hall(2), "PA_FaceStone": face_blank,
     "PA_Edge0": lambda: edge_state(0), "PA_Edge1": lambda: edge_state(1), "PA_Parterre": parterre, "PA_Basin": basin, "PA_Lamp": lamp_state, "PA_Flag": flag_state,
     "PA_Monument": monument, "PA_Scanner": scanner, "PA_Pylon": shield_pylon,
-    "HG_FaceVeranda": lambda: villa(0), "HG_FaceBay": lambda: villa(1), "HG_FaceWall": lambda: villa(2), "HG_FaceLoggia": lambda: villa(3), "HG_Edge": eave,
+    "HG_VerandaOpen": lambda: villa(9), "HG_FaceVeranda": lambda: villa(0), "HG_FaceBay": lambda: villa(1), "HG_FaceWall": lambda: villa(2), "HG_FaceLoggia": lambda: villa(3), "HG_Edge": eave,
     "HG_Wall0": lambda: garden_wall(0), "HG_Wall1": lambda: garden_wall(1), "HG_Gate": lambda: garden_wall(2), "HG_Pool": pool, "HG_Pergola": pergola,
     "HG_Lamp": lane_lamp, "HG_Hedge": hedge_run,
 }

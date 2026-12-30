@@ -1340,6 +1340,14 @@ def build_all(night=1.0, wet=.6):
     scan_mat("RM_WOOD", "worn_planks", 1.5, (1.05, .79, .57), rough=.68, grime=.12)
     scan_mat("RM_FLOOR", "concrete_wall_007", 1.7, (2.0, 1.88, 1.66), rough=.38, grime=.12, strength=.3)
     scan_mat("RM_STEEL", "concrete_wall_008", .8, (1.45, 1.5, 1.55), rough=.36, metal=.9, grime=.04, strength=.25)
+    scan_mat("RM_PARQUET", "worn_planks", 1.1, (1.9, 1.75, 1.5), rough=.4, grime=.03, strength=.3)
+    scan_mat("RM_CONC", "concrete_wall_008", 1.9, (.95, .98, 1.18), rough=.75, grime=.3, strength=.6)
+    scan_mat("RM_CLOTH", "rough_linen", .4, (.93, .64, .4), rough=.95, grime=.04, strength=.8)
+    scan_mat("RM_COPPER", "concrete_wall_008", .5, (2.2, 1.25, .95), rough=.3, metal=.95, grime=.1, strength=.2)
+    scan_mat("RM_COAT", "painted_plaster_wall", .9, (1.36, 1.42, 1.36), rough=.5, metal=.15, grime=.06, strength=.25)  # plate that is wiped down: the barracks' inside
+    scan_mat("RM_COATGREY", "painted_plaster_wall", .9, (.62, .68, .7), rough=.5, metal=.25, grime=.08, strength=.25)
+    scan_mat("RM_COATNAVY", "painted_plaster_wall", .9, (.085, .13, .22), rough=.45, metal=.2, grime=.08, strength=.25)
+    picture_mat("RM_ART", "RM_Art_col.jpg", "RM_Art_orm.jpg", "RM_Art_nor.jpg", False)
     scan_mat("VN_ENAMEL", "painted_concrete_02", 1.7, (6.4, 6.1, 5.6), rough=.62, metal=.1, grime=.2, strength=.25)  # white paint that is looked after: trains, ships
     scan_mat("VN_SLAB", "concrete_pavement_02", 2.6, (.60, .66, .74), rough=.85, grime=.5, strength=.8, base=True)
     scan_mat("VN_RAIL", "concrete_wall_008", .5, (1.5, 1.52, 1.6), rough=.42, metal=.95, grime=.12, strength=.15)  # where wheels keep the steel bright

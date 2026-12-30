@@ -1,6 +1,7 @@
 // Which everyday motion each pawn plays and where its body goes while it does (docs/design/mocap-clips.md "In the game"):
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
+#include "ColonySim/CityLife.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
@@ -199,6 +200,42 @@ void Sim::addMotions(Snapshot& out) const {
                 add(*v, m);
             }
         }
+    }
+
+    // The city's own at work, at table and in bed, and its guards (docs/design/city-rooms.md, garrison.md).
+    for (const auto [entity, visitor] : reg.view<const Visitor>().each()) {
+        (void)visitor;
+        CityPose at;
+        ThingView* v = cityLife_->pose(entity, at) ? viewOf(entity) : nullptr;
+        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionFree(*v)) {
+            continue;
+        }
+        MotionAsk ask;
+        ask.job = JobType::TownChore;
+        ask.working = true;
+        ask.act = at.act;
+        ask.who = static_cast<uint32_t>(entity);
+        ask.seated = at.act == "Sit" || at.act == "Sup";
+        if (at.act == "Sleep") {
+            ask.job = JobType::LayDown;
+            ask.act.clear();
+            ask.bed = true;
+            ask.tight = true;  // between a bed and the wall there is seldom room for the clip that gets in
+        }
+        const WorkMotion* motion = at.act.empty() ? nullptr : motionBook_.solo(ask);
+        MotionView m;
+        m.def = motion != nullptr ? motion->def : DefId{};
+        m.placed = true;
+        m.x = at.x;
+        m.y = at.y;
+        m.faceX = at.faceX;
+        m.faceY = at.faceY;
+        m.seatM = at.seatM;
+        if (motion != nullptr && motion->anchor == MotionAnchor::Feet) {
+            m.x += at.faceX * motion->forward;
+            m.y += at.faceY * motion->forward;
+        }
+        add(*v, m);
     }
 
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {

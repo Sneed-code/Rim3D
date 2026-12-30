@@ -5,6 +5,7 @@ pieces look along -Y with the wall plane at y = 0. Materials are only names here
 "FINISH" slots are swapped for one of eight wall finishes when a placement asks for "PIECE@3".
 """
 import math
+import os
 import random
 
 import bpy
@@ -111,7 +112,7 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
-        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront")):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront", "DX_EntryOpen")):
             import mend
             mend.mend(self)
         me = bpy.data.meshes.new(name)
@@ -137,6 +138,17 @@ class Mesh:
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         at.data.foreach_set("color", co)
+        if name.startswith(("RM_", "VN_GB_", "VN_GA_Command", "VN_GA_GroundDoor")):  # seen from very near: no two faces in one plane
+            import bmesh
+            import sys
+            sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+            import check_doubles
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            for _ in range(3):
+                check_doubles.apart(bm)
+            bm.to_mesh(me)
+            bm.free()
         me.update()
         return bpy.data.objects.new(name, me)
 
@@ -1171,6 +1183,7 @@ def all_pieces():
     import shore_kit
     import landmarks
     import room_kit
+    import home_kit
     import slave_market
     import venue_garrison
     import rail_kit
@@ -1221,7 +1234,7 @@ def all_pieces():
     LEVELLED.update(estate_far.pieces(Mesh))
     p.update(street_kit.PIECES)
     LEVELLED.update(street_kit.PIECES)
-    for more in (stacks_kit, palace_kit, works_kit, shore_kit, room_kit):
+    for more in (stacks_kit, palace_kit, works_kit, shore_kit, room_kit, home_kit):
         p.update(more.PIECES)
         LEVELLED.update(more.PIECES)
     p.update(slave_market.PIECES)
