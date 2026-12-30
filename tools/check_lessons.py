@@ -39,6 +39,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   early-package    a package made, then the same function calls itself (recompiling a material collects garbage), then the package is used: nothing holds
                    an empty package, so it may be gone by then (crash in art step cloth-art, 2026-12-30). Make it right
                    before what goes into it.
+  paused-order     a smoke that pauses the sim (SetSpeed(0)), never lets it run again and gives it orders without a StepOnce: they
+                   wait for ever (the hut of skyrocks_tops never stood, 2026-12-30).
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -392,6 +394,11 @@ class Lessons:
                 if pick and "StartSim(" in body[:pick.start()]:
                     self.report(path, lineOf(code, m.start() + pick.start()), "menu-at-start",
                                 "pick from the build menu in a later phase than StartSim: it reads the new game's list in its own tick")
+            stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
+            order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
+            if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):
+                self.report(path, lineOf(code, stop.end() + order.start()), "paused-order",
+                            "the sim is paused and never steps: this order waits for ever; StepOnce() after it")
             if not old and "MaxPhaseStep" not in text:
                 for m in re.finditer(r"\.WarmupSeconds\s*=\s*([\d.]+)f?\s*;(?:(?!\.WarmupSeconds).)*?\.MeasureSeconds\s*=\s*([\d.]+)f?\s*;", code, re.S):
                     if float(m.group(1)) + float(m.group(2)) < SHORT_PHASE_S:
