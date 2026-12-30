@@ -711,6 +711,7 @@ int Roads::split(int id, RoadVec at) {
     a.control = std::move(first);
     RoadNode& oldEnd = nodes_[static_cast<size_t>(a.to)];
     std::replace(oldEnd.segments.begin(), oldEnd.segments.end(), id, b.id);
+    std::sort(oldEnd.segments.begin(), oldEnd.segments.end());  // as a loaded game has them: the first of equals owns a cell
     a.to = node;
     nodes_[static_cast<size_t>(node)].segments = {id, b.id};
     buildLine(a);
@@ -791,10 +792,8 @@ bool Roads::remove(int id) {
     for (const int n : {s.from, s.to}) {
         std::erase(nodes_[static_cast<size_t>(n)].segments, id);
     }
-    s.from = -1;
-    s.to = -1;
-    s.control.clear();
-    s.crossings.clear();
+    s = RoadSegment{};  // nothing of it stays, as in a loaded game; the number is not used again
+    s.id = id;
     rebuild();
     return true;
 }
@@ -995,9 +994,10 @@ std::vector<CellPos> Roads::blast(float x, float y, float radius, bool cratering
                 const CellPos c{mid.x + dx, mid.y + dy, 0};
                 if (!hasCell(c)) continue;
                 const size_t i = static_cast<size_t>(index(c));
+                const bool counted = crater_[i] == 1;  // under the edge of an older crater: its cost is in already
                 crater_[i] = 1;
                 patched_[i] = 0;
-                walkCost_[i] = static_cast<uint8_t>(std::min(255, walkCost_[i] + kCraterCost));
+                if (!counted) walkCost_[i] = static_cast<uint8_t>(std::min(255, walkCost_[i] + kCraterCost));
                 gone.push_back(c);
             }
         }
@@ -1096,10 +1096,18 @@ void Roads::hashState(StateHasher& h) const {
         }
         for (const float c : s.crossings) h.add(c);
     }
+    // Only the cells with damage, and which: a layer nobody has marked yet may be empty here and full of noughts in a loaded
+    // game, or the other way round.
     uint64_t damage = 0;
-    for (size_t i = 0; i < wear_.size(); ++i) damage = damage * 31u + wear_[i];
-    for (size_t i = 0; i < scorch_.size(); ++i) damage = damage * 37u + scorch_[i];
-    for (size_t i = 0; i < crater_.size(); ++i) damage = damage * 41u + crater_[i];
+    const auto layer = [&](const std::vector<uint8_t>& marks) {
+        for (size_t i = 0; i < marks.size(); ++i) {
+            damage = marks[i] != 0 ? (damage * 31u + i) * 31u + marks[i] : damage;
+        }
+        damage = damage * 37u + 1u;
+    };
+    layer(wear_);
+    layer(scorch_);
+    layer(crater_);
     h.add(damage);
     h.add(static_cast<uint64_t>(craters_.size()));
 }

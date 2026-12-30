@@ -24,6 +24,8 @@
     "shockReachM": 0.6,
     "waterReach": 4,
     "stunSteps": 75,
+    "throwSpeed": 3.5,
+    "throwUp": 2.0,
     "shockEverySteps": 90,
     "sparkFireChance": 0.02,
     "burnPerSecond": 1.0,

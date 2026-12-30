@@ -1,5 +1,6 @@
 #include "MovementSystem.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/BodyMotion.h"
@@ -10,6 +11,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
@@ -671,6 +673,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     agents_.clear();
     bigAgents_.clear();
     turned_.clear();
+    bodyPosts_.clear();
+    if (bigBodies_) {
+        bigBodies_(bodyPosts_);
+    }
     for (const auto [entity, pos, mover] : reg.view<const Position, const Mover>().each()) {
         if (reg.all_of<Mount>(entity)) {
             continue;  // under a rider, who is the one that moves (riding.md)
@@ -757,6 +763,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             a.newVx = a.vx;
             a.newVy = a.vy;
             continue;
+        }
+        if (a.level == 0 && mover.arrived() && !map.inBounds(here)) {
+            // Out past the map's edge OutlandSystem walks it. Its speed there isn't momentum to coast on here too: it went at
+            // twice its pace, and coasted into the rock at the map's edge, for good (soak, jungle 384 seed 604 day 0).
+            a.vx = 0.0f;
+            a.vy = 0.0f;
         }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
         const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
@@ -867,11 +879,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
         // Up or down stairs or a ladder: the pawn stays in the cell in front of it, out of everyone's
         // way, while `climbed` counts up the climb's length; then it stands at the other end.
-        if (mover.climbing(a.level)) {
+        const LevelLink* climbLink = mover.climbing(a.level) ? map.levelLinkBetween(here, mover.path[mover.next]) : nullptr;
+        if (mover.climbing(a.level) && (climbLink == nullptr || !climbLink->level)) {
             a.newVx = 0.0f;
             a.newVy = 0.0f;
             const CellPos to = mover.path[mover.next];
-            const LevelLink* link = map.levelLinkBetween(here, to);
+            const LevelLink* link = climbLink;
             if (link == nullptr) {
                 // The stairs are gone: the walk is given up and the job thinks again.
                 mover.path.clear();
@@ -991,7 +1004,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float wdx = wx - a.x;
             const float wdy = wy - a.y;
             const float wpDist = std::sqrt(wdx * wdx + wdy * wdy);
-            float speed = base * walkSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level);
+            float speed = base * walkSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level) *
+                          footingSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level);
             {
                 // The current helps a wader or swimmer downstream and holds it back upstream (docs/design/water.md), on
                 // any storey a flood runs over (flood.md).
@@ -1052,6 +1066,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         constexpr int kMoveMaxWrecks = 8;
         MoveTrunk wrecks[kMoveMaxWrecks];
         int wreckCount = 0;
+        for (const BodyPost& post : bodyPosts_) {
+            const float px = post.x - a.x;
+            const float py = post.y - a.y;
+            const float d2 = px * px + py * py;
+            const float postReach = kTrunkBodyRadius + post.radius;
+            if (post.level == a.level && post.owner != a.entity && wreckCount < kMoveMaxWrecks && d2 >= postReach * postReach && d2 < (postReach + 3.0f) * (postReach + 3.0f)) {
+                wrecks[wreckCount++] = MoveTrunk{px, py, post.radius};
+            }
+        }
         // The nearest are those with the least room between the bodies, not between their middles.
         const auto addNeighbour = [&](MoveNeighbour n, const Agent& o) {
             n.entity = o.entity;
@@ -1535,6 +1558,14 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         slideOffTrunks(bestVx, bestVy);
         slideOffWrecks(bestVx, bestVy);
         bool gaveWay = false;
+        // Angry big ones queue behind each other for their turn at whoever they are after: the stuck watchdog below must not
+        // send one through the next.
+        bool queues = false;
+        const auto bigAngry = [&reg](Entity e) {
+            const Animal* animal = reg.try_get<Animal>(e);
+            return animal != nullptr && animal->temper != AnimalTemper::Calm;
+        };
+        const bool angry = a.body.ahead > 0.0f && bigAngry(a.entity);
         // Nor one big body into another: each may use half the room between them, and slides along the other past that. One
         // let through the others after a long wait goes only through one coming the other way (two head on in a tunnel).
         for (int k = 0; k < count; ++k) {
@@ -1551,6 +1582,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 bestVx -= (towards - free) * n.nx;
                 bestVy -= (towards - free) * n.ny;
             }
+            queues = queues || (angry && n.big && n.px * wantX + n.py * wantY > 0.0f && n.gap < kMoveSpace && bigAngry(n.entity));
             // One that turned into the other gives way.
             const float sunk = std::min(kMoveBigGivesWay * -n.bare, kMoveBigGivesWaySpeed * base);
             if (sunk > 0.0f && towards > -sunk && (!roundIt || roomy || fitsAhead(a.x - sunk * n.nx, a.y - sunk * n.ny))) {
@@ -1658,7 +1690,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     pinched = pinched || trunks[k].px * trunks[k].px + trunks[k].py * trunks[k].py < touch * touch;
                 }
             }
-            if (mover.stuckSteps == 0 || sx * sx + sy * sy > kMoveStuckMetres * kMoveStuckMetres) {
+            if (mover.stuckSteps == 0 || queues || sx * sx + sy * sy > kMoveStuckMetres * kMoveStuckMetres) {
                 mover.stuckX = a.x;
                 mover.stuckY = a.y;
                 mover.stuckSteps = 1;
@@ -1693,6 +1725,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         } else {
             pos.x = a.x + a.newVx;
             pos.y = a.y + a.newVy;
+            pos.level = map.levelStanding(pos.x, pos.y, pos.level);  // through the lair's mouth
         }
         mover.vx = a.newVx;
         mover.vy = a.newVy;

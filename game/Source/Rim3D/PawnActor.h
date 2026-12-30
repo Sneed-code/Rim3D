@@ -35,6 +35,11 @@ class UMaterialInstanceDynamic;
 class UTexture;
 namespace colony { class DefDatabase; struct ThingView; struct TraverseView; }
 
+namespace colony::cloth
+{
+	class Sail;
+}
+
 /**
  * One sim pawn on screen. It has no movement component and no collision: USimPawnSubsystem puts
  * it where the sim says every frame and it only animates (docs/design/pawns.md). The body is the
@@ -360,6 +365,12 @@ public:
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
+	float GetGliderWeight() const { return GliderWeight; }
+	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
+	bool HasLiveSail() const { return GliderSailLive != nullptr; }
+	/** How far its glider has been put away (0 to 1), below 0 while it flies or there is none. */
+	float GetGliderFold() const { return GliderFoldPart; }
 	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
 	/** How much further its muzzle comes forward than a person's nose, cm: a kiss keeps that much more between the heads. */
 	float GetMuzzleReach() const;
@@ -655,6 +666,45 @@ private:
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
 	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
 	colony::FlightFlow FlightFlow;  // the fluid flight's memory, from the leap until the wings are folded again
+	// Under a glider (PawnGlider.cpp, docs/design/gliders.md).
+	bool PlaceUnderGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Feet, bool bAtOnce, float DeltaTime);
+	void HoldGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Feet, float DeltaTime);
+	/** Its feet are down, or it let go in the air: the cloth comes down, is folded and goes into the bag. */
+	void FoldGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Feet, float DeltaTime);
+	void MakeGlider(const FString& Def);
+	void DestroyGlider();
+	/** The cloth where GliderRoot is now: Air is what meets it (cm a second), Part how far it has been put away (below 0: it flies). */
+	void PoseGliderSail(const USimSubsystem& Bridge, const FVector& Air, float GameSeconds, float Part, float GroundZ);
+	void DrawGliderLines(const FVector& From, float GroundZ);
+	void PlayLightLanding(float SpeedMps);
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> GliderRoot;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderFrame;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderSailStill;
+	UPROPERTY(Transient)
+	TObjectPtr<class UProceduralMeshComponent> GliderSailLive;
+	FString GliderDef;            // which one hangs over it now
+	float GliderWeight = 0.0f;    // how much the body hangs from it
+	float GliderOpen = 0.0f;
+	float GliderBank = 0.0f;
+	float GliderLean = 0.0f;
+	float GliderAir = 0.0f;
+	float GliderTorn = 0.0f;
+	float GliderClock = 0.0f;
+	float GliderFoldPart = -1.0f;  // how far it has been put away, below 0 while it flies
+	bool bGliderFoldedNow = false; // this frame's part of that is done
+	uint32 GliderSeed = 1;
+	int32 GliderSailShape = -1;    // which of its shapes the drawn cloth has: another once it tears
+	FVector GliderGrip = FVector::ZeroVector;  // where the hands were
+	TSharedPtr<colony::cloth::Sail> GliderCloth;
+	bool bGliderCanopy = false;
+	bool bGliderFlare = false;
+	bool bGliderHeld = false;
+	bool bGliderLanded = false;
+	FVector2D GliderSwing = FVector2D::ZeroVector;      // degrees: back and forth, side to side
+	FVector2D GliderSwingRate = FVector2D::ZeroVector;
 	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
 	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();

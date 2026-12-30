@@ -1287,11 +1287,26 @@ struct JetJumpCommand {
     float y = 0.0f;
 };
 
+// Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md). Open: the player's colonist, falling, pulls out the best
+// glider in its bag. Fold: puts it away in the air. Steer: until the next one, the way to go (x, y; nought for straight on) and
+// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up;
+// with a `key`, a new glider of that def goes into its bag first.
+// Tune: a number of the developer settings (`key`, `value`); an empty key puts them all back.
+enum class GliderAction : uint8_t { Open, Fold, Steer, Jump, Tune };
+struct GliderCommand {
+    GliderAction action = GliderAction::Open;
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float value = 0.0f;
+    std::string key;
+};
+
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Guard: robot `id` keeps to the post (x, y), facing `yaw` (robots.md). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard, WorkUse };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1441,7 +1456,7 @@ struct PrioritizeWorkCommand {
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
 // fails for anything that isn't part of a glass house. DoorAuto/DoorStayOpen/DoorStayShut tell a door, with every door
 // beside it in the same row (docs/design/doors.md), what to do; fails for anything that isn't the colony's own door.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut };
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut, DestroyNest };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
@@ -1702,7 +1717,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
-                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand>;
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

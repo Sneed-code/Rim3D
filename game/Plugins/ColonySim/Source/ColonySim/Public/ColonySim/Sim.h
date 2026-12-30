@@ -113,6 +113,8 @@ class SquadSystem;
 class CommanderSystem;
 class FieldCare;
 class MonsterSystem;
+class LairSystem;
+class MoundSystem;
 class Plants;
 class PowerGrid;
 class Regions;
@@ -131,6 +133,10 @@ class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
 class FlightSystem;
+class AirdropSystem;
+class GlideSystem;
+class GlideWay;
+class WorkFlights;
 class NestSystem;
 class QuestSystem;
 class ShipSystem;
@@ -225,6 +231,10 @@ struct SimSettings {
     // 90 = north) and the share of the map under sea; NaN / 0 leave it to the world tile (docs/design/coast-farms.md).
     float coastDeg = std::numeric_limits<float>::quiet_NaN();
     float coastShare = 0.0f;
+    // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
+    // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
+    bool insectLair = false;
+    CellPos lairAt{-1, -1, 0};
     bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
@@ -657,6 +667,9 @@ public:
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    MoundSystem& mounds() { return *mounds_; }
+    LairSystem& lair() { return *lair_; }
+    const LairSystem& lair() const { return *lair_; }
 
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
@@ -722,6 +735,12 @@ public:
     const NestSystem& nests() const { return *nests_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    GlideSystem& glide() { return *glide_; }
+    const GlideSystem& glide() const { return *glide_; }
+    AirdropSystem& airdrop() { return *airdrop_; }
+    const AirdropSystem& airdrop() const { return *airdrop_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -1077,6 +1096,8 @@ private:
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
+    void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
@@ -1253,6 +1274,7 @@ private:
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
@@ -1263,6 +1285,10 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<GlideWay> glideWay_;
+    std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
@@ -1311,6 +1337,7 @@ private:
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it
     std::unique_ptr<NarratorSystem> narrator_;  // after raids_
     std::unique_ptr<LootSystem> loot_;          // after the narrator, whose cargo pod it carries out
+    std::unique_ptr<LairSystem> lair_;          // after loot_ and monsters_
     std::unique_ptr<DisasterSystem> disasters_;  // T3, after the narrator and everything it touches
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
     std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)

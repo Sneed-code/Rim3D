@@ -56,6 +56,7 @@ enum class AircraftOrder : uint8_t {
              // tile (outland.md step 3); the sim takes it off the map once it is far enough out
     Guard,   // a robot (robots.md): keep to its post (cx, cy), shoot what comes near; a drone takes off to do it, then
              // comes back and sits down again
+    Ferry,   // a work flight (WorkFlights.h): to (cx, cy) at height goalZ, and hover there until told the next place, pilot or not
 };
 
 // The rider's hands this step (PilotCommand): the way to fly on the map (fx, fy; length 0 to 1 is the throttle), up or
@@ -125,6 +126,7 @@ struct AircraftSpec {
     float mountAt[2] = {0.0f, 0.0f};
     float boardReach = 8.0f;
     bool tough = false;
+    bool comesWhenCalled = false;   // flies by itself to somebody who can't get down (the skyrider)
     // Chemfuel (docs/design/oil.md): what its tank holds and what a minute (of real time at 1x) of full power burns; 0: needs none.
     float fuelTank = 0.0f;
     float fuelPerMinute = 0.0f;
@@ -226,6 +228,8 @@ struct Aircraft {
     float padX = 0.0f;       // where it took off and lands again
     float padY = 0.0f;
     float padYaw = 0.0f;
+    float goalZ = 0.0f;      // Ferry
+    bool workUse = true;     // colonists may take it to get to work (WorkFlights.h)
     Entity target = kNoEntity;
     int retargetIn = 0;
     int run = 0;             // gun run: 0 coming in, 1 breaking away
@@ -302,6 +306,14 @@ public:
     // A robot's post: where it stands and which way it faces (radians). A drone lands there.
     void setMap(Map& map) { map_ = &map; }
     bool guard(uint32_t id, float x, float y, float yaw, std::string& error);
+    // A work flight: takes off with `pilot` at the controls (or nobody), goes to each place it is sent, and is set down there.
+    // `takeOver`: the player has the controls now, or nobody flies it on.
+    bool ferry(uint32_t id, Entity pilot, std::string& error);
+    bool ferryTo(uint32_t id, float x, float y, float z);
+    bool setDown(uint32_t id, float x, float y, float yaw);
+    void takeOver(uint32_t id);
+    bool setWorkUse(uint32_t id, bool on);
+    bool grounded(uint32_t id) const { return grounded_.count(id) != 0; }
     // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
     bool depart(uint32_t id, float wayX, float wayY, std::string& error);
     // Straight up and out of the sky, rider or not (the starship, to orbit).
@@ -323,6 +335,8 @@ public:
 
     // ---- Every step ----
     void step(int64_t now);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
 
     // ---- Combat ----
     // The nearest of a bullet's step from (x0, y0, z0) to (x1, y1, z1) that meets a machine (`t` 0 to 1 along it);

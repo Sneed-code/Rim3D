@@ -7,6 +7,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
@@ -69,6 +70,22 @@ namespace
 			}
 			OutLevel = 0;
 			OutAbove = Point.Z - Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
+			return true;
+		}
+		if (Level == colony::Map::kDeepLevel)
+		{
+			// The insect lair (docs/design/insect-lair.md): its floor where there is one; the earth between its rooms is a wall from
+			// inside, and from above it lies at the height a floor dug there would have, so that a mining mark can be put on it.
+			OutLevel = Level;
+			const colony::InsectLair& Lair = Map.lair();
+			const float X = static_cast<float>(Local.X);
+			const float Y = static_cast<float>(Local.Y);
+			const colony::CellRect Bounds = Lair.bounds();
+			const bool bEarth = X >= Bounds.minX && Y >= Bounds.minY && X < Bounds.minX + Bounds.sizeX && Y < Bounds.minY + Bounds.sizeY;
+			OutAbove = Lair.in(X, Y) > 0.0f ? Point.Z - Bridge.SimToWorld(X, Y, Level).Z
+				: TopLevel != Level			? -1.0
+				: bEarth					? Point.Z - Bridge.GetWorldOrigin().Z - Lair.floorAt(X, Y) * 100.0
+											: 1.0e5;
 			return true;
 		}
 		OutLevel = FMath::Max(Level, 0);
@@ -159,19 +176,49 @@ namespace SimPicking
 		{
 			return false;
 		}
+		// Down in the insect lair, or looking into it with the ground taken away: its floors and walls count, not the ground over it.
+		if (Level < 0 && Bridge.GetSim()->map().hasDeepLevel())
+		{
+			const colony::InsectLair& Lair = Bridge.GetSim()->map().lair();
+			const FVector From = (Origin - Bridge.GetWorldOrigin()) / 100.0;
+			const float X = static_cast<float>(From.X);
+			const float Y = static_cast<float>(From.Y);
+			if (TopLevel == colony::Map::kDeepLevel || (Lair.in(X, Y) > 0.0f && Lair.pastSeam(X, Y) > 0.0f && From.Z < Lair.ceilingAt(X, Y) + 0.5f))
+			{
+				Level = colony::Map::kDeepLevel;
+			}
+		}
 		// A floating rock in the way (docs/design/sky-rocks.md), unless one floor is asked for by its level or the rocks are
 		// out of the overseer's sight.
 		double RockT = SimPickMaxDistance;
 		const colony::Map& RockMap = Bridge.GetSim()->map();
-		if (Level < 0 && RockMap.hasSkyLevel() && USkyRocksSubsystem::AreShown(Bridge.GetWorld()))
+		if (Level < 0 && RockMap.hasSkyLevel())
 		{
 			const FVector From = (Origin - Bridge.GetWorldOrigin()) / 100.0;
-			const FVector To = From + Direction * (SimPickMaxDistance / 100.0);
-			float Share = 1.0f;
-			if (RockMap.skyRocks().hit(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(From.Z), static_cast<float>(To.X),
-					static_cast<float>(To.Y), static_cast<float>(To.Z), &Share))
+			const double LongM = SimPickMaxDistance / 100.0;
+			const FVector To = From + Direction * LongM;
+			// Through the ones hidden from the overseer, to the first that is seen.
+			double StartM = 0.0;
+			for (int32 Try = 0; Try < 8 && StartM < LongM; ++Try)
 			{
-				RockT = SimPickMaxDistance * Share;
+				const FVector Here = From + Direction * StartM;
+				float Share = 1.0f;
+				if (!RockMap.skyRocks().hit(static_cast<float>(Here.X), static_cast<float>(Here.Y), static_cast<float>(Here.Z), static_cast<float>(To.X),
+						static_cast<float>(To.Y), static_cast<float>(To.Z), &Share))
+				{
+					break;
+				}
+				StartM += (LongM - StartM) * Share;
+				const auto Point = [&](double M) { return From + Direction * M; };
+				if (USkyRocksSubsystem::IsShownAt(Bridge.GetWorld(), Point(StartM)))
+				{
+					RockT = StartM * 100.0;
+					break;
+				}
+				do
+				{
+					StartM += 3.0;
+				} while (StartM < LongM && RockMap.skyRocks().solidAt(static_cast<float>(Point(StartM).X), static_cast<float>(Point(StartM).Y), static_cast<float>(Point(StartM).Z)));
 			}
 		}
 		const auto HitRock = [&]()
@@ -242,7 +289,9 @@ namespace SimPicking
 		FSimPick Result;
 		FVector Direction = InDirection;
 		double GroundT = 0.0;
-		Level = FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
+		const colony::Sim* Now = Bridge.GetSim();
+		const int32 Top = Now && Now->map().hasSkyLevel() ? colony::Map::kSkyLevel : colony::Map::kLevels - 1;
+		Level = Level == colony::Map::kDeepLevel && Now && Now->map().hasDeepLevel() ? Level : FMath::Clamp(Level, 0, Top);
 		if (!Bridge.GetSim() || !Direction.Normalize() || !RayHitGround(Bridge, Origin, Direction, GroundT, Level, Level))
 		{
 			return Result;

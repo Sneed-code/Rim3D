@@ -42,8 +42,8 @@ public:
 
     // False and nothing done on a map the generators leave alone (small ones, or no rules in the data).
     bool shapeLand(Map& map, Mineables& mineables, Plants& plants, TerrainDress& terrain, const std::string& biome);
-    // Puts the wrecks' and columns' solid bodies on the map, after Plants::attachTrunks.
-    void placeSolids(Map& map) const;
+    // Puts the wrecks' and columns' solid bodies on the map, after Plants::attachTrunks. Columns can be broken.
+    void placeSolids(Map& map, Mineables& mineables) const;
     // True when the ruins of this map come from RuinGen, not from MapFeatures' old outlines.
     bool ruins() const { return !plan_.sites_.empty(); }
     void buildRuins(Map& map, Things& things, Plants& plants, Floors& floors, UpperFloors& upper, LootSystem& loot);
@@ -59,6 +59,7 @@ private:
     struct Solid {
         int cell = 0;
         float radius = 0.0f;
+        bool column = false;  // dripstone in a cave
     };
     void carveCaves(Map& map, Mineables& mineables);
     void planRuins(Map& map);

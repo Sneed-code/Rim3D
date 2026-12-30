@@ -15,6 +15,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Snapshot.h"
 
 #include <string>
@@ -70,7 +71,7 @@ void UOverseerSubsystem::DrawItemLabels(const USimSubsystem& Bridge)
 	TArray<FLabel> Labels;
 	for (const colony::ThingView& View : Snapshot.things)
 	{
-		if (View.category != colony::ThingCategory::Item || View.level > TopLevel || !View.def.valid() || View.def.value >= Defs.size())
+		if (View.category != colony::ThingCategory::Item || View.level > TopLevel || (TopLevel == colony::Map::kDeepLevel && View.level != TopLevel) || !View.def.valid() || View.def.value >= Defs.size())
 		{
 			continue;
 		}

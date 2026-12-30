@@ -4,6 +4,9 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Grid.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/WayOver.h"
 
 #include <cstdint>
 #include <functional>
@@ -94,6 +97,7 @@ struct Flight {
     int stones = 0;
     int falter = 0;           // steps its wings miss after a hard knock
     uint32_t attacks = 0;     // how many it has made: its rolls
+    CellPos trip;             // where it is bound on its own errand (`travel`)
 };
 
 // A creature's own flying (def `flight`), over the shared rules' numbers.
@@ -156,11 +160,13 @@ struct FlightRules {
     float tired = 0.22f;          // it breaks off to rest under this much breath
     float rested = 0.75f;         // and takes to the air again over this
     float landClear = 14.0f;      // metres from any enemy it comes down to rest
+    float workBreath = 0.8f;      // of its breath: it sets out on no errand up a floating rock that takes more...
+    float workTrip = 500.0f;      // ...or is further off, metres
     int preyMost = 2;             // flyers that go for the same one at once
     std::string stone;            // the Things def it drops stones as
 };
 
-class COLONY_API FlightSystem {
+class COLONY_API FlightSystem : public WayOver {
 public:
     FlightSystem(Things& things, Map& map, CombatSystem& combat, MeleeSystem& melee, HealthSystem& health, ThrowSystem& thrown,
                  const DefDatabase& defs, const GameTime& time);
@@ -184,6 +190,13 @@ public:
     // How much of what strikes its trunk or arms meets a wing: little folded, much spread; 0 without wings.
     float wingShare(Entity pawn) const;
     bool aloft(Entity pawn) const;
+
+    // Its own wings as a way over (WayOver.h).
+    bool has(Entity pawn) override { return canFly(pawn); }
+    bool reaches(Entity pawn, CellPos from, CellPos to) override;
+    bool setOut(Entity pawn, CellPos to, CellPos& walk) override;
+    bool busy(Entity pawn) const override { return aloft(pawn); }
+    void comeDown(Entity pawn) override { settle(pawn); }
     // Under the open sky, with room to leave the ground, able and not worn out.
     bool canTakeOff(Entity pawn) const;
     bool carries(Entity pawn, Entity prey) const;
@@ -191,6 +204,22 @@ public:
     bool open(Entity target) const;
     // Still getting its hold on whom it has just taken.
     bool gripping(Entity pawn) const;
+
+    // An errand of its own between the ground and a floating top (docs/design/flight.md "Up for work"). What it can reach
+    // with a full breath; false without wings.
+    bool airReach(Entity pawn, AirReach& out) const;
+    bool reachesBy(const AirReach& reach, CellPos from, CellPos to) const;
+    // Plans the trip to `to`: false if it can't walk there from any open spot near it, or has no way up now. Then, each step
+    // until it is false: rests until it has the breath, leaps, flies and comes down (it may be a little beside the place).
+    bool planTrip(Entity pawn, CellPos to);
+    bool travel(Entity pawn) override;
+    // The nearest walkable cell under the open sky from which `near` can be walked to. False if there is none about.
+    bool openSpot(CellPos near, CellPos& out) const;
+    bool skyOver(CellPos c) const;
+    // Whether a floating rock lies between height z over a point and the ground there.
+    bool rockUnder(float x, float y, float z) const;
+    // With nothing left to do up there: down to the nearest open ground, or onto the rock under it.
+    void settle(Entity pawn);
 
     // Orders. All but takeOff are for one in the air. Heights are over what lies under the goal.
     bool takeOff(Entity pawn, float towardX, float towardY);
@@ -275,7 +304,7 @@ private:
     uint64_t drops_ = 0;
 };
 
-// Whether a pawn is up in the air on its own wings; for the systems that only mind those on the ground.
+// Whether a pawn is up in the air on its own wings or under a glider; for the systems that only mind those on the ground.
 COLONY_API bool aloftNow(const entt::registry& reg, Entity pawn);
 
 }  // namespace colony

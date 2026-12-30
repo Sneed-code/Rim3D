@@ -209,7 +209,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
         return;
     }
     const float chance = manhunterChance(kind);
-    if (rng.unit() < chance) {
+    if (kind.tracker || rng.unit() < chance) {  // a hive insect always turns on them, and its nest with it (Nests.h)
         enrage(victim, AnimalTemper::Manhunter, attacker);
     } else if (kind.predator || kind.tusker) {
         // Fights back at the one who hurt it, for a while.
@@ -261,7 +261,7 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
         for (const Point& p : points) {
             near = near || fightDist2(pos.x, pos.y, p.x, p.y) <= std::max(p.run, p.hear) * std::max(p.run, p.hear);
         }
-        if (near) {
+        if (const Kind* own = near ? kindOf(e) : nullptr; own != nullptr && !own->tracker) {  // hive insects go for a noise (Nests.h)
             scared.push_back(e);
         }
     }
@@ -510,6 +510,9 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         }
         a.enemy = kNoEntity;
     }
+    if (kind.tracker && a.temper == AnimalTemper::Calm && searchStep(e, a, kind, now)) {
+        return true;  // on its way to a noise (AnimalTrack.cpp)
+    }
     switch (a.mode) {
         case AnimalMode::Flee:
             if (now < a.until && !mover.arrived() && !mover.gaveUp) {
@@ -626,12 +629,16 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now;
         return true;
     }
-    bool lost = !valid || dead || reg.get<Position>(enemy).level != reg.get<Position>(e).level || now >= a.until;
+    // An insect follows into its lair and out of it (AnimalTrack.cpp); others lose whoever is on another level.
+    const auto otherLevel = [&](int l0, int l1) {
+        return l0 != l1 && !(kind.tracker && map_.hasDeepLevel() && (l0 == 0 || l0 == Map::kDeepLevel) && (l1 == 0 || l1 == Map::kDeepLevel));
+    };
+    bool lost = !valid || dead || otherLevel(reg.get<Position>(enemy).level, reg.get<Position>(e).level) || now >= a.until;
     if (!lost) {
         const Position& p = reg.get<Position>(e);
         const Position& q = reg.get<Position>(enemy);
         const float giveUp = a.temper == AnimalTemper::Revenge ? rules_.revengeGiveUp : rules_.chaseGiveUp;
-        lost = fightDist2(p.x, p.y, q.x, q.y) > giveUp * giveUp;
+        lost = map_.apart(p.x, p.y, p.level, q.x, q.y, q.level) > giveUp;
         const Health* h = reg.try_get<Health>(enemy);
         // Revenge is over once the one it fought can't fight on.
         lost = lost || (a.temper == AnimalTemper::Revenge && h != nullptr && h->downed);
@@ -656,7 +663,8 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         return true;
     }
     // A beast with a `grab` plunges at someone a few metres off, picks them up and flings them (thrown-bodies.md).
-    if (thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
+    const bool sameLevel = reg.get<Position>(e).level == reg.get<Position>(enemy).level;
+    if (sameLevel && thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
         fightStop(mover);
         a.mode = AnimalMode::Fight;
         a.nextThink = now + 1;
@@ -702,13 +710,21 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     // Out of reach: run at it. The goal is set again when it has moved or the last walk is over.
     const float d = std::sqrt(fightDist2(pos.x, pos.y, target.x, target.y));
     // A burrower far off digs in and comes up beside it instead (AnimalBurrow.cpp).
-    if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
+    if (kind.burrower && sameLevel && target.level == 0 && startDive(e, a, kind, d, now)) {
         return true;
     }
     // A raptor springs the last few metres (`pounce`, animal-fights.md): not the young, not at someone on a horse.
-    if (kind.pounces && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
+    if (kind.pounces && sameLevel && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
         a.mode = AnimalMode::Chase;
         a.nextThink = now + 1;
+        return true;
+    }
+    // A hive insect goes round walls, and through a door it can't get past (AnimalTrack.cpp).
+    if (kind.tracker && trackChase(e, a, kind, enemy, now)) {
+        return true;
+    }
+    if (!sameLevel) {
+        finish(true);  // no way there
         return true;
     }
     const bool moved = fightDist2(static_cast<float>(a.goal.x) + 0.5f, static_cast<float>(a.goal.y) + 0.5f, target.x, target.y) >

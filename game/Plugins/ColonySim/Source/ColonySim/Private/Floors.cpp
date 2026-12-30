@@ -8,18 +8,18 @@ namespace colony {
 Floors::Floors(const Map& map, const DefDatabase& defs) : map_(map), defs_(defs) {}
 
 DefId Floors::at(CellPos c) const {
-    if (!map_.onGround(c)) {
+    if (!map_.surface(c)) {
         return DefId{};
     }
-    const auto it = floors_.find(map_.index(c));
+    const auto it = floors_.find(map_.surfaceIndex(c));
     return it == floors_.end() ? DefId{} : it->second;
 }
 
 DefId Floors::stuffAt(CellPos c) const {
-    if (!map_.onGround(c)) {
+    if (!map_.surface(c)) {
         return DefId{};
     }
-    const auto it = stuff_.find(map_.index(c));
+    const auto it = stuff_.find(map_.surfaceIndex(c));
     return it == stuff_.end() ? DefId{} : it->second;
 }
 
@@ -29,10 +29,10 @@ bool Floors::isFloorDef(DefId def) const {
 }
 
 bool Floors::set(CellPos c, DefId floor, DefId stuff) {
-    if (!map_.onGround(c) || !map_.groundWalkable(c)) {
+    if (!map_.surface(c) || !map_.groundWalkable(c)) {
         return false;
     }
-    const int index = map_.index(c);
+    const int index = map_.surfaceIndex(c);
     if (!floor.valid()) {
         stuff_.erase(index);
         if (floors_.erase(index) > 0) {
@@ -79,7 +79,7 @@ bool Floors::restore(const std::vector<std::pair<int, DefId>>& floors) {
     stuff_.clear();
     ++changes_;
     for (const auto& [index, def] : floors) {
-        if (index < 0 || index >= map_.width() * map_.height() || !isFloorDef(def)) {
+        if (index < 0 || index >= map_.surfaceCells() || !isFloorDef(def)) {
             floors_.clear();
             return false;
         }

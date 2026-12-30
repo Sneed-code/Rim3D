@@ -298,3 +298,29 @@ them like raiders. They never rout or give up.
   termites, EMP stun and fire immunity of mechs, mech death wrecks.
 - All numbers marked `unverified` in the defs are recalled; the mech guns' spacing and the brood and
   spread intervals are ours.
+
+## Insects think (branch ud3xgp)
+
+Before, an insect ran straight at a colonist and wandered at random when a wall was in the way, and nothing but a colonist
+within 18 m of a mound ever woke a nest. Code: `AnimalTrack.cpp` (paths), `Mounds.h/.cpp` (what a nest hears, drilling, the
+order). Tests: `MoundTests.cpp`. Numbers: `nest` on the Hive def.
+
+- **Paths** (`race.tracker`, on all six chitinids): with no clear straight way it asks the pathfinder, runs on while it waits,
+  and asks again when its enemy has moved a good part of the way left. A shut door on the way is broken down. With no way in at
+  all it looks along lines from its enemy outward for a wall it can reach from outside, and breaks that. A calm insect also
+  walks home by a path, so it no longer sticks behind a cave corner. RimWorld: insects attack structures in their way.
+- **Noise**: every mound adds up shots (as far as animals hear that gun, so a bow is quiet), blasts (70 m), rock breaking and
+  picks at work (18 m) and drills at work (40 m), less the further off; half is forgotten in 20 game
+  minutes (`halfLife`). From `scoutAt` two insects go and look: they attack whoever they see within 12 m, look round and go
+  home. From `angryAt`, with somebody near the noise, the whole nest (mounds within 20 m of each other) comes out and
+  follows to 60 m instead of 30.
+- **Hurt one, wake all**: an insect hurt by a person turns out its nest (RimWorld's hive defence). Insects no longer run from
+  gunfire as other animals do.
+- **Drilling too deep** (RimWorld): a deep drill at work has a chance (17 days of drilling on average, unverified) to wake
+  insects below. A letter warns, the ground heaves in circles that close in, and 840 s later they come up beside the drill, with
+  no mound. Not again within 7 days for a drill within 10 m.
+- **Destroy nest**: a button on a selected mound (`ThingMark::DestroyNest`). Goes: those the player drafted, else everyone armed
+  and able. Each fights freely with an angry insect within 12 m, else shoots or hacks the mound; then the next marked mound;
+  then those the order called up go back to work. Undraft somebody to take them out of it.
+
+Not done: idle insects digging at random walls, a nest that repairs itself, insects opening up a new tunnel to a noise.

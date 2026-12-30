@@ -1,0 +1,638 @@
+#include "ColonySim/LegGait.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace colony {
+
+namespace {
+
+float legDot(LegVec a, LegVec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+LegVec legCross(LegVec a, LegVec b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+float legLength(LegVec a) { return std::sqrt(legDot(a, a)); }
+LegVec legUnit(LegVec a, LegVec otherwise) {
+    const float n = legLength(a);
+    return n > 1e-6f ? a * (1.0f / n) : otherwise;
+}
+
+// `v` turned about the unit axis `k` by an angle with this sine and cosine.
+LegVec legTurn(LegVec v, LegVec k, float s, float c) {
+    return v * c + legCross(k, v) * s + k * (legDot(k, v) * (1.0f - c));
+}
+
+float legEase(float rate, float seconds) { return 1.0f - std::exp(-rate * seconds); }
+
+}  // namespace
+
+LegVec LegFrame::toBody(LegVec w) const {
+    const LegVec d = w - at;
+    return {legDot(d, forward), legDot(d, left), legDot(d, up)};
+}
+
+void LegGait::init(std::vector<LegChain> legs, const LegGaitRules& rules) {
+    legs_.clear();
+    for (LegChain& leg : legs) {
+        if (leg.rest.size() >= 3) {
+            legs_.push_back(std::move(leg));
+        }
+    }
+    rules_ = rules;
+    feet_.assign(legs_.size(), LegFoot{});
+    placed_ = false;
+    float sum = 0.0f;
+    for (const LegChain& leg : legs_) {
+        sum += std::hypot(leg.rest.back().x, leg.rest.back().y);
+    }
+    size_ = legs_.empty() ? 1.0f : std::max(1e-3f, sum / static_cast<float>(legs_.size()));
+}
+
+void LegGait::reset(const LegFrame& body, const Ground& ground) {
+    for (size_t i = 0; i < legs_.size(); ++i) {
+        const LegVec rest = legs_[i].rest.back();
+        LegVec at = body.toWorld({rest.x, rest.y, 0.0f});
+        ground(at, at);
+        feet_[i] = LegFoot{};
+        feet_[i].at = feet_[i].from = feet_[i].to = at;
+    }
+    last_ = body;
+    drawn_ = body;
+    pitch_ = roll_ = height_ = swayX_ = swayY_ = dip_ = dipSpeed_ = turn_ = rough_ = clear_ = 0.0f;
+    speed_ = LegVec{};
+    placed_ = true;
+}
+
+// A foot may lift while the legs next to it, on its side and across from it, are on the ground: any number of legs falls
+// into its natural gait this way (three and three for six legs, a wave down a long body), and it never stands on air.
+bool LegGait::mayLift(size_t leg) const {
+    const LegChain& own = legs_[leg];
+    for (size_t i = 0; i < legs_.size(); ++i) {
+        if (i == leg || feet_[i].swing < 0.0f) {
+            continue;
+        }
+        const LegChain& other = legs_[i];
+        const bool beside = other.leftSide == own.leftSide && std::abs(other.pair - own.pair) == 1;
+        const bool across = other.leftSide != own.leftSide && other.pair == own.pair;
+        if (beside || across) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void LegGait::lift(size_t leg, LegVec to, float seconds) {
+    LegFoot& f = feet_[leg];
+    f.from = f.at;
+    f.to = to;
+    f.swing = 0.0f;
+    f.seconds = seconds;
+    f.slide = LegVec{};
+    ++f.steps;
+}
+
+// The best hold near `at`: the levelest spot that isn't much higher or lower than the place it meant, the nearer the better.
+// Returns how far off it is.
+LegVec LegGait::findHold(LegVec at, const LegFrame& now, const Ground& ground) const {
+    const float r = size_ * rules_.holdShare;
+    const float e = r * 0.35f;
+    LegVec best{};
+    float least = 1e9f;
+    for (int i = 0; i < 7; ++i) {
+        const float a = 1.0471976f * static_cast<float>(i - 1);
+        LegVec spot = i == 0 ? at : at + (now.forward * std::cos(a) + now.left * std::sin(a)) * r;
+        LegVec ahead = spot + now.forward * e;
+        LegVec aside = spot + now.left * e;
+        if (!ground(spot, spot) || !ground(ahead, ahead) || !ground(aside, aside)) {
+            continue;
+        }
+        const float slope = std::hypot(legDot(ahead - spot, now.up), legDot(aside - spot, now.up)) / e;
+        const float off = std::fabs(legDot(spot - at, now.up)) / r;
+        const float cost = slope + 0.5f * off + (i == 0 ? 0.0f : 0.22f);
+        if (cost < least) {
+            least = cost;
+            best = spot - at;
+        }
+    }
+    return best - now.up * legDot(best, now.up);
+}
+
+void LegGait::feelGround(float unevenness, float slope, float dt) {
+    const float wanted = std::clamp(unevenness / std::max(1e-6f, size_ * rules_.roughFull) + slope / rules_.roughSlope - 0.12f, 0.0f, 1.0f);
+    rough_ += (wanted - rough_) * legEase(wanted > rough_ ? 7.0f : 2.5f, dt);  // careful at once, bold again only after a while
+}
+
+void LegGait::step(float seconds, const LegFrame& body, const Ground& ground, bool hold) {
+    if (legs_.empty()) {
+        return;
+    }
+    if (!placed_ || legLength(body.at - last_.at) > size_ * 4.0f) {
+        reset(body, ground);
+        return;
+    }
+    for (LegFoot& f : feet_) {
+        f.landed = false;
+    }
+    if (seconds <= 0.0f) {
+        return;
+    }
+    // A long frame goes in pieces: a fast walker takes several steps in it.
+    const LegFrame start = last_;
+    const int pieces = std::clamp(static_cast<int>(std::ceil(seconds / 0.02f)), 1, 12);
+    const float dt = seconds / static_cast<float>(pieces);
+    const LegVec moved = (body.at - start.at) * (1.0f / seconds);
+    const float turned = std::atan2(legDot(legCross(start.forward, body.forward), body.up), legDot(start.forward, body.forward)) / seconds;
+    for (int piece = 1; piece <= pieces; ++piece) {
+        const float share = static_cast<float>(piece) / static_cast<float>(pieces);
+        LegFrame now = body;
+        now.at = start.at + (body.at - start.at) * share;
+        const float back = turned * seconds * (share - 1.0f);
+        now.forward = legTurn(body.forward, body.up, std::sin(back), std::cos(back));
+        now.left = legTurn(body.left, body.up, std::sin(back), std::cos(back));
+        const float ease = legEase(12.0f, dt);
+        speed_ = speed_ + (moved - speed_) * ease;
+        turn_ += (turned - turn_) * ease;
+        const float pace = legLength(speed_) + std::fabs(turn_) * size_;
+        const bool moving = pace > size_ * 0.08f;
+        const float reach = size_ * (moving ? rules_.reachShare * stride() : rules_.restShare);
+        // The body covers a stride (twice the reach) in this long; a step takes a share of it, so a fast one steps fast.
+        const float cycle = 2.0f * reach / std::max(pace, 1e-3f);
+        const float slower = 1.0f + rules_.roughSlow * rough_;
+        const float swing = std::clamp(rules_.swingOfCycle * slower * cycle, rules_.swingLeast, rules_.swingMost * slower);
+
+        // Where each foot wants to come down: its place under the body, as far ahead as the body goes in half its time there.
+        std::vector<std::pair<float, size_t>> due;
+        std::vector<LegVec> homes(legs_.size());
+        for (size_t i = 0; i < legs_.size(); ++i) {
+            const LegVec rest = legs_[i].rest.back();
+            const auto placeIn = [&](float later) {
+                const float a = turn_ * later;
+                LegFrame then = now;
+                then.at = now.at + speed_ * later;
+                then.forward = legTurn(now.forward, now.up, std::sin(a), std::cos(a));
+                then.left = legTurn(now.left, now.up, std::sin(a), std::cos(a));
+                return then.toWorld({rest.x, rest.y, 0.0f});
+            };
+            const float stance = moving ? std::max(0.0f, cycle - swing) * 0.5f : 0.0f;
+            LegFoot& f = feet_[i];
+            const float left = f.swing >= 0.0f ? f.seconds * (1.0f - f.swing) : swing;
+            homes[i] = placeIn(moving ? left + stance : 0.0f);
+            if (f.swing >= 0.0f) {
+                homes[i] = homes[i] + f.hold;
+            } else if (legDot(f.slide, f.slide) > 0.0f) {
+                // The hold gives way: down it goes until it catches.
+                const LegVec part = f.slide * std::min(1.0f, 16.0f * dt);
+                f.at = f.at + part;
+                ground(f.at, f.at);
+                f.slide = legLength(f.slide) < size_ * 0.008f ? LegVec{} : f.slide - part;
+            }
+            const LegVec under = placeIn(0.0f);
+            if (f.swing >= 0.0f) {
+                // Under way: it still steers, less and less as it comes down.
+                LegVec to = homes[i];
+                if (ground(to, to) && f.swing < 0.75f) {
+                    f.to = f.to + (to - f.to) * legEase(14.0f, dt);
+                    ground(f.to, f.to);
+                }
+                f.swing += dt / f.seconds;
+                if (f.swing >= 1.0f) {
+                    f.at = f.to;
+                    f.swing = -1.0f;
+                    f.landed = true;
+                    dipSpeed_ -= size_ * rules_.dipShare * 14.0f * (1.0f + rough_) / static_cast<float>(legs_.size());
+                    if (careful_ && rough_ > 0.3f && moving) {
+                        // A steep hold under a foot that came down hard gives way now and then: which one follows from its count.
+                        const float e = size_ * 0.07f;
+                        LegVec ahead = f.at + now.forward * e;
+                        LegVec aside = f.at + now.left * e;
+                        if (ground(ahead, ahead) && ground(aside, aside)) {
+                            const float gx = legDot(ahead - f.at, now.up) / e;
+                            const float gy = legDot(aside - f.at, now.up) / e;
+                            const float steep = std::hypot(gx, gy);
+                            if (steep > rules_.slipSlope && (f.steps * 5 + static_cast<int>(i) * 3) % 7 < 2) {
+                                f.slide = (now.forward * gx + now.left * gy) * (-size_ * rules_.slipShare / steep);
+                                dipSpeed_ -= size_ * 0.9f / std::sqrt(static_cast<float>(legs_.size()));
+                                // It drops towards the leg that went.
+                                const LegVec rest01 = legs_[i].rest.back();
+                                pitch_ -= 0.05f * std::clamp(rest01.x / size_, -1.0f, 1.0f);
+                                roll_ -= 0.09f * std::clamp(rest01.y / size_, -1.0f, 1.0f);
+                                ++slips_;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                // Up fast, over, down hard on the spot: not a sine.
+                const float t = f.swing;
+                const float over01 = std::min(1.0f, t * (1.0f + 0.3f * rough_));  // on rough ground it is there early and feels its way down
+                const float along = over01 * over01 * (3.0f - 2.0f * over01);
+                const float high = std::sin(3.14159265f * std::pow(t, 0.75f));
+                const float over = std::max(0.0f, legDot(f.to - f.from, now.up));  // higher when it climbs
+                f.at = f.from + (f.to - f.from) * along + now.up * (high * (size_ * rules_.liftShare * (1.0f + rules_.roughLift * rough_) + 0.5f * over));
+                LegVec floor = f.at;
+                if (rough_ > 0.05f && ground(floor, floor)) {
+                    // Over whatever stands in its way, not through it.
+                    const float clear = legDot(f.at - floor, now.up) - size_ * 0.05f * std::min(1.0f, 6.0f * (1.0f - t));
+                    if (clear < 0.0f) {
+                        f.at = f.at - now.up * clear;
+                    }
+                }
+                continue;
+            }
+            const LegVec off = under - f.at;
+            const LegVec flat = off - now.up * legDot(off, now.up);
+            const float error = legLength(flat);
+            // Only a foot that trails, or stands far off: one just put down ahead is where it should be.
+            const float ahead = moving ? legDot(flat, legUnit(placeIn(0.05f) - under, now.forward)) : error;
+            const float wanting = std::max(ahead, error - reach * 0.9f);
+            if (wanting > reach * (hold ? 2.4f : 1.0f)) {
+                due.emplace_back(wanting, i);
+            }
+        }
+        std::sort(due.begin(), due.end(), [](const auto& a, const auto& b) { return a.first > b.first || (a.first == b.first && a.second < b.second); });
+        for (const auto& [wanting, i] : due) {
+            if (!mayLift(i) && wanting < reach * 2.0f) {
+                continue;
+            }
+            LegVec to = homes[i];
+            if (ground(to, to)) {
+                feet_[i].hold = careful_ && moving && rough_ > 0.12f ? findHold(to, now, ground) : LegVec{};
+                to = to + feet_[i].hold;
+                ground(to, to);
+                lift(i, to, swing);
+            }
+        }
+
+        std::vector<LegVec> stand(legs_.size());
+        std::vector<bool> down(legs_.size());
+        for (size_t i = 0; i < legs_.size(); ++i) {
+            const LegFoot& f = feet_[i];
+            // A foot in the air counts where it stands in between, not how high it is lifted.
+            down[i] = f.swing < 0.0f;
+            stand[i] = down[i] ? f.at : f.from + (f.to - f.from) * f.swing;
+        }
+        layBody(now, ground, stand, down, 1.0f, dt);
+    }
+    last_ = body;
+}
+
+// The body lies to the plane its feet make: least squares of their height over it. `tilt`: how much of the slope it takes
+// (one that stands on two legs keeps upright and lets its hips down to the lower foot instead).
+void LegGait::layBody(const LegFrame& now, const Ground& ground, const std::vector<LegVec>& stand, const std::vector<bool>& down, float tilt, float dt) {
+    float sxx = 0.0f, syy = 0.0f, sxz = 0.0f, syz = 0.0f, mx = 0.0f, my = 0.0f, mz = 0.0f;
+    float carryX = 0.0f, carryY = 0.0f;
+    float lowest = 1e9f;
+    int carried = 0;
+    const float n = static_cast<float>(legs_.size());
+    std::vector<LegVec> own(legs_.size());
+    for (size_t i = 0; i < legs_.size(); ++i) {
+        own[i] = now.toBody(stand[i]);
+        own[i].z -= legs_[i].rest.back().z;
+        lowest = std::min(lowest, own[i].z);
+        mx += own[i].x / n;
+        my += own[i].y / n;
+        mz += own[i].z / n;
+        if (down[i]) {
+            carryX += own[i].x;
+            carryY += own[i].y;
+            ++carried;
+        }
+    }
+    for (const LegVec& p : own) {
+        sxx += (p.x - mx) * (p.x - mx);
+        syy += (p.y - my) * (p.y - my);
+        sxz += (p.x - mx) * (p.z - mz);
+        syz += (p.y - my) * (p.z - mz);
+    }
+    const float slopeX = sxz / std::max(sxx, 1e-6f + 0.01f * size_ * size_);
+    const float slopeY = syz / std::max(syy, 1e-6f + 0.01f * size_ * size_);
+    float off = 0.0f;
+    for (const LegVec& p : own) {
+        const float d = p.z - mz - slopeX * (p.x - mx) - slopeY * (p.y - my);
+        off += d * d / n;
+    }
+    feelGround(std::sqrt(off), std::hypot(slopeX, slopeY), dt);
+    const float most = rules_.tiltMostDeg * 3.14159265f / 180.0f;
+    const float pitch = std::clamp(std::atan(slopeX), -most, most) * tilt;
+    const float roll = std::clamp(std::atan(slopeY), -most, most) * tilt;
+    const float follow = legEase(rules_.tiltRate, dt);
+    pitch_ += (pitch - pitch_) * follow;
+    roll_ += (roll - roll_) * follow;
+    const float level = mz - std::tan(pitch) * mx - std::tan(roll) * my;
+    height_ += ((tilt < 1.0f ? tilt * level + (1.0f - tilt) * lowest : level) - height_) * follow;
+    // What stands up under its middle lifts it: the belly clears it.
+    LegVec under = now.at + now.up * height_;
+    const float rise = ground(under, under) ? legDot(under - now.at, now.up) - height_ : 0.0f;
+    clear_ += (std::clamp(rise, 0.0f, size_ * 0.35f) - clear_) * follow;
+    // It leans over the feet that carry it, and gives a little as each comes down.
+    const float leanX = carried > 0 ? carryX / static_cast<float>(carried) - mx : 0.0f;
+    const float leanY = carried > 0 ? carryY / static_cast<float>(carried) - my : 0.0f;
+    const float sway = size_ * rules_.swayShare;
+    const float swayEase = legEase(7.0f, dt);
+    swayX_ += (std::clamp(leanX * 0.35f, -sway, sway) - swayX_) * swayEase;
+    swayY_ += (std::clamp(leanY * 0.35f, -sway, sway) - swayY_) * swayEase;
+    dipSpeed_ += (-dip_ * 420.0f - dipSpeed_ * 26.0f) * dt;
+    dip_ = std::clamp(dip_ + dipSpeed_ * dt, -size_ * 0.12f, size_ * 0.12f);
+
+    drawn_ = now;
+    const float cp = std::cos(pitch_);
+    const float sp = std::sin(pitch_);
+    const LegVec forward = now.forward * cp + now.up * sp;
+    const float cr = std::cos(roll_);
+    const float sr = std::sin(roll_);
+    const LegVec side = legUnit(now.left * cr + now.up * sr, now.left);
+    drawn_.forward = legUnit(forward, now.forward);
+    drawn_.up = legUnit(legCross(drawn_.forward, side), now.up);
+    drawn_.left = legCross(drawn_.up, drawn_.forward);
+    drawn_.at = now.at + now.up * (height_ + clear_ + dip_) + drawn_.forward * swayX_ + drawn_.left * swayY_;
+}
+
+void LegGait::follow(float seconds, const LegFrame& body, const Ground& ground, const std::vector<LegVec>& clipFeet) {
+    if (legs_.empty() || clipFeet.size() != legs_.size()) {
+        return;
+    }
+    if (!placed_ || legLength(body.at - last_.at) > size_ * 4.0f) {
+        reset(body, ground);
+    }
+    std::vector<LegVec> stand(legs_.size());
+    std::vector<bool> down(legs_.size(), false);  // no sway: the clip has its own
+    for (size_t i = 0; i < legs_.size(); ++i) {
+        LegFoot& f = feet_[i];
+        const LegVec rest = legs_[i].rest.back();
+        LegVec c = clipFeet[i];
+        c.x = rest.x + (c.x - rest.x) * stride();
+        const LegVec even = body.toWorld({c.x, c.y, 0.0f});
+        LegVec at = even;
+        ground(at, at);
+        const float high = std::max(0.0f, c.z - rest.z);
+        const bool was = f.swing < 0.0f;
+        f.swing = high > size_ * 0.04f ? 0.5f : -1.0f;
+        f.landed = !was && f.swing < 0.0f;
+        f.at = at + body.up * (c.z + high * rules_.roughLift * rough_);
+        f.from = f.to = at;
+        stand[i] = at + body.up * rest.z;
+    }
+    // One long frame is as good as many short ones here, but the springs want short ones.
+    const int pieces = std::clamp(static_cast<int>(std::ceil(seconds / 0.03f)), 1, 8);
+    for (int piece = 0; piece < pieces && seconds > 0.0f; ++piece) {
+        layBody(body, ground, stand, down, legs_.size() > 2 ? 1.0f : 0.2f, seconds / static_cast<float>(pieces));
+    }
+    last_ = body;
+}
+
+LegVec LegGait::layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const {
+    const LegVec up = last_.up;
+    const auto over = [&](LegVec p, LegVec& floor) {
+        floor = p;
+        return ground(floor, floor) ? legDot(p - floor, up) : 1e9f;
+    };
+    // The floor under its toes, all round.
+    const float e = size_ * rules_.footShare;
+    LegVec mid, front, rear, left, right;
+    const float high = over(tip, mid);
+    if (high > size_ || over(tip + last_.forward * e, front) > 1e8f || over(tip - last_.forward * e, rear) > 1e8f ||
+        over(tip + last_.left * e, left) > 1e8f || over(tip - last_.left * e, right) > 1e8f) {
+        return ankleWay;
+    }
+    const float gx = std::clamp(legDot(front - rear, up) / (2.0f * e), -1.2f, 1.2f);
+    const float gy = std::clamp(legDot(left - right, up) / (2.0f * e), -1.2f, 1.2f);
+    // In a hollow the toes touch before the middle does.
+    const float hollow = std::max(legDot(front + rear - mid * 2.0f, up), legDot(left + right - mid * 2.0f, up)) * 0.5f;
+    tip = tip + up * std::max(0.0f, std::max(hollow, 0.0f) - high);
+    const LegVec normal = legUnit(up - last_.forward * gx - last_.left * gy, up);
+    // Standing it lies on the slope as it lies on even ground at rest; in the air it is the clip's.
+    const LegChain& own = legs_[leg];
+    const LegVec rest = own.rest[own.rest.size() - 2] - own.rest.back();
+    const LegVec even = legUnit(last_.forward * rest.x + last_.left * rest.y + up * rest.z, ankleWay);
+    LegVec axis = legCross(up, normal);
+    const float s = legLength(axis);
+    const LegVec laid = s > 1e-5f ? legTurn(even, axis * (1.0f / s), s, legDot(up, normal)) : even;
+    const float slope = std::hypot(gx, gy);
+    const float share = std::clamp(slope * 4.0f, 0.0f, 1.0f) * std::clamp(1.0f - high / (size_ * 0.12f), 0.0f, 1.0f);
+    LegVec way = legUnit(ankleWay + (laid - ankleWay) * share, laid);
+    // And no part of it goes through what is behind it.
+    for (int i = 0; i < 8; ++i) {
+        LegVec floor;
+        const float girth = size_ * rules_.girthShare;
+        if (over(tip + way * (ankle * 0.5f), floor) >= girth * 0.5f && over(tip + way * ankle, floor) >= girth) {
+            break;
+        }
+        way = legUnit(way + normal * 0.3f, normal);
+    }
+    return way;
+}
+
+void LegGait::bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground) const {
+    if (leg >= feet_.size() || joints.size() < 3) {
+        return;
+    }
+    const LegVec hip = joints.front();
+    LegVec target = feet_[leg].at;
+    std::vector<float> lengths(joints.size() - 1);
+    float whole = 0.0f;
+    for (size_t i = 0; i + 1 < joints.size(); ++i) {
+        lengths[i] = legLength(joints[i + 1] - joints[i]);
+        whole += lengths[i];
+    }
+    // Never quite straight, never folded shut.
+    LegVec way = target - hip;
+    const float far = legLength(way);
+    if (far > whole * 0.985f) {
+        target = hip + way * (whole * 0.985f / far);
+        way = target - hip;
+    }
+    // Swing the leg as the clip has it so its foot points at the target: it keeps the way it bends.
+    const LegVec had = legUnit(joints.back() - hip, LegVec{0.0f, 0.0f, -1.0f});
+    const LegVec want = legUnit(way, had);
+    LegVec axis = legCross(had, want);
+    const float s = legLength(axis);
+    const float c = legDot(had, want);
+    if (s > 1e-5f) {
+        axis = axis * (1.0f / s);
+        for (LegVec& j : joints) {
+            j = hip + legTurn(j - hip, axis, s, c);
+        }
+    }
+    // Then fold or open it to the right length, a pass from the foot and one from the hip (FABRIK).
+    const auto solve = [&](const auto& foot, const auto& keep) {
+        for (int pass = 0; pass < 14; ++pass) {
+            if (pass > 0 && legLength(joints.back() - target) < whole * 0.0008f) {
+                break;
+            }
+            joints.back() = target;
+            for (size_t i = joints.size() - 1; i-- > 0;) {
+                joints[i] = joints[i + 1] + legUnit(joints[i] - joints[i + 1], want * -1.0f) * lengths[i];
+                if (i + 2 == joints.size()) {
+                    foot(joints[i]);
+                } else if (i > 0) {
+                    keep(joints[i], joints[i + 1]);
+                }
+            }
+            joints.front() = hip;
+            for (size_t i = 0; i + 1 < joints.size(); ++i) {
+                joints[i + 1] = joints[i] + legUnit(joints[i + 1] - joints[i], want) * lengths[i];
+            }
+        }
+    };
+    solve([](LegVec&) {}, [](LegVec&, LegVec) {});
+    if (ground == nullptr || leg >= legs_.size()) {
+        return;
+    }
+    const LegVec up = last_.up;
+    const float ankle = lengths.back();
+    const LegVec way2 = layFoot(leg, legUnit(joints[joints.size() - 2] - joints.back(), up), ankle, target, *ground);
+    const float girth = size_ * rules_.girthShare;
+    const auto short01 = [&](LegVec p, float room) {  // how far this place is short of its room over the ground
+        LegVec floor = p;
+        return (*ground)(floor, floor) ? room - legDot(p - floor, up) : 0.0f;
+    };
+    for (int go = 0; go < 3; ++go) {
+        solve([&](LegVec& joint) { joint = target + way2 * ankle; },
+              [&](LegVec& joint, LegVec below) {
+                  // Every joint further up stays over the ground too, and so does the middle of the bone under it.
+                  const float more = std::max(short01(joint, girth * 1.6f), 2.0f * short01((joint + below) * 0.5f, girth * 1.6f));
+                  joint = more > 0.0f ? joint + up * more : joint;
+              });
+        // A leg pulled too long to go round a hump goes over it: the foot rather comes off a little than sinks in.
+        float sunk = short01(joints.back(), 0.0f);
+        for (size_t i = 1; i + 1 < joints.size(); ++i) {
+            sunk = std::max({sunk, short01(joints[i], girth * (i + 2 == joints.size() ? 0.7f : 1.3f)), short01((joints[i] + joints[i + 1]) * 0.5f, girth * (i + 2 == joints.size() ? 0.35f : 1.2f))});
+        }
+        if (sunk < size_ * 0.004f) {
+            break;
+        }
+        target = target + up * std::min(sunk, size_ * 0.2f);
+    }
+}
+
+void LegGait::keepUp(std::vector<LegVec>& joints, const Ground& ground) const {
+    const LegVec up = last_.up;
+    const float room = size_ * rules_.armShare;
+    const auto sunk = [&](LegVec p, float girth) {
+        LegVec floor = p;
+        return ground(floor, floor) ? girth - legDot(p - floor, up) : 0.0f;
+    };
+    for (int pass = 0; pass < 4; ++pass) {
+        bool moved = false;
+        for (size_t i = 0; i + 1 < joints.size(); ++i) {
+            // How far the rest of the limb has to come up: its joints, and along its bones.
+            float worst = 0.0f;
+            for (size_t k = i; k + 1 < joints.size(); ++k) {
+                const LegVec bone = joints[k + 1] - joints[k];
+                for (int part = 1; part <= 4; ++part) {
+                    const float share = 0.25f * static_cast<float>(part);
+                    // On its own bone a place part of the way along comes up by only that part.
+                    // A claw or blade is curved: its belly hangs below the line from its joint to its point.
+                    const float girth = k + 2 == joints.size() && part < 4 ? room * 3.4f : room;
+                    worst = std::max(worst, sunk(joints[k] + bone * share, girth) / (k == i ? share : 1.0f));
+                }
+            }
+            if (worst < size_ * 0.002f) {
+                break;
+            }
+            const LegVec bone = joints[i + 1] - joints[i];
+            const float length = legLength(bone);
+            const float rise = legDot(bone, up);
+            const float most = std::max(rise, length * 0.9f);
+            const float now = std::min(rise + worst, most);
+            const LegVec flat = legUnit(bone - up * rise, last_.forward);
+            const LegVec end = joints[i] + flat * std::sqrt(std::max(0.0f, length * length - now * now)) + up * now;
+            const LegVec by = end - joints[i + 1];
+            for (size_t k = i + 1; k < joints.size(); ++k) {
+                joints[k] = joints[k] + by;
+            }
+            moved = true;
+        }
+        if (!moved) {
+            break;
+        }
+    }
+}
+
+std::vector<LegFound> findLegs(const std::vector<LegBone>& bones) {
+    std::vector<LegFound> found;
+    const int count = static_cast<int>(bones.size());
+    if (count < 4) {
+        return found;
+    }
+    float low = 1e9f;
+    float high = -1e9f;
+    std::vector<int> children(bones.size(), 0);
+    for (const LegBone& b : bones) {
+        high = std::max(high, b.at.z);
+        if (b.parent >= 0) {
+            ++children[static_cast<size_t>(b.parent)];
+        }
+    }
+    // The ground is where its lowest ends are (a root bone lies at the file's origin, wherever that is).
+    for (size_t i = 0; i < bones.size(); ++i) {
+        low = children[i] == 0 ? std::min(low, bones[i].at.z) : low;
+    }
+    const float tall = std::max(high - low, 1e-6f);
+    // The ends by the ground, on one side or the other (a tail's end hangs in the middle), and what each bone carries of them.
+    std::vector<int> left(bones.size(), 0), right(bones.size(), 0);
+    std::vector<int> ends;
+    for (int i = 0; i < count; ++i) {
+        const LegVec at = bones[static_cast<size_t>(i)].at;
+        if (children[static_cast<size_t>(i)] > 0 || at.z > low + 0.16f * tall || std::fabs(at.y) < 0.04f * tall) {
+            continue;
+        }
+        ends.push_back(i);
+        for (int b = i, guard = 0; b >= 0 && guard < count; b = bones[static_cast<size_t>(b)].parent, ++guard) {
+            ++(at.y > 0.0f ? left : right)[static_cast<size_t>(b)];
+        }
+    }
+    const auto carries = [&](int b) { return left[static_cast<size_t>(b)] + right[static_cast<size_t>(b)]; };
+    const auto parentOf = [&](int b) { return bones[static_cast<size_t>(b)].parent; };
+    std::vector<bool> used(bones.size(), false);
+    for (const int end : ends) {
+        // Down from the first bone that carries both sides, or the ends of two legs, hangs the leg.
+        int hip = end;
+        while (parentOf(hip) >= 0) {
+            const int up = parentOf(hip);
+            const size_t u = static_cast<size_t>(up);
+            if (left[u] > 0 && right[u] > 0) {
+                break;
+            }
+            // Where it takes in more ends high up, those are other legs, not toes.
+            if (carries(up) > carries(hip) && bones[u].at.z > low + 0.3f * tall) {
+                break;
+            }
+            hip = up;
+        }
+        if (used[static_cast<size_t>(hip)] || bones[static_cast<size_t>(hip)].at.z < low + 0.22f * tall) {
+            continue;
+        }
+        used[static_cast<size_t>(hip)] = true;
+        // From an end up to where all this leg's toes meet: the foot.
+        int foot = end;
+        while (foot != hip && carries(foot) < carries(hip)) {
+            foot = parentOf(foot);
+        }
+        LegFound leg;
+        for (int b = foot;; b = parentOf(b)) {
+            leg.bones.push_back(b);
+            if (b == hip) {
+                break;
+            }
+        }
+        std::reverse(leg.bones.begin(), leg.bones.end());
+        if (leg.bones.size() < 2) {
+            continue;
+        }
+        const LegVec at = bones[static_cast<size_t>(foot)].at;
+        leg.tip = {at.x, at.y, std::min(0.0f, low)};
+        leg.leftSide = at.y > 0.0f;
+        found.push_back(std::move(leg));
+    }
+    std::stable_sort(found.begin(), found.end(), [](const LegFound& a, const LegFound& b) { return a.tip.x > b.tip.x; });
+    int pairs[2] = {0, 0};
+    for (LegFound& leg : found) {
+        leg.pair = pairs[leg.leftSide ? 0 : 1]++;
+    }
+    if (pairs[0] != pairs[1]) {
+        found.clear();  // not a body with legs in pairs: better none than wrong ones
+    }
+    return found;
+}
+
+}  // namespace colony

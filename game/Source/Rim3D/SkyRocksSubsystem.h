@@ -30,6 +30,10 @@ struct FSkyRocksStats
 	int64 Strands = 0;
 	int32 MistBanks = 0;
 	int32 OreCells = 0;    // ore boulders standing
+	int32 Trees = 0;       // the sim's own trees standing on the tops
+	int32 Felled = 0;      // taken away since the rocks were built
+	int32 Cleared = 0;     // small plants gone under what was built
+	int32 MadeCells = 0;   // cells of made ground drawn
 	int32 Hidden = 0;      // out of the overseer's sight now
 	int64 Triangles = 0;   // of the rocks' own skins, finest level
 	double SlowestUploadMs = 0.0;
@@ -44,6 +48,7 @@ struct FSkyRocksStats
  * - roots down the sides and slung between the rocks, as tubes in the strangler fig's bark;
  * - banks of mist round the big ones (local fog volumes); the water that falls off them is the waterfall subsystem's;
  * - the lumps of rare ore on the tops, as boulders, each gone once it is mined;
+ * - the trees felled up there falling over, and the earth and stone laid to build on (`Map::skyFill`), with no plants on it;
  * - the giants past the map's edge: a coarse skin and a forest.
  * Everything heavy is worked out on other threads, nearest rock first, and put up one rock a frame.
  * In the overseer's view a rock between the camera and the ground looked at is hidden, but keeps its shadow.
@@ -65,7 +70,9 @@ public:
 	const FSkyRocksStats& GetStats() const { return Stats; }
 	/** Builds every rock again from the sim now. */
 	void RebuildAll();
-	/** False while a rock is hidden from the overseer: clicks then go to the ground under it. */
+	/** Whether the overseer sees the rock a point (map metres) is on: one hidden is not clicked on. */
+	static bool IsShownAt(const UWorld* World, const FVector& MapPoint);
+	/** Any rock hidden from the overseer now? */
 	static bool AreShown(const UWorld* World);
 
 protected:
@@ -86,6 +93,22 @@ private:
 		int32 ShownLevel = -1;
 		bool bHidden = false;
 	};
+	/** One plant standing on a top, to be taken away: a tree of the sim's (Tree) once it is felled, a small one once its cell
+	 *  is built on. */
+	struct FStander
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		int32 Instance = -1;
+		int32 Tree = -1;
+	};
+	/** A tree on its way down. */
+	struct FTopple
+	{
+		FStander Who;
+		FTransform From;
+		FVector Axis = FVector::ForwardVector;
+		float Age = 0.0f;
+	};
 	struct FOreCell
 	{
 		int32 X = 0;
@@ -100,6 +123,8 @@ private:
 	void Upload(const FSkyRockBuild& Build, FRock& Rock);
 	void UploadOres();
 	void UpdateOres();
+	void UpdateTrees(float DeltaTime);
+	void UpdateMadeGround();
 	void UpdateViews();
 	UProceduralMeshComponent* NewMesh(const TCHAR* Name, bool bShadow);
 
@@ -121,6 +146,14 @@ private:
 	TArray<TPair<FRock, TFuture<TSharedPtr<FSkyRockBuild, ESPMode::ThreadSafe>>>> Pending;
 	TArray<FRock> Rocks;
 	TArray<FOreCell> Ores;
+	TArray<FStander> Trees;
+	TArray<FTopple> Toppling;
+	TMultiMap<int32, FStander> Undergrowth;  // by cell
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> MadeGround = nullptr;
+	uint64 SeenFelled = 0;
+	uint64 SeenFill = 0;
+	int32 SeenRocks = 0;
 	const colony::Sim* BuiltSim = nullptr;
 	int32 BuiltGeneration = -1;
 	int32 BuiltFoliage = -1;

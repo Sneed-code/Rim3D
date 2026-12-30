@@ -42,6 +42,8 @@ round, rock on three sides), `ship` (800,640, across the river), `oil` (560,705,
 
 - `rollM`, `rollWideM`: soft soil hills to walk over, eased to nothing toward clearings, lakes and the river (`rollAt`).
 - `greenTops`: soil, moss and grass on level rock tops (`greenTopAt`; looks only, through `TerrainDress`).
+- `skyRocks`, `skyRockAt`: the floating rocks over the map ([sky-rocks.md](sky-rocks.md)): the biggest hangs over the south lake, and none hangs
+  over the landing or a Keep area.
 - `hillShare`, `mountainShare`, `marsh` stand in for the world tile's.
 - `holds` on an area: the key of the place to explore that is built there (`story.long_mercy` on `ship`: the wreck of quest 2). With no room there it
   goes where it would on any map.

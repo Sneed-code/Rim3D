@@ -1,4 +1,6 @@
 #include "ColonySim/Raids.h"
+
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/MechClusters.h"
@@ -54,6 +56,11 @@ float raidDist(float ax, float ay, float bx, float by) {
     const float dx = ax - bx;
     const float dy = ay - by;
     return std::sqrt(dx * dx + dy * dy);
+}
+
+// One of the two is down in the insect lair and the other isn't: 8 m of rock between them, however near they are on the map.
+bool apartUnderground(int a, int b) {
+    return (a == Map::kDeepLevel) != (b == Map::kDeepLevel);
 }
 
 float raidCurve(const std::vector<RaidRules::Point>& curve, float x) {
@@ -689,6 +696,45 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
     return sent;
 }
 
+// All of them, in as many craft as it takes: nobody walks in beside a drop.
+int RaidSystem::sendDrop(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry) {
+    if (airdrop_ == nullptr || landing_ == nullptr) {
+        return 0;
+    }
+    const LandingRules& rules = landing_->rules();
+    const int sent = airdrop_->send(squad.faction, squad.id, kinds, squad.target, rules.raidMinM, rules.raidMaxM, entry);
+    kinds.erase(kinds.begin(), kinds.begin() + sent);
+    return sent;
+}
+
+bool RaidSystem::dropping(uint32_t squad) const {
+    return airdrop_ != nullptr && std::any_of(airdrop_->runs().begin(), airdrop_->runs().end(), [&](const AirdropRun& r) { return r.squad == squad; });
+}
+
+Entity RaidSystem::paratrooper(uint32_t squadId, const std::string& kindName, CellPos cell) {
+    for (Squad& squad : state_.squads) {
+        if (squad.id != squadId) {
+            continue;
+        }
+        squad.aboard = std::max(0, squad.aboard - 1);
+        const size_t before = squad.members.size();
+        PawnKind kind;
+        std::string ignored;
+        if (squad.state != SquadState::Rout && !squad.standDown && !peace_ && readPawnKind(kindName, defs_.find("Factions", squad.faction), kind, ignored)) {
+            enlistRaider(squad, kind, cell);
+        }
+        if (squad.members.size() == before) {
+            squad.started = std::max(static_cast<int>(squad.members.size()), squad.started - 1);  // stays aboard and goes home
+            return kNoEntity;
+        }
+        const Entity pawn = squad.members.back();
+        std::sort(squad.members.begin(), squad.members.end());
+        squad.nextThink = now();
+        return pawn;
+    }
+    return kNoEntity;
+}
+
 void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) {
     entt::registry& reg = things_.registry();
     uint64_t seed = 0;
@@ -781,8 +827,10 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         return false;
     }
     const ShuttleCraft* lander = landing_ != nullptr && landing_->available() ? landing_->factionCraft(faction, "raid") : nullptr;
-    if (edge < (lander != nullptr ? kRaidByLander : -1) || edge > 3) {
-        error = edge == kRaidByLander ? "the " + factionDef->label() + " have no landers" : "the edge must be -1 (any) or 0 to 3";
+    AirdropStyle drop;
+    const bool dropper = airdrop_ != nullptr && airdrop_->style(faction, drop);
+    if (edge < -1 ? !((edge == kRaidByLander && lander != nullptr) || (edge == kRaidByDrop && dropper)) : edge > 3) {
+        error = edge == kRaidByDrop ? "the " + factionDef->label() + " have no craft to jump from" : edge == kRaidByLander ? "the " + factionDef->label() + " have no landers" : "the edge must be -1 (any) or 0 to 3";
         return false;
     }
     if (!(points >= 0.0f) || points > 1e6f) {
@@ -881,14 +929,17 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
     const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault && (edge == kRaidByLander || wish_ == nullptr || !wish_->hasCell) &&
                           (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
+    // Or out of the sky by parachute, when it is strong enough to have the craft for it.
+    const bool byDrop = dropper && !byLander && strategy == RaidStrategy::Assault &&
+                        (edge == kRaidByDrop || (edge == -1 && drop.chance > 0.0f && (points > 0.0f ? points : threatPoints()) >= drop.minPoints && rng_.unit() < drop.chance));
     // A people that lives here sets out from its own nest.
     CellPos nest;
-    const bool fromNest = strategy != RaidStrategy::DropPods && !byLander && homes_ && homes_(faction, target, nest);
+    const bool fromNest = strategy != RaidStrategy::DropPods && !byLander && !byDrop && homes_ && homes_(faction, target, nest);
     if (fromNest) {
         entry = nest;
         found = true;
     }
-    if (!found && !byLander) {
+    if (!found && !byLander && !byDrop) {
         error = "no way in from that edge to the colony";
         return false;
     }
@@ -981,14 +1032,14 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         squad.giveUpAt = siege.endsAt + static_cast<int64_t>(rules_.giveUpHoursMax * hourSeconds);
         squad.siege = std::move(siege);
     }
-    if (byLander) {
+    if (byLander || byDrop) {
         std::vector<std::string> aboard;
         for (const size_t which : chosen) {
             aboard.push_back(kinds[which].defName);
         }
-        squad.aboard = sendLanders(squad, aboard, squad.entry);
-        if (squad.aboard == 0 && edge == kRaidByLander) {
-            error = "nowhere clear for their landers";
+        squad.aboard = byDrop ? sendDrop(squad, aboard, squad.entry) : sendLanders(squad, aboard, squad.entry);
+        if (squad.aboard == 0 && edge < -1) {
+            error = byDrop ? "nowhere open enough for them to jump" : "nowhere clear for their landers";
             return false;
         }
         chosen.erase(chosen.begin(), chosen.begin() + squad.aboard);
@@ -1125,7 +1176,8 @@ Entity RaidSystem::makeKeeper(const std::string& faction, const std::string& kin
     Squad none;
     none.faction = faction;
     none.side = factionId(faction);
-    const Entity pawn = makeRaider(k.race, cell, none, k.defName, false);
+    uint64_t seed = 0;
+    const Entity pawn = makeRaider(k.race, cell, none, k.defName, false, &k.troops, &seed);
     if (pawn == kNoEntity) {
         return kNoEntity;
     }
@@ -1137,6 +1189,9 @@ Entity RaidSystem::makeKeeper(const std::string& faction, const std::string& kin
         if (rng_.unit() < wear.chance) {
             giveGear(pawn, cell, wear.thing, wear.stuff);
         }
+    }
+    if (k.troops.any()) {
+        outfitTroop(things_, health_, defs_, k.troops, seed, pawn);
     }
     return pawn;
 }
@@ -2970,18 +3025,27 @@ void RaidSystem::thinkAlarm() {
     const std::vector<Entity>& danger = hostiles;
     const bool strayOnly = !state_.manual && !danger.empty() &&
                             std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
-    const auto farFrom = [&](Entity pawn) {
+    const auto farFrom = [&](Entity pawn, float radius) {
         const Position& at = reg.get<Position>(pawn);
         return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
             const Position& p = reg.get<Position>(e);
-            return raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+            return !apartUnderground(p.level, at.level) && raidDist(p.x, p.y, at.x, at.y) <= (reg.all_of<Animal>(e) ? radius : rules_.sightRange);
         });
+    };
+    // Whoever would only run from an animal works on until it is really close, and so does whoever is on its way to somebody
+    // hurt. One beetle left in the lair, 60 m from the wounded, sent everybody who came to help them back to the shelter, let
+    // them go, and sent them back again, for hours, until four had bled to death (soak, 50 people, 500 seed 504 day 0).
+    const auto calledFrom = [&](Entity pawn) {
+        const Worker* w = reg.try_get<Worker>(pawn);
+        const bool helping = w != nullptr && (w->job.type == JobType::TendPatient || w->job.type == JobType::Rescue);
+        const bool up = reg.all_of<Fighter>(pawn);
+        return !up && (helping || alarmRole(pawn) == DefenseRole::Shelter) ? rules_.keepWorkingRadius : rules_.sightRange;
     };
     for (const Entity pawn : ours) {
         if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
             continue;
         }
-        if (strayOnly && farFrom(pawn)) {
+        if (strayOnly && farFrom(pawn, calledFrom(pawn))) {
             if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
                 fighters_.standDown(pawn);
             }
@@ -3051,6 +3115,26 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     return true;
 }
 
+// The role it answers the alarm in: its plan's, else to the shelter or to the line by what it has in its hands.
+DefenseRole RaidSystem::alarmRole(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const FightResponse response = fighters_.responseOf(pawn);
+    const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
+    DefenseRole role = plan != nullptr ? plan->role : DefenseRole::Defender;
+    if (role == DefenseRole::Medic || role == DefenseRole::Firefighter) {
+        return role;
+    }
+    // A colonist with no plan of its own and nothing in its hands runs for shelter instead of punching a wolf
+    // (RimWorld's default hostility response: an unarmed colonist flees); an armed one defends.
+    if (plan == nullptr) {
+        const Gear* gear = reg.try_get<Gear>(pawn);
+        if ((gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) && response != FightResponse::Fists) {
+            role = DefenseRole::Shelter;
+        }
+    }
+    return FighterSystem::fleeResponse(response) ? DefenseRole::Shelter : role;  // Flee: it runs whatever its defense role
+}
+
 // What one colonist does while the alarm is on, by its role.
 void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
     entt::registry& reg = things_.registry();
@@ -3071,20 +3155,9 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
         return;  // a gun's crew stays at its post (docs/design/artillery.md)
     }
     const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
-    DefenseRole role = plan != nullptr ? plan->role : DefenseRole::Defender;
+    const DefenseRole role = alarmRole(pawn);
     if (role == DefenseRole::Medic || role == DefenseRole::Firefighter) {
         return;  // FieldCare gives it its duty, and calls it to fight only when an enemy comes close (field-care.md)
-    }
-    // A colonist with no plan of its own and nothing in its hands runs for shelter instead of punching a wolf
-    // (RimWorld's default hostility response: an unarmed colonist flees); an armed one defends.
-    if (plan == nullptr) {
-        const Gear* gear = reg.try_get<Gear>(pawn);
-        if ((gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) && response != FightResponse::Fists) {
-            role = DefenseRole::Shelter;
-        }
-    }
-    if (FighterSystem::fleeResponse(response)) {
-        role = DefenseRole::Shelter;  // Flee: it runs for shelter whatever its defense role
     }
     const Position& pos = reg.get<Position>(pawn);
     if (role == DefenseRole::KeepWorking) {
@@ -3255,7 +3328,7 @@ CellPos RaidSystem::defensePoint(Entity pawn, const DefensePlan* plan) {
     // woke every insect of it, the alarm stayed on, and more were sent (the year run, colony-scenario.md "Seventh pass").
     std::vector<std::pair<float, float>> mounds;
     for (const auto [b, thing, p] : things_.registry().view<const Thing, const Position>().each()) {
-        if (thing.category == ThingCategory::Building && things_.defs().get(thing.def).defName() == "Hive") {
+        if (thing.category == ThingCategory::Building && p.level != Map::kDeepLevel && things_.defs().get(thing.def).defName() == "Hive") {
             mounds.emplace_back(p.x, p.y);
         }
     }
@@ -3282,36 +3355,36 @@ CellPos RaidSystem::defensePoint(Entity pawn, const DefensePlan* plan) {
 // Danger: the enemies on the map and the brood mounds. An infestation comes up under overhead mountain, which counts
 // as indoors, so the nearest roofed cell was often the hive's cave: in the year run unarmed colonists ran into it and
 // were killed there (docs/design/colony-scenario.md "Seventh pass").
-std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
+std::vector<Position> RaidSystem::shelterDangers() const {
     const entt::registry& reg = things_.registry();
-    std::vector<std::pair<float, float>> danger;
+    std::vector<Position> danger;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other) || clusterAsleep(reg, other)) {
             continue;
         }
-        danger.emplace_back(p.x, p.y);
+        danger.push_back(p);
     }
     for (const auto [b, thing, p] : reg.view<const Thing, const Position>().each()) {
         if (thing.category == ThingCategory::Building && things_.defs().get(thing.def).defName() == "Hive") {
-            danger.emplace_back(p.x, p.y);
+            danger.push_back(p);
         }
     }
     return danger;
 }
 
-bool RaidSystem::dangerNear(float x, float y, float radius) {
+bool RaidSystem::dangerNear(const Position& at, float radius) {
     if (!dangersKnown_) {
         dangers_ = shelterDangers();
         dangersKnown_ = true;
     }
     return std::any_of(dangers_.begin(), dangers_.end(),
-                       [&](const std::pair<float, float>& d) { return raidDist(x, y, d.first, d.second) <= radius; });
+                       [&](const Position& d) { return !apartUnderground(at.level, d.level) && raidDist(at.x, at.y, d.x, d.y) <= radius; });
 }
 
-bool RaidSystem::farFromHomeInDanger(float x, float y, float radius) {
-    return state_.hasHome && raidDist(x, y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(x, y, radius);
+bool RaidSystem::farFromHomeInDanger(const Position& at, float radius) {
+    return state_.hasHome && raidDist(at.x, at.y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(at, radius);
 }
 
 // A cell in the marked shelter room no other sheltering colonist goes to, else the nearest
@@ -3326,15 +3399,16 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
             taken.push_back(f.goal);
         }
     }
-    const std::vector<std::pair<float, float>> danger = shelterDangers();
+    std::vector<Position> danger = shelterDangers();
+    danger.erase(std::remove_if(danger.begin(), danger.end(), [&](const Position& d) { return apartUnderground(d.level, pos.level); }), danger.end());
     const auto isFree = [&](CellPos c) {
         if (!map_.walkable(c) || map_.obstacleDm(c) != 0 || map_.isDoor(c) || std::find(taken.begin(), taken.end(), c) != taken.end()) {
             return false;
         }
         const float cx = static_cast<float>(c.x) + 0.5f;
         const float cy = static_cast<float>(c.y) + 0.5f;
-        return std::none_of(danger.begin(), danger.end(), [&](const std::pair<float, float>& d) {
-            return raidDist(cx, cy, d.first, d.second) < rules_.shelterDanger;
+        return std::none_of(danger.begin(), danger.end(), [&](const Position& d) {
+            return raidDist(cx, cy, d.x, d.y) < rules_.shelterDanger;
         });
     };
     Regions& regions = map_.regions();
@@ -3377,12 +3451,12 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
     float awayY = state_.threatY;
     bool away = state_.hasThreat;
     float nearest = rules_.shelterDanger;
-    for (const std::pair<float, float>& d : danger) {
-        const float dd = raidDist(pos.x, pos.y, d.first, d.second);
+    for (const Position& d : danger) {
+        const float dd = raidDist(pos.x, pos.y, d.x, d.y);
         if (dd < nearest) {
             nearest = dd;
-            awayX = d.first;
-            awayY = d.second;
+            awayX = d.x;
+            awayY = d.y;
             away = true;
         }
     }

@@ -199,6 +199,7 @@ namespace
 		FParse::Value(Line, TEXT("SimPawns="), Options.Pawns);
 		FParse::Value(Line, TEXT("SimItems="), Options.Items);
 		Options.bFlatMap = FParse::Param(Line, TEXT("SimFlat"));
+		Options.bInsectLair = FParse::Param(Line, TEXT("SimLair"));
 		FParse::Value(Line, TEXT("SimScenario="), Options.Scenario);
 		FParse::Value(Line, TEXT("SimTown="), Options.Town);
 		Options.WildAnimals = Options.bFlatMap ? 0 : 100;
@@ -429,6 +430,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.pawns = Options.Pawns;
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
+	Settings.insectLair = Options.bInsectLair;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
 	Settings.town = SimBridgeUtf8(Options.Town);
 	Settings.wildAnimals = Options.WildAnimals;
@@ -1045,6 +1047,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.Pawns = Settings.pawns;
 	StartOptions.Items = Settings.items;
 	StartOptions.bFlatMap = Settings.flatMap;
+	StartOptions.bInsectLair = Settings.insectLair;
 	StartOptions.bWorld = Settings.world.enabled;
 	StartOptions.WorldSeed = Settings.world.seed;
 	StartOptions.WorldWidth = Settings.world.width;
@@ -1354,7 +1357,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	// A thing that appeared this step has no earlier position to blend from.
 	const colony::ThingView* Older = Previous.find(Thing);
 	// A parkour move or a perch on a top surface (docs/design/parkour.md) has heights of its own: drawn from the sim's.
-	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.flying.on || V.riding != 0 || V.mount != colony::kNoEntity; };
+	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.flying.on || V.gliding.on || V.riding != 0 || V.mount != colony::kNoEntity; };
 	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f || Parkour(*Older) || Parkour(*Newest)))
 	{
 		// On stairs or a ladder, or just off them: between the two places drawn.
@@ -1387,7 +1390,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 
 FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 {
-	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.flying.on || View.riding != 0 || View.mount != colony::kNoEntity) && Sim)
+	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.flying.on || View.gliding.on || View.riding != 0 || View.mount != colony::kNoEntity) && Sim)
 	{
 		// On its own wings (flight.md), riding a drone (its seat, aircraft.md), mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
 		// under it, though its level is the top's): the sim's own height for the feet,
@@ -1441,9 +1444,9 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
-	if (Level == colony::Map::kSkyLevel && Sim)
+	if ((Level == colony::Map::kSkyLevel || Level == colony::Map::kDeepLevel) && Sim)
 	{
-		// On a floating rock (docs/design/sky-rocks.md): its own ground.
+		// On a floating rock (docs/design/sky-rocks.md) or in the insect lair (insect-lair.md): its own ground.
 		const float Top = ViewedSim()->map().heightAt(X, Y, Level);
 		if (FMath::IsFinite(Top))
 		{

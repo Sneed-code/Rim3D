@@ -21,6 +21,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Map.h"
@@ -1372,8 +1373,8 @@ void SiteSystem::step() {
         if (site.stocked) {
             watchItems(site);
         }
-        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt) {
-            site.returnAt = 0;  // whoever held it wants it back
+        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt && !sim_.placesWait()) {
+            site.returnAt = 0;  // whoever held it wants it back, but not on top of another attack
             std::string ignored;
             sim_.raids_->startRaid(site.guards, std::clamp(site.points, r.minPoints, r.maxPoints), -1, ignored);
         }
@@ -1698,6 +1699,14 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
 }
 
 std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
+    if (key == LairSystem::kKey) {  // the great insect lair is part of the map, not a site: it answers for itself
+        if (!lair_->there()) {
+            return std::nullopt;
+        }
+        SiteStatus out = lair_->status();
+        out.tile = world_ == nullptr ? -1 : world_->startTile();
+        return out;
+    }
     for (const SitePromise& p : sites_->state().asked) {
         if (p.ask.key != key) {
             continue;

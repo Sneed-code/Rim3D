@@ -92,7 +92,7 @@ struct FallsStage {
         Position& pos = sim->things().registry().get<Position>(pawn);
         pos.x = static_cast<float>(over.x) + 0.5f;
         pos.y = static_cast<float>(over.y) + 0.5f;
-        CHECK(sim->thrown().fling(pawn, 0.0f, 0.0f, 0.0f, up, ThrowCause::Rider, kNoEntity));
+        CHECK(sim->thrown().fling(pawn, 0.0f, 0.0f, 0.0f, up, ThrowCause::Flight, kNoEntity));
         for (int i = 0; i < 600 && sim->thrown().flying(pawn); ++i) {
             sim->step();
         }

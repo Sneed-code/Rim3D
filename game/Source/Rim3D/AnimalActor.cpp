@@ -3,6 +3,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/Sound.h"
+#include "ColonySim/StrikeDrive.h"
 #include "SoundSubsystem.h"
 #include "WaterDraw.h"
 
@@ -69,6 +70,7 @@ namespace
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
 	constexpr float MachineJoltDamping = 11.0f;
+	constexpr float AnimalStruckHalfCm = 25.0f;        // half as deep as a person: how near a striking body may drive
 	/** A grab (docs/design/thrown-bodies.md "The grab"), all ours: */
 	constexpr float GrabClipJumpSeconds = 0.25f;        // its clip this far off the sim's step is set there, not hurried there
 	constexpr float GrabEaseSeconds = 0.45f;            // out of a grab, however it ended, into what it does next
@@ -560,6 +562,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		return;
 	}
+	if (SinceStruck >= 0.0f)
+	{
+		SinceStruck = SinceStruck < 1.0f ? SinceStruck + DeltaTime * static_cast<float>(FMath::Max(Speed, 0)) : -1.0f;
+	}
 	// The rock from blows springs back (Jolt).
 	{
 		const float Dt = FMath::Min(DeltaTime * FMath::Max(Speed, 1), 0.05f);
@@ -599,7 +605,8 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateTack(Bridge, Now);
 
 	// Animation runs at the game's speed and stops while paused.
-	Body->GlobalAnimRateScale = static_cast<float>(Speed);
+	// On rough ground it takes shorter steps, so more of them for the same pace.
+	Body->GlobalAnimRateScale = static_cast<float>(Speed) * (Pose == ESimAnimalPose::Walk || Pose == ESimAnimalPose::Gallop ? Feet.GetStepRate() : 1.0f);
 
 	const bool bFired = Since && !Now.dead && Now.shotReadyIn > Since->shotReadyIn;
 	if (Posed && RigState.IsReady())
@@ -644,6 +651,56 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 			// Aim at the chest of whatever it fights, not its feet.
 			AimAt.Z += 100.0;
 			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
+			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
+			if ((!bFeetTried || Feet.IsReady()) && HoverCm <= 0.0f && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			{
+				if (!bFeetTried)
+				{
+					bFeetTried = true;
+					// The hive insects step by rule; any other thing on legs keeps its clip's steps, laid on the ground.
+					if (Model.Rig.Legs.Num() > 0)
+					{
+						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform());
+					}
+					else if (Model.Rig.Segments.Num() == 0)
+					{
+						Feet.InitFound(*Model.Mesh, Posed->GetRelativeTransform());
+					}
+				}
+				if (Feet.IsReady())
+				{
+					const auto Ground = [&](double X, double Y)
+					{
+						// A foot's own bit of ground: the sim's height field a little to the side of where the creature is.
+						return Bridge.SimToWorld(Now.x + static_cast<float>((X - Location.X) / 100.0), Now.y + static_cast<float>((Y - Location.Y) / 100.0), Now.level).Z;
+					};
+					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit);
+					// The weight of its blow (StrikeDrive.h): the body draws back, drives in over its planted feet and gathers
+					// itself, but never into the one it strikes.
+					FTransform Lean(FRotator(JoltAngle.X, 0.0, JoltAngle.Y));
+					const UAnimSingleNodeInstance* Blow = Body ? Body->GetSingleNodeInstance() : nullptr;
+					if (bOneShot && Pose == ESimAnimalPose::Attack && StrikeAtClip > 0.0f && Blow && !Feet.IsFollowing())
+					{
+						const float SizeCm = Feet.GetSizeCm();
+						float Room = 0.5f * SizeCm;
+						FVector Struck;
+						if (Now.fightTarget != colony::kNoEntity && Bridge.GetBlendedLocation(Now.fightTarget, Struck))
+						{
+							Room = static_cast<float>(FVector::Dist2D(Struck, Location)) - SizeCm - AnimalStruckHalfCm;
+						}
+						const float Kg = Bridge.GetDefs() && Now.def.valid() ? colony::bodyMassKg(Bridge.GetDefs()->get(Now.def)) : 70.0f;
+						const colony::StrikeBody Drive = colony::strikeBody(Blow->GetCurrentTime(), StrikeAtClip, SizeCm, Room, Kg);
+						Lean = FTransform(FRotator(Drive.pitchDeg, 0.0, 0.0), FVector(Drive.ahead, 0.0, Drive.up)) * Lean;
+					}
+					Feet.Apply(*Posed, FTransform(FRotator(0.0, Yaw, 0.0), Location), Lean, Ground, bStrike,
+						bTeleported || !bFeetPlaced, DeltaTime * static_cast<float>(Speed), Detail == ESimAnimalDetail::Near);
+					bFeetPlaced = true;
+				}
+			}
+			else
+			{
+				bFeetPlaced = false;
+			}
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
 			TArray<FName> LostBones;
@@ -897,7 +954,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			StrikeHitIn = -1.0f;
 			// A leap lasts as long as the sim carries it; the rest of the clip, its landing, goes at its own pace.
-			Single->SetPlayRate(Playing && Playing == Model.Charge && Now.pouncing ? PounceRate : 1.0f);
+			Single->SetPlayRate(Playing && Playing == Model.Charge && Now.pouncing ? PounceRate : Pose == ESimAnimalPose::Attack ? colony::strikeClipRate(SinceStruck) : 1.0f);
 		}
 		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
 		{
@@ -1846,7 +1903,15 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 		}
 		if (UMaterialInstanceDynamic* Tint = Body->CreateDynamicMaterialInstance(Body->GetMaterialIndex(Slots[I])))
 		{
-			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), ChitinColour);
+			// These have shells in their own colours (`look=` in tools/insects/surface.py): the hive only leans them its way.
+			bool bOwnShell = false;
+			for (const TCHAR* Kind : {TEXT("Razorwing"), TEXT("Warrior"), TEXT("Ravager"), TEXT("Queen"), TEXT("Tunnelwyrm")})
+			{
+				bOwnShell |= Slots[I].ToString().Contains(Kind);
+			}
+			const float Strongest = FMath::Max3(ChitinColour.R, ChitinColour.G, FMath::Max(ChitinColour.B, 0.01f));
+			const FLinearColor Lean = FMath::Lerp(FLinearColor::White, FLinearColor(ChitinColour.R / Strongest, ChitinColour.G / Strongest, ChitinColour.B / Strongest), 0.35f);
+			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), bOwnShell ? Lean : ChitinColour);
 		}
 	}
 }

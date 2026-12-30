@@ -52,6 +52,7 @@ struct SkyPiece {
     std::array<float, 3> out{};  // a scan's and a climbing plant's front; else its bearing (level)
     std::array<float, 3> up{};
     float sx = 1.0f, sy = 1.0f, sz = 1.0f;  // along, out, up
+    int tree = -1;  // a tree of the sim's own: its number in SkyRocks::trees() (felled, it is no longer drawn)
 };
 
 struct SkyStrand {
@@ -73,5 +74,8 @@ struct SkyDress {
 COLONY_API SkyDress skyDress(const SkyRocks& rocks, const SkyDressRules& rules, int id, const std::function<float(float, float)>& landTop);
 // The roots slung between the rocks, with what hangs from them.
 COLONY_API SkyDress skyRootDress(const SkyRocks& rocks, const SkyDressRules& rules);
+// How far each point of a strand swings in a fresh breeze, metres: nothing where it lies on rock or grows from, more the
+// further it hangs free, thick roots less than thin vines.
+COLONY_API std::vector<float> skyStrandPlay(const SkyRocks& rocks, const SkyStrand& strand);
 
 }  // namespace colony

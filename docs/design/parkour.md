@@ -43,6 +43,8 @@ The player can **stand on top surfaces** (a wall's top, a roof, a rock top): a `
 along them, up onto a higher one (another climb or mantle), or off the edge (a drop) all go through
 `ParkourSystem::directMove`. AI pawns don't perch; they vault, climb the wall links they already use (climbing.md) with
 the same stamina drain, and fall off when it runs out.
+A body on a top that nobody steers gets down (`ParkourSystem::release`): over an edge within reach, or else straight
+across the roof or mountain to the nearest edge first, walking, or crawling when it is down.
 
 ## Stamina
 

@@ -325,7 +325,8 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
   `Voice_FemDowned` (pain groans and begging) and `Voice_MaleDowned` (long groans); played as `SoundVoice::Moan`
   through the pawn's own voice, so it never talks over itself.
 - Mechanoids and chitinids have their own idle calls, hurt and death sounds (`Animal_Mech_*`, `Animal_Chitinid_*`),
-  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). Idle calls now play for
+  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). The hive queen has her own
+  (`Queen_*`) and brood mounds hum (`Hive_Hum`), from real insect recordings: `docs/design/insect-lair.md`. Idle calls now play for
   any pawn whose def has an idle slot, not only animals.
 
 

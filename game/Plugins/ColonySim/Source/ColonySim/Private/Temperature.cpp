@@ -5,6 +5,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
@@ -177,6 +178,9 @@ float TemperatureSystem::temperatureAt(CellPos cell) {
     syncRooms();
     if (!map_.inBounds(cell)) {
         return outdoor_;
+    }
+    if (cell.level == Map::kDeepLevel) {
+        return ground_;  // far under the ground: the same all year
     }
     if (const Room* room = rooms_.roomOf(cell)) {
         return usesRoomTemperature(*room) ? roomTemp_[room->id] : outdoor_;

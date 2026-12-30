@@ -1267,6 +1267,7 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 	Options.Pawns = 0;
 	Options.Items = 0;
 	Options.bFlatMap = false;
+	Options.bInsectLair = true;
 	Options.WildAnimals = 100;
 	Options.bWorld = true;
 	Options.WorldSeed = 0;

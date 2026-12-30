@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -375,31 +376,38 @@ class Gate:
     def merges(self):
         """(functions both sides of a merge changed, lines one side added that the merge dropped and the pack still lacks)."""
         both, lost = set(), set()
-        for m in git("rev-list", "--merges", f"{self.base}..{self.sha}").split():
-            parents = git("rev-parse", f"{m}^1", f"{m}^2").split()
-            root = git("merge-base", *parents).strip()
-            if not root:
-                continue
-            sides = [set(git("diff", "--name-only", "--no-renames", root, p, "--", "game", "tools", "data", "assets").splitlines()) for p in parents]
-            for f in sorted(sides[0] & sides[1]):
-                if not f.endswith((".cpp", ".h", ".py", ".ini", ".json")):
-                    continue
-                merged, before = self.read(f, m), self.read(f, root)
-                adds = [self.addedLines(root, p, f) for p in parents]
-                if f.startswith("game/") and f.endswith((".cpp", ".h")):
-                    mine, theirs = (functionsAt(merged, changedAt(git("diff", "-U0", "--no-color", "--no-renames", p, m, "--", f))) for p in parents)
-                    both |= {f"{f}: {name}" for name in mine & theirs}
-                have = {ln.strip() for ln in merged.splitlines()} | {ln.strip() for ln in before.splitlines()}
-                gone = [ln for a in adds for ln in a if len(ln) > 24 and ln not in have and not ln.startswith(("//", "#", "*"))]
-                if gone:
-                    now = self.read(f)
-                    lost |= {f"{f}: {ln}" for ln in gone if ln not in now}
+        with ThreadPoolExecutor(max_workers=4) as pool:  # nearly all of it is waiting for Git
+            for functions, lines in pool.map(self.oneMerge, git("rev-list", "--merges", f"{self.base}..{self.sha}").split()):
+                both |= functions
+                lost |= lines
         return sorted(both), sorted(lost)
 
-    @staticmethod
-    def addedLines(a, b, path):
-        return {ln[1:].strip() for ln in git("diff", "-U0", "--no-color", "--no-renames", a, b, "--", path).splitlines()
-                if ln.startswith("+") and not ln.startswith("+++") and ln[1:].strip()}
+    def oneMerge(self, m):
+        """merges() for one of them. Git is asked once for all its files: a call for each took a quarter of an hour on a big pack."""
+        both, lost = set(), set()
+        parents = git("rev-parse", f"{m}^1", f"{m}^2").split()
+        root = git("merge-base", *parents).strip()
+        if not root:
+            return both, lost
+        sides = [set(git("diff", "--name-only", "--no-renames", root, p, "--", "game", "tools", "data", "assets").splitlines()) for p in parents]
+        files = [f for f in sorted(sides[0] & sides[1]) if f.endswith((".cpp", ".h", ".py", ".ini", ".json"))]
+        if not files:
+            return both, lost
+        texts = blobs([f"{rev}:{f}" for rev in (m, root) for f in files])
+        brought = [fileDiffs(root, p, files) for p in parents]
+        taken = [fileDiffs(p, m, files) for p in parents]
+        for f in files:
+            merged, before = texts[f"{m}:{f}"], texts[f"{root}:{f}"]
+            if f.startswith("game/") and f.endswith((".cpp", ".h")):
+                mine, theirs = (functionsAt(merged, changedAt(side.get(f, ""))) for side in taken)
+                both |= {f"{f}: {name}" for name in mine & theirs}
+            have = {ln.strip() for ln in merged.splitlines()} | {ln.strip() for ln in before.splitlines()}
+            adds = [{ln[1:].strip() for ln in side.get(f, "").splitlines() if ln.startswith("+") and not ln.startswith("+++") and ln[1:].strip()} for side in brought]
+            gone = [ln for a in adds for ln in a if len(ln) > 24 and ln not in have and not ln.startswith(("//", "#", "*"))]
+            if gone:
+                now = self.read(f)
+                lost |= {f"{f}: {ln}" for ln in gone if ln not in now}
+        return both, lost
 
     # ---- the verdict
     def proofFault(self, rule, proof):
@@ -443,6 +451,31 @@ class Gate:
                 fault = self.proofFault(rule, a.get("proof", ""))
             out.append((rule, fault and f"{fault} (digest {want})", rows))
         return out
+
+
+def fileDiffs(a, b, files):
+    """{file: its diff without context} from one commit to another."""
+    out = {}
+    for part in re.split(r"(?m)^diff --git ", git("diff", "-U0", "--no-color", "--no-renames", a, b, "--", *files))[1:]:
+        head = part.split("\n", 1)[0]  # "a/<path> b/<path>", twice the same
+        out[head[2:2 + (len(head) - 5) // 2]] = part
+    return out
+
+
+def blobs(names):
+    """{"<commit>:<path>": its text}, "" where there is none."""
+    raw = subprocess.run(["git", "cat-file", "--batch"], input="\n".join(names).encode("utf-8") + b"\n", capture_output=True).stdout
+    out, at = {}, 0
+    for name in names:
+        end = raw.index(b"\n", at)
+        head = raw[at:end].split(b" ")
+        at = end + 1
+        out[name] = ""
+        if head[-1] != b"missing":
+            size = int(head[-1])
+            out[name] = raw[at:at + size].decode("utf-8", "replace").replace("\r\n", "\n")
+            at += size + 1
+    return out
 
 
 def changedAt(diff):

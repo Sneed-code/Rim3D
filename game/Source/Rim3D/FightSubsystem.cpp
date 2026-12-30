@@ -10,6 +10,7 @@
 #include "AnimalSubsystem.h"
 
 #include "ColonySim/BodyMass.h"
+#include "ColonySim/StrikeDrive.h"
 #include "ColonySim/Parkour.h"
 
 #include "GoreGibActor.h"
@@ -185,6 +186,8 @@ namespace
 	constexpr float FightMomentumStaggerMs = 0.6f;
 	constexpr float FightMomentumFullReactMs = 0.8f;
 	constexpr float FightMomentumJoltPerMs = 2.0f;
+	// A creature this heavy (kg) or more beats dust from the ground as its blow lands (SpawnBlowWeight).
+	constexpr float FightDustFromKg = 120.0f;
 	// A shot or blow on the soft flesh (MakeHuman's jiggle bones): the velocity kick, cm/s per point of damage, its
 	// bounds, and how far round the hit it reaches (cm). The creator's club gives about 300 at 40 cm.
 	constexpr float FightFleshKickPerDamage = 30.0f;
@@ -3182,6 +3185,47 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 	Blow.Stopped = Stopped;
 	SpawnImpact(Blow);
 	SpawnWeaponHitFx(Attacker, Target, At, Direction);
+	SpawnBlowWeight(Attacker, Target, Direction, Amount);
+}
+
+// The weight of a creature's blow (docs/design/insect-motion.md "Hits"): its clip stops short as it strikes, a struck
+// creature rocks by the two weights, and a heavy one's blow beats dust from the ground under the one struck.
+void UFightSubsystem::SpawnBlowWeight(colony::Entity Attacker, colony::Entity Target, const FVector& Direction, float Amount)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const USimAnimalSubsystem* Animals = GetWorld() ? GetWorld()->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+	ASimAnimalActor* Striker = Animals && Attacker != colony::kNoEntity ? Animals->FindAnimal(Attacker) : nullptr;
+	if (!Striker || !Bridge || !Bridge->GetDefs() || Target == colony::kNoEntity)
+	{
+		return;
+	}
+	Striker->LandBlow();
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* By = Snap.find(Attacker);
+	const colony::ThingView* On = Snap.find(Target);
+	FVector Ground;
+	if (!By || !On || !By->def.valid() || !On->def.valid() || !Bridge->GetBlendedLocation(Target, Ground))
+	{
+		return;
+	}
+	const colony::Def& StruckDef = Bridge->GetDefs()->get(On->def);
+	const float ByKg = colony::bodyMassKg(Bridge->GetDefs()->get(By->def));
+	// Machines rock in SpawnImpact.
+	if (ASimAnimalActor* Struck = Animals->FindAnimal(Target); Struck && StruckDef.text("race.intelligence") != "Mechanoid")
+	{
+		Struck->Jolt(Direction, FMath::Clamp(Amount / 20.0f, 0.2f, 1.0f) * colony::strikeWeight(ByKg, colony::bodyMassKg(StruckDef), 1.8f));
+	}
+	if (ByKg < FightDustFromKg)
+	{
+		return;
+	}
+	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	{
+		FLinearColor Tint;
+		bool bTint = false;
+		const EImpactDust Dust = FightImpactDust(Bridge, colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
+		Blast->AddSlamImpact(Ground, Direction.GetSafeNormal2D(), FMath::Clamp(ByKg / 900.0f, 0.15f, 0.8f), Dust);
+	}
 }
 
 // A weapon's own burst on a blow (defs `visual.hitFx`): the zeushammer's electricity (sneed 2026-11-23: "when it hits
@@ -3258,12 +3302,14 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 		return;
 	}
 	// The sim's height, kept over the drawn ground.
-	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y);
-	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, 0);
+	const int32 Level = colony::Map::footLevel(Event.cell.level);
+	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y, Level);
+	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, Level);
 	const FVector At = Ground + FVector(0.0, 0.0, FMath::Max(0.0f, Event.z - GroundM) * 100.0f);
 	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
 	const bool bGround = What == TEXT("ground");
 	const bool bWall = What == TEXT("wall");
+	const bool bWater = What == TEXT("water");  // fallen into deep water (falls.md)
 	const bool bJaws = What == TEXT("jaws") || What == TEXT("shake") || What == TEXT("snap");
 	const float Hard = FMath::Clamp(Event.amount / 14.0f, 0.0f, 1.0f);  // metres a second, for the ones that strike something
 	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
@@ -3280,7 +3326,7 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
 	if (Sounds && (!bJaws || What == TEXT("snap")))
 	{
-		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
 		if (Event.amount > 1.5f || bJaws)
 		{
 			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);
@@ -4126,6 +4172,11 @@ bool UFightSubsystem::Roll(const FVector2D& Input)
 	const colony::Entity Pawn = Protagonist->GetControlled();
 	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Pawn);
 	if (!View || View->downed || View->dead || View->rollPhase != 0 || Bridge->GetSteps() <= LastFireStep)
+	{
+		return false;
+	}
+	// In the air there is nothing to dive off, and holding the key pulls out a glider (UGliderSubsystem).
+	if (View->gliding.on || View->thrown || View->traverse.kind != colony::TraverseKind::None)
 	{
 		return false;
 	}

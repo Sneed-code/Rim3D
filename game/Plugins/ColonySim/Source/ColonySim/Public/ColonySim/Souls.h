@@ -302,6 +302,11 @@ struct SoulsRules {
     // is at most pushMaxBodySize (a person or something of a person's size); a bigger one doesn't move.
     float pushMaxBodySize = 1.6f;
     int shoveSteps = 9;
+    // By weight (docs/design/insect-motion.md "Hits"): the push times the root of the attacker's weight over the struck one's
+    // (kg), at most this many times more or less; near equals keep it as it is. One at least pushBigRatio times as heavy
+    // moves a body over pushMaxBodySize too.
+    float pushWeightMost = 1.8f;
+    float pushBigRatio = 2.0f;
     // The thrust: the attacker lunges up to thrustLunge metres (its clip's own step included) toward its target, stopping
     // thrustRoom off it. It drives the target back thrustPushBase metres plus thrustPushPerMetre for each metre the lunge
     // closed (at most thrustPushMax). Closed less than thrustDragFrom (it started close): a quick shove that throws the

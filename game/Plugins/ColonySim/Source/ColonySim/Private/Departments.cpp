@@ -10,6 +10,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/OtherMaps.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Things.h"
@@ -1038,7 +1039,8 @@ DepartmentsSaved DepartmentSystem::saved() const {
     out.assignNew = assignNew_;
     out.knowsPeople = knowsPeople_;
     out.ratios = ratios_;
-    const auto stays = [&](Entity pawn) { return things_.registry().valid(pawn) && things_.registry().all_of<Colonist>(pawn); };
+    // Those away on another map too: they come home to the work the player set for them.
+    const auto stays = [&](Entity pawn) { return things_.registry().valid(pawn) && things_.registry().any_of<Colonist, AwayPawn>(pawn); };
     std::copy_if(known_.begin(), known_.end(), std::back_inserter(out.known), stays);
     std::copy_if(byHand_.begin(), byHand_.end(), std::back_inserter(out.byHand), stays);
     std::copy_if(undo_.begin(), undo_.end(), std::back_inserter(out.undo), [&](const AssignUndo& u) { return stays(u.pawn); });

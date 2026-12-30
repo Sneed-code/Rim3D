@@ -12,7 +12,9 @@
 #include "ColonySim/Hold.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mineables.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Plants.h"
@@ -1208,6 +1210,35 @@ float CombatSystem::traceReach() const {
 TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
                              CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
                              const std::vector<Entity>* only, bool world) const {
+    // In or out of the insect lair: up to the mouth on one level, from there on the other. Each part stays on its own level
+    // whatever the rounding says about its ends: a line that starts right at the mouth would else be cut again and again.
+    if (map_.hasDeepLevel() && (level == 0 || level == Map::kDeepLevel)) {
+        float cross = 0.0f;
+        const int beyond = map_.levelAcross(ax, ay, bx, by, level);
+        if (beyond != level && map_.throughMouth(ax, ay, bx, by, cross)) {
+            const float past = std::min(1.0f, cross + 1.0e-3f);
+            const float mx = ax + (bx - ax) * past;
+            const float my = ay + (by - ay) * past;
+            const float mz = az + (bz - az) * past;
+            if (mz < map_.lair().ceilingAt(mx, my)) {
+                TraceHit near = traceOn(ax, ay, az, ax + (bx - ax) * cross * 0.999f, ay + (by - ay) * cross * 0.999f, az + (bz - az) * cross * 0.999f, level,
+                                        skipPawn, skipCell, pawns, drawn, trees, only, world);
+                if (near.kind != ProjectileHitKind::None) {
+                    near.t *= cross * 0.999f;
+                    return near;
+                }
+                TraceHit rest = traceOn(mx, my, mz, bx, by, bz, beyond, skipPawn, skipCell, pawns, drawn, trees, only, world);
+                rest.t = past + (1.0f - past) * rest.t;
+                return rest;
+            }
+        }
+    }
+    return traceOn(ax, ay, az, bx, by, bz, level, skipPawn, skipCell, pawns, drawn, trees, only, world);
+}
+
+TraceHit CombatSystem::traceOn(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
+                               CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
+                               const std::vector<Entity>* only, bool world) const {
     TraceHit best;
     const float dx = bx - ax;
     const float dy = by - ay;
@@ -1313,6 +1344,12 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
                 const float t = above0 <= 0.0f ? tIn : tIn + (tOut - tIn) * above0 / (above0 - above1);
                 at(t, best);
                 best.kind = ProjectileHitKind::Ground;
+                break;
+            }
+            // The lair's ceiling.
+            if (level == Map::kDeepLevel && z1 > z0 && z1 > map_.lair().ceilingAt(ax + dx * tOut, ay + dy * tOut)) {
+                at(tOut, best);
+                best.kind = ProjectileHitKind::Rock;
                 break;
             }
             if (tOut >= 1.0f) {
@@ -2689,6 +2726,7 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
         explode(ex);
         return;
     }
+    shootRock(hit, p, damage * p.damageFactor);
     switch (hit.kind) {
         case ProjectileHitKind::Building:
         case ProjectileHitKind::Plant: {
@@ -3386,8 +3424,11 @@ void CombatSystem::step(Rng& rng) {
             }
             TraceHit hit;
             float impactSpeed = 0.0f;
+            const float wasX = p.x;
+            const float wasY = p.y;
             const BounceResult result = flyBouncing(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.launcher, p.startCell,
                                                     flying.gravityFactor, flying.bounce, hit, impactSpeed);
+            p.level = map_.levelAcross(wasX, wasY, p.x, p.y, p.level);
             bool burst = result == BounceResult::Pawn;
             if (result == BounceResult::Gone) {
                 burst = true;
@@ -3507,6 +3548,7 @@ void CombatSystem::step(Rng& rng) {
             reg.destroy(shot);
             continue;
         }
+        p.level = map_.levelAcross(p.x, p.y, nx, ny, p.level);
         p.x = nx;
         p.y = ny;
         p.z = nz;
@@ -4091,6 +4133,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             }
         }
     }
+    blastRock(ex, blast.buildingFactor * blast.impassableFactor * blast.wallFactor, falloff);
     // Knock-overs (solids.md): the blast tips over the free-standing things it reaches, once the damage is done.
     if (blastHook_) {
         blastHook_(ex);
@@ -4142,6 +4185,91 @@ bool CombatSystem::hurtPlant(CellPos c, int damage, float fromX, float fromY) {
         events_->push_back(std::move(fell));
     }
     return true;
+}
+
+void CombatSystem::hurtRock(CellPos c, int damage) {
+    const DefId was = rock_->defAt(c);
+    if (was.valid() && damage > 0 && rock_->hit(c, damage) && events_ != nullptr) {
+        rock_->tellMined(*events_, c, was);
+    }
+}
+
+// A shot chips the rock it meets, bursts what stands in its way, and pods, strings and shells hanging or lying where it lands.
+void CombatSystem::shootRock(const TraceHit& hit, const Projectile& p, float amount) {
+    const bool met = hit.kind == ProjectileHitKind::Rock || hit.kind == ProjectileHitKind::Ground || (hit.kind == ProjectileHitKind::Building && hit.thing == kNoEntity);
+    if (rock_ == nullptr || !met || amount <= 0.0f || model_->rangedBuildingFactor <= 0.0f) {
+        return;
+    }
+    const int damage = std::max(1, static_cast<int>(std::lround(amount * model_->rangedBuildingFactor)));
+    // A hair on along its way: the point lies on the cell's edge.
+    const float speed = std::max(1.0e-4f, std::sqrt(p.vx * p.vx + p.vy * p.vy));
+    const CellPos ahead{static_cast<int>(std::floor(hit.x + p.vx / speed * 0.05f)), static_cast<int>(std::floor(hit.y + p.vy / speed * 0.05f)), p.level};
+    const CellPos before{static_cast<int>(std::floor(hit.x - p.vx / speed * 0.3f)), static_cast<int>(std::floor(hit.y - p.vy / speed * 0.3f)), p.level};
+    if (hit.kind != ProjectileHitKind::Ground || rock_->isStanding(rock_->defAt(ahead))) {
+        hurtRock(ahead, damage);
+    }
+    if (!(before == ahead) && rock_->isStanding(rock_->defAt(before))) {
+        hurtRock(before, damage);
+    }
+    if (p.level == Map::kDeepLevel) {
+        rockMap_->addScar(ahead, 8);
+        rockMap_->addScar(before, 8);
+    }
+}
+
+// A blast takes hit points off the rock faces it reaches and whatever stands in a cave, as RimWorld's bombs do; what hung or lay
+// loose near it is gone, and the hive's hide is torn off.
+void CombatSystem::blastRock(const Explosion& ex, float rockFactor, const std::function<float(float)>& falloff) {
+    if (rock_ == nullptr || ex.damage <= 0.0f || (ex.level != 0 && ex.level != Map::kSkyLevel && ex.level != Map::kDeepLevel)) {
+        return;
+    }
+    constexpr float kScarPerDamage = 5.0f;
+    const int reach = static_cast<int>(std::ceil(ex.radius)) + 1;
+    const int cx = static_cast<int>(std::floor(ex.x));
+    const int cy = static_cast<int>(std::floor(ex.y));
+    std::vector<std::pair<CellPos, int>> hits;
+    std::vector<std::pair<CellPos, int>> scars;
+    for (int y = cy - reach; y <= cy + reach; ++y) {
+        for (int x = cx - reach; x <= cx + reach; ++x) {
+            const CellPos c{x, y, ex.level};
+            if (!map_.inBounds(c)) {
+                continue;
+            }
+            const bool cave = ex.level == Map::kDeepLevel || (ex.level == 0 && map_.roof(c) == Roof::Thick);
+            if (!cave && !rock_->has(c)) {
+                continue;
+            }
+            const float nx = std::clamp(ex.x, static_cast<float>(x), static_cast<float>(x + 1)) - ex.x;
+            const float ny = std::clamp(ex.y, static_cast<float>(y), static_cast<float>(y + 1)) - ex.y;
+            const float d = std::sqrt(nx * nx + ny * ny);
+            if (d > ex.radius) {
+                continue;
+            }
+            // Rock behind rock is safe.
+            bool shielded = false;
+            const int steps = std::max(std::abs(x - cx), std::abs(y - cy));
+            for (int i = 1; i < steps && !shielded; ++i) {
+                const CellPos mid{cx + (x - cx) * i / steps, cy + (y - cy) * i / steps, ex.level};
+                shielded = map_.inBounds(mid) && (map_.terrain(mid) == Terrain::Rock || map_.terrain(mid) == Terrain::Air || map_.obstacleDm(mid) == kObstacleTallDm);
+            }
+            if (shielded) {
+                continue;
+            }
+            const float amount = ex.damage * falloff(d);
+            if (rock_->has(c)) {
+                hits.emplace_back(c, std::max(1, static_cast<int>(std::lround(amount * rockFactor))));
+            }
+            if (cave) {
+                scars.emplace_back(c, static_cast<int>(std::lround(amount * kScarPerDamage)));
+            }
+        }
+    }
+    for (const auto& [c, damage] : hits) {
+        hurtRock(c, damage);
+    }
+    for (const auto& [c, scar] : scars) {
+        rockMap_->addScar(c, scar);
+    }
 }
 
 int CombatSystem::damageStruck(const TraceHit& hit, float amount, bool melee) {

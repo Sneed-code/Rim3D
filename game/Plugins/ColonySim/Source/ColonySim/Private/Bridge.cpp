@@ -99,6 +99,8 @@ const char* bridgeLateCommandName() {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
         return "Slide";
+    } else if constexpr (std::is_same_v<Type, GliderCommand>) {
+        return "Glider";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         return "JetJump";
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
@@ -414,6 +416,7 @@ bool commandFromName(const std::string& name, Command& out) {
 
 const char* eventTypeName(EventType type) {
     switch (type) {
+        case EventType::PawnGlided: return "PawnGlided";
         case EventType::ThingSpawned: return "ThingSpawned";
         case EventType::ThingDespawned: return "ThingDespawned";
         case EventType::ThingDestroyed: return "ThingDestroyed";
@@ -470,6 +473,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterBeaten: return "ClusterBeaten";
         case EventType::PawnFlew: return "PawnFlew";
         case EventType::NestNews: return "NestNews";
+        case EventType::ColonistStranded: return "ColonistStranded";
         case EventType::WireStrung: return "WireStrung";
         case EventType::WireBroke: return "WireBroke";
         case EventType::WireShock: return "WireShock";
@@ -626,6 +630,7 @@ const char* eventTypeName(EventType type) {
         case EventType::AssaultArrived: return "AssaultArrived";
         case EventType::AssaultEnded: return "AssaultEnded";
         case EventType::AllyNews: return "AllyNews";
+        case EventType::MoundNews: return "MoundNews";
     }
     return "?";
 }

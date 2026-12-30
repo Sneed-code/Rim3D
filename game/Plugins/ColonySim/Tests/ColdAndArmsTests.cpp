@@ -184,6 +184,28 @@ TEST_CASE("Cold: a colonist whose frozen hands no longer work lets go of its wor
     CHECK(sim->map().buildingAt(CellPos{28, 24, 0}) != kNoEntity);
 }
 
+TEST_CASE("Health: a colonist poisoned to the brink drops an ordered haul instead of starting it again every step") {
+    auto sim = coldArmsSim(20.0f);
+    const Entity pawn = coldArmsColonist(*sim, 26, 24);
+    sim->submit(CreateStockpileCommand{CellRect{10, 10, 3, 3, 0}});
+    sim->things().spawn("WoodLog", CellPos{34, 24, 0}, 5);
+    sim->submit(PrioritizeWorkCommand{pawn, CellPos{34, 24, 0}, {}});
+    sim->stepMany(2);
+    COLDARMS_REQUIRE(coldArmsJob(*sim, pawn) == JobType::HaulToCell);
+    COLDARMS_REQUIRE(sim->health().setEnvironmentSeverity(pawn, sim->defs().idOf("Hediffs", "ToxicBuildup"), 0.85f));
+    sim->stepMany(3);
+    COLDARMS_REQUIRE(!sim->jobs().fitToWork(pawn));
+    int started = 0;
+    for (int i = 0; i < 60; ++i) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            started += e.type == EventType::JobStarted && e.thing == pawn && e.job == JobType::HaulToCell ? 1 : 0;
+        }
+    }
+    CHECK(started == 0);
+    CHECK_FALSE(sim->things().registry().all_of<ForcedWork>(pawn));
+}
+
 TEST_CASE("Health: a colonist poisoned to the brink lets go of its work, and takes it up again once its head is clear") {
     // It would lie unconscious in RimWorld. Here it stays up, and as a doctor it held its patient for three hours (soak, 384
     // seed 7 day 4).

@@ -8,6 +8,8 @@
       { "name": "nylon",   "weight": 0.11, "bend": 0.00004, "shear": 70,  "stretch": 18000, "air": 1.0,  "soak": 0.2, "crease": 0.45, "tear": 1200 },
       { "name": "wool",    "weight": 0.42, "bend": 0.00035, "shear": 60,  "stretch": 20000, "air": 0.6, "soak": 1.4, "crease": 0.15, "tear": 900 },
       { "name": "canvas",  "weight": 0.40, "bend": 0.0011,  "shear": 220, "stretch": 40000, "air": 0.8,  "soak": 0.6, "crease": 0.5,  "tear": 2400 },
+      { "name": "sail",    "weight": 0.17, "bend": 0.00025, "shear": 140, "stretch": 30000, "air": 0.8,  "soak": 0.2, "crease": 0.5,  "tear": 1500 },
+      { "name": "parachute", "weight": 0.045, "bend": 0.00003, "shear": 40, "stretch": 9000, "air": 0.9, "soak": 0.3, "crease": 0.35, "tear": 1000 },
       { "name": "tarp",    "weight": 0.19, "bend": 0.0005,  "shear": 260, "stretch": 40000, "air": 0.9,  "soak": 0.1, "crease": 0.85, "tear": 1500 },
       { "name": "hide",    "weight": 0.90, "bend": 0.0022,  "shear": 160, "stretch": 30000, "air": 0.8,  "soak": 0.5, "crease": 0.25, "tear": 3500 }
     ],

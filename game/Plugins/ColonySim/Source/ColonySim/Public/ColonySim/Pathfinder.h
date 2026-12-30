@@ -2,10 +2,12 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
 
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <array>
 #include <vector>
 
 namespace colony {
@@ -256,6 +258,8 @@ private:
 
     // Cell pass, indexed by cellKey.
     int cellsPerLevel_ = 0;
+    std::array<int, Map::kAllLevels> levelSlot_{};  // where a level's cells lie in the arrays, -1 for one this search leaves out
+    std::array<int, Map::kAllLevels> slotLevel_{};
     std::vector<float> g_;
     std::vector<int> parent_;
     std::vector<uint32_t> seen_;    // == generation_ when g_ and parent_ are valid

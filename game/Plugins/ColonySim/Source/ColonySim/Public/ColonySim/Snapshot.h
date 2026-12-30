@@ -155,6 +155,7 @@ struct ThingView {
     // who that is (`mountedBy`).
     Entity mount = kNoEntity;
     Entity mountedBy = kNoEntity;
+    bool stranded = false;  // on a floating rock with no way down, and the player was told (sky-rocks.md)
     uint8_t rideSeat = 0;
     float twist = 0.0f;
     float rideWind = 1.0f;
@@ -256,6 +257,10 @@ struct ThingView {
     // toppledAt is the step it fell (Unreal draws the fall from then). uprightMarked: the player ordered it stood up.
     bool toppled = false;
     bool uprightMarked = false;
+    // A brood mound (monsters.md "Insects think"): the player ordered it destroyed; how stirred up its nest is
+    // (0 quiet, 1 some have gone to look at a noise, 2 all of them are out to kill).
+    bool nestMarked = false;
+    uint8_t nestMood = 0;
     float toppleNx = 0.0f;
     float toppleNy = 0.0f;
     float toppleEdge = 0.0f;
@@ -530,6 +535,25 @@ struct ThingView {
         Entity prey = kNoEntity;
     };
     Flying flying;
+    // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
+    struct Gliding {
+        bool on = false;
+        bool canopy = false;
+        uint8_t phase = 0;    // GlidePhase
+        int step = 0;
+        DefId def;            // the glider's Things def
+        float lift = 0.0f;    // metres over the ground under it
+        float vx = 0.0f;      // over the ground, metres a second
+        float vy = 0.0f;
+        float vz = 0.0f;
+        float air = 0.0f;     // through the air
+        float yaw = 0.0f;     // where its nose points
+        float bank = 0.0f;    // radians, right side down
+        float lean = 0.0f;    // 1 forward to -1 back
+        float open = 0.0f;    // the cloth, 0 folded to 1 full
+        float torn = 0.0f;    // 0 whole to 1 in shreds
+    };
+    Gliding gliding;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
@@ -891,6 +915,8 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    bool workUse = true;   // colonists may take it to get to work...
+    bool forWork = false;  // ...if it is a machine for that at all (WorkFlights.h)
 };
 
 struct ShuttleView {
@@ -911,6 +937,19 @@ struct ShuttleView {
     float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to port and up positive
     float gunPitch = 0.0f;
     bool gunBusy = false;  // it has a target
+};
+
+// A craft flying over with paratroopers (docs/design/gliders.md section 5): off the map at both ends of its line.
+struct AirdropView {
+    uint32_t id = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;      // above sea level
+    float yaw = 0.0f;    // the way it flies, radians from x toward y
+    float speed = 0.0f;  // metres a second
+    std::string craft;   // its Things def
+    std::string faction;
+    int aboard = 0;      // yet to jump
 };
 
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).
@@ -1575,6 +1614,7 @@ struct Snapshot {
     std::vector<CellPos> landingZone;
     uint64_t landingZoneChanges = ~0ULL;
     std::vector<ShuttleView> shuttles;
+    std::vector<AirdropView> airdrops;
     std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
     std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)

@@ -209,10 +209,22 @@ void solveCurrentsAround(Field& f, const std::vector<float>& baseVx, const std::
     if (f.solid.size() != n) {
         f.solid.assign(n, 0);
     }
+    // Nothing stands in the water: the current is the base, and there is nothing to solve.
+    bool any = baseVx.size() != n || baseVy.size() != n || f.depth.size() != n;
+    for (size_t i = 0; i < n && !any; ++i) {
+        any = f.solid[i] != 0 && f.depth[i] > 0.0f;
+    }
     Field open = f;
     std::fill(open.solid.begin(), open.solid.end(), static_cast<uint8_t>(0));
-    solveCurrents(open, baseVx, baseVy, o, roughness);
-    solveCurrents(f, baseVx, baseVy, o, roughness);
+    if (any) {
+        solveCurrents(open, baseVx, baseVy, o, roughness);
+        solveCurrents(f, baseVx, baseVy, o, roughness);
+    } else {
+        f.vx.assign(n, 0.0f);
+        f.vy.assign(n, 0.0f);
+        open.vx = f.vx;
+        open.vy = f.vy;
+    }
     if (baseVx.size() != n || baseVy.size() != n) {
         return;
     }

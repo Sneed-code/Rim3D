@@ -255,13 +255,14 @@ float TrainSystem::sideOf(const RailRoute& route, float s, bool outward) const {
     return outward ? kRailTrackM : -kRailTrackM;
 }
 
-void TrainSystem::look() {
+void TrainSystem::look(int64_t steps) {
+    lookedAt_ = steps;
     trains_.clear();
     if (blocked_ || !layout_.any()) {
         return;
     }
     const float train = rules_.trainM();
-    timetable_.near(tile_, time_.steps, rules_.tileM * 0.5f + train + 400.0f, passes_);
+    timetable_.near(tile_, steps, rules_.tileM * 0.5f + train + 400.0f, passes_);
     for (const TrainPass& p : passes_) {
         const int r = p.line < static_cast<int>(routeOfLine_.size()) ? routeOfLine_[static_cast<size_t>(p.line)] : -1;
         if (r < 0) {
@@ -408,12 +409,22 @@ float TrainSystem::comingTo(float x, float y, float within) const {
     return best;
 }
 
+void TrainSystem::restore(const Saved& saved) {
+    checked_ = saved.checked;
+    blocked_ = saved.blocked;
+    told_ = saved.told;
+    if (saved.lookedAt >= 0 && layout_.any()) {
+        look(saved.lookedAt);
+        solids();
+    }
+}
+
 void TrainSystem::step(ThrowSystem& thrown, Rng& rng) {
     if (!layout_.any()) {
         return;
     }
     lineClear();
-    look();
+    look(time_.steps);
     solids();
     std::vector<int> here;
     std::vector<ThrowSystem::TrainRam> cars;

@@ -1,0 +1,6 @@
+commit d3f9494479e9e423faff3f8416e717e1ab132dc0
+The art steps of the sky pack, run on the PC on 2026-12-30 (QLD, done 4:19pm) by tools/update.py in C:\Dev\Rim3D-base733, with the PC's real models and pictures, on 2401e4841; nothing an art step reads changed since.
+32 steps were due, 32 ran, 0 failed, 7946 s in all. The art check on this commit says nothing is due.
+Seconds: insect-shells 2132, codex-models 1637, codex-art 1626, gun-art 1247, breakables 1149, plant-art 822, solid-shapes 806, animal-art 625, cave-kit-models 619, animal-tack 579, lair-kit-models 530, sounds 164,
+animal-coat 156, foliage-materials 144, concord-art 129, building-detail 120, lair-kit-art 105, cave-kit-art 91, cloth-art 90, build-look 67, wet-look 55, animal-ragdolls 42, wire-art 40, heavy-walk 38, codex-fx 32,
+lair-hide-art 31, cliff-scans-look 31, rock-kit-look 28, lair-hide-tex 19, animal-wild-prep 2, animal-pet-prep 2, animal-glb-join 0. All twelve tests of the trial ran after them.

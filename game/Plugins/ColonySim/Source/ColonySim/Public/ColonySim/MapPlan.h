@@ -67,6 +67,9 @@ public:
     float hillShare = -1.0f;      // of the map, in place of the world tile's; under 0 leaves that
     float mountainShare = -1.0f;
     float marsh = -1.0f;
+    float skyRocks = -1.0f;       // the chance of floating rocks, in place of the biome's
+    float skyRockX = -1.0f;       // where the biggest hangs, map metres; under 0 the seed finds a place
+    float skyRockY = -1.0f;
 
 private:
     static float shareIn(const PlanArea& a, float x, float y);

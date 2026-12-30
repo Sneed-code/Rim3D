@@ -95,6 +95,11 @@ std::shared_ptr<const MapPlan> MapPlan::read(const DefDatabase& defs, const std:
     plan->hillShare = static_cast<float>(def->number("hillShare", -1.0));
     plan->mountainShare = static_cast<float>(def->number("mountainShare", -1.0));
     plan->marsh = static_cast<float>(def->number("marsh", -1.0));
+    if (def->count("skyRockAt") == 2) {
+        plan->skyRockX = static_cast<float>(def->numberAt("skyRockAt", 0)) * sx;
+        plan->skyRockY = static_cast<float>(def->numberAt("skyRockAt", 1)) * sy;
+    }
+    plan->skyRocks = static_cast<float>(def->number("skyRocks", -1.0));
     return plan;
 }
 

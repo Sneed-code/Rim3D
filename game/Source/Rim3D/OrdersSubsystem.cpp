@@ -53,6 +53,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
@@ -2220,6 +2221,30 @@ int32 UOrdersSubsystem::ToggleUpright(const USimSubsystem& Bridge, const TArray<
 	return CommandsSent - SentBefore;
 }
 
+/** A selected brood mound (docs/design/monsters.md "Insects think"), or null. */
+static const colony::ThingView* OrdNestOf(const USimSubsystem& Bridge, const colony::ThingView* Only)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	return Sim && Only && Only->category == colony::ThingCategory::Building && Only->def == Sim->defs().idOf("Things", "Hive") ? Only : nullptr;
+}
+
+static FString OrdNestTip(const colony::ThingView& Nest)
+{
+	const TCHAR* Mood = Nest.nestMood == 2 ? TEXT("The nest is out to kill.") : Nest.nestMood == 1 ? TEXT("Something in it has heard you.") : TEXT("The nest is quiet.");
+	return Nest.nestMarked
+		? FString::Printf(TEXT("Your people are on their way to take it apart. Click to call them off. %s"), Mood)
+		: FString::Printf(TEXT("Send your people to destroy it: those you have drafted, or everyone who is armed. They fight whatever comes at them and go back to work after. %s"), Mood);
+}
+
+int32 UOrdersSubsystem::ToggleNestOrder(const colony::ThingView& Nest)
+{
+	const int32 SentBefore = CommandsSent;
+	Submit(colony::ThingMarkCommand{Nest.id, colony::ThingMark::DestroyNest, !Nest.nestMarked});
+	Say(Nest.nestMarked ? FString(TEXT("Called off: the nest is left alone")) : FString(TEXT("On their way to destroy the nest")));
+	FlushIfPaused();
+	return CommandsSent - SentBefore;
+}
+
 int32 UOrdersSubsystem::CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 {
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
@@ -2529,6 +2554,20 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		}
 	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::ThingView* Nest = OrdNestOf(Bridge, Only))
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selnest";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_hunt"), Size);
+		Gizmo.Label = TEXT("Destroy nest");
+		Gizmo.bOn = Nest->nestMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(OrdNestTip(*Nest));
+		if (bClicked)
+		{
+			ToggleNestOrder(*Nest);
+		}
+	}
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
 		// A glass house's roof shape (docs/design/glass-houses.md): each click turns it to the next, gable, arch, dome.
@@ -2674,6 +2713,15 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::ThingView* Nest = OrdNestOf(Bridge, Only))
+	{
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Destroy nest##SelNest"), Nest->nestMarked, Size))
+		{
+			ToggleNestOrder(*Nest);
+		}
+		ColonyHud::Tip(OrdNestTip(*Nest));
+	}
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
 		ImGui::SameLine();
@@ -4048,6 +4096,8 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			FVector(0.0, 1.0, 0.0), false);
 		++Drawn;
 	};
+	const colony::Map& Map = Bridge.GetSim()->map();
+	const int32 TopShown = ULevelsSubsystem::TopShownLevel(World);
 	for (const colony::DesignationView& Mark : Snapshot.designations)
 	{
 		if (Drawn >= 4000)
@@ -4067,7 +4117,14 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 		}
 		if (Color)
 		{
-			Ring(Mark.cell.x, Mark.cell.y, OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y) + 8.0, *Color, 38.0f);
+			const bool bDeep = Mark.cell.level == colony::Map::kDeepLevel;
+			if (bDeep != (TopShown == colony::Map::kDeepLevel))
+			{
+				continue;  // in the insect lair, seen when looking into it, and only then
+			}
+			const double Top = bDeep ? Bridge.GetWorldOrigin().Z + Map.lair().floorAt(static_cast<float>(Mark.cell.x) + 0.5f, static_cast<float>(Mark.cell.y) + 0.5f) * 100.0
+									 : OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y);
+			Ring(Mark.cell.x, Mark.cell.y, Top + 8.0, *Color, 38.0f);
 		}
 	}
 	// A building marked to be taken down has no ring of its own (sneed 2026-12-05): its selection ring turns red while it

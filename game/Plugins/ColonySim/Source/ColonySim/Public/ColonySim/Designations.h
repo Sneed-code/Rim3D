@@ -42,7 +42,8 @@ public:
     size_t count() const { return marks_.size(); }
     size_t countOf(DesignationKind kind) const;
 
-    // The index a cell is kept under: the ground's cells, then those of the floating tops (Map::kSkyLevel). -1 for others.
+    // The index a cell is kept under: the ground's cells, then those of the floating tops (Map::kSkyLevel), then the
+    // insect lair's (Map::kDeepLevel). -1 for others.
     int indexOf(CellPos c) const;
     CellPos cellOf(int index) const;
     // Every mark as (index, kind), in cell order.

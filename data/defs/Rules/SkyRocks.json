@@ -9,6 +9,7 @@
    "fragments": {"min": 24, "per100Ha": 22, "max": 52, "radiusMinM": 1.4, "radiusMaxM": 9},
    "distant": {"count": 20, "nearM": 1500, "farM": 11000, "radiusMinM": 130, "radiusMaxM": 700, "lowM": 170, "highM": 900},
    "ore": {"Ore_Uranium": {"mainLumps": 2, "isleLumps": 0.35, "sizeMin": 8, "sizeMax": 14, "color": [0.17, 0.21, 0.11]}, "Ore_Loftiron": {"mainLumps": 3, "isleLumps": 0.8, "sizeMin": 7, "sizeMax": 13, "color": [0.12, 0.15, 0.2]}},
+   "trees": ["Plant_TreeKapok", "Plant_TreeCloudLaurel", "Plant_TreeCecropia", "Plant_TreeFern"],
    "dress": {
      "about": "What the rocks are dressed with, looks only (SkyDress.h). plants: species, age and how many models of it PlantModels.json has; weight is how often; a climber's last number is its height in metres.",
      "look": {"color": [0.33, 0.265, 0.185], "pull": 0.8},

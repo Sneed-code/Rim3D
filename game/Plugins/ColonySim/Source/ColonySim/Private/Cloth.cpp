@@ -363,6 +363,64 @@ void Sheet::wear(const std::vector<Vec>& worn, const std::vector<float>& reach, 
     own_ = {};
 }
 
+void Sheet::rip(const Rip& rip) {
+    if (p_.empty()) {
+        return;
+    }
+    const int lines = rip.down ? cols_ : rows_;
+    const int length = rip.down ? rows_ : cols_;
+    const int line = std::clamp(static_cast<int>(rip.at * static_cast<float>(lines - 1)), 0, lines - 2);
+    bool bNew = false;
+    for (int n = 0; n < length; ++n) {
+        const float t = static_cast<float>(n) / static_cast<float>(length - 1);
+        if (t >= rip.from - 1e-4f && t <= rip.to + 1e-4f) {
+            uint8_t& gone = rip.down ? cutDown_[static_cast<size_t>(at(line, n))] : cutAcross_[static_cast<size_t>(at(n, line))];
+            bNew = bNew || gone == 0;
+            gone = 1;
+        }
+    }
+    if (!bNew) {
+        return;
+    }
+    // Every thread that ran across it lets go, straight or slanting.
+    const auto parted = [this, &rip, line](int a, int b) {
+        const int alongA = rip.down ? a % cols_ : a / cols_, alongB = rip.down ? b % cols_ : b / cols_;
+        const int crossA = rip.down ? a / cols_ : a % cols_, crossB = rip.down ? b / cols_ : b % cols_;
+        const int low = std::min(alongA, alongB), high = std::max(alongA, alongB);
+        if (low > line || high <= line || high - low > 2) {
+            return false;  // high - low > 2: round the back of a round piece, never through here
+        }
+        const auto gone = [this, &rip, line](int n) { return rip.down ? cut(line, n, true) : cut(n, line, false); };
+        return gone(crossA) || gone(crossB);
+    };
+    links_.erase(std::remove_if(links_.begin(), links_.end(), [&parted](const Link& l) { return parted(l.a, l.b); }), links_.end());
+    bends_.erase(std::remove_if(bends_.begin(), bends_.end(), [&parted](const Bend& b) { return parted(b.a, b.b); }), bends_.end());
+}
+
+void Sheet::loosen(const std::vector<float>& reach) {
+    if (reach.size() != p_.size() || worn_.empty()) {
+        return;
+    }
+    bool bNew = false;
+    for (size_t n = 0; n < reach.size(); ++n) {
+        const uint8_t held = reach[n] <= 1e-4f ? 1 : 0;
+        bNew = bNew || held != held_[n];
+        held_[n] = held;
+    }
+    reach_ = reach;
+    if (bNew) {
+        inverse_.clear();
+    }
+}
+
+void Sheet::shift(const Vec& by) {
+    for (std::vector<Vec>* points : {&p_, &last_}) {
+        for (Vec& p : *points) {
+            p = p + by;
+        }
+    }
+}
+
 void Sheet::carry(const std::vector<Vec>& worn) {
     if (worn.size() == worn_.size()) {
         worn_ = worn;

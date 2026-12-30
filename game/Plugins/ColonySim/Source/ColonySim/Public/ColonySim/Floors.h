@@ -16,7 +16,7 @@ namespace colony {
 class Map;
 class StateHasher;
 
-// The floors laid on the ground (docs/design/room-stats.md): at most one per cell, a Terrain def
+// The floors laid on the ground, a floating rock's top included (docs/design/room-stats.md): at most one per cell, a Terrain def
 // from data/defs/Terrain/Floors.json (wood floor, stone tiles...). A floor sets the cell's beauty
 // and cleanliness in place of the bare ground's, and is the reason dirt can be dropped: pawns pick
 // dirt up on bare ground and drop it on floors.
@@ -38,7 +38,7 @@ public:
     bool isFloorDef(DefId def) const;
 
     size_t count() const { return floors_.size(); }
-    // Every floor as (cell index, def), in cell order.
+    // Every floor as (Map::surfaceIndex, def), in cell order.
     const std::map<int, DefId>& all() const { return floors_; }
     // Goes up whenever a floor is laid or taken off.
     uint64_t changes() const { return changes_; }

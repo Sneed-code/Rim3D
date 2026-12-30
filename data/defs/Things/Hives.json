@@ -11,6 +11,7 @@
   "passability": "Impassable",
   "fillPercent": 0.5,
   "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/Hive/SM_Hive.SM_Hive",
+   "sound": {"life": "Hive_Hum"},
    "parts": [
     {
      "shape": "cylinder",
@@ -69,11 +70,25 @@
    "spreadRange": 10,
    "maxHives": 30
   },
+  "nest": {
+   "shot": 1.0,
+   "blast": 3.0, "blastRange": 70,
+   "dug": 0.6, "digging": 0.1, "digRange": 18,
+   "drilling": 0.15, "drillRange": 40,
+   "halfLife": 1200,
+   "scoutAt": 1.0, "scouts": 2, "scoutEvery": 900,
+   "angryAt": 6.0, "angrySeconds": 1800, "angryLeash": 60,
+   "nestRange": 20, "intruderRange": 20,
+   "drillMtbDays": 17, "drillCooldownDays": 7, "drillCooldownRange": 10,
+   "drillDelay": 840, "drillPoints": [200, 1000]
+  },
   "unverified": [
    "stats.maxHitPoints",
-   "hive.spreadRange"
+   "hive.spreadRange",
+   "nest.drillMtbDays: RimWorld's deep drill infestation, for each drill at work",
+   "nest.drillDelay, drillPoints"
   ],
-  "ours": ["hive.props, propsPerHive, propRadius: the hive props scattered round each new mound (sneed 2026-12-06)", "hive.chitinColours: the hive colours its insects are tinted with (sneed 2026-12-04), picked per area by Unreal", 
+  "ours": ["nest: what the insects hear and what they do about it (docs/design/monsters.md 'Insects think'), but for drillMtbDays, drillCooldownDays, drillCooldownRange, drillDelay and drillPoints, which are RimWorld's", "hive.props, propsPerHive, propRadius: the hive props scattered round each new mound (sneed 2026-12-06)", "hive.chitinColours: the hive colours its insects are tinted with (sneed 2026-12-04), picked per area by Unreal", 
    "hive",
    "visual"
   ],

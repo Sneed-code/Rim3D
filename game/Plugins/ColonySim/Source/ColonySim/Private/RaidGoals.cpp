@@ -125,7 +125,7 @@ std::string RaidSystem::describe(const Squad& squad) const {
     const std::string who = squad.strategy == RaidStrategy::Scouts ? (one ? " scout from " : " scouts from ") : (one ? " raider from " : " raiders from ");
     return (squad.strategy == RaidStrategy::Scouts ? "Scouts: " : "Raid: ") + std::to_string(squad.started) + who + from + (one ? " has" : " have") +
            (squad.strategy == RaidStrategy::Scouts ? " been seen watching the colony." : " come to attack the colony.") +
-           (squad.aboard > 0 ? " Their landers are coming down." : how);
+           (squad.aboard == 0 ? how : dropping(squad.id) ? " They are jumping out of the sky by parachute." : " Their landers are coming down.");
 }
 
 // The building the most worth blowing up, by the rules' list, and a cell beside it to do it from. A place that can't be walked

@@ -97,6 +97,13 @@ struct COLONY_API SkyRockRules {
     static SkyRockRules read(const DefDatabase& defs);
 };
 
+// What a map drawn by hand asks of them (MapPlan.h): ground nothing may hang over, and where the biggest hangs.
+struct SkyRockPlan {
+    std::function<bool(float, float)> keepClear;  // unset: nowhere
+    bool hasMain = false;
+    float mainX = 0.0f, mainY = 0.0f;
+};
+
 class COLONY_API SkyRocks {
 public:
     // The walking surface of the tops, kept by Map as its sky level. Corners as the ground's; NaN where there is no top.
@@ -118,7 +125,8 @@ public:
         float ledge = 1.0f;  // how far the beds stand out in this block, as a share
     };
 
-    void build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int mapHeight, const std::function<float(int, int)>& landTop, Tops& tops);
+    void build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int mapHeight, const std::function<float(int, int)>& landTop, Tops& tops,
+               const SkyRockPlan& plan = {});
 
     bool empty() const { return rocks_.empty(); }
     const std::vector<SkyRock>& rocks() const { return rocks_; }

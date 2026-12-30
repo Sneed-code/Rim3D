@@ -177,7 +177,11 @@ bool allyBring(Sim& sim, AllyLog& log, float raid = 500.0f, const char* pay = "g
     }
     return allyRun(sim, 2 * static_cast<int>(kSecondsPerHour), log, [&] {
         const Contingent* c = allyGroup(sim);
-        return c != nullptr && c->phase == AllyPhase::Fighting;
+        // Those who come by parachute (gliders.md) are all here once the last has jumped.
+        return c != nullptr && c->phase == AllyPhase::Fighting &&
+               std::none_of(sim.raids().state().squads.begin(), sim.raids().state().squads.end(), [&](const Squad& q) {
+                   return q.aboard > 0 && std::find(c->squads.begin(), c->squads.end(), q.id) != c->squads.end();
+               });
     });
 }
 

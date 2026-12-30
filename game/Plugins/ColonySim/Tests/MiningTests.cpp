@@ -181,6 +181,7 @@ TEST_CASE("Mining: a new map has two or three rock types in patches, and ore lum
 
     size_t rockCells = 0;
     size_t covered = 0;
+    size_t standing = 0;
     for (int y = 0; y < sim.map().height(); ++y) {
         for (int x = 0; x < sim.map().width(); ++x) {
             const CellPos c{x, y, 0};
@@ -188,13 +189,14 @@ TEST_CASE("Mining: a new map has two or three rock types in patches, and ore lum
                 ++rockCells;
                 covered += rock.has(c) ? 1 : 0;
             } else {
-                CHECK_FALSE(rock.has(c));
+                CHECK((!rock.has(c) || rock.isStanding(rock.defAt(c))));  // (a dripstone column in a cave)
+                standing += rock.has(c) ? 1 : 0;
             }
         }
     }
     CHECK(rockCells > 1000);
     CHECK(covered == rockCells);
-    CHECK(rock.count() == rockCells);
+    CHECK(rock.count() == rockCells + standing);
     CHECK(rock.rockTypes().size() >= 2);
     CHECK(rock.rockTypes().size() <= 3);
 
@@ -202,7 +204,7 @@ TEST_CASE("Mining: a new map has two or three rock types in patches, and ore lum
     for (const DefId def : rock.defs()) {
         if (rock.isOre(def)) {
             oreCells += rock.countOf(def);
-        } else {
+        } else if (!rock.isStanding(def)) {
             const bool onThisMap = std::find(rock.rockTypes().begin(), rock.rockTypes().end(), def) != rock.rockTypes().end();
             CHECK((rock.countOf(def) > 0) == onThisMap);
         }

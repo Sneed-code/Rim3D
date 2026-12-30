@@ -15,6 +15,9 @@
 
 namespace colony {
 
+struct Position;
+
+class AirdropSystem;
 class LandingSystem;
 struct Shuttle;
 class ArtillerySystem;
@@ -222,6 +225,8 @@ struct RaidState {
 
 // `edge` for a raid that comes by its faction's landers (Factions `landers.raid`).
 inline constexpr int kRaidByLander = -2;
+// ...and for one that jumps out of its faction's craft high overhead (Factions `paradrop`, gliders.md section 5).
+inline constexpr int kRaidByDrop = -3;
 
 // The numbers (RaidRules in data/defs/Rules/RaidRules.json).
 struct RaidRules {
@@ -409,10 +414,10 @@ public:
     // Cells nobody runs to for shelter, whatever roof they have (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
     // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
-    // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
-    bool dangerNear(float x, float y, float radius);
+    // step; what is down in the insect lair is no danger to who stands on the ground above it). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
+    bool dangerNear(const Position& at, float radius);
     // The same for a place away from home: further than `sightRange` from the middle of the colony (known since its first alarm).
-    bool farFromHomeInDanger(float x, float y, float radius);
+    bool farFromHomeInDanger(const Position& at, float radius);
     void forgetDangers() { dangersKnown_ = false; }
     // Riding (riding.md): puts some of a new assault's raiders on mounts (raiders, faction, points, squad), and takes what a
     // raider rides off the map with it.
@@ -569,11 +574,16 @@ public:
 
     // Landers: who they land with, and the people of one that touched down or was lost on the way.
     void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void setAirdrop(AirdropSystem* airdrop) { airdrop_ = airdrop; }
+    // One of a squad's people out of a craft overhead, enlisted and armed; kNoEntity when it is all over and it stays in its seat.
+    bool dropping(uint32_t squad) const;  // its craft are on their way over
+    Entity paratrooper(uint32_t squad, const std::string& kind, CellPos cell);
     void disembark(const Shuttle& lander);
     void landerLost(const Shuttle& lander);
 
 private:
     LandingSystem* landing_ = nullptr;
+    AirdropSystem* airdrop_ = nullptr;
 
     struct PawnKind {
         std::string defName;
@@ -592,6 +602,7 @@ private:
     // Reads a PawnKinds def; false with `error` when a raider can't be made of it.
     bool readPawnKind(const std::string& name, const Def* faction, PawnKind& out, std::string& error) const;
     // Sends as many of `kinds` as fit down in landers and takes them off the list; returns how many are on their way.
+    int sendDrop(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     // Every other free cell round `from`, nearest first.
     std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;
@@ -656,11 +667,12 @@ private:
     void thinkAlarm();
     void thinkAdaptation();
     void setAlarm(bool on, const char* why);
+    DefenseRole alarmRole(Entity pawn) const;
     void callUp(Entity pawn, const std::vector<Entity>& spotted);
     CellPos defensePoint(Entity pawn, const DefensePlan* plan);
     CellPos shelterCell(Entity pawn);
     // Where the shelter rules see danger: able enemies (not calm animals, prisoners, visitors or the downed) and brood mounds.
-    std::vector<std::pair<float, float>> shelterDangers() const;
+    std::vector<Position> shelterDangers() const;
     CellPos exitCell(Entity pawn, const Squad& squad, bool* reachable = nullptr);
     void corner(Entity pawn, const char* why);
     bool nearestFree(float x, float y, int level, CellPos from, int radius, CellPos& out);
@@ -697,7 +709,7 @@ private:
     std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;
-    std::vector<std::pair<float, float>> dangers_;  // cache: shelterDangers this step
+    std::vector<Position> dangers_;  // cache: shelterDangers this step
     bool dangersKnown_ = false;
     std::function<bool()> busy_;
     std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;

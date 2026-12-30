@@ -338,7 +338,9 @@ public:
                 continue;
             }
             const CellPos cell = jobs.designations().cellOf(index);
-            if (cell.level != at.level || !jobs.mineables().has(cell)) {
+            // One walks into the insect lair from the ground: a mark there sends somebody down.
+            const bool walkIn = (cell.level == Map::kDeepLevel && at.level == 0) || (cell.level == 0 && at.level == Map::kDeepLevel);
+            if ((jobs.offLevel(cell.level, at.level) && !walkIn) || !jobs.mineables().has(cell)) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
@@ -371,7 +373,7 @@ public:
                 continue;
             }
             const CellPos cell = jobs.designations().cellOf(index);
-            if (cell.level != at.level || !floors->at(cell).valid()) {
+            if (jobs.offLevel(cell.level, at.level) || !floors->at(cell).valid()) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
@@ -417,7 +419,7 @@ public:
                 continue;
             }
             const CellPos cell = jobs.designations().cellOf(index);
-            if (cell.level != at.level ||
+            if (jobs.offLevel(cell.level, at.level) ||
                 !(kind == DesignationKind::AddWindow ? windows->whyNotAdd(cell) : windows->whyNotRemove(cell)).empty()) {
                 continue;
             }
@@ -451,7 +453,7 @@ public:
                 continue;
             }
             const CellPos cell = jobs.designations().cellOf(index);
-            if (cell.level != at.level || !jobs.plants().has(cell) ||
+            if (jobs.offLevel(cell.level, at.level) || !jobs.plants().has(cell) ||
                 (kind == DesignationKind::HarvestPlant && !jobs.harvestableNow(cell))) {
                 continue;
             }
@@ -492,7 +494,7 @@ public:
                 continue;
             }
             for (const CellPos& cell : zone.cells) {
-                if (cell.level != at.level || (jobs.plants().has(cell) && jobs.plants().defAt(cell) == zone.crop)) {
+                if (jobs.offLevel(cell.level, at.level) || (jobs.plants().has(cell) && jobs.plants().defAt(cell) == zone.crop)) {
                     continue;
                 }
                 const std::string why = farming->sowBlocker(cell);
@@ -532,7 +534,7 @@ public:
         const Position& at = jobs.things().registry().get<Position>(pawn);
         for (const GrowingZone& zone : farming->zones()) {
             for (const CellPos& cell : zone.cells) {
-                if (cell.level != at.level || !farming->readyToHarvest(cell)) {
+                if (jobs.offLevel(cell.level, at.level) || !farming->readyToHarvest(cell)) {
                     continue;
                 }
                 const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
@@ -572,7 +574,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const BillList, const Footprint, const Position, const Thing>().each(
             [&](Entity building, const BillList& list, const Footprint&, const Position& pos, const Thing& thing) {
-                if (pos.level != at.level || reg.all_of<MarkedForDeconstruct>(building) || !jobs.buildingRuns(building) ||
+                if (jobs.offLevel(pos.level, at.level) || reg.all_of<MarkedForDeconstruct>(building) || !jobs.buildingRuns(building) ||
                     !mine(jobs, thing.def)) {
                     return;
                 }
@@ -694,7 +696,7 @@ private:
             stacks.clear();
             reg.view<const Thing, const Position, const StackCount>().each(
                 [&](Entity item, const Thing& thing, const Position& pos, const StackCount&) {
-                    if (pos.level != at.level ||
+                    if (jobs.offLevel(pos.level, at.level) ||
                         std::find(ingredient.items.begin(), ingredient.items.end(), thing.def) == ingredient.items.end() ||
                         !BillSystem::allowsIngredient(bill, thing.def)) {
                         return;
@@ -773,7 +775,7 @@ public:
         reg.view<const Thing, const Footprint, const Position>().each(
             [&](Entity bench, const Thing& thing, const Footprint&, const Position& pos) {
                 const ResearchBenchInfo* info = research->benchInfo(thing.def);
-                if (info == nullptr || pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(bench) ||
+                if (info == nullptr || jobs.offLevel(pos.level, at.level) || reg.any_of<ConstructionSite, Unowned>(bench) ||
                     reg.all_of<MarkedForDeconstruct>(bench) || !research->benchCanWork(*info) ||
                     !jobs.buildingRuns(bench)) {
                     return;
@@ -819,7 +821,7 @@ public:
         reg.view<const Thing, const Footprint, const Position>().each(
             [&](Entity machine, const Thing&, const Footprint&, const Position& pos) {
                 std::string why;
-                if (pos.level != at.level || !(jobs.deepKindOf(machine) == kind_ || (kind_ == DeepWorkKind::Scan && jobs.deepKindOf(machine) == DeepWorkKind::LongScan)) || !jobs.deepWorkable(machine, why)) {
+                if (jobs.offLevel(pos.level, at.level) || !(jobs.deepKindOf(machine) == kind_ || (kind_ == DeepWorkKind::Scan && jobs.deepKindOf(machine) == DeepWorkKind::LongScan)) || !jobs.deepWorkable(machine, why)) {
                     return;
                 }
                 CellPos stand;
@@ -870,7 +872,7 @@ public:
         const size_t first = out.size();
         bool urgent = false;
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (pos.level != at.level || !medicalColonist(reg, patient) || !jobs.health().needsTending(patient) ||
+            if (!medicalColonist(reg, patient) || !jobs.health().needsTending(patient) ||
                 jobs.medicine()->careOf(patient) == MedicalCare::NoCare) {
                 continue;
             }
@@ -968,7 +970,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
+            if (patient == pawn || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
                 continue;
             }
             out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});
@@ -1088,7 +1090,7 @@ public:
             const CellPos cell = jobs.map().cellAt(index);
             // Not what ended up inside a wall (soot, or a wall built over it): nobody can stand there, and a colonist kept
             // trying it every second, a quarter of a million times in one soak run.
-            if (cell.level != at.level || !rooms->indoors(cell) || !jobs.map().walkable(cell)) {
+            if (jobs.offLevel(cell.level, at.level) || !rooms->indoors(cell) || !jobs.map().walkable(cell)) {
                 continue;
             }
             // A cave or a ruin across the map has a roof too, but it is not home.
@@ -1137,7 +1139,7 @@ public:
         for (const auto& [index, state] : fire->all()) {
             (void)state;
             const CellPos cell = map.cellAt(index);
-            if (cell.level != at.level) {
+            if (jobs.offLevel(cell.level, at.level)) {
                 continue;
             }
             if (!fire->home(cell) && std::find(rescue_.begin(), rescue_.end(), index) == rescue_.end()) {
@@ -1197,7 +1199,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Fuel, const Footprint, const Position>().each(
             [&](Entity building, const Fuel&, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(building) ||
+                if (jobs.offLevel(pos.level, at.level) || reg.any_of<ConstructionSite, Unowned>(building) ||
                     reg.all_of<MarkedForDeconstruct>(building) || !jobs.fuel().wantsFuel(building) ||
                     jobs.deliveryReservedByOther(building, pawn)) {
                     return;
@@ -1224,7 +1226,7 @@ public:
         float bestDist = 0.0f;
         reg.view<const Thing, const Position, const StackCount>().each(
             [&](Entity stack, const Thing& thing, const Position& pos, const StackCount&) {
-                if (thing.def != item || pos.level != at.level) {
+                if (thing.def != item || jobs.offLevel(pos.level, at.level)) {
                     return;
                 }
                 const float dist = workGiverDistSq(at, pos);
@@ -1275,7 +1277,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Thing, const Footprint, const Position>().each(
             [&](Entity bench, const Thing& thing, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || !repair->benchRepairs(thing.def, kind_) || reg.all_of<ConstructionSite>(bench) ||
+                if (jobs.offLevel(pos.level, at.level) || !repair->benchRepairs(thing.def, kind_) || reg.all_of<ConstructionSite>(bench) ||
                     reg.all_of<MarkedForDeconstruct>(bench) || !jobs.buildingRuns(bench) ||
                     jobs.deliveryReservedByOther(bench, pawn)) {
                     return;
@@ -1306,7 +1308,7 @@ public:
         float bestDist = 0.0f;
         uint32_t bestBill = 0;
         const auto consider = [&](Entity item, const Thing& thing, const Position& pos) {
-            if (pos.level != at.level || repair->kindOf(thing.def) != kind_) {
+            if (jobs.offLevel(pos.level, at.level) || repair->kindOf(thing.def) != kind_) {
                 return;
             }
             uint32_t bill = 0;
@@ -1380,7 +1382,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const HitPoints, const Footprint, const Position>().each(
             [&](Entity building, const HitPoints& hp, const Footprint& footprint, const Position& pos) {
-                if (hp.current >= hp.max || pos.level != at.level || !jobs.wantsRepair(building) ||
+                if (hp.current >= hp.max || jobs.offLevel(pos.level, at.level) || !jobs.wantsRepair(building) ||
                     jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
                     return;
                 }
@@ -1422,7 +1424,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const UprightMarked, const Footprint, const Position>().each(
             [&](Entity building, const UprightMarked&, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || !jobs.wantsUpright(building) || jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
+                if (jobs.offLevel(pos.level, at.level) || !jobs.wantsUpright(building) || jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
                     return;
                 }
                 CellPos stand;
@@ -1459,7 +1461,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const MovePlan, const Footprint, const Position>().each(
             [&](Entity building, const MovePlan&, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
+                if (jobs.offLevel(pos.level, at.level) || jobs.reservedByOther(JobTarget{building, CellPos{}}, pawn)) {
                     return;
                 }
                 CellPos stand;
@@ -1498,7 +1500,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Trap, const Position>().each([&](Entity trap, const Trap& state, const Position& pos) {
-            if (!state.sprung || pos.level != at.level || !defense->needsRearm(trap) || jobs.reservedByOther(JobTarget{trap, CellPos{}}, pawn)) {
+            if (!state.sprung || jobs.offLevel(pos.level, at.level) || !defense->needsRearm(trap) || jobs.reservedByOther(JobTarget{trap, CellPos{}}, pawn)) {
                 return;
             }
             out.push_back(WorkCandidate{JobTarget{trap, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});

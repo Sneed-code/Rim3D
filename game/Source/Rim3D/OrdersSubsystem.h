@@ -218,6 +218,8 @@ public:
 	void OrderDoors(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things, colony::ThingMark Mark);
 	/** U on knocked-over buildings (docs/design/solids.md): a builder stands them up; again calls it off. */
 	int32 ToggleUpright(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
+	/** Sends the colony at a selected brood mound, or calls it off (docs/design/monsters.md "Insects think"). */
+	int32 ToggleNestOrder(const colony::ThingView& Nest);
 	/** M on a selected building: the Build tool carries its ghost until a click picks the new place. */
 	bool StartMove(const USimSubsystem& Bridge, colony::Entity Thing);
 	int32 CancelPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);

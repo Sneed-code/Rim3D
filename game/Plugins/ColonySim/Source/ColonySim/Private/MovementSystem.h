@@ -63,6 +63,14 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // Living bodies too big to walk through (the nest's queen, docs/design/insect-lair.md): round posts everybody but
+    // `owner` slides round. Asked once a step, adds to the list; none if not set.
+    struct BodyPost {
+        Entity owner = kNoEntity;
+        float x = 0.0f, y = 0.0f, radius = 0.0f;
+        int level = 0;
+    };
+    void setBigBodies(std::function<void(std::vector<BodyPost>&)> posts) { bigBodies_ = std::move(posts); }
     // How far a big body reaches from its middle: `ahead` (and behind) and to the `side`, metres; both 0 for one that is
     // person-sized (a person, a cat), which keeps the usual room. Two big ones never walk into each other, whichever way
     // they face (docs/design/big-animals.md). `calm`: people who have no business with it walk round the whole of it.
@@ -160,6 +168,8 @@ private:
     std::function<BodySpan(Entity)> footprint_;
     std::function<BodyTurn(Entity)> bodyTurn_;
     std::function<bool(Entity, Entity)> after_;
+    std::function<void(std::vector<BodyPost>&)> bigBodies_;
+    std::vector<BodyPost> bodyPosts_;  // this step's
     std::function<float(Entity)> ridePace_;
     float rideAccel_ = 0.02f;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step

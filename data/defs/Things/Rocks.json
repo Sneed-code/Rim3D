@@ -44,5 +44,25 @@
     "note": "Not in RimWorld. Easy to find and mine (sneed: 'a resource that's not demanding'): 1.5 times as many lumps as compacted steel, two thirds of its hit points. Kept last among the ores so the other ores of every map stay where they were." },
   { "defName": "Ore_Loftiron", "parent": "OreBase", "label": "loftiron ore", "source": "ours",
     "mineable": { "hitPoints": 3000, "dropDef": "Loftiron", "lumpSize": [7, 13], "commonality": 0 },
-    "ours": ["everything: RimWorld has no floating rocks"], "note": "Only in the floating rocks (SkyRocks.json, docs/design/sky-rocks.md): commonality 0 keeps it out of the ground. As hard as uranium ore." }
+    "ours": ["everything: RimWorld has no floating rocks"], "note": "Only in the floating rocks (SkyRocks.json, docs/design/sky-rocks.md): commonality 0 keeps it out of the ground. As hard as uranium ore." },
+  {
+    "defName": "Rock_NestEarth", "parent": "MineableBase", "label": "hardened nest earth", "source": "ours",
+    "note": "The walls of the insect lair (docs/design/insect-lair.md): earth the insects packed with spit, as hard as sandstone.",
+    "mineable": { "hitPoints": 400, "nest": true }
+  },
+  {
+    "defName": "StandingBase", "abstract": true, "parent": "MineableBase", "source": "ours",
+    "note": "Something in a cave that a pick, a shot or a blast breaks. `standing`: the cell it is in is open ground, not rock. `reachM`: how high over the floor one can aim at it.",
+    "mineable": { "standing": true }
+  },
+  { "defName": "Rock_CaveColumn", "parent": "StandingBase", "label": "dripstone column", "mineable": { "hitPoints": 400, "reachM": 3.0 } },
+  { "defName": "Nest_Eggs", "parent": "StandingBase", "label": "insect eggs", "mineable": { "hitPoints": 60, "reachM": 0.6 } },
+  { "defName": "Nest_Cocoon", "parent": "StandingBase", "label": "cocoon", "mineable": { "hitPoints": 80, "reachM": 2.0 } },
+  { "defName": "Nest_Comb", "parent": "StandingBase", "label": "jelly comb", "mineable": { "hitPoints": 120, "reachM": 1.8, "dropDef": "InsectJelly", "dropCount": 5 } },
+  { "defName": "Nest_Resin", "parent": "StandingBase", "label": "resin rib", "mineable": { "hitPoints": 200, "reachM": 3.0 } },
+  { "defName": "Nest_Husks", "parent": "StandingBase", "label": "shed shells", "mineable": { "hitPoints": 30, "reachM": 0.4 } },
+  { "defName": "Nest_Bones", "parent": "StandingBase", "label": "bones", "mineable": { "hitPoints": 50, "reachM": 0.5 } },
+  { "defName": "Nest_Strand", "parent": "StandingBase", "label": "slime strings", "mineable": { "hitPoints": 20, "reachM": 3.5 } },
+  { "defName": "Nest_Glow", "parent": "StandingBase", "label": "glowing sacs", "mineable": { "hitPoints": 25, "reachM": 3.2 } },
+  { "defName": "Nest_Root", "parent": "StandingBase", "label": "hanging roots", "mineable": { "hitPoints": 60, "reachM": 3.5 } }
 ]

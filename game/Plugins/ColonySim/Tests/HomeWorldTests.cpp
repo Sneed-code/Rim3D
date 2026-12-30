@@ -11,6 +11,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/World.h"
 
 #include <doctest.h>
@@ -266,6 +267,30 @@ TEST_CASE("Home map: the oil field lies on the place kept for it") {
         CHECK(sim.oil().patches().size() == 3);
         for (const TarPatch& patch : sim.oil().patches()) {
             CHECK(std::hypot(patch.x - kept->x, patch.y - kept->y) < 25.0f);
+        }
+    }
+}
+
+TEST_CASE("Home map: the biggest floating rock hangs over the south lake, and none over the places kept free") {
+    for (const int size : {1000, 500}) {
+        CAPTURE(size);
+        const Map& map = homeSim(size).map();
+        const std::vector<SkyRock>& rocks = map.skyRocks().rocks();
+        CHECK(map.plan() != nullptr);
+        CHECK(rocks.size() > 5);
+        if (map.plan() == nullptr || rocks.empty()) {
+            continue;
+        }
+        CHECK(rocks[0].kind == SkyRockKind::Main);
+        CHECK(std::hypot(rocks[0].x - map.plan()->skyRockX, rocks[0].y - map.plan()->skyRockY) < 1.0f);
+        for (const SkyRock& r : rocks) {
+            bool kept = false;
+            for (float dy = -r.radiusM; dy <= r.radiusM && !kept; dy += 1.0f) {
+                for (float dx = -r.radiusM; dx <= r.radiusM && !kept; dx += 1.0f) {
+                    kept = dx * dx + dy * dy <= r.radiusM * r.radiusM && map.plan()->keepClear(r.x + dx, r.y + dy);
+                }
+            }
+            CHECK_FALSE(kept);
         }
     }
 }

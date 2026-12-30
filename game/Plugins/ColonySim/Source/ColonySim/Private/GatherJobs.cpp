@@ -326,10 +326,15 @@ int JobSystem::plantYield(Entity pawn, CellPos cell) const {
 }
 
 bool JobSystem::touchCell(CellPos from, CellPos target, CellPos& out) const {
-    const CellPos around[4] = {{target.x, target.y - 1, target.level},
-                               {target.x + 1, target.y, target.level},
-                               {target.x, target.y + 1, target.level},
-                               {target.x - 1, target.y, target.level}};
+    std::vector<CellPos> around = {{target.x, target.y - 1, target.level},
+                                   {target.x + 1, target.y, target.level},
+                                   {target.x, target.y + 1, target.level},
+                                   {target.x - 1, target.y, target.level}};
+    // The giant tree of a floating top stands on nine cells: from beside any of them.
+    const std::vector<CellPos> foot = plants_.topTreeCells(target);
+    for (size_t i = 1; i < foot.size(); ++i) {
+        around.insert(around.end(), {{foot[i].x, foot[i].y - 1, target.level}, {foot[i].x + 1, foot[i].y, target.level}, {foot[i].x, foot[i].y + 1, target.level}, {foot[i].x - 1, foot[i].y, target.level}});
+    }
     bool found = false;
     float best = 0.0f;
     for (const CellPos& n : around) {
@@ -519,12 +524,7 @@ JobSystem::StepResult JobSystem::mineRock(Entity pawn, Job& job, std::string& wh
     }
 
     designations_.set(job.cell, DesignationKind::None);
-    Event mined;
-    mined.type = EventType::CellMined;
-    mined.cell = job.cell;
-    mined.def = rock;
-    mined.amount = static_cast<float>(mineables_.maxHitPoints(rock));
-    events_.push_back(std::move(mined));
+    mineables_.tellMined(events_, job.cell, rock);
     Event changed;
     changed.type = EventType::DesignationsChanged;
     events_.push_back(std::move(changed));

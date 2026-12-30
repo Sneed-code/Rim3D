@@ -640,3 +640,22 @@ TEST_CASE("Movement: a walking pawn's pace is in the snapshot for its gait") {
     MOVE_REQUIRE(view != nullptr);
     CHECK(view->pace == doctest::Approx(pace));
 }
+
+TEST_CASE("Movement: uneven ground slows a walker, by its own size, and a built floor or an even slope does not") {
+    Map map(MapSettings{64, 64, 3});
+    float least = 1.0f;
+    float most = 0.0f;
+    for (int y = 4; y < 60; ++y) {
+        for (int x = 4; x < 60; ++x) {
+            const float f = footingSpeedFactor(map, static_cast<float>(x), static_cast<float>(y), 1.0f, 0.0f);
+            CHECK(f >= kFootingLeast - 1e-5f);
+            CHECK(f <= 1.0f);
+            CHECK(footingSpeedFactor(map, static_cast<float>(x), static_cast<float>(y), -1.0f, 0.0f) == doctest::Approx(f).epsilon(1e-4));
+            least = std::min(least, f);
+            most = std::max(most, f);
+        }
+    }
+    CHECK(most == doctest::Approx(1.0f));
+    CHECK(footingSpeedFactor(map, 20.0f, 20.0f, 1.0f, 0.0f, 1.8f, 1) == 1.0f);
+    MESSAGE("slowest footing on this map: " << least);
+}

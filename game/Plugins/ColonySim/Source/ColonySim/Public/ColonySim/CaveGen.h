@@ -203,21 +203,16 @@ struct COLONY_API CaveRules {
     float entranceMaxGroundStepM_ = 0.0f;
 
     // Wall dressing & noise rules (assets/rock_kit.json)
-    float wallNoiseSpanM_ = 0.0f;
-    float wallNoiseJitterM_ = 0.0f;
     float wallYawJitterDeg_ = 0.0f;
     float wallLeanMaxDeg_ = 0.0f;
     float wallScaleMin_ = 0.0f;
     float wallScaleMax_ = 0.0f;
     float naturalWallCoverage_ = 0.0f;
     float mineWallCoverage_ = 0.0f;
-    float cornerCoverage_ = 0.0f;
     float footChance_ = 0.0f;
     float lipChance_ = 0.0f;
     std::vector<std::string> wallFaceKinds_;
-    std::vector<std::string> lowFaceKinds_;
-    std::string cornerOuterKind_;
-    std::string cornerInnerKind_;
+    std::string wallCornerKind_;
     std::vector<std::string> footPieceKinds_;
     std::vector<std::string> lipPieceKinds_;
 
@@ -344,6 +339,21 @@ struct COLONY_API CaveRules {
     float rubbleToeChance_ = 0.0f;
     float oreGlintChance_ = 0.0f;
     float crystalClusterChance_ = 0.0f;
+    // "roughing": the skin of rock over flat ceilings and floors (docs/design/cave-kit.md)
+    std::vector<std::string> ceilingKinds_;
+    std::vector<std::string> floorKinds_;
+    std::vector<std::string> pebbleKinds_;    // loose stones on the open floor
+    std::vector<std::string> wallFootKinds_;  // what has crumbled off a wall, along its foot
+    float skinSpacingM_ = 2.0f;
+    float ceilingCoverage_ = 0.0f;
+    float ceilingDropM_ = 0.0f;
+    float floorCoverage_ = 0.0f;
+    float strawChance_ = 0.0f;
+    float pebbleChance_ = 0.0f;    // per floor cell, on average
+    float wallFootChance_ = 0.0f;  // per piece of wall
+    float breakdownChance_ = 0.0f;
+    float bigBreakdownChancePerChamber_ = 0.0f;
+    float rimstoneChancePerPool_ = 0.0f;
     float hiveSpotChancePerDeepChamber_ = 0.0f;
     float hiveMinEntranceDistM_ = 0.0f;
     int hivePropsPerSpot_ = 0;

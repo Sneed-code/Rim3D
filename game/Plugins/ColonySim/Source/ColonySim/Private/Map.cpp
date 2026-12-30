@@ -6,6 +6,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Regions.h"
@@ -236,6 +237,7 @@ Map::Map(const MapSettings& settings)
     : width_(settings.width),
       height_(settings.height),
       sky_(std::make_unique<SkyRocks>()),
+      lair_(std::make_unique<InsectLair>()),
       seed_(settings.seed),
       groundHeight_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), 0.0f),
       terrain_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), Terrain::Soil),
@@ -266,24 +268,37 @@ Map::Map(const MapSettings& settings)
     }
     if (!settings.flat) {
         generate(settings.terrainRules, settings.worldRiver);
+        digLair(settings);
         raiseSkyRocks(settings);
     }
 }
 
 Map::~Map() = default;
 
+namespace {
+constexpr uint8_t kMapSkyTreeDm = 25;  // how tall a trunk on a floating top is for sight and cover
+}
+
 // The floating rocks, last of all, over the finished land; their tops become the sky level.
 void Map::raiseSkyRocks(const MapSettings& settings) {
-    if (settings.skyRules == nullptr || !(settings.skyRocks > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= settings.skyRocks) {
+    const float share = plan_ != nullptr && plan_->skyRocks >= 0.0f ? plan_->skyRocks : settings.skyRocks;
+    if (settings.skyRules == nullptr || !(share > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= share) {
         return;
     }
     SkyRocks::Tops tops;
+    SkyRockPlan plan;
+    if (plan_ != nullptr) {
+        plan.keepClear = [this](float x, float y) { return plan_->keepClear(x, y); };
+        plan.hasMain = plan_->skyRockX >= 0.0f;
+        plan.mainX = plan_->skyRockX;
+        plan.mainY = plan_->skyRockY;
+    }
     const auto landTop = [this](int x, int y) {
         const CellPos c{x, y, 0};
         const float ground = std::max(groundHeight_[static_cast<size_t>(index(c))], waterTable_);
         return terrain(c) == Terrain::Rock ? ground + rockHeight(c) : ground;
     };
-    sky_->build(*settings.skyRules, seed_, width_, height_, landTop, tops);
+    sky_->build(*settings.skyRules, seed_, width_, height_, landTop, tops, plan);
     if (std::none_of(tops.ground.begin(), tops.ground.end(), [](uint8_t g) { return g != 0; })) {
         return;
     }
@@ -302,7 +317,7 @@ void Map::raiseSkyRocks(const MapSettings& settings) {
             UpperChunk& chunk = upperChunkFor(c);
             if (ground == 5) {
                 chunk.passage[upperSlot(c)] = Passage::Blocked;  // a tree
-                chunk.obstacle[upperSlot(c)] = 25;
+                chunk.obstacle[upperSlot(c)] = kMapSkyTreeDm;
             }
         }
     }
@@ -312,7 +327,7 @@ void Map::makeSkyLevel() {
     if (hasSkyLevel()) {
         return;
     }
-    levels_ = kAllLevels;
+    levels_ = std::max(levels_, kSkyLevel + 1);
     skyCorner_.assign(groundHeight_.size(), std::nanf(""));
     skyTerrain_.assign(groundHeight_.size(), Terrain::Air);
     regions_ = std::make_unique<Regions>(*this);  // with room for the level
@@ -330,9 +345,252 @@ bool Map::openToSky(float x, float y) const {
     return !hasSkyLevel() || std::isnan(sky_->topAt(x, y, std::numeric_limits<float>::max()));
 }
 
+// The insect lair: its hole in the ground, and its floors as the deep level.
+void Map::digLair(const MapSettings& settings) {
+    if (settings.lairRules == nullptr) {
+        return;
+    }
+    InsectLair::Land land;
+    land.width = width_;
+    land.height = height_;
+    land.ground = [this](int x, int y) { return groundHeight_[static_cast<size_t>(std::clamp(y, 0, height_ - 1) * width_ + std::clamp(x, 0, width_ - 1))]; };
+    land.open = [this](int x, int y) {
+        const CellPos c{x, y, 0};
+        if (!inBounds(c)) {
+            return false;
+        }
+        const Terrain t = terrain(c);
+        return t == Terrain::Soil || t == Terrain::Sand || t == Terrain::RoughStone;
+    };
+    if (!lair_->plan(*settings.lairRules, splitMix64(seed_ ^ 0x4C414952ULL), land, settings.lairAt)) {
+        return;
+    }
+    const InsectLair& lair = *lair_;
+    const CellPos hole = lair.entrance();
+    const int reach = static_cast<int>(settings.lairRules->rimOut) + 2;
+    for (int y = std::max(0, hole.y - reach); y <= std::min(height_ - 1, hole.y + reach); ++y) {
+        for (int x = std::max(0, hole.x - reach); x <= std::min(width_ - 1, hole.x + reach); ++x) {
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            groundHeight_[i] = lair.craterGround(x, y, groundHeight_[i]);
+            const float dx = static_cast<float>(x - hole.x);
+            const float dy = static_cast<float>(y - hole.y);
+            if (lair.mouthRock(x, y)) {
+                terrain_[i] = Terrain::Rock;
+            } else if (dx * dx + dy * dy < (lair.holeRadius() + 1.5f) * (lair.holeRadius() + 1.5f)) {
+                terrain_[i] = Terrain::RoughStone;  // bare trodden earth: nothing grows in it
+            } else if (lair.clearsGround(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f)) {
+                terrain_[i] = Terrain::Soil;
+            }
+        }
+    }
+    // The earth and the boulders over the mouth (lairMouthLid, lairMouthRocks): a low heap, not a 4 m block of rock.
+    if (rockHeight_.empty()) {
+        rockHeight_.assign(groundHeight_.size(), kRockBlockM);
+    }
+    for (int y = std::max(0, hole.y - reach); y <= std::min(height_ - 1, hole.y + reach); ++y) {
+        for (int x = std::max(0, hole.x - reach); x <= std::min(width_ - 1, hole.x + reach); ++x) {
+            if (!lair.mouthRock(x, y)) {
+                continue;
+            }
+            float roof = -1.0e9f;
+            for (int k = 0; k < 9; ++k) {
+                roof = std::max(roof, lair.ceilingAt(static_cast<float>(x) + 0.5f * static_cast<float>(k % 3), static_cast<float>(y) + 0.5f * static_cast<float>(k / 3)));
+            }
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            rockHeight_[i] = std::max(roof + 1.8f - groundHeight_[i], 1.2f);
+        }
+    }
+    levels_ = std::max(levels_, kDeepLevel + 1);
+    deepTerrain_.assign(groundHeight_.size(), Terrain::Air);
+    deepCorner_.assign(groundHeight_.size(), std::nanf(""));
+    regions_ = std::make_unique<Regions>(*this);  // with room for the level
+    const CellRect b = lair.bounds();
+    for (int y = b.minY; y < b.minY + b.sizeY; ++y) {
+        for (int x = b.minX; x < b.minX + b.sizeX; ++x) {
+            const CellPos c{x, y, kDeepLevel};
+            const size_t i = static_cast<size_t>(index(c));
+            deepCorner_[i] = lair.floorAt(static_cast<float>(x), static_cast<float>(y));
+            if (lair.floorCell(x, y) && lair.pastSeam(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) > 0.0f) {
+                deepTerrain_[i] = Terrain::RoughStone;
+                UpperChunk& chunk = upperChunkFor(c);
+                chunk.roof[upperSlot(c)] = Roof::Thick;
+                continue;
+            }
+            bool wall = false;
+            for (int dy = -1; dy <= 1 && !wall; ++dy) {
+                for (int dx = -1; dx <= 1 && !wall; ++dx) {
+                    wall = lair.floorCell(x + dx, y + dy);
+                }
+            }
+            if (wall) {
+                deepTerrain_[i] = Terrain::Rock;
+            }
+        }
+    }
+    for (const auto& [at, tall] : lair.solids()) {
+        const CellPos c{at.x, at.y, kDeepLevel};
+        UpperChunk& chunk = upperChunkFor(c);
+        chunk.passage[upperSlot(c)] = Passage::Blocked;
+        chunk.obstacle[upperSlot(c)] = tall;
+    }
+    for (const CellPos& c : lair.seam()) {
+        if (lair.pastSeam(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) < 0.0f) {
+            // The last cell of the ground, joined to the first of the lair behind it.
+            LevelLink link;
+            link.low = CellPos{c.x + lair.mouthDx(), c.y + lair.mouthDy(), kDeepLevel};
+            link.high = c;
+            link.length = 1.0f;
+            link.level = true;
+            addLevelLink(link);
+        } else {
+            passage_[static_cast<size_t>(index(c))] = Passage::Blocked;
+        }
+    }
+}
+
+int Map::levelAcross(float x0, float y0, float x1, float y1, int level) const {
+    if ((level != 0 && level != kDeepLevel) || !hasDeepLevel()) {
+        return level;
+    }
+    float t = 0.0f;
+    if ((level == 0) != (lair_->pastSeam(x0, y0) < 0.0f) || !throughMouth(x0, y0, x1, y1, t)) {
+        return level;
+    }
+    return lair_->pastSeam(x1, y1) >= 0.0f ? kDeepLevel : 0;
+}
+
+float Map::apart(float x0, float y0, int level0, float x1, float y1, int level1) const {
+    if ((level0 == kDeepLevel) == (level1 == kDeepLevel) || !hasDeepLevel()) {
+        return std::hypot(x0 - x1, y0 - y1);
+    }
+    const CellPos& c = lair_->seam().front();
+    const float mx = static_cast<float>(c.x) + 0.5f;
+    const float my = static_cast<float>(c.y) + 0.5f;
+    return std::hypot(x0 - mx, y0 - my) + std::hypot(x1 - mx, y1 - my);
+}
+
+int Map::levelStanding(float x, float y, int level) const {
+    if ((level != 0 && level != kDeepLevel) || !hasDeepLevel() || !lair_->onSeam(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)))) {
+        return level;
+    }
+    return lair_->pastSeam(x, y) >= 0.0f ? kDeepLevel : 0;
+}
+
+bool Map::mouthCell(CellPos c) const {
+    return hasDeepLevel() && (c.level == 0 || c.level == kDeepLevel) && lair_->onSeam(c.x, c.y);
+}
+
+bool Map::throughMouth(float x0, float y0, float x1, float y1, float& t) const {
+    if (!hasDeepLevel()) {
+        return false;
+    }
+    const float a = lair_->pastSeam(x0, y0);
+    const float b = lair_->pastSeam(x1, y1);
+    if ((a < 0.0f) == (b < 0.0f)) {
+        return false;
+    }
+    t = a / (a - b);
+    // A hair to one side: the line itself is the edge of two rows.
+    return lair_->onSeam(static_cast<int>(std::floor(x0 + (x1 - x0) * t)), static_cast<int>(std::floor(y0 + (y1 - y0) * t)));
+}
+
+float Map::deepHeight(CellPos c) const {
+    const float z = deepCorner_.empty() ? std::nanf("") : deepCorner_[static_cast<size_t>(index(c))];
+    return std::isnan(z) ? groundHeight_[static_cast<size_t>(index(c))] : z;
+}
+
 float Map::skyHeight(CellPos c) const {
+    if (skyCorner_.empty()) {
+        return groundHeight_[static_cast<size_t>(index(c))];
+    }
     const float z = skyCorner_[static_cast<size_t>(index(c))];
     return std::isnan(z) ? heightAt(static_cast<float>(c.x), static_cast<float>(c.y), kSkyLevel) : z;
+}
+
+float Map::skyNatural(int corner) const {
+    const auto it = skyRock_.find(corner);
+    return it != skyRock_.end() ? it->second : skyCorner_.empty() ? std::nanf("") : skyCorner_[static_cast<size_t>(corner)];
+}
+
+float Map::skyBase(CellPos c) const {
+    const auto it = c.level == kSkyLevel && inBounds(c) ? skyFill_.cells.find(index(c)) : skyFill_.cells.end();
+    return it != skyFill_.cells.end() ? static_cast<float>(it->second) * 0.01f : std::nanf("");
+}
+
+float Map::skyCellTop(CellPos c) const {
+    float top = std::nanf("");
+    for (int cy = c.y; cy <= std::min(c.y + 1, height_ - 1); ++cy) {
+        for (int cx = c.x; cx <= std::min(c.x + 1, width_ - 1); ++cx) {
+            top = std::fmax(top, skyNatural(cy * width_ + cx));
+        }
+    }
+    return top;
+}
+
+void Map::fillSky(const std::vector<CellPos>& cells, float base) {
+    if (!hasSkyLevel() || !std::isfinite(base)) {
+        return;
+    }
+    const int cm = static_cast<int>(std::lround(base * 100.0f));
+    const float z = static_cast<float>(cm) * 0.01f;
+    for (const CellPos& c : cells) {
+        if (c.level != kSkyLevel || !inBounds(c) || skyTerrain_[static_cast<size_t>(index(c))] == Terrain::Air) {
+            continue;
+        }
+        skyFill_.cells[index(c)] = cm;
+        for (int cy = c.y; cy <= std::min(c.y + 1, height_ - 1); ++cy) {
+            for (int cx = c.x; cx <= std::min(c.x + 1, width_ - 1); ++cx) {
+                const int corner = cy * width_ + cx;
+                float& now = skyCorner_[static_cast<size_t>(corner)];
+                if (!(z > now + 0.004f)) {
+                    continue;  // the rock, or a higher filling beside it, stands above; or off the rock (NaN)
+                }
+                skyRock_.emplace(corner, now);
+                skyFill_.corners[corner] = cm;
+                now = z;
+            }
+        }
+    }
+    ++skyFillChanges_;
+}
+
+bool Map::restoreSkyFill(const SkyFill& fill) {
+    const int count = hasSkyLevel() ? width_ * height_ : 0;
+    const auto known = [count](const std::map<int, int>& at) { return at.empty() || (at.begin()->first >= 0 && at.rbegin()->first < count); };
+    if (!known(fill.corners) || !known(fill.cells)) {
+        return false;
+    }
+    for (const auto& [corner, cm] : fill.corners) {
+        if (std::isnan(skyCorner_[static_cast<size_t>(corner)])) {
+            return false;
+        }
+    }
+    for (const auto& [corner, own] : skyRock_) {
+        skyCorner_[static_cast<size_t>(corner)] = own;
+    }
+    skyRock_.clear();
+    for (const auto& [corner, cm] : fill.corners) {
+        float& now = skyCorner_[static_cast<size_t>(corner)];
+        skyRock_.emplace(corner, now);
+        now = static_cast<float>(cm) * 0.01f;
+    }
+    skyFill_ = fill;
+    ++skyFillChanges_;
+    return true;
+}
+
+void Map::setSkyTree(CellPos c, bool standing) {
+    if (c.level != kSkyLevel || !surface(c)) {
+        return;
+    }
+    UpperChunk& chunk = upperChunkFor(c);
+    if (chunk.building[upperSlot(c)] != kNoEntity) {
+        return;  // loading: what was built there since is up already
+    }
+    chunk.passage[upperSlot(c)] = standing ? Passage::Blocked : Passage::Open;
+    chunk.obstacle[upperSlot(c)] = standing ? kMapSkyTreeDm : uint8_t{0};
+    noteWalkable(c);
+    ++buildingChanges_;
 }
 
 void Map::setSkyCell(CellPos c, Terrain terrain, float metres) {
@@ -503,6 +761,29 @@ void Map::clearDeck(CellPos c) {
     cover_->markDirty(c);
 }
 
+std::vector<std::pair<int, float>> Map::decks() const {
+    std::vector<std::pair<int, float>> out;
+    for (size_t i = 0; i < deck_.size(); ++i) {
+        if (!std::isnan(deck_[i])) {
+            out.emplace_back(static_cast<int>(i), deck_[i]);
+        }
+    }
+    return out;
+}
+
+bool Map::restoreDeck(int cell, float metres) {
+    if (cell < 0 || cell >= width_ * height_) {
+        return false;
+    }
+    const CellPos c = cellAt(cell);
+    if (hasDeck(c)) {  // its bridge may be left out of the load (a def that is gone)
+        deck_[static_cast<size_t>(cell)] = metres;
+        noteTerrain(c);
+        cover_->markDirty(c);
+    }
+    return true;
+}
+
 std::vector<uint32_t> Map::takeLostDecks() {
     std::vector<uint32_t> lost;
     lost.swap(deckLost_);
@@ -519,6 +800,9 @@ float Map::waterDepthAt(float x, float y, int level) const {
             if (!std::isnan(s)) {
                 flood = std::max(0.0f, s - heightAt(x, y, level));
             }
+        }
+        if (level == kDeepLevel) {
+            return flood;
         }
         if (level == kSkyLevel) {
             const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
@@ -1230,6 +1514,94 @@ void Map::setStandingSolid(CellPos c, float radius) {
     setTrunk(c, 0.0f);
 }
 
+void Map::clearStandingSolid(CellPos c) {
+    if (hasStandingSolid(c)) {
+        standing_.erase(index(c));
+        setTrunk(c, 0.0f);
+    }
+}
+
+bool Map::canDigDeep(CellPos c) const {
+    if (c.level != kDeepLevel || !inBounds(c) || terrain(c) != Terrain::Rock || !lair_->canDig(c.x, c.y)) {
+        return false;
+    }
+    constexpr float kRoofM = 4.5f;  // a gallery's height and the earth that has to stay over it
+    return lair_->floorAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) + kRoofM < groundHeight(CellPos{c.x, c.y, 0});
+}
+
+bool Map::digDeep(CellPos c) {
+    if (!canDigDeep(c)) {
+        return false;
+    }
+    lair_->dig(c.x, c.y);
+    setTerrain(c, Terrain::RoughStone);
+    upperChunkFor(c).roof[upperSlot(c)] = Roof::Thick;
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{c.x + dx, c.y + dy, kDeepLevel};
+            if (!inBounds(n)) {
+                continue;
+            }
+            if (terrain(n) == Terrain::Air && !mouthCell(n)) {
+                setTerrain(n, Terrain::Rock);
+            }
+            addScar(n, 255);  // the hive's hide goes with the earth it grew on
+        }
+    }
+    return true;
+}
+
+void Map::breakLairProp(size_t prop) {
+    if (!hasDeepLevel() || prop >= lair_->props().size() || lair_->props()[prop].gone) {
+        return;
+    }
+    lair_->breakProp(prop);
+    const LairProp& p = lair_->props()[prop];
+    for (int i = p.firstSolid; i < p.firstSolid + p.solidCount; ++i) {
+        const CellPos& at = lair_->solids()[static_cast<size_t>(i)].first;
+        const CellPos c{at.x, at.y, kDeepLevel};
+        if (buildingAt(c) == kNoEntity) {
+            setBuilding(c, kNoEntity, Passage::Open, 0);
+        }
+    }
+}
+
+uint8_t Map::scar(CellPos c) const {
+    if (scars_.empty() || !inBounds(c) || (c.level != 0 && c.level != kDeepLevel)) {
+        return 0;
+    }
+    const auto it = scars_.find(index(c) + (c.level == 0 ? 0 : width_ * height_));
+    return it == scars_.end() ? uint8_t{0} : it->second;
+}
+
+void Map::addScar(CellPos c, int amount) {
+    if (amount <= 0 || !inBounds(c) || (c.level != 0 && c.level != kDeepLevel)) {
+        return;
+    }
+    uint8_t& slot = scars_[index(c) + (c.level == 0 ? 0 : width_ * height_)];
+    slot = static_cast<uint8_t>(std::min(255, static_cast<int>(slot) + amount));
+    if (c.level == kDeepLevel) {
+        lair_->setCut(c.x, c.y, slot);
+    }
+}
+
+bool Map::restoreScars(const std::map<int, uint8_t>& scars) {
+    const int ground = width_ * height_;
+    for (const auto& [i, amount] : scars) {
+        if (i < 0 || i >= ground * (hasDeepLevel() ? 2 : 1) || amount == 0) {
+            return false;
+        }
+    }
+    scars_ = scars;
+    for (const auto& [i, amount] : scars_) {
+        if (i >= ground) {
+            const CellPos c = cellAt(i - ground);
+            lair_->setCut(c.x, c.y, amount);
+        }
+    }
+    return true;
+}
+
 bool Map::setTrunk(CellPos c, float radius) {
     if (c.level != 0 || !inBounds(c)) {
         return false;
@@ -1296,8 +1668,12 @@ void Map::setGroundHeight(CellPos c, float metres) {
 }
 
 void Map::setTerrain(CellPos c, Terrain terrain) {
-    if (c.level == kSkyLevel && inBounds(c)) {
-        Terrain& slot = skyTerrain_[static_cast<size_t>(index(c))];
+    if (c.level >= kSkyLevel && inBounds(c)) {
+        std::vector<Terrain>& own = c.level == kSkyLevel ? skyTerrain_ : deepTerrain_;
+        if (own.empty()) {
+            return;
+        }
+        Terrain& slot = own[static_cast<size_t>(index(c))];
         if (slot != terrain) {
             upperChunkFor(c);
             slot = terrain;
@@ -2626,10 +3002,14 @@ float Map::heightAt(float x, float y, int level) const {
         const float farRow = z[2] + (z[3] - z[2]) * fx;
         return nearRow + (farRow - nearRow) * fy;
     }
-    const auto h = [this](int cx, int cy) { return groundHeight_[static_cast<size_t>(cy * width_ + cx)]; };
+    const bool deep = level == kDeepLevel && !deepCorner_.empty() && !std::isnan(deepCorner_[static_cast<size_t>(y0 * width_ + x0)]) &&
+                      !std::isnan(deepCorner_[static_cast<size_t>(y1 * width_ + x1)]) && !std::isnan(deepCorner_[static_cast<size_t>(y1 * width_ + x0)]) &&
+                      !std::isnan(deepCorner_[static_cast<size_t>(y0 * width_ + x1)]);
+    const std::vector<float>& corners = deep ? deepCorner_ : groundHeight_;
+    const auto h = [this, &corners](int cx, int cy) { return corners[static_cast<size_t>(cy * width_ + cx)]; };
     const float top = h(x0, y0) + (h(x1, y0) - h(x0, y0)) * fx;
     const float bottom = h(x0, y1) + (h(x1, y1) - h(x0, y1)) * fx;
-    return top + (bottom - top) * fy + static_cast<float>(level) * kLevelHeightM;
+    return top + (bottom - top) * fy + (level >= kSkyLevel ? 0.0f : static_cast<float>(level) * kLevelHeightM);
 }
 
 uint64_t Map::contentHash() const {
@@ -2651,6 +3031,9 @@ uint64_t Map::contentHash() const {
         if (!rockHeight_.empty()) {
             mix(static_cast<uint64_t>(static_cast<int64_t>(std::lround(rockHeight_[i] * 100.0f))));
         }
+    }
+    if (hasDeepLevel()) {
+        mix(lair_->contentHash());
     }
     if (hasSkyLevel()) {
         mix(sky_->contentHash());
