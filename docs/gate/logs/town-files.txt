@@ -1,0 +1,3 @@
+commit cdbed50b4661f3a5bb7ed4f68873604993901dd6
+0 missing
+PC, 12-30 6:17pm QLD: python tools/pack_files.py in C:\Dev\Rim3D-base733 on cdbed50b4 (580c3b1e7 has the same assets/pc_files.txt and art steps); plant library 935 of 935 and town-pc.tar 430 of 430 files equal by sha256
