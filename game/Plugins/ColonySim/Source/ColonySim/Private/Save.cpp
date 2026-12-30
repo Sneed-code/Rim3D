@@ -6944,6 +6944,7 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.surge.next);
         ar.value("spareOwn", d.surge.spareOwn);
+    });
     ar.section("roots", 1, [&] {  // who is bound (docs/design/abilities.md "Entangling roots")
         ar.list("rooted", d.roots.rooted, [&](Rooted& r) {
             ar.value("id", r.id);
@@ -6967,6 +6968,7 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has bad roots");
         });
         ar.value("next", d.roots.next);
+    });
     ar.section("meteors", 1, [&] {  // docs/design/abilities.md "Meteor"
         ar.list("falls", d.meteors.falls, [&](MeteorFall& m) {
             ar.value("id", m.id);

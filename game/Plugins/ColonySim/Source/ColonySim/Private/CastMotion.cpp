@@ -764,6 +764,8 @@ void Motion::breath(const Input& in) {
     }
     trunk((29.0 - 0.25 * raised) * held * mix(1.0, 0.8, run) + 1.2 * sway(clock_ * 27.0, 4) * held, 0.35 * turned * held, 0.0, (-0.95 * raised - 2.0) * held, 0.7 * turned * held, 5.0 * held, 5.0 * held, 0.165 * held * calm, in.on ? 21.0 : 12.0);
     drive(mix(0.05, 0.15, still) * held, 18.0 * still * held, -13.0 * held, in.on ? 18.0 : 11.0);
+}
+
 // The roots: down on the knees' give, both hands sink into the ground as it were and close on what lies in it; then the back heaves it
 // out, hand over hand, and the fists wring it shut before the breastbone.
 void Motion::roots(const Input& in) {
@@ -819,6 +821,8 @@ void Motion::bound(const Input& in) {
     }
     trunk((7.0 + 9.0 * heave * (way > 0.0 ? 1.0 : -0.9)) * fast, 11.0 * way * heave * fast, (3.0 + 5.0 * heave) * -way * fast, (6.0 - 20.0 * heave) * fast, 16.0 * way * heave, (4.0 + 7.0 * heave) * fast, (5.0 + 7.0 * heave) * fast,
           (0.050 + 0.020 * heave) * fast, 10.0);
+}
+
 // The meteor: something huge and far away is torn loose and hauled down. Both arms go up past the face as far as they reach, the eyes with
 // them; the hands close on it, it doesn't want to come, the back arches and the knees give; then it comes, and arms, shoulders and
 // back all go down after it, one foot out, and the fists open towards the ground it is meant for.
@@ -861,6 +865,8 @@ void Motion::haul(const Input& in) {
     const double held = 1.0 - 0.8 * back;
     trunk(mix(-6.0, 34.0, part(s, 0.05, 0.60)) * held, 0.40 * turned, 0.0, mix(-24.0, 2.0, part(s, 0.1, 0.6)) * held, 0.7 * turned, 5.0, 5.0, 0.085 * calm * held, 15.0);
     drive(0.085 * held * calm, 16.0 * still * held, 10.0 * held, 13.0);
+}
+
 // The scream: both hands come up to the temples as if to hold the head together, the back curls over it and the face goes down. Then
 // it gets out: the head is thrown at them, the chest after it, the hands torn away back and out, and the whole body shakes with it
 // until there is no more. The mouth stays shut: it is no voice.
