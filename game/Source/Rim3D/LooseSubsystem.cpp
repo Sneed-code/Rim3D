@@ -885,8 +885,8 @@ void ULooseSubsystem::DropLimps(float Seconds, bool bAll)
 
 void ULooseSubsystem::TakeLimpsNear(const colony::Snapshot& Snapshot, const FVector& AtMetres, float Metres)
 {
-	const UPawnSubsystem* Pawns = GetWorld()->GetSubsystem<UPawnSubsystem>();
-	const UAnimalSubsystem* Animals = GetWorld()->GetSubsystem<UAnimalSubsystem>();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	const colony::Sim* Sim = Bridge->GetSim();
 	for (const colony::ThingView& View : Snapshot.things)
 	{

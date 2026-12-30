@@ -623,11 +623,11 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 			Lines.Add(TEXT("Port: ships and trains meet here"));
 		}
 	}
+	const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+	const colony::Sim* const Colony = Bridge ? Bridge->GetColonySim() : nullptr;
 	if (T.settlement != colony::kNoSettlement)
 	{
 		const colony::WorldSettlement& S = World->settlements()[static_cast<size_t>(T.settlement)];
-		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
-		const colony::Sim* const Colony = Bridge ? Bridge->GetColonySim() : nullptr;
 		const std::string Name = Colony && Colony->world() == World ? Colony->placeName(Tile) : S.name;  // the big city has its own name
 		Lines.Add(FString::Printf(TEXT("%s: %s (%s)%s"), WmPlaceWord(S.kind), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
 			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));

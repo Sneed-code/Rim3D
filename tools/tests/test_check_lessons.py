@@ -63,6 +63,19 @@ class CheckLessons(unittest.TestCase):
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
         self.assertEqual(self.codes(), [("A.cpp", 3, "const-sim")])
 
+    def test_town_compile_faults(self):  # 2026-12-30: each stopped the PC's compile
+        self.write("tools/known_types.txt", "UPoseable\nAActor\nFName\n")
+        self.write("game/Source/Rim3D/Gui.cpp", "void F()\n{\n\tDraw->AddRect(A, B, C, 3.0f * S, 0, (On ? 2.0f : 1.0f) * S);\n\tDraw->PathStroke(IM_COL32(0, 0, 0, 90), 0, 3.5f);\n"
+                   "\tDraw->AddRect(A, B, C, 3.0f, 1.5f, 0);\n\tDraw->PathStroke(IM_COL32(0, 0, 0, 90), 3.5f);\n\tDraw->AddPolyline(P, 6, C, 1.0f, ImDrawFlags_Closed);\n}\n")
+        self.write("game/Source/Rim3D/Drop.cpp", "void F()\n{\n\tR.registry().get_or_emplace<colony::Colonist>(V);\n\t(void)R.get_or_emplace<colony::Colonist>(V);\n"
+                   "\tbool Any =\n\t\tR.any_of<int>(V);\n\tauto& C = R.get_or_emplace<int>(V);\n}\n")
+        self.write("game/Source/Rim3D/Weak.h", "class UPoseable;\nclass APiece : public AActor\n{\n\tvoid Add(UPoseable* Mesh, FName Bone) { Bones.Add({Mesh, Bone}); }\n"
+                   "\tvoid Keep(UPoseable* Mesh) { Meshes.Add(Mesh); }\n\tstruct FBone { TWeakObjectPtr<UPoseable> Mesh; FName Name; };\n\tTArray<TObjectPtr<UPoseable>> Meshes;\n};\n")
+        self.write("game/Source/Rim3D/Name.cpp", "class USimPawns {};\nvoid F()\n{\n\tG<USimPawns>();\n\tG<UPawns>();\n}\n")
+        found = [c for c in self.codes() if c[2] in ("imgui-order", "dropped-result", "weak-in-header") or c[0] == "Name.cpp"]
+        self.assertEqual(sorted(found), [("Drop.cpp", 3, "dropped-result"), ("Gui.cpp", 3, "imgui-order"), ("Gui.cpp", 4, "imgui-order"),
+                                         ("Name.cpp", 5, "unknown-type"), ("Weak.h", 4, "weak-in-header")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
