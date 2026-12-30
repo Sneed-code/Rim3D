@@ -31,6 +31,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Economy.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/DeepResources.h"
@@ -1572,6 +1573,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         trade_->forget(thing);
         if (convoys_) {
             convoys_->forget(thing);
+            traffic_->forget(thing);
         }
         defense_->onDestroy(thing);
         clusters_->wrecked(thing);
@@ -1720,6 +1722,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         raids_->forget(thing);
         if (convoys_) {
             convoys_->forget(thing);
+            traffic_->forget(thing);
         }
         mentalBreaks_->forget(thing);
     });
@@ -2235,6 +2238,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (economy_) {
         convoys_->setEconomy(economy_.get(), world_.get(), world_->startTile(), true);
     }
+    traffic_ = std::make_unique<RoadTraffic>(*things_, map_, *health_, *fighters_, *raids_, *trade_, *convoys_, *aircraft_, *riding_, *mountCalls_, *caravans_,
+                                           *defs_, time_, rng_);
+    traffic_->setRoom([this](CellPos nearTo, CellPos& found) { return roomForMachine(nearTo, found); });
+    traffic_->setJoined(settings_.world.joined && outerLand_ != nullptr);
+    if (economy_) {
+        traffic_->setEconomy(economy_.get(), world_.get(), world_->startTile(), true);
+    }
+    caravans_->setRoads(traffic_.get());
     map_.regions().update();  // build every region now, not in the first step
 }
 
@@ -3607,6 +3618,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* traffic = std::get_if<TrafficCommand>(&command)) {
+        std::string why;
+        Sim* there = traffic->map < 0 ? this : otherMap(traffic->map);
+        if (there == nullptr) {
+            commandFailed(id, "nobody of the colony is on that tile");
+        } else if (!there->trafficCommand(*traffic, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* convoy = std::get_if<ConvoyCommand>(&command)) {
         std::string why;
         Sim* there = convoy->map < 0 ? this : otherMap(convoy->map);
@@ -3724,6 +3745,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             fighters_->forget(destroy->thing);
             raids_->forget(destroy->thing);
             convoys_->forget(destroy->thing);
+            traffic_->forget(destroy->thing);
             mentalBreaks_->forget(destroy->thing);
             things_->destroy(destroy->thing);
         }
@@ -5240,6 +5262,14 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         stepAssault();  // a settlement's defenders under attack (docs/design/assault.md): after the raids, before the fighters
         { SimLap lap(profile_, "allies"); allies_->step(); }  // those who came to help (docs/design/allies.md)
         { SimLap lap(profile_, "convoys"); convoys_->step(); }  // goods on the road (docs/design/convoys.md)
+        {
+            SimLap lap(profile_, "roads");  // everybody else's cars and horses (docs/design/road-traffic.md)
+            passRoads();
+            traffic_->step();
+            if (time_.seconds % 600 == 0) {
+                stepOutings(false);
+            }
+        }
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
     {
@@ -5251,7 +5281,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "squads"); squads_->step(); }  // sets the squad members' places before they plan
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
     { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
-    { SimLap lap(profile_, "riding"); riding_->prepare(); }  // riders get on and off, set their pace, drive (riding.md)
+    { SimLap lap(profile_, "riding"); riding_->prepare(); traffic_->steer(); }  // riders get on and off, set their pace, drive (riding.md, road-traffic.md)
     { SimLap lap(profile_, "landing"); landing_->step(); stepShuttleGuns(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
     { SimLap lap(profile_, "patches"); patches_->step(); }
@@ -8276,6 +8306,8 @@ uint64_t Sim::stateHash() const {
     allies_->hashState(h);
     trade_->hashState(h);
     convoys_->hashState(h);
+    traffic_->hashState(h);
+    hashTrainFolk(h);
     if (economy_) {
         economy_->hashState(h);
     }

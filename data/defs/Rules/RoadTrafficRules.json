@@ -1,0 +1,17 @@
+[
+  {
+    "defName": "RoadTrafficRules",
+    "source": "ours",
+    "note": "People who drive and ride between the towns, and the colony's own cars on the road (docs/design/road-traffic.md; sneed 2026-12-30). RimWorld has nothing like it, so every number is ours. Distances are metres, speeds metres a real second, hours the calendar's.",
+    "lookEverySeconds": 60, "perTown": 4, "nearestTowns": 4, "mostTiles": 40, "mostHere": 4, "mapMin": 200,
+    "secondsPerTileWheels": 2600, "secondsPerTileHorse": 7200,
+    "awayHoursMin": 4, "awayHoursMax": 14, "restHoursMin": 16, "restHoursMax": 60, "homeMinutes": 40, "replaceDays": 12,
+    "speed": 11, "townSpeed": 6, "townReach": 90, "laneM": 1.6, "strollM": 24, "strollMinutes": 25,
+    "sightM": 28, "dangerM": 45, "quietSeconds": 240,
+    "machines": ["Vehicle_Motorcycle", "Vehicle_Buggy", "Vehicle_Buggy", "Vehicle_QuadBike", "Vehicle_Technical"],
+    "machineTechs": ["Industrial", "Modern", "Spacer", "Ultra"],
+    "mount": "Horse", "traderKind": "RoadTraveller",
+    "caravanFactor": 0.2, "caravanThrottle": 0.6, "fuelLeft": 0.15,
+    "outingPeople": 2, "outingStayAtHome": 3, "outingTiles": 8, "outingHours": 5, "outingEveryDays": 4, "outingFrom": 7, "outingTo": 11
+  }
+]

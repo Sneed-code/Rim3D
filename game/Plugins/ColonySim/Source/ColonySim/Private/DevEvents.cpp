@@ -3,6 +3,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Economy.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Colonist.h"
@@ -215,6 +216,14 @@ std::vector<DevEventInfo> Sim::devEventList() const {
         info.note = "What one town sends another comes through here now, with its people. Trade with them, guard them or rob them.";
         out.push_back(std::move(info));
     }
+    if (trade_->economy() != nullptr && traffic_->rules().present) {
+        DevEventInfo info;
+        info.key = "road:people";
+        info.label = "people on the road";
+        info.group = "Traders and visitors";
+        info.note = "Somebody whose way goes over this map comes along the road now, in their car or on horseback.";
+        out.push_back(std::move(info));
+    }
     const Def* bosses = defs_->find("Rules", "BossRules");
     for (size_t i = 0; bosses != nullptr && i < bosses->count("bosses"); ++i) {
         const std::string name = bosses->text(("bosses." + std::to_string(i) + ".boss").c_str());
@@ -267,6 +276,10 @@ bool Sim::makeDevEvent(const DevEventCommand& command, std::string& label, std::
             }
         }
         return false;
+    }
+    if (command.key == "road:people") {
+        label = "people on the road";
+        return traffic_->bring(0, error);
     }
     if (const std::string gathering = devNameOf(command.key, "gathering:"); !gathering.empty()) {
         const Def* def = defs_->find("Gatherings", gathering);

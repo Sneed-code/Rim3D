@@ -776,6 +776,21 @@ void AircraftSystem::place(uint32_t id, float x, float y, float yaw) {
     setPhase(*a, AircraftPhase::Parked);
 }
 
+void AircraftSystem::keepRolling(uint32_t id, float vx, float vy) {
+    if (Aircraft* a = get(id)) {
+        a->vx = vx;
+        a->vy = vy;
+    }
+}
+
+void AircraftSystem::setBase(uint32_t id, int tile) {
+    if (Aircraft* a = get(id)) {
+        a->baseTile = tile;
+        a->baseX = a->x;
+        a->baseY = a->y;
+    }
+}
+
 void AircraftSystem::setOwn(uint32_t id, const OwnMount& own, uint32_t faction) {
     if (Aircraft* a = get(id)) {
         a->own = own;

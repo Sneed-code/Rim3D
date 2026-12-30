@@ -61,5 +61,12 @@
     "buys": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"], "sells": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"],
     "ours": ["silver", "stock", "buys", "sells"],
     "notes": "Who leads the goods wagons and goods trains between the towns (docs/design/convoys.md). The stock is what the towns really sent, so none is listed here."
+  },
+  {
+    "defName": "RoadTraveller", "source": "ours", "label": "traveller",
+    "silver": [20, 120], "stock": [],
+    "buys": ["Foods", "Medicine", "Drugs", "Apparel"], "sells": ["Foods", "Medicine", "Drugs", "Apparel"],
+    "ours": ["silver", "stock", "buys", "sells"],
+    "notes": "Somebody on the road between two towns (docs/design/road-traffic.md). They carry nothing to sell and a little silver."
   }
 ]

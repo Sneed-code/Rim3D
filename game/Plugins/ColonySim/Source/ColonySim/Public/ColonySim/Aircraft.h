@@ -287,6 +287,10 @@ struct Aircraft {
     uint8_t rollThen = 0;    // Taxiing: 0 stays there, 1 takes off from there. In the air: 2 it can't fly on and comes down
                              // near by, 3 it never stood on this map
     bool alone = false;      // called: it drives itself by `input`, nobody on it
+    // Where it lives, while a caravan has it on the road (RoadTraffic.h): its place on that world tile, -1 none.
+    int baseTile = -1;
+    float baseX = 0.0f;
+    float baseY = 0.0f;
 };
 
 // Who is in the air this step, and who gives way to whom (AircraftTraffic.cpp).
@@ -383,6 +387,8 @@ public:
     float hullGap(const Aircraft& a, float x, float y) const;  // metres from a point to its side, 0 aboard
     bool boatRoom(const AircraftSpec& s, float& x, float& y, float& yaw) const;  // the nearest place within 20 m it could go in
     void pumpOut(uint32_t id);
+    void keepRolling(uint32_t id, float vx, float vy);  // one that came over from another map, at its speed
+    void setBase(uint32_t id, int tile);  // it comes back to where it stands now (Aircraft::baseTile)
     void setCondition(uint32_t id, float hp, float fuel);  // as it was when it sailed off another map
     float boatSurface(float x, float y) const;  // the water's height, the ground's where there is none
     float waveHeight(float x, float y) const;   // metres, boatWave's `height`

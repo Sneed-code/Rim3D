@@ -144,7 +144,8 @@ bool Sim::takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& erro
     }
     int free = 0;
     for (int s = 1; s <= trains_->seats(); ++s) {
-        if (!taken[static_cast<size_t>(s)] && (free == 0 || std::abs(s - seat) < std::abs(free - seat))) {
+        TrainSeat there;
+        if (!taken[static_cast<size_t>(s)] && trains_->seatAt(craft, s, there) && (free == 0 || std::abs(s - seat) < std::abs(free - seat))) {
             free = s;
         }
     }
@@ -197,7 +198,7 @@ bool Sim::leaveTrain(Entity pawn, std::string& error, bool moving) {
     std::vector<Entity> out{pawn};
     if (reg.all_of<PlayerControl>(pawn)) {  // and whoever came along
         for (const auto [e, other] : reg.view<const Rider>().each()) {
-            if (e != pawn && other.craft == craft) {
+            if (e != pawn && other.craft == craft && !reg.all_of<TrainFolk>(e)) {
                 out.push_back(e);
             }
         }
@@ -211,7 +212,7 @@ bool Sim::leaveTrain(Entity pawn, std::string& error, bool moving) {
         float y = pos.y;
         if (trains_ && trains_->seatAt(craft, was.seat, seat)) {
             // Out on the platform's side; where there is none, on the right.
-            const float own = (was.seat - 1) % 2 == 0 ? -1.0f : 1.0f;  // which side of the aisle the seat is on
+            const float own = seat.side;  // which side of the aisle the seat is on
             const float midX = seat.pose.x + seat.pose.dirY * own;
             const float midY = seat.pose.y - seat.pose.dirX * own;
             float side = 1.0f;
@@ -246,8 +247,8 @@ void Sim::sitInTrain(Entity pawn, const TrainSeat& seat) {
     pos.y = seat.pose.y;
     pos.level = 0;
     const float way = seat.speed < 0.0f ? -1.0f : 1.0f;
-    r.headX = seat.pose.dirX * way;
-    r.headY = seat.pose.dirY * way;
+    r.headX = seat.pose.dirX * seat.looks;
+    r.headY = seat.pose.dirY * seat.looks;
     r.pace = std::fabs(seat.speed) / static_cast<float>(kStepsPerRealSecondAt1x);
     r.lift = seat.pose.z - map_.heightAt(pos.x, pos.y) - riding_->rules().hipHeight * combat_->hitboxScale(pawn);
     if (Mover* mover = reg.try_get<Mover>(pawn)) {
@@ -255,8 +256,8 @@ void Sim::sitInTrain(Entity pawn, const TrainSeat& seat) {
         mover->next = 0;
         mover->fromX = pos.x;
         mover->fromY = pos.y;
-        mover->vx = r.headX * r.pace;
-        mover->vy = r.headY * r.pace;
+        mover->vx = seat.pose.dirX * way * r.pace;
+        mover->vy = seat.pose.dirY * way * r.pace;
         mover->pace = r.pace;
     }
     if (Posture* posture = reg.try_get<Posture>(pawn)) {
@@ -347,7 +348,7 @@ void Sim::crossTrains() {
         const entt::registry& reg = sim.things_->registry();
         for (const auto [e, r] : reg.view<const Rider>().each()) {
             TrainSeat seat;
-            if (!rideOnTrain(r.craft) || !sim.trains_->seatAt(r.craft, r.seat, seat)) {
+            if (!rideOnTrain(r.craft) || reg.all_of<TrainFolk>(e) || !sim.trains_->seatAt(r.craft, r.seat, seat)) {
                 continue;
             }
             const RailRoute& route = sim.railway_->routes[static_cast<size_t>(seat.route)];

@@ -250,6 +250,8 @@ private:
 	float CruiseSpeed = 4.6f;
 	float Yaw = 0.0f;
 	float Pitch = -10.0f;
+	float TrainArmShare = 1.0f;  // how much of the arm the carriage's walls leave (docs/design/railway.md "Inside a carriage")
+	bool bInCarriage = false;
 	float ArmLength = 350.0f;
 	bool bFirstPerson = false;        // the view is from the eyes now (IsFirstPerson)
 	bool bFirstPersonBefore = false;  // it has gone in or out once: from then on it waits a moment before it goes back in

@@ -14,6 +14,8 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Riding.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
 
@@ -293,6 +295,11 @@ double CaravanSystem::capacityOf(const Caravan& c) const {
 }
 
 double CaravanSystem::speedFactor(const Caravan& c) const {
+    if (drivers_ != nullptr && (!c.rides.empty() || !c.cars.empty()) && c.items.size() + c.members.size() > 0) {
+        if (const double wheels = drivers_->caravanFactor(c.cars, c.rides); wheels > 0.0) {
+            return wheels;  // whatever they carry is in the back
+        }
+    }
     const double capacity = capacityOf(c);
     const double mass = massOf(c);
     if (capacity <= 0.0 || mass > capacity) {
@@ -485,6 +492,10 @@ bool CaravanSystem::checkForm(const std::vector<Entity>& pawns, const std::vecto
                 std::to_string(static_cast<int>(capacity)) + " kg the colonists can carry";
         return false;
     }
+    if (drivers_ != nullptr) {
+        const Position& at = reg.get<Position>(c.members.front().pawn);
+        c.cars = drivers_->carsFor(static_cast<int>(c.members.size()), at.x, at.y);
+    }
     return true;
 }
 
@@ -627,6 +638,7 @@ void CaravanSystem::dropMember(Caravan& c, Entity pawn, const std::string& why) 
                     c.members.end());
     if (reg.valid(pawn)) {
         reg.remove<CaravanMember>(pawn);
+        reg.remove<RoadDriver>(pawn);  // in a car, it gets out by itself
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
             mover->path.clear();
             mover->next = 0;
@@ -670,6 +682,9 @@ void CaravanSystem::stepForming(Caravan& c) {
         if (!why.empty()) {
             dropped.emplace_back(pawn, why);
             continue;
+        }
+        if (!c.cars.empty()) {
+            continue;  // stepCars
         }
         Mover& mover = reg.get<Mover>(pawn);
         const Position& pos = reg.get<Position>(pawn);
@@ -748,9 +763,178 @@ void CaravanSystem::stepForming(Caravan& c) {
                         caravans_.end());
         return;
     }
+    if (!c.cars.empty()) {
+        stepCars(c);
+    }
     const bool allGone = std::all_of(c.members.begin(), c.members.end(), [](const CaravanWalker& w) { return w.walk == 3; });
     if (allGone) {
         setOut(c);
+    }
+}
+
+void CaravanSystem::leaveCars(Caravan& c) {
+    entt::registry& reg = things_.registry();
+    for (const uint32_t car : c.cars) {
+        drivers_->callOff(car);
+    }
+    c.cars.clear();
+    for (CaravanWalker& w : c.members) {
+        if (w.walk == 1) {
+            pathfinder_.cancel(w.path);
+            w.path = PathTicket{};
+        }
+        if (w.walk == 5 || w.walk == 1 || w.walk == 2) {
+            w.walk = 0;
+            w.repaths = 0;
+        }
+        if (reg.valid(w.pawn) && things_.spawned(w.pawn)) {
+            drivers_->letOut(w.pawn);
+        }
+    }
+}
+
+void CaravanSystem::stepCars(Caravan& c) {
+    entt::registry& reg = things_.registry();
+    // One is wrecked, taken, or dry: on foot, all of them, or they would come apart.
+    for (const uint32_t car : c.cars) {
+        if (!drivers_->usable(car)) {
+            leaveCars(c);
+            return;
+        }
+    }
+    const auto in = [&](Entity pawn) {
+        const Rider* r = reg.try_get<Rider>(pawn);
+        return r != nullptr ? r->craft : 0u;
+    };
+    const bool driving = std::any_of(c.cars.begin(), c.cars.end(), [&](uint32_t car) { return drivers_->runOf(car) != nullptr; });
+    if (!driving && std::any_of(c.members.begin(), c.members.end(), [](const CaravanWalker& w) { return w.walk == 3; })) {
+        leaveCars(c);  // the last car never got to the edge: its people walk after the others
+        return;
+    }
+    if (!driving) {
+        bool all = true;
+        std::vector<int> room;
+        for (const uint32_t car : c.cars) {
+            room.push_back(drivers_->seatsOf(car));
+        }
+        size_t car = 0;
+        for (CaravanWalker& w : c.members) {  // whose car is whose: in order
+            while (car + 1 < c.cars.size() && room[car] == 0) {
+                ++car;
+            }
+            --room[car];
+            const uint32_t mine = c.cars[car];
+            const Fighter* f = reg.try_get<Fighter>(w.pawn);
+            if (f != nullptr) {
+                all = false;  // defends the place first
+                continue;
+            }
+            const uint32_t sits = in(w.pawn);
+            if (sits == mine) {
+                w.walk = 5;
+                all = all && drivers_->seated(w.pawn);
+                continue;
+            }
+            all = false;
+            if (sits != 0) {
+                drivers_->letOut(w.pawn);
+                continue;
+            }
+            if (drivers_->getIn(w.pawn, mine)) {
+                if (w.walk == 1) {
+                    pathfinder_.cancel(w.path);
+                    w.path = PathTicket{};
+                }
+                w.walk = 5;
+                continue;
+            }
+            Mover& mover = reg.get<Mover>(w.pawn);
+            const Position& pos = reg.get<Position>(w.pawn);
+            const auto ask = [&] {
+                const CellPos to = drivers_->besideCar(mine, pos.x, pos.y);
+                if (w.repaths >= kCaravanMaxRepaths || to.x < 0) {
+                    return false;
+                }
+                w.path = pathfinder_.request(cellOf(pos), to);
+                w.walk = 1;
+                return true;
+            };
+            if (w.walk == 0 || w.walk == 5) {
+                if (!ask()) {
+                    leaveCars(c);
+                    return;
+                }
+            } else if (w.walk == 1) {
+                if (pathfinder_.status(w.path) == PathStatus::Queued) {
+                    continue;
+                }
+                std::vector<CellPos> route;
+                const bool found = pathfinder_.takePath(w.path, route);
+                w.path = PathTicket{};
+                if (!found) {
+                    w.walk = 0;
+                    leaveCars(c);
+                    return;
+                }
+                smoothPath(map_, pos.x, pos.y, route);
+                mover.walkTo(pos.x, pos.y, std::move(route));
+                w.walk = 2;
+            } else if (w.walk == 2 && (mover.gaveUp || mover.arrived())) {
+                mover.gaveUp = false;
+                ++w.repaths;
+                if (!ask()) {
+                    leaveCars(c);
+                    return;
+                }
+            }
+        }
+        if (!all) {
+            return;
+        }
+        for (const uint32_t id : c.cars) {
+            std::vector<Entity> people;
+            for (const CaravanWalker& w : c.members) {
+                if (in(w.pawn) == id) {
+                    people.push_back(w.pawn);
+                }
+            }
+            if (people.empty()) {
+                continue;  // its people went to fight, or stay
+            }
+            if (!drivers_->sendOut(c.id, id, people, c.exit)) {
+                leaveCars(c);
+                return;
+            }
+        }
+        std::erase_if(c.cars, [&](uint32_t id) { return drivers_->runOf(id) == nullptr; });
+        return;
+    }
+    // On the way: each one at the edge is off the map with everybody in it.
+    for (size_t i = 0; i < c.cars.size();) {
+        const RoadRun* run = drivers_->runOf(c.cars[i]);
+        if (run == nullptr) {
+            // It stopped for something. Those who are still coming walk.
+            c.cars.erase(c.cars.begin() + static_cast<std::ptrdiff_t>(i));
+            for (CaravanWalker& w : c.members) {
+                if (w.walk == 5 && in(w.pawn) == 0) {
+                    w.walk = 0;
+                    w.repaths = 0;
+                }
+            }
+            continue;
+        }
+        if (run->phase != RoadPhase::Edge) {
+            ++i;
+            continue;
+        }
+        const std::vector<Entity> people = run->people;
+        c.rides.push_back(drivers_->takeOff(c.cars[i]));
+        c.cars.erase(c.cars.begin() + static_cast<std::ptrdiff_t>(i));
+        for (CaravanWalker& w : c.members) {
+            if (std::find(people.begin(), people.end(), w.pawn) != people.end()) {
+                leaveMap(c, w);
+            }
+        }
     }
 }
 
@@ -834,6 +1018,7 @@ void CaravanSystem::leaveMap(Caravan& c, CaravanWalker& w) {
         pathfinder_.cancel(w.path);
         w.path = PathTicket{};
     }
+    reg.remove<RoadDriver>(w.pawn);
     things_.despawn(w.pawn);
     w.walk = 3;
     (void)c;
@@ -930,6 +1115,9 @@ void CaravanSystem::stepWorld(Caravan& c) {
     c.state = restHour() ? CaravanState::Resting : CaravanState::Travelling;
     if (c.state != CaravanState::Travelling || c.path.empty() || c.cost <= 0.0) {
         return;
+    }
+    if (drivers_ != nullptr && !c.rides.empty()) {
+        drivers_->burn(c.rides, realTimeRate());
     }
     c.progress += speedFactor(c) * realTimeRate();  // one calendar second at the load's speed; 0 when overloaded
     if (c.progress < c.cost) {
@@ -1099,9 +1287,19 @@ void CaravanSystem::enterMap(Caravan& c) {
     const bool fromOutside = walkOutside_ && openOutside_ && rules_.walkOutM > 0.0f && entry.x >= 0 &&
                              outwardTarget(entry, rules_.walkOutM, ox, oy, nx, ny);
     int placed = 0;
+    size_t riding = 0;
+    if (drivers_ != nullptr) {
+        for (const Aircraft& ride : c.rides) {
+            riding += static_cast<size_t>(drivers_->seatsOf(ride));
+        }
+    }
     for (const Entity pawn : pawns) {
         reg.remove<CaravanMember>(pawn);
         things_.spawnAt(pawn, at);
+        if (riding > 0 && !health_.incapacitated(pawn)) {
+            --riding;
+            continue;  // comes in at the wheel
+        }
         if (!fromOutside || !reg.all_of<Colonist, Position>(pawn)) {
             continue;
         }
@@ -1129,6 +1327,16 @@ void CaravanSystem::enterMap(Caravan& c) {
             p.x = bestX;
             p.y = bestY;
             p.level = 0;
+        }
+    }
+    if (drivers_ != nullptr && !c.rides.empty()) {
+        std::vector<Entity> able = pawns;
+        std::erase_if(able, [this](Entity e) { return health_.incapacitated(e); });
+        size_t from = 0;
+        for (const Aircraft& ride : c.rides) {
+            const size_t to = std::min(able.size(), from + static_cast<size_t>(drivers_->seatsOf(ride)));
+            drivers_->bringIn(ride, std::vector<Entity>(able.begin() + static_cast<std::ptrdiff_t>(from), able.begin() + static_cast<std::ptrdiff_t>(to)), at);
+            from = to;
         }
     }
     size_t next = 0;
@@ -1246,11 +1454,23 @@ bool CaravanSystem::restore(std::vector<Caravan> caravans, int nextId, std::stri
             }
         }
     }
+    for (Caravan& c : caravans) {
+        for (Aircraft& ride : c.rides) {
+            ride.def = defs_.idOf("Things", ride.defName);
+            if (!ride.def.valid()) {
+                error = "the save has a caravan with a car that the data files don't know";
+                return false;
+            }
+        }
+    }
     caravans_ = std::move(caravans);
     nextId_ = nextId;
     for (const Caravan& c : caravans_) {
         for (const CaravanWalker& w : c.members) {
             reg.emplace_or_replace<CaravanMember>(w.pawn, CaravanMember{c.id});
+            if (w.walk == 5) {
+                reg.emplace_or_replace<RoadDriver>(w.pawn, RoadDriver{});
+            }
         }
     }
     return true;
@@ -1281,6 +1501,13 @@ void CaravanSystem::hashState(StateHasher& h) const {
         h.add(c.exit.x);
         h.add(c.exit.y);
         h.add(c.formedAt);
+        for (const uint32_t car : c.cars) {
+            h.add(car);
+        }
+        for (const Aircraft& ride : c.rides) {
+            h.add(ride.fuel);
+            h.add(ride.hp);
+        }
     }
 }
 

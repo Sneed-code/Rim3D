@@ -2,6 +2,7 @@
 #include "FrameCost.h"
 #include "GroundMarkerSubsystem.h"
 #include "AbilitySubsystem.h"
+#include "AircraftSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
@@ -24,6 +25,7 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "RailwaySubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
@@ -168,7 +170,12 @@ namespace
 	constexpr float ProtagonistUnderRockEase = 12.0f;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
-	/** On a train the camera stands this far off, over the carriages (cm; docs/design/railway.md "Riding"): there is no room inside. */
+	/** On a train the camera is in the carriage with them, and no farther back than its walls let it (docs/design/railway.md "Inside a
+	 *  carriage"); turned out farther than this it stands outside, over the carriages. */
+	constexpr float ProtagonistTrainInsideArm = 460.0f;
+	constexpr double ProtagonistTrainRoom = 14.0;    // between the camera and a wall
+	constexpr double ProtagonistTrainAisle = 24.0;   // it keeps this near to the middle of the aisle
+	constexpr double ProtagonistTrainEyeUp = 84.0;   // what it turns about: over the cushion they sit on
 	constexpr float ProtagonistTrainArm = 1300.0f;
 	constexpr double ProtagonistTrainLift = 180.0;
 	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
@@ -1184,7 +1191,7 @@ bool AProtagonistPawn::CanFirstPerson() const
 		return false;
 	}
 	const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(Thing);
-	if (!Me || Me->dead || Me->downed || Me->asleep || Me->knockedDown || Me->swimming || Me->riding != 0 || Me->flying.on ||
+	if (!Me || Me->dead || Me->downed || Me->asleep || Me->knockedDown || Me->swimming || (Me->riding != 0 && !colony::rideOnTrain(Me->riding)) || Me->flying.on ||
 		Me->gliding.open > 0.0f || Me->levitation.on || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0)
 	{
 		return false;
@@ -1503,8 +1510,50 @@ void AProtagonistPawn::UpdateCamera()
 		}
 		if (const colony::ThingView* const Passenger = Bridge->GetCurrentSnapshot().find(Thing); Passenger && colony::rideOnTrain(Passenger->riding))
 		{
-			EffectiveArm = FMath::Max(ArmLength * 2.0f, ProtagonistTrainArm);
-			Location = Pivot + FVector(0.0, 0.0, ProtagonistTrainLift) - Look.Vector() * EffectiveArm;
+			FTransform Carriage;
+			UAircraftSubsystem::FRiderSeat Seat;
+			const UAircraftSubsystem* const Seats = GetWorld() ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
+			if (ArmLength <= ProtagonistTrainInsideArm && Seats && Seats->GetRiderSeat(Thing, Seat) &&
+				URailwaySubsystem::GetCarriage(*Bridge, Passenger->riding, Passenger->rideSeat, Carriage))
+			{
+				// From the seat itself, not from the body's softened place: that would trail behind at the train's speed.
+				FVector From = Carriage.InverseTransformPosition(Seat.Hip + FVector(0.0, 0.0, ProtagonistTrainEyeUp));
+				From.Y = FMath::Clamp(From.Y, -70.0, 70.0);  // a little towards the aisle
+				const FVector To = Carriage.InverseTransformPosition(Carriage.TransformPosition(From) - Look.Vector() * EffectiveArm);
+				// It backs out over the aisle, past the other seats and whoever sits in them.
+				const double ArmCm = EffectiveArm;
+				const auto Along = [&From, &To, ArmCm](double Share)
+				{
+					FVector P = FMath::Lerp(From, To, Share);
+					P.Y = FMath::Lerp(P.Y, FMath::Clamp(P.Y, -ProtagonistTrainAisle, ProtagonistTrainAisle), FMath::SmoothStep(30.0, 110.0, Share * ArmCm));
+					return P;
+				};
+				double Free = 0.0;
+				for (int32 Step = 1; Step <= 32; ++Step)
+				{
+					const double Share = Step / 32.0;
+					if (!URailwaySubsystem::IsInCarriage(Along(Share), ProtagonistTrainRoom))
+					{
+						break;
+					}
+					Free = Share;
+				}
+				TrainArmShare = bInCarriage ? FMath::FInterpTo(TrainArmShare, static_cast<float>(Free), CameraDelta, 12.0f) : static_cast<float>(Free);
+				TrainArmShare = FMath::Min(TrainArmShare, static_cast<float>(Free) + 1.0f / 32.0f);  // never through the wall while it eases
+				bInCarriage = true;
+				EffectiveArm *= TrainArmShare;
+				Location = Carriage.TransformPosition(Along(TrainArmShare));
+			}
+			else
+			{
+				bInCarriage = false;
+				EffectiveArm = FMath::Max(ArmLength * 2.0f, ProtagonistTrainArm);
+				Location = Pivot + FVector(0.0, 0.0, ProtagonistTrainLift) - Look.Vector() * EffectiveArm;
+			}
+		}
+		else
+		{
+			bInCarriage = false;
 		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;

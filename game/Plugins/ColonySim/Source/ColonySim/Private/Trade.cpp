@@ -1214,6 +1214,42 @@ Visit* TradeSystem::convoy(uint32_t id) {
     return it != state_.visits.end() ? &*it : nullptr;
 }
 
+bool TradeSystem::adoptConvoy(const std::string& faction, const std::string& traderKind, const std::vector<Entity>& people, int silver, int town, uint32_t& id) {
+    entt::registry& reg = things_.registry();
+    id = 0;
+    if (people.empty() || defs_.find("Factions", faction) == nullptr || defs_.find("TraderKinds", traderKind) == nullptr) {
+        return false;
+    }
+    Visit visit;
+    visit.id = state_.nextVisit++;
+    visit.kind = VisitKind::Convoy;
+    visit.faction = faction;
+    visit.traderKind = traderKind;
+    visit.side = raids_.factionId(faction);
+    visit.arrivedAt = now();
+    visit.leaveAt = now() + kSecondsPerDay;
+    visit.entry = cellOf(reg.get<Position>(people.front()));
+    visit.spot = visit.entry;
+    visit.silver = silver;
+    visit.range = town;
+    visit.trader = people.front();
+    visit.members = people;
+    for (const Entity e : people) {
+        reg.emplace_or_replace<Visitor>(e, Visitor{visit.id, e == visit.trader ? VisitorRole::Trader : VisitorRole::Guard});
+        Fighter f;
+        f.mode = FightMode::Flee;
+        f.hasGoal = true;
+        f.goal = visit.entry;
+        f.anchor = visit.entry;
+        reg.emplace_or_replace<Fighter>(e, std::move(f));
+    }
+    std::sort(visit.members.begin(), visit.members.end());
+    visit.started = static_cast<int>(visit.members.size());
+    id = visit.id;
+    state_.visits.push_back(std::move(visit));
+    return true;
+}
+
 void TradeSystem::convoyArms(uint32_t id, bool up) {
     Visit* visit = convoy(id);
     if (visit == nullptr || visit->phase == VisitPhase::Leaving || (visit->phase == VisitPhase::Defending) == up) {

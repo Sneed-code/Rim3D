@@ -24,6 +24,8 @@
     "carM": 24,
     "cars": 5,
     "carTonnes": 40,
+    "passengers": 18,
+    "passengersNearM": 420,
     "headwayHours": 3,
     "dwellMinutes": 15,
     "ours": [

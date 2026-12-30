@@ -364,6 +364,8 @@ public:
     bool startConvoy(const std::string& faction, const std::string& traderKind, CellPos entry, int traders, int guards, std::vector<TradeLine> stock,
                      int silver, int town, uint32_t& id, std::string& error);
     Visit* convoy(uint32_t id);
+    // People who are on this map already (they came over from the next one, RoadTraffic.h) become such a visit.
+    bool adoptConvoy(const std::string& faction, const std::string& traderKind, const std::vector<Entity>& people, int silver, int town, uint32_t& id);
     // They stop being guests and fight, or put their arms down again where they stand.
     void convoyArms(uint32_t id, bool up);
     // They drop everything and make for the nearest edge.

@@ -46,5 +46,5 @@ lines by kind, a marker by size in the faction's colour, plates with road names.
 
 ## Not done
 
-Traffic of its own on the highways (only goods wagons and trucks of the economy), crash barriers, road signs and petrol stops as models, driving on from tile to tile outside the connected world
+Crash barriers, road signs and petrol stops as models, driving on from tile to tile outside the connected world
 ([joined-world.md](joined-world.md)).

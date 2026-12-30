@@ -206,6 +206,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["size"] = ally->size;
         return j;
     }
+    if (const auto* traffic = std::get_if<TrafficCommand>(&logged.command)) {
+        j["map"] = traffic->map;
+        j["action"] = traffic->action;
+        j["on"] = traffic->on;
+        j["key"] = traffic->key;
+        return j;
+    }
     if (const auto* convoy = std::get_if<ConvoyCommand>(&logged.command)) {
         j["map"] = convoy->map;
         j["action"] = convoy->action;
@@ -1091,7 +1098,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
-                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
+                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> || std::is_same_v<Type, TrafficCommand> ||
                                           std::is_same_v<Type, TradePersonCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
@@ -3310,6 +3317,15 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Traffic") {
+            TrafficCommand c;
+            if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) || !r.flag(j, "on", c.on, where) ||
+                !r.integer(j, "key", c.key, where)) {
+                return false;
+            }
             out.command = std::move(c);
             return true;
         }

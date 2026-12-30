@@ -81,8 +81,9 @@ def seat(m, r, x0, y0, looks):
         return shell(-.055 + edge, b, q)
     n = fine(12)
     m.grid(back_shell, n, n, "VN_ENAMEL", (.93, .92, .88))
-    m.tube([shell(-.03, .36 + .86 * t, -w - .012) for t in (0, .5, .93)] + [shell(-.03, 1.22, -w * .82), shell(-.03, 1.22, w * .82)] +
-           [shell(-.03, .36 + .86 * t, w + .012) for t in (.93, .5, 0)], .013, "RAILBRASS", 7)
+    bend = [(w + .012 - .09 * (1 - math.cos(t * math.pi / 2 / fine(6))), 1.13 + .09 * math.sin(t * math.pi / 2 / fine(6))) for t in range(fine(6) + 1)]
+    m.tube([shell(-.03, b, -w - .012) for b in (.36, .75)] + [shell(-.03, b, -q) for q, b in bend] + [shell(-.03, b, q) for q, b in bend[::-1]] +
+           [shell(-.03, b, w + .012) for b in (.75, .36)], .013, "RAILBRASS", 9)
     # Cushions: seat, back, head.
     pad(m, (.03, 0, SEAT_H - .065), (.275, w - .012, .068), "VN_CRIMSON", -.05, .34, 5, 1, red, sag=.12)
     pad(m, shell(.012, .70, 0), (.058, w - .015, .245), "VN_CRIMSON", -lean, .34, 5, 1, red)
@@ -94,7 +95,7 @@ def seat(m, r, x0, y0, looks):
             t = v * .40
             a, b = (.088, 1.02 + t) if t < .15 else (.088 - (t - .15) * 1.17, 1.17 + .066 * math.sin(min(1, (t - .15) / .06) * math.pi / 2)) if t < .28 else (-.072, 1.236 - (t - .28))
             return shell(a + .004 + .003 * math.sin(9 * u + 5 * v), b - .006 * math.sin(7 * u) * (1 - v), q)
-        m.grid(linen, fine(14), fine(12), "VN_PAPER", (1.0, .98, .93))
+        m.grid(linen, fine(20), fine(28), "VN_PAPER", (1.0, .98, .93))
         m.tube([linen(i / 8, .03) for i in range(9)], .0028, "ROPE", 4)
     # Arms.
     for q in (-1, 1):
@@ -302,7 +303,7 @@ def room(m, nose, L, xn, doors, dw, win, side_y):
                 f = [(p, y(1.3) + s * .02, 1.3), (q, y(1.3) + s * .02, 1.3), (q, y(2.4) + s * .02, 2.4), (p, y(2.4) + s * .02, 2.4)]
                 m.face(f if s > 0 else f[::-1], "VN_LENS")
                 m.tube([(u, y(v) - s * .004, v) for u, v in ((p + .05, 1.3), (q - .05, 1.3), (q, 1.35), (q, 2.35), (q - .05, 2.4), (p + .05, 2.4), (p, 2.35), (p, 1.35), (p + .05, 1.3))], .013, "RAILBRASS", 7)
-                block(m, a + .06, b - .06, *sorted((y(.9) + s * .005, y(.9) - s * .008)), FLOOR + .05, .98, "VN_STEEL", .004)
+                block(m, a + .06, b - .06, *sorted((y(.9) + s * .005, y(.9) - s * .008)), FLOOR + .05, .98, "RAILBRASS", .004)
                 h = d + k * .10
                 m.tube([(h, y(1.4), 1.12), (h, y(1.4) - s * .05, 1.12), (h, y(1.4) - s * .05, 1.62), (h, y(1.4), 1.62)], .014, "RAILBRASS", 8)
                 e = d + k * (dw + .035)
@@ -375,7 +376,7 @@ def end_wall(m, r, x, f, cab, inner):
     """The wall across the carriage; f +1 looks along +x. A door in the middle with its own pane; notices, a hatch, an extinguisher."""
     fr = right(x) if f > 0 else left(x)
     half = 1.36
-    slab(m, fr, [(-half, FLOOR), (half, FLOOR), (half, HEAD), (1.2, 3.0), (.84, 3.31), (.3, 3.40), (-.3, 3.40), (-.84, 3.31), (-1.2, 3.0), (-half, HEAD)], .02, "VN_ENAMEL", .004, 0, col=(.97, .95, .88))
+    slab(m, fr, [(-half, FLOOR), (half, FLOOR), (half, HEAD), (1.27, 2.97), (1.10, 3.175), (.85, 3.325), (.56, 3.40), (.3, 3.415), (-.3, 3.415), (-.56, 3.40), (-.85, 3.325), (-1.10, 3.175), (-1.27, 2.97), (-half, HEAD)], .02, "VN_ENAMEL", .004, 0, col=(.97, .95, .88))
     for s in (-1, 1):
         a, b = sorted((s * .50, s * 1.33))
         slab(m, fr, rect(a, b, .74, WAIST), .02, "VN_VENEER", .008, .02, col=(.82, .74, .7))
@@ -385,16 +386,16 @@ def end_wall(m, r, x, f, cab, inner):
     slab(m, fr, rect(-.52, .52, 2.72, 2.82), .05, "VN_VENEER", .012, .018)
     # The door.
     for q in (rect(-.42, .42, FLOOR + .01, 1.5), rect(-.42, .42, 2.45, 2.72), rect(-.42, -.27, 1.5, 2.45), rect(.27, .42, 1.5, 2.45)):
-        slab(m, fr, q, .012, "VN_GREY", .004, .02)
+        slab(m, fr, q, .012, "VN_ENAMEL", .004, .02, col=(.80, .77, .70))
     slab(m, fr, rect(-.27, .27, 1.5, 2.45), .004, "DARK", .001, .018)
     slab(m, fr, rect(-.27, .27, 1.5, 2.45), .003, "VN_LENS", .001, .026)
     m.tube([at(fr, a, b, .034) for a, b in ((-.22, 1.5), (.22, 1.5), (.27, 1.55), (.27, 2.4), (.22, 2.45), (-.22, 2.45), (-.27, 2.4), (-.27, 1.55), (-.22, 1.5))], .013, "RAILBRASS", 7)
-    slab(m, fr, rect(-.36, .36, FLOOR + .06, FLOOR + .30), .006, "VN_STEEL", .003, .032)
+    slab(m, fr, rect(-.36, .36, FLOOR + .06, FLOOR + .30), .006, "RAILBRASS", .003, .032)
     m.tube([at(fr, .34, 1.15, .03), at(fr, .34, 1.15, .085), at(fr, .34, 1.42, .085), at(fr, .34, 1.42, .03)], .013, "RAILBRASS", 8)
     if cab:
         emblem(m, fr, 0, 1.17, .13, .034)
         slab(m, fr, rect(-.30, .30, 2.50, 2.60, .015), .008, "VN_DARKM", .003, .032)
-        tube_text(m, fr, "DRIVER", -text_wide("DRIVER", .05) / 2, 2.525, .05, "VN_GOLD", .004, .042, n=5)
+        tube_text(m, fr, "CREW", -text_wide("CREW", .05) / 2, 2.525, .05, "VN_GOLD", .004, .042, n=5)
     # Notices behind glass: the line's map, the rules of the company.
     for a, b, w, h, kind in ((-1.22, 1.78, .56, .42, 0), (.66, 1.82, .36, .5, 1)):
         slab(m, fr, rect(a, a + w, b, b + h), .014, "RAILBRASS", .005, .02)

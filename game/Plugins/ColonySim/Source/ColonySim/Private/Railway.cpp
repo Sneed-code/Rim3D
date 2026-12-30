@@ -800,6 +800,8 @@ RailRules RailRules::read(const DefDatabase& defs) {
     num("carM", r.carM);
     r.cars = std::clamp(static_cast<int>(d->integer("cars", r.cars)), 2, 12);
     num("carTonnes", r.carTonnes);
+    r.passengers = std::clamp(static_cast<int>(d->integer("passengers", r.passengers)), 0, 60);
+    num("passengersNearM", r.passengersNearM);
     r.headwayHours = std::max(0.5, d->number("headwayHours", r.headwayHours));
     r.dwellMinutes = std::max(1.0, d->number("dwellMinutes", r.dwellMinutes));
     r.speed = std::max(1.0f, r.speed);

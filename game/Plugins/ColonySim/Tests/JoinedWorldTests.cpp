@@ -849,6 +849,26 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     }
     MESSAGE("friend aboard after ", waited, " steps");
     CHECK(here().riding().of(mate) != nullptr);
+    // They sit among the towns' people, nobody on somebody else's lap and nobody on the open cars.
+    const auto strangers = [&]() {
+        std::vector<int> seats;
+        for (const auto [e, folk, r] : here().things().registry().view<const TrainFolk, const Rider>().each()) {
+            TrainSeat seat;
+            CHECK(folk.craft == r.craft);
+            CHECK(here().trains()->seatAt(r.craft, r.seat, seat));
+            CHECK(here().fighters().factionOf(e) != kPlayerFaction);
+            if (r.craft == craft) {
+                seats.push_back(r.seat);
+            }
+        }
+        seats.push_back(here().riding().of(hero) != nullptr ? here().riding().of(hero)->seat : 0);
+        std::sort(seats.begin(), seats.end());
+        CHECK(std::adjacent_find(seats.begin(), seats.end()) == seats.end());
+        return static_cast<int>(seats.size()) - 1;
+    };
+    const int metAboard = strangers();
+    MESSAGE("strangers aboard ", metAboard);
+    CHECK(metAboard >= 6);
     // Off it goes: nobody ever jumps, and both are aboard on every tile.
     float gx = 0.0f, gy = 0.0f, gz = 0.0f, furthest = 0.0f, highest = 0.0f, climb = 0.0f, jolt = 0.0f;
     bool placed = false, saved = false;
@@ -908,6 +928,12 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     CHECK(aboard);
     CHECK(tile == to);
     CHECK(crossings == static_cast<int>(tiles));
+    for (int i = 0; i < 400; ++i) {
+        sim.step();  // the last car is over the line too
+    }
+    const int stillAboard = strangers();
+    MESSAGE("strangers still aboard over there ", stillAboard);
+    CHECK(stillAboard >= metAboard / 3);
     CHECK(furthest < 2.0f);
     CHECK(highest < 0.5f);  // the line climbs the open land between tiles, up to about 40 % near Thalassa
     CHECK(jolt < 0.2f);
@@ -925,8 +951,7 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     CHECK(here().riding().of(hero) == nullptr);
     int left = 0;
     for (const auto [e, r] : here().things().registry().view<const Rider>().each()) {
-        (void)e;
-        left += rideOnTrain(r.craft) ? 1 : 0;
+        left += rideOnTrain(r.craft) && !here().things().registry().all_of<TrainFolk>(e) ? 1 : 0;
     }
     CHECK(left == 0);
     const Position& p = here().things().registry().get<Position>(hero);

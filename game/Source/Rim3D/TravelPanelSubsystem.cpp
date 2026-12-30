@@ -15,12 +15,14 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/FastTravel.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -1415,6 +1417,23 @@ void UTravelPanelSubsystem::DrawPeopleList(float Width, float Height, float Scal
 	if (Here.IsEmpty())
 	{
 		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("None of your people are on this map."));
+	}
+	if (Mode == ETravelMode::Foot && Home)
+	{
+		// What the colony does with its cars by itself (docs/design/road-traffic.md).
+		ImGui::Separator();
+		bool bCars = Home->roadTraffic().state().carsOn;
+		if (ImGui::Checkbox("Take the cars along", &bCars))
+		{
+			Submit(colony::TrafficCommand{-1, "cars", bCars, 0});
+		}
+		ColonyHud::Tip(TEXT("If parked cars with fuel have seats for everybody and there is a road, they drive instead of walking, and bring the cars home again."));
+		bool bOutings = Home->roadTraffic().state().outingsOn;
+		if (ImGui::Checkbox("Days in town", &bOutings))
+		{
+			Submit(colony::TrafficCommand{-1, "outings", bOutings, 0});
+		}
+		ColonyHud::Tip(TEXT("Every few days two people with nothing urgent to do drive to a friendly town near by, eat there and come home the same day."));
 	}
 	ImGui::EndChild();
 }

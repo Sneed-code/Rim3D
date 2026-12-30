@@ -521,10 +521,11 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 		const float Behind = (1.0f - Source->GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
 		const FVector Along(Seat.pose.dirX, Seat.pose.dirY, Seat.pose.slope);
 		const FVector At = FVector(Seat.pose.x, Seat.pose.y, Seat.pose.z) - Along * (Seat.speed * Behind);
-		Out.Frame = FTransform((Seat.speed < 0.0f ? -Along : Along).Rotation(), Source->GetWorldOrigin() + At * 100.0);
+		Out.Frame = FTransform((Seat.looks < 0.0f ? -Along : Along).Rotation(), Source->GetWorldOrigin() + At * 100.0);
 		Out.Hip = Out.Frame.GetLocation();
-		Out.FootL = Out.Frame.TransformPosition(FVector(44.0, -12.0, -40.0));
-		Out.FootR = Out.Frame.TransformPosition(FVector(44.0, 12.0, -40.0));
+		// Feet flat under the knees: whoever sits across has theirs just beyond.
+		Out.FootL = Out.Frame.TransformPosition(FVector(38.0, -11.0, -40.0));
+		Out.FootR = Out.Frame.TransformPosition(FVector(34.0, 11.0, -40.0));
 		Out.HandL = Out.Frame.TransformPosition(FVector(30.0, -13.0, 12.0));
 		Out.HandR = Out.Frame.TransformPosition(FVector(30.0, 13.0, 12.0));
 		return true;

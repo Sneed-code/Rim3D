@@ -215,6 +215,10 @@ public:
     // Robbers come for it now.
     bool ambush(uint32_t visit, std::string& error);
 
+    // The road over this map for others than convoys (RoadTraffic.h): from the side `in` to the side `out` (World's directions; -1: from
+    // or to the place itself, and then home the way it came), stopping at corner `callAt` of the way with `call`. `truck` with `wide`.
+    bool wayOver(int in, int out, bool call, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const;
+
     // Its people fight beside the colony, against robbers (Sim::refreshAllies).
     bool beside(const std::string& faction) const;
     const Convoy* find(uint32_t visit) const;
