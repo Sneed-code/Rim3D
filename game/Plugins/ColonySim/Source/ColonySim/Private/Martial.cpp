@@ -745,7 +745,8 @@ bool MartialSystem::nextMark(MartialMove& m, const MartialNumbers& n) {
         m.left = d;
         face(m.pawn, m.dx, m.dy);
         const int until = m.steps + std::max(1, martialSteps(n.strike) / 3);
-        play(m, melee_.moveClip(m.pawn, SoulsAttack::Light, m.at), until, false);
+        // Two cuts of a string, then the next string: the third begins turned half away from where the second is broken off here.
+        play(m, melee_.moveClip(m.pawn, SoulsAttack::Light, m.at < 2 ? m.at : m.at + 1), until, false);
         melee_.moveWarn(m.pawn, e, until);
         tell(m, "flash", at.x, at.y, map_.heightAt(at.x, at.y, at.level) + 1.0f, d, e);
         return true;
