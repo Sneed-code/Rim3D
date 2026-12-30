@@ -273,7 +273,7 @@ def hang_art(k):
 def hang_high(k):
     """The second row, over what stands at the wall: only where the room is tall."""
     m = Mesh()
-    for name, x, w in ((("bierstadt", -.6, .9), ("monet", .56, .74)), (("bruegel", -.52, .84), ("church", .58, .96)), (("rembrandt", -.9, .42), ("hokusai", 0, .78), ("vermeer", .88, .46)))[k]:
+    for name, x, w in ((("bierstadt", -.6, .9), ("monet", .56, .74)), (("ruysch", -.56, .5), ("church", .42, .96)), (("rembrandt", -.9, .42), ("hokusai", 0, .78), ("vermeer", .88, .46)))[k]:
         art(m, name, x, 2.78, w, y=-.01)
     m.hulls = []
     return m

@@ -456,7 +456,7 @@
 "RM_HangArt3": {"box":[-1.0,-0.22,1.35,1.0,0.0,2.46],"tris":[1454,1656,208,174],"slots":["RAILBRASS","RM_ART","LAMPGLASS"],"nanite":true,"solid":[]},
 "RM_HangArt4": {"box":[-0.76,-0.06,1.23,0.76,0.0,2.37],"tris":[458,538,58,58],"slots":["RAILBRASS","RM_ART"],"nanite":true,"solid":[]},
 "RM_HangHigh0": {"box":[-1.14,-0.07,2.41,1.02,-0.01,3.15],"tris":[916,1076,116,116],"slots":["RAILBRASS","RM_ART"],"nanite":true,"solid":[]},
-"RM_HangHigh1": {"box":[-1.03,-0.07,2.39,1.16,-0.01,3.17],"tris":[916,1076,116,116],"slots":["RAILBRASS","RM_ART"],"nanite":true,"solid":[]},
+"RM_HangHigh1": {"box":[-0.88,-0.07,2.38,1.0,-0.01,3.18],"tris":[916,1076,116,116],"slots":["RAILBRASS","RM_ART"],"nanite":true,"solid":[]},
 "RM_HangHigh2": {"box":[-1.18,-0.07,2.42,1.18,-0.01,3.14],"tris":[1374,1614,174,174],"slots":["RAILBRASS","RM_ART"],"nanite":true,"solid":[]},
 "RM_HangOffice": {"box":[-1.13,-0.05,1.25,1.35,0.0,2.22],"tris":[2072,994,160,128],"slots":["RM_COAT","VN_DARKM","VN_PAPER","VN_STEEL","RM_WOOD","RM_ART","RM_CLOTH","VN_REDPAINT"],"nanite":true,"solid":[]},
 "RM_HangRail": {"box":[-1.2,-0.17,1.13,1.04,0.0,2.0],"tris":[1934,754,192,144],"slots":["RM_WOOD","IRON","RAILBRASS","VN_ENAMEL","RM_PLASTER","VN_STEEL","RM_COPPER","VN_PAPER","RM_ART"],"nanite":true,"solid":[]},

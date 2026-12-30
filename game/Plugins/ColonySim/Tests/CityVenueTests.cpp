@@ -255,8 +255,8 @@ TEST_CASE("one can walk from the square into the stadium's pit, and through the 
     CHECK_FALSE(map.walkable(cell(*bowl, 9.5, 19.0 - 27.0)));  // the seats beside the steps are no way
     CHECK(open(*bowl, 0.0, 50.0));                       // out through the back gate
     CHECK_FALSE(map.walkable(cell(*bowl, 10.0, 47.0)));  // the back stand is solid
-    CHECK_FALSE(map.walkable(cell(*fort, 0.0, 18.0)));   // so are the barracks
-    CHECK_FALSE(map.walkable(cell(*fort, 28.0, 2.0)));   // and the wall
+    CHECK(open(*fort, 0.0, 18.0));                       // the barracks can be gone into
+    CHECK_FALSE(map.walkable(cell(*fort, 28.0, 2.0)));   // the wall is solid
     int crowd = 0;
     for (const colony::CrowdPlace& p : city.places) {
         crowd += onVenue(*bowl, p.x - city.originX, p.y - city.originY) ? 1 : 0;
