@@ -45,6 +45,12 @@ namespace
 	uint32 SurgeId(colony::Entity Thing) { return static_cast<uint32>(entt::to_integral(Thing)); }
 
 	/** What a wave tears up from the ground there, as colour. */
+	/** The air a landing drives out (Martial.h) goes all round; a cast shockwave is a cone. */
+	bool SurgeAllRound(const colony::SurgeView& View)
+	{
+		return View.kind == colony::SurgeKind::Shock && View.shape.half >= 179.0f;
+	}
+
 	FLinearColor SurgeDirt(EImpactDust Dust)
 	{
 		switch (Dust)
@@ -218,10 +224,22 @@ void USurgeSubsystem::Start(FLook& Look, const USimSubsystem& Source)
 	{
 		if (Blast)
 		{
-			Blast->AddSlamImpact(Floor, FVector::DownVector, 1.5f, Dust);
+			if (SurgeAllRound(View))
+			{
+				// Somebody has landed: the air goes out all round them. Their blow brings its own dust, sound and shake (MartialSubsystem).
+				Blast->AddHazeRing(Floor + FVector(0.0, 0.0, 45.0), 60.0f, 105.0f * View.shape.reach, 0.45f, 0.9f);
+			}
+			else
+			{
+				Blast->AddSlamImpact(Floor, FVector::DownVector, 1.5f, Dust);
+			}
+		}
+		++Stats.Shocks;
+		if (SurgeAllRound(View))
+		{
+			return;
 		}
 		Shake(At, 1.35f, 0.75f, 13.0f, 60.0f);
-		++Stats.Shocks;
 	}
 	else
 	{
@@ -281,14 +299,16 @@ void USurgeSubsystem::DrawShock(FLook& Look, const USimSubsystem& Source)
 	UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
 	const float Half = FMath::DegreesToRadians(View.shape.half);
-	while (Look.Blown + SurgeGust <= Front)
+	const float Gust = SurgeAllRound(View) ? SurgeGust / 3.0f : SurgeGust;
+	while (Look.Blown + Gust <= Front)
 	{
-		Look.Blown += SurgeGust;
+		Look.Blown += Gust;
 		const float Force = colony::surge::forceAt(View.shape, Look.Blown);
-		const int32 Across = FMath::Clamp(FMath::CeilToInt32(1.6f * Half * Look.Blown / 6.0f), 1, 5);
+		const bool bRound = SurgeAllRound(View);
+		const int32 Across = bRound ? 10 : FMath::Clamp(FMath::CeilToInt32(1.6f * Half * Look.Blown / 6.0f), 1, 5);
 		for (int32 I = 0; I < Across; ++I)
 		{
-			const float Off = Across == 1 ? 0.0f : 0.75f * Half * (2.0f * static_cast<float>(I) / static_cast<float>(Across - 1) - 1.0f);
+			const float Off = bRound ? UE_TWO_PI * (static_cast<float>(I) + 0.5f * static_cast<float>(FMath::FloorToInt32(Look.Blown) % 2)) / static_cast<float>(Across) : Across == 1 ? 0.0f : 0.75f * Half * (2.0f * static_cast<float>(I) / static_cast<float>(Across - 1) - 1.0f);
 			const FVector2D Way = Aim.GetRotated(static_cast<double>(FMath::RadiansToDegrees(Off)));
 			const float X = View.x + static_cast<float>(Way.X) * Look.Blown;
 			const float Y = View.y + static_cast<float>(Way.Y) * Look.Blown;
@@ -358,7 +378,7 @@ void USurgeSubsystem::DrawShock(FLook& Look, const USimSubsystem& Source)
 	Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(static_cast<float>(Side), static_cast<float>(Side), static_cast<float>(Side)));
 	Material->SetVectorParameterValue(TEXT("Aim"), FLinearColor(static_cast<float>(Aim.X), static_cast<float>(Aim.Y), 0.0f));
 	Material->SetVectorParameterValue(TEXT("Dirt"), SurgeDirt(UBlastFxSubsystem::DustOf(Source, View.x, View.y, View.level)));
-	Material->SetScalarParameterValue(TEXT("Half"), Half);
+	Material->SetScalarParameterValue(TEXT("Half"), SurgeAllRound(View) ? 2.0f * UE_TWO_PI : Half);  // past the whole circle: it has no edge to fade at
 	Material->SetScalarParameterValue(TEXT("Front"), Front);
 	Material->SetScalarParameterValue(TEXT("Force"), Force);
 	Material->SetScalarParameterValue(TEXT("Rush"), FMath::Max(0.0f, Front - 1.5f) + 2.5f * FMath::Max(0.0f, Spent));

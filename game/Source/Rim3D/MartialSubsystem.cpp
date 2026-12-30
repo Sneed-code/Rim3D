@@ -18,6 +18,7 @@
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellSubsystem.h"
+#include "WindSubsystem.h"
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
@@ -437,6 +438,7 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 	const bool bSpray = SprayIn <= 0.0f;
 	SprayIn = bSpray ? MartialSpraySeconds : SprayIn;
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
 	for (const colony::MartialView& View : Snapshot.martial)
 	{
 		if (Mine && View.pawn == Mine->pawn)
@@ -455,6 +457,16 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 		// A whirl throws it out sideways, a dash back.
 		const FVector Going = bWhirls ? FVector(-FMath::Sin(Turn), FMath::Cos(Turn), 0.0) * 500.0 : FVector(View.dx, View.dy, 0.0) * 1100.0;
 		Blast->AddFootSpray(At, Going, bWhirls ? 0.9f : 1.6f, UBlastFxSubsystem::DustOf(*Source, Who->x, Who->y, Who->level));
+		if (Wind && View.kind == static_cast<uint8>(colony::AbilityKind::Dash))
+		{
+			// The air it drags along: grass, leaves, hair and smoke beside its way.
+			const colony::AbilityDef* Def = Source->GetSim() ? Source->GetSim()->abilities().find(View.ability) : nullptr;
+			const colony::MartialNumbers* Numbers = Def ? Source->GetSim()->martial().numbers(Def->defName) : nullptr;
+			if (Numbers && Numbers->wind > 0.0f && Numbers->wake > 0.0f)
+			{
+				Wind->Blow(At + FVector(0.0, 0.0, 60.0), Numbers->wake * (0.6f + 0.1f * FMath::Min(Numbers->wind, 12.0f)), false);
+			}
+		}
 	}
 }
 
@@ -529,7 +541,6 @@ void UMartialSubsystem::OnSimEvent(const colony::Event& Event)
 		if (Blast)
 		{
 			Blast->AddSlamImpact(At, FVector::UpVector, 1.1f, UBlastFxSubsystem::DustOf(*Source, Event.x, Event.y, Event.cell.level));
-			Blast->AddHazeRing(At + FVector(0.0, 0.0, 30.0), 40.0f, 100.0f * Event.amount, 0.3f, 0.6f);
 		}
 		Shake(At, 2.2f, 0.4f);
 		++Stats.Landings;

@@ -337,9 +337,9 @@ TEST_CASE("whirlwind: three seconds, a blow every time round to everyone in reac
     }
     CHECK(whirls >= 89);
     CHECK(whirls <= 91);
-    CHECK(turns >= 5);
-    CHECK(blows >= 5);
-    CHECK(blows <= 7);
+    CHECK(turns >= 8);
+    CHECK(blows >= 8);
+    CHECK(blows <= 10);
     MartialScene knife("Melee_Knife");
     knife.send(AbilityAction::Cast, "Whirlwind", 50.0f, 40.5f);
     knife.steps(3);
@@ -371,7 +371,7 @@ TEST_CASE("steel wind strike: from one to the next, five at most, not through wa
         }
     }
     CHECK(cuts == 5);
-    CHECK(took < 90);
+    CHECK(took < 70);
     CHECK(std::count_if(foes.begin(), foes.end(), [&](Entity e) { return s.hurt(e) > 0.5f; }) >= 4);
     CHECK(s.hurt(mate) == doctest::Approx(0.0f));
     CHECK(s.hurt(far) == doctest::Approx(0.0f));
@@ -381,6 +381,94 @@ TEST_CASE("steel wind strike: from one to the next, five at most, not through wa
     lone.steps(3);
     CHECK(lone.sim->martial().moves().empty());
     CHECK(lone.focus() == doctest::Approx(100.0f));
+}
+
+TEST_CASE("dash: its wind blows light things aside, heavy ones less, none when switched off or told to spare") {
+    const auto blown = [](bool spare, float wind, const char* what, int many) {
+        MartialScene s;
+        if (spare) {
+            AbilityCommand leaves;
+            leaves.action = AbilityAction::Spare;
+            leaves.key = "buildings";
+            leaves.open = true;
+            s.sim->submit(leaves);
+        }
+        if (wind >= 0.0f) {
+            s.sim->submit(AbilityTuningCommand{{AbilityTune{"Abilities/Dash/move.wind", wind}}});
+        }
+        const Entity left = s.sim->things().spawn(what, CellPos{43, 41, 0}, many);
+        const Entity right = s.sim->things().spawn(what, CellPos{44, 39, 0}, many);
+        const Entity away = s.sim->things().spawn(what, CellPos{43, 45, 0}, many);
+        s.steps(2);
+        const float l = s.y(left), r = s.y(right), a = s.y(away);
+        s.send(AbilityAction::Cast, "Dash", 60.0f, 40.5f);
+        s.steps(90);
+        CHECK(s.y(away) == doctest::Approx(a));
+        CHECK(s.y(left) >= l - 0.01f);  // each to its own side
+        CHECK(s.y(right) <= r + 0.01f);
+        return s.y(left) - l + r - s.y(right);
+    };
+    const float light = blown(false, -1.0f, "Steel", 1), heavy = blown(false, -1.0f, "Steel", 60);
+    MESSAGE("one piece of steel ", light, " m, sixty ", heavy);
+    CHECK(light > 1.5f);
+    CHECK(heavy < light);
+    CHECK(blown(false, 0.0f, "Steel", 1) < 0.3f);
+    CHECK(blown(true, -1.0f, "Steel", 1) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("heroic leap: air goes out all round, past those the blow reached, and blows things about") {
+    MartialScene s;
+    const Entity off = s.foe(47.5f, 45.4f);  // out of the blow, in the wave
+    const Entity gone = s.foe(47.5f, 52.5f);
+    const Entity thing = s.sim->things().spawn("Steel", CellPos{50, 42, 0}, 1);
+    const float was = s.y(off), lay = s.x(thing);
+    s.send(AbilityAction::Cast, "HeroicLeap", 47.5f, 40.5f);
+    MARTIAL_REQUIRE(s.until("land", 90) > 0);
+    CHECK(s.sim->surges().all().size() == 1);
+    s.steps(30);
+    MESSAGE("man ", s.y(off) - was, " m, thing ", s.x(thing) - lay, " m");
+    CHECK(s.y(off) > was + 0.15f);
+    CHECK(s.hurt(off) == doctest::Approx(0.0f));
+    CHECK(s.x(thing) > lay + 0.5f);
+    CHECK(s.hurt(gone) == doctest::Approx(0.0f));
+    s.steps(20);
+    CHECK(s.sim->martial().moves().empty());  // up again at once
+}
+
+TEST_CASE("steel wind strike: can be parried, but nothing is won by it") {
+    int met = 0;
+    for (int wait = 5; wait <= 13; ++wait) {
+        CAPTURE(wait);
+        MartialScene s;
+        const Entity foe = s.foe(43.0f, 40.5f);
+        s.sim->combat().equip(foe, s.sim->things().make(s.sim->defs().idOf("Things", "Melee_Longsword")));
+        s.send(AbilityAction::Cast, "SteelWindStrike", 50.0f, 40.5f, foe);
+        s.steps(wait);
+        s.reg().get<Posture>(foe).facingX = -1.0f;
+        s.reg().get<Posture>(foe).facingY = 0.0f;
+        s.reg().get_or_emplace<Melee>(foe).defense = MeleeDefense::None;
+        const float before = s.hurt(foe);
+        if (!s.sim->melee().parry(foe)) {
+            continue;
+        }
+        bool parried = false;
+        for (int i = 0; i < 20 && !parried; ++i) {
+            s.sim->step();
+            for (const Event& e : s.sim->events()) {
+                parried = parried || (e.type == EventType::MeleeParried && e.thing == foe);
+            }
+        }
+        if (!parried) {
+            continue;
+        }
+        ++met;
+        CHECK(s.hurt(foe) == doctest::Approx(before));
+        CHECK(s.reg().get<Melee>(foe).counterUntil <= s.sim->time().steps);
+        CHECK(!s.sim->melee().soulsStunned(s.hero));
+        CHECK(s.sim->martial().moveOf(s.hero) != nullptr);  // it goes on
+    }
+    MESSAGE("parried in ", met, " of 9");
+    CHECK(met >= 2);
 }
 
 TEST_CASE("focus comes back by itself and with blows that land") {
@@ -426,7 +514,8 @@ TEST_CASE("the master menu: a knob for every number, changed while it runs, back
     MartialScene s;
     const AbilityTuning& t = s.sim->abilityTuning();
     CHECK(t.knobs().size() > 200);
-    for (const char* key : {"Abilities/Dash/range", "Abilities/Dash/charges", "Abilities/Dash/move.force", "Abilities/Fireball/mana", "Rules/MartialRules/focusMost.value",
+    for (const char* key : {"Abilities/Dash/range", "Abilities/Dash/charges", "Abilities/Dash/move.force", "Abilities/Dash/move.wind", "Abilities/Dash/move.wake", "Abilities/HeroicLeap/air.reach", "Abilities/HeroicLeap/air.fling",
+                            "Abilities/Whirlwind/move.turns", "Abilities/SteelWindStrike/move.speed", "Abilities/SteelWindStrike/move.strike", "Rules/ParryRules/noAnswerMoves.value", "Abilities/Fireball/mana", "Rules/MartialRules/focusMost.value",
                             "Rules/PushRules/throughShare.value", "Rules/AbilityRules/waitCheap"}) {
         CAPTURE(key);
         CHECK(t.knob(key) != nullptr);

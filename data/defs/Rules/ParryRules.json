@@ -12,6 +12,7 @@
     "staggerMaxSize": {"value": 2.5, "min": 0, "max": 20, "name": "Biggest body staggered", "note": "Attackers with a bigger body than this keep their feet when parried (a person is 1)."},
     "opensRiposte": {"value": false, "name": "Parry opens a riposte", "note": "On: the next hit on the parried attacker is the run-through, as after a broken stance."},
     "counterSteps": {"value": 24, "min": 0, "max": 90, "name": "Counter time", "note": "Steps after a parry in which a strong attack is the quick counter attack."},
+    "noAnswerMoves": {"value": true, "name": "Moves without an answer", "note": "On: a move such as steel wind can be parried, but its user doesn't stagger and you get no counter. Off: like any other blow."},
     "whileStaggered": {"value": true, "name": "Parry while staggered", "note": "Somebody reeling can still parry."},
     "duringRecovery": {"value": true, "name": "Parry after your own swing", "note": "A parry can be pressed while your own swing is still coming back; when it works it ends that swing."},
     "duringWindup": {"value": false, "name": "Parry while drawing back", "note": "On: a parry can also be pressed while you wind up your own attack. Pressing parry first and attacking after always works."},

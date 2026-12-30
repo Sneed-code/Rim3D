@@ -108,7 +108,7 @@ void AbilityTuning::add(const Def& def, const std::string& group, const Def* men
         k.label = abilityTuneWords(own ? home : path);
         const float size = std::max(std::fabs(k.usual), 0.05f);
         k.low = k.usual < 0.0f ? -4.0f * size : 0.0f;
-        k.high = k.usual < 0.0f ? 0.0f : 4.0f * size;
+        k.high = k.usual < 0.0f ? 0.0f : k.usual > 0.0f ? 4.0f * size : 10.0f;  // what is off can be switched on
         bool whole = false;
         // What the menu def says of a number of this name.
         if (menu != nullptr) {
@@ -145,6 +145,11 @@ void AbilityTuning::add(const Def& def, const std::string& group, const Def* men
                 k.low = 0.0f;
                 k.high = 1.0f;
             }
+        }
+        if (path.compare(0, 4, "air.") == 0 && !k.label.empty()) {
+            // The wave of air of a landing has a speed, a push and a reach of its own beside the move's.
+            const char c = k.label[0];
+            k.label = std::string("Wave of air: ") + (c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) + k.label.substr(1);
         }
         k.low = std::min(k.low, k.usual);
         k.high = std::max(k.high, k.usual);
