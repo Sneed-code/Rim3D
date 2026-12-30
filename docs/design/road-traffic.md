@@ -20,11 +20,14 @@ The same wheels, engine and steering as anybody's machine (`AircraftSystem::pilo
 - **They never run anybody over.** Before every metre the wheel asks who will stand there (`RidingSystem::roomFor`) and what machine
   (`roomAhead`), and brakes to a stand short of it. Somebody who stays in the way is driven round after 8 seconds. An enemy who drives a
   vehicle into people on purpose is the raiders' own doing (`riding.md`), not theirs.
-- Stuck: back a little, then a new way. In the end they walk.
+- Stuck: back a little, at a walk (`kRoadBackMps`), then a new way. In the end they walk. Off the road they drive slowly back to it, and
+  they brake before they turn hard.
+- Whoever can't come right up to the car takes a long step in; if one of them can't reach it at all, they all walk.
 - **They get out to fight.** Shot at, or an enemy of theirs within `sightM` / `dangerM`: they stop, get out and fight as a visit under
   arms does. After `quietSeconds` without a threat they get in and drive on. If the car is gone they walk on.
 - Where they are going they park beside the road, walk about, and drive home. In their own town they go indoors.
-- In the one connected world they are handed from map to map with car, people and speed (`Sim::passRoads`); elsewhere they leave by the edge.
+- In the one connected world they are handed from map to map with car, people and speed (`Sim::passRoads`), if the next map has a road
+  for them (`canTakeOver`); elsewhere they leave by the edge. Late or not, they stay at least `awayHoursMin` where they came to.
 
 ## The colony's own
 

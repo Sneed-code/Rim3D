@@ -224,7 +224,7 @@ def room(m, nose, L, xn, doors, dw, win, side_y):
 
         def strip(a, b, z, h, t, mat, b_=.004, s=s):
             """A moulding along the wall."""
-            block(m, a, b, *sorted((s * (inner(z) + .004), s * (inner(z) - t))), z - h / 2, z + h / 2, mat, b_)
+            block(m, a, b, *sorted((s * (inner(z) + .004), s * (inner(z) - t))), z - h / 2, z + h / 2, mat, min(b_, .24 * min(t + .004, h)))  # wider bevels would cross each other
         for a, b in zip(cuts, cuts[1:]):
             if b - a < .01:
                 continue
