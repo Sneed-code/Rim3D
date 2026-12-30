@@ -30,6 +30,7 @@ def slerp(a, b, u):
 FEET, FROM, TO, OVER = "GreatSwordGreatSwordHighSpinAttack", 8, 32, 6     # one time round, and over how many frames it closes
 ARMS, HELD, SWAY = "GreatSwordGreatSwordSlash3", 26., .8                 # the moment the blade is level and far out, frames it sways about it
 RISE = .5                                                                # how much of that cut's stoop is taken out of the back
+WIDE = float(os.environ.get("WIDE", 6))                                   # degrees each leg stands further out, so that no foot goes through the other calf as they cross
 LEGS = ("UpLeg", "Leg", "Foot", "ToeBase")
 MIRROR = np.diag([-1., 1., 1.])
 
@@ -57,6 +58,8 @@ def main():
         # The back straighter, the arms as they were.
         way = out[k, names.index("Spine2")] @ [0, 0, 1]; ax = np.cross(way, [0, 0, 1]); w = RISE * np.arcsin(np.linalg.norm(ax)); x, y, v = ax / np.linalg.norm(ax); C = np.array([[0, -v, y], [v, 0, -x], [-y, x, 0]])
         for b, m in enumerate(names):
+            if m.endswith(LEGS[:2]):
+                e = np.radians(WIDE) * (-1 if m.startswith("Left") else 1); out[k, b] = np.array([[np.cos(e), 0, np.sin(e)], [0, 1, 0], [-np.sin(e), 0, np.cos(e)]]) @ out[k, b]
             if m.startswith(("Spine", "Neck", "Head", "LeftShoulder", "RightShoulder", "SIM.Breast", "DEF.Breast")): out[k, b] = (np.eye(3) + np.sin(w) * C + (1 - np.cos(w)) * C @ C) @ out[k, b]
     R = out @ z["R0"]; at = np.zeros((n + 1, len(names), 3)); at[:, h, 2] = up
     np.savez(f"{CLIPS}/{name}.npz", names=z["names"], P=at.astype("f4"), R=R.astype("f4"), R0=z["R0"], H0=z["H0"]); print(name, n / 30, "s a turn")
