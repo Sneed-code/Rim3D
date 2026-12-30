@@ -51,6 +51,7 @@
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectGlobals.h"
 
 #include "ClothShared.h"
@@ -81,7 +82,7 @@ namespace
 		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
 		FSavePackageArgs Args;
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
-		Args.SaveFlags = SAVE_NoError;
+		Args.Error = GWarn;  // a refused save says why in the log
 		const bool bSaved = UPackage::SavePackage(Package, Asset, *File, Args);
 		if (!bSaved)
 		{
@@ -457,6 +458,21 @@ namespace
 		return true;
 	}
 
+	/** The package a cloth copy goes into, empty. Made only when the copy is about to be made: nothing holds an empty package, and
+	 *  recompiling the parent's copy collects garbage (the PC's crash of 2026-12-30). A copy left by an earlier run
+	 *  is read whole first, or the engine won't save over it, and steps aside. */
+	UPackage* ClothArtPackage(const FString& Name)
+	{
+		UPackage* const Package = CreatePackage(*(FString(ClothShared::Folder) / TEXT("Materials") / Name));
+		Package->FullyLoad();
+		if (UObject* const Old = FindObject<UObject>(Package, *Name))
+		{
+			Old->ClearFlags(RF_Public | RF_Standalone);
+			Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional | REN_DoNotDirty);
+		}
+		return Package;
+	}
+
 	/** The cloth's own copy of a material, a master or an instance (its parents are copied with it). */
 	UMaterialInterface* ClothArtMaterial(FClothArtLook& Look, UMaterialInterface* Of)
 	{
@@ -475,11 +491,11 @@ namespace
 			Name = FString::Printf(TEXT("%s%d%s"), *Of->GetName(), N, ClothShared::MaterialSuffix);
 		}
 		Look.Names.Add(Name, Path);
+		const TStrongObjectPtr<UMaterialInterface> KeepOf(Of);
 		UMaterialInterface* Out = nullptr;
-		UPackage* const Package = CreatePackage(*(FString(ClothShared::Folder) / TEXT("Materials") / Name));
 		if (UMaterial* Master = Cast<UMaterial>(Of))
 		{
-			UMaterial* Copy = Cast<UMaterial>(StaticDuplicateObject(Master, Package, *Name, RF_Public | RF_Standalone));
+			UMaterial* Copy = Cast<UMaterial>(StaticDuplicateObject(Master, ClothArtPackage(Name), *Name, RF_Public | RF_Standalone));
 			if (Copy && ClothArtGive(Copy, Look))
 			{
 				UMaterialEditingLibrary::RecompileMaterial(Copy);
@@ -490,7 +506,7 @@ namespace
 		{
 			if (UMaterialInterface* Parent = ClothArtMaterial(Look, Instance->Parent))
 			{
-				UMaterialInstanceConstant* Copy = Cast<UMaterialInstanceConstant>(StaticDuplicateObject(Instance, Package, *Name, RF_Public | RF_Standalone));
+				UMaterialInstanceConstant* Copy = Cast<UMaterialInstanceConstant>(StaticDuplicateObject(Instance, ClothArtPackage(Name), *Name, RF_Public | RF_Standalone));
 				if (Copy)
 				{
 					Copy->SetParentEditorOnly(Parent);
@@ -1021,6 +1037,7 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 		{
 			(*Before)->TryGetObjectField(TEXT("materials"), Materials);
 		}
+		const TStrongObjectPtr<UStaticMesh> KeepMesh(Mesh);
 		const TSharedPtr<FJsonObject> Made = ClothArtModel(Mesh, Pieces, Rules, Materials ? *Materials : TSharedPtr<FJsonObject>(), Look);
 		if (!Made.IsValid())
 		{
