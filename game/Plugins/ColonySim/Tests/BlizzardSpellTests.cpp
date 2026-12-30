@@ -248,7 +248,8 @@ TEST_CASE("Blizzard: friend and foe get cold; the ice only hurts whom the switch
     CHECK(s.hurt(mate) == doctest::Approx(0.0f));
     CHECK(s.hurt(s.caster) == doctest::Approx(0.0f));
     CHECK(s.hurt(foe) > 4.0f);
-    CHECK(s.hurt(machine) < 0.35f * s.hurt(foe));
+    // Of the frost alone: her own people punch it as well.
+    CHECK(s.hurt(machine, "Frostbite") < 0.35f * s.hurt(foe, "Frostbite"));
 }
 
 TEST_CASE("Blizzard: walls keep it out, and it puts out fires") {
@@ -258,14 +259,19 @@ TEST_CASE("Blizzard: walls keep it out, and it puts out fires") {
     }
     const Entity in = s.stand(54.5f, 41.5f);
     const Entity sheltered = s.stand(59.0f, 40.5f);
-    BLIZZARD_REQUIRE(s.sim->fire().ignite(CellPos{53, 38, 0}, 0.5f));
+    const CellPos burns{53, 38, 0}, far{30, 70, 0};  // two heaps of wood alight, one of them well away
+    for (const CellPos c : {burns, far}) {
+        (void)s.sim->things().spawn("WoodLog", c, 60);
+        BLIZZARD_REQUIRE(s.sim->fire().ignite(c, 0.5f, true));
+    }
     s.order(AbilityAction::Cast, "Blizzard", 55.5f, 40.5f);
     BLIZZARD_REQUIRE(s.until("open", 60) > 0);
     s.hold(150, {in, sheltered});
     CHECK(s.slow(in) > 0.2f);
     CHECK(s.slow(sheltered) == doctest::Approx(0.0f));
     CHECK(s.hurt(sheltered) == doctest::Approx(0.0f));
-    CHECK(s.sim->fire().sizeAt(CellPos{53, 38, 0}) <= 0.0f);
+    CHECK(s.sim->fire().sizeAt(burns) <= 0.0f);
+    CHECK(s.sim->fire().sizeAt(far) > 0.0f);
 }
 
 TEST_CASE("Blizzard: two over one spot chill no faster than one; never more than three blow at once") {
