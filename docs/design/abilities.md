@@ -405,7 +405,7 @@ and can punch through roofs and multiple ceilings, it conflagrates too, and the 
 Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilities.json`).
 
 - **One formula**, `ColonySim/MeteorFall.h`: a stone 2.4 m wide, 25 tonnes, falls as fast as the air allows such a stone, 311 m/s, on a slope of 58°. So it starts 2.2 km up its way when it is called and is there 7 seconds later.
-- **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground.
+- **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground. Whom it spares: "Friends and buildings"; with buildings spared it goes through a roof without a hole.
   - *Roofs, floors and walls* on its way are holed (1.7 m round) and don't stop it. Each costs it 12% of itself, takes four burning lumps off it, hurts who stands within 3.5 m of the hole and starts fires on that storey.
   - *Solid ground* stops it, and it bursts: an Explosion of the damage type `Meteor`, 12 m, 150 in the middle, twice that on buildings; everything within 7 m may catch fire; 18 lumps are thrown out, which burn where they land.
     The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it, also where it had been levelled for a house. Round it the ground is burnt, as by any fire (`Fire::scorch`), and that fades in 6 days. In deep water there is a splash, no fire and no hollow.

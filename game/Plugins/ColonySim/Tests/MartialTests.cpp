@@ -16,6 +16,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Push.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
