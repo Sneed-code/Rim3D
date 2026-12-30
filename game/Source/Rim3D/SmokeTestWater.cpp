@@ -54,6 +54,7 @@ namespace
 	struct FWaterSmokeShot
 	{
 		bool bFound = false;
+		double Score = 0.0;  // the river's width in metres, less for high banks
 		FVector2D Eye = FVector2D::ZeroVector;
 		FVector2D Look = FVector2D::ZeroVector;
 	};
@@ -141,6 +142,7 @@ namespace
 					if (Score > Best)
 					{
 						Best = Score;
+						Shot.Score = Score;
 						Shot.bFound = true;
 						Shot.Eye = Eye;
 						// Look across and a little downstream.
@@ -248,6 +250,29 @@ namespace
 		}
 		return Best;
 	}
+
+	/** Whether this map serves the whole test: a river at least ten metres wide between low banks, with waist-deep and deep water by
+	 *  it, near enough for the colonists to be there within the walk. */
+	bool WaterSmokeServes(const colony::Map& Map, const colony::Snapshot& Now, const FWaterSmokeShot& River)
+	{
+		if (!River.bFound || River.Score < 10.0)
+		{
+			return false;
+		}
+		const FIntPoint Wade = WaterSmokeCellWithDepth(Map, River.Look, 0.6f, 1.0f, FIntPoint(-1, -1), 0.0f);
+		if (Wade.X < 0 || WaterSmokeCellWithDepth(Map, River.Look, 2.0f, 10.0f, FIntPoint(-1, -1), 0.0f).X < 0)
+		{
+			return false;
+		}
+		for (const colony::ThingView& View : Now.things)
+		{
+			if (View.category == colony::ThingCategory::Pawn && FVector2D::Distance(FVector2D(View.x, View.y), FVector2D(Wade)) < 110.0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 void USmokeTestSubsystem::BuildWaterPhases()
@@ -332,17 +357,28 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		}
 		GEngine->Exec(GetWorld(), TEXT("r.SetRes 1920x1080w"));
 		WaterSmokeSet(TEXT("Water.Enable"), 1.0f);
-		FSimStartOptions Options;
-		Options.Seed = 42;
-		Options.MapSize = 512;
-		Options.Scenario = TEXT("CrashlandedRainforest");
-		Options.bWorld = true;
 		B->SetWorldOrigin(WaterSmokeOrigin);
-		if (!B->StartSim(Options))
+		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (18 on 12-30).
+		uint64 Used = 0;
+		for (const uint64 Seed : {18ull, 26ull, 17ull, 23ull, 35ull, 7ull, 42ull})
 		{
-			Fail(TEXT("The game's data did not load"));
-			return;
+			FSimStartOptions Options;
+			Options.Seed = Seed;
+			Options.MapSize = 512;
+			Options.Scenario = TEXT("CrashlandedRainforest");
+			Options.bWorld = true;
+			if (!B->StartSim(Options))
+			{
+				Fail(TEXT("The game's data did not load"));
+				return;
+			}
+			Used = Seed;
+			if (WaterSmokeServes(B->GetSim()->map(), B->GetCurrentSnapshot(), WaterSmokeFindRiver(B->GetSim()->map())))
+			{
+				break;
+			}
 		}
+		Notes.Add(FString::Printf(TEXT("map seed %llu"), Used));
 		B->SetSpeed(0);
 		Overseer->EnterOverseerMode();
 		B->Submit(colony::SetWeatherCommand{"Clear", 96.0f});
@@ -353,7 +389,7 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		State->Lake = WaterSmokeFindLake(Map);
 		if (!State->River.bFound)
 		{
-			Fail(TEXT("water: no river bank found on the seed-42 map"));
+			Fail(TEXT("water: no river bank found on any of the maps tried"));
 		}
 		else
 		{
