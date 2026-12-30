@@ -3348,9 +3348,12 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		// partner may slide.
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
+			// (A hand on a glider's bar, a pool's edge or a carried body is put there by the same goal, with no partner near.)
+			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f && !Wants->UnclipInput.Others.empty();
 			const bool bCasts = Casting.Pose.arm[Side].weight > 0.5f;
 			Unclip.Input.Still |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner && !bCasts ? 1u << Side : 0u;
+			// A foot put on a rung or a stone stays there too (limbs 2 and 3: the legs).
+			Unclip.Input.Still |= Feet.Weight[Side] > 0.5f ? 1u << (2 + Side) : 0u;
 		}
 	}
 	else

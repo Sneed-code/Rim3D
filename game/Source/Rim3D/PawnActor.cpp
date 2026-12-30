@@ -519,7 +519,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// The walker's stored velocity misses room corrections, collision shoves, the last step of a clip and
 	// any travel over a clip. Match the displacement actually drawn, after interpolation and handover.
 	const float TravelDt = DeltaTime * Speed;
-	if (!bTeleported && TravelDt > UE_SMALL_NUMBER && Now.riding == 0 && (!Before || Before->riding == 0))
+	// (Under a glider the body hangs back from its hands: where it is drawn is not where its feet were.)
+	if (!bTeleported && TravelDt > UE_SMALL_NUMBER && Now.riding == 0 && (!Before || Before->riding == 0) && !Now.gliding.on && GliderWeight <= 0.0f)
 	{
 		Velocity = (Location - GetActorLocation()) / TravelDt;
 		Velocity.Z = 0.0;
