@@ -51,7 +51,7 @@ groups = {'omni': 'Filmed with Omni (one person, work and daily life)', 'muse': 
 rows, seen, waiting = {g: [] for g in groups}, set(), []
 for clip in spec['clips']:
     v, kind = clip['video'], clip['video'].split('_')[0]
-    source = videos.get(v) or videos.get(re.sub(r'_(red|blue)$', '_pair', v)) or next((f for n, f in videos.items() if v.startswith(n) or n.startswith(v)), 'free recording')
+    source = videos.get(v) or videos.get(re.sub(r'_(red|blue)$', '_pair', v)) or next((f for n, f in videos.items() if v.split('_')[1].rstrip('rs') == n.split('_')[1] and n.startswith(kind)), 'see clean_report')
     if clip.get('drop'):
         continue
     for piece in clip.get('pieces', [{'name': clip['name']}]):

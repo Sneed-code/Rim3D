@@ -4,6 +4,9 @@ AI-made videos of faceless mannequins doing everyday work and two-person interac
 Source videos: project files `Mocap/omni/` (one person) and `Mocap/muse/` (pairs, red = initiator, blue = partner);
 the list with each clip's use is `Mocap/README.md`. The videos are never in Git.
 
+Every clip on one page (what it shows, video, finished file, played by the game or not): project files `Mocap/INDEX.md`, written by
+`tools/mocap/clip_index.py`.
+
 ## Pipeline
 
 1. **Mocap (cloud CPU, no PC).** FlowHMR from the RGB MoCap app (sneed's `C:\Tools\RGBMoCap`) runs on a Linux cloud
