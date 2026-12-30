@@ -13,7 +13,17 @@ On top of `mks6fz-empire`, never inside it. Its PR comes when the coordinator sa
 - **Art steps, long:** creator-bodies, garments-fit, stumps-fit, kin-parts, suit-builds, makehuman-bodies, skin-rules, makehuman-garments, harpy-art, kin-art,
   suit-art, foliage-materials, cloth-art, metahuman-eyes, wet-look.
 - **Smokes to add by hand:** `newgame profile flight skyrocks gore melee motion riding sky hud load`.
-  (`creator` is a play mode that never ends, so it isn't on this line.) `flight` and `skyrocks` never ran on the PC; `sky` last passed 12-19, before 730.
+  (`creator` is a play mode that never ends, so it isn't on this line.) All of them passed on the PC since 12-28.
+
+## The trial on the PC, 12-29 and 12-30, before its PR
+
+- Every art step ran with the real files; four failed first and are mended: `wire-art` (couldn't run twice), `kin-parts` (a path from the working folder), `makehuman-bodies` (out of memory with
+  all bodies in one run), `cloth-art` (an empty package cleared away). Project memory pr-lessons 77 to 80.
+- `gunrange` failed: the new step against clipping moved arms that hold a gun. Such an arm is `still` now; three passes in a row after it (81).
+- `water` and `flood` failed: their map seed 42 has no river since the hills of PR 737. They take the first of several seeds that serves (82).
+- Passed too: clothes, flight, skyrocks, sky, gore, holsters, suits, profile.
+- To look at later: `flood`'s pictures of the sandbags stand inside palms on the new map (its numbers prove them); broad dark bands on the water in `river_wake`; the rocket launcher held ready
+  goes up to 3.3 cm into the right arm (within the limit).
 
 ## The gate before its PC slot, 12-25 (`tools/pack_gate.py`; lessons: project memory pr-lessons.md)
 
