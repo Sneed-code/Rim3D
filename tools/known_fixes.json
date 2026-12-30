@@ -26,7 +26,7 @@
   {"lesson": 79, "what": "the art step that brings the creator's bodies in ran out of memory (104 GB) with all four in one run", "file": "tools/art_steps.json", "has": "-Body=CreatorMaleMH"},
   {"lesson": 80, "what": "the cloth's art step crashed: the package for a material's copy was made before its parent was copied and saved, and was gone by then", "file": "game/Source/Rim3DEditor/ClothArtCommandlet.cpp", "has": "ClothArtPackage(Name)"},
   {"lesson": 81, "what": "the no-clipping step moved arms that the arm solver had put on a gun or a bow: hands slid off their grips, wrists past their limits (gunrange)", "file": "game/Source/Rim3D/MakeHumanAnimInstance.cpp", "has": "Unclip.Input.Still |="},
-  {"lesson": 77, "what": "the insect lair's hide pictures could not be saved a second time: their file was on disk but not loaded", "file": "game/Source/Rim3DEditor/LairHideCommandlet.cpp", "has": "FullyLoad()"},
+  {"lesson": 77, "what": "the insect lair's hide pictures could not be saved a second time: their file was on disk but not loaded", "file": "game/Source/Rim3DEditor/LairHideCommandlet.cpp", "has": "FullyLoad()", "if": "LairHide"},
   {"lesson": 82, "what": "the water and flood tests looked for a river on map seed 42, which has none since the hills came: they try several maps now", "file": "game/Source/Rim3D/SmokeTestWater.cpp", "has": "WaterSmokeServes("},
   {"lesson": 82, "what": "the flood test's part of the same", "file": "game/Source/Rim3D/SmokeTestFlood.cpp", "has": "FloodSmokeRuns("}
 ]
