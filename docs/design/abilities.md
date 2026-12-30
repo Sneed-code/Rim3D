@@ -200,6 +200,8 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 | Fireball | The right hand holds it up on the open palm; the left strokes round it like tending a hearth, quicker as it takes. Shoulders, hips and face go with each stroke. Wound up and thrown with the whole back |
 | Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
 | Cone of cold | The whole body shoves it out (sneed 2026-12-25): coiled back over the rear leg with both hands at the chest, then the left foot steps out, the rear leg drives up onto its toes, hips, back, shoulders and both arms go forward behind the blast, and it kicks back into them. Running, there is no step: hips, back, shoulders and arms go into it over the stride |
+| Blizzard | Both arms come up from low at the sides and stir the sky round over the head, wider and harder, the body turning under them; then they tear it open like a heavy curtain, down and apart |
+| Braced (not a caster's) | Whoever stands in a storm leans into the wind, chin down, one forearm before the face. It grows and goes with the wind on them |
 | Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
 
 - `Motion` turns the spell's own numbers (how far it is, thrown or not, where it is aimed) into where hands and trunk want to be. All of it follows on springs that can't
@@ -423,6 +425,24 @@ Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilitie
 - **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
 - **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
 - Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`; `ground.cpp` for the broken ground).
+## Blizzard
+
+sneed, 2026-12-30: "aim a blizzard at a location (large circle 5m radius then creates a blizzard at the location howling frigid wind pelting down ice and freezes the area -50C it slows pawns in the area by 5% every sec
+while they are in it (and blizzard lasts 10 seconds) it creates frost and does light damage to enemies it creates a frigid icy storm cloud over it to unleash it ... ice and effects thaw over 10 sec after application and increase as pawns are in it."
+Slot 29, bar place 31 (Num /). 35 mana, 30 m, a cast of 1 second and 2 damage a second are ours. It waits by the one rule.
+
+- **Rules**, `BlizzardSystem` (`Blizzard.h`). It breaks loose over its spot and stays there. Three may blow at once; a fourth makes the oldest die down. It stands still in stopped time.
+  - *Cold and slow* take everybody in it, the caster too: a twentieth of their pace each second, so half after ten, 75% at the very most with one storm after another. Two storms over one spot chill no faster than one. Outside, or when it is over, all of it goes in ten seconds, however much it was.
+  - *The ice* (damage type `Frostbite`) strikes once a second whom the spells don't spare (`Spares`), never its caster; a quarter of it to machines.
+  - *The air* in it is 50 below (`airAt`), in rooms and outside, so whatever goes by temperature notices. It puts fires out bit by bit.
+  - *Walls* keep it out: it spreads from its middle through what is open (`Blizzard::cells`), looked at anew twice a second, so a door that opens lets it in. Under a roof the cloud hangs at 2.5 m, else at 7.
+- **One formula** for the sim, the screen and the films: `blizzard::strength`, `rime`, `windAt` in the same header.
+- **On screen**, `UBlizzardSubsystem`. During the cast the cloud gathers over the spot; the storm takes over the same cloud. `BlizzardLook.ush` marches through all of it in one box: cloud, driven snow, veils of wind (material `M_BlizzardLook`).
+  Hail and splinters are real little shapes that fall on the wind, strike and skip (`BlizzardIce.h`). Rime grows over the ground from a scanned snow crust (`M_BlizzardGround`), and melts from the thin places first. The cloud throws a shadow. Plants bend in it (`UWindSubsystem`).
+- **People in it** brace (`cast::Kind::Braced`) and turn white: `Rime` in `M_GrimeOverlay`, the layer that already holds their dirt and blood. Animals too, unless they wear marks of their own or have a cut-out coat.
+- **What it costs** is bounded: two storms are drawn in full, any more with half the steps and no hail; one box, one ground mark, one draw per kind of splinter. Console: `Blizzard.Steps`, `Blizzard.Hail`.
+- Art step `blizzard-art`, then `blood-art`. Films without the game: `tools/blizzard`.
+
 ## Psychic scream
 
 sneed, 2026-12-27: living enemies in a cone cower in fear or flee a bit, 25 mana, 4.5 seconds. Key End, waits 25 s (ours). It goes where the crosshair is, 0.55 s after the key.
