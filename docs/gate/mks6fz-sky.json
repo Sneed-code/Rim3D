@@ -12,12 +12,12 @@
   "old-rule": {
     "digest": "40e06e1e1d",
     "answer": "No test expects one of the changed numbers. Paratroopers come only in an assault with no edge and no way given; every named test gives one. The insects' body data only decide how they stand and are hit, comesWhenCalled and the flyer's seats are asked by no test. Reasons one by one in the log.",
-    "proof": "log:docs/gate/logs/sky-scenes.txt"
+    "proof": "log:docs/gate/logs/sky-tests.txt"
   },
   "scene": {
-    "digest": "b07f21dfa0",
-    "answer": "gliders: all five open and land unhurt, eleven people under parachutes at once; skyrocks: the same rocks, falls and nests as with bodies. Both played in the cloud on this pack's data; of the sim only Unclip (how arms are drawn) changed since that commit.",
-    "proof": "log:docs/gate/logs/sky-scenes.txt"
+    "digest": "e9ff7aa096",
+    "answer": "gliders and skyrocks are the only ones. Both were played in the cloud on this data and both passed on the PC in the trial. The hut of skyrocks_tops was played again on 12-30 with the walls the test orders: it stands after one step, on ground made level.",
+    "proof": "log:docs/gate/logs/sky-tests.txt"
   },
   "art-run": {
     "digest": "854d294554",
@@ -25,7 +25,7 @@
     "proof": "log:docs/gate/logs/sky-art.txt"
   },
   "compiled": {
-    "digest": "80659e49ed",
+    "digest": "cdfce08ed2",
     "answer": "The whole game built in the trial's copy on the PC, 0 errors, on commit d3f949447; since then only docs and tools/smoke_passes.json changed, so it is exactly this code. All twelve tests of the trial have a pass.",
     "proof": "log:docs/gate/logs/sky-compiled.txt"
   },
