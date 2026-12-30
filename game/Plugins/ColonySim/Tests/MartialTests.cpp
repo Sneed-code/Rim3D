@@ -22,6 +22,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 
@@ -421,18 +422,26 @@ TEST_CASE("heroic leap: air goes out all round, past those the blow reached, and
     const Entity off = s.foe(47.5f, 45.4f);  // out of the blow, in the wave
     const Entity gone = s.foe(47.5f, 52.5f);
     const Entity thing = s.sim->things().spawn("Steel", CellPos{50, 42, 0}, 1);
-    const float was = s.y(off), lay = s.x(thing);
+    const float lay = s.x(thing);
     s.send(AbilityAction::Cast, "HeroicLeap", 47.5f, 40.5f);
     MARTIAL_REQUIRE(s.until("land", 90) > 0);
     CHECK(s.sim->surge().all().size() == 1);
-    s.steps(30);
-    MESSAGE("man ", s.y(off) - was, " m, thing ", s.x(thing) - lay, " m");
-    CHECK(s.y(off) > was + 0.15f);
+    s.sim->melee().holdAttacks(off, 60);
+    const float was = s.y(off);
+    float most = was;
+    for (int i = 0; i < 20; ++i) {
+        s.sim->step();
+        most = std::max(most, s.y(off));
+    }
     CHECK(s.hurt(off) == doctest::Approx(0.0f));
+    CHECK(s.sim->martial().moves().empty());  // up again at once
+    s.steps(100);  // till it lies again
+    MARTIAL_REQUIRE(s.reg().valid(thing));
+    MARTIAL_REQUIRE(s.reg().all_of<Position>(thing));
+    MESSAGE("man ", most - was, " m, thing ", s.x(thing) - lay, " m");
+    CHECK(most > was + 0.15f);
     CHECK(s.x(thing) > lay + 0.5f);
     CHECK(s.hurt(gone) == doctest::Approx(0.0f));
-    s.steps(20);
-    CHECK(s.sim->martial().moves().empty());  // up again at once
 }
 
 TEST_CASE("steel wind strike: can be parried, but nothing is won by it") {
@@ -443,12 +452,15 @@ TEST_CASE("steel wind strike: can be parried, but nothing is won by it") {
         const Entity foe = s.foe(43.0f, 40.5f);
         s.sim->combat().equip(foe, s.sim->things().make(s.sim->defs().idOf("Things", "Melee_Longsword")));
         s.send(AbilityAction::Cast, "SteelWindStrike", 50.0f, 40.5f, foe);
+        s.sim->melee().holdAttacks(foe, 60);
         s.steps(wait);
         s.reg().get<Posture>(foe).facingX = -1.0f;
         s.reg().get<Posture>(foe).facingY = 0.0f;
         s.reg().get_or_emplace<Melee>(foe).defense = MeleeDefense::None;
         const float before = s.hurt(foe);
-        if (!s.sim->melee().parry(foe)) {
+        std::string why;
+        if (!s.sim->melee().parry(foe, &why)) {
+            MESSAGE("after ", wait, ": ", why);
             continue;
         }
         bool parried = false;
@@ -459,6 +471,7 @@ TEST_CASE("steel wind strike: can be parried, but nothing is won by it") {
             }
         }
         if (!parried) {
+            MESSAGE("after ", wait, ": not met, hurt ", s.hurt(foe) - before);
             continue;
         }
         ++met;
@@ -545,7 +558,7 @@ TEST_CASE("the master menu: a knob for every number, changed while it runs, back
     CHECK(t.tidy(back).size() == 3);
     CHECK(!abilityTuningRead("Abilities/Dash/range = far", back, error));
     // The timed parry's, on/off ones too.
-    REQUIRE(t.knob("Rules/ParryRules/opensRiposte.value") != nullptr);
+    MARTIAL_REQUIRE(t.knob("Rules/ParryRules/opensRiposte.value") != nullptr);
     CHECK(t.knob("Rules/ParryRules/opensRiposte.value")->onOff);
     CHECK(t.knob("Rules/ParryRules/windowSteps.value")->step == 1.0f);
     s.sim->submit(AbilityTuningCommand{{AbilityTune{"Rules/ParryRules/windowSteps.value", 15.0f}, AbilityTune{"Rules/ParryRules/opensRiposte.value", 1.0f}, AbilityTune{"Rules/ParryRules/ai.value", 0.0f}}});
