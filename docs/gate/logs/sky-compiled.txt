@@ -1,0 +1,4 @@
+commit d3f9494479e9e423faff3f8416e717e1ab132dc0
+PC build of the sky pack in C:\Dev\Rim3D-base733, 2026-12-30: 2401e4841 in 20.4 min (2 jobs, then 1), then this commit in 0.8 min with 1 job, 0 errors (whole log on the PC: results\sky-trial\build-1jobs.log).
+Result: Succeeded
+On 2401e4841 passed: gliders, mechs, aircraft, workshop, holes, levels, animals, fire, colonyview, railway, hud. skyrocks failed there twice (the test never let its paused sim step) and passed on this commit, which changes only that test.
