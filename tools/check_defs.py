@@ -317,7 +317,7 @@ EVENT_CUES = {
     "RoofVent_Open", "Shards_Dirt", "Shards_Metal", "Shards_Small", "Shards_Step", "Shards_Stone", "Shards_Wood", "Sprinkler_Loop",
     "MagnetHit_Metal", "MagnetHit_Stone", "MagnetHit_Wood", "MagnetHit_Soft", "MagnetHit_Crate", "Pod_Hatch", "Pod_Fall", "Pod_Thrusters",
     "Pod_Impact", "Meteor_Roar", "Meteor_Impact", "Pod_Reentry", "Pod_SonicBoom",
-    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
+    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Parry_Clash", "Parry_Wood", "Parry_Body", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
     "Grenade_Throw", "Grenade_Landed", "Trap_Spring", "Trap_Rearm", "Window_Shatter", "Item_PickUp", "Item_PutDown", "Power_On",
     "Power_Off", "Short_Circuit", "Roof_Collapse", "Fire_Ignite", "Fire_Burning", "Fire_Out", "Alarm", "Raid_Horn",
     "Research_Done", "Work_Mine", "Work_Chop", "Work_Harvest", "Work_Build", "Work_Cook", "Work_Smith", "Work_Craft",

@@ -512,6 +512,21 @@ TEST_CASE("Parry: the picture is told only of a press that works, and a while af
 }
 
 TEST_CASE("Parry: it sounds as one clash of the weapons, and a save and a replay hold it") {
+    // Steel on steel, wood in it, a creature's own limb.
+    const std::shared_ptr<const DefDatabase> defs = parryTestDefs();
+    const auto cue = [&](const char* mine, const char* met) {
+        Event e;
+        e.type = EventType::MeleeParried;
+        e.def = defs->idOf("Things", mine);
+        e.struckDef = defs->idOf("Things", met);
+        std::vector<SoundPlay> out;
+        soundForEvent(*defs, e, SoundDefOf{}, out);
+        return out.empty() ? std::string() : out.front().cue;
+    };
+    CHECK(cue("Melee_Longsword", "Melee_Gladius") == "Parry_Clash");
+    CHECK(cue("Melee_Club", "Melee_Gladius") == "Parry_Wood");
+    CHECK(cue("Melee_Longsword", "Melee_Club") == "Parry_Wood");
+    CHECK(cue("Melee_Longsword", "Human") == "Parry_Body");
     ParryTestBout b = parryTestBout(ParryTestAsk{});
     PARRY_REQUIRE(b.parried);
     CHECK(b.sim->stateHash() == b.sim->stateHash());

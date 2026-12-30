@@ -47,7 +47,7 @@ that works) and `parrySince`. From where both weapons are in their own animation
 
 The rule starts from the arms as the clip alone has them (`GetAnimatedHand`), never from its own last frame.
 
-Sound: `Parry_Clash` (two weapons), `Parry_Wood` (one of them is wood: `visual.sound.material`) or `Parry_Body` (a fist, a claw), until those are recorded the steel clang and the block.
+Sound: `Parry_Clash` (two weapons), `Parry_Wood` (one of them is wood: `visual.sound.material`) or `Parry_Body` (a fist, a claw) (by Astra, set `Melee_Sounds_Parry`), with the older steel clang, wood knock and block as a fallback without those cues.
 
 ## Joining with other branches
 
