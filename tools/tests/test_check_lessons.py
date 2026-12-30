@@ -50,6 +50,14 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3DEditor/A.cpp", "Controller.SetFrameRate(FFrameRate(30, 1), false);\nController.SetFrameRate(FFrameRate(PerSecond, 1), false);\n")
         self.assertEqual(self.codes(), [("A.cpp", 2, "clip-rate")])
 
+    def test_early_package(self):
+        head = "namespace\n{\n\tUThing* Make(UThing* Of)\n\t{\n"
+        self.write("game/Source/Rim3DEditor/A.cpp", head + "\t\tUPackage* const Package = CreatePackage(*Name);\n\t\tif (UThing* Parent = Make(Of->Parent))\n"
+                                                    "\t\t{\n\t\t\tCopy(Of, Package);\n\t\t}\n\t}\n}\n")
+        self.write("game/Source/Rim3DEditor/B.cpp", head + "\t\tif (UThing* Parent = Make(Of->Parent))\n\t\t{\n\t\t\tUPackage* const Package = CreatePackage(*Name);\n"
+                                                    "\t\t\tCopy(Of, Package);\n\t\t}\n\t}\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 5, "early-package")])
+
     def test_const_sim(self):
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")

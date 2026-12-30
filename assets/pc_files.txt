@@ -34,6 +34,42 @@
 -	assets/raw/fab/pbr-velociraptor-animated/source/RaptorSF/Raptor/Textures/Raptor_PatternA_Albedo.png	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/fab/pbr-velociraptor-animated/source/RaptorSF/Raptor/Textures/Raptor_PatternC_Albedo.png	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/fab/snake-cobra/source/Cobra.glb	animal downloads (f103ru.md, 7n9xzd.md)
+1493564	assets/raw/harpy/HarpyLeg_Worn.glb	x9nzvn/harpy_pack.zip
+11830764	assets/raw/harpy/HarpyWings.fbx	x9nzvn/harpy_pack.zip
+422252	assets/raw/harpy/HarpyWings_Fold.fbx	x9nzvn/harpy_pack.zip
+4034252	assets/raw/harpy/HarpyWings_LOD1.fbx	x9nzvn/harpy_pack.zip
+874156	assets/raw/harpy/HarpyWings_LOD2.fbx	x9nzvn/harpy_pack.zip
+437548	assets/raw/harpy/HarpyWings_LOD3.fbx	x9nzvn/harpy_pack.zip
+1491012	assets/raw/harpy/Scraps_BaseColor.jpg	x9nzvn/harpy_pack.zip
+4484063	assets/raw/harpy/Scraps_Normal.png	x9nzvn/harpy_pack.zip
+6583528	assets/raw/harpy/T_HarpyFeather.png	x9nzvn/harpy_pack.zip
+5113927	assets/raw/harpy/T_HarpyFeather_N.png	x9nzvn/harpy_pack.zip
+6084245	assets/raw/harpy/T_HarpyLeg_D.png	x9nzvn/harpy_pack.zip
+5516251	assets/raw/harpy/T_HarpyLeg_N.png	x9nzvn/harpy_pack.zip
+33355656	assets/raw/harpy/nest/Harpy_Nest/Harpy_Nest.glb	x9nzvn/harpy_pack.zip
+903171	assets/raw/kin/T_KinFoxCoat.png	t39zkd/kin_pack.zip
+1675216	assets/raw/kin/T_KinFoxFur_CreatorFemale.png	t39zkd/kin_pack.zip
+1748408	assets/raw/kin/T_KinFoxFur_CreatorMale.png	t39zkd/kin_pack.zip
+1592855	assets/raw/kin/T_KinLizardCoat.png	klsapb/lizard_pack.zip
+1525958	assets/raw/kin/T_KinLizardFur_CreatorFemale.png	klsapb/lizard_pack.zip
+1563533	assets/raw/kin/T_KinLizardFur_CreatorMale.png	klsapb/lizard_pack.zip
+18046022	assets/raw/kin/T_KinLizardScales_CreatorFemale.png	klsapb/lizard_pack.zip
+18454867	assets/raw/kin/T_KinLizardScales_CreatorMale.png	klsapb/lizard_pack.zip
+1063285	assets/raw/kin/T_KinPantherCoat.png	t39zkd/kin_pack.zip
+1659379	assets/raw/kin/T_KinPantherFur_CreatorFemale.png	t39zkd/kin_pack.zip
+1749714	assets/raw/kin/T_KinPantherFur_CreatorMale.png	t39zkd/kin_pack.zip
+1847348	assets/raw/kin/T_KinWeb.png	klsapb/lizard_pack.zip
+1434567	assets/raw/kin/T_KinWolfCoat.png	t39zkd/kin_pack.zip
+1668031	assets/raw/kin/T_KinWolfFur_CreatorFemale.png	t39zkd/kin_pack.zip
+1762582	assets/raw/kin/T_KinWolfFur_CreatorMale.png	t39zkd/kin_pack.zip
+1908644	assets/raw/kin/kin_fox_CreatorFemale.npz	t39zkd/kin_pack.zip
+2190772	assets/raw/kin/kin_fox_CreatorMale.npz	t39zkd/kin_pack.zip
+1214944	assets/raw/kin/kin_lizard_CreatorFemale.npz	klsapb/lizard_pack.zip
+1074599	assets/raw/kin/kin_lizard_CreatorMale.npz	klsapb/lizard_pack.zip
+1862113	assets/raw/kin/kin_panther_CreatorFemale.npz	t39zkd/kin_pack.zip
+2134537	assets/raw/kin/kin_panther_CreatorMale.npz	t39zkd/kin_pack.zip
+1874360	assets/raw/kin/kin_wolf_CreatorFemale.npz	t39zkd/kin_pack.zip
+2164579	assets/raw/kin/kin_wolf_CreatorMale.npz	t39zkd/kin_pack.zip
 -	assets/raw/sketchfab/akhal-teke-stallion-rigged-animated-3d-model/source/Akhal_Teke_Horse_uv0.glb	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/sketchfab/elder-spotted-hyena-crocuta-sculpted-furry/source/Spotted_Hyena_Elder_Matriarch_Fur_Rigged_Animated_v5.glb	animal downloads (f103ru.md, 7n9xzd.md)
 -	assets/raw/sketchfab/male-chimpanzee-hairless-rigged-animated/source/male_chimp_v5_Sketchfab.glb	animal downloads (f103ru.md, 7n9xzd.md)

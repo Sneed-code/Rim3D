@@ -33,6 +33,10 @@ class Lights;
 class Map;
 class MeleeSystem;
 class RidingSystem;
+class Rng;
+class FlightSystem;
+struct Flight;
+struct FlightSpec;
 class StateHasher;
 class Things;
 class Weather;
@@ -114,6 +118,8 @@ struct Suicide {
 
 // How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
 inline constexpr int kGoalSlack = 3;
+// Metres up at which a flyer is over the reach of anyone on the ground (flight.md).
+inline constexpr float kFlyerOutOfReach = 3.0f;
 
 // True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
 // edge, and in a crowd the later ones stop that far short of it.
@@ -246,6 +252,7 @@ struct FighterRules {
     float backpedalRange = 5.0f;      // a gunman backs off from an enemy without a gun this close, between its shots
     float backpedalMetres = 0.8f;     // a step back
     int backpedalSteps = 15;          // over this many steps
+    float rescueMetres = 30.0f;       // an enemy carrying somebody off counts this much nearer (sneed 2026-12-23)
     float meleeThreatMetres = 4.0f;   // a fighter without a gun: an enemy swinging at it, or in reach of it, counts this much nearer
     float focusMetres = 8.0f;         // colonists: each friend already shooting an enemy makes it count this much nearer (focus fire)
     float ambushRange = 6.0f;         // a defending melee fighter waits until an enemy is this close, then charges
@@ -358,6 +365,11 @@ public:
     void setWeather(const Weather* weather) { weather_ = weather; }
     // Riding (docs/design/riding.md, FighterRiding.cpp): fighters on a mount or in a vehicle fight from it.
     void setRiding(RidingSystem* riding) { riding_ = riding; }
+    // Flight (docs/design/flight.md, FighterFlight.cpp): fighters with wings of their own fight from the air.
+    void setFlight(FlightSystem* flight, Rng* rng) {
+        flight_ = flight;
+        flyRng_ = rng;
+    }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -482,6 +494,7 @@ private:
         bool turret = false;  // the colony's turret: an enemy to shoot at, never charged or carried off (fighters.md)
         float speed = 0.0f;   // metres a step it moves at now: its footsteps are heard (stealth.md)
         Stance stance = Stance::Standing;  // as it stands now (prone when downed)
+        float lift = 0.0f;    // metres up on its wings
     };
     struct Candidate {
         CellPos cell;
@@ -550,6 +563,11 @@ private:
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
     // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
+    // On its own wings (FighterFlight.cpp): a step of a flyer's fight; false for one that is on its feet and stays there.
+    bool flyStep(Entity pawn, Fighter& f);
+    void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
+    bool flyRest(Entity pawn);
+    void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);
     bool rideStep(Entity pawn, Fighter& f);
     void ridePlan(Entity pawn, Fighter& f);
     bool rideTo(Entity pawn, Fighter& f, CellPos goal, float near);  // by the pathfinder, straight if it can
@@ -634,6 +652,8 @@ private:
     bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
     RidingSystem* riding_ = nullptr;
+    FlightSystem* flight_ = nullptr;
+    Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;
     std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild

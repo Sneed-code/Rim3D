@@ -2,6 +2,7 @@
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Riding.h"
@@ -416,7 +417,7 @@ bool BodyMotionSystem::bodiesClear(Entity pawn, float fromX, float fromY, float 
     const float mine = bodyRadius(pawn);
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (e == pawn || reg.all_of<Mount>(e) || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
+        if (e == pawn || reg.all_of<Mount>(e) || aloftNow(reg, e) || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
             continue;
         }
         const float wreck = wreckRadius(e);

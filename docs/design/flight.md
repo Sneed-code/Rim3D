@@ -1,0 +1,96 @@
+# Flight
+
+sneed, 2026-12-23: harpies fly, fight and carry people off from the air, realistically, with real motion capture where there is any. One
+rule for every creature with wings of its own: a Things def or a lineage gene with a `flight` block flies; nothing in the code knows a harpy.
+
+RimWorld's flyers only hop over obstacles, so every number here is ours (`FlightRules.json`, and each creature's `flight` block).
+
+## The rule (`Flight.h`, sim)
+
+A flyer is a glider with a motor.
+
+- **Lift and drag.** Speed, how hard it turns and how fast it climbs decide how much it must beat its wings (`flap`). Slower than its stall
+  speed it has to hover, the dearest flying there is. Weight carried (gear, a man) costs climb and speed.
+- **Breath.** Beating the wings tires it, gliding rests it a little, standing rests it well. Spent, it sinks and comes down.
+- **Turns** are flown by banking; the bank follows from the speed and the turn.
+- **A dive** is an arc that ends level at its target, so its speed comes from the height it gives up and carries it up again. The path is
+  set 9 steps before the blow: until then it follows its target, after that it can be sidestepped.
+- **Shot in the air:** a hard hit makes the wings miss; a very hard one, or being downed or killed, turns it into a thrown body
+  ([thrown-bodies.md](thrown-bodies.md)) with the speed it had. It falls, bounces and is hurt like anybody else.
+- **Over and round things.** It keeps clear of the ground, roofs, trees and the floating rocks ([sky-rocks.md](sky-rocks.md)). Bound for the top of a
+  rock from below, it goes out from under it and climbs round its side. It lands on open ground or on a rock's top, which is a map level.
+
+## Losing a wing (sneed, 2026-12-24: a harpy may lose one, live, and never fly again)
+
+`HealthSystem::setWings` gives any flyer two wings that can be hurt (`zones.wing` in `Rules.json`). A blow at the trunk or an arm meets a wing instead now
+and then: seldom while they are folded, over half the time while they are spread (`wingShareFolded`, `wingShareSpread` in `FlightRules.json`).
+
+- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends.
+- An edge or a bullet that goes well past that (a quarter more) takes it off. The wound bleeds and hurts, but losing the wing never kills by
+  itself. It does not grow back, and `Flight.h` `canFly` is false for good: she walks, and fights on foot.
+- In the air she drops as a thrown body, by the same rule as any other flyer that is shot down.
+
+RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnActor::ThrowTornWing` throws the real wing, cut from the drawn one
+(`GoreTearWing`), and the wing left on the skeleton folds away into the shoulder (`FPawnFlightNode::bLost`).
+
+## Attacks
+
+| Attack | What happens |
+|---|---|
+| Talons | A dive, feet first. Its momentum is shared by weight: the target is knocked away, the flyer loses speed |
+| Weapon | It sweeps past beside the target (`passBeside`, 0.6 m to its left, so the weapon hand is next to them and no body goes through another), the near wing held up clear, and strikes with what is in its hand, harder the faster it goes |
+| Grab | Only somebody down, stunned or with broken poise. It takes hold and stays over them for 1 s (`gripSteps`), then climbs and flies at half of what it could with them (`gripSlow`) until it has its height, or for 10 s. It lets go at 7 m or after 13 s, unless its people carry captives off (harpies.md). The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
+| Stones | Dropped from above, led by the target's walk |
+
+`FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
+
+## The body in the air (`FlightPose.h`)
+
+One function from the flight's numbers to a whole pose: speed lays the body down, hovering stands it up, turns bank it, each stroke lifts and drops
+it. A landing brings the feet forward, a take-off crouches first. Over that lie two recorded moves (`FlightClips.json`, made by
+`tools/harpy/flight_clips.py`): a karate kick for the feet (CMU 135_04) and a sword cut for the weapon arm (CMU 02_08). They are timed to the sim's
+blow, and the body comes round for them and goes back to flying. The wings are 19 bones a side; every stroke folds them on the way up.
+
+In the game: `FPawnFlightNode` puts the pose on the skeleton before legs, suits, arms, hair and soft parts are worked out, so any body and any
+clothes work as on the ground. `UHarpyWingAnimInstance` poses the wings. Someone in the talons hangs by the upper arms as a live ragdoll (`SteerTossed`).
+The preview films use the same C++.
+
+### Soft flight
+
+sneed 2026-12-23: the flapping "more fluid and a bit slower like a wave", the body "a bit more relaxed", the glide left alone and the first flight kept.
+`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Harpy flight: First / Soft / Most fluid" (`Pawns.SoftFlight` 0, 1, 2; 2 is the default since 12-24).
+- Each stroke starts at the shoulder and runs out to the tips (`wingWave`): every part and feather is at its own moment of the beat, the tip about a
+  quarter beat behind. No corners between down and up. The drawer keeps its own slower beat (`softBeat`, two thirds of the sim's), so nothing in the sim changes.
+- The body hangs loose: the beat runs down the back, hips, knees and ankles follow each other a little late, the arms hang at the elbows, the hips
+  swing out of a turn. All of it fades out for a blow, a leap or a landing. Gliding, the wings are as before.
+- The stroke goes further up than down (`kSoftHigh`) so that the feathers clear arms, legs and spear; measured over a flight: under 1 cm of a feather's tip.
+
+### Fluid flight
+
+sneed 2026-12-24: "one more pass ... more fluid motions slightly more (i will pick of best)", for every motion in the air, with a lift-off and a landing of
+its own. The soft flight above is kept to the last bit. Here the drawer keeps a `FlightFlow` for each flyer; each time: `follow`, `FlightPoser::pose`, `settle`.
+- `follow` eases what the sim shows (effort, bank, slope, pitch, spread) with springs, so flapping runs out into the glide, and gives each stroke its own
+  size, pace and lag (`stroke`: by the flyer and the count, nothing by chance). What hangs or bends comes after: legs and hips swing past a turn, wing tips give.
+- `settle` lets the finished pose come after itself by a few hundredths of a second, most at the feather ends; not on the ground or at a blow.
+- Lift-off (`FlightSwing::crouch`, `thrust`): the knees bend while the wings go up, the legs push off as the first big stroke comes down, then trail.
+- Landing (`landing`, `touch`, `stand`): it leans back into the brake with its legs ahead, sets its feet under itself, the knees give, it stands up and
+  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for half a second
+  unless the pawn does something else (`PawnFluidStandSeconds`).
+- The feet (sneed 2026-12-24: "when it lands the toes curl down and naturally fluidly go flat ... rather than being locked like they're walking already"): in
+  the air they hang from the ankles with the toes curled. The toes open a little for the ground, the claws touch first with the heel still up, then
+  the toes lie down one after another (middle, inner, outer, hind: `kFlowLies`), the right foot just after the left, spread a little under the weight, and the heel
+  comes down. A leap is the other way round: heel first, middle toe last (`kFlowLeaves`), then they curl. Meanwhile the feet keep to their places and
+  no claw goes into the ground (`poseFootLow` knows every joint; `poseReach` bends the legs to it).
+- The ground as it lies: `flightPoseGround` gives the slope under her and how far the ground falls away under the toes' ends. Soles lie along the slope,
+  one knee bends more where one foot is higher, and past an edge the toes close round it; the same for any landing place. A nest has no height of its own in
+  the sim, so on one the feet go by the rock under it.
+- A weight taken pulls the body down and one let go sends it up (`bob`); a hit throws it over, one wing gives and a stroke is missed (`hit`, called by
+  `ASimPawnActor::PlayHitReaction`).
+- To look at it for another creature or game: `FlightTests.cpp` "in the fluid flight everything eases" plays a whole flight without a sim.
+
+## Giving another creature wings
+
+A `flight` block on its def: `bodyKg`, `glideSpeed`, `glideRatio`, `climb`, `liftKg`, `carryKg`, tiring and resting seconds, cruise height. The movement, attacks and
+falls then work. An animal model needs its own drawing: `ThingView::flying` has everything (beat, bank, pitch, spread, blow).
+
+Tests: `FlightTests.cpp`. Smoke test: `flight`.

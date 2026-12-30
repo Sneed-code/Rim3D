@@ -267,8 +267,8 @@ float BaseWear::dampAt(CellPos c) const { return shadeAt(c) * std::min(1.0f, wet
 // ---- Feet, hands and flames ---------------------------------------------------------------------------------------
 
 void BaseWear::passed(CellPos c) {
-    if (!map_.inBounds(c)) {
-        return;
+    if (!map_.inBounds(c) || c.level >= Map::kLevels) {
+        return;  // no paths kept on the floating tops
     }
     if (softGround(c)) {
         float& tread = ground_[keyOf(c)].tread;
@@ -746,7 +746,7 @@ bool BaseWear::restore(const BaseWearState& s, std::string& error) {
         roofs[r.key] = r.age;
     }
     for (const BaseWearState::Walker& wk : s.walkers) {
-        if (wk.key >= cells) {
+        if (wk.key >= map_.width() * map_.height() * map_.levels()) {  // the floating tops too
             error = "the save has a walker off the map";
             return false;
         }

@@ -96,7 +96,7 @@ float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int
 }
 
 float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM, int level) {
-    const float rise = map.heightAt(x + dirX * 0.5f, y + dirY * 0.5f) - map.heightAt(x - dirX * 0.5f, y - dirY * 0.5f);
+    const float rise = map.heightAt(x + dirX * 0.5f, y + dirY * 0.5f, Map::footLevel(level)) - map.heightAt(x - dirX * 0.5f, y - dirY * 0.5f, Map::footLevel(level));
     // A swimmer floats: the bottom's slope does not slow it.
     const float depth = map.waterDepthAt(x, y, level);
     const float ground = moveGroundFactor(map, x, y, bodyHeightM, level, depth);

@@ -222,6 +222,11 @@ def main():
             np.savez(path, **out_data)
             morphs[name] = path
             print("  corrective", name, "from", parts, "on", len(out_data), "meshes")
+        # The animal kin (mh_kin.py, docs/design/kin.md): heads, hands, feet and their face units, where assets/raw/kin has them.
+        if base.get("kin", True) and os.path.exists(plain_npz):
+            sys.path.insert(0, HERE)
+            import mh_kin
+            morphs = mh_kin.add(plain_npz, morphs, base["name"], os.path.join(work, "_kin"), log=lambda *a: print("  ", *a))
         # The scalp follows the hair (scalp_follow.py, sneed 2026-11-28): each morph's change on the hair-covered scalp
         # becomes the scale per axis and move the game moves the hair by, so no slider mix shows skin through the hair.
         if base.get("scalp_follow", True):

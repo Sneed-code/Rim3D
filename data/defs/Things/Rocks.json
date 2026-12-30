@@ -41,5 +41,8 @@
   { "defName": "Ore_Copper", "parent": "OreBase", "label": "copper ore", "source": "ours",
     "mineable": { "hitPoints": 1000, "dropDef": "Copper", "lumpSize": [20, 40], "commonality": 1.5 },
     "ours": ["mineable.hitPoints", "mineable.commonality"],
-    "note": "Not in RimWorld. Easy to find and mine (sneed: 'a resource that's not demanding'): 1.5 times as many lumps as compacted steel, two thirds of its hit points. Kept last among the ores so the other ores of every map stay where they were." }
+    "note": "Not in RimWorld. Easy to find and mine (sneed: 'a resource that's not demanding'): 1.5 times as many lumps as compacted steel, two thirds of its hit points. Kept last among the ores so the other ores of every map stay where they were." },
+  { "defName": "Ore_Loftiron", "parent": "OreBase", "label": "loftiron ore", "source": "ours",
+    "mineable": { "hitPoints": 3000, "dropDef": "Loftiron", "lumpSize": [7, 13], "commonality": 0 },
+    "ours": ["everything: RimWorld has no floating rocks"], "note": "Only in the floating rocks (SkyRocks.json, docs/design/sky-rocks.md): commonality 0 keeps it out of the ground. As hard as uranium ore." }
 ]

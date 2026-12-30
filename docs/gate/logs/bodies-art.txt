@@ -1,0 +1,10 @@
+commit 2916a97b51b9c09fadfa1d6a363411f17747535b
+The art steps of the bodies pack, run on the PC on 2026-12-29 and 2026-12-30 (QLD) by tools/update.py in C:\Dev\Rim3D-base733, with the PC's real models and pictures.
+113 steps in all: 39 ran, 74 were up to date, none taken from the cache, 0 failed on the last pass. The art check on this commit says nothing is due.
+Seconds of the last run; "2x" ran and passed twice:
+creator-bodies 1744, garments-fit 5156, foliage-materials 123, wire-art 43 (failed first, mended), makehuman-bodies 3755 (failed first, mended), metahuman-eyes 25 (2x), stumps-fit 3528,
+makehuman-garments 230, mixamo-extra 40 (2x), mixamo-guard 179 (2x), mixamo-climb 164, mixamo-motions 268, sleep-poses 41, melee-clips 40, makehuman-clips 460, harpy-nest 9, harpy-nest-art 117,
+harpy-art 60 (2x), kin-parts 618 (failed first, mended), kin-art 4324, race-parts 114 (2x), race-art 494 (2x), suit-builds 335, suit-art 1062, blood-art 44,
+cloth-art 19 (failed first, mended, then 2x), solid-shapes 31 (2x), breakables 65 (2x), building-detail 34, wet-look 43.
+Also: hair-grow 7065, scan-skin-bake 2906, plant-art 389, pawn-faces 86, skin-rules 102 (2x), hair-grooms 176, gun-art 556, concord-art 123, build-look 33.
+Not run: codex-models. Its entry only names one more list that must not come from the art cache; nothing it reads changed, its models were made on 2026-12-28.

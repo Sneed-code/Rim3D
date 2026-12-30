@@ -16,6 +16,8 @@ constexpr double kFitFront = 0.160;       // the chest's skin before the spine's
 constexpr double kFitBack = 0.055;        // the back's skin behind it
 constexpr double kFitSide = 0.185;        // the upper arm hanging beside it
 constexpr double kFitSitting = 0.52;      // between the hips of two who sit close, knees apart
+constexpr double kFitWidest = 3.0;       // a giant and obese body stands out about three times as far as a heavy one (bodyGirth)
+constexpr double kFitHuge = 0.055;         // how far apart two people stand or sit: more for every step past heavy (measured on the builds)
 constexpr double kFitGirth = 0.018;       // more of each for a heavy body, less for a thin one
 constexpr double kFitUpperArm = 0.050;
 constexpr double kFitForearm = 0.038;
@@ -69,7 +71,7 @@ Spot spotFrom(const std::string& name) {
 
 bool spotOn(const Body& body, Spot spot, int side, V3& at, V3& out) {
     const double m = body.size;
-    const double more = kFitGirth * std::clamp(body.girth, -1.0, 1.0);
+    const double more = kFitGirth * std::clamp(body.girth, -1.0, kFitWidest);
     const V3 right = fitRight(body);
     const V3 front = fitFront(body);
     const V3 mine = mul(right, side == 1 ? 1.0 : -1.0);
@@ -186,7 +188,7 @@ Fit fitPair(const Body& mine, const Body& other, int me, const std::vector<Touch
             V3 along = fitFlatten(fingersNow, out);
             if (trunk) {
                 // Short arms don't meet behind a big body: the hand stays lower and nearer to the side it came from.
-                const double big = (other.size * (1.0 + 0.10 * std::clamp(other.girth, -1.0, 1.0))) / mine.size - 1.0;
+                const double big = (other.size * (1.0 + 0.10 * std::clamp(other.girth, -1.0, kFitWidest))) / mine.size - 1.0;
                 const double less = std::clamp(big / 0.20, 0.0, 1.0);
                 const V3 right = fitRight(other);
                 const double way = dot(sub(mine.shoulder[my], other.chest), right) >= 0.0 ? 1.0 : -1.0;
@@ -242,7 +244,7 @@ Fit fitPair(const Body& mine, const Body& other, int me, const std::vector<Touch
 
 void bodyTubes(const Body& body, Capsule (&tubes)[kBodyTubes]) {
     const double m = body.size;
-    const double radius = (0.115 + kFitGirth * std::clamp(body.girth, -1.0, 1.0)) * m;
+    const double radius = (0.115 + kFitGirth * std::clamp(body.girth, -1.0, kFitWidest)) * m;
     const V3 right = fitRight(body);
     const V3 front = fitFront(body);
     const V3 spine = sub(body.neck, body.pelvis);
@@ -400,7 +402,10 @@ double closerBy(const std::vector<Body>& lead, const std::vector<Body>& partner,
 }
 
 double pairApart(double apart, double leadSize, double partnerSize, double leadGirth, double partnerGirth) {
-    return apart * (leadSize + partnerSize) * 0.5 + kFitGirth * (std::clamp(leadGirth, -1.0, 1.0) * leadSize + std::clamp(partnerGirth, -1.0, 1.0) * partnerSize);
+    const auto stands = [](double girth) {
+        return kFitGirth * std::clamp(girth, -1.0, 1.0) + kFitHuge * std::clamp(girth - 1.0, 0.0, kFitWidest - 1.0);
+    };
+    return apart * (leadSize + partnerSize) * 0.5 + stands(leadGirth) * leadSize + stands(partnerGirth) * partnerSize;
 }
 
 std::vector<Touch> findTouches(const std::vector<Body>& lead, const std::vector<Body>& partner, float fps, bool loop, const V3& up) {

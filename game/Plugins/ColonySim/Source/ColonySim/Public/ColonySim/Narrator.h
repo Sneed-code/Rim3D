@@ -252,6 +252,7 @@ private:
     void applyAdaptation();
     void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
+    bool livesHere(const Def& faction) const;
     bool checkFirstRaid();
     bool firstDaysQuiet();
     bool firstRaidWorker(IncidentFiring& firing);

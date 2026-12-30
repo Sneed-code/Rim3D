@@ -31,6 +31,7 @@ Async/ParallelFor.h
 BlendStack/AnimNode_BlendStack.h
 BoneContainer.h
 BoneControllers/AnimNode_AnimDynamics.h
+BoneControllers/AnimNode_SkeletalControlBase.h
 BoneControllers/AnimNode_TwoBoneIK.h
 BonePose.h
 Camera/CameraActor.h
@@ -48,6 +49,7 @@ Components/HierarchicalInstancedStaticMeshComponent.h
 Components/InputComponent.h
 Components/InstancedStaticMeshComponent.h
 Components/LightComponent.h
+Components/LocalFogVolumeComponent.h
 Components/MeshComponent.h
 Components/PointLightComponent.h
 Components/PoseableMeshComponent.h
@@ -68,6 +70,7 @@ Components/StaticMeshComponent.h
 Components/VolumetricCloudComponent.h
 Containers/ArrayView.h
 Containers/Queue.h
+Containers/StaticArray.h
 ContentStreaming.h
 CoreMinimal.h
 DNAReader.h
@@ -83,7 +86,9 @@ Engine/Canvas.h
 Engine/Console.h
 Engine/Engine.h
 Engine/EngineBaseTypes.h
+Engine/EngineTypes.h
 Engine/GameEngine.h
+Engine/GameInstance.h
 Engine/GameViewportClient.h
 Engine/HitResult.h
 Engine/Level.h
@@ -93,6 +98,7 @@ Engine/SCS_Node.h
 Engine/Scene.h
 Engine/SimpleConstructionScript.h
 Engine/SkeletalMesh.h
+Engine/SkinnedAssetCommon.h
 Engine/StaticMesh.h
 Engine/StaticMeshActor.h
 Engine/StaticMeshSourceData.h
@@ -186,6 +192,7 @@ Materials/MaterialExpressionComponentMask.h
 Materials/MaterialExpressionConstant.h
 Materials/MaterialExpressionConstant2Vector.h
 Materials/MaterialExpressionConstant3Vector.h
+Materials/MaterialExpressionConstant4Vector.h
 Materials/MaterialExpressionCustom.h
 Materials/MaterialExpressionDDX.h
 Materials/MaterialExpressionDDY.h
@@ -214,6 +221,7 @@ Materials/MaterialExpressionPerInstanceRandom.h
 Materials/MaterialExpressionPixelDepth.h
 Materials/MaterialExpressionPower.h
 Materials/MaterialExpressionPreSkinnedPosition.h
+Materials/MaterialExpressionPreviousFrameSwitch.h
 Materials/MaterialExpressionSaturate.h
 Materials/MaterialExpressionScalarParameter.h
 Materials/MaterialExpressionSceneDepth.h
@@ -231,6 +239,7 @@ Materials/MaterialExpressionTextureSampleParameterCube.h
 Materials/MaterialExpressionTime.h
 Materials/MaterialExpressionTransform.h
 Materials/MaterialExpressionTransformPosition.h
+Materials/MaterialExpressionTwoSidedSign.h
 Materials/MaterialExpressionVectorParameter.h
 Materials/MaterialExpressionVertexColor.h
 Materials/MaterialExpressionVertexInterpolator.h
@@ -248,6 +257,7 @@ Materials/MaterialInterface.h
 Materials/MaterialParameterCollection.h
 Materials/MaterialParameterCollectionInstance.h
 Math/Float16.h
+Math/Float16Color.h
 Math/RandomStream.h
 Math/RotationMatrix.h
 MeshDescription.h
@@ -264,6 +274,7 @@ Misc/CoreDelegates.h
 Misc/CoreMisc.h
 Misc/Crc.h
 Misc/DateTime.h
+Misc/FeedbackContext.h
 Misc/FileHelper.h
 Misc/PackageName.h
 Misc/Parse.h
@@ -327,6 +338,7 @@ Rig/IKRigDefinition.h
 RigEditor/IKRigController.h
 RigEditor/IKRigDefinitionFactory.h
 Scalability.h
+SceneTypes.h
 SceneView.h
 SceneViewExtension.h
 Serialization/JsonReader.h
@@ -349,6 +361,8 @@ Stats/Stats.h
 Styling/CoreStyle.h
 Subsystems/EngineSubsystem.h
 Subsystems/WorldSubsystem.h
+Tasks/Task.h
+Templates/TypeHash.h
 TextureCompiler.h
 TextureResource.h
 UObject/Object.h
@@ -358,6 +372,7 @@ UObject/SavePackage.h
 UObject/StrongObjectPtr.h
 UObject/UObjectGlobals.h
 UObject/UObjectHash.h
+UObject/UObjectIterator.h
 UObject/UnrealType.h
 UObject/WeakObjectPtr.h
 UnrealClient.h

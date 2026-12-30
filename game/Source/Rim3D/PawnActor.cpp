@@ -14,6 +14,9 @@
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
 #include "CrowdTiming.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
+#include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
@@ -41,6 +44,7 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 
 #include "PawnExpressions.h"
+#include "PawnEyes.h"
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
@@ -105,6 +109,8 @@ namespace
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnLiveFaceMetres(TEXT("Pawns.LiveFaceMetres"), 15.0f,
 		TEXT("How near the camera (metres) a face plays its facial capture."), ECVF_Default);
+	TAutoConsoleVariable<float> GPawnSmoothOutlineMetres(TEXT("Pawns.SmoothOutlineMetres"), 7.0f,
+		TEXT("How near the camera (metres) a body is drawn with its rounder outline (docs/design/body-builds.md); 0 never."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnLipSync(TEXT("Pawns.LipSync"), 1,
 		TEXT("1 moves a pawn's mouth with whatever voice clip it plays (docs/design/faces-mocap.md \"Lip sync\"), 0 off."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnSkin4K(TEXT("Pawns.Skin4K"), 1,
@@ -499,6 +505,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
+	else if (Now.flying.on && !bRagdoll)
+	{
+		// On its own wings (docs/design/flight.md): the way it flies, turned at the sim's own rate.
+		const float From = Before && Before->flying.on ? Before->flying.yaw : Now.flying.yaw;
+		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.flying.yaw) * Alpha);
+		bHoldFacing = true;
+	}
 	else if (Now.atGraveside && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// At a funeral: standing still, facing the grave (docs/design/burials.md).
@@ -653,7 +666,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
+			SeatAnim->SetSeat(true, Seat.Hip + SeatUp * SeatRiseCm, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
 				bClimbs ? ClimbSeated : 1.0f);
 		}
 	}
@@ -667,7 +680,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
+			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip + LastSeat.Frame.GetUnitAxis(EAxis::Z) * SeatRiseCm, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
 				LastSeat.Frame.GetUnitAxis(EAxis::X), LastSeat.Frame.GetUnitAxis(EAxis::Z), true, ClimbSeated);
 		}
 	}
@@ -684,6 +697,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			SeatAnim->SetSeat(false);
 			RideTwist = 0.0f;
+			SeatRiseCm = 0.0;
 		}
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}
@@ -691,14 +705,17 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
+	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), UpdateFlight(Bridge, Now, Before, bTeleported, DeltaTime), DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
 	{
 		UpdateTossed(Bridge, Now, Location, DeltaTime, static_cast<float>(FMath::Max(Speed, 0)));
 	}
+	UpdateSmoothOutline();
 	if (bRagdoll)
 	{
 		if (bTossed)
@@ -1605,7 +1622,9 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 
 void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
-	if (Text == AppliedCreatorLook)
+	const bool bBuilds = CreatorPeople::BuildsOn();
+	const bool bRaces = CreatorPeople::RaceLooksOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces)
 	{
 		return;
 	}
@@ -1617,6 +1636,8 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	}
 	if (CreatorPeople::Apply(Look, *this))
 	{
+		bAppliedBuilds = bBuilds;
+		bAppliedRaces = bRaces;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -1659,6 +1680,12 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			bHeadwearDrawn = false;
 			GarmentCoverBits = 0;
 			bApparelApplied = false;
+			DestroyHarpy();
+			HarpyBody.Reset();
+			DestroyKin();
+			KinBody.Reset();
+			DestroyRace();
+			RaceBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2498,6 +2525,8 @@ bool ASimPawnActor::MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piec
 void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce)
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
+	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
+	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
@@ -2642,6 +2671,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
@@ -2664,6 +2694,8 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		bCovered = bCovered || (Drawn && (Piece.bHidesHair || (*Drawn == TEXT("HeadProp") && !Piece.bHeadPropKeepsHair)));
 		bCrotchCovered = bCrotchCovered || (Piece.bCoversCrotch && GarmentCuts.Contains(Piece.Item));
 	}
+	UpdateKinCover();
+	UpdateRaceCover();
 	SetMakeHumanHairCovered(bCovered);
 	SetMakeHumanPubicCovered(bCrotchCovered);
 	// The crotch (bit 31 of the cover, tools/makehuman bake_garment_cover): the genitals, pubic area and inner thighs
@@ -2707,6 +2739,14 @@ void ASimPawnActor::SetMakeHumanCoverBits(uint32 Bits)
 	{
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+		for (USkeletalMeshComponent* Parts : {KinParts.Get(), RaceParts.Get()})
+		{
+			if (Parts)
+			{
+				Parts->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
+				Parts->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+			}
+		}
 	}
 }
 
@@ -2728,6 +2768,10 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTintAmountIndex, Piece.bHasTint || Piece.bFixedColour ? 1.0f : 0.0f);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffIndex, Piece.Puff);
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, Piece.PuffWaist);
+	// (A suit's own cloth, a sash or a cape, is no plate.)
+	const USkeletalMeshComponent* Skinned = Cast<USkeletalMeshComponent>(Mesh);
+	const USkeletalMesh* Asset = Skinned ? Skinned->GetSkeletalMeshAsset() : nullptr;
+	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentTearIndex, Asset && Asset->GetName().EndsWith(TEXT("_Cloth")) ? 1.0f : static_cast<float>(Piece.Tear));
 }
 
 void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const
@@ -2746,6 +2790,21 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 			Out.Add(Limb);  // an artificial limb follows the body's build like a garment
 		}
 	}
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		if (Leg)
+		{
+			Out.Add(Leg);
+		}
+	}
+	if (KinParts)
+	{
+		Out.Add(KinParts);
+	}
+	if (RaceParts)
+	{
+		Out.Add(RaceParts);
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2757,7 +2816,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty() && !KinParts && !RaceParts))
 	{
 		return;
 	}
@@ -2990,6 +3049,10 @@ void ASimPawnActor::UpdateGarmentBends()
 	{
 		return;
 	}
+	for (float& Weight : Weights)
+	{
+		Weight *= ClothBendScale;  // a big body's cloth folds deeper (colony::clothBend)
+	}
 	// Set only what changed by more than a hair (each change re-uploads the garment's morphs).
 	bool bChanged = GarmentBendWeights.Num() != colony::bends::kMorphCount;
 	for (int32 I = 0; !bChanged && I < colony::bends::kMorphCount; ++I)
@@ -3141,6 +3204,10 @@ void ASimPawnActor::PlayHitReaction(const FVector& ShotDirection, float Strength
 	LeanCarry = ReactionAge < kHitReactionSeconds ? LeanShown : FQuat::Identity;
 	ReactionAge = 0.0f;
 	++HitReactions;
+	if (FlightWeight > 0.0f)
+	{
+		FlightFlow.hit(ReactionStrength, FVector::DotProduct(ReactionDirection, GetActorRightVector()) > 0.0 ? -1.0f : 1.0f);
+	}
 	// Every hit that reaches the body (or its armour) shows a moment of pain on the face (docs/design/focus.md "Faces").
 	PainFaceLeft = PawnPainFaceSeconds;
 	++PainFacesShown;
@@ -3183,6 +3250,49 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	}
 }
 
+void ASimPawnActor::UpdateSmoothOutline()
+{
+	// The body's second level of detail is the same body with a rounder outline (tools/makehuman/mh_smooth.py): near the
+	// camera only, and only with the new bodies switched on (docs/design/body-builds.md).
+	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Asset || Asset->GetLODNum() < 2)
+	{
+		return;
+	}
+	bool bNear = false;
+	const float Metres = GPawnSmoothOutlineMetres.GetValueOnGameThread();
+	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Metres > 0.0f && Controller && Controller->PlayerCameraManager && CreatorPeople::BuildsOn())
+	{
+		const double Reach = Metres * 100.0 * (Mesh->GetForcedLOD() == 2 ? 1.15 : 1.0);
+		bNear = FVector::DistSquared(Controller->PlayerCameraManager->GetCameraLocation(), Mesh->GetComponentLocation()) < Reach * Reach;
+	}
+	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
+	if (bNear)
+	{
+		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level.
+		for (int32 Slot = 0; Slot < Asset->GetMaterials().Num(); ++Slot)
+		{
+			const bool bShown = Mesh->IsMaterialSectionShown(Slot, 0);
+			if (Mesh->IsMaterialSectionShown(Slot, 1) != bShown)
+			{
+				Mesh->ShowMaterialSection(Slot, 0, bShown, 1);
+			}
+		}
+	}
+	if (Mesh->GetForcedLOD() != Wanted)
+	{
+		Mesh->SetForcedLOD(Wanted);
+	}
+}
+
+namespace
+{
+	// The most of a captured face's own blinks that is kept once the pawn blinks for itself: a sad or tired face's heavy lids.
+	constexpr float PawnCaptureLidMost = 0.25f;
+}
+
 void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta)
 {
 	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
@@ -3209,6 +3319,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 				Mesh->SetMorphTarget(Morph.Key, 0.0f, false);
 			}
 			Mesh->SetCustomPrimitiveDataVector4(8, FVector4(0.0, 0.0, 0.0, 0.0));
+			FPawnEyes().Show(*Mesh);
 			FaceBase.Reset();
 			FaceBaseMesh = nullptr;
 			if (PainFace > 0.0f || AngryFace > 0.0f)
@@ -3232,6 +3343,15 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	}
 	bLiveFaceActive = true;
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
+	// Its own eyes (colony::BodyLife, docs/design/eyes.md): what it looks at, its blinks and fright. The capture's eyes looked at
+	// something in the studio, and give way to them.
+	const colony::BodyLifePose EyeLife = GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
+	const auto Channel = [&Library](float (&Set)[FPawnFaceMocapLibrary::Channels], const TCHAR* Name) -> float&
+	{
+		static float Nothing = 0.0f;
+		const int32 Index = Library.ChannelIndex(Name);
+		return Index == INDEX_NONE ? Nothing : Set[Index];
+	};
 	// The face is worked out as ARKit's curves (the capture's and the made faces'), laid on the body's own ARKit shapes
 	// one to one, or on MakeHuman's units for a body built before it had them (docs/design/faces-mocap.md).
 	const bool bDirect = FPawnFaceMocapLibrary::HasDirectShapes(Mesh->GetSkeletalMeshAsset());
@@ -3306,6 +3426,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
 		LiveFace.AddCurves(Curves, Amount);
+		for (const TCHAR* Lid : {TEXT("eyeBlinkLeft"), TEXT("eyeBlinkRight")})
+		{
+			float& Blink = Channel(Curves, Lid);
+			Blink = FMath::Lerp(Blink, FMath::Min(Blink, PawnCaptureLidMost), EyeLife.eyesOn);
+		}
 		LiveFace.AddRig(RigExtra, Amount);
 		if (bKissingNow)
 		{
@@ -3348,9 +3473,71 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 		}
 	}
+	// Where the eyes look, and the lids with them.
+	FPawnEyes Eyes = FPawnEyes::Take(Library, Curves);
+	Eyes.Yaw = Eyes.Yaw * (1.0f - EyeLife.eyesOn) + EyeLife.eyeYaw;
+	Eyes.Pitch = Eyes.Pitch * (1.0f - EyeLife.eyesOn) + EyeLife.eyePitch;
+	Eyes.Verge = Eyes.Verge * (1.0f - EyeLife.eyesOn) + EyeLife.eyeVerge;
+	Eyes.Fear = Now.dead && !bPreview ? 1.0f : FMath::Max(EyeLife.pupilFear, bPreview ? 0.0f : 0.6f * PainFace);
+	Eyes.Show(*Mesh);
+	for (const TCHAR* Lid : {TEXT("eyeBlinkLeft"), TEXT("eyeBlinkRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidShut);
+	}
+	for (const TCHAR* Lid : {TEXT("eyeWideLeft"), TEXT("eyeWideRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidWide);
+	}
+	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
+	float TongueSide = 0.0f;
+	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && !bPreview && !Now.dead && !Now.asleep && GetAnim())
+	{
+		const colony::BodyLifePose& Life = GetAnim()->Inputs.Life;
+		const float Out = Life.tongueReach + Life.tongueHang + Life.tongueUp;
+		if (Out > 0.001f)
+		{
+			const int32 Jaw = Library.ChannelIndex(TEXT("jawOpen"));
+			const int32 Shut = Library.ChannelIndex(TEXT("mouthClose"));
+			if (Jaw != INDEX_NONE)
+			{
+				// The pose's jaw is how far the shape itself is on, so the curve's own gain is taken out.
+				Curves[Jaw] = FMath::Max(Curves[Jaw], (Life.tongueReach * KinTongueReach.Jaw + Life.tongueHang * KinTongueHang.Jaw + Life.tongueUp * KinTongueUp.Jaw) / FMath::Max(Library.Gain[Jaw], 0.1f));
+			}
+			if (Shut != INDEX_NONE)
+			{
+				Curves[Shut] *= 1.0f - FMath::Min(Out, 1.0f);
+			}
+			Face.Add(KinTongueReach.Morph, Life.tongueReach);
+			Face.Add(KinTongueHang.Morph, Life.tongueHang);
+			Face.Add(KinTongueUp.Morph, Life.tongueUp);
+			TongueSide = Life.tongueSide;
+		}
+	}
 	for (float& Curve : Curves)
 	{
 		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
+	}
+	if (const int32 Jaw = Kin.Kin > 0 && KinHeadWeight > 0.0f ? Library.ChannelIndex(TEXT("jawOpen")) : INDEX_NONE; Jaw != INDEX_NONE)
+	{
+		// A long muzzle opens wide enough at the shape's own full move; the gain that helps a person's mouth would unhinge it.
+		Curves[Jaw] = FMath::Min(Curves[Jaw], 1.05f / FMath::Max(Library.Gain[Jaw], 0.1f));
+	}
+	// Its ears: by how it feels (colony::BodyLife), in the expression viewer by the face shown. Under a hat they lie flat already.
+	float Ears[2] = {0.0f, 0.0f};
+	float Frill = 0.0f;
+	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && KinEarCover == 0 && !bHeadwearDrawn)
+	{
+		if (bPreview)
+		{
+			Ears[0] = Ears[1] = KinEarsForFace(Curves);
+			Frill = KinFrillForFace(Curves);
+		}
+		else if (GetAnim())
+		{
+			Ears[0] = GetAnim()->Inputs.Life.earLeft;
+			Ears[1] = GetAnim()->Inputs.Life.earRight;
+			Frill = GetAnim()->Inputs.Life.frill;
+		}
 	}
 	if (LipSyncShare > 0.0f)
 	{
@@ -3360,7 +3547,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		LipSyncClose = CloseChannel != INDEX_NONE ? Curves[CloseChannel] : 0.0f;
 	}
 	Library.CurvesToMorphs(Curves, bDirect, 1.0f, Face);
-	if (bMetaHumanRig)
+	if (Kin.Kin > 0)
+	{
+		KinAddFace(Kin.Kin, KinHeadWeight, Face);  // an animal's head has these units of its own, not MetaHuman's
+	}
+	else if (bMetaHumanRig)
 	{
 		Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), Face, &RigExtra);
 	}
@@ -3381,6 +3572,25 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key));
 		Mesh->SetMorphTarget(Morph.Key, Value, false);
 		LiveFaceSet.Add(Morph.Key, Value);
+	}
+	if (TongueSide != 0.0f)
+	{
+		Mesh->SetMorphTarget(KinTongueSide, TongueSide, false);  // either way, so not held to 0 and up like the rest
+		LiveFaceSet.Add(KinTongueSide, TongueSide);
+	}
+	if (Ears[0] != 0.0f || Ears[1] != 0.0f)
+	{
+		Mesh->SetMorphTarget(KinEarBackL, Ears[0], false);
+		Mesh->SetMorphTarget(KinEarBackR, Ears[1], false);
+		LiveFaceSet.Add(KinEarBackL, Ears[0]);
+		LiveFaceSet.Add(KinEarBackR, Ears[1]);
+	}
+	if (Frill > 0.0f)
+	{
+		Mesh->SetMorphTarget(KinFrillHalf, KinFrillHalfFor(Frill), false);
+		Mesh->SetMorphTarget(KinFrillOpen, KinFrillOpenFor(Frill), false);
+		LiveFaceSet.Add(KinFrillHalf, KinFrillHalfFor(Frill));
+		LiveFaceSet.Add(KinFrillOpen, KinFrillOpenFor(Frill));
 	}
 	// The skin's wrinkles (custom primitive data 8 to 11: forehead, brow furrow, smile, nose) from the face as it is now,
 	// as the creator works them out.
@@ -3474,11 +3684,18 @@ void ASimPawnActor::ApplyFightFace()
 	{
 		float Curves[FPawnFaceMocapLibrary::Channels] = {};
 		Library.AddNamedCurves(PawnExpressionPain, 1.0f, Curves);
+		FPawnEyes::Take(Library, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, PainMorphs);
 		FMemory::Memzero(Curves, sizeof(Curves));
 		Library.AddNamedCurves(PawnExpressionAngry, 1.0f, Curves);
+		FPawnEyes::Take(Library, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, AngryMorphs);
-		if (bMetaHumanRig)
+		if (Kin.Kin > 0)
+		{
+			KinAddFace(Kin.Kin, KinHeadWeight, PainMorphs);
+			KinAddFace(Kin.Kin, KinHeadWeight, AngryMorphs);
+		}
+		else if (bMetaHumanRig)
 		{
 			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), PainMorphs, nullptr);
 			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), AngryMorphs, nullptr);
@@ -7018,6 +7235,9 @@ namespace
 	 *  one another's middle (cm, at average size). Found with tools/clipping on the no-clipping branch. */
 	constexpr float PawnTossLaneCosine = 0.985f;
 	constexpr double PawnTossThighsApartCm = 9.0;
+	/** Hanging from talons: each upper arm this far from the middle between the feet, and this far under the ankles (cm). */
+	constexpr double PawnTossTalonsApartCm = 17.0;
+	constexpr double PawnTossTalonsOverCm = 9.0;
 
 	/** The limbs that kick and flail, how hard (radians a second), how often (per second) and when each starts. */
 	struct FPawnTossLimb
@@ -7092,6 +7312,12 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 			bTossedInJaws = true;
 			const FVector Along = (Body->GetSocketLocation(TEXT("spine_03")) - Body->GetSocketLocation(TEXT("pelvis"))).GetSafeNormal();
 			TossSide = FVector::DotProduct(JawsAcross(Bridge, Now, Middle), Along) >= 0.0 ? 1.0f : -1.0f;
+			if (FVector Hold, Shoulders; TalonsOf(Now) && TalonsOf(Now)->GetTalonHold(Hold, Shoulders))
+			{
+				// By the shoulders instead, whichever way round it was facing: its own right to one foot or the other.
+				const FVector Right = Body->GetSocketLocation(TEXT("upperarm_r")) - Body->GetSocketLocation(TEXT("upperarm_l"));
+				TossSide = FVector::DotProduct(Right, Shoulders) >= 0.0 ? 1.0f : -1.0f;
+			}
 		}
 		else if (!bHeld && (bTossedInJaws || TossSeconds <= DeltaTime * 1.5f))
 		{
@@ -7105,7 +7331,7 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 		{
 			StruggleTossed(Now, DeltaTime, bHeld);
 		}
-		if (bHeld)
+		if (bHeld && !TalonsOf(Now))
 		{
 			KeepThighsInLane(Bridge, Now, Middle, DeltaTime);  // last, over the kicking; a limp body's too
 		}
@@ -7152,6 +7378,13 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	bTossed = false;
 	EaseOutOfRagdoll(PawnTossRecoverSeconds);
 	++TossRecoveries;
+}
+
+const ASimPawnActor* ASimPawnActor::TalonsOf(const colony::ThingView& Now) const
+{
+	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Bird = Pawns ? Pawns->FindPawn(Now.heldBy) : nullptr;
+	return Bird && Bird->GetHarpy().bOn ? Bird : nullptr;
 }
 
 FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const
@@ -7201,6 +7434,23 @@ void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::Thing
 		const FVector Want = Going + Off * FMath::Min(Pull, 1.0f / DeltaTime);
 		Part.SetLinearVelocity(Want.GetClampedToMaxSize(PawnTossLeadSpeed), false);
 	};
+	if (FVector Hold, Shoulders; bHeld && TalonsOf(Now) && TalonsOf(Now)->GetTalonHold(Hold, Shoulders))
+	{
+		// In a flyer's talons (docs/design/flight.md): a foot round each upper arm at the shoulder, where they are drawn; the
+		// rest of it hangs, trails and swings.
+		const float Size = GetBodyScale();
+		const FName Arms[] = {TEXT("upperarm_l"), TEXT("upperarm_r")};
+		const FVector Across = Shoulders * (TossSide * PawnTossTalonsApartCm * Size);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBodyInstance* Arm = Body->GetBodyInstance(Arms[I]);
+			if (Arm && Arm->IsInstanceSimulatingPhysics())
+			{
+				Lead(*Arm, Hold + Across * (I == 0 ? -1.0 : 1.0) - FVector(0.0, 0.0, PawnTossTalonsOverCm * Size), 22.0f);
+			}
+		}
+		return;
+	}
 	if (bHeld)
 	{
 		// Between the jaws: hips and chest held to either side of the bite, across it; the rest hangs, swings and whips.
@@ -7487,8 +7737,97 @@ bool ASimPawnActor::GetFitBody(colony::pairfit::Body& Out) const
 	// Ahead = right x up, both along the body itself (it may lie or hang).
 	Out.front = colony::arm::normal(colony::arm::cross(colony::arm::sub(Out.shoulder[1], Out.shoulder[0]), colony::arm::sub(Out.neck, Out.pelvis)));
 	Out.size = 100.0 * GetBodyScale();
-	Out.girth = bHasLooks ? Looks.Weight : 0.0;
+	Out.girth = GetBodyGirth();
 	return true;
+}
+
+TArray<TPair<FName, float>> ASimPawnActor::GetShapeSliders() const
+{
+	TArray<TPair<FName, float>> Out;
+	if (MakeHumanMesh)
+	{
+		for (const TPair<FName, float>& One : MakeHumanMesh->GetMorphTargetCurves())
+		{
+			if (FMath::Abs(One.Value) >= 0.01f && !LiveFaceSet.Contains(One.Key) && !FaceBase.Contains(One.Key))
+			{
+				Out.Add(One);
+			}
+		}
+	}
+	return Out;
+}
+
+bool ASimPawnActor::GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const
+{
+	const USkeletalMesh* Asset = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	const BodyTubes::FBody* Mine = Asset ? BodyTubes::Of(*Asset, GetShapeSliders()) : nullptr;
+	if (!Mine)
+	{
+		return false;
+	}
+	BodyTubes::PlaceDrawn(*MakeHumanMesh, *Mine, Out);
+	OutTrunk = Mine->Trunk;
+	return !Out.empty();
+}
+
+void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	FUnclipInput Input;
+	const UWorld* World = GetWorld();
+	const USkeletalMesh* Asset = MakeHumanMesh->GetSkeletalMeshAsset();
+	if (!bRagdoll && World && Asset && UMakeHumanAnimInstance::UnclipReaches(*World, GetActorLocation()))
+	{
+		Input.Body = BodyTubes::Of(*Asset, GetShapeSliders());
+	}
+	if (Input.Body)
+	{
+		// Whoever it holds, hugs, tends or kisses: each gives way by half, but one that lies limp gives none.
+		const colony::MotionView* View = PawnMotionView(Bridge, Now);
+		const colony::Entity With = View && View->with != colony::kNoEntity ? View->with : PawnIsKissing(Bridge, Now) ? Now.talkWith : colony::kNoEntity;
+		const USimPawnSubsystem* Pawns = With != colony::kNoEntity ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(With) : nullptr;
+		FUnclipInput::FOther Theirs;
+		if (Partner && Partner != this && FVector::DistSquared(Partner->GetActorLocation(), GetActorLocation()) < FMath::Square(300.0) && Partner->GetBodyTubes(Theirs.Tubes, Theirs.Trunk))
+		{
+			Theirs.Share = Partner->bRagdoll ? 1.0 : 0.5;
+			Input.Others.push_back(MoveTemp(Theirs));
+		}
+		// What it rides: legs beside the barrel, not in it. The hips stay in the saddle.
+		const USimAnimalSubsystem* Beasts = Now.mount != colony::kNoEntity ? World->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+		const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(Now.mount) : nullptr;
+		const USkeletalMeshComponent* BeastMesh = Beast ? Beast->GetBody() : nullptr;
+		const USkeletalMesh* BeastAsset = BeastMesh ? BeastMesh->GetSkeletalMeshAsset() : nullptr;
+		if (const BodyTubes::FBody* Mount = BeastAsset ? BodyTubes::Of(*BeastAsset, TArray<TPair<FName, float>>()) : nullptr)
+		{
+			FUnclipInput::FOther Back;
+			BodyTubes::PlaceDrawn(*BeastMesh, *Mount, Back.Tubes);
+			Back.Trunk.assign(Back.Tubes.size(), 0);
+			// A thick body sits higher: measured on what is drawn, less what it is raised by already.
+			std::vector<colony::unclip::Tube> Own;
+			BodyTubes::PlaceDrawn(*MakeHumanMesh, *Input.Body, Own);
+			if (Anim->IsSeated() && LastSeat.bSet && Own.size() == Input.Body->Rig.tubes().size())
+			{
+				const FVector SeatUp = LastSeat.Frame.GetUnitAxis(EAxis::Z);
+				const colony::arm::V3 Down = BodyTubes::V(SeatUp * -SeatRiseCm);
+				for (colony::unclip::Tube& Tube : Own)
+				{
+					Tube.a = colony::arm::add(Tube.a, Down);
+					Tube.b = colony::arm::add(Tube.b, Down);
+				}
+				const double Want = colony::unclip::seatRise(Input.Body->Rig, Own, colony::unclip::Other{Back.Tubes.data(), static_cast<int>(Back.Tubes.size()), 1.0, nullptr},
+					BodyTubes::V(SeatUp), 1.5, 15.0);
+				SeatRiseCm = FMath::FInterpTo(SeatRiseCm, Want, static_cast<double>(World->GetDeltaSeconds()), 4.0);
+			}
+			Input.Others.push_back(MoveTemp(Back));
+		}
+		Input.bMayShift = !Anim->IsSeated() && Now.posture != colony::PawnPosture::Lie;
+	}
+	Anim->SetUnclip(MoveTemp(Input));
 }
 
 void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
@@ -7572,7 +7911,7 @@ void ASimPawnActor::UpdateKissLean(const USimSubsystem& Bridge, const colony::Th
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	const FVector Pivot = Spine->GetSocketLocation(TEXT("spine_01"));
 	const double Radius = FMath::Max(20.0, FVector::Dist(Pivot, MyHead));
-	const double Gap = FMath::Clamp(static_cast<double>(GPawnKissGapCm.GetValueOnGameThread()), 5.0, 40.0) * FMath::Clamp(GetBodyScale(), 0.8f, 1.2f);
+	const double Gap = FMath::Clamp(static_cast<double>(GPawnKissGapCm.GetValueOnGameThread()), 5.0, 40.0) * FMath::Clamp(GetBodyScale(), 0.8f, 1.2f) + GetMuzzleReach() + Partner->GetMuzzleReach();
 	const double Along = FVector::DotProduct(TheirHead - MyHead, Forward);  // how far ahead their head is
 	const double Above = MyHead.Z - TheirHead.Z;                            // how much higher mine is
 	const double TallShare = FMath::Clamp(0.5 + Above / 40.0, 0.2, 0.8);   // the taller one closes more of the gap

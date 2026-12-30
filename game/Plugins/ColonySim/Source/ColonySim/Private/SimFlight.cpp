@@ -9,6 +9,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
@@ -53,7 +54,7 @@ Entity Sim::wornJumpPack(Entity pawn) const {
     return kNoEntity;
 }
 
-void Sim::putRiderDown(Entity pawn, float x, float y) {
+void Sim::putRiderDown(Entity pawn, float x, float y, float fromZ) {
     entt::registry& reg = things_->registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
         return;
@@ -64,7 +65,11 @@ void Sim::putRiderDown(Entity pawn, float x, float y) {
     int level = 0;
     float z = 0.0f;
     bool floor = true;
-    if (parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor) && floor) {
+    const float rock = map_.hasSkyLevel() ? map_.skyRocks().topAt(x, y, fromZ + 1.0f) : std::nanf("");
+    const float over = map_.hasSkyLevel() ? map_.heightAt(x, y) + 30.0f : 1.0e6f;  // every storey, under the floating rocks
+    if (rock == rock && fromZ - rock < 5.0f) {
+        pos.level = Map::kSkyLevel;
+    } else if (parkour_->surfaceBelow(x, y, over, level, z, floor) && floor) {
         pos.level = level;
     } else {
         pos.level = 0;

@@ -19,22 +19,36 @@ const char* designationKindName(DesignationKind kind) {
     return "?";
 }
 
+int Designations::indexOf(CellPos c) const {
+    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
+        return map_.width() * map_.height() + map_.index(c);
+    }
+    return map_.onGround(c) ? map_.index(c) : -1;
+}
+
+CellPos Designations::cellOf(int index) const {
+    const int ground = map_.width() * map_.height();
+    return index < ground ? map_.cellAt(index) : map_.cellAt(index - ground, Map::kSkyLevel);
+}
+
 DesignationKind Designations::at(CellPos c) const {
-    if (!map_.onGround(c)) {
+    const int index = indexOf(c);
+    if (index < 0) {
         return DesignationKind::None;
     }
-    const auto it = marks_.find(map_.index(c));
+    const auto it = marks_.find(index);
     return it == marks_.end() ? DesignationKind::None : it->second;
 }
 
 bool Designations::set(CellPos c, DesignationKind kind) {
-    if (!map_.onGround(c)) {
+    const int index = indexOf(c);
+    if (index < 0) {
         return false;
     }
     if (kind == DesignationKind::None) {
-        marks_.erase(map_.index(c));
+        marks_.erase(index);
     } else {
-        marks_[map_.index(c)] = kind;
+        marks_[index] = kind;
     }
     return true;
 }
@@ -58,7 +72,7 @@ void Designations::hashState(StateHasher& h) const {
 bool Designations::restore(const std::vector<std::pair<int, DesignationKind>>& marks) {
     marks_.clear();
     for (const auto& [cell, kind] : marks) {
-        if (kind == DesignationKind::None || cell < 0 || cell >= map_.width() * map_.height()) {
+        if (kind == DesignationKind::None || cell < 0 || cell >= map_.width() * map_.height() * (map_.hasSkyLevel() ? 2 : 1)) {
             marks_.clear();
             return false;
         }

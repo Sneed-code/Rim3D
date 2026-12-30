@@ -1087,6 +1087,7 @@ int JobSystem::stackLimit(DefId def) const {
 // CarryRules (docs/design/inventory.md). The `lighter` entries name which items a skill makes lighter:
 // "mined" is what a mineable drops or a deep drill brings up, "grown" what a plant is harvested for, "all" everything.
 void JobSystem::loadCarryRules() {
+    physique_ = PhysiqueRules::read(defs_);
     const Def* rules = defs_.find("Rules", "CarryRules");
     if (rules == nullptr) {
         return;
@@ -1203,6 +1204,9 @@ double JobSystem::carryCapacity(Entity pawn) const {
                 capacity += kg * std::max(0, skillLevel(pawn, skill.c_str()));
             }
         }
+    }
+    if (thing != nullptr) {
+        capacity *= static_cast<double>(physique_.carry(reg.try_get<Needs>(pawn)));
     }
     return talents_ != nullptr ? capacity * talents_->statFactor(pawn, "carryCapacity") : capacity;
 }

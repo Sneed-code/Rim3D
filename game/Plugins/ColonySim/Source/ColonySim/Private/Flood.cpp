@@ -313,6 +313,9 @@ bool Flood::pour(CellPos cell, float litres) {
     if (litres <= 0.0f) {
         return false;
     }
+    if (cell.level >= Map::kLevels) {
+        return true;  // on a floating top: over the edge and away as mist
+    }
     // Down through floorless storeys.
     for (int guard = 0; guard < Map::kLevels && map_.inBounds(cell); ++guard) {
         const CellInfo ci = infoAt(cell);

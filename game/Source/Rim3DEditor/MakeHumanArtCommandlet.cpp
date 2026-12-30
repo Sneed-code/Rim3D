@@ -11,6 +11,7 @@
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Animation/Skeleton.h"
 #include "Engine/Texture2D.h"
@@ -59,9 +60,15 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "RetargetEditor/IKRetargetBatchOperation.h"
 #include "UObject/Package.h"
+#include "SkeletalMeshEditorSubsystem.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 
+#include "EyeTurn.h"
+#include "HarpyArt.h"
+#include "HarpyMaterials.h"
+#include "KinMaterials.h"
+#include "RaceMaterials.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
@@ -78,6 +85,17 @@ namespace
 	const TCHAR* const MhTemplateRetargeter = TEXT("/Game/Characters/UE4_Mannequin/Rigs/RTG_UEFN_to_UE4_Mannequin.RTG_UEFN_to_UE4_Mannequin");
 	const TCHAR* const MhGenericRetargetAnim = TEXT("/Game/Blueprints/RetargetedCharacters/ABP_GenericRetarget.ABP_GenericRetarget_C");
 	const TCHAR* const MhUE4MannequinBlueprint = TEXT("/Game/Blueprints/RetargetedCharacters/BP_UE4_Mannequin.BP_UE4_Mannequin_C");
+
+	/** What the bodies share (materials, textures): made in this run, or by the run for the body before it (-Body). */
+	template <typename T>
+	T* MhAlreadyMade(const FString& Path)
+	{
+		if (T* Here = FindObject<T>(nullptr, *Path))
+		{
+			return Here;
+		}
+		return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)) ? LoadObject<T>(nullptr, *Path) : nullptr;
+	}
 
 	bool MhSave(UObject* Asset)
 	{
@@ -592,7 +610,7 @@ namespace
 	{
 		const FString Name = TEXT("T_MH_SoftContacts");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UTexture2D* Existing = FindObject<UTexture2D>(nullptr, *Path))
+		if (UTexture2D* Existing = MhAlreadyMade<UTexture2D>(Path))
 		{
 			return Existing;
 		}
@@ -621,7 +639,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_SkinDetail");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1272,7 +1290,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_PubicHair");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1323,6 +1341,30 @@ namespace
 		return Material;
 	}
 
+	/** An animal's iris (docs/design/kin.md, Eyes): fibres from the pupil to the rim, one colour next to the pupil turning into another,
+	 *  the ruff where the fibres' two layers meet, dark gaps, a dark edge at the pupil and a wide dark rim. pupil: half height, half
+	 *  width; the same is round, a narrow one a slit with pointed ends. tools/kin/eyes.py is the same maths: change both. */
+	const TCHAR* const MhKinEyeCode = TEXT(
+		"struct FKinEye {\n"
+		"  float h(float x, float y) { return frac(sin(x * 12.9898 + y * 78.233) * 43758.5453); }\n"
+		"  float fibre(float a, float t, float n, float m) {\n"
+		"    float x = (a / 6.2831853 + 0.5) * n; float y = t * m; float i = floor(x); float j = floor(y); float u = x - i; float v = y - j; u = u * u * (3.0 - 2.0 * u); v = v * v * (3.0 - 2.0 * v);\n"
+		"    float s = n * 0.37; float k = fmod(i + 1.0, n) + s; i = fmod(i, n) + s;\n"
+		"    return lerp(lerp(h(i, j), h(k, j), u), lerp(h(i, j + 1.0), h(k, j + 1.0), u), v);\n"
+		"  }\n"
+		"  float3 iris(float2 q, float3 inner, float3 outer, float2 pupil) {\n"
+		"    float r = length(q); float ux = abs(q.x) / max(r, 1e-4); float off = (pupil.x * pupil.x - pupil.y * pupil.y) / (2.0 * pupil.y);\n"
+		"    float p = sqrt(off * off * ux * ux + pupil.x * pupil.x) - off * ux; float t = saturate((r - p) / max(1.0 - p, 0.05)); float a = atan2(q.y, q.x);\n"
+		"    float f3 = fibre(a, t, 31.0, 1.6); float b = a + (f3 - 0.5) * 0.10 * t; float f1 = fibre(b, t, 83.0, 1.3); float f2 = fibre(b, t, 197.0, 2.2);\n"
+		"    float3 c = lerp(inner, outer, smoothstep(0.10, 0.62, t + (f3 - 0.5) * 0.34 + (f1 - 0.5) * 0.14));\n"
+		"    c *= 0.42 + 1.16 * smoothstep(0.18, 0.82, f1 * 0.45 + f2 * 0.33 + f3 * 0.22);\n"
+		"    float g = (t - 0.30 - 0.16 * (f3 - 0.5)) / 0.07; c *= 1.0 + 0.45 * exp(-g * g) * f1;\n"
+		"    c *= 1.0 - 0.55 * (1.0 - smoothstep(0.14, 0.36, fibre(a, t, 19.0, 3.1))) * smoothstep(0.22, 0.36, t) * (1.0 - smoothstep(0.55, 0.80, t));\n"
+		"    c *= 0.25 + 0.75 * smoothstep(0.0, 0.10, t); c *= 1.0 - 0.93 * pow(smoothstep(0.74 + 0.05 * (f1 - 0.5), 1.0, r), 1.3);\n"
+		"    return c * float3(0.80, 0.76, 0.72) * smoothstep(p - 0.012, p + 0.018, r) + 0.0012;\n"
+		"  }\n"
+		"} E;\n");
+
 	// Eyes (MakeHuman's eyeballs: both eyes on one texture, the iris round (0.293, 0.713) and (0.707, 0.297), 0.111 across
 	// in texture space): a MetaHuman-style eye on MakeHuman's mesh (sneed 2026-11-28).
 	// - The cornea bulges more than the eyeball (its normal tilted out over the iris), and the iris lies on a flat plane
@@ -1342,13 +1384,14 @@ namespace
 	//   twice over, and the wet film's reflection of the bright sky lay over it like a grey veil.) The pattern now only
 	//   shapes the iris's own colour (its mean is the picked colour), its outer part catches a little more light through the
 	//   cornea (IrisCaustic), and the film is a little less mirror-like (Coat 0.7).
+	// - It turns (Gaze, EyeTurn.h) without its mesh moving, so it never comes through a lid.
 	// Same parameter names as the old eye (BaseColor, Tint, IrisColour, IrisAmount), so the creator's eye colour and the
 	// Drow's red work unchanged; eye size is a shape key and does not touch this.
 	UMaterial* MhEyeMaterial(IAssetTools& Tools)
 	{
 		const FString Name = TEXT("M_MH_Eye");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1412,19 +1455,35 @@ namespace
 			return Node;
 		};
 		// The shared geometry: which eye, where in its iris (in iris radii), the cornea's normal.
-		const FString EyeCommon = TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
-			"float2 d = (UV - c) / 0.111;\n"
+		const FString EyeCommon = TEXT("float2 c = Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
+			"float2 d = (UV - c) / (0.111 * Size);\n"
 			"float r = length(d);\n"
 			"float2 dir = r > 1e-4 ? d / r : float2(0, 0);\n"
 			"float k = Bulge * r * (1.0 - smoothstep(0.95, 1.12, r));\n"
 			"float3 N = normalize(float3(dir * k, 1.0));\n");
 
-		auto* Coord = Cast<UMaterialExpressionTextureCoordinate>(Make(UMaterialExpressionTextureCoordinate::StaticClass(), -1500, 0));
+		auto* RawCoord = Cast<UMaterialExpressionTextureCoordinate>(Make(UMaterialExpressionTextureCoordinate::StaticClass(), -2100, 0));
 		auto* Camera = Make(UMaterialExpressionCameraVectorWS::StaticClass(), -1500, 100);
 		auto* CameraTangent = Cast<UMaterialExpressionTransform>(Make(UMaterialExpressionTransform::StaticClass(), -1300, 100));
 		CameraTangent->TransformSourceType = TRANSFORMSOURCE_World;
 		CameraTangent->TransformType = TRANSFORM_Tangent;
 		CameraTangent->Input.Connect(0, Camera);
+		// Where the eye looks (EyeTurn.h): the shell shows the spot of the turned eye that is there now. The eye's side comes
+		// from the mesh as made (the person's left is +X); the two shells share their place in the texture.
+		auto* Gaze = Vector(EyeTurnGaze, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), 40);
+		auto* RestPlace = Make(UMaterialExpressionPreSkinnedPosition::StaticClass(), -2500, 150);
+		auto* RestSide = Custom(TEXT("EyeSide"), CMOT_Float1, TEXT("return P.x >= 0.0 ? 1.0 : -1.0;"), {{TEXT("P"), RestPlace, 0}}, -2300, 150);
+		auto* Side = Cast<UMaterialExpressionVertexInterpolator>(Make(UMaterialExpressionVertexInterpolator::StaticClass(), -2100, 150));
+		Side->Input.Connect(0, RestSide);
+		const std::initializer_list<FEyeIn> TurnIn = {{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}};
+		auto* Coord = Custom(TEXT("EyeTurnedUV"), CMOT_Float2, FString(EyeTurnCode) + TEXT("return T.paint(T.back(T.way(RawUV, Side), T.aim(Gaze, Side)), Side);"), TurnIn, -1700, 0);
+		// The way to the camera as the turned iris sees it, along its own texture.
+		auto* TurnedCamera = Custom(TEXT("EyeTurnedCamera"), CMOT_Float3, FString(EyeTurnCode) + TEXT(
+			"float2 g = T.aim(Gaze, Side); float3 m = T.back(T.way(RawUV, Side), g); float3 v = T.back(mul(normalize(Cam), T.frame(RawUV, Side)), g);\n"
+			"float s = max(length(m.xz), 1e-6); float2 o = m.xz / s; float2 w = float2(-o.y, o.x);\n"
+			"float2 p = T.flat(o, Side) * dot(v, float3(o.x * m.y, -s, o.y * m.y)) + T.flat(w, Side) * dot(v, float3(w.x, 0.0, w.y));\n"
+			"return float3(p, max(dot(v, m), 0.05));"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}, {TEXT("Cam"), CameraTangent, 0}}, -1200, 100);
 		auto* BaseColor = TextureObject(TEXT("BaseColor"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -900);
 		auto* IrisTexture = TextureObject(TEXT("IrisPattern"), TEXT("/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt.T_Iris_A_H_Alt"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -800);
 		auto* VeinsTexture = TextureObject(TEXT("ScleraVeins"), TEXT("/Game/MetaHumans/Common/Face/Textures/Simplified/T_Veins_D_Alt.T_Veins_D_Alt"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -700);
@@ -1445,6 +1504,15 @@ namespace
 		// Without MetaHuman's iris texture (no MetaHumans in the project) the MakeHuman texture's own pattern is used.
 		auto* Pattern = Scalar(TEXT("IrisPatternAmount"), IrisTexture->Texture && IrisTexture->Texture->GetName() == TEXT("T_Iris_A_H_Alt") ? 1.0f : 0.0f, 800);
 
+		// An animal kin's eye (docs/design/kin.md, Eyes): one rule, the animal's pupil by its settings. IrisSize how much wider the
+		// iris is than a person's; KinEye 1 turns it on; KinPupil half height, half width by day and at night; KinEyeLean
+		// how far the skull leans the eyeball (radians).
+		auto* Size = Scalar(TEXT("IrisSize"), 1.0f, 320);
+		auto* KinOn = Scalar(TEXT("KinEye"), 0.0f, 340);
+		auto* KinInner = Vector(TEXT("KinEyesInner"), FLinearColor(0.45f, 0.28f, 0.05f), 360);
+		auto* KinPupil = Vector(TEXT("KinPupil"), FLinearColor(0.34f, 0.30f, 0.60f), 380);
+		auto* KinLean = Scalar(TEXT("KinEyeLean"), 0.0f, 390);
+
 		// Where the bent view ray meets the iris plane: (x, y) in iris radii from the iris's centre, z how far out this
 		// pixel is from it (also in iris radii, before bending).
 		auto* Geo = Custom(TEXT("EyeRefraction"), CMOT_Float3, EyeCommon +
@@ -1458,11 +1526,27 @@ namespace
 			"float3 p = R * t;\n"
 			"p -= dot(p, F) * F;\n"
 			"return float3(d + p.xy, r);"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Cam"), CameraTangent, 0}, {TEXT("Depth"), Depth, 0}, {TEXT("Bulge"), Bulge, 0}}, -1000, 100);
+			{{TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Cam"), TurnedCamera, 0}, {TEXT("Depth"), Depth, 0}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -1000, 100);
 
-		auto* Colour = Custom(TEXT("EyeColour"), CMOT_Float3,
-			TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
+		// How far a spot is towards the lids and corners: by its place in the socket, not on the turned eye.
+		auto* Socket = Custom(TEXT("EyeSocket"), CMOT_Float1, FString(EyeTurnCode) + TEXT("return length(T.paint(T.way(RawUV, Side), Side) - T.middle(Side)) / 0.28;"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}}, -1000, 400);
+		// Fear opens the pupil wide, a person's and an animal's (a slit goes nearly round).
+		auto* PupilNow = Custom(TEXT("EyePupilFear"), CMOT_Float1, TEXT("return Pupil * (1.0 + 0.7 * saturate(Gaze.w));"), {{TEXT("Pupil"), Pupil, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 400);
+		auto* KinPupilNow = Custom(TEXT("KinPupilFear"), CMOT_Float3, TEXT("float f = 0.8 * saturate(Gaze.w); return float3(P.x, lerp(P.y, max(P.y, P.z), f), lerp(P.z, max(P.y, P.z) * 1.1, f));"),
+			{{TEXT("P"), KinPupil, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 380);
+
+		auto* Colour = Custom(TEXT("EyeColour"), CMOT_Float3, FString(MhKinEyeCode) + TEXT(
+			"float2 c = Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
 			"float2 q = Geo.xy; float r = Geo.z; float rr = length(q);\n"
+			"if (KinOn > 0.5)\n"
+			"{\n"
+			"  float night = saturate((13.0 + log2(max(Exposure, 1e-9))) / 8.0); night = night * night * (3.0 - 2.0 * night);\n"
+			"  float lean = UV.x < 0.5 ? Lean : -Lean; float2 k = float2(q.x * cos(lean) + q.y * sin(lean), q.x * sin(lean) - q.y * cos(lean));\n"
+			"  float wide = lerp(KinPupil.y, KinPupil.z, night);\n"
+			"  float3 white = lerp(float3(0.02, 0.013, 0.009), float3(0.13, 0.075, 0.055), smoothstep(1.0, 1.6, r));\n"   // brown round the iris, as on real animals
+			"  return lerp(white, E.iris(k, KinInner, IrisColour, float2(max(KinPupil.x, wide), wide)), (1.0 - smoothstep(0.985, 1.02, rr)) * (1.0 - smoothstep(1.0, 1.05, r)));\n"
+			"}\n"
 			// The base's own iris colour: its texture averaged round the iris.
 			"float3 avg = 0;\n"
 			"for (int i = 0; i < 4; ++i) { float a = 1.5708 * i + 0.785; avg += Tex.SampleLevel(TexSampler, c + float2(cos(a), sin(a)) * 0.072, 4).rgb; }\n"
@@ -1518,18 +1602,22 @@ namespace
 			// The iris seen through the cornea, the sclera beyond it; darker towards the lids and corners.
 			"float m = (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, r));\n"
 			"float3 col = lerp(scl, iris, m);\n"
-			"col *= 1.0 - Corner * smoothstep(0.45, 0.95, length(e));\n"
+			"col *= 1.0 - Corner * smoothstep(0.45, 0.95, Socket);\n"
 			"return col;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
-				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), Pupil, 0},
+			{{TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Socket"), Socket, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
+				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), PupilNow, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
 				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
-				{TEXT("IrisMax"), IrisMax, 0}},
+				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
-		auto* Normal = Custom(TEXT("EyeCornea"), CMOT_Float3, EyeCommon + TEXT("return N;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Bulge"), Bulge, 0}}, -600, 100);
+		// The turned cornea's bulge, on a round ball whatever the shell's own shape is, back in the shell's tangent space.
+		auto* Normal = Custom(TEXT("EyeCornea"), CMOT_Float3, FString(EyeTurnCode) + EyeCommon + TEXT(
+			"float2 g = T.aim(Gaze, Side); float3 m = T.back(T.way(RawUV, Side), g); float s = max(length(m.xz), 1e-6);\n"
+			"float3 n = normalize(m + float3(m.x / s * m.y, -s, m.z / s * m.y) * k);\n"
+			"return normalize(mul(T.frame(RawUV, Side), T.forth(n, g)));"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -600, 100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT(""), MP_Normal);
 
 		// Under the wet film: the iris soft, the sclera a little smoother; the film itself glass-smooth.
@@ -1556,14 +1644,20 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(CoatRough, TEXT(""), MP_CustomData1);
 		// Soft occlusion in the corners and under the lids, where the eyelids hide the sky.
 		auto* Occlusion = Custom(TEXT("EyeOcclusion"), CMOT_Float1,
-			TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
-			"return 1.0 - 0.6 * Corner * smoothstep(0.5, 1.0, length((UV - c) / 0.28));"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Corner"), Corner, 0}}, -600, 400);
+			TEXT("return 1.0 - 0.6 * Corner * smoothstep(0.5, 1.0, Socket);"),
+			{{TEXT("Socket"), Socket, 0}, {TEXT("Corner"), Corner, 0}}, -600, 400);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Occlusion, TEXT(""), MP_AmbientOcclusion);
-		// Cut out where the texture is clear (the cornea's own area).
-		auto* Mask = Custom(TEXT("EyeMask"), CMOT_Float1, TEXT("return Texture2DSample(Tex, TexSampler, UV).a;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Tex"), BaseColor, 0}}, -600, 550);
+		// Only the shell shows (EyeTurn.h), drawn in to the size of the ball inside it, which the lids were made for.
+		auto* Mask = Custom(TEXT("EyeMask"), CMOT_Float1, TEXT("return length(UV - float2(0.9353, 0.9332)) < 0.07 ? 1.0 : 0.0;"), {{TEXT("UV"), RawCoord, 0}}, -600, 550);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), MP_OpacityMask);
+		auto* ShellNormal = Make(UMaterialExpressionVertexNormalWS::StaticClass(), -900, 700);
+		auto* DrawIn = Custom(TEXT("EyeShellDrawnIn"), CMOT_Float3, TEXT(
+			"float r = length(UV - float2(0.9353, 0.9332));\n"
+			"if (r > 0.07) return float3(0.0, 0.0, 0.0);\n"
+			"float over = r < 0.0127 ? lerp(0.150, 0.102, saturate((r - 0.0029) / 0.0098)) : lerp(0.102, 0.040, saturate((r - 0.0127) / 0.0063));\n"
+			"return -N * lerp(over, 0.031, saturate((r - 0.0269) / 0.0093));"),
+			{{TEXT("UV"), RawCoord, 0}, {TEXT("N"), ShellNormal, 0}}, -600, 700);
+		UMaterialEditingLibrary::ConnectMaterialProperty(DrawIn, TEXT(""), MP_WorldPositionOffset);
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;
@@ -1574,7 +1668,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Metal");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1608,16 +1702,9 @@ namespace
 	{
 		const FString Name = BaseName + TEXT("_Wet2");  // the current version (wetness, hair colour); earlier ones stay on disk unused
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
-		}
-		if (FPackageName::DoesPackageExist(FString(MakeHumanFolder) / Name))
-		{
-			if (UMaterial* Loaded = LoadObject<UMaterial>(nullptr, *Path))
-			{
-				return Loaded;
-			}
 		}
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
 		if (!Material)
@@ -2181,6 +2268,29 @@ namespace
 		return Failures;
 	}
 
+	// The body with a rounder outline (tools/makehuman/mh_smooth.py, <name>_Smooth.fbx) as its second level of detail. Never
+	// picked by size: the pawn asks for it near the camera (ASimPawnActor::UpdateSmoothOutline). The first level stays the body
+	// it was, so without the file, or with the new bodies switched off, nothing changes.
+	void MhAddSmoothOutline(USkeletalMesh* Mesh, const FString& Fbx)
+	{
+		const FString Smooth = FPaths::ConvertRelativePathToFull(FPaths::GetBaseFilename(Fbx, false) + TEXT("_Smooth.fbx"));
+		if (!FPaths::FileExists(Smooth))
+		{
+			return;
+		}
+		const int32 Morphs = Mesh->GetMorphTargets().Num();
+		if (Mesh->GetLODNum() != 1 || USkeletalMeshEditorSubsystem::ImportLOD(Mesh, 1, Smooth) != 1)
+		{
+			UE_LOG(LogMakeHumanArt, Warning, TEXT("%s: its smooth outline did not import; the body is drawn as before"), *Mesh->GetName());
+			return;
+		}
+		if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(1))
+		{
+			Info->ScreenSize.Default = 0.0f;
+		}
+		UE_LOG(LogMakeHumanArt, Display, TEXT("%s: smooth outline added, %d morphs (%d before)"), *Mesh->GetName(), Mesh->GetMorphTargets().Num(), Morphs);
+	}
+
 	// A second body of a base ("variantOf": the creator base with a MetaHuman head mesh, tools/makehuman/mh_headtopo.py):
 	// imported onto the base's own skeleton, each material slot taking the base's material of the same slot name, so the
 	// game swaps one for the other with nothing else changing (the base's retargeter, garments, skin materials).
@@ -2231,6 +2341,7 @@ namespace
 		{
 			return 1;
 		}
+		MhAddSmoothOutline(Mesh, Files.Fbx);
 		UE_LOG(LogMakeHumanArt, Display, TEXT("%s: %d bones, %d LODs, %d material slots, %d morphs"), *Mesh->GetName(), Mesh->GetRefSkeleton().GetNum(),
 			Mesh->GetLODNum(), Mesh->GetMaterials().Num(), Mesh->GetMorphTargets().Num());
 
@@ -2319,6 +2430,10 @@ namespace
 						{
 							const FString AtlasFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MakeHuman/Markings/markings.png"));
 							static TWeakObjectPtr<UTexture2D> AtlasTexture;
+							if (!AtlasTexture.IsValid())
+							{
+								AtlasTexture = MhAlreadyMade<UTexture2D>(MakeHumanAssetPath(MakeHumanFolder, TEXT("T_MH_Markings")));
+							}
 							if (!AtlasTexture.IsValid() && FPaths::FileExists(AtlasFile))
 							{
 								AtlasTexture = MhImportTexture(AtlasFile, MakeHumanFolder, TEXT("T_MH_Markings"), true);
@@ -2683,7 +2798,10 @@ namespace
 	// 30 and 31): the skin is cut away where a worn garment covers it. Added once; true if the material changed.
 	// The cut (HLSL): a worn garment's bit set in the cover texel hides the skin there. A texture smaller than 64 texels is
 	// no cover (the parameter's default, the engine's Black, has alpha 1, which read as bits 24-31 everywhere).
+	// A harpy's shin (HarpyArt.h, docs/design/harpies.md): the natural foot goes, and clothes that end at the scales hide no
+	// skin around their hem.
 	const TCHAR* const MhGarmentCoverCode = TEXT(
+		"if (Line > 1.0 && Rest.z < Line + 8.5) return Rest.z < Line - 3.0 ? 0.0 : 1.0;\n"
 		"uint worn = (uint)round(Low) | ((uint)round(High) << 16);\n"
 		"if (worn == 0) return 1.0;\n"
 		"uint2 size; Tex.GetDimensions(size.x, size.y);\n"
@@ -2693,30 +2811,53 @@ namespace
 		"uint bits = b.r | (b.g << 8) | (b.b << 16) | (b.a << 24);\n"
 		"return (bits & worn) != 0 ? 0.0 : 1.0;\n");
 
+	void MhAddHarpyPins(UMaterial* Material, UMaterialExpressionCustom* Cut)
+	{
+		if (Cut->Inputs.Num() > 4)
+		{
+			return;
+		}
+		Cut->Inputs.SetNum(6);
+		Cut->Inputs[4].InputName = TEXT("Rest");
+		Cut->Inputs[5].InputName = TEXT("Line");
+		Cut->Inputs[4].Input.Connect(0, HarpyMaterials::RestPosition(Material, -1400, 4600));
+		Cut->Inputs[5].Input.Connect(0, HarpyMaterials::Number(Material, TEXT("HarpyLine"), HarpyBodyLineIndex, -1400, 4700));
+	}
+
 	bool MhAddGarmentCover(UMaterial* Material)
 	{
 		if (!Material)
 		{
 			return false;
 		}
+		bool bThere = false;
+		UMaterialExpressionCustom* Old = nullptr;
 		for (UMaterialExpression* Expression : Material->GetExpressions())
 		{
-			if (const auto* Parameter = Cast<UMaterialExpressionTextureObjectParameter>(Expression); Parameter && Parameter->ParameterName == TEXT("GarmentCover"))
+			const auto* Parameter = Cast<UMaterialExpressionTextureObjectParameter>(Expression);
+			bThere |= Parameter && Parameter->ParameterName == TEXT("GarmentCover");
+			auto* Node = Cast<UMaterialExpressionCustom>(Expression);
+			Old = Node && Node->Description == TEXT("GarmentCover") && Node->Code != MhGarmentCoverCode ? Node : Old;
+		}
+		if (bThere)
+		{
+			// Already there: bring an older cut's code up to date (the small-texture guard), and add what came after it.
+			if (Old)
 			{
-				// Already there: bring an older cut's code up to date (the small-texture guard below).
-				for (UMaterialExpression* Other : Material->GetExpressions())
-				{
-					auto* Old = Cast<UMaterialExpressionCustom>(Other);
-					if (Old && Old->Description == TEXT("GarmentCover") && Old->Code != MhGarmentCoverCode)
-					{
-						Old->Code = MhGarmentCoverCode;
-						UMaterialEditingLibrary::RecompileMaterial(Material);
-						MhSave(Material);
-						return true;
-					}
-				}
+				Old->Code = MhGarmentCoverCode;
+				MhAddHarpyPins(Material, Old);
+				HarpyMaterials::AddSkin(Material);
+			}
+			const bool bRace = RaceMaterials::AddSkin(Material);
+			const bool bFur = KinMaterials::AddFur(Material);
+			if (!Old && !bFur && !bRace)
+			{
 				return false;
 			}
+			SkinBloodMaterial::PutOnTop(Material);
+			UMaterialEditingLibrary::RecompileMaterial(Material);
+			MhSave(Material);
+			return true;
 		}
 		auto* Cover = Cast<UMaterialExpressionTextureObjectParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureObjectParameter::StaticClass(), -1400, 4200));
 		Cover->ParameterName = TEXT("GarmentCover");
@@ -2746,6 +2887,11 @@ namespace
 		Cut->Inputs[1].Input.Connect(0, CoverUV);
 		Cut->Inputs[2].Input.Connect(0, Low);
 		Cut->Inputs[3].Input.Connect(0, High);
+		MhAddHarpyPins(Material, Cut);
+		HarpyMaterials::AddSkin(Material);
+		RaceMaterials::AddSkin(Material);
+		KinMaterials::AddFur(Material);
+		SkinBloodMaterial::PutOnTop(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
 		{
@@ -2772,7 +2918,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Garment");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -2940,6 +3086,7 @@ namespace
 		PuffOffset->Inputs[2].Input.Connect(0, WaistWorld);
 		UMaterialEditingLibrary::ConnectMaterialProperty(PuffOffset, TEXT(""), MP_WorldPositionOffset);
 		MhAddWetness(Material, 0.45f, 0.35f);
+		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;
@@ -2952,7 +3099,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Limb");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -3376,7 +3523,20 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	}
 	// -Garments: only the garments of the characters already imported (the clothes the bodies wear), made again.
 	const bool bGarmentsOnly = Params.Contains(TEXT("-Garments"));
-	if (bGarmentsOnly)
+	// -Body=<name>,<name>: only these characters, added to what the runs before made; the first of such runs adds -StartClean.
+	// One body with its thousand shapes and sixty garments needs tens of gigabytes, which the editor gives back only at its
+	// end: all four in one run took 104 GB (PC, 2026-12-29), so tools/art_steps.json has a run for each.
+	FString BodyText;
+	TArray<FString> Bodies;
+	if (FParse::Value(FCommandLine::Get(), TEXT("Body="), BodyText, false))
+	{
+		BodyText.ParseIntoArray(Bodies, TEXT(","));
+	}
+	if (!Bodies.IsEmpty() && !Params.Contains(TEXT("-StartClean")))
+	{
+		UE_LOG(LogMakeHumanArt, Display, TEXT("Only %s, added to what is there"), *BodyText);
+	}
+	else if (bGarmentsOnly)
 	{
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(MakeHumanGarmentFolder), false, true);
 		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().ScanPathsSynchronous({MakeHumanGarmentFolder}, true);
@@ -3393,6 +3553,10 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	for (const FMhCharacter& Character : MakeHumanCharacters(Root))
 	{
 		const FMakeHumanCharacterFiles& Files = Character.Files;
+		if (!Bodies.IsEmpty() && !Bodies.Contains(Files.Name))
+		{
+			continue;
+		}
 		const FString Folder = Files.bLocalOnly ? FString(MakeHumanLocalFolder) : FString(MakeHumanFolder);
 		if (!FPaths::FileExists(Files.Fbx))
 		{

@@ -21,7 +21,8 @@ smoke test `compare`.
    export is in centimetres with an unscaled, unrotated root (Unreal's retargeter measures bone heights). `{mh_user}`
    and `{mh_system}` in a config are MakeHuman's data folders (`MH_USER_DATA`, `MH_SYSTEM_DATA`). About 5 seconds.
 2. `UnrealEditor-Cmd.exe game\Rim3D.uproject -run=MakeHumanArt -unattended -nosplash -nullrhi` imports every
-   character in `assets/makehuman.json` into `/Game/Rim3D/Generated/MakeHuman` (not in Git; it starts clean):
+   character in `assets/makehuman.json` into `/Game/Rim3D/Generated/MakeHuman` (not in Git; it starts clean). The game's own update
+   runs it once per body (`-Body=<name>`, the first with `-StartClean`): all four in one run need over 100 GB:
    - the skeletal mesh, its skeleton and physics asset;
    - its skin on our skin material (`MI_MH_<Name>_Skin` on `M_PawnSkin`, so the pawn's skin colour drives it);
    - an IK rig (a copy of the UE4 mannequin's: same bone names) and a retargeter from the game's (UEFN) mannequin, a
@@ -299,7 +300,7 @@ MetaHuman Creator's own scans: `scanned-skin.md`.
 
 ## Eyes, wrinkles, brows and lashes
 
-`M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
+Where they look: [eyes.md](eyes.md). `M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
 eyeball (`EyeBulge`, its normal tilted out over the iris) and each pixel's view ray is bent through it (index 1.336) down
 to a flat iris plane `EyeDepth` (0.6) iris radii below (about 3.6 mm), so the iris sits deep and shifts with the view. The iris
 pattern is MetaHuman's (`/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt`, the Kellan import), coloured

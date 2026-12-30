@@ -468,6 +468,8 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterNoticed: return "ClusterNoticed";
         case EventType::ClusterWoke: return "ClusterWoke";
         case EventType::ClusterBeaten: return "ClusterBeaten";
+        case EventType::PawnFlew: return "PawnFlew";
+        case EventType::NestNews: return "NestNews";
         case EventType::WireStrung: return "WireStrung";
         case EventType::WireBroke: return "WireBroke";
         case EventType::WireShock: return "WireShock";

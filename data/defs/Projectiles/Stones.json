@@ -1,0 +1,8 @@
+[
+  {
+    "defName": "Stone_Dropped", "source": "ours", "label": "stone",
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ChunkGranite/SM_ChunkGranite.SM_ChunkGranite", "scale": 0.3, "sound": {"flyby": "Flyby_Arrow", "impactSet": "Pila"}},
+    "projectile": {"damageDef": "Blunt", "damageAmountBase": 32, "armorPenetrationBase": 0.1, "stoppingPower": 2.0, "speed": 0.1222222, "massKg": 3.0},
+    "ours": ["everything: a 3 kg stone let go from the air. projectile.speed: 11 m/s with tuning.json, the speed of whoever drops it; gravity does the rest. projectile.damageAmountBase: 16 with tuning.json, a good blow of a club"]
+  }
+]

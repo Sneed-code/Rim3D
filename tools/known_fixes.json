@@ -20,5 +20,12 @@
   {"lesson": 72, "what": "a carried body on a jump pack counted as 5 to 8 cm deep on a slope of 70 degrees", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/CarryPose.cpp", "if": "kCarryDeepestPack", "has": "depthIn(c, true)"},
   {"lesson": 73, "what": "the test shot burst the body whose fall it then judged (fights, ragdoll)", "file": "game/Source/Rim3D/SmokeTestFights.cpp", "has": "never enough to burst the trunk"},
   {"lesson": 76, "what": "a gun loaded far from the body (belts, tubes, drums) kept its place, out of the loading hand's reach (gunrange)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponLoadPullMax"},
-  {"lesson": 76, "what": "a gun back in the fist after floating hung out of the left hand's reach, which kept pointing after it (gunrange, doomsday launcher)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponOffHandShare"}
+  {"lesson": 76, "what": "a gun back in the fist after floating hung out of the left hand's reach, which kept pointing after it (gunrange, doomsday launcher)", "file": "game/Source/Rim3D/WeaponDrawSubsystem.cpp", "has": "WeaponOffHandShare"},
+  {"lesson": 77, "what": "the power wires' art step could not save over its own mesh the second time it ran", "file": "game/Source/Rim3DEditor/WireArtCommandlet.cpp", "has": "FullyLoad()"},
+  {"lesson": 78, "what": "Blender on Windows found no picture by a path from the working folder (kin-parts)", "file": "tools/kin/build_parts.py", "has": "os.path.abspath(p) for p in args"},
+  {"lesson": 79, "what": "the art step that brings the creator's bodies in ran out of memory (104 GB) with all four in one run", "file": "tools/art_steps.json", "has": "-Body=CreatorMaleMH"},
+  {"lesson": 80, "what": "the cloth's art step crashed: the package for a material's copy was made before its parent was copied and saved, and was gone by then", "file": "game/Source/Rim3DEditor/ClothArtCommandlet.cpp", "has": "ClothArtPackage(Name)"},
+  {"lesson": 81, "what": "the no-clipping step moved arms that the arm solver had put on a gun or a bow: hands slid off their grips, wrists past their limits (gunrange)", "file": "game/Source/Rim3D/MakeHumanAnimInstance.cpp", "has": "Unclip.Input.Still |="},
+  {"lesson": 82, "what": "the water and flood tests looked for a river on map seed 42, which has none since the hills came: they try several maps now", "file": "game/Source/Rim3D/SmokeTestWater.cpp", "has": "WaterSmokeServes("},
+  {"lesson": 82, "what": "the flood test's part of the same", "file": "game/Source/Rim3D/SmokeTestFlood.cpp", "has": "FloodSmokeRuns("}
 ]

@@ -117,6 +117,10 @@ public:
 	 *  torso burst open, sneed 2026-11-24). Victim gives its fluid (red without one). */
 	void AddBurstPool(const FVector& Centre, colony::Entity Victim, float RadiusCm, AActor* Ignore = nullptr);
 
+	/** The skin round a cut end, soaked all the way round and running down (a limb or wing just gone): `Along` out of the end, `RadiusCm` of
+	 *  it. `Victim` gives its fluid. Bodies that take no blood in their skin are left as they are. */
+	void SoakCut(USkeletalMeshComponent* Mesh, const FVector& At, const FVector& Along, float RadiusCm, colony::Entity Victim);
+
 	/** Wipes every drop, stain, pool and bleeding wound (the creator's Clean up). */
 	void CleanAll();
 

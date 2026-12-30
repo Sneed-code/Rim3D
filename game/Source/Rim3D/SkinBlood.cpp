@@ -1,8 +1,10 @@
 #include "SkinBlood.h"
 
 #include "MakeHumanArt.h"
+#include "PawnActor.h"
 #include "SkinBloodArt.h"
 
+#include "Animation/MorphTarget.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -16,6 +18,8 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 
 namespace
 {
@@ -301,6 +305,17 @@ void USkinBlood::ApplyToSkin(FMask& Mask, bool bOn)
 	const FString SkinName = MakeHumanSkinName(MakeHumanBaseOf(SkinBloodBaseOf(Mesh)));
 	const FLinearColor Wet = SkinBloodFloor(Mask.Fluid.Wet, 1.1f, 0.03f);
 	const FLinearColor Dry = SkinBloodFloor(Mask.Fluid.Dry, 1.0f, 0.016f);
+	const auto Give = [&](UMaterialInstanceDynamic& Material)
+	{
+		Material.SetScalarParameterValue(TEXT("BloodOn"), bOn ? 1.0f : 0.0f);
+		if (bOn)
+		{
+			Material.SetTextureParameterValue(TEXT("BloodMask"), Mask.Targets[Mask.Current]);
+			Material.SetScalarParameterValue(TEXT("BloodMaskRes"), static_cast<float>(SkinBloodResolution));
+			Material.SetVectorParameterValue(TEXT("BloodWetColor"), Wet);
+			Material.SetVectorParameterValue(TEXT("BloodDryColor"), Dry);
+		}
+	};
 	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 	{
 		UMaterialInterface* Now = Mesh->GetMaterial(Slot);
@@ -322,15 +337,123 @@ void USkinBlood::ApplyToSkin(FMask& Mask, bool bOn)
 				continue;
 			}
 		}
-		Dynamic->SetScalarParameterValue(TEXT("BloodOn"), bOn ? 1.0f : 0.0f);
-		if (bOn)
+		Give(*Dynamic);
+	}
+	// The hair that grows from that skin: each lock reads the mask at its own root (GrownMaterials.h).
+	if (const ASimPawnActor* Pawn = Cast<ASimPawnActor>(Mesh->GetOwner()); Pawn && Pawn->GetMakeHumanMesh() == Mesh)
+	{
+		TArray<USkeletalMeshComponent*> Grown;
+		Pawn->GetGrownParts(Grown);
+		for (USkeletalMeshComponent* Part : Grown)
 		{
-			Dynamic->SetTextureParameterValue(TEXT("BloodMask"), Mask.Targets[Mask.Current]);
-			Dynamic->SetScalarParameterValue(TEXT("BloodMaskRes"), static_cast<float>(SkinBloodResolution));
-			Dynamic->SetVectorParameterValue(TEXT("BloodWetColor"), Wet);
-			Dynamic->SetVectorParameterValue(TEXT("BloodDryColor"), Dry);
+			for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+			{
+				float Before = 0.0f;
+				UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Part->GetMaterial(Slot));
+				if (Dynamic && Dynamic->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("BloodOn")), Before))
+				{
+					Give(*Dynamic);
+				}
+			}
 		}
 	}
+}
+
+void USkinBlood::ReadShape(FMask& Mask, const USkeletalMeshComponent& Mesh)
+{
+	// The sliders that shape the body; not the face's expression, which moves all the time and only a little.
+	uint32 Key = 0;
+	TArray<TPair<const UMorphTarget*, float>> Sliders;
+	for (const TPair<const UMorphTarget*, int32>& Active : Mesh.ActiveMorphTargets)
+	{
+		const float Weight = Mesh.MorphTargetWeights.IsValidIndex(Active.Value) ? Mesh.MorphTargetWeights[Active.Value] : 0.0f;
+		const FString Name = Active.Key ? Active.Key->GetName() : FString();
+		if (FMath::Abs(Weight) < 0.02f || Name.IsEmpty() || Name.StartsWith(TEXT("Face_")) || (Name.StartsWith(TEXT("Kin")) && Name.Contains(TEXT("_"))))
+		{
+			continue;
+		}
+		Sliders.Emplace(Active.Key, Weight);
+		Key += HashCombine(GetTypeHash(Active.Key), GetTypeHash(FMath::RoundToInt32(Weight * 100.0f)));  // (a sum: whatever their order)
+	}
+	if (Key == Mask.ShapeKey)
+	{
+		return;
+	}
+	Mask.ShapeKey = Key;
+	Mask.Plain.Reset();
+	Mask.Shaped.Reset();
+	const USkeletalMesh* Asset = Mesh.GetSkeletalMeshAsset();
+	const FSkeletalMeshRenderData* Data = Asset ? Asset->GetResourceForRendering() : nullptr;
+	if (Sliders.IsEmpty() || !Data || Data->LODRenderData.Num() == 0 || FPlatformProperties::RequiresCookedData())
+	{
+		return;
+	}
+	const FSkeletalMeshLODRenderData& Lod = Data->LODRenderData[0];
+	const FPositionVertexBuffer& Positions = Lod.StaticVertexBuffers.PositionVertexBuffer;
+	const uint32 Count = Positions.GetNumVertices();
+	if (Count == 0 || !Positions.GetVertexData())
+	{
+		return;
+	}
+	TArray<FVector3f> Moves;
+	Moves.SetNumZeroed(Count);
+	for (const TPair<const UMorphTarget*, float>& Slider : Sliders)
+	{
+		if (Slider.Key->GetMorphLODModels().Num() == 0)
+		{
+			continue;
+		}
+		for (const FMorphTargetDelta& Delta : Slider.Key->GetMorphLODModels()[0].Vertices)
+		{
+			if (Delta.SourceIdx < Count)
+			{
+				Moves[Delta.SourceIdx] += Delta.PositionDelta * Slider.Value;
+			}
+		}
+	}
+	const FString SkinName = MakeHumanSkinName(MakeHumanBaseOf(SkinBloodBaseOf(&Mesh)));
+	const TArray<FSkeletalMaterial>& Slots = Asset->GetMaterials();
+	for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
+	{
+		const UMaterialInterface* Material = Slots.IsValidIndex(Section.MaterialIndex) ? Slots[Section.MaterialIndex].MaterialInterface.Get() : nullptr;
+		if (!Material || !Material->GetName().StartsWith(SkinName))
+		{
+			continue;
+		}
+		for (uint32 V = Section.BaseVertexIndex; V < Section.BaseVertexIndex + Section.NumVertices && V < Count; ++V)
+		{
+			Mask.Plain.Add(Positions.VertexPosition(V));
+			Mask.Shaped.Add(Positions.VertexPosition(V) + Moves[V]);
+		}
+	}
+}
+
+FVector USkinBlood::ToPlain(const FMask& Mask, const FVector& At, const FVector& Inward)
+{
+	// The skin point the blow's line comes nearest to, this side of the body first; the place keeps its distance to that point across
+	// the line, so a gash keeps its length.
+	const FVector3f From(At);
+	const FVector3f Line(Inward);
+	int32 Best = INDEX_NONE;
+	float BestCost = TNumericLimits<float>::Max();
+	for (int32 I = 0; I < Mask.Shaped.Num(); ++I)
+	{
+		const FVector3f Off = Mask.Shaped[I] - From;
+		const float Along = FVector3f::DotProduct(Off, Line);
+		const float Cost = Off.SizeSquared() - 0.88f * Along * Along;
+		if (Cost < BestCost)
+		{
+			BestCost = Cost;
+			Best = I;
+		}
+	}
+	if (Best == INDEX_NONE)
+	{
+		return At;
+	}
+	const FVector3f Off = Mask.Shaped[Best] - From;
+	const FVector3f Across = Off - Line * FVector3f::DotProduct(Off, Line);
+	return Across.Size() > 8.0f ? At : FVector(Mask.Plain[Best] - Across);
 }
 
 void USkinBlood::ApplyToHair(FMask& Mask, bool bRestore)
@@ -399,8 +522,8 @@ bool USkinBlood::Paint(USkeletalMeshComponent* Mesh, const FSkinBloodPaint& Mark
 	const FMatrix BoneToBind = FMatrix(InverseBind[Bone]).Inverse();
 	const auto Point = [&](const FVector& World) { return BoneToBind.TransformPosition(Now.InverseTransformPosition(World)); };
 	const auto Direction = [&](const FVector& World) { return BoneToBind.TransformVector(Now.InverseTransformVectorNoScale(World)).GetSafeNormal(); };
-	const FVector At = Point(Mark.At);
-	const FVector To = Point(Mark.To);
+	FVector At = Point(Mark.At);
+	FVector To = Point(Mark.To);
 	FVector Inward = Direction(Mark.Inward);
 	if (Inward.IsNearlyZero())
 	{
@@ -417,6 +540,9 @@ bool USkinBlood::Paint(USkeletalMeshComponent* Mesh, const FSkinBloodPaint& Mark
 	{
 		return false;
 	}
+	ReadShape(*Mask, *Mesh);
+	At = ToPlain(*Mask, At, Inward);
+	To = Mark.To.Equals(Mark.At) ? At : ToPlain(*Mask, To, Inward);
 	Mask->Fluid = Fluid;
 	Mask->LastPaint = Clock;
 	PaintMaterial->SetScalarParameterValue(TEXT("Mode"), 0.0f);

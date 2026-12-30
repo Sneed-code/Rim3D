@@ -1,6 +1,7 @@
 #include "ColonySim/Mineables.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -46,7 +47,7 @@ float mineNoise(uint64_t seed, int x, int y, float cellSize) {
 Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
     : map_(map),
       seed_(seed),
-      kind_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0),
+      kind_(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()) * (map.hasSkyLevel() ? 2 : 1), 0),
       hp_(kind_.size(), 0) {
     kindOfDef_.assign(defs.size(), -1);
     for (const DefId id : defs.idsOfKind("Things")) {
@@ -70,15 +71,27 @@ Mineables::Mineables(Map& map, const DefDatabase& defs, uint64_t seed)
     }
     if (!kinds_.empty()) {
         generate(defs);
+        placeSkyOres(defs);
     }
 }
 
 bool Mineables::map_inBounds(CellPos c) const {
-    return map_.onGround(c);
+    return map_.onGround(c) || (c.level == Map::kSkyLevel && map_.inBounds(c));
 }
 
 size_t Mineables::indexOf(CellPos c) const {
-    return static_cast<size_t>(map_.index(c));
+    return static_cast<size_t>(map_.index(c)) + (c.level == Map::kSkyLevel ? kind_.size() / 2 : 0);
+}
+
+CellPos Mineables::cellOfIndex(size_t i) const {
+    const size_t ground = static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height());
+    return i < ground ? map_.cellAt(static_cast<int>(i)) : map_.cellAt(static_cast<int>(i - ground), Map::kSkyLevel);
+}
+
+void Mineables::placeSkyOres(const DefDatabase& defs) {
+    for (const SkyOre& ore : map_.skyRocks().ores()) {
+        place(CellPos{ore.cell.x, ore.cell.y, Map::kSkyLevel}, defs.idOf("Things", ore.def));
+    }
 }
 
 DefId Mineables::defAt(CellPos c) const {
@@ -159,7 +172,7 @@ MineDrop Mineables::dropOf(CellPos c) const {
         return drop;
     }
     // One draw per cell: whether this cell holds a chunk is a fact about the cell.
-    const uint64_t h = splitMix64(splitMix64(seed_ ^ 0x6368756E6BULL) ^ static_cast<uint64_t>(map_.index(c)));
+    const uint64_t h = splitMix64(splitMix64(seed_ ^ 0x6368756E6BULL) ^ static_cast<uint64_t>(indexOf(c)));
     const double roll = static_cast<double>(h >> 11) * (1.0 / 9007199254740992.0);
     if (k.dropChance < 1.0 && roll >= k.dropChance) {
         return drop;
@@ -286,7 +299,7 @@ bool Mineables::restore(const std::vector<MineableRecord>& records) {
     // placed it).
     std::vector<uint8_t> wasRock(kind_.size(), 0);
     for (size_t i = 0; i < kind_.size(); ++i) {
-        wasRock[i] = map_.terrain(map_.cellAt(static_cast<int>(i))) == Terrain::Rock ? 1 : 0;
+        wasRock[i] = map_.terrain(cellOfIndex(i)) == Terrain::Rock ? 1 : 0;
     }
     std::fill(kind_.begin(), kind_.end(), uint8_t{0});
     std::fill(hp_.begin(), hp_.end(), uint16_t{0});
@@ -305,7 +318,7 @@ bool Mineables::restore(const std::vector<MineableRecord>& records) {
         set(static_cast<size_t>(r.cell), static_cast<uint8_t>(k + 1), r.hitPoints);
     }
     for (size_t i = 0; i < kind_.size(); ++i) {
-        const CellPos c = map_.cellAt(static_cast<int>(i));
+        const CellPos c = cellOfIndex(i);
         if (kind_[i] != 0) {
             map_.setTerrain(c, Terrain::Rock);
         } else if (wasRock[i] != 0 && !rockTypes_.empty()) {

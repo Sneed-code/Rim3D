@@ -1,5 +1,6 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
+import json
 import os
 import subprocess
 import sys
@@ -88,6 +89,19 @@ class Planner(unittest.TestCase):
         self.assertEqual(d["bodies"], "run")
         self.assertEqual(d["blood"], "run")  # after bodies, which runs after fit
         self.assertEqual(d["hair"], "skip")
+
+    def test_what_a_stopped_update_left_is_still_due(self):
+        """An update stopped for the night after "bodies"; the next one called "blood" up to date (PC, 2026-12-29)."""
+        stamps = done(PRINTS)
+        old = update.fingerprint
+        self.addCleanup(setattr, update, "fingerprint", old)
+        update.fingerprint = lambda step: PRINTS[step["name"]]
+        step = {s["name"]: s for s in STEPS}
+        update.stamp_done(stamps, step["bodies"], STEPS)
+        d = decisions(stamps)
+        self.assertEqual((d["bodies"], d["blood"], d["hair"]), ("skip", "run", "skip"))
+        update.stamp_done(stamps, step["blood"], STEPS)
+        self.assertEqual(decisions(stamps)["blood"], "skip")
 
     def test_garments_alone(self):
         prints = dict(PRINTS, garments="garments-v2")
@@ -357,6 +371,17 @@ class Running(unittest.TestCase):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", step["makes"])
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
+
+    def test_a_run_for_every_body(self):
+        """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""
+        characters = json.loads((Path(update.__file__).resolve().parent.parent / "assets" / "makehuman.json").read_text(encoding="utf-8"))["characters"]
+        steps = {s["name"]: s for s in update.load_steps()}
+        for name, wanted in (("makehuman-bodies", [c["name"] for c in characters]), ("makehuman-garments", [c["name"] for c in characters if "variantOf" not in c])):
+            runs = [r["args"] for r in steps[name]["run"] if r.get("commandlet") == "MakeHumanArt"]
+            named = [b for args in runs for a in args if a.startswith("-Body=") for b in a[6:].split(",")]
+            self.assertEqual(sorted(named), sorted(wanted), name)
+            self.assertEqual(["-StartClean" in args for args in runs], [True] + [False] * (len(runs) - 1), name)
+            self.assertTrue(all(sum("Creator" in b for b in a[6:].split(",")) <= 1 for args in runs for a in args if a.startswith("-Body=")), name)
 
 
 class MadeNothing(unittest.TestCase):

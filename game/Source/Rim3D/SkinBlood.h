@@ -105,12 +105,21 @@ private:
 		FBloodFluid Fluid;
 		TArray<FHairTint> Hair;
 		TArray<FClothSpot> ClothSpots;  // oldest first, at most 8
+		/** The skin's points in the plain rest pose and with this pawn's own shape sliders, where it has any (ToPlain). */
+		uint32 ShapeKey = 0;
+		TArray<FVector3f> Plain;
+		TArray<FVector3f> Shaped;
 	};
 
 	bool EnsureAssets();
 	UTexture2D* PositionsFor(const USkeletalMeshComponent* Mesh);
 	FMask* FindOrAddMask(USkeletalMeshComponent* Mesh, float Clock);
 	void DropMask(int32 Index);
+	/** Keeps the mask's Plain and Shaped points up with the body's sliders. */
+	static void ReadShape(FMask& Mask, const USkeletalMeshComponent& Mesh);
+	/** A place on this pawn's own body (rest pose) as the same place on the plain body the position map was baked from: an animal's
+	 *  muzzle, a giant's chest and an obese belly stand 5 to 25 cm out from it, and their wounds were painted on nothing. */
+	static FVector ToPlain(const FMask& Mask, const FVector& At, const FVector& Inward);
 	void ApplyToSkin(FMask& Mask, bool bOn);
 	void ApplyToHair(FMask& Mask, bool bRestore);
 	void Draw(FMask& Mask);

@@ -1,5 +1,7 @@
 #include "BloodArtCommandlet.h"
 #include "GoreCutShader.h"
+#include "GoreFrayShader.h"
+#include "GoreOrganShader.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -34,10 +36,13 @@
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionSaturate.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -461,77 +466,6 @@ namespace
 		auto* Local = BloodArtNode<UMaterialExpressionLocalPosition>(Material, -800, 400);
 		Bump->Inputs[0].Input.Connect(0, Local);
 		Bump->Inputs[1].Input.Connect(4, Vertex);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Bump, TEXT(""), MP_Normal);
-		UMaterialEditingLibrary::RecompileMaterial(Material);
-		Failures += BloodArtSave(Material) ? 0 : 1;
-	}
-
-	/**
-	 * M_Organ, the organs and guts of a burst trunk (GoreOrgans.cpp): colour from the vertex colours like M_Gore, under a
-	 * wet clear coat (the glistening membrane over a liver or a loop of gut), its gloss from the alpha (0 wet), and a soft
-	 * bump so the surface isn't plastic-smooth.
-	 */
-	void BloodArtMakeOrgan(IAssetTools& Tools, int32& Failures)
-	{
-		UMaterial* Material = BloodArtNewMaterial(Tools, TEXT("M_Organ"), Failures);
-		if (!Material)
-		{
-			return;
-		}
-		Material->MaterialDomain = MD_Surface;
-		Material->BlendMode = BLEND_Opaque;
-		Material->SetShadingModel(MSM_ClearCoat);
-		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1000, -200);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Vertex, TEXT(""), MP_BaseColor);
-		// Under the coat the tissue is soft and fairly rough; the coat is glass-smooth where wet.
-		auto* Wet = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 50);
-		Wet->R = 0.42f;
-		auto* Dry = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 150);
-		Dry->R = 0.7f;
-		auto* Rough = BloodArtNode<UMaterialExpressionLinearInterpolate>(Material, -500, 100);
-		BloodArtConnect(Wet, TEXT(""), Rough, TEXT("A"));
-		BloodArtConnect(Dry, TEXT(""), Rough, TEXT("B"));
-		BloodArtConnect(Vertex, TEXT("A"), Rough, TEXT("Alpha"));
-		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 250);
-		Specular->R = 0.45f;
-		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
-		auto* CoatWet = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 300);
-		CoatWet->R = 1.0f;
-		auto* CoatDry = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 380);
-		CoatDry->R = 0.15f;
-		auto* Coat = BloodArtNode<UMaterialExpressionLinearInterpolate>(Material, -500, 320);
-		BloodArtConnect(CoatWet, TEXT(""), Coat, TEXT("A"));
-		BloodArtConnect(CoatDry, TEXT(""), Coat, TEXT("B"));
-		BloodArtConnect(Vertex, TEXT("A"), Coat, TEXT("Alpha"));
-		UMaterialEditingLibrary::ConnectMaterialProperty(Coat, TEXT(""), MP_CustomData0);
-		auto* GlossWet = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 460);
-		GlossWet->R = 0.06f;
-		auto* GlossDry = BloodArtNode<UMaterialExpressionConstant>(Material, -800, 540);
-		GlossDry->R = 0.45f;
-		auto* Gloss = BloodArtNode<UMaterialExpressionLinearInterpolate>(Material, -500, 480);
-		BloodArtConnect(GlossWet, TEXT(""), Gloss, TEXT("A"));
-		BloodArtConnect(GlossDry, TEXT(""), Gloss, TEXT("B"));
-		BloodArtConnect(Vertex, TEXT("A"), Gloss, TEXT("Alpha"));
-		UMaterialEditingLibrary::ConnectMaterialProperty(Gloss, TEXT(""), MP_CustomData1);
-		// A soft bump: two scales of smooth noise in the mesh's own space (cm).
-		auto* Bump = BloodArtNode<UMaterialExpressionCustom>(Material, -500, 700);
-		Bump->OutputType = CMOT_Float3;
-		Bump->Description = TEXT("OrganBump");
-		Bump->Code = TEXT("float2 g = 0;\n"
-			"for (int o = 0; o < 2; ++o) {\n"
-			"  float3 p = LocalPos * (o == 0 ? 0.6 : 2.3);\n"
-			"  float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n"
-			"  float a = frac(sin(dot(i, float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
-			"  float b = frac(sin(dot(i + float3(1, 0, 0), float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
-			"  float c = frac(sin(dot(i + float3(0, 1, 0), float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
-			"  g += float2(lerp(a, b, f.x) - a, lerp(a, c, f.y) - a) * (o == 0 ? 0.22 : 0.12);\n"
-			"}\n"
-			"return normalize(float3(g, 1.0));");
-		Bump->Inputs.SetNum(1);
-		Bump->Inputs[0].InputName = TEXT("LocalPos");
-		auto* Local = BloodArtNode<UMaterialExpressionLocalPosition>(Material, -800, 700);
-		Bump->Inputs[0].Input.Connect(0, Local);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Bump, TEXT(""), MP_Normal);
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		Failures += BloodArtSave(Material) ? 0 : 1;
@@ -1283,6 +1217,33 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 	}
 
 	/**
+	 * A cut's normal into the world, by where the cut's own plane (P, cm) runs on the drawn surface: the mesh's tangents follow
+	 * another UV set (the body's), and hanging fibres and bones have none worth using.
+	 */
+	void BloodArtCutNormal(UMaterial* Material, UMaterialExpression* Bump, UMaterialExpression* P)
+	{
+		Material->bTangentSpaceNormal = false;
+		auto* World = BloodArtNode<UMaterialExpressionWorldPosition>(Material, -700, 620);
+		World->WorldPositionShaderOffset = WPT_CameraRelative;
+		auto* Normal = BloodArtNode<UMaterialExpressionVertexNormalWS>(Material, -700, 720);
+		auto* Turn = BloodArtNode<UMaterialExpressionCustom>(Material, -400, 550);
+		Turn->Description = TEXT("GoreCutWorldNormal");
+		Turn->OutputType = CMOT_Float3;
+		Turn->Code = TEXT("float2 px = ddx(P); float2 py = ddy(P); float3 wx = ddx(W); float3 wy = ddy(W);\n"
+			"float det = px.x * py.y - px.y * py.x;\n"
+			"if (abs(det) < 1e-12) { return normalize(N); }\n"
+			"float3 a = (wx * py.y - wy * px.y) / det; float3 b = (wy * px.x - wx * py.x) / det;\n"
+			"a -= N * dot(a, N); b -= N * dot(b, N);\n"
+			"return normalize(N * B.z + a / max(length(a), 1e-4) * B.x + b / max(length(b), 1e-4) * B.y);");
+		Turn->Inputs.Reset();
+		SkinArtInput(Turn, TEXT("P"), P);
+		SkinArtInput(Turn, TEXT("W"), World);
+		SkinArtInput(Turn, TEXT("N"), Normal);
+		SkinArtInput(Turn, TEXT("B"), Bump);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Turn, TEXT(""), MP_Normal);
+	}
+
+	/**
 	 * M_GoreCut, the cut surface of a stump (GoreStump.cpp; sneed 2026-11-30: "low pixel ... i need realism detail"): every
 	 * pixel works out the tissue it shows from the cut's own plane in centimetres (UV0) and the tissue the mesh gives
 	 * (UV1), GoreCutShader.h: muscle cut across in bundles with fascia between them, lobules of fat, the dermis, the skin in
@@ -1313,6 +1274,14 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		BloodArtConnect(SkinBlue, TEXT(""), Skin, TEXT("B"));
 		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1600, 300);
 		auto* VertexRGB = BloodArtMask(Material, -1400, 300, Vertex, TEXT(""), true, true, true, false);
+		auto* Pixel = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, -300);
+		Pixel->Description = TEXT("GoreCutPixelSize");
+		Pixel->OutputType = CMOT_Float1;
+		Pixel->Code = TEXT("return max(length(ddx(P)), length(ddy(P)));");
+		Pixel->Inputs.Reset();
+		SkinArtInput(Pixel, TEXT("P"), P);
+		auto* Seed = BloodArtNode<UMaterialExpressionConstant>(Material, -1400, -400);
+		Seed->R = 0.0f;
 		UMaterialExpressionCustom* Outputs[3] = {};
 		for (int32 Which = 0; Which < 3; ++Which)
 		{
@@ -1328,15 +1297,185 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
 			Out->R = static_cast<float>(Which);
 			SkinArtInput(Custom, TEXT("Out"), Out);
+			SkinArtInput(Custom, TEXT("Px"), Pixel);
+			SkinArtInput(Custom, TEXT("Seed"), Seed);
 			Outputs[Which] = Custom;
 		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
 		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		BloodArtCutNormal(Material, Outputs[2], P);
 		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
 		Specular->R = 0.45f;
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		Failures += SkinArtReportErrors(Material) ? 1 : 0;
+		Failures += BloodArtSave(Material) ? 0 : 1;
+	}
+
+	/** A bump worked out as heights (B: here, a pixel to the side and a pixel down, cm) turned into the surface's normal in the world. */
+	void BloodArtHeightNormal(UMaterial* Material, UMaterialExpression* Heights)
+	{
+		Material->bTangentSpaceNormal = false;
+		auto* World = BloodArtNode<UMaterialExpressionWorldPosition>(Material, -700, 620);
+		World->WorldPositionShaderOffset = WPT_CameraRelative;
+		auto* Normal = BloodArtNode<UMaterialExpressionVertexNormalWS>(Material, -700, 720);
+		auto* Turn = BloodArtNode<UMaterialExpressionCustom>(Material, -400, 550);
+		Turn->Description = TEXT("GoreHeightNormal");
+		Turn->OutputType = CMOT_Float3;
+		Turn->Code = TEXT("float3 wx = ddx(W); float3 wy = ddy(W); float3 n = normalize(N);\n"
+			"float3 r1 = cross(wy, n); float3 r2 = cross(n, wx); float det = dot(wx, r1);\n"
+			"if (abs(det) < 1e-12) { return n; }\n"
+			"float3 slope = ((B.y - B.x) * r1 + (B.z - B.x) * r2) / det;\n"
+			"return normalize(n - slope * min(1.0, 1.6 / max(length(slope), 1e-4)));");
+		Turn->Inputs.Reset();
+		SkinArtInput(Turn, TEXT("W"), World);
+		SkinArtInput(Turn, TEXT("N"), Normal);
+		SkinArtInput(Turn, TEXT("B"), Heights);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Turn, TEXT(""), MP_Normal);
+	}
+
+	/**
+	 * M_Organ, the organs and guts of a burst trunk (GoreOrgans.cpp): the tissue worked out per pixel (GoreOrganShader.h) from where
+	 * the point lay on the organ as it was made (UV1, UV2) in the vertex colour, under a wet clear coat (the glistening membrane over
+	 * a liver or a loop of gut), its gloss from the alpha (0 wet).
+	 */
+	void BloodArtMakeOrgan(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = BloodArtNewMaterial(Tools, TEXT("M_Organ"), Failures);
+		if (!Material)
+		{
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Opaque;
+		Material->SetShadingModel(MSM_ClearCoat);
+		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1600, 300);
+		auto* VertexRGB = BloodArtMask(Material, -1400, 300, Vertex, TEXT(""), true, true, true, false);
+		auto* Dry = BloodArtMask(Material, -1400, 380, Vertex, TEXT("A"), true, false, false, false);
+		auto* RestXY = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1800, -200);
+		RestXY->CoordinateIndex = 1;
+		auto* RestZK = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1800, -80);
+		RestZK->CoordinateIndex = 2;
+		auto* RestZ = BloodArtMask(Material, -1600, -120, RestZK, TEXT(""), true, false, false, false);
+		auto* Kind = BloodArtMask(Material, -1600, -40, RestZK, TEXT(""), false, true, false, false);
+		auto* Rest = BloodArtNode<UMaterialExpressionAppendVector>(Material, -1400, -200);
+		BloodArtConnect(RestXY, TEXT(""), Rest, TEXT("A"));
+		BloodArtConnect(RestZ, TEXT(""), Rest, TEXT("B"));
+		UMaterialExpressionCustom* Steps[3] = {};
+		for (int32 Which = 0; Which < 3; ++Which)
+		{
+			auto* Step = BloodArtNode<UMaterialExpressionCustom>(Material, -1150, -420 + Which * 90);
+			Step->Description = Which == 2 ? TEXT("OrganPixelSize") : (Which == 0 ? TEXT("OrganSide") : TEXT("OrganDown"));
+			Step->OutputType = Which == 2 ? CMOT_Float1 : CMOT_Float3;
+			Step->Code = Which == 0 ? TEXT("return R + ddx(R);") : (Which == 1 ? TEXT("return R + ddy(R);") : TEXT("return max(length(ddx(R)), length(ddy(R)));"));
+			Step->Inputs.Reset();
+			SkinArtInput(Step, TEXT("R"), Rest);
+			Steps[Which] = Step;
+		}
+		UMaterialExpressionCustom* Outputs[3] = {};
+		for (int32 Which = 0; Which < 3; ++Which)
+		{
+			auto* Custom = BloodArtNode<UMaterialExpressionCustom>(Material, -700, -200 + Which * 250);
+			Custom->Description = Which == 0 ? TEXT("OrganColour") : (Which == 1 ? TEXT("OrganGloss") : TEXT("OrganHeights"));
+			Custom->OutputType = CMOT_Float3;
+			Custom->Code = GoreOrganShaderCode;
+			Custom->Inputs.Reset();
+			SkinArtInput(Custom, TEXT("R"), Rest);
+			SkinArtInput(Custom, TEXT("RX"), Steps[0]);
+			SkinArtInput(Custom, TEXT("RY"), Steps[1]);
+			SkinArtInput(Custom, TEXT("Px"), Steps[2]);
+			SkinArtInput(Custom, TEXT("K"), Kind);
+			SkinArtInput(Custom, TEXT("VC"), VertexRGB);
+			SkinArtInput(Custom, TEXT("D"), Dry);
+			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
+			Out->R = static_cast<float>(Which);
+			SkinArtInput(Custom, TEXT("Out"), Out);
+			Outputs[Which] = Custom;
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
+		auto* Rough = BloodArtMask(Material, -400, 0, Outputs[1], TEXT(""), true, false, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		auto* Coat = BloodArtMask(Material, -400, 80, Outputs[1], TEXT(""), false, true, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Coat, TEXT(""), MP_CustomData0);
+		auto* Gloss = BloodArtMask(Material, -400, 160, Outputs[1], TEXT(""), false, false, true, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Gloss, TEXT(""), MP_CustomData1);
+		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 250);
+		Specular->R = 0.45f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
+		BloodArtHeightNormal(Material, Outputs[2]);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
+		Failures += SkinArtReportErrors(Material) ? 1 : 0;
+		Failures += BloodArtSave(Material) ? 0 : 1;
+	}
+
+	/**
+	 * M_ClothFray, torn clothes (GoreClothTear.h; sneed 2026-12-24: "the edges of clothes are sharp can you make it more frayed torn
+	 * etc"): loose threads, a torn cuff's cloth, the blood soaked into it, raw leather and broken plate, all per pixel (GoreFrayShader.h)
+	 * from the place in the cloth in cm (UV0) and the part (UV1) in the garment's colour (the vertex colour). Masked, seen from both sides.
+	 */
+	void BloodArtMakeClothFray(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = BloodArtNewMaterial(Tools, TEXT("M_ClothFray"), Failures);
+		if (!Material)
+		{
+			return;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Masked;
+		Material->OpacityMaskClipValue = 0.5f;
+		Material->TwoSided = true;
+		Material->SetShadingModel(MSM_DefaultLit);
+		auto* P = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -200);
+		P->CoordinateIndex = 0;
+		auto* T = BloodArtNode<UMaterialExpressionTextureCoordinate>(Material, -1600, -80);
+		T->CoordinateIndex = 1;
+		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1600, 300);
+		auto* VertexRGB = BloodArtMask(Material, -1400, 300, Vertex, TEXT(""), true, true, true, false);
+		auto* Pixel = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, -300);
+		Pixel->Description = TEXT("ClothFrayPixelSize");
+		Pixel->OutputType = CMOT_Float1;
+		Pixel->Code = TEXT("return max(length(ddx(P)), length(ddy(P)));");
+		Pixel->Inputs.Reset();
+		SkinArtInput(Pixel, TEXT("P"), P);
+		UMaterialExpressionCustom* Outputs[3] = {};
+		for (int32 Which = 0; Which < 3; ++Which)
+		{
+			auto* Custom = BloodArtNode<UMaterialExpressionCustom>(Material, -900, -200 + Which * 250);
+			Custom->Description = Which == 0 ? TEXT("ClothFrayColour") : (Which == 1 ? TEXT("ClothFrayGloss") : TEXT("ClothFrayNormal"));
+			Custom->OutputType = CMOT_Float3;
+			Custom->Code = GoreFrayShaderCode;
+			Custom->Inputs.Reset();
+			SkinArtInput(Custom, TEXT("P"), P);
+			SkinArtInput(Custom, TEXT("T"), T);
+			SkinArtInput(Custom, TEXT("VC"), VertexRGB);
+			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1150, -200 + Which * 250);
+			Out->R = static_cast<float>(Which);
+			SkinArtInput(Custom, TEXT("Out"), Out);
+			SkinArtInput(Custom, TEXT("Px"), Pixel);
+			Outputs[Which] = Custom;
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
+		auto* Rough = BloodArtMask(Material, -400, 0, Outputs[1], TEXT(""), true, false, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		auto* Metal = BloodArtMask(Material, -400, 80, Outputs[1], TEXT(""), false, true, false, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Metal, TEXT(""), MP_Metallic);
+		auto* Mask = BloodArtMask(Material, -400, 160, Outputs[1], TEXT(""), false, false, true, false);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), MP_OpacityMask);
+		// (Seen from behind, the bump turns over with the face.)
+		auto* Side = BloodArtNode<UMaterialExpressionTwoSidedSign>(Material, -900, 640);
+		auto* Facing = BloodArtNode<UMaterialExpressionMultiply>(Material, -650, 480);
+		BloodArtConnect(Outputs[2], TEXT(""), Facing, TEXT("A"));
+		BloodArtConnect(Side, TEXT(""), Facing, TEXT("B"));
+		BloodArtCutNormal(Material, Facing, P);
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		if (GShaderCompilingManager)
 		{
@@ -1379,6 +1518,15 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		Part->Code = TEXT("return T.x > 2.5 ? float3(0.82, 0.76, 0.66) : (T.x > 0.5 ? float3(0.45, 0.40, 0.32) : float3(0.32, 0.026, 0.018));");
 		Part->Inputs.Reset();
 		SkinArtInput(Part, TEXT("T"), T);
+		auto* Pixel = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, -300);
+		Pixel->Description = TEXT("GoreCutPixelSize");
+		Pixel->OutputType = CMOT_Float1;
+		Pixel->Code = TEXT("return max(length(ddx(P)), length(ddy(P)));");
+		Pixel->Inputs.Reset();
+		SkinArtInput(Pixel, TEXT("P"), P);
+		auto* Seed = BloodArtNode<UMaterialExpressionScalarParameter>(Material, -1400, -400);
+		Seed->ParameterName = TEXT("Seed");
+		Seed->DefaultValue = 0.0f;
 		UMaterialExpressionCustom* Outputs[3] = {};
 		for (int32 Which = 0; Which < 3; ++Which)
 		{
@@ -1394,12 +1542,14 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
 			Out->R = static_cast<float>(Which);
 			SkinArtInput(Custom, TEXT("Out"), Out);
+			SkinArtInput(Custom, TEXT("Px"), Pixel);
+			SkinArtInput(Custom, TEXT("Seed"), Seed);
 			Outputs[Which] = Custom;
 		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
 		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		BloodArtCutNormal(Material, Outputs[2], P);
 		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
 		Specular->R = 0.45f;
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
@@ -1568,6 +1718,10 @@ int32 UBloodArtCommandlet::Main(const FString& Params)
 	if (BloodArtWanted(TEXT("M_Organ"), bForce))
 	{
 		BloodArtMakeOrgan(Tools, Failures);
+	}
+	if (BloodArtWanted(TEXT("M_ClothFray"), bForce))
+	{
+		BloodArtMakeClothFray(Tools, Failures);
 	}
 	if (BloodArtWanted(TEXT("M_BloodMist"), bForce))
 	{

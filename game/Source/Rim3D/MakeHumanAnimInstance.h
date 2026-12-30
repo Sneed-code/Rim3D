@@ -10,7 +10,12 @@
 #include "ColonySim/HairStrands.h"
 
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/BodyBuild.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "UnclipNode.h"
+
+#include "PawnFlightNode.h"
 
 #include "MakeHumanAnimInstance.generated.h"
 
@@ -93,6 +98,9 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	 *  hidden tail is its tube folded into its root by a morph but still skinned along the bones, so swinging them pulled
 	 *  a thin skin-coloured spike out of the lower back on every turn (sneed 2026-11-25, "a chopstick out of the pelvis"). */
 	float Amount = 0.0f;
+	/** An animal's mood in its tail, 0 to 1 (colony::BodyLifePose): wagging quick and wide, and hanging down between the legs. */
+	float Wag = 0.0f;
+	float Low = 0.0f;
 
 	virtual void UpdateInternal(const FAnimationUpdateContext& Context) override;
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
@@ -361,6 +369,39 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	FBoneReference Root;
 	FBoneReference Upper[2], Lower[2], Hand[2], Thigh[2];  // 0 left, 1 right
 	colony::SuitBody Suit;
+	// The body's own proportions (the creator's sliders), times its base's: the legs and arms stretched along their bones, the
+	// feet and hands kept their size and the hips raised by as much as the lower foot went down.
+	FBoneReference Calf[2], Foot[2];
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;  // the shins again, on top (a harpy's)
+	float ArmLength = 1.0f;
+	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
+	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
+	colony::BodyPose Build;
+	// The legs keep the clip's footfalls whatever their length: the feet stay where the motion puts them, the hips go as high
+	// as both legs allow and the knees take up the rest. A harpy's foot (docs/design/harpies.md) stands on its toes, the heel
+	// Suit.sole up; its toes and back claw are longer than a human foot, so they are kept from dipping into the ground.
+	FBoneReference Ball[2];
+	// A race's longer fingers (colony::BodyPose::finger): each joint past the knuckle further along its bone. By side, finger and joint.
+	FBoneReference Fingers[2][4][3];
+	bool bHarpyFeet = false;
+	float ToesForwardCm = 0.0f;  // how much further ahead of the ankle than a human's the raised foot's toes stand
+	float ClawBehindCm = 1.0f;   // how far behind the ankle the back claw meets the ground
+	float Aloft = 0.0f;          // in the air on its own wings (FPawnFlightNode): that pose says where the hips and feet are
+	bool bRest = false;          // the rest pose below is known
+	FQuat RestFoot[2] = {FQuat::Identity, FQuat::Identity};  // component space, standing
+	FQuat RestThigh[2] = {FQuat::Identity, FQuat::Identity};
+	FQuat RestBall[2] = {FQuat::Identity, FQuat::Identity};
+	double RestFootZ = 0.0;
+	double RestBallZ = 0.0;
+	double RestHipZ = 0.0;
+	/** The standing pose of the mesh, for the rule above (game thread, once). */
+	void SetRest(const FReferenceSkeleton& Skeleton);
+	/** The legs (thigh, calf, foot; already stretched) bent so the feet land as the clip's do, and the hips' lift that goes with it. */
+	void FitLegs(const FTransform& ClipFootL, const FTransform& ClipFootR, const FTransform& ClipBallL, const FTransform& ClipBallR,
+				 FTransform (&LegT)[2][3], FTransform (&BallT)[2], FVector& Lift) const;
+	bool FitsLegs() const { return bHarpyFeet || LegLength != 1.0f || ShinLength != 1.0f; }
+	bool HasLengths() const { return LegLength != 1.0f || ShinLength != 1.0f || ArmLength != 1.0f; }
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -448,10 +489,12 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanLimpArmNode LimpArms;  // a broken artificial arm hangs (before the sever node)
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
-	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first: everything after solves on them)
+	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
+	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanArmsAsideNode ArmsAside;  // elbows out of the legs of somebody carried on the back
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
@@ -509,6 +552,8 @@ public:
 	static void ButtSpringFor(float Mass, float BaseStiffness, float BaseRoom, float& OutStiffness, float& OutRoom);
 	/** How much tail the body shows (0 none, the default: the tail bones stay still .. 1 a full tail that swishes). */
 	void SetTailAmount(float Amount);
+	/** An animal's tail by its mood, 0 to 1 each (colony::BodyLifePose): wagging, and hanging down. */
+	void SetTailMood(float Wag, float Low);
 	/** How soft the body's flesh is, from the creator's sliders (Weight -1 thin .. 1 heavy, Muscle -1 soft .. 1
 	 *  muscular; older is a little looser): a heavy soft body's belly, thighs, arms and buttocks wobble more and
 	 *  slower, a lean muscular one's hardly at all. */
@@ -569,6 +614,14 @@ public:
 	FMakeHumanHandGoal PairHandGoals[2];  // 0 left, 1 right
 	float HeadNod = 0.0f;
 	float HeadAside = 0.0f;
+	/** What to keep out of from now on (docs/design/no-clipping.md), world space; an empty one lets the rule go. */
+	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
+	const FUnclipInput& GetUnclip() const { return UnclipInput; }
+	/** Whether a body there is near enough to the camera for the rule. */
+	static bool UnclipReaches(const UWorld& World, const FVector& Where);
+	/** The deepest touch as animated and as drawn (cm) and what the rule cost (ms), last frame, for the tests; false while it doesn't run. */
+	bool GetUnclipReport(double& OutBefore, double& OutAfter, double& OutMs) const;
+	FUnclipInput UnclipInput;
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,
@@ -601,6 +654,37 @@ public:
 	void SetSuitBody(const colony::SuitBody& InSuit) { SuitBody = InSuit; }
 	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
 	colony::SuitBody SuitBody;
+	/** The body's own leg, shin and arm lengths (FMakeHumanSuitNode), times its base's. */
+	void SetLimbLengths(float Leg, float Shin, float Arm)
+	{
+		LegLength = FMath::Clamp(Leg, 0.8f, 1.35f);
+		ShinLength = FMath::Clamp(Shin, 0.8f, 1.35f);
+		ArmLength = FMath::Clamp(Arm, 0.8f, 1.25f);
+	}
+	/** The build's joints, hands and feet (FMakeHumanSuitNode). */
+	void SetBodyPose(const colony::BodyPose& InPose) { BodyPose = InPose; }
+	colony::BodyPose BodyPose;
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;
+	float ArmLength = 1.0f;
+	/** A harpy's feet (FMakeHumanSuitNode): the toes this far ahead of a raised heel, the back claw this far behind it. */
+	void SetHarpyFeet(bool bOn, float ForwardCm, float BehindCm)
+	{
+		bHarpyFeet = bOn;
+		ToesForwardCm = ForwardCm;
+		ClawBehindCm = FMath::Max(BehindCm, 1.0f);
+	}
+	bool bHarpyFeet = false;
+	float ToesForwardCm = 0.0f;
+	float ClawBehindCm = 1.0f;
+	/** Flying on its own wings (FPawnFlightNode): how much of the body the flight pose has, 0 none .. 1 all of it. */
+	void SetFlight(float Weight, const colony::FlightPose& Pose)
+	{
+		FlightWeight = Weight;
+		FlightPose = Pose;
+	}
+	float FlightWeight = 0.0f;
+	colony::FlightPose FlightPose;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,

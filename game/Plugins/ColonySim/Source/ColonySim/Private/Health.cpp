@@ -2,6 +2,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Genes.h"
+#include "ColonySim/Hash.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Random.h"
@@ -191,6 +192,7 @@ public:
         DefId hediff;
         DefId hediffSolid;
         bool reachesInside = false;
+        bool sharp = false;  // any of its mix cuts
     };
     struct Kind {  // a pawn def's body
         int body = -1;
@@ -289,6 +291,9 @@ public:
     // share of the zone's hit points (0: never).
     float dismemberOverkill = 0.25f;
     float dismemberTorsoSingleHit = 1.0f;  // 1: the torso comes apart only from one hit that alone went far enough past 0
+    float wingHitPoints = 30.0f;           // one wing's
+    float wingBodyShare = 0.4f;            // of a blow that meets a wing the body under it still gets
+    float wingLossWound = 12.0f;           // the wound in the back where one came off
     float dismemberLivingLimbs = 1.0f;     // 1: an arm or a leg comes off a living body too once its pile is big enough (sneed, 2026-11-20)
     float dismemberOutright = 1.0f;        // 1: a pawn killed outright (not downed first) loses the part struck; a torso blow takes the head and every limb (sneed, 2026-11-30)
     float dismemberBlastTear = 0.3f;       // a blast's piece on a living arm or leg doing this share of the zone's hit points tears it off (0: never)
@@ -622,6 +627,7 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
         d.hediff = defs.idOf(kHealthHediffsKind, def.text("hediff"));
         d.hediffSolid = defs.idOf(kHealthHediffsKind, def.text("hediffSolid"));
         d.reachesInside = def.flag("reachesInside");
+        d.sharp = def.number("mix.sharp") > 0.0;
     }
 
     // Which pawn defs have a body.
@@ -716,6 +722,9 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
             num("zones.dismember.livingLimbs", dismemberLivingLimbs);
             num("zones.dismember.outrightKill", dismemberOutright);
             num("zones.dismember.blastTear", dismemberBlastTear);
+            num("zones.wing.hitPoints", wingHitPoints);
+            num("zones.wing.bodyShare", wingBodyShare);
+            num("zones.wing.lossWound", wingLossWound);
             const auto word = [&](const char* key, std::string& out) {
                 if (rules->has(key)) {
                     out = rules->text(key);
@@ -1889,6 +1898,7 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
         }
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    const bool wingHit = hitWing(pawn, health, target, damageType, amount);
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
     // lands on the artificial part, which a sturdy one shrugs part of off (addedPart.damageFactor).
     for (const AddedPart& a : health.added) {
@@ -2086,7 +2096,7 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
             recompute(pawn, health, true);
         }
     }
-    return hurt || piled;
+    return hurt || piled || wingHit;
 }
 
 bool HealthSystem::blastTear(Entity pawn, int part, float amount) {
@@ -2286,22 +2296,126 @@ void HealthSystem::dismember(Entity pawn, Health& health, int zone, int struck, 
     }
     // What came off lies where the body was.
     const uint16_t fresh = static_cast<uint16_t>(severed(pawn) & ~severedBefore);
-    const Position* at = things_.registry().try_get<Position>(pawn);
     for (uint16_t bit = 1; bit != 0 && bit <= kSeveredHead; bit = static_cast<uint16_t>(bit << 1)) {
         if ((fresh & bit) == 0) {
             continue;
         }
-        SeveredPiece piece;
-        piece.id = severedPieces_.nextId++;
-        piece.from = pawn;
-        piece.bit = bit;
-        if (at != nullptr) {
-            piece.x = at->x;
-            piece.y = at->y;
-            piece.level = at->level;
+        dropPiece(pawn, bit);
+    }
+}
+
+void HealthSystem::dropPiece(Entity pawn, uint16_t bit) {
+    SeveredPiece piece;
+    piece.id = severedPieces_.nextId++;
+    piece.from = pawn;
+    piece.bit = bit;
+    if (const Position* at = things_.registry().try_get<Position>(pawn)) {
+        piece.x = at->x;
+        piece.y = at->y;
+        piece.level = at->level;
+    }
+    piece.at = clock_ != nullptr ? *clock_ : 0;
+    severedPieces_.pieces.push_back(piece);
+}
+
+// ---- Wings (docs/design/flight.md "Losing a wing") -------------------------------------------------------------------
+
+bool HealthSystem::hitWing(Entity pawn, Health& health, int part, DefId damageType, float& amount) {
+    const float share = wingShare_ ? wingShare_(pawn) : 0.0f;
+    if (share <= 0.0f || !(amount > 0.0f)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
+    const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
+    const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
+    const int zone = static_cast<size_t>(part) < body.zoneOf.size() ? body.zoneOf[static_cast<size_t>(part)] : -1;
+    if (zone < 0) {
+        return false;
+    }
+    const HealthModel::ZoneKind on = body.zones[static_cast<size_t>(zone)].kind;
+    if (on != HealthModel::ZoneKind::Torso && on != HealthModel::ZoneKind::Arm) {
+        return false;
+    }
+    Wings& wings = reg.get_or_emplace<Wings>(pawn);
+    // Its own rolls, so nobody else's luck changes with them.
+    const uint64_t roll = splitMix64((static_cast<uint64_t>(entt::to_integral(pawn)) << 32) ^ (static_cast<uint64_t>(++wings.hits) * 0x9E3779B97F4A7C15ULL) ^ seed_);
+    if (static_cast<float>(roll % 10000U) >= share * 10000.0f) {
+        return false;
+    }
+    const size_t side = static_cast<size_t>((roll >> 32) & 1U);
+    if (wings.lost[side]) {
+        return false;
+    }
+    const float full = model_->wingHitPoints * healthHpFactor(*model_, body, health);
+    const float taken = amount;
+    amount *= model_->wingBodyShare;
+    wings.hurt[side] += taken;
+    wings.hurtAt = clock_ != nullptr ? *clock_ : 0;
+    const bool off = cutsUp(health) && model_->damageTypes[damageType.value].sharp && wings.hurt[side] >= full * (1.0f + model_->dismemberOverkill);
+    if (!off) {
+        wings.hurt[side] = std::min(wings.hurt[side], full * (1.0f + model_->dismemberOverkill * 0.96f));
+        emit(EventType::PawnFlew, pawn, damageType, static_cast<int>(side), taken, "wing hurt");
+        return true;
+    }
+    wings.hurt[side] = full;
+    wings.lost[side] = true;
+    dropPiece(pawn, static_cast<uint16_t>(kSeveredLeftWing << side));
+    // The hole it leaves in the back bleeds like any cut, and never kills by itself on the spot.
+    if (!health.dead) {
+        const float left = static_cast<size_t>(body.zoneOf[0]) < health.zones.size()
+                               ? health.zones[static_cast<size_t>(body.zoneOf[0])] * body.zones[static_cast<size_t>(body.zoneOf[0])].hp * healthHpFactor(*model_, body, health)
+                               : 0.0f;
+        const float wound = std::min(model_->wingLossWound, left * 0.5f - amount);
+        if (wound > 0.0f) {
+            damagePart(pawn, health, 0, model_->damageTypes[damageType.value].hediff, wound);
         }
-        piece.at = clock_ != nullptr ? *clock_ : 0;
-        severedPieces_.pieces.push_back(piece);
+    }
+    emit(EventType::PawnDismembered, pawn, DefId{}, 0, taken, side == 0 ? "left wing" : "right wing");
+    emit(EventType::PawnFlew, pawn, damageType, static_cast<int>(side), taken, "wing off");
+    return true;
+}
+
+void HealthSystem::healWings(Entity pawn, Health& health, int64_t seconds) {
+    Wings* wings = things_.registry().try_get<Wings>(pawn);
+    if (wings == nullptr || (wings->hurtAt >= 0 && seconds - wings->hurtAt < static_cast<int64_t>(model_->healDelaySeconds * model_->stepsPerRealSecond))) {
+        return;
+    }
+    const float keep = std::max(0.0f, 1.0f - model_->healPerSecond * health.healBoost * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f));
+    for (size_t side = 0; side < 2; ++side) {
+        if (!wings->lost[side] && wings->hurt[side] > 0.0f) {
+            wings->hurt[side] = wings->hurt[side] * keep < model_->healGoneBelow ? 0.0f : wings->hurt[side] * keep;
+        }
+    }
+}
+
+bool HealthSystem::wingsWhole(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Wings* wings = reg.valid(pawn) ? reg.try_get<Wings>(pawn) : nullptr;
+    if (wings == nullptr) {
+        return true;
+    }
+    const float full = wingHitPoints(kNoEntity) * 0.5f;
+    return !wings->lost[0] && !wings->lost[1] && wings->hurt[0] < full && wings->hurt[1] < full;
+}
+
+float HealthSystem::wingHitPoints(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Wings* wings = reg.valid(pawn) ? reg.try_get<Wings>(pawn) : nullptr;
+    float sum = model_->wingHitPoints * 2.0f;
+    for (size_t side = 0; wings != nullptr && side < 2; ++side) {
+        sum -= std::min(model_->wingHitPoints, wings->hurt[side]);
+    }
+    return sum;
+}
+
+void HealthSystem::hashWings(Entity pawn, StateHasher& h) const {
+    if (const Wings* wings = things_.registry().try_get<Wings>(pawn)) {
+        h.add(wings->hurt[0]);
+        h.add(wings->hurt[1]);
+        h.add(wings->lost[0]);
+        h.add(wings->lost[1]);
+        h.add(wings->hurtAt);
+        h.add(static_cast<uint64_t>(wings->hits));
     }
 }
 
@@ -2317,6 +2431,13 @@ float HealthSystem::attackSpeedFactor(Entity pawn) const {
 }
 
 uint16_t HealthSystem::severed(Entity pawn) const {
+    const Wings* wings = things_.registry().valid(pawn) ? things_.registry().try_get<Wings>(pawn) : nullptr;
+    const uint16_t off = wings == nullptr ? uint16_t{0}
+                                          : static_cast<uint16_t>((wings->lost[0] ? kSeveredLeftWing : 0) | (wings->lost[1] ? kSeveredRightWing : 0));
+    return static_cast<uint16_t>(severedLimbs(pawn) | off);
+}
+
+uint16_t HealthSystem::severedLimbs(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
     if (kind == nullptr || !reg.all_of<Health>(pawn)) {
@@ -3229,6 +3350,9 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
 
         // Body zones: a zone that has not been hurt for healDelaySeconds (real seconds) and is not bleeding gets back
         // healPerSecond of its missing hit points once a real second, healAsleepFactor times that asleep.
+        if (zoned && wingShare_ && (seconds + static_cast<int64_t>(entt::to_integral(pawn))) % std::max<int64_t>(1, static_cast<int64_t>(std::lround(model_->stepsPerRealSecond))) == 0) {
+            healWings(pawn, health, seconds);
+        }
         if (zoned && !health.injuries.empty()) {
             const int64_t perSecond = std::max<int64_t>(1, static_cast<int64_t>(std::lround(model_->stepsPerRealSecond)));
             const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);

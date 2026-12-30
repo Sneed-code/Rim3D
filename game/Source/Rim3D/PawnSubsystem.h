@@ -137,6 +137,8 @@ struct FSimWornPiece
 	bool bTuckIn = false;
 	/** Trousers, shorts or a skirt (over the legs, not the torso, not a shell layer): the tops tuck into them. */
 	bool bLegwear = false;
+	/** How it tears (goreshape::TearKind, docs/design/body-health.md "Torn clothes"): 1 woven, 2 knitted, 3 leather, 4 plate. */
+	uint8 Tear = 1;
 	/** The cuts a MakeHuman body can wear this piece as (`visual.cuts`, docs/design/clothes-draw.md "MakeHuman bodies"):
 	 *  each one or more garment names joined by '+'; the pawn draws one of them, picked by the item. */
 	TArray<FString> Cuts;

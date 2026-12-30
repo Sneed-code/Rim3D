@@ -1,14 +1,19 @@
 #include "BodyLifeSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 
 #include "ColonySim/Events.h"
+#include "ColonySim/Hold.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include "KinArt.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -32,6 +37,49 @@ namespace
 			View.carriedBy != colony::kNoEntity || View.posture == colony::PawnPosture::Lie || View.rollPhase != 0 || View.meleeFinisher != 0 ||
 			View.traverse.kind != colony::TraverseKind::None || View.hang.on || View.wallClimb || View.climbing != 0 || Actor.IsInWholeBodyClip() ||
 			Actor.IsWallClimbing() || Actor.IsTraversing() || Actor.IsJumping() || View.stance == colony::Stance::Prone;
+	}
+
+	/** An animal's tail follows its mood too; the tail's own swish does the moving (FMakeHumanTailNode). */
+	void BodyLifeTail(const ASimPawnActor& Actor, const colony::BodyLifePose& Pose)
+	{
+		USkeletalMeshComponent* Mesh = Actor.GetKin().Kin > 0 ? Actor.GetMakeHumanMesh() : nullptr;
+		if (UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr)
+		{
+			Anim->SetTailMood(Pose.tailWag, Pose.tailLow);
+		}
+	}
+
+	/** Its left hand holds nothing and does nothing: free to be licked (an animal's kin). A one-handed weapon is in the right. */
+	bool BodyLifeHandFree(const ASimPawnActor& Actor, const colony::ThingView& View, const colony::DefDatabase* Defs)
+	{
+		if (View.shield.valid() || View.workTool != 0 || View.toolkitTool != 0 || View.carryingPawn != colony::kNoEntity || View.swimming ||
+			Actor.IsActionPlaying() || Actor.IsInMotionClip() || Actor.HasWorkLoop())
+		{
+			return false;
+		}
+		colony::WeaponHold Hold;
+		return !View.weapon.valid() || (Defs && colony::holdFor(*Defs, View.weapon, Hold) && (Hold.hands < 2 || Hold.rest.set));
+	}
+
+	/** How far the animation alone has the head turned (degrees, to its right and up) in the pose drawn last. */
+	void BodyLifeClipHead(const USkeletalMeshComponent* Mesh, const colony::BodyLifePose& Life, colony::BodyLifeBody& Body)
+	{
+		const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+		const int32 HeadBone = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+		if (HeadBone == INDEX_NONE)
+		{
+			return;
+		}
+		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+		FQuat Rest = FQuat::Identity;
+		for (int32 Bone = HeadBone; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+		{
+			Rest = Ref.GetRefBonePose()[Bone].GetRotation() * Rest;
+		}
+		// The mesh faces +Y, its right is -X.
+		const FVector Ahead = (Mesh->GetSocketTransform(TEXT("head"), RTS_Component).GetRotation() * Rest.Inverse()).RotateVector(FVector::YAxisVector);
+		Body.clipYaw = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-Ahead.X, Ahead.Y))) - Life.headYaw, -60.0f, 60.0f);
+		Body.clipPitch = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Ahead.Z, FMath::Max(Ahead.Size2D(), 0.01)))) - Life.headPitch, -50.0f, 50.0f);
 	}
 
 	/** The head stays with the sights or the blow. */
@@ -159,6 +207,18 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		Body.vy = One.View->vy * static_cast<float>(colony::kStepsPerRealSecondAt1x);
 		Body.off = BodyLifeOff(*One.Actor, *One.View);
 		Body.aiming = BodyLifeAiming(*One.View);
+		Body.tongue = One.Actor->GetKin().Kin > 0 && One.Actor->GetKinHeadWeight() > 0.0f;
+		if (Body.tongue)
+		{
+			Body.cat = KinIsCat(One.Actor->GetKin().Kin);
+			Body.angry = One.Actor->GetAngryFace();
+			Body.hurt = One.Actor->GetPainFace();
+		}
+		Body.handFree = Body.tongue && BodyLifeHandFree(*One.Actor, *One.View, Source->GetDefs().get());
+		if (!Body.off && One.Actor->IsLiveFaceActive())
+		{
+			BodyLifeClipHead(One.Actor->GetAnim()->GetSkelMeshComponent(), One.Actor->GetAnim()->Inputs.Life, Body);
+		}
 		if (One.View->id == Mine)
 		{
 			Body.mine = true;
@@ -180,6 +240,7 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		if (const colony::BodyLifePose* Pose = Life.poseOf(One.View->id))
 		{
 			One.Actor->GetAnim()->Inputs.Life = *Pose;
+			BodyLifeTail(*One.Actor, *Pose);
 			Now.Add(Id);
 		}
 	}
@@ -192,6 +253,7 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 			if (Actor && *Actor && (*Actor)->GetAnim())
 			{
 				(*Actor)->GetAnim()->Inputs.Life = colony::BodyLifePose();
+				BodyLifeTail(**Actor, colony::BodyLifePose());
 			}
 		}
 	}

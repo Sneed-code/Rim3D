@@ -8,6 +8,7 @@
 #include "Scalability.h"
 
 #include "ColonyHudStyle.h"
+#include "HarpyArt.h"
 #include "SkinDetailSubsystem.h"
 
 #include <imgui.h>
@@ -67,8 +68,8 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable,
-		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
 
 	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
@@ -88,6 +89,7 @@ namespace
 		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
 		{"Surface detail", TEXT("Gfx.SurfaceDetail"), 2, "grain, dents, seams, screws and nails on what you build, from new; Low leaves out the small dents"},
 		{"Base wear", TEXT("Gfx.BaseWear"), 2, "rain streaks, moss, rust, scuffs and soot on your buildings as they age; Low is fainter"},
+		{"Moving cloth", TEXT("Gfx.Cloth"), 2, "flags, banners, awnings and washing blow in the wind; High really simulates the nearest, and people brush them aside; Off they hang still"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -421,6 +423,26 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The new body builds (docs/design/body-builds.md; sneed 2026-12-23: a tick box, to compare with the old bodies): at once.
+	{
+		bool bBuilds = GfxGetInt(TEXT("Pawns.BodyBuilds"), 1) != 0;
+		if (ImGui::Checkbox("New body builds: petite to obese to giant (untick for the old bodies)##Gfx", &bBuilds))
+		{
+			GfxSetInt(TEXT("Pawns.BodyBuilds"), bBuilds ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// The races' own bodies (docs/design/races.md; sneed 2026-12-23: a tick box, to compare with the old looks): at once.
+	{
+		bool bRaces = GfxGetInt(TEXT("Pawns.RaceLooks"), 1) != 0;
+		if (ImGui::Checkbox("New race looks: drow, orcoid, impid and the rest (untick for the old ones)##Gfx", &bRaces))
+		{
+			GfxSetInt(TEXT("Pawns.RaceLooks"), bRaces ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
 	{
 		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
@@ -436,6 +458,22 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		if (ImGui::Checkbox("New skin detail (nails, creases, veins, freckles; untick for the old skin)##Gfx", &bSkinDetail))
 		{
 			GfxSetInt(SkinDetailVariable, bSkinDetail ? 1 : 0);
+			bChanged = true;
+		}
+	}
+	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
+	{
+		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
+		ImGui::TextUnformatted("Harpy flight:");
+		ImGui::SameLine();
+		bool bFlightStyle = GfxRadio("First##GfxFlight", FlightStyle, 0);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Soft##GfxFlight", FlightStyle, 1);
+		ImGui::SameLine();
+		bFlightStyle |= GfxRadio("Most fluid##GfxFlight", FlightStyle, 2);
+		if (bFlightStyle)
+		{
+			GfxSetInt(SoftFlightVariable, FlightStyle);
 			bChanged = true;
 		}
 	}
@@ -467,6 +505,9 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
+		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
+		GfxSetInt(SoftFlightVariable, 2);
+		GfxSetInt(TEXT("Pawns.RaceLooks"), 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);

@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 
 #include "DrawnHit.h"
+#include "HarpyArt.h"
+#include "KinArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -11,9 +13,13 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
+
+#include <vector>
 
 #include "PawnActor.generated.h"
 
@@ -308,11 +314,55 @@ public:
 	/** Dismemberment (body-health.md part F): the limbs and head the sim says are gone (SeveredBits) are folded away on
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
+	/** The wings in `Fresh` (SeveredBits) fold away and leave a raw, dripping stump on the back (flight.md "Losing a wing"). */
+	void ApplyTornWings(uint16 Fresh);
+	/** That wing itself, thrown clear with a burst of its feathers. */
+	void ThrowTornWing(uint16 Bit);
+	/** Feathers out of its wings, more for a harder blow. Nothing without wings. */
+	void SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff = false, bool bSharp = true) const;
 	uint16 GetSeveredShown() const { return SeveredShown; }
 	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
 	 *  wooden, prosthetic or mechanical one (cover bits 27-30), and a broken one hanging limp. */
 	void ApplyLimbs(const colony::ThingView& Now);
+	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
+	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
+	void SetHarpy(const FHarpyLook& Look);
+	/** The body's build as other systems need it (ColonySim/BodyBuild.h): how far it stands out in front (bodyGirth) and how
+	 *  much deeper its clothes fold (clothBend). */
+	void SetBodyBuild(float Girth, float ClothBend)
+	{
+		BodyGirth = Girth;
+		ClothBendScale = ClothBend;
+	}
+	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
+	const FHarpyLook& GetHarpy() const { return Harpy; }
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
+	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
+	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.
+	 *  EarCover: headgear over the ears, as on the character screen (0 none, 1 their tops, 2 a closed helmet). */
+	void SetKin(const FKinLook& Look, int32 EarCover = 0);
+	const FKinLook& GetKin() const { return Kin; }
+	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
+	/** A race (docs/design/races.md "The looks", PawnRace.cpp): RaceArt.h's head, hands, feet, skin, horns, claws and tail on this pawn's
+	 *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
+	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
+	int32 GetRace() const { return Race; }
+	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
+	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
+	 *  part a race gets later. The rule: a skinned mesh hung on the body that is not worn, fitted or a stump. Blood, dirt, cuts and
+	 *  bursts treat it as the body's own (docs/design/body-health.md, "Grown parts"), so a new race needs nothing of its own there. */
+	bool IsGrownPart(const USceneComponent* Part) const;
+	void GetGrownParts(TArray<USkeletalMeshComponent*>& Out) const;
+	/** The skin's colour now, linear: a kin's own under its coat, else the pawn's. */
+	FLinearColor GetSkinColour() const;
+	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
+	float GetKinHeadWeight() const { return KinHeadWeight; }
+	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
+	float GetFlightWeight() const { return FlightBody; }
+	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
+	/** How much further its muzzle comes forward than a person's nose, cm: a kiss keeps that much more between the heads. */
+	float GetMuzzleReach() const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -343,6 +393,10 @@ public:
 	bool GetDrawnHeadCentre(FVector& Out) const;
 	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
 	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
+	TArray<TPair<FName, float>> GetShapeSliders() const;
+	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
+	bool GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const;
 	/** The last pair fit (smoke tests, notes). */
 	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
@@ -562,6 +616,8 @@ private:
 	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
+	TOptional<float> BodyGirth;
+	float ClothBendScale = 1.0f;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
 	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
 	TArray<int32> GarmentBendBones;
@@ -584,6 +640,47 @@ private:
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
 	uint32 LimbCoverBits = 0;
+	FHarpyLook Harpy;
+	TWeakObjectPtr<const USkeletalMesh> HarpyBody;  // the body mesh the parts were hung on
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	float HarpyWingFold = -1.0f;  // HarpyArt.h: spread, folded, pulled in tight; -1 not posed yet
+	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
+	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
+	colony::FlightPoseIn FlightLast;
+	colony::FlightPose FlightPose;
+	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
+	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1
+	double FlightClock = -1.0;    // the sim's seconds at the last look, for that beat; -1 not in the air
+	colony::FlightFlow FlightFlow;  // the fluid flight's memory, from the leap until the wings are folded again
+	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
+	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
+	void DestroyHarpy();
+	void SeatHarpyWings();
+	void PoseHarpyWings(float Fold);
+	void SetHarpyLine(UMeshComponent* Mesh) const;
+	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
+	FKinLook Kin;
+	TWeakObjectPtr<const USkeletalMesh> KinBody;  // the body mesh the parts were hung on
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> KinSkins;  // the skin's instances that have the coat
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> KinParts;
+	int32 KinEarCover = 0;
+	float KinHeadWeight = 0.0f;
+	bool bKinShaped = false;  // the body has a kin's shapes on
+	void DestroyKin();
+	void UpdateKinCover();
+	int32 Race = 0;                               // RaceArt.h's RaceKinds
+	FLinearColor RaceSkin = FLinearColor::Black;  // this person's own skin (linear)
+	TWeakObjectPtr<const USkeletalMesh> RaceBody;
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> RaceParts;
+	int32 RaceEarCover = 0;
+	void DestroyRace();
+	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -595,6 +692,10 @@ private:
 	 *  so they go again. */
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** Each bone's own size against the rest pose's (X, Y, Z its scale, W how much longer the bone leading to it is: a build's long
+	 *  shins, big hands), as the body was drawn when a limb came off: a piece made after the cut folded them away keeps them. */
+	TMap<FName, FVector4f> SeveredLimbSizes;
+	void KeepLimbSizes(FName Bone);
 	/** The authored stump ends drawn at cuts (tools/makehuman/mh_stumps.py): they follow the body's build like garments. */
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> StumpEnds;
 	/** The body's authored stump end for a severed bit (SK_MHG_<base>_Stump_<Cut>), on the body's pose, its wound in
@@ -613,6 +714,10 @@ private:
 	FString AppliedMakeHuman;
 	/** The character screen's look text put on the MakeHuman body (ApplyCreatorLook); cleared when the body is remade. */
 	FString AppliedCreatorLook;
+	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
+	bool bAppliedBuilds = true;
+	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
+	bool bAppliedRaces = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -676,6 +781,8 @@ private:
 	float TossSide = 1.0f;           // which way across the jaws its head hangs
 	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
 	 *  for a beast whose mouth isn't known. */
+	/** The flyer whose feet hold it (docs/design/flight.md), else null: a beast's jaws, or nobody. */
+	const ASimPawnActor* TalonsOf(const colony::ThingView& Now) const;
 	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
 	float TossSpin = 0.0f;           // radians a second it still has to be given
 	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
@@ -705,6 +812,7 @@ private:
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
+	bool bWingWhole = false;  // for a moment: a wing already folded away is read whole for the piece that flies off
 	int32 SeveredCaps = 0;
 	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;
@@ -844,6 +952,8 @@ private:
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
 	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
+	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
@@ -858,6 +968,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	/** Draws the body with its rounder outline (its second level of detail) near the camera, when it has one. */
+	void UpdateSmoothOutline();
 	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
 	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;
@@ -1092,6 +1204,7 @@ private:
 	float DrawnYaw = 0.0f;
 	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
 	float RideTwist = 0.0f;
+	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

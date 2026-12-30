@@ -1498,8 +1498,8 @@ void UBuildingSubsystem::RebuildAll()
 	}
 	ReadDefs(Core);
 
-	Chunks.SetNum(colony::Map::kLevels * ChunksX * ChunksY);
-	ScanLists.SetNum(colony::Map::kLevels * ChunksX * ChunksY);
+	Chunks.SetNum(colony::Map::kAllLevels * ChunksX * ChunksY);
+	ScanLists.SetNum(colony::Map::kAllLevels * ChunksX * ChunksY);
 	bBuilt = true;
 	++Stats.FullBuilds;
 	Refresh();
@@ -1771,7 +1771,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 		const FDefLook* Look = LookOfDef(View.def);
 		const int32 CX = BldChunkOf(View.x);
 		const int32 CY = BldChunkOf(View.y);
-		if (!Look || Look->bDrawnElsewhere || (Look->bBuiltElsewhere && View.stage == colony::ConstructionStage::Built) || CX < 0 || CY < 0 || CX >= ChunksX || CY >= ChunksY || View.level < 0 || View.level >= colony::Map::kLevels)
+		if (!Look || Look->bDrawnElsewhere || (Look->bBuiltElsewhere && View.stage == colony::ConstructionStage::Built) || CX < 0 || CY < 0 || CX >= ChunksX || CY >= ChunksY || View.level < 0 || View.level >= colony::Map::kAllLevels)
 		{
 			continue;
 		}
@@ -1895,7 +1895,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 	Stats.Doors = Doors;
 
 	bool bRebuilt = false;
-	for (int32 Level = 0; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 0; Level < colony::Map::kAllLevels; ++Level)
 	{
 		for (int32 CY = 0; CY < ChunksY; ++CY)
 		{
