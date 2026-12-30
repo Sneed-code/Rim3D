@@ -424,7 +424,7 @@ TEST_CASE("heroic leap: air goes out all round, past those the blow reached, and
     const float was = s.y(off), lay = s.x(thing);
     s.send(AbilityAction::Cast, "HeroicLeap", 47.5f, 40.5f);
     MARTIAL_REQUIRE(s.until("land", 90) > 0);
-    CHECK(s.sim->surges().all().size() == 1);
+    CHECK(s.sim->surge().all().size() == 1);
     s.steps(30);
     MESSAGE("man ", s.y(off) - was, " m, thing ", s.x(thing) - lay, " m");
     CHECK(s.y(off) > was + 0.15f);
