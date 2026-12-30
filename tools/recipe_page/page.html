@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipes and tech tree</title>
+<meta name="claude:search" content="Game reference: tech tree, every research project with cost and time, every recipe and building with materials, bench, skill and work time, every material and where it comes from, and a list of what looks wrong in the data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080d0b;--panel:#101815;--raise:#18231f;--line:#2a3833;--text:#e8e3d6;--dim:#a8b3ab;--jade:#5ed4a8;--jadeDark:#143a2e;--ember:#ff9a6b;--bad:#f0746a;
+--Neolithic:#dcab52;--Medieval:#93b8dd;--Industrial:#5ed4a8;--Spacer:#c0a6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 Barlow,system-ui,sans-serif;color-scheme:dark;overflow-wrap:anywhere}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:32px}h2{font-size:24px}h3{font-size:18px}
+p{margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding:0 16px}
+header{padding:20px 0 12px}
+header p{color:var(--dim);margin-top:6px;max-width:78ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none}
+nav a{flex:none;color:var(--dim);text-decoration:none;padding:0 12px;min-height:46px;display:flex;align-items:center;font-weight:500;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--text);border-color:var(--jade)}
+main.wrap{padding-top:16px;padding-bottom:96px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:12px}
+.tools label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+.tools label.grow{flex:1 1 220px}
+.tools label.tick{flex-direction:row;align-items:center;gap:8px;min-height:44px;color:var(--text);font-size:15px}
+.tick input{width:20px;height:20px;accent-color:var(--jade)}
+input[type=search],input[type=number],select{font:inherit;font-size:16px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 10px;width:100%;min-width:0}
+input[type=number]{width:76px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.btn{min-height:44px;min-width:44px;padding:0 14px;background:var(--raise);border:1px solid var(--line);border-radius:4px;text-align:center}
+@media(hover:hover){.btn:hover,.row:hover{background:#1f2d28}.node:hover{border-color:var(--text)}}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+.note{color:var(--dim);font-size:14px;margin-bottom:12px;max-width:80ch}
+.count{color:var(--dim);font-size:14px;margin:0 0 8px}
+/* tree */
+#frame{overflow:auto;border:1px solid var(--line);background:var(--panel);height:min(74vh,900px);border-radius:4px;touch-action:pan-x pan-y;cursor:grab;position:relative}
+#frame.drag{cursor:grabbing;user-select:none}
+#plan{position:absolute;left:0;top:0;transform-origin:0 0}
+#plan svg{position:absolute;inset:0;pointer-events:none}
+#plan path{fill:none;stroke:#44574f;stroke-width:1.5}
+#plan path.on{stroke:var(--jade);stroke-width:2.5}
+#plan path.next{stroke:var(--ember);stroke-width:2}
+.node{position:absolute;width:172px;height:54px;border:1px solid var(--line);border-radius:4px;background:var(--raise);padding:5px 9px;display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+.node b{font-weight:600;font-size:14px}
+.node span{font-size:13px;color:var(--lv);margin-top:2px;white-space:nowrap}
+.node.on{border-color:var(--jade);background:var(--jadeDark)}
+.node.next{border-color:var(--ember)}
+.node.me{outline:2px solid var(--text);outline-offset:1px}
+.node.off{opacity:.3}
+.alone{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.alone .node{position:static}
+/* rows */
+.list{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:48px minmax(0,1.2fr) minmax(0,1.7fr) minmax(0,1.3fr);gap:2px 14px;width:100%;padding:10px 4px;border-bottom:1px solid var(--line);align-items:center;min-height:64px}
+.row.tech{grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.8fr)}
+.row .nm{font-weight:600;font-size:16px}
+.row small,.sub{display:block;font-size:13px;color:var(--dim)}
+.cost{color:var(--ember)}
+.time{color:var(--text);font-variant-numeric:tabular-nums}
+.pic{width:44px;height:44px;background-image:url(icons.webp);background-size:calc(44px*24) auto;flex:none}
+.pic.none{background:none}
+li .new{display:block;font-size:13px}
+.new{color:var(--Neolithic)!important}
+.bad{color:var(--bad)!important}
+@media(max-width:760px){
+ h1{font-size:27px}
+ .row{grid-template-columns:48px minmax(0,1fr)}.row>:nth-child(n+3){grid-column:2}
+ .row.tech{grid-template-columns:minmax(0,1fr)}.row.tech>*{grid-column:1!important}
+ #frame{height:62vh}
+}
+/* detail */
+#detail{position:fixed;z-index:10;right:0;top:0;bottom:0;width:min(420px,100vw);background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:16px 18px 40px;overscroll-behavior:contain;box-shadow:-12px 0 32px #0008}
+#detail[hidden]{display:none}
+@media(max-width:760px){#detail{top:auto;width:100%;max-height:58vh;border-left:0;border-top:1px solid var(--jade);box-shadow:0 -12px 32px #000a}}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:10px}.top>div:nth-last-child(2){flex:1;min-width:0}
+#detail h3{margin:18px 0 6px;color:var(--jade)}
+#detail ul{list-style:none;margin:0;padding:0}
+#detail li{padding:3px 0}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0}dt{color:var(--dim)}dd{margin:0}
+.go{color:var(--text);text-decoration:underline;text-decoration-color:var(--jade);text-underline-offset:3px;padding:5px 0}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 0;min-height:44px;font:600 19px/1.2 "Barlow Condensed",Barlow,sans-serif}
+summary span{color:var(--ember);margin-left:8px}
+details ul{list-style:none;margin:0 0 16px;padding:0}
+details li{padding:7px 0;border-top:1px solid var(--raise);display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:0 16px;align-items:baseline}
+@media(max-width:760px){details li{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Recipes and tech tree</h1><p id="intro">Loading the lists…</p></div></header>
+<nav aria-label="Lists"><div class="wrap" id="tabs"></div></nav>
+<main class="wrap" id="main"></main>
+<aside id="detail" aria-label="Details" hidden></aside>
+<script>
+{
+const META = /*META*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "cls") e.className = v; else if (k === "on") for (const [n, f] of Object.entries(v)) e.addEventListener(n, f);
+    else if (k === "css") for (const [n, x] of Object.entries(v)) e.style.setProperty(n, x);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...kids.flat().filter(k => k != null && k !== false && k !== ""));
+  return e;
+};
+const n0 = x => Math.round(x).toLocaleString("en-US");
+const n2 = x => (+x.toFixed(2)).toLocaleString("en-US");
+const TABS = [["tree", "Tech tree"], ["make", "Make and build"], ["materials", "Materials"], ["research", "Research times"], ["check", "What looks wrong"]];
+const PIECES = "Pieces of pre-made buildings";
+const NOT_YET = "Not in your game yet";
+const BENCH = {1: "simple research bench", 2: "hi-tech research bench"};
+
+const set = {skill: 8, people: 1, bench: "1", zoom: 0, q: "", group: "", fresh: "", allItems: false, sort: "tree"};
+try { Object.assign(set, JSON.parse(localStorage.getItem("recipe-page") || "{}")); } catch {}
+const keep = () => { try { localStorage.setItem("recipe-page", JSON.stringify(set)); } catch {} };
+
+let makes = [], items = [], techs = [], M, I, T, usedIn, madeBy, unlocks, after, picked = null, tab = "";
+
+/* time */
+const skillNow = min => Math.max(+set.skill || 0, min || 0);
+const span = h => h < 1 / 60 ? "under a minute" : h < 1 ? `${Math.round(h * 60)} min` : h < 10 ? `${+h.toFixed(1)} h` : h < 48 ? `${n0(h)} h` : `${n0(h)} h (${+(h / 24).toFixed(1)} days)`;
+const real = h => { const m = h * 2; return m < 1 ? `${Math.max(1, Math.round(m * 60))} s` : m < 90 ? `${m < 10 ? +m.toFixed(1) : n0(m)} min` : `${+(m / 60).toFixed(1)} h`; };
+const workHours = m => { const r = m.at.length || m.t === "recipe" ? META.craft : META.build; return m.w / ((r.base + r.per * skillNow(m.sk[1])) * r.speed) / 3600; };
+const techHours = t => {
+  const r = META.research, tier = Math.max(t.bench, set.bench === "1" ? 1 : 2);
+  const factor = r.bench[tier] + (t.fac || (set.bench === "3" && tier === 2) ? r.bonus : 0);
+  return t.c / (r.perHour * (r.base + r.per * skillNow(0)) * factor * Math.max(1, +set.people || 1));
+};
+const above = t => { const s = new Set(), go = x => [...x.pre, ...x.hid].forEach(p => { if (!s.has(p) && T[p]) { s.add(p); go(T[p]); } }); go(t); return s; };
+const below = t => { const s = new Set(), go = id => (after[id] || []).forEach(c => { if (!s.has(c)) { s.add(c); go(c); } }); go(t.id); return s; };
+
+/* names and pictures */
+const nameOf = id => I[id]?.n || META.names[id] || id;
+const low = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+const pic = i => i < 0 ? el("div", {cls: "pic none"}) : el("div", {cls: "pic", css: {"background-position": `${-(i % 24) * 44}px ${-Math.floor(i / 24) * 44}px`}});
+const needWords = ([n, ids, words, food]) => food ? `${n2(n)} nutrition of ${words || ids.map(i => low(nameOf(i))).join(" or ")}` : `${n2(n)} ${words ? (words.startsWith("any ") ? "of " : "") + words : ids.map(i => low(nameOf(i))).join(" or ")}`;
+const needs = m => m.in.length ? m.in.map(needWords).join(", ") : "nothing";
+const atWords = m => m.at.length ? m.at.map(a => low(nameOf(a))).join(" or ") : m.t === "plan" ? "pieces built on the spot" : "built on the spot";
+const skillWords = m => m.sk[0] ? m.sk[1] ? `${m.sk[0]} ${m.sk[1]}` : `any ${m.sk[0]} skill` : "no skill";
+const makeTime = m => [m.w ? span(workHours(m)) : "", m.wait ? `${m.w ? "then " : ""}${span(m.wait)} in the machine` : ""].filter(Boolean).join(", ") || "no work";
+const link = (ref, text) => el("button", {cls: "go", type: "button", on: {click: () => open(ref)}}, text);
+const freshTag = x => x.new ? el("small", {cls: "new"}, NOT_YET) : x.ch ? el("small", {cls: "new"}, "Changes with the next packs: " + x.ch.join("; ")) : null;
+const li = (...k) => el("li", {}, ...k);
+const h3 = (t, ...k) => k.length ? [el("h3", {}, t), el("ul", {}, k)] : [];
+const facts = (...rows) => el("dl", {}, rows.filter(r => r && r[1] !== "" && r[1] != null).flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
+
+/* the detail panel */
+let backTo = null;
+function open(ref) {
+  const kind = ref.slice(0, 2), id = ref.slice(2);
+  let body;
+  if (kind === "T:" && T[id]) body = techDetail(T[id]);
+  else if (kind === "I:" && I[id]) body = itemDetail(I[id]);
+  else if (M[ref]) body = makeDetail(M[ref]);
+  else return;
+  if ($("detail").hidden) backTo = document.activeElement;
+  $("detail").hidden = false; $("detail").replaceChildren(...body.flat().filter(Boolean)); $("detail").scrollTop = 0;
+  if (kind === "T:") { picked = id; if (tab === "tree") light(true); }
+}
+function shut() { $("detail").hidden = true; picked = null; if (tab === "tree") light(); if (backTo?.isConnected) backTo.focus({preventScroll: true}); }
+const head = (name, sub, icon) => el("div", {cls: "top"}, icon == null ? null : pic(icon), el("div", {}, el("h2", {}, name), el("small", {cls: "sub"}, sub)), el("button", {cls: "btn", type: "button", "aria-label": "Close details", on: {click: shut}}, "Close"));
+
+function techDetail(t) {
+  const before = [...above(t)], own = techHours(t), all = own + before.reduce((s, p) => s + techHours(T[p]), 0), next = after[t.id] || [];
+  return [head(t.n, t.lv + " research"), freshTag(t), t.d && el("p", {}, t.d),
+    facts(["Cost", `${n0(t.c)} points`], ["Time", `${span(own)} of game time, ${real(own)} for you at normal speed`],
+      ["Bench", BENCH[t.bench] + (t.fac ? " with a multi-analyzer beside it" : "")],
+      before.length ? ["From nothing", `${n0(t.c + before.reduce((s, p) => s + T[p].c, 0))} points with the ${before.length} before it, ${span(all)}`] : null),
+    el("p", {cls: "sub"}, "Times are for one or more people who only do research, all day and night."),
+    ...h3("Needs first", ...[...t.pre, ...t.hid].filter(p => T[p]).map(p => li(link("T:" + p, T[p].n), t.hid.includes(p) ? " (the game doesn't show this one)" : ""))),
+    ...h3("Lets you make or build", ...(unlocks[t.id] || []).map(m => li(link(m.id, m.n), m.r.length > 1 ? ` (also needs ${m.r.filter(r => r !== t.id).map(r => low(T[r]?.n || r)).join(" and ")})` : "", m.new ? el("small", {cls: "new"}, NOT_YET) : "")), ...t.crops.map(c => li("Growing " + low(c)))),
+    ...h3("Leads to", ...next.map(p => li(link("T:" + p, T[p].n)))),
+    tab !== "tree" && el("p", {css: {"margin-top": "16px"}}, el("button", {cls: "btn", type: "button", on: {click: () => { picked = t.id; location.hash = "tree"; }}}, "Show in the tree"))];
+}
+function makeDetail(m) {
+  const h = workHours(m);
+  return [head(m.n, m.g, m.ic), freshTag(m), m.d && el("p", {}, m.d),
+    facts(["Made at", atWords(m)], ["Skill", skillWords(m)],
+      m.w ? ["Work", `${n0(m.w)} work: ${span(h)} of game time, ${real(h)} for you, with skill ${skillNow(m.sk[1])}`] : null,
+      m.wait ? ["Machine", `${span(m.wait)} of game time, ${real(m.wait)} for you`] : null,
+      m.out.length && (m.out.length > 1 || m.out[0][0] > 1) ? ["Gives", m.out.map(([n, i]) => `${n2(n)} ${low(nameOf(i))}`).join(", ")] : null,
+      m.p ? ["Power", m.p > 0 ? `gives ${n0(m.p)} W` : `uses ${n0(-m.p)} W`] : null, m.size ? ["Size", m.size.join(" by ") + " cells"] : null, m.parts ? ["Pieces", `${n0(m.parts)}, each built by itself`] : null),
+    ...h3("Materials", ...m.in.map(x => li(x[1].length && !x[2] ? [x[3] ? `${n2(x[0])} nutrition of ` : `${n2(x[0])} `, ...x[1].flatMap((i, k) => [k ? " or " : "", I[i] ? link("I:" + i, low(nameOf(i))) : low(nameOf(i))])] : needWords(x)))),
+    m.in.some(x => !x[1].length && /any (metal|wood|stone)/.test(x[2])) && el("p", {cls: "sub"}, "The material you choose changes the work: stone is slow, wood is quick."),
+    ...h3("Research", ...m.r.filter(r => T[r]).map(r => li(link("T:" + r, T[r].n)))),
+    ...h3("Goes into inventory as", ...m.out.filter(o => I[o[1]]).map(o => li(link("I:" + o[1], I[o[1]].n))))];
+}
+const SRC = {Make: "Made", Mine: "Mined", Gather: "Gathered", Grow: "Grown", Animals: "From animals", Butcher: "Butchered", Fish: "Fished", Drill: "Drilled", Salvage: "Salvaged", Buy: "Bought", Loot: "Taken from enemies", Find: "Found", Quest: "Quest reward", Start: "At the start", Machine: "From a machine", Surgery: "By surgery"};
+function itemDetail(i) {
+  const uses = usedIn[i.id] || [], groups = {};
+  i.src.forEach(s => (groups[s[0]] ||= []).push(s));
+  return [head(i.n, i.g, i.ic), freshTag(i), i.no && el("p", {cls: "bad"}, "Nobody can get this yet."),
+    facts(["Worth", i.v == null ? "" : `${n2(i.v)} silver`], ["Weighs", i.m == null ? "" : `${n2(i.m)} kg`],
+      i.stuff ? ["As a building material", `work ×${i.stuff.build}, strength ×${i.stuff.hp}`] : null),
+    ...Object.entries(groups).flatMap(([k, s]) => h3(SRC[k] || k, ...s.map(x => li(x[2] && M[x[2]] ? link(x[2], x[1]) : x[1])))),
+    ...h3(`Used in ${uses.length} ${uses.length === 1 ? "thing" : "things"}`, ...uses.slice(0, 80).map(m => li(link(m.id, m.n)))),
+    i.stuff && el("p", {cls: "sub", css: {"margin-top": "10px"}}, "Also works wherever a recipe says \"any\" of its kind.")];
+}
+
+/* shared controls */
+const field = (label, input, cls) => el("label", {cls}, label, input);
+const pickOne = (id, value, options, change) => { const s = el("select", {id, on: {change: e => change(e.target.value)}}, options.map(([v, t]) => el("option", {value: v}, t))); s.value = value; return s; };
+const search = redo => field("Search", el("input", {type: "search", id: "q", value: set.q, placeholder: "Name or material", autocomplete: "off", on: {input: e => { set.q = e.target.value; keep(); redo(); }}}), "grow");
+const number = (id, key, max, redo) => el("input", {type: "number", id, min: key === "people" ? 1 : 0, max, value: set[key], inputmode: "numeric", on: {input: e => { set[key] = Math.min(max, Math.max(key === "people" ? 1 : 0, Math.round(+e.target.value) || 0)); keep(); redo(); }}});
+const researchFields = redo => [field("Researchers", number("people", "people", 20, redo)), field("Their skill", number("skill", "skill", 20, redo)),
+  field("Bench", pickOne("bench", set.bench, [["1", "Simple"], ["2", "Hi-tech"], ["3", "Hi-tech with multi-analyzer"]], v => { set.bench = v; keep(); redo(); }))];
+const words = () => set.q.toLowerCase().split(/\s+/).filter(Boolean);
+const hit = (text, w) => w.every(x => text.includes(x));
+function paged(box, rows, draw, none) {
+  let shown = 0;
+  const list = el("div", {cls: "list"}), more = el("button", {cls: "btn", type: "button", css: {"margin-top": "14px"}, on: {click: () => add()}});
+  const add = () => { list.append(...rows.slice(shown, shown += 60).map(draw)); more.hidden = shown >= rows.length; more.textContent = `Show ${Math.min(60, rows.length - shown)} more of ${n0(rows.length - shown)}`; };
+  add(); box.replaceChildren(el("p", {cls: "count"}, rows.length ? `${n0(rows.length)} found` : none), list, more);
+}
+
+/* the tree */
+const PX = 216, PY = 62, PAD = 20;
+let nodes = {}, paths = [];
+function treeTab(box) {
+  const inTree = techs.filter(t => t.x >= 0), W = PAD * 2 + Math.max(...inTree.map(t => t.x)) * PX + 172, H = PAD * 2 + Math.max(...inTree.map(t => t.y)) * PY + 54;
+  nodes = {}; paths = [];
+  const node = t => nodes[t.id] = el("button", {cls: "node", type: "button", css: {"--lv": `var(--${t.lv})`, ...(t.x < 0 ? {} : {left: PAD + t.x * PX + "px", top: PAD + t.y * PY + "px"})}, on: {click: () => open("T:" + t.id)}}, el("b", {}, t.n), el("span", {}));
+  const label = () => { for (const t of techs) { const s = nodes[t.id].lastChild, h = techHours(t); s.textContent = `${t.lv}, ${n0(h)} h${t.new ? ", not yet" : ""}`; } if (picked) open("T:" + picked); };
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("aria-hidden", "true");
+  for (const t of inTree) for (const p of t.draw) {
+    const a = T[p]; if (!a || a.x < 0) continue;
+    const x1 = PAD + a.x * PX + 172, y1 = PAD + a.y * PY + 27, x2 = PAD + t.x * PX, y2 = PAD + t.y * PY + 27, c = Math.min(40, (x2 - x1) / 2 + 8);
+    const path = document.createElementNS(NS, "path"); path.setAttribute("d", `M${x1} ${y1}C${x1 + c} ${y1} ${x2 - c} ${y2} ${x2} ${y2}`); path.from = p; path.to = t.id; paths.push(path); svg.append(path);
+  }
+  const plan = el("div", {id: "plan", css: {width: W + "px", height: H + "px"}}, svg, inTree.map(node)), sizer = el("div", {}), frame = el("div", {id: "frame", tabindex: 0, role: "region", "aria-label": "Tech tree, scrolls both ways"}, sizer, plan);
+  let z = set.zoom || 1;
+  const zoom = (to, save = true) => {
+    const cx = (frame.scrollLeft + frame.clientWidth / 2) / z, cy = (frame.scrollTop + frame.clientHeight / 2) / z;
+    z = Math.min(1.6, Math.max(.2, to)); if (save) { set.zoom = z; keep(); }
+    plan.style.transform = `scale(${z})`; sizer.style.cssText = `width:${W * z}px;height:${H * z}px`;
+    frame.scrollTo(cx * z - frame.clientWidth / 2, cy * z - frame.clientHeight / 2);
+  };
+  const find = go => { const w = words(), found = techs.filter(t => w.length && hit(t.n.toLowerCase(), w)); if (picked && w.length) { $("detail").hidden = true; picked = null; } light(false, w.length ? new Set(found.map(t => t.id)) : null); if (go && found[0]) show(found[0].id); };
+  const btn = (t, l, f) => el("button", {cls: "btn", type: "button", "aria-label": l, on: {click: f}}, t);
+  const q = search(() => find(true)); q.querySelector("input").placeholder = "Find a project";
+  box.append(el("div", {cls: "tools"}, q, researchFields(label), el("div", {css: {display: "flex", gap: "6px"}}, btn("−", "Zoom out", () => zoom(z / 1.25)), btn("+", "Zoom in", () => zoom(z * 1.25)), btn("Whole tree", "Show the whole tree", () => zoom(Math.min(frame.clientWidth / W, frame.clientHeight / H))))),
+    el("p", {cls: "note"}, "Read it left to right. Tap a project to see what it costs, what it needs (green) and what it leads to (orange)."), frame,
+    el("h3", {css: {"margin-top": "22px"}}, "Projects that stand alone"), el("p", {cls: "sub"}, "They need nothing first and lead to nothing else."), el("div", {cls: "alone"}, techs.filter(t => t.x < 0).map(node)));
+  zoom(z, false); label(); if (innerWidth <= 760) frame.scrollTop = Math.min(...inTree.filter(t => !t.x).map(t => t.y)) * PY * z; if (set.q && !picked) find(true);
+  let from = null;
+  frame.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) from = [e.clientX, e.clientY, frame.scrollLeft, frame.scrollTop, false]; });
+  frame.addEventListener("pointermove", e => { if (!from) return; if (!(e.buttons & 1)) { from = null; frame.classList.remove("drag"); return; } const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (from[4] || Math.hypot(dx, dy) > 5) { from[4] = true; frame.classList.add("drag"); frame.scrollTo(from[2] - dx, from[3] - dy); } });
+  frame.addEventListener("click", e => { if (from?.[4]) { e.stopPropagation(); e.preventDefault(); } from = null; frame.classList.remove("drag"); }, true);
+}
+function show(id) {
+  const f = $("frame"), n = nodes[id]; if (!f || !n) return;
+  if (!f.contains(n)) { n.scrollIntoView({block: "center"}); return; }
+  const a = f.getBoundingClientRect(), b = n.getBoundingClientRect(), d = $("detail"), phone = innerWidth <= 760;
+  const right = !d.hidden && !phone ? Math.max(0, a.right - d.getBoundingClientRect().left) : 0;
+  f.scrollBy(b.left + b.width / 2 - a.left - (a.width - right) / 2, b.top + b.height / 2 - a.top - a.height * (phone && !d.hidden ? .3 : .5));
+}
+function light(move, only) {
+  const t = picked && T[picked], up = t ? above(t) : new Set(), down = t ? below(t) : new Set();
+  for (const [id, n] of Object.entries(nodes)) {
+    const me = id === picked;
+    n.className = "node" + (me ? " me on" : up.has(id) ? " on" : down.has(id) ? " next" : t || (only && !only.has(id)) ? " off" : only ? " on" : "");
+  }
+  for (const p of paths) p.setAttribute("class", t && (up.has(p.to) || p.to === picked) && up.has(p.from) ? "on" : t && down.has(p.to) && (down.has(p.from) || p.from === picked) ? "next" : "");
+  if (move && t) show(picked);
+}
+
+/* lists */
+function makeTab(box) {
+  const out = el("div", {}), groups = [...new Set(makes.map(m => m.g))];
+  if (!groups.includes(set.group)) set.group = "";
+  const redo = () => {
+    const w = words(), ok = m => (set.group ? m.g === set.group : m.g !== PIECES) && (!set.fresh || (set.fresh === "new" ? m.new : !m.new)) && hit(m.find, w), rows = makes.filter(ok);
+    const extra = !set.group && w.length ? makes.filter(m => m.g === PIECES && hit(m.find, w)).length : 0;
+    paged(out, rows, m => el("button", {cls: "row", type: "button", on: {click: () => open(m.id)}}, pic(m.ic),
+      el("div", {}, el("span", {cls: "nm"}, m.n), el("small", {}, m.g), freshTag(m)),
+      el("div", {cls: "cost"}, needs(m)),
+      el("div", {}, el("span", {cls: "time"}, makeTime(m) + (m.w ? `, ${n0(m.w)} work` : "")), el("small", {}, `${atWords(m)}, ${skillWords(m)}`), el("small", {}, m.r.length ? "Research: " + m.r.map(r => low(T[r]?.n || r)).join(" and ") : "No research"))), "Nothing found. Try fewer words, or another group.");
+    if (extra) out.prepend(el("p", {cls: "note"}, `${extra} ${extra === 1 ? "piece" : "pieces"} of pre-made buildings also found. Choose that group to see them.`));
+  };
+  box.append(el("div", {cls: "tools"}, search(redo),
+    field("Group", pickOne("group", set.group, [["", "Everything but pieces"], ...groups.map(g => [g, g])], v => { set.group = v; keep(); redo(); })),
+    field("In your game", pickOne("fresh", set.fresh, [["", "Now and coming"], ["old", "Only what is in it now"], ["new", "Only what is still coming"]], v => { set.fresh = v; keep(); redo(); })),
+    field("Worker's skill", number("skill", "skill", 20, redo))),
+    el("p", {cls: "note"}, "Times are game time for one worker of that skill, or of the lowest skill the job takes. One game hour is 2 minutes at normal speed. Up to 4 people can build one thing together."), out);
+  redo();
+}
+function itemTab(box) {
+  const out = el("div", {}), groups = [...new Set(items.map(i => i.g))], w0 = {g: groups.includes(set.itemGroup) ? set.itemGroup : ""};
+  const redo = () => {
+    const w = words();
+    paged(out, items.filter(i => (set.allItems || i.use) && (!w0.g || i.g === w0.g) && hit(i.find, w)), i => el("button", {cls: "row", type: "button", on: {click: () => open("I:" + i.id)}}, pic(i.ic),
+      el("div", {}, el("span", {cls: "nm"}, i.n), el("small", {}, i.g), freshTag(i)),
+      el("div", {}, i.no ? el("span", {cls: "bad"}, "Nobody can get this yet") : i.short || "No source listed"),
+      el("div", {}, i.v == null ? "" : `${n2(i.v)} silver`, el("small", {}, `Used in ${(usedIn[i.id] || []).length} things`))), "Nothing found. Tick \"Show finished goods too\" to search everything.");
+  };
+  box.append(el("div", {cls: "tools"}, search(redo), field("Group", pickOne("itemGroup", w0.g, [["", "All groups"], ...groups.map(g => [g, g])], v => { set.itemGroup = w0.g = v; keep(); redo(); })),
+    el("label", {cls: "tick"}, el("input", {type: "checkbox", id: "all", checked: set.allItems, on: {change: e => { set.allItems = e.target.checked; keep(); redo(); }}}), "Show finished goods too")),
+    el("p", {cls: "note"}, "Everything that goes into something else, and where you get it. Tap one to see all its sources and uses."), out);
+  redo();
+}
+function researchTab(box) {
+  const out = el("div", {}), total = el("p", {cls: "note"});
+  const redo = () => {
+    const w = words(), depth = t => t.total, rows = techs.filter(t => hit(t.find, w));
+    if (set.sort === "cost") rows.sort((a, b) => a.c - b.c); else if (set.sort === "total") rows.sort((a, b) => depth(a) - depth(b)); else rows.sort((a, b) => a.n.localeCompare(b.n));
+    const all = techs.reduce((s, t) => s + techHours(t), 0);
+    total.textContent = `All ${techs.length} projects cost ${n0(techs.reduce((s, t) => s + t.c, 0))} points. With these settings that is ${n0(all / 24)} game days of work without a break, or ${n0(all * 2 / 60)} hours for you at normal speed.`;
+    paged(out, rows, t => el("button", {cls: "row tech", type: "button", on: {click: () => open("T:" + t.id)}},
+      el("div", {}, el("span", {cls: "nm"}, t.n), el("small", {}, `${t.lv}, ${BENCH[t.bench]}${t.fac ? " with multi-analyzer" : ""}`), freshTag(t)),
+      el("div", {}, el("span", {cls: "time"}, span(techHours(t))), el("small", {}, `${n0(t.c)} points; ${n0(t.total)} from nothing`), el("small", {}, t.pre.length + t.hid.length ? "After " + [...t.pre, ...t.hid].map(p => low(T[p]?.n || p)).join(" and ") : "Needs nothing first")),
+      el("div", {}, el("small", {}, "Gives you"), t.gives || "Nothing by itself")), "Nothing found. Try fewer words.");
+  };
+  box.append(el("div", {cls: "tools"}, search(redo), researchFields(redo), field("Order", pickOne("sort", set.sort, [["tree", "By name"], ["cost", "Cheapest first"], ["total", "Soonest from nothing"]], v => { set.sort = v; keep(); redo(); }))), total, out);
+  redo();
+}
+function checkTab(box) {
+  box.append(el("p", {cls: "note"}, "The script looked for these in the game's own data. Nothing has been changed. Tap a name to see the thing itself."),
+    ...META.report.map((s, k) => el("details", {open: k < 3}, el("summary", {}, s.title, el("span", {}, s.rows.length)), s.words && el("p", {cls: "note"}, s.words),
+      el("ul", {}, s.rows.map(([ref, name, why]) => li(el("div", {}, ref && (M[ref] || I[ref.slice(2)] || T[ref.slice(2)]) ? link(ref, name) : name), el("div", {}, why)))))));
+}
+
+const VIEWS = {tree: treeTab, make: makeTab, materials: itemTab, research: researchTab, check: checkTab};
+function route() {
+  const to = location.hash.slice(1), want = VIEWS[to] ? to : "tree";
+  if (want === tab) return;
+  const stay = want === "tree" ? picked : null;
+  if (tab) { $("detail").hidden = true; set.q = ""; }
+  tab = want; picked = stay;
+  $("tabs").querySelectorAll("a").forEach(a => a.getAttribute("href") === "#" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("main").replaceChildren(); VIEWS[tab]($("main")); keep();
+  if (stay) open("T:" + stay);
+}
+
+async function start() {
+  $("tabs").append(...TABS.map(([id, t]) => el("a", {href: "#" + id}, t)));
+  try { [makes, items, techs] = await Promise.all(["makes", "items", "research"].map(async f => { const r = await fetch(f + ".json"); if (!r.ok) throw new Error(f); return r.json(); })); }
+  catch { $("intro").textContent = "The lists could not be loaded. Reload the page to try again."; return; }
+  const index = (rows, key = "id") => Object.fromEntries(rows.map(r => [r[key], r]));
+  M = index(makes); I = index(items); T = index(techs); usedIn = {}; unlocks = {}; after = {};
+  for (const t of techs) for (const p of [...t.pre, ...t.hid]) (after[p] ||= []).push(t.id);
+  for (const m of makes) {
+    if (m.t !== "piece") { for (const i of new Set(m.in.flatMap(x => x[1]))) (usedIn[i] ||= []).push(m); for (const r of m.r) (unlocks[r] ||= []).push(m); }
+    m.find = [m.n, m.g, needs(m), atWords(m), m.sk[0], ...m.r.map(r => T[r]?.n || ""), ...m.out.map(o => nameOf(o[1]))].join(" ").toLowerCase();
+  }
+  for (const i of items) {
+    const by = {}; i.src.forEach(s => (by[s[0]] ||= []).push(s[1]));
+    i.short = Object.entries(by).map(([k, v]) => k === "Make" || k === "Mine" || k === "Grow" || k === "Gather" ? `${SRC[k]}: ${v.slice(0, 2).map(x => x.replace(/^make /, "")).join(", ")}${v.length > 2 ? ` and ${v.length - 2} more` : ""}` : SRC[k] || k).join(". ");
+    i.find = [i.n, i.g, i.short].join(" ").toLowerCase();
+  }
+  for (const t of techs) {
+    t.total = t.c + [...above(t)].reduce((s, p) => s + T[p].c, 0);
+    const g = [...(unlocks[t.id] || []).map(m => low(m.n.replace(/^(Make|Build) /, ""))), ...t.crops.map(c => "growing " + low(c))];
+    t.gives = g.slice(0, 6).join(", ") + (g.length > 6 ? ` and ${g.length - 6} more` : "");
+    t.find = [t.n, t.lv, ...g].join(" ").toLowerCase();
+  }
+  const real = makes.filter(m => m.t !== "piece");
+  $("intro").textContent = `${n0(real.length)} things you can make or build, ${items.length} items and ${techs.length} research projects, read from the game's own files with every waiting pack included (${new Date(META.made + "T12:00:00").toLocaleDateString("en-AU", {day: "numeric", month: "long", year: "numeric"})}). Anything marked "${NOT_YET.toLowerCase()}" is still waiting: ${real.filter(m => m.new).length} things to make and ${techs.filter(t => t.new).length} research projects.`;
+  addEventListener("hashchange", route); addEventListener("keydown", e => { if (e.key === "Escape" && !$("detail").hidden) shut(); });
+  route();
+}
+start();
+}
+</script>
+</body>
+</html>
