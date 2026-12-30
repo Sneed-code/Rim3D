@@ -5,7 +5,7 @@ On frontier with the shockwave spells (ilc35j). sneed asked for it on 2026-12-29
 
 - Done: focus, dash, heroic leap, whirlwind, steel wind strike; one rule for shoving by weight; two switches for ALL spells and moves (spare friends, spare buildings);
   the master menu for every number of every spell and move, `tools/ability_defaults.py` makes the copied numbers the defaults; speed blur with a switch; icons; smoke phases that only record.
-- **Never compiled or seen in Unreal.** uecheck and simcheck are clean. Whole test suite and all 50 simulated games pass on Linux here (2026-12-30); no Windows run yet, start one with `tools/online_run.py` when the machines are free.
+- **Never compiled or seen in Unreal.** uecheck and simcheck are clean. Whole test suite and all 50 simulated games pass on Linux here (2026-12-30), but for the time limit in "loose joints: a heap of limbs stays cheap" (68 ms against 60 in this slow container; code this branch does not touch); no Windows run yet, start one with `tools/online_run.py` when the machines are free.
 - sneed's numbers: 10, 20 and 50 focus, two dash charges at 15 s, three times the thrust's distance, 3 s of whirling, five opponents. Ours: 30 focus for the whirl, all others.
 - Defaults: friends are spared, buildings are not (so a dash breaks a wall). Whoever you are locked on to is always hit.
 - Slots 24 to 27, bar places 26 to 29, keys Num 1, 2, 3, 0. Joining with the other spell branches: no two may share one.
