@@ -31,19 +31,20 @@ def alike(p,Q):      # against a pile of others at once: any shift, also turned 
 def spot(f):
     im=f.convert('L').resize((512,512),Image.BOX); a=np.asarray(im).astype('f'); a/=max(a.mean(),4); q=np.fft.fftfreq(512)[:,None]**2+np.fft.fftfreq(512)[None]**2; g=lambda s:np.fft.ifft2(np.fft.fft2(a)*np.exp(-2*np.pi**2*s*s*q)).real; d=g(5)-g(50); return float(np.abs(d).max()/max(np.percentile(np.abs(d),90),.012)),float(np.abs(d).max())
 RAW={'IronRust','Verdigris','Lead','CastIron'}      # rust and patina hide the metal; lead and raw castings never get bright
-def metal(f,k,im,tone):
+def metal(f,k,im,tone,broad):
     """metal has to read as metal: smooth ground that mirrors NEXT TO dull ground, the grain in the dull part, the marks in the shine and not as sand in the colour"""
     r=np.asarray(Image.open(f.replace('BaseColor','ORM')).convert('RGB').resize((1024,1024),Image.BOX)).astype('f')[...,1]/255; a,b=np.percentile(r,[15,88]); why=[]
     if a>.36 and k not in RAW: why.append(f'no shine: the smoothest parts are still {a:.2f} rough (at most .36)')
     if b-a<.20 and k not in RAW: why.append(f'one gloss all over ({a:.2f} to {b:.2f}): rubbed and dull places must differ by .20')
     if tone>.072 and k not in RAW: why.append(f'reads as sand or cork: marks of 2-8 mm in the COLOUR {tone:.3f} (at most .072), put them in the shine')
+    if broad>.12 and k not in RAW: why.append(f'camouflage: patches of 4 to 25 cm in the COLOUR {broad:.3f} (at most .12); on a big door they repeat')
     return why
 def light(f): a=np.asarray(f.convert('RGB').resize((64,64),Image.BOX)).astype('f')/255; return float(((a**2.2)@np.array([.2126,.7152,.0722])).mean())
 def one(f):
     im=Image.open(f).convert('RGB'); k,o=bands(f,None,im); s=[seen(x) for x in o]; L=limits(k); why=[]
     if k not in CAT: why.append('not in assets/materials.json')
     if s[0]<L[0] or s[1]<L[1] or s[0]<.4*s[2]: why.append(f'soft clouds: marks 2-8 mm {s[0]:.3f} (needs {max(L[0],.4*s[2]):.3f}), 8-40 mm {s[1]:.3f} (needs {L[1]:.3f})')
-    if CAT.get(k,{}).get('family')=='metal': why+=metal(f,k,im,o[0][0])
+    if CAT.get(k,{}).get('family')=='metal': why+=metal(f,k,im,o[0][0],o[2][0])
     r,a=spot(im); li=light(im)
     if r>4.2 and a>.30: why.append(f'one mark stands out ({r:.1f} times the rest): it shows at every repeat')
     if not .004<=li<=.85: why.append(f'gives back {li*100:.1f} % of the light')

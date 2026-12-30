@@ -313,7 +313,7 @@ def main():
             print(f"check_surfaces: sheet {k}: {'; '.join(w)}")
         print(f"check_surfaces: {len(found)} sheets, {len(bad)} fail")
         return 1 if bad or not found else 0
-    wrong = check_code()
+    wrong = check_code() if LIST.exists() else []  # the city game has the tool but not this game's lists
     for w in wrong:
         print("check_surfaces:", w)
     files = sorted({f for m in args.models for f in (m.rglob("*.glb") if m.is_dir() else [m]) if not re.search(r"_LOD\d", f.stem)})
@@ -332,7 +332,7 @@ def main():
         print(f"check_surfaces: {r['name']}: {r['error']}")
     if args.json:
         args.json.write_text(json.dumps(rows, indent=1))
-    known = {k["model"]: k["why"] for k in json.loads(LIST.read_text(encoding="utf-8"))["known"]}
+    known = {k["model"]: k["why"] for k in (json.loads(LIST.read_text(encoding="utf-8"))["known"] if LIST.exists() else ())}
     for r in rows:
         why = next((w for name, w in known.items() if fnmatch.fnmatchcase(r["name"], name)), None)
         if r["fails"] and why:

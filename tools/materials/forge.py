@@ -26,7 +26,7 @@ def wood(r):
     # pores: short dark lines along the board where the scan is darkest; soft early wood lies lower
     st=np.fft.irfft2(np.fft.rfft2(K.rng.random((N,N)).astype('f'))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*9**2+np.fft.rfftfreq(N)[None]**2*.6**2)),(N,N)); por=ss(1.7,2.9,z(st)-.35*d)*ss(.2,.6,noise(40))
     c=c*(.93+.14*w)[...,None]*(1+.045*fine)[...,None]*(1-.42*por)[...,None]
-    n=slope(A['n'],r.get('bump',.13))+fromh(.22*d+.20*fine-1.1*por,.55)*[1,1,0]; save(r['name'],c,n,r.get('rough',.5)+.05*(noise(35)-.5)*2-.035*d+.18*por-.02*fine)
+    n=slope(A['n'],r.get('bump',.13))+fromh((.22*d+.20*fine)*r.get('relief',1.)-1.1*por,.55)*[1,1,0]; save(r['name'],c,n,r.get('rough',.5)+.05*(noise(35)-.5)*2-.035*d+.18*por-.02*fine)
 def stone(r):
     A=scan(r['scan']); A=turned(A,r.get('turn',0)); c,d=base(r,A,r.get('tone',.13),r.get('flat',1)); l=A['c'].mean(2); fine=np.clip(z(l-blur(l,5)),-3,3); w=ss(.35,.75,noise(110))
     c=c*(.95+.10*w)[...,None]; po=.18 if r['family']=='marble' else 1.; n=slope(A['n'],r.get('bump',.15)*(.4 if po<1 else 1))+fromh((.12*fine+.12*d)*po,.5)*[1,1,0]
@@ -49,7 +49,7 @@ def metal(r):
     """Metal reads as metal through its SHINE, not through its colour: smooth rubbed ground (gloss 'rough') with fine scratches, next to dull tarnished ground (gloss 'dull') that carries the scan's own skin.
     tarnish = share of the sheet that is dull; hammer / cast = the shape the tool or the mould left; rust = share with rust in the lows; green = verdigris in the lows"""
     A=turned(scan(r['scan']),r.get('turn',0)); l=A['c'].mean(2); d=np.clip(z(l-blur(l,40)),-3,3); fine=np.clip(z(l-blur(l,4)),-3,3); seed=int(K.rng.integers(1<<30)); mm=2.048/r['metres']      # pixels per mm
-    f=z(noise(26*mm))*.55+z(noise(9*mm))*.4+r.get('speck',.38)*d; f=f-f.mean(); e=np.quantile(f,1-r['tarnish']); k=ss(e-.30,e+.34,f)      # an edge that follows the scan's marks
+    f=z(noise(26*mm))*.55+z(noise(9*mm))*.4+r.get('speck',.38)*d; f=f-f.mean(); e=np.quantile(f,1-r['tarnish']); k=ss(e-.60,e+.66,f)      # an edge that follows the scan's marks
     q=hair(int(2600*r['metres']**2),8*mm+4,90*mm,r.get('ang',12),seed,.3); q2=hair(int(5200*r['metres']**2),3*mm+3,22*mm,r.get('ang',12)+70,seed+1,.8); sc=r.get('scratch',.3); lines=np.clip(q+q2*.8,0,1)
     b=r.get('brush',0.); br=0.
     if b: g=K.rng.random((N,N)).astype('f'); br=z(np.fft.irfft2(np.fft.rfft2(g)*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*.7**2+np.fft.rfftfreq(N)[None]**2*70**2)),(N,N)))+.6*z(np.fft.irfft2(np.fft.rfft2(np.roll(g,99,0))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*2.6**2+np.fft.rfftfreq(N)[None]**2*150**2)),(N,N))); br=np.clip(br/1.17,-3,3)*b
@@ -69,6 +69,7 @@ def metal(r):
     save(r['name'],c,slope(A['n'],.02+.03*k.mean())*[1,1,1]+fromh(h,.42)*[1,1,0]+(fromh(big,1.)*[1,1,0] if not np.isscalar(big) else 0),np.clip(R,.09,.93),m,1-.4*low)
 def paint(r):
     A=turned(scan(r['scan']),r.get('turn',0)); l=A['c'].mean(2); d=np.clip(z(l-blur(l,60)),-3,3); fine=np.clip(z(l-blur(l,5)),-3,3); t=np.array(r['color']); brush=np.fft.irfft2(np.fft.rfft2(K.rng.random((N,N)).astype('f'))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*40**2+np.fft.rfftfreq(N)[None]**2*1.6**2)),(N,N)); brush=z(brush)
+    if r.get('bare')=='wood': brush=np.rot90(brush)      # painted along the board
     B=scan('Metal027'); g=np.clip(z(B['n'][...,0]),-3,3); ch=np.zeros((N,N),'f')
     if r.get('mask')=='red': sat=A['c'][...,0]-A['c'][...,1]; ch=ss(.55,.32,sat/np.percentile(sat,80))*r.get('chips',1.)
     if r.get('mask')=='green': gr=A['c'][...,1]; ch=ss(.62,.42,gr/np.percentile(gr,75))*r.get('chips',1.)

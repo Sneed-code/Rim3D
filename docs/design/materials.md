@@ -27,7 +27,8 @@ A new piece only picks names from layer 3. Nobody paints grain by hand.
 
 `check_surfaces.py --sheets <folder>` (materials) fails on: soft clouds instead of marks of 2 to 8 and 8 to 40 mm; the same scan as
 another material, however coloured, turned or mirrored; one mark that stands out at every repeat; too dark or too bright; no row in the list;
-and for metal: no smooth part, one gloss all over, or grain in the colour (reads as sand or cork).
+and for metal: no smooth part, one gloss all over, grain in the colour (reads as sand or cork), or hand-sized
+patches in the colour (camouflage on a big door).
 `check_surfaces.py <models>` fails on: plain, blurred or missing pictures; parts with no texture placement; pictures pulled out of shape;
 clay-like carving; the same ornament stamped three times. A slot called `KD_<name>` finds its sheet in `textures/` beside the models.
 `swatch.py` prints whether a metal still shines on the finished test plate: brightest to darkest at least 4.4 to 1 (the metals that
@@ -44,6 +45,8 @@ ornament needs several variants, and single actors that are not instanced get no
 
 - Metal is recognised by its shine. Marks belong in the gloss, very little in the colour. Bright base colour (gold .95 .75 .37), dull patches
   next to smooth ones, grain only in the dull ones. Equal grain everywhere is cork.
+- Tarnish on the sheet stays close to the bare colour; strong darkening comes from the place (corners, hollows). Look at a new metal on
+  something huge too: the bank door, 27 m, showed camouflage that the test plate had hidden.
 - Never brighten metal over 1: gold and copper turn white and grey at the edges.
 - Shiny things need something to mirror: a flat grey sky makes the best brass look like cardboard. `surface.mirror()` gives pictures a sky, a
   horizon and dark ground that only mirrored rays see. In Unreal, Lumen and the sky do that.

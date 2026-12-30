@@ -23,7 +23,7 @@ def go(k):
             if nd<=0: continue
             b=bl(S,max(.45,lo/px/2.5))-bl(S,hi/px/2.5); b=np.clip(b/b.std(),-3.5,3.5); add+=b*np.sqrt((h+nd)**2-h*h)*.8
         metal=G.CAT.get(k,{}).get('family')=='metal' and k not in('IronRust','Verdigris') or k in('Enamel','Porcelain','Plastic','Wax')
-        if metal: dull=np.clip((o[...,1]-.3)/.25,.0,1.); c=np.clip(c*(1+add*(.10+.35*dull))[...,None],.01,.97); o[...,1]=np.clip(o[...,1]-add*(.75+.35*dull),.09,.95); add=add*(.10+.25*dull)      # metal carries its marks in the shine, most where it is dull
+        if metal: dull=np.clip((o[...,1]-.3)/.25,.0,1.); c=np.clip(c*(1+add*(.10+.35*dull))[...,None],.01,.97); o[...,1]=np.clip(o[...,1]-add*(1.05+.35*dull),.09,.95); add=add*(.10+.25*dull)      # metal carries its marks in the shine, most where it is dull
         else: c=np.clip(c*(1+add)[...,None],.01,.97); o[...,1]=np.clip(o[...,1]-add*.55,.06,.97); add=add*(.2 if G.CAT.get(k,{}).get('family')=='marble' else 1)      # polished stone: marks to see, not to feel
         gx=(np.roll(add,-1,1)-np.roll(add,1,1))*1.6; gy=(np.roll(add,-1,0)-np.roll(add,1,0))*1.6; n[...,0]-=gx; n[...,1]+=gy; n/=np.linalg.norm(n,axis=2,keepdims=True)
         for a,x in((c,'BaseColor'),(o,'ORM'),(n*.5+.5,'Normal')): Image.fromarray((np.clip(a,0,1)*255).astype('u1')).save(P%x,quality=93)

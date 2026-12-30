@@ -115,7 +115,7 @@ def lay(m):
     h=lambda v,a:math('MULTIPLY',math('SUBTRACT',v,.5),a)
     if metal:      # metal reads by its SHINE: smooth where it is rubbed, dull and grained only where it is left alone. sheen = 0 rubbed .. 1 dull, other on every part
         op=N('ShaderNodeVectorMath',operation='ADD'); L(tc,op.inputs[0]); oc=N('ShaderNodeCombineXYZ'); L(math('MULTIPLY',isl,53.),oc.inputs[0]); L(math('MULTIPLY',isl,17.),oc.inputs[2]); L(oc.outputs[0],op.inputs[1]); op=op.outputs[0]
-        sheen=ramp(math('ADD',math('MULTIPLY',noise(5.5,5.,op),.7),math('MULTIPLY',noise(1.3,2.,op),.3)),.44,.60); gt=gt*.22
+        sheen=ramp(math('ADD',math('MULTIPLY',noise(5.5,5.,op),.42),math('MULTIPLY',noise(.55,4.,op),.58)),.42,.60)      # small patches inside broad ones, so a large door is not dotted evenly; gt=gt*.22
     tone=math('ADD',1.,h(A[2],gt)); tone=math('ADD',tone,h(B[2],gt*.8)); tone=math('ADD',tone,h(isl,own*2)); tone=math('ADD',tone,h(rnd,own)); st=noise(.16,5.); tone=math('ADD',tone,h(st,.42*wx))
     rain=math('MULTIPLY',ramp(noise(1.,4.,pos,(1.3,1.3,.045)),.50,.72),math('MULTIPLY',side,ramp(noise(.09,2.),.38,.62))); tone=math('SUBTRACT',tone,math('MULTIPLY',rain,.34*wx))
     ed=ramp(geo.outputs['Pointiness'],.515,.60); hol=ramp(geo.outputs['Pointiness'],.485,.42)
