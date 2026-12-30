@@ -44,7 +44,7 @@ public:
 	void GetSkinPoints(TArray<FVector>& Out, int32 Stride, TArray<FName>* OutBones = nullptr) const;
 	/** A bone at or below the cut as it is posed on the piece (component space of `Mesh`, one of its copied meshes). Parents first.
 	 *  The rule for loose things finds the joints among them itself (colony::loose::readLimbs) and bends them. */
-	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest) { LimpBones.Add({Mesh, Bone, Parent, Rest}); }
+	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest);
 	/** The copied mesh that has this bone on the piece, for what is worn there; null: none. */
 	UPoseableMeshComponent* FindMeshWith(FName Bone) const;
 	void AddMesh(UPoseableMeshComponent* Mesh) { Meshes.Add(Mesh); }

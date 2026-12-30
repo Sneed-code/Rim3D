@@ -721,9 +721,9 @@ void USpellSubsystem::DrawReadout()
 		const float Share = bHeld ? 1.0f - Spell->phaseT : Spell->power;
 		const float Radius = 27.0f * Scale;
 		Draw->PathArcTo(Middle, Radius, 0.0f, UE_TWO_PI, 48);
-		Draw->PathStroke(IM_COL32(0, 0, 0, 90), 0, 3.5f * Scale);
+		Draw->PathStroke(IM_COL32(0, 0, 0, 90), 3.5f * Scale);
 		Draw->PathArcTo(Middle, Radius, -UE_HALF_PI, -UE_HALF_PI + UE_TWO_PI * FMath::Clamp(Share, 0.001f, 1.0f), 48);
-		Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : IM_COL32(176, 200, 255, 240), 0, 2.4f * Scale);
+		Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
 	}
 	if (!Def)
 	{
