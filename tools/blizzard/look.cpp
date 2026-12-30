@@ -49,13 +49,14 @@ static int rime(char** argv) {
 #pragma omp parallel for schedule(dynamic, 4)
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
         const size_t o = size_t(y) * w + x; const float* q = &in[o * 17]; const float3 P = float3(q[0], q[1], q[2]) - mid, N(q[3], q[4], q[5]), G(q[6], q[7], q[8]); const float3 base(q[10], q[11], q[12]), pic(q[13], q[14], q[15]);
+        const float wide = length(float3(q[0] - v[2], q[1] - v[3], q[2] - v[4])) * 36.0f / v[8] / float(w);
         const bool ground = q[9] < 0; const float much = ground ? BlGroundRime(P, radius, all, seed) : q[9], drift = ground ? BlDrift(P, radius, seed) : 0.5f;
         const float2 left = BlShade(P, radius, high, gather, sun); const float facing = max(dot(N, sun), 0.0f), lit = q[16];
         // What of the picture is sun and what is sky.
         const float3 direct = sunlight * (facing * lit), whole = direct + sky; float3 c = pic * ((direct * left.x + sky * left.y) / whole);
         if (much > 0.001f && base.x + base.y + base.z > 0.0f) {
-            const float4 s = snow(G, N); const float4 r = ground ? BlRime(G, N, much, drift, float3(s.x, s.y, s.z)) : BlBodyRime(G, N, much); const float e = 0.006f;
-            const auto hi = [&](float3 g) { return !ground ? 0.004f * BlBodyRime(g, N, much).w : BlRimeHigh(g, N, much, drift, snow(g, N).w); };
+            const float4 s = snow(G, N); const float4 r = ground ? BlRime(G, N, much, drift, float3(s.x, s.y, s.z)) : BlBodyRime(G, N, much, wide); const float e = 0.006f;
+            const auto hi = [&](float3 g) { return !ground ? 0.004f * BlBodyRime(g, N, much, wide).w : BlRimeHigh(g, N, much, drift, snow(g, N).w); };
             const float h0 = hi(G); float3 g = float3(hi(G + float3(e, 0, 0)) - h0, hi(G + float3(0, e, 0)) - h0, hi(G + float3(0, 0, e)) - h0) / e; g = g - N * dot(g, N); const float3 n = normalize(N - g * 1.2f);
             const float3 light = sunlight * (max(dot(n, sun), 0.0f) * lit * left.x) + sky * (left.y * (0.66f + 0.34f * n.z));
             // It hands light on inside itself: never quite dark on the side away from it.

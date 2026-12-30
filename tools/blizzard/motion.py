@@ -11,7 +11,7 @@ WK, SHOT = sys.argv[1:3]; FPS = 24; LIFE, THAW, RADIUS = 10., 10., 5.; ease = C.
 # who, where, the way they look (degrees; 0 is +y), stand or walk. opens: when in the film it breaks loose. cam: eye, looks at, lens; or two of them, it glides from one to the other.
 SHOTS = dict(wide=dict(seconds=7.2, opens=1.5, caster=('woman', (-10.1, -7.2), 126), who=[('man', (2.6, .6), -72, 'walk'), ('bigman', (-3.2, -1.2), 78, 'walk'), ('smallwoman', (.2, 2.4), -35, 'stand')], cam=[((-11.9, -11.6, 1.75), (-.6, 0, 4.7), 19), ((-11.2, -10.6, 1.75), (-.2, 0, 4.5), 19)]),
              inside=dict(seconds=4.6, opens=-2.6, who=[('man', (-.5, 1.5), 8, 'walk'), ('smallwoman', (1.7, 3.0), -25, 'stand')], cam=[((.55, -3.9, 1.55), (.1, .2, 1.15), 29), ((.75, -3.6, 1.55), (.1, 0, 1.1), 29)]),
-             thaw=dict(seconds=11.3, opens=-9.2, who=[('bigman', (-1.2, -.8), 30, 'stand')], cam=[((3.4, -7.2, 1.7), (-.4, 0, 2.3), 22)]))
+             thaw=dict(seconds=11.3, opens=-9.2, who=[('bigman', (-1.2, -.8), 30, 'stand')], cam=[((3.2, -7.4, 1.7), (-.5, 0, 3.2), 19), ((.2, -4.3, 1.5), (-1.05, -.7, .95), 24)]))
 S = SHOTS[SHOT]; PACE = S.get('speed', 1.); N = int(S['seconds'] * FPS); Z = {}
 clock = lambda i: i / FPS * S.get('speed', 1.) - S['opens']
 inside = lambda x, y, c: 0 <= c < LIFE and math.hypot(x, y) < RADIUS
