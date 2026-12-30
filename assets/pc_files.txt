@@ -373,6 +373,8 @@
 2936396	game/Saved/Mocap/WakeUpRubEyes/WakeUpRubEyes.fbx	Mocap/clean
 3067772	game/Saved/Mocap/WakeUpStretch/WakeUpStretch.fbx	Mocap/clean
 2887612	game/Saved/Mocap/WhipStrokes/WhipStrokes.fbx	Mocap/clean
+2701532	game/Saved/Mocap/DashTwo/DashTwo.fbx	Mocap/clean
+2700236	game/Saved/Mocap/DashOne/DashOne.fbx	Mocap/clean
 2603116	game/Saved/Mocap/Whirlwind/Whirlwind.fbx	Mocap/clean
 3653660	game/Saved/Mocap/WorkControls/WorkControls.fbx	Mocap/clean
 5747778	{codex}/BO_Textures/T_BO_Brass_BaseColor.png	3rk0iu/boats-pack

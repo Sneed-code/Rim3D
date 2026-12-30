@@ -38,7 +38,9 @@ constexpr float kMartialSpent = 0.22f;     // with less than this share of its s
 constexpr int kMartialBackSteps = 5;
 constexpr float kMartialAlong = 0.6f;  // which way a dash throws whoever it goes through
 constexpr float kMartialAside = 0.8f;
-constexpr const char* kMartialThrust = "Motion_SS_Riposte";  // what a dash looks like
+constexpr const char* kMartialThrust = "Motion_SS_Riposte";  // the one thrust that is a straight one, a spear's
+constexpr const char* kMartialDashTwo = "Motion_DashTwo";  // what a dash looks like, both hands on the weapon
+constexpr const char* kMartialDashOne = "Motion_DashOne";
 constexpr const char* kMartialWhirl = "Motion_Whirlwind";
 constexpr int kMartialThings = 30;         // loose things a landing sends flying
 
@@ -395,11 +397,11 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
     switch (a->kind) {
         case AbilityKind::Dash:
             m.left = n->range;
-            // The straight thrust with every weapon: the thrust of most is a leap with a whole turn in it, which a dash has no time for.
-            if (const MotionClip* thrust = combat_.motion().clip(kMartialThrust); thrust != nullptr && thrust->hitSeconds > 0.0f) {
-                play(m, thrust, m.steps + 2, false);
-            } else {
-                play(m, melee_.moveClip(pawn, SoulsAttack::Thrust), m.steps + 2, false);
+            // A straight thrust with every weapon: that of most is a leap with a whole turn in it, which a dash has no time for.
+            {
+                const MotionClip* own = melee_.moveClip(pawn, SoulsAttack::Thrust);
+                const MotionClip* dash = own != nullptr && own == combat_.motion().clip(kMartialThrust) ? own : combat_.motion().clip(melee_.twoHander(pawn) ? kMartialDashTwo : kMartialDashOne);
+                play(m, dash != nullptr && dash->hitSeconds > 0.0f ? dash : own, m.steps + 2, false);
             }
             break;
         case AbilityKind::Leap:

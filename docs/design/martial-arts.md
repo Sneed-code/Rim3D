@@ -24,7 +24,7 @@ The older talent `FocusedAim` (slow time while aiming) has nothing to do with it
 
 ## How they look
 
-- The dash plays the weapon's own thrust clip, held at its blow while the body flies; leap and strikes use the heavy and jumping blows.
+- The dash plays a straight thrust: a spear's own, else `Motion_DashTwo` or `Motion_DashOne` (`tools/melee/thrust.py`; most weapons' own thrust is a leap with a whole turn in it), held at its blow while the body flies; leap and strikes use the heavy and jumping blows.
 - **Whirlwind** has a clip of its own, `Motion_Whirlwind`: the feet of a recorded spinning cut under the arms of a wide level cut, made by
   `tools/melee/whirl.py`. It is once round with its turning taken out (`"loop": 1`: the last frame is the first); the sim turns the body, clockwise seen from
   above, so a blow falls where the blade is drawn. `PawnActor::UpdateMotionClip` never plays a looped clip on by itself, it is put at the sim's moment.

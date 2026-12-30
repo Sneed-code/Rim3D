@@ -861,6 +861,18 @@
       "source": "project files Mocap/clean/Sculpt/Sculpt.fbx"
     },
     {
+      "name": "DashTwo",
+      "fbx": "game/Saved/Mocap/DashTwo/DashTwo.fbx",
+      "comment": "The dash: a straight thrust, both hands on the weapon (tools/melee/thrust.py, tofbx.py).",
+      "source": "project files Mocap/clean/DashTwo/DashTwo.fbx"
+    },
+    {
+      "name": "DashOne",
+      "fbx": "game/Saved/Mocap/DashOne/DashOne.fbx",
+      "comment": "The dash: a straight thrust, one-handed (tools/melee/thrust.py, tofbx.py).",
+      "source": "project files Mocap/clean/DashOne/DashOne.fbx"
+    },
+    {
       "name": "Whirlwind",
       "fbx": "game/Saved/Mocap/Whirlwind/Whirlwind.fbx",
       "loop": true,
