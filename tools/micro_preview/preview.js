@@ -78,7 +78,7 @@ vec3 Nm = vec3(0.0, 0.0, 1.0);
 ${worn}
 oc = c; orr = r; om = metalOut; ob = T * bump.x + bi * bump.y;
 }
-vec3 micro(vec3 Base, float Rough, float Metal, vec3 Nrm, vec3 P, vec3 PX, vec3 PY, vec3 WX, vec3 WY, float Body, float Bare, float Amount, float Quality, float Fixed) {
+vec3 micro(vec3 Base, float Rough, float Metal, vec3 Nrm, vec3 P, vec3 PX, vec3 PY, vec3 WX, vec3 WY, float Body, float Bare, float Amount, float Quality, float Copy, float Fixed) {
 ${hlsl}
 }
 void main() {`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -93,7 +93,7 @@ if (uAge.x + uAge.y > 0.0) {
   normal = normalize(normal + mat3(viewMatrix) * vec3(pb.x, pb.z, pb.y));
 }
 vec3 wAt = -vViewPosition * 100.0 * uScale;
-diffuseColor.rgb = micro(diffuseColor.rgb, roughnessFactor, metalnessFactor, normal, vOwn, dFdx(vOwn), dFdy(vOwn), dFdx(wAt), dFdy(wAt), uBody, uBare, uAmount, 1.0, 0.0);
+diffuseColor.rgb = micro(diffuseColor.rgb, roughnessFactor, metalnessFactor, normal, vOwn, dFdx(vOwn), dFdy(vOwn), dFdx(wAt), dFdy(wAt), uBody, uBare, uAmount, 1.0, 0.0, 0.0);
 roughnessFactor = OutRough; normal = OutNormal;`);
       };
       m.needsUpdate = true;

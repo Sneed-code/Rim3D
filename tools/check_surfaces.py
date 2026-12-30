@@ -11,7 +11,11 @@ plain in its own pictures (a bolt, a pipe). What the grain can't save, and what 
   big      more than a third of the model has neither tone, bumps nor gloss at the size of a hand (about 25 cm): it needs panels,
            seams, a second scan or wear painted in, not a finer texture;
   nomap    a slot with no colour picture or no bump map;
-  blurred  most of the model has under 100 pixels a metre: its own paint is mush from two metres away.
+  blurred  most of the model has under 100 pixels a metre: its own paint is mush from two metres away;
+  unlaid, stretched, clay, stamped   what no surface can save, see tools/materials/shape_check.py.
+
+  python3 tools/check_surfaces.py --sheets <folder>...  the material sheets (T_KD_<name>_BaseColor/Normal/ORM) of both games:
+           real marks instead of soft clouds, no two from one scan, no mark that repeats, metal that shines (docs/design/materials.md)
 """
 import argparse
 import fnmatch
@@ -25,6 +29,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent / "materials"))
 LIST = ROOT / "assets" / "micro_surfaces.json"
 EDITOR = ROOT / "game" / "Source" / "Rim3DEditor"
 BLOCK = 16           # pixels; local variation is measured over blocks of this many
@@ -132,6 +137,9 @@ def carried(files):
     for d in folders:
         for f in d.glob("*_Textures/T_*_BaseColor.png"):
             out.setdefault(f.name[2:-len("_BaseColor.png")], (f, -1))
+    for d in folders | {f.parent.parent for f in files}:  # the shared material set: slot KD_<name>, sheets in textures/ beside or above the models
+        for f in sorted((d / "textures").glob("T_KD_*_BaseColor.jpg")):
+            out.setdefault(f.name[2:-len("_BaseColor.jpg")], (f, -1))
     return out
 
 
@@ -179,16 +187,21 @@ def borrowed(path, at):
 
 def measure(path, sheets=None):
     import numpy as np
+    import shape_check
     doc, blob = read_glb(path)
-    faces = {}
+    faces, shape = {}, []
     for mesh, m in matrices(np, doc):
         for prim in doc["meshes"][mesh]["primitives"]:
-            if prim.get("mode", 4) != 4 or "TEXCOORD_0" not in prim["attributes"]:
+            if prim.get("mode", 4) != 4:
                 continue
             p = accessor(np, doc, blob, prim["attributes"]["POSITION"]) @ m[:3, :3].T + m[:3, 3]
-            uv = accessor(np, doc, blob, prim["attributes"]["TEXCOORD_0"])
+            uv = accessor(np, doc, blob, prim["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in prim["attributes"] else None
             idx = accessor(np, doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64) if "indices" in prim else np.arange(len(p) // 3 * 3).reshape(-1, 3)
-            faces.setdefault(prim.get("material", -1), []).append((p, uv, idx))
+            slot = doc["materials"][prim["material"]] if "material" in prim else {}
+            if not (slot.get("alphaMode") == "BLEND" or GLASS.search(slot.get("name", "")) or any(slot.get("emissiveFactor", (0,)))):
+                shape.append((slot.get("name", "(none)"), p, uv, idx))
+            if uv is not None:
+                faces.setdefault(prim.get("material", -1), []).append((p, uv, idx))
     out = {"name": path.stem, "area": 0.0, "plain": 0.0, "plainSmall": 0.0, "blurred": 0.0, "nomap": [], "parts": [], "ppm": 0.0}
     for number, prims in faces.items():
         mat = doc["materials"][number] if number >= 0 else {"name": "(none)"}
@@ -243,6 +256,8 @@ def measure(path, sheets=None):
     out["area"] = round(out["area"], 3)
     missing = sum(a for _, a, _ in out["nomap"]) / whole
     out["fails"] = [w for w, bad in (("big", out["plain"] > BIG_SHARE and out["plain"] * whole > BIG_AREA), ("nomap", missing > 0.05), ("blurred", out["blurred"] > BLURRED_SHARE)) if bad]
+    out["shape"] = shape_check.faults(shape)
+    out["fails"] += sorted(out["shape"])
     # The worst first: how much of it is plain, larger things a little sooner.
     out["score"] = round((out["plain"] + 0.4 * out["plainSmall"] + 0.5 * missing + 0.3 * out["blurred"]) * whole ** 0.25, 3)
     out["parts"] = sorted(out["parts"], key=lambda q: -q["m2"])[:6]
@@ -288,7 +303,16 @@ def main():
     ask.add_argument("--worst", type=int, default=30)
     ask.add_argument("--jobs", type=int, default=3)
     ask.add_argument("--json", type=Path)
+    ask.add_argument("--sheets", nargs="+", metavar="FOLDER", help="check material sheets instead of models")
     args = ask.parse_args()
+    if args.sheets:
+        import sheet_check
+        found = sheet_check.check(args.sheets, args.jobs, show=args.all)
+        bad = {k: w for k, w in found.items() if w}
+        for k, w in sorted(bad.items()):
+            print(f"check_surfaces: sheet {k}: {'; '.join(w)}")
+        print(f"check_surfaces: {len(found)} sheets, {len(bad)} fail")
+        return 1 if bad or not found else 0
     wrong = check_code()
     for w in wrong:
         print("check_surfaces:", w)
@@ -300,6 +324,8 @@ def main():
     rows = sorted((r for r in rows if "error" not in r), key=lambda r: -r["score"])
     for r in rows if args.all else rows[:args.worst]:
         print(f"{r['score']:6.2f} {r['name'][:38]:38} {r['area']:8.2f} m2  plain {r['plain']:4.0%}  close-up {r['plainSmall']:4.0%}  {r['ppm']:5d} px/m  {' '.join(r['fails'])}")
+        for k, w in r["shape"].items():
+            print(f"         {k}: {w}")
         for q in r["parts"] if args.parts else ():
             print(f"         {q['slot'][:30]:30} {q['m2']:8.4f} m2 at {q['at']} tone {q['tone']} bump {q['bump']} gloss {q['gloss']} {q['ppm']} px/m")
     for r in broken:
@@ -313,7 +339,7 @@ def main():
             print(f"check_surfaces: {r['name']} is plain, known: {why}")
     failed = [r for r in rows if r["fails"] and not any(fnmatch.fnmatchcase(r["name"], name) for name in known)]
     if files:
-        print(f"check_surfaces: {len(rows)} models, {len(failed)} too plain, {len(broken)} could not be read")
+        print(f"check_surfaces: {len(rows)} models, {len(failed)} fail, {len(broken)} could not be read")
     if not wrong and not files:
         print("check_surfaces: lists and materials agree")
     return 1 if wrong or failed or broken else 0

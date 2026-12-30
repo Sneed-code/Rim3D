@@ -5,9 +5,9 @@ from now on; and not everything needs dirt. Clean things are clean but rich in d
 
 ## How it works
 
-- **One grain for all models.** `tools/micro_surfaces.py` makes 16 tiling layers from CC0 ambientCG scans (cast, machined,
+- **One grain for all models.** `tools/micro_surfaces.py` makes 23 tiling layers from CC0 ambientCG scans (cast, machined,
   forged and sheet metal, paint, rubber, plastic, enamel, canvas, twill, fine cloth, knit, leather, wood, ballistic cloth,
-  stone). A layer has no colour: it leans the model's own bumps, gloss and tone.
+  granite, marble, sandstone, limestone, slate, brass, pine, other stone). A layer has no colour: it leans the model's own bumps, gloss and tone.
 - **Put in at one place.** The WetLook commandlet lays it into every lit material under `Generated`, before cracks, wear and
   rain (`MicroSurface.h`, `MicroSurfaceShader.hlsl`). No model is imported again.
 - **Real size.** The grain lies in the model's own space, in metres, from three sides, and counts how large the thing is
@@ -33,6 +33,8 @@ Without a model it checks the lists and that no material folder escapes the grai
 First run (2026-12-23, 325 models in cloud storage; the older ones on the PC are still to be measured): worst were the
 biosculpter pod's shell (40 pixels a metre), the concrete ceilings, and the robotics kit's rubber, plastic and graphite, whose
 bump maps were too weak to see. The tunneler mech failed at 69 pixels a metre and was painted again (482 now, `tools/worker_mechs/repaint.py`).
+
+The materials themselves, the tests for texture placement, clay and stamped ornament, and the city game: `materials.md`.
 
 ## Looking at it
 

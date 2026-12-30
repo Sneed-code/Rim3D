@@ -12,6 +12,7 @@
 #include "Materials/MaterialExpressionDDX.h"
 #include "Materials/MaterialExpressionDDY.h"
 #include "Materials/MaterialExpressionLocalPosition.h"
+#include "Materials/MaterialExpressionPerInstanceRandom.h"
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureObject.h"
@@ -131,7 +132,7 @@ namespace MicroSurface
 		Texture->Filter = TF_Trilinear;
 		Texture->AddressX = TA_Wrap;
 		Texture->AddressY = TA_Wrap;
-		Texture->NeverStream = true;  // one texture (22 MB) that is on screen all the time
+		Texture->NeverStream = true;  // one texture (about 31 MB) that is on screen all the time
 		Texture->LODGroup = TEXTUREGROUP_World;
 		Texture->PostEditChange();
 		UPackage* Outer = Texture->GetOutermost();
@@ -299,6 +300,15 @@ namespace MicroSurface
 		Quality->ParameterName = WetnessShared::MicroParam;
 		Quality->ParameterId = Collection->GetParameterId(WetnessShared::MicroParam);
 		From(TEXT("Quality"), Quality);
+		if (bSkinned)
+		{
+			auto* One = Node<UMaterialExpressionConstant>(Material, -1000, Y + 180);
+			From(TEXT("Copy"), One);  // people are one of a kind
+		}
+		else
+		{
+			From(TEXT("Copy"), Node<UMaterialExpressionPerInstanceRandom>(Material, -1000, Y + 180));
+		}
 		auto* Fixed = Node<UMaterialExpressionConstant>(Material, -1000, Y + 60);
 		Fixed->R = bSkinned ? 1.0f : 0.0f;
 		From(TEXT("Fixed"), Fixed);

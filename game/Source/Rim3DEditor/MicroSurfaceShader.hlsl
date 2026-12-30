@@ -7,6 +7,7 @@
 // WX, WY                    the same change in the world, for the size it is drawn at and the way the bumps lean
 // Body, Bare                which grain the non-metal and the metal parts have (MICRO_...), -1: work it out from the maps
 // Amount                    0 none, 1 as scanned; Quality the player's option
+// Copy                      0 to 1, another for every placed copy (0 where there is only one): no two show the same marks in the same spot
 // Fixed                     1 where the drawn size must not be measured (skin moves, and the measure with it)
 // Micro                     the layers of tools/micro_surfaces.py: slopes, gloss, light and dark, all about 0.5
 //
@@ -25,7 +26,8 @@ if (microFade <= 0.001 || microOwn < 1.0e-6 || microWorld < 1.0e-6)
 }
 // The size the piece is drawn at, in quarter steps so that it never flickers.
 float microSize = Fixed > 0.5 ? 1.0 : exp2(round(log2(microWorld / microOwn) * 4.0) / 4.0);
-float3 microP = P * 0.01 * microSize;
+// Every placed copy starts elsewhere in the grain.
+float3 microP = P * 0.01 * microSize + float3(Copy * 7.31, frac(Copy * 13.7) * 5.3, frac(Copy * 29.3) * 3.9);
 float3 microDX = PX * 0.01 * microSize;
 float3 microDY = PY * 0.01 * microSize;
 // Laid on from the side the face looks to most; "up" stays up.
@@ -74,6 +76,15 @@ float microTone = (microFine.a - 0.5) * 1.1 + (microWide.a - 0.5) * 0.9;
 float microGloss = (microFine.b - 0.5) * 0.45 + (microWide.b - 0.5) * 0.45;
 float2 microSlope = (microFine.rg * 2.0 - 1.0) * microFade;
 
+// Metal must read as metal: its marks live in the shine, not in the colour (that looks like sand or cork), and the grain lies
+// where it is left alone. Where it is rubbed it stays smooth and bright. The large copy of the grain says where.
+float microDull = saturate(0.5 + (microWide.b - 0.5) * 3.0 + (microWide.a - 0.5) * 1.5);
+microTone *= lerp(1.0, 0.18 + 0.17 * microDull, microBare);
+microSlope *= lerp(1.0, 0.25 + 0.75 * microDull, microBare);
+microGloss = lerp(microGloss, microGloss * (0.6 + 0.6 * microDull) + (microDull - 0.5) * 0.20, microBare);
+// A little of its own shade for every copy.
+microTone += (frac(Copy * 53.1) - 0.5) * 0.10 * step(1.0e-4, Copy);
+
 // Which way on the surface the grain's two directions run, in the world.
 float microTurn = microUX.x * microUY.y - microUX.y * microUY.x;
 float microSign = microTurn < 0.0 ? -1.0 : 1.0;
@@ -81,6 +92,5 @@ float3 microRight = normalize((WX * microUY.y - WY * microUX.y) * microSign + 1.
 float3 microDown = normalize((WY * microUX.x - WX * microUY.x) * microSign + 1.0e-9);
 float3 microLean = microRight * microSlope.x - microDown * microSlope.y;
 OutNormal = MICRO_NORMAL(microLean);
-// Mirror-smooth metal is the plainest of all: it loses a little of its shine.
-OutRough = clamp(Rough + (microGloss + 0.05 * microBare * (1.0 - smoothstep(0.1, 0.35, Rough))) * microFade, 0.05, 1.0);
+OutRough = clamp(Rough + microGloss * microFade, 0.05, 1.0);
 return saturate(Base * (1.0 + microTone * microFade) + microTone * microFade * 0.012);
