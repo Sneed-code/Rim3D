@@ -2,6 +2,16 @@
 "about": "Made by tools/citygen/district/pack.py; do not edit.",
 "parts": [
 [
+"part-90-0.bin",
+24000000,
+"d3d3725ec5bcc98d1b0833e7813e3ecab8846d41c93039c6c21184f6e69eec2c"
+],
+[
+"part-90-1.bin",
+1344052,
+"8e9800036789b23c3e31dc32883bde62773843ae513d16794f6386526f8738d5"
+],
+[
 "part-00-0.bin",
 8770220,
 "26cc97e6ae0487c1a466e378c133423974c3639df16481ac59a34838bb183784"
@@ -7253,6 +7263,18 @@
 "borrowed/textures/T_UR_Trim_ORM.png": [
 465263,
 "c31903b1184d76a9d075f86f5a38bad747a22cc5195a11df1cf888354c823171"
+],
+"borrowed/textures/T_EstateSheet_diff.jpg": [
+6018056,
+"64524b5578a2369fcbf9ec00df18be437541cc4fff9956631be22de37794d4fe"
+],
+"borrowed/textures/T_EstateSheet_nor.jpg": [
+7824533,
+"8ffadd6771bab760a2d27fc7b10c31252cee7ec9b06c3f079eb1c114283dc2d7"
+],
+"borrowed/textures/T_EstateSheet_orm.jpg": [
+12154377,
+"89ff31c6b7968269284b1eef4149cb4b623981065cbeb538d4ee8768a0b1a3d5"
 ],
 "borrowed/textures/T_WallSheet_diff.jpg": [
 6418992,
