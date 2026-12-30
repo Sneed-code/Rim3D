@@ -2453,3 +2453,547 @@
 2477373	{codex}/WG_Textures/T_WG_Wheel_ORM.png	dprq3q/wagons-pack.tar.gz
 2440	{codex}/WG_facts.json	dprq3q/wagons-pack.tar.gz
 -	assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb	ud3xgp (raw model, downloaded on the PC)
+435440	{codex}/Apparel_LinePack/Apparel_LinePack.glb	iytdq6/town-kit.tar.gz
+1483208	{codex}/Apparel_LineSet/Apparel_LineSet.glb	iytdq6/town-kit.tar.gz
+48804	{codex}/CR_Awn_Canopy_A/CR_Awn_Canopy_A.glb	iytdq6/town-kit.tar.gz
+65092	{codex}/CR_Awn_Canopy_B/CR_Awn_Canopy_B.glb	iytdq6/town-kit.tar.gz
+43144	{codex}/CR_Beside_Lamp/CR_Beside_Lamp.glb	iytdq6/town-kit.tar.gz
+120000	{codex}/CR_Beside_Planter/CR_Beside_Planter.glb	iytdq6/town-kit.tar.gz
+454340	{codex}/CR_Corner/CR_Corner.glb	iytdq6/town-kit.tar.gz
+329564	{codex}/CR_Door_A/CR_Door_A.glb	iytdq6/town-kit.tar.gz
+498788	{codex}/CR_Door_B/CR_Door_B.glb	iytdq6/town-kit.tar.gz
+71076	{codex}/CR_E_Kerb_A/CR_E_Kerb_A.glb	iytdq6/town-kit.tar.gz
+94620	{codex}/CR_E_Kerb_B/CR_E_Kerb_B.glb	iytdq6/town-kit.tar.gz
+93476	{codex}/CR_E_Kerb_C/CR_E_Kerb_C.glb	iytdq6/town-kit.tar.gz
+1072892	{codex}/CR_Flat/CR_Flat.glb	iytdq6/town-kit.tar.gz
+20808	{codex}/CR_Foot_Bench/CR_Foot_Bench.glb	iytdq6/town-kit.tar.gz
+142244	{codex}/CR_Foot_Planter/CR_Foot_Planter.glb	iytdq6/town-kit.tar.gz
+45964	{codex}/CR_Foot_Service/CR_Foot_Service.glb	iytdq6/town-kit.tar.gz
+168208	{codex}/CR_G_Grass_A/CR_G_Grass_A.glb	iytdq6/town-kit.tar.gz
+167980	{codex}/CR_G_Grass_B/CR_G_Grass_B.glb	iytdq6/town-kit.tar.gz
+14556	{codex}/CR_G_Hatch/CR_G_Hatch.glb	iytdq6/town-kit.tar.gz
+15584	{codex}/CR_G_Leaves_A/CR_G_Leaves_A.glb	iytdq6/town-kit.tar.gz
+3905176	{codex}/CR_Gate/CR_Gate.glb	iytdq6/town-kit.tar.gz
+346000	{codex}/CR_Hang_Cloth/CR_Hang_Cloth.glb	iytdq6/town-kit.tar.gz
+31396	{codex}/CR_Hang_Lamp/CR_Hang_Lamp.glb	iytdq6/town-kit.tar.gz
+107668	{codex}/CR_Hang_Pipes/CR_Hang_Pipes.glb	iytdq6/town-kit.tar.gz
+144812	{codex}/CR_Hang_Plate/CR_Hang_Plate.glb	iytdq6/town-kit.tar.gz
+12348	{codex}/CR_I_Beam/CR_I_Beam.glb	iytdq6/town-kit.tar.gz
+16572	{codex}/CR_I_Beam_End/CR_I_Beam_End.glb	iytdq6/town-kit.tar.gz
+62852	{codex}/CR_I_Ceil_A/CR_I_Ceil_A.glb	iytdq6/town-kit.tar.gz
+97508	{codex}/CR_I_Ceil_B/CR_I_Ceil_B.glb	iytdq6/town-kit.tar.gz
+173516	{codex}/CR_I_Corner/CR_I_Corner.glb	iytdq6/town-kit.tar.gz
+3496	{codex}/CR_I_Cove/CR_I_Cove.glb	iytdq6/town-kit.tar.gz
+39924	{codex}/CR_I_Door/CR_I_Door.glb	iytdq6/town-kit.tar.gz
+107248	{codex}/CR_I_Drape/CR_I_Drape.glb	iytdq6/town-kit.tar.gz
+89324	{codex}/CR_I_G_Runner/CR_I_G_Runner.glb	iytdq6/town-kit.tar.gz
+4744	{codex}/CR_I_G_Scuff/CR_I_G_Scuff.glb	iytdq6/town-kit.tar.gz
+50292	{codex}/CR_I_Hung_Lamp/CR_I_Hung_Lamp.glb	iytdq6/town-kit.tar.gz
+201408	{codex}/CR_I_Screen/CR_I_Screen.glb	iytdq6/town-kit.tar.gz
+479492	{codex}/CR_I_Shelf_Books/CR_I_Shelf_Books.glb	iytdq6/town-kit.tar.gz
+139812	{codex}/CR_I_Shelf_Kit/CR_I_Shelf_Kit.glb	iytdq6/town-kit.tar.gz
+57748	{codex}/CR_I_Urn/CR_I_Urn.glb	iytdq6/town-kit.tar.gz
+211944	{codex}/CR_I_Wall_A/CR_I_Wall_A.glb	iytdq6/town-kit.tar.gz
+238576	{codex}/CR_I_Wall_B/CR_I_Wall_B.glb	iytdq6/town-kit.tar.gz
+262348	{codex}/CR_I_Wall_C/CR_I_Wall_C.glb	iytdq6/town-kit.tar.gz
+213232	{codex}/CR_I_Wall_Works/CR_I_Wall_Works.glb	iytdq6/town-kit.tar.gz
+227996	{codex}/CR_I_Window/CR_I_Window.glb	iytdq6/town-kit.tar.gz
+74708	{codex}/CR_Parapet/CR_Parapet.glb	iytdq6/town-kit.tar.gz
+74668	{codex}/CR_ParapetCorner/CR_ParapetCorner.glb	iytdq6/town-kit.tar.gz
+11304	{codex}/CR_Pave_A/CR_Pave_A.glb	iytdq6/town-kit.tar.gz
+13196	{codex}/CR_Pave_B/CR_Pave_B.glb	iytdq6/town-kit.tar.gz
+28396	{codex}/CR_Pave_Band/CR_Pave_Band.glb	iytdq6/town-kit.tar.gz
+15816	{codex}/CR_Pave_C/CR_Pave_C.glb	iytdq6/town-kit.tar.gz
+40640	{codex}/CR_Pave_Cross/CR_Pave_Cross.glb	iytdq6/town-kit.tar.gz
+449736	{codex}/CR_Rampart_A/CR_Rampart_A.glb	iytdq6/town-kit.tar.gz
+543016	{codex}/CR_Rampart_B/CR_Rampart_B.glb	iytdq6/town-kit.tar.gz
+969876	{codex}/CR_Rampart_Corner/CR_Rampart_Corner.glb	iytdq6/town-kit.tar.gz
+49348	{codex}/CR_Top_Dish/CR_Top_Dish.glb	iytdq6/town-kit.tar.gz
+1115452	{codex}/CR_Top_Glass/CR_Top_Glass.glb	iytdq6/town-kit.tar.gz
+247388	{codex}/CR_Top_Stack/CR_Top_Stack.glb	iytdq6/town-kit.tar.gz
+95116	{codex}/CR_Top_Unit/CR_Top_Unit.glb	iytdq6/town-kit.tar.gz
+106460	{codex}/CR_Top_Vent/CR_Top_Vent.glb	iytdq6/town-kit.tar.gz
+5465164	{codex}/CR_Tower/CR_Tower.glb	iytdq6/town-kit.tar.gz
+152316	{codex}/CR_Under_Planter/CR_Under_Planter.glb	iytdq6/town-kit.tar.gz
+370112	{codex}/CR_Wall_A/CR_Wall_A.glb	iytdq6/town-kit.tar.gz
+403448	{codex}/CR_Wall_B/CR_Wall_B.glb	iytdq6/town-kit.tar.gz
+535760	{codex}/CR_Wall_C/CR_Wall_C.glb	iytdq6/town-kit.tar.gz
+548696	{codex}/CR_Wall_D/CR_Wall_D.glb	iytdq6/town-kit.tar.gz
+485716	{codex}/CR_Wall_Rib/CR_Wall_Rib.glb	iytdq6/town-kit.tar.gz
+369628	{codex}/CR_Wall_W/CR_Wall_W.glb	iytdq6/town-kit.tar.gz
+8400	{codex}/LR_Awn_Lead/LR_Awn_Lead.glb	iytdq6/town-kit.tar.gz
+75936	{codex}/LR_Beside_Board/LR_Beside_Board.glb	iytdq6/town-kit.tar.gz
+145984	{codex}/LR_Corner_Tar/LR_Corner_Tar.glb	iytdq6/town-kit.tar.gz
+146880	{codex}/LR_Corner_Tile/LR_Corner_Tile.glb	iytdq6/town-kit.tar.gz
+1857928	{codex}/LR_Crown_Exchange/LR_Crown_Exchange.glb	iytdq6/town-kit.tar.gz
+105780	{codex}/LR_Crown_Horn/LR_Crown_Horn.glb	iytdq6/town-kit.tar.gz
+299460	{codex}/LR_Crown_Mast/LR_Crown_Mast.glb	iytdq6/town-kit.tar.gz
+263024	{codex}/LR_Door_A/LR_Door_A.glb	iytdq6/town-kit.tar.gz
+268120	{codex}/LR_Door_B/LR_Door_B.glb	iytdq6/town-kit.tar.gz
+100816	{codex}/LR_E_Duct_A/LR_E_Duct_A.glb	iytdq6/town-kit.tar.gz
+97800	{codex}/LR_E_Duct_B/LR_E_Duct_B.glb	iytdq6/town-kit.tar.gz
+23368	{codex}/LR_Eave/LR_Eave.glb	iytdq6/town-kit.tar.gz
+9356	{codex}/LR_EaveVerge_L/LR_EaveVerge_L.glb	iytdq6/town-kit.tar.gz
+9352	{codex}/LR_EaveVerge_R/LR_EaveVerge_R.glb	iytdq6/town-kit.tar.gz
+25780	{codex}/LR_Fill/LR_Fill.glb	iytdq6/town-kit.tar.gz
+54064	{codex}/LR_Finial/LR_Finial.glb	iytdq6/town-kit.tar.gz
+46332	{codex}/LR_Foot_Coil/LR_Foot_Coil.glb	iytdq6/town-kit.tar.gz
+196080	{codex}/LR_Foot_Pots/LR_Foot_Pots.glb	iytdq6/town-kit.tar.gz
+18252	{codex}/LR_G_Cable/LR_G_Cable.glb	iytdq6/town-kit.tar.gz
+21660	{codex}/LR_G_Offcuts/LR_G_Offcuts.glb	iytdq6/town-kit.tar.gz
+231004	{codex}/LR_G_Pots/LR_G_Pots.glb	iytdq6/town-kit.tar.gz
+995260	{codex}/LR_Gate/LR_Gate.glb	iytdq6/town-kit.tar.gz
+32336	{codex}/LR_Hang_Bell/LR_Hang_Bell.glb	iytdq6/town-kit.tar.gz
+28500	{codex}/LR_Hang_Cables/LR_Hang_Cables.glb	iytdq6/town-kit.tar.gz
+65920	{codex}/LR_Hang_Horn/LR_Hang_Horn.glb	iytdq6/town-kit.tar.gz
+780664	{codex}/LR_Hang_Phones/LR_Hang_Phones.glb	iytdq6/town-kit.tar.gz
+103072	{codex}/LR_Hang_Pothead/LR_Hang_Pothead.glb	iytdq6/town-kit.tar.gz
+177524	{codex}/LR_I_Jacks/LR_I_Jacks.glb	iytdq6/town-kit.tar.gz
+73848	{codex}/LR_I_Tally/LR_I_Tally.glb	iytdq6/town-kit.tar.gz
+261296	{codex}/LR_I_Wall_A/LR_I_Wall_A.glb	iytdq6/town-kit.tar.gz
+259264	{codex}/LR_I_Wall_B/LR_I_Wall_B.glb	iytdq6/town-kit.tar.gz
+175256	{codex}/LR_Line_Drops_2/LR_Line_Drops_2.glb	iytdq6/town-kit.tar.gz
+186640	{codex}/LR_Line_Drops_3/LR_Line_Drops_3.glb	iytdq6/town-kit.tar.gz
+185584	{codex}/LR_Line_Drops_4/LR_Line_Drops_4.glb	iytdq6/town-kit.tar.gz
+185744	{codex}/LR_Line_Drops_5/LR_Line_Drops_5.glb	iytdq6/town-kit.tar.gz
+185616	{codex}/LR_Line_Drops_6/LR_Line_Drops_6.glb	iytdq6/town-kit.tar.gz
+185584	{codex}/LR_Line_Drops_7/LR_Line_Drops_7.glb	iytdq6/town-kit.tar.gz
+26640	{codex}/LR_Line_Trunk_2/LR_Line_Trunk_2.glb	iytdq6/town-kit.tar.gz
+26640	{codex}/LR_Line_Trunk_3/LR_Line_Trunk_3.glb	iytdq6/town-kit.tar.gz
+37548	{codex}/LR_Line_Trunk_4/LR_Line_Trunk_4.glb	iytdq6/town-kit.tar.gz
+37388	{codex}/LR_Line_Trunk_5/LR_Line_Trunk_5.glb	iytdq6/town-kit.tar.gz
+37544	{codex}/LR_Line_Trunk_6/LR_Line_Trunk_6.glb	iytdq6/town-kit.tar.gz
+37424	{codex}/LR_Line_Trunk_7/LR_Line_Trunk_7.glb	iytdq6/town-kit.tar.gz
+717116	{codex}/LR_Rampart_A/LR_Rampart_A.glb	iytdq6/town-kit.tar.gz
+201276	{codex}/LR_Rampart_B/LR_Rampart_B.glb	iytdq6/town-kit.tar.gz
+251304	{codex}/LR_Rampart_C/LR_Rampart_C.glb	iytdq6/town-kit.tar.gz
+180316	{codex}/LR_Rampart_Corner/LR_Rampart_Corner.glb	iytdq6/town-kit.tar.gz
+22072	{codex}/LR_Ridge/LR_Ridge.glb	iytdq6/town-kit.tar.gz
+15972	{codex}/LR_Slope/LR_Slope.glb	iytdq6/town-kit.tar.gz
+23696	{codex}/LR_Slope_B/LR_Slope_B.glb	iytdq6/town-kit.tar.gz
+17080	{codex}/LR_Top/LR_Top.glb	iytdq6/town-kit.tar.gz
+96040	{codex}/LR_Top_Bracket/LR_Top_Bracket.glb	iytdq6/town-kit.tar.gz
+1436440	{codex}/LR_Top_Patch/LR_Top_Patch.glb	iytdq6/town-kit.tar.gz
+8452	{codex}/LR_Tri_L/LR_Tri_L.glb	iytdq6/town-kit.tar.gz
+8452	{codex}/LR_Tri_R/LR_Tri_R.glb	iytdq6/town-kit.tar.gz
+10032	{codex}/LR_Verge_L/LR_Verge_L.glb	iytdq6/town-kit.tar.gz
+10032	{codex}/LR_Verge_R/LR_Verge_R.glb	iytdq6/town-kit.tar.gz
+7609084	{codex}/LR_WallTar_A/LR_WallTar_A.glb	iytdq6/town-kit.tar.gz
+2634284	{codex}/LR_WallTar_B/LR_WallTar_B.glb	iytdq6/town-kit.tar.gz
+181008	{codex}/LR_WallTar_C/LR_WallTar_C.glb	iytdq6/town-kit.tar.gz
+4051972	{codex}/LR_WallTar_D/LR_WallTar_D.glb	iytdq6/town-kit.tar.gz
+1852492	{codex}/LR_WallTar_W/LR_WallTar_W.glb	iytdq6/town-kit.tar.gz
+2696944	{codex}/LR_WallTile_A/LR_WallTile_A.glb	iytdq6/town-kit.tar.gz
+1681036	{codex}/LR_WallTile_B/LR_WallTile_B.glb	iytdq6/town-kit.tar.gz
+882600	{codex}/LR_WallTile_C/LR_WallTile_C.glb	iytdq6/town-kit.tar.gz
+443696	{codex}/LR_WallTile_W/LR_WallTile_W.glb	iytdq6/town-kit.tar.gz
+62288	{codex}/PR_Awn_Tarp/PR_Awn_Tarp.glb	iytdq6/town-kit.tar.gz
+127484	{codex}/PR_Awn_Tin_A/PR_Awn_Tin_A.glb	iytdq6/town-kit.tar.gz
+41208	{codex}/PR_Awn_Tin_B/PR_Awn_Tin_B.glb	iytdq6/town-kit.tar.gz
+164900	{codex}/PR_Beside_Board/PR_Beside_Board.glb	iytdq6/town-kit.tar.gz
+223988	{codex}/PR_Beside_Crates/PR_Beside_Crates.glb	iytdq6/town-kit.tar.gz
+109688	{codex}/PR_Beside_Seat/PR_Beside_Seat.glb	iytdq6/town-kit.tar.gz
+50024	{codex}/PR_Corner/PR_Corner.glb	iytdq6/town-kit.tar.gz
+41428	{codex}/PR_Corner_Box/PR_Corner_Box.glb	iytdq6/town-kit.tar.gz
+41432	{codex}/PR_Corner_Och/PR_Corner_Och.glb	iytdq6/town-kit.tar.gz
+536488	{codex}/PR_Crown_Box/PR_Crown_Box.glb	iytdq6/town-kit.tar.gz
+208168	{codex}/PR_Crown_Nest/PR_Crown_Nest.glb	iytdq6/town-kit.tar.gz
+301552	{codex}/PR_Crown_Stacks/PR_Crown_Stacks.glb	iytdq6/town-kit.tar.gz
+213392	{codex}/PR_Crown_Tank/PR_Crown_Tank.glb	iytdq6/town-kit.tar.gz
+139704	{codex}/PR_Door_A/PR_Door_A.glb	iytdq6/town-kit.tar.gz
+266500	{codex}/PR_Door_B/PR_Door_B.glb	iytdq6/town-kit.tar.gz
+251368	{codex}/PR_E_Rubble_A/PR_E_Rubble_A.glb	iytdq6/town-kit.tar.gz
+259032	{codex}/PR_E_Rubble_B/PR_E_Rubble_B.glb	iytdq6/town-kit.tar.gz
+271428	{codex}/PR_E_Rubble_C/PR_E_Rubble_C.glb	iytdq6/town-kit.tar.gz
+18468	{codex}/PR_Eave/PR_Eave.glb	iytdq6/town-kit.tar.gz
+4456	{codex}/PR_EaveVerge_L/PR_EaveVerge_L.glb	iytdq6/town-kit.tar.gz
+4456	{codex}/PR_EaveVerge_R/PR_EaveVerge_R.glb	iytdq6/town-kit.tar.gz
+11388	{codex}/PR_Fill/PR_Fill.glb	iytdq6/town-kit.tar.gz
+4064	{codex}/PR_Finial/PR_Finial.glb	iytdq6/town-kit.tar.gz
+41572	{codex}/PR_Foot_Cans/PR_Foot_Cans.glb	iytdq6/town-kit.tar.gz
+106360	{codex}/PR_Foot_Drums/PR_Foot_Drums.glb	iytdq6/town-kit.tar.gz
+25080	{codex}/PR_Foot_Junk/PR_Foot_Junk.glb	iytdq6/town-kit.tar.gz
+39340	{codex}/PR_Foot_Pipes/PR_Foot_Pipes.glb	iytdq6/town-kit.tar.gz
+34840	{codex}/PR_Foot_Weeds/PR_Foot_Weeds.glb	iytdq6/town-kit.tar.gz
+19084	{codex}/PR_G_Boards/PR_G_Boards.glb	iytdq6/town-kit.tar.gz
+41952	{codex}/PR_G_Bottles/PR_G_Bottles.glb	iytdq6/town-kit.tar.gz
+35592	{codex}/PR_G_Duckboard/PR_G_Duckboard.glb	iytdq6/town-kit.tar.gz
+468228	{codex}/PR_G_Gravel_A/PR_G_Gravel_A.glb	iytdq6/town-kit.tar.gz
+462880	{codex}/PR_G_Gravel_B/PR_G_Gravel_B.glb	iytdq6/town-kit.tar.gz
+46412	{codex}/PR_G_Oil/PR_G_Oil.glb	iytdq6/town-kit.tar.gz
+15164	{codex}/PR_G_Plates/PR_G_Plates.glb	iytdq6/town-kit.tar.gz
+117836	{codex}/PR_G_Scrap_A/PR_G_Scrap_A.glb	iytdq6/town-kit.tar.gz
+119492	{codex}/PR_G_Scrap_B/PR_G_Scrap_B.glb	iytdq6/town-kit.tar.gz
+119240	{codex}/PR_G_Scrap_C/PR_G_Scrap_C.glb	iytdq6/town-kit.tar.gz
+376344	{codex}/PR_G_Slab_A/PR_G_Slab_A.glb	iytdq6/town-kit.tar.gz
+370268	{codex}/PR_G_Slab_B/PR_G_Slab_B.glb	iytdq6/town-kit.tar.gz
+366624	{codex}/PR_G_Slab_C/PR_G_Slab_C.glb	iytdq6/town-kit.tar.gz
+170872	{codex}/PR_G_Weeds_A/PR_G_Weeds_A.glb	iytdq6/town-kit.tar.gz
+171384	{codex}/PR_G_Weeds_B/PR_G_Weeds_B.glb	iytdq6/town-kit.tar.gz
+270700	{codex}/PR_Gate/PR_Gate.glb	iytdq6/town-kit.tar.gz
+24968	{codex}/PR_Hang_Cables/PR_Hang_Cables.glb	iytdq6/town-kit.tar.gz
+48864	{codex}/PR_Hang_Junction/PR_Hang_Junction.glb	iytdq6/town-kit.tar.gz
+24620	{codex}/PR_Hang_Lamp/PR_Hang_Lamp.glb	iytdq6/town-kit.tar.gz
+23120	{codex}/PR_Hang_Skull/PR_Hang_Skull.glb	iytdq6/town-kit.tar.gz
+23480	{codex}/PR_Hang_Tyre/PR_Hang_Tyre.glb	iytdq6/town-kit.tar.gz
+70180	{codex}/PR_Hang_Vent/PR_Hang_Vent.glb	iytdq6/town-kit.tar.gz
+746028	{codex}/PR_Hang_Washing/PR_Hang_Washing.glb	iytdq6/town-kit.tar.gz
+26988	{codex}/PR_I_Beam/PR_I_Beam.glb	iytdq6/town-kit.tar.gz
+19184	{codex}/PR_I_Beam_End/PR_I_Beam_End.glb	iytdq6/town-kit.tar.gz
+159824	{codex}/PR_I_Boxes/PR_I_Boxes.glb	iytdq6/town-kit.tar.gz
+59968	{codex}/PR_I_Corner/PR_I_Corner.glb	iytdq6/town-kit.tar.gz
+76948	{codex}/PR_I_Door/PR_I_Door.glb	iytdq6/town-kit.tar.gz
+88104	{codex}/PR_I_Flag/PR_I_Flag.glb	iytdq6/town-kit.tar.gz
+13368	{codex}/PR_I_G_Card/PR_I_G_Card.glb	iytdq6/town-kit.tar.gz
+47060	{codex}/PR_I_G_Rubbish/PR_I_G_Rubbish.glb	iytdq6/town-kit.tar.gz
+33696	{codex}/PR_I_G_Rug/PR_I_G_Rug.glb	iytdq6/town-kit.tar.gz
+73312	{codex}/PR_I_Hung_Chain/PR_I_Hung_Chain.glb	iytdq6/town-kit.tar.gz
+22616	{codex}/PR_I_Hung_Lamp/PR_I_Hung_Lamp.glb	iytdq6/town-kit.tar.gz
+55860	{codex}/PR_I_Plans/PR_I_Plans.glb	iytdq6/town-kit.tar.gz
+91628	{codex}/PR_I_Rack/PR_I_Rack.glb	iytdq6/town-kit.tar.gz
+367252	{codex}/PR_I_Shelf_Parts/PR_I_Shelf_Parts.glb	iytdq6/town-kit.tar.gz
+491260	{codex}/PR_I_Shelf_Tins/PR_I_Shelf_Tins.glb	iytdq6/town-kit.tar.gz
+71840	{codex}/PR_I_Wall_A/PR_I_Wall_A.glb	iytdq6/town-kit.tar.gz
+89584	{codex}/PR_I_Wall_B/PR_I_Wall_B.glb	iytdq6/town-kit.tar.gz
+136188	{codex}/PR_I_Window/PR_I_Window.glb	iytdq6/town-kit.tar.gz
+102980	{codex}/PR_Line_Flags_2/PR_Line_Flags_2.glb	iytdq6/town-kit.tar.gz
+149296	{codex}/PR_Line_Flags_3/PR_Line_Flags_3.glb	iytdq6/town-kit.tar.gz
+172588	{codex}/PR_Line_Flags_4/PR_Line_Flags_4.glb	iytdq6/town-kit.tar.gz
+217540	{codex}/PR_Line_Flags_5/PR_Line_Flags_5.glb	iytdq6/town-kit.tar.gz
+278868	{codex}/PR_Line_Flags_6/PR_Line_Flags_6.glb	iytdq6/town-kit.tar.gz
+303516	{codex}/PR_Line_Flags_7/PR_Line_Flags_7.glb	iytdq6/town-kit.tar.gz
+75088	{codex}/PR_Line_Wash_2/PR_Line_Wash_2.glb	iytdq6/town-kit.tar.gz
+116576	{codex}/PR_Line_Wash_3/PR_Line_Wash_3.glb	iytdq6/town-kit.tar.gz
+162512	{codex}/PR_Line_Wash_4/PR_Line_Wash_4.glb	iytdq6/town-kit.tar.gz
+185080	{codex}/PR_Line_Wash_5/PR_Line_Wash_5.glb	iytdq6/town-kit.tar.gz
+202648	{codex}/PR_Line_Wash_6/PR_Line_Wash_6.glb	iytdq6/town-kit.tar.gz
+246624	{codex}/PR_Line_Wash_7/PR_Line_Wash_7.glb	iytdq6/town-kit.tar.gz
+72888	{codex}/PR_Line_Wire_2/PR_Line_Wire_2.glb	iytdq6/town-kit.tar.gz
+72888	{codex}/PR_Line_Wire_3/PR_Line_Wire_3.glb	iytdq6/town-kit.tar.gz
+72884	{codex}/PR_Line_Wire_4/PR_Line_Wire_4.glb	iytdq6/town-kit.tar.gz
+72796	{codex}/PR_Line_Wire_5/PR_Line_Wire_5.glb	iytdq6/town-kit.tar.gz
+72884	{codex}/PR_Line_Wire_6/PR_Line_Wire_6.glb	iytdq6/town-kit.tar.gz
+72796	{codex}/PR_Line_Wire_7/PR_Line_Wire_7.glb	iytdq6/town-kit.tar.gz
+88460	{codex}/PR_Rampart_A/PR_Rampart_A.glb	iytdq6/town-kit.tar.gz
+33772	{codex}/PR_Rampart_B/PR_Rampart_B.glb	iytdq6/town-kit.tar.gz
+106176	{codex}/PR_Rampart_C/PR_Rampart_C.glb	iytdq6/town-kit.tar.gz
+31968	{codex}/PR_Rampart_Corner/PR_Rampart_Corner.glb	iytdq6/town-kit.tar.gz
+135052	{codex}/PR_Rampart_D/PR_Rampart_D.glb	iytdq6/town-kit.tar.gz
+10524	{codex}/PR_Ridge/PR_Ridge.glb	iytdq6/town-kit.tar.gz
+12260	{codex}/PR_Slope/PR_Slope.glb	iytdq6/town-kit.tar.gz
+13628	{codex}/PR_Slope_B/PR_Slope_B.glb	iytdq6/town-kit.tar.gz
+17820	{codex}/PR_Top/PR_Top.glb	iytdq6/town-kit.tar.gz
+16608	{codex}/PR_Top_Aerial/PR_Top_Aerial.glb	iytdq6/town-kit.tar.gz
+19084	{codex}/PR_Top_Planks/PR_Top_Planks.glb	iytdq6/town-kit.tar.gz
+26836	{codex}/PR_Top_Tarp/PR_Top_Tarp.glb	iytdq6/town-kit.tar.gz
+41816	{codex}/PR_Top_Tyres/PR_Top_Tyres.glb	iytdq6/town-kit.tar.gz
+1772	{codex}/PR_Tri_L/PR_Tri_L.glb	iytdq6/town-kit.tar.gz
+1772	{codex}/PR_Tri_R/PR_Tri_R.glb	iytdq6/town-kit.tar.gz
+224644	{codex}/PR_Under_Boxes/PR_Under_Boxes.glb	iytdq6/town-kit.tar.gz
+4412	{codex}/PR_Verge_L/PR_Verge_L.glb	iytdq6/town-kit.tar.gz
+4412	{codex}/PR_Verge_R/PR_Verge_R.glb	iytdq6/town-kit.tar.gz
+68500	{codex}/PR_WallBox_A/PR_WallBox_A.glb	iytdq6/town-kit.tar.gz
+106532	{codex}/PR_WallBox_B/PR_WallBox_B.glb	iytdq6/town-kit.tar.gz
+108840	{codex}/PR_WallBox_C/PR_WallBox_C.glb	iytdq6/town-kit.tar.gz
+144208	{codex}/PR_WallBox_D/PR_WallBox_D.glb	iytdq6/town-kit.tar.gz
+130156	{codex}/PR_WallBox_W/PR_WallBox_W.glb	iytdq6/town-kit.tar.gz
+68084	{codex}/PR_WallOch_A/PR_WallOch_A.glb	iytdq6/town-kit.tar.gz
+106512	{codex}/PR_WallOch_B/PR_WallOch_B.glb	iytdq6/town-kit.tar.gz
+108752	{codex}/PR_WallOch_C/PR_WallOch_C.glb	iytdq6/town-kit.tar.gz
+144724	{codex}/PR_WallOch_D/PR_WallOch_D.glb	iytdq6/town-kit.tar.gz
+129044	{codex}/PR_WallOch_W/PR_WallOch_W.glb	iytdq6/town-kit.tar.gz
+157640	{codex}/PR_WallPlank_A/PR_WallPlank_A.glb	iytdq6/town-kit.tar.gz
+274160	{codex}/PR_WallPlank_B/PR_WallPlank_B.glb	iytdq6/town-kit.tar.gz
+164000	{codex}/PR_WallPlank_C/PR_WallPlank_C.glb	iytdq6/town-kit.tar.gz
+194256	{codex}/PR_WallPlank_W/PR_WallPlank_W.glb	iytdq6/town-kit.tar.gz
+124456	{codex}/PR_WallSheet_A/PR_WallSheet_A.glb	iytdq6/town-kit.tar.gz
+154772	{codex}/PR_WallSheet_B/PR_WallSheet_B.glb	iytdq6/town-kit.tar.gz
+141808	{codex}/PR_WallSheet_C/PR_WallSheet_C.glb	iytdq6/town-kit.tar.gz
+181752	{codex}/PR_WallSheet_D/PR_WallSheet_D.glb	iytdq6/town-kit.tar.gz
+168544	{codex}/PR_WallSheet_W/PR_WallSheet_W.glb	iytdq6/town-kit.tar.gz
+-	{codex}/TN_Textures/T_TN_Bark_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Bark_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Bark_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Bone_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Bone_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Bone_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Box_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Box_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Box_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+1798515	{codex}/TN_Textures/T_TN_Brass_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+1837559	{codex}/TN_Textures/T_TN_Brass_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+1282910	{codex}/TN_Textures/T_TN_Brass_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+-	{codex}/TN_Textures/T_TN_Burnt_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Burnt_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Burnt_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cane_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cane_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cane_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Clay_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Clay_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Clay_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cloth_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cloth_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Cloth_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Concrete_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Concrete_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Concrete_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Dark_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Dark_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Dark_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_EmblemCloth_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_EmblemCloth_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_EmblemCloth_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Emblem_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Emblem_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Emblem_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Faded_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Faded_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Faded_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Glass_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Glass_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Glass_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Gold_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Gold_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Gold_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Green_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Green_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Green_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Grey_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Grey_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Grey_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Hide_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Hide_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Hide_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Iron_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Iron_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Iron_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+5904861	{codex}/TN_Textures/T_TN_Lead_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+4672442	{codex}/TN_Textures/T_TN_Lead_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+5124490	{codex}/TN_Textures/T_TN_Lead_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+-	{codex}/TN_Textures/T_TN_Leaf_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Leaf_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Leaf_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Linen_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Linen_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Linen_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Log_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Log_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Log_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Marble_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Marble_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Marble_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mat_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mat_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mat_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Medal_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Medal_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Medal_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mud_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mud_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Mud_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Ochre_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Ochre_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Ochre_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Paving_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Paving_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Paving_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Peel_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Peel_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Peel_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Red_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Red_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Red_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Reed_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Reed_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Reed_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rope_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rope_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rope_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rubber_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rubber_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rubber_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rust_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rust_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Rust_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Slate_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Slate_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Slate_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Stone_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Stone_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Stone_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+5412328	{codex}/TN_Textures/T_TN_Tar_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+6568260	{codex}/TN_Textures/T_TN_Tar_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+4508344	{codex}/TN_Textures/T_TN_Tar_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+-	{codex}/TN_Textures/T_TN_Tarp_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Tarp_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Tarp_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Thatch_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Thatch_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Thatch_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Tread_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Tread_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Tread_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+831722	{codex}/TN_Textures/T_TN_Wax_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+1678154	{codex}/TN_Textures/T_TN_Wax_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+736711	{codex}/TN_Textures/T_TN_Wax_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
+-	{codex}/TN_Textures/T_TN_White_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_White_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_White_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Wood_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Wood_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Wood_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Zinc_BaseColor.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Zinc_Normal.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+-	{codex}/TN_Textures/T_TN_Zinc_ORM.png	the towns' surfaces (tools/towns/sheets.py, see docs/status/mks6fz-empire.md)
+50684	{codex}/TR_Beside_Mortar/TR_Beside_Mortar.glb	iytdq6/town-kit.tar.gz
+180000	{codex}/TR_Beside_Spears/TR_Beside_Spears.glb	iytdq6/town-kit.tar.gz
+92012	{codex}/TR_Beside_Tools/TR_Beside_Tools.glb	iytdq6/town-kit.tar.gz
+75344	{codex}/TR_Corner_A/TR_Corner_A.glb	iytdq6/town-kit.tar.gz
+60156	{codex}/TR_Corner_B/TR_Corner_B.glb	iytdq6/town-kit.tar.gz
+369984	{codex}/TR_Corner_C/TR_Corner_C.glb	iytdq6/town-kit.tar.gz
+334088	{codex}/TR_Crown_Horns/TR_Crown_Horns.glb	iytdq6/town-kit.tar.gz
+95816	{codex}/TR_Crown_Smoke/TR_Crown_Smoke.glb	iytdq6/town-kit.tar.gz
+92240	{codex}/TR_Door_A/TR_Door_A.glb	iytdq6/town-kit.tar.gz
+1162232	{codex}/TR_Door_B/TR_Door_B.glb	iytdq6/town-kit.tar.gz
+265844	{codex}/TR_E_Stones_A/TR_E_Stones_A.glb	iytdq6/town-kit.tar.gz
+249628	{codex}/TR_E_Stones_B/TR_E_Stones_B.glb	iytdq6/town-kit.tar.gz
+205260	{codex}/TR_E_Stones_C/TR_E_Stones_C.glb	iytdq6/town-kit.tar.gz
+27804	{codex}/TR_Eave/TR_Eave.glb	iytdq6/town-kit.tar.gz
+37016	{codex}/TR_EaveHip/TR_EaveHip.glb	iytdq6/town-kit.tar.gz
+11284	{codex}/TR_EaveVerge_L/TR_EaveVerge_L.glb	iytdq6/town-kit.tar.gz
+11280	{codex}/TR_EaveVerge_R/TR_EaveVerge_R.glb	iytdq6/town-kit.tar.gz
+5764	{codex}/TR_Fill/TR_Fill.glb	iytdq6/town-kit.tar.gz
+28220	{codex}/TR_Finial/TR_Finial.glb	iytdq6/town-kit.tar.gz
+25040	{codex}/TR_Foot_Fern/TR_Foot_Fern.glb	iytdq6/town-kit.tar.gz
+25848	{codex}/TR_Foot_Jars/TR_Foot_Jars.glb	iytdq6/town-kit.tar.gz
+85056	{codex}/TR_Foot_Mats/TR_Foot_Mats.glb	iytdq6/town-kit.tar.gz
+29936	{codex}/TR_Foot_Wood/TR_Foot_Wood.glb	iytdq6/town-kit.tar.gz
+48012	{codex}/TR_G_Fronds_A/TR_G_Fronds_A.glb	iytdq6/town-kit.tar.gz
+72316	{codex}/TR_G_Fronds_B/TR_G_Fronds_B.glb	iytdq6/town-kit.tar.gz
+119148	{codex}/TR_G_Husks_A/TR_G_Husks_A.glb	iytdq6/town-kit.tar.gz
+120140	{codex}/TR_G_Husks_B/TR_G_Husks_B.glb	iytdq6/town-kit.tar.gz
+369208	{codex}/TR_G_Pebbles_A/TR_G_Pebbles_A.glb	iytdq6/town-kit.tar.gz
+363960	{codex}/TR_G_Pebbles_B/TR_G_Pebbles_B.glb	iytdq6/town-kit.tar.gz
+160520	{codex}/TR_G_Weeds_A/TR_G_Weeds_A.glb	iytdq6/town-kit.tar.gz
+170984	{codex}/TR_G_Weeds_B/TR_G_Weeds_B.glb	iytdq6/town-kit.tar.gz
+184332	{codex}/TR_G_Weeds_C/TR_G_Weeds_C.glb	iytdq6/town-kit.tar.gz
+3451396	{codex}/TR_Gate/TR_Gate.glb	iytdq6/town-kit.tar.gz
+38716	{codex}/TR_Hang_Baskets/TR_Hang_Baskets.glb	iytdq6/town-kit.tar.gz
+1457000	{codex}/TR_Hang_Fish/TR_Hang_Fish.glb	iytdq6/town-kit.tar.gz
+34072	{codex}/TR_Hang_Gourds/TR_Hang_Gourds.glb	iytdq6/town-kit.tar.gz
+165380	{codex}/TR_Hang_Herbs/TR_Hang_Herbs.glb	iytdq6/town-kit.tar.gz
+185916	{codex}/TR_Hang_Mask/TR_Hang_Mask.glb	iytdq6/town-kit.tar.gz
+87772	{codex}/TR_Hang_Net/TR_Hang_Net.glb	iytdq6/town-kit.tar.gz
+178524	{codex}/TR_Hang_Shield/TR_Hang_Shield.glb	iytdq6/town-kit.tar.gz
+51588	{codex}/TR_Hip/TR_Hip.glb	iytdq6/town-kit.tar.gz
+29520	{codex}/TR_I_Beam/TR_I_Beam.glb	iytdq6/town-kit.tar.gz
+19088	{codex}/TR_I_Beam_End/TR_I_Beam_End.glb	iytdq6/town-kit.tar.gz
+168348	{codex}/TR_I_Corner/TR_I_Corner.glb	iytdq6/town-kit.tar.gz
+436612	{codex}/TR_I_Door/TR_I_Door.glb	iytdq6/town-kit.tar.gz
+12104	{codex}/TR_I_G_Mat/TR_I_G_Mat.glb	iytdq6/town-kit.tar.gz
+290632	{codex}/TR_I_G_Rug_Hide/TR_I_G_Rug_Hide.glb	iytdq6/town-kit.tar.gz
+74860	{codex}/TR_I_G_Rug_Woven/TR_I_G_Rug_Woven.glb	iytdq6/town-kit.tar.gz
+51216	{codex}/TR_I_G_Straw/TR_I_G_Straw.glb	iytdq6/town-kit.tar.gz
+95912	{codex}/TR_I_Hung_Herbs/TR_I_Hung_Herbs.glb	iytdq6/town-kit.tar.gz
+18948	{codex}/TR_I_Hung_Lamp/TR_I_Hung_Lamp.glb	iytdq6/town-kit.tar.gz
+58736	{codex}/TR_I_Hung_Meat/TR_I_Hung_Meat.glb	iytdq6/town-kit.tar.gz
+295736	{codex}/TR_I_Shelf_Cloth/TR_I_Shelf_Cloth.glb	iytdq6/town-kit.tar.gz
+252668	{codex}/TR_I_Shelf_Pots/TR_I_Shelf_Pots.glb	iytdq6/town-kit.tar.gz
+51980	{codex}/TR_I_Skin/TR_I_Skin.glb	iytdq6/town-kit.tar.gz
+59560	{codex}/TR_I_Store/TR_I_Store.glb	iytdq6/town-kit.tar.gz
+80956	{codex}/TR_I_Wall_A/TR_I_Wall_A.glb	iytdq6/town-kit.tar.gz
+251196	{codex}/TR_I_Wall_B/TR_I_Wall_B.glb	iytdq6/town-kit.tar.gz
+118604	{codex}/TR_I_Window/TR_I_Window.glb	iytdq6/town-kit.tar.gz
+253072	{codex}/TR_Palisade_A/TR_Palisade_A.glb	iytdq6/town-kit.tar.gz
+354696	{codex}/TR_Palisade_B/TR_Palisade_B.glb	iytdq6/town-kit.tar.gz
+290196	{codex}/TR_Palisade_C/TR_Palisade_C.glb	iytdq6/town-kit.tar.gz
+110400	{codex}/TR_Palisade_Corner/TR_Palisade_Corner.glb	iytdq6/town-kit.tar.gz
+284040	{codex}/TR_Palisade_D/TR_Palisade_D.glb	iytdq6/town-kit.tar.gz
+326428	{codex}/TR_Palisade_E/TR_Palisade_E.glb	iytdq6/town-kit.tar.gz
+345568	{codex}/TR_Palisade_F/TR_Palisade_F.glb	iytdq6/town-kit.tar.gz
+39168	{codex}/TR_Ridge/TR_Ridge.glb	iytdq6/town-kit.tar.gz
+2589672	{codex}/TR_Slope/TR_Slope.glb	iytdq6/town-kit.tar.gz
+41324	{codex}/TR_Slope_B/TR_Slope_B.glb	iytdq6/town-kit.tar.gz
+70804	{codex}/TR_Top_Moss/TR_Top_Moss.glb	iytdq6/town-kit.tar.gz
+43148	{codex}/TR_Top_Poles/TR_Top_Poles.glb	iytdq6/town-kit.tar.gz
+3600	{codex}/TR_Tri_L/TR_Tri_L.glb	iytdq6/town-kit.tar.gz
+3600	{codex}/TR_Tri_R/TR_Tri_R.glb	iytdq6/town-kit.tar.gz
+51904	{codex}/TR_Under_Jars/TR_Under_Jars.glb	iytdq6/town-kit.tar.gz
+21436	{codex}/TR_Verge_L/TR_Verge_L.glb	iytdq6/town-kit.tar.gz
+21428	{codex}/TR_Verge_R/TR_Verge_R.glb	iytdq6/town-kit.tar.gz
+237180	{codex}/TR_WallBam_A/TR_WallBam_A.glb	iytdq6/town-kit.tar.gz
+159260	{codex}/TR_WallBam_B/TR_WallBam_B.glb	iytdq6/town-kit.tar.gz
+715920	{codex}/TR_WallBam_C/TR_WallBam_C.glb	iytdq6/town-kit.tar.gz
+166160	{codex}/TR_WallBam_W/TR_WallBam_W.glb	iytdq6/town-kit.tar.gz
+2856012	{codex}/TR_WallCarved/TR_WallCarved.glb	iytdq6/town-kit.tar.gz
+7316980	{codex}/TR_WallMat_A/TR_WallMat_A.glb	iytdq6/town-kit.tar.gz
+703356	{codex}/TR_WallMat_B/TR_WallMat_B.glb	iytdq6/town-kit.tar.gz
+50948	{codex}/TR_WallMat_C/TR_WallMat_C.glb	iytdq6/town-kit.tar.gz
+3845004	{codex}/TR_WallMat_D/TR_WallMat_D.glb	iytdq6/town-kit.tar.gz
+288316	{codex}/TR_WallMat_W/TR_WallMat_W.glb	iytdq6/town-kit.tar.gz
+882068	{codex}/TR_WallMud_A/TR_WallMud_A.glb	iytdq6/town-kit.tar.gz
+135192	{codex}/TR_WallMud_B/TR_WallMud_B.glb	iytdq6/town-kit.tar.gz
+192280	{codex}/TR_WallMud_C/TR_WallMud_C.glb	iytdq6/town-kit.tar.gz
+51684	{codex}/TR_WallMud_W/TR_WallMud_W.glb	iytdq6/town-kit.tar.gz
+43656	{codex}/TW_BackChair/TW_BackChair.glb	iytdq6/town-kit.tar.gz
+2028960	{codex}/TW_BannerMast/TW_BannerMast.glb	iytdq6/town-kit.tar.gz
+75280	{codex}/TW_Baskets/TW_Baskets.glb	iytdq6/town-kit.tar.gz
+645328	{codex}/TW_BedClan/TW_BedClan.glb	iytdq6/town-kit.tar.gz
+173236	{codex}/TW_BedConcord/TW_BedConcord.glb	iytdq6/town-kit.tar.gz
+255256	{codex}/TW_BedPirate/TW_BedPirate.glb	iytdq6/town-kit.tar.gz
+3626432	{codex}/TW_BurnBarrel/TW_BurnBarrel.glb	iytdq6/town-kit.tar.gz
+198324	{codex}/TW_CableDrum/TW_CableDrum.glb	iytdq6/town-kit.tar.gz
+2599740	{codex}/TW_CrateStack/TW_CrateStack.glb	iytdq6/town-kit.tar.gz
+600380	{codex}/TW_D_Clan/TW_D_Clan.glb	iytdq6/town-kit.tar.gz
+233708	{codex}/TW_D_Concord/TW_D_Concord.glb	iytdq6/town-kit.tar.gz
+704540	{codex}/TW_D_Hall/TW_D_Hall.glb	iytdq6/town-kit.tar.gz
+213192	{codex}/TW_D_Line/TW_D_Line.glb	iytdq6/town-kit.tar.gz
+161404	{codex}/TW_D_Plank/TW_D_Plank.glb	iytdq6/town-kit.tar.gz
+220596	{codex}/TW_D_Scrap/TW_D_Scrap.glb	iytdq6/town-kit.tar.gz
+120424	{codex}/TW_DrumGrill/TW_DrumGrill.glb	iytdq6/town-kit.tar.gz
+60940	{codex}/TW_DryingRack/TW_DryingRack.glb	iytdq6/town-kit.tar.gz
+357044	{codex}/TW_Hoist/TW_Hoist.glb	iytdq6/town-kit.tar.gz
+247012	{codex}/TW_HornTower/TW_HornTower.glb	iytdq6/town-kit.tar.gz
+36772	{codex}/TW_Jars/TW_Jars.glb	iytdq6/town-kit.tar.gz
+287712	{codex}/TW_LampPylon/TW_LampPylon.glb	iytdq6/town-kit.tar.gz
+414416	{codex}/TW_LightMast/TW_LightMast.glb	iytdq6/town-kit.tar.gz
+221932	{codex}/TW_LineBooth/TW_LineBooth.glb	iytdq6/town-kit.tar.gz
+8748572	{codex}/TW_LineDoor/TW_LineDoor.glb	iytdq6/town-kit.tar.gz
+368252	{codex}/TW_LinePole/TW_LinePole.glb	iytdq6/town-kit.tar.gz
+13484	{codex}/TW_LogBench/TW_LogBench.glb	iytdq6/town-kit.tar.gz
+8360668	{codex}/TW_Monument/TW_Monument.glb	iytdq6/town-kit.tar.gz
+2027608	{codex}/TW_OilDrums/TW_OilDrums.glb	iytdq6/town-kit.tar.gz
+406856	{codex}/TW_Pen/TW_Pen.glb	iytdq6/town-kit.tar.gz
+2985692	{codex}/TW_ScrapHeap/TW_ScrapHeap.glb	iytdq6/town-kit.tar.gz
+151672	{codex}/TW_ScrapSeats/TW_ScrapSeats.glb	iytdq6/town-kit.tar.gz
+80004	{codex}/TW_SeatClan/TW_SeatClan.glb	iytdq6/town-kit.tar.gz
+53168	{codex}/TW_SeatConcord/TW_SeatConcord.glb	iytdq6/town-kit.tar.gz
+92260	{codex}/TW_SeatPirate/TW_SeatPirate.glb	iytdq6/town-kit.tar.gz
+94144	{codex}/TW_SkinFrame/TW_SkinFrame.glb	iytdq6/town-kit.tar.gz
+761836	{codex}/TW_SmokeRack/TW_SmokeRack.glb	iytdq6/town-kit.tar.gz
+142200	{codex}/TW_SpoolTable/TW_SpoolTable.glb	iytdq6/town-kit.tar.gz
+510108	{codex}/TW_StonePlanter/TW_StonePlanter.glb	iytdq6/town-kit.tar.gz
+237960	{codex}/TW_SupplyCrate/TW_SupplyCrate.glb	iytdq6/town-kit.tar.gz
+719636	{codex}/TW_Switchboard/TW_Switchboard.glb	iytdq6/town-kit.tar.gz
+198260	{codex}/TW_TableClan/TW_TableClan.glb	iytdq6/town-kit.tar.gz
+188804	{codex}/TW_TableConcord/TW_TableConcord.glb	iytdq6/town-kit.tar.gz
+228976	{codex}/TW_TablePirate/TW_TablePirate.glb	iytdq6/town-kit.tar.gz
+941712	{codex}/TW_TarpStall/TW_TarpStall.glb	iytdq6/town-kit.tar.gz
+1154984	{codex}/TW_Technical/TW_Technical.glb	iytdq6/town-kit.tar.gz
+1546784	{codex}/TW_ToolRack/TW_ToolRack.glb	iytdq6/town-kit.tar.gz
+1143412	{codex}/TW_Totem_A/TW_Totem_A.glb	iytdq6/town-kit.tar.gz
+697968	{codex}/TW_Totem_B/TW_Totem_B.glb	iytdq6/town-kit.tar.gz
+66156	{codex}/TW_TrophyPole/TW_TrophyPole.glb	iytdq6/town-kit.tar.gz
+120672	{codex}/TW_TyreStack/TW_TyreStack.glb	iytdq6/town-kit.tar.gz
+3905040	{codex}/TW_WatchConcord/TW_WatchConcord.glb	iytdq6/town-kit.tar.gz
+150728	{codex}/TW_WatchScrap/TW_WatchScrap.glb	iytdq6/town-kit.tar.gz
+318180	{codex}/TW_WatchTower/TW_WatchTower.glb	iytdq6/town-kit.tar.gz
+61832	{codex}/TW_WoodPile/TW_WoodPile.glb	iytdq6/town-kit.tar.gz
+330316	{codex}/TW_Workbench/TW_Workbench.glb	iytdq6/town-kit.tar.gz
+129428	{codex}/TW_Wreck/TW_Wreck.glb	iytdq6/town-kit.tar.gz
+3051500	game/Saved/Mocap/PairBackRubTableA/PairBackRubTableA.fbx	Mocap/clean
+3302780	game/Saved/Mocap/BackRubTableLie/BackRubTableLie.fbx	Mocap/clean
+3156460	game/Saved/Mocap/PairSurgery/PairSurgery.fbx	Mocap/clean
+3147884	game/Saved/Mocap/PairSurgeryPartner/PairSurgeryPartner.fbx	Mocap/clean
+3782908	game/Saved/Mocap/SwimBackFloat/SwimBackFloat.fbx	Mocap/clean
