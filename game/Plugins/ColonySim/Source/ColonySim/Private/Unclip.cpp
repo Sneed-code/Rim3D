@@ -606,7 +606,8 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     }
     // Every limb's joints in one row. A hand on a grip stays there, whatever its elbow does.
     const auto isFixed = [&tuning](size_t l) { return l < 32 && ((tuning.fixed >> l) & 1u) != 0; };
-    const auto turnsEnd = [&](size_t l) { return limbs[l].turns && !isFixed(l); };
+    const auto isStill = [&tuning](int l) { return l >= 0 && l < 32 && ((tuning.still >> l) & 1u) != 0; };
+    const auto turnsEnd = [&](size_t l) { return limbs[l].turns && !isFixed(l) && !isStill(static_cast<int>(l)); };
     std::vector<int> first(limbs.size() + 1, 0);
     for (size_t l = 0; l < limbs.size(); ++l) {
         first[l + 1] = first[l] + static_cast<int>(limbs[l].bones.size());
@@ -629,7 +630,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             at[j] = pose[static_cast<size_t>(b[k])].at;
             reach[l] += k ? length(sub(at[j], at[j - 1])) : 0.0;
             const V3& o = offset_[j];
-            now[j] = k ? add(at[j], mul(add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z))), keep)) : at[j];
+            now[j] = k && !isStill(static_cast<int>(l)) ? add(at[j], mul(add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z))), keep)) : at[j];
         }
         give[static_cast<size_t>(first[l])] = 0.0;
         give[static_cast<size_t>(first[l + 1]) - 1] = isFixed(l) ? 0.0 : limbs[l].loose;
@@ -769,9 +770,12 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     const int n = static_cast<int>(pieces.size());
     for (int i = 0; i < n; ++i) {
         const Piece& p = pieces[static_cast<size_t>(i)];
+        if (isStill(p.limb)) {
+            continue;
+        }
         for (int j = i + 1; j < n; ++j) {
             const Piece& q = pieces[static_cast<size_t>(j)];
-            if (p.limb == q.limb && (p.limb < 0 || std::abs(p.link - q.link) <= 1)) {
+            if (isStill(q.limb) || (p.limb == q.limb && (p.limb < 0 || std::abs(p.link - q.link) <= 1))) {
                 continue;
             }
             const double allow = (p.own >= 0 && q.own >= 0 ? rig.allowed(p.own, q.own) : 0.0) + skin;

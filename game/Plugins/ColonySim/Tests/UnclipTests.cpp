@@ -287,6 +287,33 @@ TEST_CASE("Unclip: a hand on a grip stays on it") {
     CHECK(doll.deep(pose) < 0.5 * before);
 }
 
+TEST_CASE("Unclip: an arm the arm solver poses stays exactly as it is, frame after frame") {
+    Doll doll;
+    const V3 elbow{0.08, -0.05, 1.2146};
+    const V3 wrist = arm::add(elbow, arm::mul(arm::normal(V3{0.05, -0.9, 0.3}), 0.26));
+    const std::vector<Frame> held = doll.posed(elbow, wrist);
+    // Free at first, so that it has been moved off its animation; then a hand on a grip.
+    std::vector<Frame> pose = held;
+    doll.solver.step(doll.rig, doll.parent, pose, {}, unclip::Floor{}, 1.0 / 30.0);
+    CHECK(arm::length(arm::sub(pose[4].at, elbow)) > 0.01);
+    unclip::Tuning tuning;
+    tuning.still = 1u;
+    for (int frame = 0; frame < 60; ++frame) {
+        pose = held;
+        doll.solver.step(doll.rig, doll.parent, pose, {}, unclip::Floor{}, 1.0 / 30.0, tuning);
+        if (frame >= 10) {
+            CHECK(arm::length(arm::sub(pose[4].at, elbow)) < 1e-6);
+            CHECK(arm::length(arm::sub(pose[5].at, wrist)) < 1e-6);
+        }
+    }
+    // Somebody else in its way doesn't move it either.
+    const Tube post{{0.05, -0.2, 1.0}, {0.05, -0.2, 1.5}, 0.08, 0.08};
+    const std::vector<unclip::Other> others{unclip::Other{&post, 1, 1.0, nullptr}};
+    pose = held;
+    doll.solver.step(doll.rig, doll.parent, pose, others, unclip::Floor{}, 1.0 / 30.0, tuning);
+    CHECK(arm::length(arm::sub(pose[5].at, wrist)) < 1e-6);
+}
+
 TEST_CASE("Unclip: the same poses give the same answer") {
     Doll one;
     Doll two;
