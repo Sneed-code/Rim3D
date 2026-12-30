@@ -1331,7 +1331,10 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if not deps[name] <= finished:
                 continue
             # A step that comes after one that failed waits for next time, unless it has reasons of its own.
-            if decision == "run" and why.startswith("after ") and not any(a in ran for a in step.get("after", [])):
+            # A step that is owed a run from an update that was paused has them, unless one before it failed today (PC, 2026-12-31:
+            # blood-art and cloth-art would have waited for ever).
+            owed = stamps.get(name, {}).get("owed") and not any(a in failed for a in step.get("after", []))
+            if decision == "run" and why.startswith("after ") and not owed and not any(a in ran for a in step.get("after", [])):
                 say(f"- {name}: waits (the step before it failed)")
                 pending.remove(entry)
                 finished.add(name)
