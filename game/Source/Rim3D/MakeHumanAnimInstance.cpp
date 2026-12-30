@@ -2827,11 +2827,12 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				One.rb /= Scale;
 			}
 		}
-		// A hand on a weapon, a rein or a tool stays on it; one laid on a partner may slide.
+		// An arm on a weapon, a rein or a tool stays as the arm solver left it, within what a joint can do; a hand laid on a
+		// partner may slide.
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
-			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner ? 1u << Side : 0u;
+			Unclip.Input.Still |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner ? 1u << Side : 0u;
 		}
 	}
 	else
