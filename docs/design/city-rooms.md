@@ -1,6 +1,6 @@
 # Rooms one can go into in Thalassa
 
-Asked by sneed 2026-12-27 (the important buildings), and 2026-12-29: many more, homes, offices and workshops too. 224 rooms in nine districts now. Code: `CityRooms.cpp`, `CityPresets.cpp`, `CityVenuePreset.cpp`; models `tools/citygen/district/room_kit.py`, `home_kit.py`, `hang_kit.py`; who is in them: `CityLife.cpp`; data: "rooms" in `data/city/districts.json`.
+Asked by sneed 2026-12-27 (the important buildings), and 2026-12-29: many more, homes, offices and workshops too. 223 rooms in nine districts now. Code: `CityRooms.cpp`, `CityPresets.cpp`, `CityVenuePreset.cpp`; models `tools/citygen/district/room_kit.py`, `home_kit.py`, `hang_kit.py`; who is in them: `CityLife.cpp`; data: "rooms" in `data/city/districts.json`.
 
 ## Shops, bars, cookshops, clinics, tailors
 
@@ -30,7 +30,7 @@ The same rule. What they add:
 - `spread`: all over the district, no two near one another, not the nearest to the square first.
 - `behind`: a second room behind a wall with a doorway (bedrooms). `part` is that wall, if not the house's plain one.
 - `floor`, `walls` (one kind picked for all of a room), `watts`: a trade's own shell. Homes: boards and washed plaster. Villas: parquet, cloth between pilasters with lamps. Workshops: concrete, painted block.
-- `hang`: on every stretch of side wall where nothing stands, and on both faces of the wall between two rooms; `high`: a second row where the room is at least 3.6 m high.
+- `hang`: on every stretch of side wall where nothing stands, and on the wall between two rooms where nothing stands along it; `high`: a second row where the room is at least 3.6 m high.
 - A front with `whole` is a house of its own that is one room (hut, barn, house on stilts): it has its walls and floor, `RM_LampHung` hangs from its roof. `gang` lays a gangway from its door to the next walk.
 - **Pictures** are eight old paintings and prints, all in the public domain, on one sheet (`art_sheet.py`, slot `RM_ART`). `hang_kit.art()` frames one; it is cut to its frame's shape, never pulled.
 - Indoor cloth is `RM_CLOTH` (neutral, clean; it takes any dye), not `VN_SACK`.

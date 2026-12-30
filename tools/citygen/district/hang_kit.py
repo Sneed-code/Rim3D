@@ -105,7 +105,10 @@ def slab_floor():
         for k in range(4):
             x, y, s = r.uniform(-1.1, 1.1), r.uniform(-1.1, 1.1), r.uniform(.12, .32)
             p, q = r.uniform(0, 6), r.uniform(.5, 1)
-            painted(m, (.7, .66, .6), lambda: m.face([(x + s * math.cos(TAU * i / 26) * (1 + .22 * math.sin(3 * TAU * i / 26 + p) + .1 * math.sin(7 * TAU * i / 26)), y + s * q * math.sin(TAU * i / 26) * (1 + .2 * math.sin(2 * TAU * i / 26 + p)), .0204 + .0002 * k) for i in range(26)], "VN_OIL"))
+            blot = lambda t, z: m.face([(x + t * math.cos(TAU * i / 26) * (1 + .22 * math.sin(3 * TAU * i / 26 + p) + .1 * math.sin(7 * TAU * i / 26)), y + t * q * math.sin(TAU * i / 26) * (1 + .2 * math.sin(2 * TAU * i / 26 + p)), z) for i in range(26)], "RM_CONC")
+            for n in range(5):  # darker by steps: no edge to it
+                shade = .95 - .05 * n
+                painted(m, (shade, shade * .985, shade * .96), lambda: blot(s * (1.25 - .19 * n), .0203 + .0002 * (n + 5 * k)))
         m.box(-.16, .16, -.16, .16, .0195, .0225, "VN_STEEL", skip="-z")
         for k in range(6):
             m.box(-.13, .13, -.125 + .045 * k, -.105 + .045 * k, .0225, .0235, "DARK", skip="-z")

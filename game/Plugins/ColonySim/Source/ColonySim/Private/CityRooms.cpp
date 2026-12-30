@@ -76,6 +76,24 @@ Box roomBox(const Room& r, double more) {
     return Box::fromCentre(mid.x, mid.y, r.yaw, r.w * 0.5 + more, r.d * 0.5 + more);
 }
 
+// The small blocks in the yards between the lots (DX_House4x3: so many windows of 3 m wide, 12 m deep) can stand right before a back wall.
+bool roomBehindShed(const Box& way, const Output& out) {
+    constexpr double kDeep = 6.0;
+    for (const auto& [mesh, list] : out.pieces) {
+        if (mesh.rfind("DX_House", 0) != 0 || mesh.size() < 9 || mesh[8] < '1' || mesh[8] > '9') {
+            continue;
+        }
+        const double half = 1.5 * static_cast<double>(mesh[8] - '0');
+        for (const Instance& i : list) {
+            if (Box::fromCentre(static_cast<double>(i.x), static_cast<double>(i.y), static_cast<double>(i.yaw), half * static_cast<double>(i.sx),
+                                kDeep * static_cast<double>(i.sy)).overlaps(way, 0.0)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool roomIsCore(const std::string& mesh) { return mesh.rfind("DX_Shell", 0) == 0; }
 
 // A core that is turned otherwise than by quarters (a round tower's) can't be cut open.
@@ -178,6 +196,12 @@ void roomClearWay(const Room& r, const Rules& rules, Output& out) {
         const bool front = rules.roomFronts.count(base) > 0 || std::any_of(rules.roomFronts.begin(), rules.roomFronts.end(), [&](const auto& q) { return q.second.open == base; });
         if (front || roomOfTheStreet(base)) {
             continue;
+        }
+        if (base.rfind("DO_", 0) == 0) {  // yard machines and stacks as big as a house: none may reach in, or stand before the front
+            std::erase_if(list, [&](const Instance& i) {
+                const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+                return std::fabs(p.x) < r.w * 0.5 + 6.5 && p.y > -r.front - 7.5 && p.y < r.d + 6.5;
+            });
         }
         std::erase_if(list, [&](const Instance& i) { return (i.z < 0.9f && inWay(static_cast<double>(i.x), static_cast<double>(i.y))) || within(i); });
     }
@@ -319,8 +343,9 @@ void roomFurnish(const Room& r, const RoomTrade& trade, const Rules& rules, Outp
         const int lamps = std::max(1, static_cast<int>(std::lround(r.w / 5.0)));
         for (int i = 0; i < lamps; ++i) {
             const double x = left + r.w * (i + 0.5) / lamps;
-            e.piece("RM_LampHung", x, r.d * 0.5, r.h, rng).lit = 2.0f;
-            e.light("indoor", x, r.d * 0.5, r.h - 0.62, kelvin, watts);
+            const double y = r.d * 0.5 - (lamps > 1 ? 1.2 : 0.0);  // a barn's posts stand in the middle
+            e.piece("RM_LampHung", x, y, r.h, rng).lit = 2.0f;
+            e.light("indoor", x, y, r.h - 0.62, kelvin, watts);
         }
     } else {
         const int before = r.split > 0.0 ? static_cast<int>(std::lround(r.split / cd)) : ny;
@@ -364,7 +389,8 @@ void roomFurnish(const Room& r, const RoomTrade& trade, const Rules& rules, Outp
         e.piece(i == way ? "RM_PartDoor" + kind : trade.part.empty() ? "RM_Part" + kind : trade.part, x, r.split, 0.0, rng, 0.0, sx, 1.0, high).lit = 2.0f;
         for (const double side : {-1.0, 1.0}) {  // pictures on both its faces
             const RoomPart& part = side < 0.0 ? static_cast<const RoomPart&>(trade) : trade.behind;
-            if (i != way && !part.hang.empty()) {
+            const bool taken = side < 0.0 && (!trade.back.empty() || !trade.backRow.empty());  // the front room's things stand along it
+            if (i != way && !taken && !part.hang.empty()) {
                 e.piece(choose(part.hang, rng), x, r.split + side * 0.1, 0.0, rng, side < 0.0 ? 0.0 : 180.0).lit = 2.0f;
             }
             if (i != way && !part.high.empty() && r.h >= kRoomTall) {
@@ -525,6 +551,10 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     const auto clear = [&](const Room& room) {
         const Box box = roomBox(room, kRoomWall);
         const Vec2 way = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front);
+        const Vec2 step = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front - 2.5);
+        if (roomBehindShed(Box::fromCentre(step.x, step.y, room.yaw, room.halfDoor + 0.6, 2.3), out)) {
+            return false;
+        }
         return std::none_of(out.rooms.begin(), out.rooms.end(), [&](const Room& r) {
             const Vec2 other = Frame(r.x, r.y, r.yaw).at(r.doorX, -r.front);
             return std::hypot(other.x - way.x, other.y - way.y) < rules.roomApart || roomBox(r, kRoomWall).overlaps(box, 0.1);

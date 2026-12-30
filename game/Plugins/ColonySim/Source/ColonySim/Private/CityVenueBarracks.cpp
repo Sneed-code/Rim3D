@@ -165,9 +165,9 @@ void dressBarracks(VenueSite& s) {
     who("post", "Look", -2.9, 22.1, 0.0);
     put("VN_GB_Screens", -6.6, 20.9, 90.0);
     who("post", "", -18.3, -6.0, 90.0);  // behind the armoury's counter
-    put("RM_OfficeDesk", 4.1, 21.75);
-    who("post", "Type", 4.1, 22.57, 0.0, 0.47f);
-    put("RM_OfficeFiles", 3.9, 23.6);
+    put("RM_OfficeDesk", 3.7, 21.75);
+    who("post", "Type", 3.7, 22.57, 0.0, 0.47f);
+    put("RM_OfficeFiles", 6.6, 22.22, -90.0, 0.9);
     who("post", "", 2.6, 8.8, 0.0);  // at the door
     for (const double x : {2.36, 5.2}) {
         put("VN_GB_BarsWay", x + 0.04, 16.8);

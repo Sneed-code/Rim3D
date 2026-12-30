@@ -2,11 +2,13 @@
 // boulevards between two tiles, the open shops and bars, the pre-made buildings.
 #include "ColonySim/CityDistrict.h"
 #include "ColonySim/CityGround.h"
+#include "ColonySim/CityLife.h"
 #include "ColonySim/CityVenues.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Regions.h"
@@ -241,7 +243,7 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
             CHECK(keepers >= 1);
             int things = 0;
             for (const auto& [mesh, list] : out.pieces) {
-                const bool own = mesh.rfind("RM_", 0) == 0;
+                const bool own = mesh.rfind("RM_", 0) == 0 || mesh.find("Open") != std::string::npos;  // a whole house is its own room
                 const bool core = mesh.rfind("DX_Shell", 0) == 0;
                 for (const Instance& i : list) {
                     const Vec2 q = roomsInside(r, i.x, i.y);
@@ -251,13 +253,19 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
                     if (std::fabs(q.x) < r.w * 0.5 - 0.3 && q.y > 0.3 && q.y < r.d - 0.3) {
                         INFO(mesh);
                         CHECK(own);  // nothing of the house or the street sticks up in there
-                        things += own ? 1 : 0;
                     }
+                    things += mesh.rfind("RM_", 0) == 0 && std::fabs(q.x) < r.w * 0.5 + 0.1 && q.y > 0.0 && q.y < r.d + 0.1 ? 1 : 0;
                     if (core) {  // the blank cores were cut open
                         const double a = (static_cast<double>(i.yaw) - r.yaw) * 3.14159265358979 / 180.0;
-                        const double hx = 0.5 * (std::fabs(std::cos(a)) * i.sx + std::fabs(std::sin(a)) * i.sy);
-                        const double hy = 0.5 * (std::fabs(std::sin(a)) * i.sx + std::fabs(std::cos(a)) * i.sy);
-                        const bool clear = std::fabs(q.x) > hx + r.w * 0.5 - 0.05 || std::fabs(q.y - r.d * 0.5) > hy + r.d * 0.5 - 0.05;
+                        const double c = std::cos(a);
+                        const double b = std::sin(a);
+                        const double my = q.y - r.d * 0.5;
+                        const double hx = 0.5 * (std::fabs(c) * i.sx + std::fabs(b) * i.sy);
+                        const double hy = 0.5 * (std::fabs(b) * i.sx + std::fabs(c) * i.sy);
+                        const double wide = 0.5 * (std::fabs(c) * r.w + std::fabs(b) * r.d);
+                        const double deep = 0.5 * (std::fabs(b) * r.w + std::fabs(c) * r.d);
+                        const bool clear = std::fabs(q.x) > hx + r.w * 0.5 - 0.05 || std::fabs(my) > hy + r.d * 0.5 - 0.05 ||
+                                           std::fabs(q.x * c + my * b) > i.sx * 0.5 + wide - 0.05 || std::fabs(-q.x * b + my * c) > i.sy * 0.5 + deep - 0.05;
                         CHECK(clear);
                     }
                 }
@@ -592,9 +600,19 @@ TEST_CASE("the city's pre-made building stands there as a real one, its shops ha
     }
     map = sim.otherMap(tile);
     ROOMS_NEED(map != nullptr)
-    const auto manned = [](const colony::Sim& at) {
+    std::size_t now = 0;  // places somebody should be at this hour
+    const auto manned = [&now](const colony::Sim& at) {
+        now = 0;
         std::size_t n = 0;
-        for (const colony::CrowdPlace& post : at.city()->posts) {
+        std::vector<colony::CrowdPlace> places = at.city()->posts;  // at work or at home, as the hour says
+        places.insert(places.end(), at.city()->homes.begin(), at.city()->homes.end());
+        const int hour = at.time().hourOfDay();
+        for (const colony::CrowdPlace& post : places) {
+            const bool open = post.from == post.to || (post.from < post.to ? hour >= post.from && hour < post.to : hour >= post.from || hour < post.to);
+            if (!open) {
+                continue;
+            }
+            ++now;
             bool there = false;
             for (const auto [e, pos] : at.things().registry().view<const colony::Position>().each()) {
                 (void)e;
@@ -604,9 +622,13 @@ TEST_CASE("the city's pre-made building stands there as a real one, its shops ha
         }
         return n;
     };
-    MESSAGE(manned(*map) << " of " << map->city()->posts.size() << " posts manned");
+    const std::size_t who = map->cityLife().state().people.size();
+    const std::size_t filled = manned(*map);
+    MESSAGE(filled << " of " << now << " places filled, " << who << " people, hour " << map->time().hourOfDay());
+    CHECK(who >= 20);
     CHECK(map->city()->posts.size() >= 4);
-    CHECK(manned(*map) + 1 >= map->city()->posts.size());
+    CHECK(now >= 4);
+    CHECK(filled + 1 >= std::min(now, who));
 
     const colony::SaveLoadResult loaded = colony::loadSim(colony::saveSim(sim), defs);
     INFO(loaded.error);

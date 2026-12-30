@@ -673,12 +673,22 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
         return false;
     };
+    // A house in the water one can go into: its floor and its porch are ground like the walks.
+    const auto floored = [&](double px, double py) {
+        return std::any_of(city.rooms.begin(), city.rooms.end(), [&](const district::Room& r) {
+            const double c = std::cos(r.yaw / kCityGroundDeg);
+            const double s = std::sin(r.yaw / kCityGroundDeg);
+            const double lx = (px - r.x) * c + (py - r.y) * s;
+            const double ly = -(px - r.x) * s + (py - r.y) * c;
+            return std::fabs(lx) < r.w * 0.5 + 0.5 && ly > -r.front - 1.5 && ly < r.d + 0.5;
+        });
+    };
     for (const std::vector<district::Vec2>& ring : in.water) {
         for (int y = 0; y < h && ring.size() > 2; ++y) {
             for (int x = 0; x < w; ++x) {
                 const double px = x + 0.5 - ox;
                 const double py = y + 0.5 - oy;
-                if (cityGroundInside(ring, px, py) && !cityGroundDecked(city.ribbons, px, py)) {
+                if (cityGroundInside(ring, px, py) && !cityGroundDecked(city.ribbons, px, py) && !floored(px, py)) {
                     block(CellPos{x, y, 0}, 0.1f);
                 }
             }

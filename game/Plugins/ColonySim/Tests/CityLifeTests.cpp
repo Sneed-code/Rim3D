@@ -200,33 +200,45 @@ TEST_CASE("the patrol goes its round, and rooms fill where the player is") {
     }
     CHECK(legs.size() == 9);
 
-    // A room far from the square: nobody is in it until the player comes near.
-    const district::Room* far = nullptr;
-    double most = 0.0;
-    for (const district::Room& r : t.map->city()->rooms) {
-        const double d = std::hypot(r.x - t.map->city()->arrival.x, r.y - t.map->city()->arrival.y);
-        if (d > most) {
-            most = d;
-            far = &r;
-        }
-    }
-    CITYLIFE_NEED(far != nullptr && most > 200.0);
-    const auto near = [&] {
+    // Rooms far from the square that nobody has been given: they fill when the player comes near.
+    CityLifeState few = clock.life.state();  // this district has more people than places: leave it a few
+    few.people.resize(std::min<std::size_t>(few.people.size(), 8));
+    std::string error;
+    CHECK(clock.life.restore(few, error));
+    const std::vector<CrowdPlace>& posts = t.map->city()->posts;
+    const auto from = [](const district::Room& r) {  // across the street: nobody appears in a room one stands before
+        const double a = r.yaw * 3.14159265 / 180.0;
+        return CellPos{static_cast<int>(r.x + 60.0 * std::sin(a)), static_cast<int>(r.y - 60.0 * std::cos(a)), 0};
+    };
+    const auto places = [&](const district::Room& r, bool taken) {
+        const CellPos c = from(r);
         int n = 0;
-        for (const CityPerson& p : clock.life.state().people) {
-            const Position& at = reg.get<Position>(p.pawn);
-            n += std::hypot(static_cast<double>(at.x) - far->x, static_cast<double>(at.y) - far->y) < 110.0 ? 1 : 0;
+        for (std::size_t i = 0; i < posts.size(); ++i) {
+            const CrowdPlace& p = posts[i];
+            const bool open = p.from == p.to || (p.from <= 11 && p.to > 11);
+            const double d = std::hypot(static_cast<double>(p.x) - c.x, static_cast<double>(p.y) - c.y);
+            const std::vector<CityPerson>& all = clock.life.state().people;
+            const bool held = std::any_of(all.begin(), all.end(), [&](const CityPerson& q) { return q.work == static_cast<int>(i); });
+            n += open && d > 45.0 && d < 95.0 && held == taken ? 1 : 0;
         }
         return n;
     };
-    const int before = near();
-    const double a = far->yaw * 3.14159265 / 180.0;
-    cityLifePut(*t.map, t.hero, CellPos{static_cast<int>(far->x + 9.0 * std::sin(a)), static_cast<int>(far->y - 9.0 * std::cos(a)), 0});
+    const district::Room* far = nullptr;
+    int most = 0;
+    for (const district::Room& r : t.map->city()->rooms) {
+        if (std::hypot(r.x - t.map->city()->arrival.x, r.y - t.map->city()->arrival.y) > 200.0 && places(r, false) > most) {
+            most = places(r, false);
+            far = &r;
+        }
+    }
+    MESSAGE(clock.life.state().people.size() << " people, " << posts.size() << " places of work, " << most << " of them empty round one far room");
+    CITYLIFE_NEED(far != nullptr);
+    const int before = places(*far, true);
+    cityLifePut(*t.map, t.hero, from(*far));
     for (int i = 0; i < 900; ++i) {
         clock.at(11);
     }
-    MESSAGE(before << " people near the farthest room before, " << near() << " once somebody walks there");
-    CHECK(near() > before);
+    CHECK(places(*far, true) > before);
 }
 
 TEST_CASE("strangers are told to leave the garrison's closed rooms, and pay for staying") {
@@ -276,13 +288,17 @@ TEST_CASE("raiders near its walls call the garrison to arms, a save in the middl
     const auto gate = std::find_if(places.begin(), places.end(), [](const CrowdPlace& p) { return p.action == "post"; });
     CITYLIFE_NEED(gate != places.end());
     CellPos at = gate->cell;
-    for (int r = 6; r < 40; ++r) {  // the street before the gate
+    for (int r = 6; r < 22; ++r) {  // the street before the gate
         const float a = (gate->yaw - 90.0f) / 57.29578f;
         const CellPos c{static_cast<int>(gate->x + std::cos(a) * static_cast<float>(r)), static_cast<int>(gate->y + std::sin(a) * static_cast<float>(r)), 0};
         if (t.map->map().walkable(c) && t.map->regions().canReach(t.map->city()->arrival, c)) {
             at = c;
         }
     }
+    GodModeCommand war;  // the journey here was made in peace
+    war.action = GodModeAction::PeaceOff;
+    t.colony->submit(war);
+    t.colony->step();
     std::vector<Entity> raiders;
     for (int i = 0; i < 3; ++i) {
         const Entity e = t.map->things().spawn("Human", CellPos{at.x + i, at.y, 0});
