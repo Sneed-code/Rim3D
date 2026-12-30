@@ -74,6 +74,9 @@ def lineOf(text, at):
     return text.count("\n", 0, at) + 1
 
 
+KNOWN_TYPE = re.compile(r"\b[UAFETIS][A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b")
+
+
 def bodyEnd(code, at):
     """Where the { } block that opens at or after `at` ends."""
     start = code.find("{", at)
@@ -106,7 +109,11 @@ class Lessons:
             self.staleSim(path)
             self.stepEdge(path)
             self.wrongFrame(path)
+            self.oldImGui(path)
+            self.droppedResult(path)
+            self.weakInHeader(path)
         self.worldSubsystem()
+        self.unknownType()
         self.newInclude()
         self.lostInclude()
         self.clipRate()
@@ -132,6 +139,70 @@ class Lessons:
         for m in re.finditer(r"(\bconst\s+)?\b(?:colony::)?Sim\s*[&*]\s*(?:const\s+)?\w+\s*=\s*([^;{]*?GetSim\(\))\s*;", self.code[path]):
             if not m.group(1) and "const_cast" not in m.group(2):
                 self.report(path, lineOf(self.code[path], m.start()), "const-sim", "GetSim() gives a const Sim; write `const colony::Sim`")
+
+    def oldImGui(self, path):
+        """Our ImGui takes the thickness before the flags and deletes the old order (town, 2026-12-30)."""
+        code = self.code[path]
+        for m in re.finditer(r"(?:->|\.)\s*(AddRect|PathStroke|AddPolyline)\s*\(", code):
+            args, depth, at = [], 0, m.end()
+            for i in range(m.end(), len(code)):
+                c = code[i]
+                if c in "([{":
+                    depth += 1
+                elif c in ")]}":
+                    if depth == 0:
+                        args.append(code[at:i].strip())
+                        break
+                    depth -= 1
+                elif c == "," and depth == 0:
+                    args.append(code[at:i].strip())
+                    at = i + 1
+            flags = args[{"AddRect": 4, "PathStroke": 1, "AddPolyline": 3}[m.group(1)]:]
+            if len(flags) == 2 and re.fullmatch(r"0|false|true|ImDrawFlags_\w+.*", flags[0]):
+                self.report(path, lineOf(code, m.start()), "imgui-order", f"{m.group(1)}: the thickness comes before the flags in our ImGui")
+
+    def droppedResult(self, path):
+        for m in re.finditer(r"^[ \t]*((?!return\b|\(void\))[\w>.()-]*(?:\.|->)(?:get_or_emplace|try_get|all_of|any_of|valid)(?:<[^;=]*?>)?\([^;=]*\))\s*;", self.code[path], re.M):
+            if self.code[path][:m.start()].rstrip()[-1:] in ("", ";", "{", "}"):
+                self.report(path, lineOf(self.code[path], m.start(1)), "dropped-result", "the result may not be thrown away: put (void) in front")
+
+    def weakInHeader(self, path):
+        """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
+        if path.suffix != ".h":
+            return
+        code = self.code[path]
+        for name in re.findall(r"^\s*class\s+([UA]\w+)\s*;", code, re.M):
+            weak = set(re.findall(r"TWeakObjectPtr<\s*(?:const\s+)?%s\s*>\s*(\w+)" % name, code))
+            if not weak:
+                continue
+            for m in re.finditer(r"\(([^()]*\b%s\s*\*\s*(\w+)[^()]*)\)\s*(?:const\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}" % name, code):
+                arg, body = m.group(2), m.group(3)
+                if re.search(r"(?:Add|Emplace|Push)\(\s*\{[^{}]*\b%s\b" % arg, body) or re.search(r"\b(?:%s)\s*=\s*%s\b" % ("|".join(weak), arg), body):
+                    self.report(path, lineOf(code, m.start()), "weak-in-header", f"{name} is only declared ahead here: write this function in the .cpp, or include its header")
+
+    def unknownType(self):
+        """A type's name nobody declares and no compiled file ever used (UPawnSubsystem for USimPawnSubsystem)."""
+        known = self.root / "tools" / "known_types.txt"
+        if not known.exists():
+            return
+        names = set(known.read_text(encoding="utf-8").split())
+        declared = set()
+        texts = list(self.code.values())
+        for p in sorted((self.root / "game" / "Plugins").rglob("*")):
+            if p.suffix in (".h", ".cpp") and "ColonySim" not in p.parts:
+                texts.append(blankComments(p.read_text(encoding="utf-8", errors="replace"), strings=True))
+        for code in texts:
+            for m in re.finditer(r"\b(?:class|struct|enum(?:\s+class)?|union)\s+(?:alignas\([^)]*\)\s*)?(?:\w+_API\s+)?(\w+)\s*(?:final\s*)?[:{]|"
+                                 r"\busing\s+(\w+)\s*=|\btypedef\b[^;]*\b(\w+)\s*;|#\s*define\s+(\w+)|\bnamespace\s+(\w+)|"
+                                 r"\b(?:typename|class)\s+(\w+)\s*[,>]", code):
+                declared.update(g for g in m.groups() if g)
+            for m in re.finditer(r"\bDECLARE_\w+\(([^)]*)\)", code):
+                declared.update(re.findall(r"\w+", m.group(1)))
+        for path, code in self.code.items():
+            for m in KNOWN_TYPE.finditer(code):
+                if m.group() not in names and m.group() not in declared:
+                    self.report(path, lineOf(code, m.start()), "unknown-type",
+                                f"nobody declares {m.group()} and nothing that was compiled used it: is it a real engine type? then add it to tools/known_types.txt")
 
     def worldSubsystem(self):
         kinds = {}

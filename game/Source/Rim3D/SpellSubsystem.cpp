@@ -988,9 +988,9 @@ void USpellSubsystem::DrawReadout()
 		const float Share = bHeld ? 1.0f - Spell->phaseT : Spell->power;
 		const float Radius = 27.0f * Scale;
 		Draw->PathArcTo(Middle, Radius, 0.0f, UE_TWO_PI, 48);
-		Draw->PathStroke(IM_COL32(0, 0, 0, 90), 0, 3.5f * Scale);
+		Draw->PathStroke(IM_COL32(0, 0, 0, 90), 3.5f * Scale);
 		Draw->PathArcTo(Middle, Radius, -UE_HALF_PI, -UE_HALF_PI + UE_TWO_PI * FMath::Clamp(Share, 0.001f, 1.0f), 48);
-		Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 0, 2.4f * Scale);
+		Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
 	}
 	if (!Def)
 	{
@@ -1019,7 +1019,7 @@ void USpellSubsystem::DrawReadout()
 		// How much of the slow time is left, and how many pulses still want a target.
 		const float Left = FMath::Clamp(1.0f - (HeldFor - SpellTapSeconds) / (SpellSlowSeconds - SpellTapSeconds), 0.001f, 1.0f);
 		Draw->PathArcTo(Middle, 27.0f * Scale, -UE_HALF_PI, -UE_HALF_PI + UE_TWO_PI * Left, 48);
-		Draw->PathStroke(IM_COL32(96, 240, 164, 230), 0, 2.4f * Scale);
+		Draw->PathStroke(IM_COL32(96, 240, 164, 230), 2.4f * Scale);
 		for (int32 I = 0; I < 3; ++I)
 		{
 			const ImVec2 Pip(Middle.x + (static_cast<float>(I) - 1.0f) * 13.0f * Scale, Middle.y + 40.0f * Scale);
