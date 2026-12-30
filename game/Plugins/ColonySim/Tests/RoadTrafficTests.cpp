@@ -310,8 +310,7 @@ TEST_CASE("Road traffic: attacked, they get out and fight, and drive on when it 
     sim.stepMany(200);
     ROAD_NEED(scene.run() != nullptr && scene.run()->phase == RoadPhase::Drive);
     // The colony shot at them.
-    std::string why;
-    sim.trade().adjustGoodwill(scene.run()->faction, -200.0f, why, "test");
+    sim.trade().provoke(scene.run()->faction);
     const Entity pawn = scene.people[0];
     for (const Entity e : scene.people) {
         roadStand(sim, e, 6.5f, 6.5f);
@@ -328,6 +327,13 @@ TEST_CASE("Road traffic: attacked, they get out and fight, and drive on when it 
             out = out || std::all_of(crew.begin(), crew.end(), [&](Entity e) { return sim.riding().of(e) == nullptr; });
             break;
         }
+    }
+    if (!fought && scene.run() != nullptr) {
+        const Fighter* f = sim.things().registry().try_get<Fighter>(pawn);
+        const Aircraft* b = sim.aircraft().find(craft);
+        const Position& p = sim.things().registry().get<Position>(pawn);
+        MESSAGE("hostile " << sim.trade().hostile(scene.run()->faction) << " drafted " << (f != nullptr && f->drafted) << " mode " << (f != nullptr ? static_cast<int>(f->mode) : -1)
+                           << " phase " << roadPhaseName(scene.run()->phase) << " far " << (b != nullptr ? std::hypot(b->x - p.x, b->y - p.y) : -1.0f));
     }
     CHECK(fought);
     CHECK(out);

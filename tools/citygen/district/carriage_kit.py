@@ -77,6 +77,8 @@ def seat(m, r, x0, y0, looks):
     def back_shell(u, v):
         q = (2 * u - 1) * (w + .012)
         b = .36 + .86 * v
+        if b > 1.13:                 # its top corners are as round as the brass round it
+            q *= (w + .012 - .09 * (1 - math.sqrt(max(0, 1 - ((b - 1.13) / .09) ** 2)))) / (w + .012)
         edge = .028 * (abs(2 * u - 1) ** 6)
         return shell(-.055 + edge, b, q)
     n = fine(12)

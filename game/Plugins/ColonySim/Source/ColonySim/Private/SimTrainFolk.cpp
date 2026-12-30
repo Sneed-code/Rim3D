@@ -210,7 +210,7 @@ void Sim::crossTrainFolk() {
             const int dir = seat.speed < 0.0f ? route.from : route.to;
             const int next = dir >= 0 ? world_->neighbour(tile, dir) : -1;
             const bool on = next >= 0 && std::find(carried.begin(), carried.end(), folk.craft) != carried.end() && !sim.health_->incapacitated(e) &&
-                            (next == home || (otherMap(next) != nullptr && otherMap(next)->settings_.world.joined));
+                            (next == home || world_->canVisit(next));
             going.push_back({tile, on ? next : -1, e});
         }
     }
@@ -238,8 +238,12 @@ void Sim::crossTrainFolk() {
             continue;
         }
         const Rider seat = src.get<Rider>(g.pawn);
-        Sim* const to = g.to >= 0 ? joinedMap(g.to) : nullptr;
+        // Whoever sits in front of the player's people is the first of the train over there.
+        Sim* const to = g.to < 0 ? nullptr : g.to == home ? this : letInMap(g.to);
         TrainSeat at;
+        if (to != nullptr && to->trains_ && !to->trains_->seatAt(seat.craft, seat.seat, at)) {
+            to->trains_->step(*to->thrown_, to->rng_);  // let in just now: its trains haven't been looked for yet
+        }
         const bool goes = to != nullptr && to->trains_ && !faction.empty() && to->trains_->seatAt(seat.craft, seat.seat, at) && !src.any_of<HandCarry, HandCarried, Prisoner>(g.pawn);
         src.remove<TrainFolk, Rider, GotOff>(g.pawn);
         if (!goes) {

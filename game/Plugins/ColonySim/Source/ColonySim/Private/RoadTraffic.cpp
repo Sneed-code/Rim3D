@@ -37,6 +37,8 @@ namespace {
 constexpr float kRoadPi = 3.14159265f;
 constexpr int kRoadStuckSteps = 60;
 constexpr int kRoadBackSteps = 45;
+constexpr int kRoadRoundSteps = 200;      // back from whoever won't move, far enough to swing out round them
+constexpr float kRoadBehindM = 4.2f;      // from the car's middle: it doesn't back into anybody nearer than this
 constexpr int kRoadPatience = 240;       // steps behind somebody in the way before it goes round them
 constexpr int kRoadTries = 7;            // ways looked for before they leave the car and walk
 constexpr int kRoadEdgeSteps = 90;       // it waits so long at the line for the next map to take it
@@ -68,6 +70,45 @@ float roadStopSpeed(float brake, float room) { return room <= 0.0f ? 0.0f : std:
 float roadShare(uint64_t& roll) {  // 0 to 1, the next of a traveller's own
     roll = splitMix64(roll);
     return static_cast<float>(static_cast<double>(roll >> 40) / static_cast<double>(1ull << 24));
+}
+
+// Metres along this line until a car so wide meets something solid, below 0 when it is clear. What stands where it starts doesn't
+// count: it got there somehow.
+float roadSolidAt(const Map& map, const RidingSystem& riding, float ax, float ay, float bx, float by, float half) {
+    const float len = std::hypot(bx - ax, by - ay);
+    if (len < 0.01f) {
+        return -1.0f;
+    }
+    const float nx = (bx - ax) / len;
+    const float ny = (by - ay) / len;
+    for (float d = 1.0f; d <= len; d += 0.5f) {
+        for (const float side : {0.0f, half, -half}) {
+            const CellPos c{static_cast<int>(std::floor(ax + nx * d - ny * side)), static_cast<int>(std::floor(ay + ny * d + nx * side)), 0};
+            if (map.inBounds(c) && (!riding.openCell(c) || map.obstacleDm(c) > 0)) {
+                return d;
+            }
+        }
+    }
+    return -1.0f;
+}
+
+// Nobody and no machine right behind it.
+bool roadClearBehind(const Things& things, const AircraftSystem& machines, const Aircraft& a) {
+    const float nx = std::cos(a.yaw);
+    const float ny = std::sin(a.yaw);
+    const auto behind = [&](float x, float y, float wide) {
+        const float back = -((x - a.x) * nx + (y - a.y) * ny);
+        return back > 0.0f && back < kRoadBehindM && std::fabs((x - a.x) * ny - (y - a.y) * nx) < wide;
+    };
+    for (const auto [e, mover, pos] : things.registry().view<const Mover, const Position>(entt::exclude<Rider>).each()) {
+        (void)mover;
+        if (pos.level == 0 && things.spawned(e) && behind(pos.x, pos.y, kRoadCarHalfM + 0.6f)) {
+            return false;
+        }
+    }
+    return std::none_of(machines.all().begin(), machines.all().end(), [&](const Aircraft& other) {
+        return other.id != a.id && std::fabs(other.z - a.z) < 2.5f && behind(other.x, other.y, 2.0f * kRoadCarHalfM);
+    });
 }
 
 }  // namespace
@@ -394,6 +435,10 @@ void RoadTraffic::lay(const std::vector<CellPos>& path, int callAt, bool out, Ro
     const bool wheels = run.craft != 0 || !run.leaving;
     const float w = static_cast<float>(map_.width());
     const float h = static_cast<float>(map_.height());
+    struct Lane {
+        float x, y, nx, ny, side;
+    };
+    std::vector<Lane> lanes;
     for (size_t i = 0; i < path.size(); ++i) {
         const float x = roadMid(path[i].x);
         const float y = roadMid(path[i].y);
@@ -415,8 +460,20 @@ void RoadTraffic::lay(const std::vector<CellPos>& path, int callAt, bool out, Ro
             }
             side -= 0.4f;
         }
-        side = std::max(0.0f, side);
-        run.way.emplace_back(x - dy * side, y + dx * side);
+        lanes.push_back({x, y, -dy, dx, std::max(0.0f, side)});
+    }
+    // Between the corners too nothing stands in the lane: else nearer to the road's middle.
+    for (size_t i = 0; i + 1 < lanes.size(); ++i) {
+        Lane& a = lanes[i];
+        Lane& b = lanes[i + 1];
+        while (a.side + b.side > 0.0f &&
+               roadSolidAt(map_, riding_, a.x + a.nx * a.side, a.y + a.ny * a.side, b.x + b.nx * b.side, b.y + b.ny * b.side, 0.9f) >= 0.0f) {
+            a.side = std::max(0.0f, a.side - 0.4f);
+            b.side = std::max(0.0f, b.side - 0.4f);
+        }
+    }
+    for (const Lane& l : lanes) {
+        run.way.emplace_back(l.x + l.nx * l.side, l.y + l.ny * l.side);
     }
     if (out && joined_ && run.way.size() >= 2) {
         // Straight on over the line.
@@ -1176,11 +1233,35 @@ void RoadTraffic::drive(RoadRun& run) {
     const float cars = roomAhead(run, a, speed * speed / (2.0f * brake) + 6.0f, brake, inX, inY);
     const float room = std::min(people, cars);
     want = std::min(want, room);
+    // And whatever has been put on the road since: a wall, a crate, a wreck's pieces.
+    float solid = std::numeric_limits<float>::max();
+    {
+        float px = a.x;
+        float py = a.y;
+        float gone = 0.0f;
+        for (int i = run.next; i <= stop && gone < seen; ++i) {
+            const auto [qx, qy] = run.way[static_cast<size_t>(i)];
+            const float at = roadSolidAt(map_, riding_, px, py, qx, qy, 0.6f);
+            if (at >= 0.0f) {
+                solid = std::max(0.0f, gone + at - 2.8f);
+                break;
+            }
+            gone += roadDist(px, py, qx, qy);
+            px = qx;
+            py = qy;
+        }
+        want = std::min(want, roadStopSpeed(brake, solid));
+    }
+    const bool shut = solid < 0.3f;
     const bool waits = room < 0.6f;
     run.held = waits ? run.held + 1 : 0;
     if (run.held > kRoadPatience) {
         run.held = 0;
         around(run, inX, inY);
+        run.backing = kRoadRoundSteps;
+    }
+    if (run.backing > 0 && !roadClearBehind(things_, aircraft_, a)) {
+        run.backing = 0;
     }
     if (run.backing > 0) {
         --run.backing;
@@ -1190,7 +1271,7 @@ void RoadTraffic::drive(RoadRun& run) {
     } else if (waits) {
         run.stuck = 0;
     } else {
-        const float throttle = std::clamp(want / s.maxSpeed, 0.11f, 1.0f);
+        const float throttle = shut ? 0.0f : std::clamp(want / s.maxSpeed, 0.11f, 1.0f);
         in.fx = dx / dist * throttle;
         in.fy = dy / dist * throttle;
         if (std::fabs(speed) < 0.4f) {
@@ -1247,12 +1328,15 @@ int RoadTraffic::seatsOf(uint32_t craft) const {
 CellPos RoadTraffic::besideCar(uint32_t craft, float x, float y) const {
     CellPos goal{-1, -1, 0};
     const Aircraft* a = aircraft_.find(craft);
+    // Near enough to get in from anywhere in that cell.
+    const AircraftSpec* const spec = a != nullptr ? aircraft_.spec(a->def) : nullptr;
+    const float reach = spec != nullptr ? std::clamp(spec->mountReach - 0.6f, 1.5f, 2.6f) : 2.6f;
     float best = std::numeric_limits<float>::max();
     for (int i = 0; a != nullptr && i < 49; ++i) {
         const CellPos c{static_cast<int>(a->x) + i % 7 - 3, static_cast<int>(a->y) + i / 7 - 3, 0};
         const float off = map_.inBounds(c) ? roadDist(roadMid(c.x), roadMid(c.y), a->x, a->y) : 0.0f;
         const float d = roadDist(roadMid(c.x), roadMid(c.y), x, y);
-        if (off >= 1.2f && off <= 2.6f && d < best && map_.walkable(c)) {
+        if (off >= 1.2f && off <= reach && d < best && map_.walkable(c)) {
             best = d;
             goal = c;
         }
