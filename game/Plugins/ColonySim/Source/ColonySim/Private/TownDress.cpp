@@ -1,6 +1,7 @@
 // The looks of a faction's town by rules (docs/design/faction-towns.md).
 #include "ColonySim/TownDress.h"
 
+#include "ColonySim/Construction.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -129,17 +130,27 @@ public:
                 strew(h);
                 continue;
             }
+            storey_ = 0;
             walls(h);
             storeys(h);
+            storey_ = floors_ - 1;
             roof(h);
-            awnings(h);
             crown(h);
+            storey_ = 0;
+            awnings(h);
             lines(h);
-            inside(h);
+            for (storey_ = 0; storey_ < (sight_.wallUp ? floors_ : 1); ++storey_) {
+                lift_ = kTownWallTop * static_cast<float>(storey_);
+                inside(h);
+                rails(h);
+            }
+            storey_ = 0;
+            lift_ = 0.0f;
             strew(h);
         }
         rules_ = &none_;
         base_ = kTownWallTop;
+        floors_ = 1;
         steep_ = 1.0f;
         rampart();
         landings();
@@ -169,8 +180,8 @@ private:
             if (form.empty() || townDressText(all[i], "kind") == form) fits.push_back(all[i]);
         }
         if (fits.empty()) fits = all;
-        const float floors = std::max(1.0f, townDressNum(*rules_, "storeys", 1.0f));
-        if (floors > 1.0f) {  // a roof of one slope is for low houses, if there is another
+        floors_ = std::clamp(static_cast<int>(townDressNum(*rules_, "storeys", 1.0f)), 1, Construction::kWallStoreys);
+        if (floors_ > 1) {  // a roof of one slope is for low houses, if there is another
             TownDressJson two = TownDressJson::array();
             for (const TownDressJson& f : fits) {
                 if (townDressText(f, "kind") != "Shed") two.push_back(f);
@@ -201,7 +212,7 @@ private:
         look_ = best.roof;
         steep_ = best.steep;
         lean_ = flag("lean");
-        base_ = kTownWallTop * floors;
+        base_ = kTownWallTop * static_cast<float>(floors_);
         // One slope over the whole house climbs twice as high as two: it stays flatter.
         if (const float rise = townDressNum(look_, "rise", 0.0f); !lean_ && rise > 0.0f && townDressText(look_, "kind") == "Shed") steep_ = std::min(steep_, kTownShedRise / rise);
         looks_.push_back({index, std::move(best)});
@@ -225,35 +236,35 @@ private:
         }
     }
 
-    // The walls of the floors above the first: only seen from outside, over a ceiling of boards. They stand while the wall
-    // under them does.
+    // The outside of the floors above the first. Where nobody can say what stands up there (no `wallUp`) it is all there while
+    // the wall under it is, over a ceiling of boards.
     void storeys(const TownDressHouse& h) {
-        const int floors = static_cast<int>(std::lround(base_ / kTownWallTop));
-        if (floors < 2) return;
+        if (floors_ < 2) return;
         const TownDressJson& own = townDressFace(dress_, *rules_, h.kind, plan_.seed, h.id);
         const TownDressJson& upper = townDressAt(townDressAt(dress_, "faces"), "Upper");
         const TownDressJson& face = upper.is_array() && townDressAt(*rules_, "built").is_null() ? townDressPick(upper, townDressHash(plan_.seed, h.id, 0x7570ULL)) : own;
         const TownDressJson& pieces = townDressAt(face, "pieces");
         const std::string window = townDressText(face, "window"), corner = townDressText(face, "corner");
-        const bool blind = townDressNum(*rules_, "windowEvery", 1.0f) <= 0.0f;
-        for (int f = 1; f < floors; ++f) {
+        for (int f = 1; f < floors_; ++f) {
+            storey_ = f;
             const float z = kTownWallTop * static_cast<float>(f);
             for (int s = 0; s < 4; ++s) {
                 const TownDressSide& side = kTownDressSides[s];
                 const int n = lengthOf(h.rect, s);
                 for (int i = 0; i < n; ++i) {
                     const CellPos c = cellOn(h.rect, s, i);
-                    if (!sight_.wall(c.x, c.y) && !sight_.door(c.x, c.y)) continue;
+                    if (sight_.wallUp ? !wallAt(c.x, c.y) : !sight_.wall(c.x, c.y) && !sight_.door(c.x, c.y)) continue;
                     const float x = static_cast<float>(c.x) + 0.5f, y = static_cast<float>(c.y) + 0.5f;
-                    if (i == 0) put(corner, x, y, z, side.yaw, true);
+                    if (i == 0) put(corner, x, y, z, side.yaw);
                     if (i == 0 || i == n - 1) continue;
-                    // Two windows in a row of four metres, under each other from floor to floor.
-                    const bool win = !blind && !window.empty() && i > 1 && i < n - 2 && (i + s) % 3 == 0;
+                    const bool win = !window.empty() && windowUp(h, s, i);
                     const std::string name = win ? window : townDressName(pieces, townDressRoll(plan_.seed, c.x, c.y, 0x75707065ULL + static_cast<uint64_t>(f)));
-                    put(name, x + static_cast<float>(side.outX) * kTownDressFace, y + static_cast<float>(side.outY) * kTownDressFace, z, side.yaw, true);
+                    put(name, x + static_cast<float>(side.outX) * kTownDressFace, y + static_cast<float>(side.outY) * kTownDressFace, z, side.yaw);
                 }
             }
         }
+        storey_ = 0;
+        if (sight_.wallUp) return;
         const std::string ceiling = townDressText(style_, "ceiling").empty() ? std::string("TP_Ceiling") : townDressText(style_, "ceiling");
         if (ceiling == "-") return;  // its rooms have one of their own
         for (int y = h.rect.minY + 1; y < h.rect.minY + h.rect.sizeY - 1; ++y) {
@@ -296,9 +307,10 @@ private:
         p.mesh = mesh;
         p.x = x;
         p.y = y;
-        p.z = z;
+        p.z = z + lift_;
         p.yaw = yaw;
         p.overhead = overhead;
+        p.storey = storey_;
         p.tall = tall;
         out_.push_back(std::move(p));
     }
@@ -333,6 +345,20 @@ private:
         const int shift = static_cast<int>(townDressRoll(plan_.seed, h.rect.minX + s, h.rect.minY, 0x77696EULL) % static_cast<uint64_t>(every));
         return i % every == shift && i > 1 && i < lengthOf(h.rect, s) - 2 && !besideDoor(cellOn(h.rect, s, i), s);
     }
+
+    // Upstairs: two in a row of four metres, under each other from floor to floor.
+    bool windowUp(const TownDressHouse& h, int s, int i) const {
+        return townDressNum(*rules_, "windowEvery", 1.0f) > 0.0f && i > 1 && i < lengthOf(h.rect, s) - 2 && (i + s) % 3 == 0;
+    }
+
+    // What stands on the storey being dressed.
+    bool wallAt(int x, int y) const { return storey_ == 0 ? sight_.wall(x, y) : sight_.wallUp && sight_.wallUp(x, y, storey_); }
+    bool doorAt(int x, int y) const { return storey_ == 0 && sight_.door(x, y); }
+    bool roofedAt(int x, int y) const { return storey_ == 0 || !sight_.roofedUp ? sight_.roofed(x, y) : sight_.roofedUp(x, y, storey_); }
+    bool floorAt(int x, int y) const { return storey_ == 0 || (sight_.floorUp && sight_.floorUp(x, y, storey_)); }
+    // Stairs that come up into this storey (`up` 0) or go on up from it (1) through this cell: 1 + their Rot4, 0 for none.
+    int stairsAt(int x, int y, int up) const { return sight_.stairsUp && storey_ + up > 0 && storey_ + up < floors_ ? sight_.stairsUp(x, y, storey_ + up) : 0; }
+    uint64_t salted(uint64_t salt) const { return salt + (static_cast<uint64_t>(storey_) << 32); }
 
     void walls(const TownDressHouse& h) {
         const TownDressJson& face = townDressFace(dress_, *rules_, h.kind, plan_.seed, h.id);
@@ -398,7 +424,7 @@ private:
     bool covered(const CellRect& r, float x, float y) const {
         const int cx = std::clamp(static_cast<int>(std::floor(x)), r.minX + 1, r.minX + r.sizeX - 2);
         const int cy = std::clamp(static_cast<int>(std::floor(y)), r.minY + 1, r.minY + r.sizeY - 2);
-        return sight_.roofed(cx, cy);
+        return roofedAt(cx, cy);
     }
     void tile(const std::string& mesh, const RoofSide& on, float along, float in, float z, float turn = 0.0f, float tall = 1.0f) {
         const TownDressSide& side = kTownDressSides[on.s];
@@ -654,7 +680,7 @@ private:
             }
         }
     }
-    bool built(int x, int y) const { return sight_.wall(x, y) || sight_.door(x, y) || sight_.roofed(x, y); }
+    bool built(int x, int y) const { return wallAt(x, y) || doorAt(x, y) || roofedAt(x, y); }
     bool houseAt(int x, int y) const {
         return std::any_of(plan_.houses.begin(), plan_.houses.end(), [&](const TownDressHouse& o) { return o.rect.contains(CellPos{x, y, 0}); });
     }
@@ -664,8 +690,10 @@ private:
     // in the way), beams from wall to wall with things hanging from them over everybody's heads, a rug, and what lies
     // about on the floor. The furniture itself is real and stands in the sim (TownRooms.h).
     void inside(const TownDressHouse& h) {
-        const TownDressJson& look = townDressFor(townDressAt(dress_, "inside"), h.kind);
+        const std::string above = storey_ > 0 ? townDressText(*rules_, "above") : std::string();  // people live over a shop
+        const TownDressJson& look = townDressFor(townDressAt(dress_, "inside"), above.empty() ? h.kind : above);
         if (!look.is_object()) return;
+        const float under = storey_ + 1 < floors_ && sight_.wallUp ? -kTownSlab : 0.0f;  // what meets the ceiling meets the floor above
         const CellRect& r = h.rect;
         const TownDressJson& faces = townDressAt(look, "face");
         const std::string window = townDressText(look, "window"), door = townDressText(look, "door"), corner = townDressText(look, "corner"), cove = townDressText(look, "cove");
@@ -677,19 +705,21 @@ private:
                 const float x = static_cast<float>(c.x) + 0.5f - static_cast<float>(side.outX) * kTownDressFace;
                 const float y = static_cast<float>(c.y) + 0.5f - static_cast<float>(side.outY) * kTownDressFace;
                 const float yaw = side.yaw + 180.0f;
-                if (sight_.door(c.x, c.y)) {
+                if (doorAt(c.x, c.y)) {
                     put(door, x, y, 0.0f, yaw);
-                    put(cove, x, y, 0.0f, yaw, true);
+                    put(cove, x, y, under, yaw, true);
                     continue;
                 }
-                if (!sight_.wall(c.x, c.y)) continue;
+                if (!wallAt(c.x, c.y)) continue;
                 if (i == n - 1) {  // the left end as seen from the room: the piece turns the corner
                     put(corner, x + static_cast<float>(side.leftX) * kTownDressFace, y + static_cast<float>(side.leftY) * kTownDressFace, 0.0f, yaw);
                     continue;
                 }
-                put(cove, x, y, 0.0f, yaw, true);
-                const bool win = !window.empty() && windowAt(h, s, i);
-                put(win ? window : townDressName(faces, townDressRoll(plan_.seed, c.x, c.y, 0x696E77ULL)), x, y, 0.0f, yaw);
+                put(cove, x, y, under, yaw, true);
+                const bool win = !window.empty() && (storey_ > 0 ? windowUp(h, s, i) : windowAt(h, s, i));
+                put(win ? window : townDressName(faces, townDressRoll(plan_.seed, c.x, c.y, salted(0x696E77ULL))), x, y, 0.0f, yaw);
+                // Stairs go up along this metre of wall, or come up through the floor at its foot.
+                if (const int ix = c.x - side.outX, iy = c.y - side.outY; stairsAt(ix, iy, 0) != 0 || stairsAt(ix, iy, 1) != 0) continue;
                 // Something as high as a shelf has its metre of wall to itself.
                 const std::string tall = win ? std::string() : oneOf(townDressAt(look, "stand"), c, 0x696E73ULL + static_cast<uint64_t>(s));
                 if (!tall.empty()) {
@@ -700,20 +730,20 @@ private:
                 if (!win) put(oneOf(townDressAt(look, "hang"), c, 0x696E68ULL + static_cast<uint64_t>(s)), x, y, 0.0f, yaw);
             }
         }
-        beams(h, townDressAt(look, "beam"));
+        beams(h, townDressAt(look, "beam"), under);
         floor(h, look);
     }
 
     // One piece of the first group that comes up, or none.
     std::string oneOf(const TownDressJson& groups, CellPos c, uint64_t salt) const {
         for (size_t g = 0; groups.is_array() && g < groups.size(); ++g) {
-            const uint64_t roll = townDressRoll(plan_.seed, c.x, c.y, salt + 16 * g);
+            const uint64_t roll = townDressRoll(plan_.seed, c.x, c.y, salted(salt + 16 * g));
             if (townDressShare(roll) < townDressNum(groups[g], "chance", 0.0f)) return townDressName(townDressAt(groups[g], "pieces"), splitMix64(roll));
         }
         return std::string();
     }
 
-    void beams(const TownDressHouse& h, const TownDressJson& look) {
+    void beams(const TownDressHouse& h, const TownDressJson& look, float z) {
         const std::string piece = townDressText(look, "piece");
         if (piece.empty()) return;
         const CellRect& r = h.rect;
@@ -725,16 +755,16 @@ private:
                 const TownDressSide& side = kTownDressSides[s];
                 const int x = alongX ? (s == 1 ? r.minX + r.sizeX - 1 : r.minX) : r.minX + 1 + k;
                 const int y = alongX ? r.minY + 1 + k : (s == 0 ? r.minY : r.minY + r.sizeY - 1);
-                if (!built(x, y) || !sight_.roofed(x - side.outX, y - side.outY)) continue;
+                if (!built(x, y) || !roofedAt(x - side.outX, y - side.outY) || stairsAt(x - side.outX, y - side.outY, 1) != 0) continue;
                 put(piece + "_End", static_cast<float>(x) + 0.5f - static_cast<float>(side.outX) * kTownDressFace,
-                    static_cast<float>(y) + 0.5f - static_cast<float>(side.outY) * kTownDressFace, 0.0f, side.yaw + 180.0f, true);
+                    static_cast<float>(y) + 0.5f - static_cast<float>(side.outY) * kTownDressFace, z, side.yaw + 180.0f, true);
             }
             for (int i = 0; i < across; ++i) {
                 const CellPos c{r.minX + 1 + (alongX ? i : k), r.minY + 1 + (alongX ? k : i), 0};
-                if (!sight_.roofed(c.x, c.y)) continue;
+                if (!roofedAt(c.x, c.y) || stairsAt(c.x, c.y, 1) != 0) continue;
                 const float x = static_cast<float>(c.x) + 0.5f, y = static_cast<float>(c.y) + 0.5f, yaw = alongX ? 0.0f : 90.0f;
-                put(piece, x, y, 0.0f, yaw, true);
-                put(oneOf(townDressAt(look, "hung"), c, 0x68756EULL), x, y, 0.0f, yaw, true);
+                put(piece, x, y, z, yaw, true);
+                put(oneOf(townDressAt(look, "hung"), c, 0x68756EULL), x, y, z, yaw, true);
             }
         }
     }
@@ -746,30 +776,57 @@ private:
         const float deep = static_cast<float>(alongX ? room.sizeY : room.sizeX), wide = static_cast<float>(alongX ? room.sizeX : room.sizeY);
         float rugX = 0.0f, rugY = 0.0f;  // half its size
         const TownDressJson& rugs = townDressAt(look, "rug");
-        const uint64_t pick = townDressHash(plan_.seed, h.id, 0x727567ULL);
+        const uint64_t pick = townDressHash(plan_.seed, h.id, salted(0x727567ULL));
         for (size_t k = 0; rugs.is_array() && k < rugs.size(); ++k) {
             const TownDressJson& rug = rugs[static_cast<size_t>((pick + k) % rugs.size())];
             const float w = townDressNum(rug, "long", 2.0f), d = townDressNum(rug, "wide", 1.0f);  // the long side along X
-            if (w > wide || d > deep || !sight_.roofed(static_cast<int>(cx), static_cast<int>(cy))) continue;
+            if (w > wide || d > deep || !roofedAt(static_cast<int>(cx), static_cast<int>(cy))) continue;
             // Down the length of a long hall as often as it fits.
             const int times = std::max(1, std::min(static_cast<int>(townDressNum(rug, "most", 1.0f)), static_cast<int>(wide / (w + 0.4f))));
+            // Never over the hole the stairs come up through, nor under their foot.
+            const float half = (static_cast<float>(times) * (w + 0.4f) - 0.4f) * 0.5f, hx = alongX ? half : d * 0.5f, hy = alongX ? d * 0.5f : half;
+            bool whole = true;
+            for (int y = static_cast<int>(std::floor(cy - hy + 0.05f)); y <= static_cast<int>(std::floor(cy + hy - 0.05f)); ++y) {
+                for (int x = static_cast<int>(std::floor(cx - hx + 0.05f)); x <= static_cast<int>(std::floor(cx + hx - 0.05f)); ++x) {
+                    whole = whole && floorAt(x, y) && stairsAt(x, y, 0) == 0 && stairsAt(x, y, 1) == 0;
+                }
+            }
+            if (!whole) continue;
             for (int i = 0; i < times; ++i) {
                 const float off = (static_cast<float>(i) - static_cast<float>(times - 1) * 0.5f) * (w + 0.4f);
                 put(townDressText(rug, "piece"), cx + (alongX ? off : 0.0f), cy + (alongX ? 0.0f : off), 0.0f, alongX ? 0.0f : 90.0f);
             }
-            const float all = (static_cast<float>(times) * (w + 0.4f) - 0.4f) * 0.5f;
-            rugX = alongX ? all : d * 0.5f;
-            rugY = alongX ? d * 0.5f : all;
+            rugX = hx;
+            rugY = hy;
             break;
         }
         for (int y = room.minY; y < room.minY + room.sizeY; ++y) {
             for (int x = room.minX; x < room.minX + room.sizeX; ++x) {
                 const float px = static_cast<float>(x) + 0.5f, py = static_cast<float>(y) + 0.5f;
-                if (sight_.wall(x, y) || !sight_.roofed(x, y)) continue;
-                put(oneOf(townDressAt(look, "ceiling"), CellPos{x, y, 0}, 0x6365696CULL), px, py, 0.0f, 0.0f, true);
+                if (wallAt(x, y) || !roofedAt(x, y) || stairsAt(x, y, 1) != 0) continue;
+                put(oneOf(townDressAt(look, "ceiling"), CellPos{x, y, 0}, 0x6365696CULL), px, py, storey_ + 1 < floors_ && sight_.wallUp ? -kTownSlab : 0.0f, 0.0f, true);
+                if (!floorAt(x, y) || stairsAt(x, y, 0) != 0) continue;
                 if (std::abs(px - cx) < rugX + 0.3f && std::abs(py - cy) < rugY + 0.3f) continue;
-                const uint64_t roll = townDressRoll(plan_.seed, x, y, 0x666C6FULL);
+                const uint64_t roll = townDressRoll(plan_.seed, x, y, salted(0x666C6FULL));
                 put(oneOf(townDressAt(look, "strewn"), CellPos{x, y, 0}, 0x737472ULL), px, py, 0.0f, 90.0f * static_cast<float>(roll % 4) + static_cast<float>((roll >> 8) % 21) - 10.0f);
+            }
+        }
+    }
+
+    // A rail on every edge of the hole in this floor that isn't a wall's, but for the one people step off the stairs at.
+    void rails(const TownDressHouse& h) {
+        const std::string rail = townDressText(style_, "rail");
+        if (rail.empty() || storey_ == 0) return;
+        constexpr int kOff[4] = {2, 1, 0, 3};  // the side (kTownDressSides) one steps off at, by the stairs' Rot4
+        for (int y = h.rect.minY + 1; y < h.rect.minY + h.rect.sizeY - 1; ++y) {
+            for (int x = h.rect.minX + 1; x < h.rect.minX + h.rect.sizeX - 1; ++x) {
+                const int rot = stairsAt(x, y, 0);
+                for (int s = 0; rot != 0 && s < 4; ++s) {
+                    const TownDressSide& side = kTownDressSides[s];
+                    const int nx = x + side.outX, ny = y + side.outY;
+                    if (s == kOff[(rot - 1) % 4] || !floorAt(nx, ny) || stairsAt(nx, ny, 0) != 0) continue;
+                    put(rail, static_cast<float>(x) + 0.5f + static_cast<float>(side.outX) * 0.5f, static_cast<float>(y) + 0.5f + static_cast<float>(side.outY) * 0.5f, 0.0f, side.yaw);
+                }
             }
         }
     }
@@ -890,6 +947,7 @@ private:
         }
     }
 
+    static constexpr float kTownSlab = 0.21f;     // an upper floor's thickness, and a little
     static constexpr float kTownFillIn = 0.375f;  // from the building's edge to the walls' faces
     static constexpr float kTownVerge = 0.4f;     // how far a roof stands out over its ends
 
@@ -911,6 +969,9 @@ private:
     const TownDressJson* rules_ = &none_;
     TownDressJson look_;
     float base_ = kTownWallTop;
+    int floors_ = 1;     // how many storeys it has
+    int storey_ = 0;     // the one being dressed
+    float lift_ = 0.0f;  // its floor over the ground, for what is inside
     float steep_ = 1.0f;
     bool lean_ = false;
     std::vector<std::pair<size_t, Look>> looks_;
@@ -967,9 +1028,9 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
     }
     const Map& map = sim.map();
     const auto& reg = sim.things().registry();
-    const auto is = [&](int x, int y, bool door) {
-        const CellPos c{x, y, town.mapLevel};
-        const Entity e = map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
+    const auto is = [&](int x, int y, bool door, int storey = 0) {
+        const CellPos c{x, y, town.mapLevel + storey};
+        const Entity e = (storey == 0 || c.level < Map::kLevels) && map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
         const Thing* thing = e != kNoEntity ? reg.try_get<Thing>(e) : nullptr;
         if (thing == nullptr) {
             return false;
@@ -980,7 +1041,26 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
     TownDressSight sight;
     sight.door = [is](int x, int y) { return is(x, y, true); };
     sight.wall = [is](int x, int y) { return is(x, y, false); };
-    sight.roofed = [&sim, &town](int x, int y) { return sim.map().inBounds(CellPos{x, y, town.mapLevel}) && sim.map().roof(CellPos{x, y, town.mapLevel}) != Roof::None; };
+    // A roof, or the floor of the storey over it, or the stairs up to that.
+    const auto over = [&map](CellPos c) {
+        const CellPos up{c.x, c.y, c.level + 1};
+        return map.inBounds(c) && (map.roof(c) != Roof::None || (up.level < Map::kLevels && (map.upperFloor(up) || map.stairwell(up))));
+    };
+    sight.roofed = [over, level = town.mapLevel](int x, int y) { return over(CellPos{x, y, level}); };
+    if (town.mapLevel < Map::kLevels) {
+        sight.wallUp = [is](int x, int y, int storey) { return is(x, y, false, storey); };
+        sight.roofedUp = [over, level = town.mapLevel](int x, int y, int storey) { return level + storey < Map::kLevels && over(CellPos{x, y, level + storey}); };
+        sight.floorUp = [&map, level = town.mapLevel](int x, int y, int storey) {
+            const CellPos c{x, y, level + storey};
+            return c.level < Map::kLevels && map.inBounds(c) && map.upperFloor(c);
+        };
+        sight.stairsUp = [&](int x, int y, int storey) {
+            const CellPos c{x, y, town.mapLevel + storey - 1};
+            const Entity e = c.level < Map::kLevels && map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
+            const Footprint* print = e != kNoEntity ? reg.try_get<Footprint>(e) : nullptr;
+            return print != nullptr && sim.defs().get(reg.get<Thing>(e).def).has("building.climb") ? 1 + static_cast<int>(print->rotation) : 0;
+        };
+    }
     // Fields are ploughed, not strewn with stones; a laid floor is a lane, or the square where the plan has it.
     std::vector<CellRect> fields, squares;
     for (const TownSite& s : town.sites) {

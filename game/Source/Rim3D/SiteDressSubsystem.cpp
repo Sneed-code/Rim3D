@@ -1,6 +1,7 @@
 #include "SiteDressSubsystem.h"
 
 #include "JoinedPictures.h"
+#include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "WetnessShared.h"
@@ -124,7 +125,8 @@ void USiteDressSubsystem::Clear()
 	}
 	DrawActor = nullptr;
 	Components.Reset();
-	Overhead.Reset();
+	Kinds.Reset();
+	Laid.Reset();
 	BuiltNear.Reset();
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -136,7 +138,7 @@ void USiteDressSubsystem::Clear()
 void USiteDressSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	ShowOverhead(false);
+	ShowStoreys(false);
 	Waited += DeltaTime;
 	if (Waited < SiteDressLookSeconds)
 	{
@@ -191,48 +193,63 @@ void USiteDressSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	const uint64 Changes = Core->map().buildingChanges() * 1000003ULL + Core->floors().changes();
-	if (Near == BuiltNear && (Near.IsEmpty() || Changes == BuiltChanges))
+	const uint64 Changes = (Core->map().buildingChanges() * 1000003ULL + Core->floors().changes()) * 1000003ULL + Core->map().upperFloorChanges();
+	const ULevelsSubsystem* Levels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
+	const uint32 Opened = Levels ? Levels->GetOpenedSerial() : 0;
+	const bool bSame = Near == BuiltNear && (Near.IsEmpty() || Changes == BuiltChanges);
+	if (bSame && (Near.IsEmpty() || Opened == BuiltOpened))
 	{
 		return;
 	}
-	BuiltNear = Near;
-	BuiltChanges = Changes;
-	Draw(*Core, Near);
-	ShowOverhead(true);
+	if (!bSame)
+	{
+		BuiltNear = Near;
+		BuiltChanges = Changes;
+		const uint64 Before = BuiltPieces;
+		Gather(*Core, Near);
+		if (BuiltPieces == Before && DrawActor && Opened == BuiltOpened)
+		{
+			return;
+		}
+	}
+	BuiltOpened = Opened;
+	Draw();
+	ShowStoreys(true);
 }
 
-void USiteDressSubsystem::ShowOverhead(bool bForce)
+void USiteDressSubsystem::ShowStoreys(bool bForce)
 {
 	const UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
 	const bool bShow = !Terrain || !Terrain->IsBuilt() || Terrain->AreRoofsShown();
-	if (!bForce && bShow == bOverheadShown)
+	const int32 Top = ULevelsSubsystem::TopShownLevel(GetWorld());
+	if (!bForce && bShow == bRoofsShown && Top == ShownTop)
 	{
 		return;
 	}
-	bOverheadShown = bShow;
+	bRoofsShown = bShow;
+	ShownTop = Top;
 	for (const TPair<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : Components)
 	{
-		if (Pair.Value && Overhead.Contains(Pair.Key))
+		const FKind* Kind = Kinds.Find(Pair.Key);
+		if (Pair.Value && Kind)
 		{
-			Pair.Value->SetHiddenInGame(!bShow);
+			Pair.Value->SetHiddenInGame(Kind->bOpened || (Kind->bOverhead && !bShow) || !ULevelsSubsystem::IsLevelUnderCut(Kind->Level, Top));
 		}
 	}
 }
 
-void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Near)
+void USiteDressSubsystem::Gather(const colony::Sim& Core, const TArray<int32>& Near)
 {
 	const colony::Map& Map = Core.map();
-	TMap<FName, TArray<FTransform>> Batches;
 	uint64 Sum = 1;
-	int32 Count = 0;
+	Laid.Reset();
 	for (const int32 I : Near)
 	{
-		const std::vector<colony::SiteDressPiece> Laid = I >= 0
+		const std::vector<colony::SiteDressPiece> Dressed = I >= 0
 			? colony::dressSite(Core, Core.sites().sites()[static_cast<size_t>(I)])
 			: colony::dressTown(Core, Core.towns()->towns()[static_cast<size_t>(-1 - I)]);
 		const int32 Level = I >= 0 ? 0 : Core.towns()->towns()[static_cast<size_t>(-1 - I)].mapLevel;  // a town may stand on a floating mountain
-		for (const colony::SiteDressPiece& Piece : Laid)
+		for (const colony::SiteDressPiece& Piece : Dressed)
 		{
 			// The floor it lies on or hangs over: a laid floor's tile is level, at its cell's highest corner.
 			const int32 CellX = FMath::Clamp(FMath::FloorToInt32(Piece.x), 0, Map.width() - 1);
@@ -246,24 +263,37 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 				}
 			}
 			// The models' backs come in to the south (the import turns Blender's +Y into Unreal's -Y): half a turn puts them north.
-			const FTransform Place(FRotator(0.0, Piece.yaw + 180.0, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, (Top + Piece.z) * 100.0 + SiteDressFloorCm), FVector(Piece.scale, Piece.scale, Piece.scale * Piece.tall));
-			const FName Kind(UTF8_TO_TCHAR(Piece.mesh.c_str()));
-			Batches.FindOrAdd(Kind).Add(Place);
-			if (Piece.overhead)
-			{
-				Overhead.Add(Kind);
-			}
+			FLaid& One = Laid.AddDefaulted_GetRef();
+			One.Place = FTransform(FRotator(0.0, Piece.yaw + 180.0, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, (Top + Piece.z) * 100.0 + SiteDressFloorCm), FVector(Piece.scale, Piece.scale, Piece.scale * Piece.tall));
+			One.Mesh = FName(UTF8_TO_TCHAR(Piece.mesh.c_str()));
+			One.Level = Level + Piece.storey;
+			One.Column = CellY * Map.width() + CellX;
+			One.bOverhead = Piece.overhead;
 			const float Numbers[6] = {Piece.x, Piece.y, Piece.z + Top, Piece.yaw, Piece.scale, Piece.tall};
 			Sum = CityHash64WithSeed(reinterpret_cast<const char*>(Numbers), sizeof(Numbers), Sum);
 			Sum = CityHash64WithSeed(Piece.mesh.c_str(), static_cast<uint32>(Piece.mesh.size()), Sum);
-			++Count;
 		}
 	}
-	if (Sum == BuiltPieces && DrawActor)
-	{
-		return;
-	}
 	BuiltPieces = Sum;
+}
+
+void USiteDressSubsystem::Draw()
+{
+	const ULevelsSubsystem* Levels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
+	TMap<FName, TArray<FTransform>> Batches;
+	for (const FLaid& One : Laid)
+	{
+		// One component for each model on each storey, so that a storey can go from view.
+		const bool bOpened = Levels && Levels->IsOpened(One.Column, One.Level);
+		const FName Key(*FString::Printf(TEXT("%s@%d%s%s"), *One.Mesh.ToString(), One.Level, One.bOverhead ? TEXT("r") : TEXT(""), bOpened ? TEXT("o") : TEXT("")));
+		FKind& Kind = Kinds.FindOrAdd(Key);
+		Kind.Mesh = One.Mesh;
+		Kind.Level = One.Level;
+		Kind.bOverhead = One.bOverhead;
+		Kind.bOpened = bOpened;
+		Batches.FindOrAdd(Key).Add(One.Place);
+	}
+	const int32 Count = Laid.Num();
 	Pieces = Count;
 	Missing = 0;
 	if (!DrawActor)
@@ -286,14 +316,19 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 		if (Pair.Value && !Batches.Contains(Pair.Key))
 		{
 			Pair.Value->ClearInstances();
+			if (FKind* Kind = Kinds.Find(Pair.Key))
+			{
+				Kind->Sum = 0;
+			}
 		}
 	}
 	for (const TPair<FName, TArray<FTransform>>& Batch : Batches)
 	{
+		FKind& Kind = Kinds.FindChecked(Batch.Key);
 		TObjectPtr<UInstancedStaticMeshComponent>& Component = Components.FindOrAdd(Batch.Key);
 		if (!Component)
 		{
-			const FString Name = Batch.Key.ToString();
+			const FString Name = Kind.Mesh.ToString();
 			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), *Name, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (!Mesh)
 			{
@@ -315,6 +350,7 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			const bool bTownRoom = bTown && SiteDressIsTownRoom(Name);
 			const bool bTownFine = bTown && SiteDressIsTownFine(Name);
 			Component->SetCastShadow(bStructure && !bTownLitter);
+			Component->SetCastHiddenShadow(Kind.bOpened);  // the storeys over a room still shade it
 			Component->bAffectDistanceFieldLighting = false;
 			Component->bReceivesDecals = false;
 			const float Cull = bTownRoom ? SiteDressTownRoomCullCm : bTownLitter ? SiteDressTownLitterCullCm : bTownFine ? SiteDressTownFineCullCm : bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
@@ -326,6 +362,18 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 				WetnessShared::MarkBasePiece(Component);  // dirt, streaks and moss as on every building (docs/design/base-wear.md)
 			}
 		}
+		uint64 Own = 1;
+		for (const FTransform& Place : Batch.Value)
+		{
+			const FVector At = Place.GetLocation(), Size = Place.GetScale3D();
+			const double Numbers[6] = {At.X, At.Y, At.Z, Place.Rotator().Yaw, Size.X, Size.Z};
+			Own = CityHash64WithSeed(reinterpret_cast<const char*>(Numbers), sizeof(Numbers), Own);
+		}
+		if (Own == Kind.Sum)
+		{
+			continue;  // most of a town stands as it stood
+		}
+		Kind.Sum = Own;
 		Component->ClearInstances();
 		Component->AddInstances(Batch.Value, false, false, false);
 	}

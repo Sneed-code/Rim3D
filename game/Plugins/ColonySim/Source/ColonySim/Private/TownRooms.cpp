@@ -1,6 +1,8 @@
 // The insides of a faction town's houses by rules (docs/design/faction-towns.md).
 #include "ColonySim/TownRooms.h"
 
+#include "ColonySim/Construction.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/TownGen.h"
 
@@ -41,7 +43,41 @@ public:
 
     std::vector<TownRoomPiece> run() {
         if (w_ < 2 || h_ < 2) return {};
+        const uint64_t roll = roll_;
+        const int most = std::clamp(ask_.storeys, 1, Construction::kWallStoreys);
+        int below = most > 1 ? 0 : ask_.beds;  // beds on the ground floor
+        for (int turn = 0; turn < 2; ++turn) {
+            out_.clear();
+            hole_ = CellRect{0, 0, 0, 0, 0};
+            left_ = ask_.beds - below;
+            int last = most;
+            for (storey_ = 0; storey_ < last; ++storey_) {
+                roll_ = storey_ == 0 ? roll : splitMix64(roll ^ static_cast<uint64_t>(storey_));
+                clear();
+                if (storey_ == 0) enter();
+                if (storey_ > 0) arrive();
+                if (storey_ + 1 < last && !stairs()) last = storey_ + 1;
+                sleep(storey_ == 0 ? below : left_);
+                furnish();
+            }
+            if (left_ <= 0) break;
+            below = ask_.beds - (ask_.beds - below - left_);  // no room for them all upstairs: the rest sleep below
+        }
+        return std::move(out_);
+    }
+
+private:
+    enum class Cell : uint8_t { Free, Way, Taken };
+
+    void clear() {
         cells_.assign(static_cast<size_t>(w_ * h_), Cell::Free);
+        doors_.clear();
+        rects_.clear();
+        hearts_.clear();
+        seats_.clear();
+    }
+
+    void enter() {
         // The way in: the cell inside each door and the one after it.
         for (const CellPos& d : ask_.doors) {
             for (int s = 0; s < 4; ++s) {
@@ -52,14 +88,99 @@ public:
                 if (in(x + kTownRoomBackX[s], y + kTownRoomBackY[s])) set(x + kTownRoomBackX[s], y + kTownRoomBackY[s], Cell::Way);
             }
         }
+    }
+
+    // Upstairs: the hole the stairs come up through, and the cell one steps off at.
+    void arrive() {
+        for (int y = hole_.minY; y < hole_.minY + hole_.sizeY; ++y) {
+            for (int x = hole_.minX; x < hole_.minX + hole_.sizeX; ++x) set(x, y, Cell::Taken);
+        }
+        doors_.push_back(head_);
+        set(head_ % w_, head_ / w_, Cell::Way);
+    }
+
+    // Stairs up: their foot and head clear, along a wall if they can, their foot not right at the door.
+    bool stairs() {
+        const TownRoomJson& kinds = townRoomAt(style_, "stairs");
+        for (size_t k = 0; kinds.is_array() && k < kinds.size(); ++k) {
+            const std::string name = kinds[k].is_string() ? kinds[k].get<std::string>() : std::string();
+            if (defs_.find("Things", name) == nullptr) continue;
+            std::vector<Try> tries;
+            for (int rot = 0; rot < 4; ++rot) {
+                const CellRect r = footprint(name, 0, 0, rot);
+                for (int y = 0; y + r.sizeY <= h_; ++y) {
+                    for (int x = 0; x + r.sizeX <= w_; ++x) {
+                        const bool alongY = rot % 2 == 0;
+                        const bool wall = alongY ? x == 0 || x + r.sizeX == w_ : y == 0 || y + r.sizeY == h_;
+                        const CellPos foot = stairEnd(CellRect{x, y, r.sizeX, r.sizeY, 0}, rot, false);
+                        int near = 0;
+                        for (const int d : doors_) near = std::max(near, 4 - std::abs(d % w_ - foot.x) - std::abs(d / w_ - foot.y));
+                        tries.push_back({x, y, rot, (wall ? 0 : 60) + std::max(0, near) * 6 + static_cast<int64_t>(chance(x, y, rot) % 5)});
+                    }
+                }
+            }
+            std::sort(tries.begin(), tries.end(), [](const Try& a, const Try& b) { return a.cost != b.cost ? a.cost < b.cost : std::pair(a.y, a.x) < std::pair(b.y, b.x); });
+            for (const Try& t : tries) {
+                const CellRect r = footprint(name, t.x, t.y, t.rot);
+                const CellPos foot = stairEnd(r, t.rot, false), head = stairEnd(r, t.rot, true);
+                if (at(foot.x, foot.y) == Cell::Taken || !in(head.x, head.y) || !openAbove(r, head)) continue;
+                const Cell was = at(foot.x, foot.y);
+                set(foot.x, foot.y, Cell::Way);
+                if (!put(name, t.x, t.y, t.rot)) {
+                    set(foot.x, foot.y, was);
+                    continue;
+                }
+                out_.back().stairs = true;
+                hole_ = r;
+                head_ = head.y * w_ + head.x;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The cell one steps onto them from (`up` false), or off them at the top.
+    static CellPos stairEnd(const CellRect& r, int rot, bool up) {
+        const bool far = (rot == 0 || rot == 1) == up;
+        if (rot % 2 == 0) return CellPos{r.minX, far ? r.minY + r.sizeY : r.minY - 1, 0};
+        return CellPos{far ? r.minX + r.sizeX : r.minX - 1, r.minY, 0};
+    }
+
+    // With this hole in the floor above, every cell of it can still be walked to from the head of the stairs.
+    bool openAbove(const CellRect& hole, CellPos head) {
+        std::vector<Cell> now(cells_.size(), Cell::Free);
+        std::vector<int> doors{head.y * w_ + head.x};
+        std::swap(cells_, now);
+        std::swap(doors_, doors);
+        for (int y = hole.minY; y < hole.minY + hole.sizeY; ++y) {
+            for (int x = hole.minX; x < hole.minX + hole.sizeX; ++x) set(x, y, Cell::Taken);
+        }
+        const bool open = walkable({});
+        std::swap(cells_, now);
+        std::swap(doors_, doors);
+        return open;
+    }
+
+    void sleep(int beds) {
         const TownRoomJson& bedText = townRoomAt(style_, "bed");
         const std::string bed = bedText.is_string() ? bedText.get<std::string>() : std::string("Bed");
-        for (int i = 0; i < ask_.beds; ++i) {
+        for (int i = 0; i < beds; ++i) {
             // With a gap to the next bed as long as there is room, then side by side.
             if (!wall(bed, 1) && !wall(bed, 0)) break;
+            if (storey_ > 0) --left_;
         }
+    }
+
+    // What stands on this floor by the style's lists.
+    const TownRoomJson& listHere() const {
         const TownRoomJson& own = townRoomAt(townRoomAt(style_, "furnish"), ask_.purpose.c_str());
-        const TownRoomJson& list = own.is_array() ? own : townRoomAt(townRoomAt(style_, "furnish"), ask_.kind.c_str());
+        if (storey_ == 0) return own.is_array() ? own : townRoomAt(townRoomAt(style_, "furnish"), ask_.kind.c_str());
+        const TownRoomJson& up = townRoomAt(townRoomAt(townRoomAt(style_, "purposes"), ask_.purpose.c_str()), "upstairs");
+        return up.is_array() && !up.empty() ? up[std::min(up.size(), static_cast<size_t>(storey_)) - 1] : up;
+    }
+
+    void furnish() {
+        const TownRoomJson& list = listHere();
         // Lamps first, while there are corners.
         for (const bool lamps : {true, false}) {
             for (size_t i = 0; list.is_array() && i < list.size(); ++i) {
@@ -73,11 +194,7 @@ public:
                 wall(name, 0);
             }
         }
-        return std::move(out_);
     }
-
-private:
-    enum class Cell : uint8_t { Free, Way, Taken };
 
     bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w_ && y < h_; }
     Cell at(int x, int y) const { return in(x, y) ? cells_[static_cast<size_t>(y * w_ + x)] : Cell::Taken; }
@@ -120,7 +237,7 @@ private:
             return false;
         }
         rects_ = std::move(all);
-        out_.push_back(TownRoomPiece{name, CellPos{x0_ + x, y0_ + y, 0}, static_cast<Rot4>(rot)});
+        out_.push_back(TownRoomPiece{name, CellPos{x0_ + x, y0_ + y, storey_}, static_cast<Rot4>(rot)});
         return true;
     }
 
@@ -251,6 +368,10 @@ private:
     const TownRoomJson& style_;
     const int w_, h_, x0_, y0_;
     uint64_t roll_ = 0;
+    int storey_ = 0;
+    int left_ = 0;                  // beds still to find room for upstairs
+    CellRect hole_;                 // in the floor above, over the stairs
+    int head_ = 0;                  // the cell there one steps off them at
     std::vector<Cell> cells_;
     std::vector<int> doors_;        // the cells inside them
     std::vector<CellRect> rects_;   // what stands here
@@ -268,5 +389,25 @@ std::vector<TownRoomPiece> furnishTownRoom(const DefDatabase& defs, const TownRo
     }
     return TownRoomPlanner(defs, ask, style).run();
 }
+
+int townStoreysOf(const std::string& styleJson, const std::string& purpose) {
+    const TownRoomJson style = TownRoomJson::parse(styleJson, nullptr, false);
+    const TownRoomJson& n = townRoomAt(townRoomAt(townRoomAt(style, "purposes"), purpose.c_str()), "storeys");
+    return n.is_number() ? std::clamp(static_cast<int>(n.get<double>()), 1, Construction::kWallStoreys) : 1;
+}
+
+int townTopLevel(const Map& map, const CellRect& house) {
+    int top = house.level;
+    if (house.level >= Map::kLevels || house.sizeX < 3 || house.sizeY < 3) return top;
+    // Stairs may come up through one corner of the room, never through two.
+    while (top + 1 < Map::kLevels) {
+        const CellPos a{house.minX + 1, house.minY + 1, top + 1}, b{house.minX + house.sizeX - 2, house.minY + house.sizeY - 2, top + 1};
+        if (!(map.inBounds(a) && map.upperFloor(a)) && !(map.inBounds(b) && map.upperFloor(b))) break;
+        ++top;
+    }
+    return top;
+}
+
+bool townOver(const CellRect& rect, CellPos c) { return Map::footLevel(c.level) == rect.level && rect.contains(CellPos{c.x, c.y, rect.level}); }
 
 }  // namespace colony

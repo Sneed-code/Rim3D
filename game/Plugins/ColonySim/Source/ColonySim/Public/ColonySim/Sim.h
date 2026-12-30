@@ -1228,6 +1228,7 @@ private:
     void wireTownLife(uint64_t seed);
     void townLoses(Entity thing);                      // one of its things is about to be destroyed
     void townHasBuilt(Entity building);                // its builders put one back
+    void townCountsFloors(Town& t);                    // the upper floors its houses lack go on the list of what is missing
     void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
     void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
     bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked

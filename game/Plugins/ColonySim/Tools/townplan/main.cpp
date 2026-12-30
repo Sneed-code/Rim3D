@@ -6,16 +6,19 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/SkyMesh.h"
 #include "ColonySim/SkyRocks.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
 #include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -104,9 +107,9 @@ Json insideOf(const colony::DefDatabase& defs, const Json& j, const colony::Town
         if (facing == 'E') door.x = s.x + s.w - 1;
         const int beds = info != brain.rules().presets.end() ? info->second.beds : 0;
         int placed = 0;
-        for (const colony::TownRoomPiece& p : colony::furnishTownRoom(defs, colony::TownRoomAsk{style, colony::townSiteKindName(s.kind), s.plot, seed, colony::CellRect{s.x, s.y, s.w, s.h, 0}, {door}, beds, colony::townPurposeOf(s.preset)})) {
+        for (const colony::TownRoomPiece& p : colony::furnishTownRoom(defs, colony::TownRoomAsk{style, colony::townSiteKindName(s.kind), s.plot, seed, colony::CellRect{s.x, s.y, s.w, s.h, 0}, {door}, beds, colony::townPurposeOf(s.preset), colony::townStoreysOf(look, colony::townPurposeOf(s.preset))})) {
             placed += p.thing == bed ? 1 : 0;
-            out.push_back({{"thing", p.thing}, {"at", {p.cell.x, p.cell.y}}, {"rot", static_cast<int>(p.rot)}, {"house", s.plot}});
+            out.push_back({{"thing", p.thing}, {"at", {p.cell.x, p.cell.y}}, {"rot", static_cast<int>(p.rot)}, {"house", s.plot}, {"storey", p.cell.level}, {"stairs", p.stairs}});
         }
         missing += std::max(0, beds - placed);
     }
@@ -223,12 +226,45 @@ int main(int argc, char** argv) {
                 const char c = g.at(x, y);
                 return c == '_' ? colony::TownGround::Lane : c == 'o' ? colony::TownGround::Square : c == ' ' ? colony::TownGround::Bare : colony::TownGround::None;
             };
+            // The storeys above the first, as Sim::stampTown puts them up: floors but for the holes over the stairs, walls all round.
+            std::map<std::array<int, 3>, int> stairs, floors, upper;
+            for (const Json& t : j["inside"]) {
+                if (!t["stairs"].get<bool>()) continue;
+                const colony::Def* def = defs->find("Things", t["thing"].get<std::string>());
+                const int rot = t["rot"].get<int>();
+                const colony::CellRect r = colony::footprintRect(colony::CellPos{t["at"][0].get<int>(), t["at"][1].get<int>(), 0}, static_cast<int>(def->numberAt("size", 0, 1.0)),
+                                                                 static_cast<int>(def->numberAt("size", 1, 1.0)), static_cast<colony::Rot4>(rot));
+                for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                    for (int x = r.minX; x < r.minX + r.sizeX; ++x) stairs[{x, y, t["storey"].get<int>() + 1}] = 1 + rot;
+                }
+            }
+            Json upstairs = Json::array();
+            for (const colony::TownDressHouse& h : dress.houses) {
+                for (int f = 1; f < colony::townStoreysOf(look, h.purpose); ++f) {
+                    for (int y = h.rect.minY; y < h.rect.minY + h.rect.sizeY; ++y) {
+                        for (int x = h.rect.minX; x < h.rect.minX + h.rect.sizeX; ++x) {
+                            const bool edge = x == h.rect.minX || y == h.rect.minY || x == h.rect.minX + h.rect.sizeX - 1 || y == h.rect.minY + h.rect.sizeY - 1;
+                            if (!edge && stairs.count({x, y, f}) != 0) continue;
+                            (edge ? upper : floors)[{x, y, f}] = 1;
+                            upstairs.push_back({edge ? colony::townWallOf(look, h.kind, dress.seed, h.id, h.purpose) : std::string(), x, y, f});
+                        }
+                    }
+                }
+            }
+            sight.wallUp = [&](int x, int y, int f) { return upper.count({x, y, f}) != 0; };
+            sight.floorUp = [&](int x, int y, int f) { return floors.count({x, y, f}) != 0; };
+            sight.roofedUp = [&](int x, int y, int f) { return upper.count({x, y, f}) != 0 || floors.count({x, y, f}) != 0 || stairs.count({x, y, f}) != 0; };
+            sight.stairsUp = [&](int x, int y, int f) {
+                const auto it = stairs.find({x, y, f});
+                return it != stairs.end() ? it->second : 0;
+            };
             const std::vector<colony::SiteDressPiece> pieces = colony::dressTown(*defs, dress, sight);
             if (json) {
                 Json list = Json::array();
-                for (const colony::SiteDressPiece& p : pieces) list.push_back({p.mesh, p.x, p.y, p.z, p.yaw, p.scale, p.tall});
+                for (const colony::SiteDressPiece& p : pieces) list.push_back({p.mesh, p.x, p.y, p.z, p.yaw, p.scale, p.tall, p.storey, p.overhead});
                 j["dress"] = std::move(list);
                 j["ground"] = g.cells;
+                j["upstairs"] = upstairs;
                 Json doors = Json::array();
                 for (const colony::TownDressHouse& h : dress.houses) {
                     const colony::CellRect& r = h.rect;
@@ -248,6 +284,7 @@ int main(int argc, char** argv) {
                     show.cells[t["at"][1].get<size_t>()][t["at"][0].get<size_t>()] = name[name.rfind("TW_", 0) == 0 ? 3 : 0];
                 }
                 for (const Json& t : j["inside"]) {
+                    if (t["storey"].get<int>() != 0) continue;
                     const std::string name = t["thing"].get<std::string>();
                     show.cells[t["at"][1].get<size_t>()][t["at"][0].get<size_t>()] = name[name.rfind("TW_", 0) == 0 ? 3 : 0];
                 }

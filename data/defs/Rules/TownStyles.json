@@ -1152,7 +1152,13 @@
      7,
      11,
      16
-    ]
+    ],
+    "stairs": [
+     "TW_StairLog",
+     "TW_StairSteepLog"
+    ],
+    "rail": "TP_Rail_Log",
+    "floorUp": "WoodFloor"
    },
    "ClanGentle": {
     "base": "Clan",
@@ -2567,7 +2573,13 @@
      "school",
      "shrine",
      "washhouse"
-    ]
+    ],
+    "stairs": [
+     "TW_StairIron",
+     "TW_StairSteepIron"
+    ],
+    "rail": "TP_Rail_Iron",
+    "floorUp": "WoodFloor"
    },
    "Concord": {
     "factions": [
@@ -3769,7 +3781,13 @@
     "noSigns": true,
     "ceiling": "-",
     "post": "TP_PostSteel",
-    "beam": "TP_BeamSteel"
+    "beam": "TP_BeamSteel",
+    "stairs": [
+     "TW_StairWhite",
+     "TW_StairSteepWhite"
+    ],
+    "rail": "TP_Rail_White",
+    "floorUp": "SterileTile"
    },
    "PartyLine": {
     "factions": [
@@ -5028,7 +5046,13 @@
      "shrine",
      "school",
      "washhouse"
-    ]
+    ],
+    "stairs": [
+     "TW_StairIron",
+     "TW_StairSteepIron"
+    ],
+    "rail": "TP_Rail_Iron",
+    "floorUp": "WoodFloor"
    },
    "ThirdShift": {
     "base": "Clan",
@@ -6095,7 +6119,13 @@
     "more": {
      "smithy": 2,
      "powerhouse": 1
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "NinthDock": {
     "base": "Pirate",
@@ -7205,7 +7235,13 @@
      "warehouse": 2,
      "tavern": 1.5,
      "timber_shed": 2
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "Stokehold": {
     "base": "Concord",
@@ -8314,7 +8350,13 @@
      "smithy": 2,
      "bakery": 2,
      "potter": 2
-    }
+    },
+    "stairs": [
+     "TW_StairIron",
+     "TW_StairSteepIron"
+    ],
+    "rail": "TP_Rail_Iron",
+    "floorUp": "WoodFloor"
    },
    "Ropewalk": {
     "base": "Clan",
@@ -9358,7 +9400,13 @@
     "more": {
      "tailor": 3,
      "timber_shed": 2
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "Gamekeepers": {
     "base": "Concord",
@@ -10427,7 +10475,13 @@
      "butcher": 2,
      "tannery": 2,
      "pens": 2
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "OverlandPost": {
     "base": "Pirate",
@@ -11561,7 +11615,13 @@
     "more": {
      "stable": 3,
      "warehouse": 1.5
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "SixpennyFair": {
     "base": "Clan",
@@ -12615,7 +12675,13 @@
      "market": 2,
      "tavern": 1.5,
      "store_general": 1.5
-    }
+    },
+    "stairs": [
+     "TW_StairWood",
+     "TW_StairSteepWood"
+    ],
+    "rail": "TP_Rail_Wood",
+    "floorUp": "WoodFloor"
    },
    "SluiceBoard": {
     "base": "Clan",

@@ -336,6 +336,7 @@ struct TownLost {
     int x = 0, y = 0;    // the map cell of its corner
     int rotation = 0;
     bool gun = false;    // it was one of the town's own guns (Rigged)
+    int level = 0;       // the map level of that cell: the town's own, or an upper storey of a house
 };
 
 struct Town {
