@@ -349,9 +349,9 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		GEngine->Exec(GetWorld(), TEXT("r.SetRes 1920x1080w"));
 		WaterSmokeSet(TEXT("Water.Enable"), 1.0f);
 		B->SetWorldOrigin(WaterSmokeOrigin);
-		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (18, 14, 23 and 4
-		// on 12-30). When none of those does any more, the seeds from 1 on are tried.
-		constexpr uint64 Known[] = {18, 14, 23, 4};
+		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (on 12-30: 18 before
+		// the town pack, 14, 23 and 4 with it, 51 and 39 with the more pack). When none of those does any more, seeds 1 to 40 are tried.
+		constexpr uint64 Known[] = {18, 14, 51, 39, 23, 4};
 		constexpr int32 KnownCount = UE_ARRAY_COUNT(Known);
 		uint64 Used = 0;
 		for (int32 Try = 0; Try < KnownCount + 40; ++Try)
