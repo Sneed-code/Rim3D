@@ -43,7 +43,7 @@ struct ParryRules {
     int aiMissLow = 9;
     int aiMissHigh = 5;
     int raiseSteps = 5;
-    int returnSteps = 12;
+    int returnSteps = 7;
 };
 
 // Reads the whole def; what it doesn't have stays as it is.

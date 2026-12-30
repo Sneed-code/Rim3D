@@ -16,14 +16,16 @@ void put(double* p, int i, const V3& v) {
 extern "C" {
 void* parry_new() { return new ParryArm(); }
 
-// v: grip way fingers palm offGrip shoulderL shoulderR waist chest head up forward side foeFrom foeTo foeShoulder.
-// n: above below radius right two upper lower foeRadius. out: weapon from to axis, foe from axis, touch (6 vectors), then
+// v: grip way wrist fingers palm offWrist offFingers offPalm shoulderL shoulderR waist chest head up forward side foeFrom foeTo foeShoulder, then the
+// attacker's wrist fingers palm offWrist offFingers offPalm shoulderL shoulderR waist chest head.
+// n: above below radius right two upper lower foeRadius foeRight foeTwo foeUpper foeLower. out: weapon from to axis, foe from to axis, touch (7 vectors), then
 // weight weaponDegrees foeDegrees twist bow sink.
 void parry_step(void* self, const double* v, const double* n, double dt, double to, double since, double back, double* out) {
     ParryArmIn in;
-    V3* vs[] = {&in.grip, &in.way, &in.fingers, &in.palm, &in.offGrip, &in.shoulder[0], &in.shoulder[1], &in.waist, &in.chest, &in.head,
-                &in.up, &in.forward, &in.side, &in.foeFrom, &in.foeTo, &in.foeShoulder};
-    for (int i = 0; i < 16; ++i) {
+    V3* vs[] = {&in.grip, &in.way, &in.wrist, &in.fingers, &in.palm, &in.offWrist, &in.offFingers, &in.offPalm, &in.shoulder[0], &in.shoulder[1], &in.waist, &in.chest, &in.head,
+                &in.up, &in.forward, &in.side, &in.foeFrom, &in.foeTo, &in.foeShoulder, &in.foeHands.wrist, &in.foeHands.fingers, &in.foeHands.palm, &in.foeHands.offWrist, &in.foeHands.offFingers,
+                &in.foeHands.offPalm, &in.foeHands.shoulder[0], &in.foeHands.shoulder[1], &in.foeWaist, &in.foeChest, &in.foeHead};
+    for (int i = 0; i < 30; ++i) {
         *vs[i] = at(v, i);
     }
     in.above = n[0];
@@ -34,16 +36,21 @@ void parry_step(void* self, const double* v, const double* n, double dt, double 
     in.upper = n[5];
     in.lower = n[6];
     in.foeRadius = n[7];
+    in.foeHands.right = n[8] > 0.0;
+    in.foeHands.twoHands = n[9] > 0.0;
+    in.foeHands.upper = n[10];
+    in.foeHands.lower = n[11];
     const ParryArmOut& o = static_cast<ParryArm*>(self)->step(in, dt, to, since, back);
     put(out, 0, o.weapon.from);
     put(out, 1, o.weapon.to);
     put(out, 2, o.weapon.axis);
     put(out, 3, o.foe.from);
-    put(out, 4, o.foe.axis);
-    put(out, 5, o.touch);
+    put(out, 4, o.foe.to);
+    put(out, 5, o.foe.axis);
+    put(out, 6, o.touch);
     const double rest[] = {o.weight, o.weapon.degrees, o.foe.degrees, o.twist, o.bow, o.sink};
     for (int i = 0; i < 6; ++i) {
-        out[18 + i] = rest[i];
+        out[21 + i] = rest[i];
     }
 }
 

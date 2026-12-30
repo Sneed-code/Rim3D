@@ -26,6 +26,6 @@
     "aiMissLow": {"value": 9, "min": 0, "max": 30, "name": "Timing error at skill 0", "note": "How many steps too early or too late its press can be. More than half the window means it often fails."},
     "aiMissHigh": {"value": 5, "min": 0, "max": 30, "name": "Timing error at skill 20", "note": "The same at melee skill 20."},
     "raiseSteps": {"value": 5, "min": 1, "max": 15, "name": "Weapon goes up over", "note": "Steps the weapon takes to swing up and meet the other one, drawn only when the parry will work."},
-    "returnSteps": {"value": 12, "min": 1, "max": 60, "name": "Weapon comes back over", "note": "Steps the weapon takes to come back afterwards, drawn only."}
+    "returnSteps": {"value": 7, "min": 1, "max": 60, "name": "Weapon comes back over", "note": "Steps the weapon takes to come back afterwards, drawn only."}
   }
 ]

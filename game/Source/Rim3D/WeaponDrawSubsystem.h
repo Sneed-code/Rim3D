@@ -138,6 +138,8 @@ public:
 	FString DescribePawn(colony::Entity Pawn) const;
 	/** Tests: frames an impale's blade was turned fully through a chest, and how far its line passed from the chest's centre (cm). */
 	int32 GetImpaleFrames() const { return ImpaleFrames; }
+	/** Presses parry for the person you play; false if this step already has an order or it can't. */
+	bool ParryPress();
 	/** The timed parry (smoke tests): presses sent, parries told by the sim, frames the weapon was drawn fully up. */
 	int32 GetParryOrders() const { return ParryOrders; }
 	int32 GetMeleeParries() const { return MeleeParries; }
@@ -438,12 +440,13 @@ private:
 		FVector ImpaleChest = FVector::ZeroVector;
 		colony::Entity ImpaleChestOf = colony::kNoEntity;
 		/** The timed parry (WeaponDrawParry.cpp): its arms' rule and what that was last given, whom it is with, and this
-		 *  weapon's grip and tip in the world without any parry, and the frame they are of. */
+		 *  weapon's grip and tip and the hands on it in the world without any parry, and the frame they are of. */
 		colony::ParryArm Parry;
 		colony::ParryArmIn ParryIn;
 		colony::Entity ParryFoe = colony::kNoEntity;
 		FVector ParryGrip = FVector::ZeroVector;
 		FVector ParryTip = FVector::ZeroVector;
+		colony::ParryHands ParryHands;
 		uint64 ParryFrame = 0;
 		FVector PinMain = FVector::ZeroVector;
 		FVector PinTip = FVector::ZeroVector;
@@ -544,11 +547,9 @@ private:
 	 *  `Free` how far a clip has the hand; `Hands` where it is drawn without a parry. */
 	FTransform DrawParry(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const FTransform& Placed,
 						 const FTransform& InHand, float Free, float Size, const FMakeHumanShape* Shape, const FTransform& Hands);
-	bool ParryPoints(const ASimPawnActor& Actor, const colony::ThingView& View, const FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
-					 const USkeletalMeshComponent* Mesh, const FVector& Fingers, const FVector& Palm, colony::ParryArmIn& Out) const;
+	bool ParryPoints(const ASimPawnActor& Actor, const FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
+					 const USkeletalMeshComponent* Mesh, colony::ParryArmIn& Out) const;
 	void OnMeleeParried(const colony::Event& Event);
-	/** Presses parry for the person you play; false if this step already has an order or it can't. */
-	bool ParryPress();
 	/** Who parries whom this frame: by the attacker, the defender and the frame it was drawn. */
 	struct FParried
 	{

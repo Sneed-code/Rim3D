@@ -40,6 +40,48 @@ namespace
 		return C * C * (3.0f - 2.0f * C);
 	}
 
+	/** Both hands on a weapon placed at `Weapon`, and the arms behind them, as the arm solver would have them. */
+	bool ParryHandsOn(const USkeletalMeshComponent& Mesh, const UMakeHumanAnimInstance& Anim, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
+		float Size, const FTransform& Weapon, colony::ParryHands& Out)
+	{
+		for (const TCHAR* Bone : {TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("spine_01"), TEXT("spine_03"), TEXT("head")})
+		{
+			if (Mesh.GetBoneIndex(Bone) == INDEX_NONE)
+			{
+				return false;
+			}
+		}
+		const bool bRight = Hold.hand != colony::HoldHand::Left;
+		HoldDraw::FPinned Pinned;
+		FTransform Clip[2];
+		FVector Fingers[2];
+		FVector Palm[2];
+		if (!HoldDraw::PinHands(&Mesh, Hold, Points, Size, Weapon, Pinned) || !Anim.GetAnimatedHand(bRight, Clip[0], Fingers[0], Palm[0]))
+		{
+			return false;
+		}
+		Out.right = bRight;
+		Out.twoHands = Pinned.bOff && Anim.GetAnimatedHand(!bRight, Clip[1], Fingers[1], Palm[1]);
+		const FTransform Hand[2] = {Pinned.MainHand, Pinned.OffInMain * Pinned.MainHand};
+		const auto Carried = [&](int32 I, const FVector& V) { return ParryTo(Hand[I].TransformVectorNoScale(Clip[I].InverseTransformVectorNoScale(V))); };
+		Out.wrist = ParryTo(Hand[0].GetLocation());
+		Out.fingers = Carried(0, Fingers[0]);
+		Out.palm = Carried(0, Palm[0]);
+		if (Out.twoHands)
+		{
+			Out.offWrist = ParryTo(Hand[1].GetLocation());
+			Out.offFingers = Carried(1, Fingers[1]);
+			Out.offPalm = Carried(1, Palm[1]);
+		}
+		Out.shoulder[0] = ParryTo(Mesh.GetSocketLocation(TEXT("upperarm_l")));
+		Out.shoulder[1] = ParryTo(Mesh.GetSocketLocation(TEXT("upperarm_r")));
+		const FVector Shoulder = Mesh.GetSocketLocation(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l"));
+		const FVector Elbow = Mesh.GetSocketLocation(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l"));
+		Out.upper = FVector::Dist(Shoulder, Elbow);
+		Out.lower = FVector::Dist(Elbow, Mesh.GetSocketLocation(bRight ? TEXT("hand_r") : TEXT("hand_l")));
+		return true;
+	}
+
 	/** A weapon this thick (cm) where two meet. */
 	constexpr double ParryBladeCm = 1.0;
 	constexpr double ParryLimbCm = 4.0;
@@ -66,6 +108,11 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	FTransform Alone(FQuat::Slerp(Placed.GetRotation(), InClip.GetRotation(), Free), FMath::Lerp(Placed.GetLocation(), InClip.GetLocation(), static_cast<double>(Free)));
 	Pawn.ParryGrip = Alone.TransformPosition(Pawn.PinMain);
 	Pawn.ParryTip = Alone.TransformPosition(Pawn.PinTip);
+	if (!ParryHandsOn(*Mesh, *Anim, Hold, HoldDraw::PointsOf(Hold, HasShieldOnArm(View)), Size, Alone, Pawn.ParryHands))
+	{
+		Pawn.Parry.reset();
+		return Hands;
+	}
 	Pawn.ParryFrame = GFrameCounter;
 
 	const double Dt = static_cast<double>(FrameDelta) * FMath::Max(0, Bridge->GetSpeed());
@@ -82,7 +129,7 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	{
 		Pawn.ParryFoe = View.parryFoe;
 	}
-	if ((StepsTo >= 0.0 || StepsSince >= 0.0 || Pawn.Parry.active()) && ParryPoints(Actor, View, Pawn, Hold, Mesh, Fingers, Palm, Pawn.ParryIn))
+	if ((StepsTo >= 0.0 || StepsSince >= 0.0 || Pawn.Parry.active()) && ParryPoints(Actor, Pawn, Hold, Mesh, Pawn.ParryIn))
 	{
 		const colony::ParryArmOut& Out = Pawn.Parry.step(Pawn.ParryIn, Dt, StepsTo, StepsSince, Sim->melee().parryRules().returnSteps);
 		Weight = Out.weight;
@@ -134,23 +181,15 @@ FTransform UWeaponDrawSubsystem::DrawParry(ASimPawnActor& Actor, const colony::T
 	return Drawn;
 }
 
-bool UWeaponDrawSubsystem::ParryPoints(const ASimPawnActor& Actor, const colony::ThingView& View, const FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
-	const USkeletalMeshComponent* Mesh, const FVector& Fingers, const FVector& Palm, colony::ParryArmIn& Out) const
+bool UWeaponDrawSubsystem::ParryPoints(const ASimPawnActor& Actor, const FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
+	const USkeletalMeshComponent* Mesh, colony::ParryArmIn& Out) const
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	const ASimPawnActor* Foe = Pawns && Pawn.ParryFoe != colony::kNoEntity ? Pawns->FindPawn(Pawn.ParryFoe) : nullptr;
-	for (const TCHAR* Bone : {TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("spine_01"), TEXT("spine_03"), TEXT("head"), TEXT("hand_l"), TEXT("hand_r")})
-	{
-		if (Mesh->GetBoneIndex(Bone) == INDEX_NONE)
-		{
-			return false;
-		}
-	}
 	if (!Foe)
 	{
 		return Out.upper > 0.0;  // gone meanwhile: the arms go back from where it was
 	}
-	const bool bRight = Hold.hand != colony::HoldHand::Left;
 	const auto Joint = [Mesh](const TCHAR* Bone) { return Mesh->GetSocketLocation(Bone); };
 	const FVector Along = Pawn.ParryTip - Pawn.ParryGrip;
 	const double Length = Along.Size();
@@ -163,18 +202,7 @@ bool UWeaponDrawSubsystem::ParryPoints(const ASimPawnActor& Actor, const colony:
 	Out.above = Length;
 	Out.below = Hold.hands == 2 ? 0.25 * Length : 10.0;
 	Out.radius = ParryBladeCm;
-	Out.fingers = ParryTo(Fingers);
-	Out.palm = ParryTo(Palm);
-	Out.right = bRight;
-	Out.twoHands = Hold.hasOff && !HasShieldOnArm(View);
-	const FTransform Alone(FQuat::FindBetweenNormals((Pawn.PinTip - Pawn.PinMain).GetSafeNormal(), Along / Length), FVector::ZeroVector);
-	Out.offGrip = ParryTo(Pawn.ParryGrip + Alone.TransformVector(FVector(Hold.off.x, Hold.off.y, Hold.off.z) - Pawn.PinMain));
-	Out.shoulder[0] = ParryTo(Joint(TEXT("upperarm_l")));
-	Out.shoulder[1] = ParryTo(Joint(TEXT("upperarm_r")));
-	const FVector Shoulder = Joint(bRight ? TEXT("upperarm_r") : TEXT("upperarm_l"));
-	const FVector Elbow = Joint(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l"));
-	Out.upper = FVector::Dist(Shoulder, Elbow);
-	Out.lower = FVector::Dist(Elbow, Joint(bRight ? TEXT("hand_r") : TEXT("hand_l")));
+	static_cast<colony::ParryHands&>(Out) = Pawn.ParryHands;
 	Out.waist = ParryTo(Joint(TEXT("spine_01")));
 	Out.chest = ParryTo(Joint(TEXT("spine_03")));
 	Out.head = ParryTo(Joint(TEXT("head")));
@@ -188,6 +216,7 @@ bool UWeaponDrawSubsystem::ParryPoints(const ASimPawnActor& Actor, const colony:
 	Out.side = ParryTo(FVector::CrossProduct(FVector::UpVector, Ahead));  // (Unreal's right)
 
 	// What comes: the weapon in its hands where its own clip has it, else the nearer fist, else its head.
+	Out.foeHands = colony::ParryHands();
 	const FPawnWeapons* Theirs = Weapons.Find(entt::to_integral(Pawn.ParryFoe));
 	const USkeletalMeshComponent* FoeMesh = HoldDraw::VisibleMesh(*Foe);
 	const FVector Chest = Joint(TEXT("spine_03"));
@@ -196,7 +225,14 @@ bool UWeaponDrawSubsystem::ParryPoints(const ASimPawnActor& Actor, const colony:
 		Out.foeFrom = ParryTo(Theirs->ParryGrip);
 		Out.foeTo = ParryTo(Theirs->ParryTip);
 		Out.foeRadius = ParryBladeCm;
-		Out.foeShoulder = ParryTo(FoeMesh && FoeMesh->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE ? FoeMesh->GetSocketLocation(TEXT("upperarm_r")) : Theirs->ParryGrip);
+		Out.foeShoulder = Theirs->ParryHands.shoulder[Theirs->ParryHands.right ? 1 : 0];
+		if (FoeMesh && FoeMesh->GetBoneIndex(TEXT("spine_01")) != INDEX_NONE && FoeMesh->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE && FoeMesh->GetBoneIndex(TEXT("head")) != INDEX_NONE)
+		{
+			Out.foeHands = Theirs->ParryHands;
+			Out.foeWaist = ParryTo(FoeMesh->GetSocketLocation(TEXT("spine_01")));
+			Out.foeChest = ParryTo(FoeMesh->GetSocketLocation(TEXT("spine_03")));
+			Out.foeHead = ParryTo(FoeMesh->GetSocketLocation(TEXT("head")));
+		}
 		return true;
 	}
 	Out.foeRadius = ParryLimbCm;

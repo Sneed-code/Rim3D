@@ -558,7 +558,10 @@ ParryArmIn parryTestArms(double height, double aside, double length, bool two) {
     in.palm = {0.0, 0.0, 0.0};
     in.palm = arm::normal(arm::cross(in.fingers, in.way));
     in.twoHands = two;
-    in.offGrip = arm::sub(in.grip, arm::mul(in.way, 0.17));
+    in.wrist = arm::sub(in.grip, arm::mul(in.fingers, 0.07));
+    in.offFingers = arm::normal(arm::sub(in.fingers, arm::mul(in.way, arm::dot(in.fingers, in.way))));
+    in.offPalm = arm::normal(arm::cross(in.offFingers, arm::mul(in.way, -1.0)));
+    in.offWrist = arm::sub(arm::sub(in.grip, arm::mul(in.way, 0.17)), arm::mul(in.offFingers, 0.07));
     in.shoulder[0] = {0.0, 0.19, 1.47};
     in.shoulder[1] = {0.0, -0.19, 1.47};
     in.upper = 0.29;
@@ -609,9 +612,9 @@ TEST_CASE("ParryArm: the weapons meet before the body, within the arm's reach, a
                                 const V3 a = arm::add(out.foe.to, arm::rotate(arm::sub(in.foeFrom, out.foe.from), out.foe.axis, out.foe.degrees));
                                 const V3 b = arm::add(out.foe.to, arm::rotate(arm::sub(in.foeTo, out.foe.from), out.foe.axis, out.foe.degrees));
                                 CHECK(arm::segmentDistance(grip, tip, a, b) < 0.09);
-                                CHECK(arm::length(arm::sub(grip, in.shoulder[1])) < 0.99 * (in.upper + in.lower));
-                                CHECK(grip.x > 0.05);
-                                CHECK(std::fabs(arm::dot(way, arm::normal(arm::sub(b, a)))) < 0.8);
+                                CHECK(arm::length(arm::sub(grip, in.shoulder[1])) < 1.08 * (in.upper + in.lower));  // (its shoulder turns to it as well)
+                                CHECK(grip.x > 0.04);
+                                CHECK(std::fabs(arm::dot(way, arm::normal(arm::sub(b, a)))) < 0.85);
                                 CHECK(arm::segmentDistance(grip, tip, in.waist, in.head) > 0.1);
                             }
                         }

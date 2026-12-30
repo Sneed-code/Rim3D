@@ -37,18 +37,22 @@ def about(D, X, bone, R, at):
 
 def held(X, kind):
     p, way = grip(X)
-    if "Spear" in kind and np.linalg.norm(X[I["hand_l"]] - p) > .3: way = unit((X[I["hand_l"]] + X[I["middle_01_l"]]) / 2 - p)
+    if "Spear" in kind and np.linalg.norm(X[I["hand_l"]] - p) > .2: way = unit((X[I["hand_l"]] + X[I["middle_01_l"]]) / 2 - p)
     return p, way
 
 
 def shape(kind): return next(s[1:] for s in SHAPE if s[0] in kind)
 
 
-def arm_to(D, X, d, move, fwd, side, mix):
+def arm_to(D, X, d, move, fwd, side, mix, shaft=None):
     """The hand where `move` puts it, with the elbow and wrist people have."""
     u, f, h = (I[f"{b}_{d}"] for b in ("upperarm", "lowerarm", "hand")); l1, l2 = np.linalg.norm(X[f] - X[u]), np.linalg.norm(X[h] - X[f]); R, to, frm = move
     want = to + R @ (X[h] - frm); F, P = hand(X, d); out = (ctypes.c_double * 15)()
-    L.arm_step(arr([X[u], want, R @ F, R @ P, UP, fwd, side, X[f]]), ctypes.c_double(l1), ctypes.c_double(l2), int(d == "r"), ctypes.c_double(mix), out); o = np.array(out)
+    best = None
+    for by in (0, -20, 20, -40, 40) if shaft is not None else (0,):  # a second hand may turn about the shaft it holds
+        S = rot(shaft, by) if by else np.eye(3)
+        L.arm_step(arr([X[u], want, S @ R @ F, S @ R @ P, UP, fwd, side, X[f]]), ctypes.c_double(l1), ctypes.c_double(l2), int(d == "r"), ctypes.c_double(mix), out)
+        if best is None or out[14] + .1 * abs(by) < best: best = out[14] + .1 * abs(by); o = np.array(out)
     elbow, wrist, F2, P2 = o[:12].reshape(4, 3)
     a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1)
     Rh = a(F2, P2) @ a(F, P).T
@@ -56,10 +60,19 @@ def arm_to(D, X, d, move, fwd, side, mix):
     Rh = Rh @ np.eye(3); cur = hand(X, d); Rn = a(F2, P2) @ a(*cur).T; about(D, X, h, Rn, X[h].copy()); return o[12:]
 
 
-class Parry:
-    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.log = []
+def frame(f, w): return np.stack([w, unit(f - w * (f @ w)), np.cross(w, unit(f - w * (f @ w)))], 1)
 
-    def __call__(s, F, rows, before, u, dt, back=12):
+
+def part(R, k):
+    """A share of a turn."""
+    a = np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))); ax = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+    return rot(ax, a * k) if a > .01 and np.linalg.norm(ax) > 1e-6 else np.eye(3)
+
+
+class Parry:
+    def __init__(s, kinds): s.k = kinds; s.p = [None, None]; s.o = [None, None]; s.log = []
+
+    def __call__(s, F, rows, before, u, dt, back=7):
         for q in (0, 1):
             r, b = rows[q], before[q]; to, since = r[12], r[13]
             if to >= 0: to = to + 1 - u
@@ -68,19 +81,23 @@ class Parry:
             if s.p[q] is None: s.p[q] = ctypes.c_void_p(L.parry_new())
             me, foe = F[q].out[-1], F[1 - q].out[-1]; X, D = me["X"], me["D"]; Y, E = foe["X"], foe["D"]; fwd = unit((Y[I["pelvis"]] - X[I["pelvis"]]) * [1, 1, 0]); side = np.cross(fwd, UP)
             g, way = held(X, s.k[q]); ab, be, ra = shape(s.k[q]); F1, P1 = hand(X, "r"); two = any(t in s.k[q] for t in TWO)
+            # The other hand's place on the weapon stays what it was as the parry began: the game holds it there (PinHands); a clip lets go.
+            A = frame(F1, way)
+            if two and s.o[q] is None: s.o[q] = [A.T @ (X[I["hand_l"]] - g)] + [A.T @ x for x in hand(X, "l")]
+            O = [g + A @ s.o[q][0], A @ s.o[q][1], A @ s.o[q][2]] if two else [X[I["hand_l"]], *hand(X, "l")]
             if s.k[1 - q] == "none":
                 d = max("lr", key=lambda d: -np.linalg.norm(Y[I[f"hand_{d}"]] - X[I["spine_03"]])); fa, fb, fr = Y[I[f"lowerarm_{d}"]], Y[I[f"middle_01_{d}"]] + .04 * unit(Y[I[f"middle_01_{d}"]] - Y[I[f"lowerarm_{d}"]]), .045
             else: d = "r"; c, w = held(Y, s.k[1 - q]); fa, fb, fr = c, c + w * shape(s.k[1 - q])[0], shape(s.k[1 - q])[2]
-            l1, l2 = np.linalg.norm(X[I["lowerarm_r"]] - X[I["upperarm_r"]]), np.linalg.norm(X[I["hand_r"]] - X[I["lowerarm_r"]]); out = (ctypes.c_double * 24)()
-            off = (X[I["hand_l"]] + X[I["middle_01_l"]]) / 2
-            L.parry_step(s.p[q], arr([g, way, F1, P1, off, X[I["upperarm_l"]], X[I["upperarm_r"]], X[I["spine_01"]], X[I["spine_03"]], X[I["head"]], UP, fwd, side, fa, fb, Y[I[f"upperarm_{d}"]]]),
-                         arr([ab, be, ra, 1, two, l1, l2, fr]), *map(ctypes.c_double, (dt, to, since, back)), out); o = np.array(out); v = o[:18].reshape(6, 3); w, wd, fd, twist, bow, sink = o[18:]
-            if w <= 0: s.p[q] = None if to < 0 and since < 0 else s.p[q]; continue
+            l1, l2 = np.linalg.norm(X[I["lowerarm_r"]] - X[I["upperarm_r"]]), np.linalg.norm(X[I["hand_r"]] - X[I["lowerarm_r"]]); out = (ctypes.c_double * 27)()
+            L.parry_step(s.p[q], arr([g, way, X[I["hand_r"]], F1, P1, *O, X[I["upperarm_l"]], X[I["upperarm_r"]], X[I["spine_01"]], X[I["spine_03"]], X[I["head"]], UP, fwd, side, fa, fb, Y[I[f"upperarm_{d}"]], Y[I[f"hand_{d}"]], *hand(Y, d), *[Y[I["hand_l"]], *hand(Y, "l")], Y[I["upperarm_l"]], Y[I["upperarm_r"]], Y[I["spine_01"]], Y[I["spine_03"]], Y[I["head"]]]),
+                         arr([ab, be, ra, 1, two, l1, l2, fr, d == "r", any(t in s.k[1 - q] for t in TWO), np.linalg.norm(Y[I[f"lowerarm_{d}"]] - Y[I[f"upperarm_{d}"]]), np.linalg.norm(Y[I[f"hand_{d}"]] - Y[I[f"lowerarm_{d}"]])]), *map(ctypes.c_double, (dt, to, since, back)), out); o = np.array(out); v = o[:21].reshape(7, 3); w, wd, fd, twist, bow, sink = o[21:]
+            if w <= 0: s.p[q], s.o[q] = (None, None) if to < 0 and since < 0 else (s.p[q], s.o[q]); continue
             # The attacker's arm, both on a two-hander.
-            R = rot(v[4], fd); Rg = lambda p: v[3] + R @ (p - v[3])
-            if fd > .01:
-                about(E, Y, I[f"upperarm_{d}"], R, v[3])
-                if any(t in s.k[1 - q] for t in TWO): yf = -fwd; arm_to(E, Y, "l", (R, v[3], v[3]), yf, np.cross(yf, UP), 0.)
+            R = rot(v[5], fd); Rg = lambda p: v[4] + R @ (p - v[3]); yf = -fwd; k = 0; hh = Y[I[f"hand_{d}"]].copy(); oh = Y[I["hand_l"]].copy()
+            if fd > .01 or np.linalg.norm(v[4] - v[3]) > .001:
+                k = min(1, np.linalg.norm(v[4] - v[3]) * 5 + fd / 30)
+                arm_to(E, Y, d, (R, v[4], v[3]), yf, np.cross(yf, UP), k)
+                if any(t in s.k[1 - q] for t in TWO): arm_to(E, Y, "l", (R, v[4], v[3]), yf, np.cross(yf, UP), k)
             # The body goes into it, then the arms.
             feet = X[[I["foot_l"], I["foot_r"]]].copy(); knees = X[[I["calf_l"], I["calf_r"]]].copy()
             X[1:] -= UP * sink; dirs = [unit(np.cross(X[I[f"calf_{e}"]] - X[I[f"thigh_{e}"]], X[I[f"foot_{e}"]] - X[I[f"calf_{e}"]])) for e in "lr"]
@@ -91,14 +108,22 @@ class Parry:
             RB = np.eye(3); g1, w1 = held(X, s.k[q]); Rw = rot(v[2], wd); want = v[1] + Rw @ (g - v[0]); wv = Rw @ way; f1, p1 = hand(X, "r"); fr2 = lambda f, w: np.stack([w, unit(f - w * (f @ w)), np.cross(w, unit(f - w * (f @ w)))], 1)
             M = fr2(Rw @ F1, wv) @ fr2(f1, w1).T; rep = arm_to(D, X, "r", (M, want, g1), fwd, side, w); left = [0, 0, 0]
             g2, w2 = held(X, s.k[q])
-            if two: M2 = fr2(hand(X, "r")[0], w2) @ fr2(f1, w1).T; left = arm_to(D, X, "l", (M2, g2, g1), fwd, side, w)
+            if two: 
+                A = frame(Rw @ F1, wv); a = lambda f, p: np.stack([f, unit(p - f * (p @ f)), np.cross(f, unit(p - f * (p @ f)))], 1); h = X[I["hand_l"]].copy()
+                left = arm_to(D, X, "l", (part(a(A @ s.o[q][1], A @ s.o[q][2]) @ a(*hand(X, "l")).T, w), h + w * (want + A @ s.o[q][0] - h), h), fwd, side, w, w2)
+            # Both hands are on a shaft: read off two hands that close together its way wobbles, so it is told.
+            if "Spear" in s.k[q]: w2 = me["way"] = unit(w2 * (1 - w) + wv * w)
             c, wy = held(Y, s.k[1 - q]) if s.k[1 - q] != "none" else (Rg(fa), unit(Rg(fb) - Rg(fa))); ln = np.linalg.norm(fb - fa)
+            if "Spear" in s.k[1 - q] and k: wy = foe["way"] = unit(wy * (1 - k) + unit(Rg(fb) - Rg(fa)) * k)
             gap = min(np.linalg.norm(g2 + w2 * a - (c + wy * b)) for a in np.linspace(0, ab, 40) for b in np.linspace(0, ln, 40)) - ra - fr
-            s.log.append(dict(q=q, f=len(F[q].out) - 1, to=round(to, 1), since=round(since, 1), w=round(w, 2), gap=round(100 * gap, 1), short=round(100 * max(rep[1], left[1]), 1), wrist=round(max(rep[2], left[2])), off=round(np.degrees(np.arccos(np.clip(w2 @ wv, -1, 1)))), tip=(g2 + w2 * ab - X[I["spine_03"]]).round(2).tolist(), foe=round(fd)))
-            me["touch"] = v[5]
+            seg = lambda p, w, r, l, Z: max(0, max(rad + r - min(np.linalg.norm(p + w * t - (a + (b - a) * u)) for t in np.linspace(.12, l, 40) for u in np.linspace(0, 1, 6))
+                      for a, b, rad in ((Z[I["spine_01"]], Z[I["spine_03"]], .13), (Z[I["spine_03"]], (Z[I["upperarm_l"]] + Z[I["upperarm_r"]]) / 2, .13), (Z[I["neck_01"]], Z[I["head"]] + .12 * UP, .09), (Z[I["upperarm_l"]], Z[I["upperarm_r"]], .07))))
+            into = [round(100 * float(x), 1) for x in (seg(g2, w2, ra, ab, X), seg(g2, w2, ra, ab, Y), seg(c, wy, fr, ln, X), seg(c, wy, fr, ln, Y))] if w > .5 else [0] * 4
+            s.log.append(dict(me_me=into[0], me_foe=into[1], foe_me=into[2], foe_foe=into[3], q=q, f=len(F[q].out) - 1, to=round(to, 1), since=round(since, 1), w=round(float(w), 2), gap=round(float(100 * gap), 1), short=round(float(100 * max(rep[1], left[1])), 1), wrist=round(rep[2]), left=round(left[2]), off=round(np.degrees(np.arccos(np.clip(w2 @ wv, -1, 1)))), tip=(g2 + w2 * ab - X[I["spine_03"]]).round(2).tolist(), foe=round(fd)))
+            me["touch"] = v[6].copy(); me["clash"] = rows[q][13] >= 0 > before[q][13] and u < .6
 
 
-def run(path, who=("man", "tallman"), feet=True, table=None, back=12):
+def run(path, who=("man", "tallman"), feet=True, table=None, back=7):
     global L
     L = L or lib(); j = json.load(open(path)); rows = j["steps"]; table = table or clips(); F = [Fighter(Body2(n), w, table, feet) for n, w in zip(who, j["weapons"])]; P = Parry(j["weapons"]); per = FPS // 30
     for i in range(1, len(rows)):
@@ -109,4 +134,4 @@ def run(path, who=("man", "tallman"), feet=True, table=None, back=12):
 
 
 if __name__ == "__main__":
-    for l in run(sys.argv[1])[2].log: print(l)
+    for l in run(sys.argv[1])[2].log: print(*(f"{k} {v}" for k, v in l.items()))

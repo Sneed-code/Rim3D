@@ -115,8 +115,8 @@ void act(Sim& sim, Player& p, Entity foe) {
     }
     if (w[0] == 'P') {
         const Melee* blow = reg.valid(foe) ? reg.try_get<Melee>(foe) : nullptr;
-        const int at = std::atoi(w.c_str() + 1);
-        if (at > 0 && (blow == nullptr || blow->phase != MeleePhase::Windup || blow->stepsLeft > at)) {
+        const int lead = std::atoi(w.c_str() + 1);
+        if (lead > 0 && (blow == nullptr || blow->phase != MeleePhase::Windup || blow->stepsLeft > lead)) {
             return;
         }
         if (sim.melee().parry(p.pawn, &why)) {
