@@ -197,14 +197,22 @@ elif SPELL == 'shadow':
         u = (t - hits) / .24
         if 0 <= u < 1: info['rings'][i].append([*map(float, b), .1 + 1.05 * REACH * u, .9 * (1 - u)])
     # Push.h's shove: he goes back GIVES metres, on his own feet, a step at a time, while the chest is knocked round.
-    bd = who('man'); GIVES = float(os.environ.get('GIVES', .7)); stood = {q: FX[hf][I['foot_' + q]].copy() for q in 'lr'}
+    bd = who('man'); GIVES = float(os.environ.get('GIVES', .85)); stood = {q: FX[hf][I['foot_' + q]].copy() for q in 'lr'}
     for i in range(hf - 1, N):
         q = i / FPS - hits
         if q < 0: continue
-        j = float(ease(min(1, q / .09)) * (1 - ease(np.clip((q - .30) / .75, 0, 1)))); D2 = FD[i].copy(); gone = GIVES * (1 - (1 - min(1, q / .62)) ** 2.2)
-        for bone, ax, deg in (('spine_01', (1, 0, 0), -15), ('spine_03', (1, 0, 0), -14), ('spine_02', (0, 0, 1), 13), ('head', (1, 0, 0), 20), ('upperarm_l', (0, 1, 0), 38), ('upperarm_r', (0, 1, 0), -50), ('lowerarm_l', (1, 0, 0), -34), ('lowerarm_r', (1, 0, 0), -42)): D2[KIDS[I[bone]]] = rot(ax, deg * j) @ D2[KIDS[I[bone]]]
-        x = fk(bd, D2, FX[i][I['pelvis']] + [0, gone, -.085 * float(ease(min(1, q / .16)) * (1 - ease(np.clip((q - .5) / .6, 0, 1))))])
-        for leg, steps in (('r', ((.03, .25, .60), (.47, .72, 1.))), ('l', ((.22, .50, 1.),))):
+        up_ = lambda a0, a1: float(ease(np.clip((q - a0) / (a1 - a0), 0, 1)))
+        hit_, fold, guard = up_(0, .12) * (1 - up_(.16, .46)), up_(.14, .38) * (1 - up_(.62, 1.05)), up_(.55, .95); D2 = FD[i].copy(); gone = GIVES * (1 - (1 - min(1, q / .72)) ** 2.2)
+        # The chest is driven back and round from the side it struck, then he doubles over it, then he has himself again.
+        for bone, ax, deg in (('pelvis', (0, 0, 1), 12 * hit_ + 14 * fold - 16 * guard), ('spine_01', (1, 0, 0), -22 * hit_ + 20 * fold + 5 * guard), ('spine_02', (0, 0, 1), 26 * hit_ + 10 * fold - 8 * guard), ('spine_03', (1, 0, 0), -20 * hit_ + 22 * fold + 6 * guard), ('head', (1, 0, 0), 34 * hit_ - 8 * fold - 6 * guard)): D2[KIDS[I[bone]]] = rot(ax, deg) @ D2[KIDS[I[bone]]]
+        x = fk(bd, D2, FX[i][I['pelvis']] + [0, gone, -.05 * hit_ - .13 * fold - .05 * guard])
+        # The arms are left behind and fly, then come up before him.
+        for side_, out in (('l', 1.), ('r', -1.)):
+            for bone, child, fly, crouch, held in (('upperarm_', 'lowerarm_', (.85 * out, -.62, .18 if out > 0 else .45), (.45 * out, -.55, -.6), (.32 * out, -.45, -.83)), ('lowerarm_', 'hand_', (.45 * out, -.80, .55 if out > 0 else .2), (-.15 * out, -.80, -.2), (-.10 * out, -.66, .74))):
+                t, c = I[bone + side_], I[child + side_]; u = (x[c] - x[t]) / np.linalg.norm(x[c] - x[t]); w0 = max(0., 1 - max(hit_, fold, guard, up_(0, .08))); v = w0 * u + hit_ * np.array(fly) + fold * np.array(crouch) + guard * np.array(held); v /= np.linalg.norm(v); ax = np.cross(u, v); n = np.linalg.norm(ax)
+                if n > 1e-6: D2[KIDS[t]] = rot(ax / n, math.degrees(math.atan2(n, u @ v))) @ D2[KIDS[t]]
+                x = fk(bd, D2, x[I['pelvis']].copy())
+        for leg, steps in (('r', ((.03, .24, .55), (.46, .70, 1.))), ('l', ((.20, .46, .72), (.66, .88, .90)))):
             at, up, was = 0., 0., 0.
             for t0, t1, to in steps:
                 u = float(np.clip((q - t0) / (t1 - t0), 0, 1)); at += (to - was) * float(ease(u)); up += .085 * math.sin(math.pi * u); was = to

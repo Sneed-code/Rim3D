@@ -343,7 +343,7 @@
       "radius": [2.2, 2.2],
       "damage": [30, 30],
       "mist": 0.15,
-      "shove": {"kg": 60, "speed": 6.5},
+      "shove": {"kg": 60, "speed": 10},
       "damageDef": "Shadow",
       "penetration": 0.2,
       "machineShare": 1,

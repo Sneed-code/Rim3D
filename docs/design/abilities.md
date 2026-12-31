@@ -451,7 +451,7 @@ Slot 30, bar place 32 (Num *). Range 36 m, 28 m/s, 9 degrees of curve, a cast of
 
 - **Rules**, in `SpellSystem` beside the frostbolt (`gloom` in `SpellsMore.cpp`). It flies straight but for a slight bend that is settled the moment it leaves the hand; it never turns after anybody. Whatever it meets breaks it: body, wall, ground, force field.
   Who is struck takes 30, everybody else in the mist 15% of that; walls keep the mist out. Friends by the one rule below.
-- **It shoves** whom it strikes by the one pushing rule (pushing.md), as 60 kg at 6.5 m/s would (`spell.shove`, ours): a man goes back a step or two and flinches, an elephant stands.
+- **It shoves** whom it strikes by the one pushing rule (pushing.md), as 60 kg at 10 m/s would (`spell.shove`, ours; less for one thrown half gathered): a man reels back two or three steps and flinches, an elephant stands.
 - **Its own move**, `CastMotion` kind `Shadow`: both hands drag the dark in from the sides and press it at the right hip, back bowed; then a sling from the hips across the body, the left arm flung behind.
 - **Its own damage**, `Shadow`: elemental, with its own resistance beside fire, cold, toxic, electric and psionic (armour.md).
 - **On screen**, `UArcaneFxSubsystem`: `SpellStreak.ush` kind 6 the bolt with 6.5 m of trail, all as wide as `spell.ball` says, laid along the way it really came, 7 in the hand, 8 the cracks of light as it breaks. The mist is worked out live (`KGloom`, `USpellGasSubsystem::Gloom`), black, with violet light only in its cracks;

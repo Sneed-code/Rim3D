@@ -251,7 +251,7 @@ void SpellSystem::gloom(const SpellBall& b, const SpellNumbers& n, const TraceHi
         // Back on their heels, by what they weigh: a man gives a good metre, an elephant nothing.
         const float flat = std::hypot(b.vx, b.vy);
         if (shove_ && n.shoveKg > 0.0f && flat > 0.1f && reg.valid(struck) && things_.spawned(struck) && !reg.get<Health>(struck).dead) {
-            shove_(by, struck, n.shoveKg, n.shoveSpeed, b.vx / flat, b.vy / flat);
+            shove_(by, struck, n.shoveKg, n.shoveSpeed * damageOf(n, b.power) / std::max(1.0f, n.damage[1]), b.vx / flat, b.vy / flat);
         }
     } else if (struck != kNoEntity && !pawn && reg.all_of<HitPoints, Thing>(struck) && (spares_ == nullptr || !(*spares_)(b.caster, struck))) {
         combat_.damageBuilding(struck, static_cast<int>(std::lround(damage)));
