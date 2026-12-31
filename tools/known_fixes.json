@@ -32,5 +32,6 @@
   {"lesson": 87, "what": "the floating rocks test built its hut while the sim was paused and never let it step: nothing stood there", "file": "game/Source/Rim3D/SmokeTestSkyRocks.cpp", "has": "StepOnce()", "if": "skyrocks_tops"},
   {"lesson": 90, "what": "a child of the big city came as three skinned meshes on one skin and Unreal imported three (child-art): joined into one before", "file": "assets/pc_files.txt", "has": "tools/children/join_parts.py", "if": "assets/raw/children/"},
   {"lesson": 92, "what": "the boats test counted the hold while the sim was paused, and turned the player by the controller, which the body ignores: no water to cast in", "file": "game/Source/Rim3D/SmokeTestBoats.cpp", "has": "Body->Look(", "if": "boats_cast"},
-  {"lesson": 93, "what": "the feasts test opened its tab in the same frame as the new game, and the hud closed it at once", "file": "game/Source/Rim3D/SmokeTestFeasts.cpp", "has": "TEXT(\"feasts_camp\")"}
+  {"lesson": 93, "what": "the feasts test opened its tab in the same frame as the new game, and the hud closed it at once", "file": "game/Source/Rim3D/SmokeTestFeasts.cpp", "has": "TEXT(\"feasts_camp\")"},
+  {"lesson": 94, "what": "the sky reset the view's history without waiting for the renderer and the game crashed (looking down into the insect lair); it also took one long frame or an eye still easing for a stuck one", "file": "game/Source/Rim3D/SkySubsystem.cpp", "has": "SkyExposureMovingEV"}
 ]
