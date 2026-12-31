@@ -316,7 +316,7 @@ def judge(path):
             inside += not any(math.hypot(ground.x[i] - q["x"], ground.y[i] - q["y"]) < q["d"] + q["w"] for q in d.get("rooms", []))
     n["ground_things_in_a_house"] = inside
     # the air: on the ground's list but with nothing under them
-    lost = gather(lambda b: not NO_THING.match(b) and not ON_WALL.match(b) and not ON_ROOF.match(b) and book[b]["box"][2] > -.05 and b.startswith(("RD_", "FU_", "ST_Stall", "ST_Seats", "AV_Car", "AV_Van", "DO_")), lambda b, r: .3 < r[2] < 3.0)
+    lost = gather(lambda b: not NO_THING.match(b) and not ON_WALL.match(b) and not ON_ROOF.match(b) and book[b]["box"][2] > -.05 and b.startswith(("RD_", "FU_", "ST_Stall", "ST_Seats", "AV_Car", "NC_Car_", "AV_Van", "DO_")), lambda b, r: .3 < r[2] < 3.0)
     n["maybe_floating"] = len(lost)
 
     # ---- doors

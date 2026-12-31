@@ -295,11 +295,15 @@
    "traffic": 0.8,
    "folk": 1.7,
    "bridge": {"NC_BridgeTube": 3, "NC_BridgeTruss": 2, "NC_BridgeOpen": 1},
-   "cars": {"AV_Van": 2, "AV_CarA": 2, "AV_CarB": 2},
+   "cars": {"NC_Car_Cab": 3, "NC_Car_Wedge": 2, "NC_Car_Kei": 3, "NC_Car_Old": 3, "NC_Car_Patrol": 1, "NC_Car_Lorry": 2, "AV_CarA": 1, "AV_CarB": 1, "AV_Van": 1},
    "trees": ["SM_FlameTree_grown_0", "SM_SeaHibiscus_grown_0"],
    "things": [
     {"what": ["NC_StreetLamp"], "every": 24, "at": 0.6, "room": 0.5, "narrowest": 8, "lit": true, "light": "lamp", "lightZ": 7.6, "lightOut": 1.4, "watts": 150},
     {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": [9, 24], "at": 1.6, "room": 1.7, "turn": 180, "narrowest": 8, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"], "share": 0.7},
+    {"what": {"NC_StreetStall_Noodle": 2, "NC_StreetStall_Grill": 2, "NC_StreetStall_Parts": 2, "NC_StreetArcade": 1}, "every": [9, 26], "at": 2.6, "room": 1.7, "turn": 180, "widest": 7.9, "reach": 1.35, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"], "share": 0.6},
+    {"what": {"NC_StreetPile_00": 1, "NC_StreetPile_01": 1.5, "NC_StreetPile_02": 1, "NC_StreetPile_03": 1, "NC_StreetPile_04": 1, "NC_StreetPile_05": 1, "NC_StreetBins": 1.5}, "every": [6, 20], "at": 4.2, "room": 1.35, "widest": 7.9, "reach": 1.35, "share": 0.7},
+    {"what": {"NC_StreetSeats": 3, "NC_StreetSteam": 1, "NC_StreetBooth": 0.7}, "every": [12, 34], "at": 2.6, "room": 1.5, "widest": 7.9, "reach": 1.35, "people": ["sit"]},
+    {"what": ["SR_Scooter"], "every": [3, 13], "at": 1.0, "room": 0.5, "turn": 84, "widest": 7.9, "reach": 1.35},
     {"what": ["NC_StreetPile_00", "NC_StreetPile_01", "NC_StreetPile_02", "NC_StreetPile_03", "NC_StreetPile_04", "NC_StreetPile_05"], "every": [12, 34], "from": "wall", "at": 0.05, "room": 1.35, "share": 0.75},
     {"what": ["NC_StreetVend_A", "NC_StreetVend_B", "NC_StreetVend_C"], "every": [10, 26], "from": "wall", "at": 0.7, "room": 0.7, "lit": true, "share": 0.8},
     {"what": {"NC_StreetBins": 3, "NC_StreetSteam": 2, "NC_StreetBooth": 1, "NC_StreetSeats": 2}, "every": [14, 36], "at": 1.3, "room": 1.4, "narrowest": 8},
@@ -318,6 +322,10 @@
     ],
     "fill": [
      {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": 14, "room": 1.8, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"]},
+     {"what": {"NC_DeckMarket_A": 1.6, "NC_DeckMarket_B": 1.6, "NC_DeckKiosk": 1, "NC_DeckBusker": 0.7}, "every": 15, "room": 2.4, "share": 0.75, "lit": true, "light": "bulb", "lightZ": 2.4, "watts": 60, "people": ["browse", "chat"]},
+     {"what": {"NC_DeckParasols": 1}, "every": 21, "room": 2.7, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.3, "watts": 40, "people": ["sit"]},
+     {"what": {"NC_DeckGrove": 1}, "every": 24, "room": 2.1, "share": 0.7, "lit": true, "tree": 0.74},
+     {"what": {"NC_DeckArt": 0.6, "NC_DeckBasin": 1.2, "NC_DeckShrine": 0.8}, "every": 23, "room": 2.6, "share": 0.75, "lit": true},
      {"what": {"NC_DeckPavilion": 1, "NC_Screen_Pillar": 1.5, "NC_Screen_Projector": 0.35}, "every": 26, "room": 3.1, "share": 0.6, "lit": true},
      {"what": {"NC_StreetSeats": 3, "NC_StreetArcade": 1, "NC_Screen_Street": 2}, "every": 12, "room": 1.6, "share": 0.6, "people": ["sit"]}
     ]
@@ -369,7 +377,7 @@
    "traffic": 0.7,
    "folk": 1.6,
    "bridge": ["ST_Bridge"],
-   "cars": {"AV_Van": 2, "AV_CarA": 2, "AV_CarB": 1},
+   "cars": {"NC_Car_Old": 4, "NC_Car_Kei": 4, "NC_Car_Cab": 2, "NC_Car_Lorry": 2, "NC_Car_Patrol": 0.5, "AV_CarA": 1, "AV_Van": 1},
    "things": [
     {"what": ["ST_Lamp"], "every": 24, "at": 0.5, "room": 0.5, "lit": true, "light": "lamp", "lightZ": 6.2, "lightOut": 1.5, "watts": 170, "reach": 1.3},
     {
@@ -421,7 +429,7 @@
    "traffic": 0.12,
    "folk": 0.5,
    "base": "PA_LAWN",
-   "cars": {"AV_CarB": 1},
+   "cars": {"NC_Car_Wedge": 3, "NC_Car_Cab": 1, "AV_CarB": 2},
    "things": [
     {"what": ["PA_Lamp"], "every": 18, "at": 0.9, "room": 0.6, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 240, "reach": 1.4},
     {"what": ["PA_Flag"], "every": 36, "at": 3.6, "room": 0.8, "narrowest": 16, "reach": 1.6},
@@ -475,7 +483,7 @@
    "traffic": 0.35,
    "folk": 0.35,
    "base": "PA_LAWN",
-   "cars": {"AV_CarB": 3, "AV_CarA": 1},
+   "cars": {"NC_Car_Wedge": 2, "NC_Car_Cab": 2, "AV_CarB": 3, "AV_CarA": 1},
    "things": [
     {"what": ["HG_Gate"], "every": [34, 58], "from": "wall", "at": -0.35, "room": 3.05, "turn": 0},
     {"what": {"HG_Wall0": 2, "HG_Wall1": 2, "HG_Hedge": 1}, "every": 6.12, "from": "wall", "at": -0.35, "room": 3.05, "reach": 1.3},
@@ -560,7 +568,7 @@
    "traffic": 0.8,
    "folk": 0.55,
    "base": "FU_GROUND",
-   "cars": {"FU_Lorry": 3, "AV_Van": 2, "AV_CarA": 1},
+   "cars": {"FU_Lorry": 3, "NC_Car_Lorry": 3, "NC_Car_Kei": 2, "NC_Car_Old": 2, "AV_Van": 1},
    "things": [
     {"what": {"FU_Rack0": 2, "FU_Rack1": 1}, "every": 6.02, "from": "wall", "at": -3.4, "room": 3.0, "narrowest": 15, "reach": 1.3},
     {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 42, "at": 0.9, "room": 0.7},
@@ -606,7 +614,7 @@
    "road": "ASPHALT",
    "traffic": 0.9,
    "folk": 0.5,
-   "cars": {"FU_Lorry": 4, "AV_Van": 2},
+   "cars": {"FU_Lorry": 4, "NC_Car_Lorry": 3, "NC_Car_Old": 1, "AV_Van": 1},
    "things": [
     {"what": ["DO_Customs"], "every": [90, 150], "at": 2.6, "room": 5.6, "turn": 180, "people": ["guard"], "lit": true, "light": "lamp", "lightZ": 4, "watts": 120},
     {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 40, "at": 0.9, "room": 0.7},

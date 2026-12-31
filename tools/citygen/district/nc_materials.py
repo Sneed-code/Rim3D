@@ -33,7 +33,7 @@ def build(picture_mat, glow, simple, clear_glass, advert, office):
         elif s == "NC_CLEAR":
             clear_glass(s, (.86, .93, .93), .04)
         elif s == "OFFICE":
-            office(s, 1.2)
+            office(s, .85)
         elif s == "NC_WATER":
             simple(s, (.02, .11, .13), .05)
     # Eight pictures to a sheet; `calm`: from which one on they are the Concord's own, which stand still and never flicker.

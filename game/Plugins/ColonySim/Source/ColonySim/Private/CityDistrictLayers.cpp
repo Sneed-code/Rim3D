@@ -364,6 +364,9 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
                     continue;
                 }
                 dressPut(e, t, p.x, p.y, kRaisedZ, 90.0 * pick(rng, 4), rng);
+                if (t.tree > 0.0 && !rules.character.trees.empty()) {
+                    e.piece(rules.character.trees[static_cast<std::size_t>(pick(rng, static_cast<int>(rules.character.trees.size())))], p.x, p.y, kRaisedZ + t.tree, rng, 360.0 * rng.unit(), 0.8, 0.8, 0.8);
+                }
                 keep.add(Box::fromCentre(p.x, p.y, 0.0, t.room, t.room), 0);
                 break;
             }

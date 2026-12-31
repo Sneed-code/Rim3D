@@ -98,7 +98,8 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
             const std::vector<double> lines = four ? std::vector<double>{-0.13, 0.13, -street.width * 0.25, street.width * 0.25} : std::vector<double>{0.0};
             for (const double y : lines) {
                 const bool whole = four && std::fabs(y) < 1.0;
-                for (double s = from; s < to; s += whole ? 6.0 : 7.5) {
+                const double shy = whole ? 2.0 : 0.0;  // ends at the stop line, not at the crossing
+                for (double s = from + shy; s < to - shy; s += whole ? 6.0 : 7.5) {
                     if (near(s, rules.detailRadius * 1.3) && open(s, y)) {
                         e.piece("AV_LaneMark", s, y, 0.004, rng).sx = whole ? 2.0f : 1.0f;
                     }

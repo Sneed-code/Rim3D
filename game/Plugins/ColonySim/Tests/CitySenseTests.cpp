@@ -232,7 +232,7 @@ TEST_CASE("sense: nothing on the walls hides a window, no door is blocked") {
         for (const auto& [mesh, list] : s.out.pieces) {
             const std::string base = mesh.substr(0, mesh.find('@'));
             const auto known = s.in.sizes.find(base);
-            if (known == s.in.sizes.end() || !(senseIs(base, "FU_Tank") || senseIs(base, "FU_Transformer") || senseIs(base, "RD_") || senseIs(base, "AV_Car") || senseIs(base, "HG_Wall") || senseIs(base, "ST_Stall") || senseIs(base, "CC_Kiosk"))) {
+            if (known == s.in.sizes.end() || !(senseIs(base, "FU_Tank") || senseIs(base, "FU_Transformer") || senseIs(base, "RD_") || senseIs(base, "AV_Car") || senseIs(base, "NC_Car_") || senseIs(base, "HG_Wall") || senseIs(base, "ST_Stall") || senseIs(base, "CC_Kiosk"))) {
                 continue;
             }
             const float(&box)[6] = known->second.foot;

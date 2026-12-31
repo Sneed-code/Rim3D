@@ -323,6 +323,7 @@ static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key
         t.lightOut = q.value("lightOut", t.lightOut);
         t.kelvin = q.value("kelvin", t.kelvin);
         t.watts = q.value("watts", t.watts);
+        t.tree = q.value("tree", t.tree);
         t.people = readNames(q, "people");
         out.push_back(t);
     }

@@ -572,7 +572,7 @@ namespace
 		"float r = saturate(rough * RoughScale * (1.0 - 0.4 * drip * drips));\n"
 		// Flagstones and what the rain left on them.
 		// Worn edges: the joint wanders a finger's width and corners are knocked off; here and there a stone has cracked through.
-		"float2 stone = float2(0.72, 0.46);\n"
+		"float2 stone = float2(StoneX, StoneY);\n"
 		"float2 wander = (float2(Noise.Value(p * 2.6), Noise.Value(p * 2.6 + 5.0)) - 0.5) * 0.068 + (float2(Noise.Value(p * 13.0), Noise.Value(p * 13.0 + 5.0)) - 0.5) * 0.034;\n"
 		"float2 grid = (p.xy + wander * Slabs) / stone; grid.x += frac(floor(grid.y) * 0.5);\n"
 		"float2 e = min(frac(grid), 1.0 - frac(grid)) * stone;\n"
@@ -693,6 +693,8 @@ namespace
 		Code.Scalar(TEXT("Moss"), 0.0f);
 		Code.Scalar(TEXT("Grime"), 0.5f);
 		Code.Scalar(TEXT("Slabs"), 0.0f);
+		Code.Scalar(TEXT("StoneX"), 0.72f);
+		Code.Scalar(TEXT("StoneY"), 0.46f);
 		Code.Scalar(TEXT("Sheet"), 0.0f);
 		Code.Add(TEXT("UV"), DistrictArtNode<UMaterialExpressionTextureCoordinate>(Material, -1000, Code.Row));
 		Code.Scalar(TEXT("Wet"), 0.0f);
@@ -1686,7 +1688,14 @@ namespace
 				Out->BasePropertyOverrides.TwoSided = true;
 			}
 			Set(TEXT("Sheet"), Slot == TEXT("TARP") ? 1.0f : 0.0f);
-			Set(TEXT("Slabs"), Row.HasTypedField<EJson::Array>(TEXT("slabs")) ? 1.0f : 0.0f);
+			const TArray<TSharedPtr<FJsonValue>>* Stones = nullptr;
+			const bool bStones = Row.TryGetArrayField(TEXT("slabs"), Stones) && Stones->Num() == 2;
+			Set(TEXT("Slabs"), bStones ? 1.0f : 0.0f);
+			if (bStones)
+			{
+				Set(TEXT("StoneX"), static_cast<float>((*Stones)[0]->AsNumber()));
+				Set(TEXT("StoneY"), static_cast<float>((*Stones)[1]->AsNumber()));
+			}
 		}
 		const TArray<TSharedPtr<FJsonValue>>* Palette = nullptr;
 		if (Row.TryGetArrayField(TEXT("palette"), Palette) && !Palette->IsEmpty())

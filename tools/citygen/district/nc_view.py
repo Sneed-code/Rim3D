@@ -152,7 +152,7 @@ def material(slot):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import materials
         bpy.data.materials.remove(m)
-        materials.office_window("OFFICE", 0.0 if a.day else 1.5)
+        materials.office_window("OFFICE", 0.0 if a.day else 1.05)
         m = bpy.data.materials["OFFICE"]
         m.name = "@OFFICE"
         for q in m.node_tree.nodes:

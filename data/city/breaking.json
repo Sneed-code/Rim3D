@@ -92,7 +92,7 @@
     "yardWall": {"act": "wall", "made": "masonry", "match": ["DX_LotWall", "HG_Wall", "HG_Gate", "VN_GA_Wall", "VN_GA_Gatehouse", "VN_GA_Tower", "DX_Barrier", "RD_Barrier_Jersey"]},
     "hut": {"act": "part", "made": "wood", "hp": 700,
       "match": ["GB_House", "NC_DeckPavilion", "GB_Barn", "DC_Stilt", "VN_PO_Shed", "DO_Customs", "DX_HoldingCell", "DX_ClerkBooth", "VN_ST_Booth", "HG_Pergola", "VN_RW_Shelter", "DX_SaleStage"]},
-    "boxes": {"act": "part", "made": "metal", "hp": 900, "match": ["DO_Stack", "DO_Reefer", "DO_Carrier", "FU_Tank", "FU_Transformer", "VN_PO_Boxes", "GB_Pump", "GB_Tower"]},
+    "boxes": {"act": "part", "made": "metal", "hp": 900, "match": ["DO_Stack", "NC_DeckArt", "DO_Reefer", "DO_Carrier", "FU_Tank", "FU_Transformer", "VN_PO_Boxes", "GB_Pump", "GB_Tower"]},
 
     "tree": {"act": "topple", "made": "tree", "hp": 200, "size": [0.5, 0.5, 6.0],
       "match": ["DX_Palm", "SM_CoconutPalm", "SM_FlameTree", "SM_SeaHibiscus", "SM_RainTree", "SM_Breadfruit", "SM_Cecropia", "SM_Mangrove", "SM_TravellersPalm", "SM_FountainFanPalm", "SM_UnderstoreySapling", "UR_Palm"]},
@@ -100,7 +100,7 @@
       "match": ["SM_", "UR_Plant", "HG_Hedge", "RD_Tree_Guard"]},
     "pot": {"act": "part", "made": "pottery", "hp": 40,
       "match": ["potted_plant", "SR_PotGroup", "calathea", "anthurium", "fern_02", "pachira", "planter_pot", "ceramic_vase", "jug_01", "pot_enamel", "tea_set", "wine_bottles", "DX_ProduceBox"]},
-    "planter": {"act": "part", "made": "concrete", "hp": 250, "match": ["NC_DeckEdge", "DX_Planter", "RD_Planter", "CC_Tub", "ST_Planter", "AV_Fountain", "RD_Bench_Concrete", "RD_Bollard_Concrete", "ST_Seats"]},
+    "planter": {"act": "part", "made": "concrete", "hp": 250, "match": ["NC_DeckEdge", "NC_DeckGrove", "NC_DeckBasin", "NC_DeckShrine", "DX_Planter", "RD_Planter", "CC_Tub", "ST_Planter", "AV_Fountain", "RD_Bench_Concrete", "RD_Bollard_Concrete", "ST_Seats"]},
     "lamp": {"act": "topple", "made": "metal", "hp": 120, "lamp": true,
       "match": ["DX_StreetLamp", "NC_StreetLamp", "CC_Lamp", "DC_Lamp", "FU_Lamp", "HG_Lamp", "PA_Lamp", "ST_Lamp", "VN_RW_Lamp", "VN_ST_Lamps", "RD_StreetLight", "RD_PedestrianLamp", "RD_Signal", "RD_CCTV", "DX_LanternPost", "VN_GA_Flood", "DX_TrunkLamps", "DX_LightPanel"]},
     "sign": {"act": "topple", "made": "metal", "hp": 80, "match": ["RD_Sign_", "CC_Totem", "VN_RW_CrossingSign", "VN_RW_Signal", "VN_RW_NameBoard", "VN_SN_NameSign", "VN_SN_Clock", "VN_SN_Board", "DX_PriceBoard", "RD_ParkingMeter", "GB_Scarecrow", "PA_Flag", "VN_GA_Mast"]},
@@ -110,7 +110,7 @@
     "board": {"act": "part", "made": "plastic", "hp": 50, "lamp": true, "match": ["NC_Sign", "NC_Screen", "DX_BladeSign", "CC_Screen", "VN_ST_Screen", "VN_ST_Hoarding", "RM_Sign", "IS_Medal", "IS_Emblem", "VN_GA_Panel"]},
     "flag": {"act": "part", "thin": true, "made": "cloth", "hp": 30, "match": ["VN_GA_Banner", "VN_GB_Banner", "VN_ST_Banner", "DX_FoldedCloth", "DX_SaleCanopy", "DX_Tarp", "DC_Nets"]},
     "stall": {"act": "part", "made": "wood", "hp": 110,
-      "match": ["DX_StallFrame", "NC_StreetStall", "ST_Stall", "DX_MarketBench", "DX_PlankTable", "DX_Bar", "DX_WokRange", "AV_Cafe", "CC_Kiosk", "VN_SN_Kiosk", "RD_Kiosk", "DX_MetalTable", "TC_Stockpot"]},
+      "match": ["DX_StallFrame", "NC_DeckMarket", "NC_DeckKiosk", "NC_DeckParasols", "NC_DeckBusker", "NC_StreetStall", "ST_Stall", "DX_MarketBench", "DX_PlankTable", "DX_Bar", "DX_WokRange", "AV_Cafe", "CC_Kiosk", "VN_SN_Kiosk", "RD_Kiosk", "DX_MetalTable", "TC_Stockpot"]},
     "trifle": {"act": "part", "made": "wood", "hp": 25,
       "match": ["DX_Basket", "DX_Fish", "DX_Heap", "DX_HangingMeat", "brass_", "cardboard_", "wicker_", "wooden_", "VN_GA_Crate", "SR_Crates", "UR_Crates", "RD_Crates", "RD_Pallet", "GB_Scrap", "VN_GA_Dummy", "VN_ST_Champion", "VN_ST_Cover", "FU_Heap"]},
     "crate": {"act": "part", "made": "plastic", "hp": 40,
@@ -119,6 +119,6 @@
       "match": ["RD_", "NC_Street", "Barrel_01", "propane_tank", "small_lpg", "CC_Bollard", "CC_Shelter", "VN_SN_Bench", "VN_SN_Trolley", "VN_GA_Bollard", "VN_GA_Dish", "VN_GA_Cart", "VN_GA_Genset", "VN_GA_Rack", "VN_GA_Wing", "VN_GA_GateLeaf", "VN_GA_Gun", "VN_RW_Buffer", "VN_ST_Turnstile", "PA_Scanner", "GB_Fence", "FU_Fence", "DX_RailRun", "RD_Bench_Steel"]},
     "sandbag": {"act": "part", "made": "cloth", "hp": 300, "match": ["VN_GA_Sandbags"]},
     "car": {"act": "part", "made": "metal", "hp": 300,
-      "match": ["AV_Car", "AV_Van", "TR_Car", "covered_car", "FU_Lorry", "GB_Tractor", "VN_GA_Carrier", "SR_Scooter", "VN_RW_Car", "VN_PO_Boat"]}
+      "match": ["AV_Car", "AV_Van", "NC_Car_", "TR_Car", "covered_car", "FU_Lorry", "GB_Tractor", "VN_GA_Carrier", "SR_Scooter", "VN_RW_Car", "VN_PO_Boat"]}
   }
 }

@@ -230,6 +230,7 @@ struct Dressing {
     double lightOut = 0.0;         // towards the road
     double kelvin = 2900.0;
     double watts = 60.0;
+    double tree = 0.0;             // on a raised floor: a tree of the district's own grows in it, its soil this high
     std::string on;                // "land" or "water" when it must stand there
     double apart = 6.0;            // "rows" only: metres from one row to the next
     std::vector<std::string> people;

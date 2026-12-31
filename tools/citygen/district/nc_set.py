@@ -141,6 +141,8 @@ def solids(name, points):
     if re.match("NC_(Wall|Glass)", name):
         y1 = max(y1, 0.3)
     top = max(p[2] for p in points)
+    if name == "NC_DeckGrove":
+        return [post(max(x1, y1), 0, 1.3)]
     if name in ("NC_StreetPillar", "NC_Screen_Pillar"):
         return [post(max(x1, y1), 0, 2.5)]
     return [box(x0, y0, 0, x1, y1, min(top, 3.0))]

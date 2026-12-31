@@ -1892,7 +1892,7 @@
  "OFFICE": {
   "kind": "office_window",
   "name": "OFFICE",
-  "strength": 1.2
+  "strength": 0.85
  },
  "PAINTWOOD": {
   "base": false,
@@ -1944,7 +1944,10 @@
   "name": "PAVING",
   "second": "slab_tiles",
   "sid": "rectangular_paving",
-  "slabs": null,
+  "slabs": [
+   0.9,
+   0.6
+  ],
   "tile": 2.2,
   "tint": null,
   "under": [
@@ -1952,7 +1955,7 @@
    0.72,
    0.6
   ],
-  "wet": 0.39999999999999997
+  "wet": 0.19999999999999996
  },
  "PA_LAWN": {
   "dark": 0.75,
@@ -4114,7 +4117,10 @@
   "name": "YARD",
   "second": "dirty_concrete",
   "sid": "cracked_concrete_wall",
-  "slabs": null,
+  "slabs": [
+   3.0,
+   3.0
+  ],
   "tile": 4.0,
   "tint": null,
   "under": [
@@ -4122,7 +4128,7 @@
    0.72,
    0.6
   ],
-  "wet": 0.42
+  "wet": 0.21
  },
  "finishes": [
   [
