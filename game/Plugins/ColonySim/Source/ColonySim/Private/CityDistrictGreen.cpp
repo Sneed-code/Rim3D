@@ -204,7 +204,7 @@ void growGreen(const Input& in, const Rules& rules, const Packer& packer, Output
         if (name.rfind("DX_Pavement", 0) == 0 || name.rfind("DX_Shell", 0) == 0 || name.rfind("DX_Drain", 0) == 0) {
             continue;
         }
-        const double r = name == "covered_car" ? 2.6 : name == "SR_Scooter" ? 0.9 : name == "UR_Palm" ? 1.0 : 0.45;
+        const double r = name == "covered_car" ? 2.6 : name == "SR_Scooter" || name.rfind("NC_Scooter_", 0) == 0 ? 0.9 : name == "UR_Palm" ? 1.0 : 0.45;
         for (const Instance& i : list) {
             if (i.z < 0.5f && near(i.x, i.y, reach)) {
                 things.add(i.x, i.y, r);

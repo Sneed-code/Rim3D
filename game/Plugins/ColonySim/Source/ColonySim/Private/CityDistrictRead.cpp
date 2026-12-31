@@ -324,6 +324,22 @@ static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key
         t.kelvin = q.value("kelvin", t.kelvin);
         t.watts = q.value("watts", t.watts);
         t.tree = q.value("tree", t.tree);
+        t.flat = q.value("flat", t.flat);
+        t.along = q.value("along", t.along);
+        t.before = q.value("before", t.before);
+        t.side = q.value("side", t.side);
+        t.planted = q.value("planted", t.planted);
+        t.soil = q.value("soil", t.soil);
+        if (q.contains("by") && q["by"].is_array()) {
+            for (const nlohmann::json& name : q["by"]) {
+                t.by.push_back(name.get<std::string>());
+            }
+        }
+        if (q.contains("plantedSize") && q["plantedSize"].is_array() && q["plantedSize"].size() == 3) {
+            for (std::size_t i = 0; i < 3; ++i) {
+                t.plantedSize[i] = q["plantedSize"][i].get<double>();
+            }
+        }
         t.people = readNames(q, "people");
         out.push_back(t);
     }
@@ -357,7 +373,8 @@ static void readFurniture(const nlohmann::json& j, Rules& rules) {
         }
         Better b;
         b.old = readNames(q, "old");
-        b.by = q.value("by", "");
+        b.any = readChoices(q, "any");
+        b.by = q.value("by", b.any.empty() ? "" : b.any.front().name);
         b.x = q.value("x", b.x);
         b.y = q.value("y", b.y);
         b.z = q.value("z", b.z);

@@ -36,7 +36,7 @@ FINISHES = [("grey_plaster_03", "worn_plaster_wall", (0.96, 1.05, 1.03), 1, 1), 
             ]
 
 LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
-CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
+CARS = [(.6, .57, .5), (.022, .024, .028), (.24, .018, .016), (.025, .06, .15), (.2, .22, .22), (.42, .33, .16), (.03, .1, .06), (.008, .15, .17), (.45, .11, .015), (.11, .02, .1)]  # stone white, black, wine, harbour blue, grey, sand, bottle green, petrol, burnt orange, plum
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
 TARPS = [(.5, .06, .04), (.62, .33, .06), (.05, .14, .36), (.05, .2, .22), (.6, .26, .05)]
@@ -470,6 +470,35 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
         col = n.grime(col, grime, base)
         col, _ = n.weathered(col, 2.6 if metal else 1.9)
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
+
+
+def lacquer(name, palette, coat=1.0, film=1.0):
+    """Car and scooter paint: colour under a clear coat, so a lamp draws one clean line along a side. Dirt has its causes only: what the wheels
+    throw up lies low, dust lies on what faces up (rain has spotted it), rubbed edges are chipped to primer. Unreal: DistrictArtLacquerCode."""
+    n = Nodes(name)
+    p, (w, years) = n.pos(), n.worn()
+    g = n.new("ShaderNodeNewGeometry")
+    up = n.new("ShaderNodeSeparateXYZ")
+    n.link(g.outputs["Normal"], up.inputs[0])
+    up, z = X(n, up.outputs[2]), X(n, n.z())
+    v = lambda scale, detail=3: X(n, n.noise(p, scale, detail, .5))
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    col = n.mix(1.0, n.palette(palette), vc.outputs[0], "MULTIPLY")
+    col = n.mix(1.0, col, (.9 + .2 * v(.6)).s, "MULTIPLY")  # an old repair a shade off, seen only along a panel
+    mist = (1.0 - (z + .35 * (v(2.6) - .5)).step(.1, .5)) * (.35 + .65 * v(9.0, 4)) * years.min(1.0) * film
+    dust = up.step(.45, .95) * (.3 + .7 * v(5.0, 4).step(.35, .7)) * years.min(1.0) * film
+    spots = v(38.0, 1).step(.62, .7) * dust
+    age = X(n, vc.outputs[1])
+    chip = (age > .74) * (age < .86) * v(17.0, 4).step(.6, .66) * years.min(1.0)
+    col = n.mix((mist * .45).s, col, (.13, .115, .095))
+    col = n.mix((dust * .06).s, col, (.3, .28, .25))
+    col = n.mix((chip * .85).s, col, (.2, .19, .18))
+    fine = n.bump((v(260.0, 1) * .3 + v(30.0, 2) * .7).s, .03, .002)  # orange peel
+    shader = n.bsdf(col, (.36 + .3 * mist).s, ((1.0 - mist) * (1.0 - chip) * .35).s, fine, .5)
+    b = shader.node
+    n.set(b.inputs["Coat Weight"], ((1.0 - chip) * coat).s)
+    n.set(b.inputs["Coat Roughness"], (.04 + mist * .34 + dust * .05 + spots * .12).s)
+    n.link(fine, b.inputs["Coat Normal"])
 
 
 def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False, cut=False):
@@ -1100,6 +1129,9 @@ def office_window(name, strength):
     x, y, w = u + dx * t, y0 + dz * t, dw * t
     hz = dice((field * .5).floor(), storey, house)
     burn = (h1 < .26).mix((hz < .24) * (.55 + .5 * h3), .75 + .35 * hz)
+    hk = dice((field * .5).floor(), storey, house + 3.0)   # what the room is for: desks, a long table, racks of machines, a lounge
+    table, racks, lounge = (hk > .46) * (hk < .64), (hk > .64) * (hk < .76), hk > .76
+    desks = (1.0 - table - racks - lounge).sat()
     up, down = (1.0 - part) * (tz < tw) * (dz > 0.0), (1.0 - part) * (tz < tw) * (dz < 0.0)
     back = (1.0 - part - up - down).sat()
     own = n.palette_at(h3.s, [(.9, .88, .84), (.35, .5, .62), (.72, .3, .2), (.86, .68, .4), (.4, .52, .42), (.8, .8, .86)])
@@ -1110,23 +1142,27 @@ def office_window(name, strength):
     bay, bx = ((x + slip) / 3.0).floor(), ((x + slip) / 3.0).fract() * 3.0
     hb = dice(bay, storey, 7.0)
     off = (bx - 1.5).abs()
-    wall = X(n, n.math("ADD", .55, 0.0))
+    wall = X(n, n.math("ADD", .38, 0.0))
     shelf = (.12 + .5 * dice((bx / .13).floor(), (y / .35).floor(), hb * 50.0)) * (1.0 - ((y / .35).fract() < .1) * .8)
     wall = ((hb > .3) * (hb < .52) * (off < 1.1) * (y < 2.1)).mix(wall, shelf)
     wall = ((hb < .3) * (off < .55) * (y < 2.2)).mix(wall, (off > .49).mix(.16, .8))
-    board = back * (hb > .86) * (off < 1.0) * ((y - 1.6).abs() < .55)
-    skin = part * ((y < 1.0).mix(.6, .42) * (1.0 - .7 * ((w / 1.2).fract() < .05))) + up * (.4 - .1 * seam) + down * (.13 + .05 * ((((x / .6).floor() + (w / .6).floor()) * .5).fract() > .4)) + back * wall
-    glow = up * lamp * 3.0 + board * .9
-    col = n.mix((part * .5 + back).s, (1, 1, 1), own)
+    wall = racks.mix(wall, .05 + .05 * ((y / .3).fract() > .12))
+    board = back * (1.0 - racks) * (hb > .86) * (off < 1.0) * ((y - 1.6).abs() < .55)
+    pool = ((x / 1.5 * 6.2832 + 1.5708).sin() * .5 + .5) * ((w / 2.4 * 6.2832 + 1.5708).sin() * .5 + .5)
+    fall = lambda run, corner: (.45 + .8 * y.step(0.0, 2.1)) * (1.0 - .6 * y.step(2.3, 3.15)) * (.72 + .4 * (run * 6.2832 + 1.5708).sin()) * (.6 + .4 * corner)
+    skin = part * ((y < 1.0).mix(.4, .26) * (1.0 - .5 * ((w / 1.2).fract() < .05))) * fall(w / 2.4, w.min(deep - w).step(0.0, .7)) + up * (.24 - .08 * seam)
+    skin = skin + down * (.1 + .04 * ((((x / .6).floor() + (w / .6).floor()) * .5).fract() > .4)) * (.5 + 1.1 * pool) + back * wall * board.mix(fall((x + slip) / 1.5, pool * 0.0 + 1.0), 1.0)
+    glow = up * lamp * (desks * 3.4 + table * 1.2 + racks * .25 + lounge * .5) + board * .9
+    col = n.mix((part * .6 + back).s, (1, 1, 1), own)
     col = n.mix(board.s, col, (.35, .75, 1.0))
-    dim = 1.0 / (1.0 + .012 * w * w)
+    dim = 1.0 / (1.0 + .02 * w * w)
     for k in (1, 0):
         d = 1.7 + 2.3 * k
         at = d / dw
         qx, qy = u + dx * at, y0 + dz * at
         c, fx = ((qx + slip) / 1.7).floor(), ((qx + slip) / 1.7).fract() * 1.7 - .85
         hd = dice(c, storey, 9.0 + k)
-        use = (at < t) * (h2 < .82) * (hd < .8)
+        use = (at < t) * (h2 < .82) * (hd < .8) * desks
         desk = use * (qy < .76) * ((qy > .7) + (fx.abs() > .78) + (qy < .62) * ((fx - .4).abs() < .24)).min(1.0)
         skin, glow, col = desk.mix(skin, (qy > .7).mix(.2, .55)), glow * (1.0 - desk), n.mix(desk.s, col, (1, 1, 1))
         px, pz = (fx + .12).abs(), (qy - 1.06).abs()
@@ -1136,6 +1172,35 @@ def office_window(name, strength):
         ex, ez = (fx - .42) / .25, (qy - .72) / .42
         chair = use * (hd > .55) * (hd < .72) * (ex * ex + ez * ez < 1.0)
         skin, glow, col = chair.mix(skin, .07), glow * (1.0 - chair), n.mix(chair.s, col, (1, 1, 1))
+
+        def put(what, tone_, light, tint):
+            return what.mix(skin, tone_), what.mix(glow, light), n.mix(what.s, col, tint)
+        here = at < t
+        mx, seat = ((qx + 3.0) / 6.0).fract() * 6.0 - 3.0, (qx / .75).fract() * .75 - .375
+        if k:
+            skin, glow, col = put(here * table * (mx.abs() < 2.1) * ((qy - 2.28).abs() < .035), .3, 3.2, (1, .86, .66))
+        top = here * table * (mx.abs() < 2.2) * (((qy - .73).abs() < .035) + (qy < .7) * ((mx.abs() - 1.5).abs() < .08)).min(1.0)
+        skin, glow, col = put(top, (qy > .7).mix(.08, .45), 0.0, (1, .72, .48))
+        ex, ez = seat / .23, (qy - .72) / .36
+        skin, glow, col = put(here * table * (mx.abs() < 2.0) * (hd < .75) * (ex * ex + ez * ez < 1.0), .06, 0.0, (1, 1, 1))
+        rx = ((qx + slip) / 1.5).fract() * 1.5
+        rack = here * racks * (rx < 1.25) * (qy < 2.15) * (qy > .05)
+        ux, uy = rx / .05, qy / .09
+        hl = dice(ux.floor(), uy.floor(), c + 31.0)
+        skin, glow, col = put(rack, .05 + .07 * (uy.fract() > .2), 0.0, (.7, .85, 1))
+        led = rack * (hl < .09) * (rx > .1) * (rx < 1.1) * (ux.fract() > .35) * (uy.fract() > .45)
+        skin, glow, col = put(led, .1, 1.6, n.mix((hl > .055).s, (.25, 1, .6), n.mix((hl > .08).s, (.3, .6, 1), (1, .45, .12))))
+        lx, hs_ = ((qx + slip) / 3.0).fract() * 3.0 - 1.5, dice(((qx + slip) / 3.0).floor(), storey, 41.0 + k)
+        sofa = here * lounge * (hs_ < .55) * (qy < .82) * (lx.abs() < 1.0) * ((qy < .44) + (lx.abs() > .8) + (qy > .5)).min(1.0)
+        skin, glow, col = put(sofa, (qy > .1).mix(.03, (qy > .44).mix(.2, .3)), 0.0, own)
+        nv = n.new("ShaderNodeCombineXYZ")
+        n.link(qx.s, nv.inputs[0]); n.link(qy.s, nv.inputs[1]); n.link(storey.s, nv.inputs[2])
+        rag = X(n, n.noise(nv.outputs[0], 8.0, 1, .5))
+        ex, ez = (lx - .2) / .55, (qy - 1.35) / .8
+        crown, pot = ((ex * ex + ez * ez).pow(.5) + 1.4 * (rag - .5) < .85) * (qy > .5), ((lx - .2).abs() < .2) * (qy < .5)
+        skin, glow, col = put(here * lounge * (hs_ > .62) * (crown + pot).min(1.0), (qy > .5).mix(.12, .06 + .2 * rag), 0.0, n.mix((qy > .5).s, (1, .9, .8), (.45, .8, .35)))
+        ex, ez = lx + 1.2, qy - 1.75
+        skin, glow, col = put(here * lounge * (hs_ < .4) * (ex * ex + ez * ez < .029), .4, 2.6, (1, .7, .4))
     at = 1.05 / dw
     qx, qy = u + dx * at, y0 + dz * at
     hp = dice(((qx + slip) / 5.0).floor(), storey, 12.0)
@@ -1149,13 +1214,16 @@ def office_window(name, strength):
     col_ = (post < .28) * (at < t)
     skin, glow, col = col_.mix(skin, .5 * (1.0 - post * post / .09).sat().pow(.5) + .08), glow * (1.0 - col_), n.mix(col_.s, col, (1, 1, 1))
     hs = dice(((x0 + 60.0) / 1.5).floor(), storey, 14.0)
-    shut = (hs < .3) * (y0 > 3.15 - 2.6 * (hs * 31.0).fract())
+    slat = (y0 / .055).fract()
+    shut = (hs < .2) * (1.0 - racks) * (y0 > 3.15 - 2.3 * (hs * 31.0).fract()) * (slat > .26)
+    cover = (.3 + .7 * slat) * (.4 + .6 * y0 / 3.15)
     hue = n.palette_at(h3.s, [(.86, .94, 1), (.86, .94, 1), (.86, .94, 1), (1, .86, .66), (1, .86, .66), (1, .8, .55), (.55, 1, .86)])
+    hue = n.mix(lounge.s, n.mix(racks.s, hue, (.6, .8, 1)), (1, .74, .46))
     coat = n.palette_at(tone.s, [(.72, .88, 1), (.7, 1, .93), (.92, .94, .96), (1, .82, .62)])
     seen = n.mix(1.0, col, (skin * dim * .36 + glow).s, "MULTIPLY")
-    seen = n.mix((shut * .85).s, seen, (.33, .32, .29))
+    seen = n.mix((shut * .92).s, seen, n.mix(1.0, (.3, .27, .22), cover.s, "MULTIPLY"))
     seen = n.mix(1.0, n.mix(1.0, seen, hue, "MULTIPLY"), coat, "MULTIPLY")
-    base = n.mix(shut.s, n.mix(1.0, col, skin.s, "MULTIPLY"), (.6, .58, .54))
+    base = n.mix(shut.s, n.mix(1.0, col, skin.s, "MULTIPLY"), n.mix(1.0, (.4, .38, .34), cover.s, "MULTIPLY"))
     base = n.mix(1.0, n.mix(1.0, base, coat, "MULTIPLY"), (.34 / (1.0 + .16 * w * w * (1.0 - shut)) + .012).s, "MULTIPLY")
     film = X(n, n.ramp(n.noise(n.pos(), 1.0, 5, .65, (1.7, 1.7, .25)), .5, .8))
     glass = n.bsdf(base, (.04 + film * .1).s, emit=seen, strength=(burn * strength).s, spec=.9)
@@ -1875,7 +1943,7 @@ def build_ours(night=1.0, wet=.6):
     simple("NOISEGLASS", (.25, .4, .4), .15, trans=.6)
     simple("TOWERFRAME", (.12, .11, .1), .6)
     # Paint that somebody washes, a colour to each car; glass one can't see into; rubber.
-    scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
+    lacquer("AV_PAINT", CARS)
     # Works lorries: a colour to each, faded, and rust where it has come off.
     scan_mat("FU_PAINT", "rusty_metal_04", 1.3, (1.1, 1.08, 1.04), rough=.75, metal=.12, grime=.3, palette=LORRIES, strength=.3, worn=.6)
     simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)

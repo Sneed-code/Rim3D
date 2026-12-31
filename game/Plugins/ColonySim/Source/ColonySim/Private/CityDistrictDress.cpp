@@ -356,11 +356,8 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
         };
         for (const double side : {1.0, -1.0}) {
             const double turn = side > 0 ? 0.0 : 180.0;  // local -Y of a piece faces the road
-            for (double s = 0.5; s < len; s += 1.0) {
-                if (near(s, rules.packRadius * 0.55) && open(s, side * (kerb + 1.2))) {
-                    e.piece("DX_Pavement", s, side * kerb, 0.0, rng, turn);
-                }
-            }
+            layPavement(e, rng, len, side, kerb, 1.0, k == 1, k + 1 == street.points.size(),
+                        [&](double s) { return near(s, rules.packRadius * 0.55); }, [&](double s) { return open(s, side * (kerb + 1.2)); });
             for (double s = 6.0 + 6.0 * rng.unit(); s < len - 3.0; s += 22.0) {
                 const double at = std::fabs(std::remainder(s - 3.0, 27.0)) < 1.4 ? s + 1.6 : s;  // beside a pole, not in it
                 if (near(at, rules.detailRadius * 1.5) && clear(at, side * (kerb + 0.6))) {

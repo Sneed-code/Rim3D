@@ -95,10 +95,11 @@ const TidyKind kTidyGround[] = {
     {"AV_Car", 2, 0.8}, {"NC_Car_", 2, 0.8}, {"AV_Van", 2, 0.8}, {"FU_Lorry", 2, 0.8}, {"covered_car", 2, 0.8}, {"PA_Flag", 2, 0.8},
     {"CC_Kiosk", 3, 0.8}, {"RD_Kiosk", 3, 0.8}, {"ST_Stall", 3, 0.6}, {"FU_Rack", 3, 0.0}, {"PA_Basin", 3, 0.0},
     {"CC_Bench", 3, 0.6}, {"RD_Bench", 3, 0.6}, {"ST_Seats", 3, 0.6}, {"ST_Planter", 3, 0.6}, {"CC_Tub", 3, 0.6}, {"RD_Planter", 3, 0.6}, {"AV_Cafe", 3, 0.6},
-    {"PA_Parterre", 3, 0.8}, {"HG_Hedge", 3, 0.0}, {"ST_Cabinets", 3, 0.6}, {"FU_Heap", 3, 0.8}, {"SR_Scooter", 3, 0.5}, {"RD_BikeRack", 3, 0.6}, {"RD_Vending", 4, 0.6},
-    {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
+    {"PA_Parterre", 3, 0.8}, {"HG_Hedge", 3, 0.0}, {"ST_Cabinets", 3, 0.6}, {"FU_Heap", 3, 0.8}, {"SR_Scooter", 3, 0.5}, {"NC_Scooter_", 3, 0.5}, {"RD_BikeRack", 3, 0.6}, {"RD_Vending", 4, 0.6},
+    {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"NC_StreetBin_", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
     {"RD_Bollard", 4, 0.0}, {"RD_CCTV", 4, 0.6}, {"RD_Trash_Bags", 5, 0.6}, {"RD_", 5, 0.5}, {"UR_Crates", 5, 0.5}, {"SR_Crates", 5, 0.5}, {"SR_GasCage", 5, 0.5},
     {"NC_StreetLamp", 0, 0.0}, {"NC_DeckPavilion", 1, 0.8}, {"NC_DeckArt", 1, 0.8}, {"NC_DeckBasin", 1, 0.8}, {"NC_DeckGrove", 0, 0.0},
+    {"NC_DeckBench", 3, 0.6}, {"NC_DeckGames", 3, 0.6}, {"NC_DeckStack", 3, 0.6}, {"NC_DeckWorks", 3, 0.6}, {"NC_DeckVents", 3, 0.6},
     {"NC_DeckKiosk", 3, 0.6}, {"NC_DeckMarket", 3, 0.6}, {"NC_DeckParasols", 3, 0.6}, {"NC_DeckBusker", 3, 0.6}, {"NC_DeckShrine", 3, 0.6}, {"NC_Screen_Projector", 1, 0.8}, {"NC_Screen_Pillar", 2, 0.6}, {"NC_StreetPillar", 2, 0.6}, {"NC_StreetPile", 4, 0.6}, {"NC_StreetStall", 3, 0.6}, {"NC_StreetSeats", 3, 0.6},
     {"NC_StreetArcade", 3, 0.6}, {"NC_StreetBooth", 3, 0.6}, {"NC_Screen_Street", 4, 0.6}, {"NC_Street", 4, 0.6},
     // What people put down before their houses: it may stand on or beside anything, but not in the way in.
@@ -306,7 +307,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         t.gone = !fits;
     }
 
-    // ---- on the ground
+    // ---- on the ground; what may touch where the rules put it is moved to a place where it touches nothing
     TidyField small;
     for (TidyThing& t : ground) {
         Instance& i = (*t.list)[t.at];
@@ -319,7 +320,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         bool fits = false;
         for (const double off : {0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0}) {
             const TidySolid s = tidySolid(t.box, i, off * t.kind->step);
-            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, 0.05)) && (t.kind->rank < 7 || !small.hits(s, 0.04)) && (off == 0.0 || !houses.hits(s, 0.05));
+            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, off == 0.0 ? 0.05 : 0.0)) && (t.kind->rank < 7 || !small.hits(s, 0.04)) && (off == 0.0 || !houses.hits(s, 0.05));
             if (fits) {
                 if (off != 0.0) {
                     const Vec2 p = Frame(i.x, i.y, i.yaw).at(off * t.kind->step, 0.0);

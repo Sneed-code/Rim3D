@@ -180,7 +180,7 @@ def material_table():
     """Every call that makes a material in materials.py, by slot name, as plain numbers."""
     table = {}
     kinds = ["scan_mat", "stained_concrete", "glow", "simple", "cloth", "ground", "plaster", "lit_window", "leaf", "tower_glass", "tower_shell", "fish", "steam",
-             "armour", "light_panel", "mist_bank", "flame", "lamp_glass", "dial_glass", "picture_mat", "clear_glass", "hall_window", "advert", "road", "office_window"]
+             "armour", "light_panel", "mist_bank", "flame", "lamp_glass", "dial_glass", "picture_mat", "clear_glass", "hall_window", "advert", "road", "office_window", "lacquer"]
     for kind in kinds:
         real = getattr(materials, kind)
 

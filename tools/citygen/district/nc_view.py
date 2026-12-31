@@ -135,7 +135,7 @@ def material(slot):
             mul.inputs[7].default_value = (.62, .6, .57, 1)
         else:
             v = nodes.new("ShaderNodeVertexColor")
-            v.layer_name = "Color"
+            v.layer_name = "Col"
             links.new(v.outputs[0], mul.inputs[7])
         links.new(mul.outputs[2], b.inputs["Base Color"])
         orm = sheet(m, "T_KD%s_%s_ORM.jpg" % (calm, kd), None, False)
@@ -248,6 +248,11 @@ def model(name):
         bpy.ops.import_scene.gltf(filepath=path)
         for o in [o for o in bpy.data.objects if o not in before]:
             if o.type == "MESH":
+                if o.data.color_attributes and "Col" not in o.data.color_attributes:  # by this name materials.py asks for it; without it a surface is black
+                    o.data.color_attributes[0].name = "Col"
+                elif not o.data.color_attributes:
+                    white = o.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+                    white.data.foreach_set("color", [1.0] * (4 * len(white.data)))
                 for i, s in enumerate(o.material_slots):
                     o.data.materials[i] = material(slot_of(name, s.material.name.split(".")[0]) if "PRINT" in s.material.name else s.material.name)
                 out.append((o.data, o.matrix_world.copy()))
@@ -346,7 +351,7 @@ for r in place["ribbons"]:
         strip("road", "LANE" if paved else r["material"].upper(), [p - n + z, q - n + z, q + n + z, p + n + z], (-h, h), r["width"])
 
 if not a.day:
-    near = sorted(place["lights"], key=lambda l: (Vector(l[:3]) - eye).length)[:70]
+    near = sorted([l for l in place["lights"] if eye.z < 9.5 or l[2] > 8.0], key=lambda l: (Vector(l[:3]) - eye).length)[:90]
     for l in near:
         q = bpy.data.lights.new("l", "POINT")
         q.energy, q.shadow_soft_size = l[4] * (6.0 if l[5] == "neon" else 2.2), 0.25

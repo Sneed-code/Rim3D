@@ -58,6 +58,17 @@ bool estateAccent(int rhythm, int b, int bays) {
     }
 }
 
+// A shop on an upper street: of all its kinds one that is not next door already.
+std::string estateTrade(const std::vector<Choice>& faces, const std::string& kind, const std::string& nextDoor, Rng& rng) {
+    std::vector<Choice> shops;
+    for (const Choice& q : faces) {
+        if (q.name.find("_Shop") != std::string::npos && q.name != nextDoor) {
+            shops.push_back(q);
+        }
+    }
+    return shops.empty() ? kind : choose(shops, rng);
+}
+
 bool estateDoor(const std::string& name) { return name.find("Door") != std::string::npos || name.find("Lobby") != std::string::npos; }
 
 constexpr double kEstateRad = 1.0 / kDeg;
@@ -253,6 +264,9 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
                 std::string kind = ground ? choose(ring.faces, rng) : estateAccent(story.rhythm, b, bays) ? other : plain;
                 for (int again = 0; ground && again < 4 && b > 0 && kind == column.back(); ++again) {  // never two of a trade side by side
                     kind = choose(ring.faces, rng);
+                }
+                if (!ground && kind.find("_Shop") != std::string::npos) {
+                    kind = estateTrade(ring.faces, kind, column.empty() ? std::string() : column.back(), rng);
                 }
                 column.push_back(std::move(kind));
             }

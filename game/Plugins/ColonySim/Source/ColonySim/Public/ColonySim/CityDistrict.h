@@ -99,6 +99,8 @@ struct PieceInfo {
     float box[6] = {};             // min x, y, z, max x, y, z
     float foot[6] = {};            // of what stands on the ground: a lamp's post without its arm
     bool nanite = false;
+    bool wears = true;             // one of its materials is the wall finish of the house it is on
+    int fitted = -1;               // a shop or a hall fitted out as a whole: it wears this finish whatever the house is made of
 };
 using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
 
@@ -231,6 +233,14 @@ struct Dressing {
     double kelvin = 2900.0;
     double watts = 60.0;
     double tree = 0.0;             // on a raised floor: a tree of the district's own grows in it, its soil this high
+    std::vector<std::string> by;   // on a raised floor: only beside these (beginnings of names), `at` metres from their middle; it has a cause
+    bool before = false;           // `by` is a wall with a door in it: straight before that wall, `at` metres out and `side` metres to its right
+    double side = 0.0;
+    double along = 0.0;            // half its length, where it is longer than `room` either way
+    bool flat = false;             // it lies in the floor: people walk over it
+    std::string planted;           // a piece that grows in it, at the height `soil`, in the size `plantedSize`
+    double soil = 0.0;
+    std::array<double, 3> plantedSize{1.0, 1.0, 1.0};
     std::string on;                // "land" or "water" when it must stand there
     double apart = 6.0;            // "rows" only: metres from one row to the next
     std::vector<std::string> people;
@@ -240,6 +250,7 @@ struct Dressing {
 struct Better {
     std::vector<std::string> old;
     std::string by;
+    std::vector<Choice> any;       // or one of these, by weight, when they are not all to be alike
     double x = 0.0;                // its origin against the old one's
     double y = 0.0;
     double z = 0.0;

@@ -27,13 +27,16 @@ LYING = ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
 
 
 # Good pieces that no rule places yet: kept with the originals (project files vfermz/kit), left out of the game until one does.
-SPARE = {"NC_BridgePort", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
+SPARE = {"NC_BridgePort", "NC_DeckHatch", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
 
 
+FITTED = re.compile(r"NC_(WallBase|CorpBase|GlassLobby)_(Shop_|(\w+_)?[BC]$|Wash)")   # shops and halls with a face of their own: one wall finish wherever they stand
 LATER = re.compile(r"NC_(SignBlade_(0[89]|1\d)|SignRoofline|WallClutter|StreetPile)")   # the second lot's lettering has a sheet of its own under the third's name
 
 
 def slot_of(name, slot):
+    if slot == "KD_IronWorn":  # one bin alone asks for it: no sheet of its own for that
+        return "KD_CastIron"
     if slot == "NC_PRINT3" and LATER.match(name):
         return "NC_PRINT4"
     if slot in ("NC_SCREEN", "NC_HOLO"):
@@ -119,6 +122,10 @@ def solids(name, points):
         return [post(0.92, -9, -1.5)]
     if name == "NC_DeckSlab_Tree":
         return [post(1.62, 0, 0.9)]
+    if name == "NC_DeckSlab_Hatch":  # the guard round it
+        return [box(-0.9, -0.7, 0, 0.9, 0.7, 1.1)]
+    if re.match("NC_Deck(Mend|Drain|Traces|Mat)", name):  # one walks over it
+        return []
     if name == "NC_DeckEdge":
         return [box(-3, -0.35, 0, 3, -0.12, 1.1)]
     if name == "NC_DeckEdge_Planter":
@@ -167,6 +174,8 @@ def main():
             write(path, name, a.out)
         rows[name] = {"box": [round(f(p[k] for p in points), 2) for f in (min, max) for k in range(3)], "tris": [max(12, int(tris * s)) for s in SHARES], "slots": slots, "nanite": True,
                       "solid": solids(name, points)}
+        if FITTED.match(name):
+            rows[name]["fitted"] = 10
         if name.startswith(("NC_DeckColumn", "NC_WallBase", "NC_GlassBase", "NC_WallCore", "NC_WallLobby", "NC_GlassLobby", "NC_StreetLamp")):
             # What stands about keeps clear of the part it could touch, not of the arms and canopies over it.
             low = rows[name]["box"][2]

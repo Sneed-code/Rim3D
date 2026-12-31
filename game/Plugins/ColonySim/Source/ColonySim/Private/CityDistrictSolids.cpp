@@ -1,4 +1,5 @@
 // Where the pieces of a district stand in the way: the exporter's measured shapes, turned and moved to each placed piece.
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -22,6 +23,10 @@ bool readPieceBook(const std::string& text, PieceBook& book) {
             }
         }
         info.nanite = row.value("nanite", false);
+        info.fitted = row.value("fitted", -1);
+        if (const auto slots = row.find("slots"); slots != row.end() && slots->is_array()) {
+            info.wears = std::any_of(slots->begin(), slots->end(), [](const nlohmann::json& q) { return q == "FINISH" || q == "SR_Render"; });
+        }
         if (row.contains("solid")) {
             for (const nlohmann::json& hull : row["solid"]) {
                 std::vector<float> xyz;

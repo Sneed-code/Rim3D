@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "CityDistrictLots.h"
@@ -136,5 +137,58 @@ void dressGarden(const Lot& lot, Output& out, std::uint64_t seed);
 void growGreen(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
+
+/** A pavement along one side of a street's stretch, as whole flags of up to 6 m. `open(s)` says whether there is room for one there: where another street
+    comes in, the kerb swings round and drops (DX_PavementEnd_A at the far end, _B at the near one), at the very place, so that two pavements that
+    meet make one round corner. `first` and `last`: whether the street itself begins and ends with this stretch. */
+template <typename Near, typename Open>
+void layPavement(Emit& e, Rng& rng, double len, double side, double kerb, double wide, bool first, bool last, const Near& near, const Open& open) {
+    constexpr double kStep = 0.5;
+    const double swing = wide;  // as far along as it goes in
+    const double turn = side > 0.0 ? 0.0 : 180.0;  // local -Y of a piece faces the road
+    const auto edge = [&](double in, double out_) {  // where it stops being open, to a centimetre or two
+        for (int i = 0; i < 5; ++i) {
+            const double mid = (in + out_) * 0.5;
+            (open(mid) ? in : out_) = mid;
+        }
+        return in;
+    };
+    double s = 0.0;
+    while (s < len) {
+        if (!open(s) || !near(s)) {
+            s += kStep;
+            continue;
+        }
+        const bool swingIn = s > 0.0 ? !open(s - kStep) : first;
+        double from = s > 0.0 && swingIn ? edge(s, s - kStep) : s;
+        double to = s;
+        while (to < len && open(to) && near(to)) {
+            to = std::min(to + kStep, len);
+        }
+        const double next = to;
+        const bool stopped = !open(to);
+        const bool swingOut = stopped || (to >= len && last);
+        if (stopped) {
+            to = edge(std::max(to - kStep, from), to);
+        }
+        const double ends = (swingIn ? swing : 0.0) + (swingOut ? swing : 0.0);
+        if (to - from > ends) {  // the piece with its end at +x is the near one on the other side
+            if (swingIn) {
+                e.piece(side > 0.0 ? "DX_PavementEnd_B" : "DX_PavementEnd_A", from + swing * 0.5, side * kerb, 0.0, rng, turn, swing, wide);
+                from += swing;
+            }
+            if (swingOut) {
+                e.piece(side > 0.0 ? "DX_PavementEnd_A" : "DX_PavementEnd_B", to - swing * 0.5, side * kerb, 0.0, rng, turn, swing, wide);
+                to -= swing;
+            }
+        }
+        const int flags = std::max(1, static_cast<int>(std::ceil((to - from) / 6.0 - 1e-6)));
+        const double run = (to - from) / flags;
+        for (int i = 0; i < flags && run > 0.05; ++i) {
+            e.piece("DX_Pavement", from + run * (i + 0.5), side * kerb, 0.0, rng, turn, run, wide);
+        }
+        s = std::max(next, s + kStep);
+    }
+}
 
 }  // namespace colony::district

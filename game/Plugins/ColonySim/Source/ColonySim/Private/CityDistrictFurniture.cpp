@@ -22,7 +22,7 @@ constexpr double kFurnBoards = 240.0;      // its signs over the road
 constexpr double kFurnWorks = 12.0;        // a hole in the road, from barrier to barrier
 constexpr double kFurnMeet = 8.0;          // a street this near the middle of a crossing is part of it
 constexpr double kFurnApart = 26.0;        // and two crossings nearer than this are one, or their lights would say different things
-constexpr float kFurnPaints = 7.0f;        // colours of cars and lorries (AV_PAINT, FU_PAINT)
+constexpr float kFurnPaints = 10.0f;       // colours of cars and lorries (AV_PAINT, FU_PAINT)
 constexpr double kFurnZebra = 2.7;         // from the corner of the other street to the middle of the zebra crossing
 constexpr double kFurnBar = 1.08;          // from one of its bars to the next
 constexpr double kFurnStop = 2.9;          // from there back to the line one stops at
@@ -106,9 +106,10 @@ void furnBetter(const Rules& rules, Output& out, std::uint64_t seed) {
                         e.piece(b.by, ((k + 0.5) / n - 0.5) * i.sx, 0.0, i.z, rng, chance(rng, 0.5) ? 180.0 : 0.0).sx = static_cast<float>(i.sx / (n * b.each));
                     }
                 } else {
-                    e.piece(b.by, b.x * i.sx, b.y * i.sy, i.z + b.z * i.sz, rng, b.turn, i.sx, i.sy, i.sz).lit = i.lit;
-                    out.pieces[b.by].back().tone = i.tone;
-                    out.pieces[b.by].back().wear = i.wear;
+                    Instance& now = e.piece(b.any.empty() ? b.by : choose(b.any, rng), b.x * i.sx, b.y * i.sy, i.z + b.z * i.sz, rng, b.turn, i.sx, i.sy, i.sz);
+                    now.lit = i.lit;
+                    now.tone = i.tone;
+                    now.wear = i.wear;
                     if (!b.with.empty() && chance(rng, b.withShare)) {
                         e.piece(b.with, 0.0, b.withY, i.z + b.withZ, rng, b.withTurn).lit = 1.0f;
                     }
@@ -163,9 +164,10 @@ void furnTraffic(const Input& in, Output& out) {
         }
     }
     for (auto& [name, list] : out.pieces) {
-        if (furnStarts(name, "AV_") || furnStarts(name, "FU_Lorry")) {
+        const bool scooter = furnStarts(name, "NC_Scooter_");
+        if (scooter || furnStarts(name, "AV_") || furnStarts(name, "NC_Car_") || furnStarts(name, "FU_Lorry")) {
             for (Instance& i : list) {
-                i.style = furnCar(name) ? std::floor(std::fmod(i.seed * 97.0f, 1.0f) * kFurnPaints) : i.style;  // or all of them are of the first colour
+                i.style = scooter || furnCar(name) ? std::floor(std::fmod(i.seed * 97.0f, 1.0f) * kFurnPaints) : i.style;  // or all of them are of the first colour
             }
         }
     }

@@ -74,3 +74,15 @@ NC_ pieces by Astra, project files `vfermz/kit` (briefs, reports, contact sheets
 `district_pieces.json`; `nc_view.py` draws a picture without Unreal in a few minutes, with the city's own
 surfaces when `RIM3D_SCANS` names a folder filled by `get_scans.py`. What breaks how: kinds in `data/city/breaking.json` (`breaking_check.py`);
 the towers of the core stay up (`standing`), the middling ones can fall.
+
+## Shops and halls with a face of their own
+
+A piece whose row in `district_pieces.json` says `"fitted": 10` (written by `nc_set.py`, `FITTED`) wears wall finish 10 on every house, and a piece without a wall finish is drawn once for all houses
+(`joinAlike` at the end of `build`): every finish is a set of draws of its own. On upper streets two shops of a kind never stand side by side (`estateTrade`); on the ground no two fronts do.
+
+## Things with a reason
+
+On a raised floor a row of `fill` may say `"by": ["NC_DeckMarket"]`: then it is set down only beside such a piece, `at` metres from its middle, on one of four sides, `share` of the time. `flat` things lie
+in the floor: nothing is put on them, people walk over them. `along` is half the length of a long thing. Rows with `by` come after the rows of what they stand beside. With `"before": true` the cause is a wall
+with a door: the thing goes straight before it, `at` metres out and `side` metres to its right (a mat, a board, pots, a table). A slab with `Tree` or `Hatch`
+in its name is open: never at an edge, and nothing stands on it.
