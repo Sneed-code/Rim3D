@@ -720,7 +720,7 @@ def main():
             if foot:
                 prep["foot"] = -0.005
             # Nanite draws no glass, liquid or ice: those pieces get plain far versions instead.
-            clear = not a.big and bool(entry.get("seeThrough")) or "FT_Glass" in (entry.get("materials") or [])
+            clear = bool(entry.get("seeThrough")) or "FT_Glass" in (entry.get("materials") or [])
             if clear and name not in TELL:
                 prep["seeThrough"] = True
             if name in TELL:                                        # the 12-26 pieces: vertex colours count
