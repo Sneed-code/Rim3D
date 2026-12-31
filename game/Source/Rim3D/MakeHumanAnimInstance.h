@@ -447,7 +447,7 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
 	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
 	colony::BodyPose Build;
-	// A race whose head is drawn bigger than its art (KinHeadSize in KinArt.h): the head, and how much thicker the neck under it.
+	// A race whose head is drawn bigger than its art (KinHeadSize in KinHead.h): the head, and how much thicker the neck under it.
 	FBoneReference Neck, Head;
 	float HeadSize = 1.0f;
 	float NeckSize = 1.0f;
