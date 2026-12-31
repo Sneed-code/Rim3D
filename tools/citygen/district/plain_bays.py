@@ -19,10 +19,12 @@ sys.path.insert(0, HERE)
 import kit  # noqa: E402
 
 BAYS = re.compile(r"DX_(Infill|Window[AB]|Door|Loggia|Louvre|Wall|Entry|Shutter|Shop|Sheet)|(ST|CC|PA|HG|FU|DC)_Face|NC_(Wall|Glass)")
-OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS")
+OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS", "NC_CLEAR")
 CELL, LARGEST, STEP = .02, 1.4, .01
 SOFT = {"SHEET": .05, "SHUTTER": .05, "LITWIN": 9, "PANE": 9}    # ribs and glass: such steps are the stuff itself
 BLIND = {
+    "NC_GlassPlant": "a machine floor behind louvres", "NC_WallBase_Den": "a bar's closed front, its sign and lamp on it",
+    "NC_WallBase_Pier": "a pillar between two shops", "NC_WallBase_Plant": "a machine room at the foot", "NC_WallLobby_Bar": "a bar's front",
     "DX_Entry3": "a house door", "DX_EntryOpen": "a doorway", "DX_ShopFront": "a shop, open", "DX_ShopOpen0": "a shop, open", "DX_ShopOpen1": "a shop, open",
     "DX_ShopOpen2": "a shop, open", "DX_ShopOpen3": "a shop, open", "DX_Shutter3": "a roller shutter over a shop: post, lock bars and a band of open slats",
     "DX_Wall3": "the bare wall; the rules put it on no front any more (CitySenseTests)", "DX_WallVent": "a vent",

@@ -33,7 +33,24 @@ anybody else. By day it stays Thalassa.
 - Glow comes from the material. Only a small share of signs also carries a lamp (`light`), and the game lights the nearest only.
 - Adverts: 16 pictures of invented brands; five are the Concord's own (Her Majesty, the guard, decree, tithe, curfew).
 
+- Screens move without any film: `M_DistrictAdvert` (`DistrictArtAdvertCode` in `DistrictArtCommandlet.cpp`) works rain, spotlights, steam,
+  bubbles, lightning and gleams out of the still pictures, a new advert every 9 s, notices of the Concord calm, the strip runs. Look at that
+  very code without Unreal: `advert_view.py`. A new advert = a picture on the sheet and its row.
+- Light: a lamp of kind `neon` takes a colour of the signs (`DistrictSubsystem`), the same place always the same colour.
+
+## What stands beside and beyond it
+
+- Free plots between towers are yards (`ground:nc_yard`: coolers, pipes, stalls), never a small house squeezed in.
+- `tidyDistrict` runs after the raised floor is laid; floor, columns, stairs, bridges and tower feet are fixed, signs give way to them.
+- From the next districts one sees the real outlines and names: `data/city/skylines/lanterns.json`, made by
+  `skyline.py TOOL lanterns`. Run it again after any change of the plan or of the tower rules.
+- Another district gets all this from its scene (`raised`) and its characters, no code.
+
+## Checks
+
+`street_sense.py` (doors, things in each other), `plain_bays.py --models FOLDER`, `cost.py`, `CityLayersTests`, `CityTidy` tests.
+
 ## The kit
 
 NC_ pieces by Astra, project files `vfermz/kit` (briefs, reports, contact sheets). `nc_set.py --kit FOLDER` measures them into
-`district_pieces.json`; `nc_view.py` draws a picture without Unreal in under a minute. Names that can break follow `breaking.md`.
+`district_pieces.json`; `nc_view.py` draws a picture without Unreal in about four minutes. Names that can break follow `breaking.md`.
