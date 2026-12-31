@@ -1,0 +1,243 @@
+"""A picture of a district built from the NC_ kit's own files, without Unreal (docs/design/city-layers.md): the placed pieces of `district --out`, the
+kit's GLBs and the shared material sheets, lamps and neon burning or not. Pieces of other kits are left out, their ground is plain.
+
+    python3 nc_view.py --place place.json --kit FOLDER --eye x,y,z --at x,y,z --out picture.png [--day] [--size 1280x720] [--samples 48] [--reach 260]
+FOLDER holds pieces/*.glb and textures/T_KD_*.jpg.
+"""
+import argparse
+import json
+import math
+import os
+import random
+
+import bpy
+from mathutils import Vector
+
+NEON = {"Red": (1, .03, .02), "Pink": (1, .06, .42), "Amber": (1, .34, .03), "Cyan": (.05, .85, 1), "Blue": (.05, .16, 1), "Green": (.08, 1, .3), "Violet": (.42, .08, 1), "White": (1, .93, .85),
+        "Warm": (1, .62, .3), "Cool": (.62, .82, 1), "Teal": (.06, .9, .75)}
+
+ask = argparse.ArgumentParser()
+for name in ("place", "kit", "eye", "at", "out"):
+    ask.add_argument("--" + name, required=True)
+ask.add_argument("--day", action="store_true")
+ask.add_argument("--size", default="1280x720")
+ask.add_argument("--samples", type=int, default=48)
+ask.add_argument("--reach", type=float, default=260.0)
+ask.add_argument("--fov", type=float, default=68.0)
+ask.add_argument("--threads", type=int, default=2)
+ask.add_argument("--screens", help="folder of pictures for the screens")
+a = ask.parse_args()
+place = json.load(open(a.place))
+eye, at = (Vector([float(v) for v in s.split(",")]) for s in (a.eye, a.at))
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+random.seed(4)
+
+
+def sheet(m, name, into, colour=True, scale=None):
+    n = m.node_tree.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(os.path.join(a.kit, "textures", name), check_existing=True)
+    if not colour:
+        n.image.colorspace_settings.name = "Non-Color"
+    if into is not None:
+        m.node_tree.links.new(n.outputs[0], into)
+    return n
+
+
+def material(slot):
+    slot = slot.split(".")[0]
+    m = bpy.data.materials.get("@" + slot)
+    if m:
+        return m
+    m = bpy.data.materials.new("@" + slot)
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    b = nodes["Principled BSDF"]
+    night = 0.0 if a.day else 1.0
+    if slot.startswith("KD_") or slot == "FINISH":
+        kd = "ConcreteSmooth" if slot == "FINISH" else slot[3:]
+        if not os.path.exists(os.path.join(a.kit, "textures", "T_KD_%s_BaseColor.jpg" % kd)):
+            kd = "PaintedSteel"
+        col = sheet(m, "T_KD_%s_BaseColor.jpg" % kd, None)
+        mul = nodes.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        mul.inputs[0].default_value = 1.0
+        links.new(col.outputs[0], mul.inputs[6])
+        if slot == "FINISH":
+            mul.inputs[7].default_value = (.62, .6, .57, 1)
+        else:
+            v = nodes.new("ShaderNodeVertexColor")
+            v.layer_name = "Color"
+            links.new(v.outputs[0], mul.inputs[7])
+        links.new(mul.outputs[2], b.inputs["Base Color"])
+        orm = sheet(m, "T_KD_%s_ORM.jpg" % kd, None, False)
+        sep = nodes.new("ShaderNodeSeparateColor")
+        links.new(orm.outputs[0], sep.inputs[0])
+        links.new(sep.outputs[1], b.inputs["Roughness"])
+        links.new(sep.outputs[2], b.inputs["Metallic"])
+        nor = sheet(m, "T_KD_%s_Normal.jpg" % kd, None, False)
+        nm = nodes.new("ShaderNodeNormalMap")
+        links.new(nor.outputs[0], nm.inputs["Color"])
+        links.new(nm.outputs[0], b.inputs["Normal"])
+    elif slot == "LITWIN":
+        # A room behind the pane: some dark, some lit warm or cool, brighter towards its ceiling, furniture as blurred shapes.
+        uv, info = nodes.new("ShaderNodeUVMap"), nodes.new("ShaderNodeObjectInfo")
+        sep = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(uv.outputs[0], sep.inputs[0])
+        k = nodes.new("ShaderNodeMath"); k.operation = "MULTIPLY_ADD"
+        links.new(sep.outputs[0], k.inputs[0]); k.inputs[1].default_value, k.inputs[2].default_value = 0.125, 0.5
+        room = nodes.new("ShaderNodeMath"); room.operation = "FLOOR"
+        links.new(k.outputs[0], room.inputs[0])
+        both = nodes.new("ShaderNodeCombineXYZ")
+        links.new(room.outputs[0], both.inputs[0]); links.new(info.outputs["Random"], both.inputs[1])
+        rnd = nodes.new("ShaderNodeTexWhiteNoise")
+        links.new(both.outputs[0], rnd.inputs[0])
+        ramp = nodes.new("ShaderNodeValToRGB")
+        e = ramp.color_ramp.elements
+        ramp.color_ramp.interpolation = "CONSTANT"
+        e[0].color, e[0].position = (.004, .007, .012, 1), 0.0
+        e[1].color, e[1].position = (1, .52, .22, 1), 0.62
+        for pos, c in ((.76, (.95, .72, .45, 1)), (.86, (.5, .75, 1, 1)), (.93, (.95, .2, .45, 1)), (.96, (1, .5, .2, 1))):
+            q = e.new(pos); q.color = c
+        links.new(rnd.outputs[0], ramp.inputs[0])
+        shape = nodes.new("ShaderNodeTexNoise"); shape.inputs["Scale"].default_value = 1.6
+        links.new(uv.outputs[0], shape.inputs["Vector"])
+        up = nodes.new("ShaderNodeMath"); up.operation = "MULTIPLY"
+        links.new(shape.outputs[0], up.inputs[0])
+        rise = nodes.new("ShaderNodeMapRange"); rise.inputs[1].default_value, rise.inputs[2].default_value, rise.inputs[3].default_value = 0.2, 3.2, 0.35
+        links.new(sep.outputs[1], rise.inputs[0]); links.new(rise.outputs[0], up.inputs[1])
+        amt = nodes.new("ShaderNodeMath"); amt.operation = "MULTIPLY"; amt.inputs[1].default_value = 5.0 * night
+        links.new(up.outputs[0], amt.inputs[0])
+        links.new(ramp.outputs[0], b.inputs["Emission Color"]); links.new(amt.outputs[0], b.inputs["Emission Strength"])
+        b.inputs["Base Color"].default_value = (.015, .025, .035, 1); b.inputs["Roughness"].default_value = 0.06
+    elif slot == "NC_CLEAR":
+        b.inputs["Base Color"].default_value = (.85, .93, .93, 1); b.inputs["Roughness"].default_value = 0.03; b.inputs["Alpha"].default_value = 0.16
+    elif slot.startswith("NC_NEON_") or slot.startswith("NC_STRIP_"):
+        c = NEON.get(slot.split("_")[2], (1, 1, 1))
+        b.inputs["Base Color"].default_value = (*[.35 + .5 * x for x in c], 1); b.inputs["Roughness"].default_value = 0.25
+        b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = (22.0 if "NEON" in slot else 9.0) * night
+    elif slot.startswith("NC_PRINT") and os.path.exists(os.path.join(a.kit, "textures", "T_NC_Print%s_BaseColor.png" % slot[-1])):
+        sheet(m, "T_NC_Print%s_BaseColor.png" % slot[-1], b.inputs["Base Color"])
+        sheet(m, "T_NC_Print%s_Emissive.png" % slot[-1], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = 4.5 * night; b.inputs["Roughness"].default_value = 0.35
+    elif slot in ("NC_SCREEN", "NC_HOLO"):
+        pics = [os.path.join(a.screens, f) for f in sorted(os.listdir(a.screens))] if a.screens else []
+        if pics:
+            n = nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(pics[0]); links.new(n.outputs[0], b.inputs["Emission Color"])
+        else:
+            uv = nodes.new("ShaderNodeUVMap"); w = nodes.new("ShaderNodeTexNoise"); w.inputs["Scale"].default_value = 2.2
+            r = nodes.new("ShaderNodeValToRGB"); r.color_ramp.elements[0].color = (.02, .03, .2, 1); r.color_ramp.elements[0].position = .38
+            r.color_ramp.elements[1].color = (.05, .8, .9, 1); r.color_ramp.elements[1].position = .62
+            links.new(uv.outputs[0], w.inputs["Vector"]); links.new(w.outputs[0], r.inputs[0]); links.new(r.outputs[0], b.inputs["Emission Color"])
+        b.inputs["Base Color"].default_value = (.01, .01, .012, 1); b.inputs["Emission Strength"].default_value = 3.0 * night
+    else:
+        b.inputs["Base Color"].default_value = (.04, .06, .07, 1)
+    return m
+
+
+meshes = {}
+
+
+def model(name):
+    if name in meshes:
+        return meshes[name]
+    path = os.path.join(a.kit, "pieces", name + ".glb")
+    out = []
+    if os.path.exists(path):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        for o in [o for o in bpy.data.objects if o not in before]:
+            if o.type == "MESH":
+                for i, s in enumerate(o.material_slots):
+                    o.data.materials[i] = material(s.material.name)
+                out.append((o.data, o.matrix_world.copy()))
+            bpy.data.objects.remove(o)
+    elif name in ("DX_Shell", "DX_Roof"):
+        z0, z1 = (0.0, 1.0) if name == "DX_Shell" else (-0.3, 0.05)
+        q = [(x, y, z) for z in (z0, z1) for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(q, [], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+        uv = me.uv_layers.new()
+        for l in me.loops:
+            uv.data[l.index].uv = (q[l.vertex_index][0] * 20, (q[l.vertex_index][1] + q[l.vertex_index][2]) * 20)
+        me.materials.append(material("FINISH"))
+        from mathutils import Matrix
+        out.append((me, Matrix()))
+    meshes[name] = out
+    return out
+
+
+look = (at - eye).normalized()
+count = 0
+missing = {}
+for key, rows in place["pieces"].items():
+    name = key.split("@")[0]
+    for r in rows:
+        d = Vector((r[0], r[1], r[2])) - eye
+        if d.length > a.reach or (d.length > 40 and d.normalized().dot(look) < 0.25):
+            continue
+        parts = model(name)
+        if not parts:
+            missing[name] = missing.get(name, 0) + 1
+            break
+        for data, own in parts:
+            o = bpy.data.objects.new(name, data)
+            o.rotation_euler = (math.radians(r[5]), math.radians(r[4]), math.radians(r[3]))
+            o.location, o.scale = (r[0], r[1], r[2]), (r[6], r[7], r[8])
+            bpy.context.view_layer.update() if False else None
+            scene.collection.objects.link(o)
+            count += 1
+
+# The ground: wet asphalt, paler stone beside the roads.
+for name, size, z in (("Basalt", 3000, 0.0),):
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, z))
+    g = bpy.context.object
+    for l in g.data.uv_layers[0].data:
+        l.uv = (l.uv[0] * size / 2.4, l.uv[1] * size / 2.4)
+    m = material("KD_" + name)
+    m = m.copy()
+    n = m.node_tree.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 0.35
+    geo = m.node_tree.nodes.new("ShaderNodeNewGeometry")
+    m.node_tree.links.new(geo.outputs["Position"], n.inputs["Vector"])
+    r = m.node_tree.nodes.new("ShaderNodeMapRange")
+    r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = 0.42, 0.6, 0.05, 0.5
+    m.node_tree.links.new(n.outputs[0], r.inputs[0])
+    b = m.node_tree.nodes["Principled BSDF"]
+    m.node_tree.links.new(r.outputs[0], b.inputs["Roughness"])
+    for l in [l for l in m.node_tree.links if l.to_socket == b.inputs["Base Color"]]:
+        m.node_tree.links.remove(l)
+    b.inputs["Base Color"].default_value = (.035, .036, .04, 1)
+    g.data.materials.clear(); g.data.materials.append(m)
+
+if not a.day:
+    near = sorted(place["lights"], key=lambda l: (Vector(l[:3]) - eye).length)[:70]
+    for l in near:
+        q = bpy.data.lights.new("l", "POINT")
+        q.energy, q.shadow_soft_size = l[4] * 2.2, 0.25
+        q.color = random.choice([(1, .1, .5), (.1, .8, 1), (1, .5, .15), (.5, .2, 1)]) if l[5] == "sign" else (.75, .88, 1) if l[5] == "tube" else (1, .68, .38)
+        o = bpy.data.objects.new("l", q); o.location = l[:3]; scene.collection.objects.link(o)
+
+w = bpy.data.worlds.new("w"); scene.world = w; w.use_nodes = True
+bg = w.node_tree.nodes["Background"]
+if a.day:
+    sky = w.node_tree.nodes.new("ShaderNodeTexSky"); sky.sun_elevation = math.radians(42); sky.sun_rotation = 0.8
+    w.node_tree.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 0.12
+else:
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (.018, .03, .055, 1), 1.0
+cam = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cam); scene.collection.objects.link(co)
+co.location, co.rotation_euler = eye, look.to_track_quat("-Z", "Y").to_euler()
+cam.angle, cam.clip_end = math.radians(a.fov), 3000
+scene.camera = co
+scene.render.engine = "CYCLES"
+c = scene.cycles
+c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces, c.sample_clamp_indirect = "CPU", a.samples, True, 5, 10, 4.0
+c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
+scene.render.threads_mode, scene.render.threads = "FIXED", a.threads
+scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.size.split("x"))
+scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 0.6
+# Haze that grows with distance, and glow round what is bright.
+scene.view_layers[0].use_pass_mist = True
+scene.world.mist_settings.start, scene.world.mist_settings.depth = 15, 420
+scene.render.filepath = a.out
+print("objects", count, "left out:", dict(sorted(missing.items())), flush=True)
+bpy.ops.render.render(write_still=True)

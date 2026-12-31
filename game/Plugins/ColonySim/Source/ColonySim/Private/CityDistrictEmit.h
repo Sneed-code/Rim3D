@@ -91,6 +91,8 @@ int estateCourses(const BuildingRule& rule, int storeys);  // of the ring that t
 // door, and every yard has a way in. After that what belongs to no building gets a condition of its own.
 void tidyDistrict(const Input& in, const Rules& rules, Output& out);
 void ageThings(const Rules& rules, Output& out);
+// The second floor over the streets (CityDistrictLayers.cpp); when everything else stands.
+void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 // Buildings by rule (CityDistrictEstates.cpp).
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).

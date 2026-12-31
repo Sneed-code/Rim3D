@@ -502,6 +502,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     furnishStreets(in, rules, packer, out, seed);
     clearRailway(in, out);
     tidyDistrict(in, rules, out);
+    layRaisedFloor(in, rules, out, seed);
     out.commons = in.commons;
     openRooms(out.commons, rules, out, seed);
     std::erase_if(out.pieces, [](const auto& one) { return one.second.empty(); });  // a front may have been the last of its kind

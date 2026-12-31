@@ -170,6 +170,35 @@ void estateRoof(Emit& e, const BuildingRule& rule, double w, double d, double z,
     }
 }
 
+// Signs, screens, ducts: on the bays of a ring that nobody else's wall covers. Their origin is the wall, they stick out along -Y.
+void hangSigns(Emit& e, const BuildingRing& ring, const std::vector<Side>& sides, double bay, double z, double high, const double (&hidden)[4], Rng& rng) {
+    for (const SignRule& r : ring.signs) {
+        for (const Side& s : sides) {
+            const int bays = std::max(1, static_cast<int>(std::lround(s.length / bay)));
+            const double wide = s.length / bays;
+            const Vec2 a = e.frame().at(s.a.x, s.a.y);
+            Emit f(e, Frame(a.x, a.y, e.frame().yaw + s.yaw));
+            for (double up = 0.0; up < high - 1.0; up += r.each > 0.0 ? r.each : high) {
+                for (int b = r.edge ? 1 : 0; b < bays; ++b) {
+                    const double foot = z + up + r.low + (r.high - r.low) * rng.unit();
+                    if (!chance(rng, r.share) || foot > z + high || (s.of >= 0 && foot < hidden[s.of])) {
+                        continue;
+                    }
+                    const std::string what = choose(r.what, rng);
+                    if (what.empty()) {
+                        continue;
+                    }
+                    const double x = wide * (b + (r.edge ? 0.0 : 0.5));
+                    f.piece(what, x, -r.out, foot, rng).style = static_cast<float>(pick(rng, 5));
+                    if (!r.light.empty()) {
+                        f.light(r.light, x, -r.out - 1.2, foot + 0.5, 3000.0 + 5000.0 * rng.unit(), r.watts);
+                    }
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
@@ -178,7 +207,8 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
     }
     const BuildingRule& rule = *site.rule;
     const Story& story = site.story;
-    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d, story});
+    const std::size_t block = out.blocks.size();
+    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d, story, 0.0});
     const double tall = 1.0 + rule.vary * story.tall;
     Rng rng(seedFor(seed, site.id + ".raise"));
     Emit e(out, Frame(site.x, site.y, site.yaw));
@@ -257,15 +287,23 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
                     p.style = static_cast<float>(story.paint);
                 }
             }
-            if (!ring.corner.empty()) {
+            for (int c = 0; ring.cornerHigh > 0.0 && c < courses && !ring.corner.empty(); ++c) {
+                f.piece(ring.corner + finish, 0.0, 0.0, z + step * c, rng, 0.0, 1.0, 1.0, step / ring.cornerHigh).lit = 1.0f;
+            }
+            if (!ring.corner.empty() && ring.cornerHigh <= 0.0) {
                 f.piece(ring.corner + finish, 0.0, 0.0, z, rng, 0.0, 1.0, 1.0, high / kCornerPiece);
             }
         }
+        hangSigns(e, ring, sides, rule.bay, z, high, site.hidden, rng);
         z += high;
+        out.blocks[block].high = z;
         const bool last = i + 1 == rule.rings.size();
         const bool steps = last || rule.rings[i + 1].inset > 0.0 || rule.rings[i + 1].side > 0.0 || rule.rings[i + 1].cut > ring.cut + 0.5;
         if (!steps) {
             continue;
+        }
+        if (last && rule.open) {
+            return;
         }
         estateDeck(e, sides, z, rng);
         for (const Side& s : sides) {

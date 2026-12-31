@@ -18,6 +18,7 @@
 #include <memory>
 #include <unordered_set>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 namespace colony {
@@ -307,6 +308,18 @@ public:
     int levelAcross(float x0, float y0, float x1, float y1, int level) const;
     // The same by where one stands, for bodies: in the mouth the outer half is the ground, the inner half the lair.
     int levelStanding(float x, float y, int level) const;
+    // A raised floor of the land itself, over its streets (docs/design/city-layers.md): walked on like an upper floor, but nobody built
+    // it, it is in no save (the land makes it again) and nobody takes it up. All of it is on level kRaisedLevel.
+    static constexpr int kRaisedLevel = 3;
+    // It lies kLevelHeightM * kRaisedLevel over the ground of the map's first cell, whatever is under it.
+    void layRaised(CellPos c);
+    // A step of a stair: the ground of the cell stays as it is, one stands `height` over the map's first cell in its middle and
+    // that much more a metre further along x and y.
+    void layStair(CellPos c, float height, float alongX, float alongY);
+    bool isRaised(CellPos c) const { return c.level == kRaisedLevel && !raised_.empty() && inBounds(c) && (raised_[static_cast<size_t>(c.y * width_ + c.x)] & 1) != 0; }
+    // Where a stair whose ground climbs to that floor meets it: `top` on the ground beside `floor` on the raised level. One walks on
+    // from the one to the other; under `floor` nobody can stand.
+    void joinRaised(CellPos top, CellPos floor);
     // Metres between two places as sound carries and insects count it: straight, or through the lair's mouth when one of them
     // is under the ground and the other isn't.
     float apart(float x0, float y0, int level0, float x1, float y1, int level1) const;
@@ -994,6 +1007,11 @@ private:
     void setLevelCorner(int corner, float metres);
     std::vector<int> hollow_;  // mined-out ground cells that still have the thick roof
     std::vector<LevelLink> levelLinks_;
+    std::vector<uint8_t> raised_;  // by ground cell: 1 the raised floor, 2 the last of a stair, 4 the first of the floor behind it, 8 a stair
+    struct StairStep {
+        float height, alongX, alongY;
+    };
+    std::unordered_map<int, StairStep> stairs_;  // by ground cell
     std::unordered_set<uint64_t> linkCells_;  // linkCellKey of both ends of every link
     float wallClimbSpeed_ = 0.0f;
     float wallClimbLength_ = 3.0f;

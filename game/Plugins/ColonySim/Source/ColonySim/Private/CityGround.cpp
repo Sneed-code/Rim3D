@@ -419,6 +419,85 @@ district::Output cityGroundPiers(const district::Links& links) {
     return out;
 }
 
+// The walk one storey over the streets (CityDistrictLayers.cpp): floor on the map's third level, a roof over what is under it, and the
+// steps of its stairs. Returns what stands on it and round it, its heights counted from that floor.
+std::vector<SolidPlate> cityGroundRaised(const district::Output& city, const district::PieceBook& book, double ox, double oy, Map& map) {
+    if (city.raised.empty()) {
+        return {};
+    }
+    const int half = static_cast<int>(district::kRaisedTile * 0.5);
+    for (const district::Vec2& m : city.raised) {
+        const int cx = static_cast<int>(std::lround(m.x + ox));
+        const int cy = static_cast<int>(std::lround(m.y + oy));
+        for (int y = cy - half; y < cy + half; ++y) {
+            for (int x = cx - half; x < cx + half; ++x) {
+                if (map.inBounds(CellPos{x, y, 0})) {
+                    map.layRaised(CellPos{x, y, Map::kRaisedLevel});
+                    map.setCovered(CellPos{x, y, 0});
+                }
+            }
+        }
+    }
+    for (const district::RaisedStair& s : city.stairs) {
+        const double c = std::cos(s.yaw / kCityGroundDeg);
+        const double n = std::sin(s.yaw / kCityGroundDeg);
+        for (int k = 0; k < static_cast<int>(district::kRaisedStairLong); ++k) {
+            const double low = district::raisedStairHeight(k);
+            const double high = district::raisedStairHeight(k + 1.0);
+            const double along = k + 0.5 - district::kRaisedStairLong * 0.5;
+            for (const double aside : {-1.0, 0.0, 1.0}) {
+                const CellPos cell{static_cast<int>(std::floor(s.x + ox + aside * c - along * n)), static_cast<int>(std::floor(s.y + oy + aside * n + along * c)), 0};
+                map.layStair(cell, static_cast<float>((low + high) * 0.5), static_cast<float>(-n * (high - low)), static_cast<float>(c * (high - low)));
+            }
+        }
+    }
+    district::Output up;
+    for (const auto& [mesh, list] : city.pieces) {
+        for (const district::Instance& i : list) {
+            if (i.z > static_cast<float>(district::kRaisedZ) - 0.6f && i.z < static_cast<float>(district::kRaisedZ) + 1.2f) {
+                up.pieces[mesh].push_back(i);
+                up.pieces[mesh].back().z -= static_cast<float>(district::kRaisedZ);
+            }
+        }
+    }
+    std::vector<SolidPlate> plates = district::placedSolids(up, book, {map.width() * 0.5 - ox, map.height() * 0.5 - oy}, std::hypot(map.width(), map.height()) * 0.5);
+    for (SolidPlate& p : plates) {
+        for (std::size_t k = 0; k < p.corners; ++k) {
+            p.x[k] += static_cast<float>(ox);
+            p.y[k] += static_cast<float>(oy);
+        }
+        p.minX += static_cast<float>(ox);
+        p.maxX += static_cast<float>(ox);
+        p.minY += static_cast<float>(oy);
+        p.maxY += static_cast<float>(oy);
+    }
+    std::erase_if(plates, [&](const SolidPlate& p) {
+        return p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= static_cast<float>(map.width()) || p.minY >= static_cast<float>(map.height());
+    });
+    return plates;
+}
+
+// When what stands in the way is known: the last step of a stair and the floor behind it are one walk.
+void cityGroundJoinStairs(const district::Output& city, double ox, double oy, Map& map) {
+    for (const district::RaisedStair& s : city.stairs) {
+        const double c = std::cos(s.yaw / kCityGroundDeg);
+        const double n = std::sin(s.yaw / kCityGroundDeg);
+        for (const double aside : {-1.0, 0.0, 1.0}) {
+            const auto cell = [&](double along, int level) {
+                return CellPos{static_cast<int>(std::floor(s.x + ox + aside * c - along * n)), static_cast<int>(std::floor(s.y + oy + aside * n + along * c)), level};
+            };
+            const CellPos top = cell(district::kRaisedStairLong * 0.5 - 0.5, 0);
+            const CellPos floor = cell(district::kRaisedStairLong * 0.5 + 0.5, Map::kRaisedLevel);
+            if (map.inBounds(top) && map.inBounds(floor) && map.walkable(top) && map.walkable(floor)) {
+                if (const CellPos under{floor.x, floor.y, 0}; map.walkable(under)) {
+                    map.setBuilding(under, kNoEntity, Passage::Blocked, 25);
+                }
+                map.joinRaised(top, floor);
+            }
+        }
+    }
+}
+
 }  // namespace
 
 CityRules CityRules::read(const DefDatabase& defs) {
@@ -638,9 +717,23 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     std::erase_if(plates, [&](const SolidPlate& p) {
         return p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= static_cast<float>(w) || p.minY >= static_cast<float>(h);
     });
+    std::erase_if(plates, [&](const SolidPlate& p) {  // what is under the steps of a stair is not in the way on them
+        return std::any_of(city.stairs.begin(), city.stairs.end(), [&](const district::RaisedStair& stair) {
+            const double px = (p.minX + p.maxX) * 0.5 - ox - stair.x;
+            const double py = (p.minY + p.maxY) * 0.5 - oy - stair.y;
+            const double c = std::cos(stair.yaw / kCityGroundDeg);
+            const double n = std::sin(stair.yaw / kCityGroundDeg);
+            const double along = -px * n + py * c + district::kRaisedStairLong * 0.5;
+            return std::fabs(px * c + py * n) < 1.3 && along > 0.0 && along < district::kRaisedStairLong + 1.0 &&
+                   static_cast<double>(p.zMax) < district::raisedStairHeight(along) + 0.3;
+        });
+    });
+    const std::vector<SolidPlate> above = cityGroundRaised(city, book, ox, oy, map);
+    const std::size_t below = plates.size();
+    plates.insert(plates.end(), above.begin(), above.end());
     for (std::size_t i = 0; i < plates.size(); ++i) {
         plates[i].building = kCitySolids;
-        plates[i].level = 0;
+        plates[i].level = static_cast<int8_t>(i < below ? 0 : Map::kRaisedLevel);
         plates[i].piece = static_cast<uint16_t>(i & 0xFFFFu);
     }
     out.shapes = static_cast<int>(plates.size());
@@ -698,9 +791,10 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     // shapes put away: each blocked cell works out the nine round it again, and a whole tile of houses took ten seconds that way.
     const auto full = [&] {
         std::vector<std::pair<CellPos, float>> cells;
-        for (int y = 0; y < h; ++y) {
+        const int levels = city.raised.empty() ? 1 : 2;
+        for (int y = 0; y < h * levels; ++y) {
             for (int x = 0; x < w; ++x) {
-                const CellPos c{x, y, 0};
+                const CellPos c{x, y % h, y < h ? 0 : Map::kRaisedLevel};
                 if (map.solids().cellState(c) != SolidCell::Full || !map.walkable(c)) {
                     continue;
                 }
@@ -728,6 +822,8 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             block(c, top);
         }
     }
+
+    cityGroundJoinStairs(city, ox, oy, map);
 
     // ---- Where one arrives, and where people are ----------------------------------------------------------------------------
     const district::Commons* square = nullptr;
@@ -761,6 +857,10 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             const CellPos c{x, y, 0};
             if (map.walkable(c) && !regions.canReach(out.arrival, c)) {
                 shut.push_back(c);
+            }
+            const CellPos up{x, y, Map::kRaisedLevel};
+            if (map.isRaised(up) && map.walkable(up) && !regions.canReach(out.arrival, up)) {
+                shut.push_back(up);
             }
         }
     }
@@ -852,7 +952,10 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             }
             continue;
         }
-        if (p.z < 1.0f && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
+        if (p.z > static_cast<float>(district::kRaisedZ) - 0.5f && p.z < static_cast<float>(district::kRaisedZ) + 0.5f) {
+            place.cell.level = Map::kRaisedLevel;
+        }
+        if ((p.z < 1.0f || map.isRaised(place.cell)) && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
             (works ? out.posts : lives ? out.homes : out.places).push_back(std::move(place));
         }
     }
