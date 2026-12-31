@@ -75,7 +75,8 @@ missing. A step `coveredBy` another is done by that one when both would run (the
 garments). A step that failed is not tried again on the same inputs (`--force <step>` does). Logs go to
 `game/Saved/ArtSteps/logs/<step>.log`.
   `rawNamedIn` (`{<raw folder>: <repo JSON>}`) does the same for one of several raw folders: only the subfolders the JSON
-  names in its paths. A step must use one of the two for `assets/raw/codex` and `{codex}`, which every pack writes to.
+  names in its paths. `inputsPart` (`{<repo JSON>: <table>}`) counts only that table of an input: only for a step whose script
+  reads nothing else of the file (`codex-models`). A step must use one of the two for `assets/raw/codex` and `{codex}`, which every pack writes to.
 
 ```
 python tools/update.py --list        what would run now, and why

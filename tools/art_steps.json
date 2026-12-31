@@ -249,6 +249,7 @@
       "what": "Turn the Codex models into game files in Blender",
       "after": ["preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
+      "inputsPart": {"assets/codex_art.json": "prep"},
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
@@ -362,7 +363,7 @@
       "inputs": ["data/defs/Rules/PlantModels.json"],
       "raw": ["{codex}/PlantLibrary"],
       "needs": ["codex"],
-      "after": ["foliage-materials"],
+      "waitsFor": ["foliage-materials"],
       "makes": ["game/Content/Rim3D/Generated/Plants/Materials"],
       "run": [{"commandlet": "PlantArt", "args": ["-src={codex}/PlantLibrary", "-AllowCommandletRendering"]}]
     },
@@ -870,7 +871,8 @@
       "name": "kin-art",
       "what": "Bring the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's coats, parts and fur materials into the game (docs/design/kin.md)",
       "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
-      "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
+      "after": ["kin-parts", "makehuman-bodies"],
+      "waitsFor": ["makehuman-garments"],
       "raw": ["assets/raw/kin", "game/Saved/Kin"],
       "makes": ["game/Content/Rim3D/Generated/Kin"],
       "run": [{"commandlet": "KinArt", "args": ["-nullrhi"]}]
@@ -889,7 +891,8 @@
       "name": "race-art",
       "what": "Bring the races' skins, horns, tusks, claws, tails and fur into the game (docs/design/races.md)",
       "inputs": ["game/Source/Rim3DEditor/RaceArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "assets/mh_races/*.png"],
-      "after": ["race-parts", "makehuman-bodies", "makehuman-garments", "kin-art"],
+      "after": ["race-parts", "makehuman-bodies", "kin-art"],
+      "waitsFor": ["makehuman-garments"],
       "raw": ["game/Saved/Races"],
       "makes": ["game/Content/Rim3D/Generated/Races"],
       "run": [{"commandlet": "RaceArt", "args": ["-nullrhi"]}]

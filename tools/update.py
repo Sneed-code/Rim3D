@@ -356,6 +356,18 @@ def raw_listing(folders, root=ROOT, only=None, skip=()):
     return rows
 
 
+def input_part(path, key):
+    """A step's "inputsPart": {<repo json>: <table>}: of that input it reads only this one table, so only the table counts
+    (codex_prep.py reads "prep" of codex_art.json; the sky pack changed only its "buildings", and all 1,500 models, the guns
+    and their followers were made again: 51 minutes, PC 2026-12-30). In the file's own order: the first model of a kit writes
+    its shared maps. None = the whole file counts (also when it can't be read: rather once too often than wrongly skipped)."""
+    try:
+        table = json.loads(path.read_text(encoding="utf-8"))[key]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return f"{key} " + hashlib.sha256(json.dumps(table).encode()).hexdigest()
+
+
 def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     """blobs: {path: blob id} in place of today's, for files the step lists (a step's fingerprint before a change)."""
     patterns = list(step.get("inputs", []))
@@ -368,6 +380,10 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     h.update(json.dumps(step.get("run"), sort_keys=True).encode())
     found = git_blobs(sorted(set(patterns)), root)
     found.update({k: v for k, v in (blobs or {}).items() if k in found})
+    for path, key in step.get("inputsPart", {}).items():
+        part = input_part(Path(root) / path, key)
+        if path in found and part is not None:
+            found[path] = part
     for path, blob in sorted(found.items()):
         h.update(f"{path} {blob}\n".encode())
     only = raw_subdirs(step, root)
