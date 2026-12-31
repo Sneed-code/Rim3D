@@ -34,10 +34,10 @@ Vec3 Breaking::toHouse(const House& h, const Vec3& p) const {
 Vec3 Breaking::fromHouse(const House& h, const Vec3& p) const { return {h.x + p.x * h.c - p.y * h.s, h.y + p.x * h.s + p.y * h.c, p.z}; }
 
 void Breaking::cellBox(const House& h, int i, int j, int k, double lo[3], double hi[3]) const {
-    lo[0] = h.w * (static_cast<double>(i) / h.nx - 0.5);
-    hi[0] = h.w * (static_cast<double>(i + 1) / h.nx - 0.5);
-    lo[1] = h.d * (static_cast<double>(j) / h.ny - 0.5);
-    hi[1] = h.d * (static_cast<double>(j + 1) / h.ny - 0.5);
+    lo[0] = h.edge(i, h.nx, h.w);
+    hi[0] = h.edge(i + 1, h.nx, h.w);
+    lo[1] = h.edge(j, h.ny, h.d);
+    hi[1] = h.edge(j + 1, h.ny, h.d);
     lo[2] = h.floor(k);
     hi[2] = h.floor(k + 1);
 }
@@ -156,8 +156,8 @@ Breaking::Spot Breaking::spotOf(int house, const Vec3& at, const Vec3& dir) {
     while (k + 1 < h.ns && q.z >= h.floor(k + 1)) {
         ++k;
     }
-    const auto cellX = [&](double x) { return std::clamp(static_cast<int>(std::floor((x / h.w + 0.5) * h.nx)), 0, h.nx - 1); };
-    const auto cellY = [&](double y) { return std::clamp(static_cast<int>(std::floor((y / h.d + 0.5) * h.ny)), 0, h.ny - 1); };
+    const auto cellX = [&](double x) { return h.cellAlong(x, h.nx, h.w); };
+    const auto cellY = [&](double y) { return h.cellAlong(y, h.ny, h.d); };
     Spot out;
     int i = cellX(q.x), j = cellY(q.y);
     for (double s = 0.5; s < 14.0 && !stands(house, i, j, k); s += 0.5) {  // the ring over it steps back
@@ -179,7 +179,8 @@ Breaking::Spot Breaking::spotOf(int house, const Vec3& at, const Vec3& dir) {
             out.side = side;
         }
     }
-    if (least > 1.0e8) {
+    // Deep inside, through a hole or in a room that is open: the frame takes it, not a wall on some other side.
+    if (least > 1.0e8 || plane(house, out.cell, out.side) - (q.x * kBreakSideX[out.side] + q.y * kBreakSideY[out.side]) > (k == 0 ? 3.6 : 1.7)) {
         out.side = -1;
     }
     return out;
@@ -250,8 +251,8 @@ float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& d
     f.taken += amount;
     for (const int n : wallsOf(house, s, false)) {
         Piece& p = pieces_[static_cast<std::size_t>(n)];
-        const BreakKind& k = how_.kinds[static_cast<std::size_t>(p.kind)];
-        if (k.glass > 0.0f && p.at.lit >= 0.0f && f.taken >= k.glass) {
+        const float glass = glassOf(p);
+        if (glass > 0.0f && p.at.lit >= 0.0f && f.taken >= glass) {
             built_.emplace(n, p.at);
             p.at.lit = -1.0f;
             redraw(n);
@@ -1103,8 +1104,7 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
         while (k + 1 < h.ns && q.z >= h.floor(k + 1)) {
             ++k;
         }
-        const int i = std::clamp(static_cast<int>(std::floor((q.x / h.w + 0.5) * h.nx)), 0, h.nx - 1), j = std::clamp(static_cast<int>(std::floor((q.y / h.d + 0.5) * h.ny)), 0, h.ny - 1);
-        return cellIndex(h, i, j, k);
+        return cellIndex(h, h.cellAlong(q.x, h.nx, h.w), h.cellAlong(q.y, h.ny, h.d), k);
     };
     const auto wallAt = [&](const BreakMark& m, Spot& s) {
         const double a = static_cast<double>(m.yaw) * kBreakRad;
@@ -1150,7 +1150,7 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
             f.day = m.day;
             for (const int n : wallsOf(house, s, false)) {
                 Piece& p = pieces_[static_cast<std::size_t>(n)];
-                const float glass = how_.kinds[static_cast<std::size_t>(p.kind)].glass;
+                const float glass = glassOf(p);
                 if (glass > 0.0f && p.at.lit >= 0.0f && m.taken >= glass) {
                     built_.emplace(n, p.at);
                     p.at.lit = -1.0f;
@@ -1209,7 +1209,7 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
                 continue;
             }
             hurt_[best] = {m.taken, m.day};
-            if (k.glass > 0.0f && m.taken >= k.glass) {
+            if (glassOf(p) > 0.0f && m.taken >= glassOf(p)) {
                 built_.emplace(best, p.at);
                 p.at.lit = -1.0f;
                 redraw(best);

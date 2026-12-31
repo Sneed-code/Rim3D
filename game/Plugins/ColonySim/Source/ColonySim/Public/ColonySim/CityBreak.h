@@ -56,6 +56,7 @@ struct BreakMade {
 struct BreakRules {
     std::vector<BreakKind> kinds;
     std::map<std::string, BreakMade> made;
+    float pane = 20.0f;          // a window
     float wallHole = 420.0f;
     float wallGone = 1260.0f;
     float frame = 1680.0f;       // what carries one cell of a house, behind its wall
@@ -186,6 +187,18 @@ public:
         int whole = -1;                    // the piece it is, when it is one model
         std::string finish;
         double top() const { return first + storey * (ns - 1); }
+        double bay = 0.0;                  // its bays are this wide, in the middle of each wall; 0: they share the wall evenly
+        // Where bay n of `many` begins along a wall `all` metres long, from its middle; the outermost reach the corners.
+        double edge(int n, int many, double all) const {
+            return n <= 0 ? -all * 0.5 : n >= many ? all * 0.5 : bay > 0.0 ? bay * (n - many * 0.5) : all * (static_cast<double>(n) / many - 0.5);
+        }
+        int cellAlong(double at, int many, double all) const {
+            int n = 0;
+            while (n + 1 < many && at >= edge(n + 1, many, all)) {
+                ++n;
+            }
+            return n;
+        }
         double floor(int k) const { return k <= 0 ? 0.0 : first + storey * (k - 1); }
     };
     const std::vector<House>& houses() const { return houses_; }
@@ -206,6 +219,7 @@ private:
         std::string name;
         int kind = -1;
         double box[6] = {};
+        float glass = 0.0f;                // its panes go first, at this much
         bool solid = false;
     };
     struct Face {
@@ -243,6 +257,7 @@ private:
         int side = 0;
     };
 
+    float glassOf(const Piece& p) const { return meshes_[static_cast<std::size_t>(p.mesh)].glass; }
     void index(int piece);
     int seat(const Piece& p) const;                        // which house it belongs to
     void localBox(const Piece& p, double lo[3], double hi[3]) const;

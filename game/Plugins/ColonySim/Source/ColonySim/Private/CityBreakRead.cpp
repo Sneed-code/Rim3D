@@ -32,6 +32,7 @@ bool readBreaking(const std::string& text, BreakRules& rules, std::string& error
     const auto num = [&](const char* name, double& into) { into = n.contains(name) && n[name].is_number() ? n[name].get<double>() : into; };
     const auto numF = [&](const char* name, float& into) { into = n.contains(name) && n[name].is_number() ? n[name].get<float>() : into; };
     const auto numI = [&](const char* name, int& into) { into = n.contains(name) && n[name].is_number() ? static_cast<int>(n[name].get<double>()) : into; };
+    numF("pane", rules.pane);
     numF("wallHole", rules.wallHole);
     numF("wallGone", rules.wallGone);
     numF("frame", rules.frame);

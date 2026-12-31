@@ -81,6 +81,7 @@ void Breaking::set(const Output& city, const PieceBook& book, const Rules& rules
             m.box[c] = info ? static_cast<double>(info->box[c]) : c < 2 ? -k.size[c] * 0.5 : 0.0;
             m.box[c + 3] = info ? static_cast<double>(info->box[c + 3]) : c < 2 ? k.size[c] * 0.5 : k.size[c];
         }
+        m.glass = k.glass > 0.0f ? k.glass : k.act == BreakAct::Wall && rules.sense.glass.count(base) != 0 ? how_.pane : 0.0f;  // whoever measured the piece found panes in it
         m.solid = info != nullptr && !info->solids.empty();
         if (k.act == BreakAct::Topple) {  // a trunk or a post, not the air under its crown
             const double hx = std::min(k.size[0] * 0.5, (m.box[3] - m.box[0]) * 0.5);
@@ -145,8 +146,10 @@ void Breaking::set(const Output& city, const PieceBook& book, const Rules& rules
             h.ns = std::max(1, static_cast<int>(std::floor(top / h.storey + 0.5)));
         }
         const double cell = h.wide ? how_.wideCell : how_.cell;
-        h.nx = std::max(1, static_cast<int>(std::floor(h.w / cell + 0.5)));
-        h.ny = std::max(1, static_cast<int>(std::floor(h.d / cell + 0.5)));
+        h.bay = h.wide || h.whole >= 0 ? 0.0 : cell;
+        const double share = h.bay > 0.0 ? 0.02 : 0.5;
+        h.nx = std::max(1, static_cast<int>(std::floor(h.w / cell + share)));
+        h.ny = std::max(1, static_cast<int>(std::floor(h.d / cell + share)));
     }
 }
 
@@ -445,7 +448,7 @@ float Breaking::hurtPiece(int piece, const Vec3& at, const Vec3& dir, float amou
     taken += amount;
     day = day_;
     ++changes_;
-    if (k.glass > 0.0f && before < k.glass && taken >= k.glass) {
+    if (glassOf(p) > 0.0f && before < glassOf(p) && taken >= glassOf(p)) {
         built_.emplace(piece, p.at);
         p.at.lit = -1.0f;
         redraw(piece);
@@ -520,7 +523,7 @@ void Breaking::blast(const Vec3& at, double radius, float onWalls, float onThing
         const Vec3 off = BreakTurn::of(p.at).turn(nearest);
         const Vec3 there{static_cast<double>(p.at.x) + off.x, static_cast<double>(p.at.y) + off.y, static_cast<double>(p.at.z) + off.z};
         const double away = breakLength({there.x - at.x, there.y - at.y, there.z - at.z});
-        const bool panes = k.glass > 0.0f || k.made == "glass";
+        const bool panes = glassOf(p) > 0.0f || k.made == "glass";
         if (away < (panes ? wide : radius)) {
             struck.push_back({n, away, there});
         }
@@ -578,7 +581,7 @@ void Breaking::blast(const Vec3& at, double radius, float onWalls, float onThing
         }
         const bool wall = k.act == BreakAct::Wall && (p.house >= 0 || (k.house && seat(p) >= 0));
         if (wall) {
-            if (k.glass > 0.0f && p.at.lit >= 0.0f && (s.away < radius || breakHash(s.middle.x, s.middle.y, s.middle.z) % 100u < static_cast<std::uint32_t>(130.0 * (1.0 - s.away / wide)))) {
+            if (glassOf(p) > 0.0f && p.at.lit >= 0.0f && (s.away < radius || breakHash(s.middle.x, s.middle.y, s.middle.z) % 100u < static_cast<std::uint32_t>(130.0 * (1.0 - s.away / wide)))) {
                 const int house = seat(p);
                 double lo[3], hi[3];
                 localBox(p, lo, hi);
@@ -586,13 +589,13 @@ void Breaking::blast(const Vec3& at, double radius, float onWalls, float onThing
                 const Vec3 centre{static_cast<double>(p.at.x) + mid.x, static_cast<double>(p.at.y) + mid.y, static_cast<double>(p.at.z) + mid.z};
                 const Spot spot = spotOf(house, centre, away(centre));
                 if (spot.cell >= 0) {
-                    hurtWall(house, spot, centre, away(centre), k.glass);
+                    hurtWall(house, spot, centre, away(centre), glassOf(p));
                 }
             }
             continue;
         }
         const float amount = std::max((k.act == BreakAct::Wall || k.act == BreakAct::Holes ? onWalls : onThings) * share(s.away),
-                                      (k.glass > 0.0f || k.made == "glass") && s.away >= radius ? std::max(k.glass, k.hp) : 0.0f);
+                                      (glassOf(p) > 0.0f || k.made == "glass") && s.away >= radius ? std::max(glassOf(p), k.hp) : 0.0f);
         if (amount > 0.0f) {
             hurtPiece(s.piece, s.middle, away(s.middle), amount);
         }
@@ -618,7 +621,7 @@ int Breaking::press(Vec2 at, double radius, double pascals, Vec2 dir, double low
             std::hypot(static_cast<double>(p.at.x) - at.x, static_cast<double>(p.at.y) - at.y) > radius) {
             continue;
         }
-        const bool panes = k.glass > 0.0f && p.at.lit >= 0.0f;
+        const bool panes = glassOf(p) > 0.0f && p.at.lit >= 0.0f;
         const float bears = (panes ? how_.made["glass"].bearsPa : made->second.bearsPa * k.tough) * (0.8f + 0.4f * p.at.seed);
         if (static_cast<double>(bears) < pascals) {
             weak.push_back({bears, n});
@@ -637,7 +640,7 @@ int Breaking::press(Vec2 at, double radius, double pascals, Vec2 dir, double low
         }
         const BreakKind& k = how_.kinds[static_cast<std::size_t>(p.kind)];
         const Vec3 mid{static_cast<double>(p.at.x), static_cast<double>(p.at.y), static_cast<double>(p.at.z) + 1.0};
-        hurt(w.piece, mid, way, k.glass > 0.0f && p.at.lit >= 0.0f ? k.glass : k.act == BreakAct::Wall || k.act == BreakAct::Whole ? how_.wallHole * k.tough : k.hp);
+        hurt(w.piece, mid, way, glassOf(p) > 0.0f && p.at.lit >= 0.0f ? glassOf(p) : k.act == BreakAct::Wall || k.act == BreakAct::Whole ? how_.wallHole * k.tough : k.hp);
         ++broke;
     }
     return broke;
