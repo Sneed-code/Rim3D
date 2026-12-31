@@ -31,3 +31,11 @@ This branch now holds `mks6fz-more` too (race towns, economy, goods wagons, smoo
   looked; the game waits there now.
 - Clock check: the longest picture at a line may take 400 ms, and only the second one that long, or our own ground work, fails it. Nothing else new in this pack:
   no changed numbers that a test names, no new art steps.
+
+## The train part of `joinedwalk` waits for the frontier pack (12-31)
+
+Its sim half, run again in the cloud with this pack's data: the lane over the eastern line and the friend are there, but no train ever leaves
+Thalassa outward within the test's time. City buildings stand on the railway in two places (55 cells of the bed), so each train stops short of
+them, waits 8 hours for the line to be cleared and goes back. The world on main has the same layout. The frontier pack lays the line on a
+viaduct through the city (h2nkh6, esyscu). So the two train phases are out of the smoke here and come back with that pack; running over the
+line and back stays, which is what this pack brings.
