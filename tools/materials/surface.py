@@ -370,7 +370,7 @@ def on():
         if len(ca): i=max(ca.find('Col'),0); ca.active_color_index=i; ca.render_color_index=i
         if len(ca) and ca[i].name!='Col': ca[i].name='Col'
     for m in bpy.data.materials:      # imported materials ask for it by the name of the first piece
-        if m.name.startswith('KD_') and m.use_nodes:
+        if m.name.startswith(('KD_','GN_','PH_')) and m.use_nodes:
             for n in m.node_tree.nodes:
                 if n.type=='ATTRIBUTE' and n.attribute_type=='GEOMETRY' and n.attribute_name not in('isl','jt','prop','gw','em1','em2','em3','em4','eg','onestone'): n.attribute_name='Col'
     [lay(m) for m in list(bpy.data.materials) if m.name.startswith('KD_')]; mirror()
