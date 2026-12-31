@@ -131,7 +131,7 @@ def dust_material():
     l.new(info.outputs["Color"], sep.inputs[0])
     f = _math(n, l, "MINIMUM", _math(n, l, "MULTIPLY", _math(n, l, "MULTIPLY", f, 3.4), sep.outputs[0]), .8)
     d, t, mix = n.new("ShaderNodeBsdfDiffuse"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader")
-    d.inputs[0].default_value = (.5, .46, .4, 1)
+    d.inputs[0].default_value = (.72, .67, .6, 1)
     l.new(f, mix.inputs[0])
     l.new(t.outputs[0], mix.inputs[1])
     l.new(d.outputs[0], mix.inputs[2])
@@ -232,7 +232,7 @@ def main():
                 ob.scale = [s * r.uniform(.6, 1.3) for _ in range(3)]
                 flying.append((t, ob, p, v, [r.gauss(0, 5) for _ in range(3)], .05 * s))
             if made in ("masonry", "concrete"):
-                for _ in range(int(3 + 3 * power)):
+                for _ in range(int(2 + 2 * power)):
                     me = bpy.data.meshes.new("puff")
                     me.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
                     me.materials.append(dust)
@@ -290,13 +290,13 @@ def main():
             ob.rotation_euler = [w * k for w in spin]
         for t, ob, p, v, size, roll in puffs:
             s = now - t
-            ob.hide_render = not 0 <= s < 3.2
+            ob.hide_render = not 0 <= s < 2.4
             if ob.hide_render:
                 continue
             go = 1.2 * (1 - math.exp(-1.6 * s))
             grow = size * (.5 + 1.5 * (1 - math.exp(-1.8 * s)))
-            ob.matrix_world = mathutils.Matrix.Translation([p[i] + v[i] * go - (.25 * s if i == 2 else 0) for i in range(3)]) @ turn @ mathutils.Matrix.Rotation(roll + .2 * s, 4, "Z") @ mathutils.Matrix.Scale(grow, 4)
-            ob.color = (max(0, (1 - s / 3.2)) ** 1.5 * min(1, s * 14 + .4), 0, 0, 1)
+            ob.matrix_world = mathutils.Matrix.Translation([p[i] + v[i] * go + (.35 * s if i == 2 else 0) for i in range(3)]) @ turn @ mathutils.Matrix.Rotation(roll + .2 * s, 4, "Z") @ mathutils.Matrix.Scale(grow, 4)
+            ob.color = (max(0, (1 - s / 2.4)) ** 1.9 * min(1, s * 14 + .4), 0, 0, 1)
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print("frame", f, flush=True)

@@ -280,8 +280,28 @@ float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& d
         double& along = kBreakSideX[s.side] != 0 ? q.y : q.x;
         const int axis = kBreakSideX[s.side] != 0 ? 1 : 0;
         along = std::clamp(along, std::min(lo[axis] + r0 * 0.8, (lo[axis] + hi[axis]) * 0.5), std::max(hi[axis] - r0 * 0.8, (lo[axis] + hi[axis]) * 0.5));
-        f.holes.push_back({q, r0});
-        biteWall(house, s, q, r0);
+        double wide = r0;
+        for (std::size_t n = 0; n < f.holes.size(); ++n) {  // into one that is there already: that one grows
+            const auto [old, had] = f.holes[n];
+            if (breakLength({old.x - q.x, old.y - q.y, old.z - q.z}) > had + wide * 0.6) {
+                continue;
+            }
+            const double share = wide * wide / (wide * wide + had * had);
+            q = {old.x + (q.x - old.x) * share, old.y + (q.y - old.y) * share, old.z + (q.z - old.z) * share};
+            wide = std::min(how_.holeMost, std::sqrt(wide * wide + had * had) + 0.1);
+            const Vec3 was = fromHouse(h, old);
+            for (const int o : std::vector<int>(r.own)) {
+                const Piece& p = pieces_[static_cast<std::size_t>(o)];
+                if (!p.gone && meshes_[static_cast<std::size_t>(p.mesh)].name.rfind("BR_Rim", 0) == 0 &&
+                    breakLength({static_cast<double>(p.at.x) - was.x, static_cast<double>(p.at.y) - was.y, static_cast<double>(p.at.z) - was.z}) < 0.1) {
+                    remove(o, 0);
+                }
+            }
+            f.holes.erase(f.holes.begin() + static_cast<std::ptrdiff_t>(n));
+            break;
+        }
+        f.holes.push_back({q, wide});
+        biteWall(house, s, q, wide);
         burst(fromHouse(h, q), {-dir.x, -dir.y, -dir.z}, r0 * 1.3, "masonry");
     }
     return amount;
