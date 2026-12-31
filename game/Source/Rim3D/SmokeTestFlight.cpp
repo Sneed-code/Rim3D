@@ -5,6 +5,7 @@
 #include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "KinArt.h"
+#include "KinHead.h"
 #include "NestSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
