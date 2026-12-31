@@ -1,0 +1,157 @@
+commit 2ecb5a9be02c2d0a10e45425ccb362b13500edfc
+Lines this pack adds to or takes from the game's code against fights on 12-31 that it didn't have when all was read on 12-26 (9f2bbf3ea), full list:
+8343 11183 new 38
+## AnimalActor.cpp
++ else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Since && Since->gazes.empty() && ExtraClip(TEXT("Gaze")))
+## ArcaneFxSubsystem.cpp
++ Loosed.Reset();
++ if (const int32 Of = Loosed.IndexOfByPredicate([Streak](const FLoosed& One) { return One.Kind == Streak->Kind; }); Of != INDEX_NONE)
++ Loosed.RemoveAt(Of);
++ if (Flying.IsEmpty())
++ Loosed.Reset();
++ if ((bKnell && What == TEXT("pulse")) || (bFrost && What == TEXT("away")))
++ if (Loosed.Num() >= 12)
++ Loosed.RemoveAt(0);
++ FLoosed& One = Loosed.AddDefaulted_GetRef();
++ One.From = At;
++ One.Kind = bKnell ? ArcaneKnell : ArcaneFrost;
++ bool bDrawn = false;
++ bDrawn = true;
++ if (!bDrawn)
++ // It flew and struck between two frames: its whole way is drawn at once.
++ const float Of = bKnell ? ArcaneKnell : ArcaneFrost;
++ if (const int32 Which = Loosed.IndexOfByPredicate([Of](const FLoosed& One) { return One.Kind == Of; }); Which != INDEX_NONE)
++ const FVector From = Loosed[Which].From;
++ Loosed.RemoveAt(Which);
++ Way = (At - From).GetSafeNormal(UE_SMALL_NUMBER, Way);
++ if (FStreak* Whole = AddStreak(From, At, 60.0f, bKnell ? 0.62f : 0.5f, Of, bKnell ? 0.8f : 1.4f))
++ Whole->Head = static_cast<float>(FVector::Dist(At, From)) * 0.01f;
++ Whole->Tail = 0.0f;
+## ArcaneFxSubsystem.h
++ /** Pulses and splinters that left a hand and haven't been drawn yet: at a low frame rate one can strike before any frame shows it. */
++ struct FLoosed
++ FVector From = FVector::ZeroVector;
++ float Kind = 0.0f;
++ TArray<FLoosed> Loosed;
+## FocusTimeSubsystem.cpp
++ #include "InsectLairSubsystem.h"
++ UInsectLairSubsystem::KeepWithLair(Holder);
+## SpellSightSubsystem.cpp
++ #include "InsectLairSubsystem.h"
++ UInsectLairSubsystem::KeepWithLair(Holder);
+## SpellSubsystem.cpp
+- Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
++ Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
+- const FString Key = Rim3DKeys::GetKeyLabel(SpellAction(AimSlot));
++ const FString Key = Rim3DKeys::GetKeyLabel(KeyOf(AimSlot));
++ Draw->PathStroke(IM_COL32(96, 240, 164, 230), 2.4f * Scale);
+
+Each lost line (-) beside the closest line of today (+):
+0.95 Abilities.json
+   - "kind": "ColdCone", "slot": 7, "bar": 7, "icon": "item_coneofcold",
+   + "kind": "ColdCone", "slot": 7, "bar": 7, "icon": "ability_coneofcold",
+0.92 Abilities.json
+   - "kind": "ColdCone", "slot": 7, "icon": "ability_coneofcold",
+   + "kind": "ColdCone", "slot": 7, "bar": 7, "icon": "ability_coneofcold",
+0.95 Abilities.json
+   - "kind": "Fireball", "slot": 8, "bar": 8, "icon": "item_fireball",
+   + "kind": "Fireball", "slot": 8, "bar": 8, "icon": "ability_fireball",
+0.92 Abilities.json
+   - "kind": "Fireball", "slot": 8, "icon": "ability_fireball",
+   + "kind": "Fireball", "slot": 8, "bar": 8, "icon": "ability_fireball",
+0.95 Abilities.json
+   - "kind": "Thunderbolt", "slot": 9, "bar": 9, "icon": "item_thunderbolt",
+   + "kind": "Thunderbolt", "slot": 9, "bar": 9, "icon": "ability_thunderbolt",
+0.93 Abilities.json
+   - "kind": "Thunderbolt", "slot": 9, "icon": "ability_thunderbolt",
+   + "kind": "Thunderbolt", "slot": 9, "bar": 9, "icon": "ability_thunderbolt",
+0.78 Abilities.json
+   - "slot": 0, "bar": 10, "icon": "item_sleepershard",
+   + "slot": 0, "bar": 10, "icon": "ability_telekinesis",
+0.88 Abilities.json
+   - "slot": 0, "icon": "ability_telekinesis",
+   + "slot": 0, "bar": 10, "icon": "ability_telekinesis",
+0.98 Talents.json
+   - {"defName": "AdrenalSurge", "label": "adrenal surge", "bar": 2, "tree": "Biology", "icon": "item_wakeup", "description": "Mends 25, 35, 50% of your wounds at once. For 8, 10, 12 s you move faster and hit much harder by hand.", "tr
+   + {"defName": "AdrenalSurge", "label": "adrenal surge", "bar": 2, "tree": "Biology", "icon": "talent_adrenalsurge", "description": "Mends 25, 35, 50% of your wounds at once. For 8, 10, 12 s you move faster and hit much harder by han
+0.98 Talents.json
+   - {"defName": "AdrenalSurge", "label": "adrenal surge", "tree": "Biology", "icon": "talent_adrenalsurge", "description": "Mends 25, 35, 50% of your wounds at once. For 8, 10, 12 s you move faster and hit much harder by hand.", "tree
+   + {"defName": "AdrenalSurge", "label": "adrenal surge", "bar": 2, "tree": "Biology", "icon": "talent_adrenalsurge", "description": "Mends 25, 35, 50% of your wounds at once. For 8, 10, 12 s you move faster and hit much harder by han
+0.97 Talents.json
+   - {"defName": "DarkVision", "label": "dark vision", "bar": 14, "tree": "Cybernetics", "icon": "item_apparel_cyberscope", "description": "You see in the dark and are not slowed by it. {key} turns night vision on and off.", "stats": {
+   + {"defName": "DarkVision", "label": "dark vision", "bar": 14, "tree": "Cybernetics", "icon": "talent_darkvision", "description": "You see in the dark and are not slowed by it. {key} turns night vision on and off.", "stats": {"darkV
+0.96 Talents.json
+   - {"defName": "DarkVision", "label": "dark vision", "tree": "Cybernetics", "icon": "talent_darkvision", "description": "You see in the dark and are not slowed by it. {nightVision} turns night vision on and off.", "stats": {"darkVisi
+   + {"defName": "DarkVision", "label": "dark vision", "bar": 14, "tree": "Cybernetics", "icon": "talent_darkvision", "description": "You see in the dark and are not slowed by it. {key} turns night vision on and off.", "stats": {"darkV
+0.96 Talents.json
+   - {"defName": "FieldBarrier", "label": "field barrier", "bar": 4, "tree": "Engineering", "icon": "item_apparel_packbroadshield", "description": "A field swallows the next 60, 90, 130 damage. It lasts 10, 12, 15 s.", "treeRanks": 3, 
+   + {"defName": "FieldBarrier", "label": "field barrier", "bar": 4, "tree": "Engineering", "icon": "talent_fieldbarrier", "description": "A field swallows the next 60, 90, 130 damage. It lasts 10, 12, 15 s.", "treeRanks": 3, "maxRank"
+0.98 Talents.json
+   - {"defName": "FieldBarrier", "label": "field barrier", "tree": "Engineering", "icon": "talent_fieldbarrier", "description": "A field swallows the next 60, 90, 130 damage. It lasts 10, 12, 15 s.", "treeRanks": 3, "maxRank": 3, "cost
+   + {"defName": "FieldBarrier", "label": "field barrier", "bar": 4, "tree": "Engineering", "icon": "talent_fieldbarrier", "description": "A field swallows the next 60, 90, 130 damage. It lasts 10, 12, 15 s.", "treeRanks": 3, "maxRank"
+0.96 Talents.json
+   - {"defName": "FleetFoot", "label": "fleet foot", "tree": "Biology", "icon": "order_move", "description": "Each rank moves 2% faster.", "stat": "moveSpeed", "perRank": 0.02, "maxRank": 3, "cost": 1, "column": 1, "row": 2, "ours": ["
+   + {"defName": "FleetFoot", "label": "fleet foot", "tree": "Biology", "icon": "talent_fleetfoot", "description": "Each rank moves 2% faster.", "stat": "moveSpeed", "perRank": 0.02, "maxRank": 3, "cost": 1, "column": 1, "row": 2, "our
+1.00 Talents.json
+   - {"defName": "FleetFoot", "label": "fleet foot", "tree": "Biology", "icon": "talent_fleetfoot", "description": "Each rank moves 2% faster.", "stat": "moveSpeed", "perRank": 0.02, "maxRank": 3, "cost": 1, "column": 1, "row": 1, "our
+   + {"defName": "FleetFoot", "label": "fleet foot", "tree": "Biology", "icon": "talent_fleetfoot", "description": "Each rank moves 2% faster.", "stat": "moveSpeed", "perRank": 0.02, "maxRank": 3, "cost": 1, "column": 1, "row": 2, "our
+0.98 Talents.json
+   - {"defName": "Focus", "label": "focus", "tree": "Psy", "icon": "talent_focus", "description": "Each rank: standing still, your shots hurt 5% more.", "stat": "rangedDamage", "perRank": 0.05, "maxRank": 5, "cost": 1, "when": "still",
+   + {"defName": "Focus", "label": "still mind", "tree": "Psy", "icon": "talent_focus", "description": "Each rank: standing still, your shots hurt 5% more.", "stat": "rangedDamage", "perRank": 0.05, "maxRank": 5, "cost": 1, "when": "st
+0.97 Talents.json
+   - {"defName": "Focus", "label": "still mind", "tree": "Psy", "icon": "build_meditationspot", "description": "Each rank: standing still, your shots hurt 5% more.", "stat": "rangedDamage", "perRank": 0.05, "maxRank": 5, "cost": 1, "wh
+   + {"defName": "Focus", "label": "still mind", "tree": "Psy", "icon": "talent_focus", "description": "Each rank: standing still, your shots hurt 5% more.", "stat": "rangedDamage", "perRank": 0.05, "maxRank": 5, "cost": 1, "when": "st
+0.97 Talents.json
+   - {"defName": "ForceWave", "label": "force wave", "bar": 3, "tree": "Psy", "icon": "build_neuralsupercharger", "description": "Every enemy you can see within 5, 6, 7 m is thrown off their feet for 2, 2.5, 3 s. Machines are stunned."
+   + {"defName": "ForceWave", "label": "force wave", "bar": 3, "tree": "Psy", "icon": "talent_forcewave", "description": "Every enemy you can see within 5, 6, 7 m is thrown off their feet for 2, 2.5, 3 s. Machines are stunned.", "treeR
+0.98 Talents.json
+   - {"defName": "ForceWave", "label": "force wave", "tree": "Psy", "icon": "talent_forcewave", "description": "Every enemy you can see within 5, 6, 7 m is thrown off their feet for 2, 2.5, 3 s. Machines are stunned.", "treeRanks": 3, 
+   + {"defName": "ForceWave", "label": "force wave", "bar": 3, "tree": "Psy", "icon": "talent_forcewave", "description": "Every enemy you can see within 5, 6, 7 m is thrown off their feet for 2, 2.5, 3 s. Machines are stunned.", "treeR
+0.98 Talents.json
+   - {"defName": "Overclock", "label": "overclock", "bar": 1, "tree": "Cybernetics", "icon": "item_componentspacer", "description": "For 8, 10, 12 s guns are ready 25, 35, 45% sooner, shots stray far less and weapons swap at once.", "t
+   + {"defName": "Overclock", "label": "overclock", "bar": 1, "tree": "Cybernetics", "icon": "talent_overclock", "description": "For 8, 10, 12 s guns are ready 25, 35, 45% sooner, shots stray far less and weapons swap at once.", "treeR
+0.98 Talents.json
+   - {"defName": "Overclock", "label": "overclock", "tree": "Cybernetics", "icon": "talent_overclock", "description": "For 8, 10, 12 s guns are ready 25, 35, 45% sooner, shots stray far less and weapons swap at once.", "treeRanks": 3, 
+   + {"defName": "Overclock", "label": "overclock", "bar": 1, "tree": "Cybernetics", "icon": "talent_overclock", "description": "For 8, 10, 12 s guns are ready 25, 35, 45% sooner, shots stray far less and weapons swap at once.", "treeR
+0.97 Talents.json
+   - {"defName": "RememberedStride", "label": "old stride", "tree": "Biology", "icon": "item_archotechleg", "description": "You were made quick. Each rank moves 8% faster.", "story": "Story_LongMercy", "stat": "moveSpeed", "perRank": 0
+   + {"defName": "RememberedStride", "label": "old stride", "tree": "Biology", "icon": "talent_rememberedstride", "description": "You were made quick. Each rank moves 8% faster.", "story": "Story_LongMercy", "stat": "moveSpeed", "perRa
+1.00 Talents.json
+   - {"defName": "RememberedStride", "label": "old stride", "tree": "Biology", "icon": "talent_rememberedstride", "description": "You were made quick. Each rank moves 8% faster.", "story": "Story_LongMercy", "stat": "moveSpeed", "perRa
+   + {"defName": "RememberedStride", "label": "old stride", "tree": "Biology", "icon": "talent_rememberedstride", "description": "You were made quick. Each rank moves 8% faster.", "story": "Story_LongMercy", "stat": "moveSpeed", "perRa
+0.97 Talents.json
+   - {"defName": "Sprinter", "label": "deep lungs", "tree": "Biology", "icon": "item_organlung", "description": "Each rank: your stamina comes back 25% faster.", "stat": "staminaRegen", "perRank": 0.25, "maxRank": 2, "cost": 2, "requir
+   + {"defName": "Sprinter", "label": "deep lungs", "tree": "Biology", "icon": "talent_sprinter", "description": "Each rank: your stamina comes back 25% faster.", "stat": "staminaRegen", "perRank": 0.25, "maxRank": 2, "cost": 2, "requi
+1.00 Talents.json
+   - {"defName": "Sprinter", "label": "deep lungs", "tree": "Biology", "icon": "talent_sprinter", "description": "Each rank: your stamina comes back 25% faster.", "stat": "staminaRegen", "perRank": 0.25, "maxRank": 2, "cost": 2, "requi
+   + {"defName": "Sprinter", "label": "deep lungs", "tree": "Biology", "icon": "talent_sprinter", "description": "Each rank: your stamina comes back 25% faster.", "stat": "staminaRegen", "perRank": 0.25, "maxRank": 2, "cost": 2, "requi
+0.35 WeaponsMore.json
+   - {"defName": "Gun_TechShotgun", "keepBurst": true, "twoHanded": true, "parent": "GunBase", "label": "tech shotgun", "researchPrerequisite": "PulseChargedMunitions", "description": "A heavy ultratech charge shotgun. Hold the trigger
+   + {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "AG_Shot_TripleRocketLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": 
+0.99 WeaponsMore.json
+   - {"defName": "Gun_TechShotgun", "keepBurst": true, "twoHanded": true, "parent": "GunBase", "label": "tech shotgun", "researchPrerequisite": "PulseChargedMunitions", "description": "A heavy ultratech charge shotgun. Hold the trigger
+   + {"defName": "Gun_TechShotgun", "keepBurst": true, "twoHanded": true, "parent": "GunBase", "label": "tech shotgun", "researchPrerequisite": "PulseChargedMunitions", "description": "A heavy ultratech charge shotgun. Hold the trigger
+0.87 SimSpells.cpp
+   - return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t, FieldFlyer::Burst);
+   + return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t);
+0.98 SimSpells.cpp
+   - spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool, float& t) {
+   + spells_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t) {
+0.99 AnimalActor.cpp
+   - }	if (!Model.Drool.IsEmpty() && Detail == ESimAnimalDetail::Near && !Now.dead && Now.burrowPhase == 0)
+   + if (!Model.Drool.IsEmpty() && Detail == ESimAnimalDetail::Near && !Now.dead && Now.burrowPhase == 0)
+0.98 SpellSubsystem.cpp
+   - Draw->PathStroke(IM_COL32(96, 240, 164, 230), 0, 2.4f * Scale);
+   + Draw->PathStroke(IM_COL32(96, 240, 164, 230), 2.4f * Scale);
+0.77 SpellSubsystem.cpp
+   - Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
+   + Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
+0.99 SpellSubsystem.cpp
+   - Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 0, 2.4f * Scale)
+   + Draw->PathStroke(bHeld && Spell->secondsLeft < 0.7f ? Bad : bFire ? IM_COL32(255, 168, 74, 240) : SpellIs(Spell->kind, colony::AbilityKind::Frostbolt) ? IM_COL32(150, 220, 255, 240) : IM_COL32(176, 200, 255, 240), 2.4f * Scale);
+0.78 art_steps.json
+   - "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, and drool",
+   + "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, the black of a starless maw, and what a knell, a frostbolt and a blink leave in the ai
+0.98 art_steps.json
+   - "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, the black of a starless maw, and what a knell, a frostbolt and a blink leave in the ai
+   + "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, the black of a starless maw, and what a knell, a frostbolt and a blink leave in the ai
