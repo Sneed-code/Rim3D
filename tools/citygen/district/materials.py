@@ -664,6 +664,9 @@ def dial_glass(name, strength):
     n.mat.cycles.emission_sampling = "NONE"
 
 
+ROAD_MEAN, ROAD_TAR = .05, (2.1, 6.2)   # the first scan's brightness; what lifts the fresh tar's scan to grey, old and new
+
+
 def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6), tint=None):
     """mix above 0: the second scan lies in patches here (always so in the pictures), and corners carry a tone of their own."""
     n = Nodes(name)
@@ -744,6 +747,117 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, 
         n.bsdf(col, rough, normal=edge, spec=.6)
         return
     n.bsdf(col, rough, normal=b.outputs[0], spec=.55)
+
+
+def road(name, sid, second, fresh, tile=2.0, mean=ROAD_MEAN, paint=0.0, wet=.5):
+    """The roadway, and the paint on it (paint 1): coarse bitumen, older cracked stretches, mended squares and trenches with a bead of tar, wandering
+    and netted cracks, wheel ruts with oil between, a gritty gutter, damp and a little standing water. By the place in the world, so everything on a
+    street agrees; `wide` on the strip is its width. Unreal has the same sums in DistrictArtRoadCode."""
+    n = Nodes(name)
+    g = n.new("ShaderNodeNewGeometry")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(g.outputs["Position"], s.inputs[0])
+    x, y = X(n, s.outputs[0]), X(n, s.outputs[1])
+
+    def vec(a, b, c=0.0):
+        v = n.new("ShaderNodeCombineXYZ")
+        for i, k in enumerate((a, b, c)):
+            n.link(k.s, v.inputs[i]) if isinstance(k, X) else setattr(v.inputs[i], "default_value", k)
+        return v.outputs[0]
+
+    def rough_(scale, slip, detail=3.0):
+        return X(n, n.noise(vec(x * scale, y * scale, slip), 1.0, detail, .5))
+
+    def dice(a, b, c):
+        w = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        n.link(vec(a, b, c), w.inputs["Vector"])
+        return X(n, w.outputs["Value"])
+
+    def picture(kind, at, data=False):
+        return n.image(os.path.join(SCANS, kind[0], kind[1] + ".jpg"), at, data, box=False)
+
+    grey = lambda c: X(n, lum(n, c))
+    ax, ay = x / tile, y / tile
+    one, other = vec(ax, ay), vec(ax * .829 - ay * .559 + .37, ax * .559 + ay * .829 + .37)
+    take = rough_(.31, .5).step(.44, .56)
+    grit = take.mix(grey(picture((sid, "diff"), one)), grey(picture((sid, "diff"), other)))
+    r = take.mix(grey(picture((sid, "rough"), one, True)), grey(picture((sid, "rough"), other, True)))
+    grain = grit / mean
+    c = n.mix(1.0, (.105, .105, .108), ((grain * .5).sat().mix(.35, 1.75) * (.78 + .44 * rough_(.17, 3.0))).s, "MULTIPLY")
+    age = dice((x / 31.0).floor(), (y / 27.0).floor(), 2.0)
+    older = (age > .62) * rough_(.12, 9.0).step(.36, .5)
+    att = n.new("ShaderNodeAttribute", attribute_name="across", attribute_type="GEOMETRY")
+    wide = X(n, n.new("ShaderNodeAttribute", attribute_name="wide", attribute_type="GEOMETRY").outputs["Fac"])
+    across, on = X(n, att.outputs["Fac"]), (wide > 5.0) * (0.0 if paint else 1.0)
+    lane = ((across.abs() / 3.5).fract() - .5) * 3.5
+    bell = lambda v, w: X(n, n.math("EXPONENT", ((v / w) * (v / w) * -1.0).s))
+    rut = on * bell(lane.abs() - .8, .34) * (.6 + .8 * rough_(.4, 6.0))
+    oil = on * bell(lane, .33) * rough_(1.9, 8.0).step(.42, .66)
+    bead, cut, lift, fills = X(n, n.math("ADD", 0.0, 0.0)), X(n, n.math("ADD", 0.0, 0.0)), X(n, n.math("ADD", 0.0, 0.0)), []
+    wob = .05 * (rough_(3.0, 4.0) - .5)
+    for k, (cw, ch) in enumerate(((9.0, 6.4), (43.0, 37.0))):
+        u, v = x / cw + .43 * k, y / ch + .43 * k
+        i, j = u.floor(), v.floor()
+        h = [dice(i, j, 21.0 + k + q) for q in (0, 5, 9, 13, 17, 23)]
+        if k == 0:
+            use = h[0] < .26
+            sx, sy = .45 + 1.9 * h[1], .4 + 1.3 * h[2]
+            mx, my = (h[3] - .5) * (cw - .4 - 2.0 * sx).max(0.0), (h[4] - .5) * (ch - .4 - 2.0 * sy).max(0.0)
+        else:
+            use, tall = h[0] < .75, h[0] > .37
+            sx, sy, mx, my = tall.mix(21.4 * (tall * 0.0 + 1.0), .42 * (tall * 0.0 + 1.0)), tall.mix(.42 * (tall * 0.0 + 1.0), 18.4 * (tall * 0.0 + 1.0)), 0.0, 0.0
+        d = (((u.fract() - .5) * cw - mx).abs() - sx).max(((v.fract() - .5) * ch - my).abs() - sy) + wob
+        mend = (1.0 - d.step(-.012, .02)) * use
+        fills.append((mend, h[5], k))
+        older, cut = older * (1.0 - mend), cut.max(mend)
+        lift = lift + mend * (h[5] - .4) * .012
+        bead = bead.max((1.0 - d.abs().step(.018, .036)) * rough_(.8, 5.0).step(.3, .42) * use)
+    c = n.mix((older * .85).s, c, n.mix(1.0, (.95, .94, .9), lum(n, picture((second, "diff"), vec(y / 3.0 + age, x / 3.0 + age))), "MULTIPLY"))
+    c = n.mix(1.0, c, ((1.0 - .24 * rut) * (1.0 - .55 * oil)).s, "MULTIPLY")
+    r = (rut * .5).mix(r, .52)
+    r = (oil * .6).mix(r, .34)
+    tar = grey(picture((fresh, "diff"), vec(x / 1.7, y / 1.7)))
+    for mend, new, k in fills:
+        c = n.mix((mend * .92).s, c, n.mix(1.0, (1.0, 1.0, 1.03), (tar * new.mix(ROAD_TAR[0], ROAD_TAR[1])).s, "MULTIPLY"))
+        r = (mend * .6).mix(r, .86)
+    # Long cracks along the level lines of a slow noise: how far to one = the noise's own height over its steepness.
+    qx, qy = x + (rough_(1.3, 1.0) - .5) * .9, y + (rough_(1.3, 2.0) - .5) * .9
+    level = lambda a, b: X(n, n.noise(vec(a * .33, b * .33, 7.0), 1.0, 0.0, .5))
+    n0 = level(qx, qy)
+    dx_, dy_ = (level(qx + .06, qy) - n0) / .06, (level(qx, qy + .06) - n0) / .06
+    far = (n0 - .5).abs() / (dx_ * dx_ + dy_ * dy_).pow(.5).max(.03)
+    where = rough_(.19, 5.0).step(.44, .5) * (1.0 - cut)
+    sealed = X(n, n.noise(vec(x * .05, y * .05, 2.0), 1.0, 0.0)) > .56
+    long_ = (1.0 - (far + .012 * (rough_(9.0, 3.0) - .35)).step(.003, .011)) * where
+    bead = bead.max((1.0 - (far + .03 * (rough_(4.0, 3.0) - .5)).step(.028, .05)) * where * sealed)
+    tired = (rough_(.27, 15.0) + .05 * rut).step(.55, .64) * (1.0 - cut)
+    vor = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+    n.link(vec((x + (rough_(1.3, 1.0) - .5) * .16) / .21, (y + (rough_(1.3, 2.0) - .5) * .16) / .21), vor.inputs["Vector"])
+    vor.inputs["Scale"].default_value = 1.0
+    crack = (long_ * (1.0 - bead)).max((1.0 - X(n, vor.outputs["Distance"]).step(.012, .045)) * tired)
+    edge = on * (1.0 - (wide * .5 - across.abs() + .6 * (rough_(.9, 9.0) - .5)).step(.05, .95))
+    c = n.mix((edge * .6).s, c, n.mix(1.0, (.085, .074, .058), (.5 + .9 * grain).s, "MULTIPLY"))
+    if paint:
+        hold = rough_(1.1, 12.0) * .62 + rough_(7.0, 13.0) * .38 + .12 * (1.0 - grain)
+        keep = hold.step(.41, .47) * (1.0 - crack) * (1.0 - .7 * rough_(.45, 14.0).step(.62, .7))
+        c = n.mix(keep.s, c, n.mix(1.0, (.5, .49, .45), ((.72 + .3 * rough_(2.4, 15.0)) * (grain * .5).sat().mix(.82, 1.08)).s, "MULTIPLY"))
+        r = (keep * .7).mix(r, .62)
+        lift, bead = lift + keep * .003, bead * (1.0 - keep)
+    c = n.mix((bead * .92).s, c, (.011, .011, .012))
+    r = (bead * .85).mix(r, .33)
+    c = n.mix((crack * .85).s, c, (0, 0, 0))
+    r = crack.mix(r, .95)
+    lift = lift + bead * .004 - crack * .008
+    low = rough_(.23, 40.0) * .7 + rough_(.9, 44.0) * .3 + .05 * rut + .1 * edge - .05 * (grain - 1.0) - lift * 4.0
+    damp, pool = low.step(.62 - .3 * wet, .74 - .3 * wet), low.step(.685 - .13 * wet, .7 - .13 * wet)
+    c = n.mix(1.0, c, ((1.0 - .5 * damp) * (1.0 - .38 * pool)).s, "MULTIPLY")
+    r = r * (1.0 - .45 * damp)
+    r = pool.mix(r, .05)
+    b = n.new("ShaderNodeBump")
+    b.inputs["Distance"].default_value = 1.0
+    n.link((1.0 - pool).s, b.inputs["Strength"])
+    n.link((lift + grain * .0022 * (1.0 - .45 * rut)).s, b.inputs["Height"])
+    n.bsdf(c, r.sat().s, normal=b.outputs[0], spec=.5)
 
 
 def cloth(name, palette, translucent=.25, rough=.8, tarp=False, stripes=True):
@@ -1499,7 +1613,8 @@ def build_ours(night=1.0, wet=.6):
     glow("TERRACEGLOW", (1, .66, .36), 1.6 * e)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
     ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(.72, .46))
-    ground("ASPHALT", "worn_asphalt", 4.5, wet, "asphalt_02", dark=.6)
+    road("ASPHALT", "asphalt_pit_lane", "asphalt_02", "asphalt_track", wet=.5)
+    road("ROADPAINT", "asphalt_pit_lane", "asphalt_02", "asphalt_track", paint=1.0, wet=.5)
     ground("YARD", "cracked_concrete_wall", 4.0, wet * .7, "dirty_concrete")
     cloth("CLOTH", CLOTHS)
     cloth("TARP", TARPS, .45, tarp=True)

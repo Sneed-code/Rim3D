@@ -675,6 +675,119 @@ namespace
 		return Material;
 	}
 
+	// The roadway (materials.py, road, has the same sums). Bitumen is never one sheet: coarse chippings, older cracked stretches, squares cut out and
+	// filled again, trenches of pipe layers, cracks and the black seams they were sealed with, ruts polished by wheels, oil between them, wet gutters.
+	// All of it by the place in the world, so strips, crossings and the paint on them agree. Wide (instance number 1) is the strip's own width, 0 where
+	// there is none. Paint above 0: the white of the markings, gone where wheels and years took it, so the same bitumen shows through.
+	const TCHAR* const DistrictArtRoadCode = TEXT(
+		DISTRICT_ART_NOISE
+		"float3 p = Position / 100.0; float3 g = float3(p.xy, 0.5); float fw = max(length(ddx(p)), length(ddy(p)));\n"
+		// Two takes of one scan, the second turned, so that its repeat is nowhere to be seen.
+		"float2 a = p.xy / Tile; float2 b = float2(a.x * 0.829 - a.y * 0.559, a.x * 0.559 + a.y * 0.829) + 0.37;\n"
+		"float take = smoothstep(0.44, 0.56, Noise.Rough(g * 0.31));\n"
+		"float grit = dot(lerp(Texture2DSample(Diff, DiffSampler, a).rgb, Texture2DSample(Diff, DiffSampler, b).rgb, take), 0.3333);\n"
+		"float rough = lerp(Texture2DSample(Rgh, RghSampler, a).r, Texture2DSample(Rgh, RghSampler, b).r, take);\n"
+		"float2 bumpA = Texture2DSample(Nor, NorSampler, a).rg * 2.0 - 1.0; float2 bumpB = Texture2DSample(Nor, NorSampler, b).rg * 2.0 - 1.0;\n"
+		"bumpB = float2(bumpB.x * 0.829 - bumpB.y * 0.559, bumpB.x * 0.559 + bumpB.y * 0.829); float2 slope = lerp(bumpA, bumpB, take) * 1.5;\n"
+		"float grain = grit / max(Mean, 0.01);\n"
+		"float3 c = float3(0.105, 0.105, 0.108) * lerp(0.35, 1.75, saturate(grain * 0.5));\n"
+		"c *= 0.78 + 0.44 * Noise.Rough(g * 0.17 + 3.0);\n"
+		// Older stretches, bleached and cracked, end in a straight seam where the paver stopped.
+		"float2 field = float2(p.x / 31.0, p.y / 27.0); float age = Noise.Hash(float3(floor(field), 2.0));\n"
+		"float older = step(0.62, age) * smoothstep(0.36, 0.5, Noise.Rough(g * 0.12 + 9.0));\n"
+		"float3 old_ = Texture2DSample(Diff2, Diff2Sampler, float2(p.y, p.x) / 3.0 + age).rgb; c = lerp(c, dot(old_, 0.3333) * float3(1.0, 0.99, 0.95) * 0.95, older * 0.85);\n"
+		// Wheels: two ruts a lane, smoother and darker; drops of oil between them.
+		"float across = (UV.y - 0.5) * Wide; float road = Paint > 0.5 ? 0.0 : step(5.0, Wide); float lane = (frac(abs(across) / 3.5) - 0.5) * 3.5;\n"
+		"float rut = road * exp(-pow((abs(lane) - 0.8) / 0.34, 2.0)) * (0.6 + 0.8 * Noise.Rough(float3(p.xy * 0.4, 6.0)));\n"
+		"float oil = road * exp(-pow(lane / 0.33, 2.0)) * smoothstep(0.42, 0.66, Noise.Rough(float3(p.xy * 1.9, 8.0)));\n"
+		"c *= (1.0 - 0.24 * rut) * (1.0 - 0.55 * oil); rough = lerp(rough, 0.52, 0.5 * rut); rough = lerp(rough, 0.34, 0.6 * oil); slope *= 1.0 - 0.45 * rut;\n"
+		// Squares cut out and filled: fresh ones black and fine, old ones grey; a bead of bitumen round each.
+		"float lift = 0.0; float bead = 0.0; float cut = 0.0;\n"
+		"for (int k = 0; k < 2; k++) {\n"
+		"  float2 cell = k == 0 ? float2(9.0, 6.4) : float2(43.0, 37.0); float2 at = p.xy / cell + (k == 0 ? 0.0 : 0.43); float3 id = float3(floor(at), 21.0 + k);\n"
+		"  float pick = Noise.Hash(id); if (pick > (k == 0 ? 0.26 : 0.75)) { continue; }\n"
+		"  float2 size = k == 0 ? float2(0.45 + 1.9 * Noise.Hash(id + 5.0), 0.4 + 1.3 * Noise.Hash(id + 9.0)) : (pick < 0.37 ? float2(21.4, 0.42) : float2(0.42, 18.4));\n"
+		"  float2 mid = k == 0 ? (float2(Noise.Hash(id + 13.0), Noise.Hash(id + 17.0)) - 0.5) * max(cell - 2.0 * size - 0.4, 0.0) : 0.0;\n"
+		"  float2 in_ = abs((frac(at) - 0.5) * cell - mid) - size; float d = max(in_.x, in_.y) + 0.05 * (Noise.Rough(float3(p.xy * 3.0, 4.0)) - 0.5);\n"
+		"  float mend = 1.0 - smoothstep(-0.012, 0.012 + fw, d); float fresh = Noise.Hash(id + 23.0);\n"
+		"  float3 fill = dot(Texture2DSample(Diff3, Diff3Sampler, p.xy / 1.7 + pick).rgb, 0.3333) * float3(1.0, 1.0, 1.03) * lerp(2.1, 6.2, fresh);\n"
+		"  c = lerp(c, fill, mend * 0.92); rough = lerp(rough, 0.86, mend * 0.6); older *= 1.0 - mend; cut = max(cut, mend);\n"
+		"  lift += mend * (fresh - 0.4) * 0.012; bead = max(bead, (1.0 - smoothstep(0.018, 0.03 + fw, abs(d))) * smoothstep(0.3, 0.42, Noise.Rough(float3(p.xy * 0.8, 5.0))));\n"
+		"}\n"
+		// Cracks. Long ones wander; where the road is tired they close to a net of hand-sized pieces. Some were run over with hot bitumen.
+		"float2 wander = float2(Noise.Rough(float3(p.xy * 1.3, 1.0)), Noise.Rough(float3(p.xy * 1.3, 2.0))) - 0.5;\n"
+		"float2 q = p.xy + wander * 0.9; float2 e = float2(0.06, 0.0);\n"
+		"float n0 = Noise.Value(float3(q * 0.33, 7.0)); float2 slant = float2(Noise.Value(float3((q + e.xy) * 0.33, 7.0)) - n0, Noise.Value(float3((q + e.yx) * 0.33, 7.0)) - n0) / 0.06;\n"
+		"float far = abs(n0 - 0.5) / max(length(slant), 0.03); float where = smoothstep(0.44, 0.5, Noise.Rough(g * 0.19 + 5.0)) * (1.0 - cut);\n"
+		"float sealed = step(0.56, Noise.Value(g * 0.05 + 2.0));\n"
+		"float long_ = (1.0 - smoothstep(0.003, 0.009 + fw, far + 0.012 * (Noise.Rough(float3(p.xy * 9.0, 3.0)) - 0.35))) * saturate(0.016 / (0.009 + fw)) * where;\n"
+		"bead = max(bead, (1.0 - smoothstep(0.028, 0.045 + fw, far + 0.03 * (Noise.Rough(float3(p.xy * 4.0, 3.0)) - 0.5))) * where * sealed);\n"
+		"float tired = smoothstep(0.55, 0.64, Noise.Rough(g * 0.27 + 15.0) + 0.05 * rut) * (1.0 - cut); float net = 0.0;\n"
+		"if (tired > 0.0 && fw < 0.08) {\n"
+		"  float2 v = (p.xy + wander * 0.16) / 0.21; float2 vi = floor(v); float one = 9.0; float two = 9.0;\n"
+		"  for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) { float2 o = float2(x, y); float2 r = o + float2(Noise.Hash(float3(vi + o, 3.0)), Noise.Hash(float3(vi + o, 4.0))) - (v - vi);\n"
+		"    float l = length(r); if (l < one) { two = one; one = l; } else if (l < two) { two = l; } } }\n"
+		"  net = (1.0 - smoothstep(0.02, 0.07 + fw * 5.0, two - one)) * saturate(0.03 / (0.02 + fw)) * tired;\n"
+		"}\n"
+		"float crack = max(long_ * (1.0 - bead), net);\n"
+		// The gutter: grit and washed-down dirt, longest wet.
+		"float edge = road * (1.0 - smoothstep(0.05, 0.95, Wide * 0.5 - abs(across) + 0.6 * (Noise.Rough(float3(p.xy * 0.9, 9.0)) - 0.5)));\n"
+		"c = lerp(c, float3(0.085, 0.074, 0.058) * (0.5 + 0.9 * grain), edge * 0.6);\n"
+		// The paint: thermoplastic a few millimetres thick, dirty, thinnest where the chippings stand highest.
+		"if (Paint > 0.5) {\n"
+		"  float hold = Noise.Rough(float3(p.xy * 1.1, 12.0)) * 0.62 + Noise.Rough(float3(p.xy * 7.0, 13.0)) * 0.38 + 0.12 * (1.0 - grain);\n"
+		"  float keep = smoothstep(0.41, 0.47, hold) * (1.0 - crack) * (1.0 - 0.7 * smoothstep(0.62, 0.7, Noise.Rough(float3(p.xy * 0.45, 14.0))));\n"
+		"  float3 white = float3(0.5, 0.49, 0.45) * (0.72 + 0.3 * Noise.Rough(float3(p.xy * 2.4, 15.0))) * lerp(0.82, 1.08, saturate(grain * 0.5));\n"
+		"  c = lerp(c, white, keep); rough = lerp(rough, 0.62, keep * 0.7); lift += keep * 0.003; bead *= 1.0 - keep; slope *= 1.0 - 0.35 * keep;\n"
+		"}\n"
+		"c = lerp(c, float3(0.011, 0.011, 0.012), bead * 0.92); rough = lerp(rough, 0.33, bead * 0.85); slope *= 1.0 - 0.6 * bead;\n"
+		"c *= 1.0 - 0.85 * crack; rough = lerp(rough, 0.95, crack);\n"
+		"lift += bead * 0.004 - crack * 0.008;\n"
+		// Rain: a damp film in broad soft patches, standing water only in ruts, tired spots and along the kerb.
+		"float low = Noise.Rough(g * 0.23 + 40.0) * 0.7 + Noise.Rough(g * 0.9 + 44.0) * 0.3 + 0.05 * rut + 0.10 * edge - 0.05 * (grain - 1.0) - lift * 4.0;\n"
+		"float damp = smoothstep(0.62 - 0.3 * Wet, 0.74 - 0.3 * Wet, low); float pool = smoothstep(0.685 - 0.13 * Wet, 0.7 - 0.13 * Wet, low);\n"
+		"c *= lerp(1.0, 0.5, damp); rough = lerp(rough, rough * 0.55, damp); c *= lerp(1.0, 0.62, pool);\n"
+		"float3 n = float3(slope.x, -slope.y, 0.0) * (1.0 - 0.45 * damp) + float3(0, 0, 1);\n"
+		"#if PIXELSHADER\n"
+		"  float3 px = ddx(p); float3 py = ddy(p); float3 rx = cross(py, float3(0, 0, 1)); float3 ry = cross(float3(0, 0, 1), px); float det = dot(px, rx);\n"
+		"  float3 step_ = (ddx(lift) * rx + ddy(lift) * ry) * sign(det) / max(abs(det), 1e-7); n -= clamp(step_, -0.9, 0.9) * saturate(1.5 - fw / 0.02);\n"
+		"#endif\n"
+		"float2 ripple = float2(Noise.Value(float3(p.xy * 3.2, 1.0)), Noise.Value(float3(p.xy * 3.2, 9.0))) - 0.5;\n"
+		"n = lerp(normalize(n), normalize(float3(ripple * 0.02, 1.0)), pool); rough = lerp(rough, 0.05, pool);\n"
+		"float up = step(0.5, Normal.z); OutNormal = up > 0.5 ? normalize(n) : normalize(Normal); OutRough = saturate(rough);\n"
+		"return saturate(c);\n");
+
+	UMaterial* DistrictArtRoadMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
+	{
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictRoad"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->bTangentSpaceNormal = false;
+		FDistrictArtCode Code(Material, TEXT("District road"), DistrictArtRoadCode, -1500);
+		Code.Add(TEXT("Position"), DistrictArtNode<UMaterialExpressionWorldPosition>(Material, -1000, Code.Row));
+		Code.Add(TEXT("Normal"), DistrictArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
+		Code.Add(TEXT("UV"), DistrictArtNode<UMaterialExpressionTextureCoordinate>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Diff"), Diff, SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Diff2"), Diff, SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Diff3"), Diff, SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Rgh"), Rough, SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("Nor"), Normal, SAMPLERTYPE_Normal);
+		Code.Scalar(TEXT("Tile"), 2.0f);
+		Code.Scalar(TEXT("Mean"), 0.05f);  // the first scan's own brightness
+		Code.Scalar(TEXT("Paint"), 0.0f);
+		Code.Scalar(TEXT("Wet"), 0.5f);
+		Code.Data(TEXT("Wide"), 1, 0.0f);
+		Code.Output(TEXT("OutRough"), CMOT_Float1);
+		Code.Output(TEXT("OutNormal"), CMOT_Float3);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
+		return Material;
+	}
+
 	// Everything that glows. Cells above 0: a tower's panes in the UVs, some of them lit. Paper says what else it is:
 	// 1 paper lantern, 2 bellied lamp pane, 3 round lamp glass or bulb, 4 light panel, 5 a window with a room behind it, 6 a clock's dial.
 	// The sums are those of materials.py (tower_glass, lamp_glass, light_panel, lit_window, hall_window, dial_glass). UVs come from glTF: up is 1 - y.
@@ -1251,6 +1364,7 @@ namespace
 		UMaterial* PhotoCut = nullptr;
 		UMaterial* Screen = nullptr;
 		UMaterial* Advert = nullptr;
+		UMaterial* Road = nullptr;
 		int32 Failures = 0;
 
 		UTexture2D* Texture(const FString& Scan, const TCHAR* Map)
@@ -1540,6 +1654,40 @@ namespace
 		return Out;
 	}
 
+	/** A roadway, or the paint on it: three scans of bitumen, the sums are DistrictArtRoadCode's. */
+	UMaterialInstanceConstant* DistrictArtRoadSlot(FDistrictArtLook& Look, const FString& Slot, const FJsonObject& Row)
+	{
+		FString Scan;
+		FString Second;
+		FString Fresh;
+		UMaterialInstanceConstant* const Out = Look.Instance(Slot, Look.Road);
+		if (!Out || !Row.TryGetStringField(TEXT("sid"), Scan) || !Row.TryGetStringField(TEXT("second"), Second) || !Row.TryGetStringField(TEXT("fresh"), Fresh))
+		{
+			return nullptr;
+		}
+		const auto Picture = [&](const TCHAR* Parameter, UTexture2D* Texture)
+		{
+			if (Texture)
+			{
+				UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, Parameter, Texture);
+			}
+		};
+		Picture(TEXT("Diff"), Look.Texture(Scan, TEXT("diff")));
+		Picture(TEXT("Diff2"), Look.Texture(Second, TEXT("diff")));
+		Picture(TEXT("Diff3"), Look.Texture(Fresh, TEXT("diff")));
+		Picture(TEXT("Rgh"), Look.Texture(Scan, TEXT("rough")));
+		Picture(TEXT("Nor"), Look.Texture(Scan, TEXT("nor")));
+		const auto Set = [&](const TCHAR* Parameter, const TCHAR* Field, float Default)
+		{ UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, Parameter, DistrictArtNumberField(Row, Field, Default)); };
+		Set(TEXT("Tile"), TEXT("tile"), 2.0f);
+		Set(TEXT("Mean"), TEXT("mean"), 0.05f);
+		Set(TEXT("Paint"), TEXT("paint"), 0.0f);
+		Set(TEXT("Wet"), TEXT("wet"), 0.5f);
+		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
+		Look.Failures += DistrictArtSave(Out) ? 0 : 1;
+		return Out;
+	}
+
 	/** A screen of the tower centre: nc_materials.py names its sheet and how the sheet is divided. */
 	UMaterialInstanceConstant* DistrictArtAdvertSlot(FDistrictArtLook& Look, const FString& Slot, const FJsonObject& Row, const FString& Folder)
 	{
@@ -1683,7 +1831,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.PhotoCut = DistrictArtPhotoMaster(Diff, Rough, Normal, true);
 	Look.Screen = DistrictArtScreenMaster(Diff, Rough, Normal);
 	Look.Advert = DistrictArtAdvertMaster(Diff);
-	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen, Look.Advert})
+	Look.Road = DistrictArtRoadMaster(Diff, Rough, Normal);
+	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen, Look.Advert, Look.Road})
 	{
 		if (!Master)
 		{
@@ -1703,7 +1852,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 			Row->TryGetStringField(TEXT("kind"), SlotKind);
 			// Slots with pictures of their own (the Concord's emblem): the pictures lie with the ready-made pieces' ones.
 			Made.Add(Slot, SlotKind == TEXT("picture_mat") ? DistrictArtPhotoSlot(Look, Slot, *Row, Borrowed)
-					: SlotKind == TEXT("advert") ? DistrictArtAdvertSlot(Look, Slot, *Row, Borrowed) : DistrictArtSlot(Look, Slot, *Row, *Slots));
+					: SlotKind == TEXT("advert") ? DistrictArtAdvertSlot(Look, Slot, *Row, Borrowed)
+					: SlotKind == TEXT("road") ? DistrictArtRoadSlot(Look, Slot, *Row) : DistrictArtSlot(Look, Slot, *Row, *Slots));
 		}
 	}
 

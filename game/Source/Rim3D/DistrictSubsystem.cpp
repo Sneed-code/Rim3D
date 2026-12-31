@@ -424,6 +424,10 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 				return;
 			}
 			TArray<float> Data = DistrictPlainData(Where.Num());
+			for (int32 I = 0; I < Where.Num(); ++I)
+			{
+				Data[I * DistrictDataFloats + 1] = static_cast<float>(Where[I].GetScale3D().Y);  // the strip's width: M_DistrictRoad lays its lanes by it
+			}
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};

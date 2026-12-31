@@ -45,6 +45,29 @@ def sheet(m, name, into, colour=True, scale=None):
     return n
 
 
+REAL = []
+
+
+def real_material(slot):
+    """The game's own surfaces as materials.py has them, from the scans in RIM3D_SCANS; None where that is not there."""
+    if not os.environ.get("RIM3D_SCANS"):
+        return None
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import materials
+    if not REAL:
+        try:
+            materials.build_ours(0.0 if a.day else 1.0)
+        except (FileNotFoundError, KeyError) as e:
+            print("real surfaces end at", e)
+        REAL.extend(m.name for m in bpy.data.materials)
+        for m in bpy.data.materials:
+            for q in m.node_tree.nodes if m.node_tree else ():
+                if q.type == "ATTRIBUTE" and q.attribute_type == "INSTANCER":
+                    q.attribute_type = "OBJECT"
+    return bpy.data.materials[slot] if slot in REAL else None
+
+
 OLD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../data/city/district_materials.json")))
 
 
@@ -82,6 +105,10 @@ def material(slot):
     m = bpy.data.materials.get("@" + slot)
     if m:
         return m
+    if not slot.startswith(("KD_", "NC_")) and slot not in ("FINISH", "LITWIN", "OFFICE"):
+        m = real_material(slot)
+        if m:
+            return m
     m = bpy.data.materials.new("@" + slot)
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
@@ -93,7 +120,8 @@ def material(slot):
         kd = "ConcreteSmooth" if slot == "FINISH" else slot[3:]
         if not os.path.exists(os.path.join(a.kit, "textures", "T_KD_%s_BaseColor.jpg" % kd)):
             kd = "PaintedSteel"
-        col = sheet(m, "T_KD_%s_BaseColor.jpg" % kd, None)
+        calm = "C" if os.path.exists(os.path.join(a.kit, "textures", "T_KDC_%s_BaseColor.jpg" % kd)) else ""
+        col = sheet(m, "T_KD%s_%s_BaseColor.jpg" % (calm, kd), None)
         mul = nodes.new("ShaderNodeMix")
         mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
         mul.inputs[0].default_value = 1.0
@@ -105,7 +133,7 @@ def material(slot):
             v.layer_name = "Color"
             links.new(v.outputs[0], mul.inputs[7])
         links.new(mul.outputs[2], b.inputs["Base Color"])
-        orm = sheet(m, "T_KD_%s_ORM.jpg" % kd, None, False)
+        orm = sheet(m, "T_KD%s_%s_ORM.jpg" % (calm, kd), None, False)
         sep = nodes.new("ShaderNodeSeparateColor")
         links.new(orm.outputs[0], sep.inputs[0])
         links.new(sep.outputs[1], b.inputs["Roughness"])
@@ -275,26 +303,26 @@ for key, rows in place["pieces"].items():
             scene.collection.objects.link(o)
             count += 1
 
-# The ground: wet asphalt, paler stone beside the roads.
-for name, size, z in (("Basalt", 3000, 0.0),):
-    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, z))
-    g = bpy.context.object
-    for l in g.data.uv_layers[0].data:
-        l.uv = (l.uv[0] * size / 2.4, l.uv[1] * size / 2.4)
-    m = material("KD_" + name)
-    m = m.copy()
-    n = m.node_tree.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 0.35
-    geo = m.node_tree.nodes.new("ShaderNodeNewGeometry")
-    m.node_tree.links.new(geo.outputs["Position"], n.inputs["Vector"])
-    r = m.node_tree.nodes.new("ShaderNodeMapRange")
-    r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = 0.40, 0.46, 0.06, 0.62
-    m.node_tree.links.new(n.outputs[0], r.inputs[0])
-    b = m.node_tree.nodes["Principled BSDF"]
-    m.node_tree.links.new(r.outputs[0], b.inputs["Roughness"])
-    for l in [l for l in m.node_tree.links if l.to_socket == b.inputs["Base Color"]]:
-        m.node_tree.links.remove(l)
-    b.inputs["Base Color"].default_value = (.022, .022, .025, 1)
-    g.data.materials.clear(); g.data.materials.append(m)
+# The ground: the game's own surfaces, the roads as strips that know their width.
+def strip(name, slot, pts, across=(0, 0), wide=0.0):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(pts, [], [(0, 1, 2, 3)])
+    for key, vals in (("across", (across[0], across[0], across[1], across[1])), ("wide", (wide,) * 4)):
+        me.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", vals)
+    me.materials.append(material(slot))
+    scene.collection.objects.link(bpy.data.objects.new(name, me))
+
+
+H = 1500
+strip("base", place["base"], [(-H, -H, -.004), (H, -H, -.004), (H, H, -.004), (-H, H, -.004)])
+for r in place["ribbons"]:
+    paved = r["material"] in ("commons", "paving")
+    for p, q in zip(r["points"], r["points"][1:]):
+        p, q = Vector((*p, 0)), Vector((*q, 0))
+        d = (q - p).normalized(); h = r["width"] / 2; out = 0 if paved else h
+        p, q, n = p - d * out, q + d * out, Vector((-d.y, d.x, 0)) * h
+        z = Vector((0, 0, .001 + .0003 * r.get("order", 0) + (.015 if paved else 0)))
+        strip("road", "LANE" if paved else r["material"].upper(), [p - n + z, q - n + z, q + n + z, p + n + z], (-h, h), r["width"])
 
 if not a.day:
     near = sorted(place["lights"], key=lambda l: (Vector(l[:3]) - eye).length)[:70]

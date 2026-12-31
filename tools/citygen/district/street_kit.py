@@ -133,28 +133,25 @@ def gutter():
 
 
 def crossing():
-    """One white stone bar of a crossing and the dark one beside it, 1 m along the street by 3.4 m, let into the road; studs at both ends."""
-    r = random.Random(4)
+    """One white bar of a crossing, 3.8 m long: thermoplastic two or three millimetres thick, laid by hand in two passes, so its rim is not a ruler's.
+    Where wheels have taken it is the material's work (materials.py, road)."""
+    return painted(-1.9, 1.9, .27, 4)
+
+
+def painted(x0, x1, half, seed):
+    r = random.Random(seed)
     m = Mesh()
-    for i in range(5):
-        a, b = -1.7 + .68 * i, -1.7 + .68 * (i + 1)
-        k = r.uniform(.8, 1.1)
-        detail.bevel_box(m, a + .006, b - .006, -.27, .27, -.03, .016, "VN_WHITE", .008, (k, k, k * .96)) if detail.LOD < 2 else m.box(a, b, -.27, .27, 0, .016, "VN_WHITE")
-    for x in (-1.85, 1.85):
-        detail.turned(m, x, 0, .0, [(.05, 0), (.05, .014), (.03, .02), (0, .021)], "VN_GOLD", 10)
+    n = (18, 6, 2, 1)[detail.LOD]
+    xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
+    side = [(-half + r.uniform(-.012, .012), half + r.uniform(-.012, .012)) for _ in xs]
+    for (a, b), (p, q), (u, v) in zip(zip(xs, xs[1:]), side, side[1:]):
+        m.face([(a, p, .0035), (b, u, .0035), (b, v, .0035), (a, q, .0035)], "ROADPAINT")
     return m
 
 
 def lane_mark():
-    """A 3 m dash of worn white between two rows of pale setts."""
-    m = Mesh()
-    r = random.Random(9)
-    n = (12, 6, 1, 1)[detail.LOD]
-    for i in range(n):
-        a = -1.5 + 3 * i / n
-        k = r.uniform(.7, 1.1)
-        m.box(a + .006, a + 3 / n - .006, -.07, .07, -.01, .014, "VN_WHITE", (k, k, k * .95))
-    return m
+    """A 3 m dash of white paint on the bitumen."""
+    return painted(-1.5, 1.5, .065, 9)
 
 
 def median(end):
