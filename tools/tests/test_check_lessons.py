@@ -63,6 +63,30 @@ class CheckLessons(unittest.TestCase):
                                               "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
         self.assertEqual(self.codes(), [("A.cpp", 3, "const-sim")])
 
+    def test_town_compile_faults(self):  # 2026-12-30: each stopped the PC's compile
+        self.write("tools/known_types.txt", "UPoseable\nAActor\nFName\n")
+        self.write("game/Source/Rim3D/Gui.cpp", "void F()\n{\n\tDraw->AddRect(A, B, C, 3.0f * S, 0, (On ? 2.0f : 1.0f) * S);\n\tDraw->PathStroke(IM_COL32(0, 0, 0, 90), 0, 3.5f);\n"
+                   "\tDraw->AddRect(A, B, C, 3.0f, 1.5f, 0);\n\tDraw->PathStroke(IM_COL32(0, 0, 0, 90), 3.5f);\n\tDraw->AddPolyline(P, 6, C, 1.0f, ImDrawFlags_Closed);\n}\n")
+        self.write("game/Source/Rim3D/Drop.cpp", "void F()\n{\n\tR.registry().get_or_emplace<colony::Colonist>(V);\n\t(void)R.get_or_emplace<colony::Colonist>(V);\n"
+                   "\tbool Any =\n\t\tR.any_of<int>(V);\n\tauto& C = R.get_or_emplace<int>(V);\n}\n")
+        self.write("game/Source/Rim3D/Weak.h", "class UPoseable;\nclass APiece : public AActor\n{\n\tvoid Add(UPoseable* Mesh, FName Bone) { Bones.Add({Mesh, Bone}); }\n"
+                   "\tvoid Keep(UPoseable* Mesh) { Meshes.Add(Mesh); }\n\tstruct FBone { TWeakObjectPtr<UPoseable> Mesh; FName Name; };\n\tTArray<TObjectPtr<UPoseable>> Meshes;\n};\n")
+        self.write("game/Source/Rim3D/Name.cpp", "class USimPawns {};\nvoid F()\n{\n\tG<USimPawns>();\n\tG<UPawns>();\n}\n")
+        found = [c for c in self.codes() if c[2] in ("imgui-order", "dropped-result", "weak-in-header") or c[0] == "Name.cpp"]
+        self.assertEqual(sorted(found), [("Drop.cpp", 3, "dropped-result"), ("Gui.cpp", 3, "imgui-order"), ("Gui.cpp", 4, "imgui-order"),
+                                         ("Name.cpp", 5, "unknown-type"), ("Weak.h", 4, "weak-in-header")])
+
+    def test_deaf_look(self):  # boats, 2026-12-31: the player looked into the forest, no water to cast in
+        self.write("game/Source/Rim3D/SmokeTestA.cpp", "void F()\n{\n\tPC->SetControlRotation(R);\n\tBody->Look(1.0f, 2.0f);\n}\n")
+        self.write("game/Source/Rim3D/Pawn.cpp", "void F()\n{\n\tPC->SetControlRotation(R);\n}\n")
+        self.assertEqual(self.codes(), [("SmokeTestA.cpp", 3, "deaf-look")])
+
+    def test_view_reset(self):  # the crash in insectlair, 2026-12-31
+        call = '\tPC->ConsoleCommand(TEXT("r.ResetViewState"));\n'
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n" + call + "}\n")
+        self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tFlushRenderingCommands();\n" + call + "}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 3, "view-reset")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
@@ -154,6 +178,8 @@ class CheckLessons(unittest.TestCase):
         self.assertNotIn("menu-at-start", [c for _p, _l, c in self.codes()])
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early.replace('Orders()->SelectBuilding(TEXT("Wall"))', "Hud()->OpenTab(EHudTab::Colony)") + "}\n")
+        self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())  # feasts, 2026-12-31
 
     def test_stale_sim(self):
         body = "bool UFenceSubsystem::Look() const\n{\n\tif (%s) { return false; }\n\treturn BuiltSim->map().width() > 0;\n}\n"
@@ -172,6 +198,28 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/Wolf.cpp", eyes % ("Before", "Before"))
         self.assertIn(("Wolf.cpp", 3, "step-edge"), self.codes())
 
+    def test_wrong_frame(self):
+        body = ("void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tconst float Passed = GetWorld()->GetDeltaSeconds();\n"
+                "\tconst float Moved = FVector::Dist(At, State->Last);\n\t%s\n}\n")
+        for bad in ("const float Allowed = 12.0f + 450.0f * Passed;", "if (Moved > 15.0f + 650.0f * GetWorld()->GetDeltaSeconds()) { Fail(); }",
+                    "State->Fastest = FMath::Max(State->Fastest, FVector::Dist(At, State->Last) / Passed);",
+                    "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(Steps - State->ClimberStep + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % bad)
+            self.assertIn(("SmokeTestAir.cpp", 6, "wrong-frame"), self.codes(), bad)
+        for good in ("const float Allowed = 12.0f + 450.0f * FMath::Max(Passed, State->LastPassed);", "State->Clock += Passed;",
+                     "State->Yaw = FMath::Clamp(Want, -90.0f * Passed, 90.0f * Passed);",
+                     "State->ClimberJump = FMath::Max(State->ClimberJump, FVector::Dist(At, State->Last) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));"):
+            self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % good)
+            self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()], good)
+        self.write("game/Source/Rim3D/SmokeTestHolsters.cpp", body % "const float Allowed = 12.0f + 450.0f * Passed;")
+        self.assertNotIn("wrong-frame", [c for _p, _l, c in self.codes()])
+
+    def test_bare_pawn(self):
+        body = 'void F()\n{\n\tMaxPhaseStep = 0.1f;\n\tA->Who = Sim->things().spawn("Human", C);\n%s\tB->Submit(colony::SetLineageCommand{A->Who, "Harpy"});\n}\n'
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "")
+        self.assertIn(("SmokeTestAir.cpp", 5, "bare-pawn"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestAir.cpp", body % "\tGive<colony::PawnLooks>(A->Who);\n")
+        self.assertNotIn("bare-pawn", [c for _p, _l, c in self.codes()])
     def test_slow_physics(self):
         head = "[/Script/Engine.PhysicsSettings]\nbSubstepping=True\nMaxSubstepDeltaTime=0.016667\nMaxSubsteps=16\n"
         self.write("game/Source/Rim3D/PhysicsClock.h", "constexpr float MaxFrameSeconds = 0.1f;\n")

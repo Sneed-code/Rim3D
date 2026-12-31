@@ -73,7 +73,7 @@ health). A chase that has not caught its prey within `huntChaseSteps` (1200) or 
 dropped and the predator waits `huntCooldown` (900) before looking again, or `huntLook` (300) if there
 was nothing to hunt.
 
-A kill (`stats.kills`) is walked to and eaten for `gorgeSteps` (240): the corpse is removed and the
+A kill (`stats.kills`) is walked to and eaten for `gorgeSteps` (240): it eats what it can hold (the corpse stays until 90 % is gone, [wildlife.md](wildlife.md)) and the
 predator gains the meat as nutrition (`race.meatAmount` x 0.05, RimWorld's raw meat). Wild animals
 still do not starve, so a hungry predator hunts again and again.
 

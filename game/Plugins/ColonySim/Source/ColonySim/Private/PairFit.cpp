@@ -26,6 +26,9 @@ constexpr double kFitThigh = 0.085;
 constexpr double kFitHalfPalm = 0.028;    // the palm's skin before the hand's bones
 constexpr double kFitPalmLength = 0.080;  // the wrist to the palm's middle
 constexpr double kFitStretch = 0.10;      // leaning and a shoulder brought forward give this much more reach
+constexpr double kFitStrokeBeside = 0.15;  // a hand this far beside an animal still finds its side
+constexpr double kFitSlideAside = 0.10;   // a sliding hand stays this near the spine: further out the back falls away
+constexpr double kFitSlideOver = 0.020;   // ...and this far over the spot's own height: the shoulder blades stand out between the spots
 constexpr double kFitHeadRadius = 0.115;
 constexpr double kFitHeadHeight = 1.65;    // the head's joint over the floor
 constexpr double kFitShoulderHeight = 1.43;
@@ -55,6 +58,34 @@ double fitClamp(double v, double most) { return std::clamp(v, -most, most); }
 double fitDegrees(double radians) { return radians * 180.0 / kFitPi; }
 
 const char* const kFitSpotNames[kSpots] = {"None", "Hand", "Forearm", "UpperArm", "Shoulder", "UpperBack", "LowerBack", "Chest", "Belly", "Thigh"};
+
+bool fitLies(const Body& b, const V3& up) { return std::fabs(dot(normal(sub(b.neck, b.pelvis)), up)) < 0.5; }
+
+// The place on `other`'s back under `palm`, between its lower end and the shoulders, no further off than the arm from
+// `shoulder` reaches.
+void fitUnderPalm(const Body& other, const V3& palm, const V3& shoulder, double reach, V3& at, V3& out) {
+    const V3 spine = sub(other.neck, other.pelvis);
+    const V3 right = fitRight(other);
+    V3 low;
+    V3 high;
+    V3 side;
+    spotOn(other, Spot::LowerBack, 0, low, side);
+    spotOn(other, Spot::UpperBack, 0, high, side);
+    out = mul(fitFront(other), -1.0);
+    const double most = kFitSlideAside * other.size;
+    const V3 axis = sub(high, low);
+    const double up = std::clamp(dot(sub(palm, low), axis) / std::max(dot(axis, axis), 1.0e-9), -0.1, 1.35);
+    const V3 along = add(low, mul(axis, up));
+    const V3 middle = sub(along, mul(right, dot(sub(along, add(other.pelvis, mul(spine, 0.5))), right)));
+    double aside = fitClamp(dot(sub(palm, middle), right), most);
+    at = add(middle, mul(right, aside));
+    const double missing = length(sub(at, shoulder)) - reach;
+    if (missing > 0.0) {
+        aside = fitClamp(aside + (dot(sub(shoulder, middle), right) > 0.0 ? missing : -missing), most);
+        at = add(middle, mul(right, aside));
+    }
+    at = add(at, mul(out, kFitSlideOver * other.size));
+}
 
 }  // namespace
 
@@ -152,7 +183,7 @@ Fit fitPair(const Body& mine, const Body& other, int me, const std::vector<Touch
     for (const Touch& touch : touches) {
         const double w = static_cast<double>(touchWeight(touch, time, seconds, loop)) * share;
         const bool trunk = touch.on == Spot::UpperBack || touch.on == Spot::LowerBack;
-        held = std::max(held, trunk ? w : 0.0);
+        held = std::max(held, trunk && !touch.slides ? w : 0.0);
         close = std::max(close, trunk || touch.on == Spot::Shoulder ? w : 0.0);
         const int side = touch.hand == 1 ? 1 : 0;
         const int theirs = touch.side == 1 ? 1 : 0;
@@ -181,6 +212,10 @@ Fit fitPair(const Body& mine, const Body& other, int me, const std::vector<Touch
             // Palm on palm: the one who gave the hand holds it from above.
             out = mul(up, taken ? -1.0 : 1.0);
             goal.frame.fingers = normal(fitFlatten(across, out));
+        } else if (touch.slides) {
+            const double arm = length(sub(mine.elbow[my], mine.shoulder[my])) + length(sub(mine.wrist[my], mine.elbow[my]));
+            fitUnderPalm(other, fitMix(mine.wrist[my], mine.knuckle[my], 0.85), mine.shoulder[my], arm, at, out);
+            goal.frame.fingers = normal(fitFlatten(fingersNow, out));
         } else {
             if (!spotOn(other, touch.on, their, at, out)) {
                 continue;
@@ -242,6 +277,72 @@ Fit fitPair(const Body& mine, const Body& other, int me, const std::vector<Touch
     return fit;
 }
 
+bool topOf(const std::vector<unclip::Tube>& animal, const V3& over, double beside, const V3& up, V3& at, V3& out) {
+    constexpr int kBeads = 12;  // round slices looked at along each tube
+    bool found = false;
+    bool on = false;
+    double best = 0.0;
+    for (const unclip::Tube& tube : animal) {
+        for (int i = 0; i <= kBeads; ++i) {
+            const double along = static_cast<double>(i) / kBeads;
+            const V3 middle = fitMix(tube.a, tube.b, along);
+            const double radius = tube.ra + (tube.rb - tube.ra) * along;
+            const V3 aside = fitFlatten(sub(over, middle), up);
+            const double off = length(aside);
+            const bool here = off <= radius * 0.8;  // the rest of it is its flank, too steep for a palm
+            if (radius <= 0.0 || (!here && (on || off - radius > beside))) {
+                continue;
+            }
+            const double sideways = std::min(off, radius * 0.8);
+            const V3 way = add(mul(normal(aside), off > 1.0e-6 ? sideways / radius : 0.0),
+                               mul(up, std::sqrt(std::max(0.0, 1.0 - sideways * sideways / (radius * radius)))));
+            const V3 top = add(middle, mul(way, radius));
+            const double score = here ? dot(top, up) : radius - off;
+            if (!found || (here && !on) || score > best) {
+                found = true;
+                on = here;
+                best = score;
+                at = top;
+                out = way;
+            }
+        }
+    }
+    return found;
+}
+
+Fit strokeFit(const Body& mine, const std::vector<unclip::Tube>& animal, const std::vector<Touch>& strokes, float time, float seconds, bool loop,
+              const V3& up) {
+    Fit fit;
+    if (mine.size <= 0.0 || animal.empty()) {
+        return fit;
+    }
+    for (const Touch& stroke : strokes) {
+        const double w = static_cast<double>(touchWeight(stroke, time, seconds, loop));
+        const int my = stroke.hand == 1 ? 1 : 0;
+        HandGoal& goal = fit.hand[my];
+        V3 at;
+        V3 out;
+        const V3 palm = add(mine.wrist[my], mul(normal(sub(mine.knuckle[my], mine.wrist[my])), kFitPalmLength * mine.size));
+        if (w <= goal.weight || !topOf(animal, palm, kFitStrokeBeside * mine.size, up, at, out)) {
+            continue;
+        }
+        const V3 along = fitFlatten(sub(mine.knuckle[my], mine.wrist[my]), out);
+        goal.frame.fingers = normal(length(along) > 0.01 * mine.size ? along : fitFlatten(fitFront(mine), out));
+        goal.frame.palm = mul(out, -1.0);
+        goal.wrist = sub(add(at, mul(out, kFitHalfPalm * mine.size)), mul(goal.frame.fingers, kFitPalmLength * mine.size));
+        goal.weight = w;
+        const V3 to = sub(goal.wrist, mine.shoulder[my]);
+        const double arm = (length(sub(mine.elbow[my], mine.shoulder[my])) + length(sub(mine.wrist[my], mine.elbow[my]))) * 0.97;
+        const double missing = length(to) - arm;
+        if (missing > 0.0) {
+            const double back = std::max(length(sub(mine.neck, mine.pelvis)), 0.01 * mine.size);
+            fit.lean = std::max(fit.lean, w * std::min(kFitLeanMost, fitDegrees(missing / back)));
+            goal.weight = w * std::clamp(1.0 - (missing - kFitStretch * mine.size) / (kFitStretch * mine.size), 0.0, 1.0);
+        }
+    }
+    return fit;
+}
+
 void bodyTubes(const Body& body, Capsule (&tubes)[kBodyTubes]) {
     const double m = body.size;
     const double radius = (0.115 + kFitGirth * std::clamp(body.girth, -1.0, kFitWidest)) * m;
@@ -292,6 +393,30 @@ void Follow::ease(const Fit& want, double deltaSeconds) {
 
 const Fit& Follow::release(double deltaSeconds) {
     ease(Fit{}, deltaSeconds);
+    return now_;
+}
+
+const Fit& Follow::stroke(const Body& mine, const std::vector<unclip::Tube>& animal, const std::vector<Touch>& strokes, float time, float seconds, bool loop,
+                          const V3& up, double deltaSeconds) {
+    const Fit want = strokeFit(mine, animal, strokes, time, seconds, loop, up);
+    ease(want, deltaSeconds);
+    const V3 right = fitRight(mine);
+    const V3 front = fitFront(mine);
+    for (int h = 0; h < 2; ++h) {
+        HandGoal& hand = now_.hand[h];
+        if (hand.weight <= 0.0) {
+            pole_[h] = V3{};
+            continue;
+        }
+        if (want.hand[h].weight > 0.0) {
+            const bool fresh = length(pole_[h]) < 0.5;
+            const double part = fresh ? 1.0 : followShare(deltaSeconds, kFollowGoal);
+            hand.wrist = fitMix(hand.wrist, want.hand[h].wrist, part);
+            hand.frame.fingers = normal(fitMix(hand.frame.fingers, want.hand[h].frame.fingers, part));
+            hand.frame.palm = normal(fitFlatten(fitMix(hand.frame.palm, want.hand[h].frame.palm, part), hand.frame.fingers));
+        }
+        pole_[h] = naturalPole(mine.shoulder[h], hand.wrist, up, front, right, h == 1);
+    }
     return now_;
 }
 
@@ -362,6 +487,7 @@ constexpr double kFitNear = 0.26;      // a hand this near a spot (share of a me
 constexpr double kFitNearHand = 0.20;  // ...and the other's hand
 constexpr double kFitHolding = 0.55;   // chests this near face to face: they hold each other
 constexpr float kFitShortest = 0.5f;   // seconds
+constexpr double kFitStroke = 0.12;    // a hand on a back that goes this far up and down it strokes it
 
 struct FitSpotAt {
     Spot spot = Spot::None;
@@ -384,6 +510,9 @@ double closerBy(const std::vector<Body>& lead, const std::vector<Body>& partner,
     const size_t frames = std::min(lead.size(), partner.size());
     for (const Touch& t : touches) {
         const bool back = t.on == Spot::UpperBack || t.on == Spot::LowerBack;
+        if (t.slides) {
+            return 0.0;  // the bed or table says where they are
+        }
         if (!back && t.on != Spot::Shoulder) {
             continue;
         }
@@ -412,7 +541,7 @@ std::vector<Touch> findTouches(const std::vector<Body>& lead, const std::vector<
     std::vector<Touch> found;
     const size_t frames = std::min(lead.size(), partner.size());
     const size_t least = static_cast<size_t>(std::max(1.0f, kFitShortest * fps));
-    const auto lies = [&](const Body& b) { return std::fabs(dot(normal(sub(b.neck, b.pelvis)), up)) < 0.5; };
+    const auto lies = [&](const Body& b) { return fitLies(b, up); };
     const auto holding = [&](size_t f) {
         const Body& a = lead[f];
         const Body& b = partner[f];
@@ -489,6 +618,17 @@ std::vector<Touch> findTouches(const std::vector<Body>& lead, const std::vector<
                     t.side = spot.side;
                     t.from = static_cast<float>(f) / fps;
                     t.to = static_cast<float>(end) / fps;
+                    if (back(t.on) && lies(other[f])) {
+                        double lowest = 1.0e9;
+                        double most = -1.0e9;
+                        for (size_t i = f; i < end; ++i) {
+                            const Body& o = other[i];
+                            const double at = dot(sub(me[i].wrist[hand], o.pelvis), normal(sub(o.neck, o.pelvis))) / o.size;
+                            lowest = std::min(lowest, at);
+                            most = std::max(most, at);
+                        }
+                        t.slides = most - lowest > kFitStroke;
+                    }
                     // Two hands together are one touch, told by the one who leads.
                     const bool told = by == 1 && t.on == Spot::Hand && std::any_of(found.begin(), found.end(), [&](const Touch& o) {
                         return o.by == 0 && o.on == Spot::Hand && o.hand == t.side && o.side == t.hand && o.from < t.to && o.to > t.from;

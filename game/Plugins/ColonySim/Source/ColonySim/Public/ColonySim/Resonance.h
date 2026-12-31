@@ -63,7 +63,7 @@ struct ResonanceEffects {
 
 // One Powers def, read once.
 struct PowerDef {
-    enum class Kind : uint8_t { Stun, PainFactor, MovingMax, Jump, Frenzy, Scatter, Douse };
+    enum class Kind : uint8_t { Stun, PainFactor, MovingMax, Jump, Frenzy, Scatter, Douse, Cut, Fetch };
     DefId def;
     std::string defName;
     Kind kind = Kind::Stun;
@@ -81,7 +81,8 @@ struct PowerDef {
     float maxBodySize = 0.0f;    // jump, scatter: bigger pawns can't be moved
     float radius = 0.0f;         // over 0: everyone but the caster this close to the target; douse: cells round `cell`
     float distance = 0.0f;       // scatter: the furthest it throws someone
-    bool onCell() const { return kind == Kind::Douse; }  // aimed at a cell, not at a pawn
+    bool granted = false;        // the Party Line's (party-line.md): nobody learns it, and a sealed ear doesn't hear it
+    bool onCell() const { return kind == Kind::Douse || kind == Kind::Cut; }  // aimed at a cell, not at a pawn
 };
 
 // The numbers from ResonanceRules (data/defs/Rules). The code falls back to the same values.
@@ -151,6 +152,10 @@ public:
     static bool frenzied(const entt::registry& reg, Entity pawn);
     // Puts out the fires within `radius` metres of a cell (Fire); without it dousing does nothing.
     void setDouse(std::function<void(CellPos, float)> douse) { douse_ = std::move(douse); }
+    // Stops guns, domes and machines within a radius for so many steps; the last is who did it.
+    void setCut(std::function<void(CellPos, float, int, Entity)> cut) { cut_ = std::move(cut); }
+    // Who can't hear a granted power (Caller.h).
+    void setDeaf(std::function<bool(Entity)> deaf) { deaf_ = std::move(deaf); }
 
     // What powers do to health right now: HealthSystem asks for every pawn it works out.
     void healthMods(Entity pawn, HealthMods& mods) const;
@@ -176,6 +181,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::vector<Entity> scratch_;
     std::function<void(CellPos, float)> douse_;
+    std::function<void(CellPos, float, int, Entity)> cut_;
+    std::function<bool(Entity)> deaf_;
 
     bool canAct(Entity pawn) const;
     bool checkTarget(Entity pawn, const PowerDef& p, Entity target, CellPos cell, std::string& error) const;
@@ -185,6 +192,7 @@ private:
     void jump(Entity pawn, CellPos cell);
     void affect(Entity caster, const PowerDef& p, Entity target);  // the stun, numb, burden, frenzy or scatter itself
     void scatter(Entity caster, const PowerDef& p, Entity target);
+    void fetch(Entity caster, const PowerDef& p, Entity target);
     bool canAffect(const PowerDef& p, Entity target, std::string& error) const;
     std::vector<Entity> inArea(Entity caster, const PowerDef& p, float x, float y, int level) const;
     void effectsChanged(Entity pawn);

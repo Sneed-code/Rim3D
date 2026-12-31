@@ -49,6 +49,11 @@
     "ours": ["moodOffset", "durationDays", "extendsDuration: sneed 2026-12-15, +3 for a day; another fine meal adds a day to what is left", "healFactor: sneed 2026-12-15, wounds heal 20% faster while the memory lasts (Health.cpp)"]
   },
   {
+    "defName": "Swam", "label": "refreshed by a swim", "source": "ours",
+    "moodOffset": 4, "durationDays": 1, "trigger": "Swam",
+    "ours": ["everything: sneed 2026-12-24, docs/design/pools.md; another swim starts the day again"]
+  },
+  {
     "defName": "AteLavishMeal", "label": "ate a lavish meal", "source": "RimWorld",
     "moodOffset": 5, "durationDays": 1, "trigger": "AteLavishMeal", "notTrait": "Ascetic", "extendsDuration": true, "healFactor": 0.35,
     "ours": ["moodOffset", "durationDays", "extendsDuration: sneed 2026-12-15, +5 for a day; another lavish meal adds a day to what is left", "healFactor: sneed 2026-12-15, wounds heal 35% faster while the memory lasts (Health.cpp)"]

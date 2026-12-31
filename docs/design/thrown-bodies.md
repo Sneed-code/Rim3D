@@ -1,5 +1,7 @@
 # Thrown bodies: the T-rex's grab, run-downs and riders flung off
 
+Things in the air, blows between things and people, and telekinesis use the same law: [abilities.md](abilities.md).
+
 sneed, 2026-12-23: a T-rex that bites, lifts, holds, shakes and flings a pawn; the pawn bounces off solid things and gets up
 again; the same for people flung from or hit by vehicles; and whatever hits someone is slowed by their weight. All of it is one
 rule in the sim (`Thrown.h`, `ThrowSystem`). RimWorld throws nobody about, so every number is ours (`Rules/ThrowRules`).

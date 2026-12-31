@@ -17,6 +17,7 @@
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -968,7 +969,7 @@ void UColonyHudSubsystem::DrawMedicalScreen(USimSubsystem& Bridge, float Scale)
 	if (PatientPicked != colony::kNoEntity && Sim.healthReport(PatientPicked, Report))
 	{
 		const colony::ThingView* View = Snapshot.find(PatientPicked);
-		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) : FString(TEXT("Patient")));
+		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) + JobTitleText::After(Sim, View->id) : FString(TEXT("Patient")));
 		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Pain %.0f%%   Blood lost %.0f%%   Bleeding %.0f%% a day"), Report.pain * 100.0f,
 			Report.bloodLoss * 100.0f, Report.bleedPerDay * 100.0f));
 		if (ImGui::BeginChild("##HudMedicalReport", ImVec2(600.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.22f), ImGuiChildFlags_Borders))
@@ -1147,7 +1148,7 @@ void UColonyHudSubsystem::DrawPrisonersScreen(USimSubsystem& Bridge, float Scale
 			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, Suppression < 0.333f ? ColonyHud::Bad() : (Suppression < 0.5f ? ColonyHud::Warn() : ColonyHud::Good()));
 			ImGui::ProgressBar(Suppression, ImVec2(180.0f * Scale, 0.0f), TCHAR_TO_UTF8(*FString::Printf(TEXT("Suppression %d%%"), FMath::RoundToInt32(Suppression * 100.0f))));
 			ImGui::PopStyleColor();
-			ColonyHud::Tip(TEXT("Falls by itself; wardens raise it by talking to the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
+			ColonyHud::Tip(TEXT("Falls 16% a day. At 50% a colonist who does warden work holds a short session with the slave, which gives 65% back. You can also order one: select a colonist and right-click the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
 			ImGui::TableNextColumn();
 			if (ColonyHud::Button(TEXT("Emancipate")))
 			{

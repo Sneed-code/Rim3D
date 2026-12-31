@@ -107,7 +107,7 @@ std::string InspirationSystem::defOf(Entity pawn) const {
 
 bool InspirationSystem::colonist(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    return reg.valid(pawn) && reg.all_of<Thing, Position, Colonist, Mood>(pawn) && !reg.all_of<Prisoner>(pawn);
+    return reg.valid(pawn) && reg.all_of<Thing, Position, Colonist, Mood>(pawn) && !reg.any_of<Prisoner, Slave>(pawn);
 }
 
 bool InspirationSystem::eligible(Entity pawn, const std::string& def) const {

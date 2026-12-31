@@ -901,7 +901,7 @@ void OilSystem::step(int64_t second) {
             netOfLeak(leaks_[l], on);
             for (const int n : on) {
                 const size_t i = static_cast<size_t>(n);
-                if (!nets_[i].any) {
+                if (!nets_[i].any || (outlets && nets_[i].fluid == Fluid::Water && takesWater_ && !takesWater_(leaks_[l].cell))) {
                     continue;
                 }
                 const double most = (outlets ? numbers_.outletPerDay : numbers_.leakPerDay) * kOilDay - spill[l];

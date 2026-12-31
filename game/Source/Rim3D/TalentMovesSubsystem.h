@@ -12,6 +12,7 @@
 #include "TalentMovesSubsystem.generated.h"
 
 class USimSubsystem;
+struct FAbilityTile;
 
 namespace colony
 {
@@ -28,10 +29,10 @@ struct FTalentMovesStats
 
 /**
  * The main character's talent moves in play (docs/design/talents.md, "Moves"): one a tree, on the number keys 1 to 4 in the
- * order of the trees (rebindable), a small bar of them under the health and stamina bars, and how they look going off.
+ * order of the trees (rebindable), their tiles on the abilities' bar (UAbilitySubsystem, abilities.md), and how they look going off.
  *
  * - A tile shows the talent's picture, its key, a dark cover that runs down while it comes back, and a bright edge while it works.
- * - While one works the edges of the screen glow in its colour; the field barrier has a bar of what it still holds.
+ * - While one works the edges of the screen glow in its colour; the field barrier has a bar of what it still holds under the health and stamina bars.
  * - The force wave throws a ring of dust out along the ground (UBlastFxSubsystem::AddSlamImpact).
  *
  * Nothing is drawn, and the number keys do what they always did, until a move is learned. Console: Talents.Bar 0|1.
@@ -54,6 +55,9 @@ public:
 	/** The key action of the tree at this place (0 to 3). */
 	static ERim3DAction ActionOf(int32 TreeIndex);
 
+	/** The learned moves' tiles for the bar at the foot of the screen (UAbilitySubsystem draws it), in the order of their keys. */
+	void GetTiles(TArray<FAbilityTile>& Out) const;
+
 	const FTalentMovesStats& GetStats() const { return Stats; }
 
 protected:
@@ -63,7 +67,7 @@ private:
 	void OnSimEvent(const colony::Event& Event);
 	/** The walked main character's talents, or null (not walking, or another colonist). */
 	const colony::TalentView* FindTalents() const;
-	void DrawBar(const USimSubsystem& Source, const colony::TalentView& Talents);
+	void DrawWorking(const USimSubsystem& Source, const colony::TalentView& Talents);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FDelegateHandle EventHandle;

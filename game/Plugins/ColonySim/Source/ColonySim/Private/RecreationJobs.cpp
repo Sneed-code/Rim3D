@@ -10,10 +10,12 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -87,6 +89,9 @@ bool JobSystem::makeRecreationJob(Entity pawn, Job& out, float playUntil) {
         if (job.thing != kNoEntity) {
             factor = static_cast<float>(defs_.get(reg.get<Thing>(job.thing).def).number("building.joyGainFactor", 1.0));
         }
+        if (activity.swims && temperature_ != nullptr && temperature_->temperatureAt(cellOf(at)) >= pools_->rules().hotAirC) {
+            factor *= pools_->rules().hotJoy;  // nothing like cold water on a hot day
+        }
         const float gain = recreation_.gainPerHour(activity, *joy) * factor;
         const float dist = recJobsDistSq(at, job.cell);
         // On equal joy a game at a building beats a stroll or stargazing (they cost no walk).
@@ -126,7 +131,7 @@ bool JobSystem::strollCell(Entity pawn, CellPos& out, bool wander) {
     const CellPos from = cellOf(at);
     const auto usable = [&](CellPos c) {
         // Inside its allowed area (sneed 2026-12-07: Home keeps pawns from venturing too far).
-        return map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
+        return map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && (pools_ == nullptr || pools_->poolAt(c) == nullptr) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
                (areas_ == nullptr || areas_->allowsWork(pawn, c)) && canReach(from, c);
     };
     if (wander) {
@@ -211,6 +216,9 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
     out = Job{};
     out.type = JobType::Recreate;
     out.activity = activity.def;
+    if (activity.swims) {
+        return swimSpot(pawn, activity, out);
+    }
     if (activity.building.empty() && activity.buildingFlag.empty() && !activity.chairs) {
         if (activity.exerts && (health_.needsTending(pawn) || health_.needsRest(pawn))) {
             return false;
@@ -463,6 +471,9 @@ JobSystem::StepResult JobSystem::play(Entity pawn, Job& job, std::string& why) {
                           (joy->level - before) * recreation_.toleranceGainFraction, recreation_.toleranceMax);
     }
 
+    if (activity->swims) {
+        return playSwim(pawn, job, now() >= job.until || joy->level >= 1.0f, why);
+    }
     if (now() >= job.until || joy->level >= 1.0f) {
         return StepResult::Next;
     }

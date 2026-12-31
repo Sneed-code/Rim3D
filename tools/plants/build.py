@@ -21,6 +21,7 @@ import kit  # noqa: E402
 from recipes import RECIPES  # noqa: E402
 from scans import LOW, SCANS, SOLIDS, WRAP  # noqa: E402
 
+STILL = {"Snag", "FallenLog", "RootPlateStump", "BracketFungi", "ButtressFlange", "MangroveArch", "BreathingRoots", "LeafLitter", "BrownLitter", "FineLitter", *SOLIDS}  # no wind bends these
 MAX_LOD0 = 120000  # triangles; a scan above this starts at its next detail level
 
 
@@ -202,7 +203,7 @@ def main():
         for n in sorted(lib["species"]):
             s = lib["species"][n]
             ages = ",\n".join(f'        "{a}": [\n' + ",\n".join("          " + json.dumps(e) for e in v) + "]" for a, v in s["ages"].items())
-            rows.append(f'    "{n}": {{"attach": "{s["attach"]}", "ages": {{\n{ages}}}}}')
+            rows.append(f'    "{n}": {{"attach": "{s["attach"]}",{' "still": true,' if n in STILL else ''} "ages": {{\n{ages}}}}}')
         f.write(",\n".join(rows) + "\n  }\n }\n]\n")
     m = sum(len(v) for s in lib["species"].values() for v in s["ages"].values())
     print(len(lib["species"]), "species,", m, "models,", len(tex), "texture sets")

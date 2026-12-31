@@ -1,6 +1,13 @@
 {
   "note": "V22. Which downloaded files each cue plays, picked by file name (Kenney and OpenGameArt names say what they are) and not yet listened to by sneed. tools/sound_assets.py cuts them with ffmpeg into game/Content/ThirdParty/Sounds/cues/<Cue>/<n>.wav (16-bit, 44.1 kHz, peak at -1 dB; mono for sounds with a place, stereo for the ones heard everywhere) and the music into Sounds/music/<mood>/. Paths are relative to game/Content/ThirdParty/Sounds and may use * and ?. 'start' and 'seconds' cut a part out of each file, 'gain' is in dB after the peak is set. A cue left out keeps its placeholder tone (docs/design/sound.md).",
   "cues": {
+    "Boat_Paddle": {"files": ["freesound/702386.mp3"], "loop": true},
+    "Boat_Diesel": {"files": ["freesound/35499.mp3"], "start": 3, "seconds": 24, "loop": true},
+    "Boat_Aground": {"files": ["freesound/621332.mp3"], "variants": [{"file": "freesound/621332.mp3", "start": 0.6, "seconds": 3.0}, {"file": "freesound/621332.mp3", "start": 12.4, "seconds": 3.0}]},
+    "Boat_Sink": {"files": ["freesound/554073.mp3"], "start": 16.5, "seconds": 7},
+    "Fish_Cast": {"files": ["freesound/725426.mp3", "freesound/853287.mp3", "freesound/529665.mp3"], "seconds": 1.0, "trimSilence": true},
+    "Fish_Bite": {"files": ["freesound/404829.mp3", "freesound/683102.mp3"], "seconds": 0.7, "trimSilence": true},
+    "Fish_Land": {"files": ["freesound/570208.mp3", "freesound/679389.mp3"], "seconds": 2.0, "trimSilence": true},
     "Pod_Reentry": {"files": ["freesound/494827.mp3", "freesound/178182.mp3", "freesound/220127.mp3"], "seconds": 6.0, "start": 0.5},
     "Pod_SonicBoom": {"files": ["freesound/668561.mp3"], "seconds": 6.0, "trimSilence": true},
     "Meteor_Roar": {"files": ["freesound/178182.mp3"], "seconds": 6.0, "start": 1.0},

@@ -4,6 +4,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cover.h"
+#include "ColonySim/Defense.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Genes.h"
@@ -107,6 +108,10 @@ ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health,
             p.kind = PowerDef::Kind::Scatter;
         } else if (kind == "douse") {
             p.kind = PowerDef::Kind::Douse;
+        } else if (kind == "cut") {
+            p.kind = PowerDef::Kind::Cut;
+        } else if (kind == "fetch") {
+            p.kind = PowerDef::Kind::Fetch;
         } else {
             continue;  // a power this build can't cast yet
         }
@@ -118,6 +123,7 @@ ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health,
         p.needsSight = def.flag("needsSight", true);
         p.self = def.flag("self");
         p.hostile = def.flag("hostile");
+        p.granted = def.flag("granted");
         p.value = static_cast<float>(def.number("effect.value", 1.0));
         p.duration = std::max(0, static_cast<int>(def.integer("effect.duration")));
         p.bySensitivity = def.flag("effect.bySensitivity");
@@ -236,7 +242,7 @@ bool ResonanceSystem::attune(Entity pawn, int level, std::string& error) {
     for (int l = from; l <= level; ++l) {
         std::vector<DefId> choices;
         for (const PowerDef& p : powers_) {
-            if (p.level == l && !knows(pawn, p.def)) {
+            if (p.level == l && !p.granted && !knows(pawn, p.def)) {
                 choices.push_back(p.def);
             }
         }
@@ -262,6 +268,10 @@ bool ResonanceSystem::learn(Entity pawn, DefId powerId, std::string& error) {
     }
     if (p == nullptr) {
         error = "there is no such power";
+        return false;
+    }
+    if (p->granted) {
+        error = "nobody can learn that one";
         return false;
     }
     if (p->level > a->level) {
@@ -397,7 +407,11 @@ bool ResonanceSystem::canAffect(const PowerDef& p, Entity target, std::string& e
         error = "a machine has no mind to turn";
         return false;
     }
-    if (p.kind == PowerDef::Kind::Scatter && static_cast<float>(def.number("race.baseBodySize", 1.0)) > p.maxBodySize) {
+    if (p.granted && deaf_ && deaf_(target)) {
+        error = "the target can't hear it";
+        return false;
+    }
+    if ((p.kind == PowerDef::Kind::Scatter || p.kind == PowerDef::Kind::Fetch) && static_cast<float>(def.number("race.baseBodySize", 1.0)) > p.maxBodySize) {
         error = "the target is too big to move";
         return false;
     }
@@ -571,7 +585,11 @@ void ResonanceSystem::release(Entity pawn, const Casting& c) {
     const Entity target = c.target;
     const Position to = reg.get<Position>(target);  // where the power struck: a jump or a scatter moves the target on
     if (p->onCell()) {
-        if (douse_) {
+        if (p->kind == PowerDef::Kind::Cut) {
+            if (cut_) {
+                cut_(c.cell, p->radius, p->duration, pawn);
+            }
+        } else if (douse_) {
             douse_(c.cell, p->radius);
         }
     } else if (p->kind == PowerDef::Kind::Jump) {
@@ -635,8 +653,12 @@ void ResonanceSystem::affect(Entity caster, const PowerDef& p, Entity target) {
         case PowerDef::Kind::Scatter:
             scatter(caster, p, target);
             break;
+        case PowerDef::Kind::Fetch:
+            fetch(caster, p, target);
+            break;
         case PowerDef::Kind::Jump:
         case PowerDef::Kind::Douse:
+        case PowerDef::Kind::Cut:
             break;  // not on a pawn, or somewhere chosen (release)
     }
 }
@@ -663,6 +685,21 @@ void ResonanceSystem::scatter(Entity caster, const PowerDef& p, Entity target) {
     if (p.duration > 0) {
         stun(target, p.duration);
     }
+}
+
+// Stood beside the caster at once, and dazed.
+void ResonanceSystem::fetch(Entity caster, const PowerDef& p, Entity target) {
+    const CellPos at = cellOf(things_.registry().get<Position>(caster));
+    constexpr int kDx[8] = {1, 0, -1, 0, 1, 1, -1, -1};
+    constexpr int kDy[8] = {0, 1, 0, -1, 1, -1, 1, -1};
+    for (int i = 0; i < 8; ++i) {
+        const CellPos cell{at.x + kDx[i], at.y + kDy[i], at.level};
+        if (map_.inBounds(cell) && map_.walkable(cell) && map_.regions().canReach(at, cell)) {
+            jump(target, cell);
+            break;
+        }
+    }
+    stun(target, p.duration);
 }
 
 // ---- Each step --------------------------------------------------------------------------------
@@ -955,6 +992,34 @@ void ResonanceSystem::think(Entity pawn) {
                 cast(pawn, p->def, foe.pawn, CellPos{}, false, why)) {
                 return;
             }
+        }
+    }
+
+    // Somebody far off, fetched to its own side of the field; and the guns that watch over it, switched off.
+    if (const PowerDef* p = usable(PowerDef::Kind::Fetch)) {
+        for (const Foe& foe : foes) {
+            if (foe.distance >= rules_.aiJumpMin && !reg.all_of<Stunned>(foe.pawn) &&
+                checkTarget(pawn, *p, foe.pawn, CellPos{}, why) && cast(pawn, p->def, foe.pawn, CellPos{}, false, why)) {
+                return;
+            }
+        }
+    }
+    if (const PowerDef* p = usable(PowerDef::Kind::Cut)) {
+        Entity gun = kNoEntity;
+        float best = p->range;
+        for (const auto [e, turret, at] : reg.view<const Turret, const Position>().each()) {
+            const Faction* owner = reg.try_get<Faction>(e);
+            const Rigged* rigged = reg.try_get<Rigged>(e);
+            const FactionId whose = rigged != nullptr ? rigged->side : owner != nullptr ? owner->id : kPlayerFaction;
+            const float d = resoDist(at.x, at.y, self.x, self.y);
+            if (whose != side && !reg.all_of<Stunned>(e) && at.level == self.level && (d < best || (d == best && e < gun)) &&
+                checkTarget(pawn, *p, pawn, cellOf(at), why)) {
+                gun = e;
+                best = d;
+            }
+        }
+        if (gun != kNoEntity && cast(pawn, p->def, pawn, cellOf(reg.get<Position>(gun)), false, why)) {
+            return;
         }
     }
 

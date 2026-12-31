@@ -427,6 +427,14 @@ namespace ColonyHud
 		}
 	}
 
+	/** Smoke tests: the next button drawn with this text counts as clicked, once; one that is greyed out doesn't. The click comes
+	 *  from inside the drawing, as the mouse's does, so what an order changes under an open window is tested too. Empty: none. */
+	inline FString& PressForTest()
+	{
+		static FString Label;
+		return Label;
+	}
+
 	/** A button that stays lit (jade edge, deep jade fill) while `bActive`. */
 	inline bool Button(const FString& Label, bool bActive = false, const ImVec2& Size = ImVec2(0.0f, 0.0f))
 	{
@@ -438,7 +446,12 @@ namespace ColonyHud
 			ImGui::PushStyleColor(ImGuiCol_Text, TextMain());
 		}
 		const FTCHARToUTF8 Utf8(*Label);
-		const bool bClicked = ImGui::Button(Utf8.Get(), Size);
+		bool bClicked = ImGui::Button(Utf8.Get(), Size);
+		if (FString& Press = PressForTest(); !Press.IsEmpty() && Press == Label && (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0)
+		{
+			Press.Reset();
+			bClicked = true;
+		}
 		if (bActive)
 		{
 			ImGui::PopStyleColor(4);

@@ -1,0 +1,16 @@
+[
+  {
+    "defName": "JobTitleRules", "source": "ours (sneed 2026-12-24: a job title next to each name, from the work they do most)",
+    "halfLifeDays": 3,
+    "checkMinutes": 10,
+    "changeBy": 1.25,
+    "startMinutes": [480, 240, 120, 60],
+    "weight": [1.5, 1.15, 1.0, 0.9],
+    "perLevel": 12,
+    "perPassion": 36,
+    "fillWeight": 0.6,
+    "fill": ["Hauling", "Cleaning"],
+    "ours": ["halfLifeDays", "checkMinutes", "changeBy", "startMinutes", "weight", "perLevel", "perPassion", "fillWeight", "fill"],
+    "notes": "docs/design/job-titles.md. The titles themselves are `title` on the WorkTypes. startMinutes and weight go by work priority, 1 to 4."
+  }
+]

@@ -114,6 +114,11 @@ Smoke: `profile` learns Overclock on the page and uses it.
 
 ## Story talents
 
+**Shut until the story opens them (sneed 2026-12-24).** `unlockedBy` in `TalentRules.json` names a story quest
+(`Story_ShipCore`). Until it is done nothing can be learned (`TalentView.shut`, the page shows `lockedText`); points from levels are
+kept. The quest gives one more point (`talentPoints`), so a level 1 character can learn her first talent. Games without a story
+have them open from the start.
+
 `story` names a story quest (its defName). `TalentSystem::storyLocked` holds such a talent back until the gate given with
 `setStoryGate(std::function<bool(const std::string&)>)` says that quest is done; with no gate it stays locked. The gate is
 not saved: set it again on a loaded sim. `spend` refuses with "you don't remember <label> yet". RememberedStride and

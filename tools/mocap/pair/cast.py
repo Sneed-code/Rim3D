@@ -27,8 +27,11 @@ def pair(m,a,b,t,apart=None,at=(0,0),line=0.,seat=None):
     """As the game does today. Returns [(body,D,X)]*2; the pair's line is +x turned by `line`."""
     d=MOT[m]; hs=(a['h']+b['h'])/2; ap=(d['apart']*hs if apart is None else apart)/2; out=[]
     for i,(bo,c,sgn,turn) in enumerate(((a,d['clip'],-1,d['leadTurn']),(b,d['partner'],1,d['partnerTurn']))):
-        cl=clip(c); r=Retarget(bo,cl); f=t*30*d.get('rate',1); f=f%(cl.L-1) if m in('Chat','Cuddle') else min(f,cl.L-1,d.get('to',99)*30)
+        cl=clip(c); r=Retarget(bo,cl); f=t*30*d.get('rate',1); f=f%(cl.L-1) if m in('Chat','Cuddle','BackRubTable') else min(f,cl.L-1,d.get('to',99)*30)
         D,X=r.at(f); yaw=(math.pi/2 if sgn<0 else -math.pi/2)-math.radians(turn)+line; z=0
         if seat: z=seat+.10*bo['h']-X[I['pelvis']][2]
+        if d.get('anchor')=='bed':  # placePairAt: the lying one's hips over the table (MassageTable, 0.82 m), the other along its left side
+            z=.82+d.get('shift',[0,0,0])[2]+.10*bo['h']-X[I['pelvis']][2] if i else 0; al=0 if i else d.get('alongHead',0)*hs*d.get('side',1)
+            D,X=place(D,X,(at[0]+sgn*ap,at[1]+al,z),yaw); out.append((bo,D,X)); continue
         D,X=place(D,X,(at[0]+sgn*ap*math.cos(line),at[1]+sgn*ap*math.sin(line),z),yaw); out.append((bo,D,X))
     return out

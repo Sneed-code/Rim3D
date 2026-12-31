@@ -20,11 +20,16 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    game's list in its own tick, so the pick is refused (wires_line, 2026-12-28). Pick it a phase later.
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
+  bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
+                   fails and nothing flies (`flight`, found in the cloud 2026-12-26). Give it PawnLooks first.
   stale-sim        a remembered sim (BuiltSim, LastSim) only asked whether it is null. After a new game or a loaded save it is
                    freed memory until this part's own next tick: compare it with the bridge's GetSim() (BuiltSimIsShown).
   step-edge        what a body began to do told from Before, the sim one STEP back. A slow or frozen frame runs several steps,
                    so the beginning is missed (a mech's blow with no clip of its own); a fast one runs none and begins it
                    again. Compare with the view it was last drawn from (Since, AnimalActor.cpp).
+  wrong-frame      a PC test that judges how far something moved by this frame's length (or its sim steps). What it sees was
+                   drawn in the frame before, so after one long frame a sound move counts as a jump. Allow for the longer of
+                   the two: FMath::Max(Passed, State->LastPassed). Tests on main by 12-24 stay as they are.
   slow-physics     MaxPhysicsDeltaTime missing in DefaultEngine.ini, or not the number in PhysicsClock.h: on a slow PC falling
                    things run in slow motion while our clocks run on (dead machines "still standing").
   lost-include     a file works with an engine class (Into->DrawLine) whose header neither it nor a header of ours includes: it
@@ -69,6 +74,9 @@ def lineOf(text, at):
     return text.count("\n", 0, at) + 1
 
 
+KNOWN_TYPE = re.compile(r"\b[UAFETIS][A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b")
+
+
 def bodyEnd(code, at):
     """Where the { } block that opens at or after `at` ends."""
     start = code.find("{", at)
@@ -100,7 +108,14 @@ class Lessons:
             self.liveList(path)
             self.staleSim(path)
             self.stepEdge(path)
+            self.wrongFrame(path)
+            self.oldImGui(path)
+            self.droppedResult(path)
+            self.weakInHeader(path)
+            self.deafLook(path)
+            self.viewReset(path)
         self.worldSubsystem()
+        self.unknownType()
         self.newInclude()
         self.lostInclude()
         self.clipRate()
@@ -126,6 +141,84 @@ class Lessons:
         for m in re.finditer(r"(\bconst\s+)?\b(?:colony::)?Sim\s*[&*]\s*(?:const\s+)?\w+\s*=\s*([^;{]*?GetSim\(\))\s*;", self.code[path]):
             if not m.group(1) and "const_cast" not in m.group(2):
                 self.report(path, lineOf(self.code[path], m.start()), "const-sim", "GetSim() gives a const Sim; write `const colony::Sim`")
+
+    def oldImGui(self, path):
+        """Our ImGui takes the thickness before the flags and deletes the old order (town, 2026-12-30)."""
+        code = self.code[path]
+        for m in re.finditer(r"(?:->|\.)\s*(AddRect|PathStroke|AddPolyline)\s*\(", code):
+            args, depth, at = [], 0, m.end()
+            for i in range(m.end(), len(code)):
+                c = code[i]
+                if c in "([{":
+                    depth += 1
+                elif c in ")]}":
+                    if depth == 0:
+                        args.append(code[at:i].strip())
+                        break
+                    depth -= 1
+                elif c == "," and depth == 0:
+                    args.append(code[at:i].strip())
+                    at = i + 1
+            flags = args[{"AddRect": 4, "PathStroke": 1, "AddPolyline": 3}[m.group(1)]:]
+            if len(flags) == 2 and re.fullmatch(r"0|false|true|ImDrawFlags_\w+.*", flags[0]):
+                self.report(path, lineOf(code, m.start()), "imgui-order", f"{m.group(1)}: the thickness comes before the flags in our ImGui")
+
+    def droppedResult(self, path):
+        for m in re.finditer(r"^[ \t]*((?!return\b|\(void\))[\w>.()-]*(?:\.|->)(?:get_or_emplace|try_get|all_of|any_of|valid)(?:<[^;=]*?>)?\([^;=]*\))\s*;", self.code[path], re.M):
+            if self.code[path][:m.start()].rstrip()[-1:] in ("", ";", "{", "}"):
+                self.report(path, lineOf(self.code[path], m.start(1)), "dropped-result", "the result may not be thrown away: put (void) in front")
+
+    def deafLook(self, path):
+        """A smoke that turns the player with SetControlRotation: AProtagonistPawn keeps its own Yaw and Pitch and never looks there."""
+        if not path.name.startswith("SmokeTest") or path.name in ("SmokeTestAllies.cpp", "SmokeTestClusters.cpp"):  # those two passed on the PC
+            return
+        for m in re.finditer(r"->SetControlRotation\(", self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "deaf-look", "the player's body ignores the controller's rotation: turn it with GetBody()->Look(yaw by, pitch by)")
+
+    def viewReset(self, path):
+        """r.ResetViewState with the renderer still drawing from what it frees: an engine assertion (insectlair, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r'ConsoleCommand\(\s*TEXT\("r\.ResetViewState', self.files[path]):
+            if "FlushRenderingCommands();" not in code[max(0, m.start() - 200):m.start()]:
+                self.report(path, lineOf(code, m.start()), "view-reset", "FlushRenderingCommands() right before it, or the game can crash")
+
+    def weakInHeader(self, path):
+        """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
+        if path.suffix != ".h":
+            return
+        code = self.code[path]
+        for name in re.findall(r"^\s*class\s+([UA]\w+)\s*;", code, re.M):
+            weak = set(re.findall(r"TWeakObjectPtr<\s*(?:const\s+)?%s\s*>\s*(\w+)" % name, code))
+            if not weak:
+                continue
+            for m in re.finditer(r"\(([^()]*\b%s\s*\*\s*(\w+)[^()]*)\)\s*(?:const\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}" % name, code):
+                arg, body = m.group(2), m.group(3)
+                if re.search(r"(?:Add|Emplace|Push)\(\s*\{[^{}]*\b%s\b" % arg, body) or re.search(r"\b(?:%s)\s*=\s*%s\b" % ("|".join(weak), arg), body):
+                    self.report(path, lineOf(code, m.start()), "weak-in-header", f"{name} is only declared ahead here: write this function in the .cpp, or include its header")
+
+    def unknownType(self):
+        """A type's name nobody declares and no compiled file ever used (UPawnSubsystem for USimPawnSubsystem)."""
+        known = self.root / "tools" / "known_types.txt"
+        if not known.exists():
+            return
+        names = set(known.read_text(encoding="utf-8").split())
+        declared = set()
+        texts = list(self.code.values())
+        for p in sorted((self.root / "game" / "Plugins").rglob("*")):
+            if p.suffix in (".h", ".cpp") and "ColonySim" not in p.parts:
+                texts.append(blankComments(p.read_text(encoding="utf-8", errors="replace"), strings=True))
+        for code in texts:
+            for m in re.finditer(r"\b(?:class|struct|enum(?:\s+class)?|union)\s+(?:alignas\([^)]*\)\s*)?(?:\w+_API\s+)?(\w+)\s*(?:final\s*)?[:{]|"
+                                 r"\busing\s+(\w+)\s*=|\btypedef\b[^;]*\b(\w+)\s*;|#\s*define\s+(\w+)|\bnamespace\s+(\w+)|"
+                                 r"\b(?:typename|class)\s+(\w+)\s*[,>]", code):
+                declared.update(g for g in m.groups() if g)
+            for m in re.finditer(r"\bDECLARE_\w+\(([^)]*)\)", code):
+                declared.update(re.findall(r"\w+", m.group(1)))
+        for path, code in self.code.items():
+            for m in KNOWN_TYPE.finditer(code):
+                if m.group() not in names and m.group() not in declared:
+                    self.report(path, lineOf(code, m.start()), "unknown-type",
+                                f"nobody declares {m.group()} and nothing that was compiled used it: is it a real engine type? then add it to tools/known_types.txt")
 
     def worldSubsystem(self):
         kinds = {}
@@ -294,6 +387,26 @@ class Lessons:
             self.report(path, lineOf(self.code[path], m.start()), "step-edge",
                         "Before is one step back, a frame may be several or none: compare with the view last drawn")
 
+    def wrongFrame(self, path):
+        test = re.fullmatch(r"SmokeTest(\w+)\.cpp", path.name)
+        if not test or test.group(1) in OLD_TESTS:
+            return
+        code = self.code[path]
+        # Names that hold this frame's length, and those that hold the sim's steps since the last look.
+        lengths = set(re.findall(r"\b(\w+)\s*=\s*(?:FMath::\w+\()?(?:GetWorld\(\)->)?GetDeltaSeconds\(\)", code))
+        length = r"(?:GetWorld\(\)->GetDeltaSeconds\(\)|(?<![\w>.])(?:" + "|".join(sorted(lengths) or ["$^"]) + r")\b)"
+        steps = r"(?:static_cast<\w+>\()?\(*\w+\s*-\s*\w+->\w*Steps?\b"
+        way = re.compile(r"(?:Dist\w*|Distance)\(|\.Size(?:2D)?\(\)|AngularDistance")
+        for m in re.finditer(r"[^;{}]+", code):
+            text = m.group(0)
+            limit = re.search(r"\d\.?\d*f?\s*\*\s*" + length, text)
+            judged = re.search(r"\b(?:Allowed|Limit|Worst\w*|\w*Jump\w*)\s*=", text) or re.search(r"\bif\s*\([^;]*[<>]", text)
+            pace = way.search(text) and re.search(r"/\s*(?:FMath::Max\([\d.f]+,\s*)?(?:" + length + "|" + steps + ")", text)
+            hit = pace or (limit if judged else None)
+            if hit:
+                self.report(path, lineOf(code, m.start() + hit.start()), "wrong-frame",
+                            "what a test sees was drawn in the frame before: measure by the longer of this frame and the last")
+
     def slowPhysics(self):
         clock = next((p for p in self.files if p.name == "PhysicsClock.h"), None)
         ini = self.root / "game" / "Config" / "DefaultEngine.ini"
@@ -348,6 +461,10 @@ class Lessons:
             for m in re.finditer(r'\bStartStrategyRaidCommand\{"\w+",[^,}]*,[^,}]*,\s*"(\w+)"', code):
                 if m.group(1) not in STRATEGIES:
                     self.report(path, lineOf(code, m.start()), "smoke-name", f"there is no raid strategy '{m.group(1)}'")
+            for m in re.finditer(r"\bSetLineageCommand\{\s*([\w>.-]+)\s*,", code):
+                if re.search(re.escape(m.group(1)) + r"\s*=[^;=]*\bspawn\(", code[:m.start()]) and "PawnLooks" not in code:
+                    self.report(path, lineOf(code, m.start()), "bare-pawn",
+                                "a pawn made with things().spawn has no looks, so it can't become another people: give it PawnLooks first")
             for m in re.finditer(r"void\s+USmokeTestSubsystem::(Build(\w+)Phases)\s*\(", code):
                 if len(re.findall(r"(?<!::)\b" + m.group(1) + r"\s*\(\s*\)\s*;", everything)) < 2:
                     self.report(path, lineOf(code, m.start()), "smoke-map", f"{m.group(1)} is declared but never called")
@@ -364,6 +481,10 @@ class Lessons:
                 if pick and "StartSim(" in body[:pick.start()]:
                     self.report(path, lineOf(code, m.start() + pick.start()), "menu-at-start",
                                 "pick from the build menu in a later phase than StartSim: it reads the new game's list in its own tick")
+                tab = re.search(r"OpenTab\(\s*EHudTab::(?!None)", body)
+                if tab and "StartSim(" in body[:tab.start()]:
+                    self.report(path, lineOf(code, m.start() + tab.start()), "menu-at-start",
+                                "open the tab in a later phase than StartSim: the hud closes every window in its first frame with a new game")
             stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
             order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
             if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):

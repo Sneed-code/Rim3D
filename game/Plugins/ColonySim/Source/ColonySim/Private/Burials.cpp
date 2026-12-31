@@ -329,6 +329,9 @@ void Burials::buried(Entity building, Entity body) {
             }
         }
     }
+    if (links_.laid) {
+        links_.laid(building, body);
+    }
     reg.remove<BodyMark>(body);
     g.reservedFor = kNoEntity;
     g.work = 0.0;

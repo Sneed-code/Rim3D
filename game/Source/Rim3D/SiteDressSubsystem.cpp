@@ -58,7 +58,7 @@ namespace
 	// The building pieces of the factions' towns: clan, raider and Concord (docs/design/faction-towns.md).
 	bool SiteDressIsTown(const FString& Name)
 	{
-		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_"));
+		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_")) || Name.StartsWith(TEXT("LR_"));
 	}
 
 	bool SiteDressIsAnyOf(const FString& Name, TConstArrayView<const TCHAR*> Kinds)

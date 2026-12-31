@@ -6,6 +6,7 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/Unclip.h"
 
 namespace colony::pairfit {
 
@@ -60,6 +61,7 @@ struct Touch {
     int side = 0;  // which of the other's two (a back's or a chest's half too)
     float from = 0.0f;
     float to = 0.0f;
+    bool slides = false;  // strokes the back of one who lies: the hand goes where the clip has it, but on the skin
 };
 
 // 0 .. 1: how much a touch holds at `time` of a clip `seconds` long (0: it never starts over).
@@ -79,6 +81,15 @@ struct Fit {
     double aside = 0.0;  // degrees the head tips to its own right (left below 0), clear of the other's
 };
 
+// The top of an animal under a hand at `over`: the highest of its tubes there, or the nearest side of it when the hand is
+// beside it by no more than `beside`. False when it isn't there.
+COLONY_API bool topOf(const std::vector<unclip::Tube>& animal, const V3& over, double beside, const V3& up, V3& at, V3& out);
+
+// Hands stroking an animal: they move as captured, but on its back as high as that is (its measured tubes, no-clipping.md).
+// For a low one the back bends as far as the arm falls short.
+COLONY_API Fit strokeFit(const Body& mine, const std::vector<unclip::Tube>& animal, const std::vector<Touch>& strokes, float time, float seconds, bool loop,
+                         const V3& up);
+
 // The trunk and head as tubes an arm goes round instead of through.
 inline constexpr int kBodyTubes = 3;
 COLONY_API void bodyTubes(const Body& body, arm::Capsule (&tubes)[kBodyTubes]);
@@ -95,6 +106,9 @@ public:
     // Both bodies as drawn the frame before, but `mine` with the arms as the clip has them. `share` 0 lets everything go.
     const Fit& step(const Body& mine, const Body& other, int me, const std::vector<Touch>& touches, float time, float seconds, bool loop, const V3& up,
                     double share, double deltaSeconds);
+    // The same for hands on an animal (`strokeFit`).
+    const Fit& stroke(const Body& mine, const std::vector<unclip::Tube>& animal, const std::vector<Touch>& strokes, float time, float seconds, bool loop,
+                      const V3& up, double deltaSeconds);
     // Nobody to follow any more: lets go of everything as gently.
     const Fit& release(double deltaSeconds);
     const Fit& now() const { return now_; }

@@ -1,0 +1,14 @@
+[
+  {
+    "defName": "PoolRules", "source": "ours (sneed 2026-12-24: swimming and swimming pools; docs/design/pools.md)",
+    "shallowM": 1.1, "deepM": 2.3, "evenM": 1.2, "slopeFromM": 6, "slopeStart": 0.35, "slopeEnd": 0.7, "gapM": 0.12,
+    "drainLitresPerStep": 40, "carryLitres": 400, "carryRadius": 60, "refillBelowM": 0.15,
+    "swimLeastM": 0.9, "treadLeastM": 1.55, "shoreLeastM": 1.2, "shoreFlowMost": 0.5,
+    "leastAirC": 16, "hotAirC": 30, "hotJoy": 1.3, "waterMostC": 26,
+    "cellsPerSwimmer": 4, "pathCost": 12, "freshSeconds": 86400, "freshMove": 1.03, "leastSwimSteps": 600,
+    "apparel": {"bodyPartGroups": ["Legs"], "layers": ["OnSkin"]},
+    "visual": {"cuts": ["Swimsuit", "SwimTrunks"]},
+    "ours": ["everything"],
+    "note": "Real pools: 1.1 m at the shallow end, 2.3 m at the deep one, water a hand's breadth under the edge. By hand a trip brings 400 litres (many buckets, in truth): a 4 x 8 pool takes about 130 trips; a water pump does it in an hour or two."
+  }
+]

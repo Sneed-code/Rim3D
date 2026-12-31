@@ -215,6 +215,10 @@ void USimAnimalSubsystem::LoadArtTable()
 				}
 				ImportRides.Add(ModelName, Ride);
 			}
+			if (Entry->HasField(TEXT("packs")))
+			{
+				ImportPacks.Add(ModelName);
+			}
 			if (const TSharedPtr<FJsonObject>* Heavy = nullptr; Entry->TryGetObjectField(TEXT("heavyWalk"), Heavy))
 			{
 				double MadeCm = 125.0;
@@ -569,6 +573,18 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.MouthTurnDeg = Ride->MouthTurnDeg;
 			Model.MouthTipDeg = Ride->MouthTipDeg;
 			Model.MouthLipsM = Ride->MouthLipsM;
+		}
+		if (ImportPacks.Contains(ModelName))
+		{
+			Model.PackLoad = AnimalLoad<USkeletalMesh>(Name + TEXT("_Packs"), Name + TEXT("_PackLoad"));
+			Model.Harness = AnimalLoad<USkeletalMesh>(Name + TEXT("_Packs"), Name + TEXT("_Harness"));
+			for (USkeletalMesh* const Worn : {Model.PackLoad.Get(), Model.Harness.Get()})
+			{
+				if (Worn)
+				{
+					KeepAlive.Add(Worn);
+				}
+			}
 		}
 		if (ImportTacks.Contains(ModelName))
 		{

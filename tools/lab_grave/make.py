@@ -54,7 +54,7 @@ def build():
         if isinstance(q, dict) and big != 1:
             q["tile"], q["bump"] = q["tile"] * big, q.get("bump", .00015) * big
     M.lift *= big
-    cap = 90000 if M.name.startswith("VatBody") or M.name.startswith("MechBody") else 45000 if M.name.startswith("Shroud") else 75000
+    cap = 90000 if M.name.startswith("VatBody") or M.name.startswith("MechBody") else 45000 if M.name.startswith("Shroud") else getattr(M, "cap", 75000)
     whole = sum(len(p.bm.faces) for p in M.parts.values())
     for p in M.parts.values():
         thin(p, cap * len(p.bm.faces) / whole)

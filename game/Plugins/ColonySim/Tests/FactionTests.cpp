@@ -147,7 +147,7 @@ TEST_CASE("Factions: the cast is what sneed asked for") {
     CHECK(firstFriends["Neolithic"] == 1);
     CHECK(firstFriends["Medieval"] == 1);
     CHECK(firstFriends["Industrial"] == 1);
-    for (const char* name : {"Pirate", "RedLedger", "Gorewired", "HollowChoir"}) {
+    for (const char* name : {"Pirate", "RedLedger", "Gorewired", "PartyLine"}) {
         const Def* f = defs.find("Factions", name);
         FCT_REQUIRE(f != nullptr);
         CHECK(f->flag("permanentEnemy"));
@@ -333,9 +333,9 @@ TEST_CASE("Factions: thieves leave the rags where they lie, and going home with 
     CHECK(silver >= 3);
 }
 
-TEST_CASE("Factions: the Hollow Choir comes unseen, and is noticed when it is close") {
+TEST_CASE("Factions: the Party Line comes unseen, and is noticed when it is close") {
     auto sim = fctSim(23, 128);
-    FCT_REQUIRE(fctRaid(*sim, "HollowChoir", 500.0f, RaidStrategy::Abductors));
+    FCT_REQUIRE(fctRaid(*sim, "PartyLine", 500.0f, RaidStrategy::Abductors));
     const uint32_t id = sim->raids().state().squads.back().id;
     CHECK(sim->raids().unseen(id));
     sim->stepMany(60);

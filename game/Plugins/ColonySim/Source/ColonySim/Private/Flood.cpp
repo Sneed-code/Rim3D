@@ -189,6 +189,11 @@ Flood::CellInfo Flood::cellInfo(CellPos c) const {
         }
         out.floor += di.barrierM;
     }
+    if (map_.hasPool(c)) {
+        out.floor = map_.poolFloor(c).floor;
+        out.lined = true;
+        return out;
+    }
     if (c.level == 0 && (t == Terrain::Water || t == Terrain::ShallowWater)) {
         const float s = map_.waterSurface(c);
         if (!std::isnan(s)) {
@@ -351,6 +356,24 @@ bool Flood::pour(CellPos cell, float litres) {
         return true;
     }
     return false;
+}
+
+float Flood::take(CellPos cell, float metres) {
+    Chunk* ch = find(cell);
+    if (ch == nullptr) {
+        return 0.0f;
+    }
+    float& d = ch->depth[static_cast<size_t>((cell.y % kChunk) * kChunk + cell.x % kChunk)];
+    const float out = std::clamp(metres, 0.0f, d);
+    if (out > 0.0f) {
+        d -= out;
+        lostM3_ += static_cast<double>(out);
+        if (!ch->awake) {
+            ch->awake = true;
+            ch->quiet = 0;
+        }
+    }
+    return out;
 }
 
 bool Flood::fill(Entity building) {
@@ -665,7 +688,7 @@ void Flood::soak() {
             const CellPos c = ch->cellOf(i);
             float mm = 0.0f;
             if (ci.holder == kNoEntity) {
-                if (c.level == 0) {
+                if (c.level == 0 && !ci.lined) {
                     switch (map_.terrain(c)) {
                         case Terrain::Soil: mm += numbers_.soakSoilMmPerHour * hour; break;
                         case Terrain::Sand: mm += numbers_.soakSandMmPerHour * hour; break;
@@ -880,7 +903,7 @@ bool Flood::openTo(CellPos from, CellPos to) const {
     }
     const CellInfo a = infoAt(from);
     const CellInfo b = infoAt(to);
-    return b.kind == kFloodOpen && a.holder == b.holder;
+    return b.kind == kFloodOpen && a.holder == b.holder && a.lined == b.lined;  // a pool's water ends at its edge
 }
 
 float Flood::heldBy(Entity building) const {

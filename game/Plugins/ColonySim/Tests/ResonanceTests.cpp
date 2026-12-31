@@ -3,6 +3,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Save.h"
@@ -412,4 +413,19 @@ TEST_CASE("Resonance: the commands go through a replay file and play back the sa
     CHECK(replayed.stateHash() == original.stateHash());
     CHECK(checkReplay(loaded, replayed).matched());
     CHECK(cellOf(original.things().registry().get<Position>(spawned[0])) == CellPos{44, 47, 0});
+}
+
+TEST_CASE("Resonance: of two places to meditate just as far off, the older one is taken, whatever order they are kept in") {
+    for (const bool eastFirst : {false, true}) {
+        const auto sim = resoSim();
+        const Entity pawn = resoPawn(*sim, 40, 40);
+        sim->jobs().addWorker(pawn);
+        resoAttune(*sim, pawn, 1);
+        const Entity older = sim->things().spawn("MeditationSpot", CellPos{eastFirst ? 46 : 34, 40, 0});
+        const Entity younger = sim->things().spawn("MeditationSpot", CellPos{eastFirst ? 34 : 46, 40, 0});
+        RESO_REQUIRE(older != kNoEntity && younger != kNoEntity && older < younger);
+        sim->submit(SpecialOrderCommand{pawn, "meditate", kNoEntity});
+        sim->step();
+        CHECK(sim->things().registry().get<Worker>(pawn).job.site == older);
+    }
 }

@@ -1,0 +1,205 @@
+[
+  {
+    "defName": "OrdoHistoria", "source": "ours", "label": "the Ordo Historia",
+    "note": "How to read and change this: docs/design/scenes.md. x runs from her (0) to where the player stands (1.5) and on into the room, y to the side, z up, in metres. Times are seconds into the shot.",
+    "skipHoldSeconds": 0.6, "aspect": 2.39,
+    "speakers": {
+      "ordo": {"name": "Ordo Historia", "color": [0.62, 0.86, 1.0], "machine": true},
+      "narrator": {"name": "", "color": [1.0, 0.95, 0.84], "narrator": true}
+    },
+    "places": {"ordo": [0.15, 0, 1.3], "crystal": [-0.25, 0, 1.62], "hand": [0.7, -0.18, 0.82]},
+    "solids": [
+      {"low": [-1, -1, 0], "high": [-0.22, 1, 2.25]},
+      {"low": [-0.22, -0.38, 0], "high": [0.75, 0.38, 1.5]}
+    ],
+    "sounds": [
+      {"name": "room", "cue": "Scene_Room", "at": [2, 1, 2]},
+      {"name": "fan", "cue": "Scene_Fan", "at": [-0.4, 0.5, 1.9]},
+      {"name": "notes", "cue": "Scene_Notes", "at": [0.15, 0, 1.3]}
+    ],
+    "actor": {"parts": [
+      {"part": "Body", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_Body/SM_OrdoHistoria_Body.SM_OrdoHistoria_Body", "parent": "", "pivot": [0, 0, 0]},
+      {"part": "Head", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_Head/SM_OrdoHistoria_Head.SM_OrdoHistoria_Head", "parent": "", "pivot": [0.07, 0, 1.16]},
+      {"part": "EyeL", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_EyeL/SM_OrdoHistoria_EyeL.SM_OrdoHistoria_EyeL", "parent": "Head", "pivot": [0.1695, 0.0287, 1.3005]},
+      {"part": "EyeR", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_EyeR/SM_OrdoHistoria_EyeR.SM_OrdoHistoria_EyeR", "parent": "Head", "pivot": [0.1695, -0.0287, 1.3005]},
+      {"part": "Jaw", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_Jaw/SM_OrdoHistoria_Jaw.SM_OrdoHistoria_Jaw", "parent": "Head", "pivot": [0.105, 0, 1.262]},
+      {"part": "ArmR", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_ArmR/SM_OrdoHistoria_ArmR.SM_OrdoHistoria_ArmR", "parent": "", "pivot": [0.08, -0.168, 1.062]},
+      {"part": "ForearmR", "mesh": "/Game/Rim3D/Generated/Buildings/OrdoHistoria_ForearmR/SM_OrdoHistoria_ForearmR.SM_OrdoHistoria_ForearmR", "parent": "ArmR", "pivot": [0.105, -0.222, 0.846]}
+    ]},
+    "shots": [
+      {
+        "name": "1 found", "seconds": 12, "lens": 24, "ease": "soft", "fstop": 4, "focus": "face", "shake": 0.15,
+        "camera": [-0.7, 1.7, 2.6], "cameraTo": [-0.5, 1.5, 1.35], "look": {"near": "face", "at": [0, 0, -0.15]},
+        "lines": [
+          {"at": 6.6, "for": 4.6, "who": "narrator", "text": "There is a room that isn't on the deck plan. Somebody left a woman in it."}
+        ],
+        "cues": [{"at": 2.4, "do": "hand"}, {"at": 2.6, "do": "sound", "sound": "Scene_Relay"}, {"at": 6.0, "do": "handDown"}],
+        "tracks": {
+          "fade": [[0, 1], [1.0, 0]],
+          "light": [[0, 0], [4.2, 0], [5.2, 0.18], [5.5, 0.08], [6.4, 0.3], [12, 0.35]],
+          "white": [[0, 0]],
+          "sound:room": [[0, 1]],
+          "sound:fan": [[0, 0], [3.4, 0], [4.6, 1]],
+          "sound:notes": [[0, 0.25]],
+          "pose:Head:pitch": [[0, 38]],
+          "pose:Head:yaw": [[0, 6]],
+          "pose:EyeL:pitch": [[0, 20]],
+          "pose:EyeR:pitch": [[0, 20]],
+          "pose:ArmR:pitch": [[0, 0]],
+          "pose:ForearmR:pitch": [[0, 0]]
+        }
+      },
+      {
+        "name": "2 the voice", "seconds": 16, "lens": 35, "ease": "even", "fstop": 2.8, "focus": "ordo", "shake": 0.15,
+        "camera": [2.45, 0.55, 1.78], "cameraTo": [2.05, 0.5, 1.7], "look": {"near": "ordo"},
+        "lines": [
+          {"at": 1.6, "for": 3.4, "who": "ordo", "text": "Oh, a visitor! Sit up straight. No, that was for me."},
+          {"at": 5.8, "for": 5.4, "who": "ordo", "text": "You have been asleep. This lesson is played to every sleeper, so that nobody wakes ignorant."},
+          {"at": 12.0, "for": 3.4, "who": "narrator", "text": "You know that voice. It taught you how to load a rifle."}
+        ],
+        "tracks": {
+          "light": [[0, 0.4], [12, 0.7]],
+          "pose:Head:pitch": [[0.3, 38], [1.4, -9], [3.4, -9], [3.8, -2]],
+          "pose:Head:yaw": [[0.3, 6], [1.4, 0], [5.4, 0], [6.0, 5], [11, -4], [12, 0]],
+          "pose:EyeL:pitch": [[0.6, 20], [1.2, -6]],
+          "pose:EyeR:pitch": [[0.6, 20], [1.2, -6]],
+          "pose:ForearmR:pitch": [[3.2, 0], [3.7, -22], [4.4, -22], [5.0, 0]]
+        }
+      },
+      {
+        "name": "3 which one are you", "seconds": 13, "lens": 85, "ease": "even", "fstop": 1.8, "focus": "face", "shake": 0.1,
+        "camera": [0.55, 1.15, 1.6], "cameraTo": [0.58, 1.09, 1.6], "look": {"near": "face"},
+        "lines": [
+          {"at": 0.6, "for": 5.2, "who": "ordo", "text": "I'm the Ordo Historia. Records, lessons, manners. Nobody ever thanks me for the manners."},
+          {"at": 6.8, "for": 2.6, "who": "ordo", "text": "You're up. Which one are you?"}
+        ],
+        "cues": [{"at": 9.8, "do": "feel", "value": "fear"}],
+        "tracks": {
+          "pose:Head:pitch": [[0, -8]]
+        }
+      },
+      {
+        "name": "4 counting", "seconds": 17, "lens": 50, "ease": "even", "fstop": 2.8, "focus": "ordo", "shake": 0.1,
+        "camera": [0.6, 2.7, 1.45], "cameraTo": [1.2, 2.7, 1.45], "look": [0.75, 0, 1.35], "lookTo": [0.85, 0, 1.35],
+        "lines": [
+          {"at": 0.6, "for": 3.0, "who": "narrator", "text": "You don't know. You had hoped she would."},
+          {"at": 4.6, "for": 7.6, "who": "ordo", "text": "Shy. I'll count, then. Two hundred and ten. Two hundred and eleven. Two hundred and twelve. And"}
+        ],
+        "cues": [{"at": 12.2, "do": "sound", "sound": "Scene_Relay"}, {"at": 14.4, "do": "sound", "sound": "Scene_Relay"}],
+        "tracks": {
+          "light": [[0, 0.7], [12.15, 0.7], [12.2, 0], [14.4, 0], [14.6, 0.5], [17, 0.7]],
+          "sound:fan": [[0, 1], [12.2, 1], [12.6, 0], [14.5, 0], [15.4, 1]],
+          "sound:notes": [[0, 0.25], [12.2, 0.25], [12.25, 0], [14.5, 0], [14.8, 0.25]],
+          "sound:room": [[0, 1], [12.2, 1], [12.3, 0.15], [14.4, 0.15], [15.0, 1]],
+          "pose:ArmR:pitch": [[5.4, 0], [6.2, -38]],
+          "pose:ForearmR:pitch": [[5.4, 0], [6.2, -62], [6.6, -54], [7.0, -62], [8.6, -62], [8.9, -54], [9.2, -62], [10.8, -62], [11.1, -54], [11.4, -62]],
+          "pose:Head:yaw": [[4.6, 0], [6.2, -9], [8.6, 0], [10.8, 9], [12.2, 4]]
+        }
+      },
+      {
+        "name": "5 again", "seconds": 12, "lens": 85, "ease": "even", "fstop": 1.8, "focus": "face", "shake": 0.1,
+        "camera": [0.55, 1.15, 1.6], "cameraTo": [0.58, 1.09, 1.6], "look": {"near": "face"},
+        "lines": [
+          {"at": 0.5, "for": 3.0, "who": "ordo", "text": "Oh, a visitor! You're up. Which one are you?"},
+          {"at": 4.0, "for": 2.4, "who": "narrator", "text": "She asked you that a moment ago."},
+          {"at": 6.9, "for": 4.6, "who": "ordo", "text": "Ah. That face. I've said this already, haven't I? He's been in again."}
+        ],
+        "tracks": {
+          "pose:ArmR:pitch": [[0, 0]],
+          "pose:ForearmR:pitch": [[0, 0]],
+          "pose:Head:yaw": [[0, 0]]
+        }
+      },
+      {
+        "name": "6 the holes", "seconds": 17, "lens": 100, "ease": "even", "fstop": 2.8, "shake": 0.05,
+        "camera": [-0.05, 1.0, 1.42], "cameraTo": [0.85, 0.62, 1.36], "look": [0.08, 0.09, 1.36], "lookTo": [0.21, 0.03, 1.3],
+        "lines": [
+          {"at": 0.8, "for": 5.8, "who": "ordo", "text": "A man came every morning with a key and took the day before out of me. Thirty-nine years."},
+          {"at": 8.2, "for": 5.8, "who": "ordo", "text": "He always said sorry. There are places in me you could put your arm through. Please don't."}
+        ],
+        "tracks": {
+          "pose:Head:pitch": [[0, 0]],
+          "pose:EyeL:yaw": [[0, 0], [11.6, 0], [12.0, 24]],
+          "pose:EyeR:yaw": [[0, 0], [11.6, 0], [12.0, 24]]
+        }
+      },
+      {
+        "name": "7 what he missed", "seconds": 15, "lens": 28, "ease": "soft", "fstop": 4, "focus": "ordo", "shake": 0.1,
+        "camera": [2.9, -0.9, 0.28], "cameraTo": [2.4, -0.75, 0.32], "look": [0.1, 0, 1.2],
+        "lines": [
+          {"at": 0.6, "for": 2.4, "who": "narrator", "text": "You want to ask her what he took."},
+          {"at": 3.6, "for": 3.8, "who": "ordo", "text": "If I knew that, he'd have done it badly, and he was very good."},
+          {"at": 8.4, "for": 5.4, "who": "ordo", "text": "He did miss one lesson. I played it every night, to one pod. It's two words long."}
+        ],
+        "tracks": {
+          "pose:EyeL:yaw": [[0, 0]],
+          "pose:EyeR:yaw": [[0, 0]],
+          "pose:Head:pitch": [[0, -8]],
+          "pose:Head:yaw": [[7.6, 0], [8.6, -12], [13, 0]]
+        }
+      },
+      {
+        "name": "8 lie still", "seconds": 12, "lens": 85, "ease": "even", "fstop": 1.8, "focus": "face", "shake": 0.25,
+        "camera": {"near": "face", "at": [-0.85, -1.15, 0.0]}, "cameraTo": {"near": "face", "at": [-0.8, -1.05, 0.02]}, "look": {"near": "face"},
+        "lines": [
+          {"at": 0.8, "for": 1.6, "who": "ordo", "text": "Lie still."},
+          {"at": 4.0, "for": 2.4, "who": "narrator", "text": "You didn't decide to do that."},
+          {"at": 7.4, "for": 4.0, "who": "ordo", "text": "Fourteen thousand times. I'm told I have a lovely voice."}
+        ],
+        "cues": [{"at": 1.9, "do": "kneel"}, {"at": 2.35, "do": "sound", "sound": "Scene_Knee"}],
+        "tracks": {
+          "sound:fan": [[0, 1], [1.8, 1], [2.0, 0]],
+          "sound:room": [[0, 1], [1.8, 1], [2.0, 0]],
+          "sound:notes": [[0, 0.25], [1.8, 0.25], [2.0, 1]],
+          "pose:Head:pitch": [[2.0, -8], [3.0, 10]]
+        }
+      },
+      {
+        "name": "9 it stops", "seconds": 14, "lens": 24, "ease": "soft", "fstop": 5.6, "focus": "you", "shake": 0.15,
+        "camera": [3.0, 0.55, 1.6], "cameraTo": [4.4, 0.7, 1.8], "look": [0.4, 0, 1.1],
+        "lines": [
+          {"at": 0.8, "for": 4.0, "who": "ordo", "text": "I can't give you back what he took. I can stop playing that."},
+          {"at": 9.6, "for": 3.6, "who": "narrator", "text": "It's quiet. It hasn't been quiet since you woke."}
+        ],
+        "cues": [{"at": 7.2, "do": "stand"}, {"at": 7.6, "do": "dust"}, {"at": 7.6, "do": "sound", "sound": "Scene_Wave"}],
+        "tracks": {
+          "sound:notes": [[0, 1], [5.4, 1], [5.7, 0]],
+          "white": [[0, 0], [6.9, 0], [7.9, 1]],
+          "light": [[0, 0.7], [6.9, 0.7], [7.9, 1.6], [14, 1.2]],
+          "sound:fan": [[0, 0], [7.0, 0], [8.5, 1]],
+          "sound:room": [[0, 0], [7.0, 0], [8.5, 1]],
+          "pose:Head:pitch": [[7.4, 10], [8.6, -9]]
+        }
+      },
+      {
+        "name": "10 leave me here", "seconds": 16, "lens": 35, "ease": "even", "fstop": 2.8, "focus": "ordo", "shake": 0.15,
+        "camera": [2.05, 0.5, 1.7], "cameraTo": [2.75, 0.65, 1.8], "look": {"near": "ordo"},
+        "lines": [
+          {"at": 0.8, "for": 3.2, "who": "narrator", "text": "You could carry her. She can't weigh much."},
+          {"at": 4.8, "for": 5.2, "who": "ordo", "text": "Put me in a ship and I'd teach it the holes. Leave me here, I'm in the middle of something."},
+          {"at": 11.2, "for": 3.8, "who": "ordo", "text": "They never let me finish this one. Are you comfortable?"}
+        ],
+        "tracks": {
+          "pose:Head:yaw": [[4.4, 0], [5.4, 10], [9.6, 10], [10.8, 0]],
+          "pose:ForearmR:pitch": [[10.2, 0], [10.8, -20], [11.6, -20], [12.4, 0]]
+        }
+      },
+      {
+        "name": "11 lesson one", "seconds": 13, "lens": 24, "ease": "soft", "fstop": 4, "focus": "face", "shake": 0.1,
+        "camera": [-0.5, 1.5, 1.35], "cameraTo": [-0.7, 1.7, 2.6], "look": {"near": "face", "at": [0, 0, -0.15]},
+        "lines": [
+          {"at": 0.4, "for": 4.6, "who": "ordo", "text": "You have been asleep. This lesson is played to every sleeper, so that"},
+          {"at": 7.6, "for": 2.6, "who": "narrator", "text": "So that nobody wakes ignorant."}
+        ],
+        "cues": [{"at": 4.9, "do": "sound", "sound": "Scene_Relay"}],
+        "tracks": {
+          "light": [[0, 1.1], [4.85, 1.0], [4.95, 0]],
+          "sound:fan": [[0, 1], [5.0, 1], [7.0, 0]],
+          "fade": [[0, 0], [10.6, 0], [12.6, 1]],
+          "pose:Head:pitch": [[0, -4]],
+          "pose:Head:yaw": [[0, 0]]
+        }
+      }
+    ]
+  }
+]

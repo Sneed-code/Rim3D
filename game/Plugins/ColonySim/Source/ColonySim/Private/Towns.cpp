@@ -587,6 +587,16 @@ uint32_t TownBrain::addTown(const TownSpec& spec, int64_t nowSeconds) {
     for (const TownSite& s : t.sites) {
         beds += s.beds;
     }
+    // A large town with few people: the houses with the most beds keep fewer of them made up.
+    while (spec.people > 0 && std::lround(static_cast<double>(beds) * rules_.startFill) > spec.people) {
+        TownSite* most = nullptr;
+        for (TownSite& s : t.sites) {
+            if (s.beds > 0 && (most == nullptr || s.beds > most->beds)) most = &s;
+        }
+        if (most == nullptr) break;
+        --most->beds;
+        --beds;
+    }
     const int people = spec.residents >= 0 ? spec.residents
                                            : static_cast<int>(std::lround(static_cast<double>(beds) * rules_.startFill));
     for (int i = 0; i < people; ++i) {

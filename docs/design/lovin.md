@@ -10,6 +10,20 @@ Partners (lovers or spouses) share a double bed, and now and then have **lovin**
 adults only: the two stay lying in their bed under the covers a while, and afterwards each is happier and thinks a
 little better of the other.
 
+## Who may (2026-12-24)
+
+One check, `SocialSystem::romanceAllowed(a, b)`, used for romance attempts, proposals, kisses, shared beds, lovin and the
+"wants to sleep with partner" thought:
+
+- both are 18 or over, and neither is being carried off or taken under arrest;
+- both free, or both slaves, or both prisoners in the same room. Never a slave or prisoner with a colonist, guard, owner, guest
+  or each other: somebody who is held can't freely say yes.
+- Two slaves or two prisoners go by the usual rules (attraction, libido, either may refuse), by themselves: no order, no hint and
+  no reward for the colony, and no wedding party.
+- A bond from before one of them was held stays on record; nothing romantic happens until both are alike again.
+
+New romance features go through this check too.
+
 ## The double bed
 
 `DoubleBed`: 2 x 2, two sleeping slots side by side, 85 stuff, 200 HP, work 1100 ticks (1,584 s), beauty 2, comfort
@@ -31,8 +45,8 @@ Checked every game second for each couple (`SocialSystem::stepLovin`, after the 
 
 - Both lie in the **same bed** on their sleep job, and the later of the two lay down at most `windowMinutes` (30, ours)
   ago. We have no awake-in-bed state; RimWorld asks that the partner be awake, and the window stands for that.
-- Both are free for it: alive, on the map, on their feet, **a Colonist record with age at least `adultAge` (18)** (a
-  pawn without one never has lovin), not in a mental break, a fist fight or under the player's hand, not asexual (ours),
+- Both are free, both slaves, or both prisoners in one room (`romanceAllowed`, "Who may" above), and able: alive, on the map,
+  on their feet, **a Colonist record with age at least `adultAge` (18)** (a pawn without one never has lovin), not in a mental break, a fist fight or under the player's hand, not asexual (ours),
   and past their own `nextLovin`.
 
 Then both get a `Lovin` component (partner, start, end, pose) for 6 to 66 minutes (RimWorld's 0.1 to 1.1 hours, from a
@@ -82,7 +96,7 @@ real time), no nudity in it and no sex animation.
 `Social.libido`, 0 to 1, for colonists of age with a Colonist record (snapshot `libido`, -1 for none; the colonist
 panel's Libido bar):
 
-- Fills from 0 to full in `libido.days` (3 game days), not while lovin lasts. New colonists start at `start` (0.5).
+- Fills from 0 to full in `libido.days` (3 game days), not while lovin lasts. A concubine's fills faster and lasts longer ([concubines.md](concubines.md)). New colonists start at `start` (0.5).
 - Lovin lowers it by 40% (`dropWoman`, `dropMan`), 20% for anyone in a harem (`dropHarem`).
 - Under `willingFrom` (1%, so 0% on the bar) a pawn has no lovin, whatever its partner wants. Lovin starts when both are
   willing and one wants it: a woman over 40% (`wantsWoman`), a harem's man over 20% (`wantsHaremMan`), any other man over
@@ -108,6 +122,8 @@ lowering, the shorter one stays upright. The step is the least-squares answer fo
 of t moves the head forward r cos t and down r sin t per radian, r the measured spine-to-head length), so any clip,
 height or build meets without set numbers, and the heads ease together without passing through each other.
 `WeaponDraw` adds it to the spine bend; it eases back at 30 degrees a second afterwards.
+
+Concubines, the bond without promises that two free adults choose: [concubines.md](concubines.md).
 
 ## What Unreal sees
 

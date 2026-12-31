@@ -46,6 +46,7 @@ struct SiteProp {
     bool turret = false;
     bool source = false;  // powers the site's turrets while it stands
     bool overhead = false;  // hangs from the ceiling: one walks under it
+    std::string use;        // the quest's own name for it (SitePlanWants): somebody comes to use it
 };
 
 struct SiteLootSpot {
@@ -67,6 +68,7 @@ struct SitePlan {
     std::vector<SiteLootSpot> loot;
     std::vector<CellPos> posts;   // where guards stand, the innermost last
     std::vector<CellPos> clues;   // where something can be read, from the entrance inwards; the last is in the deepest room
+    std::vector<CellPos> extra;   // more places to read something, as many as were wanted and found room (SitePlanWants)
     std::vector<CellPos> deep;    // free cells of the deepest room, for what a quest hides there
     CellPos entrance;             // the cell outside the way in
     Rot4 entranceSide = Rot4::South;  // the side of the plan the way in is on
@@ -77,8 +79,25 @@ struct SitePlan {
     }
 };
 
+// What a quest wants of the place it asks for, beside what the kind has anyway. A plan drawn without any is the same as
+// before there were such things.
+struct SitePlanWants {
+    // A building that stands against a wall of a room of this role, with clear floor before it. The site has the room only
+    // because it is asked for, so its role needn't be in the kind's `sideRooms`.
+    struct Use {
+        std::string id;
+        std::string thing;
+        std::string room;
+    };
+    std::vector<Use> uses;
+    int extraClues = 0;
+};
+
+// How much floor is kept clear before a thing that is used, in cells.
+inline constexpr int kSiteUseClear = 3;
+
 // Empty `rooms` only if the kind's def has no usable layout.
-COLONY_API SitePlan makeSitePlan(const DefDatabase& defs, const Def& kind, uint64_t seed);
+COLONY_API SitePlan makeSitePlan(const DefDatabase& defs, const Def& kind, uint64_t seed, const SitePlanWants& wants = {});
 
 // For every cell of a plan, 1 where the sky is above: one can walk there from outside without a door, so no roof goes over it
 // (docs/design/rooms.md: only enclosed rooms are roofed).

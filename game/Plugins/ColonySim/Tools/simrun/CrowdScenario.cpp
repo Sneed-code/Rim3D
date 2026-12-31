@@ -9,6 +9,7 @@
 #include "ColonySim/Departments.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/JobTitles.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
@@ -246,6 +247,7 @@ int run(uint64_t seed, int mapSize, double days, const Options& options, std::sh
     int64_t idle = 0;
     int64_t off = 0;
     int64_t unable = 0;
+    std::map<Entity, std::pair<std::string, int>> titles;  // each one's job title, and how often it changed
     for (int64_t i = 0; i < steps; ++i) {
         if (i % (kSecondsPerDay / 2) == 600) {
             // Building goes on: a row of wall for every two people, twice a day.
@@ -297,6 +299,10 @@ int run(uint64_t seed, int mapSize, double days, const Options& options, std::sh
                     case DepartmentSystem::Doing::Off: ++off; break;
                     case DepartmentSystem::Doing::Unable: ++unable; break;
                 }
+                auto& [title, changes] = titles[pawn];
+                const std::string now = sim.jobTitles().titleOf(pawn);
+                changes += !title.empty() && now != title ? 1 : 0;
+                title = now;
             }
         }
         if (options.verbose && i % (kSecondsPerDay / 4) == 0 && i > 0) {
@@ -343,6 +349,20 @@ int run(uint64_t seed, int mapSize, double days, const Options& options, std::sh
                      static_cast<int>(r.idleShare * 100.0f + 0.5f), r.waiting, head != nullptr ? head->lastName.c_str() : "none",
                      sim.departments().headLevel(d), r.span);
     }
+    std::map<std::string, int> titled;
+    int titleChanges = 0;
+    int titleMost = 0;
+    for (const auto& [pawn, title] : titles) {
+        (void)pawn;
+        ++titled[title.first.empty() ? "(none)" : title.first];
+        titleChanges += title.second;
+        titleMost = std::max(titleMost, title.second);
+    }
+    std::fprintf(stderr, "job titles, changed %d times, at most %d for one person:", titleChanges, titleMost);
+    for (const auto& [title, count] : titled) {
+        std::fprintf(stderr, " %s %d", title.c_str(), count);
+    }
+    std::fprintf(stderr, "\n");
     std::fprintf(stderr, "research %s, %.0f points\n", sim.research().current().c_str(), sim.research().progress(sim.research().current()));
     for (const StockOrder& o : sim.stock().orders()) {
         std::fprintf(stderr, "order %-20s %5d of %5d, state %d, %zu benches\n", sim.defs().get(o.item).defName().c_str(), sim.stock().stock(o),

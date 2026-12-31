@@ -80,6 +80,7 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "FlyingInsectHitboxes",
    "bodyAheadM": 0.8, "bodySideM": 0.95, "baseBodySize": 0.5, "massKg": 25,
@@ -163,6 +164,7 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "LargeQuadrupedHitboxes",
    "bodyAheadM": 1.35, "bodySideM": 0.8, "reach": 1.4, "baseBodySize": 1.4, "massKg": 220,

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -396,4 +397,124 @@ TEST_CASE("Leg gait: a striking arm skims over the ground instead of going throu
     CHECK(touched > 0.2f);
     CHECK(deepest <= 0.0f);
     CHECK(jump < 0.08f);
+}
+
+// The Guess (docs/design/party-line.md "How it moves"): the rules it has in assets/animal_art.json, on legs like its own.
+namespace {
+
+LegGaitRules gaitFastRules() {
+    LegGaitRules r;
+    for (const auto& [name, value] : std::vector<std::pair<const char*, float>>{
+             {"reachShare", 0.34f}, {"reachFast", 0.86f}, {"paceFast", 9.0f}, {"restShare", 0.20f}, {"liftShare", 0.17f},
+             {"swayShare", 0.03f}, {"dipShare", 0.02f}, {"swingMost", 0.13f}, {"swingLeast", 0.045f}, {"swingOfCycle", 0.44f},
+             {"overlapFrom", 0.62f}, {"tiltRate", 15.0f}, {"crouchShare", 0.40f}, {"holdShare", 0.24f}, {"girthShare", 0.045f},
+             {"flatFoot", 1.0f}, {"footTiltDeg", 38.0f}, {"lookAhead", 0.14f}, {"clearMost", 0.9f}, {"surgeRate", 24.0f},
+             {"surgeDamp", 0.52f}, {"surgePitchDeg", 1.9f}, {"leanDeg", 20.0f}, {"roughSlow", 0.15f}}) {
+        CHECK(setLegRule(r, name, value));
+    }
+    return r;
+}
+
+std::vector<LegChain> gaitLongLegs() {
+    std::vector<LegChain> legs;
+    for (int p = 0; p < 2; ++p) {
+        const float x = p == 0 ? 0.25f : -0.5f;
+        for (const float side : {1.0f, -1.0f}) {
+            LegChain leg;
+            leg.pair = p;
+            leg.leftSide = side > 0.0f;
+            leg.rest = {{x, 0.16f * side, 1.55f}, {x * 1.1f, 0.65f * side, 1.85f}, {x * 1.6f, 0.75f * side, 1.0f}, {x * 1.9f, 0.7f * side, 0.2f}, {x * 1.9f, 0.7f * side, 0.0f}};
+            legs.push_back(leg);
+        }
+    }
+    return legs;
+}
+
+}  // namespace
+
+TEST_CASE("Leg gait: a rule is set by its name, and there is no other") {
+    LegGaitRules r;
+    CHECK(setLegRule(r, "leanDeg", 12.0f));
+    CHECK(r.leanDeg == 12.0f);
+    CHECK(setLegRule(r, "flatFoot", 1.0f));
+    CHECK(r.flatFoot);
+    CHECK_FALSE(setLegRule(r, "leandeg", 1.0f));
+}
+
+TEST_CASE("Leg gait: at 11 m a second over a crate, through a turn and a dead stop, feet hold and nothing jumps") {
+    const auto ground = [](LegVec near, LegVec& out) {
+        const bool crate = near.x > 9.0f && near.x < 10.0f && std::abs(near.y) < 1.2f;
+        out = {near.x, near.y, crate ? 0.8f : 0.0f};
+        return true;
+    };
+    constexpr float kDt = 1.0f / 60.0f;
+    LegGait gait;
+    gait.init(gaitLongLegs(), gaitFastRules());
+    float x = 0.0f, y = 0.0f, yaw = 0.0f;
+    gait.reset(gaitAt(x, y, yaw), ground);
+    std::vector<int> steps(gait.count(), 0);
+    float slid = 0.0f, fastest = 0.0f, bodyJump = 0.0f, stretched = 0.0f, over = 99.0f;
+    LegVec bodyWas = gait.frame().at;
+    for (int i = 0; i < 240; ++i) {
+        const float speed = i < 20 ? 0.0f : i < 150 ? 11.0f : 0.0f;  // starts and stops at once
+        if (i > 85 && i < 115) {
+            yaw += 0.05f;
+        }
+        x += speed * std::cos(yaw) * kDt;
+        y += speed * std::sin(yaw) * kDt;
+        std::vector<LegVec> had(gait.count());
+        std::vector<bool> stood(gait.count());
+        for (size_t l = 0; l < gait.count(); ++l) {
+            had[l] = gait.foot(l).at;
+            stood[l] = gait.foot(l).swing < 0.0f;
+        }
+        gait.step(kDt, gaitAt(x, y, yaw), ground);
+        const LegFrame& body = gait.frame();
+        const LegVec moved = body.at - bodyWas;
+        bodyJump = std::max(bodyJump, std::sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z));
+        bodyWas = body.at;
+        if (x > 9.0f && x < 10.0f) {
+            over = std::min(over, body.at.z);
+        }
+        for (size_t l = 0; l < gait.count(); ++l) {
+            const LegFoot& f = gait.foot(l);
+            steps[l] += f.landed ? 1 : 0;
+            if (stood[l] && f.swing < 0.0f && !f.landed) {
+                slid = std::max(slid, gaitGap(f.at, had[l]));
+            }
+            fastest = std::max(fastest, gaitGap(f.at, had[l]) / kDt);
+            LegVec floor;
+            ground(f.at, floor);
+            CHECK(f.at.z > floor.z - 0.02f);
+            const std::vector<LegVec> rest = gaitLongLegs()[l].rest;
+            float whole = 0.0f;
+            for (size_t j = 0; j + 1 < rest.size(); ++j) {
+                whole += gaitGap(rest[j], rest[j + 1]);
+            }
+            stretched = std::max(stretched, gaitGap(body.toWorld(rest.front()), f.at) / whole);
+        }
+    }
+    CHECK(slid == 0.0f);
+    CHECK(fastest < 100.0f);
+    CHECK(bodyJump < 0.35f);           // 11 m a second is 0.18 m a frame; the rest is the body settling
+    CHECK(stretched < 1.12f);          // no leg far from what it can reach
+    CHECK(over > 0.05f);               // the body rises over the crate
+    CHECK(*std::min_element(steps.begin(), steps.end()) > 8);
+    // It has come to rest: nothing moves any more.
+    for (size_t l = 0; l < gait.count(); ++l) {
+        CHECK(gait.foot(l).swing < 0.0f);
+    }
+}
+
+TEST_CASE("Leg gait: a leg turned out of the way of the neck keeps its hip, its hand and its lengths") {
+    std::vector<LegVec> leg = {{0.2f, 0.15f, 1.6f}, {0.5f, 0.05f, 1.9f}, {0.9f, 0.1f, 1.2f}, {0.9f, 0.2f, 0.2f}};
+    const std::vector<LegVec> was = leg;
+    const LegVec a{0.3f, 0.0f, 1.7f}, b{0.6f, 0.0f, 2.1f};
+    LegGait::turnClear(leg, a, b, 0.16f);
+    CHECK(gaitGap(leg.front(), was.front()) < 1e-4f);
+    CHECK(gaitGap(leg.back(), was.back()) < 1e-3f);
+    for (size_t j = 0; j + 1 < leg.size(); ++j) {
+        CHECK(gaitGap(leg[j], leg[j + 1]) == doctest::Approx(gaitGap(was[j], was[j + 1])).epsilon(0.01));
+    }
+    CHECK(gaitGap(leg[1], was[1]) > 0.02f);
 }

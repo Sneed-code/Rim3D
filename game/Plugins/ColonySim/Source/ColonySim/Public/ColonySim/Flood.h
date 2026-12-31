@@ -151,6 +151,10 @@ public:
     // Fills a building's footprint to its `water.fillM` now (a tank or pool just built). False if it holds no water.
     bool fill(Entity building);
 
+    // Takes up to `metres` of depth out of a cell (all of it by default) and gives back how much came out: a dug pool drained
+    // or filled in (Pools.h).
+    float take(CellPos cell, float metres = 1000.0f);
+
     // The map tells the flood when a cell's ground, terrain, building or door changed (Map::setFlood).
     void noteCell(CellPos cell);
     // The map generator's river currents changed (Map::setFlow): the river model is made again.
@@ -234,6 +238,7 @@ private:
         float reservoir = 0.0f;
         float seep = 1.0f;
         Entity holder = kNoEntity;
+        bool lined = false;   // a dug pool's tiles: nothing soaks into them
         bool spills = false;  // a reservoir fed by the water table; water put down by hand above it only takes water
     };
     CellInfo cellInfo(CellPos c) const;

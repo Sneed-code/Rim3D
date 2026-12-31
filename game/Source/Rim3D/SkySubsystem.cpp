@@ -24,6 +24,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
 #include "Scalability.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
@@ -110,6 +111,7 @@ namespace
 	// is reset. The auto exposure itself only moves a few EV either side (data/look.json brighter/darker).
 	constexpr float SkyExposureHealEV = 6.0f;
 	constexpr float SkyExposureHealSeconds = 2.0f;
+	constexpr float SkyExposureMovingEV = 0.25f;  // closer by this much within that time: it is on its way, not stuck
 	constexpr int32 SkyExposureMaxHeals = 3;
 
 	// Rain and snow: a block of air round where the camera looks, and how much goes in it.
@@ -389,6 +391,7 @@ public:
 		}
 	}
 	std::atomic<float> SeenExposure{0.0f};
+	float StuckFrom = 0.0f;  // game thread: how far outside it was when the present wait began (EV)
 };
 
 void USkySubsystem::WatchExposure(float RealDelta)
@@ -414,7 +417,17 @@ void USkySubsystem::WatchExposure(float RealDelta)
 	// Stuck is far outside what the camera is allowed now: in a dim room it may rightly sit 8 stops under the open air.
 	const float Outside = FMath::Max(Exposure->Settings.AutoExposureMinBrightness - MeasuredExposureEV, MeasuredExposureEV - Exposure->Settings.AutoExposureMaxBrightness);
 	const bool bStuck = !bSane || Outside > SkyExposureHealEV;
-	ExposureStuckSeconds = bStuck ? ExposureStuckSeconds + RealDelta : 0.0f;
+	// On its way back is not stuck either (down into a dark cave from a bright day it eases for seconds), and one long frame
+	// is no wait at all: the eye had a single frame to move in.
+	if (!bStuck || ExposureStuckSeconds <= 0.0f || (bSane && Outside < ExposureWatch->StuckFrom - SkyExposureMovingEV))
+	{
+		ExposureStuckSeconds = 0.0f;
+		ExposureWatch->StuckFrom = bSane ? Outside : 0.0f;
+	}
+	if (bStuck)
+	{
+		ExposureStuckSeconds += FMath::Min(RealDelta, 0.1f);
+	}
 	if (ExposureStuckSeconds > SkyExposureHealSeconds && ExposureHeals < SkyExposureMaxHeals)
 	{
 		ExposureStuckSeconds = 0.0f;
@@ -423,6 +436,8 @@ void USkySubsystem::WatchExposure(float RealDelta)
 			State.ExposureEV, ExposureHeals);
 		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 		{
+			// The command frees what the renderer is drawing with: without waiting for it the game crashes (insectlair, 2026-12-31).
+			FlushRenderingCommands();
 			PC->ConsoleCommand(TEXT("r.ResetViewState"));
 		}
 		if (APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
@@ -1386,9 +1401,7 @@ double USkySubsystem::GroundZ(const colony::Sim& Sim, const USimSubsystem& Sourc
 	const colony::Map& Map = Sim.map();
 	const double XM = (X - Origin.X) * 0.01;
 	const double YM = (Y - Origin.Y) * 0.01;
-	const int32 CX = FMath::Clamp(FMath::FloorToInt32(XM), 0, Map.width() - 1);
-	const int32 CY = FMath::Clamp(FMath::FloorToInt32(YM), 0, Map.height() - 1);
-	return Origin.Z + static_cast<double>(Map.groundHeight(CX, CY)) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
+	return Origin.Z + static_cast<double>(Map.landHeight(static_cast<float>(XM), static_cast<float>(YM))) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
 }
 
 void USkySubsystem::RespawnDrop(FDrop& Drop, const colony::Sim& Sim, const USimSubsystem& Source, bool bAnywhere)

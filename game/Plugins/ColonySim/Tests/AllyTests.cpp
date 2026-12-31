@@ -574,3 +574,24 @@ TEST_CASE("Allies: a save in the middle of it goes on the same, and the command 
     CHECK(got->pay == "silver");
     CHECK(got->size == 2);
 }
+
+TEST_CASE("allies: a loaded game knows its friends before its first step") {
+    // Who is an ally isn't saved. A loaded game worked it out at the end of its first step, so friends who came in that
+    // step went for the colonists as raiders do, and it played on differently from the game that was saved.
+    const std::unique_ptr<Sim> sim = allySim(90.0f);
+    const FactionId friends = sim->raids().factionId(kFriend);  // a faction the colony has met
+    sim->step();
+    ALLY_REQUIRE(sim->trade().relation(kFriend) == Relation::Ally);
+    CHECK(sim->fighters().alliedWithPlayer(friends));
+    const std::vector<uint8_t> bytes = saveSim(*sim);
+    SaveLoadResult loaded = loadSim(bytes, allyDefs());
+    ALLY_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->fighters().allies() == sim->fighters().allies());
+    CHECK(loaded.sim->fighters().alliedWithPlayer(friends));
+
+    // Friendship that ends counts from the end of that step on, the same in a game loaded there.
+    std::string error;
+    sim->trade().adjustGoodwill(kFriend, -150.0f, error);
+    sim->step();
+    CHECK_FALSE(sim->fighters().alliedWithPlayer(friends));
+}

@@ -98,7 +98,13 @@ const WorkMotion* motionNamed(const char* name) {
 
 TEST_CASE("Everyday motions: every motion in the defs is read, with its clips") {
     const MotionBook& book = motionTestBook();
-    CHECK(book.motions.size() == motionDefs()->idsOfKind("Motions").size());
+    // All but those whose clip is still to be filmed: its take is listed with 0 seconds.
+    size_t filmed = 0;
+    for (const DefId id : motionDefs()->idsOfKind("Motions")) {
+        const Def* take = motionDefs()->find("MotionTakes", motionDefs()->get(id).text("clip"));
+        filmed += take == nullptr || take->number("seconds", 0.0) > 0.0 ? 1 : 0;
+    }
+    CHECK(book.motions.size() == filmed);
     for (const WorkMotion& m : book.motions) {
         CAPTURE(m.name);
         const Def& def = motionDefs()->get(m.def);
@@ -622,4 +628,58 @@ TEST_CASE("Everyday motions: those who hold each other stand nearer, heavy ones 
     const WorkMotion* tend = motionNamed("TendOnGround");
     MOTION_REQUIRE(tend != nullptr);
     CHECK_FALSE(tend->touches.empty());
+}
+
+TEST_CASE("Everyday motions: a chat at a table has the hands on it, elsewhere in the lap; an operation has hands on the patient") {
+    const MotionBook& book = motionTestBook();
+    MotionAsk ask;
+    ask.job = JobType::Recreate;
+    ask.working = true;
+    ask.seated = true;
+    ask.activity = motionDefs()->idOf("RecreationActivities", "TalkAtTable");
+    const WorkMotion* table = book.solo(ask);
+    MOTION_REQUIRE(table != nullptr);
+    CHECK(table->name == "SitAtTable");
+    CHECK(book.takes[static_cast<size_t>(table->main)].name == "SeatedIdle");
+    ask.activity = motionDefs()->idOf("RecreationActivities", "SocialRelax");
+    const WorkMotion* chair = book.solo(ask);
+    MOTION_REQUIRE(chair != nullptr);
+    CHECK(chair->name == "SitBack");
+    const WorkMotion* surgery = motionNamed("TendInBed");
+    MOTION_REQUIRE(surgery != nullptr);
+    CHECK(surgery->touches.size() == 2);
+}
+
+TEST_CASE("Everyday motions: on the massage table they lie down once, turn over onto the front, and turn back to get up") {
+    const MotionBook& book = motionTestBook();
+    const WorkMotion* waits = book.find(motionDefs()->idOf("Motions", "LieAndWait"));
+    const WorkMotion* rub = book.find(motionDefs()->idOf("Motions", "BackRubTable"));
+    CHECK(waits != nullptr);
+    CHECK(rub != nullptr);
+    if (waits == nullptr || rub == nullptr) {
+        return;
+    }
+    MotionTrack track;
+    track.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    track.step(book, waits, MotionSide::Solo, 0.1f, false);
+    MotionTrack::Frame f = track.step(book, waits, MotionSide::Solo, 1.0f, false);
+    CHECK(f.part == MotionTrack::Part::Enter);
+    const uint32_t down = f.serial;
+    f = track.step(book, rub, MotionSide::Partner, 0.1f, false, 0.0f);  // the other begins while they are still lying down
+    CHECK(f.part == MotionTrack::Part::Enter);
+    CHECK(f.serial == down);
+    for (int i = 0; i < 100 && f.part == MotionTrack::Part::Enter; ++i) {
+        f = track.step(book, rub, MotionSide::Partner, 0.1f, false, 0.1f * static_cast<float>(i));
+    }
+    CHECK(f.part == MotionTrack::Part::Main);
+    CHECK(f.take == rub->partner);
+    CHECK(f.fade == doctest::Approx(1.2f));
+    f = track.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    CHECK(f.part == MotionTrack::Part::Exit);
+    CHECK(f.fade == doctest::Approx(1.2f));
+    // The one who gives it stands, and lies down for nothing.
+    MotionTrack gives;
+    gives.step(book, nullptr, MotionSide::Solo, 0.1f, false);
+    CHECK(gives.step(book, rub, MotionSide::Lead, 0.1f, false, 0.0f).part == MotionTrack::Part::Main);
+    CHECK(gives.anchor() == MotionAnchor::Feet);
 }

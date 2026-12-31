@@ -20,7 +20,9 @@ one's head, and a proposal's hands missed each other. Heights run from 0.88 to 1
    can't see exactly how far apart two bodies are when one hides the other.
 6. *Can't reach.* Short arms round a big body go lower and to the near side; a hand that still can't get there stays with
    the clip rather than point at it.
-7. *No jumps.* `Follow` eases everything from frame to frame.
+7. *Strokes.* A hand that travels up and down the back of somebody lying down (a massage) has a touch that `slides`: it keeps the
+   clip's place along the back and is set on the skin there, on the near side if the arm is short.
+8. *No jumps.* `Follow` eases everything from frame to frame.
 
 **Where touches come from.** `tools/mocap/pair/find_touches.py` finds them in the captured motion (a hand that stays within a
 hand's length of a place for half a second) and writes `touches` and `closer` into `data/defs/Motions/Motions.json`. A new
@@ -32,8 +34,12 @@ nothing for the rest: reading 16 joints of each and a few sums, no rays, no phys
 kisses use. A medic's hands follow the patient's body on the ground the same way (`TendOnGround`): the sim names the patient in
 `MotionView::with`. The Kiss keeps its own lean (`UpdateKissLean`).
 
-**Not covered.** Operating at a bed (`PairSurgery`): the video tracked the patient too far off for a touch to be found, so its hands
-stay as captured. Fighting has its own reach rules (melee.md). MetaHuman bodies without the MakeHuman mesh keep the clip.
+**An animal** has no joints we know, so a hand on it goes to the top of its measured tubes under the hand (`topOf`, `strokeFit`,
+`Follow::stroke`; the motion's `strokes` say which hand and when). Used for petting.
+
+**Operating at a bed** (`PairSurgery`, remade 12-24): one hand on the patient's chest, one on the shoulder, found by the tool.
+
+**Not covered.** Fighting has its own reach rules (melee.md). MetaHuman bodies without the MakeHuman mesh keep the clip.
 
 **Previews without Unreal.** `tools/mocap/pair/setup.sh`, `extract.py`, then `film.py`: six dressed people of very different sizes,
 today's game next to the rule, the rule being the same C++ the game runs.

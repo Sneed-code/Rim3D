@@ -68,6 +68,7 @@ struct BreedFixture {
                 sim.plants().remove(CellPos{x, y, 0});
             }
         }
+        sim.plants().setSprouting(nullptr);  // and it stays bare
         sim.stepMany(9 * kSecondsPerHour);  // daytime: animals are awake
     }
 

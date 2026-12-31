@@ -1,5 +1,5 @@
 """Measure the solid shapes of the towns' things (TW_*) from their finished GLBs into data/defs/Solids/Solids.json:
-python3 tools/towns/solids.py <kit folder> [out.json]
+python3 tools/towns/solids.py <kit folder> [out.json [names]]
 
 A thing is cut into level slices, and each slice's solid is the convex hull of the model inside it, so a post on a wide foot
 stays a post on a wide foot. Def frame: metres, x east, y north."""
@@ -23,7 +23,11 @@ CUTS = {
     "TW_Technical": (0.45, 1.05, 1.75), "TW_ScrapSeats": (0.45,), "TW_LightMast": (0.45, 2.5, 5.3),
     "TW_BedClan": (0.4,), "TW_BedPirate": (0.5,), "TW_BedConcord": (0.45,), "TW_TableClan": (0.68,), "TW_TablePirate": (0.66,), "TW_TableConcord": (0.68,),
     "TW_SeatClan": (), "TW_SeatPirate": (), "TW_SeatConcord": (0.46,), "TW_SpoolTable": (0.62,), "TW_DrumGrill": (), "TW_Hoist": (0.3, 1.5, 2.3), "TW_TarpStall": (0.9, 1.7),
+    "TW_LinePole": (0.2, 5.1), "TW_CableDrum": (), "TW_HornTower": (0.15, 4.0, 5.1), "TW_LineBooth": (2.3,), "TW_Switchboard": (0.8,), "TW_BackChair": (0.47,),
+    "TW_LineDoor": (0.2, 0.46, 3.0, 5.4),
 }
+# One can walk through these: over their first slices only what lies between each pair of x counts, a solid for each.
+SIDES = {"TW_LineDoor": (2, ((-9.0, -1.0), (0.95, 9.0)))}
 
 
 def load(kit, name):
@@ -54,17 +58,22 @@ if __name__ == "__main__":
     kit = sys.argv[1]
     path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "data/defs/Solids/Solids.json")
     lines = open(os.path.join(ROOT, "data/defs/Solids/Solids.json"), encoding="utf-8").read().split("\n")
+    want = sys.argv[3:]
     for name, cuts in CUTS.items():
+        if want and name not in want:
+            continue
         bm = load(kit, name)
         for z in cuts:
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1))
         P = np.array([v.co[:] for v in bm.verts]) * (1, -1, 1)  # Blender's -y is the game's north
         edges = [-1.0, *cuts, 99.0]
+        low, sides = SIDES.get(name, (99, ()))
         hulls = []
-        for a, b in zip(edges, edges[1:]):
-            q = P[(P[:, 2] >= a - 1e-4) & (P[:, 2] <= b + 1e-4)]
-            if len(q) >= 4 and np.ptp(q[:, 2]) > 0.04:
-                hulls.append(hull(q))
+        for i, (a, b) in enumerate(zip(edges, edges[1:])):
+            for x0, x1 in (sides if i >= low else ((-99.0, 99.0),)):
+                q = P[(P[:, 2] >= a - 1e-4) & (P[:, 2] <= b + 1e-4) & (P[:, 0] >= x0) & (P[:, 0] <= x1)]
+                if len(q) >= 4 and np.ptp(q[:, 2]) > 0.04:
+                    hulls.append(hull(q))
         lines = [ln for ln in lines if f'"defName":"{name}"' not in ln]
         at = next(i for i, ln in enumerate(lines) if '"defName":"' in ln and ln.split('"')[3] > name)
         lines.insert(at, "  " + json.dumps(dict(defName=name, source="mesh", hulls=hulls), separators=(",", ":")) + ",")

@@ -54,6 +54,7 @@ struct CityGround {
     CellPos arrival;       // where the square opens, under the raised road
     float arrivalYaw = 0.0f;
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
+    std::vector<CellPos> doors;      // open ground right outside house doors one can walk to (TownChildren.h)
     bool hasMarket = false;
     SlaveMarketSpots market;         // where the slave market's people stand (docs/design/slave-market.md)
     ArenaSpots arena;                // where the stadium's bouts are fought (docs/design/arena.md)

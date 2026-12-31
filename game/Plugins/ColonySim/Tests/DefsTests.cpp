@@ -325,7 +325,7 @@ TEST_CASE("defs: medicine and disease data (D7)") {
     int artificial = 0;
     for (const DefId id : db.idsOfKind("Hediffs")) {
         const Def& h = db.get(id);
-        if (h.text("hediffClass") != "AddedPart") continue;
+        if (h.text("hediffClass") != "AddedPart" || h.text("addedPart.item").empty()) continue;  // a sealed ear is only wax
         ++artificial;
         CHECK_MESSAGE(db.find("Things", h.text("addedPart.item").c_str()) != nullptr, h.defName());
         CHECK_MESSAGE(db.find("BodyParts", h.text("addedPart.part").c_str()) != nullptr, h.defName());
@@ -350,4 +350,19 @@ TEST_CASE("defs: medicine and disease data (D7)") {
     const Def* healthRules = db.find("Rules", "HealthRules");
     CHECK(healthRules->number("restHealBonusPerDay.HospitalBed") > healthRules->number("restHealBonusPerDay.Bed"));
     CHECK(db.find("Rules", "MedicineRules")->count("tendQualityBySkill") == 21);
+}
+
+TEST_CASE("defs: a sound slot with several cues takes the first that exists") {
+    const std::string thing = R"([{"defName":"Beast","visual":{"sound":{"idle":["Own_Idle","Other_Idle"],"death":["Own_Death"],"hurt":"Any"}}}])";
+    const std::string other = R"([{"defName":"Other_Idle"}])";
+    const std::string both = R"([{"defName":"Other_Idle"},{"defName":"Own_Idle"}])";
+    std::vector<std::string> errors;
+    DefDatabase without;
+    DefDatabase with;
+    if (!defsTestBuild({{"SoundCues", "c.json", other}, {"Things", "t.json", thing}}, "", without, errors)) { CHECK(false); return; }
+    if (!defsTestBuild({{"SoundCues", "c.json", both}, {"Things", "t.json", thing}}, "", with, errors)) { CHECK(false); return; }
+    CHECK(without.find("Things", "Beast")->text("visual.sound.idle") == "Other_Idle");
+    CHECK(with.find("Things", "Beast")->text("visual.sound.idle") == "Own_Idle");
+    CHECK(with.find("Things", "Beast")->text("visual.sound.death").empty());
+    CHECK(with.find("Things", "Beast")->text("visual.sound.hurt") == "Any");  // a single name stays as it is
 }

@@ -299,6 +299,17 @@
      "WoodLog": 190
     }
    },
+   "pl_exchange": {"kind": "Seat", "beds": 4, "guardPosts": 1, "buildWork": 26000, "buildCost": {"Steel": 320, "WoodLog": 140, "ComponentIndustrial": 6}},
+   "pl_relay": {"kind": "Power", "buildWork": 6000, "buildCost": {"Steel": 120, "ComponentIndustrial": 2}},
+   "pl_canteen": {"kind": "Mess", "buildWork": 9000, "buildCost": {"Steel": 80, "WoodLog": 100}},
+   "pl_spares": {"kind": "Storage", "buildWork": 10000, "buildCost": {"Steel": 60, "WoodLog": 140}},
+   "pl_joiners": {"kind": "Workshop", "buildWork": 14000, "buildCost": {"Steel": 200, "WoodLog": 60, "ComponentIndustrial": 2}},
+   "pl_sealing": {"kind": "Clinic", "buildWork": 8000, "buildCost": {"Steel": 60, "WoodLog": 80}},
+   "pl_booths": {"kind": "Recreation", "buildWork": 9000, "buildCost": {"Steel": 60, "WoodLog": 140}},
+   "pl_waiting": {"kind": "Barracks", "buildWork": 8000, "buildCost": {"Steel": 140, "WoodLog": 60}},
+   "pl_bunk": {"kind": "Barracks", "beds": 4, "buildWork": 9000, "buildCost": {"Steel": 60, "WoodLog": 130}},
+   "pl_house": {"kind": "Housing", "beds": 2, "buildWork": 8000, "buildCost": {"WoodLog": 150}},
+   "pl_house_small": {"kind": "Housing", "beds": 1, "buildWork": 6000, "buildCost": {"WoodLog": 110}},
    "pr_hall": {
     "kind": "Seat",
     "beds": 5,

@@ -104,6 +104,11 @@ TEST_CASE("Letters: every def names an event, and that event brings its letter w
     for (const DefId id : ids) {
         const Def& def = letterDefs()->get(id);
         CAPTURE(def.defName());
+        if (!def.has("event")) {  // written by a system of its own (customs, the caller); it still has a kind and a label
+            CHECK(def.has("letter"));
+            CHECK(!def.label().empty());
+            continue;
+        }
         const EventType type = letterEventType(def.text("event"));
         CHECK(type != EventType::Letter);
         LetterSystem letters(sim->things(), *letterDefs(), sim->time());

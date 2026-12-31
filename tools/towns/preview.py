@@ -155,7 +155,7 @@ def sheet(name, indoors=False):
             m = bpy.data.materials.new(name)
             m.use_nodes = True
             p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            col = (1.0, 0.33, 0.07, 1) if "Fire" in name else (1.0, 0.62, 0.28, 1)
+            col = (1.0, 0.33, 0.07, 1) if "Fire" in name else (0.62, 0.80, 0.42, 1) if "Door" in name else (1.0, 0.62, 0.28, 1)
             p.inputs["Base Color"].default_value = col
             p.inputs["Emission Color"].default_value = col
             p.inputs["Emission Strength"].default_value = A.glow * (3 if "Fire" in name else 1)
@@ -227,6 +227,9 @@ def far(x, y):
     return math.hypot(x - A.eye[0], y - A.eye[1]) > A.near
 
 
+# Every model before the first is stood anywhere: Blender goes over the whole scene at each import.
+for mesh in sorted({m for m, x, y, *_ in D["dress"] if not far(x, y)} | {t["thing"] for t in D["things"] + D.get("inside", []) if not far(*t["at"][:2])} | {d[0] for d in D.get("doors", [])}):
+    model(mesh)
 for mesh, x, y, z, yaw, scale, tall in D["dress"]:
     if far(x, y):
         continue
@@ -250,7 +253,8 @@ def cube(lo, hi, material):
 
 G = D["ground"]
 WALLS = {"TW_WallMud": "TN_Mud", "TW_WallMat": "TN_Mat", "TW_WallBamboo": "TN_Cane", "TW_WallScrap": "TN_Iron", "TW_WallContainer": "TN_Box", "TW_WallPlank": "TN_Wood", "TW_WallConcord": "TN_White",
-         "TW_Palisade": "TN_Bark", "TW_RampartScrap": "TN_Rust", "TW_RampartConcord": "TN_Concrete"}
+         "TW_Palisade": "TN_Bark", "TW_RampartScrap": "TN_Rust", "TW_RampartConcord": "TN_Concrete",
+         "TW_WallTar": "TN_Tar", "TW_WallTile": "TN_Tile", "TW_RampartLine": "TN_Concrete"}
 
 
 def cell(x, y):
@@ -468,14 +472,22 @@ def lampx(x, y, z, watts, colour, size=0.1):
 
 def stick(a, b, rad, what):
     a, b = (Vector((-v[0], v[1], v[2])) for v in (a, b))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=rad, depth=(b - a).length, location=(a + b) / 2, rotation=(b - a).to_track_quat("Z", "Y").to_euler())
-    bpy.context.object.data.materials.append(sheet(what))
+    d, turn = b - a, (b - a).to_track_quat("Z", "Y").to_matrix()  # by hand: Blender's operators go over the whole scene each time
+    round_ = [turn @ Vector((math.cos(i * math.tau / 10) * rad, math.sin(i * math.tau / 10) * rad, 0)) for i in range(10)]
+    me = bpy.data.meshes.new("stick")
+    me.from_pydata([a + q for q in round_] + [a + d + q for q in round_], [], [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [tuple(range(9, -1, -1)), tuple(range(10, 20))])
+    me.materials.append(sheet(what))
+    COL.objects.link(bpy.data.objects.new("stick", me))
 
 
 def lump(x, y, z, size, what, seed):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(-x, y, z), rotation=(0, 0, seed))
-    o = bpy.context.object
-    o.scale = size
+    import bmesh
+    bm, me = bmesh.new(), bpy.data.meshes.new("lump")
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("lump", me)
+    o.location, o.rotation_euler, o.scale = (-x, y, z), (0, 0, seed), size
+    COL.objects.link(o)
     for v in o.data.vertices:
         v.co *= 1 + 0.22 * math.sin(v.co.x * 5 + seed) * math.cos(v.co.y * 4 + seed * 2)
     o.data.materials.append(sheet(what))

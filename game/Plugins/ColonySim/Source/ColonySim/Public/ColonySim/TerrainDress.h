@@ -76,6 +76,10 @@ public:
     // rock's top, but climbing from a natural wall's foot as a steep slope behind the scanned cliffs instead of a sheer
     // face on the cell edges. NaN where no rock touches the corner. Looks only: what blocks stays the cells'.
     float rockSkin(int x, int y) const;
+    // The rock's drawn top at a point of a rock cell (or over a tunnel): one smooth curve like the ground's (GroundCurve.h),
+    // straight along the mass's edge, where its faces and the ground meet it. Works on maps with no dressing too.
+    float rockTop(const Map& map, float x, float y) const;
+    float rockCorner(const Map& map, int x, int y) const;  // the corner height it is made from
     // Whether the scanned cliffs dress this map's natural walls, and which rock they are of ("granite"): one per map,
     // inland and on the coast.
     bool naturalCliffs() const { return rock_ >= 0; }

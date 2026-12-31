@@ -310,6 +310,7 @@ struct TownSpec {
     std::string templateId;
     std::vector<TownSite> sites;  // ids are given by the brain
     int residents = -1;           // -1: beds x startFill
+    int people = 0;               // most who live here, however many beds its houses have; 0: no such limit
     uint64_t seed = 0;
 };
 

@@ -157,3 +157,6 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - Main story, chapters 4 to 6 (`docs/design/story.md`, 2026-12-22): the Vigil's listening post, the door under the hill (a Sleeper core
   that knows the player), getting off world with a choice at the end; the Vigil coming with squads, a siege and an army.
 - Work square (sneed 2026-12-23): pawns with a vehicle or on rail reach work past it (`Areas::allowsWork`, `docs/design/areas.md`).
+- Data packs in many places (sneed 2026-12-24, through Tamsin, `docs/design/persona.md`): a grey brick as an item, one research
+  project or drawing each, found in wrecks, bunkers and towns or sold by traders, read by Tamsin. Today there is one, by quest.
+- Tamsin's voice (a woman's, sneed 2026-12-25; not the narrator's; voices later), more talk with each new chapter, and somebody turning up with a better claim to her.

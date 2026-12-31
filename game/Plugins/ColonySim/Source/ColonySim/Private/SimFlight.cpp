@@ -75,6 +75,20 @@ void Sim::putRiderDown(Entity pawn, float x, float y, float fromZ) {
         pos.level = 0;
     }
     reg.remove<Perch>(pawn);
+    // Off a boat: onto the bank or the jetty beside it, or over the side into the water.
+    for (const Aircraft& a : aircraft_->all()) {
+        const AircraftSpec* hull = aircraft_->spec(a.def);
+        if (hull == nullptr || !hull->boat || a.phase == AircraftPhase::Wreck || aircraft_->hullGap(a, x, y) > 2.0f) {
+            continue;
+        }
+        CellPos land;
+        if (aircraft_->boatLanding(a, x, y, land)) {
+            pos.x = static_cast<float>(land.x) + 0.5f;
+            pos.y = static_cast<float>(land.y) + 0.5f;
+        }
+        pos.level = 0;
+        return;
+    }
     std::string why;
     unstuckPawn(pawn, why);  // onto the nearest clear spot (the cell itself if it is clear)
 }

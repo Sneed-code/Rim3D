@@ -1995,5 +1995,399 @@
    "everything"
   ],
   "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallTar",
+  "visual": {
+   "surface": "wall_town_tar",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.3,
+      0.28,
+      0.25
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "tarred board wall",
+  "description": "Boards painted with cable tar. It keeps out damp, and the smell keeps out dogs.",
+  "source": "ours (docs/design/party-line.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallTile",
+  "visual": {
+   "surface": "wall_town_tile",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.3,
+      0.28,
+      0.25
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "tiled wall",
+  "description": "Glazed tile from an old telephone exchange, reset by somebody who had never tiled before.",
+  "source": "ours (docs/design/party-line.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 320,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartLine",
+  "visual": {
+   "surface": "wall_town_concrete",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.3,
+      0.28,
+      0.25
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "cable-duct rampart",
+  "description": "Concrete duct sections stood on end. The cables still run through them.",
+  "source": "ours (docs/design/party-line.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 420,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LineDoor",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LineDoor/SM_TW_LineDoor.SM_TW_LineDoor",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "the door",
+  "description": "Seven metres high and open at the back. The frame is lead cable, combed and tied by hand; the sill and one jamb are something else, and nobody tied those.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   7,
+   7
+  ],
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 2400,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LinePole",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LinePole/SM_TW_LinePole.SM_TW_LinePole",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "line pole",
+  "description": "Eleven wires come in. Twelve go out.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 180,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_CableDrum",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_CableDrum/SM_TW_CableDrum.SM_TW_CableDrum",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "cable drum",
+  "description": "Forty metres of lead-covered cable, a wooden drum, and a chock so it stays where it is put.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 180,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_HornTower",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_HornTower/SM_TW_HornTower.SM_TW_HornTower",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "listening tower",
+  "description": "A brass horn wide enough to sit in. Somebody usually does.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LineBooth",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LineBooth/SM_TW_LineBooth.SM_TW_LineBooth",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "telephone booth",
+  "description": "No dial. The receiver is worn thin where the ear goes.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Switchboard",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Switchboard/SM_TW_Switchboard.SM_TW_Switchboard",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "switchboard",
+  "description": "Two hundred jacks. Every cord is plugged into the same one, or as near as it will go.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BackChair",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BackChair/SM_TW_BackChair.SM_TW_BackChair",
+   "sound": {
+    "material": "Wood"
+   },
+   "seatHeight": 0.45
+  },
+  "parent": "BuildingBase",
+  "label": "turned chair",
+  "description": "A kitchen chair set with its back to the door, so that nobody is caught looking.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "fillPercent": 0.25,
+  "building": {
+   "isSittable": true
+  },
+  "stats": {
+   "maxHitPoints": 50,
+   "flammability": 1.0,
+   "comfort": 0.5
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Line",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Line/SM_TW_D_Line.SM_TW_D_Line",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Line/TW_D_Line__Frame_Game.TW_D_Line__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Line/TW_D_Line_Leaf_Game.TW_D_Line_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "build": "SP_Build_Weld",
+    "hit": "SP_Hit_SteelPanel",
+    "break": "SP_Break_Door",
+    "debris": "SP_Debris_Steel",
+    "open": "SP_Door_Open",
+    "close": "SP_Door_Close"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "numbered door",
+  "description": "Every house has a number. No two neighbours have numbers that follow.",
+  "source": "ours (docs/design/party-line.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
  }
 ]

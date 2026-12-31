@@ -1,0 +1,42 @@
+{
+  "ragdoll": {
+    "digest": "7b446fefba",
+    "answer": "The same line with the same digest was read for `more` on 12-26 by thread 90pglz: ThawCarcass wakes a body that already lay limp and was frozen by FreezeCarcass, so the guard for meshes in other units has chosen before it.",
+    "proof": "commit:355b0cb23"
+  },
+  "old-rule": {
+    "digest": "ee559272c5",
+    "answer": "Looked at each: Animals only shows the kinds side by side (race.fisher and race.monster change feeding and how a dead monster is torn, not the row); Aircraft only counts the Ravager and the Razorwing standing there and their hive colour; Flood asks the above-ground pool for 30 m3 and its water numbers are unchanged; HandsOn, Wires and Panels use the work types' defNames, only a title was added.",
+    "proof": "commit:355b0cb23"
+  },
+  "scene": {
+    "digest": "5cd5b3b565",
+    "answer": "Every one played in the cloud with this pack's library: people stay, get dressed and swim, the feast is held, fish bite, the insect comb breaks, a person flies when thrown, towns and the city stand with the player walking. Scenes, Pool and the rest have no line that differs from `more`, where they were read on 12-25. Since then only water changed: it now starts its two people on the river's bank and picks a map whose river serves; played with this pack's land rules on three seeds on 2026-12-30, they waded and swam. On 2026-12-31 the PC's trial failed boats, feasts and convoys: mended, played again in the cloud, and all 15 passed on the PC.",
+    "proof": "log:docs/gate/logs/town-scenes.txt"
+  },
+  "both-sides": {
+    "digest": "8a3b53d6b7",
+    "answer": "97 of the 99 are word for word rows of `more` before it was split, read whole on 12-26 by thread 90pglz against both parents. The two new ones read now: buildingFitsCell keeps the jetty, the upper wall over a door and the flowing water rule; UpdateGroundDetail asks BuiltSimIsShown (the guard against a sim of an earlier game) instead of a bare null check.",
+    "proof": "commit:355b0cb23"
+  },
+  "lost-lines": {
+    "digest": "5263c3e477",
+    "answer": "970 of the 973 are word for word rows of `more` before it was split, read on 12-26 by thread 90pglz (older forms of joined lines, the Hollow Choir became the Party Line, plant lists written by the plant tools). The three new ones: the terrain's null check became BuiltSimIsShown; the armed loop of FlightTests and the flight smoke's scenario are the newer forms sky already has.",
+    "proof": "commit:355b0cb23"
+  },
+  "compiled": {
+    "digest": "773cf8a22e",
+    "answer": "The whole game built in the trial's copy on the PC, on commit 580c3b1e7 and again on a6063fb6b, 0 errors; since then only docs and the list of passes changed.",
+    "proof": "log:docs/gate/logs/town-compiled.txt"
+  },
+  "files-there": {
+    "digest": "480e342aea",
+    "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing, after the plant library and the town pieces were copied and compared by checksum.",
+    "proof": "log:docs/gate/logs/town-files.txt"
+  },
+  "art-run": {
+    "digest": "35b14e3918",
+    "answer": "All due steps ran on the PC with the real files after the pack's own code was built, nothing due afterwards. The two new commandlets ran: MindArt at once, ChildArt after the children's three meshes were joined into one, the only step that failed on the way.",
+    "proof": "log:docs/gate/logs/town-art.txt"
+  }
+}

@@ -59,6 +59,8 @@ struct FSimMachineRig
 
 	/** `legs`: feet planted by rule (LegPlant.h, the hive insects). */
 	TArray<FSimLegChain> Legs;
+	/** `gait` and `carry`: how one that runs by its own rules holds itself (LegPlant.h). */
+	FSimLegCarry LegCarry;
 	/** `arms`, written the same way: striking arms and jaws, kept off the ground. */
 	TArray<FSimLegChain> Arms;
 

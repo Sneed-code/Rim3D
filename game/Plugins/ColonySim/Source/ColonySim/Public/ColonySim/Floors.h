@@ -25,7 +25,7 @@ class StateHasher;
 // docs/design/construction.md "Floors"); PlaceFloorCommand lays them at once (dev).
 class COLONY_API Floors {
 public:
-    Floors(const Map& map, const DefDatabase& defs);
+    Floors(Map& map, const DefDatabase& defs);
 
     // The floor on a cell, or an invalid DefId.
     DefId at(CellPos c) const;
@@ -53,7 +53,10 @@ public:
     const std::map<int, DefId>& allStuff() const { return stuff_; }
 
 private:
-    const Map& map_;
+    // Laid floors are firm, sharp ground (Map::setFirm); the dirt and stone of old roads (visual.noTile) follows the land.
+    void tellGround(int index, DefId floor);
+
+    Map& map_;
     const DefDatabase& defs_;
     std::map<int, DefId> floors_;
     std::map<int, DefId> stuff_;  // only floors made of something

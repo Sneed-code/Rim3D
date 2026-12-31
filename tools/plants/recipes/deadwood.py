@@ -184,17 +184,31 @@ def hanging_roots(b, r, age):
 
 @recipe("ButtressFlange", "grown", 3, "TrunkBase")
 def flange(b, r, age):
-    """One plank root: its thick end at the trunk, running out along +Y."""
-    L, H, n, m = r.uniform(1.8, 2.6), r.uniform(2.0, 2.9), 14, 9
-    for s in (1, -1):
-        rows, uv = [], []
-        for y in np.linspace(0, 1, n):
-            top = H * (1 - y) ** 2.1 + 0.10 * (1 - y) + 0.02
-            thick = 0.05 + 0.07 * y * (1 - y) + 0.10 * (1 - y) ** 3
-            fs = np.linspace(0, 1, m)
-            rows.append([v3(s * thick * (1 + 1.3 * (1 - f) ** 3) * math.sqrt(max(0.0, 1 - f ** 5)) + 0.10 * math.sin(y * 5 + L) * y, y * L - 0.1, -0.2 + f * (top + 0.2)) for f in fs])
-            uv.append([(y * L / 1.4, f * top / 1.4) for f in fs])
-        b.grid(np.array(rows)[::s], np.array(uv)[::s], "bark:wdbncfq")
+    """
+    Surface roots: they leave the trunk knee high as a narrow ridge, snake off, fork and sink into the ground. Hung on trunks of
+    any thickness, so the thick end starts well inside the bark; a tall plank root here stood off thin trunks like a shark's fin.
+    """
+    bark = ("japanese_camphor_barkm", "bark_brown_02m", "bark_platanusm")[r.randrange(3)]
+
+    def root(start, turn, L, high, wide, sway, forks):
+        q, pts, a = np.array(start, float), [], turn
+        steps = 16
+        for i in range(steps + 1):
+            f = i / steps
+            pts.append(q * v3(1, 1, 0) + UP * (high * (1 - f) ** 2.4 - 0.05 * f ** 2 + 0.02 * math.sin(f * 14 + turn) * (1 - f)))
+            a += r.uniform(-sway, sway)
+            q = q + polar(a, 0) * (L / steps)
+        thick = [wide * (1 - i / steps) ** 0.8 + 0.012 for i in range(steps + 1)]
+        # Two and three tubes over each other make the ridge: high and narrow at the trunk, round further out.
+        b.tube(pts, thick, "bark:" + bark, 9, uv_m=0.8, bump=0.16, rnd=r)
+        b.tube([p - UP * min(0.5 * w, 0.1) for p, w in zip(pts[:12], thick)], [w * 1.25 for w in thick[:12]], "bark:" + bark, 9, uv_m=0.8, bump=0.16, rnd=r)
+        for _ in range(forks):
+            i = r.randrange(4, 11)
+            side = r.choice((-1, 1))
+            root(pts[i], turn + side * r.uniform(0.5, 0.9), L * (1 - i / steps) * r.uniform(0.7, 1.0), pts[i][2], thick[i] * 0.72, sway, 0)
+
+    for _ in range(r.randrange(1, 3)):
+        root((r.uniform(-0.05, 0.05), -0.28, 0), math.pi / 2 + r.uniform(-0.25, 0.25), r.uniform(1.6, 2.8), r.uniform(0.16, 0.34), r.uniform(0.08, 0.13), 0.16, r.randrange(1, 4))
 
 
 @recipe("MangroveArch", "grown", 3, "TrunkBase")

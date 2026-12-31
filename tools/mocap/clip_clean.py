@@ -227,6 +227,9 @@ def mocapProcess(arm, first, last, plan, piece):
             h = mocapHeightCurve(keys, i, heights)
             if h is not None:
                 worlds[i] = Matrix.Translation(Vector((0.0, 0.0, h - heights[i]))) @ worlds[i]
+    if "move" in piece:
+        # The whole body moved over the floor: a body on a table is tracked as if it lay on the floor further off.
+        worlds = [Matrix.Translation(Vector((*piece["move"], 0.0))) @ w for w in worlds]
     if "hold" in piece:
         for i, move in enumerate(mocapHold(arm, first, n, plan, piece["hold"])):
             worlds[i] = Matrix.Translation(move) @ worlds[i]
@@ -296,7 +299,9 @@ def main():
                 if plan is None:
                     plan, yaw = mocapPlan(arm, first, last)
                     entry["turnDeg"] = round(math.degrees(yaw), 1)
-                names, locs, rots, pop = mocapProcess(arm, first, last, plan, piece)
+                # "partner" in a pair's piece: what differs for the second person (hipsHeight, move, hold).
+                own = {**piece, **piece.get("partner", {})} if t == "_p2" else piece
+                names, locs, rots, pop = mocapProcess(arm, first, last, plan, own)
                 # One take only: a person cut out of a two-person video, used as a clip of its own.
                 suffix = "" if len(takes) == 1 else {"_p1": "", "_p2": "Partner"}.get(t, t)
                 name = piece["name"] + suffix

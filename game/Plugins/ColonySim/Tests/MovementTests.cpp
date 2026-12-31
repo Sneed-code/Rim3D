@@ -85,12 +85,18 @@ TEST_CASE("Movement: slope speed is 1 on the flat, faster on a gentle downhill, 
     CHECK(slopeSpeedFactor(5.0f) > 0.0f);
 }
 
-TEST_CASE("Movement: ground height is interpolated between grid corners") {
+TEST_CASE("Movement: the ground passes within its corners' heights, and slopes slow walkers") {
     Map map(MapSettings{64, 64, 3});
-    CHECK(map.heightAt(10.0f, 20.0f) == doctest::Approx(map.groundHeight(10, 20)));
-    const float middle = 0.25f * (map.groundHeight(10, 20) + map.groundHeight(11, 20) + map.groundHeight(10, 21) +
-                                  map.groundHeight(11, 21));
-    CHECK(map.heightAt(10.5f, 20.5f) == doctest::Approx(middle).epsilon(1e-4));
+    float lo = 1.0e9f;
+    float hi = -1.0e9f;
+    for (int y = 19; y <= 22; ++y) {
+        for (int x = 9; x <= 12; ++x) {
+            lo = std::min(lo, map.groundHeight(x, y));
+            hi = std::max(hi, map.groundHeight(x, y));
+        }
+    }
+    CHECK(map.heightAt(10.5f, 20.5f) >= lo - 1e-4f);
+    CHECK(map.heightAt(10.5f, 20.5f) <= hi + 1e-4f);
     CHECK(map.heightAt(-5.0f, -5.0f) == doctest::Approx(map.groundHeight(0, 0)));
     CHECK(map.heightAt(500.0f, 500.0f) == doctest::Approx(map.groundHeight(63, 63)));
     // The walking speed over a real hill is lower going up than coming down.

@@ -305,11 +305,12 @@ def reed(b, r, age):
                    droop=2.0 if gone else 1.4, fold=0.4, rows=5, width=1.2)
 
 
-def twiggy(b, r, atlas, n, h, stem, arch, size, tint, droop):
-    """Many stems from one foot, clothed in scanned sprays."""
-    from recipes.trees import proto_twigs
-    protos = proto_twigs(b, atlas, r, tint, droop, 2)
-    copies = [[], [], []]
+def twiggy(b, r, atlas, n, h, stem, arch, size, tint, droop, low=2, near=2):
+    """Many stems from one foot, clothed in scanned sprays inside and real twigs of single leaves outside. low: the first joint in leaf."""
+    from recipes.trees import REAL, proto_twigs, real_twig
+    protos = proto_twigs(b, atlas, r, tint, droop, 2 if atlas not in REAL else 1)
+    real = [real_twig(b, atlas, r, tint) for _ in range(5)] if atlas in REAL and b.lod.n == 0 else []
+    copies, close = [[] for _ in protos], [[] for _ in real]
     for i in range(n):
         a = i * GOLD
         d, p, pts = polar(a, r.uniform(0.7, 1.35) if not arch else 1.2), v3(0, 0, -0.05), []
@@ -319,19 +320,23 @@ def twiggy(b, r, atlas, n, h, stem, arch, size, tint, droop):
             p = p + d * reach / 8
             d = unit(d + polar(a, 0) * 0.13 - UP * 0.024 * j) if arch else unit(d + v3(r.uniform(-1, 1), r.uniform(-1, 1), 0.4) * 0.16)
         b.tube(pts, np.linspace(stem, 0.004, 9), "bark:bark_willow", 6)
-        for j in range(2, 9):
+        for j in range(low, 9):
             for _ in range(2):
-                to, turn, s, k = unit(polar(r.uniform(0, 6.28), 0.4) + d * 0.7), r.uniform(0, 6.28), size * r.uniform(0.7, 1.2), r.randrange(3)
+                to, turn, s, k = unit(polar(r.uniform(0, 6.28), 0.4) + d * 0.7), r.uniform(0, 6.28), size * r.uniform(0.7, 1.2), r.randrange(len(protos))
                 if b.kept():
                     copies[k].append(kit.matrix(pts[j], to, turn, s * b.lod.grow))
-    for p, m in zip(protos, copies):
-        b.stamp(p, m, (v3(0, 0, h * 0.2), 0.4))
+            for _ in range(near):
+                to, turn, s, k = unit(polar(r.uniform(0, 6.28), r.uniform(-0.1, 0.7)) + d * 0.35), r.uniform(0, 6.28), min(1.0, 0.45 + 0.3 * h) * r.uniform(0.75, 1.2), r.randrange(5)
+                if real:
+                    close[k].append(kit.matrix(pts[j], to, turn, s))
+    for p, m in [*zip(protos, copies), *zip(real, close)]:
+        b.stamp(p, m, (v3(0, 0, h * 0.2), 0.3))
 
 
 @recipe("ShrubRoundleaf", "young grown old dying", 2)
 def shrub(b, r, age):
     n, h = {"young": (3, 0.5), "grown": (8, 1.5), "old": (12, 2.4), "dying": (7, 1.4)}[age]
-    twiggy(b, r, r.choice(("s_laurel", "s_hibiscus")), n, h, 0.007 + 0.006 * h, False, 0.22 + 0.17 * h, "dying" if age == "dying" else "", 0.5)
+    twiggy(b, r, r.choice(("s_laurel", "s_hibiscus")), n, h, 0.007 + 0.006 * h, False, 0.4 + 0.2 * h, "dying" if age == "dying" else "", 0.5, low=1)
 
 
 @recipe("Bougainvillea", "young grown old", 2)

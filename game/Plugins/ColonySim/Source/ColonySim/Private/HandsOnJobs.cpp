@@ -184,6 +184,13 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
             plan.error = "the " + name + " needs materials: pick some up and bring them";
             return plan;
         }
+        if (std::string label, why; usable_ && usable_(pawn, thing, label, why)) {
+            plan.kind = HandsOnKind::Use;
+            plan.label = label;
+            plan.inReach = handsReach(at.x, at.y, at.level, reg.get<Footprint>(thing).rect());
+            plan.error = !why.empty() ? why : carries ? std::string("your hands are full") : std::string();
+            return plan;
+        }
         if (reg.all_of<Bed, Footprint>(thing)) {
             plan.kind = HandsOnKind::Sleep;
             plan.label = "sleep till morning";
@@ -307,6 +314,10 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
     if (plan.kind == HandsOnKind::Sleep) {
         error = "sleeping is SleepCommand";
         return false;
+    }
+    if (plan.kind == HandsOnKind::Use) {
+        interrupt(pawn, "the player used something");
+        return useThing_ && useThing_(pawn, thing, error);
     }
     if (plan.kind == HandsOnKind::PickUp) {
         interrupt(pawn, "the player picked something up");

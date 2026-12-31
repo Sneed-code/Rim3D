@@ -161,6 +161,7 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::AffectRoof:
 		case JobType::StringWire:
 		case JobType::WireWork:
+		case JobType::HangBunting:
 		case JobType::WindowWork: return EWork::BuildHigh;
 		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;
@@ -446,6 +447,10 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 		}
 		Fist = FTransform(FRotationMatrix::MakeFromXZ(Neck, Forward + FVector(0.0, 0.0, 0.25)).ToQuat(), Grip);
 		return true;
+	}
+	if (Tools && Tools->text((Name + ".hold").c_str()) == "fist")
+	{
+		return true;  // a cane or whip: just out of the fist, as BladeFrame has it (docs/design/overseeing.md)
 	}
 	// A rod, out over the water at a slant; tipped up or down so that the float on its line lies on the water. The model's
 	// line hangs straight down when the rod is at `slant`.

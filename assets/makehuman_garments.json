@@ -325,6 +325,22 @@
       "bases": ["CreatorFemale"],
       "author": "CRASHLANDED (made by rule; scans by Poly Haven and ambientCG)",
       "license": "CC0"
+    },
+    {
+      "name": "Swimsuit",
+      "rule": "tools/pools/swimsuit.py",
+      "sheets": {"color": "assets/raw/pools/Swimsuit_BaseColor.jpg", "normal": "assets/raw/pools/Swimsuit_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "SwimTrunks",
+      "rule": "tools/pools/swimtrunks.py",
+      "sheets": {"color": "assets/raw/pools/SwimTrunks_BaseColor.jpg", "normal": "assets/raw/pools/SwimTrunks_Normal.png"},
+      "bases": ["CreatorMale"],
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
     }
   ]
 }

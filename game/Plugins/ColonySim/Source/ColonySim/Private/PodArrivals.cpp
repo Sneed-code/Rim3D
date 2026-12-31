@@ -2,6 +2,7 @@
 // they come down: land on the colony's map or another map, form a caravan on the tile, or be a gift
 // to a settlement. Loading and flying are TransportPodSystem's (TransportPods.cpp).
 #include "ColonySim/Caravans.h"
+#include "ColonySim/Customs.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/OtherMaps.h"
@@ -184,18 +185,21 @@ void Sim::landFlight(PodFlight& f) {
     }
     if (arrival == PodArrival::Gift) {
         double value = 0.0;
+        std::string say;
+        const std::string& whose = world_->settlements()[static_cast<size_t>(settlement)].faction;
         for (const Entity e : f.items) {
             const Thing& thing = reg.get<Thing>(e);
             const Def& def = defs_->get(thing.def);
             const StackCount* stack = reg.try_get<StackCount>(e);
-            value += def.number("stats.marketValue", def.defName() == "Silver" ? 1.0 : 0.0) * (stack != nullptr ? stack->count : 1);
+            value += trade_->giftWorth(whose, def, stack != nullptr ? stack->count : 1, &say);
         }
         for (const Entity e : f.items) {
             things_->destroy(e);
         }
         std::string ignored;
-        trade_->adjustGoodwill(world_->settlements()[static_cast<size_t>(settlement)].faction,
-                               static_cast<float>(value / trade_->rules().giftSilverPerPoint), ignored, "a gift by transport pod");
+        trade_->adjustGoodwill(whose,
+                               static_cast<float>(value / trade_->rules().giftSilverPerPoint), ignored, value < 0.0 ? "an insulting gift" : "a gift by transport pod");
+        customs_->given(whose, say);
         arrived("gift", CellPos{}, -1);
         return;
     }

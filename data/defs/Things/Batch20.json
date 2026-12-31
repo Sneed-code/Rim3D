@@ -15,6 +15,7 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "CentipedeHitboxes",
    "bodyAheadM": 2.4, "bodySideM": 0.7, "baseBodySize": 2.0, "massKg": 950,

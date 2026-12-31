@@ -1,13 +1,47 @@
 #include "ColonySim/ProcDress.h"
 
 #include "ColonySim/Floors.h"
+#include "ColonySim/ForestGen.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Random.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace colony {
+
+const char* dressDrawName(uint8_t draw) {
+    static constexpr std::array<const char*, 15> kNames = {"", "ButtressRoot", "MangroveRoot", "FallenLog", "TreeStump", "DeadfallBranch", "LianaVine", "Epiphyte",
+        "BracketFungi", "TrunkMoss", "LeafLitterDecal", "UnderstoryAccent", "", "BambooDebris", "CoastalDrift"};  // forest::PropGroup's order; 12 is rock
+    static_assert(kNames.size() == forest::kPropGroupCount + 1);
+    return draw < kNames.size() ? kNames[draw] : "";
+}
+
+PlantPick dressPick(const PlantLibrary& library, const PlantSites& sites, const ProcPiece& piece, uint64_t seed) {
+    if (piece.draw == 0 || library.empty() || sites.empty()) {
+        return {};
+    }
+    const int draw = library.drawIndex(dressDrawName(piece.draw));
+    if (draw < 0) {
+        return {};
+    }
+    const PlantSite site = sites.at(piece.x, piece.y, 1.0f);
+    // Two pieces of one tree stand close together: its height keeps them apart.
+    const uint64_t own = seed ^ splitMix64(static_cast<uint64_t>(static_cast<int64_t>(piece.z * 8.0f)) * 131ULL + piece.tint);
+    for (uint64_t t = 0; t < 8; ++t) {
+        const PlantAge age = ((own >> 7) + t) % 3 == 0 ? PlantAge::Old : PlantAge::Grown;
+        const PlantPick pick = library.pick(draw, site, piece.x, piece.y, age, own + t * 977ULL);
+        if (!pick.valid()) {
+            return {};
+        }
+        if (library.species()[static_cast<size_t>(pick.species)].attach == piece.attach) {
+            return pick;
+        }
+    }
+    return {};
+}
 
 void ProcDress::start(int width, int height) {
     width_ = width;

@@ -147,6 +147,11 @@ public:
 	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
 	 *  the subsystem is built. The inventory window's item pictures. */
 	UStaticMesh* GetItemMesh(colony::DefId Def);
+	/** How each piece of an item lying on the ground or a floor is drawn now (the space of GetDrawActor), and its model; null
+	 *  when it isn't drawn so. On a slope it lies along it; what was knocked about lies as it came to rest. */
+	UStaticMesh* LayItem(const colony::ThingView& View, TArray<FTransform>& Out);
+	/** The instances that item is drawn among; null when it isn't drawn. */
+	UInstancedStaticMeshComponent* GetItemComponent(const colony::ThingView& View);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */

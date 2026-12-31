@@ -64,6 +64,7 @@ namespace
 			{ERim3DAction::TalentMove3, TEXT("TalentMove3"), TEXT("Talent move: psy"), TEXT("Fighting"), EKeys::Three},
 			{ERim3DAction::TalentMove4, TEXT("TalentMove4"), TEXT("Talent move: engineering"), TEXT("Fighting"), EKeys::Four},
 			{ERim3DAction::NightVision, TEXT("NightVision"), TEXT("Night vision on / off (the dark vision talent)"), TEXT("Fighting"), EKeys::Five},
+			{ERim3DAction::Ability0, TEXT("Ability0"), TEXT("Telekinesis: aim, and again to let go"), TEXT("Fighting"), EKeys::Zero},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},

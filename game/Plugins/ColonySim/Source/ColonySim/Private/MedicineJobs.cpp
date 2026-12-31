@@ -181,6 +181,12 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
     if (!health_.woundsNeedTending(pawn)) {
         return false;
     }
+    // Starving and not bleeding: it eats first. With fifty bruises tending takes hours, and one starved over it.
+    const Needs* needs = reg.try_get<Needs>(pawn);
+    if (needs != nullptr && needs->food < rules_.foodRavenousBelow && now() >= needs->foodSearchAfter && !health_.urgentlyNeedsTending(pawn) &&
+        findFood(pawn, out)) {
+        return true;
+    }
     out = Job{};
     out.type = JobType::TendPatient;
     out.thing = pawn;

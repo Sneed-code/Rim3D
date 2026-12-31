@@ -18,6 +18,7 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Hunter.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Traits.h"
@@ -84,6 +85,12 @@ bool fightWithin(const entt::registry& reg, const Position* at, Entity other, fl
     const float dx = o->x - at->x;
     const float dy = o->y - at->y;
     return dx * dx + dy * dy <= bound * bound;
+}
+
+bool fightRelentless(const Things& things, Entity pawn) {
+    const entt::registry& reg = things.registry();
+    const Thing* thing = reg.try_get<Thing>(pawn);
+    return thing != nullptr && thing->def.valid() && !reg.all_of<Colonist>(pawn) && things.defs().get(thing->def).flag("race.tireless");
 }
 
 float fightDist(float ax, float ay, float bx, float by) {
@@ -1134,6 +1141,7 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
     const bool focuses = self.faction == kPlayerFaction;
     const float range = focuses ? weaponRange(pawn) : 0.0f;
     const bool melee = melee_ != nullptr && weaponRange(pawn) <= 0.0f;
+    const bool hunts = reg.all_of<Hunter>(pawn);
     // Both are worked out once a look, however many enemies it knows of.
     sidesUp_.clear();
     const auto standsOn = [&](FactionId side) {
@@ -1180,8 +1188,9 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
             continue;
         }
         // Able before downed, seen just now before remembered, then the nearest.
-        const int rank = (p->able ? 0 : 2) + (k.seenAt == now() ? 0 : 1);
-        float d = fightDist(k.x, k.y, self.x, self.y);
+        // (A hunter goes by what is worth it: prey out of its sight for a moment is prey all the same.)
+        const int rank = (p->able ? 0 : 2) + (k.seenAt == now() || hunts ? 0 : 1);
+        float d = hunts ? huntMetres(pawn, k, *p, self) : fightDist(k.x, k.y, self.x, self.y);
         if (focuses && p->able && range > 0.0f && d <= range) {
             d -= rules_.focusMetres * static_cast<float>(shootingAt(*p));
         }
@@ -1483,6 +1492,9 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
                 ty = k.y;
             }
         }
+    }
+    if (huntPlan(pawn, f, self)) {
+        return;
     }
     const float range = weaponRange(pawn);
 
@@ -2379,7 +2391,7 @@ void FighterSystem::planCharge(Entity pawn, Fighter& f, CellPos goal) {
         if (f.walk == 1) {
             pathfinder_.cancel(f.path);
         }
-        f.path = pathfinder_.request(cellOf(things_.registry().get<Position>(pawn)), goal);
+        f.path = pathfinder_.request(cellOf(things_.registry().get<Position>(pawn)), goal, avoidFor(pawn));
         f.walk = 1;
         f.repaths = 0;
         return;
@@ -2398,6 +2410,9 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         return true;
     }
     if (weaponRange(pawn) > 0.0f) {
+        return false;
+    }
+    if (huntHolds(pawn, f)) {
         return false;
     }
     if (panicked(pawn, f)) {
@@ -2439,7 +2454,11 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         float best = 0.0f;
         const float bound = self != nullptr ? melee_->reachBound(pawn) : 0.0f;
         const Position* at = reg.try_get<Position>(pawn);
+        const bool hunts = reg.all_of<Hunter>(pawn);  // set on its prey: only somebody at its throat stops it
         for (const PawnInfo& p : pawns_) {
+            if (hunts && info(f.target) != nullptr && !threatensInMelee(p.pawn, pawn)) {
+                continue;
+            }
             if (self == nullptr || at == nullptr || p.animal || p.faction == self->faction || !p.able || p.level != self->level ||
                 !fightWithin(reg, at, p.pawn, bound) || !melee_->inReach(pawn, p.pawn)) {
                 continue;
@@ -2501,9 +2520,11 @@ bool FighterSystem::runDown(Entity pawn, Fighter& f) {
     entt::registry& reg = things_.registry();
     const PawnInfo* self = info(pawn);
     const PawnInfo* target = info(f.target);
-    if (melee_ == nullptr || !melee_->soulsOn() || self == nullptr || target == nullptr || !target->able || self->level != target->level ||
+    // `race.tireless` never waits for a plan with its prey in front of it (the Guess, party-line.md).
+    const bool relentless = fightRelentless(things_, pawn);
+    if (melee_ == nullptr || (!melee_->soulsOn() && !relentless) || self == nullptr || target == nullptr || !target->able || self->level != target->level ||
         weaponRange(pawn) > 0.0f || !melee_->charges(pawn) || f.mode != FightMode::Fight || f.fallingBack ||
-        melee_->awaySpeed(pawn, f.target) <= melee_->souls().lungeRunSpeed) {
+        (!relentless && melee_->awaySpeed(pawn, f.target) <= melee_->souls().lungeRunSpeed)) {
         return false;
     }
     const float d = fightDist(target->x, target->y, self->x, self->y);
@@ -2519,6 +2540,9 @@ bool FighterSystem::runDown(Entity pawn, Fighter& f) {
     const BodyMotionSystem& motion = combat_.motion();
     const auto clear = [&](float x, float y) {
         const float len = fightDist(x, y, self->x, self->y);
+        if (relentless && fireBetween(*self, x, y)) {
+            return false;  // round the flames: the planned path
+        }
         for (float t = 0.5f; t < len; t += 0.5f) {
             if (!motion.fits(pawn, self->x + (x - self->x) * t / len, self->y + (y - self->y) * t / len, self->level)) {
                 return false;
@@ -3518,6 +3542,19 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(p->dirX);
         h.add(p->dirY);
         h.add(p->perStep);
+    }
+    if (const Hunter* k = reg.try_get<Hunter>(e)) {
+        h.add(uint64_t{0x4B17});
+        h.add(static_cast<int>(k->phase));
+        h.add(entt::to_integral(k->prey));
+        h.add(k->hasLair);
+        cell(k->lair);
+        h.add(k->until);
+        h.add(k->aloneSince);
+        h.add(k->wholeAtStrike);
+        h.add(k->breaks);
+        h.add(k->fromX);
+        h.add(k->fromY);
     }
     if (const Suicide* s = reg.try_get<Suicide>(e)) {
         h.add(uint64_t{0x5D1E});

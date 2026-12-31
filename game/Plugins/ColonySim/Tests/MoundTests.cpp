@@ -376,11 +376,11 @@ TEST_CASE("Nests: people sent at a guarded mound fight the insects that come for
         destroyed += nestNews(*sim, "destroyed");
     }
     CHECK(destroyed == 1);
-    // Beaten is dead or lying wounded: which of the two is down to luck.
+    // They never lie wounded: beaten is dead.
     int beaten = 0;
     for (const Entity insect : insects) {
         const Health* health = sim->things().registry().try_get<Health>(insect);
-        beaten += health == nullptr || health->downed ? 1 : 0;
+        beaten += health == nullptr || health->dead || health->downed ? 1 : 0;
     }
     CHECK(beaten >= 2);
 }
