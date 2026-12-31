@@ -1,6 +1,7 @@
-commit 948ff5653e26488d706e43d05d62325e63727bb3
+commit a6063fb6b1c830b01be62430bcde3b14ddb5d7f7
 The town pack's art on the PC, C:\Dev\Rim3D-base733, 2026-12-30 7:55 to 11:21pm and 2026-12-31 9:14 to 10:22am QLD, tools/update.py's own list:
 all due steps done, nothing due afterwards. One failed on the way (child-art: three meshes instead of one, 580c3b1e7), mended in 093283b12, passed in 60 s on this commit.
 Evening, seconds: codex-models 1923, plant-art 717, animal-tack 645, foliage-materials 233, sounds 199, terrain-props-models 195, rock-kit-models 184, wire-art 148, animal-coat 122, surface-materials 116, mind-art 92, convoy-packs 91, water-art 74, heavy-walk 42, stuff-textures 6, animal-wild-prep 2, animal-pet-prep 2, animal-glb-join 0, garments-fit 4972, kin-art 3493, insect-shells 1852, gun-art 1804, codex-art 1686, animal-art 1304, makehuman-clips 838, race-art 363, makehuman-garments 271, concord-art 126, pawn-faces 70, harpy-art 52, animal-ragdolls 43
 Morning: child-art 60, rock-kit-art 92, rock-kit-look 44, cliff-scans-look 33, terrain-props-art 307, codex-fx 38, solid-shapes 896, breakables 1307, building-detail 136, build-look 83; second round (blood-art and cloth-art were owed a run): blood-art 34, cloth-art 35, solid-shapes 43, breakables 653, building-detail 82, wet-look 52, build-look 64
 makehuman-bodies did not run again: proof that none of its files changed in results\town-trial\bodies-stamp.txt on the PC.
+On a6063fb6b, with the round 2 of the tests: the plan had nothing due again.
