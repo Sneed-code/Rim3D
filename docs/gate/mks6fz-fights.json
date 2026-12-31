@@ -21,7 +21,7 @@
  },
  "scene": {
   "digest": "7dcb6ec823",
-  "answer": "Battle: its field is made by setUpBattlefield with 100 a side of every people, which BattlefieldTests runs with this pack's data; the smoke only writes more counts down. Flight: its scene is unchanged since its sim half was run, new is only the drawn size of the carrier's head, read from the drawn body each frame it is held.",
-  "proof": "commit:4d08e3c34"
+  "answer": "Flight: played in the cloud 12-31 (on the arcana pack's library, which holds this pack): the carried one is held in the arms 462 steps, aloft 336. New in the test is only the drawn size of the carrier's head, which the cloud can't show. Battle: its field is made by setUpBattlefield, which BattlefieldTests runs in the online run; the smoke only writes more counts down.",
+  "proof": "log:docs/gate/logs/fights-scenes.txt"
  }
 }
