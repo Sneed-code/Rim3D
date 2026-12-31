@@ -854,6 +854,7 @@ private:
 	bool bAppliedRaces = true;
 	bool bAppliedLifelike = true;
 	bool bAppliedLifelikeClose = true;
+	bool bAppliedSkinLively = false;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;

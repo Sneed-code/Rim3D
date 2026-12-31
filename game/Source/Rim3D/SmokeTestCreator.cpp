@@ -1484,7 +1484,7 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
 					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
-					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), bSkinClose ? 1.0f : 0.0f);
+					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), !bSkinClose ? 0.0f : IsSkinLivelyOn() ? 2.0f : 1.0f);
 					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
 					// No bare scalp under a hairstyle; none painted on a head that shows its skin on purpose.
 					const int32 HairWorn = CreatorHairless(P) || P.Kin.Kin > 0 ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
@@ -1788,7 +1788,7 @@ namespace
 					}
 					if (Lash)
 					{
-						Lash->SetScalarParameterValue(TEXT("LashLong"), P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive) ? 0.72f : 1.0f);
+						Lash->SetScalarParameterValue(TEXT("LashLong"), P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive) ? 0.72f : IsSkinLivelyOn() ? 0.78f : 1.0f);
 					}
 				}
 			}
@@ -1913,6 +1913,14 @@ namespace
 			{
 				Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(EyeColour));
 				Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), bKin ? 1.0f : P.bOwnIris ? FMath::Clamp(P.IrisStrength, 0.0f, 1.0f) : 0.0f);
+				if (bLifeEye && EyeWanted == CreatorLifeEye.Get())
+				{
+					// A picked colour is the iris's own, whole. Without a pick the eyes stay as they were: the woman's eye picture is green, the man's
+					// brown (sneed 2026-12-31: "are the eyes always brown? why did it change color"). Random people always have a colour of their own.
+					constexpr int32 GreenEyes = 3;
+					Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), P.bOwnIris || P.bFemale ? 1.0f : 0.0f);
+					Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(P.bOwnIris ? P.Iris : CreatorEyePalette[GreenEyes]));
+				}
 				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};

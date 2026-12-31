@@ -86,3 +86,9 @@ lower lid, a soft shadow under the upper lid, the pink corner by the nose, and a
   `eye_pieces.py`: change both (`test_races.py` compares the colours).
 - "eyelash" is in the name on purpose: blood, gore, fur and animal heads already treat lashes right.
 - Previews: `eye_pieces.on(points, plain)` lays them on any body; `extras.py` and `render.py` in `tools/races/orc` draw them and a two-shell eye.
+
+## Eye colours
+
+Random people have a colour of their own by where they are from (`CreatorEthnicities`, six colours). A person without one keeps the base's: green for the woman, brown for the man, in the
+lifelike eye too. Smoke `newgame`, phases `newgame_eyecolour_*`: fails when 40 random people share fewer than four colours, or when a picked colour does not reach the eye drawn: lifelike, the one
+before it or MetaHuman's, near and far.
