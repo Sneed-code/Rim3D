@@ -30,8 +30,13 @@
     "proof": "log:docs/gate/logs/town-compiled.txt"
   },
   "files-there": {
-    "digest": "7ee7e78fcb",
+    "digest": "480e342aea",
     "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing, after the plant library and the town pieces were copied and compared by checksum.",
     "proof": "log:docs/gate/logs/town-files.txt"
+  },
+  "art-run": {
+    "digest": "35b14e3918",
+    "answer": "All due steps ran on the PC with the real files after the pack's own code was built, nothing due afterwards. The two new commandlets ran: MindArt at once, ChildArt after the children's three meshes were joined into one, the only step that failed on the way.",
+    "proof": "log:docs/gate/logs/town-art.txt"
   }
 }
