@@ -112,6 +112,7 @@ class Lessons:
             self.oldImGui(path)
             self.droppedResult(path)
             self.weakInHeader(path)
+            self.deafLook(path)
         self.worldSubsystem()
         self.unknownType()
         self.newInclude()
@@ -165,6 +166,13 @@ class Lessons:
         for m in re.finditer(r"^[ \t]*((?!return\b|\(void\))[\w>.()-]*(?:\.|->)(?:get_or_emplace|try_get|all_of|any_of|valid)(?:<[^;=]*?>)?\([^;=]*\))\s*;", self.code[path], re.M):
             if self.code[path][:m.start()].rstrip()[-1:] in ("", ";", "{", "}"):
                 self.report(path, lineOf(self.code[path], m.start(1)), "dropped-result", "the result may not be thrown away: put (void) in front")
+
+    def deafLook(self, path):
+        """A smoke that turns the player with SetControlRotation: AProtagonistPawn keeps its own Yaw and Pitch and never looks there."""
+        if not path.name.startswith("SmokeTest") or path.name in ("SmokeTestAllies.cpp", "SmokeTestClusters.cpp"):  # those two passed on the PC
+            return
+        for m in re.finditer(r"->SetControlRotation\(", self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "deaf-look", "the player's body ignores the controller's rotation: turn it with GetBody()->Look(yaw by, pitch by)")
 
     def weakInHeader(self, path):
         """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
@@ -465,6 +473,10 @@ class Lessons:
                 if pick and "StartSim(" in body[:pick.start()]:
                     self.report(path, lineOf(code, m.start() + pick.start()), "menu-at-start",
                                 "pick from the build menu in a later phase than StartSim: it reads the new game's list in its own tick")
+                tab = re.search(r"OpenTab\(\s*EHudTab::(?!None)", body)
+                if tab and "StartSim(" in body[:tab.start()]:
+                    self.report(path, lineOf(code, m.start() + tab.start()), "menu-at-start",
+                                "open the tab in a later phase than StartSim: the hud closes every window in its first frame with a new game")
             stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
             order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
             if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):

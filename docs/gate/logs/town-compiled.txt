@@ -1,4 +1,5 @@
-commit 580c3b1e7296ecf3c07b50109672471bcebb591b
+commit 948ff5653e26488d706e43d05d62325e63727bb3
 PC, C:\Dev\Rim3D-base733, 12-30 7:50 to 7:55pm QLD, Build.bat Rim3DEditor Win64 Development, incremental on the first build of cdbed50b4 (which had stopped on five faults)
 Result: Succeeded
 295.36 seconds, 1 job, lowest free memory 4.6 GB
+Built on 580c3b1e7; 948ff5653 has the same game code (only docs, tools, assets/pc_files.txt since), the build keys still fit (PC, 12-30 11:26pm).
