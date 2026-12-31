@@ -431,6 +431,15 @@ namespace
 		"float3 q = p / max(Tile, 0.01);\n"
 		"float2 ux = float2(q.y, -q.z); float2 uy = float2(q.x, -q.z); float2 uz = q.xy;\n"
 		"float3 scan = Texture2DSample(Diff, DiffSampler, ux).rgb * w.x + Texture2DSample(Diff, DiffSampler, uy).rgb * w.y + Texture2DSample(Diff, DiffSampler, uz).rgb * w.z;\n"
+		// How worn this one is (CityDistrictStory.cpp): what the years did, all of it, goes by this one number. The grain stays.
+		"float years = lerp(0.12, 1.25, Wear);\n"
+		"float drips = Drips * years; float rusts = Rust * years; float mosses = Moss * years; float grimes = Grime * years;\n"
+		"float spall = Spall * smoothstep(0.45, 0.9, Wear);\n"
+		// Whole render has no clouds in it as big as a man: the scan's own are taken out by its small picture.
+		"if (Calm > 0.0) {\n"
+		"  float3 cloud = Texture2DSampleLevel(Diff, DiffSampler, ux, 7.0).rgb * w.x + Texture2DSampleLevel(Diff, DiffSampler, uy, 7.0).rgb * w.y + Texture2DSampleLevel(Diff, DiffSampler, uz, 7.0).rgb * w.z;\n"
+		"  scan *= lerp(float3(1, 1, 1), Texture2DSampleLevel(Diff, DiffSampler, float2(0.5, 0.5), 12.0).rgb / max(cloud, 0.02), Calm * (1.0 - 0.7 * smoothstep(0.4, 0.9, Wear)));\n"
+		"}\n"
 		"float rough = Texture2DSample(Rgh, RghSampler, ux).r * w.x + Texture2DSample(Rgh, RghSampler, uy).r * w.y + Texture2DSample(Rgh, RghSampler, uz).r * w.z;\n"
 		"float2 nx = Texture2DSample(Nor, NorSampler, ux).rg * 2.0 - 1.0; float2 ny = Texture2DSample(Nor, NorSampler, uy).rg * 2.0 - 1.0;\n"
 		"float2 nz = Texture2DSample(Nor, NorSampler, uz).rg * 2.0 - 1.0;\n"
@@ -438,24 +447,26 @@ namespace
 		"int pickAt = (int)fmod(round(Style), max(Colours, 1.0));\n"
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 c = scan * Tint.rgb * Vertex.rgb;\n"
-		"float chips = smoothstep(Worn + 0.02, Worn + 0.12, Noise.Rough(p * 2.2));\n"
+		"float kept = max(Worn, lerp(0.86, Worn, saturate(Wear * 1.4)));\n"
+		"float chips = smoothstep(kept + 0.02, kept + 0.12, Noise.Rough(p * 2.2));\n"
 		"c = lerp(c, lerp(paints[pickAt] * Vertex.rgb * (0.55 + 0.9 * dot(scan, 0.333)), c, chips), Painted);\n"
-		"c *= 0.86 + 0.28 * frac(Seed * 7.31);\n"
+		// One tone for the whole house, dealt so that neighbours differ, and hardly any of it from piece to piece.
+		"c *= (0.8 + 0.4 * Tone) * lerp(float3(0.985, 1.0, 1.02), float3(1.03, 1.0, 0.95), frac(Tone * 5.7)) * (0.98 + 0.04 * frac(Seed * 7.31));\n"
 		// Where the top layer is gone, the second scan shows.
-		"float worn = smoothstep(0.55, 0.60, Noise.Rough(p * 0.55 * Fine)) * Spall;\n"
+		"float worn = smoothstep(0.55, 0.60, Noise.Rough(p * 0.55 * Fine)) * spall;\n"
 		"float3 under = Texture2DSample(Diff2, Diff2Sampler, ux * 1.4).rgb * w.x + Texture2DSample(Diff2, Diff2Sampler, uy * 1.4).rgb * w.y + Texture2DSample(Diff2, Diff2Sampler, uz * 1.4).rgb * w.z;\n"
 		"c = lerp(c, under * UnderTint.rgb * lerp(float3(1, 1, 1), Vertex.rgb, step(0.001, Wet)), worn);\n"
 		// Water runs down: dark drips and, in some places, rust. Only on upright faces.
 		"float upright = 1.0 - smoothstep(0.4, 0.8, abs(n.z));\n"
 		"float drip = smoothstep(0.46, 0.66, Noise.Rough(p * float3(1.9, 1.9, 0.09) * Fine)) * upright;\n"
-		"c = lerp(c, float3(0.075, 0.066, 0.055), drip * Drips);\n"
+		"c = lerp(c, float3(0.075, 0.066, 0.055), drip * drips);\n"
 		"float rust = smoothstep(0.55, 0.66, Noise.Rough(p * float3(1.1, 1.1, 0.08) * Fine + 31.0)) * smoothstep(0.44, 0.56, Noise.Value(p * 0.3 * Fine)) * upright;\n"
-		"c = lerp(c, float3(0.34, 0.125, 0.035), rust * Rust);\n"
+		"c = lerp(c, float3(0.34, 0.125, 0.035), rust * rusts);\n"
 		"float low = 1.0 - smoothstep(0.2, 1.4, (p.z - GroundZ) * 0.6 + (Noise.Rough(p * 1.2 * Fine) - 0.5) * 2.0);\n"
-		"c = lerp(c, float3(0.055, 0.062, 0.03), low * Moss * upright);\n"
+		"c = lerp(c, float3(0.055, 0.062, 0.03), low * mosses * upright);\n"
 		"float dirt = smoothstep(0.45, 0.75, Noise.Rough(p * 0.8 + 11.0));\n"
-		"c = lerp(c, c * float3(0.42, 0.36, 0.28), dirt * Grime);\n"
-		"float r = saturate(rough * RoughScale * (1.0 - 0.4 * drip * Drips));\n"
+		"c = lerp(c, c * float3(0.42, 0.36, 0.28), dirt * grimes);\n"
+		"float r = saturate(rough * RoughScale * (1.0 - 0.4 * drip * drips));\n"
 		// Flagstones and what the rain left on them.
 		// Worn edges: the joint wanders a finger's width and corners are knocked off; here and there a stone has cracked through.
 		"float2 stone = float2(0.72, 0.46);\n"
@@ -478,14 +489,14 @@ namespace
 		"  float2 edge = min(frac(cut), 1.0 - frac(cut)) * float2(1.08, 1.4);\n"
 		"  float other = Noise.Hash(float3(piece, floor(Seed * 97.0)));\n"
 		"  if (other > 0.66) { c = lerp(c, paints[(int)fmod(floor(other * 191.0), max(Colours, 1.0))] * (0.55 + 0.9 * dot(scan, 0.333)) * Vertex.rgb, 0.8); }\n"
-		"  float flaked = smoothstep(0.44, 0.62, Noise.Rough(p * 5.0)) * 0.32;\n"
+		"  float flaked = smoothstep(0.44, 0.62, Noise.Rough(p * 5.0)) * 0.32 * years;\n"
 		"  c = lerp(c, float3(0.5, 0.46, 0.4), max(fold, crease * 0.25) * flaked);\n"
 		"  float seam = 1.0 - smoothstep(0.004, 0.014, min(edge.x, edge.y));\n"
 		"  c = lerp(c, float3(0.04, 0.035, 0.03), seam * 0.7);\n"
 		"  float stain = smoothstep(0.42, 0.72, Noise.Rough(p * 2.4));\n"
-		"  c = lerp(c, c * float3(0.2, 0.15, 0.1), stain * 0.75);\n"
+		"  c = lerp(c, c * float3(0.2, 0.15, 0.1), stain * 0.75 * saturate(years));\n"
 		"  float mould = smoothstep(0.6, 0.68, Noise.Rough(p * 26.0)) * smoothstep(0.45, 0.62, Noise.Rough(p * 1.6));\n"
-		"  c = lerp(c, float3(0.03, 0.032, 0.02), mould * 0.75);\n"
+		"  c = lerp(c, float3(0.03, 0.032, 0.02), mould * 0.75 * saturate(years));\n"
 		"  float rim = min(min(m.x, 3.24 - m.x), min(m.y, 3.2 - m.y));\n"
 		"  c = lerp(c, float3(0.1, 0.085, 0.065), (1.0 - smoothstep(0.055, 0.06, rim)) * 0.45);\n"
 		"  float stitch = (1.0 - smoothstep(0.002, 0.004, abs(rim - 0.05))) * step(0.4, frac((m.x + m.y) * 45.0));\n"
@@ -504,7 +515,7 @@ namespace
 		// The weather by the piece's own shape (detail.py, wear): under 0.65 a wall with something dripping on it from above,
 		// about 0.8 an edge rubbed bare. Nothing at 1, which is also what a piece without the number has.
 		"float drop = (Age - 0.1) * 6.0;\n"
-		"float run = step(0.05, Age) * step(Age, 0.65) * (1.0 - smoothstep(0.1, 2.6, drop));\n"
+		"float run = lerp(0.2, 1.0, saturate(Wear * 1.5)) * step(0.05, Age) * step(Age, 0.65) * (1.0 - smoothstep(0.1, 2.6, drop));\n"
 		"if (run > 0.0) {\n"
 		"  float soot = min(0.85, run * (smoothstep(0.43, 0.62, Noise.Rough(p * float3(9.0, 9.0, 0.2))) * 0.62 + smoothstep(0.4, 0.62, Noise.Rough(p * float3(2.2, 2.2, 0.3) + 13.0)) * 0.4));\n"
 		"  c = lerp(c, float3(0.05, 0.043, 0.034), soot);\n"
@@ -513,14 +524,14 @@ namespace
 		"float edge_ = step(0.74, Age) * step(Age, 0.86);\n"
 		"if (edge_ > 0.0) {\n"
 		"  float bare = lerp(1.9, 2.6, step(0.3, Metal));\n"
-		"  c = lerp(c, lerp(c, float3(0.4, 0.37, 0.32), 0.35) * bare * float3(1.0, 0.95, 0.85), 0.4 * smoothstep(0.53, 0.62, Noise.Rough(p * 9.0)));\n"
+		"  c = lerp(c, lerp(c, float3(0.4, 0.37, 0.32), 0.35) * bare * float3(1.0, 0.95, 0.85), 0.4 * saturate(years) * smoothstep(0.53, 0.62, Noise.Rough(p * 9.0)));\n"
 		"}\n"
 		// Render that is coming off: a pale broken rim round each bare patch, hair cracks near it, and the step between the two.
-		"if (Spall > 0.0) {\n"
+		"if (spall > 0.0) {\n"
 		"  float skin = Noise.Rough(p * 0.55 * Fine);\n"
-		"  c = lerp(c, float3(0.75, 0.7, 0.6), 0.3 * smoothstep(0.53, 0.555, skin) * (1.0 - worn) * Spall);\n"
+		"  c = lerp(c, float3(0.75, 0.7, 0.6), 0.3 * smoothstep(0.53, 0.555, skin) * (1.0 - worn) * spall);\n"
 		"  float hair = (1.0 - smoothstep(0.0, 0.0035, abs(Noise.Rough(p * 0.8 + 41.0) - 0.5))) * smoothstep(0.52, 0.6, Noise.Value(p * 0.35 + 5.0)) * upright;\n"
-		"  c = lerp(c, float3(0.05, 0.042, 0.035), hair * 0.8);\n"
+		"  c = lerp(c, float3(0.05, 0.042, 0.035), hair * 0.8 * spall);\n"
 		"  float step_ = -worn * 0.012;\n"
 		"  float3 sx = ddx(p); float3 sy = ddy(p); float3 ax = cross(sy, n); float3 ay = cross(n, sx); float area_ = dot(sx, ax);\n"
 		"  bent = normalize(abs(area_) * bent - sign(area_) * (ddx(step_) * ax + ddy(step_) * ay) + n * 1e-9);\n"
@@ -535,7 +546,7 @@ namespace
 		"bent.xy += (float2(Noise.Hash(float3(floor(grid), 7.0)), Noise.Hash(float3(floor(grid), 8.0))) - 0.5) * 0.05 * Slabs * flat_;\n"
 		"bent = lerp(bent, n + float3(Noise.Value(p * 3.2) - 0.5, Noise.Value(p * 3.2 + 9.0) - 0.5, 0) * 0.03, puddle * 0.85);\n"
 		"OutRough = r;\n"
-		"OutMetal = saturate(Metal * (1.0 - worn) * (1.0 - drip * Drips * 0.6));\n"
+		"OutMetal = saturate(Metal * (1.0 - worn) * (1.0 - drip * drips * 0.6));\n"
 		"OutNormal = normalize(bent) * Parameters.TwoSidedSign;\n" // cloth is seen from below too
 		"return saturate(c);\n");
 
@@ -572,6 +583,7 @@ namespace
 		Code.Scalar(TEXT("RoughScale"), 0.85f);
 		Code.Scalar(TEXT("Metal"), 0.0f);
 		Code.Scalar(TEXT("Spall"), 0.0f);
+		Code.Scalar(TEXT("Calm"), 0.0f);
 		Code.Scalar(TEXT("Drips"), 0.0f);
 		Code.Scalar(TEXT("Rust"), 0.0f);
 		Code.Scalar(TEXT("Moss"), 0.0f);
@@ -583,6 +595,8 @@ namespace
 		Code.Scalar(TEXT("GroundZ"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
 		Code.Data(TEXT("Style"), 1, 0.0f);
+		Code.Data(TEXT("Tone"), 3, 0.5f);
+		Code.Data(TEXT("Wear"), 4, 0.6f);
 		Code.Output(TEXT("OutRough"), CMOT_Float1);
 		Code.Output(TEXT("OutMetal"), CMOT_Float1);
 		Code.Output(TEXT("OutNormal"), CMOT_Float3);
@@ -1213,6 +1227,7 @@ namespace
 			const bool bWall = bOld || Kind == TEXT("plaster");
 			Paint(TEXT("UnderTint"), DistrictArtColourField(Row, TEXT("under"), FLinearColor(0.8f, 0.72f, 0.6f)));
 			Set(TEXT("Spall"), bWall ? Dirt : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
+			Set(TEXT("Calm"), bWall ? 0.8f : 0.0f);
 			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f * Dirt : 0.25f));
 			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f * Dirt : 0.0f));
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);

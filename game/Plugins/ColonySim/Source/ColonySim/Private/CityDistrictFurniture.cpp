@@ -107,6 +107,8 @@ void furnBetter(const Rules& rules, Output& out, std::uint64_t seed) {
                     }
                 } else {
                     e.piece(b.by, b.x * i.sx, b.y * i.sy, i.z + b.z * i.sz, rng, b.turn, i.sx, i.sy, i.sz).lit = i.lit;
+                    out.pieces[b.by].back().tone = i.tone;
+                    out.pieces[b.by].back().wear = i.wear;
                     if (!b.with.empty() && chance(rng, b.withShare)) {
                         e.piece(b.with, 0.0, b.withY, i.z + b.withZ, rng, b.withTurn).lit = 1.0f;
                     }

@@ -11,14 +11,20 @@ namespace colony::district {
 class Emit {
 public:
     Emit(Output& out, const Frame& frame) : out_(out), f_(frame) {}
-    Emit(const Emit& parent, const Frame& frame) : out_(parent.out_), f_(frame) {}
+    Emit(const Emit& parent, const Frame& frame) : out_(parent.out_), f_(frame), tone_(parent.tone_), wear_(parent.wear_) {}
+
+    // Everything placed from now on belongs to this building.
+    void belongs(const Story& s) {
+        tone_ = s.tone;
+        wear_ = s.wear;
+    }
 
     Instance& piece(const std::string& mesh, double lx, double ly, double z, double yaw = 0.0, double sx = 1.0,
                     double sy = 1.0, double sz = 1.0) {
         const Vec2 p = f_.at(lx, ly);
         out_.pieces[mesh].push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
                                      static_cast<float>(f_.yaw + yaw), 0.0f, 0.0f, static_cast<float>(sx),
-                                     static_cast<float>(sy), static_cast<float>(sz), 0.5f, 0.0f, 1.0f});  // lamps burn unless told not to
+                                     static_cast<float>(sy), static_cast<float>(sz), 0.5f, 0.0f, 1.0f, tone_, wear_});  // lamps burn unless told not to
         return out_.pieces[mesh].back();
     }
 
@@ -54,6 +60,8 @@ public:
 private:
     Output& out_;
     Frame f_;
+    float tone_ = 0.5f;
+    float wear_ = -1.0f;
 };
 
 inline bool chance(Rng& rng, double p) { return rng.unit() < static_cast<float>(p); }
@@ -76,6 +84,13 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
                  std::uint64_t seed);
 // Everything of the slave market on its plot; its houses join the lots.
 void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
+// Every building's story (CityDistrictStory.cpp): after the packing, before anything is built. It settles finishes and heights too.
+void planStories(std::vector<Site>& sites, std::vector<Lot>& lots, const Input& in, const Rules& rules, const Packer& packer, std::uint64_t seed);
+int estateCourses(const BuildingRule& rule, int storeys);  // of the ring that takes what height is left
+// The last look round before the rooms open (CityDistrictTidy.cpp): nothing hangs in a window or stands in something else or before a
+// door, and every yard has a way in. After that what belongs to no building gets a condition of its own.
+void tidyDistrict(const Input& in, const Rules& rules, Output& out);
+void ageThings(const Rules& rules, Output& out);
 // Buildings by rule (CityDistrictEstates.cpp).
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).

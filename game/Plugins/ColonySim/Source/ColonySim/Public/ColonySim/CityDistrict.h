@@ -8,6 +8,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Solids.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -96,6 +97,7 @@ struct Commons {           // open ground under a raised road at the end of a ma
 struct PieceInfo {
     std::vector<std::vector<float>> solids;
     float box[6] = {};             // min x, y, z, max x, y, z
+    float foot[6] = {};            // of what stands on the ground: a lamp's post without its arm
     bool nanite = false;
 };
 using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
@@ -146,6 +148,7 @@ struct BuildingRule {
     std::string forecourt;
     double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
     std::vector<int> finishes;
+    double vary = 0.0;             // one stands up to this much taller than the next, as a share of its height
     std::vector<BuildingRing> rings;
     std::vector<Choice> roof;      // what stands on top, in the middle
     int roofMost = 4;              // how many of them
@@ -318,6 +321,17 @@ struct RoomAsk {
     int count = 1;
 };
 
+// ---- what makes a street believable (CityDistrictStory.cpp, CityDistrictTidy.cpp, docs/design/city-sense.md) ----
+
+struct SenseRules {
+    std::string mix = "street";    // of `mixes`: how well this district is kept
+    std::map<std::string, std::array<double, 4>> mixes;  // of a hundred: well kept, used, worn, damaged (assets/condition.json)
+    std::array<std::array<double, 2>, 4> wear{{{0.0, 0.04}, {0.18, 0.34}, {0.52, 0.72}, {0.88, 1.0}}};  // how much wear each of the four gets
+    std::vector<std::vector<int>> families;  // wall finishes that go together: every side of a street draws one
+    std::map<std::string, std::vector<std::array<double, 5>>> glass;  // each facade piece's panes: x0, z0, x1, z1, y
+    PieceBook boxes;               // measured boxes of borrowed pieces, which the piece book does not list
+};
+
 inline constexpr double kRoomCell = 3.0;  // floors, walls and ceilings come in squares of this side
 
 struct Rules {
@@ -354,12 +368,32 @@ struct Rules {
     double roomReach = 75.0;           // no further from the square, so that its people come there
     double roomSpread = 330.0;         // and those that are spread over the district
     double roomApart = 16.0;           // from the door of one to the next
+    SenseRules sense;
     std::map<std::string, FarLook> looks;  // by the two letters that name a part of the city; the others keep the patched houses
 };
 
 // ---- output ----
 
 enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office, Estate };  // Office: no shops on the ground floor; Estate: by a BuildingRule
+
+enum class Kept : std::uint8_t { Well, Used, Worn, Damaged };
+enum class Cause : std::uint8_t { None, Years, Leak, Fight, Empty };  // why it is worn or broken
+
+struct Story {                 // who has a building, and what became of it: everything about its looks follows from this
+    float wealth = 0.5f;       // 0 poor .. 1 rich; the houses round it are about as rich
+    float age = 0.5f;          // 0 new .. 1 old
+    Kept kept = Kept::Well;
+    Cause cause = Cause::None;
+    float wear = 0.0f;         // what its walls show of that, 0 to 1
+    float tone = 0.5f;         // a shade lighter or darker, warmer or cooler than others of its finish
+    float tall = 0.0f;         // of BuildingRule::vary
+    int paint = 0;             // the colour of its sheet iron, shutters and awnings
+    int rail = 0;              // its balconies' kind of railing
+    int rhythm = 0;            // where the bays stand that differ from the rest
+    std::vector<std::string> mains;    // by ring: the bay it is made of; a packed house has one: loggia, balcony or window
+    std::vector<std::string> accents;  // and the one that breaks the row
+    bool enclosed = false;     // nobody gets to its foot from the street: its way in is through the house before it
+};
 
 struct Lot {
     std::string id;
@@ -377,6 +411,11 @@ struct Lot {
     int order = 0;
     std::string building;          // Estate: which rule
     double walk = 0.0;             // Estate: the covered walk round its foot is this deep; the ground inside it is solid
+    int coverLeft = 0;             // storeys the house next door hides of each side wall
+    int coverRight = 0;
+    bool streetLeft = false;       // that side looks on a street: a corner house has two fronts
+    bool streetRight = false;
+    Story story;
     double height() const;
 };
 
@@ -387,6 +426,7 @@ struct Block {                 // a building raised by a rule on a plot of its o
     double yaw = 0.0;
     double w = 0.0;
     double d = 0.0;
+    Story story;
 };
 
 struct Room {                  // a room one can walk into: its floor, on the ground
@@ -411,6 +451,8 @@ struct Instance {
     float seed;                    // 0..1 random, for tint and lit windows
     float style;                   // colour index, piece specific
     float lit;                     // 0 off .. 1 on
+    float tone = 0.5f;             // its building's shade (Story::tone); a loose thing has its own
+    float wear = -1.0f;            // 0 as new .. 1 broken; under 0: not dealt yet
 };
 
 struct Cable {

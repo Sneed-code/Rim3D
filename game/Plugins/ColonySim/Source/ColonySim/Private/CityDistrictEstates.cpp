@@ -22,7 +22,43 @@ std::string choose(const std::vector<Choice>& from, Rng& rng) {
     return from.empty() ? std::string() : from.back().name;
 }
 
+int estateCourses(const BuildingRule& rule, int storeys) {
+    double fixed = 0.0;
+    double high = 1.0;
+    double after = 0.0;
+    bool passed = false;
+    for (const BuildingRing& r : rule.rings) {
+        if (r.most == 0) {
+            high = r.high;
+            passed = true;
+        } else {
+            (passed ? after : fixed) += r.high * r.least;
+        }
+    }
+    return passed ? std::max(1, static_cast<int>(std::lround((storeys * rule.storey - fixed - after) / high))) : 0;
+}
+
 namespace {
+
+// Which bays of a row break its rhythm. A house is made of one kind of bay; the other kind stands where somebody planned it: at both
+// ends, in the middle, every third, or beside the middle.
+bool estateAccent(int rhythm, int b, int bays) {
+    if (bays < 3) {
+        return false;
+    }
+    switch (rhythm % 4) {
+        case 0:
+            return b == 0 || b + 1 == bays;
+        case 1:
+            return b == bays / 2 || (bays % 2 == 0 && b == bays / 2 - 1);
+        case 2:
+            return b % 3 == 1;
+        default:
+            return bays > 4 && (b == 1 || b + 2 == bays);
+    }
+}
+
+bool estateDoor(const std::string& name) { return name.find("Door") != std::string::npos || name.find("Lobby") != std::string::npos; }
 
 constexpr double kEstateRad = 1.0 / kDeg;
 constexpr double kCornerPiece = 3.0;  // the height a corner piece is modelled at
@@ -141,9 +177,12 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
         return;
     }
     const BuildingRule& rule = *site.rule;
-    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d});
+    const Story& story = site.story;
+    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d, story});
+    const double tall = 1.0 + rule.vary * story.tall;
     Rng rng(seedFor(seed, site.id + ".raise"));
     Emit e(out, Frame(site.x, site.y, site.yaw));
+    e.belongs(story);
     const std::string finish = "@" + std::to_string(site.finish);
     double w = site.w;
     double d = site.d;
@@ -169,7 +208,11 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
             courses = std::max(1, static_cast<int>(std::lround((top - z - rest) / ring.high)));
         }
         const std::vector<Side> sides = outline(w, d, ring.cut, ring.cutSteps);
-        const double high = ring.high * courses;
+        const double step = ring.high * tall;
+        const double high = step * courses;
+        const std::string plain = i < story.mains.size() ? story.mains[i] : std::string();
+        const std::string other = i < story.accents.size() ? story.accents[i] : plain;
+        const bool ground = i == 0 && (rule.rings.size() > 1 || plain.empty());  // shops and doors: a trade each, no row of one kind
         estateCore(e, finish, w, d, ring.cut, ring.deep, z, high, rng);
         for (const Side& s : sides) {
             const int bays = std::max(1, static_cast<int>(std::lround(s.length / rule.bay)));
@@ -177,18 +220,30 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
             Emit f(e, Frame(e.frame().at(s.a.x, s.a.y).x, e.frame().at(s.a.x, s.a.y).y, e.frame().yaw + s.yaw));
             std::vector<std::string> column;
             for (int b = 0; b < bays; ++b) {
-                column.push_back(choose(ring.faces, rng));
+                std::string kind = ground ? choose(ring.faces, rng) : estateAccent(story.rhythm, b, bays) ? other : plain;
+                for (int again = 0; ground && again < 4 && b > 0 && kind == column.back(); ++again) {  // never two of a trade side by side
+                    kind = choose(ring.faces, rng);
+                }
+                column.push_back(std::move(kind));
+            }
+            if (i == 0 && s.of == 0 && bays > 0 && std::none_of(column.begin(), column.end(), estateDoor)) {  // every building has a way in
+                const auto way = std::find_if(ring.faces.begin(), ring.faces.end(), [](const Choice& q) { return estateDoor(q.name); });
+                if (way != ring.faces.end()) {
+                    column[static_cast<std::size_t>(bays / 2)] = way->name;
+                }
             }
             // Where a covered walk meets the one of the next street it goes round the corner.
             const bool turns = !ring.turn.empty() && ring.cut <= 0.01 && s.of >= 0 && bays > 1;
             const bool turnsLeft = turns && site.hidden[(s.of + 3) % 4] <= z;
             const bool turnsRight = turns && site.hidden[(s.of + 1) % 4] <= z;
             for (int c = 0; c < courses; ++c) {
-                const double foot = z + ring.high * c;
-                const bool covered = s.of >= 0 && foot + ring.high <= site.hidden[s.of] + 0.1;
+                const double foot = z + step * c;
+                const bool covered = s.of >= 0 && foot + step <= site.hidden[s.of] + 0.1;
                 for (int b = 0; b < bays && !covered; ++b) {
-                    // A bay keeps its kind from bottom to top; here and there somebody built it otherwise.
-                    std::string kind = chance(rng, 0.8) ? column[static_cast<std::size_t>(b)] : choose(ring.faces, rng);
+                    std::string kind = column[static_cast<std::size_t>(b)];  // from bottom to top; here and there somebody built it otherwise
+                    if (!ground && courses > 1 && chance(rng, 0.05)) {
+                        kind = choose(ring.faces, rng);
+                    }
                     if (b == 0 && turnsLeft) {
                         kind = ring.turn + "0";
                     } else if (b + 1 == bays && turnsRight) {
@@ -197,8 +252,9 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
                     if (kind.empty()) {
                         continue;
                     }
-                    Instance& p = f.piece(kind + finish, wide * (b + 0.5), 0.0, foot, rng, 0.0, wide / rule.bay);
-                    p.lit = foot < 1.0 ? 0.8f : roomLight(rng);
+                    Instance& p = f.piece(kind + finish, wide * (b + 0.5), 0.0, foot, rng, 0.0, wide / rule.bay, 1.0, tall);
+                    p.lit = story.cause == Cause::Empty ? 0.0f : foot < 1.0 ? 0.8f : roomLight(rng);
+                    p.style = static_cast<float>(story.paint);
                 }
             }
             if (!ring.corner.empty()) {
@@ -222,7 +278,7 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
             for (int b = 0; b < bays; ++b) {
                 const std::string kind = choose(ring.rims, rng);
                 if (!kind.empty()) {
-                    f.piece(kind + finish, s.length / bays * (b + 0.5), 0.0, z, rng, 0.0, s.length / bays / rule.bay);
+                    f.piece(kind + finish, s.length / bays * (b + 0.5), 0.0, z, rng, 0.0, s.length / bays / rule.bay).style = static_cast<float>(story.paint);
                 }
             }
         }
@@ -250,10 +306,8 @@ std::vector<Site> rowSites(const std::vector<Lot>& lots, const Rules& rules) {
         s.w = l.w;
         s.d = l.d;
         s.storeys = l.storeys;
-        s.finish = l.finish;
-        if (!rule->second.finishes.empty()) {
-            s.finish = rule->second.finishes[static_cast<std::size_t>(l.finish) % rule->second.finishes.size()];
-        }
+        s.finish = l.finish;  // one of the rule's: planStories
+        s.story = l.story;
         // A wall shared with the house before or after it in the row is built only where it stands higher.
         const Frame f(l.x, l.y, l.yaw);
         for (const std::size_t k : {i - 1, i + 1}) {
@@ -295,12 +349,7 @@ std::vector<Site> Packer::estates() {
             if (streets_.hits(box, -1, 0.05) || blocked_.hits(box, -1, 0.05)) {
                 return false;
             }
-            for (const Vec2 q : {f.at(a0, b0), f.at(a1, b0), f.at(a0, b1), f.at(a1, b1)}) {
-                if (!rule->second.afloat && onWater(q.x, q.y)) {
-                    return false;
-                }
-            }
-            return true;
+            return rule->second.afloat || !inWater(box);
         };
         for (int k = 0; k < 8 && !free(x0, x1, y0, y1); ++k) {  // the plan leaves less room for the pavement than we do
             x0 += 0.5;

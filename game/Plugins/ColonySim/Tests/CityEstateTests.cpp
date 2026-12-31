@@ -163,8 +163,9 @@ TEST_CASE("a tall building has no gaps: its bays fill every side of every course
             for (const Instance& i : list) {  // stretched a little to fit, never so far that its windows look wrong
                 narrow += i.sx < 0.54f ? 1 : 0;  // a facet of a round tower may be
                 CHECK(i.sx < 1.5f);
-                CHECK(i.sz > 0.9f);
-                CHECK(i.sz < 1.1f);
+                const float most = mesh.rfind("FU_", 0) == 0 ? 1.21f : 1.1f;  // factory sheds differ in height: BuildingRule::vary
+                CHECK(i.sz > 1.99f - most);
+                CHECK(i.sz < most);
             }
         }
         CHECK(narrow * 20 < faces + 20);

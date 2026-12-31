@@ -196,7 +196,9 @@ TEST_CASE("fronts have unique ids and neighbours never share a wall finish") {
     for (std::size_t i = 1; i < lots.size(); ++i) {
         const Lot& a = lots[i - 1];
         const Lot& b = lots[i];
-        if (a.street == b.street && a.yaw == b.yaw && b.order == a.order + 1 && ((a.joinLeft && b.joinRight) || (a.joinRight && b.joinLeft))) {
+        if (a.street == b.street && a.yaw == b.yaw && b.order == a.order + 1 && ((a.joinLeft && b.joinRight) || (a.joinRight && b.joinLeft)) &&
+            std::hypot(b.x - a.x, b.y - a.y) < std::max(a.w, b.w) + 0.1) {  // beyond a gap in the row a colour may come again
+            CAPTURE(a.id);
             CHECK(a.finish != b.finish);
         }
     }
