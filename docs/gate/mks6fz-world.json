@@ -5,9 +5,9 @@
   "proof": "commit:5b94bbde3"
  },
  "lost-lines": {
-  "digest": "c927fbe873",
-  "answer": "Looked at 12-26 by thread 90pglz, all 52: older forms of lines that now carry both sides' change (guide and edgeCellToward take the home cell, linkOtherMap takes the tile and shares story and economy, trains' along returns the pace, mined cells keep caves and changes, RimWork::Run with the horizon's shape). Nothing of either side is missing.",
-  "proof": "commit:5b94bbde3"
+  "digest": "710512e20c",
+  "answer": "Compared one by one on 12-31, all 53, each with the line that stands there today: every one is an older form that now carries both sides (guide and edgeCellToward know the way in, linkOtherMap takes the tile, another map's story gate is set by shareStory with hasStory, trains' pace, mined cells keep caves and changes, RimWork::Run with the horizon's shape). Two only moved into a function of their own. Nothing is missing.",
+  "proof": "log:docs/gate/logs/world-lost-lines.txt"
  },
  "clock": {
   "digest": "21df15c786",
