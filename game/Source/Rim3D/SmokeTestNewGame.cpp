@@ -1084,7 +1084,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				const TArray<FName> CloseSlots = Mesh ? Mesh->GetMaterialSlotNames() : TArray<FName>();
 				for (int32 Slot = 0; Slot < CloseSlots.Num(); ++Slot)
 				{
-					const UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
+					UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
 					const UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
 					bLifeEyes |= Base && Base->GetName() == MakeHumanEyeLifeMaterial;
 					bLifeLashes |= Base && Base->GetName() == MakeHumanLashLifeMaterial && Mesh->IsMaterialSectionShown(Slot, 0);

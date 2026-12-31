@@ -105,6 +105,11 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tdouble Least = static_cast<double>(TNumericLimits<float>::Max());\n" + rest)
         self.assertEqual(self.codes(), [("A.cpp", 3, "folded-max")])
 
+    def test_const_base(self):  # SmokeTestNewGame.cpp, 2026-12-31
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tconst UMaterialInterface* Worn = M;\n\tG(Worn->GetBaseMaterial());\n}\n")
+        self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tUMaterialInterface* Worn = M;\n\tG(Worn->GetBaseMaterial());\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 4, "const-base")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"

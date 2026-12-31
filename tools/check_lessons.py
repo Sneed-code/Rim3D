@@ -23,6 +23,7 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
   twice-member     a member declared twice in one struct, private-member: one read from outside its struct in the same file,
   folded-max       the biggest double cast to float after a loop that may not run: all three only the PC's compiler saw
                    (more, 2026-12-31).
+  const-base       GetBaseMaterial() called on a const material: doesn't compile (h25p5u, 2026-12-31).
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
   bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
@@ -122,6 +123,7 @@ class Lessons:
             self.hiddenEye(path)
             self.memberFaults(path)
             self.foldedMax(path)
+            self.constBase(path)
         self.worldSubsystem()
         self.unknownType()
         self.newInclude()
@@ -229,6 +231,13 @@ class Lessons:
                 for use in re.finditer(r"(?<![\w.>])%s(?:\.|->)(\w+)\b" % name, outside):
                     if use.group(1) in hidden:
                         self.report(path, lineOf(code, use.start()), "private-member", f"{use.group(1)} is private in {m.group(2)}")
+
+    def constBase(self, path):
+        """GetBaseMaterial() of a const material: the engine has it non-const only (C2662, SmokeTestNewGame.cpp, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r"\bconst UMaterialInterface\s*\*\s*(?:const\s+)?(\w+)\b", code):
+            for use in re.finditer(r"\b%s->GetBaseMaterial\(\)" % m.group(1), code[m.end():m.end() + 1500]):
+                self.report(path, lineOf(code, m.end() + use.start()), "const-base", "GetBaseMaterial() isn't const: take the const off, or GetMaterial()")
 
     def foldedMax(self, path):
         """The biggest double cast to float where a loop might not run: MSVC works it out and refuses (C4756, PawnRest.cpp, 2026-12-31)."""
