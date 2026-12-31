@@ -130,7 +130,7 @@ TEST_CASE("the master menu: scream, roots, meteor and psychic powers take what w
                    {"Rules/MeteorRules/crater", 6.0f}, {"Powers/Stun/range", 40.0f}});
     CHECK(sim.dread().numbers("PsychicScream")->run == doctest::Approx(20.0f));
     CHECK(sim.dread().numbers("PsychicScream")->reach == doctest::Approx(18.0f));
-    CHECK(sim.roots().numbers("EntanglingRoots")->life == 270);
+    CHECK(sim.roots().numbers("EntanglingRoots")->by.most == doctest::Approx(9.0f));
     CHECK(sim.meteors().rules().crater == doctest::Approx(6.0f));
     CHECK(sim.resonance().power("Stun")->range == doctest::Approx(40.0f));
     menuTune(sim, {});

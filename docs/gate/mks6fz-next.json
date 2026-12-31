@@ -13,5 +13,10 @@
   "digest": "89bb8592f4",
   "answer": "Played in the cloud 12-31, seeds 42, 7, 11. Shadowbolt: thrown, bursts at the target after 1.5 s, hurt. Frost nova: ring after a second, feet held to the end of the phase. Wave: rises after 1.2 s, the ground is wet, the target is taken off his feet (what stands behind him may throw the water back). Dash, leap, whirl, steel wind, flurry all begin at once and hit; the guard stops the bullets. First run: the targets were the colony's own and spared; the test makes them raiders and holds them now.",
   "proof": "log:docs/gate/logs/next-scenes.txt"
+ },
+ "art-run": {
+  "digest": "3cf7a91c64",
+  "answer": "Read in the cloud 12-31, not run: the commandlets run first on the PC. The new materials (shadowbolt's burst, frost nova's cold, the wave's water, mist, drops and wet ground), the shadowbolt's aiming look, the guard's shield seen from the front. Every shader function they call exists and gets the inputs it asks for, in its order. wave-art is new and needs no file from outside Git; the two new sound sets stand in every list that a sound step reads.",
+  "proof": "log:docs/gate/logs/next-art.txt"
  }
 }
