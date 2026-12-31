@@ -1,34 +1,44 @@
-commit 7a5e28034577bf24dad2c42906da4a283db99389
-The new phases of the smoke spells, their sim half played in the cloud with this pack's data and its own sim library, 12-31 evening (sim-halves/spells8.cpp).
-First run: the targets of shadowbolt, frost nova and wave belonged to the colony and were spared: nothing would have been seen. The smoke makes them raiders now and holds them.
+commit 006044427bd44d9a39bb53ab49d78c34c0626a66
+Played in the cloud 1-1 against this commit's own sim library and data (sim halves: mks6fz-tools/sim-halves spells8.cpp and break.cpp).
 seed 42
  shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
  frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
  wave: target 1, rose at 35, water till 289 of 290, target swept 4.4 m, me moved 0.00, wet 18 of 18 cells
  Dash: target 1, begins 0, 27 steps, struck 1
- HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ HeroicLeap: target 1, begins 0, 47 steps, struck 1
  Whirlwind: target 1, begins 0, 106 steps, struck 1
  SteelWindStrike: target 1, begins 0, 51 steps, struck 1
- Flurry: target 1, begins 0, 51 steps, struck 1
- Guard: target 1, begins 0, 73 steps, struck 1, shots 60, events 3, me hurt 0
+ Flurry: target 1, begins 0, 53 steps, struck 1
+ Guard: target 1, begins 0, 73 steps, struck 1, shots 14, events 8, me hurt 0
 seed 7
  shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
  frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
  wave: target 1, rose at 35, water till 289 of 290, target swept 1.4 m, me moved 0.00, wet 18 of 18 cells
  Dash: target 1, begins 0, 27 steps, struck 1
- HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ HeroicLeap: target 1, begins 0, 47 steps, struck 1
  Whirlwind: target 1, begins 0, 106 steps, struck 1
  SteelWindStrike: target 1, begins 0, 44 steps, struck 1
- Flurry: target 1, begins 0, 57 steps, struck 1
+ Flurry: target 1, begins 0, 59 steps, struck 1
  Guard: target 1, begins 0, 73 steps, struck 1, shots 14, events 8, me hurt 0
 seed 11
  shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
  frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
  wave: target 1, rose at 35, water till 289 of 290, target swept 0.0 m, me moved 0.00, wet 18 of 18 cells
  Dash: target 1, begins 0, 27 steps, struck 1
- HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ HeroicLeap: target 1, begins 0, 47 steps, struck 1
  Whirlwind: target 1, begins 0, 106 steps, struck 1
- SteelWindStrike: target 1, begins 0, 52 steps, struck 1
- Flurry: target 1, begins 0, 54 steps, struck 1
- Guard: target 1, begins 0, 73 steps, struck 1, shots 22, events 8, me hurt 0
+ SteelWindStrike: target 1, begins 0, 51 steps, struck 1
+ Flurry: target 1, begins 0, 66 steps, struck 1
+ Guard: target 1, begins 0, 73 steps, struck 1, shots 23, events 8, me hurt 0
+exit 0
+
+== devtravel_break, then the stadium's fighters 20 s later
+house 29 m off, storeys 3; marks 0 -> 70, 0.8 ms
+ after 2 s: marks 70, me hurt 0
+ after 4 s: marks 70, me hurt 0
+ after 6 s: marks 70, me hurt 0
+ after 8 s: marks 70, me hurt 0
+ after 10 s: marks 70, me hurt 0
+ after 12 s: marks 70, me hurt 0
+arena open 1, WADE CHEN / UNA DELGADO, at the same map 1
 exit 0
