@@ -252,6 +252,89 @@ TEST_CASE("sense: nothing on the walls hides a window, no door is blocked") {
     }
 }
 
+TEST_CASE("sense: every wall is built of something, and the poor leave theirs bare more often than the rich") {
+    const nlohmann::json book = nlohmann::json::parse(senseText("/city/district_materials.json"), nullptr, false);
+    CHECK(book.contains("finishes"));
+    if (!book.contains("finishes")) {
+        return;
+    }
+    const std::vector<int>& raw = senseScenes().front().second.rules.sense.raw;
+    CHECK(!raw.empty());
+    int number = 0;
+    for (const nlohmann::json& f : book["finishes"]) {  // scan, second scan, tint, dirt, how it was built: 1 to 5 (DistrictArtCommandlet.cpp, Make)
+        CAPTURE(number);
+        CHECK(f.size() == 5);
+        const int make = f.size() == 5 ? f[4].get<int>() : 0;
+        CHECK(make >= 1);
+        CHECK(make <= 5);
+        if (std::find(raw.begin(), raw.end(), number) != raw.end()) {
+            CHECK((make == 2 || make == 4));  // concrete or brick as it came
+        }
+        ++number;
+    }
+    std::array<std::array<int, 2>, 2> count{};
+    for (const SenseHouse& h : senseHouses(senseScenes().front().second.out)) {
+        const bool bare = std::find(raw.begin(), raw.end(), h.finish) != raw.end();
+        ++count[h.story->wealth > 0.5f ? 1 : 0][bare ? 1 : 0];
+    }
+    const auto share = [&](std::size_t rich) { return static_cast<double>(count[rich][1]) / std::max(1, count[rich][0] + count[rich][1]); };
+    CHECK(share(0) > share(1) + 0.15);
+}
+
+TEST_CASE("sense: no large side wall is left empty") {
+    const Output& out = senseScenes().front().second.out;
+    std::map<std::pair<int, int>, std::vector<const Instance*>> near;  // what breaks up a wall, by squares of eight metres
+    for (const auto& [mesh, list] : out.pieces) {
+        if (senseIs(mesh, "DX_WindowS") || senseIs(mesh, "DX_Louvre3") || senseIs(mesh, "DX_WallVent") || senseIs(mesh, "SR_AC_") || senseIs(mesh, "DX_Pipe")) {
+            for (const Instance& i : list) {
+                near[{static_cast<int>(std::floor(i.x / 8.0f)), static_cast<int>(std::floor(i.y / 8.0f))}].push_back(&i);
+            }
+        }
+    }
+    int walls = 0;
+    int empty = 0;
+    for (const Lot& l : out.lots) {
+        if (l.kind == LotKind::Estate || l.kind == LotKind::Far) {
+            continue;
+        }
+        const double a = l.yaw * 3.14159265358979 / 180.0;
+        for (int side = 0; side < 2; ++side) {
+            const int from = (side == 0 ? l.joinLeft : l.joinRight) ? std::max(1, side == 0 ? l.coverLeft : l.coverRight) : 1;
+            const double u = side == 0 ? 0.0 : l.w;
+            const double x = l.x + u * std::cos(a) - l.d * 0.5 * std::sin(a);
+            const double y = l.y + u * std::sin(a) + l.d * 0.5 * std::cos(a);
+            for (int s = from; s + 1 < l.storeys; s += 2) {  // two storeys at a time
+                const double low = 3.6 + 3.0 * (s - 1);
+                const double step = side == 0 ? -0.6 : 0.6;
+                const Vec2 before{x + step * std::cos(a), y + step * std::sin(a)};
+                if (std::any_of(out.lots.begin(), out.lots.end(), [&](const Lot& o) {  // another house stands right before it
+                        const double b = o.yaw * 3.14159265358979 / 180.0;
+                        const double p = (before.x - o.x) * std::cos(b) + (before.y - o.y) * std::sin(b);
+                        const double q = -(before.x - o.x) * std::sin(b) + (before.y - o.y) * std::cos(b);
+                        return p > -2.0 && p < o.w + 2.0 && q > -2.0 && q < o.d + 2.0 && o.height() > low + 1.0 && &o != &l;
+                    })) {
+                    continue;
+                }
+                int things = 0;
+                for (int gx = -1; gx <= 1; ++gx) {
+                    for (int gy = -1; gy <= 1; ++gy) {
+                        const auto cell = near.find({static_cast<int>(std::floor(x / 8.0)) + gx, static_cast<int>(std::floor(y / 8.0)) + gy});
+                        for (const Instance* const i : cell == near.end() ? std::vector<const Instance*>() : cell->second) {
+                            const double off = (i->x - x) * std::cos(a) + (i->y - y) * std::sin(a);
+                            const double along = -(i->x - x) * std::sin(a) + (i->y - y) * std::cos(a);
+                            things += std::fabs(off) < 0.4 && std::fabs(along) < l.d * 0.5 && i->z > low - 0.1 && i->z < low + 6.0 ? 1 : 0;
+                        }
+                    }
+                }
+                ++walls;
+                empty += things < 3 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(walls > 500);
+    CHECK(empty * 25 < walls);  // the few stand a hand's breadth from the next house
+}
+
 TEST_CASE("sense: no house stands in the river") {
     for (const auto& [name, s] : senseScenes()) {
         CAPTURE(name);
