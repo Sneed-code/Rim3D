@@ -121,3 +121,9 @@ water: with this pack's land none of the old seeds has a river that serves. Play
 
 2026-12-31, commit 948ff5653e26488d706e43d05d62325e63727bb3: compared line by line with ea8decde2, not played again: of these tests only insectlair changed, a (void) in front of one call whose result
 nobody uses, which does the same; the sky pack's skyrocks test came in with main and passed on the PC. The sim's code and the defs are the same.
+
+2026-12-31, commit a6063fb6b1c830b01be62430bcde3b14ddb5d7f7: three smokes failed in the trial and were mended; their sim halves were played again (with the last pack's library, which holds town's code, and town's changed Convoys.cpp in it):
+boats: 25 steel aboard, unload accepted, hold empty after 10 steps; water 0.5 m deep where the rod's float comes down.
+feasts: plan, put off, hold it here (at the smoke's table), call off, then a feast at once: under way after 775 steps with 12 plates.
+convoys: before the fix the horse could not be made at x 0 (not walkable) and the load was lost at step 31; now it is there with its load after 300 steps, and the caravan leaves the map after 13109 (ConvoyTests).
+insectlair changed in nothing the sim does; its crash was in the drawing (SkySubsystem.cpp).
