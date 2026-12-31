@@ -297,7 +297,7 @@ def lights(d, origin, scene, eye, reach, night):
         key = (kind, k)
         if key not in cache:
             la = bpy.data.lights.new("%s%d" % (kind, k), "POINT")
-            la.energy = w * night * {"lantern": 4.2, "bulb": 2.4, "lamp": 2.6, "under": 3.6, "fire": 4.0}.get(kind, 4.4)  # a thousand add up: more washes all pale
+            la.energy = w * (1 if kind == "indoor" else night) * {"lantern": 4.2, "bulb": 2.4, "lamp": 2.6, "under": 3.6, "fire": 4.0}.get(kind, 4.4)  # a thousand add up: more washes all pale
             la.color = kelvin(k)
             la.shadow_soft_size = .3 if kind == "lamp" else .16 if kind == "lantern" else .05
             if kind == "tube":

@@ -37,7 +37,6 @@ void dressGarrison(VenueSite& s) {
         s.e.piece("VN_GA_Bollard", 3.6 * k, -w + 5.4, 0.0, rng).lit = 1.0f;
         s.e.light("lantern", 4.85 * k, -w - 1.9, 3.2, 2400, 32);
         s.e.light("lamp", 1.75 * k, -w - 2.1, 7.6, 3000, 38);
-        s.e.person("guard", 3.3 * k, -w - 1.5, 0.0, 0.0, rng);
     }
     s.e.light("tube", 0.0, -w + 1.0, 5.2, 3000, 60);
 
@@ -51,7 +50,8 @@ void dressGarrison(VenueSite& s) {
     for (int f = 0; f < 3; ++f) {
         const double y0 = back - depth[f];
         const std::string level = f == 0 ? "VN_GA_Ground" : "VN_GA_Upper";
-        Instance& core = s.e.piece("VN_GA_Core", 0.0, back - depth[f] * 0.5, floor[f], bars, 0.0, 2.0 * half[f] - 0.6, depth[f] - 0.6, tall[f]);
+        // The ground floor is open to its people (CityVenueBarracks.cpp): only its ceiling is there.
+        Instance& core = s.e.piece("VN_GA_Core", 0.0, back - depth[f] * 0.5, f == 0 ? 4.32 : floor[f], bars, 0.0, 2.0 * half[f] - 0.6, depth[f] - 0.6, f == 0 ? 0.08 : tall[f]);
         core.lit = 0.0f;
         const auto front = [&](int i, int n) {
             if (std::fabs((i + 0.5) - n * 0.5) * 4.0 < 7.0) {
@@ -78,7 +78,6 @@ void dressGarrison(VenueSite& s) {
         s.e.light("lamp", 9.0 * k, hall - 1.4, 3.6, 2500, 20);
         s.e.light("lamp", 15.0 * k, hall - 1.4, 3.6, 2500, 20);
         s.e.piece("VN_GA_Roof", 13.0 * k, back - 4.9, 11.6, bars, 90.0 + 90.0 * k);
-        s.e.person("guard", 2.6 * k, hall - 3.2, 0.0, 0.0, bars);
     }
     s.e.light("tube", 0.0, hall - 0.9, 3.8, 3000, 70);
 
@@ -118,18 +117,9 @@ void dressGarrison(VenueSite& s) {
             s.e.piece("VN_GA_Drain", 13.5 * k, -18.0 + 4.0 * i, 0.0, yard);
         }
     }
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 5; ++c) {
-            s.e.person("guard", -10.6 + 1.7 * c, -8.0 + 1.9 * r, 0.0, 0.0, yard);
-        }
-    }
-    s.e.person("guard", -7.2, -11.4, 0.0, 180.0, yard);
     for (int i = 0; i < 3; ++i) {
         s.e.piece("VN_GA_Dummy", 7.4 + 2.6 * i, 4.6, 0.0, yard, 8.0 * (yard.unit() - 0.5));
     }
-    s.e.person("guard", 7.6, 3.2, 0.0, 180.0, yard);
-    s.e.person("guard", 12.7, 3.0, 0.0, 140.0, yard);
-    s.e.person("guard", -11.4, 3.6, 0.0, 250.0, yard);
     s.e.piece("VN_GA_Rack", 13.6, 2.2, 0.0, yard, 90.0);
     s.e.piece("VN_GA_Rack", -13.6, 4.4, 0.0, yard, 90.0);
     for (int i = 0; i < 5; ++i) {
@@ -142,6 +132,7 @@ void dressGarrison(VenueSite& s) {
         }
         s.e.piece("VN_GA_Banner", 9.6 * k, 9.4, 0.0, yard);
     }
+    dressBarracks(s);
 }
 
 }  // namespace colony::district

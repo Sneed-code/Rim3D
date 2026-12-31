@@ -49,7 +49,8 @@ bool cityGroundPlate(const district::Lot& lot, double ox, double oy, const std::
 }
 
 // The way behind a counter is narrow and most houses stand askew to the map: whoever works there takes the nearest free place of the room.
-void cityGroundBehindCounter(Map& map, const CityGround& city, CrowdPlace& place) {
+// Whoever has something to do at a piece of furniture (or sits or lies on it) has to stand right beside it, or there is no place for it.
+bool cityGroundBehindCounter(Map& map, const CityGround& city, CrowdPlace& place) {
     const auto roomAt = [&](double x, double y, double& deep) -> const district::Room* {
         for (const district::Room& r : city.rooms) {
             const double c = std::cos(r.yaw / kCityGroundDeg);
@@ -64,8 +65,9 @@ void cityGroundBehindCounter(Map& map, const CityGround& city, CrowdPlace& place
     double deep = 0.0;
     const district::Room* const mine = roomAt(static_cast<double>(place.x), static_cast<double>(place.y), deep);
     if (mine == nullptr) {
-        return;
+        return place.act.empty();
     }
+    place.room = static_cast<int>(mine - city.rooms.data());
     const CellPos from = place.cell;
     double best = 1.0e9;
     for (int y = from.y - 4; y <= from.y + 4; ++y) {
@@ -76,17 +78,25 @@ void cityGroundBehindCounter(Map& map, const CityGround& city, CrowdPlace& place
                 continue;
             }
             // Before the counter counts as farther: better at its end than among the guests.
-            const double away = std::hypot(x + 0.5 - static_cast<double>(place.x), y + 0.5 - static_cast<double>(place.y)) + 3.0 * std::max(0.0, deep - 0.8 - there);
+            const double off = std::hypot(x + 0.5 - static_cast<double>(place.x), y + 0.5 - static_cast<double>(place.y));
+            if (!place.act.empty() && (off > (place.seatM > 0.0f ? 1.9 : 1.1) || map.solids().cellState(c) == SolidCell::Full)) {
+                continue;
+            }
+            const double away = off + (place.act.empty() ? 3.0 * std::max(0.0, deep - 0.8 - there) : 0.0);
             if (c == from || away < best) {
                 best = c == from ? -1.0 : away;
                 place.cell = c;
             }
         }
     }
-    if (!(place.cell == from)) {
+    if (best > 1.0e8) {
+        return place.act.empty();
+    }
+    if (!(place.cell == from) && place.seatM <= 0.0f) {
         place.x = static_cast<float>(place.cell.x) + 0.5f;
         place.y = static_cast<float>(place.cell.y) + 0.5f;
     }
+    return true;
 }
 
 // A building of the street walls: its whole floor plan is solid, whatever its facade is made of, but for the rooms one can go into.
@@ -663,12 +673,22 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
         return false;
     };
+    // A house in the water one can go into: its floor and its porch are ground like the walks.
+    const auto floored = [&](double px, double py) {
+        return std::any_of(city.rooms.begin(), city.rooms.end(), [&](const district::Room& r) {
+            const double c = std::cos(r.yaw / kCityGroundDeg);
+            const double s = std::sin(r.yaw / kCityGroundDeg);
+            const double lx = (px - r.x) * c + (py - r.y) * s;
+            const double ly = -(px - r.x) * s + (py - r.y) * c;
+            return std::fabs(lx) < r.w * 0.5 + 0.5 && ly > -r.front - 1.5 && ly < r.d + 0.5;
+        });
+    };
     for (const std::vector<district::Vec2>& ring : in.water) {
         for (int y = 0; y < h && ring.size() > 2; ++y) {
             for (int x = 0; x < w; ++x) {
                 const double px = x + 0.5 - ox;
                 const double py = y + 0.5 - oy;
-                if (cityGroundInside(ring, px, py) && !cityGroundDecked(city.ribbons, px, py)) {
+                if (cityGroundInside(ring, px, py) && !cityGroundDecked(city.ribbons, px, py) && !floored(px, py)) {
                     block(CellPos{x, y, 0}, 0.1f);
                 }
             }
@@ -766,6 +786,9 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
         return found;
     };
+    for (const district::GuardedArea& a : city.guarded) {
+        out.guarded.push_back({a.name, a.x + ox, a.y + oy, a.w, a.d, a.yaw});
+    }
     std::vector<CellPos> ring;     // where the two fighters of the arena meet
     std::vector<CellPos> corners;  // the judge and who waits for the next bout
     for (const district::Person& p : city.people) {
@@ -788,18 +811,49 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             }
             continue;
         }
-        const bool works = p.action == "keeper";
+        const bool works = p.action == "keeper" || p.action == "work";
+        const bool lives = p.action == "home";
+        const bool serves = p.action == "post" || p.action == "patrol" || p.action == "mess" || p.action == "drill" || p.action == "rest" || p.action == "bunk";
         CrowdPlace place;
         place.x = static_cast<float>(p.x + ox);
         place.y = static_cast<float>(p.y + oy);
         place.yaw = p.yaw;
         place.action = p.action;
         place.cell = CellPos{static_cast<int>(std::floor(place.x)), static_cast<int>(std::floor(place.y)), 0};
-        if (works && p.z < 1.0f) {
-            cityGroundBehindCounter(map, out, place);
+        place.act = p.act;
+        place.seatM = p.seat;
+        place.from = p.from;
+        place.to = p.to;
+        if ((works || lives) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+            continue;
+        }
+        if (serves) {  // the garrison's own (docs/design/garrison.md)
+            double closest = p.seat > 0.0f ? 1.9 : 1.2;
+            bool found = false;
+            for (int dy = -2; dy <= 2; ++dy) {
+                for (int dx = -2; dx <= 2; ++dx) {
+                    const CellPos n{static_cast<int>(std::floor(place.x)) + dx, static_cast<int>(std::floor(place.y)) + dy, 0};
+                    const double off = std::hypot(n.x + 0.5 - static_cast<double>(place.x), n.y + 0.5 - static_cast<double>(place.y));
+                    const auto same = [&](const CrowdPlace& o) { return o.cell == n && o.action == p.action; };
+                    if (off < closest && map.inBounds(n) && map.walkable(n) && map.solids().cellState(n) != SolidCell::Full &&
+                        regions.canReach(out.arrival, n) && std::none_of(out.garrison.begin(), out.garrison.end(), same)) {
+                        closest = off;
+                        place.cell = n;
+                        found = true;
+                    }
+                }
+            }
+            if (found) {
+                if (p.seat <= 0.0f) {
+                    place.x = static_cast<float>(place.cell.x) + 0.5f;
+                    place.y = static_cast<float>(place.cell.y) + 0.5f;
+                }
+                out.garrison.push_back(std::move(place));
+            }
+            continue;
         }
         if (p.z < 1.0f && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
-            (works ? out.posts : out.places).push_back(std::move(place));
+            (works ? out.posts : lives ? out.homes : out.places).push_back(std::move(place));
         }
     }
     cityPresetPosts(defs, map, out);

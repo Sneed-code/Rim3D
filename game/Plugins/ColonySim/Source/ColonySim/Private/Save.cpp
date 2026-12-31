@@ -15,6 +15,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/CityLife.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/Aircraft.h"
@@ -994,6 +995,7 @@ struct SaveData {
     TradeState trade;                  // section "trade" (C23)
     std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
     ArenaState arena;                  // section "arena"
+    CityLifeState cityLife;            // section "cityLife"
     CustomsState customs;              // section "customs" (docs/design/customs.md)
     CallerState caller;                // section "caller" (docs/design/party-line.md)
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
@@ -6459,6 +6461,31 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.text("how", a.how);
         ar.list("lines", a.lines, [&](std::string& line) { ar.text(nullptr, line); });
     });
+    ar.section("cityLife", 1, [&] {  // who works and lives in the city's rooms, and its garrison (docs/design/garrison.md)
+        CityLifeState& c = d.cityLife;
+        ar.value("visit", c.visit);
+        ar.value("garrison", c.garrison);
+        ar.list("people", c.people, [&](CityPerson& p) {
+            ar.value("pawn", p.pawn);
+            ar.value("work", p.work);
+            ar.value("home", p.home);
+            ar.value("nth", p.nth);
+        });
+        ar.list("guards", c.guards, [&](Entity& pawn) { ar.value(nullptr, pawn); });
+        ar.list("up", c.up, [&](CityGuardUp& u) {
+            ar.value("pawn", u.pawn);
+            ar.value("until", u.until);
+        });
+        ar.value("alarmUntil", c.alarmUntil);
+        ar.value("recruitAt", c.recruitAt);
+        ar.value("leg", c.leg);
+        ar.value("legAt", c.legAt);
+        ar.value("area", c.area);
+        ar.value("areaSince", c.areaSince);
+        ar.value("finedAt", c.finedAt);
+        ar.value("challenger", c.challenger);
+        ar.value("stranger", c.stranger);
+    });
     ar.section("clock", 1, [&] {  // the step clock and the day length (docs/design/day-length.md)
         ar.value("steps", d.steps);
         ar.value("dayMinutes", d.dayMinutes);
@@ -10904,6 +10931,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.craftingState = sim.crafting_->state();
     d.trade = sim.trade_->state();
     d.arena = sim.arena_->state();
+    d.cityLife = sim.cityLife_->state();
     d.customs = sim.customs_->state();
     d.caller = sim.caller_->state();
     for (const OtherMap& m : sim.otherMaps_) {
@@ -11379,7 +11407,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
             const bool fighting = visit.phase == VisitPhase::Defending;
-            if (!fighting && !reg.all_of<Visitor>(m)) {
+            const bool armed = std::any_of(d.cityLife.up.begin(), d.cityLife.up.end(), [&](const CityGuardUp& u) { return u.pawn == m; });  // CityLife::raise
+            if (!fighting && !armed && !reg.all_of<Visitor>(m)) {
                 error = "the save has a visit of " + visit.faction + " with a pawn that is no visitor (stage " + std::to_string(static_cast<int>(visit.phase)) + ")";
                 return false;
             }
@@ -11395,6 +11424,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     if (!sim.convoys_->restore(std::move(d.convoys), error)) {
+        return false;
+    }
+    if (!sim.cityLife_->restore(std::move(d.cityLife), error)) {
         return false;
     }
     if (!sim.arena_->restore(std::move(d.arena), error)) {

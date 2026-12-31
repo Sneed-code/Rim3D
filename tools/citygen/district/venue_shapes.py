@@ -293,7 +293,7 @@ def pane(m, fr, x0, x1, z0, z1, d=0.0, mat="LITWIN", room=None):
     m.face([at(fr, x0, z0, d), at(fr, x1, z0, d), at(fr, x1, z1, d), at(fr, x0, z1, d)], mat, uv=[(x0 - c, .7), (x1 - c, .7), (x1 - c, .7 + z1 - z0), (x0 - c, .7 + z1 - z0)])
 
 
-def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
+def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3, way=False):
     """Double door set in a deep casing with cut upper corners: three panes a leaf, kick plates, handles, a lamp slot above."""
     a, room = w / 2, next_room(m)
     path = [(-a, 0), (-a, h - cut), (-a + cut, h), (a - cut, h), (a, h - cut), (a, 0)]
@@ -302,7 +302,7 @@ def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
         q = [path[i], out[i], out[i + 1], path[i + 1]]
         slab(m, fr, [(x + p, z) for p, z in q[::-1]], .2, frame, .035, d)
         slab(m, fr, [(x + p * .97, z * .985) for p, z in (path[i + 1], out[i + 1], out[i], path[i])][::1], .02, "VN_GOLD", .005, d + .2) if i in (1, 3) else None
-    for s in (-1, 1):
+    for s in (() if way else (-1, 1)):  # way: an open doorway, its leaves slid into the wall
         x0, x1 = sorted((x + s * .012, x + s * a))
         top = h - cut * 1.05
         slab(m, fr, rect(x0, x1, .03, top), .05, leaf, .012, d)

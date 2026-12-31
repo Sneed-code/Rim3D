@@ -139,6 +139,7 @@ class EggLaying;
 struct Town;
 struct TownLost;
 class ArenaSystem;
+class CityLife;
 class LandingSystem;
 class AirTraffic;
 class StarPortSystem;
@@ -864,6 +865,9 @@ public:
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
+    // Who works and lives in the big city's rooms, and its garrison (docs/design/city-rooms.md, garrison.md).
+    CityLife& cityLife() { return *cityLife_; }
+    const CityLife& cityLife() const { return *cityLife_; }
     // The big city's children (docs/design/town-children.md); null on every other map.
     const TownChildren* townChildren() const { return children_.get(); }
     LandingSystem& landing() { return *landing_; }
@@ -1688,6 +1692,7 @@ private:
     std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
+    std::unique_ptr<CityLife> cityLife_;
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_

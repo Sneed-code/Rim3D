@@ -380,21 +380,23 @@ def bay(level, kind="Bay"):
     m = Mesh()
     h, w = (4.4, 2.0) if low else (3.6, 2.0)
     fr = front(.0)
-    slab(m, fr, rect(-w, w, 0, h), .3, "VN_DARKM", .01, -.3)
     foot = .7 if low else .3
-    slab(m, fr, rect(-w, w, 0, foot), .14, "VN_GREY" if low else "VN_WHITE", .04)
-    if low:
-        slab(m, fr, rect(-w, w, 0, .32), .24, "VN_TREAD", .04)
+    # The doors lead into the barracks (barracks_kit.py): nothing behind them, nor before.
+    for a, b, z in ((-w, -.95, 0), (.95, w, 0), (-.95, .95, 2.7)) if kind == "Door" else ((-w, w, 0),):
+        slab(m, fr, rect(a, b, z, h), .3, "VN_DARKM", .01, -.3)
+        if z == 0:
+            slab(m, fr, rect(a, b, 0, foot), .14, "VN_GREY" if low else "VN_WHITE", .04)
+            if low:
+                slab(m, fr, rect(a, b, 0, .32), .24, "VN_TREAD", .04)
     if kind == "Door":
-        lit_door(m, fr, 0, 1.7, 2.7, .03)
+        lit_door(m, fr, 0, 1.7, 2.7, .03, way=True)
         slab(m, fr, rect(-1.35, 1.35, 3.0, 3.16), .75, "VN_WHITE", .04)
         slab(m, fr, rect(-1.35, 1.35, 2.95, 3.0), .7, "VN_GOLD", .01)
         for s in (-1, 1):
             plates(m, r, fr, *sorted((s * 1.1, s * 1.8)), foot + .04, h - .5, SKIN, 1.1, deep=(.04, .08))
             bulkhead_lamp(m, fr, s * 1.42, 2.2, .1, s=1.2)
         plates(m, r, fr, -1.08, 1.08, 3.2, h - .5, SKIN, 1.4, deep=(.04, .08))
-        for i in range(2):
-            slab(m, fr, rect(-1.3, 1.3, 0, .3 - .15 * i), .32, "VN_TREAD", .03, .1 + .3 * i)
+        slab(m, flat(0), [(-1.2, -.75), (1.2, -.75), (.95, .3), (-.95, .3)], .02, "VN_TREAD", .006)
     else:
         z0, z1 = foot + .55, h - .85
         for x in (-.85, .85):
@@ -424,7 +426,12 @@ def bay(level, kind="Bay"):
     cornice(m, -w, w, -.02, h - .45, .35)
     block(m, -w, w, -.1, .25, h, h + .45, "VN_WHITE", .03)
     block(m, -w, w, -.14, .29, h + .45, h + .52, "VN_GREY", .02)
-    oblong_hull(m, -w, w, -.3, .35, 0, h + .5)
+    if kind == "Door":
+        for s in (-1, 1):
+            oblong_hull(m, *sorted((s * .95, s * w)), -.3, .35, 0, h + .5)
+        oblong_hull(m, -.95, .95, -.3, .35, 2.7, h + .5)
+    else:
+        oblong_hull(m, -w, w, -.3, .35, 0, h + .5)
     return m
 
 
@@ -468,6 +475,26 @@ def deck():
     return m
 
 
+ROOM_TOP = 4.36
+
+
+def ground_walls():
+    """The command block's ground floor, wall by wall (plan drawings, counter-clockwise): front, cut corners, flanks with a way into the wings, back."""
+    out = []
+    for s in (-1, 1):
+        a, b = sorted((s * 1.3, s * 5.6))
+        out.append([(a, -1.4), (b, -1.4), (b, -1.1), (a, -1.1)])
+    for s in (-1, 1):
+        q = [(s * 5.6, -1.4), (s * 7.0, 0), (s * 6.75, .1), (s * 5.5, -1.12)]
+        out.append(q if s > 0 else q[::-1])
+    for s in (-1, 1):
+        a, b = sorted((s * 6.72, s * 7.0))
+        for y0, y1 in ((0, 1.45), (3.35, 13.0)):  # the doorways, 1.9 m wide, 2.4 m behind the front
+            out.append([(a, y0), (b, y0), (b, y1), (a, y1)])
+    out.append([(-7.0, 12.8), (7.0, 12.8), (7.0, 13.0), (-7.0, 13.0)])
+    return out
+
+
 def command():
     """The command block in the middle of the barracks: 14 m wide, 16.4 m high, in three set-backs, the way in under the star."""
     r = random.Random(101)
@@ -475,7 +502,13 @@ def command():
 
     def tier(w, y0, y1, z0, z1, cut):
         p = [(-w + cut, y0), (w - cut, y0), (w, y0 + cut), (w, y1), (-w, y1), (-w, y0 + cut)]
-        prism(m, p, z0, z1, "VN_DARKM", .02)
+        if z0 > 0:
+            prism(m, p, z0, z1, "VN_DARKM", .02)
+        else:  # its ground floor is the guard room and what lies behind it (barracks_kit.py)
+            prism(m, p, ROOM_TOP, z1, "VN_DARKM", .02)
+            for a in ground_walls():
+                prism(m, a, 0, ROOM_TOP, "VN_DARKM", .01)
+            prism(m, [(-1.35, y0), (1.35, y0), (1.35, y0 + .3), (-1.35, y0 + .3)], 3.3, ROOM_TOP, "VN_DARKM", .01)
         for q, a, b, mat in ((.06, z1 - .75, z1 - .6, "VN_GREY"), (.16, z1 - .6, z1 - .5, "VN_GOLD"), (.26, z1 - .5, z1 - .08, "VN_WHITE"), (.16, z1 - .08, z1 + .1, "VN_GREY")):
             prism(m, inset(p, -q), a, b, mat, .035)
         d = cut / math.sqrt(2)
@@ -484,14 +517,25 @@ def command():
             plates(m, r, fr, -d + .12, d - .12, z0 + .05, z1 - .8, SKIN, 1.5, deep=(.05, .1))
             sd = right(w) if s > 0 else left(-w)
             lo, hi = (y0 + cut, y1) if s > 0 else (-y1, -y0 - cut)
-            plates(m, r, sd, lo + .02, hi - .02, z0 + .05, z1 - .8, SKIN, 1.7, deep=(.05, .1))
+            plates(m, r, sd, lo + .02, hi - .02, max(z0, 4.9 if z0 == 0 else 0) + .05, z1 - .8, SKIN, 1.7, deep=(.05, .1))
         return front(y0)
     fr = tier(7.0, -1.4, 13.0, 0, 7.6, 1.4)
-    prism(m, inset([(-5.6, -1.4), (5.6, -1.4), (7, 0), (7, 13), (-7, 13), (-7, 0)], -.22), 0, .5, "VN_TREAD", .05)
+    for a in ground_walls()[:4]:
+        x0, x1, y0 = min(x for x, _ in a), max(x for x, _ in a), min(y for _, y in a)
+        if x1 - x0 > 2:
+            prism(m, [(x0, y0 - .22), (x1, y0 - .22), (x1, y0 + .05), (x0, y0 + .05)], 0, .5, "VN_TREAD", .05)
+        else:
+            s = 1 if x0 > 0 else -1
+            q = [(s * 5.55, -1.62), (s * 7.22, .05), (s * 7.0, .1), (s * 5.5, -1.36)]
+            prism(m, q if s > 0 else q[::-1], 0, .5, "VN_TREAD", .05)
     # The way in: a deep mouth between two great ribs.
-    slab(m, fr, rect(-2.3, 2.3, 0, 4.8, .7, "cd"), .22, "VN_WHITE", .06)
-    slab(m, fr, rect(-1.95, 1.95, 0, 4.45, .6, "cd"), .05, "VN_NAVY", .02, .22, edge="VN_GOLD")
-    lit_door(m, fr, 0, 2.6, 3.3, .24, cut=.5)
+    slab(m, fr, rect(-2.3, 2.3, 3.32, 4.8, .7, "cd"), .22, "VN_WHITE", .06)
+    for s in (-1, 1):
+        slab(m, fr, rect(*sorted((s * 1.33, s * 2.3)), 0, 3.34), .22, "VN_WHITE", .06)
+    slab(m, fr, rect(-1.95, 1.95, 3.35, 4.45, .6, "cd"), .05, "VN_NAVY", .02, .22, edge="VN_GOLD")
+    for s in (-1, 1):
+        slab(m, fr, rect(*sorted((s * 1.35, s * 1.95)), 0, 3.35), .05, "VN_NAVY", .02, .22, edge="VN_GOLD")
+    lit_door(m, fr, 0, 2.6, 3.3, .24, cut=.5, way=True)
     emblem(m, fr, 0, 5.8, .56, .1, "medal")
     for s in (-1, 1):
         rib_strip(m, fr, s * 2.75, .4, 6.8, .3, 0, .5)
@@ -502,8 +546,7 @@ def command():
             tall_window(m, fr, s * x, 1.95, 4.45, .46, .02)
     plates(m, r, fr, -2.4, -.95, 4.95, 6.8, SKIN, 1.2)
     plates(m, r, fr, .95, 2.4, 4.95, 6.8, SKIN, 1.2)
-    for i in range(3):
-        slab(m, fr, rect(-3.0 - .3 * i, 3.0 + .3 * i, 0, .42 - .14 * i), .4, "VN_TREAD", .03, .2 + .38 * i)
+    slab(m, flat(0), [(-3.2, -2.9), (3.2, -2.9), (2.4, -1.62), (1.3, -1.6), (1.3, -1.1), (-1.3, -1.1), (-1.3, -1.6), (-2.4, -1.62)], .022, "VN_TREAD", .006)
     fr = tier(5.4, .2, 12.0, 7.6, 12.4, 1.2)
     for x in (-3.4, -1.7, 0, 1.7, 3.4):
         tall_window(m, fr, x, 8.4, 11.0, .6, .02)
@@ -550,7 +593,9 @@ def command():
             for k in range(6):
                 q = y + 1.2 + (10.3 - y) * k / 5
                 m.tube([(s * w, q, z), (s * w, q, z + 1.0)], .018, "VN_STEEL", 6)
-    hull(m, [(-5.6, -1.6), (5.6, -1.6), (7.1, 0), (7.1, 13), (-7.1, 13), (-7.1, 0)], 0, 7.6)
+    for a in ground_walls():
+        hull(m, a, 0, ROOM_TOP)
+    hull(m, [(-5.6, -1.6), (5.6, -1.6), (7.1, 0), (7.1, 13), (-7.1, 13), (-7.1, 0)], ROOM_TOP, 7.6)
     oblong_hull(m, -5.4, 5.4, .2, 12, 7.6, 12.4)
     oblong_hull(m, -3.6, 3.6, 1.9, 10.6, 12.4, 16.4)
     return m
@@ -1090,3 +1135,5 @@ for _k in ("Rack", "Suits", "Desk"):
     PIECES["VN_GA_Armoury" + _k] = lambda k=_k: armoury(k)
 for _k in ("Shut", "Half", "Open"):
     PIECES["VN_GA_Bay" + _k] = lambda k=_k: vehicle_bay(k)
+import barracks_kit  # noqa: E402
+PIECES.update(barracks_kit.PIECES)

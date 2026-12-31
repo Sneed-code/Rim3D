@@ -26,6 +26,9 @@ constexpr double kRoomLong = 2.2;       // times its width: no shop is a tunnel
 constexpr double kRoomSquare = 250.0;   // a square farther than this from the district's middle isn't its middle
 constexpr double kRoomShrink = 0.5;     // a bay at the end of a house may lose this much to its side wall
 constexpr double kRoomShelf = 0.5;      // how deep what stands along a wall is
+constexpr double kRoomBefore = 3.0;     // a room before the one behind is at least this deep
+constexpr double kRoomTall = 3.6;       // from here on a second row of pictures finds room over the first
+constexpr double kRoomGang = 26.0;      // no gangway to a house in the water is longer
 
 struct RoomHouse {                      // a lot or a block as an oblong round its middle
     std::string id;
@@ -71,6 +74,24 @@ std::array<double, 4> roomRect(const Room& r, const Frame& f, double more) {
 Box roomBox(const Room& r, double more) {
     const Vec2 mid = Frame(r.x, r.y, r.yaw).at(0.0, r.d * 0.5);
     return Box::fromCentre(mid.x, mid.y, r.yaw, r.w * 0.5 + more, r.d * 0.5 + more);
+}
+
+// The small blocks in the yards between the lots (DX_House4x3: so many windows of 3 m wide, 12 m deep) can stand right before a back wall.
+bool roomBehindShed(const Box& way, const Output& out) {
+    constexpr double kDeep = 6.0;
+    for (const auto& [mesh, list] : out.pieces) {
+        if (mesh.rfind("DX_House", 0) != 0 || mesh.size() < 9 || mesh[8] < '1' || mesh[8] > '9') {
+            continue;
+        }
+        const double half = 1.5 * static_cast<double>(mesh[8] - '0');
+        for (const Instance& i : list) {
+            if (Box::fromCentre(static_cast<double>(i.x), static_cast<double>(i.y), static_cast<double>(i.yaw), half * static_cast<double>(i.sx),
+                                kDeep * static_cast<double>(i.sy)).overlaps(way, 0.0)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool roomIsCore(const std::string& mesh) { return mesh.rfind("DX_Shell", 0) == 0; }
@@ -176,12 +197,128 @@ void roomClearWay(const Room& r, const Rules& rules, Output& out) {
         if (front || roomOfTheStreet(base)) {
             continue;
         }
+        if (base.rfind("DO_", 0) == 0) {  // yard machines and stacks as big as a house: none may reach in, or stand before the front
+            std::erase_if(list, [&](const Instance& i) {
+                const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+                return std::fabs(p.x) < r.w * 0.5 + 6.5 && p.y > -r.front - 7.5 && p.y < r.d + 6.5;
+            });
+        }
         std::erase_if(list, [&](const Instance& i) { return (i.z < 0.9f && inWay(static_cast<double>(i.x), static_cast<double>(i.y))) || within(i); });
     }
     std::erase_if(out.people, [&](const Person& p) { return p.z < 0.9f && inWay(static_cast<double>(p.x), static_cast<double>(p.y)); });
 }
 
-void roomFurnish(const Room& r, const RoomTrade& trade, Output& out, std::uint64_t seed) {
+// What stands in one room, y0 to y1 from the front: along its walls, a counter, the open floor; and who has something to do there.
+void roomFill(const Room& r, const RoomPart& part, const Rules& rules, const RoomTrade& trade, double y0, double y1, double wayX, int closedBack, Emit& e, Output& out, Rng& rng) {
+    const int nx = std::max(1, static_cast<int>(std::lround(r.w / kRoomCell)));
+    const double cw = r.w / nx;
+    const double sx = cw / kRoomCell;
+    const double left = -r.w * 0.5;
+    const auto put = [&](const std::string& what, double x, double y, double yaw, double wide) {
+        e.piece(what, x, y, 0.0, rng, yaw, wide).lit = 2.0f;
+        const auto uses = rules.roomUses.find(what);
+        if (uses == rules.roomUses.end()) {
+            return;
+        }
+        const double a = yaw / kDeg;
+        for (const RoomUse& u : uses->second) {
+            const double ux = u.x * wide;
+            e.person(u.who, x + ux * std::cos(a) - u.y * std::sin(a), y + ux * std::sin(a) + u.y * std::cos(a), 0.02, yaw + u.yaw, rng);
+            Person& p = out.people.back();
+            p.seat = static_cast<float>(u.seat);
+            p.act = u.act;
+            const bool own = u.from == 0 && u.to == 0;
+            p.from = own ? (u.who == "work" ? trade.from : 0) : u.from;
+            p.to = own ? (u.who == "work" ? trade.to : 0) : u.to;
+        }
+    };
+
+    const bool behindAll = !part.back.empty() || !part.backRow.empty();
+    const double line = !part.counter.empty() ? y1 - part.counterOut : y1 - (behindAll && (nx > 1 || closedBack < 0) ? kRoomShelf : 0.0);  // where the customers' half ends
+    std::size_t next = 0;
+    for (int i = 0; i < nx && behindAll; ++i) {
+        if (i == closedBack) {
+            continue;  // a door there
+        }
+        const std::string what = next < part.backRow.size() ? part.backRow[next++] : part.back.empty() ? std::string() : choose(part.back, rng);
+        if (!what.empty()) {
+            put(what, left + cw * (i + 0.5), y1 - 0.1, 0.0, sx * 0.97);
+        }
+    }
+    double inner[2] = {0.1, 0.1};  // what the side walls' things take of the floor
+    const double first = y0 > 0.0 ? 0.25 : 0.7;
+    for (int side = 0; side < 2 && !part.side.empty(); ++side) {
+        const int most = static_cast<int>((line - y0 - first - 0.1) / kRoomCell + 0.1);
+        for (int j = 0; j < most; ++j) {
+            const std::size_t own = static_cast<std::size_t>(j == 0 ? side : 99);
+            const std::string what = own < part.sideRow.size() ? part.sideRow[own] : choose(part.side, rng);
+            const double y = y0 + first + kRoomCell * 0.98 * (j + 0.5);
+            if (!what.empty()) {
+                put(what, side == 0 ? left + 0.1 : -left - 0.1, y, side == 0 ? 90.0 : -90.0, 0.97);
+                inner[side] = kRoomShelf + 0.1;
+            } else if (!part.hang.empty()) {
+                put(choose(part.hang, rng), side == 0 ? left + 0.055 : -left - 0.055, y, side == 0 ? 90.0 : -90.0, 1.0);
+            }
+            if (!part.high.empty() && r.h >= kRoomTall) {
+                put(choose(part.high, rng), side == 0 ? left + 0.055 : -left - 0.055, y, side == 0 ? 90.0 : -90.0, 1.0);
+            }
+        }
+    }
+
+    // ---- The counter, and who works there ------------------------------------------------------------------------------------------
+    if (!part.counter.empty()) {
+        const int staff = std::max(1, part.staff);
+        const double run = r.w - 1.15;  // the rest is the way behind it, on the side of the inner door
+        const int most = static_cast<int>(part.counter.size());
+        const int n = std::clamp(static_cast<int>(std::lround(run / kRoomCell)), 1, most);
+        const double one = std::min(run / n, kRoomCell * 1.15);
+        const double x0 = left + 0.05;
+        for (int i = 0; i < n; ++i) {
+            put(part.counter[static_cast<std::size_t>(i)], x0 + one * (i + 0.5), line, 0.0, one / kRoomCell);
+        }
+        const double stand = (line + 0.35 + y1 - (behindAll ? kRoomShelf + 0.1 : 0.1)) * 0.5;
+        for (int i = 0; i < staff; ++i) {
+            e.person("keeper", x0 + one * n * (i + 0.5) / staff, stand, 0.02, 0.0, rng);
+            out.people.back().from = trade.from;
+            out.people.back().to = trade.to;
+        }
+        for (int i = 0; i < n && !part.guests.empty(); ++i) {
+            e.person(part.guests.front(), x0 + one * (i + 0.5) + 0.4 * (rng.unit() - 0.5), line - 0.95, 0.02, 180.0, rng);
+        }
+    }
+
+    // ---- The open floor --------------------------------------------------------------------------------------------------------------
+    if (part.middle.empty()) {
+        return;
+    }
+    const double x0 = left + inner[0] + 1.35;  // a way round, then half a table
+    const double x1 = -left - inner[1] - 1.35;
+    const double from = y0 + 1.6;
+    const double to = line - (part.counter.empty() ? 1.4 : 2.2);
+    const int cols = x1 - x0 < 0.0 ? 0 : 1 + static_cast<int>((x1 - x0) / part.step);
+    const int rows = to - from < 0.0 ? 0 : 1 + static_cast<int>((to - from) / part.step);
+    for (int j = 0; j < rows; ++j) {
+        for (int i = 0; i < cols; ++i) {
+            const double x = cols == 1 ? (x0 + x1) * 0.5 : x0 + (x1 - x0) * i / (cols - 1);
+            const double y = rows == 1 ? (from + to) * 0.5 : from + (to - from) * j / (rows - 1);
+            if (std::fabs(x - wayX) < r.halfDoor + 0.5 && y < y0 + 2.6) {
+                continue;  // one steps in there
+            }
+            const std::string what = choose(part.middle, rng);
+            if (what.empty()) {
+                continue;
+            }
+            put(what, x, y, chance(rng, 0.5) ? 180.0 : 0.0, 1.0);
+            if (!part.guests.empty()) {
+                const std::string& does = part.guests[static_cast<std::size_t>(pick(rng, static_cast<int>(part.guests.size())))];
+                const double side = chance(rng, 0.5) ? 1.0 : -1.0;
+                e.person(does, x + side * 1.15, y, 0.02, side > 0.0 ? -90.0 : 90.0, rng);
+            }
+        }
+    }
+}
+
+void roomFurnish(const Room& r, const RoomTrade& trade, const Rules& rules, Output& out, std::uint64_t seed) {
     Rng rng(seedFor(seed, "room." + r.house + "." + r.trade + std::to_string(static_cast<int>(r.x)) + "." + std::to_string(static_cast<int>(r.y))));
     Emit e(out, Frame(r.x, r.y, r.yaw));
     const int nx = std::max(1, static_cast<int>(std::lround(r.w / kRoomCell)));
@@ -193,112 +330,147 @@ void roomFurnish(const Room& r, const RoomTrade& trade, Output& out, std::uint64
     const double high = r.h / 3.2;
     const double left = -r.w * 0.5;
     const std::string kind = "_" + r.style;
+    const double kelvin = r.trade == "clinic" || r.trade == "workshop" ? 4100.0 : r.style == "fine" ? 3200.0 : 3500.0;
+    const double watts = trade.watts > 0.0 ? trade.watts : r.style == "fine" ? 120.0 : 70.0;
+    const std::string floor = trade.floor.empty() ? "RM_Floor" + kind : trade.floor;
+    const std::string wall = trade.walls.empty() ? "RM_Wall" + kind : trade.walls[static_cast<std::size_t>(pick(rng, static_cast<int>(trade.walls.size())))];
+    const std::string wallDoor = wall == "RM_Wall_shed" ? "RM_WallDoor_shed" : "RM_WallDoor" + kind;
+    const RoomPart& last = r.split > 0.0 ? trade.behind : trade;
 
     // ---- The shell ------------------------------------------------------------------------------------------------------------
-    for (int j = 0; j < ny; ++j) {
-        for (int i = 0; i < nx; ++i) {
-            const double x = left + cw * (i + 0.5);
-            const double y = cd * (j + 0.5);
-            e.piece("RM_Floor" + kind, x, y, 0.0, rng, 0.0, sx, sy);
-            const bool lamp = (i + j) % 2 == 0;
-            e.piece((lamp ? "RM_CeilLamp" : "RM_Ceil") + kind, x, y, r.h, rng, 0.0, sx, sy).lit = lamp ? 2.0f : 0.0f;  // 2: burns by day too
-            if (lamp) {
-                e.light("indoor", x, y, r.h - 0.45, r.trade == "clinic" ? 4100 : r.style == "fine" ? 3200 : 3500, r.style == "fine" ? 120 : 70);
+    int staffDoor = -1;
+    if (r.bare) {
+        const int lamps = std::max(1, static_cast<int>(std::lround(r.w / 5.0)));
+        for (int i = 0; i < lamps; ++i) {
+            const double x = left + r.w * (i + 0.5) / lamps;
+            const double y = r.d * 0.5 - (lamps > 1 ? 1.2 : 0.0);  // a barn's posts stand in the middle
+            e.piece("RM_LampHung", x, y, r.h, rng).lit = 2.0f;
+            e.light("indoor", x, y, r.h - 0.62, kelvin, watts);
+        }
+    } else {
+        const int before = r.split > 0.0 ? static_cast<int>(std::lround(r.split / cd)) : ny;
+        for (int j = 0; j < ny; ++j) {
+            for (int i = 0; i < nx; ++i) {
+                const double x = left + cw * (i + 0.5);
+                const double y = cd * (j + 0.5);
+                e.piece(floor, x, y, 0.0, rng, 0.0, sx, sy);
+                const bool lamp = (i + (j < before ? j : j - before)) % 2 == 0;
+                e.piece((lamp ? "RM_CeilLamp" : "RM_Ceil") + kind, x, y, r.h, rng, 0.0, sx, sy).lit = lamp ? 2.0f : 0.0f;  // 2: burns by day too
+                if (lamp) {
+                    e.light("indoor", x, y, r.h - 0.45, kelvin, watts);
+                }
             }
         }
-    }
-    const int staffDoor = nx > 1 ? pick(rng, nx) : 0;
-    for (int i = 0; i < nx; ++i) {
-        e.piece((i == staffDoor && trade.counter.empty() ? "RM_WallDoor" : "RM_Wall") + kind, left + cw * (i + 0.5), r.d, 0.0, rng, 0.0, sx, 1.0, high);
-    }
-    for (int j = 0; j < ny; ++j) {
-        const double y = cd * (j + 0.5);
-        const bool door = j + 1 == ny && !trade.counter.empty();  // behind the counter
-        e.piece("RM_Wall" + kind, left, y, 0.0, rng, 90.0, sy, 1.0, high);
-        e.piece((door ? "RM_WallDoor" : "RM_Wall") + kind, -left, y, 0.0, rng, -90.0, sy, 1.0, high);
+        const bool inBack = trade.innerDoor && last.counter.empty();
+        staffDoor = nx > 1 ? pick(rng, nx) : 0;
+        for (int i = 0; i < nx; ++i) {
+            e.piece(i == staffDoor && inBack ? wallDoor : wall, left + cw * (i + 0.5), r.d, 0.0, rng, 0.0, sx, 1.0, high).lit = 2.0f;
+        }
+        staffDoor = inBack ? staffDoor : -1;
+        for (int j = 0; j < ny; ++j) {
+            const double y = cd * (j + 0.5);
+            const bool door = j + 1 == ny && trade.innerDoor && !last.counter.empty();  // behind the counter
+            e.piece(wall, left, y, 0.0, rng, 90.0, sy, 1.0, high).lit = 2.0f;
+            e.piece(door ? wallDoor : wall, -left, y, 0.0, rng, -90.0, sy, 1.0, high).lit = 2.0f;
+        }
     }
     if (!trade.sign.empty()) {
         const double at = r.doorX + (r.doorX > 0.0 ? -1.0 : 1.0) * (r.halfDoor + 0.3);
         e.piece(trade.sign, at, r.front > 1.0 ? -0.42 : -r.front - 0.02, std::min(3.0, r.h - 0.2), rng).lit = 1.0f;
     }
-
-    // ---- Along the walls ----------------------------------------------------------------------------------------------------------
-    const double line = trade.counter.empty() ? r.d - kRoomShelf : r.d - trade.counterOut;  // where the customers' half ends
-    for (int i = 0; i < nx && !trade.back.empty(); ++i) {
-        if (trade.counter.empty() && i == staffDoor) {
-            continue;
-        }
-        const std::string what = choose(trade.back, rng);
-        if (!what.empty()) {
-            e.piece(what, left + cw * (i + 0.5), r.d - 0.1, 0.0, rng, 0.0, sx * 0.97).lit = 2.0f;
-        }
-    }
-    double inner[2] = {0.1, 0.1};  // what the side walls' things take of the floor
-    for (int side = 0; side < 2 && !trade.side.empty(); ++side) {
-        const int most = static_cast<int>((line - 0.9) / kRoomCell + 0.15);
-        for (int j = 0; j < most; ++j) {
-            const std::string what = choose(trade.side, rng);
-            const double y = 0.75 + kRoomCell * 0.98 * (j + 0.5);
-            if (!what.empty()) {
-                e.piece(what, side == 0 ? left + 0.1 : -left - 0.1, y, 0.0, rng, side == 0 ? 90.0 : -90.0, 0.97).lit = 2.0f;
-                inner[side] = kRoomShelf + 0.1;
-            }
-        }
-    }
-
-    // ---- The counter, and who works there ------------------------------------------------------------------------------------------
-    const int staff = std::max(1, trade.staff);
-    if (!trade.counter.empty()) {
-        const double run = r.w - 1.15;  // the rest is the way behind it, on the side of the inner door
-        const int most = static_cast<int>(trade.counter.size());
-        const int n = std::clamp(static_cast<int>(std::lround(run / kRoomCell)), 1, most);
-        const double one = std::min(run / n, kRoomCell * 1.15);
-        const double x0 = left + 0.05;
-        for (int i = 0; i < n; ++i) {
-            e.piece(trade.counter[static_cast<std::size_t>(i)], x0 + one * (i + 0.5), line, 0.0, rng, 0.0, one / kRoomCell).lit = 2.0f;
-        }
-        const double stand = (line + 0.35 + r.d - (trade.back.empty() ? 0.1 : kRoomShelf + 0.1)) * 0.5;
-        for (int i = 0; i < staff; ++i) {
-            e.person("keeper", x0 + one * n * (i + 0.5) / staff, stand, 0.02, 0.0, rng);
-        }
-        for (int i = 0; i < n && !trade.guests.empty(); ++i) {
-            e.person(trade.guests.front(), x0 + one * (i + 0.5) + 0.4 * (rng.unit() - 0.5), line - 0.95, 0.02, 180.0, rng);
-        }
-    } else {
-        for (int i = 0; i < staff; ++i) {
-            e.person("keeper", left + r.w * (i + 0.5) / staff, r.d - kRoomShelf - 0.7, 0.02, 0.0, rng);
-        }
-    }
-
-    // ---- The open floor --------------------------------------------------------------------------------------------------------------
-    if (trade.middle.empty()) {
+    if (r.split <= 0.0) {
+        roomFill(r, trade, rules, trade, 0.0, r.d, r.doorX, staffDoor, e, out, rng);
         return;
     }
-    const double x0 = left + inner[0] + 1.35;  // a way round, then half a table
-    const double x1 = -left - inner[1] - 1.35;
-    const double y0 = 1.6;
-    const double y1 = line - (trade.counter.empty() ? 1.4 : 2.2);
-    const int cols = x1 - x0 < 0.0 ? 0 : 1 + static_cast<int>((x1 - x0) / trade.step);
-    const int rows = y1 - y0 < 0.0 ? 0 : 1 + static_cast<int>((y1 - y0) / trade.step);
-    for (int j = 0; j < rows; ++j) {
-        for (int i = 0; i < cols; ++i) {
-            const double x = cols == 1 ? (x0 + x1) * 0.5 : x0 + (x1 - x0) * i / (cols - 1);
-            const double y = rows == 1 ? (y0 + y1) * 0.5 : y0 + (y1 - y0) * j / (rows - 1);
-            if (std::fabs(x - r.doorX) < r.halfDoor + 0.5 && y < 2.6) {
-                continue;  // one steps in there
+    // The wall between the two, with its doorway as far from the way in as it can be; nothing stands against it.
+    const int way = nx > 1 ? (r.doorX > 0.0 ? 0 : nx - 1) : 0;
+    for (int i = 0; i < nx; ++i) {
+        const double x = left + cw * (i + 0.5);
+        e.piece(i == way ? "RM_PartDoor" + kind : trade.part.empty() ? "RM_Part" + kind : trade.part, x, r.split, 0.0, rng, 0.0, sx, 1.0, high).lit = 2.0f;
+        for (const double side : {-1.0, 1.0}) {  // pictures on both its faces
+            const RoomPart& part = side < 0.0 ? static_cast<const RoomPart&>(trade) : trade.behind;
+            const bool taken = side < 0.0 && (!trade.back.empty() || !trade.backRow.empty());  // the front room's things stand along it
+            if (i != way && !taken && !part.hang.empty()) {
+                e.piece(choose(part.hang, rng), x, r.split + side * 0.1, 0.0, rng, side < 0.0 ? 0.0 : 180.0).lit = 2.0f;
             }
-            const std::string what = choose(trade.middle, rng);
-            if (what.empty()) {
-                continue;
-            }
-            e.piece(what, x, y, 0.0, rng, chance(rng, 0.5) ? 180.0 : 0.0).lit = 2.0f;
-            if (!trade.guests.empty()) {
-                const std::string& does = trade.guests[static_cast<std::size_t>(pick(rng, static_cast<int>(trade.guests.size())))];
-                const double side = chance(rng, 0.5) ? 1.0 : -1.0;
-                e.person(does, x + side * 1.15, y, 0.02, side > 0.0 ? -90.0 : 90.0, rng);
+            if (i != way && !part.high.empty() && r.h >= kRoomTall) {
+                e.piece(choose(part.high, rng), x, r.split + side * 0.1, 0.0, rng, side < 0.0 ? 0.0 : 180.0).lit = 2.0f;
             }
         }
     }
+    roomFill(r, trade, rules, trade, 0.0, r.split - 0.1, r.doorX, way, e, out, rng);
+    roomFill(r, trade.behind, rules, trade, r.split + 0.1, r.d, left + cw * (way + 0.5), staffDoor, e, out, rng);
+}
+
+// A gangway from the door of a house in the water, straight out or to either side, to the nearest walk: how far it goes from its first
+// point, both seen from the room. False: none is near.
+bool roomGang(const Room& r, const RoomFront& front, const Output& out, Vec2& from, Vec2& to) {
+    const Frame f(r.x, r.y, r.yaw);
+    double best = kRoomGang;
+    for (const Vec2 dir : {Vec2{0.0, -1.0}, Vec2{-1.0, 0.0}, Vec2{1.0, 0.0}}) {
+        const Vec2 start{r.doorX, -r.front - 0.8};
+        for (const auto& [mesh, list] : out.pieces) {
+            if (std::find(front.walks.begin(), front.walks.end(), roomBase(mesh)) == front.walks.end()) {
+                continue;
+            }
+            for (const Instance& i : list) {
+                const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+                if (std::fabs(p.x - start.x) > kRoomGang + 4.0 || std::fabs(p.y - start.y) > kRoomGang + 4.0) {
+                    continue;
+                }
+                const double a = (static_cast<double>(i.yaw) - r.yaw) / kDeg;
+                for (double far = 0.0; far < best; far += 0.25) {
+                    const double dx = start.x + dir.x * far - p.x;
+                    const double dy = start.y + dir.y * far - p.y;
+                    if (std::fabs(dx * std::cos(a) + dy * std::sin(a)) < 3.0 && std::fabs(-dx * std::sin(a) + dy * std::cos(a)) < 1.0) {
+                        best = far;
+                        from = start;
+                        to = {start.x + dir.x * far, start.y + dir.y * far};
+                    }
+                }
+            }
+        }
+    }
+    return best < kRoomGang;
+}
+
+void roomLayGang(const Room& r, const RoomFront& front, Output& out, std::uint64_t seed) {
+    Vec2 from;
+    Vec2 to;
+    if (!roomGang(r, front, out, from, to)) {
+        return;
+    }
+    const Frame f(r.x, r.y, r.yaw);
+    const auto lay = [&](Vec2 a, Vec2 b) {
+        const double len = std::hypot(b.x - a.x, b.y - a.y);
+        if (len < 0.3) {
+            return;
+        }
+        Rng rng(seedFor(seed, "gang." + std::to_string(static_cast<int>(r.x)) + "." + std::to_string(static_cast<int>(r.y))));
+        Emit e(out, f);
+        const int n = std::max(1, static_cast<int>(std::lround(len / 3.0)));
+        const double yaw = std::atan2(b.y - a.y, b.x - a.x) * kDeg;
+        for (int k = 0; k < n; ++k) {
+            const double t = (k + 0.5) / n;
+            e.piece(front.gang, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0.0, rng, yaw, len / n / 3.0);
+        }
+        out.ribbons.push_back({"PLANKS", 1.9f, 1, {f.at(a.x, a.y), f.at(b.x, b.y)}});
+        // Boats, trees and stakes that were in its way.
+        for (auto& [mesh, list] : out.pieces) {
+            const std::string base = roomBase(mesh);
+            if (base == front.gang || base == front.open || base.rfind("RM_", 0) == 0 || std::find(front.walks.begin(), front.walks.end(), base) != front.walks.end()) {
+                continue;
+            }
+            std::erase_if(list, [&](const Instance& i) {
+                const Vec2 p = roomInside(f, static_cast<double>(i.x), static_cast<double>(i.y));
+                const double along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len;
+                const double across = std::fabs((p.y - a.y) * (b.x - a.x) - (p.x - a.x) * (b.y - a.y)) / len;
+                return i.z < 0.9f && along > -1.0 && along < len + 1.0 && across < 2.2;
+            });
+        }
+    };
+    lay({r.doorX, -r.front + 0.4}, {from.x, from.y - 0.9});
+    lay(from, to);
 }
 
 }  // namespace
@@ -325,7 +497,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         for (std::size_t i = 0; front != rules.roomFronts.end() && i < list.size(); ++i) {
             const Instance& p = list[i];
             const double away = std::hypot(static_cast<double>(p.x) - square.x, static_cast<double>(p.y) - square.y);
-            if (p.z < 0.5f && away < rules.roomReach) {
+            if (p.z < 0.5f && away < std::max(rules.roomReach, rules.roomSpread)) {
                 bays.push_back({&front->second, mesh, i, static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.yaw), front->second.wide * std::fabs(static_cast<double>(p.sx)), away});
             }
         }
@@ -375,9 +547,46 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
 
     // ---- One room after the other, the most important first ------------------------------------------------------------------------
     std::set<std::pair<std::string, std::size_t>> opened;
+    // Its door, and whether it stands clear of the rooms there are.
+    const auto clear = [&](const Room& room) {
+        const Box box = roomBox(room, kRoomWall);
+        const Vec2 way = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front);
+        const Vec2 step = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front - 2.5);
+        if (roomBehindShed(Box::fromCentre(step.x, step.y, room.yaw, room.halfDoor + 0.6, 2.3), out)) {
+            return false;
+        }
+        return std::none_of(out.rooms.begin(), out.rooms.end(), [&](const Room& r) {
+            const Vec2 other = Frame(r.x, r.y, r.yaw).at(r.doorX, -r.front);
+            return std::hypot(other.x - way.x, other.y - way.y) < rules.roomApart || roomBox(r, kRoomWall).overlaps(box, 0.1);
+        });
+    };
     const auto fit = [&](const RoomTrade& trade, std::size_t first, Room& room, std::vector<std::size_t>& taken) {
         const RoomBay& from = bays[first];
         const Frame f(from.x, from.y, from.yaw);
+        if (from.away > (trade.spread ? rules.roomSpread : rules.roomReach) ||
+            (!from.front->trades.empty() && std::find(from.front->trades.begin(), from.front->trades.end(), room.trade) == from.front->trades.end())) {
+            return false;
+        }
+        if (from.front->whole) {
+            const RoomFront& own = *from.front;
+            const Vec2 p = f.at(own.shift, own.back);
+            taken = {first};
+            room.house = roomBase(from.mesh) + "." + std::to_string(from.at);
+            room.style = own.style;
+            room.x = p.x;
+            room.y = p.y;
+            room.yaw = from.yaw;
+            room.w = own.wide;
+            room.d = own.deep;
+            room.h = own.high;
+            room.doorX = own.doorX;
+            room.halfDoor = own.halfDoor;
+            room.front = own.porch;
+            room.bare = true;
+            Vec2 a;
+            Vec2 b;
+            return own.wide >= trade.wide && own.deep >= trade.deep && clear(room) && (own.gang.empty() || roomGang(room, own, out, a, b));
+        }
         const RoomHouse* const house = houseOf(f.at(0.0, from.front->back + 1.0));
         if (house == nullptr || !toStreet(from)) {
             return false;
@@ -438,16 +647,21 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             }
         }
         room.halfDoor = from.front->halfDoor;
-        const Box box = roomBox(room, kRoomWall);
-        const Vec2 way = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front);
-        for (const Room& r : out.rooms) {
-            const Vec2 other = Frame(r.x, r.y, r.yaw).at(r.doorX, -r.front);
-            if (std::hypot(other.x - way.x, other.y - way.y) < rules.roomApart || roomBox(r, kRoomWall).overlaps(box, 0.1)) {
-                return false;
-            }
+        if (trade.behindDeep > 0.0 && room.d >= trade.behindDeep + kRoomBefore) {  // the wall between the two stands on a line of the floor's squares
+            const int ny = std::max(1, static_cast<int>(std::lround(room.d / kRoomCell)));
+            const int behind = std::clamp(static_cast<int>(std::lround(trade.behindDeep * ny / room.d)), 1, ny);
+            room.split = behind < ny ? room.d * (ny - behind) / ny : 0.0;
         }
-        return roomCoresFit(room, out);
+        return clear(room) && roomCoresFit(room, out);
     };
+    std::vector<std::size_t> anyhow(bays.size());  // in no order, for what is spread over the district
+    for (std::size_t i = 0; i < anyhow.size(); ++i) {
+        anyhow[i] = i;
+    }
+    Rng shuffle(seedFor(seed, "rooms.spread"));
+    for (std::size_t i = anyhow.size(); i > 1; --i) {
+        std::swap(anyhow[i - 1], anyhow[static_cast<std::size_t>(pick(shuffle, static_cast<int>(i)))]);
+    }
     int rounds = 0;
     for (const RoomAsk& q : rules.roomAsks) {
         rounds = std::max(rounds, q.count);
@@ -459,16 +673,17 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             if (round >= q.count || trade == rules.roomTrades.end()) {
                 continue;
             }
-            for (std::size_t i = 0; i < bays.size(); ++i) {
+            for (std::size_t k = 0; k < bays.size(); ++k) {
+                const std::size_t i = trade->second.spread ? anyhow[k] : k;
                 Room room;
                 room.trade = q.trade;
                 std::vector<std::size_t> taken;
                 if (bays[i].used || !fit(trade->second, i, room, taken)) {
                     continue;
                 }
-                for (const std::size_t k : taken) {
-                    bays[k].used = true;
-                    opened.insert({bays[k].mesh, bays[k].at});
+                for (const std::size_t t : taken) {
+                    bays[t].used = true;
+                    opened.insert({bays[t].mesh, bays[t].at});
                 }
                 out.rooms.push_back(room);
                 made.push_back({room, &trade->second});
@@ -497,7 +712,11 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     for (const auto& [room, trade] : made) {
         roomCutCores(room, out);
         roomClearWay(room, rules, out);
-        roomFurnish(room, *trade, out, seed);
+        roomFurnish(room, *trade, rules, out, seed);
+        const auto whole = std::find_if(rules.roomFronts.begin(), rules.roomFronts.end(), [&](const auto& q) { return q.second.whole && room.house.rfind(q.first + ".", 0) == 0; });
+        if (room.bare && whole != rules.roomFronts.end() && !whole->second.gang.empty()) {
+            roomLayGang(room, whole->second, out, seed);
+        }
     }
 }
 

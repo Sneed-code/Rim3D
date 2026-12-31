@@ -265,6 +265,11 @@
 "part-26-0.bin",
 592996,
 "8e7d63b1a686f8a6adf00db7a63b753ace01cb5ba2f7cf69b92bc2312f3f3b63"
+],
+[
+"part-27-0.bin",
+10145116,
+"4a4c5ba503493cf9e555d2540e3a436105a08d37e0ef315263c7ab4c9b9b5ea5"
 ]
 ],
 "files": {
@@ -3741,20 +3746,20 @@
 "a4f322e1b1973e001a7f8af56586675f1208156571c0bfd2b62e110ccd2ce0fd"
 ],
 "kit/VN_GA_Command_LOD0.glb": [
-5798476,
-"6eda3c61291e55d04c0f6891899508cabfd4c3259c04bb4313c234bb901981d3"
+4209804,
+"65976470cc1e26401130ad5d002daf1d534ef10e0d40fc5c6ee5fe36157ea79f"
 ],
 "kit/VN_GA_Command_LOD1.glb": [
-1824916,
-"80c516c01e6bb7669f01d0fded2a179e2b41a0f12fe5d75f89863bf742be85b4"
+1726732,
+"2a94acf5aeaa012ed78903b97b674c9a96da624895ddcbda1e3796a820f9695b"
 ],
 "kit/VN_GA_Command_LOD2.glb": [
-591792,
-"5f07d188ac5f07154df7ab8f59088d80813e4e6a641dd84292e5ae83f85c98bf"
+584800,
+"c49fe1aa738e316fa1683135c7d4661fd1ac77a0971693b5e7b4d9da33420216"
 ],
 "kit/VN_GA_Command_LOD3.glb": [
-92296,
-"1b00884d449813399aacab7bdf3483c0c4eb9273123593c9151b56ae09536f67"
+96552,
+"972cc080d630be42e83ab71f8951e53f2d4938781386396270bf69b0927e3ca0"
 ],
 "kit/VN_GA_Core_LOD0.glb": [
 2312,
@@ -3949,20 +3954,20 @@
 "826fd15522a5fd1ce59753ac7ef24916fcd773b45cab324e81e4cd3f23d48819"
 ],
 "kit/VN_GA_GroundDoor_LOD0.glb": [
-433624,
-"93f669be06e4145a24c61e5a400b7e18d55aea362e47510f80590eb9210db55e"
+401320,
+"808d2414fc2f4f2086844fd1d6f86e245c8361c8a7d626cf9182e86e9c027475"
 ],
 "kit/VN_GA_GroundDoor_LOD1.glb": [
-243204,
-"6cbdc45a68f09cb3d54354bba576079a384bf6bf0a193af4952fc6241a079825"
+218452,
+"d3da308cd8280332fb05ad4f4f76c009396af9e95a8a15c17cc7d944d8277d64"
 ],
 "kit/VN_GA_GroundDoor_LOD2.glb": [
-118188,
-"b0f6e46fda6fcc36e88281f10ae57a1d1e4beb7ebc166cbc0de190c6b73b83f8"
+105952,
+"581eac9122bcdd8d9329600e8459640fc8bb4b3df961e809e10c474be4bba591"
 ],
 "kit/VN_GA_GroundDoor_LOD3.glb": [
-48500,
-"6e0d7d6392394cac216399d010e9ba82156acc3ae187b847393b6975051989e4"
+42752,
+"056dd118fb83f0609b27fe7573066e9b15d2b6465197557f5f90641b4f4dff83"
 ],
 "kit/VN_GA_Gun_LOD0.glb": [
 267168,
@@ -12762,15 +12767,15 @@
 ],
 "kit/RM_GoodsBench_LOD1.glb": [
 58628,
-"c9d18d0379469b2abaa19b44b637681959041c7ab9f6c675c1c0acf98b0616df"
+"c0b2a171f94c15e4132e4245cdfd3d958e857c00cb64fa177becf1fb39d3d5c8"
 ],
 "kit/RM_GoodsBench_LOD2.glb": [
 16268,
-"3d39e713baf45e0aa2112904639ca1dad85e7fea58eeedb1fcd2e0d70c28abec"
+"fb5ac409c9e6ed8e7e131f1136c34cd1e7df2f96e67eb1dee2000827db487648"
 ],
 "kit/RM_GoodsBench_LOD3.glb": [
 5488,
-"2b4cf7d502341e4949d301633dc5a6a9c98f30769d1b95640e7b6c0905b07896"
+"052abb90a9da0857508aaf300ae7e5bf6e3b370967bf561e6b011c9c8e1e4169"
 ],
 "kit/RM_GoodsClinic_LOD0.glb": [
 333244,
@@ -14147,6 +14152,1218 @@
 "kit/CT_X_RoadPier_LOD3.glb": [
 45748,
 "b93f724b34b34a6182c5bdbfb17573e972b6ee6154152756d89586ed798e3414"
+],
+"kit/DC_Gang_LOD0.glb": [
+28152,
+"4c726c1f616022d7e6a82ab0579a93b9ec4a2410970258b7f1e8fc6f23f45159"
+],
+"kit/DC_Gang_LOD1.glb": [
+25200,
+"b699cc1bb45463922fc5e6639bc776bc637b2d379087b6256cacd5d11469d393"
+],
+"kit/DC_Gang_LOD2.glb": [
+13104,
+"e3e51fbae495a143d84827b4b8417a5094e3f387a96be4010450c43e855f4558"
+],
+"kit/DC_Gang_LOD3.glb": [
+8964,
+"b1b1bdb41be99be10dd97e4144bb47c2e3eff6ddd137ef64a223d9e1c0496b18"
+],
+"kit/DC_StiltOpen_LOD0.glb": [
+602352,
+"d57fe3ee40f21b23ffaf71f59d05e223f45c33b9467975bdd44b15765838814e"
+],
+"kit/DC_StiltOpen_LOD1.glb": [
+472488,
+"f9d2ebb01d823cc4177e11d2623c99a9d80e36796f8420fd8d7c36071fe6a3f5"
+],
+"kit/DC_StiltOpen_LOD2.glb": [
+158952,
+"cdc45b6679ef808e93ef7fda417e587e896f331c900e65aad9f062d09460098d"
+],
+"kit/DC_StiltOpen_LOD3.glb": [
+114912,
+"e924f8a4a3f38005b8af8533f491d5f60d33110db0e6ab9903529ad0e5aebc55"
+],
+"kit/DX_EntryOpen_LOD0.glb": [
+72044,
+"ce3388a803b70d60f4ec51d87e40a32ac86001d9b4a7c0a775e805ac97433612"
+],
+"kit/DX_EntryOpen_LOD1.glb": [
+59560,
+"3319255e59d65565dad70942949469858fb2a8d92087eea16673f4c9eefefec1"
+],
+"kit/DX_EntryOpen_LOD2.glb": [
+36488,
+"3548a899f48a2143f23ee7824c1f7f721657f8694f8b2f3a2d5942b30bf82c69"
+],
+"kit/DX_EntryOpen_LOD3.glb": [
+35692,
+"1fc28ae352d4a8ddeb11f1894634521824c52fc405b00a80f93aa5f85d668d00"
+],
+"kit/FU_BrickOpen_LOD0.glb": [
+227808,
+"1673dfe13e27f9032bf3610749a2585592971c0c34ea3a895c301e1f03465d52"
+],
+"kit/FU_BrickOpen_LOD1.glb": [
+175036,
+"fa34a4594d46c88d1fb5f55f919a6c0ebaa2064ee37b10c2f601e609906ef884"
+],
+"kit/FU_BrickOpen_LOD2.glb": [
+79892,
+"bfa99758663da46c5548d1059f2239e9dcb70bb7f2dc96df82daeba54866ec36"
+],
+"kit/FU_BrickOpen_LOD3.glb": [
+62256,
+"4eb426d491043454d2eddc27e62f428fc523aff962eb891ef76a09498c3f33eb"
+],
+"kit/GB_BarnOpen_LOD0.glb": [
+400568,
+"92f24657c0aae50be44842b14fb98837998f1a42ae5f2d30dfe46533f2719a5b"
+],
+"kit/GB_BarnOpen_LOD1.glb": [
+307652,
+"da7b8f5bb09fe2f87bc199a046a9f02a5ffbe91bf84022b5812399b780ed3c3d"
+],
+"kit/GB_BarnOpen_LOD2.glb": [
+93136,
+"a0ad1dbc3f4128e976120309f526c47f39c1622df03759315771323a4a3f2945"
+],
+"kit/GB_BarnOpen_LOD3.glb": [
+62528,
+"e17a50f07f859f68364b5ab2b05ebbcdcad681fed09f01fd1706b02f86393b54"
+],
+"kit/GB_HouseOpen_LOD0.glb": [
+604156,
+"8cec8711d869bce63c84daf390804a20a3576ac38b9255debe102d9e3f851d82"
+],
+"kit/GB_HouseOpen_LOD1.glb": [
+460872,
+"2f7c25af727337a176dc835621469b4fd67ecdabb33734af903843a7e815ca6c"
+],
+"kit/GB_HouseOpen_LOD2.glb": [
+168500,
+"532b2f34f348fb9cf4e53ee1f448e8c2ef6e485131416da363ba70f185058fa8"
+],
+"kit/GB_HouseOpen_LOD3.glb": [
+114660,
+"bf3697bd76fc81834c79e3d9da6be6f7d54a9a153c9d66b87f03c65694a4281b"
+],
+"kit/HG_VerandaOpen_LOD0.glb": [
+325876,
+"6ee4ce46f5cd33d443298f958fae2cd49a3117785defb5a4a6f270b7617a73bd"
+],
+"kit/HG_VerandaOpen_LOD1.glb": [
+217860,
+"62a371b8d13af9202753e1f263027fd31c39711395b31f30e53291256900744d"
+],
+"kit/HG_VerandaOpen_LOD2.glb": [
+107104,
+"df72333bd2411780d02bcef8a144ab6ffbd9d8b6bcf825e4e5257b120a6dfafb"
+],
+"kit/HG_VerandaOpen_LOD3.glb": [
+80356,
+"90cde5b58b0b2c63a1b82d5018a8853b683db174cecec1a901fc46363a90b725"
+],
+"kit/RM_Floor_boards_LOD0.glb": [
+274512,
+"15f0ddea63feb73fe60f3d617e0cbfce98f8bcdd621471329b3003172ef73da4"
+],
+"kit/RM_Floor_boards_LOD1.glb": [
+150216,
+"bacbf901d8c683dc16487ecf3f2b0019eecf135d288c9895a7d2eda562407d06"
+],
+"kit/RM_Floor_boards_LOD2.glb": [
+13560,
+"28c19f358676316e3870b9fce57c9f699aac426701ad14e0aea96bd0cf080d4c"
+],
+"kit/RM_Floor_boards_LOD3.glb": [
+13560,
+"acec25b08c5fc7427c5b31e2fad0397f79647d126321242d1850c756faf01fee"
+],
+"kit/RM_Floor_parquet_LOD0.glb": [
+681032,
+"843253636b5b5887ade952dc7e223f331bc61e2e79f30bae46cd015c83e70d39"
+],
+"kit/RM_Floor_parquet_LOD1.glb": [
+681032,
+"61735774253cbe2210382f9b3a5c01ce7d25cca915520a0a75bf96e38a356ae2"
+],
+"kit/RM_Floor_parquet_LOD2.glb": [
+12532,
+"405ab1ddf180d14c48edb3a02688ddad22f7e12bb66c0dec0a7e80b7d1f276ce"
+],
+"kit/RM_Floor_parquet_LOD3.glb": [
+12532,
+"8ca416ab9c9da96c38f78239f514c3e35bd54bd84172c72889b1d1c1daf242dc"
+],
+"kit/RM_Floor_shed_LOD0.glb": [
+49384,
+"b4ae6b3c20002c143ffe4c04f0c6e71a7cbcbc96968fa8f45d5e596beec76069"
+],
+"kit/RM_Floor_shed_LOD1.glb": [
+49384,
+"a617b7a5f90110cb75192f4dc1e79f4fc8e7085dd29d153791f5d5f8e98fa487"
+],
+"kit/RM_Floor_shed_LOD2.glb": [
+7352,
+"0ad00d22fdca92b4c2099e96b8c1c169b97ac1f86a4be3474231123f4b7063ea"
+],
+"kit/RM_Floor_shed_LOD3.glb": [
+7352,
+"97285ef709dc55d383b793eedcd5748883f05a5b121578e4c482b529812fe8ee"
+],
+"kit/RM_HangArt0_LOD0.glb": [
+27344,
+"09eb8353227bd6508cf150698394867b373c386c0330d37890c7fb8cd0a9411a"
+],
+"kit/RM_HangArt0_LOD1.glb": [
+26516,
+"08103f3c6d8a5ca4f67a48dd5b06f5c3af694ecd8c08f54f29463d12a0c3bb3f"
+],
+"kit/RM_HangArt0_LOD2.glb": [
+10932,
+"8f7d5072ae9d67e6e9fb7c8f2e3655901ce97726a69700dac7fbf652a7b16a2f"
+],
+"kit/RM_HangArt0_LOD3.glb": [
+7404,
+"cb608b74531249d5b3467b8110f5e7cd3be3686ccc12631e625e98b999989656"
+],
+"kit/RM_HangArt1_LOD0.glb": [
+27348,
+"d3c6b082a23b62f19ba2725ab6381a17f63c804aef03161e399d672cbe71378e"
+],
+"kit/RM_HangArt1_LOD1.glb": [
+26520,
+"651f9d78454d3c360fd932c6e662e411550740e251b7ec612de07584a64abe6f"
+],
+"kit/RM_HangArt1_LOD2.glb": [
+10936,
+"bfbabeb58243985c7d59b761bfc29c193e6a1dcb7059298f514540a43808a070"
+],
+"kit/RM_HangArt1_LOD3.glb": [
+7408,
+"099b3d64bf1e25e49980d90d07513c92dfd6f60887114ee1e83acfb06851dac0"
+],
+"kit/RM_HangArt2_LOD0.glb": [
+27540,
+"0e9ec839699818d0d2c0c9ffd403eaffe1f750707c7b84d3c16dad0bae536cc7"
+],
+"kit/RM_HangArt2_LOD1.glb": [
+28344,
+"35d8fde645edb2f5e8e535af595c4d3426c6d5b7eba6f93ebd523f4183d76644"
+],
+"kit/RM_HangArt2_LOD2.glb": [
+13120,
+"8e15060918a8a16004775eefadc12362b75c11b3c81ef3133c64fb185c220e50"
+],
+"kit/RM_HangArt2_LOD3.glb": [
+13120,
+"d17d9d7b03333f5fa757d9d708a0a6eb25eaec19eb76f6b5b333d4e8d864e8ed"
+],
+"kit/RM_HangArt3_LOD0.glb": [
+66224,
+"2c8fe7753f3ade4a343821773322743767fcc7d866e35dc13730cd9f3e7f6b7d"
+],
+"kit/RM_HangArt3_LOD1.glb": [
+66996,
+"6f9867477ac9903b779b461eac86d764dd2a8f83a774d3090159ecea42b6b5a8"
+],
+"kit/RM_HangArt3_LOD2.glb": [
+21016,
+"2b3be2602c2a39cc7053d15dc6c2e240a000cdce76dbf4f154883e38f9f64ef1"
+],
+"kit/RM_HangArt3_LOD3.glb": [
+17480,
+"3c7f721bc37df6698822f5ab6764417b009a4f38b68f2905264b052dd1346473"
+],
+"kit/RM_HangArt4_LOD0.glb": [
+21820,
+"5dbed52a5ff7d0c3e6bfc14ddee632d28ebaa4feba072ca432b3313b3932396a"
+],
+"kit/RM_HangArt4_LOD1.glb": [
+22620,
+"cc343ae609db7436febaffff1c45144079ce0c89c669821adb651435da7a42d0"
+],
+"kit/RM_HangArt4_LOD2.glb": [
+7408,
+"88bc69335e003bfe8b5129e0fa4ef5242410bd385778d5c6a228d64c6be19637"
+],
+"kit/RM_HangArt4_LOD3.glb": [
+7408,
+"347517d81c8e8dcfb9cb43d6d9286de3981df9e389df6b04c5f48a6096fd9d0a"
+],
+"kit/RM_HangHigh0_LOD0.glb": [
+41464,
+"32258a763af196d19fecab28dc798d0453e9a3d0770c2567b174fbd0ae69f039"
+],
+"kit/RM_HangHigh0_LOD1.glb": [
+43068,
+"5b9cbaa49b16b490e59590bf388abbbc78006cddcc6bd41bc077dccddfb36ac2"
+],
+"kit/RM_HangHigh0_LOD2.glb": [
+12660,
+"92034e7f93217d429cc6a6ef6ff9de0ef7cbf33947b9d83a3520696d52657219"
+],
+"kit/RM_HangHigh0_LOD3.glb": [
+12660,
+"63cc7e3542c87416ecf639209b37ec004573778a00aa34d633aebefbf398ecd2"
+],
+"kit/RM_HangHigh1_LOD0.glb": [
+41464,
+"d64ce17a8e646e4f25dc4cb52129c0eeb9a28da7d33b1e6bf25f2d2df1750909"
+],
+"kit/RM_HangHigh1_LOD1.glb": [
+43068,
+"32d055128dd68c08e431e433baab9d56744a031f5a46bf28d439690160f5adb4"
+],
+"kit/RM_HangHigh1_LOD2.glb": [
+12660,
+"201cb8bf362ad33d2b9bf8459dc779031d07a32038040413b4915d92d03a6e76"
+],
+"kit/RM_HangHigh1_LOD3.glb": [
+12660,
+"b1948cfb14bfb9a1ca16bd23af6aa6370aca8f96c6885edff33da4b40200849a"
+],
+"kit/RM_HangHigh2_LOD0.glb": [
+60864,
+"d37432b35eac3abd4f5161fd1dd558be04a5873bdf8127c85fd7749e30ab5cf8"
+],
+"kit/RM_HangHigh2_LOD1.glb": [
+63268,
+"3fa130b2635d55976e9ef3515e85db4c51bba6e79437620b509cff49718de7c3"
+],
+"kit/RM_HangHigh2_LOD2.glb": [
+17656,
+"aa07d1f68395c1b4b22762d0c59cde915393b2fc56605a54b9f74020430244c1"
+],
+"kit/RM_HangHigh2_LOD3.glb": [
+17656,
+"b202911619e3df1d00609c1b32f6edd19e07d7f3b1c94b6b7215bb0850618183"
+],
+"kit/RM_HangOffice_LOD0.glb": [
+150532,
+"2aa7661ce528a3c63d8948a7614b8e449690c9b9512fe00ddc88f32fb4757e6c"
+],
+"kit/RM_HangOffice_LOD1.glb": [
+85472,
+"866b7b070f26def1e5a74295d80b81108b1f6a179af60bd0f2307065793d3ac7"
+],
+"kit/RM_HangOffice_LOD2.glb": [
+19992,
+"2cbd163c5601ec8fd06e72fdff5626ce4af96f736f4440a593bd0406a0a81947"
+],
+"kit/RM_HangOffice_LOD3.glb": [
+17796,
+"29a1ef33117baafd96ac59177e36361ef8d0e33dc2ec2b6abfa9cb077d65de9c"
+],
+"kit/RM_HangRail_LOD0.glb": [
+90548,
+"96c6f0a6efac56ccbe0b863ea2fba8fdf720c41020fe81245c6bc1739b1b2221"
+],
+"kit/RM_HangRail_LOD1.glb": [
+41792,
+"173a30c0d2c9f6c8bf9fc6fb0c672f7a96acefb170d7224255c14add2cf6e479"
+],
+"kit/RM_HangRail_LOD2.glb": [
+21460,
+"0a8dd02e98f9e1fb7632c2761c5560da5b4e23eb4ed7f627c189f24228ce27ee"
+],
+"kit/RM_HangRail_LOD3.glb": [
+18088,
+"a3a2bce755e3a6040b3480da69af3497cf12a7d1aad6e63dddabeac48c5b40cd"
+],
+"kit/RM_HangTools_LOD0.glb": [
+327984,
+"8cc8119b9da93527f0a429f437d416be8959eafeee16e5d155fad86de80fdcac"
+],
+"kit/RM_HangTools_LOD1.glb": [
+74700,
+"bdbadd39c05cd7aeed305674c87e91276726386d655c53bb406f6c9ecbffe6d8"
+],
+"kit/RM_HangTools_LOD2.glb": [
+22264,
+"a94225d3316d815c6cdb77231ce1a6f3391be8042989e2fab3569d71ca4f0a2b"
+],
+"kit/RM_HangTools_LOD3.glb": [
+11084,
+"2d2a304a4e7c8ebd7f025da07957d7489240beb6bdc4c91d57618b1aafd408c0"
+],
+"kit/RM_HomeBedFine_LOD0.glb": [
+209416,
+"3b0e92dad391cbf84ec20346198c55f7f889c78cb7cbb90b7ac03c89fa0c1f6e"
+],
+"kit/RM_HomeBedFine_LOD1.glb": [
+112964,
+"88ca0665b7054481ca7842f441481279d12fc415cf5c3823bbc2df011641981a"
+],
+"kit/RM_HomeBedFine_LOD2.glb": [
+43644,
+"bd385ecbbcf1c5175c27b833a4c5f4e4750cef75b7fc8a0b2645a5c496ab7ac4"
+],
+"kit/RM_HomeBedFine_LOD3.glb": [
+37416,
+"f272459ab1989f50a8402dd850381ef21a186ce68dd34194197d52d0a9d83e3a"
+],
+"kit/RM_HomeBed_LOD0.glb": [
+321260,
+"2a0d2815538a8ac660edd7f71f268faf5f93d439f089f6f3f246eea97c953abb"
+],
+"kit/RM_HomeBed_LOD1.glb": [
+220236,
+"a890d4a50acf4c18192f8624af27202eb76824e2da873360ad214c0f5a820391"
+],
+"kit/RM_HomeBed_LOD2.glb": [
+80648,
+"2139f64e86cdf9141fd3e7b14d5cbb9925313df42db34b97ba50bcbb32c4562a"
+],
+"kit/RM_HomeBed_LOD3.glb": [
+61176,
+"bf5a6bec6e947a6d744a1d02938a3be4238f9e578624636081967b6c3a69e017"
+],
+"kit/RM_HomeConsole_LOD0.glb": [
+338016,
+"88c631a64177d01ec8a3ff8392ebc392e2549ae2354b92b63f3e8f605b7c9fb7"
+],
+"kit/RM_HomeConsole_LOD1.glb": [
+232612,
+"122dc6226a5ced4f1e26948cabad636bf4d1f04b2dd399cda5da2582e7d38892"
+],
+"kit/RM_HomeConsole_LOD2.glb": [
+108112,
+"b893c31965df8a7505653ad47d13ffa57438e4f01949612f9136243bbfff4edf"
+],
+"kit/RM_HomeConsole_LOD3.glb": [
+58868,
+"799f733820143bf9e4e5ae73498387e8dbc36e67f24ef6bd42354a34c625a36a"
+],
+"kit/RM_HomeKitchen_LOD0.glb": [
+678692,
+"c4aa9c8536000aa3072070db737473af4f0eebb4cbc805333a5fc2686045a1a8"
+],
+"kit/RM_HomeKitchen_LOD1.glb": [
+558392,
+"ac987705f91e9e652f35f1e2ef4347166fd490e0977fb0dc188f19c422c166e8"
+],
+"kit/RM_HomeKitchen_LOD2.glb": [
+94148,
+"b7188e79d08d3743dec384507d80bed77dd21f69c6a54723c2ed32c1e60fd6f6"
+],
+"kit/RM_HomeKitchen_LOD3.glb": [
+71404,
+"f0461dc94b8cf30b737609ca794ca306ac6f5b7af39cc48f535e03a966a5c23d"
+],
+"kit/RM_HomeParlour_LOD0.glb": [
+321944,
+"46c702da1068d9177675634ccd2635bea0276e7e9afa7dc9f5861ba80c4a1941"
+],
+"kit/RM_HomeParlour_LOD1.glb": [
+206592,
+"4f81d548d0bd0359317e56a6ee2e695ab57e3d409eb0894f58b24a5674a20fbf"
+],
+"kit/RM_HomeParlour_LOD2.glb": [
+85348,
+"306179f7f1dbe1117578a65c2f10283ba9c0590a66face6866f926ef7264726c"
+],
+"kit/RM_HomeParlour_LOD3.glb": [
+40644,
+"735d48723c347b4b14fda954415f13fc335df9414a712665e0d477980eed6da8"
+],
+"kit/RM_HomeSettee_LOD0.glb": [
+151252,
+"7f6d9c46c771e52a69950e951f01d57ac3813bec6a8429c9af286ea7a0830d9f"
+],
+"kit/RM_HomeSettee_LOD1.glb": [
+82100,
+"2480d0ff2c63edc9efdeb743dd8cfb266b11ad23023afabd2baa7e40d3eddac3"
+],
+"kit/RM_HomeSettee_LOD2.glb": [
+36456,
+"532110387b5f3ce6d935a47811b2e897bf763a4a187b32653fa0a86e9e886a91"
+],
+"kit/RM_HomeSettee_LOD3.glb": [
+33184,
+"26a188b41733994cee7fb5a6b01e0851b90fed8cf91637db31161a76bcf35f98"
+],
+"kit/RM_HomeWardrobe_LOD0.glb": [
+180024,
+"06b0d58d208d9109d6c5288c09903ea11b2ff2503a1f3d5b1357080bfa79200a"
+],
+"kit/RM_HomeWardrobe_LOD1.glb": [
+151092,
+"8a51b74421a4ef536d7a3444ee041b7755c88855dbb7c3f52a87981bfd8198ef"
+],
+"kit/RM_HomeWardrobe_LOD2.glb": [
+70152,
+"33c9d0c7b595496d1eab18f0a0fe1fb12a1b0c6c104b878e03b6114607d20435"
+],
+"kit/RM_HomeWardrobe_LOD3.glb": [
+68308,
+"25484947f7120d098aa298e45afebf794b480dcfffa138048179e488b636343e"
+],
+"kit/RM_LampHung_LOD0.glb": [
+34136,
+"367e46daa3e9d82962871ff883248aab9eeea7adb73a02270e3fcb43db0ae4db"
+],
+"kit/RM_LampHung_LOD1.glb": [
+20192,
+"938668c169e15a63d07d7eb9e834d1d412dcfdc7b2907670719cd9adb792a2aa"
+],
+"kit/RM_LampHung_LOD2.glb": [
+9960,
+"b89f90002ccc5faa5979aa0d33d05c7ff86a9e6095123412589df3135eb0143d"
+],
+"kit/RM_LampHung_LOD3.glb": [
+5844,
+"5bdeef1582375010a2e1a5b7c7df354d98802cad6e9bb15e077c23a6b516da8d"
+],
+"kit/RM_OfficeBoard_LOD0.glb": [
+224124,
+"b2bd282b9d5508dd575bb8d8ff9ecd8ffdea1ec7de0a08ed12f00adb23e0a864"
+],
+"kit/RM_OfficeBoard_LOD1.glb": [
+164168,
+"5eb8b13dd88ec801a18c03f64d3e1b9b0bb81e7c222206b98eeda99994115877"
+],
+"kit/RM_OfficeBoard_LOD2.glb": [
+63976,
+"b325245ae6f4242c2606f076707a0d7128750130f1f95a4f5f0387b2db2ba626"
+],
+"kit/RM_OfficeBoard_LOD3.glb": [
+45696,
+"1cbe5aea57e449686a221b89206d4cdb37f8da09430050d5ad15f4048091b8f0"
+],
+"kit/RM_OfficeDesk_LOD0.glb": [
+240352,
+"77b584d30f53eb689817f0f890e52d49d3fa19bcb9c956716aebf695be748bbe"
+],
+"kit/RM_OfficeDesk_LOD1.glb": [
+158144,
+"5561206ba78b0febbdfadc8d326ca06e19ca8c302b109bca1eb5ec41eedd73b1"
+],
+"kit/RM_OfficeDesk_LOD2.glb": [
+87460,
+"ff17a94faa9bbe48a5b06ee8618e9feb87696175713a6b80fa81d0ce939ba4c9"
+],
+"kit/RM_OfficeDesk_LOD3.glb": [
+83312,
+"203baae7a47134fc97d48049c9392c333a729ef08bda357a5b5d0d66a17842bf"
+],
+"kit/RM_OfficeFiles_LOD0.glb": [
+1047796,
+"f3da4e5e4e2416533b5643df460f5471aea64a1323d4f98820be0198e664e509"
+],
+"kit/RM_OfficeFiles_LOD1.glb": [
+649556,
+"8ffda950d2135dadeadc6430676f60dc87cbd90869a2450769a93293c0642376"
+],
+"kit/RM_OfficeFiles_LOD2.glb": [
+117936,
+"c7657cc871b8768ee04bf39d08fe14c1647b2cbcc9db825c33fd8ecbd75511b7"
+],
+"kit/RM_OfficeFiles_LOD3.glb": [
+47748,
+"76d6dc26088845ccdbb47c1449506abb020a0bf9da8dc035ab8457d1ef45cfde"
+],
+"kit/RM_PartDoor_fine_LOD0.glb": [
+110664,
+"f0f1eefad4a790701d1ed51c6cec185531b224900357f2415c3b344c2162f27a"
+],
+"kit/RM_PartDoor_fine_LOD1.glb": [
+84168,
+"ff0cc3eabe0ee273908a09b28d4b69053e609972402b1954c75e0a086ef73c9f"
+],
+"kit/RM_PartDoor_fine_LOD2.glb": [
+39144,
+"5ec36aa0e25eb183022e18c3abec17be5106ebb3c1cc0a325fd062bdf7c99123"
+],
+"kit/RM_PartDoor_fine_LOD3.glb": [
+32536,
+"b88c5b37e4dfb23b4e04932769f0144aed8b92110501d35dab9d3fcf6d0fef70"
+],
+"kit/RM_PartDoor_old_LOD0.glb": [
+121408,
+"bb1e13a1aa3b579ecfea17f971e457a0f1ef97e62da2710be2b0732b351eb8c5"
+],
+"kit/RM_PartDoor_old_LOD1.glb": [
+82524,
+"a998d6e7a5cfc3259470a14abfa46b1fabc55a1f518dee08fc50b986df6eef07"
+],
+"kit/RM_PartDoor_old_LOD2.glb": [
+39132,
+"0a8bad6818ae8b2acb245cc9e83eb704d460262d75d51d98a954432aa07f1cde"
+],
+"kit/RM_PartDoor_old_LOD3.glb": [
+32528,
+"885702c2746060c98d8de86f7fb1ff2a0cbda10e2795a0117eae26266bf850d0"
+],
+"kit/RM_Part_fine_LOD0.glb": [
+23652,
+"59d265aea527b4de5d2500416be6e89d9c026c626702f3ff5f929562138c7627"
+],
+"kit/RM_Part_fine_LOD1.glb": [
+23652,
+"944ac4901621cb540d439c2502f227c63e1f55580118868bff32a60d46d03a34"
+],
+"kit/RM_Part_fine_LOD2.glb": [
+13188,
+"f3c8e4c58bda08cdd459494eff13d95ac21a52497da5671a9764cecd0476f3b9"
+],
+"kit/RM_Part_fine_LOD3.glb": [
+13188,
+"05d4d03583bc45b99c7ceb49c323156b80d559ee4b92d1362be32caee0abdf6e"
+],
+"kit/RM_Part_old_LOD0.glb": [
+58492,
+"3d56b47c1a372d0f473491508c8543733cbe9121f526b08b03dc0d78a70edf8a"
+],
+"kit/RM_Part_old_LOD1.glb": [
+37848,
+"a9d08baa2f90bc04101e9c1d1fb2506a2b5bd8019e03f788770cfdb00a8f1816"
+],
+"kit/RM_Part_old_LOD2.glb": [
+13464,
+"2764e9e4e8c0637f07821670389af3e8da564f12e00a085a880b5f13dc647ba6"
+],
+"kit/RM_Part_old_LOD3.glb": [
+13464,
+"7b41ea35b7960c132c17363536af3b1c13c0e614226e4885855d986cdf8b205d"
+],
+"kit/RM_Part_villa_LOD0.glb": [
+56296,
+"789fac801dd6b6a7214dab6043f70c5b4b17c671d5c32b0afa167939a5b5c637"
+],
+"kit/RM_Part_villa_LOD1.glb": [
+56296,
+"59f344e0684d5dde619957c637c61849669125d914060fd40558712cf645fe4f"
+],
+"kit/RM_Part_villa_LOD2.glb": [
+23140,
+"894a734c728dcb96f177eae13f72898dddbaaa9e5129ba2a3b1d3ceed76cc235"
+],
+"kit/RM_Part_villa_LOD3.glb": [
+23140,
+"0925f3840ef236ca96974bddce6601670028751b631ce3bafed866fe424b3025"
+],
+"kit/RM_SignHome_LOD0.glb": [
+21540,
+"9ed53b38498d185f05380b85f7e5563cfc83bd1fd763a486b4ee5bbfa5f204f9"
+],
+"kit/RM_SignHome_LOD1.glb": [
+15432,
+"e904974a50749416f321599c6a42ebdf51432a8f064f4a285c4d77340d4c60ba"
+],
+"kit/RM_SignHome_LOD2.glb": [
+13816,
+"ebb8f01ec9d76bf1cf54508391f029fcf4ecdc4bd5ea85c790e7dbadfbf325b8"
+],
+"kit/RM_SignHome_LOD3.glb": [
+13816,
+"040f0e4af6a0633ec566c057acd67569bf1f865cb92efe902f5347b19be7e0cc"
+],
+"kit/RM_SignOffice_LOD0.glb": [
+31236,
+"a5c9624554d842c9830d2f7ac77a55c8fd67038948881855143effbc008299a0"
+],
+"kit/RM_SignOffice_LOD1.glb": [
+31948,
+"fb8d99fcb3eae51749982dcf66c16c3d578a771682d0ad8bb2b970e63fb5f439"
+],
+"kit/RM_SignOffice_LOD2.glb": [
+15404,
+"86310c2f9d3141c8f8c5b18f6a200392804396d93ff387a58ea4063bf59cc539"
+],
+"kit/RM_SignOffice_LOD3.glb": [
+15404,
+"7e275206c8fc8d1db02c91298f40106bf6ca655c55f167a5505d6d15542d50eb"
+],
+"kit/RM_SignWork_LOD0.glb": [
+64832,
+"83d2e62315d1a96b5c538e485ef536172c5949e5cf2c56763fe252f6d21eeedf"
+],
+"kit/RM_SignWork_LOD1.glb": [
+39720,
+"bb290716625cb259fe81f900d8309e77c3d25484e4ff834632ff1ab8280e47dd"
+],
+"kit/RM_SignWork_LOD2.glb": [
+36044,
+"780e378131e4da1b1a45dbc5cf969b510e36da3bd894d879886c87507bee594f"
+],
+"kit/RM_SignWork_LOD3.glb": [
+35672,
+"bc18ad768d0812cb62eff2beb581283c1e713c7b7192ceb006addb59c4581752"
+],
+"kit/RM_TableHome_LOD0.glb": [
+243144,
+"574a5963dacd3d423d946b858d1564e4c3bf9a2a38ad86b7dbfe3ed0afca154b"
+],
+"kit/RM_TableHome_LOD1.glb": [
+120360,
+"5b9ddfaacf14e09fc3b7f7067aece45e00c77ee36759bd4650567bb8e4025d97"
+],
+"kit/RM_TableHome_LOD2.glb": [
+66780,
+"9e978bf5e18c90f07a9355f1a3270fca7f625624661a05f38d1474a98826ab1e"
+],
+"kit/RM_TableHome_LOD3.glb": [
+60040,
+"914f32136b123a4c70f2e56a5b8f5b8986bfce2062f92641c21ecdec0aab195e"
+],
+"kit/RM_TableLounge_LOD0.glb": [
+400380,
+"483e80ed7cb68a1add4c008eb25ac4b1a87de64e25b53ad40b5fc7d75060e961"
+],
+"kit/RM_TableLounge_LOD1.glb": [
+152524,
+"ba1e2e5707bbf05b96b1a44693f60b5b8e14aadd0281d521497ef2e614528f5a"
+],
+"kit/RM_TableLounge_LOD2.glb": [
+43860,
+"306f4ee80ed8ee41b522b8196b90b8f65cdf775f0f262596021a556cc46dd1e0"
+],
+"kit/RM_TableLounge_LOD3.glb": [
+35460,
+"d7d06185898853aebbda9f62c3eca31b89257cb7fe0c8aba90b60dced3b5a892"
+],
+"kit/RM_WallDoor_shed_LOD0.glb": [
+472156,
+"bb54a8582df4eec514a71f75b72a6790dd07c679595d7bfae0a595a3802c8a37"
+],
+"kit/RM_WallDoor_shed_LOD1.glb": [
+137148,
+"94a2098ca79638f1383c3aeae8d981ab13665f417abed9c35a9b8f7612d6bac9"
+],
+"kit/RM_WallDoor_shed_LOD2.glb": [
+45760,
+"a03adddc0929be9f521c63f406cb3a05f067d7e6a3654c9555c52123484565db"
+],
+"kit/RM_WallDoor_shed_LOD3.glb": [
+30716,
+"ba08afef97d40bac934f569b3486ad81a41831794c14c677462888248284dfc1"
+],
+"kit/RM_Wall_home0_LOD0.glb": [
+37112,
+"2ad6f24f22088b44183a2e71ec79b40d119c41002a20bb248f74bf088a8c5fef"
+],
+"kit/RM_Wall_home0_LOD1.glb": [
+27796,
+"9cf53aa59e77617f9e70a5de89269dba85a31c4a9a39d3248a7695f11465f99e"
+],
+"kit/RM_Wall_home0_LOD2.glb": [
+8176,
+"ba15a5e71468a39502620ede2936464eb847e8a3f9d565e030d6b2523b4dc1fb"
+],
+"kit/RM_Wall_home0_LOD3.glb": [
+8176,
+"d06aa5d4063d135536f23f88df11569e265b25d92256297fcb1a67379cdac293"
+],
+"kit/RM_Wall_home1_LOD0.glb": [
+37112,
+"870237a733f5d2df2bafa25f82ea18c8429d1f8456978593c320c249f8e0ed6f"
+],
+"kit/RM_Wall_home1_LOD1.glb": [
+27796,
+"0feabcbae41e3836393929f347e6205aaa228bcbfcb5006ed77452e4fea9415c"
+],
+"kit/RM_Wall_home1_LOD2.glb": [
+8176,
+"e7a66fa38bf17798277ac321d71903bf2c66d46b7125f2580d6e08db19af1d79"
+],
+"kit/RM_Wall_home1_LOD3.glb": [
+8176,
+"fc7bba5aa4cb3405467c2fe52494dd42fc254c1b907f4e5d2f48d285e8aaf6ff"
+],
+"kit/RM_Wall_home2_LOD0.glb": [
+37112,
+"6c34ee165fdfab93b580d98b50cfc5d37b98ba940c15d885feb6137550467ec4"
+],
+"kit/RM_Wall_home2_LOD1.glb": [
+27796,
+"b1b21ea61eae26a357a23d3711a3284dca24f22eb0007b2342b641c0949af974"
+],
+"kit/RM_Wall_home2_LOD2.glb": [
+8176,
+"472df41c397d81d07c68e12d807f60fa59ff7eff03483dcb3becc683e2466a72"
+],
+"kit/RM_Wall_home2_LOD3.glb": [
+8176,
+"bff37e253e2e3eeeaabf7887ddadcded215cc03f7415e0d1ff3b58e1d349bd8a"
+],
+"kit/RM_Wall_shed_LOD0.glb": [
+516720,
+"dd9df662c2aaadf0dfdcb210a6f3bea77e6a0751b785023b1c9754e3ddbe3140"
+],
+"kit/RM_Wall_shed_LOD1.glb": [
+136276,
+"e6f1905db5d4dc64518c9c62cdb649abb9ca5be0ec3f4170208c3327575cdb2c"
+],
+"kit/RM_Wall_shed_LOD2.glb": [
+31916,
+"50f8fbcb7b44805ed8cbec01791b804fdd74d72a74cf46640ac0f949d70f32db"
+],
+"kit/RM_Wall_shed_LOD3.glb": [
+15796,
+"1f3592aafa9259d5428d369664f0dee624408cc4bafbc696fe055c065c373855"
+],
+"kit/RM_Wall_villa0_LOD0.glb": [
+85636,
+"5d15f21004f4b058e7d5dd671e718c7edeb97fc78e2e1d666f2b39f626a170cd"
+],
+"kit/RM_Wall_villa0_LOD1.glb": [
+75924,
+"d6110a79e84f1db5c1c15b05ae4a10e580991997cb2b510ebcb1e94e5afaf0fa"
+],
+"kit/RM_Wall_villa0_LOD2.glb": [
+38592,
+"8b1e81a58e146b4555ddedb42ce375e17cd8d424556e4a8d89a2b2ff70f15534"
+],
+"kit/RM_Wall_villa0_LOD3.glb": [
+28800,
+"eea963354a20b19d080adeab282c8210f8b39de178a9950ea2e55e5580d6c285"
+],
+"kit/RM_Wall_villa1_LOD0.glb": [
+85636,
+"486f1f2b0c6c68e7ddcae2c2b7d984127db871e644b9a25197fff1710706e9ab"
+],
+"kit/RM_Wall_villa1_LOD1.glb": [
+75924,
+"da0ce60f721084a70f34c05ccb3385b4a67f10ec5bd26369f443748b7b3da194"
+],
+"kit/RM_Wall_villa1_LOD2.glb": [
+38592,
+"6862db0139f3ec0523967274ae50a75a25a45865e3d59296d08c69f5931c6cfe"
+],
+"kit/RM_Wall_villa1_LOD3.glb": [
+28800,
+"335f4451ab970994fa1ff94e988b4808c8a38dd5d66c1fc8f0a591cbcef4b0d7"
+],
+"kit/RM_Wall_villa2_LOD0.glb": [
+85636,
+"bcdb23671a1d5ab83b71ef3838a820a187ad7c1654f72694be56ce3cee8d390a"
+],
+"kit/RM_Wall_villa2_LOD1.glb": [
+75924,
+"f67e204afa1f960e56bd549173fb5c96f36666ef10e4a59465e9bc73722a4723"
+],
+"kit/RM_Wall_villa2_LOD2.glb": [
+38592,
+"fd8c708195d55534e6b2b204fad52168387225850e73982afea19a32c1e1b059"
+],
+"kit/RM_Wall_villa2_LOD3.glb": [
+28800,
+"6188103295df2935602caf939ead5f5bc4c394696c47a8fa6de655e9950cc172"
+],
+"kit/RM_WorkBench_LOD0.glb": [
+492844,
+"2e79552a8737daed05dac6c44a6ec95bfd449871f087c3316412b5536ca673e2"
+],
+"kit/RM_WorkBench_LOD1.glb": [
+316648,
+"dccb310a1087085487eed9b2c08c298aef73d3c7a08d5177921607a2a8329bc4"
+],
+"kit/RM_WorkBench_LOD2.glb": [
+122532,
+"06e6eb75f6d4f4109562e7b8f8edd066922415273828f58966f06af76ae685c7"
+],
+"kit/RM_WorkBench_LOD3.glb": [
+67880,
+"2c8c9812d26a867341d88b923f03ce2fcc30359133330735d075232913f5edae"
+],
+"kit/RM_WorkMachine_LOD0.glb": [
+228356,
+"fdf6b3354f2777692f3be6f624150cb4cf34e95cfe0cfd55a05446caa9a0bc8f"
+],
+"kit/RM_WorkMachine_LOD1.glb": [
+177856,
+"3bd5af9ac1bf520811554c913e316b4b9485d02a5a927bea55fd4520d63e6c8b"
+],
+"kit/RM_WorkMachine_LOD2.glb": [
+84652,
+"7528a1e14c3c01c3a46b34ae019abf0e8dd7f83477782da58651651d95f49460"
+],
+"kit/RM_WorkMachine_LOD3.glb": [
+57928,
+"da64f8c8599b941267574483070eadc09437b7f1a326595b4f06a350e56085f5"
+],
+"kit/RM_WorkRack_LOD0.glb": [
+268064,
+"4cf924a889ec7b8282a70da11c1f0c626c8ff0584a93cc676bb2cc885f9d5dff"
+],
+"kit/RM_WorkRack_LOD1.glb": [
+171820,
+"6d83b61792fb46633c3fcc9db944fb13c3d82755e56489d45bbde5ba4a2f5e14"
+],
+"kit/RM_WorkRack_LOD2.glb": [
+139712,
+"4a94336d2844dd62429f92fb52270734e9243d3a84a21e1ec4a7bd9a2bc0c345"
+],
+"kit/RM_WorkRack_LOD3.glb": [
+136416,
+"5093b767e4adc99a533af8f30ebc543a7a957b3894806ec863ca555100d3d06f"
+],
+"kit/RM_WorkTable_LOD0.glb": [
+171136,
+"850be840c0eb9e96aabae88f6c913523374d452154678f7e6a878553bea025f7"
+],
+"kit/RM_WorkTable_LOD1.glb": [
+116384,
+"76ccf3475f4e3d88ff9da3bea6d548251070aa289193699c97dc50c672c65c4a"
+],
+"kit/RM_WorkTable_LOD2.glb": [
+58128,
+"873ccf83a57b021ae691b23aba220036535387d30896fa48d8ee278e75cad741"
+],
+"kit/RM_WorkTable_LOD3.glb": [
+51792,
+"34b60de411e824debc38f7e411a8320d1facf1a5aac226f6b3a241fd0117ec5b"
+],
+"kit/ST_UnderHome_LOD0.glb": [
+214752,
+"1cb38bd2c0d4e463b7e4e09467d9363a913edcb727ceed71ea312c4258193753"
+],
+"kit/ST_UnderHome_LOD1.glb": [
+144024,
+"d424368acf988eba865e14cc1b5e96465a010037a8f3f5fe5bac63cf98035bb3"
+],
+"kit/ST_UnderHome_LOD2.glb": [
+69572,
+"a4e38d831d382234fec5eee38c2df52c0a7bae83d75a2cad4058c42066520598"
+],
+"kit/ST_UnderHome_LOD3.glb": [
+54272,
+"d4130d3dfed19d2c7065f6de1e0643734c8e34def8bf15aa287159dbb99f3c8d"
+],
+"kit/VN_GB_Banner_LOD0.glb": [
+156720,
+"c94ec1f271ac3a8bb89514823137c9b4ddb2bbe52578ca88943036ed982e7004"
+],
+"kit/VN_GB_Banner_LOD1.glb": [
+85984,
+"ba3da4a1f6f5f76c7ba1e882966bc11f33a7229ce936e243399795c793108380"
+],
+"kit/VN_GB_Banner_LOD2.glb": [
+45612,
+"0be96294d34cda5147b42cd81a4f342717f2785a4947cea0221ea7c9690058ce"
+],
+"kit/VN_GB_Banner_LOD3.glb": [
+17804,
+"34bc1b6aa769d49ae26664cdad0c845c88fcdf9ccba93c307795af7e2f8f4898"
+],
+"kit/VN_GB_BarsWay_LOD0.glb": [
+105960,
+"638e9e1e266af1d97c36556d9ce6f6ed1265907548f213901aa8276772f01401"
+],
+"kit/VN_GB_BarsWay_LOD1.glb": [
+62752,
+"3450c33258101bd645781a0f31682010127589f9846f7faa62d2d4ac69cefe25"
+],
+"kit/VN_GB_BarsWay_LOD2.glb": [
+29236,
+"0de29c20854de7833b459059ac44124c8248414e3b82808d2e4eca904aa29811"
+],
+"kit/VN_GB_BarsWay_LOD3.glb": [
+9148,
+"64775998681389b5b893fdb10e5f571b7c9575769200695b60e4004745ac8772"
+],
+"kit/VN_GB_Bars_LOD0.glb": [
+69900,
+"162a909a06bbbf605a93c77285db9344890e7962816afb7cce650019ecb21c59"
+],
+"kit/VN_GB_Bars_LOD1.glb": [
+40684,
+"e630ce3ab94aba206b85c9cedcc17062abb7b9abe6037daf9a858627e68a479c"
+],
+"kit/VN_GB_Bars_LOD2.glb": [
+18940,
+"4bf08e20e009b671d721f90691612663640df8da41592981e8e76e15ee5168f6"
+],
+"kit/VN_GB_Bars_LOD3.glb": [
+6328,
+"717b4f3422a30b5cc761f90a1756048aad87c86b3c71b59be9ae34b4f91a6561"
+],
+"kit/VN_GB_Bunk_LOD0.glb": [
+188012,
+"f602bd1269551f436382cb3e5d7033756fb9f4f2d3a0e12426670afdf77c7d0c"
+],
+"kit/VN_GB_Bunk_LOD1.glb": [
+124028,
+"46cb5ec30c934449f2065840f6f88e91dc13c504f78691b707c3278157e6caa6"
+],
+"kit/VN_GB_Bunk_LOD2.glb": [
+61488,
+"01339f1ec6f8c174e4d8220ce269ea1bafe89c0a28c03ac9d36a4cd5a75be7c8"
+],
+"kit/VN_GB_Bunk_LOD3.glb": [
+28024,
+"696b1cdbb661f8fb1384af626d0081521a8e34bb27b3e8b17054ab53718ee742"
+],
+"kit/VN_GB_Ceiling_LOD0.glb": [
+86304,
+"17624b98031deabea47fa131060b635c1abea6cc6f17f8f758026fa5fd0e4eb8"
+],
+"kit/VN_GB_Ceiling_LOD1.glb": [
+51624,
+"10e73b938092a2f01a2bf85a8d8c7ef2bb2fe0cf4ccc0c4f25e07e9be3b70c30"
+],
+"kit/VN_GB_Ceiling_LOD2.glb": [
+27012,
+"f5ba262e7051aaf3534ddcf8dba2e966f2f2cb06bc96ae07e771bc9c244c40e4"
+],
+"kit/VN_GB_Ceiling_LOD3.glb": [
+9672,
+"49213bcefc54ad6a74501729bb37705172c1e0ef854690c15063258bec945d57"
+],
+"kit/VN_GB_CellBed_LOD0.glb": [
+61744,
+"0d4bdb21d02e8bb6faa548b03bc6de031ca11618c17e6dd889fd907ae57d8a19"
+],
+"kit/VN_GB_CellBed_LOD1.glb": [
+32964,
+"1a58fa55d97bd4c6c02c986d42932cbd490002b31fa16f93cd2f31a9a3746be6"
+],
+"kit/VN_GB_CellBed_LOD2.glb": [
+15904,
+"31f28d709134947091f7a12315cdb3718688d813a0edb5589f1d50cf107997d9"
+],
+"kit/VN_GB_CellBed_LOD3.glb": [
+8340,
+"bc8c038d7493992c14a96e474679e43099d034e8b78672c03f03a8fdb0422256"
+],
+"kit/VN_GB_Column_LOD0.glb": [
+44948,
+"6ec2978db4f5761e1d0fab1924b3d9dff3e0c06996bd1c484148c5da47051592"
+],
+"kit/VN_GB_Column_LOD1.glb": [
+31264,
+"67ae1f86a67f2eb104327e405b8994d6d150b014b6614c6407dd851a0af7e80d"
+],
+"kit/VN_GB_Column_LOD2.glb": [
+19588,
+"6c4440ef86cd99bdf0fd256fa26f6f0e66afa8d27d7c7825192fcfd34697e7d5"
+],
+"kit/VN_GB_Column_LOD3.glb": [
+10976,
+"8a99676c52985c6d5d9175ca43297298280653a23332fe6675867196b1994eca"
+],
+"kit/VN_GB_Desk_LOD0.glb": [
+280956,
+"215118f67e49da7c1b7f05952e405f389818dde011de856090353a3d0a951a43"
+],
+"kit/VN_GB_Desk_LOD1.glb": [
+182712,
+"8df4e84a01f33b1d05789a3e1432325459d67bf32283164a7e52703619efc0c6"
+],
+"kit/VN_GB_Desk_LOD2.glb": [
+82360,
+"a70626686b1bf409e0100bd5d0f4dd472981de987e9564ed0eec61414663de86"
+],
+"kit/VN_GB_Desk_LOD3.glb": [
+59728,
+"e4f21708b041add5885685b4f1fddadfb00c0042ae19764c2112f4a77f275b12"
+],
+"kit/VN_GB_Floor_LOD0.glb": [
+100768,
+"bd9d2ff57403f6e458ecbbf6864f3b7c4f2f2f135921c7f9f8492797608ecd5f"
+],
+"kit/VN_GB_Floor_LOD1.glb": [
+70608,
+"d9f456434e8230f000b8e4bd8d4d8d06d825c1ee025e60c316192cbdbf42b584"
+],
+"kit/VN_GB_Floor_LOD2.glb": [
+40180,
+"5ad502eadc097134c04db8b3f57404a14ba001cdc313623ae77f3e7fd5128950"
+],
+"kit/VN_GB_Floor_LOD3.glb": [
+16524,
+"9902a85bca3f61b2d44bf0b12dab9f2f549f9fff34882124d3d3158e6390d11a"
+],
+"kit/VN_GB_Guns_LOD0.glb": [
+355204,
+"9108594f2204bb6619a344f57cb6dca3fb76963cea021bce45cd87e9710eced1"
+],
+"kit/VN_GB_Guns_LOD1.glb": [
+219184,
+"992b39ac3ed99742588200b386c908f25dd9e168878f5b8eaba5bc1b23f22923"
+],
+"kit/VN_GB_Guns_LOD2.glb": [
+111664,
+"c5c9d5dd35c7d39db9c17837147e1823ed2b284706489e5773a0de37583ec921"
+],
+"kit/VN_GB_Guns_LOD3.glb": [
+39168,
+"325cee896bde1d5ff36ea47546723a4a97481cfa4788db91f43eb029e971324c"
+],
+"kit/VN_GB_Lockers_LOD0.glb": [
+267856,
+"7d094bb2f2f2d8a1b480f6510677e02cc23a00c7b58c308dbccb43dea06e6a16"
+],
+"kit/VN_GB_Lockers_LOD1.glb": [
+150020,
+"d6441fda3e115170f3126d07ebdb998059298e8d5cfa0ed62c46f0fae0e10492"
+],
+"kit/VN_GB_Lockers_LOD2.glb": [
+66708,
+"45f3ee5ad305883f746d647f75c22a984ec21f619e9c644f85dda542f2f6ca4c"
+],
+"kit/VN_GB_Lockers_LOD3.glb": [
+30528,
+"366b9583b30828b771f60853126916334896df750c3817c2badd32e8a128fbdf"
+],
+"kit/VN_GB_Map_LOD0.glb": [
+291076,
+"caf42e2b0d1968fa6d657ed2709819ae03eb4837b87dffa59244bf9a1ff20a47"
+],
+"kit/VN_GB_Map_LOD1.glb": [
+156096,
+"8a9e9c8f849da7f9b0a373417f240d14e37a3fa508f973682bbfbe44e6e44df6"
+],
+"kit/VN_GB_Map_LOD2.glb": [
+49676,
+"18e4b3b158afde4728dfaa77eaf5ab6966a10763f27862cd3e703f5e51cfc0ba"
+],
+"kit/VN_GB_Map_LOD3.glb": [
+47600,
+"cf5c477698136730ccf78d4a76bfb9d6883bada0aebadf6af7fbf53ed37baa75"
+],
+"kit/VN_GB_Mess_LOD0.glb": [
+271740,
+"d3b0cdf2c4cf6afaca000a6dc1cbd1dd987b33789039762a6753ede7bae2aabc"
+],
+"kit/VN_GB_Mess_LOD1.glb": [
+149404,
+"75f42f4d020dd7a23311cc4cb97dcda7531a314130d8078be8fdc11da6c4e4b5"
+],
+"kit/VN_GB_Mess_LOD2.glb": [
+67596,
+"74845c73ed263d248c790b4ab2fb9d27f30fda680190baa41fd97c89fabc12bc"
+],
+"kit/VN_GB_Mess_LOD3.glb": [
+27356,
+"87ccaad29ae74dff3125260a70c2071f75e0c72d94b49ef3aa958ee259835d6a"
+],
+"kit/VN_GB_Screens_LOD0.glb": [
+255112,
+"a760e633515dc04715f11abc985c8c4fa9e246fe3e73032b51e3ed5334329afc"
+],
+"kit/VN_GB_Screens_LOD1.glb": [
+156340,
+"77537b3e99bd36420f01c9c70f0f3d2a476f379306002d33a5ba56fa88ff3b1a"
+],
+"kit/VN_GB_Screens_LOD2.glb": [
+67776,
+"e329b47c984c772f426d40f9462f493c81aa8ac6d2a46db1fdf54f1871cd372c"
+],
+"kit/VN_GB_Screens_LOD3.glb": [
+30976,
+"5b881ac70d52b89aced7b035471f2219e543bfbb6b7e8272c8f54e08d0b4dd36"
+],
+"kit/VN_GB_Servery_LOD0.glb": [
+481232,
+"6555f5a127d46325fd6b0a68ebd88b4396d4aa6723e19538f68c526f53a0751a"
+],
+"kit/VN_GB_Servery_LOD1.glb": [
+220724,
+"cc9e011324c7f6caf91e1552b4d135fd86004b045aa10f6fbbcac03f29b09a05"
+],
+"kit/VN_GB_Servery_LOD2.glb": [
+102052,
+"78f61f6ef6005ac7bf3aa354aa2a0f4cf142b583d3dc62d5ae3d09d706347bc0"
+],
+"kit/VN_GB_Servery_LOD3.glb": [
+47156,
+"67bdc3a2ac83ce006201e343eeecea4c43824e456e894b5c806d52597af4aa6f"
+],
+"kit/VN_GB_WallBoard_LOD0.glb": [
+313944,
+"873f52f8197faa4801f44c67c8cf93828d0bd5261f855e68b45bbba3ce4891ab"
+],
+"kit/VN_GB_WallBoard_LOD1.glb": [
+174388,
+"a4ab367c5864c2d00a96fe880befd75c1a390e2d516c3a43694ce9500106e6b7"
+],
+"kit/VN_GB_WallBoard_LOD2.glb": [
+77712,
+"c816740b0df6703a46016d67a61ecfc5eba0de336911cbc5ab29c5fb90ab10c7"
+],
+"kit/VN_GB_WallBoard_LOD3.glb": [
+51848,
+"75a502d4a8a442ae51c1e3e363d9f16b2a57e1637d3e4eac7590dcc0fafa324d"
+],
+"kit/VN_GB_WallDoor_LOD0.glb": [
+155608,
+"d22d29fdac0552268ffd5e0f6c31faab415f1a68472b2ea17c9ad1a926cedc1e"
+],
+"kit/VN_GB_WallDoor_LOD1.glb": [
+91920,
+"6909239b69c6525ed5f95e0637f8fd8eca0892700fa70a9f6b4abcaea17f95cd"
+],
+"kit/VN_GB_WallDoor_LOD2.glb": [
+44112,
+"03cc83e3fb769fd3c5436e8b994b946a455bcb622b6806c7c993709aa1dbac81"
+],
+"kit/VN_GB_WallDoor_LOD3.glb": [
+17216,
+"2673915db1fce3e0e4548ef59a67edd01a970f76d1092e84a7ce4a869f769fcd"
+],
+"kit/VN_GB_WallOut_LOD0.glb": [
+193560,
+"179c22f0d1cbc55d5432baab0e7e66070e7b80b86255dad4a10e838af96ddb3c"
+],
+"kit/VN_GB_WallOut_LOD1.glb": [
+100216,
+"25b96f72617a59d8b728a1581530a2a61dce5da0bc15bd95ee8ad64a4de6f58c"
+],
+"kit/VN_GB_WallOut_LOD2.glb": [
+51540,
+"2ea17079c677863b9c7529532c1453f4bc4debb9003a741296b8232ff7164cd2"
+],
+"kit/VN_GB_WallOut_LOD3.glb": [
+19028,
+"ddb1b1fe7399b169a47b11ec31b521bd905d6f4408af50b5e50ca1f3fda4af47"
+],
+"kit/VN_GB_WallPlain_LOD0.glb": [
+206420,
+"4f66d8e86372ff2dcc6179e58dc825a2760c6cfb8754a35963001e19ef725973"
+],
+"kit/VN_GB_WallPlain_LOD1.glb": [
+96688,
+"5d9b50485416ca1da02d7f41ebeeee787cadb72df68d7192ec3afb517190041c"
+],
+"kit/VN_GB_WallPlain_LOD2.glb": [
+51220,
+"3143f6687cfe78be47ba6a5ed7aeeb6f8f52df9f1f7acc172d4f919394218ecb"
+],
+"kit/VN_GB_WallPlain_LOD3.glb": [
+21252,
+"430b8f6aa97857c3c7557018e43298c50bfe686ee63a818db99b5d29bb720dea"
+],
+"kit/VN_GB_WallWindow_LOD0.glb": [
+231556,
+"5ce5f6f06970713411107b33371b20f97a038821124d55da4fe710dad77080b0"
+],
+"kit/VN_GB_WallWindow_LOD1.glb": [
+122424,
+"a34bfbe2635a6bd95f9c22c6abe99010d552c3afa1273681ea470c4551441dc5"
+],
+"kit/VN_GB_WallWindow_LOD2.glb": [
+58344,
+"98a02a78aeef15862ae5bd5ec5c9f32ea5b0c3f41b9ce96f0dff898fa73a6296"
+],
+"kit/VN_GB_WallWindow_LOD3.glb": [
+23448,
+"8e5e1b929395069d01c7179ef7d0ca58bcc611c4a48f92c6d47b6d3567b47503"
+],
+"borrowed/textures/RM_Art_col.jpg": [
+2827043,
+"461d1e524fe5120036fb855d8c0a75d7a0e71816e3d147dd1922a0cde73d2cc3"
+],
+"borrowed/textures/RM_Art_nor.jpg": [
+2197779,
+"68bd7258e7fc57a8c0c98220427c859c0b30f3e79a1b8ccf562f1108d21e7ec0"
+],
+"borrowed/textures/RM_Art_orm.jpg": [
+1091184,
+"8d9ad60ba033edd160e0fdb59fbd8b723484196548e20128d7ad6b6927c8cc10"
 ]
 }
 }

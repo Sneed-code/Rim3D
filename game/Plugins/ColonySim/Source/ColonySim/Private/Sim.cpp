@@ -19,6 +19,7 @@
 #include "ColonySim/Sites.h"
 #include "ColonySim/Arena.h"
 #include "ColonySim/CityGround.h"
+#include "ColonySim/CityLife.h"
 #include "ColonySim/TownChildren.h"
 #include "ColonySim/TransportPods.h"
 
@@ -1193,11 +1194,6 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
         trade_->setCrowdPlaces(std::move(places));
-        std::vector<TradeSystem::Post> posts;
-        for (const CrowdPlace& p : city_->posts) {
-            posts.push_back({p.cell, p.yaw - 90.0f});  // the rules' people look along their own -Y
-        }
-        trade_->setPosts(std::move(posts));
         trade_->setMarketSpots(city_->market);
     }
     trade_->setTalents(talents_.get());
@@ -1602,7 +1598,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     melee_ = std::make_unique<MeleeSystem>(*things_, map_, *combat_, *health_, *defs_, time_,
                                            splitMix64(settings.seed ^ 0x6D656C6565ULL));
     arena_ = std::make_unique<ArenaSystem>(*things_, map_, *trade_, *fighters_, *health_, *melee_, *defs_, time_);
+    cityLife_ = std::make_unique<CityLife>(*things_, map_, *trade_, *fighters_, *health_, *defs_, time_);
+    cityLife_->setEventLog(&events_);
+    trade_->setKept([this](Entity pawn) { return cityLife_->kept(pawn); });
     if (city_) {
+        cityLife_->setCity(*city_);
         arena_->setSpots(city_->arena);
         children_ = std::make_unique<TownChildren>(*things_, map_, *trade_, *defs_, time_, splitMix64(settings.seed ^ 0x6368696C64ULL));
         children_->setCity(*city_);
@@ -5490,6 +5490,12 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         oil_->stepBlasts((static_cast<uint64_t>(rng_.next()) << 32) | rng_.next());  // drums, tanks and gas pipes that were hit
     }
     martial_->gain(events_, eventsBefore);  // blows that landed fill the focus
+    {
+        SimLap lap(profile_, "cityLife");
+        if (cityLife_->step()) {  // who works and lives in the city's rooms, and its garrison (city-rooms.md, garrison.md)
+            refreshAllies();
+        }
+    }
     { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     if (children_) {
         SimLap lap(profile_, "townChildren");
@@ -7319,6 +7325,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.eggBed = job.site;
             }
         }
+        if (CityPose at; reg.all_of<Visitor>(entity) && cityLife_->pose(entity, at) && at.act == "Sleep") {
+            view.asleep = true;
+            view.posture = PawnPosture::Lie;
+        }
         if (const Talking* talk = social_->talking(entity)) {
             view.talkDef = talk->def;
             view.talkWith = talk->with;
@@ -8473,6 +8483,7 @@ uint64_t Sim::stateHash() const {
         economy_->hashState(h);
     }
     arena_->hashState(h);
+    cityLife_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
     starship_->hashState(h);

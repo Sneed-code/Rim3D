@@ -373,7 +373,7 @@ bool TradeSystem::startSlaveMarket(const std::string& faction, uint32_t& id, std
 // ---- The arena's people (docs/design/arena.md) -------------------------------------------------------------------------------
 
 bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id,
-                             std::vector<Entity>& made, std::string& error) {
+                             std::vector<Entity>& made, std::string& error, VisitorRole role) {
     // Whose it is: the town's, whose people came with the map.
     const auto town = std::find_if(state_.visits.begin(), state_.visits.end(), [](const Visit& v) { return v.kind == VisitKind::Settlement; });
     if (town == state_.visits.end() || kinds.size() != cells.size()) {
@@ -401,7 +401,7 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
         if (!readKind(kinds[i], info, error)) {
             break;
         }
-        if (!map_.walkable(cells[i]) || !spawnPawn(visit, info, VisitorRole::Arena, cells[i], base)) {
+        if (!map_.walkable(cells[i]) || !spawnPawn(visit, info, role, cells[i], base)) {
             error = "the arena's fighters couldn't be made";
             break;
         }
@@ -424,14 +424,14 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
     return true;
 }
 
-Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error) {
+Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error, VisitorRole role) {
     const auto found = std::find_if(state_.visits.begin(), state_.visits.end(), [&](const Visit& v) { return v.id == id; });
     KindInfo info;
     if (found == state_.visits.end() || !readKind(kind, info, error)) {
         return kNoEntity;
     }
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
-    if (!map_.walkable(cell) || !spawnPawn(*found, info, VisitorRole::Arena, cell, base)) {
+    if (!map_.walkable(cell) || !spawnPawn(*found, info, role, cell, base)) {
         error = "the arena's fighter couldn't be made";
         return kNoEntity;
     }
