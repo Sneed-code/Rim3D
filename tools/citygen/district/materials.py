@@ -10,6 +10,7 @@ import os
 import bpy
 import numpy as np
 
+import nc_materials
 import street_set
 
 EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
@@ -521,6 +522,24 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
 
 
 OURS = set()  # the names build_all() made
+
+
+def advert(name, sheet, cols, rows, calm, hold, power=2.4):
+    """A screen that goes through the adverts of a sheet of cols by rows, `hold` seconds each (0: a strip of news that runs along). In the game they
+    move (DistrictArtAdvertCode); a picture made here shows each screen one of them."""
+    n = Nodes(name)
+    uv, part = n.new("ShaderNodeUVMap"), n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], part.inputs[0])
+    k = ((X(n, n.attr("seed")) * 97.0).fract() * float(cols * rows)).floor()
+    at = n.new("ShaderNodeCombineXYZ")
+    n.link(((X(n, part.outputs[0]) + (k / float(cols)).fract() * float(cols)) / float(cols)).s, at.inputs[0])
+    n.link((1.0 - (1.0 - X(n, part.outputs[1]) + (k / float(cols)).floor()) / float(rows)).s, at.inputs[1])
+    i = n.new("ShaderNodeTexImage")
+    path = os.path.join(EMBLEM, sheet)
+    if os.path.exists(path):
+        i.image = bpy.data.images.load(path, check_existing=True)
+    n.link(at.outputs[0], i.inputs[0])
+    n.bsdf((.01, .01, .012), .22, emit=i.outputs[0], strength=power)
 
 
 def lent(slot, folder):
@@ -1568,6 +1587,7 @@ def build_ours(night=1.0, wet=.6):
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
     picture_mat("ESTATESHEET", "T_EstateSheet_diff.jpg", "T_EstateSheet_orm.jpg", "T_EstateSheet_nor.jpg", False, None, .55 * night, .35, True)
     street_set.build_materials(picture_mat)
+    nc_materials.build(picture_mat, glow, simple, clear_glass, advert)
     picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)

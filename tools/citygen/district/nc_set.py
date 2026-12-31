@@ -1,7 +1,10 @@
 """The tower centre's kit, drawn by Astra (project files vfermz/kit), as pieces of the district rules (docs/design/city-layers.md): measures every
 model and writes its row into data/city/district_pieces.json: box, triangles by distance, slots, and the solid shape people walk round.
 
-    python3 nc_set.py --kit FOLDER        FOLDER/pieces/NC_*.glb
+    python3 nc_set.py --kit FOLDER [--out KIT --pictures BORROWED/textures]        FOLDER/pieces/NC_*.glb
+
+--out writes the models as the art step reads them (NAME_LOD0.glb; the game makes the coarser ones itself), --pictures the material sheets and the
+adverts: lying ones, standing ones and the news strip each on a sheet of its own, which is why a screen's slot becomes NC_SCREENW, T or K.
 """
 import argparse
 import glob
@@ -14,6 +17,51 @@ import struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOOK = os.path.join(HERE, "../../../data/city/district_pieces.json")
 SHARES = (1.0, 0.5, 0.2, 0.06)          # of its triangles, near to far
+
+
+LYING = ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
+
+
+def slot_of(name, slot):
+    if slot in ("NC_SCREEN", "NC_HOLO"):
+        return "NC_SCREENW" if name in LYING else "NC_SCREENK" if name == "NC_Screen_Ticker" else "NC_SCREENT"
+    return slot
+
+
+def write(path, name, out):
+    """The same model with its slots' names as the game's material table has them."""
+    raw = open(path, "rb").read()
+    n = struct.unpack_from("<I", raw, 12)[0]
+    g = json.loads(raw[20:20 + n])
+    for m in g.get("materials", []):
+        m["name"] = slot_of(name, m["name"])
+    head = json.dumps(g, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    rest = raw[20 + n:]
+    with open(os.path.join(out, name + "_LOD0.glb"), "wb") as f:
+        f.write(struct.pack("<4sIIII", b"glTF", 2, 20 + len(head) + len(rest), len(head), 0x4E4F534A) + head + rest)
+
+
+def pictures(kit, out, used):
+    """The sheets the slots of nc_materials.py name. Sizes are powers of two, so that the game can stream them."""
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = None
+    import shutil
+    for f in sorted(glob.glob(os.path.join(kit, "textures", "T_KD_*.jpg"))):
+        if os.path.basename(f)[2:].rsplit("_", 1)[0] in used:
+            shutil.copy(f, out)
+    for f in sorted(glob.glob(os.path.join(kit, "textures", "T_NC_Print*.png"))):
+        Image.open(f).convert("RGB").save(os.path.join(out, os.path.basename(f)[:-4] + ".jpg"), quality=92)
+    ads = [Image.open(os.path.join(kit, "textures", "ads", "ad_%02d.jpg" % k)).convert("RGB") for k in range(16)]
+    for name, first, cols, wide, high in (("Lying", 0, 2, 1024, 512), ("Standing", 8, 4, 512, 1024)):
+        sheet = Image.new("RGB", (2048, 2048))
+        for k in range(8):
+            sheet.paste(ads[first + k].resize((wide, high), Image.LANCZOS), (k % cols * wide, k // cols * high))
+        sheet.save(os.path.join(out, "T_NC_Ads%s.jpg" % name), quality=92)
+    strip = Image.new("RGB", (4096, 256))
+    for k in range(2):
+        strip.paste(Image.open(os.path.join(kit, "textures", "ads", "ticker_%d.png" % k)).convert("RGB").resize((4096, 128), Image.LANCZOS), (0, 128 * k))
+    strip.save(os.path.join(out, "T_NC_AdsStrip.jpg"), quality=94)
 
 
 def read(path):
@@ -38,7 +86,7 @@ def read(path):
         for p in g["meshes"][node["mesh"]]["primitives"]:
             points += [(q[0] * s[0] + t[0], -(q[2] * s[2] + t[2]), q[1] * s[1] + t[1]) for q in accessor(p["attributes"]["POSITION"], "f", 3)]
             tris += g["accessors"][p["indices"]]["count"] // 3
-    return points, tris, sorted({m["name"] for m in g.get("materials", [])})
+    return points, tris, sorted({slot_of(os.path.basename(path)[:-4], m["name"]) for m in g.get("materials", [])})
 
 
 def box(x0, y0, z0, x1, y1, z1):
@@ -87,16 +135,22 @@ def solids(name, points):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("--kit", required=True)
+    ask.add_argument("--out")
+    ask.add_argument("--pictures")
     a = ask.parse_args()
     book = json.load(open(BOOK, encoding="utf-8"))
     rows = book["pieces"]
     for path in sorted(glob.glob(os.path.join(a.kit, "pieces", "NC_*.glb"))):
         name = os.path.basename(path)[:-4]
         points, tris, slots = read(path)
-        rows[name] = {"box": [round(f(p[k] for p in points), 2) for f in (min, max) for k in range(3)], "tris": [max(12, int(tris * s)) for s in SHARES], "slots": slots, "nanite": not {"NC_CLEAR", "NC_HOLO", "NC_WATER"} & set(slots),
+        if a.out:
+            write(path, name, a.out)
+        rows[name] = {"box": [round(f(p[k] for p in points), 2) for f in (min, max) for k in range(3)], "tris": [max(12, int(tris * s)) for s in SHARES], "slots": slots, "nanite": True,
                       "solid": solids(name, points)}
     with open(BOOK, "w", encoding="utf-8", newline="\n") as f:
         f.write(dump(book))
+    if a.pictures:
+        pictures(a.kit, a.pictures, {s for k, r in rows.items() if k.startswith("NC_") for s in r["slots"]})
     print(sum(k.startswith("NC_") for k in rows), "pieces")
 
 
