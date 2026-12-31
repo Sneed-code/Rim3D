@@ -641,6 +641,7 @@ namespace
 		float MuscleNow = 0.0f;
 		float DrowTone = 0.35f;        // along CreatorDrowSkins, light .. obsidian
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
+		bool bPickedIris = false;      // that colour was picked by the player: shown exactly as picked
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
 		float IrisStrength = 1.0f;     // how strongly the colour shows (Drow: faint to vivid red)
 		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
@@ -704,6 +705,25 @@ namespace
 	}
 
 	/**
+	 * A person's own shade of an eye colour (sneed 2026-12-31: eyes "have shades and variations of those colors"): lighter or darker, warmer or
+	 * cooler, clearer or greyer, always still that colour. From the person's skin and hair, not from new dice: those would change everything rolled after them.
+	 */
+	void CreatorIrisShade(const float* Colour, const FCreatorPerson& P, float* Out)
+	{
+		const float Own[6] = {P.Skin[0], P.Skin[1], P.Skin[2], P.Hair[0], P.Hair[1], P.Hair[2]};
+		FRandomStream Shades(static_cast<int32>(FCrc::MemCrc32(Own, sizeof(Own))));
+		const float Bright = FMath::Pow(2.0f, Shades.FRandRange(-0.35f, 0.35f));
+		const float Warm = Shades.FRandRange(-0.08f, 0.08f);
+		const float Grey = Shades.FRandRange(0.0f, 0.22f);
+		const float Light = 0.3f * Colour[0] + 0.59f * Colour[1] + 0.11f * Colour[2];
+		const float Tilt[3] = {1.0f + Warm, 1.0f, 1.0f - Warm};
+		for (int32 c = 0; c < 3; ++c)
+		{
+			Out[c] = FMath::Clamp(FMath::Lerp(Colour[c], Light, Grey) * Bright * Tilt[c], 0.02f, 0.85f);
+		}
+	}
+
+	/**
 	 * Gives a person an ethnicity (CreatorEthnicities, or CreatorEthnicityMixed for two of them half each): its base shape,
 	 * a skin tone in its range, hair and eye colours as common there, sometimes afro hair, and a face and build round its
 	 * average. bBuild also moves height and weight its way (random people; the colony creator keeps the player's).
@@ -755,10 +775,7 @@ namespace
 		const int32 Eyes = CreatorPickWeighted(EyesFrom.Eyes, 6, Rand);
 		P.bOwnIris = true;
 		P.IrisStrength = 0.85f;
-		for (int32 c = 0; c < 3; ++c)
-		{
-			P.Iris[c] = CreatorEyePalette[Eyes][c];
-		}
+		CreatorIrisShade(CreatorEyePalette[Eyes], P, P.Iris);
 		if (Rand() < 0.5f * (A.Afro + B.Afro))
 		{
 			P.HairStyle = 8;  // Afro (CreatorHairStyles)
@@ -1688,7 +1705,11 @@ namespace
 				const FLinearColor Picked = Linear(EyeColour);
 				const FLinearColor Primary = bOwnEyes ? Picked : FLinearColor(0.16f, 0.085f, 0.03f);
 				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Primary"), Primary);
-				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Secondary"), Primary * 0.45f);
+				// The ring round it: each random person's deeper or paler, warmer or cooler.
+				const bool bOwnRing = P.bOwnIris && !P.bPickedIris && !bKin;
+				const float RingWarm = bOwnRing ? 0.24f * (FMath::Frac(P.SkinSeed * 9.17f) - 0.5f) : 0.0f;
+				const float RingDeep = bOwnRing ? FMath::Lerp(0.30f, 0.65f, FMath::Frac(P.SkinSeed * 5.31f)) : 0.45f;
+				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Secondary"), Primary * RingDeep * FLinearColor(1.0f + RingWarm, 1.0f, 1.0f - RingWarm));
 				Dynamic->SetScalarParameterValue(TEXT("Iris Global Saturation"), bKin ? 1.0f : P.bOwnIris ? FMath::Clamp(0.4f + 0.6f * P.IrisStrength, 0.0f, 1.0f) : 1.0f);
 			}
 			else if (Dynamic)
@@ -3512,7 +3533,7 @@ namespace
 		CreatorSetSkin(P, Look.Get(TEXT("skinR"), P.Skin[0]), Look.Get(TEXT("skinG"), P.Skin[1]), Look.Get(TEXT("skinB"), P.Skin[2]));
 		if (Look.Values.Contains(TEXT("irisR")))
 		{
-			P.bOwnIris = true;
+			P.bOwnIris = P.bPickedIris = true;
 			P.IrisStrength = 0.85f;
 			P.Iris[0] = Look.Get(TEXT("irisR"), P.Iris[0]);
 			P.Iris[1] = Look.Get(TEXT("irisG"), P.Iris[1]);

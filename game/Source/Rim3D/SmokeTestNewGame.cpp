@@ -1105,7 +1105,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phases.Add(MoveTemp(Phase));
 		}
 	}
-	// 3z4. Eye colours (sneed 2026-12-31: "i remember meta eyes al had the same colour"): a group of random people has several, and a picked one
+	// 3z4. Eye colours (sneed 2026-12-31: "i remember meta eyes al had the same colour"): a group of random people has several, each in many shades, and a picked one
 	// reaches whichever eye is drawn (the lifelike one, the one before it, MetaHuman's), close up and from afar.
 	struct FEyeColourShot
 	{
@@ -1183,18 +1183,28 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		Phase.Verify = [=, this]()
 		{
 			TSet<int32> Colours;
-			for (int32 Seed = 1; Seed <= 40; ++Seed)
+			int32 Blue = 0;
+			int32 Brown = 0;
+			int32 Green = 0;
+			int32 Without = 0;
+			for (int32 Seed = 1; Seed <= 200; ++Seed)
 			{
 				CreatorPeople::FLook Random;
 				Random.Seed = Seed;
 				Random.bFemale = Seed % 2 == 0;
 				const CreatorPeople::FLook Full = CreatorPeople::Expanded(Random);
-				Colours.Add(!Full.Values.Contains(TEXT("irisR")) ? -1 : FMath::RoundToInt(Full.Get(TEXT("irisR"), 0.0f) * 20.0f) * 441 +
-					FMath::RoundToInt(Full.Get(TEXT("irisG"), 0.0f) * 20.0f) * 21 + FMath::RoundToInt(Full.Get(TEXT("irisB"), 0.0f) * 20.0f));
+				const float R = Full.Get(TEXT("irisR"), 0.0f);
+				const float G = Full.Get(TEXT("irisG"), 0.0f);
+				const float B = Full.Get(TEXT("irisB"), 0.0f);
+				Without += Full.Values.Contains(TEXT("irisR")) ? 0 : 1;
+				Blue += B > R * 1.15f ? 1 : 0;
+				Brown += R > G * 1.25f ? 1 : 0;
+				Green += G > R * 1.15f && G > B * 1.15f ? 1 : 0;
+				Colours.Add(FMath::RoundToInt(R * 100.0f) * 10000 + FMath::RoundToInt(G * 100.0f) * 100 + FMath::RoundToInt(B * 100.0f));
 			}
-			if (Colours.Num() < 4 || Colours.Contains(-1))
+			if (Colours.Num() < 60 || Blue == 0 || Brown == 0 || Green == 0 || Without > 0)
 			{
-				Fail(FString::Printf(TEXT("%s: 40 random people have only %d eye colours%s"), *PhaseName, Colours.Num(), Colours.Contains(-1) ? TEXT(", some none of their own") : TEXT("")));
+				Fail(FString::Printf(TEXT("%s: 200 random people have %d shades of eye (blue %d, brown %d, green %d), %d have no colour of their own"), *PhaseName, Colours.Num(), Blue, Brown, Green, Without));
 			}
 			const colony::Sim* Sim = Bridge()->GetSim();
 			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
@@ -1221,7 +1231,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				}
 				const FLinearColor Wanted = FLinearColor::FromSRGBColor(FLinearColor(EyeR, EyeG, EyeB).ToFColor(false));
 				const bool bRightEye = Shot.bMetaHuman ? bMhEye : (BaseName == MakeHumanEyeLifeMaterial) == Shot.bLife;
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: %d eye colours among 40; eye %s, colour %s, wanted %s, amount %.2f"), *PhaseName, Colours.Num(), *BaseName, *Drawn.ToString(), *Wanted.ToString(), Amount);
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: %d shades of eye among 200; eye %s, colour %s, wanted %s, amount %.2f"), *PhaseName, Colours.Num(), *BaseName, *Drawn.ToString(), *Wanted.ToString(), Amount);
 				if (!bRightEye || !Drawn.Equals(Wanted, 0.03f) || Amount < 0.8f)
 				{
 					Fail(FString::Printf(TEXT("%s: the picked eye colour did not reach the eye (%s)"), *PhaseName, *BaseName));
