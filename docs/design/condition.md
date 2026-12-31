@@ -11,6 +11,10 @@ sneed, 2026-12-30: not everything should be worn; when it is, it is unique, rare
 - **Parts follow their building**; about 1 in 8 was renewed and is one step better, 1 in 30 one step worse.
 - **Wear has a cause**: chips and rubbed spots on edges, dirt and splashes from the ground up, hand marks at 0.9 to 1.4 m,
   runs down walls, rust in corners, fading in patches. Cracks, dents and missing lumps only on damaged things.
+- **Loss is never spread evenly.** Blobs of one size all over a door or wall read as camouflage. Paint goes at board edges and
+  joints, in the lowest quarter, beside hinges and handle and in the odd sunny patch; long flakes along the grain, a line of
+  primer round them, big calm areas left whole. Damaged plaster loses one or two whole pieces down to the bricks, and has a
+  few cracks. The hairlines in a glaze hardly show until years of use stain them.
 - **Never twice the same**: every copy has its own number that moves all its marks. Walls take theirs from their place in
   the world, so nothing breaks off at a joint.
 
