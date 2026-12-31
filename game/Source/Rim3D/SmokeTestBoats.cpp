@@ -24,9 +24,6 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 
-#include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
-
 #include <string>
 
 namespace
@@ -269,6 +266,11 @@ void USmokeTestSubsystem::BuildBoatsPhases()
 
 	Press(TEXT("boats_unload"), TEXT("Unload"), []() {}, [=, this]()
 	{
+		// The goods go ashore piece by piece in the sim's steps, and none come by themselves while it is paused.
+		for (int32 Step = 0; Step < 600 && BoatsSmokeAboard(*Bridge()->GetSim(), State->Craft[0]) != 0; ++Step)
+		{
+			Bridge()->StepOnce();
+		}
 		if (const int32 Left = BoatsSmokeAboard(*Bridge()->GetSim(), State->Craft[0]); Left != 0)
 		{
 			Fail(FString::Printf(TEXT("boats_unload: %d things are still in the hold"), Left));
@@ -349,9 +351,11 @@ void USmokeTestSubsystem::BuildBoatsPhases()
 			return;
 		}
 		Bridge()->StepOnce();
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+		if (AProtagonistPawn* Body = Prot()->GetBody())
 		{
-			PC->SetControlRotation(FRotator(-12.0, 180.0, 0.0));  // west, over the water
+			// West, over the water. The body keeps its own look and never asks the controller's rotation.
+			Body->Look(FRotator::NormalizeAxis(180.0f - Body->GetYaw()), -12.0f - Body->GetPitch());
+			Body->SnapCamera();
 		}
 		State->Fish = BoatsSmokeAshore(*Sim);
 	}, [=, this]()
