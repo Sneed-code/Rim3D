@@ -32,7 +32,7 @@ def quarters(cx, cy):
 def plan(seed):
     rng = random.Random(seed)
     streets, plots = {}, {}
-    floors, holes, stairs = [], [], []
+    floors, holes, stairs, hand = [], [], [], []
 
     def street(name, kind, width, *points):
         streets[name] = {"kind": kind, "district": "LN", "width": width, "points": [list(p) for p in points]}
@@ -73,7 +73,10 @@ def plan(seed):
                     # Against the avenue; what is left lies towards the lanes, under the raised floor.
                     x = qx + (1 if name[1] == "e" else -1) * (QUARTER - side) / 2
                     y = qy + (1 if name[0] == "n" else -1) * (QUARTER - deep) / 2
-                    kind = rng.choice(["GlassTower", "GlassTower", "PadTower", "BlockTower", "BlockTower", "SignTower"])
+                    if not hand:  # dealt, not drawn: every six towers have all four kinds among them
+                        hand += ["GlassTower", "GlassTower", "PadTower", "BlockTower", "BlockTower", "SignTower"]
+                        rng.shuffle(hand)
+                    kind = hand.pop()
                     tall = rng.randrange(44, 74) if ring == 0 else rng.randrange(26, 60)
                     plot(key, kind, x, y, side, deep, out, tall)
                 elif use == "podium":

@@ -25,6 +25,7 @@ ask.add_argument("--samples", type=int, default=48)
 ask.add_argument("--reach", type=float, default=260.0)
 ask.add_argument("--fov", type=float, default=68.0)
 ask.add_argument("--threads", type=int, default=2)
+ask.add_argument("--older", action="store_true", help="the older city's own pieces as well, in rough colours")
 ask.add_argument("--screens", help="folder of pictures for the screens")
 a = ask.parse_args()
 place = json.load(open(a.place))
@@ -44,6 +45,31 @@ def sheet(m, name, into, colour=True, scale=None):
     return n
 
 
+OLD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../data/city/district_materials.json")))
+
+
+def old_material(m, slot, b, night):
+    """The older city's slots, roughly: its tint and shine, no scans. Only for what stands behind the new kit."""
+    row = OLD.get(slot)
+    if not row:
+        return False
+    if row["kind"] == "glow" or row["kind"] == "lamp_glass":
+        c = row.get("colour") or row.get("core")
+        b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = 6.0 * night
+        return True
+    base = {"leaf": (.05, .11, .02), "plaster": (.42, .4, .36), "ground": (.1, .1, .1), "clear_glass": (.02, .03, .03)}.get(row["kind"], (.3, .29, .27))
+    tint = row.get("colour") or (random.choice(row["palette"]) if row.get("palette") else row.get("tint")) or (1, 1, 1)
+    col = tint if row["kind"] == "simple" or row.get("palette") else [x * y for x, y in zip(base, tint)]
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    n, r, geo = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeValToRGB"), nodes.new("ShaderNodeNewGeometry")
+    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 3.0, 8.0
+    links.new(geo.outputs["Position"], n.inputs["Vector"]); links.new(n.outputs[0], r.inputs[0])
+    r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = (*[.7 * v for v in col], 1), (*[min(1, 1.15 * v) for v in col], 1)
+    links.new(r.outputs[0], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = row.get("rough", .7) or .7, row.get("metal", 0) or 0
+    return True
+
+
 def material(slot):
     slot = slot.split(".")[0]
     m = bpy.data.materials.get("@" + slot)
@@ -54,6 +80,8 @@ def material(slot):
     nodes, links = m.node_tree.nodes, m.node_tree.links
     b = nodes["Principled BSDF"]
     night = 0.0 if a.day else 1.0
+    if slot in ("LITPANE", "PANE", "SR_Glass", "TOWERGLASS"):
+        return material("LITWIN")
     if slot.startswith("KD_") or slot == "FINISH":
         kd = "ConcreteSmooth" if slot == "FINISH" else slot[3:]
         if not os.path.exists(os.path.join(a.kit, "textures", "T_KD_%s_BaseColor.jpg" % kd)):
@@ -123,19 +151,25 @@ def material(slot):
     elif slot in ("NC_SCREEN", "NC_HOLO"):
         pics = [os.path.join(a.screens, f) for f in sorted(os.listdir(a.screens))] if a.screens else []
         if pics:
-            n = nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(pics[0]); links.new(n.outputs[0], b.inputs["Emission Color"])
+            pass  # one picture a screen: advert()
         else:
             uv = nodes.new("ShaderNodeUVMap"); w = nodes.new("ShaderNodeTexNoise"); w.inputs["Scale"].default_value = 2.2
             r = nodes.new("ShaderNodeValToRGB"); r.color_ramp.elements[0].color = (.02, .03, .2, 1); r.color_ramp.elements[0].position = .38
             r.color_ramp.elements[1].color = (.05, .8, .9, 1); r.color_ramp.elements[1].position = .62
             links.new(uv.outputs[0], w.inputs["Vector"]); links.new(w.outputs[0], r.inputs[0]); links.new(r.outputs[0], b.inputs["Emission Color"])
         b.inputs["Base Color"].default_value = (.01, .01, .012, 1); b.inputs["Emission Strength"].default_value = 3.0 * night
-    else:
+    elif not old_material(m, slot, b, night):
         b.inputs["Base Color"].default_value = (.04, .06, .07, 1)
     return m
 
 
 meshes = {}
+KIT = {}
+if a.older:
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import kit
+    KIT = kit.all_pieces()
 
 
 def model(name):
@@ -163,8 +197,38 @@ def model(name):
         me.materials.append(material("FINISH"))
         from mathutils import Matrix
         out.append((me, Matrix()))
+    elif name.split("_")[0] in ("AV", "CC", "ST", "PA", "DX", "SR") and a.older:
+        make = KIT.get(name)
+        try:
+            o = make().build(name) if make else None
+        except Exception as e:
+            print("older piece", name, e); o = None
+        if o:
+            for i, s in enumerate(o.material_slots):
+                o.data.materials[i] = material(s.material.name if s.material else "FINISH")
+            from mathutils import Matrix
+            out.append((o.data, Matrix()))
     meshes[name] = out
     return out
+
+
+def advert(name, parts, turn):
+    """The same screen with a picture of its own: 0 to 7 lie, 8 to 15 stand, the tickers have two strips."""
+    wide = name in ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
+    pic = "ticker_%d.png" % (turn % 2) if name == "NC_Screen_Ticker" else "ad_%02d.jpg" % (turn % 8 + (0 if wide else 8))
+    if (name, pic) not in meshes:
+        out = []
+        for data, own in parts:
+            data = data.copy()
+            for i, m in enumerate(data.materials):
+                if m and m.name.split(".")[0] in ("NC_SCREEN", "NC_HOLO"):
+                    m = m.copy()
+                    n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(a.screens, pic), check_existing=True)
+                    m.node_tree.links.new(n.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Emission Color"])
+                    data.materials[i] = m
+            out.append((data, own))
+        meshes[(name, pic)] = out
+    return meshes[(name, pic)]
 
 
 look = (at - eye).normalized()
@@ -180,6 +244,8 @@ for key, rows in place["pieces"].items():
         if not parts:
             missing[name] = missing.get(name, 0) + 1
             break
+        if name.startswith("NC_Screen") and a.screens:
+            parts = advert(name, parts, int(abs(r[0] * 7 + r[1] * 3 + r[2])))
         for data, own in parts:
             o = bpy.data.objects.new(name, data)
             o.rotation_euler = (math.radians(r[5]), math.radians(r[4]), math.radians(r[3]))
@@ -200,13 +266,13 @@ for name, size, z in (("Basalt", 3000, 0.0),):
     geo = m.node_tree.nodes.new("ShaderNodeNewGeometry")
     m.node_tree.links.new(geo.outputs["Position"], n.inputs["Vector"])
     r = m.node_tree.nodes.new("ShaderNodeMapRange")
-    r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = 0.42, 0.6, 0.05, 0.5
+    r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = 0.40, 0.46, 0.06, 0.62
     m.node_tree.links.new(n.outputs[0], r.inputs[0])
     b = m.node_tree.nodes["Principled BSDF"]
     m.node_tree.links.new(r.outputs[0], b.inputs["Roughness"])
     for l in [l for l in m.node_tree.links if l.to_socket == b.inputs["Base Color"]]:
         m.node_tree.links.remove(l)
-    b.inputs["Base Color"].default_value = (.035, .036, .04, 1)
+    b.inputs["Base Color"].default_value = (.022, .022, .025, 1)
     g.data.materials.clear(); g.data.materials.append(m)
 
 if not a.day:
@@ -234,7 +300,7 @@ c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces, 
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
 scene.render.threads_mode, scene.render.threads = "FIXED", a.threads
 scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.size.split("x"))
-scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 0.6
+scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 1.2
 # Haze that grows with distance, and glow round what is bright.
 scene.view_layers[0].use_pass_mist = True
 scene.world.mist_settings.start, scene.world.mist_settings.depth = 15, 420

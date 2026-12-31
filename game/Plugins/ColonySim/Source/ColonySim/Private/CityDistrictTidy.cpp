@@ -69,6 +69,7 @@ struct TidyKind {
 // On walls. Pipes are where they are; everything else keeps clear of them.
 const TidyKind kTidyWall[] = {
     {"DX_PipeBig", 0, 0.0}, {"DX_PipeV", 0, 0.0}, {"SR_Downpipe", 0, 0.0}, {"DX_WindowS", 1, 0.0}, {"SR_MeterBank", 1, 0.0}, {"DX_BladeSign", 2, 0.4},
+    {"NC_SignBlade", 2, 0.4}, {"NC_SignNeon", 2, 0.4}, {"NC_SignBox", 2, 0.4},
     {"RD_Payphone", 2, 0.4}, {"DX_Hood3", 3, 0.0}, {"RD_AC_Unit", 4, 0.35}, {"SR_AC_", 4, 0.35}, {"exterior_aircon", 4, 0.35}, {"DX_Conduit3", 5, 0.0},
     {"DX_WallVent", 6, 0.3}, {"DX_TiePlate", 6, 0.3}, {"DX_BrickPatch", 7, 0.3},
 };

@@ -501,6 +501,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     dressUnderRailway(in, rules, packer, out, seed);
     furnishStreets(in, rules, packer, out, seed);
     clearRailway(in, out);
+    hangMainSigns(in, rules, out, seed);
     tidyDistrict(in, rules, out);
     layRaisedFloor(in, rules, out, seed);
     out.commons = in.commons;

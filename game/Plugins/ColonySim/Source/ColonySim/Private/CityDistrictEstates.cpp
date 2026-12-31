@@ -174,7 +174,7 @@ void estateRoof(Emit& e, const BuildingRule& rule, double w, double d, double z,
 void hangSigns(Emit& e, const BuildingRing& ring, const std::vector<Side>& sides, double bay, double z, double high, const double (&hidden)[4], Rng& rng) {
     for (const SignRule& r : ring.signs) {
         for (const Side& s : sides) {
-            const int bays = std::max(1, static_cast<int>(std::lround(s.length / bay)));
+            const int bays = r.once ? 1 : std::max(1, static_cast<int>(std::lround(s.length / bay)));
             const double wide = s.length / bays;
             const Vec2 a = e.frame().at(s.a.x, s.a.y);
             Emit f(e, Frame(a.x, a.y, e.frame().yaw + s.yaw));

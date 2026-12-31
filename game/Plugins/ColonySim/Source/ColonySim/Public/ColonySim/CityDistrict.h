@@ -124,6 +124,7 @@ struct RaisedPlan {
 
 struct Input {
     RaisedPlan raised;
+    double mainSigns = 0.0;        // how much of the rules' street signs this district gets
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
     std::vector<Venue> venues;
@@ -152,8 +153,16 @@ struct SignRule {              // hangs on a building's walls
     double out = 0.0;              // before the wall
     double each = 0.0;             // again every so many metres up the ring; 0: once
     bool edge = false;             // between two bays, not in the middle of one
+    bool once = false;             // one for the whole side, in its middle
     std::string light;             // what it throws on the street: a kind of lamp (Light::kind)
     double watts = 40.0;
+};
+
+struct MainSigns {             // signs hung on the older houses along the main streets, fewer in the side streets near them
+    std::vector<SignRule> rules;   // `share` of the three metre bays of a front on a main street
+    std::vector<std::string> streets;  // the kinds of street that count as main
+    double fade = 90.0;            // metres from a main street after which there are none
+    double side = 0.35;            // of the share, just round the corner
 };
 
 struct BuildingRing {
@@ -261,6 +270,8 @@ struct RaisedRule {
     std::vector<Choice> columns;   // under it, from the street up
     std::vector<Dressing> fill;    // scattered, `least` metres apart
     std::vector<Dressing> rim;     // just inside the railing, facing in
+    std::vector<Choice> hung;      // under it, over the street: on every so many squares
+    double hungShare = 0.0;
     double folk = 0.0;             // people on a hundred square metres
 };
 
@@ -284,7 +295,7 @@ struct Character {
     double folk = 1.0;             // people on the pavements
     std::vector<Dressing> shore;      // along the water's edge, facing it; `at` is metres inland
     std::string base;              // the bare ground between everything, a name of district_materials.json; empty: concrete
-    std::string bridge;            // a covered way, 6 m a piece, between tall buildings that face one another
+    std::vector<Choice> bridge;    // a covered way, 6 m a piece, between tall buildings that face one another
     std::map<std::string, GroundRule> grounds;
 };
 
@@ -384,6 +395,7 @@ struct SenseRules {
 inline constexpr double kRoomCell = 3.0;  // floors, walls and ceilings come in squares of this side
 
 struct Rules {
+    MainSigns mainSigns;
     Vec2 focus;                    // full facades near here, simple shells further out
     double detailRadius = 170.0;
     double wholeTile = 0.0;        // half the side of a square round the focus that is built in full too; 0: only the circle

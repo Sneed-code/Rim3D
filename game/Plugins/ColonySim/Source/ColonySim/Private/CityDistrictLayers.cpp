@@ -50,6 +50,56 @@ double raisedStairHeight(double along) {
     return kRaisedZ;
 }
 
+// The glow of the tower centre reaches into the older districts: signs on the fronts of their main streets, fewer round the corner,
+// none a block further on. tidyDistrict takes away the ones that would hang over a window or in another thing.
+void hangMainSigns(const Input& in, const Rules& rules, Output& out, std::uint64_t seed) {
+    const MainSigns& how = rules.mainSigns;
+    if (in.mainSigns <= 0.0 || how.rules.empty()) {
+        return;
+    }
+    const auto away = [&](const Vec2& p) {
+        double best = 1e9;
+        for (const Street& s : in.streets) {
+            if (std::find(how.streets.begin(), how.streets.end(), s.kind) == how.streets.end()) {
+                continue;
+            }
+            for (std::size_t i = 1; i < s.points.size(); ++i) {
+                best = std::min(best, layerSpan(s.points[i - 1], s.points[i], p) - s.width * 0.5);
+            }
+        }
+        return best;
+    };
+    for (const Lot& lot : out.lots) {
+        const Frame front(lot.x, lot.y, lot.yaw);
+        const double far = away(front.at(lot.w * 0.5, -1.0));
+        const double share = in.mainSigns * (far < 9.0 ? 1.0 : how.side * std::clamp(1.0 - far / how.fade, 0.0, 1.0));
+        if (share <= 0.0 || std::hypot(lot.x - rules.focus.x, lot.y - rules.focus.y) > rules.detailRadius + rules.wholeTile) {
+            continue;
+        }
+        Rng rng(seedFor(seed, lot.id + ".mainsigns"));
+        Emit e(out, front);
+        e.belongs(lot.story);
+        const int bays = std::max(1, lot.w / 3);
+        const double wide = static_cast<double>(lot.w) / bays;
+        for (const SignRule& r : how.rules) {
+            for (double up = 0.0; up < lot.height() - r.high - 1.0; up += r.each > 0.0 ? r.each : 1e9) {
+                for (int b = r.edge ? 1 : 0; b < bays; ++b) {
+                    const double foot = up + r.low + (r.high - r.low) * rng.unit();
+                    if (!chance(rng, r.share * share)) {
+                        continue;
+                    }
+                    const std::string what = choose(r.what, rng);
+                    const double x = wide * (b + (r.edge ? 0.0 : 0.5));
+                    e.piece(what, x, -r.out, foot, rng).style = static_cast<float>(pick(rng, 5));
+                    if (!r.light.empty()) {
+                        e.light(r.light, x, -r.out - 1.2, foot + 0.5, 3000.0 + 5000.0 * rng.unit(), r.watts);
+                    }
+                }
+            }
+        }
+    }
+}
+
 void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint64_t seed) {
     const RaisedPlan& plan = in.raised;
     const RaisedRule& how = rules.character.raised;
@@ -235,6 +285,16 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
         });
         if (!road && !house && !stair) {
             e.piece(choose(how.columns, rng), p.x, p.y, kRaisedZ, rng, 90.0 * pick(rng, 4));
+        }
+    }
+
+    for (const Vec2& m : out.raised) {  // signs and lanterns on cables under it
+        if (!how.hung.empty() && chance(rng, how.hungShare)) {
+            const bool stair = std::any_of(out.stairs.begin(), out.stairs.end(), [&](const RaisedStair& s) { return std::hypot(s.x - m.x, s.y - m.y) < 13.0; });
+            const bool house = std::any_of(out.blocks.begin(), out.blocks.end(), [&](const Block& b) { return Box::fromCentre(m.x, m.y, 0.0, 4.2, 4.2).overlaps(Box::fromCentre(b.x, b.y, b.yaw, b.w * 0.5, b.d * 0.5), 0.0); });
+            if (!stair && !house) {
+                e.piece(choose(how.hung, rng), m.x, m.y, 6.9, rng, 90.0 * pick(rng, 2)).lit = 1.0f;
+            }
         }
     }
 

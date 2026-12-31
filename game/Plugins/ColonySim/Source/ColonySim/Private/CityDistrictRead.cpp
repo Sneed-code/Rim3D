@@ -213,6 +213,21 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
     std::stable_sort(rules.roomAsks.begin(), rules.roomAsks.end(), [](const RoomAsk& a, const RoomAsk& b) { return a.count > b.count; });
 }
 
+SignRule readSign(const nlohmann::json& q) {
+    SignRule s;
+    s.what = readChoices(q, "what");
+    s.share = q.value("share", s.share);
+    s.low = q.value("low", s.low);
+    s.high = std::max(s.low, q.value("high", s.low));
+    s.out = q.value("out", s.out);
+    s.each = q.value("each", s.each);
+    s.edge = q.value("edge", s.edge);
+    s.once = q.value("once", s.once);
+    s.light = q.value("light", s.light);
+    s.watts = q.value("watts", s.watts);
+    return s;
+}
+
 BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
     BuildingRule b;
     b.id = id;
@@ -254,17 +269,7 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
             g.turn = r.value("turn", std::string());
             g.rims = readChoices(r, "rims");
             for (const nlohmann::json& q : r.value("signs", nlohmann::json::array())) {
-                SignRule s;
-                s.what = readChoices(q, "what");
-                s.share = q.value("share", s.share);
-                s.low = q.value("low", s.low);
-                s.high = std::max(s.low, q.value("high", s.low));
-                s.out = q.value("out", s.out);
-                s.each = q.value("each", s.each);
-                s.edge = q.value("edge", s.edge);
-                s.light = q.value("light", s.light);
-                s.watts = q.value("watts", s.watts);
-                g.signs.push_back(std::move(s));
+                g.signs.push_back(readSign(q));
             }
             b.rings.push_back(g);
         }
@@ -433,6 +438,16 @@ bool readDistricts(const std::string& text, Rules& rules) {
     }
     rules.buildings.clear();
     rules.underRail = readThings(j, "underRail");
+    rules.mainSigns = MainSigns{};
+    if (j.contains("mainSigns")) {
+        const nlohmann::json& m = j["mainSigns"];
+        for (const nlohmann::json& q : m.value("signs", nlohmann::json::array())) {
+            rules.mainSigns.rules.push_back(readSign(q));
+        }
+        rules.mainSigns.streets = m.value("streets", std::vector<std::string>{});
+        rules.mainSigns.fade = m.value("fade", rules.mainSigns.fade);
+        rules.mainSigns.side = m.value("side", rules.mainSigns.side);
+    }
     if (rules.character.id.empty()) {
         rules.character.shore = readThings(j, "plainShore");  // the packed houses have a river bank too
     }
@@ -493,13 +508,15 @@ bool readDistricts(const std::string& text, Rules& rules) {
     c.traffic = q.value("traffic", c.traffic);
     c.rowShare = q.value("rowShare", c.rowShare);
     c.folk = q.value("folk", c.folk);
-    c.bridge = q.value("bridge", c.bridge);
+    c.bridge = readChoices(q, "bridge");
     if (q.contains("raised")) {
         const nlohmann::json& r = q["raised"];
         c.raised.slabs = readChoices(r, "slabs");
         c.raised.rails = readChoices(r, "rails");
         c.raised.corner = r.value("corner", "");
         c.raised.columns = readChoices(r, "columns");
+        c.raised.hung = readChoices(r, "hung");
+        c.raised.hungShare = r.value("hungShare", 0.0);
         c.raised.fill = readThings(r, "fill");
         c.raised.rim = readThings(r, "rim");
         c.raised.folk = r.value("folk", c.raised.folk);
@@ -540,6 +557,7 @@ bool readScene(const std::string& text, Input& in, Rules& rules, std::uint64_t& 
         return false;
     }
     rules.focus = {j["focus"][0].get<double>(), j["focus"][1].get<double>()};
+    in.mainSigns = j.value("mainSigns", 0.0);
     in.raised = RaisedPlan{};
     if (j.contains("raised")) {
         const nlohmann::json& r = j["raised"];

@@ -92,6 +92,7 @@ int estateCourses(const BuildingRule& rule, int storeys);  // of the ring that t
 void tidyDistrict(const Input& in, const Rules& rules, Output& out);
 void ageThings(const Rules& rules, Output& out);
 // The second floor over the streets (CityDistrictLayers.cpp); when everything else stands.
+void hangMainSigns(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 // Buildings by rule (CityDistrictEstates.cpp).
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
