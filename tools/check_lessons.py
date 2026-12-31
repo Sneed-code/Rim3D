@@ -20,6 +20,9 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    game's list in its own tick, so the pick is refused (wires_line, 2026-12-28). Pick it a phase later.
   hidden-eye       a post process on a plain actor without KeepWithLair: looking into the insect lair hides plain actors, and
                    the camera's exposure or picture goes with them (the lair stood black, 2026-12-31).
+  twice-member     a member declared twice in one struct, private-member: one read from outside its struct in the same file,
+  folded-max       the biggest double cast to float after a loop that may not run: all three only the PC's compiler saw
+                   (more, 2026-12-31).
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
   bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
@@ -117,6 +120,8 @@ class Lessons:
             self.deafLook(path)
             self.viewReset(path)
             self.hiddenEye(path)
+            self.memberFaults(path)
+            self.foldedMax(path)
         self.worldSubsystem()
         self.unknownType()
         self.newInclude()
@@ -192,6 +197,45 @@ class Lessons:
             return
         for m in re.finditer(r"NewObject<UPostProcessComponent>\(\s*(?!this\b)", code):
             self.report(path, lineOf(code, m.start()), "hidden-eye", "UInsectLairSubsystem::KeepWithLair(its actor), or it stops while the overseer looks into the lair")
+
+    def memberFaults(self, path):
+        """Two compile faults only the PC saw (more, 2026-12-31): a member declared twice in one struct after a merge, and a
+        private member of a struct read from outside it in the same file."""
+        code = self.code[path]
+        for m in re.finditer(r"^(\t*)(?:struct|class)\s+(?:\w+_API\s+)?(\w+)[^;{()]*\{", code, re.M):
+            end = bodyEnd(code, m.end() - 1)
+            if not end:
+                continue
+            inside, tabs = code[m.end():end], m.group(1) + "\t"
+            seen, hidden, private = {}, set(), False
+            at = m.end()
+            for line in inside.split("\n"):
+                access = re.match(r"\s*(public|private|protected)\s*:", line)
+                if access and line.startswith(m.group(1)) and not line.startswith(tabs):
+                    private = access.group(1) != "public"
+                one = re.match(re.escape(tabs) + r"(?!using|friend|typedef|return|static_assert|else|case)(?:mutable |static |const )*[\w:]+(?:<[^;()=]*>)?[ *&]+(\w+)(?:\[\w*\])?\s*(?:=[^;]*|\{[^;]*\})?;", line)
+                if one:
+                    if one.group(1) in seen:
+                        self.report(path, lineOf(code, at), "twice-member", f"{one.group(1)} is declared twice in {m.group(2)} (both sides of a merge?)")
+                    seen[one.group(1)] = True
+                    if private:
+                        hidden.add(one.group(1))
+                at += len(line) + 1
+            if not hidden or path.suffix != ".cpp":
+                continue
+            outside = code[:m.start()] + re.sub(r"[^\n]", " ", code[m.start():end]) + code[end:]
+            outside = re.sub(r"^[^\n]*\b%s::.*?^\}" % m.group(2), lambda f: re.sub(r"[^\n]", " ", f.group(0)), outside, flags=re.M | re.S)
+            for name in set(re.findall(r"\b%s\s*[&*]?\s*(\w+)\s*[;,)=]" % m.group(2), outside)):
+                for use in re.finditer(r"(?<![\w.>])%s(?:\.|->)(\w+)\b" % name, outside):
+                    if use.group(1) in hidden:
+                        self.report(path, lineOf(code, use.start()), "private-member", f"{use.group(1)} is private in {m.group(2)}")
+
+    def foldedMax(self, path):
+        """The biggest double cast to float where a loop might not run: MSVC works it out and refuses (C4756, PawnRest.cpp, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r"\bdouble\s+(\w+)\s*=\s*(?:TNumericLimits<double>::Max\(\)|DBL_MAX|std::numeric_limits<double>::max\(\))\s*;", code):
+            if re.search(r"static_cast<float>\(\s*%s\s*\)" % m.group(1), code[m.end():m.end() + 1500]):
+                self.report(path, lineOf(code, m.start()), "folded-max", f"{m.group(1)} is cast to float later: start from the biggest float")
 
     def weakInHeader(self, path):
         """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
