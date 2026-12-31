@@ -1626,7 +1626,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
 	const bool bBuilds = CreatorPeople::BuildsOn();
 	const bool bRaces = CreatorPeople::RaceLooksOn();
-	const int32 CloseLook = (IsLifelikeCloseOn() ? 1 : 0) + (LifelikePeople::IsTestFaceOn() ? 2 : 0);
+	const int32 CloseLook = (IsLifelikeCloseOn() ? 1 : 0) + (LifelikePeople::IsTestFaceOn() ? 2 : 0) + (IsSkinLivelyOn() ? 4 : 0);
 	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds && bRaces == bAppliedRaces && CloseLook == AppliedCloseLook)
 	{
 		return;

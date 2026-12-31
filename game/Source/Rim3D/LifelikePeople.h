@@ -19,6 +19,8 @@ inline FString LifelikeSkinSuffix(const FString& Scan) { return TEXT("4K_") + Sc
 /** The new eyes, lashes, lids, pores and skin rules (cvar Pawns.LifelikeClose, 0 by default). */
 bool IsLifelikeCloseOn();
 void SetLifelikeCloseOn(bool bOn);
+/** Livelier skin on top of that (docs/design/skin-rules.md "Livelier skin"; Pawns.SkinLively, 0 until sneed has judged it in the game). */
+bool IsSkinLivelyOn();
 inline bool IsLifelikeOn() { return IsLifelikeCloseOn(); }
 
 namespace LifelikePeople

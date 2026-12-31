@@ -6,6 +6,8 @@ namespace
 {
 	TAutoConsoleVariable<int32> GPawnLifelikeClose(TEXT("Pawns.LifelikeClose"), 0,
 		TEXT("1: plain women have the deep eyes, lashes of single hairs, folded lids and sharp pores (docs/design/eyes.md). Pictures only."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnSkinLively(TEXT("Pawns.SkinLively"), 0,
+		TEXT("1: more shine, deeper pores, more blood and unevenness in the skin up close, shorter lashes (docs/design/skin-rules.md); 0: without. Needs Pawns.LifelikeClose."), ECVF_Default);
 	bool bLifelikeTestFace = false;
 }
 
@@ -15,6 +17,11 @@ const float LifelikePeople::TestFace[LifelikePeople::TestFaceWays] = {0.0046f, -
 bool IsLifelikeCloseOn()
 {
 	return GPawnLifelikeClose.GetValueOnGameThread() != 0;
+}
+
+bool IsSkinLivelyOn()
+{
+	return IsLifelikeCloseOn() && GPawnSkinLively.GetValueOnGameThread() != 0;
 }
 
 void SetLifelikeCloseOn(bool bOn)

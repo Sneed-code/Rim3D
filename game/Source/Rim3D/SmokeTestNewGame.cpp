@@ -1105,6 +1105,147 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phases.Add(MoveTemp(Phase));
 		}
 	}
+	// 3z4. Eye colours (sneed 2026-12-31: "i remember meta eyes al had the same colour"): a group of random people has several, and a picked one
+	// reaches whichever eye is drawn (the lifelike one, the one before it, MetaHuman's), close up and from afar.
+	struct FEyeColourShot
+	{
+		const TCHAR* Name;
+		bool bLife;
+		bool bMetaHuman;
+		bool bFar;
+		bool bDark;  // a dark-skinned woman with brown eyes instead of a fair one with blue
+		int32 Lively;
+	};
+	static const FEyeColourShot EyeColourShots[] = {
+		{TEXT("life_blue"), true, false, false, false, 0},
+		{TEXT("life_brown"), true, false, false, true, 0},
+		{TEXT("life_far"), true, false, true, false, 0},
+		{TEXT("before_blue"), false, false, false, false, 0},
+		{TEXT("before_far"), false, false, true, true, 0},
+		{TEXT("metahuman_blue"), true, true, false, false, 0},
+		{TEXT("metahuman_far"), true, true, true, true, 0},
+		{TEXT("lively_blue"), true, false, false, false, 1},
+		{TEXT("lively_brown"), true, false, false, true, 1},
+	};
+	for (const FEyeColourShot& Shot : EyeColourShots)
+	{
+		FPhase Phase;
+		Phase.Name = FString::Printf(TEXT("newgame_eyecolour_%s"), Shot.Name);
+		Phase.WarmupSeconds = 2.0f;
+		Phase.MeasureSeconds = 0.2f;
+		const FString PhaseName = Phase.Name;
+		const float EyeR = Shot.bDark ? 0.32f : 0.30f;
+		const float EyeG = Shot.bDark ? 0.19f : 0.46f;
+		const float EyeB = Shot.bDark ? 0.09f : 0.68f;
+		Phase.Setup = [=, this]()
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			const colony::PawnLooks* EyeLooks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+			if (EyeLooks && State->YourLook.empty())
+			{
+				State->YourLook = EyeLooks->creator;
+			}
+			CreatorPeople::FLook Look;
+			if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
+			{
+				Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+				return;
+			}
+			Look.bFemale = true;
+			Look.Values.Add(TEXT("mhEyes"), Shot.bMetaHuman ? 1.0f : 0.0f);
+			Look.Values.Add(TEXT("race"), 0.0f);
+			Look.Values.Add(TEXT("irisR"), EyeR);
+			Look.Values.Add(TEXT("irisG"), EyeG);
+			Look.Values.Add(TEXT("irisB"), EyeB);
+			if (Shot.bDark)
+			{
+				Look.Values.Remove(TEXT("skinTone"));
+				Look.Values.Add(TEXT("skinR"), 0.40f);
+				Look.Values.Add(TEXT("skinG"), 0.265f);
+				Look.Values.Add(TEXT("skinB"), 0.205f);
+			}
+			LifelikePeople::SetTestFaceOn(true);
+			SetLifelikeCloseOn(Shot.bLife);
+			if (IConsoleVariable* Lively = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.SkinLively")))
+			{
+				Lively->Set(Shot.Lively, ECVF_SetByConsole);
+			}
+			SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("0"));
+			Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+			Hud()->SetPeopleClothesForTest(true);
+			Hud()->SetPeopleExpressionForTest(0, false);
+			Hud()->SetPeopleDistanceForTest(Shot.bFar ? 400.0f : 46.0f);
+			Hud()->SetPeopleOrbitForTest(20.0f);
+			Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
+			Hud()->SetPeopleLiftForTest(2.0f);
+		};
+		Phase.Verify = [=, this]()
+		{
+			TSet<int32> Colours;
+			for (int32 Seed = 1; Seed <= 40; ++Seed)
+			{
+				CreatorPeople::FLook Random;
+				Random.Seed = Seed;
+				Random.bFemale = Seed % 2 == 0;
+				const CreatorPeople::FLook Full = CreatorPeople::Expanded(Random);
+				Colours.Add(!Full.Values.Contains(TEXT("irisR")) ? -1 : FMath::RoundToInt(Full.Get(TEXT("irisR"), 0.0f) * 20.0f) * 441 +
+					FMath::RoundToInt(Full.Get(TEXT("irisG"), 0.0f) * 20.0f) * 21 + FMath::RoundToInt(Full.Get(TEXT("irisB"), 0.0f) * 20.0f));
+			}
+			if (Colours.Num() < 4 || Colours.Contains(-1))
+			{
+				Fail(FString::Printf(TEXT("%s: 40 random people have only %d eye colours%s"), *PhaseName, Colours.Num(), Colours.Contains(-1) ? TEXT(", some none of their own") : TEXT("")));
+			}
+			const colony::Sim* Sim = Bridge()->GetSim();
+			const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+			ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+			USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+			const TArray<FName> EyeSlots = Mesh ? Mesh->GetMaterialSlotNames() : TArray<FName>();
+			int32 Eyes = 0;
+			for (int32 Slot = 0; Slot < EyeSlots.Num(); ++Slot)
+			{
+				UMaterialInterface* Worn = EyeSlots[Slot].ToString().Contains(TEXT("_poly")) ? Mesh->GetMaterial(Slot) : nullptr;
+				if (!Worn)
+				{
+					continue;
+				}
+				const UMaterial* Base = Worn->GetBaseMaterial();
+				const FString BaseName = Base ? Base->GetName() : FString();
+				FLinearColor Drawn = FLinearColor::Black;
+				float Amount = 1.0f;
+				const bool bMhEye = Worn->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Iris Colour Primary")), Drawn);
+				if (!bMhEye)
+				{
+					Worn->GetVectorParameterValue(FMaterialParameterInfo(TEXT("IrisColour")), Drawn);
+					Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("IrisAmount")), Amount);
+				}
+				const FLinearColor Wanted = FLinearColor::FromSRGBColor(FLinearColor(EyeR, EyeG, EyeB).ToFColor(false));
+				const bool bRightEye = Shot.bMetaHuman ? bMhEye : (BaseName == MakeHumanEyeLifeMaterial) == Shot.bLife;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: %d eye colours among 40; eye %s, colour %s, wanted %s, amount %.2f"), *PhaseName, Colours.Num(), *BaseName, *Drawn.ToString(), *Wanted.ToString(), Amount);
+				if (!bRightEye || !Drawn.Equals(Wanted, 0.03f) || Amount < 0.8f)
+				{
+					Fail(FString::Printf(TEXT("%s: the picked eye colour did not reach the eye (%s)"), *PhaseName, *BaseName));
+				}
+				++Eyes;
+			}
+			if (Eyes == 0)
+			{
+				Fail(FString::Printf(TEXT("%s: no eyes found"), *PhaseName));
+			}
+			SetLifelikeCloseOn(false);
+			LifelikePeople::SetTestFaceOn(false);
+			if (IConsoleVariable* Lively = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.SkinLively")))
+			{
+				Lively->Set(0, ECVF_SetByConsole);
+			}
+			SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("1"));
+			Hud()->SetPeopleClothesForTest(false);
+			Hud()->SetPeopleOrbitForTest(0.0f);
+			Hud()->SetPeopleLiftForTest(0.0f);
+			Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
 	// 2e-film. -EyesFilm: the same woman's eyes moving (docs/design/eyes.md): to the sides, down, up, a blink, narrowed over the sights, hit.
 	// One picture every 1/15 s of the script, however slow the pictures are: Saved/Smoke/newgame/eyes_<woman|man>_<n>.png.
 	for (int32 Who = 0; Who < 1 && FParse::Param(FCommandLine::Get(), TEXT("EyesFilm")); ++Who)
