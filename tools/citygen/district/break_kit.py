@@ -229,25 +229,32 @@ def room(kind):
             p = [(x, 0, 0), (x, 3, 0), (x, 3, 3), (x, 0, 3)]
             m.face(p[::-1] if flip else p, "RM_PLASTER", paint(.95))
             for z, t in ((.1, .018), (1.15, .01)):  # skirting, and the line the lower paint stops at
-                m.box(min(x, x - math.copysign(t, x)), max(x, x - math.copysign(t, x)), 0, 3, z - (.1 if z < .5 else .012), z, "RM_WOOD", skip="-z")
+                wide = sorted((x + math.copysign(.004, x), x - math.copysign(t, x)))  # its back inside the wall, not on it
+                m.box(*wide, -.002, 3.004, z - (.1 if z < .5 else .012), z, "RM_WOOD", skip="-z")
         for a, b in ((-1.5, dx - .46), (dx + .46, 1.5)):
-            m.box(a, b, 2.982, 3, 0, .1, "RM_WOOD", skip="-z")
+            m.box(a, b, 2.982, 3.004, .001, .101, "RM_WOOD", skip="-z")
         detail.bevel_box(m, dx - .4, dx + .4, 3.0, 3.045, .01, 2.03, "PAINTWOOD", .006)  # the door, shut
         m.face([(dx - .5, 3.05, 0), (dx + .5, 3.05, 0), (dx + .5, 3.05, 2.1), (dx - .5, 3.05, 2.1)], "VN_DARKM")
-        for x0, x1, z0, z1 in ((dx - .48, dx - .4, 0, 2.11), (dx + .4, dx + .48, 0, 2.11), (dx - .48, dx + .48, 2.03, 2.11)):
-            detail.bevel_box(m, x0, x1, 2.965, 3.0, z0, z1, "PAINTWOOD", .008)
+        for x0, x1, z0, z1 in ((dx - .48, dx - .4, 0, 2.026), (dx + .4, dx + .48, 0, 2.026), (dx - .48, dx + .48, 2.03, 2.11)):
+            detail.bevel_box(m, x0, x1, 2.965, 3.006, z0, z1, "PAINTWOOD", .008)
         if detail.LOD < 2:
             m.ball(dx + .32, 2.985, 1.02, .025, .03, .025, "RAILBRASS", 10, 6)
         # Furniture of the open rooms, where this kit has it; it stands against the walls, away from the hole.
         names = {n: f for k in (home_kit, room_kit) for n, f in k.PIECES.items()}
-        sets = ((("RM_HomeBed", -.7, 1.9, 0), ("RM_HomeWardrobe", .85, 2.6, 0)), (("RM_HomeKitchen", -.7, 2.6, 0), ("RM_TableHome", .5, 1.5, 0)),
-                (("RM_WorkRack", -.6, 2.6, 0), ("RM_GoodsCrates", .8, 1.6, 0)), (("RM_HomeSettee", .7, 2.4, 0), ("RM_HomeParlour", -1.1, 1.5, -90)))[kind]
+        # Each along a side wall, so that the door at the back stays free.
+        sets = ((("RM_HomeBed", -9, 1.6, 90), ("RM_HomeWardrobe", 9, 1.6, -90)), (("RM_HomeKitchen", -9, 1.6, 90), ("RM_TableHome", .45, 1.6, 90)),
+                (("RM_WorkRack", -9, 1.6, 90), ("RM_GoodsCrates", 9, 1.6, -90)), (("RM_HomeSettee", 9, 1.6, -90), ("RM_HomeParlour", -9, 1.6, 90)))[kind]
         for want, x, y, yaw in sets:
             got = want if want in names else None
             if got is None or detail.LOD > 2:
                 continue
             c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-            m.add(names[got](), lambda px, py, pz: (min(1.47, max(-1.47, x + px * c - py * s)), min(2.96, y + px * s + py * c), min(2.9, pz)))
+            thing = names[got]()
+            spots = [(px * c - py * s, px * s + py * c, pz) for px, py, pz in thing.v]
+            lo, hi = [min(q[i] for q in spots) for i in range(3)], [max(q[i] for q in spots) for i in range(3)]
+            fit = [min(1, room_ / (hi[i] - lo[i])) for i, room_ in enumerate((2.9, 2.8, 2.88))]  # as big as fits, whole and inside the walls
+            to = (min(1.46 - hi[0] * fit[0], max(-1.46 - lo[0] * fit[0], x)), min(2.95 - hi[1] * fit[1], max(.1 - lo[1] * fit[1], y)))
+            m.add(thing, lambda px, py, pz: (to[0] + (px * c - py * s) * fit[0], to[1] + (px * s + py * c) * fit[1], pz * fit[2]))
         if detail.LOD < 3:  # a bare bulb on its flex, dead
             m.tube([(0, 1.6, 3), (.01, 1.6, 2.7), (0, 1.6, 2.45)], .004, "CABLE", 5)
             m.ball(0, 1.6, 2.39, .032, .032, .045, "PANE", 12, 8)
@@ -261,8 +268,7 @@ def room(kind):
 
 def dust_bed(m, high, nx, ny, x0, x1, y0, y1, mat="VN_BALLAST"):
     n = (1, 2, 4, 8)[detail.LOD]
-    m.grid(lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, high(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v)), max(3, nx // n), max(3, ny // n), mat, (1.0, .93, .84), smooth=False,
-           keep=lambda u, v: high(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) > 0)
+    m.grid(lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, high(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v)), max(3, nx // n), max(3, ny // n), mat, (1.0, .93, .84), smooth=False)
 
 
 def pile(kind):
@@ -275,8 +281,8 @@ def pile(kind):
         def high(x, y):
             d = max(abs(x), abs(y)) / 1.65
             top = PILE * .72 * (1 - .32 * min(1, math.hypot(x - px, y - py) / 1.6))
-            return max(0, top * min(1, (1.03 - d) * 5) * (1 + .16 * math.sin(x * 3.7 + kind) * math.sin(y * 4.4 + 2 * kind)) + .07 * math.sin(x * 11 + kind) * math.sin(y * 13) + .05 * math.sin(x * 23) * math.sin(y * 19 + kind) - .02)
-        dust_bed(m, high, 36, 36, -1.68, 1.68, -1.68, 1.68)
+            return max(-.05, top * min(1, (1.03 - d) * 5) * (1 + .16 * math.sin(x * 3.7 + kind) * math.sin(y * 4.4 + 2 * kind)) + .07 * math.sin(x * 11 + kind) * math.sin(y * 13) + .05 * math.sin(x * 23) * math.sin(y * 19 + kind) - .02)
+        dust_bed(m, high, 38, 38, -1.8, 1.8, -1.8, 1.8)
         for k in range(5 + kind % 2):  # pieces of floor and wall
             x, y = r.uniform(-.95, .95), r.uniform(-.95, .95)
             w, d = r.uniform(.8, 1.5), r.uniform(.6, 1.1)
@@ -310,12 +316,12 @@ def spill(kind):
 
         def high(x, y):
             t = min(1, max(0, -y / (1.75 + .25 * math.sin(x * 2.3 + kind * 2))))
-            return max(0, SPILL * (1 - t) ** 1.5 * (1 + .13 * math.sin(x * 4.1 + kind) + .1 * math.sin(y * 7 + x * 3)) - .015)
+            return SPILL * (1 - t) ** 1.5 * (1 + .13 * math.sin(x * 4.1 + kind) + .1 * math.sin(y * 7 + x * 3)) - .015  # its foot runs out under the street
         dust_bed(m, high, 30, 22, -1.5, 1.5, -2.0, .15)
 
         def where():
             x, y = r.uniform(-1.5, 1.5), -abs(r.gauss(0, .85))
-            return x, y, high(x, y)
+            return x, y, max(0, high(x, y))
         bits(m, r, 480, where, .36)
         for _ in range(3):
             x, y = r.uniform(-1.1, 1.1), r.uniform(-1.2, -.2)
@@ -349,7 +355,7 @@ def floor():
             m.box(x, x + .29, y, y + .29, .03, .042 + r.uniform(0, .004), "TILEFLOOR", skip="-z")
     for k in range(fewer(80)):  # the stump of a partition
         z = r.choice((0, 0, 1, 1, 2, 3))
-        lump(m, r, (-1.4 + 2.4 * r.random(), .5 + r.choice((0, .1)), .07 + z * .072), (.21, .1, .07), "BRICK", (r.gauss(0, .1), 0, 0))
+        lump(m, r, (-1.4 + 2.4 * r.random(), .5 + r.choice((0, .1)), .07 + z * .072 + r.uniform(0, .008)), (.21, .1, .07), "BRICK", (r.gauss(0, .1), 0, 0))
     bits(m, r, 170, lambda: (r.uniform(-1.4, 1.4), r.uniform(-1.4, 1.4), .03), .3)
     for _ in range(fewer(8)):
         x, y = r.choice((-1.45, 1.45)), r.uniform(-1.4, 1.4)

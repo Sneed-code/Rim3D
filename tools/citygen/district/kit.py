@@ -112,7 +112,7 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
-        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront", "DX_EntryOpen", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "BR_Room", "DX_ShopFront", "DX_EntryOpen", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):
             import mend
             mend.mend(self)
         me = bpy.data.meshes.new(name)
@@ -138,7 +138,7 @@ class Mesh:
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         at.data.foreach_set("color", co)
-        if name.startswith(("RM_", "VN_GB_", "VN_GA_Command", "VN_GA_GroundDoor", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):  # seen from very near: no two faces in one plane
+        if name.startswith(("RM_", "BR_", "VN_GB_", "VN_GA_Command", "VN_GA_GroundDoor", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):  # seen from very near: no two faces in one plane
             import bmesh
             import sys
             sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
