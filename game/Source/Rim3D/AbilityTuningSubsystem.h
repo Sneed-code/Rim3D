@@ -25,8 +25,8 @@ struct FAbilityTuningStats
  * moves": a slider for every number of every one of them, found by name, and the two switches for what they leave alone. The
  * numbers come from the sim (colony::AbilityTuning), which makes one of every number in the defs, so whatever is new shows up by itself.
  *
- * A change goes to the sim at once (AbilityTuningCommand) and to Saved/AbilityTuning.txt, which every game started or loaded
- * later gets too. Copy and Paste move the settings as text; tools/ability_defaults.py makes such a text the game's own numbers:
+ * A change goes to the sim at once (AbilityTuningCommand) and to Saved/AbilityTuning.txt, which holds only what was changed and
+ * alone decides for every game started or loaded later (sneed 2026-12-31: a file of its own, missing or damaged is the defaults). Copy and Paste move the settings as text; tools/ability_defaults.py makes such a text the game's own numbers:
  * that locks them in. Smoke tests neither read nor write the file.
  */
 UCLASS()

@@ -61,6 +61,11 @@ MeteorSystem::MeteorSystem(Things& things, Map& map, CombatSystem& combat, Healt
                            Floors& floors, Rooms& rooms, RoofCollapse& roofs, Plants& plants, const DefDatabase& defs, const GameTime& time)
     : things_(things), map_(map), combat_(combat), health_(health), flung_(flung), thrown_(thrown), fire_(fire), floors_(floors), rooms_(rooms),
       roofs_(roofs), plants_(plants), defs_(defs), time_(time), blunt_(health.damageTypeId("Blunt")) {
+    readNumbers(defs);
+}
+
+void MeteorSystem::readNumbers(const TunedDefs& defs) {
+    rules_ = {};
     const Def* def = defs.find("Rules", "MeteorRules");
     if (def == nullptr) {
         return;

@@ -631,6 +631,65 @@ def check_sound_cues(defs_by_kind):
     return problems, used
 
 
+def tunable_numbers(value, path=""):
+    """Every number of a def with its dotted path, as Def::numbers gives them."""
+    if isinstance(value, bool):
+        return
+    if isinstance(value, (int, float)):
+        yield path
+    elif isinstance(value, (dict, list)):
+        for key, one in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from tunable_numbers(one, f"{path}.{key}" if path else str(key))
+
+
+# What gives an ability in the sim its numbers: a Rules def asked for in one of these files belongs in the master menu.
+SPELL_SOURCES = re.compile(r'idsOfKind\("(Abilities|Talents|Powers|Rifts)"\)|AbilityKind::|AbilityTuning\.h"|TunedDefs|sourceDef = defs_\.idOf\("Abilities"')
+RULES_ASKED = re.compile(r'find\("Rules", "(\w+)"\)')
+
+
+def check_ability_menu(defs_by_kind, sources=None):
+    """The master menu (docs/design/ability-tuning.md) holds every number of every spell, move, power and talent, each with a name a player
+    understands, and every Rules def their code reads. That each number also does something is AbilityMenuTests.cpp's to say."""
+    file, menu = defs_by_kind.get("Rules", {}).get("AbilityTuning", (None, None))
+    if menu is None:
+        return []
+    problems = []
+    rules = defs_by_kind["Rules"]
+    names = menu.get("names", {})
+    listed = menu.get("rules", [])
+    left_out = menu.get("notRules", {})
+    for name in [*listed, *left_out]:
+        if name not in rules:
+            problems.append(f"{file}: the master menu names Rules '{name}', which doesn't exist")
+    entries = [(kind, name) for kind in ("Abilities", "Talents", "Powers", "Rifts") for name in defs_by_kind.get(kind, {})]
+    for kind, name in entries + [("Rules", name) for name in listed if name in rules]:
+        its_file, entry = defs_by_kind[kind][name]
+        for path in tunable_numbers(entry):
+            parts = [p for p in path.split(".") if not p.isdigit()]
+            if path in ("slot", "bar", "column", "row") or parts[0] == "requires":
+                continue
+            if parts[-1] in ("value", "min", "max") and len(parts) > 1:
+                home = entry
+                for p in parts[:-1]:
+                    home = home.get(p, {}) if isinstance(home, dict) else {}
+                if isinstance(home, dict) and home.get("name"):
+                    continue
+            if parts[-1] not in names and f"{name}/{parts[-1]}" not in names:
+                problems.append(f"{its_file}: {kind} '{name}' has the number '{path}', which the master menu has no name for: add "
+                                f"'{parts[-1]}' to names in data/defs/Rules/AbilityTuning.json")
+    if sources is None:
+        folder = Path(__file__).resolve().parents[1] / "game/Plugins/ColonySim/Source/ColonySim"
+        sources = {f.name: f.read_text(encoding="utf-8") for f in sorted(folder.glob("Private/*.cpp"))}
+    for source, text in sources.items():
+        if source == "Sim.cpp" or not SPELL_SOURCES.search(text):  # Sim.cpp puts all of the game together
+            continue
+        for name in sorted(set(RULES_ASKED.findall(text))):
+            if name in rules and name not in listed and name not in left_out and name != "AbilityTuning":
+                problems.append(f"{source}: spells take numbers from Rules '{name}', which isn't in the master menu: add it to rules in "
+                                "data/defs/Rules/AbilityTuning.json (or to notRules with the reason)")
+    return problems
+
+
 def check_hold_styles(defs_by_kind):
     """Hold styles (docs/design/weapon-hold.md): grip, hand and hands are known words, points are [x, y, z], a two-handed
     style has an off point, and attackStyle is a MeleeRules.styleAttacks list."""
@@ -878,6 +937,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
+        problems.extend(check_ability_menu(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -91,6 +92,7 @@ class COLONY_API RiftSystem {
 public:
     RiftSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, RaidSystem& raids, CombatSystem& combat, HauntSystem& haunts,
                const DefDatabase& defs, const GameTime& time, uint64_t seed);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     // What the one who opens it wants otherwise than the def has it. Zero or empty: as the def has it.
     struct Wish {

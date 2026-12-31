@@ -1,6 +1,7 @@
 #include "AbilityTuningSubsystem.h"
 
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -43,6 +44,13 @@ namespace
 		return Knob.unit.empty() ? FString(Digits) : FString(Digits) + TEXT(" ") + UTF8_TO_TCHAR(Knob.unit.c_str());
 	}
 
+	/** Written beside the old one first and then put in its place, so that a crash meanwhile leaves the old one whole. */
+	bool AtunSave(const FString& Text)
+	{
+		const FString Fresh = AtunFile() + TEXT(".new");
+		return FFileHelper::SaveStringToFile(Text, *Fresh) && IFileManager::Get().Move(*AtunFile(), *Fresh, true, true);
+	}
+
 	bool AtunMatches(const colony::AbilityKnob& Knob, const FString& Wanted)
 	{
 		return Wanted.IsEmpty() || FString(UTF8_TO_TCHAR(Knob.page.c_str())).Contains(Wanted) || FString(UTF8_TO_TCHAR(Knob.label.c_str())).Contains(Wanted);
@@ -80,14 +88,15 @@ void UAbilityTuningSubsystem::Tick(float DeltaTime)
 	AppliedSim = Sim;
 	if (bNewGame)
 	{
-		// A game was started or loaded: the player's settings go for every game, else those it was saved with.
+		// A game was started or loaded: the player's own file alone says what is changed, whatever the save holds. It has only what
+		// was changed; without one, or with one that can't be read, every number is the game's own.
 		DragKey.clear();
 		bAskReset = false;
 		Note.Reset();
 		Stats = FAbilityTuningStats();
-		Set = Sim->abilityTuning().changed();
+		Set = AtunUsesFile() ? std::vector<colony::AbilityTune>() : Sim->abilityTuning().changed();
 		FString Text;
-		if (AtunUsesFile() && FFileHelper::LoadFileToString(Text, *AtunFile()))
+		if (AtunUsesFile() && FFileHelper::LoadFileToString(Text, *AtunFile(), FFileHelper::EHashOptions::None, FILEREAD_Silent))
 		{
 			std::vector<colony::AbilityTune> Wanted;
 			std::string Error;
@@ -98,6 +107,7 @@ void UAbilityTuningSubsystem::Tick(float DeltaTime)
 			else
 			{
 				UE_LOG(LogTemp, Warning, TEXT("%s: %s"), *AtunFile(), UTF8_TO_TCHAR(Error.c_str()));
+				Note = TEXT("The file with your settings was damaged, so every number is the game's own again.");
 			}
 		}
 	}
@@ -156,7 +166,7 @@ void UAbilityTuningSubsystem::Apply(std::vector<colony::AbilityTune> Wanted)
 	{
 		Bridge->StepOnce();
 	}
-	if (AtunUsesFile() && !FFileHelper::SaveStringToFile(GetText(), *AtunFile()))
+	if (AtunUsesFile() && !AtunSave(GetText()))
 	{
 		Note = TEXT("Your settings could not be saved to disk. They still count in this game.");
 	}
@@ -286,7 +296,7 @@ void UAbilityTuningSubsystem::Draw(float Scale)
 
 	ColonyHud::Heading(TEXT("Every number"));
 	ImGui::PushStyleColor(ImGuiCol_Text, AtunGrey);
-	ImGui::TextWrapped("Changes count at once, in every game, and save by themselves. When it feels right, copy your settings and paste them to Claude: that makes them the game's own.");
+	ImGui::TextWrapped("Changes count at once, in every game, and save by themselves in a file of their own, never in your saved games. What you changed is coloured and stays as you set it, also when the game's own number changes later; Normal takes yours away. When it feels right, copy your settings and paste them to Claude: that makes them the game's own.");
 	ImGui::PopStyleColor();
 	if (ImGui::Button("Copy my settings"))
 	{
@@ -438,7 +448,7 @@ void UAbilityTuningSubsystem::DrawKnob(const colony::AbilityKnob& Knob, float Va
 void UAbilityTuningSubsystem::DrawKnobSlider(const colony::AbilityKnob& Knob, float Value, float Scale)
 {
 	float Now = DragKey == Knob.key ? DragValue : Value;
-	ImGui::SetNextItemWidth(190.0f * Scale);
+	ImGui::SetNextItemWidth(130.0f * Scale);
 	const FTCHARToUTF8 Format(*AtunFormat(Knob));
 	if (ImGui::SliderFloat("##value", &Now, Knob.low, Knob.high, Format.Get(), ImGuiSliderFlags_AlwaysClamp))
 	{
@@ -447,9 +457,27 @@ void UAbilityTuningSubsystem::DrawKnobSlider(const colony::AbilityKnob& Knob, fl
 	}
 	if (ImGui::IsItemHovered())
 	{
-		ColonyHud::Tip(FString::Printf(TEXT("Normally %s. Ctrl and click to type a number."), *FString::SanitizeFloat(Knob.usual)));
+		ColonyHud::Tip(FString::Printf(TEXT("Normally %s."), *FString::SanitizeFloat(Knob.usual)));
 	}
 	// Sent once, when the slider is let go; the sim rounds it to the number's own steps.
+	if (ImGui::IsItemDeactivatedAfterEdit() && DragKey == Knob.key)
+	{
+		DragKey.clear();
+		SetKnob(Knob.key, DragValue);
+	}
+	// Or typed; it counts with Enter or a click elsewhere.
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(70.0f * Scale);
+	float Typed = DragKey == Knob.key ? DragValue : Value;
+	if (ImGui::InputFloat("##typed", &Typed, 0.0f, 0.0f, "%g"))
+	{
+		DragKey = Knob.key;
+		DragValue = Typed;
+	}
+	if (ImGui::IsItemHovered())
+	{
+		ColonyHud::Tip(FString::Printf(TEXT("Type a number from %s to %s."), *FString::SanitizeFloat(Knob.low), *FString::SanitizeFloat(Knob.high)));
+	}
 	if (ImGui::IsItemDeactivatedAfterEdit() && DragKey == Knob.key)
 	{
 		DragKey.clear();

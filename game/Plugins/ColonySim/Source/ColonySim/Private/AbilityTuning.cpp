@@ -67,7 +67,7 @@ AbilityTuning::AbilityTuning(const DefDatabase& defs) : defs_(defs) {
     const auto kind = [&](const char* name, const char* group, bool martial) {
         for (const DefId id : defs.idsOfKind(name)) {
             const Def& def = defs.get(id);
-            if ((def.number("focus", 0.0) > 0.0) == martial) {
+            if ((def.number("focus", 0.0) > 0.0) == martial && !def.flag("abstract")) {
                 add(def, group, menu);
             }
         }
@@ -81,12 +81,41 @@ AbilityTuning::AbilityTuning(const DefDatabase& defs) : defs_(defs) {
         }
     }
     kind("Abilities", "Spells", false);
+    kind("Powers", "Psychic powers", false);
+    kind("Rifts", "Rifts", false);
     kind("Talents", "Talents", false);
+    // Two of one name on a page: each says what it belongs to.
+    std::map<std::string, int> times;
+    const auto name = [](const AbilityKnob& k) { return k.group + "/" + k.page + "/" + k.label; };
+    for (const AbilityKnob& k : knobs_) {
+        ++times[name(k)];
+    }
+    for (AbilityKnob& k : knobs_) {
+        std::string home = k.path.size() > 6 && k.path.compare(k.path.size() - 6, 6, ".value") == 0 ? k.path.substr(0, k.path.size() - 6) : k.path;
+        const size_t dot = home.rfind('.');
+        if (times[name(k)] > 1 && dot != std::string::npos) {
+            const char c = k.label[0];
+            k.label = abilityTuneWords(home.substr(0, dot)) + ": " + (c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) + k.label.substr(1);
+        }
+    }
+}
+
+float AbilityTuning::ruleWait(const Def& ability) const {
+    const Def* rules = find("Rules", "AbilityRules");
+    if (rules == nullptr) {
+        return 0.0f;
+    }
+    const double dear = std::max(ability.number("mana", 0.0), ability.number("focus", 0.0));
+    return static_cast<float>(rules->number(dear >= rules->number("dearFrom", 25.0) ? "waitDear" : "waitCheap", 0.0));
 }
 
 void AbilityTuning::add(const Def& def, const std::string& group, const Def* menu) {
     // A rules def may write a number as {"value", "min", "max", "name", "note"}: then that is its knob, and it says so itself.
-    const std::vector<std::pair<std::string, double>> numbers = def.numbers();
+    std::vector<std::pair<std::string, double>> numbers = def.numbers();
+    const bool ruled = def.kind() == "Abilities" && !def.has("cooldown");
+    if (ruled) {
+        numbers.emplace_back("cooldown", static_cast<double>(ruleWait(def)));
+    }
     for (const auto& [path, value] : numbers) {
         if (abilityTuneSkips(path)) {
             continue;
@@ -119,7 +148,8 @@ void AbilityTuning::add(const Def& def, const std::string& group, const Def* men
             if (const size_t end = bare.rfind('.'); end != std::string::npos) {
                 bare = bare.substr(end + 1);
             }
-            const std::string at = "names." + bare;
+            const std::string alone = "names." + def.defName() + "/" + bare;
+            const std::string at = menu->has(alone.c_str()) ? alone : "names." + bare;
             if (menu->has(at.c_str())) {
                 const std::string label = menu->text((at + ".label").c_str());
                 const size_t comma = k.label.rfind(", ");
@@ -145,6 +175,15 @@ void AbilityTuning::add(const Def& def, const std::string& group, const Def* men
                 k.low = 0.0f;
                 k.high = 1.0f;
             }
+        }
+        if (path.compare(0, 9, "requires.") == 0) {
+            k.label = "Ranks it needs of " + abilityTuneWords(path);
+            whole = true;
+        }
+        if (ruled && path == "cooldown") {
+            k.follows = true;
+            k.help = "It follows the rule for all (page Rules) until you change it here.";
+            k.high = std::max(k.high, 120.0f);
         }
         if (path.compare(0, 4, "air.") == 0 && !k.label.empty()) {
             // The wave of air of a landing has a speed, a push and a reach of its own beside the move's.
@@ -175,7 +214,7 @@ std::vector<AbilityTune> AbilityTuning::tidy(const std::vector<AbilityTune>& wan
         }
         const AbilityKnob& k = knobs_[at->second];
         const float value = std::clamp(abilityTuneRound(t.value, k.usual, k.step), k.low, k.high);
-        if (std::fabs(value - k.usual) > 0.25f * k.step) {
+        if (k.follows || std::fabs(value - k.usual) > 0.25f * k.step) {
             kept[at->second] = value;
         } else {
             kept.erase(at->second);
@@ -216,7 +255,7 @@ float AbilityTuning::value(const std::string& key, float fallback) const {
         }
     }
     const AbilityKnob* k = knob(key);
-    return k != nullptr ? k->usual : fallback;
+    return k == nullptr ? fallback : k->follows ? ruleWait(get(k->def)) : k->usual;
 }
 
 const Def& AbilityTuning::get(DefId id) const {

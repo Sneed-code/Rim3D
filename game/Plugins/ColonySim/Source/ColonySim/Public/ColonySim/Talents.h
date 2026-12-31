@@ -92,9 +92,12 @@ struct COLONY_API TalentRules {
     double minFactor = 0.1;         // a stat factor never goes below this
     int killSteps = 180;            // how long `when: kill` holds
     int stillSteps = 30;            // how long she stands still before `when: still` counts
+    std::map<std::string, int64_t> jobXp;  // for a finished job, by its name
+    int64_t shotXp = 0;
+    int64_t meleeHitXp = 0;
     double hurtBelow = 0.5;         // `when: hurt`: her worst body zone is under this share
 
-    static TalentRules read(const DefDatabase& defs);
+    static TalentRules read(const TunedDefs& defs);
 };
 
 // A move in use or on its way back, in steps left.

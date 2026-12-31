@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,7 +57,11 @@ public:
 
     // Every number in it with its dotted path, in the order of the names (AbilityTuning.h's knobs).
     std::vector<std::pair<std::string, double>> numbers() const;
-    // A copy of it with these numbers in place of the ones at those paths; a path that holds no number is left alone.
+    // Every number asked of any def from now on is written down as "Kind/DefName/path", until this is given nullptr. For the test that
+    // every number of the master menu (AbilityTuning.h) reaches whoever uses it. One thread only.
+    static void watch(std::set<std::string>* log);
+    // A copy of it with these numbers in place of the ones at those paths; a path that holds something else is left alone. A name without
+    // dots that isn't there is added.
     Def with(const std::vector<std::pair<std::string, double>>& numbers) const;
 
 private:

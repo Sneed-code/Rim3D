@@ -66,6 +66,11 @@ RootNumbers RootSystem::read(const Def& def) {
 
 RootSystem::RootSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, Fire& fire, const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), fire_(fire), defs_(defs) {
+    readNumbers(defs);
+}
+
+void RootSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
         if (def.has("spell.roots")) {

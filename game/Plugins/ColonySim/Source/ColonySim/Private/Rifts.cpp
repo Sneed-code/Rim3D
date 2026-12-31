@@ -90,6 +90,11 @@ bool Rift::holds(int cx, int cy) const {
 RiftSystem::RiftSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, RaidSystem& raids, CombatSystem& combat, HauntSystem& haunts,
                        const DefDatabase& defs, const GameTime& time, uint64_t seed)
     : things_(things), map_(map), health_(health), fighters_(fighters), raids_(raids), combat_(combat), haunts_(haunts), defs_(defs), time_(time), seed_(seed) {
+    readNumbers(defs);
+}
+
+void RiftSystem::readNumbers(const TunedDefs& defs) {
+    specs_.clear();
     for (const DefId id : defs.idsOfKind("Rifts")) {
         const Def& def = defs.get(id);
         RiftSpec s;

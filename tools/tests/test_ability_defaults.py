@@ -40,6 +40,13 @@ class LockIn(unittest.TestCase):
             new.pop("range", None), old.pop("range", None), new.pop("focusMost", None), old.pop("focusMost", None)
             self.assertEqual(new, old)
 
+    def test_an_ability_without_a_wait_of_its_own_gets_one(self):
+        done, left = ability_defaults.lock_in({"Abilities/Singularity/cooldown": 7.0, "Abilities/Dash/cooldown": 9.0, "Abilities/Whirlwind/cooldown": 8.0}, self.dir)
+        self.assertEqual((len(done), left), (3, []))
+        for name, wait in (("Singularity", 7), ("Dash", 9), ("Whirlwind", 8)):
+            self.assertEqual(self.get("Abilities", name)["cooldown"], wait)
+        self.assertIn("cooldown", self.get("Abilities", "Singularity")["source"])
+
     def test_every_number_in_these_files_is_found_where_it_stands(self):
         for file in (self.dir / "Abilities").glob("*.json"):
             text = file.read_text(encoding="utf-8")

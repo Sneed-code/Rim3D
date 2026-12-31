@@ -3,6 +3,9 @@
 On frontier with the shockwave spells (ilc35j). sneed asked for it on 2026-12-29. How it works: [martial-arts.md](../design/martial-arts.md),
 [pushing.md](../design/pushing.md), [ability-tuning.md](../design/ability-tuning.md), "Friends and buildings" in [abilities.md](../design/abilities.md).
 
+- **2026-12-31, for the small pack at the very end (on `mks6fz-small` cbda8aa4c):** the master menu really holds everything. Mended: the scream, roots, meteor and psychic
+  powers ignored what was changed; the rules of the meteor, storms and psychic powers, the void rift and each ability's own wait were not in it. New: a box to type in, a plain name
+  for every number, a settings file that alone decides, `check_defs.py` and `AbilityMenuTests.cpp` that catch a new spell left out. Not compiled in Unreal; look at the page's width.
 - Done: focus, dash, heroic leap, whirlwind, steel wind strike; one rule for shoving by weight; two switches for ALL spells and moves (spare friends, spare buildings);
   the master menu for every number of every spell and move, `tools/ability_defaults.py` makes the copied numbers the defaults; speed blur with a switch; icons; smoke phases that only record.
 - **Never compiled or seen in Unreal.** uecheck and simcheck are clean. Whole test suite and all 50 simulated games pass on Linux here (2026-12-30), but for the time limit in "loose joints: a heap of limbs stays cheap" (68 ms against 60 in this slow container; code this branch does not touch); no Windows run yet, start one with `tools/online_run.py` when the machines are free.

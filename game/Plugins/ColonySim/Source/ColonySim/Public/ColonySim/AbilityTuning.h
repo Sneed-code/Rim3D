@@ -13,7 +13,7 @@ namespace colony {
 // The master menu of spells, moves and talents (sneed 2026-12-29: "a master menu to edit all the variables with these spells /
 // abilities ... so i can tweak it and its a matter of locking it in later"; docs/design/ability-tuning.md).
 //
-// Every number of every Abilities and Talents def, and of the Rules defs that Rules/AbilityTuning.json names, is a knob by itself,
+// Every number of every Abilities, Talents, Powers and Rifts def, and of the Rules defs that Rules/AbilityTuning.json names, is a knob by itself,
 // so a new spell has its page the day its def is there. The defs stay as they were read: what was changed lies over them as copies
 // (`get`), a system reads its numbers through TunedDefs once at the start and again whenever something was changed. A game keeps
 // only what was changed. tools/ability_defaults.py writes a copied text into the def files: that is the "locking in".
@@ -35,6 +35,7 @@ struct AbilityKnob {
     float step = 0.05f;
     float usual = 0.0f;  // what the game ships with
     bool onOff = false;  // 0 is off, 1 is on
+    bool follows = false;  // the def doesn't hold it: until it is changed it is what the rule for all makes of it
     DefId def;
     std::string path;    // in the def
 };
@@ -59,6 +60,7 @@ public:
 
 private:
     void add(const Def& def, const std::string& group, const Def* menu);
+    float ruleWait(const Def& ability) const;  // the wait of one that has none of its own
 
     const DefDatabase& defs_;
     std::vector<AbilityKnob> knobs_;
