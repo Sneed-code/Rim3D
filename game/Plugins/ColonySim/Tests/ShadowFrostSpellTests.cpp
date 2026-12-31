@@ -417,16 +417,16 @@ TEST_CASE("Shadowbolt: whoever sees it coming steps out of its way") {
 TEST_CASE("Fighters cast both by themselves, enemies when the developer's switch says so") {
     ShadowFrostScene s(true);
     s.sim->submit(DraftCommand{s.caster, true});
-    bool mine = false, theirs = false, ring = false;
+    bool mine = false, theirs = false;
     const Entity foe = s.spawn("Human", 56.5f, 40.5f);
-    s.reg().emplace_or_replace<Faction>(foe, Faction{2});
+    s.sim->submit(SetFactionCommand{foe, 2});
     AbilityCommand options;
     options.action = AbilityAction::Options;
     options.x = 1.0f;  // no cost, no wait, and enemies cast
     options.y = 1.0f;
     options.z = 1.0f;
     s.sim->submit(options);
-    for (int i = 0; i < 1500 && !(mine && theirs && ring); ++i) {
+    for (int i = 0; i < 1500 && !(mine && theirs); ++i) {
         s.sim->step();
         for (const Entity e : {s.caster, foe}) {  // so that it goes on
             s.reg().get<Health>(e).injuries.clear();
@@ -437,11 +437,35 @@ TEST_CASE("Fighters cast both by themselves, enemies when the developer's switch
             }
             mine = mine || (e.message == "away" && e.thing == s.caster);
             theirs = theirs || (e.message == "away" && e.thing == foe);
-            ring = ring || e.message == "nova";
         }
     }
     CHECK(mine);
     CHECK(theirs);
-    MESSAGE("somebody used frost nova: " << ring);
     CHECK(s.sameAfterSave(5));
+}
+
+TEST_CASE("An enemy with a gun freezes the feet of whoever comes too near, and only with the developer's switch") {
+    for (const bool allowed : {false, true}) {
+        ShadowFrostScene s(true);
+        const Entity foe = s.spawn("Human", 43.0f, 40.5f);
+        s.sim->combat().equip(foe, s.sim->things().make(s.sim->defs().idOf("Things", "Gun_Revolver")));
+        s.sim->submit(SetFactionCommand{foe, 2});
+        AbilityCommand options;
+        options.action = AbilityAction::Options;
+        options.z = allowed ? 1.0f : 0.0f;
+        s.sim->submit(options);
+        bool ring = false, feet = false;
+        for (int i = 0; i < 400 && !feet; ++i) {
+            s.sim->step();
+            s.put(s.caster, 40.5f, 40.5f);
+            s.reg().get<Health>(s.caster).injuries.clear();
+            s.reg().get<Health>(foe).injuries.clear();
+            for (const Event& e : s.sim->events()) {
+                ring = ring || (e.type == EventType::Spell && e.message == "nova");
+                feet = feet || (e.type == EventType::Spell && e.message == "feet");
+            }
+        }
+        CHECK(ring == allowed);
+        CHECK(feet == allowed);
+    }
 }
