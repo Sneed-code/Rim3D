@@ -924,6 +924,8 @@ private:
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
 	float RagdollCreepSeconds = 0.0f;
+	TArray<FVector> RagdollStaySpots;  // where its parts were when it last went anywhere, and how long ago that is
+	float RagdollStaySeconds = 0.0f;
 	float RagdollPinSeconds = 0.0f;   // PinRagdoll: damped still until this runs out
 	bool bRagdollBlastThrown = false; // thrown by a blast: left where it flew, not steered back over its spot
 	float RagdollFastest = 0.0f;
