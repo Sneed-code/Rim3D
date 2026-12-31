@@ -1390,6 +1390,10 @@ private:
 	float RideTwist = 0.0f;
 	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
+	/** Feet in the ice of a frost nova: the way they point, and how far off that the body last wanted to turn. */
+	bool bFeetHeld = false;
+	float FeetHeldYaw = 0.0f;
+	float FeetHeldTurn = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;
 	bool bPreviewLive = false;

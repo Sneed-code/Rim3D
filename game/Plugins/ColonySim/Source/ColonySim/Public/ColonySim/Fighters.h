@@ -42,7 +42,10 @@ enum class FlightAimKind : uint8_t;
 enum class FlightAttack : uint8_t;
 class StateHasher;
 class Things;
+class AbilitySystem;
+class FrostNovaSystem;
 class GazeSystem;
+class SpellSystem;
 class WallRunSystem;
 class Weather;
 struct GameTime;
@@ -383,6 +386,7 @@ public:
         int level = 0;
         int age = 0;
         float half = 0.0f;  // half its size
+        bool falls = true;  // false: it flies straight, whatever it weighs
     };
     // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
     // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
@@ -413,6 +417,12 @@ public:
     // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
     void setWallRun(WallRunSystem* walls) { walls_ = walls; }
     void setGaze(GazeSystem* gaze) { gaze_ = gaze; }
+    // Whoever knows a spell that fighters can use by themselves uses it (FighterSpells.cpp).
+    void setSpells(AbilitySystem* abilities, SpellSystem* spells, const FrostNovaSystem* nova) {
+        abilities_ = abilities;
+        spells_ = spells;
+        nova_ = nova;
+    }
     uint64_t wallRunCount() const { return wallRuns_; }
     // Whether somebody a pawn comes down on goes down under it (def `pounce`).
     void landedOn(Entity pawn, Entity target) { landPounce(pawn, target); }
@@ -563,12 +573,14 @@ private:
         int level;
         int age;
         float half = 0.0f;  // half its size: nothing for a bullet
+        bool falls = true;
     };
 
     void plan(Entity pawn, Fighter& f);
     void planGoal(Entity pawn, Fighter& f, const PawnInfo& self);
     void setCourse(Entity pawn, Fighter& f, CellPos at, CellPos goal);
     bool dodge(Entity pawn, Fighter& f);
+    bool spellStep(Entity pawn, Fighter& f);
     // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
     bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
@@ -735,6 +747,9 @@ private:
     FlightSystem* flight_ = nullptr;
     WallRunSystem* walls_ = nullptr;
     GazeSystem* gaze_ = nullptr;
+    AbilitySystem* abilities_ = nullptr;
+    SpellSystem* spells_ = nullptr;
+    const FrostNovaSystem* nova_ = nullptr;
     uint64_t wallRuns_ = 0;
     Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;

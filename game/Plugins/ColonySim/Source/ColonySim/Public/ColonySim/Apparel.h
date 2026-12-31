@@ -40,13 +40,13 @@ struct Event;
 // a % against each class and an extra % against each subtype; damage is divided by (1 + %) for every
 // piece, so it never reaches 0. A negative % multiplies the damage by (1 + |%|) instead.
 enum class DamageClass : uint8_t { Blunt, Sharp, Elemental };
-enum class DamageSub : uint8_t { None, Fire, Cold, Toxic, Electric, Psionic };
+enum class DamageSub : uint8_t { None, Fire, Cold, Toxic, Electric, Psionic, Shadow };
 constexpr int kDamageClasses = 3;
-constexpr int kMitigationFields = 8;  // blunt, sharp, elemental, fire, cold, toxic, electric, psionic
+constexpr int kMitigationFields = 9;  // blunt, sharp, elemental, fire, cold, toxic, electric, psionic, shadow
 
 // Percentages, by field: the three classes, then the five subtypes (field 3 + subtype - 1).
 struct COLONY_API Mitigation {
-    float pct[kMitigationFields] = {0, 0, 0, 0, 0, 0, 0, 0};
+    float pct[kMitigationFields] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 
     // Reads {"blunt": 15, "sharp": 30, "elemental": 15, "fire": 10, ...} at `path`; missing fields are 0.
     static Mitigation read(const Def& def, const std::string& path);

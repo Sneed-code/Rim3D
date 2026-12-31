@@ -410,3 +410,152 @@ float4 LiveMiasma(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float 
 	}
 	return float4(light.x, light.y, light.z, 1.0 - left);
 }
+
+// Where a shadowbolt broke (docs/design/abilities.md "Shadowbolt"): ink that gives back almost nothing, its folds edged with a cold violet sheen, and
+// lit from inside by what is left of the bolt while that lasts. Heart: where it broke, Reach: how far it goes.
+float4 LiveGloom(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float3 Heart, float Reach, float T, float Steps, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float pace = max((to - from) / Steps, Wide / 128.0 * 0.55);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	float grain = 0.016 * Reach;
+	for (int i = 0; i < 180; ++i)
+	{
+		if (at >= to || left < 0.01) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		at += pace;
+		if (LOOK(u).y < 0.03)
+		{
+			at += pace * 0.6;
+			continue;
+		}
+		float3 c = p - Heart;
+		// The fine folds were flung out with it: they are drawn out along the way from the heart, and slow down as it does.
+		float r = max(length(c), 0.02);
+		float ran = 1.0 - exp(-T * 6.0);
+		float3 q = c / (grain * 8.0 * (0.35 + 0.65 * ran)) - float3(0.0, 0.0, T * 0.25);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 s = q * 2.6 + push * 2.0;
+		push = push + 0.45 * float3(LgLump(s + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(s + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(s + float3(47.0, 47.0, 47.0)) - 0.5);
+		u = u + push * (5.5 * grain / Wide);
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		float ink = g.y * g.y * 2.0;
+		float fold = 1.0 - abs(LgLump(q * 1.5 + push * 2.4) * 2.0 - 1.0);
+		float hair = 1.0 - abs(LgLump(s * 1.8 + float3(3.0, 9.0, 1.0)) * 2.0 - 1.0);
+		// What thins comes apart in threads, as ink does in water; it never blurs out.
+		float thin = saturate(1.0 - ink * 0.9);
+		ink = max(0.0, ink - thin * 0.80 * (1.0 - fold * (0.35 + 0.65 * hair)));
+		float thick = ink * 13.0 * (1.6 / max(Reach, 0.4));
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float skin = pow(max(g.z, 0.0001), 1.4);
+		float sheen = pow(fold, 4.0) * (0.35 + 0.65 * hair * hair);
+		float3 own = float3(0.0030, 0.0026, 0.0044) + float3(0.030, 0.021, 0.052) * (sheen * skin);
+		light += own * (SunLight * (0.35 + 1.6 * m.y) + SkyLight * 1.6) * lit;
+		// The bolt's own light, in seams between the folds, white-violet at the heart.
+		float hot = min(g.x * g.x * 3.2, 2.2);
+		float vein = 1.0 - abs(LgLump(q * 0.75 + push * 2.2 + float3(9.0, 2.0, 6.0)) * 2.0 - 1.0);
+		float seam = 0.006 * hot + smoothstep(0.90, 0.99, vein) * (0.35 + 0.65 * smoothstep(0.35, 0.80, hair));
+		light += (float3(0.34, 0.10, 1.0) * (hot * seam) + float3(0.85, 0.70, 1.0) * (max(hot - 1.3, 0.0) * seam * 1.3)) * (2.6 * lit);
+		light += float3(0.24, 0.08, 0.80) * (g.w * g.w * lit * 0.045 * fold * fold);
+		// Violet crumbs that go out one by one.
+		float3 grid = p * 34.0 + push * 7.0;
+		float3 cell1 = floor(grid);
+		float3 off = grid - cell1 - float3(0.5, 0.5, 0.5);
+		float crumb = step(0.94, LgHash(cell1 + float3(3.0, 7.0, 11.0))) * smoothstep(0.30, 0.04, length(off)) * saturate(m.x * m.x * 3.0);
+		light += float3(0.50, 0.22, 1.0) * (crumb * left * pace * 70.0 * exp(-T * (1.6 + 2.5 * LgHash(cell1))));
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}
+
+// A frost nova's cold (docs/design/abilities.md "Frost nova"), in a miasma's low wide box: white breath of frost that hands on nearly all the light
+// that falls on it, blue in its folds, full of snow that glints. Runs: 1 while the ring runs, then down to 0. Front: how far out it is.
+float4 LiveNova(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float High, float GroundLow, float GroundSpan, float Front, float Runs, float Seed, float T, float Steps, float3 Sun, float3 SunLight, float3 SkyLight)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low + float3(0.0, 0.0, GroundLow - 0.3) - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, GroundLow + GroundSpan + High) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float3 mid = Low + float3(0.5 * Wide, 0.5 * Wide, 0.0);
+	float cell = Wide / 256.0;
+	float pace = max((to - from) / Steps, cell * 0.5);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	float ahead = 0.74 + 0.9 * pow(saturate(0.5 + 0.5 * dot(Way, Sun)), 6.0);
+	for (int i = 0; i < 220; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = float3((p.x - Low.x) / Wide, (p.y - Low.y) / Wide, 0.5);
+		float over = p.z - (Low.z + GroundLow + GroundSpan * MORE(u).z);
+		at += pace;
+		if (over > High || over < -0.05)
+		{
+			at += pace;
+			continue;
+		}
+		u.z = max(over, 0.11) / High;
+		if (LOOK(u).y + MORE(u).x < 0.03)
+		{
+			at += pace * 0.6;
+			continue;
+		}
+		float3 o = p - mid;
+		float r = max(length(float2(o.x, o.y)), 0.2);
+		float3 out1 = float3(o.x / r, o.y / r, 0.0);
+		// The curls run out with the ring, drawn along the way it goes; they stay where it left them.
+		float drawn = lerp(1.0, 0.45, Runs * exp(-abs(r - Front) * 0.8));
+		float3 s = float3(p.x, p.y, over * 1.2) - out1 * (r * (1.0 - drawn) + 0.35 * Front * Runs * drawn);
+		float3 q = s / 0.26 - float3(0.0, 0.0, T * 0.35) + float3(Seed, Seed * 0.7, 0.0);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 f = q * 2.7 + push * 1.7;
+		float curl = 0.60 * LgLump(f) + 0.40 * LgLump(f * 2.5);
+		u = u + float3(push.x, push.y, 0.0) * (0.17 / Wide);
+		u.z = max(0.11 / High, u.z + push.z * 0.15 / High);
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		float mist = g.y * g.y * 2.0;
+		// Thick only where it runs; behind it the crystals it has raised stand in a thin haze.
+		mist *= lerp(0.30, 1.0, smoothstep(Front - 2.9, Front - 0.8, r));
+		float snow = m.x * m.x * 1.43;
+		float thin = saturate(1.3 - 1.3 * mist);
+		mist = max(0.0, mist * (0.65 + 0.75 * curl) - thin * 0.46 * (1.0 - smoothstep(0.32, 0.66, curl)));
+		float3 grid = p * 42.0 + push * 5.0 + float3(0.0, 0.0, T * 5.0);
+		float3 cell1 = floor(grid);
+		float3 off = grid - cell1 - float3(0.5, 0.5, 0.5);
+		float flake = step(0.88, LgHash(cell1 + float3(3.0, 7.0, 11.0))) * smoothstep(0.36, 0.05, length(off)) * saturate(snow * 2.5);
+		float thick = mist * 4.6 + flake * 26.0;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float deep = max(0.85 * m.y, 0.56 * pow(max(m.y, 0.0001), 0.30));
+		float sky = pow(max(g.z, 0.0001), 0.5);
+		float fold = 0.26 + 1.36 * curl;
+		float3 hue = lerp(float3(0.46, 0.72, 0.98), float3(0.95, 0.98, 1.0), saturate(sky * curl * 1.9 - 0.05));
+		light += hue * (SunLight * (0.84 * deep * ahead * fold) + SkyLight * float3(0.84, 0.98, 1.12) * ((0.30 + 0.75 * sky) * fold)) * lit;
+		float isF = flake * 26.0 / max(thick, 0.0001);
+		light += (SunLight * 0.9 + SkyLight * 0.5) * (lit * isF * pow(saturate(0.5 + 0.5 * sin(T * 21.0 + LgHash(cell1) * 60.0)), 8.0) * 2.2);
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

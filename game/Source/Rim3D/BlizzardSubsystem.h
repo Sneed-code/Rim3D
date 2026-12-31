@@ -63,6 +63,11 @@ public:
 	bool IsReady();
 	/** How white with rime somebody is, 0 to 1. */
 	float GetRime(colony::Entity Thing) const;
+	/**
+	 * The cells some cold gets to (walls keep it out of the next room) as the picture `Open` of M_BlizzardGround and M_BlizzardLook: `Half`
+	 * cells each way round X, Y (the sim's metres). Into `Reuse` if that fits. Null: those are not its cells.
+	 */
+	static UTexture2D* PaintOpen(const std::vector<uint8_t>& Cells, int32 Half, float Radius, float X, float Y, UTexture2D* Reuse, FLinearColor& OutOpenAt);
 	const FBlizzardStats& GetStats() const { return Stats; }
 
 protected:

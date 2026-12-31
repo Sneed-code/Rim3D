@@ -32,7 +32,7 @@ float apparelNum(const Def& def, const char* path, float fallback) {
 }
 
 const char* const kApparelMitigationNames[kMitigationFields] = {"blunt", "sharp", "elemental", "fire",
-                                                                 "cold",  "toxic", "electric",  "psionic"};
+                                                                 "cold",  "toxic", "electric",  "psionic", "shadow"};
 
 uint8_t apparelSlotBit(const std::string& name) {
     return name == "Head" ? kGearHead : name == "Chest" ? kGearChest : name == "Legs" ? kGearLegs : name == "Arm" ? kGearArm : 0;
@@ -74,6 +74,7 @@ DamageMix DamageMix::read(const Def& def, const std::string& path) {
               : sub == "Toxic"    ? DamageSub::Toxic
               : sub == "Electric" ? DamageSub::Electric
               : sub == "Psionic"  ? DamageSub::Psionic
+              : sub == "Shadow"   ? DamageSub::Shadow
                                   : DamageSub::None;
     return mix;
 }

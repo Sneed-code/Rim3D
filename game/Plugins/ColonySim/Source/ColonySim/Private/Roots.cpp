@@ -54,7 +54,8 @@ RootNumbers RootSystem::read(const Def& def) {
     const auto num = [&](const char* key, float& value) {
         value = std::max(0.0f, static_cast<float>(def.number((std::string("spell.roots.") + key).c_str(), static_cast<double>(value))));
     };
-    n.life = std::max(1, static_cast<int>(std::lround(def.number("spell.life", 5.0) * static_cast<double>(kRootsSteps))));
+    n.by.most = std::max(0.1f, static_cast<float>(def.number("spell.life", 5.0)));
+    n.by.read(def, "spell.roots.");
     num("hold", n.hold);
     num("shot", n.shot);
     num("blast", n.blast);
@@ -123,6 +124,10 @@ bool RootSystem::canBind(Entity thing, const std::string& ability, std::string& 
         why = "too high over the ground for roots";
         return false;
     }
+    if (!n->by.holds(bodyMassKg(defs_.get(reg.get<Thing>(thing).def)))) {
+        why = "too heavy for roots to hold";
+        return false;
+    }
     return true;
 }
 
@@ -161,7 +166,7 @@ bool RootSystem::bind(Entity thing, Entity caster, const std::string& ability, u
     r.caster = caster;
     r.ability = ability;
     r.holdMost = r.hold = n.hold * std::clamp(std::sqrt(bodyMassKg(defs_.get(reg.get<Thing>(thing).def)) / kRootsKg), 0.4f, 5.0f);
-    r.stepsLeft = n.life;
+    r.stepsLeft = std::max(1, static_cast<int>(std::lround(n.by.seconds(bodyMassKg(defs_.get(reg.get<Thing>(thing).def))) * kRootsSteps)));
     r.health = rootsHealthOf(health_, things_, thing);
     if (stun_) {
         stun_(thing, r.stepsLeft);

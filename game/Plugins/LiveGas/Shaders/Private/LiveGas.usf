@@ -118,6 +118,10 @@ void KWalls(int3 p)
 #define LIVEGAS_KERNEL KInk
 #elif LIVEGAS_WHICH == 21
 #define LIVEGAS_KERNEL KMiasma
+#elif LIVEGAS_WHICH == 22
+#define LIVEGAS_KERNEL KGloom
+#elif LIVEGAS_WHICH == 23
+#define LIVEGAS_KERNEL KNova
 #endif
 
 [numthreads(8, 8, 4)]

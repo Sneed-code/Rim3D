@@ -31,7 +31,7 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard,
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard, Shadowbolt, FrostNova,
                                    Dash, Leap, Whirlwind, SteelWind };  // the first here, the last four in Martial.h, the rest in Spells.h
 // Martial arts: they cost focus instead of mana and need a melee weapon.
 inline constexpr bool abilityMartial(AbilityKind kind) { return kind >= AbilityKind::Dash; }
@@ -122,6 +122,8 @@ struct ThrowPath {
     };
     std::vector<Point> points;     // a point a step, from where it hangs
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // the launch, metres a second
+    float turn = 0.0f;             // radians it swings round each step...
+    int turns = 0;                 // ...for so many steps
     float speed = 0.0f;
     float hitSpeed = 0.0f;
     bool reaches = true;           // false: out of reach, this is as far as it goes that way
@@ -154,6 +156,7 @@ public:
     const AbilityState* state(Entity pawn) const;
     bool knows(Entity pawn, const std::string& ability) const;
     bool grant(Entity pawn, const std::string& ability, std::string& why);
+    void teach(Entity pawn, const std::string& ability);  // the same for anybody: an enemy who casts
     void take(Entity pawn, const std::string& ability);
 
     // What every ability shares: whether they can start it now (else why not), its cost, the wait after it, and keeping their
@@ -172,6 +175,7 @@ public:
     // Developer: nothing costs mana, nothing has to wait.
     bool freeMana = false;
     bool noWait = false;
+    bool foesCast = false;  // every enemy with hands knows the spells fighters cast by themselves (FighterSpells.cpp)
 
     // ---- Telekinesis ----
     const std::vector<MindGrip>& grips() const { return grips_; }
@@ -208,6 +212,7 @@ public:
         std::vector<MindGrip> grips;
         bool freeMana = false;
         bool noWait = false;
+        bool foesCast = false;
     };
     Saved save() const;
     void restore(const Saved& saved);

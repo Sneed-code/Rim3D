@@ -415,6 +415,13 @@ bool AProtagonistPawn::Jump()
 			return true;
 		}
 	}
+	for (const colony::FrozenFeet& Held : Bridge->GetCurrentSnapshot().frozenFeet)
+	{
+		if (Held.thing == Thing)
+		{
+			return false;  // fast in the ice of a frost nova
+		}
+	}
 	if (!Actor->StartJump())
 	{
 		return false;
@@ -990,7 +997,7 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 			colony::footingSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y), static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
-		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
+		const float SimFactor = Self ? (Self->moveFactor <= 0.0f ? 0.0f : FMath::Clamp(Self->moveFactor, 0.05f, 2.0f)) : 1.0f;  // (0: feet that are held)
 		// Walk, run or sprint (sneed 2026-11-29, docs/design/gait.md): the sim's GaitRules share of the colonist's pace
 		// (40%, 140%, 210%).
 		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();

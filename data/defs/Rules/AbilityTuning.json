@@ -279,7 +279,8 @@
       "aiBurdenRange": {"label": "Enemies: burden within", "help": "", "unit": "m"},
       "aiJumpThreat": {"label": "Enemies: jump away when a foe is within", "help": "", "unit": "m"},
       "aiJumpMin": {"label": "Enemies: jump at least", "help": "", "unit": "m"},
-      "aiJumpEscape": {"label": "Enemies: jump to get away by", "help": "", "unit": "m"}
+      "aiJumpEscape": {"label": "Enemies: jump to get away by", "help": "", "unit": "m"},
+      "curve": {"label": "Bend of its way", "help": "", "unit": "degrees"}
     },
     "notRules": {}
   }

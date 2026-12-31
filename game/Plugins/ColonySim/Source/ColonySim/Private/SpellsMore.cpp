@@ -1,6 +1,7 @@
 // Knell, Frostbolt, Starless maw and Blink (sneed 2026-12-26): what each does where it lands. Docs: docs/design/abilities.md.
 #include "ColonySim/Spells.h"
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
@@ -76,6 +77,8 @@ void SpellSystem::loose(const SpellCast& c, const SpellNumbers&, float power, co
     b.vy = p.vy;
     b.vz = p.vz;
     b.level = level;
+    b.turn = p.turn;
+    b.turns = p.turns;
     b.lock = lock;
     balls_.push_back(b);
 }
@@ -202,6 +205,65 @@ void SpellSystem::shatter(const SpellBall& b, const AbilityDef&, const SpellNumb
         const cold::Vec way{b.vx / speed, b.vy / speed, b.vz / speed};
         const uint64_t seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
         frost_->blast(by, b.ability, cold::Vec{b.x - way.x * 0.35f, b.y - way.y * 0.35f, b.z - way.z * 0.35f}, way, b.level, seed);
+    }
+}
+
+// ---- Shadowbolt -----------------------------------------------------------------------------------------------------
+
+// All of it into what it struck; what is left hangs there as a small black mist, and bites whoever stands in that.
+void SpellSystem::gloom(const SpellBall& b, const SpellNumbers& n, const TraceHit& met, Rng& rng) {
+    const entt::registry& reg = things_.registry();
+    const Entity by = reg.valid(b.caster) ? b.caster : kNoEntity;
+    const float damage = damageOf(n, b.power);
+    const float radius = radiusOf(n, b.power);
+    const Entity struck = met.kind != ProjectileHitKind::None && met.thing != kNoEntity && reg.valid(met.thing) ? met.thing : kNoEntity;
+    const bool pawn = struck != kNoEntity && met.kind == ProjectileHitKind::Pawn && reg.all_of<Health, Position>(struck);
+    tell("gloom", b.caster, b.ability, b.x, b.y, b.z, b.level, pawn ? 1.0f : 0.0f);
+    if (events_ != nullptr && !events_->empty()) {
+        events_->back().target = struck;
+    }
+    // Who stands in the mist, before anybody is thrown about.
+    std::vector<Entity> in;
+    if (n.mist > 0.0f && radius > 0.0f) {
+        for (const auto [other, thing, pos, health] : reg.view<const Thing, const Position, const Health>().each()) {
+            float px = 0.0f, py = 0.0f, pz = 0.0f;
+            if (other == struck || thing.category != ThingCategory::Pawn || health.dead || !things_.spawned(other) || Map::footLevel(pos.level) != Map::footLevel(b.level) ||
+                (spares_ != nullptr && (*spares_)(b.caster, other)) || !lockAt(other, px, py, pz)) {
+                continue;
+            }
+            const float dx = px - b.x, dy = py - b.y, dz = std::max(0.0f, std::fabs(pz - b.z) - 0.6f);
+            if (std::max(0.0f, std::hypot(dx, dy) - combat_.motion().bodyRadius(other)) > radius || dz > radius) {
+                continue;
+            }
+            const TraceHit wall = combat_.trace(b.x, b.y, b.z, px, py, pz, b.level, kNoEntity, CellPos{-1, -1, 0}, false);
+            if (wall.kind == ProjectileHitKind::None || wall.t > 0.97f) {
+                in.push_back(other);
+            }
+        }
+        std::sort(in.begin(), in.end());
+    }
+    if (pawn && !reg.get<Health>(struck).dead) {
+        const Position& at = reg.get<Position>(struck);
+        if (by != kNoEntity && by != struck) {
+            combat_.noteHurt(struck, by);
+        }
+        combat_.strikePawn(struck, n.damageType, damage * (machine(struck) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, at.x - b.vx, at.y - b.vy, false});
+        // Back on their heels, by what they weigh: a man gives a good metre, an elephant nothing.
+        const float flat = std::hypot(b.vx, b.vy);
+        if (shove_ && n.shoveKg > 0.0f && flat > 0.1f && reg.valid(struck) && things_.spawned(struck) && !reg.get<Health>(struck).dead) {
+            shove_(by, struck, n.shoveKg, n.shoveSpeed * damageOf(n, b.power) / std::max(1.0f, n.damage[1]), b.vx / flat, b.vy / flat);
+        }
+    } else if (struck != kNoEntity && !pawn && reg.all_of<HitPoints, Thing>(struck) && (spares_ == nullptr || !(*spares_)(b.caster, struck))) {
+        combat_.damageBuilding(struck, static_cast<int>(std::lround(damage)));
+    }
+    for (const Entity other : in) {
+        if (!reg.valid(other) || !things_.spawned(other) || reg.get<Health>(other).dead) {
+            continue;
+        }
+        if (by != kNoEntity && by != other) {
+            combat_.noteHurt(other, by);
+        }
+        combat_.strikePawn(other, n.damageType, damage * n.mist * (machine(other) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, b.x, b.y, true});
     }
 }
 

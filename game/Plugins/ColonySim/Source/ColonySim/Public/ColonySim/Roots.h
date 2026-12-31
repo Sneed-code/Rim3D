@@ -5,6 +5,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/HoldByWeight.h"
 
 #include <cstdint>
 #include <functional>
@@ -22,12 +23,12 @@ class Things;
 struct Explosion;
 
 // Entangling roots (sneed 2026-12-28, docs/design/abilities.md "Entangling roots"): they burst out of the ground round somebody and
-// bind them, whatever their size, for five seconds like a stun. They are no thing on the map: nobody stands behind them, no shot
+// bind them, whatever their size, like a stun: a person for five seconds, heavier bodies for less (HoldByWeight.h). They are no thing on the map: nobody stands behind them, no shot
 // stops at them, no path goes round them. But they can be destroyed: whatever hurts the one they hold, or goes through or off beside
 // them, tears at them too, and when nothing holds any more they are free at once.
 
 struct RootNumbers {
-    int life = 150;         // steps they hold
+    HoldByWeight by{5.0f};  // how long they hold: a person for the whole time, an elephant for the short one
     float hold = 90.0f;     // hit points of those round a person of 75 kg; bigger bodies have thicker ones
     float shot = 0.35f;     // of its damage a shot takes from them on its way through
     float blast = 0.6f;     // and a blast, at its middle

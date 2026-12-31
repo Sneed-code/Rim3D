@@ -250,6 +250,36 @@ namespace LiveGasPlan
 		inline constexpr float Grain = 0.050f;
 	}
 
+	/** Where a shadowbolt breaks (docs/design/abilities.md "Shadowbolt"): one box round it, gone in a breath. */
+	namespace Gloom
+	{
+		inline constexpr float Lasts = 2.1f;
+		inline float CellOf(float Reach) { return 2.70f * Reach / static_cast<float>(Cells); }
+		/** The box's floor, from the ground under it: it hangs in the air round a bolt that broke high up. */
+		inline float LowOf(float HeartUp, float Reach) { return HeartUp > 1.35f * Reach ? HeartUp - 1.35f * Reach : 0.0f; }
+		inline float StepAt(float T) { return T < 0.30f ? 1.0f / 120.0f : 1.0f / 45.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+	}
+
+	/** A frost nova (docs/design/abilities.md "Frost nova"): a miasma's wide low box, over which a ring runs out as fast as the sim's. */
+	namespace Nova
+	{
+		/** Seconds until the last of it has gone. */
+		inline constexpr float Lasts = 4.2f;
+		inline float CellOf(float Reach) { return 2.30f * Reach / static_cast<float>(Miasma::CellsWide); }
+		inline float StepAt(float T) { return T < 0.9f ? 1.0f / 72.0f : 1.0f / 40.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+		inline float FrontAt(float T, float Reach, float Speed) { return T * Speed < Reach ? T * Speed : Reach; }
+		/** Metres a second it runs; 0 once it is as far as it goes. */
+		inline float RunsAt(float T, float Reach, float Speed) { return T * Speed < Reach ? Speed : 0.0f; }
+		/** 1 while it runs, then down to 0. */
+		inline float RushAt(float T, float Reach, float Speed)
+		{
+			const float Past = T - Reach / (Speed > 0.1f ? Speed : 0.1f);
+			return Past <= 0.0f ? 1.0f : std::exp(-Past / 0.35f);
+		}
+	}
+
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */
 	struct FPiece
 	{

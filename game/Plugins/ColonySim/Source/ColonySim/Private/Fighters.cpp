@@ -753,7 +753,7 @@ void FighterSystem::step() {
 
     incoming_.clear();
     for (const auto [shot, p] : reg.view<const Projectile>().each()) {
-        incoming_.push_back(Incoming{shot, p.launcher, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, 0.0f});
+        incoming_.push_back(Incoming{shot, p.launcher, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, 0.0f, true});
     }
     std::sort(incoming_.begin(), incoming_.end(), [](const Incoming& a, const Incoming& b) { return a.shot < b.shot; });
     if (explosives_ != nullptr) {
@@ -763,7 +763,7 @@ void FighterSystem::step() {
     }
     suppressionStep();  // team play: shots passing close keep heads down
     for (const FlyingThing& p : flying_) {  // whatever else flies is stepped aside from, but keeps nobody's head down
-        incoming_.push_back(Incoming{p.thing, p.by, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, p.half});
+        incoming_.push_back(Incoming{p.thing, p.by, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, p.half, p.falls});
     }
 
     order_.clear();
@@ -876,6 +876,9 @@ void FighterSystem::step() {
         if (now() >= f.nextPlan ? !waits || attacked : attacked) {
             f.nextPlan = now() + rules_.planEvery;
             plan(pawn, f);
+        }
+        if (spells_ != nullptr && spellStep(pawn, f)) {
+            continue;  // both hands and all of its mind on a spell
         }
         shieldAct(pawn, f);
         considerThrow(pawn, f);
@@ -2852,7 +2855,7 @@ bool FighterSystem::dodge(Entity pawn, Fighter& f) {
         const float cx = p.x + p.vx * t - pos.x;
         const float cy = p.y + p.vy * t - pos.y;
         const float miss = std::sqrt(cx * cx + cy * cy);
-        const float z = p.z + p.vz * t - 0.5f * g * t * t - ground;
+        const float z = p.z + p.vz * t - (p.falls ? 0.5f * g * t * t : 0.0f) - ground;
         if (miss > rules_.dodgeRadius + p.half || z < -0.2f - p.half || z > top + p.half) {
             continue;
         }

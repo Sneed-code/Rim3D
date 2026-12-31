@@ -1,5 +1,6 @@
 // Parkour: vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
 
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Solids.h"
 
@@ -1233,7 +1234,7 @@ bool ParkourSystem::jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& 
         error = "that pawn is climbing or vaulting";
         return false;
     }
-    if (health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn)) {
+    if (health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned, FeetHeld>(pawn)) {
         error = "that pawn can't jump now";
         return false;
     }
@@ -1347,7 +1348,7 @@ bool ParkourSystem::leap(Entity pawn, float height, float dx, float dy, float sp
         error = "that pawn is climbing or vaulting";
         return false;
     }
-    if (health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn)) {
+    if (health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned, FeetHeld>(pawn)) {
         error = "that pawn can't jump now";
         return false;
     }

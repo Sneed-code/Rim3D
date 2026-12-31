@@ -1,3 +1,4 @@
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Martial.h"
 
 #include "ColonySim/BodyMotion.h"
@@ -333,6 +334,10 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
     if (reg.any_of<Rider, Gliding, Casting, Levitating, Traverse, Hang>(pawn) || combat_.rollLocked(pawn) || combat_.switching(pawn) || (held_ && held_(pawn)) ||
         melee_.soulsStunned(pawn)) {
         why = "not now";
+        return false;
+    }
+    if (reg.all_of<FeetHeld>(pawn)) {
+        why = "their feet are frozen to the ground";
         return false;
     }
     if (!melee_.armed(pawn)) {

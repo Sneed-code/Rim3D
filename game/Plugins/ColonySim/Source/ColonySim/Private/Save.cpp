@@ -1,4 +1,5 @@
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/MountCalls.h"
 #include "ColonySim/Attendants.h"
@@ -969,6 +970,7 @@ struct SaveData {
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
     BlizzardSystem::Saved blizzards;  // section "blizzards" (the same)
+    FrostNovaSystem::Saved nova;      // section "frostnova" (the same)
     MeteorSystem::Saved meteors;      // section "meteors" (the same)
     // Section "martial" (docs/design/martial-arts.md): focus and charges, moves under way, and what the master menu changed.
     struct Focus {
@@ -6875,7 +6877,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("y", s.second.y);
         });
     });
-    ar.section("abilities", 1, [&] {  // mana (called psy in the file, as it was before 2026-12-26: old saves load), abilities, what minds hold and what flies (docs/design/abilities.md)
+    ar.section("abilities", 2, [&] {  // mana (called psy in the file, as it was before 2026-12-26: old saves load), abilities, what minds hold and what flies (docs/design/abilities.md)
         const auto counts = [&](const char* name, std::map<std::string, int>& all) {
             std::vector<std::pair<std::string, int>> list(all.begin(), all.end());
             ar.list(name, list, [&](std::pair<std::string, int>& one) {
@@ -6886,6 +6888,9 @@ void saveSections(Ar& ar, SaveData& d) {
         };
         ar.value("freePsy", d.abilities.freeMana);
         ar.value("noWait", d.abilities.noWait);
+        if (ar.sectionVersion() >= 2) {
+            ar.value("foesCast", d.abilities.foesCast);
+        }
         ar.list("states", d.abilities.states, [&](std::pair<Entity, AbilityState>& s) {
             ar.value("pawn", s.first);
             ar.value("psy", s.second.mana);
@@ -7280,6 +7285,50 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.roots.next);
     });
+    ar.section("frostnova", 1, [&] {  // docs/design/abilities.md "Frost nova"
+        ar.list("rings", d.nova.rings, [&](NovaRing& r) {
+            ar.value("id", r.id);
+            ar.value("caster", r.caster);
+            ar.text("ability", r.ability);
+            ar.value("x", r.x);
+            ar.value("y", r.y);
+            ar.value("z", r.z);
+            ar.value("radius", r.radius);
+            ar.value("speed", r.speed);
+            ar.value("level", r.level);
+            ar.value("age", r.age);
+            ar.value("seed", r.seed);
+            ar.require(std::isfinite(r.x + r.y + r.z + r.radius + r.speed) && r.radius > 0.0f && r.radius < 60.0f && r.speed > 0.0f && r.level >= 0 && r.level < Map::kAllLevels && r.age >= 0,
+                       "the save file has a bad frost nova");
+            ar.list("cells", r.cells, [&](uint8_t& cell) { ar.value("in", cell); });
+            ar.list("done", r.done, [&](Entity& had) { ar.value("thing", had); });
+            const int wide = 2 * r.half() + 1;
+            ar.require(r.cells.size() == static_cast<size_t>(wide * wide), "the save file has a bad frost nova");
+        });
+        ar.list("feet", d.nova.feet, [&](FrozenFeet& f) {
+            ar.value("id", f.id);
+            ar.value("thing", f.thing);
+            ar.value("caster", f.caster);
+            ar.text("ability", f.ability);
+            ar.value("x", f.x);
+            ar.value("y", f.y);
+            ar.value("z", f.z);
+            ar.value("level", f.level);
+            ar.value("stepsLeft", f.stepsLeft);
+            ar.value("stepsMost", f.stepsMost);
+            ar.value("age", f.age);
+            ar.value("health", f.health);
+            ar.value("harm", f.harm);
+            ar.value("melted", f.melted);
+            ar.value("wayX", f.wayX);
+            ar.value("wayY", f.wayY);
+            ar.value("seed", f.seed);
+            ar.require(f.level >= 0 && f.level < Map::kAllLevels && f.stepsLeft > 0 && f.stepsMost > 0 && f.age >= 0 &&
+                           std::isfinite(f.x + f.y + f.z + f.health + f.harm + f.melted + f.wayX + f.wayY),
+                       "the save file has somebody's feet badly frozen");
+        });
+        ar.value("next", d.nova.next);
+    });
     ar.section("blizzards", 1, [&] {  // docs/design/abilities.md "Blizzard"
         ar.list("storms", d.blizzards.storms, [&](Blizzard& b) {
             ar.value("id", b.id);
@@ -7364,7 +7413,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(s.radius > 0.1f && s.radius < 30.0f && std::isfinite(s.x + s.y + s.dirX + s.dirY), "the save file has a bad crater");
         });
     });
-    ar.section("spells", 4, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+    ar.section("spells", 5, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
         ar.list("casts", d.spells.casts, [&](SpellCast& c) {
             ar.value("caster", c.caster);
             ar.text("ability", c.ability);
@@ -7409,6 +7458,11 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("age", b.age);
             if (ar.sectionVersion() >= 4) {
                 ar.value("lock", b.lock);
+            }
+            if (ar.sectionVersion() >= 5) {
+                ar.value("turn", b.turn);
+                ar.value("turns", b.turns);
+                ar.require(std::isfinite(b.turn) && b.turns >= 0 && b.turns < 100000, "the save file has a bad shadowbolt");
             }
             ar.require(b.power >= 0.0f && b.power <= 1.0f && b.level >= 0 && b.level < Map::kAllLevels && std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz),
                        "the save file has a bad fireball");
@@ -10644,6 +10698,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
             to.abilities_->states()[there] = abilities->second;
             to.abilities_->freeMana = from.abilities_->freeMana;
             to.abilities_->noWait = from.abilities_->noWait;
+            to.abilities_->foesCast = from.abilities_->foesCast;
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -10674,6 +10729,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.frost_->forget(e);
         from.roots_->forget(e);
         from.blizzards_->forget(e);
+        from.nova_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -10938,6 +10994,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roots = sim.roots_->save();
     d.meteors = sim.meteors_->save();
     d.blizzards = sim.blizzards_->save();
+    d.nova = sim.nova_->save();
     d.focus.clear();
     for (const auto& [pawn, s] : sim.abilities_->states()) {
         d.focus.push_back({pawn, s.focus, {s.used.begin(), s.used.end()}});
@@ -11842,6 +11899,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.roots_->restore(d.roots);
     sim.meteors_->restore(d.meteors);
     sim.blizzards_->restore(d.blizzards);
+    sim.nova_->restore(d.nova);
     sim.tuneAbilities(d.abilityTuning);
     for (auto& [pawn, s] : sim.abilities_->states()) {
         s.focus = sim.abilities_->rules().focusMost;  // one saved before there was any: full

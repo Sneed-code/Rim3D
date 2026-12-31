@@ -190,6 +190,9 @@ public:
     // over its first `steps` steps (a finisher stepping to its place by the body; sneed 2026-11-22). The world still
     // stops it. False if no clip plays.
     bool shiftClip(Entity pawn, float metres, int steps);
+    // The clip playing carries the body `metres` in all instead of its own way (a shove by weight): between a quarter and twice as far
+    // as it was recorded. False if no clip plays.
+    bool carryClip(Entity pawn, float metres);
     // The same with `right` metres to the clip's right too; `legsWalk`: the clip is drawn on the upper body while the
     // shift goes on (the legs step it), whole after (BodyMotion::upperWhileShift).
     bool shiftClip(Entity pawn, float metres, float right, int steps, bool legsWalk);

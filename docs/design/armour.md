@@ -13,7 +13,7 @@ damage", "subtypes and weaknesses multiply"), `MonsterTests`, `VanillaGearTests`
 
 Every hit is a mix of three classes: **blunt** (fists, clubs, falls, most of a bullet, blasts),
 **sharp** (blades, arrows, bites, shrapnel) and **elemental** (fire, cold, toxic and acid, electric,
-psionic; lasers are elemental with no subtype). The mix is the DamageTypes def's `mix`, and `explosionMix`
+psionic, shadow; lasers are elemental with no subtype). The mix is the DamageTypes def's `mix`, and `explosionMix`
 for the same type set off by an explosion:
 
 | Damage type | Mix |
@@ -30,7 +30,7 @@ The wound still comes from the damage type's `hediff` (a slash wounds like a cut
 ## Mitigation
 
 Every worn piece and a creature's hide have a % against each class (`blunt`, `sharp`, `elemental`) and
-an extra % against each elemental subtype (`fire`, `cold`, `toxic`, `electric`, `psionic`). Damage is
+an extra % against each elemental subtype (`fire`, `cold`, `toxic`, `electric`, `psionic`, `shadow`). Damage is
 divided by (1 + % / 100) for every counted piece, so two 10% pieces leave 100 / 1.1 / 1.1 = 83% and it
 never reaches 0; there is no cap (500% leaves a sixth). A negative % multiplies the damage by
 (1 + |%| / 100) instead (plant fibre's -8% fire; a mechanoid's -50% electric). An elemental hit with a

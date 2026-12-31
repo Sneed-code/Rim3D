@@ -115,3 +115,67 @@ TEST_CASE("ice: round a body, spikes along the wind") {
     CHECK(ahead - 0.19f > -behind - 0.19f);  // drawn out the way the wind went
     CHECK(shape.shatter(V3{-0.2f, 0.0f, 1.2f}).size() >= 8);
 }
+
+TEST_CASE("ice: feet frozen to the ground, on two legs or eight, small or as big as an elephant") {
+    for (const float size : {0.5f, 1.0f, 2.4f}) {
+        for (const int legs : {2, 4, 8}) {
+            std::vector<Point> skin;
+            const float thick = 0.055f * size;
+            for (int leg = 0; leg < legs; ++leg) {
+                const float along = 6.2831853f * static_cast<float>(leg) / static_cast<float>(legs), out = (legs > 2 ? 0.45f : 0.12f) * size;
+                for (int z = 0; z < 40; ++z) {
+                    for (int a = 0; a < 16; ++a) {
+                        const float t = 0.3927f * static_cast<float>(a);
+                        skin.push_back(Point{V3{out * std::cos(along) + thick * std::cos(t), out * std::sin(along) + thick * std::sin(t), 1.0f + 0.02f * size * static_cast<float>(z)}, 0.02f * size});
+                    }
+                }
+            }
+            Numbers numbers;
+            numbers.seed = 7;
+            numbers.cell *= std::max(0.7f, size);
+            const float high = 0.36f * size;
+            const auto ground = [](float, float) { return 1.0f; };
+            const Shape shape = onFeet(numbers, skin, V3{-4.0f, 0.0f, 1.0f}, high, size, ground);
+            ICE_REQUIRE(!shape.empty());
+            const Mesh mesh = shape.mesh();
+            float top = 0.0f, wide = 0.0f, ahead = 0.0f, behind = 0.0f;
+            for (const Vertex& v : mesh.vertices) {
+                top = std::max(top, v.at.z - 1.0f);
+                wide = std::max(wide, std::hypot(v.at.x, v.at.y));
+                ahead = std::max(ahead, v.at.x);
+                behind = std::max(behind, -v.at.x);
+            }
+            CAPTURE(size);
+            CAPTURE(legs);
+            CHECK(top > 0.5f * high);          // it climbs the legs,
+            CHECK(top < 1.9f * high + 0.12f);  // and stays below the knees but for a spike
+            CHECK(wide > (legs > 2 ? 0.5f : 0.2f) * size);
+            CHECK(wide < 1.4f * size + 0.15f);
+            CHECK(ahead > behind - 0.06f * size);  // away from where the cold came from
+            CHECK(shape.shatter(V3{-0.3f * size, 0.0f, 1.0f + 0.2f * size}).size() >= 5);
+            CHECK(onFeet(numbers, skin, V3{-4.0f, 0.0f, 1.0f}, high, size, ground).mesh().vertices.size() == mesh.vertices.size());
+        }
+    }
+    CHECK(onFeet(Numbers{}, {}, V3{}, 0.3f, 1.0f, [](float, float) { return 0.0f; }).empty());
+}
+
+TEST_CASE("ice: crystals in a frost nova's front stand where they may, lean outwards and come as the ring does") {
+    const auto free = [](float x, float y) { return !(x > 2.0f && std::fabs(y) < 2.0f); };  // somebody stands there, say
+    const auto ground = [](float x, float) { return 0.1f * x; };
+    const Mesh m = onRing(77u, 8.0f, 18.0f, free, ground);
+    ICE_REQUIRE(!m.vertices.empty());
+    CHECK(m.triangles.size() / 3 < 18000);
+    int stray = 0, high = 0, early = 0, buried = 0;
+    for (const Vertex& v : m.vertices) {
+        const float d = std::hypot(v.root.x, v.root.y);
+        stray += !free(v.root.x, v.root.y) && !free(v.root.x - 0.25f, v.root.y - 0.25f) && !free(v.root.x - 0.25f, v.root.y + 0.25f) ? 1 : 0;
+        high += v.at.z - ground(v.at.x, 0.0f) > 1.15f || d > 8.0f ? 1 : 0;
+        early += v.when < kRingClock * (d / 18.0f - 0.14f) ? 1 : 0;
+        buried += v.root.z > ground(v.root.x, 0.0f) ? 1 : 0;
+    }
+    CHECK(stray == 0);
+    CHECK(high == 0);
+    CHECK(early == 0);
+    CHECK(buried == 0);
+    CHECK(onRing(78u, 8.0f, 18.0f, free, ground).vertices.size() != m.vertices.size());
+}

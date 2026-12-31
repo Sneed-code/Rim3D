@@ -174,6 +174,7 @@ class PushSystem;
 class Spares;
 class FrostSystem;
 class BlizzardSystem;
+class FrostNovaSystem;
 class RootSystem;
 class Economy;
 class ConvoySystem;
@@ -935,6 +936,8 @@ public:
     const FrostSystem& frost() const { return *frost_; }
     BlizzardSystem& blizzards() { return *blizzards_; }
     const BlizzardSystem& blizzards() const { return *blizzards_; }
+    FrostNovaSystem& nova() { return *nova_; }
+    const FrostNovaSystem& nova() const { return *nova_; }
     RootSystem& roots() { return *roots_; }
     const RootSystem& roots() const { return *roots_; }
     FlungSystem& flung() { return *flung_; }
@@ -1717,6 +1720,7 @@ private:
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<FrostNovaSystem> nova_;      // after fire_ (abilities.md "Frost nova")
     std::unique_ptr<BlizzardSystem> blizzards_;  // after fire_ (abilities.md "Blizzard")
     std::unique_ptr<RootSystem> roots_;          // after fire_ (abilities.md "Entangling roots")
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)

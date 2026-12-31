@@ -38,6 +38,10 @@ struct FSpellGasStats
 	int32 Maws = 0;          // starless maws that were worked out live
 	int32 Rifts = 0;         // of void rifts, worked out live
 	int32 RiftFrames = 0;    // frames x those on the screen
+	int32 Glooms = 0;        // shadowbolts whose ink was worked out live
+	int32 GloomFrames = 0;
+	int32 Novas = 0;         // frost novas whose cold was
+	int32 NovaFrames = 0;
 	int32 MawFrames = 0;     // frames x such maws on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
@@ -90,6 +94,10 @@ public:
 	 * through doors and is stirred by whoever walks in it. Returns its number, for ShutMaw; 0 as for Blow.
 	 */
 	uint32 OpenMaw(const FVector& Floor, float ReachM, int32 Level);
+	/** Where a shadowbolt breaks (docs/design/abilities.md): ink flung `ReachM` out of `Heart`, most of it on the way it went; 0 as for Blow. */
+	uint32 Gloom(const FVector& Floor, const FVector& Heart, const FVector& Way, float ReachM, int32 Level);
+	/** A frost nova: cold that runs `ReachM` out over the ground from `Floor`; 0 as for Blow. */
+	uint32 Nova(const FVector& Floor, float ReachM, float SpeedMps, int32 Level);
 	/** Each frame it stands: `bOwn`, the player's side sees through it, darkly. False: it is not there (any more). */
 	bool KeepMaw(uint32 Number, bool bOwn);
 	void ShutMaw(uint32 Number);
@@ -190,6 +198,10 @@ private:
 	TObjectPtr<UMaterialInterface> ColdMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> InkMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> GloomMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> NovaMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> MiasmaMaterial;
 	uint32 LastBlow = 0;

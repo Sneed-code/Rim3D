@@ -750,6 +750,22 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		Yaw = DrawnYaw;
 	}
+	// Frozen to the ground by the feet (abilities.md "Frost nova") a body turns over them as far as hips and waist go, no farther.
+	const bool bFeetIced = Frost && Frost->AreFeetHeld(Thing) && !Now.dead && !Now.downed && !bRagdoll;
+	if (bFeetIced && !bTeleported)
+	{
+		if (!bFeetHeld)
+		{
+			FeetHeldYaw = DrawnYaw;
+			FeetHeldTurn = 0.0f;
+		}
+		constexpr float Most = 75.0f;
+		const float Turn = FMath::FindDeltaAngleDegrees(FeetHeldYaw, Yaw);
+		// Something right behind them: they stay turned to the side they already are.
+		FeetHeldTurn = FMath::Abs(Turn) > 105.0f && Turn * FeetHeldTurn < 0.0f ? FMath::Sign(FeetHeldTurn) * Most : FMath::Clamp(Turn, -Most, Most);
+		Yaw = FRotator::NormalizeAxis(FeetHeldYaw + FeetHeldTurn);
+	}
+	bFeetHeld = bFeetIced && !bTeleported;
 	// The facing drawn follows Yaw as a damped spring (PawnDrawnYawRate): the sim turns a body up to 30 degrees in a few
 	// frames, and a facing that starts or stops turning at once jolts every bone (docs/design/pawns.md "No pops").
 	if (bTeleported || DeltaTime * Speed <= 0.0f)
@@ -1026,6 +1042,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// (An execution's clips have their feet and knees where they belong already.)
 		In.bPlantFeet = bMotionOnFeet && Now.executing == colony::kNoEntity && ((IsInMotionClip() && !bMotionUpper) || LegsClipWeight > 0.001f) && !Now.downed && !Now.crawling && !IsJumping() &&
 			!KneelMontage.IsValid() && !RideClimbMontage.IsValid();
+		In.bFeetStuck = bFeetHeld && !Now.crawling && !IsJumping() && RollProgress <= 0.0f;
+		In.StuckArms = Now.weapon.valid() ? 0.0f : 1.0f;
 		In.bHitLayer = true;
 		In.LimpLeft = LimpLeft;
 		In.LimpRight = LimpRight;

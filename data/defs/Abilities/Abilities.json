@@ -183,11 +183,11 @@
   {
     "defName": "EntanglingRoots",
     "label": "entangling roots",
-    "description": "Call up what lies in the ground under somebody. Roots burst out all round them, wind about them from the feet up and pull tight, whatever their size: a man, a bull, a war machine. For five seconds they can do nothing. The roots stop no shot and no blade, but what goes through them tears them, and fire eats them; once enough of them is gone, whoever they hold is free.",
-    "source": "sneed 2026-12-28: \"next spell is entanglsih roots ... roots burst out over a target and wrap around it constricting them ... it has to adjust to the target size. it restrains them like a stun for 5 seconds. the roots are destructible but offer no protection. 10 mana.\" How much the roots stand and the range are ours.",
+    "description": "Call up what lies in the ground under somebody. Roots burst out all round them, wind about them from the feet up and pull tight, a man, a bull or a war machine. A person can do nothing for five seconds, an elephant for two, and what is as heavy as a tank walks on. The roots stop no shot and no blade, but what goes through them tears them, and fire eats them; once enough of them is gone, whoever they hold is free.",
+    "source": "sneed 2026-12-28: \"next spell is entanglsih roots ... roots burst out over a target and wrap around it constricting them ... it has to adjust to the target size. it restrains them like a stun for 5 seconds. the roots are destructible but offer no protection. 10 mana.\" 2026-12-31: heavier things break free sooner (2 s, an elephant or a huge mech), tanks aren't held. How much the roots stand and the range are ours.",
     "kind": "Roots", "slot": 22, "bar": 24, "icon": "ability_entanglingroots",
     "mana": 10, "range": 25, "breakBlow": 12,
-    "spell": {"charge": 0.5, "throwSteps": 12, "life": 5, "roots": {"hold": 90, "shot": 0.35, "blast": 0.6, "burn": 12, "high": 4}},
+    "spell": {"charge": 0.5, "throwSteps": 12, "life": 5, "roots": {"hold": 90, "holdHeavy": 2, "light": 90, "heavy": 5000, "limit": 10000, "shot": 0.35, "blast": 0.6, "burn": 12, "high": 4}},
     "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.roots"]
   },
   {
@@ -318,5 +318,63 @@
       "blizzard": { "slowPerSecond": 0.05, "slowMost": 0.75, "thaw": 10, "celsius": -50 }
     },
     "ours": ["mana", "range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.every", "spell.damage", "spell.penetration", "spell.machineShare", "spell.blizzard.slowMost"]
+  },
+  {
+    "defName": "Shadowbolt",
+    "label": "shadowbolt",
+    "description": "Black energy boils up in your palm and you throw it at a walk. It flies fast in a slight curve and follows nobody, so it can be stepped away from. Whatever it hits takes all of it, and bursts it: the small black mist it leaves gnaws a little at everyone standing in that.",
+    "source": "sneed 2026-12-31: \"throw a inky highly detailed powerful bolt of energy at a target. does full damage to target it hits (if any) the small aoe of inky dark void mist does minor (15%) of the base damage. 20 mana. its a bolt and can be lobbed from a decent distance but fires straight and if it hits anything it explodes ... the cast time is brief ... you slow a bit moving to throw it ... its not a seeking bolt but curves slightly so its dodgable. base damage ... 30\". It waits by the one rule for all. Range, speed, the curve and the size of the mist are ours.",
+    "kind": "Shadowbolt",
+    "slot": 30,
+    "bar": 32,
+    "icon": "ability_shadowbolt",
+    "mana": 20,
+    "range": 36,
+    "breakBlow": 12,
+    "spell": {
+      "charge": 0.45,
+      "hold": 2.0,
+      "least": 1.0,
+      "throwSteps": 8,
+      "windUp": 0.55,
+      "straight": true,
+      "speed": 28,
+      "curve": 9,
+      "radius": [2.2, 2.2],
+      "damage": [30, 30],
+      "mist": 0.15,
+      "shove": {"kg": 60, "speed": 10},
+      "damageDef": "Shadow",
+      "penetration": 0.2,
+      "machineShare": 1,
+      "ball": [0.07, 0.155],
+      "showsAt": 0.6
+    },
+    "ours": ["range", "breakBlow", "spell.charge", "spell.hold", "spell.throwSteps", "spell.windUp", "spell.speed", "spell.curve", "spell.radius", "spell.penetration", "spell.shove", "spell.ball", "spell.showsAt"]
+  },
+  {
+    "defName": "FrostNova",
+    "label": "frost nova",
+    "description": "Drive the cold out of yourself into the ground. A ring of frost runs out eight metres on every side and freezes the feet of whoever it passes to the spot. They can't go anywhere, though they can still shoot, swing and block. A person stands fast for eight seconds, an elephant for two, and what is as heavy as a tank doesn't notice. A hard blow cracks the ice, and fire melts it.",
+    "source": "sneed 2026-12-31: \"works like the wow one - a big aoe freezes things at the ground rooting them lasts up to 8 seconds heavier things break free sooner (2 sec) ... heaviest is like, an elephant / huge mech. beyond a certain size ie tanks they're not affected. does very minor chill damage. 20 second cooldown 20 mana.\" cooldown 20 s. How far it reaches, how hard a blow cracks it and the harm are ours.",
+    "kind": "FrostNova",
+    "slot": 31,
+    "bar": 33,
+    "icon": "ability_frostnova",
+    "mana": 20,
+    "cooldown": 20,
+    "range": 8,
+    "breakBlow": 12,
+    "spell": {
+      "charge": 0.45,
+      "throwSteps": 14,
+      "windUp": 0.6,
+      "radius": [8, 8],
+      "damage": [3, 3],
+      "damageDef": "Frostbite",
+      "penetration": 0,
+      "nova": { "speed": 18, "hold": 8, "holdHeavy": 2, "light": 90, "heavy": 5000, "limit": 10000, "breaks": 10, "high": 1.2, "melt": 3 }
+    },
+    "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.windUp", "spell.radius", "spell.damage", "spell.nova.speed", "spell.nova.light", "spell.nova.heavy", "spell.nova.limit", "spell.nova.breaks", "spell.nova.high", "spell.nova.melt"]
   }
 ]

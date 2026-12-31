@@ -211,9 +211,11 @@ TEST_CASE("Entangling roots: ten mana, five seconds in which they can do nothing
     CHECK(a->cooldown == doctest::Approx(10.0f));
 }
 
-TEST_CASE("Entangling roots: the same for a big animal and a war machine, whose roots stand more") {
+// (sneed 2026-12-31: "heavier things break free sooner (2 sec) - that's kind of true for entangling roots too")
+TEST_CASE("Entangling roots: a big animal and a war machine too, whose roots stand more but hold for less long") {
     float small = 0.0f;
-    for (const char* def : {"Human", "Elephant", "Mech_Centipede"}) {
+    int shortest = 151;
+    for (const char* def : {"Human", "Mech_Centipede", "Elephant"}) {
         if (!rootsTestDefs()->idOf("PawnKinds", def).valid() && rootsTestDefs()->find("Races", def) == nullptr && rootsTestDefs()->find("Things", def) == nullptr) {
             continue;
         }
@@ -226,7 +228,11 @@ TEST_CASE("Entangling roots: the same for a big animal and a war machine, whose 
         if (small == 0.0f) {
             small = r.holdMost;
         }
-        for (int i = 0; i < 140; ++i) {
+        const int most = r.stepsLeft + r.age;
+        CHECK(most < shortest);
+        shortest = most;
+        CHECK(most >= 59);
+        for (int i = 0; i < r.stepsLeft - 8; ++i) {
             s.sim->step();
         }
         CHECK(s.reg().all_of<Stunned>(foe));

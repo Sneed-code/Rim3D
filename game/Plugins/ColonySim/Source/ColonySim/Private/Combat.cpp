@@ -1,5 +1,6 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Fighters.h"
 
@@ -5798,6 +5799,9 @@ bool CombatSystem::dodgeRoll(Entity pawn, float dx, float dy, std::string* why, 
     }
     if (health_.incapacitated(pawn)) {
         return fail("that pawn can't roll (downed or dead)");
+    }
+    if (reg.all_of<FeetHeld>(pawn)) {
+        return fail("their feet are frozen to the ground");
     }
     Posture& posture = reg.get<Posture>(pawn);
     if (posture.stance == Stance::Prone) {

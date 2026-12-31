@@ -92,6 +92,11 @@ namespace
 			{ERim3DAction::ActionSlot29, TEXT("ActionSlot29"), TEXT("Action bar slot 29"), KeyBindBarGroup, EKeys::NumPadZero},
 			{ERim3DAction::ActionSlot30, TEXT("ActionSlot30"), TEXT("Action bar slot 30"), KeyBindBarGroup, EKeys::Decimal},
 			{ERim3DAction::ActionSlot31, TEXT("ActionSlot31"), TEXT("Action bar slot 31"), KeyBindBarGroup, EKeys::Divide},
+			{ERim3DAction::ActionSlot32, TEXT("ActionSlot32"), TEXT("Action bar slot 32"), KeyBindBarGroup, EKeys::Multiply},
+			{ERim3DAction::ActionSlot33, TEXT("ActionSlot33"), TEXT("Action bar slot 33"), KeyBindBarGroup, EKeys::Subtract},
+			{ERim3DAction::ActionSlot34, TEXT("ActionSlot34"), TEXT("Action bar slot 34"), KeyBindBarGroup, EKeys::Add},
+			{ERim3DAction::ActionSlot35, TEXT("ActionSlot35"), TEXT("Action bar slot 35"), KeyBindBarGroup, EKeys::ScrollLock},
+			{ERim3DAction::ActionSlot36, TEXT("ActionSlot36"), TEXT("Action bar slot 36"), KeyBindBarGroup, EKeys::Pause},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::Insert},
 			{ERim3DAction::ToggleView, TEXT("FirstPerson"), TEXT("First person on or off"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
@@ -127,7 +132,7 @@ namespace
 		return nullptr;
 	}
 
-	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot31; }
+	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot36; }
 
 	/** Its key is read while walking about, so one that the action bar has as well would do two things at once. */
 	bool KeyBindOnFoot(const FKeyBindRow& Row)

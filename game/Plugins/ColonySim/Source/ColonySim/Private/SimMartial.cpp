@@ -1,5 +1,6 @@
 // Martial arts, the one pushing rule and the master menu, the Sim's side (docs/design/martial-arts.md, pushing.md, ability-tuning.md).
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Roots.h"
@@ -24,6 +25,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Push.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Spares.h"
 #include "ColonySim/Fire.h"
@@ -54,6 +56,7 @@ void Sim::setUpMartial() {
     spells_->setSpares(spares_.get());
     frost_->setSpares(spares_.get());
     blizzards_->setSpares(spares_.get());
+    nova_->setSpares(spares_.get());
     cyclones_->setSpares(spares_.get());
     gravity_->setSpares(spares_.get());
     surge_->setSpares(spares_.get());
@@ -61,6 +64,7 @@ void Sim::setUpMartial() {
     abilityTuning_ = std::make_unique<AbilityTuning>(*defs_);
     push_ = std::make_unique<PushSystem>(*things_, map_, *combat_, *health_, *melee_, *thrown_, *flung_, *defs_);
     push_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    spells_->setShove([this](Entity by, Entity met, float kg, float speed, float dx, float dy) { push_->pawn(by, PushMover{kg, speed, 1.0f}, met, dx, dy); });
     martial_ = std::make_unique<MartialSystem>(*things_, map_, *combat_, *health_, *melee_, *parkour_, *flung_, *abilities_, *push_, *defs_, time_);
     martial_->setEventLog(&events_);
     martial_->setFoes([this](Entity pawn, Entity other) { return fighters_->foes(pawn, other); });
@@ -84,6 +88,8 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     spells_->readNumbers(defs);
     frost_->readNumbers(defs);
     blizzards_->readNumbers(defs);
+    nova_->readNumbers(defs);
+    roots_->readNumbers(defs);
     surge_->readNumbers(defs);
     dread_->readNumbers(defs);
     roots_->readNumbers(defs);

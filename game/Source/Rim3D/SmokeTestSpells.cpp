@@ -130,6 +130,9 @@ namespace
 		// Entangling roots (2026-12-28).
 		FRootsStats RootsBefore;
 		FBlizzardStats BlizzardBefore;
+		FFrostStats FrostFeetBefore;
+		FArcaneStats GloomBefore;
+		FVector2D FeetAt = FVector2D::ZeroVector;
 		colony::Entity Held = colony::kNoEntity;
 		FVector2D HeldAt = FVector2D::ZeroVector;
 		float HeldMoved = 0.0f;  // metres it was drawn away from where they caught it, at worst
@@ -225,7 +228,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:DimensionalDoor", "ability:Blizzard"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:DimensionalDoor", "ability:Blizzard", "ability:Shadowbolt", "ability:FrostNova"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1417,6 +1420,75 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			}
 		};
 		Phases.Add(MoveTemp(Freeze));
+	}
+
+	// A shadowbolt at a raider ten metres off, then a frost nova with one beside: they only write down (docs/setup/record-only-checks.md).
+	const auto Ice = [this]() { return GetWorld()->GetSubsystem<UFrostSubsystem>(); };
+	const auto Ink = [this]() { return GetWorld()->GetSubsystem<UArcaneFxSubsystem>(); };
+	for (const bool bNova : {false, true})
+	{
+		FPhase Dark;
+		Dark.Name = bNova ? TEXT("spells_frostnova") : TEXT("spells_shadowbolt");
+		Dark.WarmupSeconds = 0.3f;
+		Dark.MeasureSeconds = bNova ? 6.0f : 3.5f;
+		Dark.ScreenshotAt = bNova ? 2.2f : 0.95f;
+		Dark.Setup = [=, this]()
+		{
+			const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (!Me || !Ice() || !Ink())
+			{
+				Fail(TEXT("spells_shadowbolt: the protagonist is gone, or a drawing subsystem did not start"));
+				return;
+			}
+			State->FrostFeetBefore = Ice()->GetStats();
+			State->GloomBefore = Ink()->GetStats();
+			State->Held = colony::kNoEntity;
+			const colony::CellPos Stand{FMath::FloorToInt32(Me->x) + (bNova ? 3 : 10), FMath::FloorToInt32(Me->y) + 1, Me->level};
+			State->FeetAt = FVector2D(Stand.x + 0.5, Stand.y + 0.5);
+			Bridge()->Submit(colony::SpawnThingCommand{"Human", Stand, 1});
+			Bridge()->StepOnce();
+			for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+			{
+				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && State->Held == colony::kNoEntity && FVector2D::Distance(State->FeetAt, FVector2D(View.x, View.y)) < 1.0)
+				{
+					State->Held = View.id;
+				}
+			}
+			Spells()->CastForTest(bNova ? 31 : 30, FVector(State->FeetAt.X, State->FeetAt.Y, Me->z + 1.2));
+			if (!bNova)
+			{
+				Spells()->ReleaseForTest();
+			}
+		};
+		Dark.Verify = [=, this]()
+		{
+			if (!Ice() || !Ink())
+			{
+				return;
+			}
+			const FFrostStats& Frost = Ice()->GetStats();
+			const FArcaneStats& Arcane = Ink()->GetStats();
+			PhaseNumbers.Add(TEXT("shadowbolts"), Arcane.Glooms - State->GloomBefore.Glooms);
+			PhaseNumbers.Add(TEXT("shadowBursts"), Arcane.GloomBursts - State->GloomBefore.GloomBursts);
+			PhaseNumbers.Add(TEXT("shadowHeldFrames"), Arcane.HeldFrames - State->GloomBefore.HeldFrames);
+			PhaseNumbers.Add(TEXT("novas"), Frost.Novas - State->FrostFeetBefore.Novas);
+			PhaseNumbers.Add(TEXT("novaFeetIced"), Frost.FeetIced - State->FrostFeetBefore.FeetIced);
+			PhaseNumbers.Add(TEXT("novaFeetFrames"), Frost.FeetFrames - State->FrostFeetBefore.FeetFrames);
+			PhaseNumbers.Add(TEXT("feetWorstMakeMs"), Frost.WorstMakeMs);
+			if (!bNova && (Arcane.Glooms == State->GloomBefore.Glooms || Arcane.GloomBursts == State->GloomBefore.GloomBursts))
+			{
+				Notes.Add(TEXT("SHADOWBOLT CHECK (record only): it was not thrown, or it never broke"));
+			}
+			if (bNova && Frost.Novas == State->FrostFeetBefore.Novas)
+			{
+				Notes.Add(TEXT("FROST NOVA CHECK (record only): no ring ran out"));
+			}
+			else if (bNova && Frost.FeetIced == State->FrostFeetBefore.FeetIced)
+			{
+				Notes.Add(TEXT("FROST NOVA CHECK (record only): nobody's feet got ice (M_SpellIce, art step spell-art)"));
+			}
+		};
+		Phases.Add(MoveTemp(Dark));
 	}
 
 	// Martial arts (docs/design/martial-arts.md), with a longsword at a raider who stands four metres off. New: they only write down.

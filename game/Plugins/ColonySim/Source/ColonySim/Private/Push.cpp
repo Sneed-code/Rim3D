@@ -168,13 +168,19 @@ PushResult PushSystem::pawn(Entity by, const PushMover& mover, Entity met, float
         out.outcome = PushOutcome::Shove;  // held up by what it rides, say
     }
     if (reg.valid(met) && !reg.any_of<Rider, Mount, Thrown>(met)) {
-        combat_.motion().push(met, dx, dy, std::min(rules_.shoveMost, rules_.shovePerSpeed * v), 12);
+        const float metres = std::min(rules_.shoveMost, rules_.shovePerSpeed * v);
+        combat_.motion().push(met, dx, dy, metres, 12);
         const Position& at = reg.get<Position>(met);
         HitFrom from;
         from.known = true;
         from.x = at.x - dx;
         from.y = at.y - dy;
+        // A person steps back under it (the stagger clips), as far as the knock is worth; what has no such clips keeps the plain push.
+        from.blow = combat_.motion().hasClips(met);
         combat_.stagger(met, from);
+        if (from.blow) {
+            combat_.motion().carryClip(met, metres);
+        }
     }
     return out;
 }

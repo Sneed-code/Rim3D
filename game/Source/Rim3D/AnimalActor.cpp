@@ -513,7 +513,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	const float Vx = Before ? FMath::Lerp(Before->vx, Now.vx, Alpha) : Now.vx;
 	const float Vy = Before ? FMath::Lerp(Before->vy, Now.vy, Alpha) : Now.vy;
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
-	float Moving = bRising ? 0.0f : Velocity.Size2D();  // its legs climb, they don't walk
+	// Its feet frozen to the ground (abilities.md "Frost nova"): it neither walks nor turns, the rest of it goes on.
+	const bool bFeetIced = Frost && Frost->AreFeetHeld(Thing) && !bTeleported && !bRising && !Now.dead && !Now.downed;
+	const float YawHeld = Yaw;
+	float Moving = bRising || bFeetIced ? 0.0f : Velocity.Size2D();  // its legs climb, they don't walk
 
 	if (bRising)
 	{
@@ -564,14 +567,18 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
 	}
-	if (Now.turnPerStep <= 0.0f || bTeleported)
+	if (bFeetIced)
+	{
+		Yaw = YawHeld;
+	}
+	if (Now.turnPerStep <= 0.0f || bTeleported || bFeetIced)
 	{
 		HeavyTurnRate = 0.0f;
 	}
 	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
 	// heavy pace, its legs walking it round (below), instead of only its turret.
 	float TurnLeftDeg = 0.0f;
-	if (Now.lifeStage < 0 && !bRising && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
+	if (Now.lifeStage < 0 && !bRising && !bFeetIced && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
 	{
 		float WantYaw = Yaw;
 		FVector Target;
