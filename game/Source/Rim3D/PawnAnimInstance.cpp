@@ -78,6 +78,9 @@ namespace
 	constexpr float PawnStuckTwistRate = 140.0f;
 	constexpr float PawnStuckRate = 14.0f;
 	constexpr double PawnStuckDrop = 0.22;
+	constexpr float PawnStuckLurch = 30.0f;          // degrees the waist would go over
+	constexpr float PawnStuckArmsOut = 52.0f;        // degrees the arms go out
+	constexpr float PawnStuckLurchSeconds = 2.4f;
 	// Turning faster than steps can follow (degrees a second, smoothed), the feet let go and pivot round with the body on
 	// the spot, the way a person spins on the balls of the feet, instead of being held while the hips wring the legs
 	// round; they take hold again once the turn has slowed below PawnStandPivotEnd for PawnStandPivotSettle seconds.
@@ -678,6 +681,9 @@ private:
 	bool bStuck = false;
 	float TwistMost = PawnStandTwistMax;
 	FVector StuckShift = FVector::ZeroVector;
+	/** Seconds since the ground took hold of its feet: the body lurches on over them and the arms go out for balance. */
+	float StuckFor = 100.0f;
+	float StuckArms = 0.0f;
 	/** The fight's feet (docs/design/melee-feet.md): wanted (set in the update; the rule itself is Plant above), and where the ankles
 	 *  were drawn last (world), which it takes hold from. */
 	bool bWantPlant = false;
@@ -2013,7 +2019,10 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 	}
 
 	// Standing feet and turns are worked out in Evaluate, where the feet are known.
-	bStuck = In.bFeetStuck && !In.bTeleported;
+	const bool bStuckNow = In.bFeetStuck && !In.bTeleported;
+	StuckFor = bStuckNow && !bStuck ? 0.0f : FMath::Min(StuckFor + DeltaTime, 100.0f);
+	bStuck = bStuckNow;
+	StuckArms = In.StuckArms;
 	TwistMost = FMath::FInterpConstantTo(TwistMost, bStuck ? PawnStuckTwistMax : PawnStandTwistMax, DeltaTime, PawnStuckTwistRate);
 	bWantFootLock = bStuck || (Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting);
 	bWantPlant = In.bPlantFeet && !bStuck;
@@ -2489,9 +2498,26 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		Pose[Pelvis].AddToTranslation(PawnParentRotation(Pose, Pelvis).UnrotateVector(FVector(0.0, 0.0, -Dip)));
 	}
+	// Frozen to the ground a moment ago: the body goes on over its held feet, comes back, and once more, and the arms go out for balance.
+	FQuat StuckLurch = FQuat::Identity;
+	float StuckOut = 0.0f;
+	FVector StuckLeft = FVector::ZeroVector;
+	if (StuckFor < PawnStuckLurchSeconds && PawnBoneValid(Pose, UpperArm[0]) && PawnBoneValid(Pose, UpperArm[1]))
+	{
+		StuckLeft = PawnBonePlace(Pose, UpperArm[0]) - PawnBonePlace(Pose, UpperArm[1]);
+		StuckLeft.Z = 0.0;
+		if (StuckLeft.Normalize())
+		{
+			const float Fades = 1.0f - FMath::SmoothStep(0.7f * PawnStuckLurchSeconds, PawnStuckLurchSeconds, StuckFor);
+			const float Lean = PawnStuckLurch * Fades * FMath::Exp(-1.9f * StuckFor) * FMath::Sin(6.2f * StuckFor);
+			// (Up turned toward the front: about the left side's own line.)
+			StuckLurch = FQuat(FVector::CrossProduct(FVector::ZAxisVector, FVector::CrossProduct(FVector::ZAxisVector, StuckLeft)), FMath::DegreesToRadians(Lean));
+			StuckOut = PawnStuckArmsOut * StuckArms * Fades * FMath::SmoothStep(0.0f, 0.22f, StuckFor) * FMath::Exp(-1.1f * StuckFor);
+		}
+	}
 	// Recoil is a turn about the waist, not about the floor. Feet stay on their original path.
 	const FQuat HitLean = Proxy ? Proxy->Inputs.HitLean : FQuat::Identity;
-	PawnTurnBone(Pose, SpineLow, HitLean * TwistAt[0] * PatchBody * LimpBody);
+	PawnTurnBone(Pose, SpineLow, StuckLurch * HitLean * TwistAt[0] * PatchBody * LimpBody);
 	const FQuat Torso = PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::Torso)].Angle * 0.5);
 	PawnTurnBone(Pose, SpineMid, TwistAt[1] * Torso);
 	PawnTurnBone(Pose, PawnBoneValid(Pose, SpineHigh) ? SpineHigh : SpineMid, TwistAt[2] * Torso);
@@ -2523,6 +2549,13 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 			}
 		}
 		PawnTurnBone(Pose, UpperArm[Side], PawnRotationOf(ArmKick));
+		if (StuckOut > 0.01f)
+		{
+			// Hanging arms go out to their own side, one a little before the other.
+			const FVector StuckSide = Side == 0 ? StuckLeft : -StuckLeft;
+			const float StuckSwing = StuckOut * (1.0f + 0.35f * FMath::Sin(5.3f * StuckFor + 1.9f * static_cast<float>(Side)));
+			PawnTurnBone(Pose, UpperArm[Side], FQuat(FVector::CrossProduct(-FVector::ZAxisVector, StuckSide), FMath::DegreesToRadians(StuckSwing)));
+		}
 		PawnTurnBone(Pose, Thigh[Side], PawnRotationOf(Springs[static_cast<int32>(ESimPawnZone::LegLeft) + Side].Angle));
 	}
 	// No patching hand: a shot or hurt pawn never lifts a hand to its wound (sneed 2026-12-08, asked five times: a pawn

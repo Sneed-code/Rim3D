@@ -1121,7 +1121,7 @@ void USpellSubsystem::DrawGuide()
 		const double Left = 1.0 - static_cast<double>(I) / static_cast<double>(Path.points.size() - 1);
 		Guide.Line.Add(ToWorld(Path.points[I].x, Path.points[I].y, Path.points[I].z) + Shift * Left);
 	}
-	Guide.WideCm = bIce ? 20.0f : 24.0f + 22.0f * Power;
+	Guide.WideCm = bInk ? 28.0f : bIce ? 20.0f : 24.0f + 22.0f * Power;
 	Guide.Charge = bIce ? Spell->power : Power;
 	Guide.bReaches = Path.reaches || (Path.pawn && Path.hit != colony::kNoEntity);
 	if (Path.lands)
@@ -1837,8 +1837,8 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::Fireball: In.kind = colony::cast::Kind::Fire; break;
 	case colony::AbilityKind::ColdCone: In.kind = colony::cast::Kind::Frost; break;
 	case colony::AbilityKind::Knell: In.kind = colony::cast::Kind::Knell; break;
-	case colony::AbilityKind::Frostbolt:
-	case colony::AbilityKind::Shadowbolt: In.kind = colony::cast::Kind::Bolt; break;
+	case colony::AbilityKind::Frostbolt: In.kind = colony::cast::Kind::Bolt; break;
+	case colony::AbilityKind::Shadowbolt: In.kind = colony::cast::Kind::Shadow; break;
 	case colony::AbilityKind::FrostNova: In.kind = colony::cast::Kind::Nova; break;
 	case colony::AbilityKind::DarkZone: In.kind = colony::cast::Kind::Maw; break;
 	case colony::AbilityKind::ChainLightning: In.kind = colony::cast::Kind::Chain; break;

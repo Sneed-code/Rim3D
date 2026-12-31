@@ -1043,6 +1043,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.bPlantFeet = bMotionOnFeet && Now.executing == colony::kNoEntity && ((IsInMotionClip() && !bMotionUpper) || LegsClipWeight > 0.001f) && !Now.downed && !Now.crawling && !IsJumping() &&
 			!KneelMontage.IsValid() && !RideClimbMontage.IsValid();
 		In.bFeetStuck = bFeetHeld && !Now.crawling && !IsJumping() && RollProgress <= 0.0f;
+		In.StuckArms = Now.weapon.valid() ? 0.0f : 1.0f;
 		In.bHitLayer = true;
 		In.LimpLeft = LimpLeft;
 		In.LimpRight = LimpRight;

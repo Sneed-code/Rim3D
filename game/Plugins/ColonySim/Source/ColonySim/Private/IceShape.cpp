@@ -818,4 +818,44 @@ Shape onFeet(Numbers numbers, const std::vector<Point>& skin, const V3& from, fl
     return Shape::onBody(numbers, under, hits, away(V3{0.5f * (low.x + top.x), 0.5f * (low.y + top.y), 0.0f}, 0.25f));
 }
 
+Mesh onRing(uint32_t seed, float radius, float speed, const std::function<bool(float x, float y)>& free, const std::function<float(float x, float y)>& ground) {
+    std::vector<Spike> spikes;
+    // One spot for every so much ground, jittered, so that none stands on another and there are no rows.
+    constexpr float kApart = 1.25f;
+    const int half = static_cast<int>(std::ceil(radius / kApart));
+    for (int j = -half; j <= half; ++j) {
+        for (int i = -half; i <= half; ++i) {
+            const auto luck = [&](int n) { return iceHash(i, j, n, seed); };
+            const float x = kApart * (static_cast<float>(i) + 0.9f * (luck(1) - 0.5f)), y = kApart * (static_cast<float>(j) + 0.9f * (luck(2) - 0.5f));
+            const float d = std::sqrt(x * x + y * y);
+            const float out = d / std::max(0.1f, radius);
+            // Few near the middle, a hedge of them where it ends.
+            if (d < 1.1f || out > 0.97f || luck(3) > 0.14f + 0.80f * out * out || !free(x, y)) {
+                continue;
+            }
+            const float wx = x / d, wy = y / d;
+            const float tall = (0.34f + 0.46f * luck(4)) * (0.50f + 0.65f * out);
+            const int many = 4 + static_cast<int>(3.99f * luck(5));
+            for (int n = 0; n < many; ++n) {
+                const float turn = 6.2831853f * iceHash(i * 31 + n, j, 6, seed), off = n == 0 ? 0.0f : 0.07f + 0.17f * iceHash(i * 31 + n, j, 7, seed);
+                const float ox = off * std::cos(turn), oy = off * std::sin(turn);
+                const float high = tall * (n == 0 ? 1.0f : 0.35f + 0.45f * iceHash(i * 31 + n, j, 8, seed));
+                const float lean = 0.35f + 0.35f * iceHash(i * 31 + n, j, 9, seed);
+                Spike s;
+                s.root = V3{x + ox, y + oy, ground(x + ox, y + oy) - 0.03f};
+                const V3 way = iceUnit(V3{lean * wx + 2.2f * ox, lean * wy + 2.2f * oy, 1.0f});
+                s.tip = iceAdd(s.root, way, high + 0.03f);
+                s.fat = 0.125f * high + 0.014f;
+                s.when = kRingClock * (std::max(0.0f, d / std::max(1.0f, speed) - 0.13f) + 0.04f * iceHash(i * 31 + n, j, 10, seed));
+                spikes.push_back(s);
+            }
+        }
+    }
+    Mesh out = Shape::draw(spikes, seed);
+    for (Vertex& v : out.vertices) {
+        v.white = std::min(1.0f, 0.42f + 1.5f * v.white);  // frosted all over, not clear: it is made of cold air
+    }
+    return out;
+}
+
 }  // namespace colony::ice

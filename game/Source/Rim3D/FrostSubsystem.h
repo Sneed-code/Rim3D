@@ -175,6 +175,8 @@ private:
 		TWeakObjectPtr<UDecalComponent> Ground;
 		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
 		TStrongObjectPtr<UTexture2D> Open;
+		TWeakObjectPtr<UProceduralMeshComponent> Ice;  // the crystals that come up in its front
+		TWeakObjectPtr<UMaterialInstanceDynamic> IceSkin;
 	};
 	/** Ice that breaks: its pieces are being cut. */
 	struct FBreak

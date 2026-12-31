@@ -447,12 +447,14 @@ Slot 29, bar place 31 (Num /). 35 mana, 30 m, a cast of 1 second and 2 damage a 
 
 sneed, 2026-12-31: "throw a inky highly detailed powerful bolt of energy at a target. does full damage to target it hits (if any) the small aoe of inky dark void mist does minor (15%) of the base damage. 20 mana ... fiers straight and if
 its hits anything it explodes ... it has the arrow when aimed the cast time is brief ... you slow a bit moving to throw it ... its not a seeking bolt but curves slightly so its dodgable. base damage 30 ... magical / elemental damage".
-Slot 30, bar place 32 (Num *). Range 36 m, 28 m/s, 9 degrees of curve, a cast of 0.45 s and mist of 1.6 m are ours.
+Slot 30, bar place 32 (Num *). Range 36 m, 28 m/s, 9 degrees of curve, a cast of 0.45 s and mist of 2.2 m are ours. sneed on the first film: a casting move of its own, and "a bit bigger" (1.4 times, 31 cm across; `spell.ball` and `spell.radius` in the ability menu).
 
 - **Rules**, in `SpellSystem` beside the frostbolt (`gloom` in `SpellsMore.cpp`). It flies straight but for a slight bend that is settled the moment it leaves the hand; it never turns after anybody. Whatever it meets breaks it: body, wall, ground, force field.
   Who is struck takes 30, everybody else in the mist 15% of that; walls keep the mist out. Friends by the one rule below.
+- **It shoves** whom it strikes by the one pushing rule (pushing.md), as 60 kg at 6.5 m/s would (`spell.shove`, ours): a man goes back a step or two and flinches, an elephant stands.
+- **Its own move**, `CastMotion` kind `Shadow`: both hands drag the dark in from the sides and press it at the right hip, back bowed; then a sling from the hips across the body, the left arm flung behind.
 - **Its own damage**, `Shadow`: elemental, with its own resistance beside fire, cold, toxic, electric and psionic (armour.md).
-- **On screen**, `UArcaneFxSubsystem`: `SpellStreak.ush` kind 6 the bolt with 6.5 m of trail laid along the way it really came, 7 in the hand, 8 the cracks of light as it breaks. The mist is worked out live (`KGloom`, `USpellGasSubsystem::Gloom`), black, with violet light only in its cracks;
+- **On screen**, `UArcaneFxSubsystem`: `SpellStreak.ush` kind 6 the bolt with 6.5 m of trail, all as wide as `spell.ball` says, laid along the way it really came, 7 in the hand, 8 the cracks of light as it breaks. The mist is worked out live (`KGloom`, `USpellGasSubsystem::Gloom`), black, with violet light only in its cracks;
   without room for one there are puffs. The aim guide is look 9.
 
 ## Frost nova
@@ -464,6 +466,8 @@ Slot 31, bar place 33 (Num -). 8 m round the caster, a ring that runs at 18 m/s,
 - **Held by weight**, `HoldByWeight.h`, one rule for this and entangling roots: whole time up to 90 kg, shortest from 5,000 kg (an elephant, the biggest mech), by the logarithm between, and not at all above 10,000 kg.
 - **It is ice like any other**: it thaws by itself, three times as fast in fire, and breaks when whoever stands in it is hurt enough.
 - **On screen**, `UFrostSubsystem`. The cold is worked out live (`KNova`), rime runs out over the ground with it (`M_BlizzardGround`) and melts in 9 s. The ice at the feet is a real solid made from the drawn skin of the lower legs (`ice::onFeet`), for any number of legs and any size, and comes apart like the cone's.
+- **In the ring's front** ice crystals shoot out of the ground (`ice::onRing`), on open ground where nobody stands, and are melted after three and a half seconds.
+- **Caught in stride**: the body lurches on at the waist and the arms go out for balance for 2.4 s (`StuckArms`); not with a weapon in hand.
 - **Feet that stay**: `bFeetStuck` in `PawnAnimInstance`. No foot moves or turns whatever plays; a foot caught in the air comes down first; hips stay near enough for both legs; the body turns 75 degrees over them at most. Animals and machines neither walk nor turn.
 
 ## Who casts by themselves

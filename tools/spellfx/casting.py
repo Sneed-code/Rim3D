@@ -31,13 +31,13 @@ ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=5,nova=21).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=22,nova=21).get(name,2))
     if name=='knell':  # a fifth of a second, then three pulses a sixth apart
         if q<.2: return dict(kind=4,on=1,power=q/.2)
         k=min(2,int((q-.2)/.17)); return dict(kind=4,on=1,power=1,swing=min(1,(q-.2)/.17-k),left=k==1,more=k<2) if q<.77 else dict(off,kind=4)
     if name=='shadow':
-        if q<.45: return dict(kind=5,on=1,power=q/.45)
-        return dict(kind=5,on=1,power=1,swing=(q-.45)/.267) if q<.717 else dict(off,kind=5)
+        if q<.45: return dict(kind=22,on=1,power=q/.45)
+        return dict(kind=22,on=1,power=1,swing=(q-.45)/.267) if q<.717 else dict(off,kind=22)
     if name=='nova':
         if q<.45: return dict(kind=21,on=1,power=q/.45)
         return dict(kind=21,on=1,power=1,swing=(q-.45)/.467) if q<.917 else dict(off,kind=21)

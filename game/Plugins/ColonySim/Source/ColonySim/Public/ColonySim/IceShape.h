@@ -134,4 +134,9 @@ COLONY_API Mesh onSite(const Numbers& numbers, const Place& site, const std::vec
 // The ice round one thing there that breaks: only what those hits made.
 COLONY_API Shape pieceOf(const Numbers& numbers, const Place& site, const std::vector<Hit>& hits);
 
+// What grows up out of the ground in a frost nova's front (docs/design/abilities.md "Frost nova"): clusters of sharp crystals that lean
+// outwards, each as the ring gets to it. They shoot up: their clock (Vertex::when) runs kRingClock times as fast as the ring's. Metres from its middle; `free` says where one may stand, `ground` how high the ground is.
+constexpr float kRingClock = 2.6f;
+COLONY_API Mesh onRing(uint32_t seed, float radius, float speed, const std::function<bool(float x, float y)>& free, const std::function<float(float x, float y)>& ground);
+
 }  // namespace colony::ice

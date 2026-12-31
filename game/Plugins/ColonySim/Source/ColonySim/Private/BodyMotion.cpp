@@ -225,6 +225,22 @@ bool BodyMotionSystem::playTimed(Entity pawn, DefId clipDef, float atSeconds, in
     return true;
 }
 
+bool BodyMotionSystem::carryClip(Entity pawn, float metres) {
+    entt::registry& reg = things_.registry();
+    BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr;
+    const MotionClip* c = m != nullptr ? clip(m->clip) : nullptr;
+    if (c == nullptr || !std::isfinite(metres)) {
+        return false;
+    }
+    float forward = 0.0f, right = 0.0f, turn = 0.0f;
+    c->sample(c->seconds, forward, right, turn);
+    const float own = std::hypot(forward, right) * m->scale;
+    if (own > 0.05f) {
+        m->scale *= std::clamp(metres / own, 0.25f, 2.0f);
+    }
+    return true;
+}
+
 bool BodyMotionSystem::shiftClip(Entity pawn, float metres, int steps) {
     return shiftClip(pawn, metres, 0.0f, steps, false);
 }

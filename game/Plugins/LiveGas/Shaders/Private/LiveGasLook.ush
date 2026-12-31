@@ -537,6 +537,8 @@ float4 LiveNova(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wi
 		float4 g = LOOK(u);
 		float4 m = MORE(u);
 		float mist = g.y * g.y * 2.0;
+		// Thick only where it runs; behind it the crystals it has raised stand in a thin haze.
+		mist *= lerp(0.30, 1.0, smoothstep(Front - 2.9, Front - 0.8, r));
 		float snow = m.x * m.x * 1.43;
 		float thin = saturate(1.3 - 1.3 * mist);
 		mist = max(0.0, mist * (0.65 + 0.75 * curl) - thin * 0.46 * (1.0 - smoothstep(0.32, 0.66, curl)));

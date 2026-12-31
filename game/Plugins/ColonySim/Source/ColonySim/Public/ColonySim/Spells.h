@@ -101,6 +101,8 @@ struct SpellNumbers {
     float windUp = 1.0f;       // of their pace is left to the caster until it goes
     float curve = 0.0f;        // degrees a straight one leaves the hand beside its way; it swings back on to it
     float mist = 0.0f;         // of the damage for whoever is only in the burst
+    float shoveKg = 0.0f;      // a shadowbolt pushes whom it strikes as so much weight...
+    float shoveSpeed = 0.0f;   // ...at so many metres a second would (Push.h)
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -236,6 +238,8 @@ public:
     void setBlizzard(std::function<void(const SpellCast&, uint32_t seed)> blizzard) { blizzard_ = std::move(blizzard); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
+    // Pushes somebody by the one rule for it: so heavy, so fast, that way (unit length).
+    void setShove(std::function<void(Entity by, Entity met, float kg, float speed, float dx, float dy)> hook) { shove_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
     void setMachineStun(std::function<void(float x, float y, float z, int level, float radius, int steps)> hook) { machines_ = std::move(hook); }
 
@@ -374,6 +378,7 @@ private:
     FrostSystem* frost_ = nullptr;
     SurgeSystem* surge_ = nullptr;
     std::function<void(Entity, int)> stun_;
+    std::function<void(Entity, Entity, float, float, float, float)> shove_;
     std::function<void(float, float, float, int, float, int)> machines_;
     std::vector<Event>* events_ = nullptr;
     const Spares* spares_ = nullptr;

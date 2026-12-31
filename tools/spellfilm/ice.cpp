@@ -17,6 +17,11 @@ static void write(const std::string& path, const ice::Mesh& m) {
 }
 
 int main(int argc, char** argv) {
+    if (argc > 3 && std::string(argv[1]) == "ring") {  // ice ring <out.bin> <radius> [x y of whoever stands there..]: the crystals in a frost nova's front
+        std::vector<float> who; for (int i = 4; i < argc; ++i) who.push_back(strtof(argv[i], nullptr));
+        const auto open = [&](float x, float y) { for (size_t i = 0; i + 1 < who.size(); i += 2) if (std::hypot(x - who[i], y - who[i + 1]) < 0.75f) return false; return true; };
+        write(argv[2], ice::onRing(77u, strtof(argv[3], nullptr), 18.0f, open, [](float, float) { return 0.0f; })); return 0;
+    }
     if (argc > 4) {  // ice <skin.txt> <out.bin> <x> <y> [size]: feet frozen to the ground by cold that came from there
         FILE* f = fopen(argv[1], "r"); if (!f) return 1;
         std::vector<ice::Point> skin; for (ice::Point p; fscanf(f, "%f %f %f", &p.at.x, &p.at.y, &p.at.z) == 3;) skin.push_back(p);

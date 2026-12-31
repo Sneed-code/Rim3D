@@ -83,6 +83,8 @@ struct FSimPawnAnimInputs
 	/** Frozen to the ground (docs/design/abilities.md "Frost nova"): neither foot moves or turns at all, whatever plays; the hips
 	 *  stay near enough for the legs to reach them and the body above twists as far as it can. */
 	bool bFeetStuck = false;
+	/** How far its arms may go out for balance when that begins: 0 with something in the hands. */
+	float StuckArms = 0.0f;
 	// --- The hit layer (docs/design/body-health.md part E), on top of whatever animation plays. ---
 	/** Hits since the animation last took them: it empties the list when it has. */
 	TArray<FSimPawnKick, TInlineAllocator<4>> Kicks;

@@ -94,6 +94,8 @@ void SpellSystem::readNumbers(const TunedDefs& defs) {
         num("windUp", n.windUp);
         num("curve", n.curve);
         num("mist", n.mist);
+        num("shove.kg", n.shoveKg);
+        num("shove.speed", n.shoveSpeed);
         n.curve = std::min(n.curve, 40.0f);
         n.jumps = std::max(0, static_cast<int>(def.number("spell.jumps", 0.0)));
         num("core", n.stormCore);

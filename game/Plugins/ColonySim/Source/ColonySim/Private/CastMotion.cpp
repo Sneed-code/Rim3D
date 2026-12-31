@@ -81,6 +81,7 @@ constexpr double kCrushAfter = 0.32;
 constexpr double kHaltAfter = 0.20;
 constexpr double kShockAfter = 0.24;
 constexpr double kNovaAfter = 0.55;
+constexpr double kShadowAfter = 0.42;
 constexpr double kRingAfter = 0.22;
 constexpr double kBreathAfter = 0.60;
 constexpr double kStampHigh = 0.38;   // of the leg: the knee comes up to the hip
@@ -116,6 +117,7 @@ double followed(const Input& last) {
         case Kind::Blizzard: return last.swing > 0.3f ? kBlizzardAfter : 0.0;
         case Kind::Braced: return 0.0;
         case Kind::Nova: return last.swing > 0.2f ? kNovaAfter : 0.0;
+        case Kind::Shadow: return last.swing > 0.4f ? kShadowAfter : 0.0;
     }
     return 0.0;
 }
@@ -761,6 +763,44 @@ void Motion::nova(const Input& in) {
     drive(-0.060 * held * calm, 0.0, 16.0 * held, 16.0);
 }
 
+// A shadowbolt (sneed 2026-12-31: a cast of its own): both hands drag the dark in from the sides and press it together at the right hip, the
+// back bowed and turned over it as over something heavy; then the hips throw it, a long sling of the right arm that carries on across the
+// body while the left is flung out behind.
+void Motion::shadow(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    V3 way = normal(in.way);
+    const double turned = yawOf(way);
+    const double raised = std::asin(std::clamp(way.z, -1.0, 1.0)) * kDegrees;
+    way = normal(add(way, {std::max(0.0, 0.25 - way.x), 0.0, 0.0}));
+    const V3 cupped{0.40, 0.02, -0.60};
+    const double ball = 0.55 * std::min(static_cast<double>(in.ball), 0.40);
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double drags = part(p, 0.04, 0.62);
+        const double strain = part(p, 0.45, 1.0);
+        const V3 shake = mul(noise(17.0, 2), 0.004 + 0.012 * strain);
+        // Wide and low, then in: the right under it at the hip, the left over it from across the body.
+        aimArm(1, add(mix({0.36, 0.62, -0.42}, cupped, drags), shake), mix({0.2, -0.6, -0.75}, {0.10, -0.55, 0.83}, drags), mix({0.7, 0.55, -0.4}, {0.85, -0.10, -0.45}, drags), {-0.65, 0.70, -0.20}, part(for_, 0.0, 0.14), 22.0 + 12.0 * strain, 19.0);
+        aimArm(0, add(mix({0.40, -0.62, -0.40}, {0.60, 0.44, -0.36 + 0.5 * ball}, drags), mul(shake, -1.0)), mix({0.2, 0.6, -0.75}, {-0.35, 0.30, -0.88}, drags), mix({0.7, -0.55, -0.4}, {0.45, 0.85, -0.20}, drags), {0.05, -0.80, -0.55},
+               part(for_, 0.0, 0.14), 22.0 + 16.0 * strain, 19.0);
+        trunk(-5.0 + 24.0 * drags + 0.8 * sway(clock_ * 14.0, 4) * strain, 30.0 * drags + 0.25 * turned, 7.0 * drags, 6.0 * drags - 0.7 * raised, 0.7 * turned, 5.0 * drags, -3.0 * drags, (0.015 + 0.075 * drags) * calm, 13.0);
+        drive(-0.035 * drags * calm, 0.0, 9.0 * drags, 13.0);
+        return;
+    }
+    const double u = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double home = in.on ? 0.0 : part(since_, 0.06, kShadowAfter);
+    const Stop sling[] = {{0.0, cupped}, {0.09, {0.22, 0.70, -0.38}}, {0.24, mul(normal(add(way, {0.0, 0.06, 0.0})), 0.98)}, {0.46, mul(normal(add(way, {0.0, -0.16, -0.02})), 0.98)}, {0.75, {0.66, -0.40, -0.18}}, {1.0, {0.42, -0.50, -0.42}}};
+    const Stop flung[] = {{0.0, {0.60, 0.44, -0.40}}, {0.16, {0.46, -0.30, -0.40}}, {0.42, {-0.30, -0.62, -0.42}}, {1.0, {-0.46, -0.50, -0.50}}};
+    const double open = part(u, 0.0, 0.24);
+    aimArm(1, mix(along(sling, u), {0.30, -0.10, -0.66}, home), mix({0.55, -0.45, 0.70}, normal(add(way, {0.0, -0.35, -0.45})), open), mix({0.85, -0.10, -0.45}, normal(add(way, {0.0, -0.25 * open, 0.12})), open), {-0.30, 0.80, -0.45}, 1.0, 34.0 - 26.0 * open + 14.0 * home, 38.0);
+    aimArm(0, mix(along(flung, u), {-0.05, -0.30, -0.76}, home), {-0.10, 0.45, -0.85}, mix({0.45, 0.85, -0.20}, {-0.35, -0.55, -0.70}, open), {-0.55, -0.75, -0.10}, 1.0, 26.0, 26.0);
+    const double thrown = part(u, 0.0, 0.32);
+    const double stays = 1.0 - home;
+    trunk(mix(19.0, 24.0, thrown) * stays, (mix(30.0, -34.0, thrown) + 0.25 * turned) * stays, mix(7.0, -7.0, thrown) * stays, (4.0 - 0.7 * raised) * stays, 0.7 * turned, 0.0, 7.0 * thrown * stays, mix(0.090, 0.085, thrown) * calm * stays, 24.0);
+    drive(0.060 * thrown * calm * stays, 24.0 * thrown * stays * calm, 12.0 * stays, 20.0);
+}
+
 // A dragon's breath: the clenched fists come forward as the chest fills and leans back; then a short crouch, the head goes forward and both
 // arms are flung out behind while the fire comes; and one long rise out of it, the arms coming home last.
 void Motion::breath(const Input& in) {
@@ -1047,6 +1087,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Blizzard: blizzard(now); break;
                 case Kind::Braced: braced(now); break;
                 case Kind::Nova: nova(now); break;
+                case Kind::Shadow: shadow(now); break;
             }
         } else {
             rest(5.2);

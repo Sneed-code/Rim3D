@@ -1,6 +1,7 @@
 // Shadowbolt and frost nova (sneed 2026-12-31, docs/design/abilities.md): what they do, to whom and for how long, and that fighters use
 // both by themselves and step out of a shadowbolt's way.
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
@@ -15,6 +16,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Push.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -204,6 +206,30 @@ TEST_CASE("Shadowbolt: twenty mana, a short cast at a slower walk, all of it int
     CHECK(s.hurt(s.caster, "ShadowWound") == doctest::Approx(0.0f));
     // Ten seconds, by the one rule for all.
     CHECK(s.sim->abilities().find("Shadowbolt")->cooldown == doctest::Approx(10.0f));
+}
+
+TEST_CASE("Shadowbolt: it sets a man back on his heels, an elephant stands") {
+    float given[2] = {0.0f, 0.0f};
+    int n = 0;
+    for (const char* def : {"Human", "Elephant"}) {
+        ShadowFrostScene s;
+        const Entity foe = s.stand(50.5f, 40.5f, def);
+        const float x = s.at(foe).x;
+        SHADOWFROST_REQUIRE(s.throwBolt(50.5f, 40.5f));
+        SHADOWFROST_REQUIRE(s.until("gloom", 60) > 0);
+        const BodyMotion* body = s.reg().try_get<BodyMotion>(foe);
+        CHECK((body != nullptr) == (n == 0));  // (an elephant may walk off by itself)
+        for (int i = 0; i < 26; ++i) {
+            s.sim->step();
+            s.reg().get<Health>(foe).injuries.clear();
+        }
+        given[n++] = s.at(foe).x - x;
+        const bool stands = s.sim->push().tryPawn(PushMover{s.sim->spells().numbers("Shadowbolt")->shoveKg, s.sim->spells().numbers("Shadowbolt")->shoveSpeed, 1.0f}, foe).outcome == PushOutcome::Stop;
+        CHECK(stands == (n == 2));
+    }
+    MESSAGE("a man gives " << given[0] << " m");
+    CHECK(given[0] > 0.4f);
+    CHECK(given[0] < 2.5f);
 }
 
 TEST_CASE("Shadowbolt: it curves a little and comes in where they aimed; what is shown is what it flies") {

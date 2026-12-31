@@ -158,3 +158,24 @@ TEST_CASE("ice: feet frozen to the ground, on two legs or eight, small or as big
     }
     CHECK(onFeet(Numbers{}, {}, V3{}, 0.3f, 1.0f, [](float, float) { return 0.0f; }).empty());
 }
+
+TEST_CASE("ice: crystals in a frost nova's front stand where they may, lean outwards and come as the ring does") {
+    const auto free = [](float x, float y) { return !(x > 2.0f && std::fabs(y) < 2.0f); };  // somebody stands there, say
+    const auto ground = [](float x, float) { return 0.1f * x; };
+    const Mesh m = onRing(77u, 8.0f, 18.0f, free, ground);
+    ICE_REQUIRE(!m.vertices.empty());
+    CHECK(m.triangles.size() / 3 < 18000);
+    int stray = 0, high = 0, early = 0, buried = 0;
+    for (const Vertex& v : m.vertices) {
+        const float d = std::hypot(v.root.x, v.root.y);
+        stray += !free(v.root.x, v.root.y) && !free(v.root.x - 0.25f, v.root.y - 0.25f) && !free(v.root.x - 0.25f, v.root.y + 0.25f) ? 1 : 0;
+        high += v.at.z - ground(v.at.x, 0.0f) > 1.15f || d > 8.0f ? 1 : 0;
+        early += v.when < kRingClock * (d / 18.0f - 0.14f) ? 1 : 0;
+        buried += v.root.z > ground(v.root.x, 0.0f) ? 1 : 0;
+    }
+    CHECK(stray == 0);
+    CHECK(high == 0);
+    CHECK(early == 0);
+    CHECK(buried == 0);
+    CHECK(onRing(78u, 8.0f, 18.0f, free, ground).vertices.size() != m.vertices.size());
+}

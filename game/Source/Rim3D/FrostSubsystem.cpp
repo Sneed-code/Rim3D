@@ -62,6 +62,8 @@ namespace
 	constexpr float FrostNovaRime = 0.46f;      // how white the ground gets: frost one still sees it through, no snow
 	constexpr float FrostNovaMeltsAt = 4.0f;    // the ring's age when its rime begins to go
 	constexpr float FrostNovaMelted = 9.0f;
+	constexpr float FrostRingMeltsAt = 1.9f;    // its crystals go sooner: nobody is to wade through them for long
+	constexpr float FrostRingMeltSeconds = 1.6f;
 	constexpr int32 FrostMostNovas = 6;         // whose rime lies at once
 	constexpr int32 FrostMostPieces = 90;       // broken pieces lying about at once
 	constexpr float FrostSkinFat = 0.022f;      // metres: the little balls a body's skin is made of
@@ -271,6 +273,7 @@ void UFrostSubsystem::Forget()
 		{
 			Ground->DestroyComponent();
 		}
+		Gone(One.Ice);
 	}
 	for (const FBreak& One : Breaks)
 	{
@@ -800,6 +803,10 @@ void UFrostSubsystem::TickNovas(const USimSubsystem& Source, const colony::Snaps
 			{
 				Oldest->DestroyComponent();
 			}
+			if (UProceduralMeshComponent* Crystals = Novas[0].Ice.Get())
+			{
+				Crystals->DestroyComponent();
+			}
 			Novas.RemoveAt(0);
 		}
 		FNova& One = Novas.AddDefaulted_GetRef();
@@ -821,6 +828,50 @@ void UFrostSubsystem::TickNovas(const USimSubsystem& Source, const colony::Snaps
 		if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
 		{
 			Wind->Blow(One.At + FVector(0.0, 0.0, 30.0), 0.7f * One.Radius, false);
+		}
+		if (IceMaterial && Fineness(One.At) > 0.0f)
+		{
+			// Crystals wherever the cold gets to, but none through somebody who stands there.
+			const colony::Map& Map = Source.GetSim()->map();
+			TArray<FVector3f> InTheWay;  // where, and how near is too near
+			for (const colony::ThingView& Who : Now.things)
+			{
+				if (FMath::Square(Who.x - Ring.x) + FMath::Square(Who.y - Ring.y) < FMath::Square(Ring.radius + 3.0f))
+				{
+					InTheWay.Emplace(Who.x, Who.y, Who.category == colony::ThingCategory::Pawn ? FMath::Max(0.75f, 0.45f * Source.GetSim()->bodyHeightM(Who.id)) : 0.45f);
+				}
+			}
+			const auto Free = [&Ring, &InTheWay, &Map](float X, float Y)
+			{
+				const float WX = Ring.x + X;
+				const float WY = Ring.y + Y;
+				const int32 Half = Ring.half();
+				const int32 Wide = 2 * Half + 1;
+				const int32 CX = FMath::FloorToInt32(WX) - FMath::FloorToInt32(Ring.x) + Half;
+				const int32 CY = FMath::FloorToInt32(WY) - FMath::FloorToInt32(Ring.y) + Half;
+				if (CX < 0 || CY < 0 || CX >= Wide || CY >= Wide || Ring.cells.size() != static_cast<size_t>(Wide * Wide) || Ring.cells[static_cast<size_t>(CY * Wide + CX)] == 0 ||
+					Map.waterDepthAt(WX, WY, Ring.level) > 0.05f)
+				{
+					return false;
+				}
+				for (const FVector3f& Who : InTheWay)
+				{
+					if (FMath::Square(Who.X - WX) + FMath::Square(Who.Y - WY) < FMath::Square(Who.Z))
+					{
+						return false;
+					}
+				}
+				return true;
+			};
+			const float Foot = Ring.z;
+			FIceMesh Crystals;
+			FrostConvert(colony::ice::onRing(Ring.seed | 1u, Ring.radius, One.Speed, Free, [&Ring, &Map, Foot](float X, float Y) { return Map.heightAt(Ring.x + X, Ring.y + Y, Ring.level) - Foot; }), Crystals);
+			if (!Crystals.Triangles.IsEmpty())
+			{
+				UMaterialInstanceDynamic* Skin = nullptr;
+				One.Ice = Show(nullptr, Crystals, Skin, FTransform(One.At));
+				One.IceSkin = Skin;
+			}
 		}
 		if (RimeMaterial)
 		{
@@ -854,6 +905,19 @@ void UFrostSubsystem::TickNovas(const USimSubsystem& Source, const colony::Snaps
 	for (int32 I = Novas.Num() - 1; I >= 0; --I)
 	{
 		FNova& One = Novas[I];
+		if (UMaterialInstanceDynamic* Skin = One.IceSkin.Get())
+		{
+			Skin->SetScalarParameterValue(TEXT("Clock"), colony::ice::kRingClock * One.Age);
+			Skin->SetScalarParameterValue(TEXT("Melt"), FMath::Clamp((One.Age - FrostRingMeltsAt) / FrostRingMeltSeconds, 0.0f, 1.0f));
+		}
+		if (One.Age > FrostRingMeltsAt + FrostRingMeltSeconds)
+		{
+			if (UProceduralMeshComponent* Crystals = One.Ice.Get())
+			{
+				Crystals->DestroyComponent();
+			}
+			One.Ice.Reset();
+		}
 		One.Age += Rim3DSlowTime::EffectSeconds(GetWorld(), One.Age, Delta);
 		const float Out = FMath::Min(One.Radius, One.Speed * One.Age);
 		// Splinters fly up off the ground where the ring just is.

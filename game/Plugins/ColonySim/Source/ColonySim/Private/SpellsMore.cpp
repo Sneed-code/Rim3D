@@ -247,7 +247,12 @@ void SpellSystem::gloom(const SpellBall& b, const SpellNumbers& n, const TraceHi
         if (by != kNoEntity && by != struck) {
             combat_.noteHurt(struck, by);
         }
-        combat_.strikePawn(struck, n.damageType, damage * (machine(struck) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, at.x - b.vx, at.y - b.vy, true});
+        combat_.strikePawn(struck, n.damageType, damage * (machine(struck) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, at.x - b.vx, at.y - b.vy, false});
+        // Back on their heels, by what they weigh: a man gives a good metre, an elephant nothing.
+        const float flat = std::hypot(b.vx, b.vy);
+        if (shove_ && n.shoveKg > 0.0f && flat > 0.1f && reg.valid(struck) && things_.spawned(struck) && !reg.get<Health>(struck).dead) {
+            shove_(by, struck, n.shoveKg, n.shoveSpeed, b.vx / flat, b.vy / flat);
+        }
     } else if (struck != kNoEntity && !pawn && reg.all_of<HitPoints, Thing>(struck) && (spares_ == nullptr || !(*spares_)(b.caster, struck))) {
         combat_.damageBuilding(struck, static_cast<int>(std::lround(damage)));
     }

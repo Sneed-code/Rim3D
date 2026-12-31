@@ -60,6 +60,7 @@ void Sim::setUpMartial() {
     abilityTuning_ = std::make_unique<AbilityTuning>(*defs_);
     push_ = std::make_unique<PushSystem>(*things_, map_, *combat_, *health_, *melee_, *thrown_, *flung_, *defs_);
     push_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    spells_->setShove([this](Entity by, Entity met, float kg, float speed, float dx, float dy) { push_->pawn(by, PushMover{kg, speed, 1.0f}, met, dx, dy); });
     martial_ = std::make_unique<MartialSystem>(*things_, map_, *combat_, *health_, *melee_, *parkour_, *flung_, *abilities_, *push_, *defs_, time_);
     martial_->setEventLog(&events_);
     martial_->setFoes([this](Entity pawn, Entity other) { return fighters_->foes(pawn, other); });
