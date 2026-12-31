@@ -1291,17 +1291,8 @@
   "worn": 0.5
  },
  "PANE": {
-  "colour": [
-   0.025,
-   0.03,
-   0.034
-  ],
-  "kind": "simple",
-  "metal": 0.0,
-  "name": "PANE",
-  "rough": 0.06,
-  "spec": 0.8,
-  "trans": 0.0
+  "kind": "hall_window",
+  "name": "PANE"
  },
  "PANELGLASS": {
   "core": [
@@ -3504,123 +3495,144 @@
    "grey_plaster_03",
    "worn_plaster_wall",
    [
-    0.75,
-    0.83,
-    1.02
-   ]
+    0.96,
+    1.05,
+    1.03
+   ],
+   1,
+   1
   ],
   [
    "concrete_wall_008",
    "worn_mossy_plasterwall",
    [
-    0.83,
-    1.19,
-    1.18
-   ]
-  ],
-  [
-   "concrete_wall_007",
-   "cracked_concrete_wall",
-   [
-    1.45,
-    1.47,
-    1.6
-   ]
-  ],
-  [
-   "grey_plaster_03",
-   "worn_plaster_wall",
-   [
-    1.28,
-    1.1,
-    0.74
-   ]
-  ],
-  [
-   "blue_plaster_weathered",
-   "concrete_wall_005",
-   [
-    0.7,
-    0.72,
-    0.8
-   ]
-  ],
-  [
-   "concrete_wall_008",
-   "worn_plaster_wall",
-   [
-    1.43,
-    1.1,
-    0.93
-   ]
+    0.44,
+    0.19,
+    0.15
+   ],
+   1,
+   4
   ],
   [
    "concrete_layers_02",
    "cracked_concrete_wall",
    [
-    1.02,
-    1.05,
-    1.09
-   ]
+    1.13,
+    0.99,
+    0.79
+   ],
+   1,
+   2
   ],
   [
+   "grey_plaster_03",
+   "worn_plaster_wall",
+   [
+    1.07,
+    0.97,
+    0.63
+   ],
+   1,
+   1
+  ],
+  [
+   "concrete_wall_005",
    "concrete_wall_007",
+   [
+    1.36,
+    1.5,
+    1.57
+   ],
+   1,
+   3
+  ],
+  [
+   "concrete_wall_008",
+   "worn_plaster_wall",
+   [
+    0.9,
+    0.54,
+    0.54
+   ],
+   1,
+   5
+  ],
+  [
+   "concrete_layers_02",
+   "cracked_concrete_wall",
+   [
+    0.66,
+    0.6,
+    0.51
+   ],
+   1,
+   2
+  ],
+  [
+   "concrete_wall_008",
    "peeling_painted_wall",
    [
-    1.21,
-    0.74,
-    0.74
-   ]
+    0.67,
+    0.82,
+    0.87
+   ],
+   1,
+   5
   ],
   [
    "concrete_wall_007",
    "concrete_wall_008",
    [
-    2.45,
-    2.36,
-    2.16
+    1.94,
+    1.95,
+    2.06
    ],
-   0.22
+   0.3,
+   3
   ],
   [
    "grey_plaster_03",
    "concrete_wall_007",
    [
-    2.15,
-    2.12,
-    2.0
+    1.58,
+    1.81,
+    2.04
    ],
-   0.2
+   0.28,
+   1
   ],
   [
    "concrete_wall_005",
    "concrete_wall_008",
    [
-    1.75,
     1.77,
-    1.8
+    1.87,
+    1.88
    ],
-   0.3
+   0.4,
+   3
   ],
   [
    "concrete_layers_02",
    "concrete_wall_007",
    [
-    2.35,
-    2.08,
-    1.68
+    1.89,
+    1.66,
+    1.28
    ],
-   0.28
+   0.36,
+   2
   ],
   [
    "painted_concrete_02",
    "concrete_wall_008",
    [
-    1.65,
-    2.05,
-    1.88
+    1.79,
+    2.21,
+    2.04
    ],
-   0.3
+   0.4,
+   5
   ]
  ]
 }

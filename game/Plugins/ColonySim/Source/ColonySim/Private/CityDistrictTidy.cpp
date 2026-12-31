@@ -77,7 +77,7 @@ const TidyKind kTidyWall[] = {
 const TidyKind kTidyGround[] = {
     {"RD_StreetLight", 0, 0.0}, {"RD_Signal", 0, 0.0}, {"RD_Pole", 0, 0.0}, {"RD_Sign", 0, 0.0}, {"RD_PedestrianLamp", 0, 0.0}, {"CC_Lamp", 0, 0.0}, {"ST_Lamp", 0, 0.0},
     {"PA_Lamp", 0, 0.0}, {"FU_Lamp", 0, 0.0}, {"HG_Lamp", 0, 0.0}, {"DC_Lamp", 0, 0.0}, {"RD_BusShelter", 0, 0.0}, {"DX_PlanterBox", 0, 0.0}, {"DX_PlanterRing", 0, 0.0},
-    {"CC_TreeGrate", 0, 0.0}, {"PA_Monument", 0, 0.0}, {"DO_Carrier", 0, 0.0}, {"FU_Chimney", 0, 0.0}, {"RD_Barrier", 0, 0.0},
+    {"CC_TreeGrate", 0, 0.0}, {"PA_Monument", 0, 0.0}, {"DO_Carrier", 1, 1.5}, {"FU_Chimney", 0, 0.0}, {"RD_Barrier", 0, 0.0}, {"DX_HoldingCell", 0, 0.0},
     {"FU_Tank", 1, 1.2}, {"FU_Hopper", 1, 1.2}, {"FU_Cracker", 1, 1.2}, {"DO_Customs", 1, 1.2}, {"DO_Stack", 1, 1.2}, {"FU_Transformer", 1, 1.2}, {"HG_Gate", 1, 0.8}, {"VN_PO_Boxes", 1, 0.8},
     {"AV_Car", 2, 0.8}, {"AV_Van", 2, 0.8}, {"FU_Lorry", 2, 0.8}, {"covered_car", 2, 0.8}, {"PA_Flag", 2, 0.8},
     {"CC_Kiosk", 3, 0.8}, {"RD_Kiosk", 3, 0.8}, {"ST_Stall", 3, 0.6}, {"FU_Rack", 3, 0.0}, {"PA_Basin", 3, 0.0},
@@ -89,7 +89,7 @@ const TidyKind kTidyGround[] = {
     {"plastic_monobloc", 7, 0.6}, {"potted_plant", 7, 0.5}, {"pachira", 7, 0.5}, {"anthurium", 7, 0.5}, {"calathea", 7, 0.5}, {"fern_", 7, 0.5}, {"UR_P", 7, 0.6}, {"UR_Weed", 7, 0.5},
     {"SR_PotGroup", 7, 0.5}, {"wooden_", 7, 0.5}, {"plastic_", 7, 0.5}, {"cardboard_box", 7, 0.5}, {"industrial_pastic", 7, 0.5}, {"propane", 7, 0.5}, {"small_lpg", 7, 0.5},
     {"planter_pot", 7, 0.5}, {"ceramic_vase", 7, 0.5}, {"Barrel_", 7, 0.5},
-    {"HG_Wall", 6, 0.0}, {"FU_Fence", 6, 0.0}, {"GB_Fence", 6, 0.0},
+    {"VN_PO_Quay", 6, 0.0}, {"HG_Wall", 6, 0.0}, {"FU_Fence", 6, 0.0}, {"GB_Fence", 6, 0.0},
 };
 
 const TidyKind* tidyKind(const std::string& name, const TidyKind* first, const TidyKind* last) {
@@ -103,6 +103,13 @@ struct TidyThing {
     const float* box = nullptr;
     const TidyKind* kind = nullptr;
     bool gone = false;
+};
+
+struct TidyDoor {
+    std::vector<Instance>* list = nullptr;
+    std::size_t at = 0;
+    std::string mesh;
+    TidySolid before;              // the step before it
 };
 
 TidySolid tidySolid(const float* box, const Instance& i, double along = 0.0) {
@@ -180,6 +187,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     TidyField panes;  // the glass of the facades alone: windows set in a bare wall give way to pipes, these can't
     TidyField doors;
     std::vector<std::pair<Vec2, Vec2>> ways;  // a step before every door, and the way it looks
+    std::vector<TidyDoor> doorOf;                 // one for each of them
     std::vector<TidyThing> walls;
     std::vector<TidyThing> ground;
     for (auto& [mesh, list] : out.pieces) {
@@ -200,9 +208,11 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         if (door != rules.roomFronts.end() && !door->second.whole && base.find("Brick") == std::string::npos) {
             const double half = std::min(door->second.halfDoor, 0.7);
             const float box[6] = {static_cast<float>(door->second.doorX - half), -1.35f, 0.0f, static_cast<float>(door->second.doorX + half), -0.1f, 2.0f};
-            for (const Instance& i : list) {
+            for (std::size_t k = 0; k < list.size(); ++k) {
+                const Instance& i = list[k];
                 if (i.z < 0.5f) {
                     doors.add(tidySolid(box, i));
+                    doorOf.push_back({&list, k, mesh, tidySolid(box, i)});
                     const Frame f(i.x, i.y, i.yaw);
                     const Vec2 step = f.at(door->second.doorX * i.sx, -1.0);
                     ways.push_back({step, {f.s, -f.c}});
@@ -247,11 +257,11 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         }
         const bool window = tidyStarts(t.kind->prefix, "DX_WindowS");
         const bool hood = window || tidyStarts(t.kind->prefix, "DX_Hood");
-        const float sight[6] = {t.box[0], std::min(t.box[1], -0.6f), t.box[2], t.box[3], t.box[4], t.box[5]};  // a window needs the air before it as well
+        const float sight[6] = {t.box[0], std::min(t.box[1], -0.78f), t.box[2], t.box[3], t.box[4], t.box[5]};  // a window needs the air before it as well
         bool fits = false;
         for (const double off : {0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0}) {
             const TidySolid s = tidySolid(window ? sight : t.box, i, off * t.kind->step);
-            fits = !hung.hits(s, 0.04) && (hood || !glass.hits(s, 0.03));
+            fits = !hung.hits(s, window ? 0.0 : 0.04) && (hood || !glass.hits(s, 0.03));
             if (fits) {
                 const Vec2 p = Frame(i.x, i.y, i.yaw).at(off * t.kind->step, 0.0);
                 i.x = static_cast<float>(p.x);
@@ -331,7 +341,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         std::vector<std::pair<TidyThing*, Box>> fences;
         for (TidyThing& t : ground) {
             const TidySolid s = tidySolid(t.box, (*t.list)[t.at]);
-            if (t.gone || s.high < 0.35) {
+            if (t.gone || s.high < 0.35 || tidyStarts(t.kind->prefix, "VN_PO_Quay")) {  // one walks on the quay
                 continue;
             }
             Box b = s.box;
@@ -376,6 +386,28 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
             if (!opened) {
                 break;
             }
+        }
+        // ---- and where no way leads all the same, or a set piece stands right before it, nobody would have built a door: louvres
+        TidyField fixed;
+        for (const TidyThing& t : ground) {
+            if (t.kind->rank == 0) {
+                fixed.add(tidySolid(t.box, (*t.list)[t.at]));
+            }
+        }
+        walk.flood();
+        const auto beside = [&](std::size_t k, double by) { return Vec2{ways[k].first.x - ways[k].second.y * by, ways[k].first.y + ways[k].second.x * by}; };
+        for (std::size_t k = 0; k < doorOf.size(); ++k) {
+            const TidyDoor& d = doorOf[k];
+            if ((!tidyStarts(d.mesh, "DX_Entry") && !tidyStarts(d.mesh, "DX_Shop") && !tidyStarts(d.mesh, "DX_Shutter")) || d.mesh.find('@') == std::string::npos ||
+                (walk.reached(ways[k].first) && walk.reached(beside(k, 0.5)) && walk.reached(beside(k, -0.5)) && !fixed.hits(d.before, 0.05))) {
+                continue;
+            }
+            Instance bay = (*d.list)[d.at];
+            std::erase_if(out.lights, [&](const Light& l) { return l.z < 3.5f && std::hypot(l.x - bay.x, l.y - bay.y) < 1.6f; });
+            bay.sz *= 1.2f;
+            bay.lit = 0.0f;
+            out.pieces["DX_Louvre3" + d.mesh.substr(d.mesh.find('@'))].push_back(bay);
+            walls.push_back({d.list, d.at, nullptr, nullptr, true});
         }
     }
     // ---- a manhole cover lies in the road, only its rim stands out

@@ -370,6 +370,12 @@ void readSense(const nlohmann::json& j, Rules& rules) {
         }
     }
     const std::string own = rules.character.id.empty() ? "harbourside" : rules.character.id;
+    s.raw.clear();
+    for (const nlohmann::json& f : j.value("raw", nlohmann::json::array())) {
+        if (f.is_number_integer()) {
+            s.raw.push_back(f.get<int>());
+        }
+    }
     if (const nlohmann::json& all = part("districts"); all.contains(own)) {
         const nlohmann::json& q = all[own];
         s.mix = q.value("mix", s.mix);

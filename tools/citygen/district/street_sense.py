@@ -26,6 +26,8 @@ ON_ROOF = re.compile(r"^(DX_Shack|SR_RoofHut|SR_WaterTank|UR_Tank|SR_Aerial|ST_R
 NO_THING = re.compile(r"^(SM_|RM_|DX_(Pavement|Shell|Roof|Drain|Lot|Planter|Moss|Parapet|Column|Beam|Strip|Pipe|LightTrail|Tower|Far|Win|Wall|Door|Shop|Shut|Entry|Bulb|Paper|Basket|Vine|Tarp|Cloth|Fish|Produce|Steam|Vent)|AV_(Gutter|Crossing|LaneMark|Stop|Zebra|Arrow)|"
                       r"CC_(Far|Arcade|Face|Post|Edge|Tree|Grate)|ST_(Under|Face|Edge)|PA_(Under|Face|Edge|Parterre|Basin)|HG_(Face|Edge|Lawn|Wall|Hedge|Gate|Pool|Pergola)|DC_(Walk|Under|Face|Edge|Gang|SeaWall|Stilt)|FU_(Face|Edge|Fence|Rack|Saw)|"
                       r"GB_(Grass|Paddy|Fence|Beds|House|Barn)|HW_|CT_|TC_|TR_|VN_|IS_|G_|BR_|UR_Weed|UR_Palm|UR_Plant|SR_Downpipe|SR_MeterBank|water_manhole|RD_(Litter|Road|Sign_Lane|Manhole|Tree_Guard|Barrier|Drain|Grate|Speed|Puddle|Patch|Works|Payphone|Paint))")
+ON_BARE = re.compile(r"^(DX_(Win|Door|Loggia|Louvre|Sheet|Shop|Shut|Entry|Pipe|WallVent|Conduit|BrickPatch)|SR_(Window|AC_|Downpipe|CableRun|MeterBank)|RD_AC|exterior_aircon|[A-Z]{2}_(Face|Under|Arcade))")
+BARE = 5      # metres: a square of wall this big with nothing on it
 WORN_PIECE = re.compile(r"^DX_BrickPatch")
 
 
@@ -175,6 +177,53 @@ def judge(path):
     n["same_face_pct"] = pct(len(same_face), len(near))
     look = [p for p in near if (p in same_colour) + (p in same_top) + (p in same_face) >= 2]
     n["lookalike_pct"] = pct(len(look), len(near))
+
+    # ---- walls with nothing on them: every side of a house that one can see, a metre a square
+    full = collections.defaultdict(set)
+    for name, rows in d["pieces"].items():
+        base = name.partition("@")[0]
+        if not ON_BARE.match(base):
+            continue
+        box = book.get(base, {}).get("box", [-.5, 0, 0, .5, 0, 3])
+        for r in rows:
+            c, s = math.cos(math.radians(r[3])), math.sin(math.radians(r[3]))
+            i = house_at(r[0] - s * .6, r[1] + c * .6)
+            if i < 0:
+                continue
+            side = round((r[3] - hx[i, 2]) / 90) % 4
+            u = (r[0] - hx[i, 0]) * c + (r[1] - hx[i, 1]) * s + hx[i, 3 + side % 2]
+            for a in range(int(math.floor(u + box[0] * r[6] + .2)), int(math.floor(u + box[3] * r[6] - .2)) + 1):
+                for b in range(int(math.floor(r[2] + box[2] * r[8] + .2)), int(math.floor(r[2] + box[5] * r[8] - .2)) + 1):
+                    full[i, side].add((a, b))
+    bare = []
+    far = [(l["x"], l["y"], *turn(l["yaw"]), l["w"], l["d"], 3.6 + 3 * (l["storeys"] - 1)) for l in d.get("lots", []) if l["kind"] == 3]
+
+    def far_top(x, y):
+        return max((h for fx, fy, c, s, w, t, h in far if abs(x - fx) < 40 and abs(y - fy) < 40 and -.1 < (x - fx) * c + (y - fy) * s < w + .1 and -.1 < -(x - fx) * s + (y - fy) * c < t + .1), default=0.0)
+    grown = {b["id"] for b in d.get("blocks", [])}  # built of bays on every side (CityEstateTests), many of them round
+    for i in [i for i in seen if houses[i][5] not in grown]:
+        for side in range(4):
+            c, s = turn(hx[i, 2] + 90 * side)
+            wide, deep = int(hx[i, 3 + side % 2] * 2), hx[i, 4 - side % 2]
+            beside = []
+            for a in range(wide):
+                u = a + .5 - hx[i, 3 + side % 2]
+                x, y = hx[i, 0] + c * u + s * (deep + .9), hx[i, 1] + s * u - c * (deep + .9)
+                j = house_at(x, y, .1)
+                beside.append(far_top(x, y) if j < 0 or j == i else tops[j])
+            run, on = [0] * (wide + 1), full.get((i, side), set())
+            worst_ = 0
+            for b in range(int(tops[i])):
+                last = [0] * (wide + 1)
+                for a in range(wide):
+                    if b >= beside[a] and (a, b) not in on:
+                        last[a + 1] = 1 + min(last[a], run[a], run[a + 1])
+                run = last
+                worst_ = max(worst_, max(run))
+            if worst_ >= BARE:
+                bare.append((worst_, houses[i][5], side))
+    n["bare_walls"] = len(bare)
+    n["_bare"] = sorted(bare, reverse=True)[:6]
 
     # ---- damage and signs
     n["patched_houses_pct"] = pct(sum(i in hurt for i in seen), len(seen))

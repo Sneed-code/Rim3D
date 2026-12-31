@@ -67,8 +67,9 @@ void bareWall(Emit& e, FrontHouse& house, double x, double y, double z, double w
 
 // Only a broken house shows its bricks, and only where something broke it: under the gutter that leaks, low down where they fought,
 // or here and there where nobody mends anything any more. Never twice the same patch on one house.
-void breakWall(Emit& e, const Lot& lot, FrontHouse& house, Rng& rng) {
-    if (house.story.kept != Kept::Damaged || house.spots.empty()) {
+void breakWall(Emit& e, const Lot& lot, const Rules& rules, FrontHouse& house, Rng& rng) {
+    const bool raw = std::find(rules.sense.raw.begin(), rules.sense.raw.end(), lot.finish) != rules.sense.raw.end();  // no render on it to come off
+    if (raw || house.story.kept != Kept::Damaged || house.spots.empty()) {
         return;
     }
     const double from = house.story.cause == Cause::Leak ? 0.25 : lot.w * (0.2 + 0.6 * rng.unit());
@@ -513,6 +514,52 @@ void composeWalkup(const Lot& lot, FrontHouse& house, Emit& e, Rng& rng) {
     servicePipes(e, lot, {0.62 + 2.0 * (lot.w / 4)}, rng);  // between two columns of windows
 }
 
+// One bay of a free side, what it is from the ground to the roof: a room's windows, the stairs behind louvres, bathrooms, or a wall
+// for machines and vents. The row says which, so a floor plan can be read from the outside.
+void sideRow(Emit& e, const Lot& lot, FrontHouse& house, double wall, double y, double z, double yaw, int storey, int row, bool street, Rng& rng) {
+    const double out = yaw < 0.0 ? -1.0 : 1.0;  // away from the house
+    const std::string window = storey == 0 ? "DX_WindowS2" : plainWindow(storey, static_cast<int>(y) + (yaw < 0.0 ? 0 : 1));
+    if (street) {  // a second front: a window in every bay, some with a hood
+        e.piece(window, wall, y, z, rng, yaw).lit = house.lamp(rng);
+        if (house.hoods && storey > 0) {
+            e.piece("DX_Hood3", wall, y, z + 2.45, rng, yaw, 0.5, 0.6).style = static_cast<float>(house.story.paint);
+        }
+        if (chance(rng, 0.5 * house.cools)) {
+            e.piece("SR_AC_A", wall, y + 1.35, z + 0.1, rng, yaw);
+        }
+        return;
+    }
+    const int blind = (row + lot.story.rhythm) % 3;
+    if (blind != 0) {
+        if (chance(rng, 0.9) || (storey + row) % 2 == 0) {
+            e.piece(window, wall, y, z, rng, yaw).lit = house.lamp(rng);
+        } else {
+            bareWall(e, house, wall, y, z, 2.0, 2.6, yaw, row, rng);
+        }
+        return;
+    }
+    switch ((row / 3 + lot.story.rhythm / 3 + (yaw < 0.0 ? 0 : 1)) % 3) {
+        case 0:  // the stairs: louvres on every landing
+            if (storey > 0) {
+                e.piece(finished("DX_Louvre3", lot.finish), wall + 0.17 * out, y, z, rng, yaw, 0.55, 1.0, 1.0);
+            }
+            break;
+        case 1:  // bathrooms
+            e.piece("DX_WindowS", wall, y - 0.55, z + 0.75, rng, yaw, 0.5, 1.0, 0.55).lit = house.lamp(rng);
+            e.piece("DX_WallVent", wall, y + 0.35, z + 1.95, rng, yaw);
+            break;
+        default:  // kitchens: their coolers and vents
+            if (storey > 0 && chance(rng, 0.35 + 0.5 * house.cools)) {
+                e.piece("SR_AC_A", wall, y, z + 1.0, rng, yaw);
+            } else if (chance(rng, 0.12)) {
+                hangingPlant(e, wall + 0.03 * out, y, z + 2.6, yaw, 2.5 + 2.5 * rng.unit(), rng);
+            }
+            e.piece("DX_WallVent", wall, y + 0.95, z + 2.1, rng, yaw);
+            break;
+    }
+    house.spots.push_back({wall, y, z, 2.0, 2.6, yaw});
+}
+
 }  // namespace
 
 void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_t seed) {
@@ -533,13 +580,22 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
     for (const double x : {0.05, lot.w - 0.05}) {  // party walls closing the front zone, a finger proud of the shell: no two faces in one plane
         e.piece("DX_Shell" + f, x, 1.6, 0.0, rng, 0, 0.12, 3.1, h);
     }
-    // The back and the free sides get plain windows, so no wall ever reads as a cardboard box.
-    for (int s = 1; s < lot.storeys; ++s) {
-        const double z = kGroundStorey + kStorey * (s - 1);
+    // The back and the free sides: plain windows floor over floor, and no stretch of wall without a purpose (`sideRow`).
+    const bool banded = lot.kind != LotKind::Walkup;  // the slabs of a concrete frame show all round
+    std::vector<bool> blank(static_cast<std::size_t>(lot.w / 3) + 2, false);
+    for (int s = 0; s < lot.storeys; ++s) {
+        const double z = s == 0 ? 0.35 : kGroundStorey + kStorey * (s - 1);
         for (int b = 0; b * 3 + 3 <= lot.w; ++b) {
-            if (chance(rng, 0.8)) {
-                e.piece(plainWindow(s, b), 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = house.lamp(rng);
+            const bool last = (b > 0 && blank[static_cast<std::size_t>(b)]) || blank[static_cast<std::size_t>(b) + 1];  // never two blanks beside or above each other
+            blank[static_cast<std::size_t>(b) + 1] = !last && !chance(rng, s == 0 ? 0.6 : 0.85);
+            if (!blank[static_cast<std::size_t>(b) + 1]) {
+                e.piece(s == 0 ? "DX_WindowS2" : plainWindow(s, b), 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = house.lamp(rng);
+            } else {
+                bareWall(e, house, 1.5 + 3.0 * b, lot.d, z, 2.0, 2.6, 180.0, b, rng);
             }
+        }
+        if (banded && s > 0) {
+            e.piece("DX_Beam", lot.w * 0.5, lot.d, z, rng, 180, lot.w, 1.0, 1.0);
         }
         for (int side = 0; side < 2; ++side) {
             if ((side == 0 ? lot.joinLeft : lot.joinRight) && s < (side == 0 ? lot.coverLeft : lot.coverRight)) {
@@ -547,33 +603,19 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
             }
             const double wall = side == 0 ? 0.0 : lot.w;
             const double yaw = side == 0 ? -90.0 : 90.0;
-            int row = side;
-            for (double y = 3.2; y < lot.d - 1.5; y += 3.4, ++row) {
-                if (side == 0 ? lot.streetLeft : lot.streetRight) {  // a second front: a window in every bay, some with a hood
-                    e.piece(plainWindow(s, static_cast<int>(y) + side), wall, y, z, rng, yaw).lit = house.lamp(rng);
-                    if (house.hoods) {
-                        e.piece("DX_Hood3", wall, y, z + 2.45, rng, yaw, 0.5, 0.6).style = static_cast<float>(house.story.paint);
-                    }
-                    if (chance(rng, 0.5 * house.cools)) {
-                        e.piece("SR_AC_A", wall, y + 1.35, z + 0.1, rng, yaw);
-                    }
-                } else if (row % 3 != lot.story.rhythm % 3) {  // the stairs and the kitchens look out here, floor over floor
-                    if (chance(rng, 0.88)) {
-                        e.piece(plainWindow(s, static_cast<int>(y) + side), wall, y, z, rng, yaw).lit = house.lamp(rng);
-                    }
-                } else if (chance(rng, 0.8 * house.cools)) {
-                    e.piece("SR_AC_A", wall, y, z + 1.0, rng, yaw);
-                } else if (chance(rng, 0.25)) {
-                    hangingPlant(e, side == 0 ? -0.03 : lot.w + 0.03, y, z + 2.6, yaw, 2.5 + 2.5 * rng.unit(), rng);
-                } else {
-                    bareWall(e, house, wall, y, z, 2.0, 2.6, yaw, row, rng);
+            const bool street = side == 0 ? lot.streetLeft : lot.streetRight;
+            if (s > 0 && (banded || street)) {
+                e.piece("DX_Beam", wall, lot.d * 0.5, z, rng, yaw, lot.d, 1.0, 1.0);
+            }
+            if (s == 1 && !street && lot.story.rhythm % 2 == 0) {
+                for (double y = 2.0; y < lot.d - 0.6; y += 1.0) {  // the wires come in at the first floor
+                    e.piece("SR_CableRun", wall, y, z + 0.4, rng, yaw);
                 }
             }
-        }
-    }
-    for (int side = 0; side < 2; ++side) {  // and the lines of its floors
-        for (int s = 1; (side == 0 ? lot.streetLeft : lot.streetRight) && s < lot.storeys; ++s) {
-            e.piece("DX_Beam", side == 0 ? 0.0 : lot.w, lot.d * 0.5, kGroundStorey + kStorey * (s - 1), rng, side == 0 ? -90 : 90, lot.d, 1.0, 1.0);
+            int row = side;
+            for (double y = 3.2; y < lot.d - 1.5; y += 3.4, ++row) {
+                sideRow(e, lot, house, wall, y, z, yaw, s, row, street, rng);
+            }
         }
     }
     for (int side = 0; side < 2; ++side) {  // soil pipes down the free sides
@@ -591,7 +633,7 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
     } else {
         composeFrame(lot, house, e, rng);
     }
-    breakWall(e, lot, house, rng);
+    breakWall(e, lot, rules, house, rng);
     roof(lot, e, rng);
     // Shop fronts: one trade per 5 to 8 m, handed to ColonySim/ShopFronts for its sign, awning and paint.
     if (lot.kind == LotKind::Office || lot.story.enclosed || house.empty || lot.id.find(".back") != std::string::npos) {

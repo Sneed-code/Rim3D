@@ -16,21 +16,23 @@ EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's picture
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
 # A wall's own scan is whole: no holes, no stripes, no moss in it, or the same hole shows on every house. What the years do to it is
-# the second scan's, and shows only where a wall is damaged. Warm grey, sage, light concrete, straw, faded sea blue, buff, board-marked
-# concrete, brick rose: the tint takes the scan's own colour to that.
-FINISHES = [("grey_plaster_03", "worn_plaster_wall", (0.75, 0.83, 1.02)),
-            ("concrete_wall_008", "worn_mossy_plasterwall", (0.83, 1.19, 1.18)),
-            ("concrete_wall_007", "cracked_concrete_wall", (1.45, 1.47, 1.6)),
-            ("grey_plaster_03", "worn_plaster_wall", (1.28, 1.1, 0.74)),
-            ("blue_plaster_weathered", "concrete_wall_005", (0.7, 0.72, 0.8)),
-            ("concrete_wall_008", "worn_plaster_wall", (1.43, 1.1, 0.93)),
-            ("concrete_layers_02", "cracked_concrete_wall", (1.02, 1.05, 1.09)),
-            ("concrete_wall_007", "peeling_painted_wall", (1.21, 0.74, 0.74)),
-            # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
-            # number is how much of the years' dirt it still shows: somebody washes these.
-            ("concrete_wall_007", "concrete_wall_008", (2.45, 2.36, 2.16), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
-            ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
-            ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
+# the second scan's, and shows only where a wall is damaged. The tint takes the scan's own colour to the one meant; then how much of the
+# years' dirt it still shows (somebody washes the Concord's stone), and how it was built (`made`). The colours are those of the concept art,
+# layout A: concrete, brick, sand and weathered paint.
+FINISHES = [("grey_plaster_03", "worn_plaster_wall", (0.96, 1.05, 1.03), 1, 1),  # render, greige
+            ("concrete_wall_008", "worn_mossy_plasterwall", (0.44, 0.19, 0.15), 1, 4),  # bare brick
+            ("concrete_layers_02", "cracked_concrete_wall", (1.13, 0.99, 0.79), 1, 2),  # board-marked concrete, pale
+            ("grey_plaster_03", "worn_plaster_wall", (1.07, 0.97, 0.63), 1, 1),  # render, faded ochre
+            ("concrete_wall_005", "concrete_wall_007", (1.36, 1.50, 1.57), 1, 3),  # cast panels, grey
+            ("concrete_wall_008", "worn_plaster_wall", (0.90, 0.54, 0.54), 1, 5),  # painted block, faded brick red
+            ("concrete_layers_02", "cracked_concrete_wall", (0.66, 0.60, 0.51), 1, 2),  # board-marked concrete, dark
+            ("concrete_wall_008", "peeling_painted_wall", (0.67, 0.82, 0.87), 1, 5),  # painted block, faded sage
+            ("concrete_wall_007", "concrete_wall_008", (1.94, 1.95, 2.06), 0.3, 3),  # cast stone, ivory
+            ("grey_plaster_03", "concrete_wall_007", (1.58, 1.81, 2.04), 0.28, 1),  # render, white
+            ("concrete_wall_005", "concrete_wall_008", (1.77, 1.87, 1.88), 0.4, 3),  # cast panels, ash
+            ("concrete_layers_02", "concrete_wall_007", (1.89, 1.66, 1.28), 0.36, 2),  # board-marked, sand
+            ("painted_concrete_02", "concrete_wall_008", (1.79, 2.21, 2.04), 0.4, 5),  # painted block, sea green
+            ]
 
 LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
 CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
@@ -307,6 +309,118 @@ def lum(n, col):
     return b.outputs[0]
 
 
+def made(n, col, make, tint_grey=(.36, .345, .31)):
+    """How the wall was built, which shows on a sound one too; the same as `Make` in the game's surface (DistrictArtCommandlet.cpp):
+    1 render on a frame, 2 concrete poured between boards, 3 cast panels, 4 bare brick between concrete posts, 5 painted blocks.
+    Returns the colour and the relief in metres."""
+    g = n.new("ShaderNodeNewGeometry")
+    pos, nor = n.new("ShaderNodeSeparateXYZ"), n.new("ShaderNodeSeparateXYZ")
+    n.link(g.outputs["Position"], pos.inputs[0])
+    n.link(g.outputs["True Normal"], nor.inputs[0])
+    px, py, high = (X(n, pos.outputs[i]) for i in range(3))
+    nx, ny, nz = (X(n, nor.outputs[i]) for i in range(3))
+    long = (nx * nx + ny * ny + 1e-6).pow(.5)
+    along = (py * nx - px * ny) / long
+    up = 1.0 - nz.abs().step(.4, .8)
+    a = X(n, n.attr("shade"))
+    slip = (((a > .5) * (a - 1.0) + (a < .5) * .5) * 97.0).floor()
+    wear = n.worn()[0]
+    level = (high - 3.6) / 3.0
+    below = (1.0 - level.fract()) * 3.0
+    seam = below.min(3.0 - below)
+
+    def vec(x, y, z):
+        c = n.new("ShaderNodeCombineXYZ")
+        for i, v in enumerate((x, y, z)):
+            n.set(c.inputs[i], v.s if isinstance(v, X) else float(v))
+        return c.outputs[0]
+
+    def dice(x, y, z):
+        w = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        n.link(vec(x, y, z), w.inputs["Vector"])
+        return X(n, w.outputs["Value"])
+
+    def rough(x, y, z, detail=3.0):
+        return X(n, n.noise(vec(x, y, z), 1.0, detail, .5))
+
+    def edge(v, size=1.0):  # how far to the nearest border of a cell
+        f = v.fract()
+        return f.min(1.0 - f) * size
+
+    def less(v, lo, hi):
+        return 1.0 - v.step(lo, hi)
+    tone, line, lift = X(n, n.math("ADD", 1.0, 0.0)), X(n, n.math("ADD", 0.0, 0.0)), X(n, n.math("ADD", 0.0, 0.0))
+    if make == 1:
+        tone = tone * (1.0 + (rough(along * .9, high * 3.4, slip) - .5) * .10)
+        cut = edge(along / 5.1 + .87, 5.1)
+        line = (less(cut, .006, .014) * .6).max(less((seam - .11).abs(), .008, .016) * .7)
+        band = less(seam, .1, .112)
+        tone, lift = tone * (1.0 + band * .10), band * .012
+    elif make == 2:
+        board = high / .17
+        butt = along / 2.9 + dice(board.floor(), slip, 3.0)
+        tone = tone * (1.0 + (dice(board.floor(), butt.floor(), slip) - .5) * .26)
+        half = (level * 2.0).floor()
+        tone = tone * (1.0 + (dice(half, (along / 5.8 + half * .37).floor(), slip + 5.0) - .5) * .16)
+        ledge = edge(board, .17).min(edge(butt, 2.9))
+        pour = edge(level * 2.0, 1.5)
+        line = (less(ledge, .003, .009) * .55).max(less(pour, .012, .022) * .85)
+        tx, tz = ((along / 1.45).fract() - .5) * 1.45, ((level * 2.0 + .5).fract() - .5) * 1.5
+        line = line.max(less((tx * tx + tz * tz).pow(.5), .014, .022))
+        lift = ((board * .5).fract() < .5) * .0015
+    elif make == 3:
+        cx = along / 3.0 + ((level * .5).fract() > .5) * .5
+        pick = dice(cx.floor(), level.floor(), slip)
+        tone = tone * (1.0 + (pick - .5) * .22)
+        col = n.mix(1.0, col, n.mix((pick * 7.0).fract().s, (1.02, 1.0, .96), (.98, 1.0, 1.03)), "MULTIPLY")
+        ex, ez = edge(cx, 3.0), edge(level, 3.0)
+        line = less(ex.min(ez), .009, .017)
+        bx, bz = (ex - .22).abs(), (ez - .22).abs()
+        line = line.max(less((bx * bx + bz * bz).pow(.5), .022, .032) * .5)
+        lift = ex.min(ez).step(.012, .04) * .008
+    else:
+        wide, tall = (.25, .077) if make == 4 else (.41, .2)
+        v = high / tall
+        u = along / wide + ((v.floor() * .5).fract() > .25) * .5
+        one = dice(u.floor(), v.floor(), slip)
+        bed = less(edge(u, wide).min(edge(v, tall)), .004, .009)
+        post = less(seam, .16, .17).max(less(edge(along / 4.3 + .21, 4.3), .17, .18))
+        bare = 1.0 - post
+        if make == 4:
+            tone = tone * (1.0 + (one - .5) * bare * .75)
+            col = n.mix(((one > .72) * bare).s, col, n.mix(1.0, col, (1.12, .94, .86), "MULTIPLY"))
+            fine, _ = n.scan("concrete_wall_008", 2.6, n.pos(), rough=False)
+            grey = (X(n, lum(n, fine)) * 1.8 + .45).s
+            col = n.mix(post.max(bed * .75).s, col, n.mix(1.0, tint_grey, grey, "MULTIPLY"))
+            tone = tone * (1.0 + (rough(along * .5, high * .5, slip) - .5) * .3)
+        else:
+            tone = tone * (1.0 + (one - .5) * bare * .11) * (1.0 - post * .13)
+            line = bed * bare * .45
+        lift = (1.0 - bed) * bare * .004 + post * .012
+    # mended places: rolled or trowelled over square, in the nearest tone somebody had
+    sx = along / 3.7
+    sz = high / 2.6 + sx.floor() * .3
+    take, big = dice(sx.floor(), sz.floor(), slip + 11.0), dice(sx.floor(), sz.floor(), slip + 12.0)
+    wave = (rough(along * 5.0, high * 5.0, 4.0, 0.0) - .5) * .05
+    ox = (sx.fract() - .5).abs() * 3.7 + wave - (big * 1.1 + .5)
+    oz = (sz.fract() - .5).abs() * 2.6 + wave - (big * .75 + .4)
+    patch = (take > .8) * less(ox.max(oz), 0.0, .022)
+    tone = tone * (1.0 + patch * ((take > .9) * .25 - .12))
+    # the sun bleaches what no roof shades; broad, faint clouds of weather
+    sun = high.step(2.0, 16.0) * .5 + rough(along * .12, high * .1, slip) * .5
+    tone = tone * (.93 + sun * .2) * (1.0 + (rough(along * .34, high * .2, slip + 3.0) - .5) * .48)
+    col = n.mix((sun * .22).s, col, n.mix(1.0, (1.03, 1.0, .95), lum(n, col), "MULTIPLY"))
+    # water runs from each floor's edge, in some places and not in others; feet and rain dirty the lowest half metre
+    runs = rough(along * 5.5, high * .16, slip).step(.5, .68) * rough(along * .55, level.floor(), slip, 0.0).step(.5, .63) * less(below, .15, 1.7)
+    splash = less(high + (rough(along * 1.7, high, 2.0) - .5) * .5, .1, .75)
+    out = n.mix(1.0, col, tone.s, "MULTIPLY")
+    worn = (wear * 1.5).min(1.0)
+    out = n.mix((runs * (.35 + worn * .55)).s, out, n.mix(1.0, out, (.42, .38, .33), "MULTIPLY"))
+    out = n.mix((splash * (.5 + worn * .5)).s, out, n.mix(1.0, out, (.62, .58, .5), "MULTIPLY"))
+    out = n.mix(1.0, out, (1.0 - line * .6).s, "MULTIPLY")
+    return n.mix(up.s, col, out), (lift - line * .006) * up
+
+
 def plaster(name, i):
     n = Nodes(name)
     a, b, tint = FINISHES[i][:3]
@@ -330,8 +444,10 @@ def plaster(name, i):
     crack = crack * hurt
     col = n.mix((crack * .8 * dirt).s, col, (.05, .042, .035))
     col = n.hue(col, .02, .22)
+    col, built = made(n, col, FINISHES[i][4])
     col = n.grime(col, (1.0 + .15 * (i % 3)) * dirt)
-    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8 * dirt, .02)
+    built = n.bump(built.s, 1.0, 1.0)
+    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8 * dirt, .02, built)
     aged, _ = n.weathered(col)
     col = n.mix(dirt, col, aged) if dirt < 1 else aged
     n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
@@ -734,12 +850,17 @@ def lit_window(name, strength, kit_pane=False):
     light = .035 + X(n, n.math("DIVIDE", .85, (.32 + d2 * 1.5).s))
     # Surfaces: papered or painted walls over a darker dado, boards, ceiling; cupboard, picture, shelves of things.
     wall = .52 + .1 * (x * 21.0).sin() * (h[3] > .6) - .24 * (y < 1.0) - .1 * (y < 1.04) * (y > .98)
-    box = back * ((x - (h[4] - .5) * 2.0).abs() < .52) * (y < 1.0 + h[5] * .95)
+    box = back * ((x - (h[4] - .5) * 2.0).abs() < .52) * (y < 1.12 + h[5] * .83)
     slats = (1.0 - ((y * 3.1).fract() - .06 < 0.0) * .7) * (.35 + .65 * ((x * 5.3).floor() * 12.9 + (y * 3.1).floor() * 78.2 + seed * 40.0).sin().abs())
-    pic = back * ((x - (h[2] - .5) * 2.2).abs() < .27) * ((y - 1.62).abs() < .2)
+    pic = back * ((x + ((h[4] < .5) * 2.0 - 1.0) * (.47 + .7 * h[2])).abs() < .27) * ((y - 1.62).abs() < .2)
     shade_ = back * wall + side * wall * .85 + up * .7 + down * (.2 + .07 * ((x * 9.0).fract() < .08))
+    # A door on the side the cupboard leaves free: its frame, then the leaf or, in one room of three, the dark passage behind it.
+    off = (x - ((h[4] < .5) * 2.0 - 1.0) * (.35 + .45 * h[1])).abs()
+    door = back * (off < .5) * (y < 2.12)
+    shade_ = door.mix(shade_, ((off > .42) + (y > 2.04)).min(1.0).mix(.05 + .24 * (h[3] > .33), .92))
     shade_ = (box * .92).mix(shade_, slats * .22)
-    shade_ = (pic * .85).mix(shade_, .12)
+    mount = ((x + ((h[4] < .5) * 2.0 - 1.0) * (.47 + .7 * h[2])).abs() > .19) + ((y - 1.62).abs() > .12)
+    shade_ = pic.mix(shade_, mount.min(1.0).mix(.1, .95))
     corner = (1.0 - back * (1.0 - ((x.abs() - W).abs() / .35).sat()) * .35) * (1.0 - side * (1.0 - ((D - w) / .35).sat()) * .35)
     room = shade_ * light * corner
     # The lamp itself: how near the look passes it, if nothing stands before it.
@@ -750,7 +871,7 @@ def lit_window(name, strength, kit_pane=False):
     room = room + lamp
     # Curtains hang a hand behind the pane, parted by chance; a blind instead in one room of four.
     cu, cv_ = u + dx * X(n, n.math("DIVIDE", .12, dw.s)), v
-    gap = .1 + 1.15 * h[2] * (h[5] > .22)
+    gap = .24 + 1.05 * h[2] * (h[5] > .16)  # never quite shut: a room shows through every pane
     sway = .035 * (v * 3.1 + seed * 30.0).sin() + .1 * (1.0 - (v - 1.1).abs()).sat() * h[4]
     away = (cu - (h[4] - .5) * .9).abs() - gap + sway
     cloth = away.step(0.0, .03)
@@ -758,7 +879,7 @@ def lit_window(name, strength, kit_pane=False):
     through = X(n, n.math("DIVIDE", .75, (.55 + (cu - lx) * (cu - lx) * .7 + (v - ly) * (v - ly) * .55).s)) * (.3 + .55 * folds) * (.45 + .5 * h[3])
     blind = (h[0] > .76)
     slat = (v * 17.0).fract()
-    drop = (v > .7 + 1.3 * h[4])
+    drop = (v > 1.3 + .75 * h[4])
     slits = (1.0 - (slat - .5).abs() * 2.0).sat().pow(3.0)
     blinds = drop.mix(room, slits * room * .85 + .1 * light + .03)
     out = blind.mix(cloth.mix(room, through), blinds)
@@ -773,14 +894,15 @@ def lit_window(name, strength, kit_pane=False):
     level_ = (.55 + .6 * h[3]) * strength
     # Unlit, which is most of them and all of them by day: the same room as plain surfaces, darker the deeper it lies, so that
     # whatever light the street has falls on curtains, sashes and the sill of the room. No glow at all.
-    deep = X(n, n.math("DIVIDE", .34, (1.0 + w * w * 1.5).s)) * shade_
+    deep = X(n, n.math("DIVIDE", 1.25, (1.0 + w * w * .42).s)) * corner * (shade_ + down * .3 * (1.0 - w / 1.7).sat())
+    deep = (1.0 - near.step(.13, .15)).mix(deep, .62)  # the lamp's shade, seen by day
     inside = n.mix(1.0, paint, (deep * 1.0).s, "MULTIPLY")
     drape = n.mix(1.0, n.mix(.55, (.8, .76, .68), dyes), (.08 + .26 * folds).s, "MULTIPLY")
     slat_ = n.mix(1.0, (.62, .58, .5), (.1 + .3 * (1.0 - slits)).s, "MULTIPLY")
     base = pick(blind * drop, pick(cloth * (1.0 - blind), inside, drape), slat_)
     # Dust and rain marks on the pane, thicker towards its foot.
     film = X(n, n.ramp(n.noise(n.pos(), 1.0, 5, .65, (7.0, 7.0, .8)), .42, .75)) * (.3 + .7 * (1.0 - v / 2.4).sat())
-    base = pick(film * .34, base, (.17, .16, .14))
+    base = pick(film * .22, base, (.17, .16, .14))
     glass = n.bsdf(base, (.05 + film * .3).s, normal=n.bump(n.noise(n.pos(), 3.2, 2), .05, .02), emit=col, strength=(out * dirty * level_ * lit.max(.0)).s, spec=.75)
     n.mat.cycles.emission_sampling = "NONE"
     return glass
@@ -842,6 +964,39 @@ def tower_shell(name, night):
     n.mat.cycles.emission_sampling = "NONE"
 
 
+def hall_window(name):
+    """Panes of a shed or a works: one looks through dust into a dim hall with posts, stacked goods and the daylight of the windows
+    on its far side. Worked out from the place in the world, so any pane may have it, whatever its UVs. Unreal: Paper 7."""
+    n = Nodes(name)
+    g = n.new("ShaderNodeNewGeometry")
+    right = n.new("ShaderNodeVectorMath", operation="CROSS_PRODUCT")
+    right.inputs[0].default_value = (0, 0, 1)
+    n.link(g.outputs["True Normal"], right.inputs[1])
+
+    def along(what, a):
+        d = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+        n.link(what, d.inputs[0])
+        n.link(a, d.inputs[1]) if not isinstance(a, tuple) else setattr(d.inputs[1], "default_value", a)
+        return X(n, d.outputs["Value"])
+    look, place = g.outputs["Incoming"], g.outputs["Position"]
+    u, v = along(place, right.outputs[0]), along(place, (0, 0, 1))
+    dw = along(look, g.outputs["True Normal"]).abs().max(.2)
+    dx, dz = along(look, right.outputs[0]) * -1.0 / dw, along(look, (0, 0, 1)) * -1.0 / dw
+    x, y, x2, y2 = u + dx * 6.0, v + dz * 6.0, u + dx * 2.0, v + dz * 2.0
+    fx, fy = (x / 2.2).fract(), (y / 3.4).fract()
+    far = (fx > .16) * (fx < .84) * (fy > .3) * (fy < .85) * (((fx * 6.0).fract() > .12) * ((fy * 7.5).fract() > .14))
+    pick = ((x2 / 1.3).floor() * 12.9898).sin() * 43758.5
+    tall = pick.fract() * .55
+    goods = ((y2 / 3.4).fract() < tall) * (((x2 / 1.3).fract() > .05) * ((y2 / .55).fract() > .07))
+    post = (x2 / 4.4).fract() < .05
+    deep = .05 + .08 * fy + far * .55
+    deep = goods.mix(deep, .06 + .2 * (pick * 7.7).fract())
+    deep = post.mix(deep, .03)
+    film = X(n, n.ramp(n.noise(n.pos(), 1.0, 5, .65, (5.0, 5.0, .8)), .38, .78))
+    base = n.mix(1.0, (.95, .93, .85), deep.s, "MULTIPLY")
+    n.bsdf(n.mix((.06 + film * .26).s, base, (.17, .16, .14)), (.07 + film * .3).s, normal=n.bump(n.noise(n.pos(), 3.2, 2), .05, .02), spec=.75)
+
+
 def tower_glass(name, strength):
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
@@ -863,8 +1018,16 @@ def tower_glass(name, strength):
     a, b, r1 = X(n, fu) - .5, X(n, fv) - .275, (X(n, wn.outputs["Value"]) * 53.1).fract()
     pane = 1.0 - (((a.abs() - .29).max(0.0).pow(2.0) + (b.abs() - .165).max(0.0).pow(2.0)).pow(.5) - .1).step(-.02, .02)
     at = a - (r1 - .5) * .6
+    # By day: a room, a pair of curtains or a blind behind every pane, by chance.
+    r2, r3 = (X(n, wn.outputs["Value"]) * 17.3).fract(), (X(n, wn.outputs["Value"]) * 7.9).fract()
+    dyes = n.palette_at(r3.s, [(.95, .42, .16), (.86, .24, .1), (.95, .66, .36), (.5, .56, .28), (.35, .52, .6), (.9, .5, .4)])
+    room = n.mix(1.0, (.95, .87, .75), (.05 + .2 * b.step(-.2, .2)).s, "MULTIPLY")
+    drape = n.mix(1.0, n.mix(.5, (.8, .76, .68), dyes), (.18 + .08 * (a * 90.0).sin()).s, "MULTIPLY")
+    day = n.mix(((r2 > .25) * (r2 < .8) * (a.abs() > .13 + .2 * r3)).s, room, drape)
+    day = n.mix(((r2 < .25) * (b > .22 * r3 - .12)).s, day, (.24, .22, .19))
+    day = n.mix((pane * (a.abs() > .02)).s, (.03, .035, .04), day)
     pane = pane * (1.0 - (a.abs() < .02) * .8) * X(n, n.math("DIVIDE", .32, (.18 + at * at * 2.2 + (b - .14) * (b - .14) * 3.0).s)).min(1.6)
-    n.bsdf((.03, .035, .04), .2, emit=warm, strength=n.math("MULTIPLY", n.math("MULTIPLY", on, pane.s), strength))
+    n.bsdf(day, .12, emit=warm, strength=n.math("MULTIPLY", n.math("MULTIPLY", on, pane.s), strength))
     n.mat.cycles.emission_sampling = "NONE"
 
 
@@ -1341,7 +1504,7 @@ def build_ours(night=1.0, wet=.6):
     lamp_glass("BELFRYGLASS", (1, .5, .2), (1, .7, .38), .3 * e, 1.4 * e, False, ribs=9)
     scan_mat("LAMPSHELL", "rusty_painted_metal", .8, (.62, .64, .6), rough=.5, metal=.35, grime=.5)
     scan_mat("SHADE", "rusty_painted_metal", .5, (.32, .4, .36), rough=.5, metal=.3, grime=.5)
-    simple("PANE", (.025, .03, .034), .06, spec=.8)
+    hall_window("PANE")
     n = Nodes("LANTERN")
     uv = n.new("ShaderNodeUVMap")
     s = n.new("ShaderNodeSeparateXYZ")

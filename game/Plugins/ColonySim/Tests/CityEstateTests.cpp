@@ -122,6 +122,8 @@ TEST_CASE("every district of the list builds, the same each time, and no two bui
         ESTATE_NEED(again.out.pieces.size() == s.out.pieces.size())
         for (const auto& [key, list] : s.out.pieces) {
             const auto it = again.out.pieces.find(key);
+            CAPTURE(key);
+            ESTATE_NEED(!list.empty())  // a kind nothing is left of has no entry
             ESTATE_NEED(it != again.out.pieces.end() && it->second.size() == list.size())
             CHECK(it->second.back().x == list.back().x);
             CHECK(it->second.back().seed == list.back().seed);

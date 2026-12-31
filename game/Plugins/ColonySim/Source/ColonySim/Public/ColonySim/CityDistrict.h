@@ -328,6 +328,7 @@ struct SenseRules {
     std::map<std::string, std::array<double, 4>> mixes;  // of a hundred: well kept, used, worn, damaged (assets/condition.json)
     std::array<std::array<double, 2>, 4> wear{{{0.0, 0.04}, {0.18, 0.34}, {0.52, 0.72}, {0.88, 1.0}}};  // how much wear each of the four gets
     std::vector<std::vector<int>> families;  // wall finishes that go together: every side of a street draws one
+    std::vector<int> raw;                 // finishes nobody ever painted: the poor's more often than the rich's
     std::map<std::string, std::vector<std::array<double, 5>>> glass;  // each facade piece's panes: x0, z0, x1, z1, y
     PieceBook boxes;               // measured boxes of borrowed pieces, which the piece book does not list
 };
