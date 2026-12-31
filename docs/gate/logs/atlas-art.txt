@@ -1,0 +1,5 @@
+commit 3433b0d372b6dfac8da27298f2f6bcfcb80663f7
+district-art's new files, in the cloud: the two new packs (le650g/city-district-add, pack-reading/city-estate-sheet) unpacked into an empty folder with this pack's own tools/citygen/district/pack.py.
+3058 files on the list, 844 of them new or changed since main (the PC holds main's); of these missing or wrong after unpacking: 0 []
+21 scans named by the materials, not on the list: []
+sheets named: 0 not on the list: []
