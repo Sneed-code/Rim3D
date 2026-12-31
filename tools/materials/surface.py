@@ -160,9 +160,11 @@ def lay(m):
         ja=N('ShaderNodeAttribute',attribute_type='GEOMETRY',attribute_name='jt'); jl=math('MULTIPLY',o[1],math('MULTIPLY',up2,ja.outputs['Fac'])); tone=math('SUBTRACT',tone,math('MULTIPLY',jl,.60)); bl=N('ShaderNodeSeparateColor'); L(o[0],bl.inputs[0]); tone=math('ADD',tone,math('MULTIPLY',h(bl.outputs[0],.50),up2)); height=math('SUBTRACT',height,math('MULTIPLY',jl,.012))
     rowt=None
     if OF[k]=='stone' and k!='Mortar':      # big stone walls: the quarry changed as the wall grew. Every row of stones has its own tone and warmth, a few rows go together, and broad patches run across
-        zr=N_z(N,L,pos); up3=ramp(math('ABSOLUTE',N_z(N,L,N('ShaderNodeNewGeometry').outputs['Normal'])),.6,.3); up3=math('MULTIPLY',up3,math('SUBTRACT',1.,pr))
+        zr=N_z(N,L,pos); up3=ramp(math('ABSOLUTE',N_z(N,L,N('ShaderNodeNewGeometry').outputs['Normal'])),.6,.3); up3=math('MULTIPLY',up3,math('SUBTRACT',1.,pr)); up3=math('MULTIPLY',up3,math('SUBTRACT',1.,N('ShaderNodeAttribute',attribute_type='GEOMETRY',attribute_name='onestone').outputs['Fac']))      # no rows on a thing hewn from one block
         def one(v,off): w1=N('ShaderNodeTexWhiteNoise',noise_dimensions='1D'); L(math('ADD',v,off),w1.inputs['W']); return w1.outputs['Value']
-        r1=math('FLOOR',math('DIVIDE',zr,.52)); r3=math('FLOOR',math('DIVIDE',math('ADD',zr,math('MULTIPLY',noise(.07,1.,pos),1.2)),2.3)); rowt=one(r1,7.3)
+        zo=N_z(N,L,tc); base_=math('SUBTRACT',zr,math('MULTIPLY',math('FRACT',math('DIVIDE',zo,.78)),.78)); jt_=math('GREATER_THAN',N('ShaderNodeAttribute',attribute_type='GEOMETRY',attribute_name='jt').outputs['Fac'],.5)      # where the joints are drawn (course(), .78 m), a row's tone ends AT the joint, never across a stone
+        mixr=lambda a,b_:math('ADD',math('MULTIPLY',a,jt_),math('MULTIPLY',b_,math('SUBTRACT',1.,jt_)))
+        r1=mixr(math('FLOOR',math('ADD',math('DIVIDE',base_,.26),.37)),math('FLOOR',math('DIVIDE',zr,.52))); r3=mixr(math('FLOOR',math('ADD',math('DIVIDE',base_,2.34),.123)),math('FLOOR',math('DIVIDE',math('ADD',zr,math('MULTIPLY',noise(.07,1.,pos),1.2)),2.3))); rowt=one(r1,7.3)
         tone=math('ADD',tone,math('MULTIPLY',up3,math('ADD',h(rowt,.17),math('ADD',h(one(r3,3.1),.22),h(ramp(noise(.13,3.,pos),.36,.64),.16))))); rowt=math('MULTIPLY',up3,math('ADD',h(one(r1,19.7),.42),h(one(r3,11.9),.50)))
     base=old['Base Color'][0]
     if OF[k] in('wood','oak','polish'):      # sawn ends: rings and drying cracks, darker because they drink more dirt and oil
@@ -344,6 +346,7 @@ def smooth():      # carved round things must not show their flat faces; hard ed
             if ca and ca.domain=='CORNER': cc=np.empty(len(vi)*4,'f4'); ca.data.foreach_get('color',cc); cc=cc.reshape(-1,4)
             sheets.mark(me,w,lt,lab,co,vi,ar,me.materials,cc)
     import resource; print('SHAPED',ns,'meshes, +%.1fM triangles, %.0f s, %.1f GB'%(add/1e6,time.time()-t0,resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6),flush=True)
+ONESTONE=('FS_GO_',)
 def on():
     smooth()
     import numpy as np
@@ -357,6 +360,11 @@ def on():
         if any(c.name.startswith('CP_') for c in o.users_collection) or (os.environ.get('PROPS') and not o.name.lower().startswith(('floor','ground','wall','stage','pav','back'))): pm.add(o.data.name)
     for me in bpy.data.meshes:
         if me.name in pm: a=me.attributes.get('prop') or me.attributes.new('prop','FLOAT','CORNER'); a.data.foreach_set('value',np.ones(len(me.loops),'f4'))
+    raw=set()      # hewn from ONE stone (golems, statues, quarry blocks): never the joints of a wall
+    for o in bpy.data.objects:
+        if o.type=='MESH' and (o.get('onestone') or o.name.startswith(ONESTONE) or any(c.name.startswith(ONESTONE) for c in o.users_collection)): raw.add(o.data.name)
+    for me in bpy.data.meshes:
+        if me.name in raw: a=me.attributes.get('jt') or me.attributes.new('jt','FLOAT','CORNER'); a.data.foreach_set('value',np.zeros(len(me.loops),'f4')); a=me.attributes.get('onestone') or me.attributes.new('onestone','FLOAT','CORNER'); a.data.foreach_set('value',np.ones(len(me.loops),'f4'))
     for me in bpy.data.meshes:      # the stain layer is always the one that is drawn
         ca=me.color_attributes
         if len(ca): i=max(ca.find('Col'),0); ca.active_color_index=i; ca.render_color_index=i
@@ -364,7 +372,7 @@ def on():
     for m in bpy.data.materials:      # imported materials ask for it by the name of the first piece
         if m.name.startswith('KD_') and m.use_nodes:
             for n in m.node_tree.nodes:
-                if n.type=='ATTRIBUTE' and n.attribute_type=='GEOMETRY' and n.attribute_name not in('isl','jt','prop','gw','em1','em2','em3','em4','eg'): n.attribute_name='Col'
+                if n.type=='ATTRIBUTE' and n.attribute_type=='GEOMETRY' and n.attribute_name not in('isl','jt','prop','gw','em1','em2','em3','em4','eg','onestone'): n.attribute_name='Col'
     [lay(m) for m in list(bpy.data.materials) if m.name.startswith('KD_')]; mirror()
 def off():
     for t,vi,frm in shifted:
