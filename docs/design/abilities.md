@@ -438,6 +438,38 @@ sneed, 2026-12-27: living enemies in a cone cower in fear or flee a bit, 25 mana
 - **The caster's body**: `cast::Kind::Scream`. The hands press the temples, the back curls, then the head is thrown forward and the hands are torn away. The mouth stays shut:
   the player's character never speaks, so neither look nor sound may be a voice.
 
+## Dimensional door
+
+sneed 2026-12-30: "creates a portal you place in the distance (up to 133m away) ... like the portal in the game portal but circle shaped ... the portal is 3d, so no
+matter how you look at it, it looks like you're looking at it front on". 30 mana, eight seconds, 3 m across. Slot 28, bar place 30, key NumPad `.`
+
+**Playing it.** Hold the key: a cord of light runs off to where it will open, a loop round it at every metre, a bigger one at every fifth, the biggest at every tenth, with
+the metres beside the ball. It sits on the ground like the heroic leap's mark; the **middle mouse button** changes to free air, where the **wheel** pushes it nearer or
+farther. Let go to cast, right button to call it off. One end opens 2 m before the caster, the other where it was aimed. One pair at a time: a new one shuts the old.
+
+**The rule (sim, `PortalWay.h`, `Portals`).** The two ends are balls, and the space in one is the space in the other, moved over: whatever crosses the surface of one from
+outside goes on from the same spot of the other, with the same heading and speed. No turning, so nothing to work out for the eye or the body.
+- It opens from a pinhole within 0.4 s and lets nobody through before that (step 12); it draws together over 0.35 s.
+- **Through go:** people, animals that fit (under 2.9 m tall, 2.5 m wide), whoever jumps, flies, glides or is thrown, loose and falling things, furniture that falls, bullets,
+  arrows, grenades, spells that fly, and water. **Not:** vehicles and aircraft, blasts, flames, gas, beams, sight (nobody aims through it; it hides what stands behind it).
+- Out of an end in the air you fall (`Parkour::runOffFrom`), and take the harm of that fall. What is inside when it opens stays on its side.
+- **People and the AI** take it as a short cut (`Pathfinder::setDoorway`, `wayThrough`): when they can be at an end before it shuts, it saves over 6 m and a fifth of the way,
+  and the drop at the far end is one they would jump. At most two such looks a step.
+- **Water** that stands at one end runs out of the other: a hole that size, by the height of the water over it (`Flood`), falling if that end hangs in the air.
+- Events: `open`/`opens` (the ends), `through`, `water` (cubic metres a second, at the end it leaves), `shut`/`shuts`.
+
+**On screen (`UPortalSubsystem`, `DoorLook.ush`, `M_Door`, art step `door-art`).**
+- A second camera stands to the far end as yours does to the near one, after your camera has moved. Its picture is laid in the ball point for point, so the window is round and
+  right from every side and nothing jumps as you go in. Its size goes by how big the ball is on the screen; farther than 400 m or out of view, none is taken. No door in a door.
+- Nine threads of light round the edge, sparks, thin colours as on a soap skin, and the air bent out to 1.6 times the ball (sneed: "a bit of a distortion field around it").
+- **Whoever walks in** is drawn before the window till they are through (custom depth mark 50, `SpellFxData::StencilDoor`), so nobody is cut off by the glass.
+- **Your own body goes first, the camera after it:** the pawn is on the far side at once (aim and all), only the camera component stays behind and looks at you through the
+  window till it is in the ball itself (`AProtagonistPawn::PassDoors`, `UPortalSubsystem::CameraBack`). Everybody else's last seen place is moved over with them
+  (`USimSubsystem`), so nobody glides over the way between.
+- Water out of an end in the air is a falling stream in the waterfall's own material.
+- Sounds `Spell_Door*`: `tools/make_door_sounds.py`. Console: `Portal.Size`, `Portal.Lumen`, `Portal.Show`.
+- Film without Unreal, with the same shader text: `tools/door`. The cord: look 8 of `SpellGuideShader.h`, `tools/spellguide/preview.js`.
+
 ## Friends and buildings (one rule for every spell and move)
 
 sneed, 2026-12-29: "a friendly toggle (or structural toggle) in some settings somewhere to minimize collateral (this applies to all of these abilities)".

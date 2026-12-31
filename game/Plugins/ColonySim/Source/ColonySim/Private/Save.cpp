@@ -133,6 +133,7 @@
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Gravity.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Surge.h"
 #include "ColonySim/Meteors.h"
 #include "ColonySim/Martial.h"
@@ -961,6 +962,7 @@ struct SaveData {
     Entity freed = kNoEntity;
     std::vector<Entity> loosed;
     RootSystem::Saved roots;          // section "roots"
+    PortalSystem::Saved portals;     // section "portals" (docs/design/abilities.md "Dimensional door")
     GravitySystem::Saved gravity;     // section "singularities" (docs/design/abilities.md)
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
     MeteorSystem::Saved meteors;      // section "meteors" (the same)
@@ -6929,6 +6931,25 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.gravity.next);
     });
+    ar.section("portals", 1, [&] {  // docs/design/abilities.md "Dimensional door"
+        ar.list("pairs", d.portals.pairs, [&](PortalPair& p) {
+            ar.value("id", p.id);
+            ar.value("caster", p.caster);
+            for (PortalEnd& ball : p.end) {
+                ar.value("x", ball.x);
+                ar.value("y", ball.y);
+                ar.value("z", ball.z);
+                ar.value("level", ball.level);
+                ar.require(ball.level >= 0 && ball.level < Map::kAllLevels && std::isfinite(ball.x + ball.y + ball.z), "the save file has a bad dimensional door");
+            }
+            ar.value("radius", p.radius);
+            ar.value("age", p.age);
+            ar.value("life", p.life);
+            ar.list("within", p.within, [&](Entity& thing) { ar.value(nullptr, thing); });
+            ar.require(p.age >= 0 && p.life > 0 && p.radius > 0.0f && p.radius < 20.0f, "the save file has a bad dimensional door");
+        });
+        ar.value("next", d.portals.next);
+    });
     ar.section("martial", 1, [&] {  // docs/design/martial-arts.md, ability-tuning.md
         ar.list("focus", d.focus, [&](decltype(d.focus)::value_type& f) {
             ar.value("pawn", f.pawn);
@@ -10732,6 +10753,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.cyclones = sim.cyclones_->save();
     d.volcano = sim.volcano_->save();
     d.gravity = sim.gravity_->save();
+    d.portals = sim.portals_->save();
     d.held = sim.time_.held;
     d.timeStop = sim.timeStop_;
     d.stopped = sim.things_->stopped();
@@ -11631,6 +11653,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.martial_->restore(std::move(d.martial));
     sim.spares_->friends = d.martialSaved ? d.spareFriends : true;
     sim.spares_->built = d.martialSaved ? d.spareBuilt : d.surge.spareOwn;
+    sim.portals_->restore(std::move(d.portals));  // before the spells, which show the dark of both to the eyes
     sim.spells_->restore(d.spells);
     sim.dread_->restore(d.dread);
     sim.rifts_->restore(d.rifts);

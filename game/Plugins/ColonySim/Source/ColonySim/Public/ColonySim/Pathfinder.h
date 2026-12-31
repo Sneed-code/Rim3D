@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <string>
 #include <array>
 #include <vector>
@@ -143,6 +144,9 @@ public:
     void setDangerCost(float metresPerPoint) { dangerCost_ = metresPerPoint; }
     float dangerCost() const { return dangerCost_; }
 
+    // Another way for a request no feet can follow (a dimensional door, Portals.h): the cells after the start, not smoothed.
+    void setDoorway(std::function<bool(CellPos start, CellPos goal, std::vector<CellPos>& out)> hook) { doorway_ = std::move(hook); }
+
     // Queues a path search from `start` to `goal`. A request that can't succeed (different
     // reachability groups, off the map) is Failed at once; start == goal is Found
     // at once with an empty path. Every ticket must be taken or cancelled to free its slot.
@@ -213,6 +217,7 @@ private:
     int cellKey(CellPos c) const;
 
     Map& map_;
+    std::function<bool(CellPos, CellPos, std::vector<CellPos>&)> doorway_;
 
     // Queue.
     std::vector<Request> requests_;  // indexed by ticket slot

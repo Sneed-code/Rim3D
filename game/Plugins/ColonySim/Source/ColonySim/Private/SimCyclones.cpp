@@ -13,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Meteors.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Riding.h"
@@ -136,6 +137,7 @@ void Sim::setUpCyclones(uint64_t seed) {
                            static_cast<float>(n.life) / meteor::kStepsASecond, n.radius[1], n.damage[1], n.damageType.valid() ? defs_->get(n.damageType).defName() : std::string(), roll);
         },
         [this](float x, float y, int& level, float& z, std::string& why) { return meteors_->canCall(x, y, level, z, why); });
+    setUpPortals();
     setUpMartial();
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
@@ -247,6 +249,7 @@ void Sim::stepCyclones() {
     }
     cyclones_->step(rng_);
     gravity_->step(rng_);
+    portals_->step();
     surge_->step(rng_);
     meteors_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
@@ -305,6 +308,8 @@ void Sim::applyCycloneCommand(const CycloneCommand& command, uint64_t id) {
 void Sim::writeCyclones(Snapshot& out) const {
     out.cyclones = cyclones_->storms();
     out.wells = gravity_->wells();
+    out.portals = portals_->pairs();
+    out.portalPasses = portals_->passes();
     surge_->write(out.surges);
     out.meteors = meteors_->all();
 }

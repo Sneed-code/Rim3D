@@ -291,6 +291,9 @@ void SpellSystem::showDark() const {
     for (const DarkZone& zone : zones_) {
         darks.push_back(DarkBall{zone.x, zone.y, zone.z, zone.radiusNow(), zone.level, zone.side, zone.half(), zone.cells});
     }
+    if (moreDarks_) {
+        moreDarks_(darks);
+    }
     map_.cover().setDarks(std::move(darks));
 }
 

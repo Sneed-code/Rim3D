@@ -455,8 +455,14 @@ bool FighterSystem::orderMove(Entity pawn, CellPos cell, std::string& error) {
         return false;
     }
     if (!map_.regions().canReach(cellOf(reg.get<Position>(pawn)), cell)) {
-        error = "the pawn can't get there";
-        return false;
+        // No way on foot; through a dimensional door there may be one (Pathfinder::setDoorway answers at once).
+        const PathTicket door = pathfinder_.request(cellOf(reg.get<Position>(pawn)), cell);
+        const bool through = pathfinder_.status(door) == PathStatus::Found;
+        pathfinder_.cancel(door);
+        if (!through) {
+            error = "the pawn can't get there";
+            return false;
+        }
     }
     if (f->onJob) {
         f->onJob = false;

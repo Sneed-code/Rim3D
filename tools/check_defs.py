@@ -299,6 +299,8 @@ EVENT_CUES = {
     "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
     # a singularity (USpellSubsystem, UGravitySubsystem)
     "Spell_WellCall", "Spell_WellGather", "Spell_WellOpen", "Spell_WellHold", "Spell_WellCreak", "Spell_WellBuckle", "Spell_WellGrind", "Spell_WellShut",
+    # a dimensional door (USpellSubsystem, UPortalSubsystem)
+    "Spell_DoorCall", "Spell_DoorGather", "Spell_DoorOpen", "Spell_DoorHold", "Spell_DoorPass", "Spell_DoorShut",
     "Spell_StopCall", "Spell_StopHit", "Spell_StopHold", "Spell_StopLast", "Spell_StopRuns",
     # shockwave, blast wave and dragon's breath (USpellSubsystem, USurgeSubsystem)
     "Spell_ShockRaise", "Spell_ShockBlast", "Spell_RingGather", "Spell_RingBurst", "Spell_BreathIn", "Spell_BreathFire",
@@ -571,8 +573,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 29:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 29")
+            if not isinstance(home, int) or not 1 <= home <= 31:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 31")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name

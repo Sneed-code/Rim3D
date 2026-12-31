@@ -416,6 +416,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Singularity", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "door-art",
+      "what": "The dimensional door: the material of its round window, the threads round it and the bent air (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/DoorLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Door"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Door", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "time-stop-art",
       "what": "The time stop spell: the material that takes the colour out of all but its caster (docs/design/abilities.md)",
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/TimeStopLook.ush"],

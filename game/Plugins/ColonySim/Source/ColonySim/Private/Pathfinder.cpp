@@ -100,6 +100,16 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal, FactionId avoid) {
     if (start == goal) {
         r.status = PathStatus::Found;
     } else if (!map_.regions().canWalk(start, goal)) {
+        if (doorway_) {
+            std::vector<CellPos> way;  // the search inside it may move `requests_`
+            const PathTicket ticket{slot, r.serial};
+            const bool found = doorway_(start, goal, way);
+            Request& again = requests_[slot];
+            again.path = std::move(way);
+            again.status = found ? PathStatus::Found : PathStatus::Failed;
+            stats_.refused += found ? 0 : 1;
+            return ticket;
+        }
         r.status = PathStatus::Failed;
         ++stats_.refused;
     } else {

@@ -964,6 +964,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	// The sim has the last word: once it has taken control, the local position follows it, up and down stairs too.
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
+		Body->PassDoors();  // before anything compares the two places
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
 			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on || View->meleeWalks);

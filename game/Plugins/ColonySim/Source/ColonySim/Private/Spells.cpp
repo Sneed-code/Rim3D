@@ -14,6 +14,7 @@
 #include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
@@ -36,6 +37,7 @@ constexpr float kSpellSteps = 30.0f;  // steps in a real second at 1x
 constexpr float kSpellDt = 1.0f / kSpellSteps;
 constexpr float kSpellCeiling = 2.9f;
 constexpr int kSpellFlightMost = 240;
+constexpr float kDoorSlack = 6.0f;  // metres a caster may have walked back while the door is being drawn
 constexpr float kSpellSteady = 2.5f;     // metres the aim may wander and still be going for the same people
 constexpr float kSpellSky = 60.0f;       // metres over the spot the lightning is looked at from
 constexpr float kSpellPi = 3.14159265f;
@@ -383,7 +385,7 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         why = "their hands are full";
         return false;
     }
-    if (lock != kNoEntity && lock != caster && lockAt(lock, ax, ay, az)) {
+    if (lock != kNoEntity && lock != caster && a->kind != AbilityKind::DimensionalDoor && lockAt(lock, ax, ay, az)) {
         c.lock = lock;
         open = false;
     }
@@ -408,6 +410,19 @@ bool SpellSystem::cast(Entity caster, const std::string& ability, float ax, floa
         if (!canOpen(caster, *a, c.aimX, c.aimY, c.aimZ, c.level, why)) {
             return false;
         }
+    }
+    if (a->kind == AbilityKind::DimensionalDoor) {
+        PortalPair door;
+        if (portals_ == nullptr || !portals_->place(caster, a->range, n->radius[1], ax, ay, az, open, door, why)) {
+            why = why.empty() ? "not now" : why;
+            return false;
+        }
+        c.lock = kNoEntity;
+        c.open = false;  // from here on the middle of the far ball
+        c.aimX = door.end[1].x;
+        c.aimY = door.end[1].y;
+        c.aimZ = door.end[1].z;
+        c.level = door.end[1].level;
     }
     if (a->kind == AbilityKind::TimeStop) {
         if (things_.stopped() || !reg.all_of<PlayerControl>(caster)) {
@@ -465,7 +480,7 @@ void SpellSystem::aim(Entity caster, float ax, float ay, float az, bool open, En
     }
     for (SpellCast& c : casts_) {
         const AbilityDef* a = c.caster == caster ? abilities_.find(c.ability) : nullptr;
-        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Meteor || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
+        if (a == nullptr || a->kind == AbilityKind::Thunderbolt || a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Meteor || a->kind == AbilityKind::DimensionalDoor || (c.phase == SpellPhase::Throw && a->kind != AbilityKind::Knell)) {
             continue;  // the spot was fixed when the cast began
         }
         c.aimX = ax;
@@ -922,16 +937,24 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
-        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Meteor) {
+        if (a->kind == AbilityKind::DarkZone || a->kind == AbilityKind::Twister || a->kind == AbilityKind::Singularity || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Meteor || a->kind == AbilityKind::DimensionalDoor) {
             if (c.phase == SpellPhase::Charge) {
                 c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
                 if (a->kind == AbilityKind::TimeStop && c.step == n->charge / 2) {
                     tell("shout", caster, c.ability, x, y, z, level, 0.0f);  // as the arms fly open; heard in their own voice
                 }
                 if (c.step >= n->charge) {
+                    PortalPair door;
+                    if (std::string why; a->kind == AbilityKind::DimensionalDoor &&
+                                         (portals_ == nullptr || !portals_->place(caster, a->range + kDoorSlack, n->radius[1], c.aimX, c.aimY, c.aimZ, true, door, why))) {
+                        putOut(caster);  // something stands there by now, or they have no room in front of them: nothing is lost
+                        continue;
+                    }
                     c.phase = SpellPhase::Throw;
                     c.step = 0;
-                    if (a->kind == AbilityKind::DarkZone) {
+                    if (a->kind == AbilityKind::DimensionalDoor) {
+                        portals_->open(door, n->life);  // which tells of it
+                    } else if (a->kind == AbilityKind::DarkZone) {
                         openDark(c, *a, *n);
                     } else if (a->kind == AbilityKind::TimeStop) {
                         if (timeStop_) {
@@ -1281,7 +1304,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             }
             continue;
         }
-        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Roots || a->kind == AbilityKind::PsychicScream || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
+        if (a->kind == AbilityKind::Knell || a->kind == AbilityKind::ChainLightning || a->kind == AbilityKind::Levitation || a->kind == AbilityKind::TimeStop || a->kind == AbilityKind::Roots || a->kind == AbilityKind::DimensionalDoor || a->kind == AbilityKind::PsychicScream || c.phase == SpellPhase::Hands || c.power < n->showsAt) {
             continue;
         }
         const ThrowPath p = path(c.caster, *n, c.power, c.aimX, c.aimY, c.aimZ, c.open, c.lock);

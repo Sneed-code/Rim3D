@@ -97,6 +97,7 @@ void AbilitySystem::readNumbers(const TunedDefs& defs) {
                  : kind == "Roots"     ? AbilityKind::Roots
                  : kind == "Levitation" ? AbilityKind::Levitation
                  : kind == "PsychicScream" ? AbilityKind::PsychicScream
+                 : kind == "DimensionalDoor" ? AbilityKind::DimensionalDoor
                                        : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         if (abilityMartial(a.kind)) {

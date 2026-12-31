@@ -36,6 +36,11 @@ namespace SpellFxData
 	inline const TCHAR* const TimeStopMaterial = TEXT("/Game/Rim3D/Generated/TimeStop/M_TimeStop.M_TimeStop");
 	/** Custom stencil of the caster, what they wear and what they hold (the others: MindArtData.h, 1 to 4 and 77). */
 	constexpr int32 StencilTimeStop = 49;
+	/** A dimensional door (art step door-art, DoorLook.ush): one end, with the picture of the other in it. */
+	inline const TCHAR* const DoorFolder = TEXT("/Game/Rim3D/Generated/Door");
+	inline const TCHAR* const DoorMaterial = TEXT("/Game/Rim3D/Generated/Door/M_Door.M_Door");
+	/** Custom stencil of whoever is on their way into a door: drawn before its window, not cut off by it. */
+	constexpr int32 StencilDoor = 50;
 	/** A shockwave (art step surge-art, SurgeLook.ush), likewise. */
 	inline const TCHAR* const SurgeFolder = TEXT("/Game/Rim3D/Generated/Surge");
 	inline const TCHAR* const SurgeMaterial = TEXT("/Game/Rim3D/Generated/Surge/M_Surge.M_Surge");

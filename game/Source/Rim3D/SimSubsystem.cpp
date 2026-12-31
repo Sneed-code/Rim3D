@@ -979,6 +979,21 @@ void USimSubsystem::RunSteps(int64 Steps)
 		}
 	}
 
+	// Whoever went through a dimensional door is drawn from where they were seen from its other side, never gliding over the way between.
+	for (const colony::PortalPass& Pass : Current.portalPasses)
+	{
+		const colony::ThingView* const Seen = Pass.step > Previous.steps ? Previous.find(Pass.what) : nullptr;
+		const colony::ThingView* const Now = Seen ? Current.find(Pass.what) : nullptr;
+		if (Now)
+		{
+			colony::ThingView& Was = Previous.things[static_cast<size_t>(Seen - Previous.things.data())];
+			Was.x += Pass.dx;
+			Was.y += Pass.dy;
+			Was.z += Pass.dz;
+			Was.level = Now->level;
+		}
+	}
+
 	FollowProtagonist();
 	const double FrameMs = (FPlatformTime::Seconds() - FrameStart) * 1000.0;
 	WindowSteps += Steps;

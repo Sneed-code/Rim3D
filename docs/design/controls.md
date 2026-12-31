@@ -67,13 +67,13 @@ Twenty-nine slots, each with a key of its own. **Settings > Controls**, "Action 
 | Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 |
-| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike |
+| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike | dimensional door |
 
 - **One key, one job on foot.** A slot never shares a key with another slot or with anything else you do while walking about: give it a
   key that is taken and the two swap. (Keys for riding, free hand mode and the overseer's outlines may be the same: they are read at other times.)
 - **What is on the bar wins.** While something you can use sits on a key, no fixed key of the game (speed, pause) acts on it.
 - A def names its first slot with `bar` (`Talents`, `Abilities`); `check_defs.py` wants one, and each its own. A new one that finds its slot
-  taken goes into the first free one, and what the player placed is never moved. Past twenty-nine: raise `kBarSlots` and add actions.
+  taken goes into the first free one, and what the player placed is never moved. Past thirty-one: raise `kBarSlots` and add actions.
 - Code: `ColonySim/ActionBar.h` (who sits where), `Rim3DBar` in `ActionBar.h` (keys, saving, the page). To read a thing's key:
   `Rim3DBar::ActionOf(TEXT("ability:Fireball"))`. The places are saved with the keys, not with a game.
 

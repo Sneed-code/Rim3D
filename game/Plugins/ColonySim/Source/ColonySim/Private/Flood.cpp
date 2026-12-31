@@ -860,6 +860,29 @@ float Flood::surface(CellPos cell) const {
     return ci.floor + ch->depth[i];
 }
 
+float Flood::waterAt(CellPos cell) const {
+    if (!map_.inBounds(cell) || cell.level >= Map::kLevels) {
+        return std::nanf("");
+    }
+    const CellInfo ci = infoAt(cell);
+    return ci.kind == kFloodReservoir ? ci.reservoir : surface(cell);
+}
+
+float Flood::pass(CellPos from, CellPos to, float m3) {
+    if (m3 <= 0.0f || !map_.inBounds(from) || !map_.inBounds(to) || from.level >= Map::kLevels) {
+        return 0.0f;
+    }
+    if (infoAt(from).kind != kFloodReservoir) {
+        const double before = lostM3_;
+        m3 = take(from, m3);  // a cell is a square metre
+        lostM3_ = before;     // it isn't gone, it is elsewhere
+    }
+    if (m3 > 0.0f && !pour(to, m3 * 1000.0f)) {
+        lostM3_ += static_cast<double>(m3);
+    }
+    return m3;
+}
+
 void Flood::velocity(CellPos cell, float& vx, float& vy) const {
     vx = 0.0f;
     vy = 0.0f;
