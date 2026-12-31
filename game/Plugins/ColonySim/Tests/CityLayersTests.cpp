@@ -268,3 +268,25 @@ TEST_CASE("somebody sent to the raised floor walks up the stair without a jump, 
     CHECK(loaded.sim->otherMap(tile)->stateHash() == map->stateHash());
     CHECK(loaded.sim->otherMap(tile)->map().isRaised(goal));
 }
+
+TEST_CASE("the towers of the Lanterns show from the district next door, where they stand") {
+    district::Output there;
+    district::Instance house{};
+    house.x = 1000.0f - 109.0f;
+    there.pieces["DX_House4x6"].push_back(house);  // far from any tower or not, it must not stand inside one
+    const district::LinkAsk::Next next{7, 1000.0, 0.0};
+    LAYERS_NEED(district::addSkyline(layersText("/city/skylines/lanterns.json"), next, {}, there));
+    std::size_t towers = 0;
+    std::size_t names = 0;
+    for (const auto& [mesh, list] : there.pieces) {
+        towers += mesh.rfind("CC_FarTower", 0) == 0 ? list.size() : 0;
+        names += mesh.rfind("NC_SignGiant", 0) == 0 ? list.size() : 0;
+        for (const district::Instance& i : list) {
+            CHECK(std::fabs(i.x - 1000.0f) <= 501.0f);
+            CHECK(std::fabs(i.y) <= 501.0f);
+        }
+    }
+    CHECK(towers > 30);
+    CHECK(names > 60);
+    CHECK_FALSE(district::addSkyline("{}", next, {}, there));
+}

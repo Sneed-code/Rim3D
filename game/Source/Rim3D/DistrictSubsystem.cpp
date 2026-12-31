@@ -232,6 +232,19 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	for (std::size_t I = 0; Links && I < Links->next.size(); ++I)
 	{
 		Theirs.push_back(district::takeBeyond(Out, *Links, Links->next[I], Rules.focus));
+		// A district with a skyline of its own shows it from next door (docs/design/city-layers.md).
+		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		if (const colony::Sim* const Core = Bridge ? Bridge->GetSim() : nullptr; Core && Core->world())
+		{
+			const FString There(UTF8_TO_TCHAR(colony::cityDistrictAt(*Core->world(), Core->defs(), Links->next[I].tile).scene.c_str()));
+			const FString Skyline = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/city/skylines"), There + TEXT(".json")));
+			FString Outline;
+			if (!There.IsEmpty() && FPaths::FileExists(Skyline) && FFileHelper::LoadFileToString(Outline, *Skyline) &&
+				!district::addSkyline(std::string(TCHAR_TO_UTF8(*Outline)), Links->next[I], Rules.focus, Theirs.back()))
+			{
+				UE_LOG(LogDistrict, Error, TEXT("%s is not a skyline"), *Skyline);
+			}
+		}
 	}
 	Stats.RulesMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 

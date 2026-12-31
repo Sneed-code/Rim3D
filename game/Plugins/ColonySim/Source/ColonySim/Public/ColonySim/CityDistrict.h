@@ -692,6 +692,9 @@ COLONY_API std::vector<GroundPatch> groundPatches(const Links& links);
 // What a district shows of the tiles beside it is only a backdrop: their own maps have the real thing. Takes out of `city` all that
 // lies in the square of `next` and returns it, so that it can be left out as soon as that map is there to be seen (after placeHighway).
 COLONY_API Output takeBeyond(Output& city, const Links& links, const LinkAsk::Next& next, Vec2 focus);
+// The tall buildings of the district on that tile, with their big names and screens, where they really stand (data/city/skylines/<scene>.json, made by
+// tools/citygen/district/skyline.py): added to what `takeBeyond` gave, in place of the simple houses there. False if the text is no skyline.
+COLONY_API bool addSkyline(const std::string& text, const LinkAsk::Next& next, Vec2 focus, Output& theirs);
 
 // Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
 // per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and
