@@ -81,6 +81,12 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/Pawn.cpp", "void F()\n{\n\tPC->SetControlRotation(R);\n}\n")
         self.assertEqual(self.codes(), [("SmokeTestA.cpp", 3, "deaf-look")])
 
+    def test_view_reset(self):  # the crash in insectlair, 2026-12-31
+        call = '\tPC->ConsoleCommand(TEXT("r.ResetViewState"));\n'
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n" + call + "}\n")
+        self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tFlushRenderingCommands();\n" + call + "}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 3, "view-reset")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
