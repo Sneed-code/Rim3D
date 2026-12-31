@@ -638,6 +638,8 @@ struct FSimPawnHitLayerNode : public FAnimNode_Base
 	float WalkLockWeight = 0.0f;
 	int32 WalkFeetHeld = 0;
 	int32 WalkHeldMask = 0;
+	/** The fight's feet: the rule itself, read by the proxy for its numbers. */
+	colony::FootPlant Plant;
 
 private:
 	struct FSpring
@@ -665,10 +667,9 @@ private:
 	 *  (actor yaw, degrees), each foot's place (world), and the step under way (the foot, its time, where from, the
 	 *  feet's yaw then, and whether it is the first of the two). */
 	bool bWantFootLock = false;
-	/** The fight's feet (docs/design/melee-feet.md): wanted (set in the update), the rule itself, and where the ankles
+	/** The fight's feet (docs/design/melee-feet.md): wanted (set in the update; the rule itself is Plant above), and where the ankles
 	 *  were drawn last (world), which it takes hold from. */
 	bool bWantPlant = false;
-	colony::FootPlant Plant;
 	FVector AnkleShown[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	bool bAnkleShown = false;
 	FVector PlantOrigin = FVector::ZeroVector;
