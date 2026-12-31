@@ -22,5 +22,5 @@ Look at: a hillside with "Smooth ground" Off, Low and High; the forest's edge fr
 
 Sim halves of convoys, boats, feasts, insectlair, mind, pool, scenes ran in the cloud for `more` on 12-25 (`mks6fz-more.md`).
 
-**Trial on the PC, 12-30/31:** 47 art steps, then 15 smokes, all passed on a6063fb6b (`docs/gate/logs/town-tests.txt`). Known: the overseer sees the insect lair nearly black (exposure
+**Trial on the PC, 12-30/31:** all due art steps, then 15 smokes, all passed on a6063fb6b (`docs/gate/logs/town-tests.txt`). Known: the overseer sees the insect lair nearly black (exposure
 stands at 8.84 EV); mended in the next pack.
