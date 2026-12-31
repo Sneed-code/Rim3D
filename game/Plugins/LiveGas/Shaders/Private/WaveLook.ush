@@ -1,0 +1,212 @@
+#pragma once
+
+// A wave of real water (docs/design/abilities.md "Crushing wave"). The sim works out where the water is, half a metre to a cell; this makes a
+// surface of it: smooth between the cells, its crest leaning out over the front the faster and higher it is until it falls over itself, rough
+// where it is torn, with foam that is drawn up the face and left behind in lace. The mist off the crest is thickness in the air, marched
+// through. The materials M_WaveWater and M_WaveSpray include this file; tools/wave/look.cpp draws the films with the same text.
+//
+// Two small pictures, a dot to a cell (WaveDress.h): WvWater: depth, speed x, speed y, foam. WvAir: ground's height, spray, wall near, speed.
+// Places are metres from the square's corner, z in metres. Shape: how high the crest stands at its best, how fast it goes, the square's width
+// in metres, one over its cells.
+
+#ifndef WAVE_PREVIEW
+#include "/Plugin/LiveGas/Private/CycloneLook.ush"
+#define WV_OUT(kind) out kind
+#define WV_ARGS Texture2D WvWater, SamplerState WvWaterSampler, Texture2D WvAir, SamplerState WvAirSampler,
+#define WV_PASS WvWater, WvWaterSampler, WvAir, WvAirSampler,
+#define WV_WATER(q) WvWater.SampleLevel(WvWaterSampler, q, 0.0)
+#define WV_AIR(q) WvAir.SampleLevel(WvAirSampler, q, 0.0)
+#endif
+
+// Smooth over the dots (a cubic B-spline out of four soft looks).
+float4 WvSmooth(WV_ARGS float2 At, float4 Shape)
+{
+	float n = 1.0 / Shape.w;
+	float px = At.x / Shape.z * n - 0.5;
+	float py = At.y / Shape.z * n - 0.5;
+	float ix = floor(px);
+	float iy = floor(py);
+	float fx = px - ix;
+	float fy = py - iy;
+	float ax = (1.0 - fx) * (1.0 - fx) * (1.0 - fx) / 6.0;
+	float bx = (4.0 - 6.0 * fx * fx + 3.0 * fx * fx * fx) / 6.0;
+	float dx = fx * fx * fx / 6.0;
+	float cx = 1.0 - ax - bx - dx;
+	float ay = (1.0 - fy) * (1.0 - fy) * (1.0 - fy) / 6.0;
+	float by = (4.0 - 6.0 * fy * fy + 3.0 * fy * fy * fy) / 6.0;
+	float dy = fy * fy * fy / 6.0;
+	float cy = 1.0 - ay - by - dy;
+	float x0 = (ix - 0.5 + bx / (ax + bx)) * Shape.w;
+	float x1 = (ix + 1.5 + dx / (cx + dx)) * Shape.w;
+	float y0 = (iy - 0.5 + by / (ay + by)) * Shape.w;
+	float y1 = (iy + 1.5 + dy / (cy + dy)) * Shape.w;
+	return (WV_WATER(float2(x0, y0)) * (ax + bx) + WV_WATER(float2(x1, y0)) * (cx + dx)) * (ay + by) +
+		(WV_WATER(float2(x0, y1)) * (ax + bx) + WV_WATER(float2(x1, y1)) * (cx + dx)) * (cy + dy);
+}
+
+// Noise that is carried along by the water and never drawn out for long: two layers take turns.
+float2 WvCarried(CY_ARGS float2 At, float2 Flow, float Clock, float Size, float Turns, float Seed)
+{
+	float a = frac(Clock / Turns);
+	float b = frac(Clock / Turns + 0.5);
+	float wa = 1.0 - abs(2.0 * a - 1.0);
+	float2 p = (At - Flow * ((a - 0.5) * Turns)) * (1.0 / Size);
+	float2 q = (At - Flow * ((b - 0.5) * Turns)) * (1.0 / Size);
+	float2 m = CY_NOISE(float3(p.x + floor(Clock / Turns) * 0.37, p.y, Seed + Clock * 0.05 / Size));
+	float2 n = CY_NOISE(float3(q.x + floor(Clock / Turns + 0.5) * 0.37 + 0.19, q.y, Seed + 0.43 + Clock * 0.05 / Size));
+	return m * wa + n * (1.0 - wa);
+}
+
+// A dot of the surface. Up.x: how far the crest leans out there, Up.y: how high on the wave it is (1: the crest at its best).
+float3 WvPoint(WV_ARGS CY_ARGS float2 At, float4 Shape, float Clock, float Seed, WV_OUT(float2) Up)
+{
+	float4 w = WvSmooth(WV_PASS At, Shape);
+	float2 q = At * (1.0 / Shape.z);
+	float4 air = WV_AIR(q);
+	float bed = air.x;
+	float v = sqrt(w.y * w.y + w.z * w.z);
+	float2 way = float2(w.y, w.z) * (1.0 / max(v, 0.05));
+	float r = saturate(w.x / Shape.x);
+	float along = At.x * -way.y + At.y * way.x;
+	// It doesn't fall over everywhere at once.
+	float2 n = CY_NOISE(float3(along * 0.11 + Seed, Clock * 0.23, 0.31 + Seed));
+	float2 m = CY_NOISE(float3(along * 0.42 + Seed, Clock * 0.45, 0.77 + Seed));
+	float curls = 0.55 + 1.1 * (n.x - 0.2) + 0.35 * (m.x - 0.5);
+	float behind = WV_WATER(q - way * (1.7 / Shape.z)).x;
+	float lean = Shape.x * 0.92 * r * r * saturate(curls) * smoothstep(0.35, 0.95, v / Shape.y) * (1.0 - saturate(air.z * 1.6)) *  // not into a wall
+		smoothstep(0.42, 0.68, behind / max(w.x, 0.1)) * (1.0 - smoothstep(1.0, 1.25, w.x / Shape.x));  // and only with water behind it: what had piled up against one doesn't fly on as a sheet when it goes
+	// Rough where it is fast.
+	float2 rough = WvCarried(CY_PASS At, float2(w.y, w.z), Clock, 5.5, 0.9, Seed);
+	float2 fine = WvCarried(CY_PASS At, float2(w.y, w.z), Clock, 2.0, 0.6, Seed + 0.21);
+	float chop = min(w.x, 1.3) * (0.16 + 0.05 * min(v, 9.0));
+	float z = bed + w.x + chop * ((rough.x - 0.5) * 0.50 + (fine.x - 0.5) * 0.24);
+	z -= 0.36 * lean * lean / Shape.x * smoothstep(0.35, 1.0, r);  // the lip hangs
+	z -= 0.10 * (1.0 - smoothstep(0.004, 0.05, w.x));  // dry: under the ground
+	Up = float2(lean, r);
+	return float3(At.x + way.x * lean, At.y + way.y * lean, z);
+}
+
+float3 WvNormal(WV_ARGS CY_ARGS float2 At, float4 Shape, float Clock, float Seed)
+{
+	float2 none = float2(0.0, 0.0);
+	float e = 0.14;
+	float3 a = WvPoint(WV_PASS CY_PASS At + float2(e, 0.0), Shape, Clock, Seed, none);
+	float3 b = WvPoint(WV_PASS CY_PASS At - float2(e, 0.0), Shape, Clock, Seed, none);
+	float3 c = WvPoint(WV_PASS CY_PASS At + float2(0.0, e), Shape, Clock, Seed, none);
+	float3 d = WvPoint(WV_PASS CY_PASS At - float2(0.0, e), Shape, Clock, Seed, none);
+	return normalize(cross(a - b, c - d));
+}
+
+// How the dot looks. At: where on the square it comes from (before the crest leaned out), Normal: of the smooth surface, Up: from WvPoint, Fine:
+// metres one dot of the picture covers there. Gives back the bumpy normal; Skin: foam, roughness, how much light comes through it, depth.
+float3 WvSkin(WV_ARGS CY_ARGS float2 At, float3 Normal, float2 Up, float4 Shape, float Clock, float Seed, float Fine, WV_OUT(float4) Skin)
+{
+	float4 w = WvSmooth(WV_PASS At, Shape);
+	float2 flow = float2(w.y, w.z);
+	float v = sqrt(w.y * w.y + w.z * w.z);
+	float2 way = flow * (1.0 / max(v, 0.05));
+	float along = At.x * way.x + At.y * way.y;
+	float across = At.x * -way.y + At.y * way.x;
+	float steep = 1.0 - saturate(Normal.z);
+	float front = smoothstep(0.10, 0.65, Normal.x * way.x + Normal.y * way.y) * smoothstep(0.2, 0.7, v / Shape.y);
+	// Bumps, three sizes, moving with the water. On the face they are drawn out the way it is sucked up.
+	float2 a = WvCarried(CY_PASS At, flow, Clock, 2.6, 0.7, Seed + 0.13);
+	float2 b = WvCarried(CY_PASS At + float2(0.09, 0.0), flow, Clock, 2.6, 0.7, Seed + 0.13);
+	float2 c = WvCarried(CY_PASS At + float2(0.0, 0.09), flow, Clock, 2.6, 0.7, Seed + 0.13);
+	float2 d = WvCarried(CY_PASS At, flow, Clock, 0.8, 0.4, Seed + 0.57);
+	float2 e = WvCarried(CY_PASS At + float2(0.028, 0.0), flow, Clock, 0.8, 0.4, Seed + 0.57);
+	float2 f = WvCarried(CY_PASS At + float2(0.0, 0.028), flow, Clock, 0.8, 0.4, Seed + 0.57);
+	float much = 0.35 + 0.65 * saturate(v / 5.0);
+	float calm = saturate(w.x / 0.10);
+	float small = 1.0 - smoothstep(0.02, 0.09, Fine);
+	float gx = ((b.x - a.x) + (b.y - a.y) * 0.5) * 1.5 + ((e.x - d.x) + (e.y - d.y) * 0.5) * 0.75 * small;
+	float gy = ((c.x - a.x) + (c.y - a.y) * 0.5) * 1.5 + ((f.x - d.x) + (f.y - d.y) * 0.5) * 0.75 * small;
+	float2 rib = CY_NOISE(float3(across * 0.62, Up.y * 0.55 - Clock * 0.55, Seed + 0.7));
+	float2 rib2 = CY_NOISE(float3(across * 0.62 + 0.02, Up.y * 0.55 - Clock * 0.55, Seed + 0.7));
+	float ribs = (rib2.x - rib.x) * 5.0 * front;
+	float3 n = normalize(Normal + float3(-gx * much * calm * 5.0 - way.y * -ribs, -gy * much * calm * 5.0 - way.x * ribs, 0.0));
+
+	// Foam. The sim says how much; the noise says where: lace with holes, torn along its way, drawn up the face in strings.
+	float2 lace = WvCarried(CY_PASS At, flow, Clock, 1.5, 0.8, Seed + 0.33);
+	float2 net = WvCarried(CY_PASS At, flow, Clock, 0.55, 0.6, Seed + 0.91);
+	float web = abs(lace.x - 0.5) * 2.0;             // thin where two lumps meet
+	float web2 = abs(net.x - 0.5) * 2.0;
+	float lines = 1.0 - min(web * 1.5, 1.0) * 0.62 - min(web2 * 1.5, 1.0) * 0.38 * small - 0.19 * (1.0 - small);
+	float strings = smoothstep(0.47, 0.70, rib.x * 0.75 + rib.y * 0.35 + (net.y - 0.5) * 0.25);
+	float crest = smoothstep(0.52, 0.98, Up.y + (lace.y - 0.5) * 0.30 + (net.x - 0.5) * 0.14) * smoothstep(0.3, 0.8, v / Shape.y);
+	float has = saturate(w.w * 1.05);
+	float thin = (1.0 - smoothstep(0.03, 0.22, w.x)) * smoothstep(1.0, 4.0, v);
+	float f0 = max(has * 0.74, thin * 0.52);
+	float foam = smoothstep(1.10 - f0, 1.62 - f0, lines + (net.y - 0.45) * 0.45 + (lace.y - 0.45) * 0.35);
+	foam = lerp(foam, max(foam * 0.55, strings * (0.30 + 0.45 * has)), front * (1.0 - crest));
+	foam = max(foam, crest * (0.55 + 0.45 * smoothstep(0.30, 0.62, net.x * 0.6 + lace.x * 0.5)));
+	foam = saturate(foam * smoothstep(0.004, 0.05, w.x) * (0.62 + 0.38 * smoothstep(0.08, 0.55, w.x)));  // a thin sheet's is thin
+	// Light comes through the wave where it is thin: high up, and on the side away from the sun.
+	float through = smoothstep(0.30, 1.0, Up.y) * (0.35 + 0.65 * steep);
+	Skin = float4(foam, lerp(0.05 + 0.10 * much, 0.75, foam), through, w.x);
+	return n;
+}
+
+// How thick the mist stands there, a metre.
+float WvMist(WV_ARGS CY_ARGS float3 P, float4 Shape, float Clock, float Seed)
+{
+	float2 q = float2(P.x, P.y) * (1.0 / Shape.z);
+	if (q.x < 0.01 || q.y < 0.01 || q.x > 0.99 || q.y > 0.99) { return 0.0; }
+	float4 a = WV_AIR(q);
+	float4 w = WV_WATER(q);
+	float s = a.y;
+	// It hangs behind too: what the crest left there a moment ago.
+	float v = sqrt(w.y * w.y + w.z * w.z);
+	float2 way = float2(w.y, w.z) * (1.0 / max(v, 0.05));
+	float2 lead = q + way * (1.7 / Shape.z);
+	s = max(s, 0.55 * WV_AIR(lead).y);
+	float2 lead2 = q - way * (1.1 / Shape.z);
+	s = max(s, 0.80 * WV_AIR(lead2).y);
+	float up = P.z - a.x - max(w.x, 0.75 * WV_WATER(lead2).x);
+	if (s < 0.004 || up > 3.2) { return 0.0; }
+	// Drawn along with the water under it, two layers in turns: never for long, or neighbours that go at different speeds tear it to dust.
+	float t = frac(Clock / 0.8);
+	float t2 = frac(Clock / 0.8 + 0.5);
+	float wa = 1.0 - abs(2.0 * t - 1.0);
+	float2 g = float2(P.x - w.y * 0.45 * (t - 0.5), P.y - w.z * 0.45 * (t - 0.5));
+	float2 h = float2(P.x - w.y * 0.45 * (t2 - 0.5), P.y - w.z * 0.45 * (t2 - 0.5));
+	float2 n = CY_NOISE(float3(g.x * 0.30, g.y * 0.30, P.z * 0.34 - Clock * 0.42 + Seed)) * wa + CY_NOISE(float3(h.x * 0.30, h.y * 0.30, P.z * 0.34 - Clock * 0.42 + Seed + 0.27)) * (1.0 - wa);
+	float2 m = CY_NOISE(float3(g.x * 0.95, g.y * 0.95, P.z * 1.05 - Clock * 0.9 + Seed + 0.4)) * wa + CY_NOISE(float3(h.x * 0.95, h.y * 0.95, P.z * 1.05 - Clock * 0.9 + Seed + 0.63)) * (1.0 - wa);
+	// What two layers take from each other's contrast.
+	n = (n - float2(0.5, 0.5)) * 1.25 + float2(0.5, 0.5);
+	m = (m - float2(0.5, 0.5)) * 1.25 + float2(0.5, 0.5);
+	float wisp = smoothstep(0.44, 0.86, n.x * 0.62 + m.x * 0.38 + (m.y - 0.5) * 0.25 + 0.16 * s);
+	float high = 0.34 + 1.15 * a.z + 0.4 * n.y;
+	return 5.2 * s * wisp * exp(-max(up, 0.0) / high) * smoothstep(-1.0, -0.1, up);
+}
+
+// The mist along a line of sight: premultiplied colour and how much it covers. Low, High: the box it can be in (metres).
+float4 WvSpray(WV_ARGS CY_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float3 High, float4 Shape, float Clock, float Seed, float Steps, float Jitter, float3 Sun, float3 SunLight,
+	float3 SkyLight)
+{
+	float3 k = float3(1.0 / (abs(Way.x) > 0.00001 ? Way.x : 0.00001), 1.0 / (abs(Way.y) > 0.00001 ? Way.y : 0.00001), 1.0 / (abs(Way.z) > 0.00001 ? Way.z : 0.00001));
+	float3 a = (Low - Eye) * k;
+	float3 b = (High - Eye) * k;
+	float from = max(max(min(a.x, b.x), min(a.y, b.y)), max(min(a.z, b.z), 0.0));
+	float to = min(min(max(a.x, b.x), max(a.y, b.y)), min(max(a.z, b.z), Stop));
+	if (to <= from) { return float4(0.0, 0.0, 0.0, 0.0); }
+	float pace = (to - from) / Steps;
+	float left = 1.0;
+	float3 sum = float3(0.0, 0.0, 0.0);
+	float g = dot(Way, Sun);
+	float phase = 0.55 + 0.45 * g * g + 0.9 * pow(saturate(g), 6.0);  // it shines against the sun
+	for (int i = 0; i < int(Steps); ++i)
+	{
+		float3 p = Eye + Way * (from + (float(i) + Jitter) * pace);
+		float d = WvMist(WV_PASS CY_PASS p, Shape, Clock, Seed);
+		if (d > 0.002)
+		{
+			float shade = exp(-0.55 * WvMist(WV_PASS CY_PASS p + Sun * 0.5, Shape, Clock, Seed));
+			float take = 1.0 - exp(-d * pace);
+			sum += (SunLight * (0.85 * phase * shade) + SkyLight * 0.95) * (take * left);
+			left *= 1.0 - take;
+			if (left < 0.02) { break; }
+		}
+	}
+	return float4(sum, 1.0 - left);
+}

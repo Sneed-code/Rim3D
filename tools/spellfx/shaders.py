@@ -59,6 +59,15 @@ RWTexture2D<float4> Out; Texture3D A; Texture2D B; SamplerState S; float4 P; flo
 	Out[id.xy] = BlizzardLook(A, S, B, S, Q.xyz, v, normalize(v), 90.0, 5.0, 7.0, P.x, P.y, P.z, P.w, 0.3, 40.0, 0.5, 0.001, normalize(P.xyz), Q.xyz, Q.xyz)
 		+ BlRime(A, S, v, normalize(Q.xyz), BlGroundRime(A, S, v, 5.0, P.x, 0.3), BlDrift(A, S, v, 5.0, 0.3), Q.xyz) + BlRimeHigh(A, S, v, normalize(Q.xyz), P.x, P.y, P.z) + BlBodyRime(A, S, v, normalize(Q.xyz), P.x, P.y);
 }''')
+build('wave', read('CycloneLook.ush').replace('#pragma once', '') + re.sub(r'#include .*', '', read('WaveLook.ush')).replace('#pragma once', '') + '''
+RWTexture2D<float4> Out; Texture3D A; Texture2D B; SamplerState S; float4 P; float4 Q;
+[shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)
+{
+	float3 v = float3(id) * 0.01 + P.xyz; float4 shape = float4(3.0, 11.0, 36.0, 1.0 / 72.0); float2 up; float4 skin;
+	float3 w = WvPoint(B, S, B, S, A, S, v.xy, shape, P.w, 0.3, up);
+	float3 n = WvSkin(B, S, B, S, A, S, v.xy, WvNormal(B, S, B, S, A, S, v.xy, shape, P.w, 0.3), up, shape, P.w, 0.3, 0.01, skin);
+	Out[id.xy] = float4(w + n, up.x) + skin + WvSpray(B, S, B, S, A, S, v, normalize(v), 90.0, P.xyz, Q.xyz, shape, P.w, 0.3, 40.0, 0.5, normalize(P.xyz), Q.xyz, Q.xyz);
+}''')
 build('roots', read('RootLook.ush').replace('#pragma once', '') + '''
 RWTexture2D<float4> Out; Texture2D A; SamplerState ASampler; float4 P; float4 Q;
 [shader("compute")] [numthreads(8, 8, 1)] void MainCS(uint3 id : SV_DispatchThreadID)

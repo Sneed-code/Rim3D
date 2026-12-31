@@ -22,6 +22,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Spells.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Volcano.h"
@@ -122,6 +123,10 @@ void Sim::setUpCyclones(uint64_t seed) {
     surge_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
     surge_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
     spells_->setSurge(surge_.get());
+    // Crushing waves: water that flows, and pushes by the same rules (abilities.md "Crushing wave").
+    waves_ = std::make_unique<WaveSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *fire_, *plants_, *defs_, time_);
+    waves_->setEventLog(&events_);
+    spells_->setWave([this](const SpellCast& cast, float x, float y, float dx, float dy, int level) { waves_->start(cast.caster, cast.ability, x, y, dx, dy, level); });
     // Meteors go through what people built and burst on the ground (abilities.md "Meteor").
     meteors_ = std::make_unique<MeteorSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *fire_, *floors_, *rooms_, *roofCollapse_, *plants_, *defs_, time_);
     meteors_->setEventLog(&events_);
@@ -251,6 +256,7 @@ void Sim::stepCyclones() {
     gravity_->step(rng_);
     portals_->step();
     surge_->step(rng_);
+    waves_->step(rng_);
     meteors_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);

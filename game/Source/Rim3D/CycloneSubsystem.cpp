@@ -28,6 +28,7 @@
 #include "ColonySim/Meteors.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Waves.h"
 
 namespace
 {
@@ -208,7 +209,7 @@ void UCycloneSubsystem::OnSimEvent(const colony::Event& Event)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const bool bRoof = Event.type == colony::EventType::RoofCollapsed && Event.message == "blown";
-	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || (Sim->cyclones().storms().empty() && Sim->gravity().wells().empty() && Sim->meteors().all().empty()))
+	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || (Sim->cyclones().storms().empty() && Sim->gravity().wells().empty() && Sim->meteors().all().empty() && Sim->waves().all().empty()))
 	{
 		return;
 	}
@@ -236,10 +237,33 @@ void UCycloneSubsystem::OnSimEvent(const colony::Event& Event)
 			Lift = FMath::Max(Lift, 8.0f * Hard);
 		}
 	}
-	const TGuardValue<float> Lifting(ThrownUp, Lift);
-	const TGuardValue<FVector2f> Shoving(ThrownOut, Lift > 0.0f ? FVector2f(Wind.x, Wind.y) * 0.11f : FVector2f::ZeroVector);
+	// Water that broke it carries it along: the fastest that stands within a stride of it.
+	FVector2f Flood = FVector2f::ZeroVector;
+	bool bFlood = false;
+	for (const colony::Wave& Wave : Sim->waves().all())
+	{
+		for (int32 I = 0; I < 9; ++I)
+		{
+			float Depth = 0.0f;
+			FVector2f Flow = FVector2f::ZeroVector;
+			if (Wave.water.sample(Event.x + static_cast<float>(I % 3 - 1) * 1.1f, Event.y + static_cast<float>(I / 3 - 1) * 1.1f, Depth, Flow.X, Flow.Y) && Depth > 0.3f)
+			{
+				// At least as fast as water runs through a gap that opens.
+				Flow = Flow.Size() < 3.0f ? FVector2f(Wave.dx, Wave.dy) * 3.0f : Flow;
+				Flood = !bFlood || Flow.SizeSquared() > Flood.SizeSquared() ? Flow : Flood;
+				bFlood = true;
+			}
+		}
+	}
+	if (bFlood)
+	{
+		Wind.x += Flood.X * 2.0f;
+		Wind.y += Flood.Y * 2.0f;
+	}
+	const TGuardValue<float> Lifting(ThrownUp, bFlood ? FMath::Max(Lift, 1.5f) : Lift);
+	const TGuardValue<FVector2f> Shoving(ThrownOut, Lift > 0.0f ? FVector2f(Wind.x, Wind.y) * 0.11f : Flood * 0.5f);
 	const float Speed = FMath::Max(Wind.speed(), 0.1f);
-	if ((!bPulled && Speed < 12.0f) || GCyclonePieces.GetValueOnGameThread() <= 0 || !EnsureScene() || !Cube)
+	if ((!bPulled && !bFlood && Speed < 12.0f) || GCyclonePieces.GetValueOnGameThread() <= 0 || !EnsureScene() || !Cube)
 	{
 		return;  // something else broke it, or there is nothing to draw with
 	}
@@ -472,6 +496,21 @@ void UCycloneSubsystem::DrawPieces(const USimSubsystem& Source, float Delta)
 	Debris.setMost(static_cast<size_t>(FMath::Clamp(GCyclonePieces.GetValueOnGameThread(), 0, 3000)));
 	if (Delta > 0.0f)
 	{
+		if (const std::vector<colony::Wave>& Waves = Source.GetCurrentSnapshot().waves; !Waves.empty())
+		{
+			// Boards float off on a crushing wave, bricks roll along under it.
+			Debris.wash(Delta, Ground, [&Waves](float X, float Y, float& Depth, float& FlowX, float& FlowY)
+			{
+				for (const colony::Wave& Wave : Waves)
+				{
+					if (Wave.water.sample(X, Y, Depth, FlowX, FlowY))
+					{
+						return true;
+					}
+				}
+				return false;
+			});
+		}
 		Debris.step(Blowing, Delta, Ground, Solid, CycloneKeep, Pulling);
 	}
 	Stats.MostPieces = FMath::Max(Stats.MostPieces, GetPieces());

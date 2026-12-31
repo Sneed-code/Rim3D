@@ -53,8 +53,10 @@ struct TraceHit;
 inline bool spellOpens(AbilityKind kind) {
     return kind == AbilityKind::DarkZone || kind == AbilityKind::Twister || kind == AbilityKind::Singularity || kind == AbilityKind::Meteor || kind == AbilityKind::Blizzard;
 }
-// The three that rush away from their caster (Surge.h): cast in one go, the way being what matters.
-inline bool spellSurges(AbilityKind kind) { return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath; }
+// The ones that rush away from their caster (Surge.h; the wave: Waves.h): cast in one go, the way being what matters.
+inline bool spellSurges(AbilityKind kind) {
+    return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath || kind == AbilityKind::Wave;
+}
 
 // The `spell` block of an Abilities def. Pairs go from the smallest fireball to the full one.
 struct SpellNumbers {
@@ -225,6 +227,8 @@ public:
     }
     // A blizzard breaks loose over the spot of the cast (Blizzard.h).
     void setBlizzard(std::function<void(const SpellCast&, uint32_t seed)> blizzard) { blizzard_ = std::move(blizzard); }
+    // A crushing wave rises before somebody who stands at (x, y) and looks that way (Waves.h).
+    void setWave(std::function<void(const SpellCast&, float x, float y, float dx, float dy, int level)> wave) { wave_ = std::move(wave); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
@@ -360,6 +364,7 @@ private:
     std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
     std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;
     std::function<void(const SpellCast&, uint32_t)> blizzard_;
+    std::function<void(const SpellCast&, float, float, float, float, int)> wave_;
     FrostSystem* frost_ = nullptr;
     SurgeSystem* surge_ = nullptr;
     std::function<void(Entity, int)> stun_;

@@ -89,6 +89,7 @@ constexpr double kRootsAfter = 0.34;
 constexpr double kHaulAfter = 0.42;
 constexpr double kScreamAfter = 0.24;
 constexpr double kBlizzardAfter = 0.40;
+constexpr double kTideAfter = 0.35;
 
 // How long the body goes on with what it let off; nothing when it never came to that.
 double followed(const Input& last) {
@@ -113,6 +114,7 @@ double followed(const Input& last) {
         case Kind::Haul: return last.swing > 0.3f ? kHaulAfter : 0.0;
         case Kind::Scream: return last.swing > 0.3f ? kScreamAfter : 0.0;
         case Kind::Blizzard: return last.swing > 0.3f ? kBlizzardAfter : 0.0;
+        case Kind::Tide: return last.swing > 0.3f ? kTideAfter : 0.0;
         case Kind::Braced: return 0.0;
     }
     return 0.0;
@@ -949,6 +951,49 @@ void Motion::blizzard(const Input& in) {
     drive(0.10 * torn * still * held, 14.0 * torn * still * held, 12.0 * torn * held, 15.0);
 }
 
+// The crushing wave: they sink low with both hands by the ground, palms up, as if under something heavy; heave it up over the head with the
+// whole back while the water rises; and throw it forward with both palms and all their weight.
+void Motion::tide(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    const double still = 1.0 - part(in.speed, 0.15, 0.7);
+    const double turned = yawOf(normal(in.way));
+    stepOut(still > 0.5 && (in.swing >= 0.0f || !in.on || in.power > 0.25f) ? 0.36 : 0.0, 0.30);
+    if (in.on && in.swing < 0.0f) {
+        const double low = part(in.power, 0.0, 0.7);
+        const double hard = part(in.power, 0.4, 1.0);
+        const V3 shake = mul(noise(15.0, 1), 0.010 * hard);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            const V3 hand = mix({0.36, own * 0.34, -0.60}, {0.34, own * 0.30, -0.80}, low);
+            aimArm(arm, add(hand, mul(shake, own)), mix({0.4, -own * 0.6, 0.4}, {0.35, -own * 0.25, 0.90}, low), mix({0.8, 0.0, -0.4}, {0.80, -own * 0.30, -0.35}, low), {-0.45, own * 0.85, -0.1}, part(for_, 0.0, 0.22),
+                   12.0 + 26.0 * hard, 12.0);
+        }
+        trunk(25.0 * low * calm, 0.35 * turned, 0.0, 4.0 * low, 0.7 * turned, 9.0 * low, 9.0 * low, 0.105 * low * calm, 9.0);
+        drive(-0.045 * low * calm * still, 0.0, 6.0 * low, 9.0);
+        return;
+    }
+    const double gone = in.on ? static_cast<double>(in.swing) : 1.0;
+    const double held = in.on ? 1.0 : 1.0 - part(since_, 0.05, kTideAfter);
+    const double heave = part(gone, 0.0, 0.46);
+    const double shove = part(gone, 0.50, 0.70);
+    const double rests = part(gone, 0.84, 1.0);
+    const V3 shake = mul(noise(23.0, 2), 0.011 * (heave * (1.0 - shove) + 0.6 * shove) * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        const Stop way[] = {{0.0, {0.34, own * 0.30, -0.80}}, {0.5, {0.70, own * 0.34, 0.02}}, {1.0, {0.08, own * 0.26, 0.92}}};
+        const V3 up = along(way, heave);
+        const V3 hand = mix(mix(up, {0.90, own * 0.17, 0.08}, shove), {0.55, own * 0.28, -0.42}, 0.6 * rests);
+        const V3 palm = mix(mix({0.35, -own * 0.25, 0.90}, {0.45, -own * 0.10, 0.85}, heave), {0.97, 0.0, -0.05}, shove);
+        const V3 fingers = mix(mix({0.80, -own * 0.30, -0.35}, {-0.45, own * 0.25, 0.80}, heave), {0.10, own * 0.20, 0.95}, shove);
+        aimArm(arm, add(hand, mul(shake, own)), palm, fingers, {-0.10, own * 0.92, -0.30}, 1.0, mix(36.0, 14.0, shove), mix(15.0, 23.0, shove));
+    }
+    const double back = heave * (1.0 - shove);
+    trunk((mix(25.0, 0.0, heave) - 14.0 * back + 23.0 * shove) * calm * mix(0.45, 1.0, held), 0.35 * turned, 0.0, -13.0 * back - 7.0 * shove, 0.75 * turned, 13.0 * back + 3.0 * shove, 13.0 * back + 3.0 * shove,
+          mix(mix(0.105, 0.012, heave), 0.070, shove) * calm * mix(0.6, 1.0, held), mix(13.0, 18.0, shove));
+    drive(mix(-0.045, 0.115, shove) * still * calm * held, 0.0, (mix(6.0, -5.0, heave) + 13.0 * shove) * held, 15.0);
+}
+
 // In a blizzard: bent into the wind, the shoulders up round the ears, a forearm before the brow and the other arm pressed to the ribs. The
 // colder they are (power) the smaller they make themselves, and the more they shake. With something in their hands only the trunk does it.
 void Motion::braced(const Input& in) {
@@ -1014,6 +1059,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Haul: haul(now); break;
                 case Kind::Scream: scream(now); break;
                 case Kind::Blizzard: blizzard(now); break;
+                case Kind::Tide: tide(now); break;
                 case Kind::Braced: braced(now); break;
             }
         } else {

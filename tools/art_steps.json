@@ -451,6 +451,13 @@
       "run": [{"commandlet": "SpellArt", "args": ["-Blizzard", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "wave-art",
+      "what": "The crushing wave spell: its water, the mist and drops off its crest, and the ground it leaves wet (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush", "game/Plugins/LiveGas/Shaders/Private/WaveLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Wave"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Wave", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "meteor-art",
       "what": "The meteor spell: its fire and smoke, the earth it throws up, its glowing rock and six stones it breaks into (docs/design/abilities.md)",
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/MeteorLook.ush", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h"],

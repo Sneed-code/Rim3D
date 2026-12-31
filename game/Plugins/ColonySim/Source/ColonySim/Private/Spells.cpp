@@ -19,6 +19,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Surge.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -119,6 +120,11 @@ void SpellSystem::readNumbers(const TunedDefs& defs) {
                 n.wide = surge.flow.wide;
                 n.throwSteps = std::max(n.throwSteps, spellSteps(surge.flow.seconds));
             }
+        }
+        if (def.has("spell.wave")) {
+            const WaveNumbers wave = WaveSystem::read(def, defs.all());
+            n.reach = wave.shape.reach + wave.shape.ahead;
+            n.wide = wave.shape.wide;
         }
         n.damageType = defs.idOf("DamageTypes", def.text("spell.damageDef", "Burn"));
         numbers_.emplace_back(a.defName, n);
@@ -1080,6 +1086,12 @@ void SpellSystem::step(Rng& rng) {
                 if (c.step >= n->charge && surge_ != nullptr && surgeFrom(c, *a, x, y, z, dx, dy, dz)) {
                     c.phase = SpellPhase::Throw;
                     c.step = 0;
+                    if (a->kind == AbilityKind::Wave) {
+                        if (wave_) {
+                            wave_(c, x, y, dx, dy, level);  // WaveSystem tells of it
+                        }
+                        continue;
+                    }
                     const uint64_t seed = (static_cast<uint64_t>(rng.next()) << 32) | rng.next();
                     c.blast = surge_->start(caster, c.ability, x, y, z, dx, dy, dz, level, seed);
                     tell("blast", caster, c.ability, x, y, z, level, n->reach);
@@ -1261,8 +1273,9 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
                 out.push_back(d);
                 continue;
             }
-            const float reach = std::min(n->reach, 12.0f);  // farther off a shockwave only shoves
-            d.radius = reach * 0.3f;
+            const bool wave = a->kind == AbilityKind::Wave;
+            const float reach = std::min(n->reach, wave ? 16.0f : 12.0f);  // farther off a shockwave only shoves
+            d.radius = wave ? 0.5f * n->wide : reach * 0.3f;
             const float mx = d.x, my = d.y;
             for (const float share : {0.3f, 0.75f}) {
                 d.x = mx + dx * reach * share;

@@ -98,6 +98,11 @@ enum class ERim3DAction : uint8
 	ActionSlot29,
 	ActionSlot30,
 	ActionSlot31,
+	ActionSlot32,
+	ActionSlot33,
+	ActionSlot34,
+	ActionSlot35,
+	ActionSlot36,
 	CallMount,
 	Parry,           // the timed parry (sneed 2026-12-29, docs/design/parry.md); the right mouse button does it too without a shield
 	Count

@@ -63,6 +63,12 @@ namespace SpellFxData
 	inline const TCHAR* const BlizzardMaterial = TEXT("/Game/Rim3D/Generated/Blizzard/M_BlizzardLook.M_BlizzardLook");
 	inline const TCHAR* const BlizzardGroundMaterial = TEXT("/Game/Rim3D/Generated/Blizzard/M_BlizzardGround.M_BlizzardGround");
 	inline const TCHAR* const BlizzardNoise = TEXT("/Game/Rim3D/Generated/Blizzard/T_CycloneNoise.T_CycloneNoise");
+	/** A crushing wave (art step wave-art, WaveLook.ush): its water, the mist off its crest, its drops, and the ground it leaves wet. */
+	inline const TCHAR* const WaveFolder = TEXT("/Game/Rim3D/Generated/Wave");
+	inline const TCHAR* const WaveWaterMaterial = TEXT("/Game/Rim3D/Generated/Wave/M_WaveWater.M_WaveWater");
+	inline const TCHAR* const WaveSprayMaterial = TEXT("/Game/Rim3D/Generated/Wave/M_WaveSpray.M_WaveSpray");
+	inline const TCHAR* const WaveDropMaterial = TEXT("/Game/Rim3D/Generated/Wave/M_WaveDrop.M_WaveDrop");
+	inline const TCHAR* const WaveWetMaterial = TEXT("/Game/Rim3D/Generated/Wave/M_WaveWet.M_WaveWet");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

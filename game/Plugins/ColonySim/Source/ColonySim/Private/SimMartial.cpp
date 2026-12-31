@@ -1,5 +1,6 @@
 // Martial arts, the one pushing rule and the master menu, the Sim's side (docs/design/martial-arts.md, pushing.md, ability-tuning.md).
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Clock.h"
@@ -53,10 +54,12 @@ void Sim::setUpMartial() {
     cyclones_->setSpares(spares_.get());
     gravity_->setSpares(spares_.get());
     surge_->setSpares(spares_.get());
+    waves_->setSpares(spares_.get());
     meteors_->setSpares(spares_.get());
     abilityTuning_ = std::make_unique<AbilityTuning>(*defs_);
     push_ = std::make_unique<PushSystem>(*things_, map_, *combat_, *health_, *melee_, *thrown_, *flung_, *defs_);
     push_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    waves_->setPush(push_.get());
     martial_ = std::make_unique<MartialSystem>(*things_, map_, *combat_, *health_, *melee_, *parkour_, *flung_, *abilities_, *push_, *defs_, time_);
     martial_->setEventLog(&events_);
     martial_->setFoes([this](Entity pawn, Entity other) { return fighters_->foes(pawn, other); });
@@ -81,6 +84,7 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     frost_->readNumbers(defs);
     blizzards_->readNumbers(defs);
     surge_->readNumbers(defs);
+    waves_->readNumbers(defs);
     levitate_->readNumbers(defs);
     gravity_->readNumbers(defs);
     cyclones_->readNumbers(defs);

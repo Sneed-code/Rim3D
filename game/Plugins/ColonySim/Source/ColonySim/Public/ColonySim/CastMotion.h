@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced };  // Bound and Braced: not cast but suffered, roots round the body and a freezing wind
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced, Tide };  // Bound and Braced: not cast but suffered, roots round the body and a freezing wind
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -117,6 +117,7 @@ private:
     void haul(const Input& in);
     void scream(const Input& in);
     void blizzard(const Input& in);
+    void tide(const Input& in);
     void braced(const Input& in);
     V3 noise(double pace, int which) const;
 
